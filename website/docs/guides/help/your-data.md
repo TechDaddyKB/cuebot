@@ -31,12 +31,18 @@ your computer:
 - On **Windows**, the key is in a file called `secrets.key`, locked to your Windows account.
 - On **Linux**, your desktop's keyring (like GNOME Keyring or KWallet) holds it. Without a keyring, Cuebot uses a file
   only your user can read.
-- On **macOS**, the key is in a file called `secrets.key` that only your user can read, next to the sign-ins. (Cuebot
-  doesn't use the macOS Keychain.)
+- On **macOS**, the key is in your login Keychain (from Cuebot 1.1.0). A Cuebot you built yourself keeps it in a file
+  only your user can read.
 
 Other people's normal accounts on the computer cannot read your sign-ins. Programs you run yourself can: anything running
-as you can get at the key. On a Mac, and on Linux without a keyring, all it takes is reading the key file. Someone with
+as you can get at the key. On Linux without a keyring, all it takes is reading the key file. Someone with
 administrator rights can get at it too. So only run programs you trust, and don't share your data folder with anyone.
+
+If your keyring or Keychain is locked, or you refuse Cuebot access to it, Cuebot starts without your sign-ins and keeps them.
+Let it in and start Cuebot again, and they are back.
+
+!!! warning "Going back to 1.0.6 on a Mac"
+    Cuebot 1.0.6 and older do not look in the Keychain, so after going back you have to sign in again.
 
 Each profile has its own locked sign-ins, in its own folder.
 

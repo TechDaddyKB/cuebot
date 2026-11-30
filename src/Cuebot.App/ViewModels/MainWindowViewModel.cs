@@ -200,7 +200,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
         // Cross-page links from the History page.
         history.OpenQueuesRequested += () => SelectedPage = queues;
         Support.CrashBanner.ReportRequested += () => ShowCard("support.report");
-        Support.ShowRequested += () => SelectedPage = Support;
+        Support.ShowRequested += () =>
+        {
+            if (Support.SelectedTab == Cuebot.App.ViewModels.Support.SupportViewModel.ReportTab) ShowCard("support.report");
+            else SelectedPage = Support;
+        };
         history.OpenActionRequested += id =>
         {
             if (actions.SelectAction(id)) SelectedPage = actions;
