@@ -38,4 +38,23 @@
       <RuntimeTargetsCopyLocalItems Remove="@(_CuebotForeignRuntime)" />
     </ItemGroup>
   </Target>
+  <!--
+    Builds for the update proof (.github/workflows/update-proof.yml): they accept releases signed with a throwaway key instead
+    of Cuebot's, from a server on this computer, and can be told what to do by the proof. Such a build must never be
+    released, so it only exists where nothing is released: in that workflow, or on a developer's computer that says so.
+    release.yml also looks for the marker in the finished packages.
+  -->
+  <PropertyGroup Condition="'$(CuebotUpdateProof)' == 'true' and ('$(MSBuildProjectName)' == 'Cuebot.App' or '$(MSBuildProjectName)' == 'Cuebot.Update.Release')">
+    <DefineConstants>$(DefineConstants);CUEBOT_UPDATE_PROOF</DefineConstants>
+  </PropertyGroup>
+  <Target Name="CuebotGuardUpdateProof" BeforeTargets="BeforeBuild;CoreCompile;PrepareForBuild;Publish" Condition="'$(CuebotUpdateProof)' != ''">
+    <Error Condition="'$(CuebotUpdateProof)' != 'true'" Text="CuebotUpdateProof is 'true' or not set." />
+    <Error Condition="'$(GITHUB_ACTIONS)' == 'true' and !$(GITHUB_WORKFLOW_REF.Contains('/.github/workflows/update-proof.yml@'))"
+           Text="A build for the update proof is only made by update-proof.yml: it must never be released." />
+    <Error Condition="'$(GITHUB_REF_TYPE)' == 'tag' or $([System.String]::Copy('$(GITHUB_REF)').StartsWith('refs/tags/'))"
+           Text="A build for the update proof is never made from a tag: it must never be released." />
+    <Error Condition="'$(GITHUB_ACTIONS)' != 'true' and '$(CUEBOT_UPDATE_PROOF_LOCAL)' != 'not-a-release'"
+           Text="A build for the update proof must never be released. To make one here, set CUEBOT_UPDATE_PROOF_LOCAL=not-a-release." />
+    <Error Condition="'$(CUEBOT_UPDATE_PROOF_KEY)' == ''" Text="The update proof needs its throwaway public key in CUEBOT_UPDATE_PROOF_KEY." />
+  </Target>
 </Project>

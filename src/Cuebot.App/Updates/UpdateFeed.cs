@@ -23,6 +23,9 @@ public static class UpdateHttp
 
     public static HttpClient CreateClient(HttpMessageHandler? handler = null)
     {
+#if CUEBOT_UPDATE_PROOF
+        handler ??= UpdateProof.Handler();
+#endif
         var http = handler is null
             ? new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false, ConnectTimeout = TimeSpan.FromSeconds(15), PooledConnectionLifetime = TimeSpan.FromMinutes(5) })
             : new HttpClient(handler, disposeHandler: false);

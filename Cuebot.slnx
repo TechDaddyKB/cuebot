@@ -57,6 +57,7 @@
     <Project Path="tests/Cuebot.Update.EndToEnd.App/Cuebot.Update.EndToEnd.App.csproj" />
     <Project Path="tests/Cuebot.Update.EndToEnd/Cuebot.Update.EndToEnd.csproj" />
     <Project Path="tests/Cuebot.Update.FakeApp/Cuebot.Update.FakeApp.csproj" />
+    <Project Path="tests/Cuebot.Update.Proof/Cuebot.Update.Proof.csproj" />
     <Project Path="tests/Cuebot.Update.Tests/Cuebot.Update.Tests.csproj" />
     <Project Path="tests/Cuebot.VoiceControl.Tests/Cuebot.VoiceControl.Tests.csproj" />
     <Project Path="tests/Cuebot.WaveLink.Tests/Cuebot.WaveLink.Tests.csproj" />
