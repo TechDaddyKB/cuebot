@@ -65,7 +65,7 @@
 
         <!-- Streamer.bot WebSocket -->
         <c:CollapsibleCard CardId="servers.websocket" Title="WebSocket server (Streamer.bot API)"
-                           Status="{Binding WebSocketEnabled, Converter={x:Static c:CardText.OnOff}}" Problem="{Binding WebSocketIsOpen, Converter={x:Static c:CardText.If}, ConverterParameter='Open to other devices without a password'}">
+                           Status="{Binding WebSocketStatus}" Problem="{Binding WebSocketProblem}">
           <StackPanel Spacing="8">
             <TextBlock Classes="muted" TextWrapping="Wrap"
                        Text="Lets overlays, decks and tools made for Streamer.bot connect to Cuebot. They can ask Cuebot to run actions or read data, and they get live events." />

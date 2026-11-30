@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Net;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Cuebot.Core;
@@ -30,6 +31,8 @@ public sealed partial class ServersViewModel : PageViewModel
     internal ServerManager Manager => _servers;
 
     public RemoteInstancesViewModel? Remote { get; }
+
+    public override bool HidesCard(string id) => id == "servers.remote" && Remote is null;
     private ServerSettings Settings => _servers.Settings;
 
     internal void Save() => _servers.SaveSettings();
@@ -45,6 +48,7 @@ public sealed partial class ServersViewModel : PageViewModel
             if (value) _servers.EnsureDeckToken();   // other devices on the network must not press deck buttons freely
             Save();
             OnPropertyChanged();
+            RaiseWebSocketSafety();
         }
     }
 
@@ -96,7 +100,7 @@ public sealed partial class ServersViewModel : PageViewModel
     private const string PasswordMade =
         "Cuebot made a password for the WebSocket server. Copy it from the server's card into the overlays and tools that connect.";
 
-    public string WebSocketAddress { get => Settings.WebSocket.Address; set { Settings.WebSocket.Address = value.Trim(); Changed(); } }
+    public string WebSocketAddress { get => Settings.WebSocket.Address; set { Settings.WebSocket.Address = value.Trim(); Changed(); RaiseWebSocketSafety(); } }
     public decimal WebSocketPort { get => Settings.WebSocket.Port; set { Settings.WebSocket.Port = (int)value; Changed(); } }
     public string WebSocketEndpoint { get => Settings.WebSocket.Endpoint; set { Settings.WebSocket.Endpoint = value.Trim(); Changed(); } }
     public bool WebSocketAuth
@@ -123,6 +127,24 @@ public sealed partial class ServersViewModel : PageViewModel
 
     /// <summary>The server is on and anything on this computer can run actions without a password.</summary>
     public bool WebSocketIsOpen => _servers.WebSocketIsOpen;
+
+    /// <summary>The card's status line. A server only this computer can reach is no alarm, but has no password either.</summary>
+    public string WebSocketStatus => !WebSocketEnabled ? "Off" : WebSocketIsOpen ? "On, without a password (this computer only)" : "On";
+
+    /// <summary>Other devices can reach the server and need no password ("" otherwise).</summary>
+    public string WebSocketProblem => WebSocketIsOpen && WebSocketReachesOtherDevices ? "Open to other devices without a password" : "";
+
+    /// <summary>The server's address is one other devices can reach, and they are allowed to.</summary>
+    private bool WebSocketReachesOtherDevices
+    {
+        get
+        {
+            var address = Settings.WebSocket.Address.Trim();
+            if (!Settings.AllowLan || address.Length == 0 || string.Equals(address, "localhost", StringComparison.OrdinalIgnoreCase)) return false;
+            // "*" and "+" mean every address; any other text that is no address does not start the server.
+            return address is "*" or "+" || IPAddress.TryParse(address, out var ip) && !IPAddress.IsLoopback(ip);
+        }
+    }
 
     /// <summary>Shows the password boxes: authentication is on, or pages opened from files need the password anyway.</summary>
     public bool ShowWebSocketPassword => Settings.WebSocket.AuthenticationEnabled || Settings.AllowLocalFiles;
@@ -154,6 +176,8 @@ public sealed partial class ServersViewModel : PageViewModel
         OnPropertyChanged(nameof(WebSocketAuth));
         OnPropertyChanged(nameof(WebSocketPassword));
         OnPropertyChanged(nameof(WebSocketIsOpen));
+        OnPropertyChanged(nameof(WebSocketStatus));
+        OnPropertyChanged(nameof(WebSocketProblem));
         OnPropertyChanged(nameof(ShowWebSocketPassword));
         OnPropertyChanged(nameof(HasWebSocketPassword));
         OnPropertyChanged(nameof(LocalFilesNeedPassword));

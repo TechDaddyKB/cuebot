@@ -543,6 +543,8 @@ public sealed partial class SettingsViewModel : PageViewModel
     /// <summary>The Profiles sub-page.</summary>
     public ProfilesViewModel Profiles { get; }
 
+    public override bool HidesCard(string id) => id == "settings.new-profile" && !Profiles.IsAvailable;
+
     public void ShowProfiles() => SelectedTab = 1;
 
     public override int SubPageIndex
