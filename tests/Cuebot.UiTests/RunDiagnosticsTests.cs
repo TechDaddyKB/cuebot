@@ -104,7 +104,7 @@ public sealed class RunDiagnosticsTests : IAsyncDisposable
     }
 
     [AvaloniaFact]
-    public void Check_trigger_match_explains_with_the_test_values_and_runs_nothing()
+    public async Task Check_trigger_match_explains_with_the_test_values_and_runs_nothing()
     {
         var action = AddRaid();
         var (window, vm) = Open();
@@ -121,13 +121,14 @@ public sealed class RunDiagnosticsTests : IAsyncDisposable
         Assert.Equal("Check trigger match", button.Content);
         actions.Test.Arguments = "user=Ann\nviewers=3";
         button.Command!.Execute(null);
+        await Until(() => actions.Test.CheckSummary.Length > 0);
         Assert.Equal("It would not run.", actions.Test.CheckSummary);
         Assert.Contains(actions.Test.Checks, c => c is { Passed: false, Text: "Minimum viewers is 10, but this event has viewers = 3." });
         Save(window, "actions-check-trigger-match");
 
         actions.Test.Arguments = "user=Ann\nviewers=12";
         Assert.Empty(actions.Test.CheckSummary);   // the old answer was about other values
-        actions.Test.CheckCommand.Execute(null);
+        await actions.Test.CheckCommand.ExecuteAsync(null);
         Assert.Equal("It would run.", actions.Test.CheckSummary);
         Assert.DoesNotContain(actions.Test.Checks, c => c.IsBad);
 
@@ -162,6 +163,7 @@ public sealed class RunDiagnosticsTests : IAsyncDisposable
         _host.Get<EventBus>().Publish(new BotEvent("twitch.raid", new Dictionary<string, object?> { ["user"] = "Ann", ["viewers"] = 3L }));
         await Until(() => viewer.Events.Any(e => e.Type == "twitch.raid") && Engine.History.Entries.Any(r => r.State == ActionRunState.Completed));
         viewer.SelectedEvent = viewer.Events.First(e => e.Type == "twitch.raid");
+        await viewer.Explaining;
         Pump();
 
         Assert.Equal("This event started 1 action.", viewer.DecisionsSummary);
@@ -171,6 +173,7 @@ public sealed class RunDiagnosticsTests : IAsyncDisposable
 
         // Any action can be checked, also one that does not listen for the event.
         viewer.CheckedAction = viewer.ActionChoices.Single(a => a.Id == unrelated.Id);
+        await viewer.Explaining;
         Assert.Equal("It would not run.", viewer.CheckSummary);
         Assert.Equal("It listens for twitch.follow; this event is twitch.raid.", Assert.Single(viewer.Checks).Text);
 

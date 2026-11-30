@@ -681,10 +681,11 @@ public sealed partial class ActionsViewModel : PageViewModel
             try { ok = await _engine.TestTriggerAsync(snapshot, trigger, args); }
             catch (OperationCanceledException) { ok = false; }
             LastRunResult = ok ? $"Test of '{action.Name}' completed" : $"Test of '{action.Name}' failed or was cancelled — see Dashboard log";
-        }, (option, args) =>
+        }, async (option, args, ct) =>
         {
-            var snapshot = _profile.Snapshot.Actions.FirstOrDefault(a => a.Id == action.Definition.Id) ?? action.Definition;
-            return option.Trigger is { } trigger ? _engine.ExplainTest(snapshot, trigger, args) : null;
+            // Copies: this is read on a background thread.
+            var snapshot = _profile.Snapshot.Actions.FirstOrDefault(a => a.Id == action.Definition.Id) ?? Json.Clone(action.Definition);
+            return option.Trigger is { } trigger ? await _engine.ExplainTestAsync(snapshot, Json.Clone(trigger), args, ct) : null;
         }, (option, args) =>
         {
             var snapshot = _profile.Snapshot.Actions.FirstOrDefault(a => a.Id == action.Definition.Id) ?? action.Definition;

@@ -21,7 +21,7 @@ public sealed record TestTriggerOption(string Display, TriggerDefinition? Trigge
 public sealed partial class TestTriggerViewModel : ObservableObject
 {
     private Func<TestTriggerOption, IReadOnlyDictionary<string, object?>, Task>? _run;
-    private Func<TestTriggerOption, IReadOnlyDictionary<string, object?>, ActionExplanation?>? _check;
+    private Func<TestTriggerOption, IReadOnlyDictionary<string, object?>, CancellationToken, Task<ActionExplanation?>>? _check;
     private Func<TestTriggerOption, IReadOnlyDictionary<string, object?>, PreviewRequest>? _preview;
 
     [ObservableProperty] private bool _isOpen;
@@ -47,7 +47,7 @@ public sealed partial class TestTriggerViewModel : ObservableObject
     public TestTriggerViewModel(Registry? registry = null) => Preview = new EffectPreviewViewModel(registry);
 
     public void Open(ActionItemViewModel action, Func<TestTriggerOption, IReadOnlyDictionary<string, object?>, Task> run,
-        Func<TestTriggerOption, IReadOnlyDictionary<string, object?>, ActionExplanation?>? check = null,
+        Func<TestTriggerOption, IReadOnlyDictionary<string, object?>, CancellationToken, Task<ActionExplanation?>>? check = null,
         Func<TestTriggerOption, IReadOnlyDictionary<string, object?>, PreviewRequest>? preview = null)
     {
         ActionName = action.Name;
@@ -75,8 +75,12 @@ public sealed partial class TestTriggerViewModel : ObservableObject
     // The result belongs to the values it was made with.
     partial void OnArgumentsChanged(string value) => ClearCheck();
 
+    private CancellationTokenSource _checking = new();
+
     private void ClearCheck()
     {
+        _checking.Cancel();
+        _checking = new CancellationTokenSource();
         Checks.Clear();
         CheckSummary = "";
         Preview.Close();
@@ -85,14 +89,21 @@ public sealed partial class TestTriggerViewModel : ObservableObject
     private bool CanCheck => Selected?.Trigger is not null;
 
     /// <summary>Says whether an event with these values would start the action, and if not why. Runs nothing.</summary>
-    [RelayCommand(CanExecute = nameof(CanCheck))]
-    private void Check()
+    [RelayCommand(CanExecute = nameof(CanCheck), AllowConcurrentExecutions = true)]
+    private async Task Check()
     {
         if (Selected is not { } option || _check is not { } check) return;
         var args = ParseArguments(Arguments, out var error);
         Error = error ?? "";
         ClearCheck();
-        if (error is null && check(option, args) is { } explanation) CheckSummary = TriggerCheckRow.Fill(Checks, explanation);
+        if (error is not null) return;
+        var ct = _checking.Token;
+        try
+        {
+            // In the background: a trigger's filter can be slow (a regular expression), and it is asked many times.
+            if (await check(option, args, ct) is { } explanation && !ct.IsCancellationRequested) CheckSummary = TriggerCheckRow.Fill(Checks, explanation);
+        }
+        catch (OperationCanceledException) { }   // the values changed, or the overlay was closed
     }
 
     /// <summary>Shows what the action would do with these values, without running it.</summary>
@@ -140,6 +151,7 @@ public sealed partial class TestTriggerViewModel : ObservableObject
             return;
         }
         IsOpen = false;
+        _checking.Cancel();
         _run = null;
         _check = null;
         _preview = null;
@@ -151,6 +163,7 @@ public sealed partial class TestTriggerViewModel : ObservableObject
     private void Cancel()
     {
         IsOpen = false;
+        _checking.Cancel();
         _run = null;
         _check = null;
         _preview = null;

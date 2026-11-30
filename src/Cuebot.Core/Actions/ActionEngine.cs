@@ -184,14 +184,20 @@ public sealed class ActionEngine : IDisposable
 
     /// <summary>
     /// Why this event would (or would not) start <paramref name="action"/> now, trigger by trigger, by the same rules as
-    /// <see cref="Dispatch"/>. Runs nothing, publishes nothing and uses up no cooldown. Never throws.
+    /// <see cref="Dispatch"/>. Runs nothing, publishes nothing and uses up no cooldown. Never throws, except when it is
+    /// cancelled through <paramref name="limit"/>. It can take as long as that allows: not for the UI thread
+    /// (<see cref="ExplainAsync"/>).
     /// </summary>
     /// <param name="only">Explain only this trigger (an action's trigger as the editor has it).</param>
-    public ActionExplanation Explain(BotEvent e, ActionDefinition action, Guid? only = null)
+    public ActionExplanation Explain(BotEvent e, ActionDefinition action, Guid? only = null, ExplainLimit? limit = null)
     {
         try
         {
-            return ExplainCore(e, action, only);
+            return ExplainCore(e, action, only, limit ?? new ExplainLimit());
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -204,22 +210,45 @@ public sealed class ActionEngine : IDisposable
     /// "Check trigger match": <see cref="Explain"/> for an event made up from the test values, as the trigger's platform
     /// would send it. The event is not published.
     /// </summary>
-    public ActionExplanation ExplainTest(ActionDefinition action, TriggerDefinition trigger, IReadOnlyDictionary<string, object?> args)
+    public ActionExplanation ExplainTest(ActionDefinition action, TriggerDefinition trigger, IReadOnlyDictionary<string, object?> args, ExplainLimit? limit = null)
     {
         var current = action.Triggers.FirstOrDefault(t => t.Id == trigger.Id) ?? trigger;
         var type = _registry.GetTrigger(current.Type)?.EventTypes.FirstOrDefault() ?? "";
-        return Explain(new BotEvent(type, args), action, current.Id);
+        return Explain(new BotEvent(type, args), action, current.Id, limit);
     }
 
-    private ActionExplanation ExplainCore(BotEvent e, ActionDefinition action, Guid? only)
+    /// <summary><see cref="Explain"/> on a background thread; gives up on a filter that does not come back.</summary>
+    /// <exception cref="OperationCanceledException">It is no longer wanted.</exception>
+    public Task<ActionExplanation> ExplainAsync(BotEvent e, ActionDefinition action, CancellationToken ct) =>
+        InTimeAsync(action, () => Explain(e, action, limit: new ExplainLimit(ct)), ct);
+
+    /// <summary><see cref="ExplainTest"/> on a background thread, like <see cref="ExplainAsync"/>.</summary>
+    /// <exception cref="OperationCanceledException">It is no longer wanted.</exception>
+    public Task<ActionExplanation> ExplainTestAsync(ActionDefinition action, TriggerDefinition trigger, IReadOnlyDictionary<string, object?> args, CancellationToken ct) =>
+        InTimeAsync(action, () => ExplainTest(action, trigger, args, new ExplainLimit(ct)), ct);
+
+    private static async Task<ActionExplanation> InTimeAsync(ActionDefinition action, Func<ActionExplanation> explain, CancellationToken ct)
     {
-        // The other actions count too: one of their triggers can be the narrower one.
-        var actions = _profile.Snapshot.Actions.Select(a => a.Id == action.Id ? action : a).ToList();
-        if (!actions.Contains(action)) actions.Add(action);
+        // Ends by itself when the limit is up, unless a single filter hangs.
+        try { return await Task.Run(explain, ct).WaitAsync(ExplainLimit.Default * 2, ct).ConfigureAwait(false); }
+        catch (TimeoutException) { return new ActionExplanation(action.Id, action.Name, [], []) { Error = "it took too long." }; }
+    }
+
+    private ActionExplanation ExplainCore(BotEvent e, ActionDefinition action, Guid? only, ExplainLimit limit)
+    {
+        // The other actions count too: one of their triggers can be the narrower one. The asked one is first, so that it
+        // is explained even when there is no time for all.
+        var actions = _profile.Snapshot.Actions.Where(a => a.Id != action.Id).Prepend(action).ToList();
+        var skipped = false;
         var matches = new List<TriggerMatch>();
         var reports = new List<(TriggerDefinition Trigger, string Title, List<TriggerCheck> Checks, DispatchOutcome Outcome, TriggerMatch? Match)>();
         foreach (var candidate in actions)
         {
+            if (candidate != action && limit.IsUp)
+            {
+                skipped = true;
+                break;
+            }
             foreach (var trigger in candidate.Triggers)
             {
                 var report = candidate == action && (only is null || trigger.Id == only) ? new List<TriggerCheck>() : null;
@@ -228,7 +257,7 @@ public sealed class ActionEngine : IDisposable
                 TriggerMatch? match = null;
                 if (_triggers.Listener(trigger, e) is { } listener)
                 {
-                    outcome = _triggers.Evaluate(candidate, trigger, listener, e, commit: false, report, out match, out _);
+                    outcome = _triggers.Evaluate(candidate, trigger, listener, e, commit: false, report, out match, out _, limit);
                     if (match is not null) matches.Add(match);
                 }
                 else if (report is not null)
@@ -255,6 +284,7 @@ public sealed class ActionEngine : IDisposable
         }).ToArray();
 
         var notes = new List<TriggerCheck>();
+        if (skipped) notes.Add(new(TriggerCheckKind.Specificity, null, "There was no time to compare it with the triggers of every other action."));
         if (action.Triggers.Count == 0) notes.Add(new(TriggerCheckKind.Trigger, false, "The action has no triggers, so no event starts it."));
         if (triggers.Any(t => t.Outcome is DispatchOutcome.Ran or DispatchOutcome.AlreadyStarted)) notes.Add(QueueNote(action));
         return new ActionExplanation(action.Id, action.Name, triggers, notes);
