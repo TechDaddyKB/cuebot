@@ -88,7 +88,7 @@ final class ModStore {
         let retry: () -> Void = { [weak self] in self?.chooseProvider(target) }
         Task {
             guard let link = await connect(target, retry: retry) else { return }
-            let answer = await link.request("providers")
+            let answer = await link.request("providers", PortalSignIn.flows)
             link.close()
             let providers = PortalProvider.list(answer)
             state = !answer.ok || providers.isEmpty ? .problem(answer.error ?? "This Cuebot has no sign-in options set up.", retry: nil)
@@ -121,19 +121,23 @@ final class ModStore {
         }
     }
 
-    /// Back from the provider: cuebot-portal://signin?code=…&state=…
+    /// Back from the provider: cuebot-portal://signin?code=…&state=… (or id_token=…)
     func finishSignIn(_ answer: URL) {
         browserTask?.cancel()
         browserTask = nil
         let pending = memberships.pending
         memberships.pending = nil
         let again: (() -> Void)? = pending.map { p in { [weak self] in self?.chooseProvider(p.target) } }
-        let code: String
+        var proof: PortalAnswer
         switch PortalSignIn.readReturn(answer, pending: pending) {
         case .failed(let message): state = .problem(message, retry: again); return
-        case .code(let c): code = c
+        case .code(let code): proof = ["code": .string(code)]
+        case .idToken(let token): proof = ["idToken": .string(token), "nonce": .string(pending?.nonce ?? "")]
         }
         let pending1 = pending!
+        proof["provider"] = .string(pending1.provider)
+        proof["verifier"] = .string(pending1.verifier)
+        let start = proof
         let target = pending1.target
         state = .busy(title: "Signing in", text: "Checking your account with the streamer's Cuebot…")
         Task {
@@ -147,7 +151,7 @@ final class ModStore {
                 do { key = try DeviceKeys.create(alias) }
                 catch { link.close(); state = .problem("This phone could not make a key for the mod portal.", retry: again); return }
             }
-            var body: PortalAnswer = ["provider": .string(pending1.provider), "code": .string(code), "verifier": .string(pending1.verifier)]
+            var body = start
             if let invite = target.invite { body["invite"] = .string(invite) }
             do { body["device"] = try link.deviceProof(key, name: Self.deviceName) }
             catch { link.close(); state = .problem("This phone could not use its mod portal key.", retry: again); return }

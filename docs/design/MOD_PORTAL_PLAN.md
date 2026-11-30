@@ -31,7 +31,7 @@
 | 1 | How far mods change actions | Full editing (option C), limited by step risk levels per role (section 5). |
 | 2 | Changes go live or wait | Per role, overridable per member: **Live**, **Live and tell me**, **Needs approval**. |
 | 3 | Upload cleaning | Bundle a minimal LGPL ffmpeg in every build; re-encode every upload (section 8). |
-| 4 | Sign-in | Google, then Twitch, then Discord; redirect sign-in with PKCE through one fixed return page; an invite binds one account by its permanent provider user ID. |
+| 4 | Sign-in | Google, then Twitch, then Discord; redirect sign-in through one fixed return page (ID tokens for Google and Twitch, PKCE for Discord); an invite binds one account by its permanent provider user ID. |
 | 5 | Where the portal lives | One shared relay on Kris's Cloudflare (techdaddydigital.com), end-to-end encrypted, nothing stored. Also carries webhooks, passed through and never stored. Self-hosted relay stays as an advanced option. |
 | 6 | Platform mod status | The invite's role is authoritative on every platform (Twitch, YouTube, Kick, Rumble). An optional Twitch mod check per member, off by default. |
 
@@ -95,21 +95,56 @@ Mod browser ──GET──▶ portal.techdaddydigital.com   (loader page and th
 - An invite works once. The role is applied automatically when the mod finishes sign-in.
 - Shown as a link and a QR code. Unused invites can be withdrawn.
 
-### Sign-in (PKCE redirect through one fixed return page)
+### Sign-in (redirect through one fixed return page)
 - Providers in build order: **Google**, **Twitch**, **Discord**. Scopes: identity only (`openid email profile` for
-  Google, none for Twitch, `identify` for Discord). The email is used only for invite locks, and only when Google says
+  Google, `openid` for Twitch (none with a code), `identify` for Discord). The email is used only for invite locks, and only when Google says
   it is verified.
-- The loader asks Cuebot for the providers (`providers`), makes the PKCE verifier and a random `state`, keeps both in
+- The loader asks Cuebot for the providers (`providers`), makes a verifier and a random `state`, keeps both in
   sessionStorage and sends the mod to the provider. `redirect_uri` is `https://portal.techdaddydigital.com/auth/return`
-  for every provider. Back on the return page the loader checks `state`, removes the code from the address bar,
-  reconnects and sends code, verifier, invite and its device key to Cuebot (`signin`, over the encrypted link).
+  for every provider. Back on the return page the loader first takes the answer out of the address bar and the history
+  (`history.replaceState`), checks `state`, reconnects and sends the ID token (or code), verifier, invite and its
+  device key to Cuebot (`signin`, over the encrypted link).
+- **ID tokens (Google and Twitch, November 2026; not yet tried with real accounts).** `response_type=id_token` returns
+  an OpenID Connect ID token in the URL fragment, which no server sees. There is no client secret, no access token and
+  nothing for the Worker to do, so the relay still cannot vouch for anyone. Cuebot checks the token itself
+  (`PortalIdTokens`): RS256 only; signature by a key from the provider's JWKS (HTTPS, cached, refetched for an unknown
+  key ID at most once a minute); `iss`; `aud` exactly our client ID, and `azp` when present; `exp` and `iat` with five
+  minutes of clock skew; and the nonce. A Google email counts only when `email_verified`.
+- **The nonce.** Cuebot hands out a one-time value with `providers` (10 minutes, works once, authenticated with a key
+  that lasts until Cuebot restarts, `PortalNonces`). The device sends the provider a hash of it with the Cuebot
+  fingerprint it pinned, the provider, its verifier and the invite; Cuebot computes the same. So a token that leaks is
+  useless without the verifier, and a token another streamer's Cuebot obtained from the same mod is useless here, even
+  when that Cuebot asked this one for the nonce: the device bound it to the other fingerprint. (All Cuebots share the
+  same client IDs, so `aud` alone does not tell them apart.) The device sets `response_type` and `nonce` and drops
+  `response_mode` itself, whatever the address from Cuebot says.
+- **Provider documentation** (read 2026-11-29):
+  - Google: the [discovery document](https://accounts.google.com/.well-known/openid-configuration) lists `id_token`
+    under `response_types_supported`, `fragment` under `response_modes_supported` and RS256 only. The
+    [OpenID Connect reference](https://developers.google.com/identity/openid-connect/openid-connect) requires the nonce,
+    an exactly registered redirect URI, and says the `email` scope puts `email` and `email_verified` in the ID token;
+    its parameter table names only `token id_token` for the implicit flow, and Google recommends its own JavaScript
+    library (Google Identity Services) for it. That library is third-party script, which this page's CSP forbids.
+  - Twitch: [OIDC implicit grant flow](https://dev.twitch.tv/docs/authentication/getting-tokens-oidc/) with
+    `response_type=id_token` ("Returns only an ID token"), `openid`, `nonce` and `claims`; `sub` is the user ID.
+    [Discovery](https://id.twitch.tv/oauth2/.well-known/openid-configuration): RS256, `https://id.twitch.tv/oauth2/keys`.
+    The app must stay Confidential: [public apps](https://dev.twitch.tv/docs/authentication/getting-tokens-oauth/) get
+    only the device-code and PKCE code flows. (PKCE for public Twitch apps is newer than this plan and would be another
+    way without a secret, with a new app.)
+- **Twitch names.** The ID token has the display name (`preferred_username`), not the login. They differ only in
+  capitals, except names in another script; then an invite locked to a Twitch name cannot be checked, and is refused
+  without being used up.
+- **Codes, for older devices.** A device says what it can do (`providers` with `flows: ["id_token"]`). One that does
+  not gets the code flow as before while the build has the client secret (`CUEBOT_PORTAL_SIGNIN_SECRETS`,
+  `docs/BUILT_IN_APPS.md`); without the secret it is offered Discord only. A new device with an older Cuebot uses a
+  code. The user ID is the same either way (Google `sub`, Twitch user ID), so members stay members. Until the secrets
+  are out of use and rotated, the code flow's weaknesses stay for the sign-ins that use it.
 - The loader and the apps open only the providers' own pages (accounts.google.com, id.twitch.tv, discord.com), with
   one exception: when the invite is on a relay's own host rather than `portal.<domain>` (a test relay such as the
   Companion test server), a sign-in page on that same host is allowed too. That host already carries the whole link,
   so this only lets a demo skip a real provider; the real relay behind `portal.<domain>` never gets it.
-- Cuebot (`PortalIdentityExchange`) exchanges the code, reads the provider's permanent user ID, then revokes the
+- With a code, Cuebot (`PortalIdentityExchange`) exchanges it, reads the provider's permanent user ID, then revokes the
   token: the portal keeps no provider token. Twitch: the token must belong to Cuebot's app (`/oauth2/validate`).
-- PKCE: Google and Discord. Twitch has no PKCE; the code still needs the client secret, and the return page is on our
+- PKCE with a code: Google and Discord. The Confidential Twitch app has no PKCE; the code still needs the client secret, and the return page is on our
   own origin with `Referrer-Policy: no-referrer`.
 - An already-signed-in member who opens another invite is signed in without using it up. Five sign-in attempts per
   connection.
@@ -129,8 +164,8 @@ Mod browser ──GET──▶ portal.techdaddydigital.com   (loader page and th
 ### Console setup (done 2026-11-05; details in `docs/BUILT_IN_APPS.md`)
 - **Google:** project `cuebot-mod-portal` ("Cuebot Mod Portal"), separate from the YouTube project so its pending
   verification cannot affect sign-in. Web client "Cuebot mod portal (web)", basic scopes only, published.
-- **Twitch:** a new Confidential app "Cuebot Mod Portal". The existing Cuebot app is Public, and Twitch allows public
-  apps only the device-code flow.
+- **Twitch:** a new Confidential app "Cuebot Mod Portal". The existing Cuebot app is Public, and Twitch does not allow
+  public apps the implicit flow (ID tokens).
 - **Discord:** a new application "Cuebot Mod Portal" with Public Client on: PKCE without a secret (confirmed live).
 - Values reach builds as `CUEBOT_PORTAL_*` repository secrets, like the other built-in apps.
 

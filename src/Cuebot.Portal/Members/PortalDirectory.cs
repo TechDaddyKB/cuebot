@@ -4,7 +4,7 @@ using Cuebot.Portal.Crypto;
 
 namespace Cuebot.Portal.Members;
 
-/// <summary>Who signed in, as Cuebot read it from the provider after exchanging the sign-in code.</summary>
+/// <summary>Who signed in, as Cuebot read it from the provider from its answer to the sign-in.</summary>
 /// <param name="UserId">The provider's permanent user ID.</param>
 /// <param name="Login">Twitch login, Google email or Discord user name: only for invite locks and the streamer's list.</param>
 public sealed record ProviderIdentity(IdentityProvider Provider, string UserId, string Login, string DisplayName);
@@ -209,6 +209,9 @@ public sealed class PortalDirectory
                 var invite = _settings.Invites.FirstOrDefault(i => CryptographicOperations.FixedTimeEquals(
                     PortalKeys.FromBase64Url(i.SecretHash), PortalKeys.FromBase64Url(hash)));
                 if (invite is null) throw new PortalAccessException("This invite was already used, withdrawn or never existed. Ask the streamer for a new one.");
+                // Twitch's ID token does not always say the login (PortalIdentityExchange): do not use up the invite for that.
+                if (invite.Lock is { Provider: IdentityProvider.Twitch } && identity is { Provider: IdentityProvider.Twitch, Login.Length: 0 })
+                    throw new PortalAccessException("Cuebot could not check your Twitch name, and this invite is only for one Twitch account. Ask the streamer for an invite without that.");
                 _settings.Invites.Remove(invite);
                 if (invite.ExpiresAt <= now) throw new PortalAccessException("This invite has expired. Ask the streamer for a new one.");
                 if (invite.Lock is { } l && (l.Provider != identity.Provider || !string.Equals(l.Value, identity.Login, StringComparison.OrdinalIgnoreCase)))

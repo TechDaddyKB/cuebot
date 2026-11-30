@@ -25,8 +25,8 @@ Unset ones only produce a warning in the release run; that service then asks use
 | `CUEBOT_GOOGLE_DEVICE_CLIENT_ID`, `CUEBOT_GOOGLE_DEVICE_CLIENT_SECRET` | YouTube "sign in with a code" (optional; "TVs and Limited Input devices" client) |
 | `CUEBOT_KICK_CLIENT_ID`, `CUEBOT_KICK_CLIENT_SECRET` | Kick |
 | `CUEBOT_TREATSTREAM_CLIENT_ID`, `CUEBOT_TREATSTREAM_CLIENT_SECRET` | TreatStream |
-| `CUEBOT_PORTAL_GOOGLE_CLIENT_ID`, `CUEBOT_PORTAL_GOOGLE_CLIENT_SECRET` | Mod portal sign-in with Google ("Web application" client) |
-| `CUEBOT_PORTAL_TWITCH_CLIENT_ID`, `CUEBOT_PORTAL_TWITCH_CLIENT_SECRET` | Mod portal sign-in with Twitch (Confidential app) |
+| `CUEBOT_PORTAL_GOOGLE_CLIENT_ID`, `CUEBOT_PORTAL_GOOGLE_CLIENT_SECRET` | Mod portal sign-in with Google ("Web application" client; the secret only for older devices, see below) |
+| `CUEBOT_PORTAL_TWITCH_CLIENT_ID`, `CUEBOT_PORTAL_TWITCH_CLIENT_SECRET` | Mod portal sign-in with Twitch (Confidential app; the secret only for older devices, see below) |
 | `CUEBOT_PORTAL_DISCORD_CLIENT_ID` | Mod portal sign-in with Discord (Public Client, no secret) |
 
 For a local build with the apps, export the same variables before `dotnet build` / `tools/publish.sh`. Values may only
@@ -77,9 +77,10 @@ always uses port 8913). Copy the Client ID and Client Secret.
 ### Mod portal sign-in
 
 Mods sign in on `https://portal.techdaddydigital.com`; every provider returns to
-`https://portal.techdaddydigital.com/auth/return`, and the streamer's Cuebot exchanges the code
-(`src/Cuebot.Portal/SignIn`, docs/design/MOD_PORTAL_PLAN.md section 4). These apps only identify the mod, then Cuebot
-revokes the token. A build without them cannot let mods sign in (the Mod portal page says so); there is no "own app"
+`https://portal.techdaddydigital.com/auth/return`, and the streamer's Cuebot checks who signed in
+(`src/Cuebot.Portal/SignIn`, docs/design/MOD_PORTAL_PLAN.md section 4). Google and Twitch send an ID token, which needs
+only the client ID; Discord, and Google and Twitch with an older phone app, send a code that Cuebot exchanges. These
+apps only identify the mod, and Cuebot revokes any access token. A build without them cannot let mods sign in (the Mod portal page says so); there is no "own app"
 option for the portal yet.
 
 - **Google:** project `cuebot-mod-portal` ("Cuebot Mod Portal"), kept apart from the YouTube project so its
@@ -87,10 +88,29 @@ option for the portal yet.
   authorized domain `techdaddydigital.com`, audience External, **published**. Scopes `openid email profile` are not
   sensitive, so no verification is needed. Client: **Web application** "Cuebot mod portal (web)" with the return
   address as its only redirect URI.
-- **Twitch:** app "Cuebot Mod Portal", category Website Integration, client type **Confidential** (Twitch lets Public
-  apps use only the device-code flow), redirect the return address. "New Secret" makes the secret.
+- **Twitch:** app "Cuebot Mod Portal", category Website Integration, client type **Confidential** (Twitch does not let
+  Public apps use the ID-token flow), redirect the return address. "New Secret" makes the secret.
 - **Discord:** application "Cuebot Mod Portal", OAuth2 → **Public Client** on (PKCE, no secret) and the return
   address under Redirects.
+
+#### Taking the Google and Twitch secrets out of the builds (owner)
+
+The secrets are still compiled in, because the ID-token flow has not been tried with real accounts. Setting
+`CUEBOT_PORTAL_SIGNIN_SECRETS=false` for a build leaves them out (unset or `true` compiles them in; anything else fails
+the build). CI reads it from the repository **variable** of that name. In this order:
+
+1. Deploy the portal Worker (`services/portal`) **before** releasing a Cuebot or phone app with this change: the return
+   page has to know fragments, and a new phone app sends its answers there.
+2. Build with `CUEBOT_PORTAL_SIGNIN_SECRETS=false` and the client IDs set, and run the live test below with a real
+   Google and a real Twitch account, in a browser and in both phone apps. Also sign an existing member in again.
+3. Release Cuebot and the phone apps, and wait until mods have the new apps. A device signs in again every 30 days. An
+   older phone app with a Cuebot without the secrets is offered Discord only; the web portal is always current.
+4. `gh variable set CUEBOT_PORTAL_SIGNIN_SECRETS --body false`, and release.
+5. When the releases that still use a secret are no longer supported, **rotate** both: Google Cloud project
+   `cuebot-mod-portal` → Clients → "Cuebot mod portal (web)" → add a new secret, then disable and delete the old one;
+   Twitch console → "Cuebot Mod Portal" → **New Secret**. That ends the code flow in those older releases. Keep the new
+   values out of CI, delete the two repository secrets, and do not change the client IDs: Google and Twitch sign-ins
+   are for them.
 
 To try sign-in with real accounts, build with these variables set and run
 `CUEBOT_PORTAL_SIGNIN_LINKS=<file> dotnet test tests/Cuebot.Portal.Tests --filter PortalSignInLiveTests`, then open each

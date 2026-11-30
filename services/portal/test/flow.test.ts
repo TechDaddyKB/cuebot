@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appReturnLink, authorizeUrl, challenge, closeReason, deviceName, isAppReturn, parseInvite, readReturn, relayOrigin, type PendingSignIn, type Provider } from "../web/flow.js";
+import { appReturnLink, authorizeUrl, challenge, closeReason, deviceName, FLOWS, idTokenNonce, isAppReturn, parseInvite, readReturn, relayOrigin, signInNonce, type PendingSignIn, type Provider } from "../web/flow.js";
 
 const RELAY = "a".repeat(32);
 const KEY = "K".repeat(43);
@@ -57,23 +57,85 @@ describe("sign-in addresses", () => {
 
 describe("the return page", () => {
   it("takes the code only with this tab's state", () => {
-    expect(readReturn("?code=abc&state=s1", pending)).toEqual({ code: "abc" });
-    expect(readReturn("?code=abc&state=other", pending)).toHaveProperty("error");
-    expect(readReturn("?code=abc&state=s1", null)).toHaveProperty("error");
-    expect(readReturn("?error=access_denied&state=s1", pending)).toEqual({ error: "The sign-in was cancelled." });
-    expect(readReturn("?state=s1", pending)).toHaveProperty("error");
+    expect(readReturn("?code=abc&state=s1", "", pending)).toEqual({ code: "abc" });
+    expect(readReturn("?code=abc&state=other", "", pending)).toHaveProperty("error");
+    expect(readReturn("?code=abc&state=s1", "", null)).toHaveProperty("error");
+    expect(readReturn("?error=access_denied&state=s1", "", pending)).toEqual({ error: "The sign-in was cancelled." });
+    expect(readReturn("?state=s1", "", pending)).toHaveProperty("error");
+  });
+});
+
+describe("sign-in with an ID token", () => {
+  const google: Provider = {
+    id: "google", name: "Google", pkce: false, flow: "id_token", nonce: "n-1",
+    authorize: "https://accounts.google.com/o/oauth2/v2/auth?response_type=id_token&client_id=x&scope=openid",
+  };
+  const idPending: PendingSignIn = { ...pending, nonce: "n-1" };
+
+  it("is what this loader offers, and only used when Cuebot says so", () => {
+    expect(FLOWS).toEqual(["id_token"]);
+    expect(idTokenNonce(google)).toBe("n-1");
+    expect(idTokenNonce({ ...google, flow: undefined })).toBeUndefined();
+    expect(idTokenNonce({ ...google, flow: "other" })).toBeUndefined();
+    expect(idTokenNonce({ ...google, nonce: undefined })).toBeUndefined();
+  });
+
+  it("binds the nonce the same way as Cuebot and the phone apps", async () => {
+    // Also in PortalIdTokenTests.cs, PortalFlowTest.kt and PortalFlowTests.swift.
+    expect(await signInNonce(idPending)).toBe("8FiWqPvRtjp6Oui-QxweMQElGDk-JRYPO_7sZwvYlek");
+    for (const other of [{ fingerprint: "L".repeat(43) }, { provider: "twitch" }, { nonce: "n-2" }, { verifier: "w".repeat(64) }, { invite: undefined }]) {
+      expect(await signInNonce({ ...idPending, ...other })).not.toBe("8FiWqPvRtjp6Oui-QxweMQElGDk-JRYPO_7sZwvYlek");
+    }
+  });
+
+  it("sends the bound nonce, whatever the address Cuebot sent says", async () => {
+    const url = new URL(await authorizeUrl({ ...google, authorize: google.authorize + "&nonce=stolen&nonce=again&response_mode=form_post" }, idPending));
+    expect(url.searchParams.getAll("nonce")).toEqual([await signInNonce(idPending)]);
+    expect(url.searchParams.get("response_type")).toBe("id_token");
+    expect(url.searchParams.has("response_mode")).toBe(false);
+    expect(url.searchParams.has("code_challenge")).toBe(false);
+    expect(url.searchParams.get("state")).toBe("s1");
+    expect(url.toString()).not.toContain(idPending.verifier);
+  });
+
+  it("a code sign-in never carries a nonce someone else picked, nor asks for a token", async () => {
+    const url = new URL(await authorizeUrl({ ...google, pkce: true, authorize: google.authorize + "&nonce=stolen&response_mode=fragment" }, pending));
+    expect(url.searchParams.has("nonce")).toBe(false);
+    expect(url.searchParams.has("response_mode")).toBe(false);
+    expect(url.searchParams.get("response_type")).toBe("code");
+    expect(url.searchParams.get("code_challenge_method")).toBe("S256");
+  });
+
+  it("takes the token only from the fragment, with this tab's state", () => {
+    expect(readReturn("", "#id_token=a.b.c&state=s1", idPending)).toEqual({ idToken: "a.b.c" });
+    expect(readReturn("?id_token=a.b.c&state=s1", "", idPending)).toHaveProperty("error");
+    expect(readReturn("?state=s1", "#id_token=a.b.c&state=other", idPending)).toHaveProperty("error");
+    expect(readReturn("", "#id_token=a.b.c", idPending)).toHaveProperty("error");
+    expect(readReturn("", "#id_token=a.b.c&state=s1", null)).toHaveProperty("error");
+    expect(readReturn("", "#error=access_denied&state=s1", idPending)).toEqual({ error: "The sign-in was cancelled." });
+    expect(readReturn("?error=access_denied&state=s1", "", idPending)).toEqual({ error: "The sign-in was cancelled." });
+  });
+
+  it("does not mix the two", () => {
+    expect(readReturn("?code=abc&state=s1", "", idPending)).toHaveProperty("error");
+    expect(readReturn("", "#id_token=a.b.c&state=s1", pending)).toHaveProperty("error");
+    expect(readReturn("", "#code=abc&state=s1", pending)).toHaveProperty("error");
   });
 });
 
 describe("the phone app's sign-in", () => {
   it("is told apart by its state and handed to the app only", () => {
-    expect(isAppReturn("?code=c&state=app.xyz")).toBe(true);
-    expect(isAppReturn("?code=c&state=xyz")).toBe(false);
-    expect(isAppReturn("?code=c")).toBe(false);
+    expect(isAppReturn("?code=c&state=app.xyz", "")).toBe(true);
+    expect(isAppReturn("?code=c&state=xyz", "")).toBe(false);
+    expect(isAppReturn("?code=c", "")).toBe(false);
     const android = "Mozilla/5.0 (Linux; Android 16) Chrome/140.0 Mobile Safari/537.36";
-    expect(appReturnLink("?code=4%2F0A&scope=email&state=app.xyz", android))
+    expect(appReturnLink("?code=4%2F0A&scope=email&state=app.xyz", "", android))
       .toBe("intent://signin?code=4%2F0A&state=app.xyz#Intent;scheme=cuebot-portal;package=digital.techdaddy.cuebot.companion;end");
-    expect(appReturnLink("?error=access_denied&state=app.xyz", "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0)"))
+    expect(isAppReturn("", "#id_token=a.b.c&state=app.xyz")).toBe(true);
+    expect(isAppReturn("", "#id_token=a.b.c&state=xyz")).toBe(false);
+    expect(appReturnLink("", "#id_token=a.b.c&access_token=no&state=app.xyz", android))
+      .toBe("intent://signin?id_token=a.b.c&state=app.xyz#Intent;scheme=cuebot-portal;package=digital.techdaddy.cuebot.companion;end");
+    expect(appReturnLink("?error=access_denied&state=app.xyz", "", "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0)"))
       .toBe("cuebot-portal://signin?state=app.xyz&error=access_denied");
   });
 });

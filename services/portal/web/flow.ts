@@ -25,27 +25,53 @@ export function parseInvite(hash: string): Target | null {
   return invite ? { relay, fingerprint, invite } : { relay, fingerprint };
 }
 
-/** A provider as Cuebot describes it (`providers`): the authorize URL lacks only state and the PKCE challenge. */
+/** A provider as Cuebot describes it (`providers`): the authorize URL lacks only state and the PKCE challenge or the nonce. */
 export interface Provider {
   id: string;
   name: string;
   authorize: string;
   pkce: boolean;
+  /** "id_token" when Cuebot wants an ID token in the fragment instead of a code (older ones never do). */
+  flow?: string;
+  /** Cuebot's one-time value for an ID-token sign-in. */
+  nonce?: string;
 }
+
+/** What this loader tells Cuebot it can do (`providers`). */
+export const FLOWS = ["id_token"];
 
 /** What survives the trip to the provider and back, in sessionStorage. */
 export interface PendingSignIn extends Target {
   provider: string;
   state: string;
   verifier: string;
+  /** Set for an ID-token sign-in: Cuebot's one-time value. Without it the provider answers with a code. */
+  nonce?: string;
 }
 
 export function random(bytes = 32): string {
   return base64Url(crypto.getRandomValues(new Uint8Array(bytes)) as Bytes);
 }
 
-export async function challenge(verifier: string): Promise<string> {
-  return base64Url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
+export function challenge(verifier: string): Promise<string> {
+  return sha256(verifier);
+}
+
+async function sha256(text: string): Promise<string> {
+  return base64Url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))));
+}
+
+/**
+ * The nonce the provider puts in the ID token: Cuebot's one-time value tied to the Cuebot this device pinned, the
+ * provider, the invite and the verifier only this tab knows (PortalNonces.Bind in Cuebot, the same in the phone apps).
+ */
+export function signInNonce(p: PendingSignIn): Promise<string> {
+  return sha256(["cuebot-portal-signin-v1", p.fingerprint, p.provider, p.nonce ?? "", p.verifier, p.invite ?? ""].join("\n"));
+}
+
+/** Cuebot's one-time value when this provider signs in with an ID token. */
+export function idTokenNonce(provider: Provider): string | undefined {
+  return provider.flow === "id_token" && provider.nonce ? provider.nonce : undefined;
 }
 
 /** Only the provider pages Cuebot may send a mod to. */
@@ -59,21 +85,37 @@ export async function authorizeUrl(provider: Provider, pending: PendingSignIn, p
   const ownRelay = !!page && !page.hostname.startsWith("portal.") && url.host === page.host;
   if (url.protocol !== "https:" || (!PROVIDER_HOSTS.has(url.hostname) && !ownRelay)) throw new Error(`Unexpected sign-in address for ${provider.name}.`);
   url.searchParams.set("state", pending.state);
-  if (provider.pkce) {
+  // What comes back, and where, is never up to the address Cuebot sent: a code in the query or an ID token in the
+  // fragment (the default for each), with a nonce only this device made.
+  url.searchParams.delete("response_mode");
+  url.searchParams.delete("nonce");
+  url.searchParams.set("response_type", pending.nonce ? "id_token" : "code");
+  if (pending.nonce) {
+    url.searchParams.set("nonce", await signInNonce(pending));
+  } else if (provider.pkce) {
     url.searchParams.set("code_challenge", await challenge(pending.verifier));
     url.searchParams.set("code_challenge_method", "S256");
   }
   return url.toString();
 }
 
-/** The provider's answer on /auth/return, checked against what this tab sent. */
-export function readReturn(search: string, pending: PendingSignIn | null): { code: string } | { error: string } {
-  const p = new URLSearchParams(search);
+/**
+ * The provider's answer on /auth/return, checked against what this tab sent. A code is only taken from the query and an
+ * ID token only from the fragment; errors come in either (Twitch puts them in the query).
+ */
+export function readReturn(search: string, hash: string, pending: PendingSignIn | null): { code: string } | { idToken: string } | { error: string } {
+  const query = new URLSearchParams(search);
+  const fragment = new URLSearchParams(hash.replace(/^#/, ""));
   if (!pending) return { error: "This sign-in was started in another tab or has expired. Open the invite link again." };
-  if (p.get("state") !== pending.state) return { error: "This sign-in did not come from this page. Start again." };
-  const error = p.get("error");
+  const mine = [fragment, query].filter((p) => p.get("state") === pending.state);
+  if (mine.length === 0) return { error: "This sign-in did not come from this page. Start again." };
+  const error = mine.map((p) => p.get("error")).find((e) => e);
   if (error) return { error: error === "access_denied" ? "The sign-in was cancelled." : `The sign-in failed (${error}).` };
-  const code = p.get("code");
+  if (pending.nonce) {
+    const idToken = mine.includes(fragment) ? fragment.get("id_token") : null;
+    return idToken ? { idToken } : { error: "The provider did not send a sign-in token. Start again." };
+  }
+  const code = mine.includes(query) ? query.get("code") : null;
   return code ? { code } : { error: "The provider did not send a sign-in code. Start again." };
 }
 
@@ -86,19 +128,25 @@ export const APP_STATE = "app.";
 const APP_PACKAGE = "digital.techdaddy.cuebot.companion";
 
 /** Whether the provider's answer belongs to a sign-in the phone app started. */
-export function isAppReturn(search: string): boolean {
-  return new URLSearchParams(search).get("state")?.startsWith(APP_STATE) ?? false;
+export function isAppReturn(search: string, hash: string): boolean {
+  return isAppAnswer(new URLSearchParams(hash.replace(/^#/, ""))) || isAppAnswer(new URLSearchParams(search));
+}
+
+function isAppAnswer(p: URLSearchParams): boolean {
+  return p.get("state")?.startsWith(APP_STATE) ?? false;
 }
 
 /**
- * The link that hands the provider's answer to the phone app: cuebot-portal://signin?code=…&state=… On Android an
- * intent: link names the app's package, so only the Cuebot app can receive the code (the app also checks the state,
- * and the code is useless without the PKCE verifier the app kept).
+ * The link that hands the provider's answer to the phone app: cuebot-portal://signin?code=…&state=… (or
+ * id_token=…). On Android an intent: link names the app's package, so only the Cuebot app can receive it (the app also
+ * checks the state, and a code or token is useless without the verifier the app kept).
  */
-export function appReturnLink(search: string, userAgent: string): string {
-  const p = new URLSearchParams(search);
+export function appReturnLink(search: string, hash: string, userAgent: string): string {
+  const fragment = new URLSearchParams(hash.replace(/^#/, ""));
+  const inFragment = isAppAnswer(fragment);
+  const p = inFragment ? fragment : new URLSearchParams(search);
   const out = new URLSearchParams();
-  for (const k of ["code", "state", "error"]) {
+  for (const k of [inFragment ? "id_token" : "code", "state", "error"]) {
     const v = p.get(k);
     if (v !== null) out.set(k, v);
   }
