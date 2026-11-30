@@ -10,9 +10,10 @@ namespace Cuebot.App.Diagnostics;
 /// <param name="Log">Write a log line.</param>
 /// <param name="Skipped">Repeats since the last log line.</param>
 /// <param name="Notify">Show a toast.</param>
+/// <param name="Repeating">The same failure keeps coming (see <see cref="UiExceptionGuard.KeepsFailing"/>).</param>
 /// <param name="Recent">How often this failure happened within <see cref="UiExceptionGuard.RepeatWindow"/>, this one included.</param>
 public sealed record UiExceptionDecision(bool Fatal, string Signature, bool Save = false, bool Log = false, int Skipped = 0,
-    bool Notify = false, int Recent = 1);
+    bool Notify = false, int Recent = 1, bool Repeating = false);
 
 /// <summary>
 /// Decides which unhandled UI-thread exceptions Cuebot survives. Once the main window is up, an ordinary one is caught so
@@ -29,6 +30,12 @@ public sealed class UiExceptionGuard
 
     public static readonly TimeSpan RepeatWindow = TimeSpan.FromSeconds(3);
 
+    /// <summary>This many of one failure within <see cref="FailingWindow"/> means that something in the window does not work.</summary>
+    public const int KeepsFailing = 3;
+
+    /// <summary>Long enough for a layout that is tried again only every few seconds.</summary>
+    public static readonly TimeSpan FailingWindow = TimeSpan.FromMinutes(1);
+
     /// <summary>Crash files for survived errors per run of Cuebot.</summary>
     public const int MaxFiles = 10;
 
@@ -39,6 +46,7 @@ public sealed class UiExceptionGuard
     private sealed class Failure
     {
         public readonly Queue<DateTimeOffset> Times = new();
+        public readonly Queue<DateTimeOffset> Last = new();
         public bool Saved;
         public DateTimeOffset? Logged;
         public DateTimeOffset? Notified;
@@ -63,6 +71,10 @@ public sealed class UiExceptionGuard
         var recent = Count(failure.Times, now);
         if (recent > RepeatLimit | Count(_all, now) > TotalLimit) return new UiExceptionDecision(true, signature, Recent: recent);
 
+        failure.Last.Enqueue(now);
+        if (failure.Last.Count > KeepsFailing) failure.Last.Dequeue();
+        var repeating = failure.Last.Count == KeepsFailing && now - failure.Last.Peek() <= FailingWindow;
+
         var save = !failure.Saved && _files < MaxFiles;
         if (save)
         {
@@ -82,7 +94,7 @@ public sealed class UiExceptionGuard
         }
         var notify = (failure.Notified is not { } same || now - same >= SameToastGap) && (_notified is not { } any || now - any >= ToastGap);
         if (notify) failure.Notified = _notified = now;
-        return new UiExceptionDecision(false, signature, save, log, log ? skipped : 0, notify, recent);
+        return new UiExceptionDecision(false, signature, save, log, log ? skipped : 0, notify, recent, repeating);
     }
 
     /// <summary>The process may be out of memory or have corrupt state, also when wrapped by reflection or a task.</summary>
