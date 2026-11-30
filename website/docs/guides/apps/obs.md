@@ -29,6 +29,10 @@ OBS Studio 28 or newer (it has the WebSocket server built in). A few steps need 
 When OBS is closed, Cuebot tries again after 2 seconds, then waits a little longer each time (up to 30 seconds), so
 it finds OBS again soon after you reopen it. When you quit OBS, the **OBS is closing** trigger runs first.
 
+**Does it work?** [Live readiness](../start/dashboard.md#live-readiness) on the Dashboard asks OBS which scene it shows. If
+OBS does not answer, it says what that stops and has a **Reconnect** button. Only streaming with chat? The
+[setup checklist](../start/dashboard.md#the-setup-checklist) lets you skip OBS.
+
 ## What you can do
 
 Once connected, the page shows your scenes and sources, whether you are streaming or recording, and buttons like

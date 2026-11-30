@@ -7,6 +7,7 @@ using Cuebot.App;
 using Cuebot.App.ViewModels;
 using Cuebot.App.Views;
 using Cuebot.Core;
+using Microsoft.Extensions.DependencyInjection;
 using Cuebot.App.ViewModels.Actions;
 using Cuebot.App.ViewModels.Servers;
 using Cuebot.Core.Actions;
@@ -40,6 +41,61 @@ public sealed class DocsScreenshots : IAsyncDisposable
         _host = AppHost.Create(new AppPaths(_profiles.ActiveFolder, _dataDir));
     }
 
+    /// <summary>A connection that only says what it is told; nothing is contacted.</summary>
+    private sealed class DemoConnection(string name, bool setUp, ConnectionState state, string message = "") : IConnectionStatus
+    {
+        public string Name => name;
+        public bool IsSetUp => setUp;
+        public ConnectionState State => state;
+        public string StatusMessage => message;
+        public event Action? StatusChanged { add { } remove { } }
+    }
+
+    /// <summary>A profile where nothing is set up, and one that is ready but for OBS.</summary>
+    private static void FirstRunAndReadiness()
+    {
+        Shoot([new("Twitch", false, ConnectionState.Disconnected), new("OBS", false, ConnectionState.Disconnected)], (window, vm, _) =>
+        {
+            Save(window, "dashboard-setup");
+            vm.SelectedPage = vm.Pages.OfType<CommandsViewModel>().Single();
+            Settle();
+            Save(window, "commands-templates");
+        });
+        Shoot([new("Twitch", true, ConnectionState.Connected), new("OBS", true, ConnectionState.Error, "Could not reach OBS at 127.0.0.1:4455")], (window, vm, host) =>
+        {
+            host.Get<Cuebot.Core.Events.EventBus>().Publish(new Cuebot.Core.Events.BotEvent(Cuebot.Core.Chat.ChatHub.MessageEvent,
+                new Dictionary<string, object?> { ["platform"] = "Twitch", ["user"] = "CozyCass", ["message"] = "hi", ["messageId"] = "1" }));
+            Settle();
+            vm.Dashboard.RefreshState();
+            Settle();
+            SaveControl(window, CardPump.Card(window, "dashboard.readiness"), "dashboard-readiness");
+        });
+
+        static void Shoot(DemoConnection[] connections, Action<MainWindow, MainWindowViewModel, AppHost> shots)
+        {
+            var folder = Directory.CreateTempSubdirectory("cuebot-docs-first-").FullName;
+            var host = AppHost.Create(new AppPaths(folder), overrides: s =>
+            {
+                foreach (var real in s.Where(d => d.ServiceType == typeof(IConnectionStatus)).ToList()) s.Remove(real);
+                foreach (var c in connections) s.AddSingleton<IConnectionStatus>(c);
+            });
+            try
+            {
+                var vm = new MainWindowViewModel(host);
+                var window = new MainWindow { DataContext = vm, Width = 1360, Height = 860 };
+                window.Show();
+                Settle();
+                shots(window, vm, host);
+                window.Close();
+            }
+            finally
+            {
+                host.DisposeAsync().AsTask().GetAwaiter().GetResult();
+                Directory.Delete(folder, recursive: true);
+            }
+        }
+    }
+
     [AvaloniaFact]
     public void Write_the_documentation_screenshots()
     {
@@ -62,6 +118,8 @@ public sealed class DocsScreenshots : IAsyncDisposable
         Settle();
 
         DocsDemoData.RunSome(_host);
+        foreach (var name in new[] { "Stream starting", "Hydration break" })
+            if (_host.Get<ProfileService>().Snapshot.FindAction(name) is { } action) vm.Dashboard.Pins.Pin(action.Id);
         Settle();
         DemoRewards(vm);
         foreach (var page in vm.Pages)
@@ -149,6 +207,8 @@ public sealed class DocsScreenshots : IAsyncDisposable
         Settle();
         Save(window, "servers-pairing");
         window.Height = 860;
+
+        FirstRunAndReadiness();
 
         // Strips above every page: Cuebot's own request (a category switch) and a mod's change waiting for approval.
         vm.SelectedPage = vm.Dashboard;

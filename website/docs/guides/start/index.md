@@ -9,5 +9,6 @@ find your way around.
 - [What's new](whats-new.md): what changed in each new test version, in short.
 - [Your first five minutes](first-five-minutes.md): sign in to Twitch, connect OBS and make a `!hello` command.
 - [Moving from Streamer.bot](moving-from-streamer-bot.md): bring your Streamer.bot actions across.
+- [The Dashboard](dashboard.md): the setup checklist, live readiness, pinned actions and what just happened.
 - [Every page in Cuebot](every-page.md): a map of every page in the app, with a link to its guide.
 - [Words you will see](glossary.md): a small dictionary of the words these guides use.

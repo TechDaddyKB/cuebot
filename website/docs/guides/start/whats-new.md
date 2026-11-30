@@ -18,6 +18,10 @@ A voice library for free voices on your computer, now on Mac too.
 - **Your Piper voices move in** by themselves, without downloading them again.
 - **Why did (or didn't) this run.** The [Trigger viewer](../actions/history.md#trigger-viewer) shows which actions an event started, and why the others did not run, with the values: "Minimum viewers is 10, but this event has viewers = 3". **Check trigger match** in the [Test trigger window](../actions/action-editor.md#testing-run-and-test-trigger) tells you beforehand, without running anything.
 - **The steps of a run.** [History](../actions/history.md#the-steps-of-a-run) lists every step of a run with its result, time and error, and opens the failed one in the editor. **Copy details** leaves out passwords and names.
+- **A setup checklist for new profiles.** The Dashboard takes you through signing in, OBS (you can skip it), a first command and an overlay. The command and its action are made together, switched off, with a preview that sends nothing. See [The Dashboard](dashboard.md#the-setup-checklist).
+- **Live readiness.** The Dashboard says whether chat arrives, OBS answers and your overlays are connected: passing, blocked, stale or unverified, with one button that helps. It never runs anything. See [Live readiness](dashboard.md#live-readiness).
+- **A Dashboard you can read.** "2 of 3 you use" instead of "0 of 48", **Connect all**, one line for each event with filters and **Why?**, and pinned actions that stay in place (they replace the quick actions that moved around). See [The Dashboard](dashboard.md).
+- **Command templates.** `!uptime`, `!so`, `!followage`, `!sr`, `!points` and `!quote`, made off and previewed first. See [Start from a template](../chat/commands.md#start-from-a-template).
 
 Security:
 
@@ -56,7 +60,7 @@ Fixes:
 - **Page titles** no longer repeat, like "Settings / Settings".
 - **Piper voices** no longer crash Piper (`Piper failed: exit code -1073740791` on Windows). Voices rebuilt in November 2026 for a newer Piper now speak through the voice engine. Without it, they say what to do instead of crashing.
 - **Errors no longer close Cuebot mid-stream.** Most errors in the window are now caught and logged, and a notice offers to [send a report](../help/troubleshooting.md#something-went-wrong-but-cuebot-kept-running). Nothing is sent without you.
-- **Running something again runs the right action.** The button on History and Queues is now **Run current action with these variables**. It tells you when the action changed since that run, and never runs another action that took a deleted one's name. The Dashboard's quick actions follow the same rule. See [Run it again](../actions/history.md#run-it-again).
+- **Running something again runs the right action.** The button on History and Queues is now **Run current action with these variables**. It tells you when the action changed since that run, and never runs another action that took a deleted one's name. The Dashboard's pinned actions follow the same rule. See [Run it again](../actions/history.md#run-it-again).
 - **C# scripts:** `RunActionById`, `EnableActionById` and `DisableActionById` use exactly that action, also when another one has the same name.
 - **Exports** (quotes, stream data, timer and goal history) keep the old file when making the new one fails.
 - **Testing says what it does.** **Run test** in the [Test trigger window](../actions/action-editor.md#testing-run-and-test-trigger) is now **Run for real with test values**: chat messages, OBS changes and other effects really happen.
