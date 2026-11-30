@@ -89,6 +89,23 @@ public sealed class UpdateChecker
         }
     }
 
+    /// <summary>One release (for its notes), or null when GitHub does not answer with it.</summary>
+    public async Task<ReleaseInfo?> GetReleaseAsync(SemVersion version, CancellationToken ct = default)
+    {
+        try
+        {
+            using var response = await _http.GetAsync($"{SupportLinks.ApiBase}/releases/tags/v{version}", ct).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode) return null;
+            await using var stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+            using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: ct).ConfigureAwait(false);
+            return ReadRelease(doc.RootElement) is { } release && release.Version.Equals(version) ? release : null;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or IOException or InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
     private static bool IsRateLimited(HttpResponseMessage response, out DateTimeOffset? reset)
     {
         reset = null;

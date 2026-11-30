@@ -22,6 +22,9 @@ public interface IShellHost
 
     bool CanRestart { get; }
 
+    /// <summary>Shuts down cleanly (the update helper starts Cuebot again).</summary>
+    void Quit();
+
     /// <summary>The streamer profiles, or null where there are none (tests, the designer).</summary>
     Cuebot.Core.Profiles.ProfileCatalog? Profiles { get; }
 
@@ -111,6 +114,11 @@ public sealed class DetachedShellHost(AppSettingsStore settings, Cuebot.Core.Pro
     public void OpenFolder(string path) { }
 
     public void Restart() { }
+
+    /// <summary><see cref="Quit"/> was called (tests).</summary>
+    public bool QuitRequested { get; private set; }
+
+    public void Quit() => QuitRequested = true;
 
     public bool CanRestart => false;
 }

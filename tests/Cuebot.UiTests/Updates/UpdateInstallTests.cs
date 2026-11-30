@@ -1,0 +1,717 @@
+using System.Formats.Tar;
+using System.IO.Compression;
+using Cuebot.App.Shell;
+using Cuebot.App.Updates;
+using Cuebot.Core;
+using Cuebot.Update.Core;
+using static Cuebot.UiTests.Updates.Kit;
+
+namespace Cuebot.UiTests.Updates;
+
+public sealed class PackageUnpackerTests : IDisposable
+{
+    private readonly string _dir = Directory.CreateTempSubdirectory("cuebot-unpack-").FullName;
+
+    public void Dispose() => Directory.Delete(_dir, recursive: true);
+
+    private string Out => Path.Combine(_dir, "a", "out");
+
+    private string Save(byte[] content)
+    {
+        var path = Path.Combine(_dir, "package");
+        File.WriteAllBytes(path, content);
+        return path;
+    }
+
+    private void NothingOutside() => Assert.Equal(["a", "package"], Directory.EnumerateFileSystemEntries(_dir).Select(Path.GetFileName).Order());
+
+    [Fact]
+    public void Unpacks_a_zip_with_either_slash_and_replaces_an_old_folder()
+    {
+        Directory.CreateDirectory(Out);
+        File.WriteAllText(Path.Combine(Out, "leftover"), "x");
+        PackageUnpacker.UnpackZip(Save(Zip(("Cuebot.exe", "new"), ("de/Cuebot.resources.dll", "r"), ("fr\\Cuebot.resources.dll", "r"))), Out);
+        Assert.Equal("new", File.ReadAllText(Path.Combine(Out, "Cuebot.exe")));
+        Assert.True(File.Exists(Path.Combine(Out, "fr", "Cuebot.resources.dll")));
+        Assert.False(File.Exists(Path.Combine(Out, "leftover")));
+    }
+
+    [Theory]
+    [InlineData("../evil.dll")]
+    [InlineData("..\\evil.dll")]
+    [InlineData("a/../../evil.dll")]
+    [InlineData("/evil.dll")]
+    [InlineData("\\\\server\\evil.dll")]
+    [InlineData("C:\\evil.dll")]
+    [InlineData("Cuebot.exe:stream")]
+    public void A_zip_entry_that_leaves_the_folder_is_refused(string name)
+    {
+        Assert.Throws<InvalidDataException>(() => PackageUnpacker.UnpackZip(Save(Zip((name, "evil"))), Out));
+        NothingOutside();
+        Assert.Throws<InvalidDataException>(() => PackageUnpacker.UnpackTarGz(Save(TarGz(TarFile("top/lib/ok"), TarFile(name))), Out, null));
+        NothingOutside();
+    }
+
+    [Fact]
+    public void A_tar_entry_that_leaves_the_folder_below_the_top_is_refused()
+    {
+        Assert.Throws<InvalidDataException>(() => PackageUnpacker.UnpackTarGz(Save(TarGz(TarFile("top/../../evil"))), Out, null));
+        Assert.Throws<InvalidDataException>(() => PackageUnpacker.UnpackTarGz(Save(TarGz(TarFile("top/lib/../../../evil"))), Out, "lib"));
+        Assert.Throws<InvalidDataException>(() => PackageUnpacker.UnpackTarGz(Save(TarGz(TarFile("top/lib/a"), TarFile("other/lib/b"))), Out, null));
+        NothingOutside();
+    }
+
+    [Fact]
+    public void Links_are_refused()
+    {
+        foreach (var type in (TarEntryType[])[TarEntryType.SymbolicLink, TarEntryType.HardLink])
+            Assert.Throws<InvalidDataException>(() => PackageUnpacker.UnpackTarGz(
+                Save(TarGz(new PaxTarEntry(type, "top/lib/link") { LinkName = type == TarEntryType.HardLink ? "top/lib/x" : "../../../../etc" }, TarFile("top/lib/link/evil"))), Out, null));
+        var stream = new MemoryStream();
+        using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            var link = zip.CreateEntry("link");
+            link.ExternalAttributes = unchecked((int)0xA1FF0000);   // a symbolic link
+            using var w = new StreamWriter(link.Open());
+            w.Write("/etc");
+        }
+        Assert.Throws<InvalidDataException>(() => PackageUnpacker.UnpackZip(Save(stream.ToArray()), Out));
+    }
+
+    [Fact]
+    public void Limits_and_duplicates_stop_the_unpacking()
+    {
+        var zip = Save(Zip(("a", new string('x', 5000)), ("b", "y")));
+        Assert.Throws<InvalidDataException>(() => PackageUnpacker.UnpackZip(zip, Out, maxBytes: 4000));
+        Assert.Throws<InvalidDataException>(() => PackageUnpacker.UnpackZip(zip, Out, maxFiles: 1));
+        Assert.Throws<InvalidDataException>(() => PackageUnpacker.UnpackZip(Save(Zip()), Out));
+        Assert.Throws<IOException>(() => PackageUnpacker.UnpackZip(Save(Zip(("a", "1"), ("a", "2"))), Out));
+        Assert.Throws<InvalidDataException>(() => PackageUnpacker.UnpackTarGz(Save(TarGz(TarFile("t/a", new string('x', 5000)))), Out, null, maxBytes: 4000));
+    }
+
+    [Fact]
+    public void A_tarball_keeps_execute_bits_and_loses_dangerous_ones()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip("Unix modes");
+            return;
+        }
+        PackageUnpacker.UnpackTarGz(Save(TarGz(TarFile("top/lib/Cuebot", "p", (UnixFileMode)0b100_111_111_111), TarFile("top/lib/Cuebot.dll", "d"), TarFile("top/share/LICENSE"))), Out, "lib");
+        Assert.Equal((UnixFileMode)0b111_101_101, File.GetUnixFileMode(Path.Combine(Out, "Cuebot")));
+        Assert.False(Directory.Exists(Path.Combine(Out, "share")));
+        Assert.Equal((UnixFileMode)0, File.GetUnixFileMode(Path.Combine(Out, "Cuebot.dll")) & UnixFileMode.UserExecute);
+    }
+}
+
+public sealed class InstallTargetTests : IDisposable
+{
+    private readonly FakeInstall _install = new();
+
+    public void Dispose() => _install.Dispose();
+
+    [Fact]
+    public void The_whole_unpacked_tarball_is_swapped()
+    {
+        var (target, reason) = InstallTarget.Resolve(_install.Environment);
+        Assert.Null(reason);
+        Assert.Equal(_install.Target, target!.Target);
+        Assert.Null(target.Inner);
+        Assert.Equal((_install.Target + ".new", _install.Target + ".previous", _install.Target + ".failed-v1.2.0"), (target.Staged, target.Previous, target.FailedFor("1.2.0")));
+        Assert.Empty(Directory.GetFileSystemEntries(Path.GetDirectoryName(_install.Target)!, ".cuebot*"));   // the write test cleaned up
+    }
+
+    [Fact]
+    public void A_program_folder_of_its_own_is_swapped_alone()
+    {
+        var folder = Path.Combine(_install.Root, "cuebot");
+        var process = InstallProgram(folder);
+        Directory.CreateDirectory(Path.Combine(folder, "de"));
+        File.WriteAllText(Path.Combine(folder, "de", "X.resources.dll"), "");
+        Directory.CreateDirectory(Path.Combine(folder, "ffmpeg"));
+        var (target, _) = InstallTarget.Resolve(_install.Environment with { BaseDirectory = folder, ProcessPath = process });
+        Assert.Equal((folder, "lib"), (target!.Target, target.Inner));
+    }
+
+    private string? Reason(InstallEnvironment env)
+    {
+        var (target, reason) = InstallTarget.Resolve(env);
+        Assert.Null(target);
+        return reason;
+    }
+
+    [Theory]
+    [InlineData("holiday.jpg")]
+    [InlineData("notes.txt")]
+    [InlineData("OtherSetup.exe")]
+    [InlineData("save.json")]
+    public void A_folder_with_other_files_is_never_swapped(string name)
+    {
+        File.WriteAllText(Path.Combine(_install.Lib, name), "mine");
+        Assert.Contains(name, Reason(_install.Environment));
+    }
+
+    [Fact]
+    public void Other_folders_beside_the_program_are_never_swapped()
+    {
+        Directory.CreateDirectory(Path.Combine(_install.Lib, "photos"));
+        Assert.Contains("photos", Reason(_install.Environment));
+        Directory.Delete(Path.Combine(_install.Lib, "photos"));
+        Directory.CreateDirectory(Path.Combine(_install.Lib, "de"));   // looks like a language folder
+        File.WriteAllText(Path.Combine(_install.Lib, "de", "reise.txt"), "mine");
+        Assert.Contains("de", Reason(_install.Environment));
+    }
+
+    [Fact]
+    public void Merged_into_a_shared_prefix_only_the_program_folder_counts()
+    {
+        // ~/.local with lib and share of other programs: "share" is not Cuebot's, so the parent is never the target.
+        File.WriteAllText(Path.Combine(_install.Target, "share", "other-program"), "x");
+        var (target, _) = InstallTarget.Resolve(_install.Environment);
+        Assert.Equal((_install.Lib, "lib"), (target!.Target, target.Inner));
+        File.WriteAllText(Path.Combine(_install.Target, "share", "other-program"), "x");
+        Directory.CreateDirectory(Path.Combine(_install.Lib, "python3.13"));
+        Assert.Contains("python3.13", Reason(_install.Environment));
+    }
+
+    [Fact]
+    public void Cases_Cuebot_must_not_swap_itself()
+    {
+        Assert.Contains("data", Reason(_install.Environment with { DataRoot = Path.Combine(_install.Lib, "data") }));
+        Assert.Contains("own program folder", Reason(_install.Environment with { ProcessPath = "/usr/bin/dotnet" }));
+        foreach (var kind in (PackageKind[])[PackageKind.Flatpak, PackageKind.SystemPackage, PackageKind.Other]) Reason(_install.Environment with { Package = kind });
+        Reason(_install.Environment with { Package = PackageKind.AppImage, AppImage = "/nowhere.AppImage" });
+        File.Delete(Path.Combine(_install.Lib, InstallTarget.HelperName));
+        Assert.Contains("helper", Reason(_install.Environment));
+        File.Delete(Path.Combine(_install.Lib, RuntimeFile));
+        Assert.Contains("source", Reason(_install.Environment));
+    }
+
+    [Fact]
+    public void A_folder_Cuebot_may_not_write_to_is_updated_by_hand()
+    {
+        Assert.SkipWhen(Environment.UserName == "root", "root may write everywhere");
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip("Unix permissions");
+            return;
+        }
+        var parent = Path.GetDirectoryName(_install.Target)!;
+        File.SetUnixFileMode(parent, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        try { Assert.Contains(parent, Reason(_install.Environment)); }
+        finally { File.SetUnixFileMode(parent, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute); }
+    }
+
+    [Fact]
+    public void AppImages_and_links_to_them()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "AppImage");
+        var file = Path.Combine(_install.Root, "Cuebot.AppImage");
+        File.WriteAllText(file, "old");
+        var link = Path.Combine(_install.Root, "link.AppImage");
+        File.CreateSymbolicLink(link, file);
+        var (target, _) = InstallTarget.Resolve(_install.Environment with { Package = PackageKind.AppImage, AppImage = link });
+        Assert.Equal((UpdateKinds.AppImage, file, file + ".new", file), (target!.Kind, target.Target, target.Staged, target.LaunchFile));
+    }
+
+    [Theory]
+    [InlineData("/Volumes/Cuebot 1.1.0/Cuebot.app/Contents/MacOS", "disk image")]
+    [InlineData("/private/var/folders/x/AppTranslocation/1/d/Cuebot.app/Contents/MacOS", "temporary place")]
+    public void A_Mac_app_in_a_place_that_cannot_be_updated(string baseDir, string reason)
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Mac paths");
+        Assert.Contains(reason, Reason(_install.Environment with { Package = PackageKind.MacApp, BaseDirectory = baseDir }));
+    }
+
+    [Fact]
+    public void A_Mac_app_is_swapped_as_a_bundle()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Mac paths");
+        var app = Path.Combine(_install.Root, "Applications", "Cuebot.app");
+        var process = InstallProgram(Path.Combine(app, "Contents", "MacOS"));
+        var (target, reason) = InstallTarget.Resolve(_install.Environment with { Package = PackageKind.MacApp, BaseDirectory = Path.GetDirectoryName(process)!, ProcessPath = process });
+        Assert.Null(reason);
+        Assert.Equal((app, Path.ChangeExtension(app, null) + ".previous.app", Path.ChangeExtension(app, null) + ".new.app"), (target!.Target, target.Previous, target.Staged));
+    }
+}
+
+public sealed class UpdateInstallerTests : IDisposable
+{
+    private readonly FakeInstall _install = new();
+    private readonly FakeUpdateServer _server = new();
+    private readonly HttpClient _http;
+    private readonly UpdateOffer _offer;
+
+    public UpdateInstallerTests()
+    {
+        _http = UpdateHttp.CreateClient(_server);
+        var manifest = ReleaseManifest.Parse(_server.PutRelease("1.2.0", [("Cuebot-1.2.0-linux-x64.tar.gz", Tarball("1.2.0"))]));
+        _offer = new UpdateOffer(manifest, manifest.Assets.Single());
+    }
+
+    public void Dispose()
+    {
+        _http.Dispose();
+        _install.Dispose();
+    }
+
+    private UpdateInstaller Installer(UpdateInstallerOptions? options = null) => new(new UpdateDownloader(_http), options ?? _install.Options());
+
+    private Task<PreparedUpdate> Prepare(UpdateInstaller? installer = null) => (installer ?? Installer()).PrepareAsync(_offer, null, TestContext.Current.CancellationToken);
+
+    [Fact]
+    public async Task Stages_next_to_the_program_and_hands_over_to_a_copy_of_the_helper()
+    {
+        var installer = Installer();
+        var prepared = await Prepare(installer);
+        Assert.True(prepared.IsStaged);
+        Assert.Equal("program 1.2.0", File.ReadAllText(Path.Combine(_install.Target + ".new", "lib", "Cuebot")));
+        Assert.Equal("old", File.ReadAllText(Path.Combine(_install.Lib, "Cuebot")));   // not touched
+        Assert.Equal([_install.Target + ".new"], _install.Publisher.Checked);
+        Assert.Equal(Path.Combine(_install.Data, "updates", "staging", "v1.2.0", "Cuebot-1.2.0-linux-x64.tar.gz"), prepared.Download);
+        Assert.Null(_install.State);
+
+        Directory.CreateDirectory(_install.Target + ".previous");   // from the update before
+        Assert.True(installer.Begin(prepared));
+        Assert.False(Directory.Exists(_install.Target + ".previous"));
+        var (file, args) = Assert.Single(_install.HelperRuns);
+        Assert.Equal(["apply", _install.StatePath], args);
+        Assert.False(InstallTarget.IsInside(file, _install.Root));   // a copy in the temp folder
+        Assert.Equal("old", File.ReadAllText(file));
+        Directory.Delete(Path.GetDirectoryName(file)!, recursive: true);
+
+        var state = _install.State!;
+        Assert.Equal((UpdateStates.Staged, UpdateKinds.Folder, "1.1.0", "1.2.0", 0), (state.State, state.Kind, state.From, state.To, state.Starts));
+        Assert.Equal(_install.Target, state.Target);
+        Assert.All([state.Staged, state.Previous, state.Failed], p => Assert.Equal(Path.GetDirectoryName(state.Target), Path.GetDirectoryName(p)));
+        Assert.Equal(Path.Combine(_install.Lib, "Cuebot"), state.Launch.File);
+        Assert.Equal(["--profile", "Night Owl"], state.Launch.Args);   // one-shot switches are left out
+        Assert.Equal(Environment.ProcessId, state.WaitPid);
+        Assert.NotNull(state.WaitPidStart);
+        Assert.True(File.Exists(state.Backup));
+    }
+
+    [Fact]
+    public void The_journal_has_the_agreed_names()
+    {
+        _install.Write(UpdateStates.RolledBack);
+        var json = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(_install.StatePath))!.AsObject();
+        Assert.Equal(["backup", "error", "failed", "from", "kind", "launch", "previous", "schema", "staged", "starts", "state", "target", "to", "updatedAt", "waitPid", "waitPidStart"],
+            json.Select(p => p.Key).Order(StringComparer.Ordinal));
+        Assert.Equal(["args", "file"], json["launch"]!.AsObject().Select(p => p.Key).Order());
+        Assert.Equal((1, "rolledBack", "folder"), ((int)json["schema"]!, (string)json["state"]!, (string)json["kind"]!));
+        File.WriteAllText(_install.StatePath, "{ half");
+        Assert.Null(_install.State);
+        File.WriteAllText(_install.StatePath, """{"schema":2,"state":"staged"}""");
+        Assert.Null(_install.State);
+    }
+
+    [Fact]
+    public async Task Another_publisher_leaves_nothing_behind()
+    {
+        _install.Publisher.Refuse = "signed by someone else";
+        await Assert.ThrowsAsync<UpdateTrustException>(() => Prepare());
+        Assert.False(Directory.Exists(_install.Target + ".new"));
+        Assert.Empty(_install.HelperRuns);
+    }
+
+    [Fact]
+    public async Task An_incomplete_or_hostile_package_leaves_nothing_behind()
+    {
+        foreach (var bad in (byte[][])[TarGz(TarFile("top/lib/Cuebot")), TarGz(TarFile("top/lib/Cuebot"), TarFile("../evil")), [1, 2, 3]])
+        {
+            var manifest = ReleaseManifest.Parse(_server.PutRelease("1.2.1", [("x.tar.gz", bad)]));
+            var offer = new UpdateOffer(manifest, manifest.Assets.Single());
+            await Assert.ThrowsAsync<UpdateTrustException>(() => Installer().PrepareAsync(offer, null, TestContext.Current.CancellationToken));
+            Assert.False(Directory.Exists(_install.Target + ".new"));
+        }
+    }
+
+    [Fact]
+    public async Task Without_write_access_the_checked_download_is_kept_for_the_streamer()
+    {
+        var prepared = await Prepare(Installer(_install.Options(environment: _install.Environment with { ProcessPath = "/elsewhere/Cuebot" })));
+        Assert.False(prepared.IsStaged);
+        Assert.NotNull(prepared.ManualReason);
+        Assert.True(File.Exists(prepared.Download));
+        Assert.Throws<UpdateInstallException>(() => { Installer().Begin(prepared); });
+    }
+
+    [Fact]
+    public async Task Too_little_space_is_said_before_anything_is_downloaded()
+    {
+        _install.Free = 1000;
+        var error = await Assert.ThrowsAsync<UpdateInstallException>(() => Prepare());
+        Assert.Contains("space", error.Message);
+        Assert.Empty(_server.Requests);
+    }
+
+    [Fact]
+    public async Task A_failed_backup_stops_the_update()
+    {
+        var installer = Installer();
+        var prepared = await Prepare(installer);
+        _install.Backup = () => throw new IOException("disk full");
+        Assert.Contains("disk full", Assert.Throws<UpdateInstallException>(() => { installer.Begin(prepared); }).Message);
+        Assert.Null(_install.State);
+        Assert.Empty(_install.HelperRuns);
+    }
+
+    [Fact]
+    public async Task Going_live_during_the_backup_stops_the_update()
+    {
+        var installer = Installer();
+        var prepared = await Prepare(installer);
+        Assert.False(installer.Begin(prepared, () => false));
+        Assert.Null(_install.State);
+        Assert.Empty(_install.HelperRuns);
+    }
+
+    [Fact]
+    public async Task A_helper_that_cannot_start_is_tried_from_the_data_folder_and_leaves_the_old_journal()
+    {
+        var before = _install.Write(UpdateStates.Healthy, from: "1.0.9", to: "1.1.0");
+        var installer = Installer();
+        var prepared = await Prepare(installer);
+        _install.HelperStarts = false;
+        Assert.Throws<UpdateInstallException>(() => { installer.Begin(prepared); });
+        Assert.Equal(2, _install.HelperRuns.Count);
+        Assert.True(InstallTarget.IsInside(_install.HelperRuns[1].File, _install.Data));
+        Assert.Equal((UpdateStates.Healthy, before.To), (_install.State!.State, _install.State.To));
+        Directory.Delete(Path.GetDirectoryName(_install.HelperRuns[0].File)!, recursive: true);
+    }
+
+    [Fact]
+    public void Going_back_needs_the_previous_version_and_keeps_or_restores_the_data()
+    {
+        var installer = Installer(_install.Options(current: "1.2.0"));
+        Assert.Null(installer.GoBackState());
+        var backup = _install.MakeBackup();
+        _install.Write(UpdateStates.Healthy, backup: backup);
+        Assert.Null(installer.GoBackState());   // the previous folder is gone
+        Directory.CreateDirectory(_install.Target + ".previous");
+        Assert.NotNull(installer.GoBackState());
+        Assert.Null(Installer().GoBackState());   // another version runs
+
+        installer.BeginGoBack(restoreData: true);
+        Assert.Equal("rollback", _install.HelperRuns[^1].Args[0]);
+        Assert.Equal(backup, _install.State!.Backup);
+
+        installer.BeginGoBack(restoreData: false);
+        Assert.Null(_install.State!.Backup);
+        Assert.Throws<UpdateInstallException>(() => installer.BeginGoBack(restoreData: true));
+        foreach (var (file, _) in _install.HelperRuns) Directory.Delete(Path.GetDirectoryName(file)!, recursive: true);
+    }
+
+    [Fact]
+    public void Publishers_must_match()
+    {
+        PublisherRule.Require("CN=Kris", "CN=Kris", "program", allowUnsignedRunning: true);
+        PublisherRule.Require(null, null, "program", allowUnsignedRunning: true);   // built without signing
+        Assert.Throws<UpdateTrustException>(() => PublisherRule.Require("CN=Kris", "CN=Other", "program", allowUnsignedRunning: true));
+        Assert.Throws<UpdateTrustException>(() => PublisherRule.Require("CN=Kris", null, "program", allowUnsignedRunning: true));
+        Assert.Throws<UpdateTrustException>(() => PublisherRule.Require(null, "TEAM", "app", allowUnsignedRunning: false));
+        Assert.Equal("AB12CD34EF", CodesignCheck.ParseTeamId("Identifier=x\nTeamIdentifier=AB12CD34EF\nSealed Resources=y"));
+        Assert.Null(CodesignCheck.ParseTeamId("Signature=adhoc\nTeamIdentifier=not set\n"));
+        Assert.Null(CodesignCheck.ParseTeamId(""));
+    }
+}
+
+public sealed class PinnedBackupTests : IDisposable
+{
+    private readonly string _root = Directory.CreateTempSubdirectory("cuebot-pinned-").FullName;
+    private DateTime _now = new(2026, 12, 1, 12, 0, 0);
+    private readonly BackupService _service;
+
+    public PinnedBackupTests()
+    {
+        File.WriteAllText(Path.Combine(_root, "actions.json"), "{}");
+        _service = new BackupService(new AppPaths(_root), () => 2, () => _now);
+    }
+
+    public void Dispose() => Directory.Delete(_root, recursive: true);
+
+    private BackupInfo Create(string reason)
+    {
+        _now = _now.AddMinutes(1);
+        return _service.Create(reason);
+    }
+
+    [Fact]
+    public void Prune_never_deletes_or_counts_backups_made_before_an_update()
+    {
+        var pinned = Create(BackupService.BeforeUpdateReason);
+        Assert.Matches("^cuebot-20261201-120100-before-update-v", pinned.Name);
+        Assert.True(pinned.IsPinned);
+        for (var i = 0; i < 5; i++) Assert.False(Create("startup").IsPinned);
+        Assert.True(File.Exists(pinned.Path));
+        Assert.Equal(3, _service.List().Count);   // two plus the pinned one
+    }
+
+    [Fact]
+    public void The_updater_keeps_three_pinned_backups()
+    {
+        var all = Enumerable.Range(0, 5).Select(_ => Create("before-update-v1.1.0")).ToArray();
+        _service.PrunePinned(UpdateHealth.KeepPinnedBackups);
+        Assert.Equal([false, false, true, true, true], all.Select(b => File.Exists(b.Path)));
+        Assert.Equal(1, _service.List().Count(b => b.Path == all[4].Path));
+    }
+
+    [Fact]
+    public void The_updaters_own_files_are_neither_backed_up_nor_replaced_by_a_restore()
+    {
+        var memory = new UpdaterMemoryStore(_root);
+        memory.Update(m => m.Serials["stable"] = 4);
+        var backup = Create("manual");
+        using (var zip = ZipFile.OpenRead(backup.Path)) Assert.Equal(["actions.json"], zip.Entries.Select(e => e.FullName));
+        memory.Update(m => m.Serials["stable"] = 9);
+        _service.RestoreNow(backup.Path);
+        Assert.Equal(9, new UpdaterMemoryStore(_root).Value.Serials["stable"]);
+    }
+}
+
+public sealed class UpdateStartupTests : IDisposable
+{
+    private readonly FakeInstall _install = new();
+
+    public UpdateStartupTests() => Directory.CreateDirectory(_install.Target + ".previous");
+
+    public void Dispose()
+    {
+        UpdateStartup.Notice = null;
+        foreach (var (file, _) in _install.HelperRuns)
+            if (!InstallTarget.IsInside(file, _install.Root)) Directory.Delete(Path.GetDirectoryName(file)!, recursive: true);
+        _install.Dispose();
+    }
+
+    private bool Begin(string current, string[]? args = null, bool restarted = false) => UpdateStartup.Begin(_install.Data, V(current), _install.Lib,
+        StartupOptions.Parse(args ?? []), restarted, _install.Options().StartHelper, _install.Now);
+
+    [Fact]
+    public void Two_unhealthy_starts_put_the_previous_version_back()
+    {
+        _install.Write(UpdateStates.Starting);
+        Assert.False(Begin("1.2.0", ["--after-update", "1.1.0"]));
+        Assert.Equal("1.1.0", UpdateStartup.Notice!.UpdatedFrom);
+        Assert.Equal(1, _install.State!.Starts);
+        Assert.False(Begin("1.2.0"));
+        Assert.Equal(2, _install.State!.Starts);
+        Assert.Empty(_install.HelperRuns);
+        Assert.True(Begin("1.2.0"));   // the third start does not even try
+        Assert.Equal(["rollback", _install.StatePath], Assert.Single(_install.HelperRuns).Args);
+        Assert.Equal(Environment.ProcessId, _install.State!.WaitPid);
+    }
+
+    [Fact]
+    public void A_healthy_mark_resets_the_count()
+    {
+        _install.Write(UpdateStates.Starting);
+        Begin("1.2.0");
+        var health = new UpdateHealth(_install.Data, V("1.2.0"), _install.Lib, () => _install.Now);
+        Directory.CreateDirectory(Path.Combine(_install.Data, "updates", "staging", "v1.2.0"));
+        Directory.CreateDirectory(_install.Target + ".failed-v1.2.0");
+        Assert.True(health.MarkHealthy(null));
+        Assert.Equal((UpdateStates.Healthy, 0), (_install.State!.State, _install.State.Starts));
+        Assert.False(Directory.Exists(Path.Combine(_install.Data, "updates", "staging")));
+        Assert.False(Directory.Exists(_install.Target + ".failed-v1.2.0"));
+        Assert.True(Directory.Exists(_install.Target + ".previous"));   // for Go back
+        for (var i = 0; i < 5; i++) Assert.False(Begin("1.2.0"));
+        Assert.Empty(_install.HelperRuns);
+        Assert.False(health.MarkHealthy(null));
+    }
+
+    [Fact]
+    public void Moving_the_data_into_the_first_profile_leaves_the_journal_where_it_is()
+    {
+        _install.Write(UpdateStates.Starting);
+        File.WriteAllText(Path.Combine(_install.Data, "actions.json"), "{}");
+        Assert.True(Cuebot.Core.Profiles.ProfileCatalog.Open(_install.Data).MovedExistingData);
+        Assert.Equal(UpdateStates.Starting, _install.State!.State);
+    }
+
+    [Fact]
+    public void Restarts_of_the_same_run_other_copies_and_clean_exits_do_not_count()
+    {
+        _install.Write(UpdateStates.Starting, starts: 1);
+        Begin("1.2.0", restarted: true);
+        Assert.Equal(1, _install.State!.Starts);
+        Assert.False(UpdateStartup.Begin(_install.Data, V("1.2.0"), _install.Root, new StartupOptions(), false, (_, _) => true, _install.Now));
+        Assert.Equal(1, _install.State!.Starts);
+        Begin("1.1.0");   // the old version, started from somewhere
+        Assert.Equal(1, _install.State!.Starts);
+        new UpdateHealth(_install.Data, V("1.2.0"), _install.Lib, () => _install.Now).CleanExit();
+        Assert.Equal(0, _install.State!.Starts);
+    }
+
+    [Fact]
+    public void Without_a_previous_version_or_helper_Cuebot_just_starts()
+    {
+        _install.Write(UpdateStates.Starting, starts: 2);
+        Directory.Delete(_install.Target + ".previous");
+        Assert.False(Begin("1.2.0"));
+        Directory.CreateDirectory(_install.Target + ".previous");
+        File.Delete(Path.Combine(_install.Lib, InstallTarget.HelperName));
+        Assert.False(Begin("1.2.0"));
+    }
+
+    [Fact]
+    public void A_rolled_back_start_restores_the_pinned_backup_once_and_skips_the_version()
+    {
+        var backup = _install.MakeBackup();
+        _install.Write(UpdateStates.RolledBack, backup: backup);
+        Assert.False(Begin("1.1.0", ["--rolled-back-from", "1.2.0"]));
+        Assert.Equal(("1.2.0", false, true), (UpdateStartup.Notice!.RolledBackFrom, UpdateStartup.Notice.ByRequest, UpdateStartup.Notice.DataRestored));
+        var marker = Path.Combine(_install.Data, BackupService.PendingRestoreFile);
+        Assert.Equal(backup, File.ReadAllText(marker));
+        Assert.Equal("1.2.0", new UpdaterMemoryStore(_install.Data).Value.SkippedVersion);
+
+        // The same start applies it, and no later start does again.
+        File.WriteAllText(Path.Combine(_install.Data, "actions.json"), "{\"broken\":1}");
+        new BackupService(new AppPaths(_install.Data), () => 10).ApplyPendingRestore();
+        Assert.Equal("{}", File.ReadAllText(Path.Combine(_install.Data, "actions.json")));
+        Assert.Null(_install.State!.Backup);
+        Assert.False(Begin("1.1.0"));
+        Assert.Null(UpdateStartup.Notice);
+        Assert.False(File.Exists(marker));
+    }
+
+    [Fact]
+    public void Going_back_on_request_is_told_apart_and_can_keep_the_data()
+    {
+        new UpdaterMemoryStore(_install.Data).Update(m => m.WentBackFrom = "1.2.0");
+        _install.Write(UpdateStates.RolledBack);
+        Begin("1.1.0", ["--rolled-back-from=1.2.0"]);
+        Assert.Equal((true, false), (UpdateStartup.Notice!.ByRequest, UpdateStartup.Notice.DataRestored));
+        Assert.False(File.Exists(Path.Combine(_install.Data, BackupService.PendingRestoreFile)));
+        Assert.Null(new UpdaterMemoryStore(_install.Data).Value.WentBackFrom);
+    }
+
+    [Fact]
+    public void Interrupted_swaps_are_finished_by_the_helper_or_called_off()
+    {
+        _install.Write(UpdateStates.Staged);
+        Assert.False(Begin("1.1.0"));
+        Assert.Equal(UpdateStates.Staged, _install.State!.State);   // the helper may still be waiting
+        _install.Write(UpdateStates.Staged, at: _install.Now.AddMinutes(-10));
+        Assert.False(Begin("1.1.0"));
+        Assert.Equal(UpdateStates.Failed, _install.State!.State);
+        Assert.NotNull(UpdateStartup.Notice!.Error);
+
+        // Killed between the two renames: there is no program folder, and the streamer started the old one from beside it.
+        _install.Write(UpdateStates.Swapping);
+        Directory.Delete(_install.Target + ".previous");
+        Directory.Move(_install.Target, _install.Target + ".previous");
+        Assert.True(UpdateStartup.Begin(_install.Data, V("1.1.0"), Path.Combine(_install.Target + ".previous", "lib"), new StartupOptions(), false, _install.Options().StartHelper, _install.Now));
+        Assert.Equal("resume", _install.HelperRuns[^1].Args[0]);
+    }
+
+    [Theory]
+    [InlineData("""{"schema":1,"state":"starting","kind":"folder","to":"1.2.0","target":"","previous":null}""")]
+    [InlineData("""{"schema":1,"state":"starting","kind":null,"to":"1.2.0","target":null,"launch":null}""")]
+    [InlineData("""{"schema":1,"state":"rolledBack","from":"1.2.0","to":null,"backup":"\u0000"}""")]
+    [InlineData("[]")]
+    public void A_broken_journal_never_keeps_Cuebot_from_starting(string json)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(_install.StatePath)!);
+        File.WriteAllText(_install.StatePath, json);
+        Assert.False(Begin("1.2.0", ["--rolled-back-from", "1.3.0"]));
+        Assert.Empty(_install.HelperRuns);
+    }
+
+    [Fact]
+    public void A_failed_update_is_told_once()
+    {
+        var state = _install.Write(UpdateStates.Failed);
+        state.Error = "The folder is open in another program.";
+        state.Save(_install.StatePath, _install.Now);
+        Begin("1.1.0");
+        Assert.Contains("open in another program", UpdateStartup.Notice!.Error);
+        Begin("1.1.0");
+        Assert.Null(UpdateStartup.Notice);
+    }
+
+    [Fact]
+    public void Switches_are_parsed_and_left_out_of_restarts()
+    {
+        var options = StartupOptions.Parse(["--after-update", "1.1.0", "--profile", "A"]);
+        Assert.Equal(("1.1.0", "A"), (options.AfterUpdate, options.Profile));
+        Assert.Equal(["--profile", "A"], UpdateHelper.LaunchArguments(["--after-update", "1.1.0", "--profile", "A", "--rolled-back-from=1.2.0", "--minimized"]));
+    }
+}
+
+public sealed class AfterStreamTimerTests
+{
+    private DateTimeOffset _now = new(2026, 12, 1, 20, 0, 0, TimeSpan.Zero);
+    private readonly AfterStreamTimer _timer;
+
+    public AfterStreamTimerTests() => _timer = new AfterStreamTimer(() => _now);
+
+    private AfterStreamPhase Run(TimeSpan time, LiveState live = LiveState.NotLive, bool idle = true)
+    {
+        for (var t = TimeSpan.Zero; t < time; t += TimeSpan.FromSeconds(1))
+        {
+            _now = _now.AddSeconds(1);
+            _timer.Tick(live, idle);
+        }
+        return _timer.Phase;
+    }
+
+    [Fact]
+    public void Waits_ten_quiet_minutes_then_counts_down()
+    {
+        _timer.Arm(skipCountdown: false);
+        Assert.Equal(AfterStreamPhase.Waiting, Run(TimeSpan.FromHours(2), LiveState.Live));
+        Assert.Equal(AfterStreamPhase.Waiting, Run(TimeSpan.FromSeconds(599)));
+        Assert.Equal(AfterStreamPhase.Countdown, Run(TimeSpan.FromSeconds(3)));
+        Assert.InRange(_timer.SecondsLeft, 58, 60);
+        Assert.Equal(AfterStreamPhase.Countdown, Run(TimeSpan.FromSeconds(55)));
+        Assert.Equal(AfterStreamPhase.Due, Run(TimeSpan.FromSeconds(5)));
+    }
+
+    [Fact]
+    public void Going_live_or_losing_every_signal_starts_over()
+    {
+        _timer.Arm(false);
+        Run(TimeSpan.FromMinutes(9));
+        Run(TimeSpan.FromSeconds(2), LiveState.Live);
+        Assert.Equal(AfterStreamPhase.Waiting, Run(TimeSpan.FromMinutes(9)));
+        Assert.Equal(AfterStreamPhase.Countdown, Run(TimeSpan.FromSeconds(65)));
+        Assert.Equal(AfterStreamPhase.Waiting, Run(TimeSpan.FromSeconds(1), LiveState.Live));   // in the countdown too
+        Assert.Equal(AfterStreamPhase.Waiting, Run(TimeSpan.FromHours(3), LiveState.Unknown));
+        Assert.Equal(AfterStreamPhase.Waiting, Run(TimeSpan.FromMinutes(5)));
+    }
+
+    [Fact]
+    public void A_busy_Cuebot_and_a_sleeping_computer_wait()
+    {
+        _timer.Arm(false);
+        Assert.Equal(AfterStreamPhase.Waiting, Run(TimeSpan.FromMinutes(30), idle: false));
+        Assert.Equal(AfterStreamPhase.Countdown, Run(TimeSpan.FromSeconds(2)));
+        Assert.Equal(AfterStreamPhase.Countdown, Run(TimeSpan.FromSeconds(90), idle: false));   // an action began
+        _now = _now.AddHours(8);   // asleep
+        Assert.Equal(AfterStreamPhase.Waiting, _timer.Tick(LiveState.NotLive, true));
+        Assert.Equal(AfterStreamPhase.Waiting, Run(TimeSpan.FromMinutes(9)));
+    }
+
+    [Fact]
+    public void Automatic_updates_skip_the_countdown_and_cancel_stops()
+    {
+        _timer.Arm(skipCountdown: true);
+        Assert.Equal(AfterStreamPhase.Due, Run(TimeSpan.FromSeconds(602)));
+        _timer.Arm(false);
+        Run(TimeSpan.FromSeconds(610));
+        _timer.Cancel();
+        Assert.Equal(AfterStreamPhase.Off, Run(TimeSpan.FromHours(1)));
+    }
+
+    [Fact]
+    public void Live_comes_from_every_signal_and_unknown_is_not_offline()
+    {
+        Assert.Equal(LiveState.Unknown, LiveReading.From([], [("Twitch", null)], []).State);
+        Assert.Equal(LiveState.NotLive, LiveReading.From([], [("Twitch", false), ("Kick", null)], []).State);
+        Assert.Equal(LiveState.NotLive, LiveReading.From([], [], [("OBS", false)]).State);
+        Assert.Equal("Twitch", LiveReading.From(["Twitch"], [("Twitch", null)], []).Where);   // still live while Twitch reconnects
+        Assert.Equal("Kick, OBS", LiveReading.From([], [("Kick", true)], [("OBS", true)]).Where);
+        Assert.True(LiveReading.From([], [("Twitch", false)], [("Meld Studio", true)]).IsLive);
+    }
+}

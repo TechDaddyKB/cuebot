@@ -22,6 +22,8 @@
     <Project Path="src/Cuebot.StreamApps/Cuebot.StreamApps.csproj" />
     <Project Path="src/Cuebot.StreamDeck/Cuebot.StreamDeck.csproj" />
     <Project Path="src/Cuebot.Twitch/Cuebot.Twitch.csproj" />
+    <Project Path="src/Cuebot.Update.Core/Cuebot.Update.Core.csproj" />
+    <Project Path="src/Cuebot.Update.Release/Cuebot.Update.Release.csproj" />
     <Project Path="src/Cuebot.VoiceControl/Cuebot.VoiceControl.csproj" />
     <Project Path="src/Cuebot.WaveLink/Cuebot.WaveLink.csproj" />
     <Project Path="src/Cuebot.Webhooks/Cuebot.Webhooks.csproj" />
@@ -58,5 +60,6 @@
   </Folder>
   <Folder Name="/tools/">
     <Project Path="tools/IconGen/IconGen.csproj" />
+    <Project Path="tools/update-key/update-key.csproj" />
   </Folder>
 </Solution>

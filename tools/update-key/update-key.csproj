@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>update-key</AssemblyName>
+    <RootNamespace>Cuebot.UpdateKey</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Cuebot.Update.Release\Cuebot.Update.Release.csproj" />
+  </ItemGroup>
+</Project>

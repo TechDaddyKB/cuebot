@@ -14,6 +14,9 @@ public sealed class UpdateSettings
 
     public UpdateChannel Channel { get; set; } = UpdateChannel.Stable;
 
+    /// <summary>"Update automatically after my stream": no prompt and no countdown. Off unless the streamer turns it on.</summary>
+    public bool AutoAfterStream { get; set; }
+
     public DateTimeOffset? LastChecked { get; set; }
 
     public string LastResult { get; set; } = "";

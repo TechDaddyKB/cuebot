@@ -39,6 +39,9 @@ public sealed class SupportServices
     /// <summary>Run the once-a-day start-up update check (when the user's setting allows it).</summary>
     public bool CheckUpdatesOnStart { get; init; } = true;
 
+    /// <summary>Installing updates; null in a build without an update key (it then only checks).</summary>
+    public UpdaterServices? Updater { get; init; }
+
     public string? HomeFolder { get; init; } = System.Environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile);
 
     public static SupportServices From(AppHost host, IShellHost shell) => new()
@@ -47,5 +50,6 @@ public sealed class SupportServices
         Connections = () => host.GetAll<IConnectionStatus>().Select(c => new ConnectionInfo(c.Name, c.State.ToString(), c.StatusMessage)).ToArray(),
         Clipboard = host.Get<IClipboardService>(),
         OpenFolder = shell.OpenFolder,
+        Updater = UpdaterServices.From(host, shell),
     };
 }

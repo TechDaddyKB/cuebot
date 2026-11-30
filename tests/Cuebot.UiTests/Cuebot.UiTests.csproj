@@ -15,6 +15,7 @@
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
+    <Using Include="Cuebot.Update.Release" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Cuebot.App\Cuebot.App.csproj" />

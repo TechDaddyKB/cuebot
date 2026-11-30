@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Release manifests, channel indexes and their Ed25519 signatures: shared by the app (which checks them) and
+       tools/update-key (which makes them). -->
+  <ItemGroup>
+    <PackageReference Include="BouncyCastle.Cryptography" />
+  </ItemGroup>
+</Project>

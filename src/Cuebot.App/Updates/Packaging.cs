@@ -79,7 +79,7 @@ public static class PackagingDetector
         _ => null,
     };
 
-    /// <summary>How to install an update for this packaging. Cuebot never installs updates itself.</summary>
+    /// <summary>How to install an update for this packaging by hand.</summary>
     public static string Instructions(PackageKind kind) => kind switch
     {
         PackageKind.WindowsZip =>

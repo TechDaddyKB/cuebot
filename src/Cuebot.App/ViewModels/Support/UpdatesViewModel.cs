@@ -6,7 +6,10 @@ using Cuebot.App.Updates;
 
 namespace Cuebot.App.ViewModels.Support;
 
-/// <summary>"Updates": current version, channel, check on start, check now. Never downloads or installs anything.</summary>
+/// <summary>
+/// "Updates": current version, channel, check on start, check now. A build with an update key also installs updates
+/// (UpdatesViewModel.Install.cs); one without only checks and links to the download.
+/// </summary>
 public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
 {
     private readonly SupportServices _services;
@@ -28,6 +31,16 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
         _channel = _store.Settings.Channel;
         _loading = false;
         _status = _store.Settings.LastResult;
+        _afterStream = new AfterStreamTimer(services.Clock);
+        if (services.Updater is { Keys.Count: > 0 } updater)
+        {
+            _updater = updater;
+            _memory = new UpdaterMemoryStore(updater.Install.DataRoot);
+            _updateHttp = UpdateHttp.CreateClient(services.HttpHandler);
+            _feed = new UpdateFeed(_updateHttp, updater.Keys, _memory);
+            _installer = new UpdateInstaller(new UpdateDownloader(_updateHttp), updater.Install);
+        }
+        InitializeInstall();
     }
 
     public static IReadOnlyList<UpdateChannel> Channels { get; } = [UpdateChannel.Stable, UpdateChannel.Prerelease];
@@ -44,7 +57,7 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
     [ObservableProperty] private bool _isChecking;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasDownload), nameof(DownloadLabel), nameof(Headline), nameof(ReleaseNotes), nameof(Instructions))]
+    [NotifyPropertyChangedFor(nameof(HasDownload), nameof(DownloadLabel), nameof(Headline), nameof(ReleaseNotes), nameof(Instructions), nameof(ShowDownloadLink))]
     private ReleaseInfo? _available;
 
     public bool IsUpdateAvailable => Available is not null;
@@ -86,7 +99,7 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
 
     /// <summary>The start-up check: only when enabled and due (once per 24 h); network problems stay silent.</summary>
     public Task CheckOnStartAsync() =>
-        _store.Settings.StartCheckDue(_services.Clock()) ? CheckAsync(silent: true) : Task.CompletedTask;
+        _store.Settings.StartCheckDue(_services.Clock()) || (_store.Settings.CheckOnStart && _memory?.Value.AfterStreamVersion is not null) ? CheckAsync(silent: true) : Task.CompletedTask;
 
     private async Task CheckAsync(bool silent)
     {
@@ -95,25 +108,35 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
         if (!silent) Status = "Checking...";
         try
         {
+            if (await CheckFeedAsync(silent)) return;
             var result = await _checker.CheckAsync(Channel);
             var failed = result.Status is UpdateCheckStatus.Failed or UpdateCheckStatus.RateLimited;
             if (failed && silent) return;
             Status = result.Message;
             if (!failed)
             {
-                _store.Settings.LastChecked = result.CheckedAt;
-                _store.Settings.LastResult = result.Message;
-                _store.Save();
-                OnPropertyChanged(nameof(LastChecked));
+                Remember(result.Message);
             }
-            Available = result.Status == UpdateCheckStatus.UpdateAvailable ? result.Release : null;
-            if (Available is { } release) UpdateFound?.Invoke(release);
+            if (_offer is not null) return;   // an offer from the signed index stays
+            var found = result.Status == UpdateCheckStatus.UpdateAvailable ? result.Release : null;
+            ApplyOffer(null, found);
+            if (found is not null) RaiseFound(found);
         }
         finally
         {
             IsChecking = false;
         }
     }
+
+    private void Remember(string result)
+    {
+        _store.Settings.LastChecked = _services.Clock();
+        _store.Settings.LastResult = result;
+        _store.Save();
+        OnPropertyChanged(nameof(LastChecked));
+    }
+
+    private void RaiseFound(ReleaseInfo release) => UpdateFound?.Invoke(release);
 
     [RelayCommand]
     private void OpenReleasePage() => _services.OpenUrl(Available?.HtmlUrl ?? SupportLinks.ReleasesUrl);
@@ -125,5 +148,11 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
         if (Asset is { } a) _services.OpenUrl(a.DownloadUrl);
     }
 
-    public void Dispose() => _http.Dispose();
+    public void Dispose()
+    {
+        _timer?.Stop();
+        _work?.Cancel();
+        _http.Dispose();
+        _updateHttp?.Dispose();
+    }
 }

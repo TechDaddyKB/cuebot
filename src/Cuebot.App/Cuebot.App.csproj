@@ -28,6 +28,8 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Cuebot.Core\Cuebot.Core.csproj" />
+    <ProjectReference Include="..\Cuebot.Update.Core\Cuebot.Update.Core.csproj" />
+    <ProjectReference Include="..\Cuebot.Update.Release\Cuebot.Update.Release.csproj" />
     <ProjectReference Include="..\Cuebot.Twitch\Cuebot.Twitch.csproj" />
     <ProjectReference Include="..\Cuebot.Obs\Cuebot.Obs.csproj" />
     <ProjectReference Include="..\Cuebot.Speech\Cuebot.Speech.csproj" />
@@ -52,6 +54,9 @@
     <ProjectReference Include="..\Cuebot.Assistant\Cuebot.Assistant.csproj" />
     <ProjectReference Include="..\Cuebot.Relay\Cuebot.Relay.csproj" />
     <ProjectReference Include="..\Cuebot.Webhooks\Cuebot.Webhooks.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Cuebot.Update.Release" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Cuebot.UiTests" />

@@ -346,6 +346,7 @@
       <!-- ===== Page ===== -->
       <DockPanel Grid.Column="2">
         <supv:CrashBannerView DockPanel.Dock="Top" DataContext="{Binding Support.CrashBanner}" />
+        <supv:UpdateBannerView DockPanel.Dock="Top" DataContext="{Binding Support.Updates}" />
         <!-- Cuebot's own request waiting for a yes (e.g. switch the category to the game being played). -->
         <Border x:Name="RequestBanner" DockPanel.Dock="Top" IsVisible="{Binding HasRequest}" Background="{DynamicResource CuebotCard}"
                 BorderBrush="{DynamicResource CuebotAccent}" BorderThickness="0,0,0,2" Padding="16,8">
