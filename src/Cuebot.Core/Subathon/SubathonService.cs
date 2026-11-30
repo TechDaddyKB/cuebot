@@ -891,6 +891,9 @@ public sealed class SubathonService : IPeriodicService, IDisposable
         return string.Create(CultureInfo.InvariantCulture, $"{total / 3600}:{total / 60 % 60:00}:{total % 60:00}");
     }
 
+    /// <summary>Whether a multiplier is worth showing: shown with two decimals, anything nearer to 1 would read "×1".</summary>
+    public static bool ShowsMultiplier(double multiplier) => Math.Abs(multiplier - 1) >= 0.005;
+
     // ---------------------------------------------------------------- helpers
 
     private void Control(string? name, Action<SubathonTimer, DateTimeOffset> action)

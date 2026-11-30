@@ -193,53 +193,58 @@ public sealed partial class ElgatoLightRowViewModel : ObservableObject
         OnPropertyChanged(nameof(HasColor));
     }
 
+    // The changes take no token: _pending only holds one back until the slider rests. One already on its way to the light
+    // is finished, also when the next one (perhaps of another property) is waiting.
     partial void OnIsOnChanged(bool value)
     {
-        if (!_syncing) Apply(s => s.SetPowerAsync(Light.Id, value ? SwitchMode.On : SwitchMode.Off));
+        if (!_syncing) Apply(s => s.SetPowerAsync(Light.Id, value ? SwitchMode.On : SwitchMode.Off, CancellationToken.None));
     }
 
     partial void OnBrightnessChanged(double value)
     {
-        if (!_syncing) Apply(s => s.SetBrightnessAsync(Light.Id, Math.Round(value)));
+        if (!_syncing) Apply(s => s.SetBrightnessAsync(Light.Id, Math.Round(value), ct: CancellationToken.None));
     }
 
     partial void OnTemperatureChanged(double value)
     {
-        if (!_syncing && HasTemperature) Apply(s => s.SetTemperatureAsync(Light.Id, Math.Round(value / 50) * 50));
+        if (!_syncing && HasTemperature) Apply(s => s.SetTemperatureAsync(Light.Id, Math.Round(value / 50) * 50, ct: CancellationToken.None));
     }
 
     private void Apply(Func<ElgatoLightsService, Task> change)
     {
-        _pending?.Cancel();
         var cts = new CancellationTokenSource();
+        var older = _pending;
         _pending = cts;
+        older?.Cancel();   // disposed by its own ApplyLaterAsync
         _ = ApplyLaterAsync(change, cts);
     }
 
     private async Task ApplyLaterAsync(Func<ElgatoLightsService, Task> change, CancellationTokenSource cts)
     {
-        try
+        using (cts)
         {
-            await Task.Delay(Debounce, cts.Token);
+            try
+            {
+                await Task.Delay(Debounce, cts.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+            await _card.RunAsync(async () =>
+            {
+                await change(_card.Service);
+                return "";
+            });
+            if (_pending == cts) _pending = null;
         }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-        await _card.RunAsync(async () =>
-        {
-            await change(_card.Service);
-            return "";
-        });
-        if (_pending == cts) _pending = null;
-        cts.Dispose();
         Refresh();
     }
 
     [RelayCommand]
     private Task Identify() => _card.RunAsync(async () =>
     {
-        await _card.Service.IdentifyAsync(Light.Id);
+        await _card.Service.IdentifyAsync(Light.Id, CancellationToken.None);
         return $"{Light.Name} is blinking.";
     });
 

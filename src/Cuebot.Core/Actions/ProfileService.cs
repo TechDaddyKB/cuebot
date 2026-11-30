@@ -127,6 +127,14 @@ public sealed class ProfileService : IDisposable
         return Task.CompletedTask;
     }
 
+    /// <summary>The same, with what <paramref name="edit"/> returns (whether it found what it was to change).</summary>
+    public async Task<T> EditAsync<T>(Func<BotProfile, T> edit)
+    {
+        var result = default(T)!;
+        await EditAsync(p => { result = edit(p); }).ConfigureAwait(false);
+        return result;
+    }
+
     /// <summary>Enables or disables an action by name. Returns false when no such action exists.</summary>
     public Task<bool> SetActionEnabledAsync(string name, bool enabled) =>
         SetActionEnabledAsync(a => string.Equals(a.Name, name, StringComparison.OrdinalIgnoreCase), enabled);

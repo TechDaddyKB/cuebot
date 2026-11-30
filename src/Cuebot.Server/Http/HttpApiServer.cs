@@ -126,7 +126,7 @@ public sealed class HttpApiServer : IAsyncDisposable
         {
             context.Response.ContentType = ContentTypes.TryGetContentType(file, out var type) ? type : "application/octet-stream";
             context.Response.Headers.CacheControl = "no-cache";
-            await context.Response.SendFileAsync(file).ConfigureAwait(false);
+            await context.Response.SendFileAsync(file, context.RequestAborted).ConfigureAwait(false);
             return;
         }
 
@@ -201,7 +201,7 @@ public sealed class HttpApiServer : IAsyncDisposable
         if (HttpMethods.IsPost(request.Method))
         {
             using var reader = new StreamReader(request.Body, Encoding.UTF8);
-            var text = await reader.ReadToEndAsync().ConfigureAwait(false);
+            var text = await reader.ReadToEndAsync(request.HttpContext.RequestAborted).ConfigureAwait(false);
             if (string.IsNullOrWhiteSpace(text)) return JsonDocument.Parse("{}").RootElement.Clone();
             using var doc = JsonDocument.Parse(text);
             return doc.RootElement.Clone();
@@ -291,21 +291,21 @@ public sealed class HttpApiServer : IAsyncDisposable
     {
         context.Response.ContentType = "text/html; charset=utf-8";
         context.Response.Headers.CacheControl = "no-cache";
-        return context.Response.WriteAsync(html);
+        return context.Response.WriteAsync(html, context.RequestAborted);
     }
 
     private static Task Json(HttpContext context, int status, JsonNode body)
     {
         context.Response.StatusCode = status;
         context.Response.ContentType = "application/json; charset=utf-8";
-        return context.Response.WriteAsync(body.ToJsonString());
+        return context.Response.WriteAsync(body.ToJsonString(), context.RequestAborted);
     }
 
     private static Task Text(HttpContext context, int status, string text)
     {
         context.Response.StatusCode = status;
         context.Response.ContentType = "text/plain; charset=utf-8";
-        return context.Response.WriteAsync(text);
+        return context.Response.WriteAsync(text, context.RequestAborted);
     }
 
     public async ValueTask DisposeAsync()

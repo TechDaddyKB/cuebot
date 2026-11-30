@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Text.Json.Nodes;
 using System.Threading.Channels;
@@ -142,31 +143,20 @@ public sealed class ServerManager : IAsyncDisposable
     }
 
     /// <summary>Base URL of the API/MCP listener as clients on this computer reach it (http://127.0.0.1:7475).</summary>
-    public string ApiBaseUrl
-    {
-        get
-        {
-            IPAddress? bound;
-            lock (_errors) bound = _bound.GetValueOrDefault(ServerKind.Api);
-            var host = bound is not null && !IPAddress.Any.Equals(bound) && !IPAddress.IPv6Any.Equals(bound)
-                ? (bound.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6 ? $"[{bound}]" : bound.ToString())
-                : "127.0.0.1";
-            return $"http://{host}:{(Api.IsRunning ? Api.Port : Settings.Api.Port)}";
-        }
-    }
+    public string ApiBaseUrl => BaseUrl(ServerKind.Api, Api.IsRunning ? Api.Port : Settings.Api.Port);
 
     /// <summary>Base URL of the overlay server as OBS on this computer reaches it (http://127.0.0.1:7476).</summary>
-    public string OverlayBaseUrl
+    public string OverlayBaseUrl => BaseUrl(ServerKind.Overlays, Overlays.IsRunning ? Overlays.Port : Settings.Overlays.Port);
+
+    [SuppressMessage("Security", "S5332", Justification = "The listener speaks only HTTP, and the address is for programs on this computer: 127.0.0.1 or one of its own, so the traffic stays on it.")]
+    private string BaseUrl(ServerKind kind, int port)
     {
-        get
-        {
-            IPAddress? bound;
-            lock (_errors) bound = _bound.GetValueOrDefault(ServerKind.Overlays);
-            var host = bound is not null && !IPAddress.Any.Equals(bound) && !IPAddress.IPv6Any.Equals(bound)
-                ? (bound.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6 ? $"[{bound}]" : bound.ToString())
-                : "127.0.0.1";
-            return $"http://{host}:{(Overlays.IsRunning ? Overlays.Port : Settings.Overlays.Port)}";
-        }
+        IPAddress? bound;
+        lock (_errors) bound = _bound.GetValueOrDefault(kind);
+        var host = bound is not null && !IPAddress.Any.Equals(bound) && !IPAddress.IPv6Any.Equals(bound)
+            ? (bound.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6 ? $"[{bound}]" : bound.ToString())
+            : "127.0.0.1";
+        return $"http://{host}:{port}";
     }
 
     /// <summary>The deck token (<see cref="HttpServerSettings.DeckToken"/>), generated (and saved) when there is none yet.</summary>

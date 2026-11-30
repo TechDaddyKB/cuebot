@@ -127,7 +127,7 @@ internal sealed class OverlayEditor(Func<ServerSettings> settings, ServerService
             .Replace("{{title}}", WebUtility.HtmlEncode(layer.Name), StringComparison.Ordinal);
         context.Response.ContentType = "text/html; charset=utf-8";
         context.Response.Headers.CacheControl = "no-store";
-        await context.Response.WriteAsync(page).ConfigureAwait(false);
+        await context.Response.WriteAsync(page, context.RequestAborted).ConfigureAwait(false);
     }
 
     /// <summary>Set by the server once the widget port is bound.</summary>
@@ -263,6 +263,6 @@ internal sealed class OverlayEditor(Func<ServerSettings> settings, ServerService
         context.Response.StatusCode = status;
         context.Response.ContentType = "application/json; charset=utf-8";
         context.Response.Headers.CacheControl = "no-store";
-        await context.Response.WriteAsync(json.ToJsonString()).ConfigureAwait(false);
+        await context.Response.WriteAsync(json.ToJsonString(), context.RequestAborted).ConfigureAwait(false);
     }
 }

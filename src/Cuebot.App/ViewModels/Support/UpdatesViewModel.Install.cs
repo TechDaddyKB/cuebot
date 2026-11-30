@@ -212,7 +212,7 @@ public sealed partial class UpdatesViewModel
         {
             var name = PackagingDetector.AssetName(_package, manifest.Version.ToString(), _services.Packaging.Architecture);
             offer = new UpdateOffer(manifest, manifest.Find(name));
-            var notes = await _checker.GetReleaseAsync(manifest.Version);
+            var notes = await _checker.GetReleaseAsync(manifest.Version, CancellationToken.None);   // a check, like the requests above; _work is the download's
             release = new ReleaseInfo(manifest.Version, "v" + manifest.Version, "v" + manifest.Version, notes?.Notes ?? "",
                 $"{Diagnostics.SupportLinks.ReleasesUrl}/tag/v{manifest.Version}", manifest.Version.IsPrerelease, manifest.Published,
                 manifest.Assets.Select(a => new ReleaseAsset(a.Name, UpdateFeed.AssetUri(manifest.Version, a.Name).AbsoluteUri, a.Size)).ToArray());
@@ -495,7 +495,8 @@ public sealed partial class UpdatesViewModel
         {
             _updater.Flush();
             _memory.Update(m => m.WentBackFrom = current);
-            await Task.Run(() => _installer.BeginGoBack(restoreData));
+            // Not to be cancelled: once the switch begins it has to finish or fail by itself.
+            await Task.Run(() => _installer.BeginGoBack(restoreData), CancellationToken.None);
         }
         catch (UpdateInstallException ex)
         {
@@ -581,7 +582,8 @@ public sealed partial class UpdatesViewModel
         try
         {
             _updater.Flush();
-            if (!await Task.Run(() => _installer.Begin(prepared, Allowed)))
+            // Not to be cancelled: what may still stop it is Allowed, asked up to the last moment.
+            if (!await Task.Run(() => _installer.Begin(prepared, Allowed), CancellationToken.None))
             {
                 Blocked();
                 return;
@@ -613,7 +615,8 @@ public sealed partial class UpdatesViewModel
     {
         _updater!.Log($"Closing to change from v{from} to v{to}");
         _updater.Announce(from, to);
-        await Task.Delay(_updater.AnnounceTime);
+        // The change has begun and waits for this process to end, so Cuebot quits whatever happens to the download's token.
+        await Task.Delay(_updater.AnnounceTime, CancellationToken.None);
         _updater.Quit();
     }
 

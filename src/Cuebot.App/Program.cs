@@ -240,8 +240,7 @@ internal static class Program
         var profilePaths = new AppPaths(profiles.ActiveFolder, paths.Root);
 
         var ctx = new ShellContext { Options = options, Paths = profilePaths, Settings = settings, Instance = instance, Profiles = profiles, OpenProfile = profiles.Active,
-            PreviousProfile = switching ? profiles.Find(switchedFrom!) : null };
-        foreach (var (level, message) in notes) ctx.Note(level, message);
+            PreviousProfile = switching ? profiles.Find(switchedFrom!) : null, Notes = notes };
         return ctx;
     }
 

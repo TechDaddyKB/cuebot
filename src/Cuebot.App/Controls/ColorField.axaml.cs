@@ -70,7 +70,7 @@ public partial class ColorField : UserControl
     }
 
     /// <summary>A colour code (#rgb, #rrggbb, #aarrggbb) or a colour name; empty counts as valid (the default).</summary>
-    internal static bool IsColor(string? text) => string.IsNullOrWhiteSpace(text) || Color.TryParse(text.Trim(), out _);
+    internal static bool IsColor(string? text) => text?.Trim() is not { Length: > 0 } color || Color.TryParse(color, out _);
 
     private void Show()
     {

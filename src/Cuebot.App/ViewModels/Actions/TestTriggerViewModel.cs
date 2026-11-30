@@ -79,8 +79,10 @@ public sealed partial class TestTriggerViewModel : ObservableObject
 
     private void ClearCheck()
     {
-        _checking.Cancel();
+        var older = _checking;
         _checking = new CancellationTokenSource();
+        older.Cancel();
+        older.Dispose();
         Checks.Clear();
         CheckSummary = "";
         Preview.Close();

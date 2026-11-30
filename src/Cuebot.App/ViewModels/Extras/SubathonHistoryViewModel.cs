@@ -43,7 +43,7 @@ public sealed class HistoryRowViewModel(SubathonHistoryEntry e, string owner, bo
         e.Removed ? "Removed" : "",
         e.IsTest ? "Test" : "",
         e.OriginalValue is not null || e.OriginalAmount is not null ? "Changed" : "",
-        e.Multiplier != 1 ? $"×{e.Multiplier.ToString("0.##", CultureInfo.InvariantCulture)}" : "",
+        SubathonService.ShowsMultiplier(e.Multiplier) ? $"×{e.Multiplier.ToString("0.##", CultureInfo.InvariantCulture)}" : "",
         current ? "" : "Before the last reset",
         e.Note,
     }.Where(b => b.Length > 0));

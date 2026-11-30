@@ -161,9 +161,12 @@ public sealed partial class TriggerViewerViewModel : ObservableObject
     /// <summary>Ends the explanations no longer wanted.</summary>
     private static CancellationToken Restart(ref CancellationTokenSource source)
     {
-        source.Cancel();
+        var older = source;
         source = new CancellationTokenSource();
-        return source.Token;
+        var ct = source.Token;
+        older.Cancel();
+        older.Dispose();
+        return ct;
     }
 
     /// <summary>Finds out why on a background thread: a trigger's filter can be slow, and it is asked many times.</summary>

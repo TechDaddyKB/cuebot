@@ -180,7 +180,7 @@ public partial class MainWindow : Window
         var scale = UiZoom.Normalize(vm.UiScale);
         UiZoom.Current = scale;
         Classes.Set("compact", vm.CompactDensity);
-        if (ZoomLayer.LayoutTransform is not ScaleTransform current || current.ScaleX != scale)
+        if (ZoomLayer.LayoutTransform is not ScaleTransform current || !current.ScaleX.Equals(scale))   // exactly: both are Normalize's steps
             ZoomLayer.LayoutTransform = new ScaleTransform(scale, scale);
         if (OperatingSystem.IsWindows())
         {

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Cuebot.App.Diagnostics;
+using Cuebot.App.Shell;
 
 namespace Cuebot.App.Updates;
 
@@ -11,6 +12,9 @@ public static class PackageManagers
     /// <summary>Where the Flatpak is installed from so that it updates.</summary>
     public const string FlatpakRefUrl = "https://techdaddykb.github.io/cuebot/flatpak/" + FlatpakId + ".flatpakref";
 
+    /// <summary>Where Arch has it. Named in full: a bare name would also be looked for in the working directory.</summary>
+    internal const string Pacman = "/usr/bin/pacman";
+
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
 
     /// <summary>The software center's page for Cuebot (inside the sandbox, through the desktop portal).</summary>
@@ -18,7 +22,8 @@ public static class PackageManagers
     {
         try
         {
-            var info = new ProcessStartInfo("xdg-open") { UseShellExecute = false };
+            if (SystemPrograms.Opener() is not { } opener) return;
+            var info = new ProcessStartInfo(opener) { UseShellExecute = false };
             info.ArgumentList.Add("appstream://" + FlatpakId);
             Process.Start(info)?.Dispose();
         }
@@ -48,7 +53,7 @@ public static class PackageManagers
     {
         try
         {
-            var result = await processes.RunAsync("pacman", args, Timeout).ConfigureAwait(false);
+            var result = await processes.RunAsync(Pacman, args, Timeout).ConfigureAwait(false);
             return result.ExitCode == 0 ? result.Output.Trim() : "";
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or IOException)
