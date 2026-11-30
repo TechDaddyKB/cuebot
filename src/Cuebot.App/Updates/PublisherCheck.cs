@@ -12,6 +12,9 @@ namespace Cuebot.App.Updates;
 /// </summary>
 public interface IPublisherCheck
 {
+    /// <summary>Why this install cannot update itself at all (the helper would refuse it), or null.</summary>
+    Task<string?> ReasonNotAsync(InstallTarget target, CancellationToken ct) => Task.FromResult<string?>(null);
+
     /// <exception cref="UpdateTrustException">The new program is not signed by the same publisher.</exception>
     Task CheckAsync(string stagedPath, InstallTarget target, CancellationToken ct);
 }
@@ -48,6 +51,9 @@ public static class PublisherRule
 public sealed class CodesignCheck(IProcessRunner processes) : IPublisherCheck
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(3);
+
+    public async Task<string?> ReasonNotAsync(InstallTarget target, CancellationToken ct) =>
+        await TeamIdAsync(target.Target, ct).ConfigureAwait(false) is null ? "This Cuebot.app is not signed by a developer team, so it cannot update itself." : null;
 
     public async Task CheckAsync(string stagedPath, InstallTarget target, CancellationToken ct)
     {

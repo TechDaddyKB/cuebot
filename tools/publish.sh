@@ -7,4 +7,5 @@ out="$root/artifacts/publish/$rid"
 rm -rf "$out"
 dotnet publish "$root/src/Cuebot.App/Cuebot.App.csproj" -c Release -r "$rid" --self-contained true -o "$out" -p:DebugType=none
 chmod +x "$out/Cuebot"
+"$root/tools/publish-helper.sh" "$rid" "$out"
 echo "Published to $out"

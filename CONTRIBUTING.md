@@ -53,6 +53,10 @@ packaging/linux/build-tarball.sh 0.1.0 linux-x64
 flatpak-builder --user --install --force-clean build-dir packaging/flatpak/io.github.cuebot.Cuebot.yml
 ```
 
+`tools/publish-helper.sh` (used by these scripts) adds the update helper. It is built with Native AOT, which needs clang
+on Linux, Xcode's command line tools on macOS and the Visual C++ build tools on Windows; without them, and when building
+for another operating system, it falls back to a larger single-file build.
+
 A build made from source has no built-in sign-in apps, so each platform page asks for your own app (Twitch client ID,
 Google Cloud project and so on). See [docs/BUILT_IN_APPS.md](docs/BUILT_IN_APPS.md) to build with your own.
 
@@ -69,7 +73,8 @@ Google Cloud project and so on). See [docs/BUILT_IN_APPS.md](docs/BUILT_IN_APPS.
 | `src/Cuebot.Server`, `Cuebot.Remote` | Local WebSocket/HTTP/UDP servers and links between Cuebot instances. |
 | `src/Cuebot.Scripting` | C# and Python script runners. |
 | `src/Cuebot.Assistant` | The Assistant page: AI providers working through Cuebot's MCP tools ([docs/ASSISTANT.md](docs/ASSISTANT.md)). |
-| `src/Cuebot.Update.Core`, `Cuebot.Update.Release` | The update journal shared with the update helper; signed release manifests and channel indexes (`tools/update-key` makes them). |
+| `src/Cuebot.Update`, `Cuebot.Update.Core` | `cuebot-update`, the helper that swaps the program folder during an update (Native AOT), and the state file it shares with Cuebot. |
+| `src/Cuebot.Update.Release` | Signed release manifests and channel indexes (`tools/update-key` makes them). |
 | `src/Cuebot.App` | Avalonia UI and composition root. |
 | `tests/*` | xunit tests per project. `Cuebot.UiTests` renders every page headlessly and writes screenshots. |
 | `clients/` | Cuebot Companion, the phone and tablet app (`android/`, `ios/`). |

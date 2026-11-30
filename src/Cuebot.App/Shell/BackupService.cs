@@ -31,6 +31,9 @@ public sealed class BackupService
 
     /// <summary>The reason of the backup made before an update: pinned, so <see cref="Prune"/> never deletes it.</summary>
     public const string BeforeUpdateReason = "before-update";
+
+    /// <summary>The updater's folder in the data folder (<see cref="Cuebot.Update.UpdatePaths.UpdatesFolder"/>).</summary>
+    public const string UpdatesFolder = "updates";
     private const string Prefix = "cuebot-";
     private const string StampFormat = "yyyyMMdd-HHmmss";
 
@@ -41,7 +44,7 @@ public sealed class BackupService
     /// voices Cuebot can download again (<see cref="IsRedownloadableVoice"/>): imported voices may exist nowhere else.
     /// </summary>
     public static readonly IReadOnlySet<string> ExcludedFolders =
-        new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "logs", "python", "piper", "voice-engine", "models", "cache", Cuebot.Update.Core.UpdateState.FolderName, FolderName };
+        new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "logs", "python", "piper", "voice-engine", "models", "cache", UpdatesFolder, FolderName };
 
     /// <summary>The voice library's folder in the data folder.</summary>
     public const string VoicesFolder = "voices";

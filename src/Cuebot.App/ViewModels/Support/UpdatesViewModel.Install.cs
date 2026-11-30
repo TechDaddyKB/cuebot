@@ -2,7 +2,6 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Cuebot.App.Updates;
-using Cuebot.Update.Core;
 
 namespace Cuebot.App.ViewModels.Support;
 
@@ -144,6 +143,7 @@ public sealed partial class UpdatesViewModel
                     $"Cuebot v{failed} did not start properly, so Cuebot went back to v{_services.CurrentVersion} and restored your data from just before the update.",
                 { RolledBackFrom: { } failed } => $"Cuebot v{failed} did not start properly, so Cuebot went back to v{_services.CurrentVersion}.",
                 { UpdatedFrom: { } from } => $"Cuebot was updated from v{from} to v{_services.CurrentVersion}.",
+                { GoBackError: { } error } => $"Cuebot could not go back: {error}",
                 { Error: { } error } => $"The last update was not installed: {error}",
                 _ => "",
             };
@@ -392,7 +392,7 @@ public sealed partial class UpdatesViewModel
     {
         var state = _installer?.GoBackState();
         GoBackVersion = state?.From ?? "";
-        CanRestoreOnGoBack = state is not null && UpdateInstaller.HasBackup(state);
+        CanRestoreOnGoBack = state is not null && _installer!.HasBackup(state);
     }
 
     [RelayCommand]

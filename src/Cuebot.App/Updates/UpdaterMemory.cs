@@ -1,6 +1,6 @@
 using System.Text.Json;
 using Cuebot.Core.Storage;
-using Cuebot.Update.Core;
+using Cuebot.Update;
 
 namespace Cuebot.App.Updates;
 
@@ -29,6 +29,12 @@ public sealed class UpdaterMemory
     /// <summary>The streamer asked to go back from this version (not an automatic rollback).</summary>
     public string? WentBackFrom { get; set; }
 
+    /// <summary>
+    /// Starts that handed over to the helper in a row. A helper that cannot do its work must not keep Cuebot from opening
+    /// for ever (<see cref="UpdateStartup.MaxHelperTries"/>).
+    /// </summary>
+    public int HelperTries { get; set; }
+
     /// <summary>The withdrawal banner was closed for this version.</summary>
     public string? DismissedWithdrawal { get; set; }
 }
@@ -41,7 +47,7 @@ public sealed class UpdaterMemoryStore
 
     public UpdaterMemoryStore(string dataRoot)
     {
-        _path = Path.Combine(dataRoot, UpdateState.FolderName, FileName);
+        _path = Path.Combine(UpdatePaths.UpdatesFolder(dataRoot), FileName);
         try
         {
             if (File.Exists(_path)) Value = JsonSerializer.Deserialize<UpdaterMemory>(File.ReadAllText(_path), Json.Options) ?? new();

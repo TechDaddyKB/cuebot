@@ -10,7 +10,7 @@ using Cuebot.App.Updates;
 using Cuebot.App.ViewModels.Support;
 using Cuebot.App.Views.Support;
 using Cuebot.Core;
-using Cuebot.Update.Core;
+using Cuebot.Update;
 using Cuebot.UiTests.Speech;
 using Cuebot.UiTests.Support;
 using static Cuebot.UiTests.Updates.Kit;
@@ -107,7 +107,7 @@ public sealed class UpdatePromptTests : IDisposable
         Assert.Equal(1, _flushes);
         Assert.Equal([("1.1.0", "1.2.0")], _announced);
         Assert.Equal("apply", Assert.Single(_install.HelperRuns).Args[0]);
-        Assert.Equal((UpdateStates.Staged, "1.2.0"), (_install.State!.State, _install.State.To));
+        Assert.Equal((UpdatePhase.Staged, "1.2.0"), (_install.State!.State, _install.State.To));
         Assert.Equal(UpdateStep.Installing, vm.Step);
     }
 
@@ -320,7 +320,7 @@ public sealed class UpdatePromptTests : IDisposable
     private void InstalledUpdate()
     {
         Directory.CreateDirectory(_install.Target + ".previous");
-        _install.Write(UpdateStates.Healthy, backup: _install.MakeBackup());
+        _install.Write(UpdatePhase.Healthy, backup: _install.MakeBackup());
     }
 
     [AvaloniaFact]
@@ -358,7 +358,7 @@ public sealed class UpdatePromptTests : IDisposable
         _install.HelperRuns.Clear();
         _server.PutRelease("1.2.1", [("Cuebot-1.2.1-linux-x64.tar.gz", Tarball("1.2.1"))]);
         _server.PutIndex(Index("1.2.1", serial: 7, withdrawn: new WithdrawnRelease(V("1.2.0"), "Data loss", true)));
-        _install.Write(UpdateStates.Healthy);
+        _install.Write(UpdatePhase.Healthy);
         var fix = Updates("1.2.0");
         await fix.CheckNow();
         await Until(() => fix.Step == UpdateStep.Waiting);

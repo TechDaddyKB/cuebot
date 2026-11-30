@@ -18,7 +18,7 @@ internal static class Program
     /// Set on the Cuebot a profile switch starts, to the id of the profile it switched from: it skips the start-up
     /// backup and "Profile started" names the previous profile.
     /// </summary>
-    private const string SwitchMarker = "CUEBOT_PROFILE_SWITCH";
+    internal const string SwitchMarker = "CUEBOT_PROFILE_SWITCH";
 
     /// <summary>The display backend in use, logged at startup.</summary>
     public static string BackendName { get; private set; } = "default";
@@ -109,7 +109,8 @@ internal static class Program
         // Before anything else can go wrong: a new version that did not start properly twice is put back by the helper.
         var restarted = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(SwitchMarker))
             || !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(LinuxBackend.FallbackMarker));
-        if (UpdateStartup.Begin(dataRoot, SemVersion.Current, AppContext.BaseDirectory, options, restarted, UpdateHelper.Start, DateTimeOffset.UtcNow))
+        if (UpdateStartup.Begin(dataRoot, SemVersion.Current, AppContext.BaseDirectory, options, restarted,
+                UpdateHelper.Probe, UpdateHelper.Start, DateTimeOffset.UtcNow))
         {
             instance.Dispose();
             return 0;

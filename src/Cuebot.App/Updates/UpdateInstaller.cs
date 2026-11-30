@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using Cuebot.App.Diagnostics;
 using Cuebot.App.Shell;
-using Cuebot.Update.Core;
+using Cuebot.Update;
 
 namespace Cuebot.App.Updates;
 
@@ -24,7 +24,7 @@ public sealed class UpdateInstallerOptions
     public required IPublisherCheck Publisher { get; init; }
     public required IProcessRunner Processes { get; init; }
 
-    /// <summary>Makes the pinned backup and returns its path.</summary>
+    /// <summary>Makes the pinned backup in the backups folder and returns its path.</summary>
     public required Func<string> CreateBackup { get; init; }
 
     /// <summary>Bytes a backup may need.</summary>
@@ -36,8 +36,10 @@ public sealed class UpdateInstallerOptions
     /// <summary>Starts the helper; returns false when the system refused to run it from there.</summary>
     public Func<string, IReadOnlyList<string>, bool> StartHelper { get; init; } = UpdateHelper.Start;
 
+    /// <summary>Whether a copy of the helper runs at all on this computer.</summary>
+    public Func<string, bool> ProbeHelper { get; init; } = UpdateHelper.Probe;
+
     public Func<string, long?> FreeBytes { get; init; } = UpdateHelper.FreeBytes;
-    public Func<DateTimeOffset> Clock { get; init; } = () => DateTimeOffset.UtcNow;
 }
 
 /// <summary>
@@ -51,9 +53,11 @@ public sealed class UpdateInstaller(UpdateDownloader downloader, UpdateInstaller
 
     private const long SpareBytes = 100L << 20;
 
-    public string StatePath => UpdateState.PathIn(options.DataRoot);
+    private readonly UpdateStateStore _store = UpdateStateStore.ForData(options.DataRoot);
 
-    private string StagingRoot => Path.Combine(options.DataRoot, UpdateState.FolderName, "staging");
+    public string StatePath => _store.Path;
+
+    private string StagingRoot => Path.Combine(UpdatePaths.UpdatesFolder(options.DataRoot), "staging");
 
     public string StagingFolder(SemVersion version) => Path.Combine(StagingRoot, $"v{version}");
 
@@ -64,9 +68,13 @@ public sealed class UpdateInstaller(UpdateDownloader downloader, UpdateInstaller
     {
         if (offer.Asset is not { } asset) throw new UpdateInstallException("This kind of install is updated by its package manager.");
         var (target, reason) = InstallTarget.Resolve(options.Install);
+        // Before the download: what the helper would refuse afterwards is updated by hand.
+        if (target is not null && (await options.Publisher.ReasonNotAsync(target, ct).ConfigureAwait(false)
+                ?? UpdatePaths.Check(StateFor(target, offer.Version, null), StatePath)) is { } not)
+            (target, reason) = (null, not);
         var staging = StagingFolder(offer.Version);
         RequireSpace(StagingRoot, asset.Size + options.BackupEstimate(), target is null ? null : Path.GetDirectoryName(target.Target),
-            target is null ? 0 : target.Kind == UpdateKinds.AppImage ? asset.Size : asset.Size * UnpackFactor);
+            target is null ? 0 : target.Kind == UpdateKind.AppImage ? asset.Size : asset.Size * UnpackFactor);
         string file;
         try
         {
@@ -112,7 +120,7 @@ public sealed class UpdateInstaller(UpdateDownloader downloader, UpdateInstaller
                 break;
         }
         // The new program must hold what starts it and what can undo the swap.
-        if (target.Kind == UpdateKinds.Folder)
+        if (target.Kind == UpdateKind.Folder)
         {
             var program = Path.Combine(target.Staged, Path.GetRelativePath(target.Target, target.LaunchFile));
             var helper = Path.Combine(Path.GetDirectoryName(program)!, InstallTarget.HelperName);
@@ -160,41 +168,35 @@ public sealed class UpdateInstaller(UpdateDownloader downloader, UpdateInstaller
             throw new UpdateInstallException($"The backup before the update failed, so nothing was installed: {ex.Message}", ex);
         }
         if (stillAllowed?.Invoke() == false) return false;
-        var previous = target.Previous;
-        if (Exists(previous))
-        {
-            // Only the version before the last healthy update. A new name when something still holds it open.
-            Delete(previous);
-            if (Exists(previous)) previous = $"{previous}-{options.CurrentVersion}-{Guid.NewGuid():N}";
-        }
-        var state = new UpdateState
-        {
-            State = UpdateStates.Staged,
-            Kind = target.Kind,
-            From = options.CurrentVersion.ToString(),
-            To = prepared.Offer.Version.ToString(),
-            Target = target.Target,
-            Staged = target.Staged,
-            Previous = previous,
-            Failed = target.FailedFor(prepared.Offer.Version.ToString()),
-            Launch = new UpdateLaunch { File = target.LaunchFile, Args = UpdateHelper.LaunchArguments(options.Arguments) },
-            Backup = backup,
-        };
-        Delete(state.Failed);
-        Launch(state, "apply", target.Helper);
+        // The helper moves an older previous version out of the way and deletes it once this update is healthy.
+        Launch(StateFor(target, prepared.Offer.Version, Path.GetFileName(backup)), "apply", target.Helper);
         return true;
     }
+
+    private UpdateState StateFor(InstallTarget target, SemVersion version, string? backup) => new()
+    {
+        State = UpdatePhase.Staged,
+        Kind = target.Kind,
+        From = options.CurrentVersion.ToString(),
+        To = version.ToString(),
+        Target = target.Target,
+        Staged = target.Staged,
+        Previous = target.Previous,
+        Failed = target.FailedFor(version.ToString()),
+        Launch = new UpdateLaunch { File = target.LaunchFile, Args = UpdateHelper.LaunchArguments(options.Arguments) },
+        Backup = backup,
+    };
 
     /// <summary>Why going back is not possible now; null when it is.</summary>
     public UpdateState? GoBackState()
     {
-        if (UpdateState.Load(StatePath) is not { State: UpdateStates.Healthy } state) return null;
+        if (!_store.TryRead(out var state) || state.State != UpdatePhase.Healthy) return null;
         if (state.To != options.CurrentVersion.ToString() || !Exists(state.Previous)) return null;
         return state;
     }
 
     /// <summary>Whether the backup from before the update is still there.</summary>
-    public static bool HasBackup(UpdateState state) => !string.IsNullOrEmpty(state.Backup) && File.Exists(state.Backup);
+    public bool HasBackup(UpdateState state) => UpdateHelper.BackupOf(state, options.DataRoot) is not null;
 
     /// <summary>Starts the helper that puts the previous version back. The caller quits right after.</summary>
     public void BeginGoBack(bool restoreData)
@@ -208,15 +210,16 @@ public sealed class UpdateInstaller(UpdateDownloader downloader, UpdateInstaller
     private void Launch(UpdateState state, string verb, string helper)
     {
         var before = File.Exists(StatePath) ? File.ReadAllBytes(StatePath) : null;
+        if (UpdatePaths.Check(state, StatePath) is { } refused) throw new UpdateInstallException(refused);
         UpdateHelper.WaitForThisProcess(state);
-        state.Save(StatePath, options.Clock());
         try
         {
-            UpdateHelper.Launch(helper, verb, StatePath, options.DataRoot, options.StartHelper);
+            _store.Write(state);
+            UpdateHelper.Launch(helper, verb, StatePath, options.DataRoot, options.ProbeHelper, options.StartHelper);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or UpdateInstallException)
         {
-            if (before is null) File.Delete(StatePath);
+            if (before is null) Delete(StatePath);
             else File.WriteAllBytes(StatePath, before);
             throw ex as UpdateInstallException ?? new UpdateInstallException($"The update could not be started: {ex.Message}", ex);
         }
@@ -270,49 +273,122 @@ public static class UpdateHelper
     {
         using var self = Process.GetCurrentProcess();
         state.WaitPid = self.Id;
-        state.WaitPidStart = new DateTimeOffset(self.StartTime.ToUniversalTime(), TimeSpan.Zero);
+        state.WaitPidStart = UpdateProcess.StartTimeOf(self);
+    }
+
+    /// <summary>The state's pinned backup in the backups folder, or null when there is none (any more).</summary>
+    public static string? BackupOf(UpdateState state, string dataRoot)
+    {
+        if (string.IsNullOrEmpty(state.Backup) || Path.GetFileName(state.Backup) != state.Backup) return null;
+        var path = Path.Combine(dataRoot, BackupService.FolderName, state.Backup);
+        return File.Exists(path) ? path : null;
+    }
+
+    /// <summary>A helper is working on this data folder's update: it holds its log open.</summary>
+    public static bool IsBusy(string dataRoot)
+    {
+        var log = UpdatePaths.LogFile(dataRoot);
+        if (!File.Exists(log)) return false;
+        try
+        {
+            using var file = new FileStream(log, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            return false;
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or UnauthorizedAccessException) { return false; }
+        catch (IOException) { return true; }
     }
 
     /// <summary>
-    /// Copies the helper out of the program folder, so it never locks what it replaces, and starts the copy. A temp folder
-    /// that forbids running programs is replaced by one in the data folder.
+    /// Copies the helper out of the program folder, so it never locks what it replaces, checks that the copy runs, and
+    /// starts it. A temp folder that forbids running programs is replaced by one in the data folder.
     /// </summary>
-    public static void Launch(string helper, string verb, string statePath, string dataRoot, Func<string, IReadOnlyList<string>, bool> start)
+    public static void Launch(string helper, string verb, string statePath, string dataRoot, Func<string, bool> probe, Func<string, IReadOnlyList<string>, bool> start)
     {
         if (!File.Exists(helper)) throw new UpdateInstallException("This Cuebot has no update helper.");
-        foreach (var folder in (Func<string>[])[() => Directory.CreateTempSubdirectory("cuebot-update-").FullName,
-                     () => Directory.CreateDirectory(Path.Combine(dataRoot, UpdateState.FolderName, "helper")).FullName])
+        RemoveOldCopies();
+        foreach (var folder in (Func<string>[])[() => Directory.CreateTempSubdirectory(TempPrefix).FullName,
+                     () => Directory.CreateDirectory(Path.Combine(UpdatePaths.UpdatesFolder(dataRoot), "helper")).FullName])
         {
             var copy = Path.Combine(folder(), Path.GetFileName(helper));
             File.Copy(helper, copy, overwrite: true);
             if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(copy, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-            if (start(copy, [verb, statePath])) return;
+            if (probe(copy) && start(copy, [verb, statePath])) return;
         }
         throw new UpdateInstallException("The update helper could not be started.");
     }
 
-    public static bool Start(string file, IReadOnlyList<string> args)
+    private const string TempPrefix = "cuebot-update-run-";
+
+    /// <summary>Copies earlier updates left in the temp folder: only folders that hold nothing but a helper.</summary>
+    private static void RemoveOldCopies()
     {
-        // Its own folder as the working directory: the program folder must not be anyone's current folder during the swap.
-        var info = new ProcessStartInfo(file) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetDirectoryName(file)! };
-        foreach (var a in args) info.ArgumentList.Add(a);
-        // An AppImage's own variables point into a mount that is about to go away.
-        if (Environment.GetEnvironmentVariable("APPIMAGE") is not null)
-        {
-            var mount = Environment.GetEnvironmentVariable("APPDIR");
-            foreach (var name in (string[])["APPDIR", "APPIMAGE", "ARGV0", "OWD"]) info.Environment.Remove(name);
-            if (!string.IsNullOrEmpty(mount) && Environment.GetEnvironmentVariable("LD_LIBRARY_PATH") is { } libraries)
-                info.Environment["LD_LIBRARY_PATH"] = string.Join(':', libraries.Split(':').Where(l => !l.StartsWith(mount, StringComparison.Ordinal)));
-        }
         try
         {
-            using var process = Process.Start(info);
+            foreach (var dir in Directory.EnumerateDirectories(Path.GetTempPath(), TempPrefix + "*"))
+            {
+                var info = new DirectoryInfo(dir);
+                if (info.LinkTarget is not null || DateTime.UtcNow - info.LastWriteTimeUtc < TimeSpan.FromHours(1)) continue;
+                try
+                {
+                    File.Delete(Path.Combine(dir, UpdatePaths.HelperFileName));
+                    Directory.Delete(dir);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }   // in use, or not ours
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+
+    /// <summary><c>cuebot-update --version</c> works.</summary>
+    public static bool Probe(string file)
+    {
+        try
+        {
+            using var process = Process.Start(StartInfo(file, ["--version"]));
+            if (process is null) return false;
+            if (process.WaitForExit(TimeSpan.FromSeconds(20))) return process.ExitCode == 0;
+            process.Kill();
+            return false;
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            return false;
+        }
+    }
+
+    public static bool Start(string file, IReadOnlyList<string> args)
+    {
+        try
+        {
+            using var process = Process.Start(StartInfo(file, args));
             return process is not null;
         }
         catch (System.ComponentModel.Win32Exception)
         {
             return false;
         }
+    }
+
+    private static ProcessStartInfo StartInfo(string file, IReadOnlyList<string> args)
+    {
+        // Its own folder as the working directory: the program folder must not be anyone's current folder during the swap.
+        var info = new ProcessStartInfo(file) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetDirectoryName(file)! };
+        foreach (var a in args) info.ArgumentList.Add(a);
+        // The X11 fallback and a profile switch are about this run, not about the version that comes next.
+        foreach (var name in (string[])[Platform.LinuxBackend.FallbackMarker, Program.SwitchMarker]) info.Environment.Remove(name);
+        // An AppImage's own variables point into a mount that is about to go away.
+        if (Environment.GetEnvironmentVariable("APPIMAGE") is not null)
+        {
+            var mount = Environment.GetEnvironmentVariable("APPDIR");
+            foreach (var name in (string[])["APPDIR", "APPIMAGE", "ARGV0", "OWD"]) info.Environment.Remove(name);
+            if (!string.IsNullOrEmpty(mount) && Environment.GetEnvironmentVariable("LD_LIBRARY_PATH") is { } libraries)
+            {
+                var kept = string.Join(':', libraries.Split(':').Where(l => l.Length > 0 && !l.StartsWith(mount, StringComparison.Ordinal)));
+                if (kept.Length == 0) info.Environment.Remove("LD_LIBRARY_PATH");   // an empty entry means the current folder
+                else info.Environment["LD_LIBRARY_PATH"] = kept;
+            }
+        }
+        return info;
     }
 
     public static long? FreeBytes(string folder)

@@ -1,0 +1,24 @@
+namespace Cuebot.Update;
+
+/// <summary>How long the helper waits. The defaults are the real ones; tests use shorter ones.</summary>
+internal sealed record UpdaterOptions
+{
+    public TimeSpan WaitForExit { get; init; } = TimeSpan.FromSeconds(60);
+    public TimeSpan RenameRetry { get; init; } = TimeSpan.FromSeconds(30);
+    public TimeSpan RenameDelay { get; init; } = TimeSpan.FromMilliseconds(250);
+    /// <summary>For the new version to report that it works.</summary>
+    public TimeSpan Healthy { get; init; } = TimeSpan.FromMinutes(3);
+    /// <summary>For a version that is being stopped to end by itself.</summary>
+    public TimeSpan Stop { get; init; } = TimeSpan.FromSeconds(10);
+    /// <summary>For another helper to finish.</summary>
+    public TimeSpan Lock { get; init; } = TimeSpan.FromSeconds(10);
+    public TimeSpan Poll { get; init; } = TimeSpan.FromMilliseconds(250);
+
+    public IBundleVerifier Bundles { get; init; } = new CodeSignVerifier();
+
+    /// <summary>
+    /// Called at named points (<c>before:</c> and <c>after:</c> a rename, <c>try:</c> before each attempt,
+    /// <c>started</c>), so tests can stop the helper there or make a rename fail. Null outside tests.
+    /// </summary>
+    public Action<string>? At { get; init; }
+}

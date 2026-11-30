@@ -6,7 +6,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Cuebot.App.Diagnostics;
 using Cuebot.App.Updates;
-using Cuebot.Update.Core;
+using Cuebot.Update;
 
 namespace Cuebot.UiTests.Updates;
 
@@ -143,6 +143,10 @@ internal static class Kit
 internal sealed class FakePublisher : IPublisherCheck
 {
     public string? Refuse { get; set; }
+    public string? ReasonNot { get; set; }
+
+    public Task<string?> ReasonNotAsync(InstallTarget target, CancellationToken ct) => Task.FromResult(ReasonNot);
+
     public List<string> Checked { get; } = [];
 
     public Task CheckAsync(string stagedPath, InstallTarget target, CancellationToken ct)
@@ -182,8 +186,10 @@ internal sealed class FakeInstall : IDisposable
         File.WriteAllText(Path.Combine(Target, "share", "LICENSE"), "MIT");
     }
 
-    public string StatePath => UpdateState.PathIn(Data);
-    public UpdateState? State => UpdateState.Load(StatePath);
+    public UpdateStateStore Store => UpdateStateStore.ForData(Data);
+    public string StatePath => Store.Path;
+    public UpdateState? State => Store.Read();
+    public bool ProbeWorks { get; set; } = true;
 
     public InstallEnvironment Environment => new(PackageKind.LinuxTarball, Lib + Path.DirectorySeparatorChar, Path.Combine(Lib, "Cuebot"), null, Data);
 
@@ -201,8 +207,8 @@ internal sealed class FakeInstall : IDisposable
             HelperRuns.Add((file, [.. args]));
             return HelperStarts;
         },
+        ProbeHelper = _ => ProbeWorks,
         FreeBytes = _ => Free,
-        Clock = () => Now,
     };
 
     public string MakeBackup()
@@ -212,14 +218,15 @@ internal sealed class FakeInstall : IDisposable
         return path;
     }
 
-    public UpdateState Write(string state, string from = "1.1.0", string to = "1.2.0", int starts = 0, string? backup = null, DateTimeOffset? at = null)
+    public UpdateState Write(UpdatePhase state, string from = "1.1.0", string to = "1.2.0", int starts = 0, string? backup = null, string? request = null, string? error = null, string? step = null)
     {
         var s = new UpdateState
         {
-            State = state, Kind = UpdateKinds.Folder, From = from, To = to, Target = Target, Staged = Target + ".new", Previous = Target + ".previous",
-            Failed = $"{Target}.failed-v{to}", Starts = starts, Backup = backup, Launch = new UpdateLaunch { File = Path.Combine(Lib, "Cuebot") },
+            State = state, Kind = UpdateKind.Folder, From = from, To = to, Target = Target, Staged = Target + ".new", Previous = Target + ".previous",
+            Failed = $"{Target}.failed-v{to}", Starts = starts, Backup = backup is null ? null : Path.GetFileName(backup), Request = request, Error = error, Step = step,
+            Launch = new UpdateLaunch { File = Path.Combine(Lib, "Cuebot") },
         };
-        s.Save(StatePath, at ?? Now);
+        Store.Write(s);
         return s;
     }
 

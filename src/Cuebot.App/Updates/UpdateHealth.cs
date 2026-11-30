@@ -1,7 +1,7 @@
 using System.Net.NetworkInformation;
 using Cuebot.App.Shell;
 using Cuebot.Core.Logging;
-using Cuebot.Update.Core;
+using Cuebot.Update;
 
 namespace Cuebot.App.Updates;
 
@@ -9,13 +9,14 @@ namespace Cuebot.App.Updates;
 /// Decides when a new version has proved itself: its profile is open, the REST API server runs, the window has been shown,
 /// and it then ran for a minute. Until then a crash counts towards the automatic rollback.
 /// </summary>
-public sealed class UpdateHealth(string dataRoot, SemVersion current, string baseDirectory, Func<DateTimeOffset> clock)
+public sealed class UpdateHealth(string dataRoot, SemVersion current, string baseDirectory)
 {
     public static readonly TimeSpan SettleTime = TimeSpan.FromSeconds(60);
 
     /// <summary>Pinned backups kept once an update is healthy.</summary>
     public const int KeepPinnedBackups = 3;
 
+    private readonly UpdateStateStore _store = UpdateStateStore.ForData(dataRoot);
     private int _done;
     private volatile bool _ready;
 
@@ -26,9 +27,9 @@ public sealed class UpdateHealth(string dataRoot, SemVersion current, string bas
     public static void Watch(ShellContext ctx, AppHost host, Task windowShown)
     {
         var root = ctx.Paths.Shared;
-        if (UpdateState.Load(UpdateState.PathIn(root)) is not { State: UpdateStates.Swapped or UpdateStates.Starting or UpdateStates.Swapping } state
-            || state.To != SemVersion.Current.ToString() || !UpdateStartup.RunsFrom(state, AppContext.BaseDirectory)) return;
-        var health = Active = new UpdateHealth(root, SemVersion.Current, AppContext.BaseDirectory, () => DateTimeOffset.UtcNow);
+        var watch = new UpdateHealth(root, SemVersion.Current, AppContext.BaseDirectory);
+        if (!watch.IsProving(out _)) return;
+        var health = Active = watch;
         var servers = host.Get<Cuebot.Server.ServerManager>();
         _ = Task.Run(async () =>
         {
@@ -62,22 +63,33 @@ public sealed class UpdateHealth(string dataRoot, SemVersion current, string bas
         }
     }
 
+    /// <summary>This is the new version of an update that is not healthy yet.</summary>
+    private bool IsProving([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out UpdateState? state) =>
+        _store.TryRead(out state) && state.State is UpdatePhase.Starting or UpdatePhase.Swapped && state.To == current.ToString()
+        && UpdateStartup.RunsFrom(state, baseDirectory);
+
     /// <summary>Writes <c>healthy</c> and clears up after the update. False when there was nothing to mark.</summary>
     public bool MarkHealthy(BackupService? backups)
     {
-        if (Interlocked.Exchange(ref _done, 1) != 0) return false;
-        var path = UpdateState.PathIn(dataRoot);
-        if (UpdateState.Load(path) is not { State: UpdateStates.Swapped or UpdateStates.Starting or UpdateStates.Swapping } state
-            || state.To != current.ToString()) return false;
-        state.State = UpdateStates.Healthy;
+        if (Interlocked.Exchange(ref _done, 1) != 0 || !IsProving(out var state)) return false;
+        state.State = UpdatePhase.Healthy;
         state.Starts = 0;
         state.Error = null;
-        UpdateStartup.TrySave(state, path, clock());
+        UpdateStartup.TryWrite(_store, state);
+        new UpdaterMemoryStore(dataRoot).Update(m => m.HelperTries = 0);
         backups?.PrunePinned(KeepPinnedBackups);
-        Delete(Path.Combine(dataRoot, UpdateState.FolderName, "staging"));
-        foreach (var leftover in (string[])[state.Failed, state.Staged])
-            if (!string.IsNullOrEmpty(leftover) && !string.IsNullOrEmpty(state.Target) && !InstallTarget.SamePath(leftover, state.Target) && !InstallTarget.IsInside(baseDirectory, leftover)) Delete(leftover);
+        Delete(Path.Combine(UpdatePaths.UpdatesFolder(dataRoot), "staging"));
+        foreach (var failed in FailedVersions(state)) Delete(failed);
         return true;
+    }
+
+    /// <summary>Versions that were undone, left next to the program until another update works.</summary>
+    private static IEnumerable<string> FailedVersions(UpdateState state)
+    {
+        var name = Path.GetFileName(state.Target);
+        if (state.Kind == UpdateKind.MacApp && name.EndsWith(".app", StringComparison.OrdinalIgnoreCase)) name = name[..^4];
+        return Directory.EnumerateFileSystemEntries(Path.GetDirectoryName(state.Target)!)
+            .Where(p => Path.GetFileName(p).StartsWith(name + ".failed-v", StringComparison.Ordinal) && !UpdatePaths.IsLink(p)).ToArray();
     }
 
     /// <summary>
@@ -91,11 +103,9 @@ public sealed class UpdateHealth(string dataRoot, SemVersion current, string bas
             MarkHealthy(null);
             return;
         }
-        if (Interlocked.Exchange(ref _done, 1) != 0) return;
-        var path = UpdateState.PathIn(dataRoot);
-        if (UpdateState.Load(path) is not { State: UpdateStates.Swapped or UpdateStates.Starting or UpdateStates.Swapping, Starts: > 0 } state) return;
+        if (Interlocked.Exchange(ref _done, 1) != 0 || !IsProving(out var state) || state.Starts == 0) return;
         state.Starts--;
-        UpdateStartup.TrySave(state, path, clock());
+        UpdateStartup.TryWrite(_store, state);
     }
 
     private static void Delete(string path)
