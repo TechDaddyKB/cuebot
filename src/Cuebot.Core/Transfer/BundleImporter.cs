@@ -175,7 +175,7 @@ public static class BundleImporter
             }
 
         // Names of every action first, so references between imported actions resolve whatever the order.
-        var pending = new List<ActionDefinition>();
+        var pending = new List<(ActionDefinition Action, List<DependencyUse> Uses)>();
         foreach (var action in bundle.Actions)
         {
             var item = ItemFor(TransferKind.Action, action.Id);
@@ -185,11 +185,17 @@ public static class BundleImporter
             if (item.HasConflict && item.Mode == ImportMode.AddAsNew) TransferReferences.RenewIds(copy, d.Id);
             else copy.Id = d.Id;
             copy.Enabled = IsOn(item, copy.Id, copy.Name, copy.Enabled);
-            pending.Add(copy);
+            pending.Add((copy, DependencyBindings.Collect(copy, null).Where(u => u.Rewrite is not null).ToList()));
         }
-        foreach (var copy in pending)
+        foreach (var (copy, uses) in pending)
         {
             TransferReferences.Rewrite(copy, (kind, value) => map.GetValueOrDefault((kind, value)));
+            // The keys are from before the rewrite: what the import itself says.
+            foreach (var use in uses)
+            {
+                if (plan.Mappings.TryGetValue(use.Key, out var mapped)) use.Rewrite!(mapped);
+                else if (DependencyBindings.TransferKindOf(use.Key.Kind) is { } kind && map.GetValueOrDefault((kind, use.Key.Value)) is { } renamed) use.Rewrite!(renamed);
+            }
             changes.Actions.Add(copy);
         }
 

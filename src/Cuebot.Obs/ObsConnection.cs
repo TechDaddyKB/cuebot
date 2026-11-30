@@ -79,6 +79,10 @@ public sealed partial class ObsConnection : IConnectable, IAsyncDisposable
     /// <summary>Input (source) names. Kept after a disconnect so editors still offer suggestions.</summary>
     public IReadOnlyList<string> Inputs => _inputs;
 
+    /// <summary>Connected, and the lists are those of this OBS (not kept from before a disconnect).</summary>
+    public bool HasCurrentLists => IsConnected && _listsLoaded;
+    private volatile bool _listsLoaded;
+
     public IReadOnlyList<string> Transitions => _transitions;
     public IReadOnlyList<string> Profiles => _profiles;
     public IReadOnlyList<string> SceneCollections => _sceneCollections;
@@ -286,6 +290,7 @@ public sealed partial class ObsConnection : IConnectable, IAsyncDisposable
 
             var endpoint = $"{Settings.Host}:{Settings.Port}";
             SetStatus(ConnectionState.Connecting, $"Connecting to {endpoint}...");
+            _listsLoaded = false;   // the lists are still those of the last session
             var client = new ObsClient();
             client.EventReceived += OnObsEvent;
             client.Disconnected += reason => OnSessionEnded(client, reason);
@@ -624,6 +629,7 @@ public sealed partial class ObsConnection : IConnectable, IAsyncDisposable
         IsReplayBufferActive = answers.GetValueOrDefault("GetReplayBufferStatus").GetBoolOrNull("outputActive") ?? false;
         IsVirtualCamActive = answers.GetValueOrDefault("GetVirtualCamStatus").GetBoolOrNull("outputActive") ?? false;
         ApplyExtraSnapshot(answers);
+        if (answers.ContainsKey("GetSceneList") && answers.ContainsKey("GetInputList")) _listsLoaded = true;
         ScenesChanged?.Invoke();
     }
 

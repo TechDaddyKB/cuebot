@@ -6,6 +6,8 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Cuebot.Tests" />
+    <!-- The import's dependency tables, checked against everything the full app registers. -->
+    <InternalsVisibleTo Include="Cuebot.UiTests" />
     <!-- The session-bus client (Desktop/DBus) for MPRIS now playing, and its tests. -->
     <InternalsVisibleTo Include="Cuebot.Integrations" />
     <InternalsVisibleTo Include="Cuebot.Integrations.Tests" />

@@ -12,7 +12,8 @@ namespace Cuebot.Core.Transfer;
 /// an import is executed.
 /// </summary>
 public sealed class TransferService(ProfileService profile, CommandStore commands, GlobalVariables globals,
-    Func<Registry?>? registry = null, AppPaths? paths = null, AppLog? log = null)
+    Func<Registry?>? registry = null, AppPaths? paths = null, AppLog? log = null,
+    Func<IEnumerable<IImportDependencySource>>? dependencySources = null)
 {
     /// <summary>Optional user mapping additions for Streamer.bot type codes (see <see cref="StreamerBotMappingTable"/>).</summary>
     public const string MappingFileName = "streamerbot-mapping.json";
@@ -44,7 +45,50 @@ public sealed class TransferService(ProfileService profile, CommandStore command
         }
         var plan = BundleImporter.Preview(bundle, CurrentTarget(), payload.Kind, report);
         if (registry?.Invoke() is { } known) FlagUnknownTypes(plan, known);
+        plan.ProfileId = ActiveProfile?.Invoke().Id;
         return plan;
+    }
+
+    /// <summary>The open profile, and whether Cuebot is switching to another one. The app sets it; null without profiles.</summary>
+    public Func<(string? Id, bool Switching)>? ActiveProfile { get; set; }
+
+    private DependencyAnalyzer Analyzer() => new(dependencySources?.Invoke() ?? [], registry?.Invoke());
+
+    /// <summary>
+    /// What the included actions of <paramref name="plan"/> need, with the choices made so far. Nothing is started,
+    /// connected or changed to find out.
+    /// </summary>
+    public IReadOnlyList<ImportDependency> Dependencies(ImportPlan plan) => Analyzer().Analyze(plan, CurrentTarget());
+
+    /// <summary>The bundle actions that need something, through other actions of the import too (bundle id → what).</summary>
+    public IReadOnlyDictionary<Guid, IReadOnlyList<ImportDependency>> Unresolved(ImportPlan plan) =>
+        Unresolved(plan, Dependencies(plan));
+
+    /// <summary>As above, from the result of <see cref="Dependencies"/>.</summary>
+    public static IReadOnlyDictionary<Guid, IReadOnlyList<ImportDependency>> Unresolved(ImportPlan plan, IReadOnlyList<ImportDependency> dependencies) =>
+        DependencyAnalyzer.PerAction(plan.Bundle.Actions, dependencies).ToDictionary(i => i.Id, i => i.Needs);
+
+    /// <summary>What <paramref name="items"/> still need now, as they are in the profile.</summary>
+    public IReadOnlyList<ImportUnresolvedItem> Recheck(IReadOnlyCollection<ImportedOffItem> items)
+    {
+        var asked = items.Where(i => i.Kind == TransferKind.Action).Select(i => i.Id).ToHashSet();
+        if (asked.Count == 0) return [];
+        var imported = items.SelectMany(i => i.ImportedActions).Concat(asked).ToHashSet();
+        return Check(imported).Where(i => asked.Contains(i.Id)).ToList();
+    }
+
+    /// <summary>What the actions of an import that is in still need now, also those that came in switched on.</summary>
+    public IReadOnlyList<ImportUnresolvedItem> Recheck(ImportChanges changes) => Check(changes.Actions.Select(a => a.Id).ToHashSet());
+
+    private IReadOnlyList<ImportUnresolvedItem> Check(HashSet<Guid> actionIds)
+    {
+        var actions = profile.Snapshot.Actions.Where(a => actionIds.Contains(a.Id)).ToList();
+        return DependencyAnalyzer.PerAction(actions, Analyzer().Analyze(actions, CurrentTarget()));
+    }
+
+    private void ThrowIfOtherProfile(string? id)
+    {
+        if (ActiveProfile?.Invoke() is { } now && (now.Switching || now.Id != id)) throw new ImportProfileChangedException();
     }
 
     /// <summary>
@@ -63,11 +107,14 @@ public sealed class TransferService(ProfileService profile, CommandStore command
         await _applying.WaitAsync().ConfigureAwait(false);
         try
         {
+            ThrowIfOtherProfile(plan.ProfileId);
             var replaces = plan.Items.Any(i => i.Include && i.HasConflict && i.Mode == ImportMode.Overwrite);
             var backup = replaces && options?.ContinueWithoutBackup != true ? await BackUpAsync().ConfigureAwait(false) : null;
             var changes = BundleImporter.Resolve(plan, CurrentTarget());   // after the backup, which can take a while
             changes.Backup = backup;
+            ThrowIfOtherProfile(plan.ProfileId);   // the backup can take a while
             await WriteAsync(changes).ConfigureAwait(false);
+            ReportUnresolved(changes, plan.ProfileId);
             log?.Info("Import", $"Imported '{plan.Bundle.Header.Name}': {changes.Summary}");
             return changes;
         }
@@ -77,9 +124,32 @@ public sealed class TransferService(ProfileService profile, CommandStore command
         }
     }
 
-    /// <summary>Switches on items an import brought in off. Returns how many were switched on (deleted ones are skipped).</summary>
-    public async Task<int> EnableAsync(IReadOnlyCollection<ImportedOffItem> items)
+    /// <summary>The import is in by now, so a check that fails must not look like an import that failed.</summary>
+    private void ReportUnresolved(ImportChanges changes, string? profileId)
     {
+        var ids = changes.Actions.Select(a => a.Id).ToHashSet();
+        foreach (var item in changes.SwitchedOff) (item.ImportedActions, item.ProfileId) = (ids, profileId);
+        try
+        {
+            changes.Unresolved = Check(ids);
+            var needs = changes.Unresolved.ToDictionary(u => u.Id, u => u.Needs);
+            foreach (var item in changes.SwitchedOff) item.Unresolved = needs.GetValueOrDefault(item.Id) ?? [];
+        }
+        catch (Exception ex)
+        {
+            log?.Error("Import", "Could not check what the imported actions need", ex);
+        }
+    }
+
+    /// <summary>
+    /// Switches on items an import brought in off. Returns how many were switched on (deleted ones are skipped). Throws
+    /// <see cref="ImportUnresolvedException"/>, with nothing switched on, when one of them still needs something, unless
+    /// <paramref name="evenUnresolved"/>: that is the user's own choice, after reading what is missing.
+    /// </summary>
+    public async Task<int> EnableAsync(IReadOnlyCollection<ImportedOffItem> items, bool evenUnresolved = false)
+    {
+        foreach (var item in items) ThrowIfOtherProfile(item.ProfileId);
+        if (!evenUnresolved && Recheck(items) is { Count: > 0 } unresolved) throw new ImportUnresolvedException(unresolved);
         var count = 0;
         var ids = items.Where(i => i.Kind is TransferKind.Action or TransferKind.Timer).Select(i => (i.Kind, i.Id)).ToHashSet();
         if (ids.Count > 0)

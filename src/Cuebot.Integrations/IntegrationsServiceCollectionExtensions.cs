@@ -59,6 +59,7 @@ public static class IntegrationsServiceCollectionExtensions
             sp.GetRequiredService<SpotifyService>(), SystemMediaSources.ForThisSystem(sp.GetRequiredService<AppLog>()),
             sp.GetRequiredService<AppPaths>().Root));
         services.AddSingleton<IConnectionStatus>(sp => sp.GetRequiredService<SpotifyService>());
+        services.AddSingleton(sp => new Cuebot.Core.Transfer.ImportAccount("Spotify", () => sp.GetRequiredService<SpotifyService>().IsSignedIn));
         services.AddSingleton<IConnectionStatus>(sp => sp.GetRequiredService<NowPlayingService>());
         services.AddSingleton<IChatEventAdapter, StreamLootsFeedAdapter>();
         services.AddSingleton<IChatEventAdapter, CrowdControlFeedAdapter>();

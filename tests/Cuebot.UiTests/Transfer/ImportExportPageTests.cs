@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Text;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -222,7 +223,7 @@ public sealed class ImportExportPageTests : IAsyncDisposable
         {
             Actions =
             [
-                new ActionDefinition { Name = "Greet", Triggers = [new TriggerDefinition { Type = "twitch.follow" }], SubActions = [new SubActionDefinition { Type = "core.delay" }] },
+                new ActionDefinition { Name = "Greet", Triggers = [new TriggerDefinition { Type = "command.triggered" }], SubActions = [new SubActionDefinition { Type = "core.delay" }] },
                 new ActionDefinition { Name = "Scripted", Triggers = [new TriggerDefinition { Type = "twitch.follow" }], SubActions = [new SubActionDefinition { Type = "code.csharp" }] },
             ],
             Timers = [new TimerDefinition { Name = "Tick" }, new TimerDefinition { Name = "Author's off", Enabled = false }],
@@ -259,12 +260,174 @@ public sealed class ImportExportPageTests : IAsyncDisposable
         Assert.Equal(2, vm.EnableItems.Count);
         vm.EnableItems.Single(i => i.NeedsReview).IsSelected = true;
         await vm.EnableCommand.ExecuteAsync(null);
+        Assert.True(vm.HasEnableProblem); // this test's Cuebot has no scripting module
+        await vm.EnableAnywayCommand.ExecuteAsync(null);
         Assert.True(profile.Snapshot.FindAction("Scripted")!.Enabled);
         vm.LeaveOffCommand.Execute(null);
         Assert.False(vm.HasEnableItems);
         Pump();
         AssertNoBindingErrors();
         window.Close();
+    }
+
+    private static TransferBundle NeedyBundle() => new()
+    {
+        Actions =
+        [
+            new ActionDefinition { Name = "Ready", Triggers = [new TriggerDefinition { Type = "command.triggered" }], SubActions = [new SubActionDefinition { Type = "core.delay" }] },
+            new ActionDefinition { Name = "Waits", Queue = "Theirs", Triggers = [new TriggerDefinition { Type = "command.triggered" }], SubActions = [new SubActionDefinition { Type = "core.delay" }] },
+            new ActionDefinition
+            {
+                Name = "Sound", Triggers = [new TriggerDefinition { Type = "command.triggered" }],
+                SubActions = [new SubActionDefinition { Type = "core.readFile", Parameters = { ["path"] = OperatingSystem.IsWindows() ? @"C:\cuebot-none\a.txt" : "/cuebot-none/a.txt" } }],
+            },
+        ],
+    };
+
+    private static List<string?> Texts(Visual root) => root.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();
+
+    [AvaloniaFact]
+    public async Task What_an_import_needs_is_listed_and_picked_and_survives_leaving_the_page()
+    {
+        await Get<ProfileService>().EditAsync(p => p.Queues.Add(new QueueDefinition { Name = "Mine" }));
+        var vm = NewViewModel();
+        var window = new Window { Content = new ImportExportView { DataContext = vm }, Width = 1280, Height = 860 };
+        window.Show();
+        vm.LoadText(TransferCodec.Encode(NeedyBundle()), "needs.cuebot");
+        Pump();
+        Assert.Contains("2 missing", vm.NeedsSummary);
+        Assert.Contains("What it needs", vm.ImportStatus);
+        Assert.Contains("Queue: Theirs", Texts(window));
+        ExpandAll(window);
+        Assert.Contains("needs 1", Texts(window));
+        SaveBothThemes(window, "import-needs");
+
+        // Picked with the list itself, as the user does.
+        var combo = window.GetVisualDescendants().OfType<ItemsControl>().Single(c => c.Name == "NeedsList").GetVisualDescendants().OfType<ComboBox>().Single(c => c.IsEffectivelyVisible);
+        Assert.Equal([DependencyViewModel.Leave, "Default", "Mine"], combo.ItemsSource!.Cast<string>());
+        combo.SelectedItem = "Mine";
+        Pump();
+        Assert.Equal("Mine", vm.Plan!.Mappings.Single().Value);
+        Assert.Contains("1 missing", vm.NeedsSummary);
+        Assert.True(vm.Needs.Single(n => n.Key.Value == "Theirs").IsMapped);   // still there, to take it back
+
+        // Another page and back: a new view over the same review.
+        window.Content = new TextBlock { Text = "another page" };
+        Pump();
+        window.Content = new ImportExportView { DataContext = vm };
+        Pump();
+        Assert.True(vm.HasPlan);
+        Assert.Equal("Mine", vm.Plan!.Mappings.Single().Value);
+        combo = window.GetVisualDescendants().OfType<ItemsControl>().Single(c => c.Name == "NeedsList").GetVisualDescendants().OfType<ComboBox>().Single(c => c.IsEffectivelyVisible);
+        Assert.Equal("Mine", combo.SelectedItem);
+
+        // A whole group out and in again asks what is needed once more.
+        var actions = vm.PreviewGroups.Single(g => g.Title == "Actions");
+        actions.IncludeAll = false;
+        Assert.False(vm.HasNeeds);
+        actions.IncludeAll = true;
+        Assert.Equal(2, vm.Needs.Count);
+
+        var file = vm.Needs.Single(n => n.CanBrowse);
+        Assert.False(file.CanPick);
+        Assert.False(file.Map("%x%.txt"));
+        var here = Path.Combine(_dataDir, "here.txt");
+        File.WriteAllText(here, "x");
+        Assert.True(file.Map(here));
+        Assert.DoesNotContain(vm.Needs, n => n.IsUnresolved);
+        file.UndoCommand.Execute(null);
+        Assert.Contains("1 missing", vm.NeedsSummary);
+        await vm.ImportAsync();
+        Assert.Equal("Mine", Get<ProfileService>().Snapshot.FindAction("Waits")!.Queue);
+        Assert.StartsWith("Sound: File '", Assert.Single(vm.UnresolvedLines));
+        Pump();
+        AssertNoBindingErrors();
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task Switching_on_what_still_needs_something_asks_and_the_review_stays_until_closed()
+    {
+        var vm = NewViewModel();
+        var window = new Window { Content = new ImportExportView { DataContext = vm }, Width = 1280, Height = 860 };
+        window.Show();
+        vm.LoadText(TransferCodec.Encode(NeedyBundle()), "needs.cuebot");
+        await vm.ImportAsync();
+        Pump();
+        Assert.Equal(2, vm.UnresolvedLines.Count);
+        Assert.Equal(["Ready"], vm.EnableItems.Where(i => i.IsSelected).Select(i => i.Item.Name));   // the others need their own tick
+        foreach (var item in vm.EnableItems) item.IsSelected = true;
+        await vm.EnableCommand.ExecuteAsync(null);
+        Pump();
+        var profile = Get<ProfileService>();
+        Assert.True(vm.HasEnableProblem);
+        Assert.Contains("Queue 'Theirs' (missing)", vm.EnableProblem);
+        Assert.All(profile.Snapshot.Actions, a => Assert.False(a.Enabled));
+        SaveBothThemes(window, "import-enable-asks");
+
+        // The question is about these ticks; other ticks, another question.
+        vm.EnableItems[0].IsSelected = false;
+        Assert.False(vm.HasEnableProblem);
+        vm.EnableItems[0].IsSelected = true;
+        await vm.EnableCommand.ExecuteAsync(null);
+        await vm.EnableReadyCommand.ExecuteAsync(null);
+        Assert.Equal(["Ready"], profile.Snapshot.Actions.Where(a => a.Enabled).Select(a => a.Name));
+        Assert.Equal(2, vm.EnableItems.Count);
+
+        // Settled meanwhile: no question any more.
+        await profile.EditAsync(p => p.Queues.Add(new QueueDefinition { Name = "Theirs" }));
+        vm.CheckAgainCommand.Execute(null);
+        Assert.StartsWith("Sound", Assert.Single(vm.UnresolvedLines));
+        Assert.False(vm.EnableItems.Single(i => i.Item.Name == "Waits").HasNeeds);
+
+        // Something that is no import leaves the review alone; leaving the rest off keeps the report.
+        vm.ImportText = "not an import";
+        vm.PreviewCommand.Execute(null);
+        Assert.True(vm.HasResult);
+        Assert.Equal(2, vm.EnableItems.Count);
+        await vm.EnableCommand.ExecuteAsync(null);
+        Assert.True(vm.HasEnableProblem);
+        await vm.EnableAnywayCommand.ExecuteAsync(null);
+        Assert.All(profile.Snapshot.Actions, a => Assert.True(a.Enabled));
+        Assert.True(vm.HasUnresolved);
+        vm.CheckAgainCommand.Execute(null);
+        Assert.True(vm.HasUnresolved);   // also what is on by now
+        vm.ClearImportCommand.Execute(null);
+        Assert.False(vm.HasReport);
+        Assert.False(vm.HasUnresolved);
+        Pump();
+        AssertNoBindingErrors();
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task Switching_profile_during_the_review_imports_nothing()
+    {
+        var vm = NewViewModel();
+        vm.LoadText(TransferCodec.Encode(NeedyBundle()), "needs.cuebot");
+        Get<TransferService>().ActiveProfile = () => (null, true);
+        await vm.ImportAsync();
+        Assert.Contains("another profile", vm.ImportStatus);
+        Assert.True(vm.HasPlan);
+        Assert.Empty(Get<ProfileService>().Snapshot.Actions);
+    }
+
+    [AvaloniaFact]
+    public void Many_needs_are_listed_in_part()
+    {
+        var bundle = new TransferBundle
+        {
+            Actions = [.. Enumerable.Range(0, 300).Select(i => new ActionDefinition { Name = $"A{i}", Queue = $"Q{i}" })],
+        };
+        var vm = NewViewModel();
+        vm.LoadText(TransferCodec.Encode(bundle), "big.cuebot");
+        Assert.Equal(ImportExportViewModel.MaxNeeds, vm.Needs.Count);
+        Assert.Contains("300 missing", vm.NeedsSummary);
+        var first = vm.Needs[0];
+        vm.PreviewGroups.Single(g => g.Title == "Actions").Items[0].Include = false;
+        Assert.DoesNotContain(first, vm.Needs);
+        Assert.Equal(ImportExportViewModel.MaxNeeds, vm.Needs.Count);
+        Assert.Equal("Q1", vm.Needs[0].Key.Value);
     }
 
     [AvaloniaFact]
@@ -296,6 +459,8 @@ public sealed class ImportExportPageTests : IAsyncDisposable
         Assert.Equal(2, vm.ReportPlaceholders.Count);
         Assert.True(vm.HasReportWarnings);
         Assert.Contains(vm.ReportMapped, l => l.Contains("twitch.raid"));
+        Assert.Contains(vm.Needs, n => n.Key is { Kind: DependencyKind.ObsScene, Value: "Raid" });
+        Assert.Contains(vm.Needs, n => n.Key is { Kind: DependencyKind.Script } && !n.IsUnresolved);
         var item = Assert.Single(vm.PreviewGroups.Single(g => g.Title == "Actions").Items);
         Assert.True(item.ContainsCode);
         Assert.True(item.HasPlaceholders);

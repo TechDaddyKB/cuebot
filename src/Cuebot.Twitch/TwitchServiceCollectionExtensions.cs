@@ -22,6 +22,8 @@ public static class TwitchServiceCollectionExtensions
             sp.GetRequiredService<EventBus>(),
             sp.GetRequiredService<AppLog>()));
         services.AddSingleton<IConnectionStatus>(sp => sp.GetRequiredService<TwitchService>());
+        services.AddSingleton(sp => new Cuebot.Core.Transfer.ImportAccount("Twitch", () => sp.GetRequiredService<TwitchService>().IsAuthorized, CanChat: true));
+        services.AddSingleton(sp => new Cuebot.Core.Transfer.ImportAccount("Twitch bot", () => sp.GetRequiredService<TwitchService>().IsBotAuthorized));
         services.AddSingleton<Cuebot.Core.Chat.IStreamLiveStatus>(sp => sp.GetRequiredService<TwitchService>());
         services.AddSingleton<Cuebot.Core.Games.IStreamCategoryTarget>(sp => new TwitchCategoryTarget(sp.GetRequiredService<TwitchService>()));
         services.AddSingleton<Cuebot.Core.Rewards.IChannelRewards>(sp => new TwitchChannelRewards(sp.GetRequiredService<TwitchService>()));
