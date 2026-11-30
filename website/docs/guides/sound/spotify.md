@@ -46,7 +46,7 @@ You do **not** need the **Client secret**. Leave it alone and never paste it any
 
 ## 3. Sign in
 
-1. In Cuebot click **Sign in**. Your browser opens Spotify.
+1. In Cuebot, in the **Spotify song requests** card, click **Sign in**. Your browser opens Spotify.
 2. Spotify shows what Cuebot may do (see what you play, control your player). Click **Agree**.
 3. The browser says "Cuebot is signed in to Spotify. You can close this tab." Close it.
 

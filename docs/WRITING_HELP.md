@@ -86,6 +86,22 @@ writing; never guess.
 The same rules apply to `ToolTip.Tip` and help lines in the other pages: say what the control does and what happens
 when you use it, in one short sentence, without jargon.
 
+## Cards
+
+Pages made of several cards use `CollapsibleCard` (`src/Cuebot.App/Controls`), never `Border Classes="card"`: each card
+starts folded to one line. Give it:
+
+- a **CardId** that never changes (`apps.vnyan`): it is what Cuebot remembers and jumps to;
+- a **Title**, and a status from values the view model already has: **State** and **Detail** for a connection,
+  **Status** for anything else, **Hint** (what the card is for) while there is none, and **Problem** for what needs
+  attention;
+- **IsBusy** and **BusyText** while something runs that must not disappear, like a sign-in or a pairing code.
+
+List it in `ViewModels/CardCatalog.cs` (or the page's `OwnCards` when cards are made from data), so Ctrl+K finds it. In
+a guide, say "open the **VNyan** card". A test fails when a card is missing from the list, or a page has several cards
+that do not fold. What is on or off gets a `ToggleSwitch Classes="onOff"`; a button with only an icon needs
+`AutomationProperties.Name`, and tests check both.
+
 ## What was tried (the badges and "What's experimental")
 
 `src/Cuebot.Core/Status/integrations-status.json` is the only place that says what was tried with the real app, device
@@ -121,9 +137,10 @@ dotnet build tests/Cuebot.UiTests -c Release -p:Version=0.1.0-rc.9
 CUEBOT_WRITE_SCREENSHOTS=1 dotnet test tests/Cuebot.UiTests -c Release --no-build --filter FullyQualifiedName~DocsScreenshots
 ```
 
-A new page gets its picture automatically (`page-<title>.png`). To show a tab or a dialog, add it to the test. The
-generated reference pages (triggers, sub-actions, C#, script functions, REST, MCP) point at these pictures from
-`ActionHelpTests.cs` and `DeveloperReferenceTests.cs`.
+Cards start folded in the app; the test opens them all before each picture (`OpenAllCards`), so the pictures show what
+is in them. A new page gets its picture automatically (`page-<title>.png`). To show a tab or a dialog, add it to the
+test. The generated reference pages (triggers, sub-actions, C#, script functions, REST, MCP) point at these pictures
+from `ActionHelpTests.cs` and `DeveloperReferenceTests.cs`.
 
 The run also writes many cropped cards (`card-*.png`) no page uses yet. Commit only the pictures a page links to, and
 only those that really changed: a re-render differs by a few pixels even when nothing changed, so compare first (for

@@ -5,9 +5,9 @@ prop, or shows a new face.
 
 ## The basics
 
-Every app has a card on **Apps > Stream apps**, on the **VTuber apps** tab. Open the app first, then press **Connect**
-on its card. None of these apps needs a password. Each app's steps are under its name in the sub-action list, like
-**veadotube > Change avatar state**.
+Every app has a card on **Apps > Stream apps**, on the **VTuber apps** tab. Open the app first, then click its card to
+open it and press **Connect**. None of these apps needs a password. Each app's steps are under its name in the
+sub-action list, like **veadotube > Change avatar state**.
 
 ![Apps > Stream apps > VTuber apps](../../../assets/screens/stream-apps-vtuber.png)
 

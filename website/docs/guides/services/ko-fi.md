@@ -12,7 +12,7 @@ Ko-fi reaches Cuebot through a relay. Set one up first: see [Webhooks](webhooks.
 2. Open [ko-fi.com/manage/webhooks](https://ko-fi.com/manage/webhooks) (on Ko-fi: **Settings > API > Webhooks**).
    Paste the address into **Webhook URL** and save.
 3. On the same Ko-fi page, open **Advanced** and copy the **Verification Token**.
-4. Back in Cuebot, on the **Services** tab, paste it into the **Ko-fi** card and tick **Enabled**.
+4. Back in Cuebot, on the **Services** tab, open the **Ko-fi** card, paste it there and switch the card **On**.
 5. Click one of Ko-fi's **Send test** buttons. The test arrives in Cuebot as a test event (`%isTest%` is true), and
    the card shows the last delivery.
 

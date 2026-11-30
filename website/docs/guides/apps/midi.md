@@ -24,8 +24,8 @@ Two words you will see:
 
 1. Plug in your device.
 2. In Cuebot open **Input > Input**, then **MIDI** in the list on the left.
-3. In the **MIDI In** card, pick your device in the **Device** list. If it is not there, click **Refresh device list**
-   in **New device settings**.
+3. Open the **MIDI In** card and pick your device in the **Device** list. If it is not there, click **Refresh device
+   list** in **New device settings**.
 4. Optional: type a short name of your own in **Name (optional)**, like `Pads`. Your actions use this name.
 5. Click **Add MIDI In**. The device gets a row with its state; click **Open** if it is not open yet.
 
@@ -82,7 +82,7 @@ knob really sends. **Clear** empties the list.
 
 ![The MIDI Out card and Test send](../../assets/screens/card-midi-out.png)
 
-1. In the **MIDI Out** card, pick the device in the list, optionally give it a name, and click **Add MIDI Out**.
+1. Open the **MIDI Out** card, pick the device in the list, optionally give it a name, and click **Add MIDI Out**.
 2. Try it with **Test send**: pick the device, the kind of message (like **NoteOn**), the channel and two numbers (like
    `60` for the key and `127` for how hard), and click **Send**. Many pad controllers light up a pad this way.
 3. **Send SysEx** sends an advanced device-specific message, typed as hex numbers like `F0 7E 7F 06 01 F7`. Only for

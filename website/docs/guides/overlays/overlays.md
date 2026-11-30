@@ -91,8 +91,8 @@ Cuebot from then on. If it cannot start, the message says why. For example, anot
 
 You can also turn it on, or change its settings, on the Servers page:
 
-1. Go to **Apps > Servers**, card **Overlay server**.
-2. Tick **Enabled**.
+1. Go to **Apps > Servers**, and open the card **Overlay server**.
+2. Switch it **On**.
 3. Click **Apply and restart servers**.
 
 The card has three settings. You rarely need to change them.

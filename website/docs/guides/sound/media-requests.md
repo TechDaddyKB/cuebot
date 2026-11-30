@@ -9,8 +9,8 @@ another, in an overlay. Want Spotify songs instead? See [Song requests](song-req
 
 1. Go to **Overlays > Overlays & Widgets**, open your overlay (or make one) and add the **Media request player**
    widget. See [Media request player](../overlays/widgets/media-player.md). The overlay must be in OBS as a browser source.
-2. Go to **Audio > Media Requests**. Under **Settings**, tick **Taking requests**. It starts switched off, so chat
-   can't fill a queue before your player is set up.
+2. Go to **Audio > Media Requests**. Open the **Settings** card and tick **Taking requests**. It starts switched off, so
+   chat can't fill a queue before your player is set up.
 3. Viewers type `!sr` and a YouTube link, like `!sr https://youtu.be/dQw4w9WgXcQ` (or just the 11-letter video id at
    the end of it). The video goes into the **Queue**. Searching by name doesn't work here: anything that isn't a
    YouTube link gets the answer "that is not a YouTube link".

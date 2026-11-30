@@ -16,7 +16,7 @@ Fourthwall reaches Cuebot through a relay. Set one up first: see [Webhooks](webh
 2. In your Fourthwall admin, open **Settings > For developers > Webhooks**. Create a webhook with that address and
    tick the events you want.
 3. Copy the shop's **webhook secret key**. It is one key for the whole shop.
-4. Back in Cuebot, on the **Services** tab, paste it into the **Fourthwall** card and tick **Enabled**.
+4. Back in Cuebot, on the **Services** tab, open the **Fourthwall** card, paste it there and switch the card **On**.
 5. In Fourthwall, click **Send test notification**. The card shows the last delivery, and the event is marked as a
    test.
 

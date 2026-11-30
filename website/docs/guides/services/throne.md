@@ -20,7 +20,7 @@ web address, so the message goes through a **relay** first. If you have not set 
    relay**).
 2. Under **Webhook URLs**, click **Copy** next to **Throne**.
 3. On throne.com, open **Settings > Integrations > Webhooks**. Add a webhook and paste the address.
-4. In Cuebot, on the **Services** tab, make sure the **Throne** card is **Enabled**.
+4. In Cuebot, on the **Services** tab, make sure the **Throne** card is **On**.
 5. On Throne's webhook page, click the test button. In Cuebot the Throne card shows "Last delivery ... Handled", and
    the gift appears under **Last events**.
 
@@ -89,7 +89,7 @@ Look at the **Last delivery** line on the Throne card, or **Recent deliveries** 
 | --- | --- |
 | "No deliveries received yet" after Throne's test | Check that a relay is on, and that the address in Throne is exactly the one from **Copy** (plus your token, if you made one). |
 | **Rejected**: "The Throne signature (or the Cuebot URL token) did not match; the delivery was dropped." | The URL token is missing or old: copy the address again and add the current token. A message much older than 10 minutes is refused too. |
-| **Ignored**: "Throne is switched off." | Switch the Throne card to **Enabled**. |
+| **Ignored**: "Throne is switched off." | Switch the Throne card **On**. |
 | **Ignored**: "Duplicate delivery (already handled)." | Throne sent the same gift twice; Cuebot ran it once. Nothing to do. |
 | Gifts made while Cuebot was closed are missing | The shared relay drops messages while Cuebot is closed. [Your own relay](webhooks.md#or-your-own-relay) keeps them for 24 hours. |
 

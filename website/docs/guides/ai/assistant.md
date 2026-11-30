@@ -44,6 +44,9 @@ The assistant does not have its own AI. It borrows one you already use. Pick **o
 5. Optional: pick a **Model** (the AI's "brain" size). Leave it on **Default** if you are unsure. Once the AI is ready,
    the list next to **List models** shows the choices by itself; pick one, or type a model name.
 
+Once an AI works, these settings fold into one line, **AI, model and approvals**, so the conversation gets the space.
+Click the line to open them again. While something is wrong with the AI, the line says what, in red.
+
 ## Using it
 
 Type what you want and click **Send** (or press **Enter**). Some ideas:

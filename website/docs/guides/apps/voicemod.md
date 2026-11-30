@@ -18,7 +18,7 @@ one minute.
 
 1. Ask Voicemod for a client key (see above) and wait for their email.
 2. Open the Voicemod app.
-3. In Cuebot open **Apps > Apps & devices**, then **Apps & services** in the list on the left. Find the **Voicemod**
+3. In Cuebot open **Apps > Apps & devices**, then **Apps & services** in the list on the left. Open the **Voicemod**
    card.
 4. Paste your key into **Client key (API key)**. It stays hidden: below the box Cuebot shows only dots and, for a long
    key, its last four characters.

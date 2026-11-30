@@ -14,8 +14,8 @@ Rumble works a little differently. Reading works with a "key link" from Rumble. 
    `https://rumble.com/-livestream-api/get-data?key=`.
 3. Click **Connect**. Cuebot now sees followers, subscribers, rants (paid chat messages), whether you are live, and your
    chat.
-4. **To write in chat (optional):** under **Send chat (optional)**, type your Rumble username and password and click
-   **Sign in**. Cuebot keeps only the login session, never your password.
+4. **To write in chat (optional):** open the **Send chat (optional)** card, type your Rumble username and password and
+   click **Sign in**. Cuebot keeps only the login session, never your password.
 
 ![The Connection card with the key link box](../../assets/screens/card-connection.png)
 

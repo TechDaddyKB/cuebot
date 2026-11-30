@@ -13,7 +13,7 @@ The MCP server is **on from the start**. It only listens on this computer and as
 ![Apps > Servers](../../assets/screens/page-servers.png)
 
 1. Go to **Apps > Servers**.
-2. On the **MCP server (AI assistants)** card, check that **Enabled** is ticked. You do not need to turn on the REST
+2. Open the **MCP server (AI assistants)** card and check that it is **On**. You do not need to turn on the REST
    API for this. If you changed it, click **Apply and restart servers**.
 3. The card has ready-made setup text. Click **Copy** next to the one for your AI app:
     - **Claude Code (terminal)**: a command. Paste it into a terminal and press Enter.
@@ -27,7 +27,7 @@ The MCP server is **on from the start**. It only listens on this computer and as
 ## The address and the token
 
 - The **MCP URL** is `http://127.0.0.1:7475/mcp`. It shares its door number (port) with the
-  [REST API](../developers/rest-api.md), but has its own **Enabled** box.
+  [REST API](../developers/rest-api.md), but has its own switch.
 - The token is the REST API's token. It is on the **REST API** card: **Show** shows it, **Copy** copies it and
   **Regenerate** makes a new one (then update your AI app too).
 - Apps that start programs themselves (like Claude Desktop) run a small helper, `Cuebot --mcp-stdio`, which connects

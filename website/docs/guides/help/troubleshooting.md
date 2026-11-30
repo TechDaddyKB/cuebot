@@ -103,7 +103,7 @@ recent log.
    often can't show what was on your screen, such as a message in the Assistant chat. Example: "I asked the
    Assistant to make a !lurk command. It showed:" and then the error, copied exactly. Cuebot won't send a report that has only a
    title, unless a crash is attached.
-3. Under **Include**, leave the boxes as they are, unless you have a reason to change them.
+3. In the **Include** card, leave the boxes as they are, unless you have a reason to change them.
 4. Read the **Preview** on the right. That is exactly what will be sent. You can change or delete anything in it.
 5. Click **Send report**. You do not need a GitHub account. **Open the issue** then shows your report in the browser.
 

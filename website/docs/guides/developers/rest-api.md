@@ -8,13 +8,13 @@ and export. The [Stream Deck plugin](../apps/stream-deck.md) and the [phone app]
 
 It is off until you turn it on.
 
-1. Go to **Apps > Servers** and find the **REST API** card.
-2. Tick **Enabled** and click **Apply and restart servers**. (The [Stream Deck](../apps/stream-deck.md) page also has
+1. Go to **Apps > Servers** and open the **REST API** card.
+2. Switch it **On** and click **Apply and restart servers**. (The [Stream Deck](../apps/stream-deck.md) page also has
    a **Turn on the REST API** button that does this for you.)
 3. Click **Copy** next to **Token**. The token is a long secret password for programs. **Show** shows it on screen.
 
 It listens on `http://127.0.0.1:7475/api/v1`. The MCP server for AI apps uses the same door number (port), but has
-its own **Enabled** box. See [Cuebot's servers](servers.md) for letting other computers in.
+its own switch. See [Cuebot's servers](servers.md) for letting other computers in.
 
 !!! warning "Keep the token secret"
     Anyone with the token can control your Cuebot. Do not show it on stream. **Regenerate** makes a new one; the old
@@ -162,7 +162,7 @@ The event names are the trigger names Cuebot uses inside, like `twitch.follow` o
 ![Pair a phone, with the code and what to change first](../../assets/screens/servers-pairing.png)
 
 The [Cuebot Companion app](../mods/phone-app.md) for Android (and later iPhone and iPad) connects through the REST API
-by scanning a code. The **Pair a phone** card is on **Apps > Servers**, with the REST API.
+by scanning a code. **Pair a phone** is on **Apps > Servers**, in the **REST API** card.
 
 1. Tick **Show pairing code**.
 2. Pick the **Address** of your home network (usually `192.168...`).

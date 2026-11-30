@@ -10,7 +10,7 @@ on **Apps > Apps & devices**, tab **Apps & services**.
 ![The VTube Studio card](../../../assets/screens/card-vtube-studio.png)
 
 1. In VTube Studio open the settings and switch on **Start API (allow plugins)**. Leave the port at 8001.
-2. In Cuebot press **Connect** on the VTube Studio card, and tick **Connect automatically** so Cuebot reconnects
+2. In Cuebot open the VTube Studio card and press **Connect**, and tick **Connect automatically** so Cuebot reconnects
    every time.
 3. VTube Studio shows a popup with the Cuebot logo: click **Allow**. You have two minutes. Cuebot remembers this, so you
    only do it once.

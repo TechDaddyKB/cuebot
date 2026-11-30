@@ -81,7 +81,7 @@ The full steps are in the
 
 ![Apps > Webhooks > Services](../../assets/screens/tab-webhooks-services.png)
 
-On the **Services** tab, each service has a card: switch it to **Enabled**, enter the secret or token the service
+On the **Services** tab, each service has a card: switch it **On**, open it, enter the secret or token the service
 gives you, and click **Send test event** to try your actions. Each service's page has the exact steps:
 
 | Service | What it sends | What you enter in Cuebot | Page |

@@ -14,7 +14,7 @@ Everything is on **Apps > Servers**.
 ![Apps > Servers](../../assets/screens/page-servers.png)
 
 1. Go to **Apps > Servers**.
-2. Find the server's card and tick **Enabled**.
+2. Click the server's card to open it, and switch it **On**.
 3. Click **Apply and restart servers** at the top. Nothing changes until you click it.
 
 The page says "Settings changed: press Apply to restart the servers" while you have changes that are not applied yet.

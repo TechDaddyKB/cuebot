@@ -47,8 +47,9 @@ on the right of a folder is how many actions it holds. Actions without a group s
 To move an action to another folder, change its **Group** box in the editor. To rename a whole folder, change the
 group of each action in it.
 
-**Each row** shows the action's name and, under it, its trigger: `Raid`, `No triggers`, or `Follow +1` when it has
-more than one. A **faded row** is an action that is switched off, like **Cheer reaction** in the picture.
+**Each row** shows the action's name and, under it, its trigger: `Raid`, `No triggers`, or `Follow +1` when it has more
+than one. A **faded row** with an **Off** badge is an action that is switched off, like **Cheer reaction** in the
+picture.
 
 **Right-click** an action for:
 
@@ -163,7 +164,7 @@ triggers still do.
 Click a trigger to see its details under the list:
 
 - **TRIGGER · Twitch** and its name, then a plain explanation of when it fires.
-- **Enabled**: the same as the on/off switch.
+- **On/Off**: the same as the switch in the list.
 - **Always run**: only on triggers with a minimum and a maximum, like bits or viewers. See below.
 - **Only while live**: the trigger only fires while you are live, on any connected platform or on the ones you tick. A
   platform Cuebot has not heard from yet counts as offline. **Test trigger** still works while offline.
@@ -205,7 +206,7 @@ On the left it counts the steps of the main list, like `2 top-level` (steps insi
 
 Each row is one step:
 
-- A **tick box** on the left: ticked = on. Untick it to switch the step off without deleting it. A step that is off
+- A **switch** on the left. Turn it off to skip the step without deleting it. A step that is off
   is skipped when the action runs, together with everything inside it.
 - The step's **name** in bold, and under it a short **summary** of its settings, like `%viewers% · greater than · 10`.
 - The step's **group** on the right, like **Twitch**, **OBS** or **Logic**.
@@ -230,7 +231,7 @@ After adding, the new step is selected, so the next one you add goes right after
 Click a step and its details open under the list:
 
 - **SUB-ACTION · Twitch** and the step's name, then a plain explanation of what it does.
-- **Enabled**: the same as the tick box.
+- **On/Off**: the same as the switch in the list.
 - **Weight**: only when one step of the list is picked at random. *0 = never picked.*
 - Its **settings**. There are text boxes (some suggest values as you type), bigger boxes for long text, tick boxes,
   drop-down lists and, for code steps, a code editor. Each has a hint under it.

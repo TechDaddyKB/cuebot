@@ -6,8 +6,8 @@ link or button, to put Cuebot's chat and event docks in OBS, to show your own fi
 
 ## Turning it on
 
-1. Go to **Apps > Servers** and find the **HTTP server** card.
-2. Tick **Enabled** and click **Apply and restart servers**.
+1. Go to **Apps > Servers** and open the **HTTP server** card.
+2. Switch it **On** and click **Apply and restart servers**.
 
 It listens on `http://127.0.0.1:7474`. Other devices need [Allow LAN connections](servers.md#keeping-it-safe).
 

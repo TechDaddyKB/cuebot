@@ -5,8 +5,8 @@ UDP sends one tiny message and does not wait for an answer. Some older tools and
 
 ## Turning it on
 
-1. Go to **Apps > Servers** and find the **UDP server** card.
-2. Tick **Enabled** and click **Apply and restart servers**.
+1. Go to **Apps > Servers** and open the **UDP server** card.
+2. Switch it **On** and click **Apply and restart servers**.
 
 It listens on port 4242 on this computer. Other devices need [Allow LAN connections](servers.md#keeping-it-safe).
 

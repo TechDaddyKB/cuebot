@@ -13,8 +13,8 @@ macOS.
 1. In PNGTuber Remix, look at the tabs on the right side (Properties, Movement and so on). Press the small arrow next to
    them until you see **WebSocket**, and open it.
 2. Tick **Auto-Start** (so you never have to do this again) and press **Start**.
-3. In Cuebot open **Apps > Stream apps**, tab **VTuber apps**, and press **Connect** in the PNGTuber Remix card. Your states appear in a
-   list; press **Show** next to one to test it.
+3. In Cuebot open **Apps > Stream apps**, tab **VTuber apps**, open the PNGTuber Remix card and press **Connect**.
+   Your states appear in a list; press **Show** next to one to test it.
 4. Use the steps under **PNGTuber Remix** in an action, for example **Change avatar state** or **Throw things at avatar**.
 
 ## Names

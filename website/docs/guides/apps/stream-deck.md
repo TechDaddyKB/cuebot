@@ -104,7 +104,7 @@ using the Stream Deck app: quit the Stream Deck app first (it keeps the deck for
 ![The Direct USB (no Stream Deck app) card with Use Stream Decks on USB and Scan now](../../assets/screens/card-direct-usb-no-stream-deck-app.png)
 
 1. Plug in your Stream Deck.
-2. Go to **Input > Stream Deck**. On the **Direct USB (no Stream Deck app)** card, make sure **Use Stream Decks on
+2. Go to **Input > Stream Deck**. Open the **Direct USB (no Stream Deck app)** card and make sure **Use Stream Decks on
    USB** is ticked. (It is on from the start.)
 3. Your Stream Deck shows up. Give it a **Name** if you like.
 4. Open **Keys**. Each key has a row: **Key**, **Button ID**, **Title** and **Image**. Give each key you want to use a

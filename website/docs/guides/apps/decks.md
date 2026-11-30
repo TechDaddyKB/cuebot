@@ -7,7 +7,7 @@ button, and its action runs. It is like a [Stream Deck](stream-deck.md), but fre
 
 ## Make a deck
 
-1. Decks need Cuebot's **HTTP server**. Go to **Apps > Servers**, tick **Enabled** on the **HTTP server** card and
+1. Decks need Cuebot's **HTTP server**. Go to **Apps > Servers**, open the **HTTP server** card, switch it **On** and
    click **Apply and restart servers**. (The Decks page reminds you if it is off.)
 2. Go to **Input > Decks** and click **+ Deck**. Give it a name.
 3. Set how many **Rows** and **Columns** of buttons you want.
