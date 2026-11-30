@@ -292,7 +292,7 @@ public sealed partial class SettingsViewModel : PageViewModel
             BackupStatus = $"Saved {info.Name}.";
             _log.Info("Backups", $"Backup created: {info.Name}");
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        catch (Exception ex) when (StagedRestore.IsFailure(ex))
         {
             BackupStatus = $"Backup failed: {ex.Message}";
             _log.Error("Backups", "Backup failed", ex);
