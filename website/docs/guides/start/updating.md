@@ -59,6 +59,8 @@ more. From then on it is updated with your other apps. Your actions and settings
   [backups](../help/backups.md); Cuebot keeps the newest three.
 - Cuebot never updates while you are live on any platform, or while OBS or Meld Studio is streaming. When Cuebot cannot
   tell (nothing is connected), it only updates when you click **Update now**.
+- If another program still runs from Cuebot's folder (an AI app connected to Cuebot, for example), nothing is installed.
+  Cuebot opens again and names the program: close it, then update.
 - If the new version does not start properly twice, Cuebot goes back to the version you had. If you could not have used the
   new one, your data from just before the update is put back; otherwise your data stays and Cuebot asks. What the new
   version had written is kept in a backup. Cuebot tells you, and you can send a report.
