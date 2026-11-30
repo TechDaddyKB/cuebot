@@ -100,9 +100,10 @@ jobs:
           language = lambda name: "es" if "ef_dora" in name else "fr" if "ff_siwis" in name else "en"
           # GLaDOS is a deliberately distorted voice: Whisper often hears "kite" as "K" or "cake" (any engine). It also
           # samples its timing and tone anew for every line, so one take in a while comes out garbled on any OS. Each
-          # OS speaks it five times and Whisper has to understand three of them.
+          # OS speaks it nine times and Whisper has to understand three of them: a voice that is broken gets none. (Five takes
+          # each on 2026-11-30: Linux 3 understood, macOS 4, Windows 5, so it is the voice and not the system.)
           GLADOS = ["vits-piper-en_US-glados-high", "glados-tokens-only"]
-          TAKES, NEEDED_TAKES = 5, 3
+          TAKES, NEEDED_TAKES = 9, 3
           expected |= {f"{os_}/take{n}-{v}.wav" for os_ in ("voices-Windows", "voices-macOS", "voices-Linux") for v in GLADOS for n in range(2, TAKES + 1)}
           def needed(name):
               if "glados" in name: return {"follow", "white"}

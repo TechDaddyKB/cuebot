@@ -373,7 +373,7 @@ public sealed class UpdatePromptTests : IDisposable
         public Task<Cuebot.App.Diagnostics.ProcessResult> RunAsync(string fileName, IReadOnlyList<string> arguments, TimeSpan timeout, CancellationToken ct = default)
         {
             Assert.Equal("pacman", fileName);
-            var ok = arguments[0] == "-Qqo" ? package.Length > 0 && arguments[1] == "/usr/lib/cuebot/Cuebot" : arguments[0] == "-Qqm" && foreign && arguments[1] == package;
+            var ok = arguments[0] == "-Qqo" ? package.Length > 0 && arguments[1].Replace('\\', '/') == "/usr/lib/cuebot/Cuebot" : arguments[0] == "-Qqm" && foreign && arguments[1] == package;
             return Task.FromResult(new Cuebot.App.Diagnostics.ProcessResult(ok ? 0 : 1, ok ? package + "\n" : "", ""));
         }
     }
