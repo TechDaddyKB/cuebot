@@ -237,6 +237,22 @@ public sealed partial class TriggerViewerViewModel : ObservableObject
         OnPropertyChanged(nameof(Summary));
     }
 
+    /// <summary>Selects an event (the Dashboard's "Why"), also one that was not listed because the list was paused or cleared.</summary>
+    internal void Show(BotEvent e)
+    {
+        if (_all.FirstOrDefault(r => ReferenceEquals(r.Event, e)) is not { } row)
+        {
+            row = new TriggerEventRow(e, TriggersFor(e.Type));
+            var at = _all.First;
+            while (at is not null && at.Value.Event.Time > e.Time) at = at.Next;
+            if (at is null) _all.AddLast(row);
+            else _all.AddBefore(at, row);
+        }
+        if (!Matches(row)) Search = "";
+        ApplyFilter();
+        SelectedEvent = row;
+    }
+
     private IReadOnlyList<ITriggerType> TriggersFor(string eventType)
     {
         if (!_byEventType.TryGetValue(eventType, out var list))

@@ -3,6 +3,8 @@
              xmlns:c="using:Cuebot.App.Controls"
              xmlns:vm="using:Cuebot.App.ViewModels"
              xmlns:gate="using:Cuebot.App.Views"
+             xmlns:home="using:Cuebot.App.ViewModels.Home"
+             xmlns:cmd="using:Cuebot.Core.Commands"
              x:Class="Cuebot.App.Views.CommandsView"
              x:DataType="vm:CommandsViewModel"
              x:Name="Root">
@@ -15,6 +17,10 @@
             <Button Classes="accent" Command="{Binding NewCommandCommand}" ToolTip.Tip="Creates a new chat command, like !hello." Padding="6"
                     AutomationProperties.Name="New command">
               <c:Icon Kind="plus" Width="14" Height="14" />
+            </Button>
+            <Button Command="{Binding ShowTemplatesCommand}" IsVisible="{Binding HasTemplates}" IsEnabled="{Binding HasSelection}" ToolTip.Tip="Shows the ready-made commands again, like !uptime." Padding="6"
+                    AutomationProperties.Name="Command templates">
+              <c:Icon Kind="layout-grid" Width="14" Height="14" />
             </Button>
             <Button Command="{Binding DuplicateCommandCommand}" IsEnabled="{Binding HasSelection}" ToolTip.Tip="Makes a copy of the selected command." Padding="6"
                     AutomationProperties.Name="Duplicate command">
@@ -68,11 +74,76 @@
       </DockPanel>
     </Border>
 
-    <TextBlock Grid.Column="2" IsVisible="{Binding !HasSelection}" Classes="muted" FontSize="14"
-               HorizontalAlignment="Center" VerticalAlignment="Center" Text="Create or select a command" />
+    <!-- Nothing selected: start from a template -->
+    <ScrollViewer Grid.Column="2" IsVisible="{Binding !HasSelection}" HorizontalScrollBarVisibility="Disabled">
+      <Border x:Name="TemplatePane" Classes="card" Margin="0" IsVisible="{Binding HasTemplates}">
+        <StackPanel Spacing="10">
+          <TextBlock Classes="h2" Text="Make a chat command" Margin="0" />
+          <TextBlock Classes="muted" TextWrapping="Wrap"
+                     Text="A command runs an action when someone types it in chat. Start from one of these: the command and its action are made together, switched off, so you can read the reply before you turn them on." />
+          <ItemsControl x:Name="Templates" ItemsSource="{Binding Templates}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate><WrapPanel ItemSpacing="10" LineSpacing="10" /></ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="home:StarterViewModel">
+                <Border Width="236" Padding="12" CornerRadius="8" Background="{DynamicResource CuebotRaised}" BorderBrush="{DynamicResource CuebotLine}" BorderThickness="1">
+                  <StackPanel Spacing="6">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Text="{Binding Word}" FontWeight="SemiBold" Foreground="{DynamicResource CuebotAccent}" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Grid.Column="1" Classes="muted" FontSize="11.5" Text="{Binding StateText}" />
+                    </Grid>
+                    <TextBlock Classes="muted" FontSize="12" Text="{Binding Description}" TextWrapping="Wrap" />
+                    <TextBlock Classes="warning" FontSize="12" Text="{Binding Missing}" IsVisible="{Binding HasMissing}" TextWrapping="Wrap" />
+                    <TextBlock Classes="error" FontSize="12" Text="{Binding Error}" IsVisible="{Binding HasError}" TextWrapping="Wrap" />
+                    <WrapPanel ItemSpacing="6" LineSpacing="6">
+                      <Button Content="Use this" Command="{Binding UseCommand}" IsVisible="{Binding CanUse}" AutomationProperties.Name="{Binding UseName}"
+                              ToolTip.Tip="Makes the command and the action it runs, both switched off." />
+                      <Button Content="Show" Command="{Binding ShowCommandCommand}" IsVisible="{Binding IsMade}" AutomationProperties.Name="{Binding OpenName}"
+                              ToolTip.Tip="You have this one. Opens it." />
+                      <Button Content="{Binding MissingLabel}" Command="{Binding SetUpMissingCommand}" IsVisible="{Binding CanOpenMissing}"
+                              ToolTip.Tip="Opens the card where you sign in to it." />
+                    </WrapPanel>
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <WrapPanel ItemSpacing="8" LineSpacing="6">
+            <Button Classes="accent" Content="Blank command" Command="{Binding NewCommandCommand}" ToolTip.Tip="Creates a new chat command, like !hello." />
+            <Button Content="Import from Streamer.bot…" Command="{Binding ImportCommandsCommand}" ToolTip.Tip="Opens the Import / Export page." />
+          </WrapPanel>
+        </StackPanel>
+      </Border>
+    </ScrollViewer>
 
     <!-- Editor -->
     <ScrollViewer Grid.Column="2" IsVisible="{Binding HasSelection}" Padding="0,0,8,0">
+      <StackPanel MaxWidth="860" HorizontalAlignment="Left">
+      <!-- Made from a template and off: what it would write, and the switch -->
+      <Border x:Name="StarterBanner" Classes="card" IsVisible="{Binding HasWaitingStarter}">
+        <StackPanel Spacing="8" DataContext="{Binding WaitingStarter}" x:DataType="home:StarterViewModel">
+          <TextBlock Classes="h2" Text="Made, and off" Margin="0" />
+          <TextBlock Classes="muted" TextWrapping="Wrap" Text="This is what it would write, with a made-up viewer and made-up values. Nothing is sent." />
+          <ItemsControl x:Name="BannerPreview" ItemsSource="{Binding Preview}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="cmd:StarterPreviewLine">
+                <StackPanel Margin="0,0,0,4">
+                  <TextBlock Classes="muted" FontSize="11.5" Text="{Binding When}" IsVisible="{Binding When, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                  <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Classes="warning" Text="{Binding Warning}" IsVisible="{Binding HasWarning}" TextWrapping="Wrap" />
+          <TextBlock Classes="warning" Text="{Binding Missing}" IsVisible="{Binding HasMissing}" TextWrapping="Wrap" />
+          <WrapPanel ItemSpacing="8" LineSpacing="6">
+            <Button Classes="accent" x:Name="TurnOnStarter" Content="Turn on" Command="{Binding EnableCommand}" AutomationProperties.Name="{Binding EnableName}"
+                    ToolTip.Tip="Switches the command and its action on. From then on viewers can use it." />
+            <Button Content="Open the action" Command="{Binding ShowActionCommand}" ToolTip.Tip="Opens the action on the Actions page, to change what it does." />
+          </WrapPanel>
+        </StackPanel>
+      </Border>
       <ContentControl Content="{Binding Editor}">
         <ContentControl.DataTemplates>
           <DataTemplate DataType="vm:CommandEditorViewModel">
@@ -259,6 +330,7 @@
           </DataTemplate>
         </ContentControl.DataTemplates>
       </ContentControl>
+      </StackPanel>
     </ScrollViewer>
   </Grid>
 </UserControl>

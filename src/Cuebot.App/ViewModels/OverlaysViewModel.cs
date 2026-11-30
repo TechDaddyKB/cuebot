@@ -527,6 +527,14 @@ public sealed partial class OverlaysViewModel : PageViewModel
         Status = $"Created \"{overlay.Name}\". Copy its link into an OBS browser source of {overlay.Width} × {overlay.Height}.";
     }
 
+    /// <summary>The setup checklist's overlay: one with a chat box, only when there is none yet.</summary>
+    public void MakeFirst()
+    {
+        if (_store is null || _store.All().Count > 0) return;
+        var overlay = _store.Create("Stream overlay");
+        AddChatBox(overlay.Id);
+    }
+
     internal string UrlFor(Overlay overlay) => _servers?.OverlayUrl(overlay) ?? "";
 
     /// <summary>"…?token=ov_ab…" with everything after the first few token characters replaced.</summary>

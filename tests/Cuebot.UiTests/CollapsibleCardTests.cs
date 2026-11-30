@@ -118,7 +118,8 @@ public sealed class CollapsibleCardTests : IAsyncDisposable
     /// <summary>Cards with a title that do not fold, and why: alone on their page or tab, an editor, or a pane.</summary>
     private static readonly HashSet<string> LeftOpen =
     [
-        "Dashboard/Events", "Dashboard/Log",   // F2 and F5 redesign it
+        "Dashboard/Events", "Dashboard/Log",   // tiles and lists to look at
+        "Commands",   // the list, and the templates or the editor beside it
         "Chat/Chatter", "Chat/Mod log", "Chat/Held", "Chat/Mod tools", "Speech/Overview", "Donations",   // panes side by side, one of them picked from a list
         "Actions/Sub-actions", "Actions/Flowchart", "Timers",   // editors
         "Speech/Filters", "Speech/Events",   // the editor of the one picked from a list, beside its list
@@ -139,9 +140,11 @@ public sealed class CollapsibleCardTests : IAsyncDisposable
             foreach (var card in CardPump.Cards(host))
             {
                 if (string.IsNullOrEmpty(card.CardId) || string.IsNullOrEmpty(card.Title)) problems.Add($"{where}: a card without an id or title");
-                else if (!seen.TryAdd(card.CardId, new CardEntry(card.CardId, page.Title, tab, card.Title))) problems.Add($"{where}: {card.CardId} is used twice");
-                // The Assistant's stays open until an AI works; it has its own test.
-                if (card.IsExpanded && card.CardId != "assistant.setup") problems.Add($"{where}: {card.Title} is open");
+                // The Dashboard's tabs are inside one of its cards; the others stay beside it.
+                else if (page.Title == "Dashboard" ? seen.ContainsKey(card.CardId) && tab == "Events" : seen.ContainsKey(card.CardId)) problems.Add($"{where}: {card.CardId} is used twice");
+                else seen[card.CardId] = new CardEntry(card.CardId, page.Title, page.Title == "Dashboard" ? "" : tab, card.Title);
+                // The Assistant's stays open until an AI works; it has its own test. The Dashboard is for looking at, so its cards start open.
+                if (card.IsExpanded && card.CardId != "assistant.setup" && page.Title != "Dashboard") problems.Add($"{where}: {card.Title} is open");
             }
             // A card in a card, and a card that is only a toolbar, a warning or a list row, is not one of several.
             var plain = host.GetVisualDescendants().OfType<Border>()
@@ -481,7 +484,7 @@ public sealed class CollapsibleCardTests : IAsyncDisposable
     {
         var (window, vm) = Open();
         Go(vm, "Dashboard");
-        Assert.False(Named(window, "ExpandAllButton").IsEffectivelyVisible);
+        Assert.True(Named(window, "ExpandAllButton").IsEffectivelyVisible);
         Go(vm, "Quotes");
         Assert.False(Named(window, "ExpandAllButton").IsEffectivelyVisible);
         Go(vm, "Kick");
