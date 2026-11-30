@@ -26,6 +26,9 @@ public sealed class UpdateHealth(string dataRoot, SemVersion current, string bas
 
     private bool WindowFails => windowFails?.Invoke() == true;
 
+    /// <summary>The update has proved itself, so it can be gone back from (on any thread).</summary>
+    public static event Action? BecameHealthy;
+
     /// <summary>The watch of this process; null when no update is being proved.</summary>
     public static UpdateHealth? Active { get; private set; }
 
@@ -50,6 +53,7 @@ public sealed class UpdateHealth(string dataRoot, SemVersion current, string bas
                 if (health.WindowFails) host.Get<AppLog>().Warn("Updates", $"Something in Cuebot v{SemVersion.Current}'s window keeps failing, so the update is not complete yet");
                 bool healthy;
                 while (!(healthy = health.MarkHealthy(host.Backups)) && health.WindowFails) await Task.Delay(FailingCheck).ConfigureAwait(false);
+                if (healthy) BecameHealthy?.Invoke();
                 if (healthy) host.Get<AppLog>().Info("Updates", $"Cuebot v{SemVersion.Current} runs well; the update is complete");
             }
             catch (ObjectDisposedException) { }   // quitting

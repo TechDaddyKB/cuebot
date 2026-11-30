@@ -41,6 +41,9 @@ public sealed class UpdaterServices
     public Action<string, string> Notify { get; init; } = (_, _) => { };
     public Action<string> Log { get; init; } = _ => { };
     public UpdateStartNotice? Notice { get; init; }
+    /// <summary>Has something called when the running version has proved itself.</summary>
+    public Action<Action> WhenHealthy { get; init; } = _ => { };
+
     public Action OpenSoftwareCenter { get; init; } = () => { };
 
     /// <summary>Whether a program is on the PATH (yay, paru).</summary>
@@ -86,6 +89,7 @@ public sealed class UpdaterServices
             Notify = (title, message) => _ = NotifyAsync(host, title, message),
             Log = message => log.Info("Updates", message),
             Notice = UpdateStartup.Notice,
+            WhenHealthy = then => UpdateHealth.BecameHealthy += then,
             OpenSoftwareCenter = PackageManagers.OpenSoftwareCenter,
             OnPath = PackageManagers.OnPath,
         };

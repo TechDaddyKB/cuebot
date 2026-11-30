@@ -146,6 +146,8 @@ public sealed partial class UpdatesViewModel
         AutoAfterStream = _store.Settings.AutoAfterStream;
         _loading = false;
         RefreshGoBack();
+        // "Go back" appears while the new version is open, not only at its next start.
+        _updater.WhenHealthy(() => Dispatcher.UIThread.Post(RefreshGoBack));
         if (_updater.Notice is { } n)
         {
             NoticeIsProblem = n.RolledBackFrom is not null && !n.ByRequest;
