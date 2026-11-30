@@ -15,6 +15,8 @@
     <EmbeddedResource Include="Overlays\Widgets\BuiltIn\**\*" LogicalName="Cuebot.Core.Widgets.%(RecursiveDir)%(Filename)%(Extension)" />
     <!-- Plain-language help for triggers and sub-actions (ActionHelp), as Cuebot.Core.Help.{file}.json. -->
     <EmbeddedResource Include="Help\*.json" LogicalName="Cuebot.Core.Help.%(Filename)%(Extension)" />
+    <!-- What was tried with the real thing (IntegrationStatuses); the docs build reads the same file. -->
+    <EmbeddedResource Include="Status\integrations-status.json" LogicalName="Cuebot.Core.Status.integrations-status.json" />
   </ItemGroup>
 
   <!--

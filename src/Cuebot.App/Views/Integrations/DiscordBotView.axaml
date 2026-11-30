@@ -1,11 +1,13 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Cuebot.App.ViewModels.Integrations"
+             xmlns:c="using:Cuebot.App.Controls"
              x:Class="Cuebot.App.Views.Integrations.DiscordBotView"
              x:DataType="vm:DiscordBotViewModel">
   <ScrollViewer Padding="24">
     <StackPanel MaxWidth="860" HorizontalAlignment="Left">
       <TextBlock Classes="h1" Text="Discord bot" />
+      <c:MaturityBadge Status="discord-bot" Margin="0,0,0,8" />
       <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,0,0,8"
                  Text="Your own bot in your own Discord server: it posts your going-live message (and edits it when the stream ends), gives roles, answers slash commands like /socials and can start actions. You make the bot yourself in Discord's Developer Portal; it takes about five minutes and costs nothing. Cuebot runs it from this computer, so it is online while Cuebot is. (Just want to post into a channel? The &quot;Basic webhook&quot; step needs no bot.)" />
 

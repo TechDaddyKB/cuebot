@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:sp="using:Cuebot.App.ViewModels.Speech"
              xmlns:sp_core="using:Cuebot.Speech"
+             xmlns:c="using:Cuebot.App.Controls"
              x:Class="Cuebot.App.Views.Speech.SpeechEnginesView"
              x:DataType="sp:SpeechEnginesViewModel">
   <UserControl.DataTemplates>
@@ -24,7 +25,10 @@
           <Grid ColumnDefinitions="Auto,*,Auto">
             <Ellipse Classes="status" Classes.good="{Binding IsAvailable}" Margin="0,0,10,0" />
             <StackPanel Grid.Column="1">
-              <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="15" />
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="15" />
+                <c:MaturityBadge Status="{Binding StatusId}" />
+              </StackPanel>
               <TextBlock Classes="hint" Text="{Binding Status}" />
             </StackPanel>
             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">

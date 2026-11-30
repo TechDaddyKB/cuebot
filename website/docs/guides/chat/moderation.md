@@ -171,7 +171,7 @@ bans you made from Cuebot, even after a restart. Lift other bans in YouTube Stud
 Rumble has no official way for apps to moderate chat. At first, the buttons open your Rumble chat, where you do it
 yourself.
 
-There is an experimental way around this. On the **Rumble** page, under **Moderation (experimental)**, tick **Rumble
+There is an experimental way around this. On the **Rumble** page, under **Moderation**, tick **Rumble
 moderation through unofficial endpoints**. Cuebot then deletes messages and mutes viewers itself. It uses the same web
 addresses Rumble's own chat uses, with your chat sign-in.
 

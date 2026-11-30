@@ -20,6 +20,9 @@ public partial class StatusHeader : UserControl
 
     public static readonly StyledProperty<object?> ActionsProperty = AvaloniaProperty.Register<StatusHeader, object?>(nameof(Actions));
 
+    /// <summary>An id in integrations-status.json: shows a <see cref="MaturityBadge"/> when it was not fully tried.</summary>
+    public static readonly StyledProperty<string?> MaturityProperty = AvaloniaProperty.Register<StatusHeader, string?>(nameof(Maturity));
+
     public StatusHeader() => InitializeComponent();
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -35,5 +38,6 @@ public partial class StatusHeader : UserControl
     public string? Brand { get => GetValue(BrandProperty); set => SetValue(BrandProperty, value); }
     public string? State { get => GetValue(StateProperty); set => SetValue(StateProperty, value); }
     public string? Detail { get => GetValue(DetailProperty); set => SetValue(DetailProperty, value); }
+    public string? Maturity { get => GetValue(MaturityProperty); set => SetValue(MaturityProperty, value); }
     public object? Actions { get => GetValue(ActionsProperty); set => SetValue(ActionsProperty, value); }
 }

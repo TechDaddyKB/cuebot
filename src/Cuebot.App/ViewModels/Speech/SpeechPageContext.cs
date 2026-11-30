@@ -1,9 +1,11 @@
+using Cuebot.Core.Status;
 using Cuebot.Speech;
 
 namespace Cuebot.App.ViewModels.Speech;
 
 /// <summary>An item of a picker: the stored value and what the user sees. Value equality keeps ComboBox selection stable.</summary>
-public sealed record Choice(string Value, string Label)
+/// <param name="StatusId">Its id in integrations-status.json, when it has one (speech engines).</param>
+public sealed record Choice(string Value, string Label, string? StatusId = null)
 {
     public override string ToString() => Label;
 }
@@ -82,7 +84,7 @@ public sealed class SpeechPageContext
     }
 
     public IReadOnlyList<Choice> EngineChoices() =>
-        Speech.Engines.Select(e => new Choice(e.Id, e.IsAvailable ? e.DisplayName : $"{e.DisplayName} (unavailable)")).ToArray();
+        Speech.Engines.Select(e => new Choice(e.Id, e.IsAvailable ? e.DisplayName : $"{e.DisplayName} (unavailable)", IntegrationStatuses.ForEngine(e.Id)?.Id)).ToArray();
 
     /// <summary>The choice with <paramref name="value"/> (case-insensitive); null when the list has none.</summary>
     public static Choice? Find(IReadOnlyList<Choice> choices, string? value) =>

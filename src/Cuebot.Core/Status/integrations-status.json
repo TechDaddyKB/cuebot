@@ -1,0 +1,1135 @@
+{
+  "docsPage": "https://techdaddykb.github.io/cuebot/guides/help/experimental/",
+  "integrations": [
+    {
+      "id": "twitch",
+      "name": "Twitch",
+      "maturity": "tested",
+      "pages": ["Twitch"],
+      "types": ["twitch."]
+    },
+    {
+      "id": "youtube",
+      "name": "YouTube",
+      "maturity": "tested",
+      "pages": ["YouTube"],
+      "types": ["youtube."]
+    },
+    {
+      "id": "kick",
+      "name": "Kick",
+      "maturity": "tested",
+      "pages": ["Kick"],
+      "types": ["kick."],
+      "note": "Kick chat uses an unofficial way in, which can break when Kick changes its site."
+    },
+    {
+      "id": "rumble",
+      "name": "Rumble",
+      "maturity": "partly",
+      "pages": ["Rumble"],
+      "types": ["rumble."],
+      "note": "Reading followers, live state and chat works with the real Rumble. Writing in chat and moderating are not confirmed.",
+      "capabilities": [
+        {
+          "id": "rumble.reading",
+          "name": "Rumble: reading",
+          "maturity": "tested"
+        },
+        {
+          "id": "rumble.writing",
+          "name": "Rumble: writing in chat",
+          "maturity": "experimental",
+          "pages": ["Rumble"],
+          "types": ["rumble.sendMessage"],
+          "note": "Rumble has no official way for programs to write in chat, and this is not confirmed with the real Rumble. It may not work."
+        },
+        {
+          "id": "rumble.moderation",
+          "name": "Rumble: moderation",
+          "maturity": "experimental",
+          "pages": ["Rumble"],
+          "note": "Uses Rumble's unofficial addresses and was not tried on a live channel yet. Rumble's terms do not allow it without permission; read the warning on this card."
+        }
+      ]
+    },
+    {
+      "id": "obs",
+      "name": "OBS Studio",
+      "maturity": "tested",
+      "pages": ["Stream apps > OBS & Streamlabs Desktop"],
+      "types": ["obs."],
+      "lastVerified": "2026-10-28",
+      "evidence": "docs/LIVE_TESTING.md"
+    },
+    {
+      "id": "streamlabs-desktop",
+      "name": "Streamlabs Desktop",
+      "maturity": "tested",
+      "pages": ["Stream apps > OBS & Streamlabs Desktop"],
+      "types": ["slobs."],
+      "lastVerified": "2026-10-28",
+      "evidence": "docs/LIVE_TESTING.md",
+      "capabilities": [
+        {
+          "id": "streamlabs-desktop.extras",
+          "name": "Streamlabs Desktop extras",
+          "maturity": "untested",
+          "pages": ["Stream apps > OBS & Streamlabs Desktop"],
+          "types": [
+            "slobs.studioMode",
+            "slobs.studioModeChanged",
+            "slobs.setSceneCollection",
+            "slobs.sceneCollectionChanged",
+            "slobs.getPerformance",
+            "slobs.notify",
+            "slobs.streamReconnecting",
+            "slobs.streamError"
+          ],
+          "scope": "newer extras",
+          "note": "Studio mode, scene collections, stream health, notifications, and the reconnecting and error triggers were only checked with a pretend Streamlabs Desktop."
+        }
+      ]
+    },
+    {
+      "id": "meld",
+      "name": "Meld Studio",
+      "maturity": "untested",
+      "pages": ["Stream apps > Meld & PolyPop"],
+      "types": ["meldstudio."],
+      "note": "Built from Meld's own instructions. Not tried with a real Meld Studio yet."
+    },
+    {
+      "id": "polypop",
+      "name": "PolyPop",
+      "maturity": "untested",
+      "pages": ["Stream apps > Meld & PolyPop"],
+      "types": ["polypop."],
+      "note": "Not tried with a real PolyPop yet."
+    },
+    {
+      "id": "tits",
+      "name": "T.I.T.S.",
+      "maturity": "untested",
+      "pages": ["Stream apps > T.I.T.S."],
+      "types": ["tits."],
+      "note": "Built from T.I.T.S.'s own instructions. Not tried with a real T.I.T.S. yet."
+    },
+    {
+      "id": "lumia",
+      "name": "Lumia Stream",
+      "maturity": "untested",
+      "pages": ["Stream apps > Lumia Stream"],
+      "types": ["lumia."],
+      "note": "Built from Lumia's own instructions. Not tried with a real Lumia Stream yet."
+    },
+    {
+      "id": "obsbot",
+      "name": "OBSBOT cameras",
+      "maturity": "untested",
+      "pages": ["Stream apps > OBSBOT"],
+      "types": ["obsbot."],
+      "note": "Built from OBSBOT's own instructions. Not tried with a real OBSBOT Center or camera yet."
+    },
+    {
+      "id": "mtion",
+      "name": "mtion studio",
+      "maturity": "untested",
+      "pages": ["Stream apps > mtion"],
+      "types": ["mtion."],
+      "note": "Not tried with a real mtion yet. mtion has since been renamed, so its connection may have changed."
+    },
+    {
+      "id": "veadotube",
+      "name": "veadotube",
+      "maturity": "tested",
+      "pages": ["Stream apps > VTuber apps"],
+      "types": ["veadotube."],
+      "lastVerified": "2026-11-11",
+      "evidence": "src/Cuebot.StreamApps/PROTOCOL.md"
+    },
+    {
+      "id": "pngtuber-remix",
+      "name": "PNGTuber Remix",
+      "maturity": "tested",
+      "pages": ["Stream apps > VTuber apps"],
+      "types": ["pngtuberRemix."]
+    },
+    {
+      "id": "rahituber",
+      "name": "RahiTuber",
+      "maturity": "tested",
+      "pages": ["Stream apps > VTuber apps"],
+      "types": ["rahituber."]
+    },
+    {
+      "id": "vnyan",
+      "name": "VNyan",
+      "maturity": "tested",
+      "pages": ["Stream apps > VTuber apps"],
+      "types": ["vnyan."],
+      "lastVerified": "2026-10-31",
+      "evidence": "src/Cuebot.StreamApps/PROTOCOL.md"
+    },
+    {
+      "id": "warudo",
+      "name": "Warudo",
+      "maturity": "tested",
+      "pages": ["Stream apps > VTuber apps"],
+      "types": ["warudo."],
+      "lastVerified": "2026-10-31",
+      "evidence": "src/Cuebot.StreamApps/PROTOCOL.md"
+    },
+    {
+      "id": "vrchat",
+      "name": "VRChat",
+      "maturity": "untested",
+      "pages": ["Stream apps > VTuber apps"],
+      "types": ["vrchat."],
+      "note": "Not tried with a real VRChat yet: the real test stopped at VRChat's terms page."
+    },
+    {
+      "id": "nizima-live",
+      "name": "nizima LIVE",
+      "maturity": "untested",
+      "pages": ["Stream apps > VTuber apps"],
+      "types": ["nizima."],
+      "note": "Not tried with a real nizima LIVE yet: it did not start on the test computer."
+    },
+    {
+      "id": "animaze",
+      "name": "Animaze",
+      "maturity": "untested",
+      "pages": ["Stream apps > VTuber apps"],
+      "types": ["animaze."],
+      "note": "Not tried with a real Animaze yet."
+    },
+    {
+      "id": "vmc",
+      "name": "VMC (VSeeFace, VMagicMirror and other apps)",
+      "maturity": "experimental",
+      "pages": ["Stream apps > VTuber apps"],
+      "types": ["vmc."],
+      "note": "VSeeFace got Cuebot's messages and moved the avatar's head, but the expressions did not visibly change in that test."
+    },
+    {
+      "id": "vtube-studio",
+      "name": "VTube Studio",
+      "maturity": "tested",
+      "pages": ["Apps & devices > Apps & services"],
+      "types": ["vtubestudio."]
+    },
+    {
+      "id": "voicemod",
+      "name": "Voicemod",
+      "maturity": "tested",
+      "pages": ["Apps & devices > Apps & services"],
+      "types": ["voicemod."]
+    },
+    {
+      "id": "pulsoid",
+      "name": "Pulsoid",
+      "maturity": "untested",
+      "pages": ["Apps & devices > Apps & services"],
+      "types": ["pulsoid.", "heartrate."],
+      "note": "Not tried with a real heart rate from Pulsoid yet."
+    },
+    {
+      "id": "hyperate",
+      "name": "HypeRate",
+      "maturity": "untested",
+      "pages": ["Apps & devices > Apps & services"],
+      "types": ["hyperate."],
+      "note": "Not tried with a real heart rate from HypeRate yet."
+    },
+    {
+      "id": "streamloots",
+      "name": "StreamLoots",
+      "maturity": "partly",
+      "pages": ["Apps & devices > Apps & services"],
+      "types": ["streamloots."],
+      "lastVerified": "2026-10-27",
+      "evidence": "src/Cuebot.Integrations/PROTOCOL.md",
+      "note": "Connecting to StreamLoots works. A real card or chest was not tried yet."
+    },
+    {
+      "id": "crowd-control",
+      "name": "Crowd Control",
+      "maturity": "partly",
+      "pages": ["Apps & devices > Apps & services"],
+      "types": ["crowdcontrol."],
+      "lastVerified": "2026-10-27",
+      "evidence": "src/Cuebot.Integrations/PROTOCOL.md",
+      "note": "Crowd Control answers Cuebot. A real effect bought by a viewer was not tried yet."
+    },
+    {
+      "id": "elgato-lights",
+      "name": "Elgato lights",
+      "maturity": "untested",
+      "pages": ["Apps & devices > Lights & cameras"],
+      "types": ["elgato.controlCenter"],
+      "note": "Not tried with a real Elgato light yet."
+    },
+    {
+      "id": "elgato-cameras",
+      "name": "Elgato Facecam and webcam controls",
+      "maturity": "untested",
+      "pages": ["Apps & devices > Lights & cameras"],
+      "types": ["elgato.cameraHub"],
+      "note": "Not tried with a real webcam yet, nor spotting the Camera Hub and Elgato Studio apps."
+    },
+    {
+      "id": "wave-link",
+      "name": "Elgato Wave Link",
+      "maturity": "untested",
+      "pages": ["Apps & devices > Wave Link"],
+      "types": ["wavelink."],
+      "note": "Not tried with a real Wave Link yet."
+    },
+    {
+      "id": "goxlr",
+      "name": "GoXLR",
+      "maturity": "tested",
+      "pages": ["Apps & devices > GoXLR"],
+      "types": ["goxlr."]
+    },
+    {
+      "id": "discord-bot",
+      "name": "Discord bot",
+      "maturity": "untested",
+      "pages": ["Apps & devices > Discord bot"],
+      "types": ["discord."],
+      "note": "Not tried with a real bot token and a real Discord server yet."
+    },
+    {
+      "id": "discord-webhook",
+      "name": "Basic Discord webhook",
+      "maturity": "untested",
+      "types": ["discord.basicWebhook", "discord.editWebhookMessage", "discord.deleteWebhookMessage"],
+      "note": "Posting to a real Discord webhook was not tried yet."
+    },
+    {
+      "id": "ifttt",
+      "name": "IFTTT",
+      "maturity": "untested",
+      "types": ["ifttt."],
+      "note": "Posting to a real IFTTT was not tried yet."
+    },
+    {
+      "id": "streamlabs",
+      "name": "Streamlabs",
+      "maturity": "partly",
+      "pages": ["Donations"],
+      "types": ["streamlabs."],
+      "note": "Connecting works. A real tip coming in was not tried yet.",
+      "capabilities": [
+        {
+          "id": "streamlabs.own-app",
+          "name": "Streamlabs app features",
+          "maturity": "untested",
+          "pages": ["Donations"],
+          "types": [
+            "streamlabs.createDonation",
+            "streamlabs.addPoints",
+            "streamlabs.alertQueue",
+            "streamlabs.mediaShare",
+            "streamlabs.emptyJar",
+            "streamlabs.getDonations",
+            "streamlabs.getAlertQueueStatus",
+            "streamlabs.getPoints",
+            "streamlabs.getPointsLeaderboard",
+            "streamlabs.getTopDonors",
+            "streamlabs.addPointsToAll",
+            "streamlabs.resetPoints",
+            "streamlabs.rollCredits",
+            "streamlabs.sendTestAlert",
+            "streamlabs.setPoints",
+            "streamlabs.createAlert",
+            "streamlabs.spinWheel",
+            "streamlabs.setAlertProfile"
+          ],
+          "note": "Not tried with a real Streamlabs app yet, only with a pretend Streamlabs built from its documentation."
+        },
+        {
+          "id": "streamlabs.undocumented",
+          "name": "Streamlabs events it does not document",
+          "maturity": "experimental",
+          "types": ["streamlabs.charityDonation", "streamlabs.merch", "streamlabs.loyaltyStoreRedemption", "streamlabs.primeSubGift"],
+          "note": "Streamlabs does not document this event, so its shape is a guess (unverified). It may not work."
+        }
+      ]
+    },
+    {
+      "id": "streamelements",
+      "name": "StreamElements",
+      "maturity": "partly",
+      "pages": ["Donations"],
+      "types": ["streamelements."],
+      "note": "Connecting works. A real tip coming in was not tried yet."
+    },
+    {
+      "id": "tipeeestream",
+      "name": "TipeeeStream",
+      "maturity": "untested",
+      "pages": ["Donations"],
+      "types": ["tipeeestream."],
+      "note": "Connecting to TipeeeStream is not confirmed, and a real tip coming in was not tried yet."
+    },
+    {
+      "id": "treatstream",
+      "name": "TreatStream",
+      "maturity": "untested",
+      "pages": ["Donations"],
+      "types": ["treatstream."],
+      "note": "Connecting to TreatStream is not confirmed, and a real tip coming in was not tried yet."
+    },
+    {
+      "id": "pally",
+      "name": "Pally.gg",
+      "maturity": "untested",
+      "pages": ["Donations"],
+      "types": ["pally."],
+      "note": "Connecting to Pally.gg is not confirmed, and a real tip coming in was not tried yet."
+    },
+    {
+      "id": "donordrive",
+      "name": "DonorDrive",
+      "maturity": "partly",
+      "pages": ["Donations"],
+      "types": ["donordrive."],
+      "lastVerified": "2026-10-27",
+      "evidence": "src/Cuebot.Donations/PROTOCOL.md",
+      "note": "Cuebot read a real Extra Life team. A real donation coming in was not tried yet."
+    },
+    {
+      "id": "kofi",
+      "name": "Ko-fi",
+      "maturity": "partly",
+      "pages": ["Webhooks"],
+      "types": ["kofi."],
+      "note": "The relay passes messages on, and Ko-fi's own test messages were checked. A real message from Ko-fi was not tried yet."
+    },
+    {
+      "id": "patreon",
+      "name": "Patreon",
+      "maturity": "partly",
+      "pages": ["Webhooks"],
+      "types": ["patreon."],
+      "note": "The relay passes messages on, and Patreon's own test messages were checked. A real message from Patreon was not tried yet."
+    },
+    {
+      "id": "throne",
+      "name": "Throne",
+      "maturity": "partly",
+      "pages": ["Webhooks"],
+      "types": ["throne."],
+      "note": "The relay passes messages on, and Throne's own test messages were checked. A real message from Throne was not tried yet."
+    },
+    {
+      "id": "fourthwall",
+      "name": "Fourthwall",
+      "maturity": "partly",
+      "pages": ["Webhooks"],
+      "types": ["fourthwall."],
+      "note": "The relay passes messages on, and Fourthwall's own test messages were checked. A real message from Fourthwall was not tried yet.",
+      "capabilities": [
+        {
+          "id": "fourthwall.api",
+          "name": "Fourthwall API features",
+          "maturity": "untested",
+          "pages": ["Webhooks"],
+          "types": [
+            "fourthwall.catchUp",
+            "fourthwall.createGiveawayLinks",
+            "fourthwall.createPost",
+            "fourthwall.createPromo",
+            "fourthwall.endPromo",
+            "fourthwall.getMembers",
+            "fourthwall.getTotals",
+            "fourthwall.getThankYous",
+            "fourthwall.refreshProducts",
+            "fourthwall.sendThankYou",
+            "fourthwall.setStreaming",
+            "fourthwall.setAvailability"
+          ],
+          "note": "Not tried with a real Fourthwall shop and Open API user yet, only with a pretend Fourthwall."
+        }
+      ]
+    },
+    {
+      "id": "shopify",
+      "name": "Shopify",
+      "maturity": "partly",
+      "pages": ["Webhooks"],
+      "types": ["shopify."],
+      "note": "The relay passes messages on, and Shopify's own test messages were checked. A real message from Shopify was not tried yet.",
+      "capabilities": [
+        {
+          "id": "shopify.extras",
+          "name": "Shopify extras",
+          "maturity": "untested",
+          "pages": ["Webhooks"],
+          "types": [
+            "shopify.lowStock",
+            "shopify.goalReached",
+            "shopify.orderCancelled",
+            "shopify.refundCreated",
+            "shopify.restocked",
+            "shopify.soldOut",
+            "shopify.catchUp",
+            "shopify.getSales",
+            "shopify.getProducts",
+            "shopify.getTotals",
+            "shopify.refreshProducts",
+            "shopify.resetSales",
+            "shopify.setGoal"
+          ],
+          "note": "Not tried with a real store's messages or a real Dev Dashboard app yet, only with Shopify's published examples and a pretend Shopify."
+        }
+      ]
+    },
+    {
+      "id": "custom-webhooks",
+      "name": "Custom webhooks",
+      "maturity": "partly",
+      "pages": ["Webhooks"],
+      "types": ["webhook."],
+      "note": "The relay was tried for real. Custom hooks are checked by Cuebot's own tests."
+    },
+    {
+      "id": "remote-instances",
+      "name": "Linking two Cuebots",
+      "maturity": "untested",
+      "pages": ["Servers"],
+      "types": ["remote."],
+      "note": "Not tried between two real computers on a home network yet, only between two copies of Cuebot in its tests."
+    },
+    {
+      "id": "phone-app",
+      "name": "Phone app (Cuebot Companion)",
+      "maturity": "partly",
+      "pages": ["Servers"],
+      "note": "Checked on Android emulators and Apple's simulators, not on a real phone or tablet. The iPhone app is on the App Store; on Android use the APK, Google Play is not public yet."
+    },
+    {
+      "id": "mod-portal",
+      "name": "Mod portal",
+      "maturity": "partly",
+      "pages": ["Mod portal"],
+      "note": "Real accounts joined through the real relay and edited things. It was not used during a real stream, over days, yet."
+    },
+    {
+      "id": "spotify",
+      "name": "Spotify song requests and now playing",
+      "maturity": "untested",
+      "pages": ["Music"],
+      "types": ["spotify."],
+      "note": "Not tried with a real Spotify account yet."
+    },
+    {
+      "id": "now-playing",
+      "name": "Now playing",
+      "maturity": "partly",
+      "pages": ["Music"],
+      "types": ["nowplaying."],
+      "note": "Tried on Linux with real players (mpv and VLC). The Windows helper was not tried on a real Windows computer yet.",
+      "capabilities": [
+        {
+          "id": "now-playing.windows",
+          "name": "Now playing on Windows",
+          "maturity": "untested",
+          "pages": ["Music"],
+          "platforms": ["windows"],
+          "note": "The small Windows helper has never run on a real Windows computer."
+        },
+        {
+          "id": "now-playing.linux",
+          "name": "Now playing on Linux",
+          "maturity": "tested",
+          "pages": ["Music"],
+          "platforms": ["linux"],
+          "lastVerified": "2026-10-31",
+          "evidence": "src/Cuebot.Integrations/PROTOCOL.md"
+        }
+      ]
+    },
+    {
+      "id": "piper",
+      "name": "Piper voices",
+      "maturity": "tested",
+      "pages": ["Speech > Engines"],
+      "engines": ["piper"]
+    },
+    {
+      "id": "openai-tts",
+      "name": "OpenAI voices",
+      "maturity": "tested",
+      "pages": ["Speech > Engines"],
+      "engines": ["openai"]
+    },
+    {
+      "id": "espeak",
+      "name": "eSpeak NG",
+      "maturity": "tested",
+      "pages": ["Speech > Engines"],
+      "engines": ["espeak"]
+    },
+    {
+      "id": "elevenlabs",
+      "name": "ElevenLabs",
+      "maturity": "untested",
+      "pages": ["Speech > Engines"],
+      "engines": ["elevenlabs"],
+      "note": "Speaking with a real ElevenLabs account and key was not tried yet, only with a pretend service."
+    },
+    {
+      "id": "azure-tts",
+      "name": "Microsoft Azure voices",
+      "maturity": "untested",
+      "pages": ["Speech > Engines"],
+      "engines": ["azure"],
+      "note": "Speaking with a real Microsoft Azure account and key was not tried yet, only with a pretend service."
+    },
+    {
+      "id": "google-tts",
+      "name": "Google Cloud voices",
+      "maturity": "untested",
+      "pages": ["Speech > Engines"],
+      "engines": ["google"],
+      "note": "Speaking with a real Google Cloud account and key was not tried yet, only with a pretend service."
+    },
+    {
+      "id": "polly",
+      "name": "Amazon Polly",
+      "maturity": "untested",
+      "pages": ["Speech > Engines"],
+      "engines": ["polly"],
+      "note": "Speaking with a real Amazon Polly account and key was not tried yet, only with a pretend service."
+    },
+    {
+      "id": "watson-tts",
+      "name": "IBM Watson voices",
+      "maturity": "untested",
+      "pages": ["Speech > Engines"],
+      "engines": ["watson"],
+      "note": "Speaking with a real IBM Watson account and key was not tried yet, only with a pretend service."
+    },
+    {
+      "id": "acapela",
+      "name": "Acapela Cloud",
+      "maturity": "untested",
+      "pages": ["Speech > Engines"],
+      "engines": ["acapela"],
+      "note": "Speaking with a real Acapela Cloud account and key was not tried yet, only with a pretend service."
+    },
+    {
+      "id": "cereproc",
+      "name": "CereProc",
+      "maturity": "untested",
+      "pages": ["Speech > Engines"],
+      "engines": ["cereproc"],
+      "note": "Speaking with a real CereProc account and key was not tried yet, only with a pretend service."
+    },
+    {
+      "id": "ttsmonster",
+      "name": "TTS Monster",
+      "maturity": "untested",
+      "pages": ["Speech > Engines"],
+      "engines": ["ttsmonster"],
+      "note": "Speaking with a real TTS Monster account and key was not tried yet, only with a pretend service."
+    },
+    {
+      "id": "uberduck",
+      "name": "UberDuck",
+      "maturity": "untested",
+      "pages": ["Speech > Engines"],
+      "engines": ["uberduck"],
+      "note": "Speaking with a real UberDuck account and key was not tried yet, only with a pretend service."
+    },
+    {
+      "id": "voice-control",
+      "name": "Voice control (Whisper)",
+      "maturity": "tested",
+      "pages": ["Voice Control"],
+      "types": ["voiceControl."],
+      "lastVerified": "2026-10-28",
+      "evidence": "docs/design/PARITY.md"
+    },
+    {
+      "id": "stream-deck",
+      "name": "Stream Deck",
+      "maturity": "partly",
+      "pages": ["Stream Deck"],
+      "types": ["streamDeck."],
+      "note": "Tried with a real Stream Deck XL. Other models, dials and some keys were not tried yet.",
+      "capabilities": [
+        {
+          "id": "stream-deck.plugin",
+          "name": "Stream Deck app plugin",
+          "maturity": "partly",
+          "pages": ["Stream Deck"],
+          "note": "The plugin connected in the real Stream Deck app on Windows. Not every key, dial and touch action was tried."
+        },
+        {
+          "id": "stream-deck.opendeck",
+          "name": "Stream Deck plugin in OpenDeck",
+          "maturity": "partly",
+          "pages": ["Stream Deck"],
+          "platforms": ["linux"],
+          "scope": "OpenDeck",
+          "note": "OpenDeck 2.14.1 with a real Stream Deck XL works. The other keys and dials were not tried."
+        },
+        {
+          "id": "stream-deck.streamcontroller",
+          "name": "StreamController plugin",
+          "maturity": "partly",
+          "pages": ["Stream Deck"],
+          "platforms": ["linux"],
+          "scope": "StreamController",
+          "note": "StreamController 1.5.0-beta.16 with a real Stream Deck XL works. The dials and touch strip of a Stream Deck + were not tried."
+        },
+        {
+          "id": "stream-deck.usb",
+          "name": "Stream Deck over USB",
+          "maturity": "partly",
+          "pages": ["Stream Deck"],
+          "lastVerified": "2026-10-28",
+          "evidence": "docs/design/PARITY.md",
+          "note": "Tried with a real Stream Deck XL on Linux. The MK.2, V2, Neo, + and Pedal were not tried, nor any Stream Deck on a Mac."
+        }
+      ]
+    },
+    {
+      "id": "midi",
+      "name": "MIDI",
+      "maturity": "partly",
+      "pages": ["Input > MIDI"],
+      "types": ["midi."],
+      "lastVerified": "2026-10-28",
+      "evidence": "docs/design/PARITY.md",
+      "note": "Sending MIDI works on Windows and Linux. Pressing keys on a real MIDI controller was not tried yet."
+    },
+    {
+      "id": "game-controllers",
+      "name": "Game controllers",
+      "maturity": "partly",
+      "pages": ["Input > Game controllers"],
+      "types": ["controller."],
+      "note": "The controller part starts on Windows and Linux. Pressing a real game controller was not tried yet."
+    },
+    {
+      "id": "assistant",
+      "name": "Assistant",
+      "maturity": "partly",
+      "pages": ["Assistant"],
+      "providers": ["codex", "claude", "grok", "antigravity", "openai"],
+      "lastVerified": "2026-10-29",
+      "evidence": "docs/design/PARITY.md",
+      "note": "Tried with Codex, Claude Code, Grok CLI and Antigravity CLI on Linux, an OpenAI key and Ollama. Other keys were only checked with pretend services.",
+      "capabilities": [
+        {
+          "id": "assistant.anthropic",
+          "name": "Assistant: Claude (Anthropic key)",
+          "maturity": "untested",
+          "pages": ["Assistant"],
+          "providers": ["anthropic"],
+          "note": "Keys for Claude (Anthropic) were only checked with a pretend service."
+        },
+        {
+          "id": "assistant.xai",
+          "name": "Assistant: Grok (xAI key)",
+          "maturity": "untested",
+          "pages": ["Assistant"],
+          "providers": ["xai"],
+          "note": "Keys for Grok (xAI) were only checked with a pretend service."
+        },
+        {
+          "id": "assistant.google",
+          "name": "Assistant: Gemini (Google key)",
+          "maturity": "untested",
+          "pages": ["Assistant"],
+          "providers": ["google"],
+          "note": "Keys for Gemini (Google) were only checked with a pretend service."
+        },
+        {
+          "id": "assistant.local",
+          "name": "Assistant: local models",
+          "maturity": "partly",
+          "pages": ["Assistant"],
+          "providers": ["local"],
+          "note": "Ollama with Qwen3.5 was tried. LM Studio is not confirmed."
+        }
+      ]
+    },
+    {
+      "id": "cuebot-mac",
+      "name": "Cuebot for Mac",
+      "maturity": "partly",
+      "pages": ["Support"],
+      "platforms": ["macos"],
+      "scope": "Cuebot for Mac",
+      "note": "Cuebot starts and shows its pages on a Mac with Apple silicon. An Intel Mac, hotkeys, a live microphone, signing in and other apps were not tried yet."
+    },
+    {
+      "id": "streamerbot-import",
+      "name": "Importing a Streamer.bot setup",
+      "maturity": "tested",
+      "pages": ["Import / Export"],
+      "lastVerified": "2026-10-28",
+      "evidence": "docs/design/PARITY.md"
+    },
+    {
+      "id": "streamerbot-websocket",
+      "name": "Streamer.bot WebSocket server",
+      "maturity": "tested",
+      "pages": ["Servers"]
+    },
+    {
+      "id": "overlay-gallery",
+      "name": "Community overlay gallery",
+      "maturity": "tested",
+      "pages": ["Overlays & Widgets"]
+    }
+  ],
+  "noStatus": [
+    {
+      "engine": "windows",
+      "reason": "Never listed on the What's experimental page."
+    }
+  ],
+  "docs": [
+    {
+      "covers": ["discord-bot"],
+      "feature": "[Discord bot](../services/discord-bot.md)",
+      "where": "**Apps > Apps & devices**, tab **Discord bot**",
+      "checked": "Cuebot's tests, with a pretend Discord",
+      "notChecked": "The whole feature with a real bot token and a real Discord server",
+      "try": "Make a bot, connect it, post a message, give a role, register and use a slash command"
+    },
+    {
+      "covers": ["spotify"],
+      "feature": "[Spotify song requests and Spotify now playing](../sound/spotify.md)",
+      "where": "**Audio > Music**",
+      "checked": "Cuebot's tests, with a pretend Spotify",
+      "notChecked": "Signing in to a real Spotify account; adding, skipping and showing real songs",
+      "try": "Make the Spotify app, sign in, show the song, add a song with `!sr`"
+    },
+    {
+      "covers": ["now-playing.windows"],
+      "feature": "[Now playing on Windows](../sound/now-playing.md)",
+      "where": "**Audio > Music**",
+      "checked": "Cuebot's tests, with a pretend helper. (On Linux it was tried with real players: mpv and VLC.)",
+      "notChecked": "The small Windows helper has never run on a real Windows computer",
+      "try": "Tick **Watch what plays**, play a song in Spotify, a browser or another player, and check the name shows"
+    },
+    {
+      "covers": ["vrchat"],
+      "feature": "[VRChat](../apps/vtuber/vrchat.md)",
+      "where": "**Apps > Stream apps**, tab **VTuber apps**",
+      "checked": "Cuebot's tests only. The real test stopped at VRChat's terms page.",
+      "notChecked": "Talking to a real VRChat",
+      "try": "Set an avatar parameter, send a chatbox message, change avatar and check the trigger runs"
+    },
+    {
+      "covers": ["animaze"],
+      "feature": "[Animaze](../apps/vtuber/animaze.md)",
+      "where": "**Apps > Stream apps**, tab **VTuber apps**",
+      "checked": "Cuebot's tests only",
+      "notChecked": "Talking to a real Animaze",
+      "try": "Connect, play an emote, load another avatar"
+    },
+    {
+      "covers": ["nizima-live"],
+      "feature": "[nizima LIVE](../apps/vtuber/nizima-live.md)",
+      "where": "**Apps > Stream apps**, tab **VTuber apps**",
+      "checked": "Cuebot's tests only. nizima LIVE did not start on the test computer.",
+      "notChecked": "Talking to a real nizima LIVE",
+      "try": "Connect, switch Cuebot on in the Plugin Manager, turn an expression on and off"
+    },
+    {
+      "covers": ["vmc"],
+      "feature": "[VSeeFace, VMagicMirror and other VMC apps](../apps/vtuber/vmc.md)",
+      "where": "**Apps > Stream apps**, tab **VTuber apps**",
+      "checked": "VSeeFace got Cuebot's messages and moved the avatar's head",
+      "notChecked": "The expressions did not visibly change in that test",
+      "try": "Show `Joy` for 3 seconds and watch your avatar's face"
+    },
+    {
+      "covers": ["elevenlabs", "azure-tts", "google-tts", "polly", "watson-tts", "acapela", "cereproc", "ttsmonster", "uberduck"],
+      "feature": "[Cloud voices except OpenAI](../sound/text-to-speech.md#1-pick-an-engine): ElevenLabs, Microsoft Azure, Google Cloud, Amazon Polly, IBM Watson, Acapela Cloud, CereProc, TTS Monster, UberDuck",
+      "where": "**Audio > Speech**, tab **Engines**",
+      "checked": "Cuebot's tests, with pretend services",
+      "notChecked": "Speaking with a real account and key",
+      "try": "Paste your key, click **Test**, and speak a chat message"
+    },
+    {
+      "covers": ["meld"],
+      "feature": "[Meld Studio](../apps/meld-studio.md)",
+      "where": "**Apps > Stream apps**, tab **Meld & PolyPop**",
+      "checked": "Cuebot's tests, built from Meld's own instructions",
+      "notChecked": "A real Meld Studio",
+      "try": "Connect, switch a scene, show and hide a layer"
+    },
+    {
+      "covers": ["polypop"],
+      "feature": "[PolyPop](../apps/polypop.md)",
+      "where": "**Apps > Stream apps**, tab **Meld & PolyPop**",
+      "checked": "Cuebot's tests only",
+      "notChecked": "A real PolyPop with the WebSocket plugin",
+      "try": "Connect the plugin and send a test alert"
+    },
+    {
+      "covers": ["tits"],
+      "feature": "[T.I.T.S.](../apps/tits.md)",
+      "where": "**Apps > Stream apps**, tab **T.I.T.S.**",
+      "checked": "Cuebot's tests, built from T.I.T.S.'s own instructions",
+      "notChecked": "A real T.I.T.S.",
+      "try": "Connect, throw an item, run a T.I.T.S. trigger"
+    },
+    {
+      "covers": ["lumia"],
+      "feature": "[Lumia Stream](../apps/lumia-stream.md)",
+      "where": "**Apps > Stream apps**, tab **Lumia Stream**",
+      "checked": "Cuebot's tests, built from Lumia's own instructions",
+      "notChecked": "A real Lumia Stream",
+      "try": "Connect with your token, set a colour, send a command"
+    },
+    {
+      "covers": ["mtion"],
+      "feature": "[mtion studio](../apps/mtion-studio.md)",
+      "where": "**Apps > Stream apps**, tab **mtion**",
+      "checked": "Cuebot's tests only. mtion has since been renamed, so its connection may have changed.",
+      "notChecked": "A real mtion",
+      "try": "Connect and run a **Send trigger** step"
+    },
+    {
+      "covers": ["obsbot"],
+      "feature": "[OBSBOT cameras](../apps/obsbot.md)",
+      "where": "**Apps > Stream apps**, tab **OBSBOT**",
+      "checked": "Cuebot's tests, built from OBSBOT's own instructions",
+      "notChecked": "A real OBSBOT Center or camera",
+      "try": "Connect, move the camera, zoom, go to a preset"
+    },
+    {
+      "covers": ["elgato-lights"],
+      "feature": "[Elgato Key Light, Ring Light, Light Strip](../apps/elgato-lights.md)",
+      "where": "**Apps > Apps & devices**, **Lights & cameras**",
+      "checked": "Cuebot's tests only",
+      "notChecked": "A real light, and finding lights on a real home network",
+      "try": "Let Cuebot find your light, or type its address; change brightness and colour"
+    },
+    {
+      "covers": ["elgato-cameras"],
+      "feature": "[Elgato Facecam and webcam controls (Linux)](../apps/elgato-cameras.md)",
+      "where": "**Apps > Apps & devices**, **Lights & cameras**",
+      "checked": "Cuebot's tests only",
+      "notChecked": "A real webcam; spotting the Camera Hub and Elgato Studio apps",
+      "try": "Change brightness or zoom from an action"
+    },
+    {
+      "covers": ["wave-link"],
+      "feature": "[Elgato Wave Link](../apps/wave-link.md)",
+      "where": "**Apps > Apps & devices**, tab **Wave Link**",
+      "checked": "Cuebot's tests, with a pretend Wave Link",
+      "notChecked": "A real Wave Link",
+      "try": "Connect, mute a channel, change a volume"
+    },
+    {
+      "covers": ["pulsoid", "hyperate"],
+      "feature": "[Pulsoid](../services/pulsoid.md) and [HypeRate](../services/hyperate.md) (heart rate)",
+      "where": "**Apps > Apps & devices**, tab **Apps & services**",
+      "checked": "Cuebot's tests only",
+      "notChecked": "A real heart-rate service",
+      "try": "Connect and check your heart rate shows up"
+    },
+    {
+      "covers": ["discord-webhook", "ifttt"],
+      "feature": "[Basic Discord webhook](../services/discord-bot.md) and [IFTTT](../services/ifttt.md)",
+      "where": "Sub-actions **Discord > Basic webhook** and **IFTTT > Notification**",
+      "checked": "Cuebot's tests only",
+      "notChecked": "Posting to a real Discord webhook or IFTTT",
+      "try": "Post a test message to a channel"
+    },
+    {
+      "covers": ["remote-instances"],
+      "feature": "[Linking two Cuebots](../developers/linking-two-cuebots.md)",
+      "where": "**Apps > Servers**, **Remote instances**",
+      "checked": "Two copies of Cuebot inside Cuebot's tests",
+      "notChecked": "Two real computers on a home network",
+      "try": "Link two Cuebots and send a signal from one to the other"
+    },
+    {
+      "covers": ["streamlabs.own-app"],
+      "feature": "[Streamlabs app features](../services/streamlabs.md#connect-your-own-streamlabs-app-optional): alerts, alert profiles, wheel, jar, credits, media share, loyalty points, missed-donation back-fill",
+      "where": "**Apps > Donations**, Streamlabs card",
+      "checked": "Cuebot's tests, with a pretend Streamlabs built from its documentation",
+      "notChecked": "Signing in with a real Streamlabs app; every REST call",
+      "try": "Register an app, connect it, skip an alert, spin the wheel, read your points, and pull the network cable for a minute during a test donation"
+    },
+    {
+      "covers": ["streamlabs-desktop.extras"],
+      "feature": "[Streamlabs Desktop extras](../apps/streamlabs-desktop.md): studio mode, scene collections, stream health, notifications, reconnecting and error triggers, failed start reported",
+      "where": "**Apps > Stream apps**, tab **OBS & Streamlabs Desktop**",
+      "checked": "Cuebot's tests, with a pretend Streamlabs Desktop",
+      "notChecked": "A real Streamlabs Desktop",
+      "try": "Toggle studio mode, switch a collection, start a stream with no stream key and check the step fails"
+    },
+    {
+      "covers": ["shopify.extras"],
+      "feature": "[Shopify extras](../services/shopify.md): cancellations and refunds, merch counter and goal, stock alerts, API version check, privacy defaults, and with the Admin API products widget, stock names, totals and catch-up",
+      "where": "**Apps > Webhooks**, **Shopify extras**",
+      "checked": "Cuebot's tests, with Shopify's published example payloads and a pretend Shopify built from its documentation",
+      "notChecked": "A real store's webhooks (any API version); a real Dev Dashboard app and its token",
+      "try": "Connect a real store; place, cancel and refund a test order; connect your Dev Dashboard app"
+    },
+    {
+      "covers": ["fourthwall.api"],
+      "feature": "[Fourthwall API features](../services/fourthwall.md#connect-the-fourthwall-api-optional): webhook setup, catch-up, streaming status, gift draws from chat, promo codes, products widget, members, totals",
+      "where": "**Apps > Webhooks**, **Fourthwall extras**",
+      "checked": "Cuebot's tests, with a pretend Fourthwall built from its documentation",
+      "notChecked": "A real Fourthwall shop and Open API user; a real stream gift draw",
+      "try": "Connect the Fourthwall API, refresh the products and run a gift draw from chat"
+    },
+    {
+      "covers": ["phone-app"],
+      "feature": "[The phone app (Cuebot Companion)](../mods/phone-app.md)",
+      "where": "Your phone; **Apps > Servers**, **Pair a phone**",
+      "checked": "Android: paired with a real Cuebot over a home network on Android emulators (versions 15 and 16), ran deck buttons, moved the subathon timer and goals live, joined a mod portal by invite and approved a mod's change on the **Mods** tab. iPhone and iPad: the same in Apple's simulators.",
+      "notChecked": "A real phone or tablet. Android 17's local network permission. Keeping the mod sign-in key in a real iPhone's Secure Enclave. (The iPhone app is on the App Store; Google Play is not public yet.)"
+    },
+    {
+      "covers": ["mod-portal"],
+      "feature": "[The mod portal](../mods/mod-portal.md)",
+      "where": "**Chat > Mod portal**",
+      "checked": "Through the real shared relay: a real Google, Twitch and Discord account each joined by invite; a mod edited and saved actions and commands, uploaded a sound that went live, and changed overlays; a change that needed approval waited and was approved.",
+      "notChecked": "Mods using it during a real stream, over days, with many changes."
+    },
+    {
+      "covers": ["streamlabs", "streamelements", "tipeeestream", "donordrive", "treatstream", "pally", "streamlabs.undocumented"],
+      "feature": "[Tips and donations](../services/tips-and-donations.md): Streamlabs, StreamElements, TipeeeStream, DonorDrive, TreatStream, Pally.gg",
+      "where": "**Apps > Donations**",
+      "checked": "Streamlabs and StreamElements connected; DonorDrive read a real Extra Life team.",
+      "notChecked": "A real tip or donation coming in. Not confirmed: connecting to TipeeeStream, TreatStream and Pally.gg. Streamlabs charity donations, merch, loyalty store redemptions and Prime gifts are not documented by Streamlabs, so their shape is a guess (unverified)."
+    },
+    {
+      "covers": ["kofi", "patreon", "throne", "fourthwall", "shopify", "custom-webhooks"],
+      "feature": "[Webhooks](../services/webhooks.md): Ko-fi, Patreon, Throne, Fourthwall, Shopify",
+      "where": "**Apps > Webhooks**",
+      "checked": "The relay: a message sent to a real relay reached Cuebot. The services' own test messages were checked against Cuebot.",
+      "notChecked": "A real message sent from each service to Cuebot"
+    },
+    {
+      "covers": ["streamloots"],
+      "feature": "[StreamLoots](../services/streamloots.md)",
+      "where": "**Apps > Apps & devices**, tab **Apps & services**",
+      "checked": "Connecting to StreamLoots",
+      "notChecked": "A real card or chest"
+    },
+    {
+      "covers": ["crowd-control"],
+      "feature": "[Crowd Control](../services/crowd-control.md)",
+      "where": "**Apps > Apps & devices**, tab **Apps & services**",
+      "checked": "Crowd Control answering Cuebot",
+      "notChecked": "A real effect bought by a viewer"
+    },
+    {
+      "covers": ["stream-deck.plugin"],
+      "feature": "[Stream Deck with the Stream Deck app](../apps/stream-deck.md#way-1-the-stream-deck-app-and-cuebots-plugin)",
+      "where": "**Input > Stream Deck**",
+      "checked": "The plugin connected to Cuebot in the real Stream Deck app on Windows",
+      "notChecked": "Not every key, dial and touch action"
+    },
+    {
+      "covers": ["stream-deck.opendeck"],
+      "feature": "[Stream Deck plugin in OpenDeck](../apps/stream-deck.md#on-linux-opendeck)",
+      "where": "OpenDeck (Linux)",
+      "checked": "OpenDeck 2.14.1 with a real Stream Deck XL: connecting, the action list, a key press running the action, a title sent by Cuebot",
+      "notChecked": "The other keys, dials"
+    },
+    {
+      "covers": ["stream-deck.streamcontroller"],
+      "feature": "[StreamController plugin](../apps/streamcontroller.md)",
+      "where": "StreamController (Linux)",
+      "checked": "StreamController 1.5.0-beta.16 with a real Stream Deck XL: every Cuebot key, the action list, the connection settings and every Stream Deck sub-action",
+      "notChecked": "Dials and the touch strip of a real Stream Deck +"
+    },
+    {
+      "covers": ["stream-deck.usb"],
+      "feature": "[Stream Deck over USB](../apps/stream-deck.md#way-2-direct-usb)",
+      "where": "**Input > Stream Deck**",
+      "checked": "A real Stream Deck XL on Linux",
+      "notChecked": "The MK.2, the newer Stream Deck (V2), Neo, Stream Deck + and the Pedal. Any real Stream Deck on a Mac."
+    },
+    {
+      "covers": ["midi"],
+      "feature": "[MIDI](../apps/midi.md)",
+      "where": "**Input > Input**, tab **MIDI**",
+      "checked": "Sending MIDI on Windows and Linux; a pretend loop on Linux and on a Mac",
+      "notChecked": "Pressing keys on a real MIDI controller"
+    },
+    {
+      "covers": ["game-controllers"],
+      "feature": "[Game controllers](../apps/game-controllers.md)",
+      "where": "**Input > Input**, tab **Game controllers**",
+      "checked": "The controller part starts on Windows and Linux",
+      "notChecked": "A real game controller being pressed"
+    },
+    {
+      "covers": ["rumble", "rumble.reading", "rumble.writing", "rumble.moderation"],
+      "feature": "[Rumble](../platforms/rumble.md)",
+      "where": "**Platforms > Rumble**",
+      "checked": "Reading: followers, live state and chat",
+      "notChecked": "Not confirmed: writing in Rumble chat; deleting messages and muting viewers through Rumble's unofficial addresses"
+    },
+    {
+      "covers": ["cuebot-mac"],
+      "feature": "[Cuebot for Mac](../start/installing.md#mac)",
+      "where": "Everything",
+      "checked": "On a Mac with Apple silicon: Cuebot starts and shows its pages, opens the speakers, shows notifications and turns recorded speech into text",
+      "notChecked": "A Mac with an Intel chip. Voice Control with a live microphone. Hotkeys, Keyboard press and Mouse click triggers (they need permissions turned on by hand). Signing in to platforms, OBS and other apps from a Mac."
+    },
+    {
+      "covers": ["assistant", "assistant.anthropic", "assistant.xai", "assistant.google", "assistant.local"],
+      "feature": "[The assistant](../ai/assistant.md)",
+      "where": "**Home > Assistant**",
+      "checked": "Codex, Claude Code, Grok CLI and Antigravity CLI on Linux; an OpenAI key; Ollama with Qwen3.5",
+      "notChecked": "Keys for Claude (Anthropic), Grok (xAI) and Gemini (Google) were only checked with pretend services. LM Studio is not confirmed."
+    },
+    {
+      "covers": ["twitch", "youtube", "kick"],
+      "feature": "Twitch, YouTube and Kick: signing in, chat, and going live (Kick and Rumble chat use unofficial ways in, which can break when those sites change)."
+    },
+    {
+      "covers": ["obs", "streamlabs-desktop"],
+      "feature": "OBS Studio and Streamlabs Desktop."
+    },
+    {
+      "covers": ["vtube-studio", "voicemod"],
+      "feature": "VTube Studio and Voicemod."
+    },
+    {
+      "covers": ["veadotube", "vnyan", "warudo", "pngtuber-remix", "rahituber"],
+      "feature": "veadotube mini, VNyan, Warudo, PNGTuber Remix and RahiTuber."
+    },
+    {
+      "covers": ["goxlr"],
+      "feature": "GoXLR (with the GoXLR Utility on Linux)."
+    },
+    {
+      "covers": ["now-playing.linux"],
+      "feature": "Now playing on Linux (mpv and VLC)."
+    },
+    {
+      "covers": ["piper", "openai-tts", "espeak", "voice-control"],
+      "feature": "Piper and OpenAI voices, eSpeak NG, and voice control with Whisper."
+    },
+    {
+      "covers": ["streamerbot-import", "streamerbot-websocket"],
+      "feature": "Importing a real Streamer.bot setup, and the Streamer.bot WebSocket server with Streamer.bot's own client."
+    },
+    {
+      "covers": ["overlay-gallery"],
+      "feature": "The community overlay gallery."
+    }
+  ]
+}

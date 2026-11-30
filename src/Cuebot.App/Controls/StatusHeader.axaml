@@ -20,6 +20,7 @@
               <TextBlock x:Name="StateText" Text="{Binding $parent[c:StatusHeader].State}" FontSize="12" FontWeight="SemiBold" />
             </StackPanel>
           </Border>
+          <c:MaturityBadge x:Name="MaturityBadge" Status="{Binding $parent[c:StatusHeader].Maturity}" />
         </StackPanel>
         <TextBlock x:Name="DetailText" Text="{Binding $parent[c:StatusHeader].Detail}" Classes="muted" FontSize="12.5" TextTrimming="CharacterEllipsis"
                    IsVisible="{Binding $parent[c:StatusHeader].Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />

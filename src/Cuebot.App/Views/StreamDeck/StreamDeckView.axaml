@@ -6,7 +6,7 @@
              x:DataType="vm:StreamDeckViewModel">
   <ScrollViewer Padding="24,8,24,24">
     <StackPanel MaxWidth="860" HorizontalAlignment="Left">
-      <c:StatusHeader Title="Stream Deck plugin" Brand="Stream Deck" State="{Binding State}" Detail="{Binding StatusMessage}" />
+      <c:StatusHeader Title="Stream Deck plugin" Brand="Stream Deck" Maturity="stream-deck.plugin" State="{Binding State}" Detail="{Binding StatusMessage}" />
       <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,0,0,8"
                  Text="The Cuebot plugin for Stream Deck lets your Stream Deck keys run Cuebot actions, switch them on and off, set global variables and set off the 'Stream Deck key or dial used' trigger. In return, Cuebot's Stream Deck sub-actions (steps inside an action) can change what a key shows, using the key's button ID (its name)." />
 
@@ -18,7 +18,10 @@
             <Border Classes="card">
               <StackPanel Spacing="8">
                 <Grid ColumnDefinitions="*,Auto">
-                  <TextBlock Classes="h2" Text="Direct USB (no Stream Deck app)" />
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Classes="h2" Text="Direct USB (no Stream Deck app)" />
+                    <c:MaturityBadge Status="stream-deck.usb" Margin="0,0,0,8" />
+                  </StackPanel>
                   <Button Grid.Column="1" Content="Scan now" Command="{Binding RescanCommand}" ToolTip.Tip="Looks for Stream Decks plugged into this computer again." />
                 </Grid>
                 <TextBlock Classes="muted" TextWrapping="Wrap"
@@ -103,7 +106,11 @@
           </StackPanel>
 
           <StackPanel Spacing="4">
-            <TextBlock FontWeight="SemiBold" Text="2. Install the plugin" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock FontWeight="SemiBold" Text="2. Install the plugin" />
+              <c:MaturityBadge Status="stream-deck.streamcontroller" />
+              <c:MaturityBadge Status="stream-deck.opendeck" />
+            </StackPanel>
             <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding PluginHint}" />
             <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasPluginFile}">
               <TextBlock Text="{Binding PluginFile}" VerticalAlignment="Center" FontFamily="monospace" TextWrapping="Wrap" Margin="0,0,8,0" />

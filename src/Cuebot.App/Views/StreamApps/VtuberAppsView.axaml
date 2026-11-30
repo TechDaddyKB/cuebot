@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Cuebot.App.ViewModels.StreamApps"
+             xmlns:c="using:Cuebot.App.Controls"
              x:Class="Cuebot.App.Views.StreamApps.VtuberAppsView"
              x:DataType="vm:VtuberAppsViewModel">
   <ScrollViewer Padding="24">
@@ -211,7 +212,10 @@
       <!-- VRChat -->
       <Border Classes="card" DataContext="{Binding Vrchat}">
         <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="VRChat (OSC)" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Classes="h2" Text="VRChat (OSC)" />
+            <c:MaturityBadge Status="vrchat" Margin="0,0,0,8" />
+          </StackPanel>
           <TextBlock Classes="muted" TextWrapping="Wrap"
                      Text="In VRChat open the Action Menu, then Options, then OSC, and make sure it is Enabled. Cuebot can then set your avatar's parameters (like toggling a hat), write in your chatbox, and start actions when you change avatar or a parameter changes." />
           <Grid ColumnDefinitions="Auto,*,Auto,110,Auto,110" RowDefinitions="Auto">
@@ -300,7 +304,10 @@
       <!-- nizima LIVE -->
       <Border Classes="card" DataContext="{Binding Nizima}">
         <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="nizima LIVE" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Classes="h2" Text="nizima LIVE" />
+            <c:MaturityBadge Status="nizima-live" Margin="0,0,0,8" />
+          </StackPanel>
           <TextBlock Classes="muted" TextWrapping="Wrap"
                      Text="In nizima LIVE open the Plugin Manager and switch the plug-in function on. Press Connect here: Cuebot appears in the Plugin Manager. Switch Cuebot on there (only the first time). Then actions can turn expressions on and off, play motions, press the model's hotkeys, show items and switch effects." />
           <Grid ColumnDefinitions="Auto,140" RowDefinitions="Auto">
@@ -339,7 +346,10 @@
       <!-- Animaze -->
       <Border Classes="card" DataContext="{Binding Animaze}">
         <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="Animaze" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Classes="h2" Text="Animaze" />
+            <c:MaturityBadge Status="animaze" Margin="0,0,0,8" />
+          </StackPanel>
           <TextBlock Classes="muted" TextWrapping="Wrap"
                      Text="In Animaze open Settings, then Animaze API, and switch it on (it is off at first). Then actions can change your avatar or background, play emotes, special actions and poses, and start actions when you change avatar." />
           <Grid ColumnDefinitions="Auto,*,Auto,140" RowDefinitions="Auto">
@@ -382,7 +392,10 @@
       <!-- VMC -->
       <Border Classes="card" DataContext="{Binding Vmc}">
         <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="VMC (VSeeFace, VMagicMirror and other 3D apps)" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Classes="h2" Text="VMC (VSeeFace, VMagicMirror and other 3D apps)" />
+            <c:MaturityBadge Status="vmc" Margin="0,0,0,8" />
+          </StackPanel>
           <TextBlock Classes="muted" TextWrapping="Wrap"
                      Text="VMC is a shared language many 3D VTuber apps understand. Cuebot uses it to make your avatar smile, look angry and so on. Switch on the app's VMC receiver (in VSeeFace: Settings, General settings, VMC receiver, and untick Apply expressions so Cuebot's win). Most apps listen on port 39539." />
           <Grid ColumnDefinitions="Auto,*,Auto,140" RowDefinitions="Auto">

@@ -27,6 +27,7 @@ Security:
 - **Safer imports.** An import replaces nothing you have unless you choose **Overwrite**, and everything that starts by itself comes in switched off. Pick what to switch on afterwards; code and programs need your own tick. The import report stays on the page. See [bring your actions across](../start/moving-from-streamer-bot.md#switch-on-what-you-imported).
 - **Safer restores.** Cuebot checks the whole backup first and swaps it in completely or not at all. If it fails, you keep the data you had and Cuebot tells you why. See [Backups](../help/backups.md#if-a-restore-does-not-work).
 - **For developers: imports through the REST API and the Assistant's tools** follow the same rules. `POST /import/apply` and `apply_import` without a `mode` now add copies instead of overwriting, actions with triggers, commands and timers come in off unless `enable` says otherwise, and overwriting makes a backup first. Send `mode: overwrite` and `enable: true` for the old behaviour; code and programs also need `enable` on their own entry in `items`.
+- **What was tried.** Badges in Cuebot say which parts are untested, partly tested or experimental, on their pages and in the pickers. Click one to open [What's experimental](../help/experimental.md).
 
 Fixes:
 

@@ -1,11 +1,13 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Cuebot.App.ViewModels.StreamApps"
+             xmlns:c="using:Cuebot.App.Controls"
              x:Class="Cuebot.App.Views.StreamApps.TitsView"
              x:DataType="vm:TitsViewModel">
   <ScrollViewer Padding="24">
     <StackPanel MaxWidth="860" HorizontalAlignment="Left">
       <TextBlock Classes="h1" Text="T.I.T.S." />
+      <c:MaturityBadge Status="tits" Margin="0,0,0,8" />
       <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,0,0,8"
                  Text="Twitch Integrated Throwing System by Remasuri3. Throw items and activate triggers from actions; item hits and trigger starts/ends become triggers. Settings are stored in streamapps.json." />
       <Border Classes="card">

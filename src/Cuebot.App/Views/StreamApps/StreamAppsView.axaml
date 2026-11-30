@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Cuebot.App.ViewModels.StreamApps"
+             xmlns:c="using:Cuebot.App.Controls"
              x:Class="Cuebot.App.Views.StreamApps.StreamAppsView"
              x:DataType="vm:StreamAppsViewModel">
   <ScrollViewer Padding="24">
@@ -12,7 +13,10 @@
       <!-- Meld Studio -->
       <Border Classes="card" DataContext="{Binding Meld}" x:DataType="vm:MeldCardViewModel">
         <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="Meld Studio" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Classes="h2" Text="Meld Studio" />
+            <c:MaturityBadge Status="meld" Margin="0,0,0,8" />
+          </StackPanel>
           <TextBlock Classes="muted" TextWrapping="Wrap"
                      Text="In Meld Studio open File → Preferences → Advanced and switch on &quot;Allow remote connections&quot;. Meld listens on port 13376 and has no password, so only allow it on networks you trust." />
           <Grid ColumnDefinitions="Auto,*,Auto,140" RowDefinitions="Auto">
@@ -66,7 +70,10 @@
       <!-- PolyPop -->
       <Border Classes="card" DataContext="{Binding PolyPop}" x:DataType="vm:PolyPopCardViewModel">
         <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="PolyPop" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Classes="h2" Text="PolyPop" />
+            <c:MaturityBadge Status="polypop" Margin="0,0,0,8" />
+          </StackPanel>
           <TextBlock Classes="muted" TextWrapping="Wrap"
                      Text="Install the community WebSocket plugin in PolyPop (a WebSocket is a live two-way link between two programs), add a WebSocket source and set its Port to the port below (the plugin's default is 38031; Streamer.bot setups use 9652). Add a WebSocket Alert for each alert name and connect its variables as &lt;name&gt;." />
           <ComboBox ItemsSource="{Binding Modes}" SelectedIndex="{Binding ModeIndex}" MinWidth="320"

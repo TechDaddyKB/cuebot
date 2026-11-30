@@ -1,11 +1,13 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Cuebot.App.ViewModels.WaveLink"
+             xmlns:c="using:Cuebot.App.Controls"
              x:Class="Cuebot.App.Views.WaveLink.WaveLinkView"
              x:DataType="vm:WaveLinkViewModel">
   <ScrollViewer Padding="24">
     <StackPanel MaxWidth="860" HorizontalAlignment="Left" Spacing="8">
       <TextBlock Classes="h1" Text="Elgato Wave Link" />
+      <c:MaturityBadge Status="wave-link" Margin="0,0,0,8" />
       <TextBlock Classes="muted" TextWrapping="Wrap"
                  Text="Control Elgato Wave Link (your audio mixer) from Cuebot: it can start your actions (as triggers) and be changed by them (as sub-actions, the steps inside an action). Cuebot finds Wave Link 3 and Wave Link 1.x/2.x on this PC by itself, so there is nothing to set up in Wave Link. Settings are stored in wavelink.json." />
 

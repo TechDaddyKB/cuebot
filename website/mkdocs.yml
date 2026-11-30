@@ -54,6 +54,10 @@ markdown_extensions:
   - pymdownx.tabbed: { alternate_style: true }
   - pymdownx.keys
 
+# Fills the tables of guides/help/experimental.md from src/Cuebot.Core/Status/integrations-status.json.
+hooks:
+  - hooks/integrations_status.py
+
 plugins:
   - search
   # Click a screenshot to see it full size.
