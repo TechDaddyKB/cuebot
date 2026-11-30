@@ -57,6 +57,7 @@ public sealed class SpendingLedger : IPeriodicService, IDisposable
     /// <summary>Emulated purchases (never saved) waiting for their stream's exchange rates.</summary>
     private readonly List<SpendRecord> _emulatedPending = [];
     private readonly HashSet<string> _warned = new(StringComparer.OrdinalIgnoreCase);
+    private readonly CancellationTokenSource _stopping = new();
     private Task _fetch = Task.CompletedTask;
     private DateTimeOffset _lastFetch = DateTimeOffset.MinValue;
 
@@ -535,14 +536,16 @@ public sealed class SpendingLedger : IPeriodicService, IDisposable
             ExchangeRateTable? table = null;
             try
             {
-                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+                using var cts = CancellationTokenSource.CreateLinkedTokenSource(_stopping.Token);
+                cts.CancelAfter(TimeSpan.FromSeconds(30));
                 table = await _rates.FetchAsync(currency, cts.Token);
             }
+            catch (Exception) when (_stopping.IsCancellationRequested) { }
             catch (Exception ex)
             {
                 _log.Warn("Spending", $"Could not fetch exchange rates: {ex.Message}");
             }
-            ApplyRates(id, table);
+            if (!_stopping.IsCancellationRequested) ApplyRates(id, table);
         });
     }
 
@@ -605,6 +608,7 @@ public sealed class SpendingLedger : IPeriodicService, IDisposable
     public void Dispose()
     {
         if (_chat is not null) _chat.FeedItemAdded -= Record;
+        _stopping.Cancel();   // a rate fetch still running ends without logging or raising events
         _file?.Dispose();
     }
 }

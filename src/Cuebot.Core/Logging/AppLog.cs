@@ -17,6 +17,7 @@ public sealed class AppLog : IDisposable
     private readonly object _gate = new();
     private readonly Queue<LogEntry> _history = new();
     private readonly StreamWriter? _file;
+    private bool _closed;
 
     public AppLog(AppPaths? paths = null)
     {
@@ -26,6 +27,7 @@ public sealed class AppLog : IDisposable
         _file = new StreamWriter(new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite)) { AutoFlush = true };
     }
 
+    /// <summary>Raised on the writing thread. Not after <see cref="Dispose"/>: the listeners' UI may be gone by then.</summary>
     public event Action<LogEntry>? EntryAdded;
 
     public IReadOnlyList<LogEntry> Recent()
@@ -43,6 +45,7 @@ public sealed class AppLog : IDisposable
             // Logging never throws: a closed log (late in shutdown) or a full disk must not take the caller down.
             try { _file?.WriteLine(entry.ToString()); }
             catch (Exception ex) when (ex is ObjectDisposedException or IOException) { }
+            if (_closed) return;
         }
         EntryAdded?.Invoke(entry);
     }
@@ -56,6 +59,10 @@ public sealed class AppLog : IDisposable
 
     public void Dispose()
     {
-        lock (_gate) _file?.Dispose();
+        lock (_gate)
+        {
+            _closed = true;
+            _file?.Dispose();
+        }
     }
 }

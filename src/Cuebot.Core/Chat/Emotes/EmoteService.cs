@@ -41,6 +41,7 @@ public sealed class EmoteService : IDisposable
     private readonly Dictionary<string, IReadOnlyDictionary<string, object?>> _index = new(StringComparer.Ordinal);
     private readonly Queue<string> _indexOrder = new();
     private readonly SemaphoreSlim _refreshGate = new(1, 1);
+    private readonly CancellationTokenSource _stopping = new();
     private int _started;
 
     public EmoteService(EventBus bus, AppLog log, EmoteDiskCache disk, Func<EmoteSettings> settings,
@@ -102,6 +103,8 @@ public sealed class EmoteService : IDisposable
     public async Task<int> RefreshAsync(bool force = false, CancellationToken ct = default)
     {
         Interlocked.Exchange(ref _started, 1);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, _stopping.Token);
+        ct = linked.Token;
         await _refreshGate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
@@ -126,6 +129,7 @@ public sealed class EmoteService : IDisposable
     private async Task RefreshInBackground(bool force)
     {
         try { await RefreshAsync(force).ConfigureAwait(false); }
+        catch (Exception) when (_stopping.IsCancellationRequested) { }   // shut down while loading
         catch (Exception ex) { _log.Warn("Emotes", $"Emote refresh failed: {ex.Message}"); }
     }
 
@@ -153,7 +157,7 @@ public sealed class EmoteService : IDisposable
             _disk.Save(provider.Name, scope, fresh);
             Store(provider.Name, scope, channel?.Platform, previous ?? onDisk, fresh);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        catch (Exception ex) when (!_stopping.IsCancellationRequested && (ex is not OperationCanceledException || !ct.IsCancellationRequested))
         {
             _log.Warn("Emotes", $"Could not load {provider.Name} {scope} emotes: {ex.Message}");
             if (previous is null && onDisk is not null) Store(provider.Name, scope, channel?.Platform, null, onDisk);   // stale beats nothing
@@ -368,6 +372,6 @@ public sealed class EmoteService : IDisposable
     public void Dispose()
     {
         _subscription.Dispose();
-        _refreshGate.Dispose();
+        _stopping.Cancel();   // a refresh still running ends without logging or raising events
     }
 }
