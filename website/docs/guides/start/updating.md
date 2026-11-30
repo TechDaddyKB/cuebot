@@ -29,11 +29,23 @@ asks what to do:
 | Windows zip | Cuebot updates itself. |
 | Linux AppImage or tarball | Cuebot updates itself. |
 | Mac | Cuebot updates itself when it is in **Applications**. |
-| Flatpak | Your software center updates it, or `flatpak update`. Cuebot tells you when there is a new version. |
-| Arch Linux package | Your package manager updates it, for example `yay -Syu cuebot`. |
+| Flatpak | Cuebot tells you when there is a new version, and what to do. See [Flatpak](#flatpak). |
+| Installed by a package manager (Arch Linux) | Your package manager updates it. Where Cuebot is sure of the command, it shows it with a **Copy** button. |
 
 If your Cuebot only shows **Open release page** and a download, it does not install updates itself. Update it
 [by hand](#by-hand).
+
+### Flatpak
+
+A Flatpak is updated from outside, so Cuebot cannot replace itself. The **Updates** tab shows one of two things:
+
+- **Update with your software center**: opens Cuebot's page in your software center (GNOME Software, KDE Discover and so
+  on). Or run `flatpak update`.
+- A download: get the new `.flatpak` file from the release page and install it.
+
+If your software center shows no update for Cuebot, yours came from a downloaded file, which is not connected to anything.
+Uninstall it and **keep its data**, then click **Get Cuebot with updates** (or open the file it downloads) to install it once
+more. From then on it is updated with your other apps. Your actions and settings stay.
 
 ## Is it safe?
 

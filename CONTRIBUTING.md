@@ -82,7 +82,7 @@ Google Cloud project and so on). See [docs/BUILT_IN_APPS.md](docs/BUILT_IN_APPS.
 | `services/relay/` | Optional self-hosted Cloudflare Worker that forwards webhooks to Cuebot. |
 | `services/report/` | The Cloudflare Worker that turns "Send report" into GitHub issues. |
 | `plugins/streamdeck/`, `plugins/streamcontroller/` | The Elgato Stream Deck plugin and the StreamController plugin (Linux). |
-| `packaging/` | AppImage, Flatpak, AUR, desktop and metainfo files, icons. |
+| `packaging/` | AppImage, Flatpak (with its repository), AUR, desktop and metainfo files, icons. |
 | `tools/` | Publish and live-test scripts, the ffmpeg build, icon generators, docs screenshot helpers. |
 | `website/` | The user guide (MkDocs), published to GitHub Pages. |
 | `docs/` | Contributor and maintainer docs; design plans and research are in `docs/design/`. |

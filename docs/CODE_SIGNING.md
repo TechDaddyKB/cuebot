@@ -122,17 +122,55 @@ openssl pkeyutl -verify -pubin -keyform DER -inkey cuebot.der -rawin -in SHA256S
 ### Rolling out and withdrawing
 
 - A release tag offers the version to the pre-release channel at once and to 10 % of stable installs. The version in
-  `Directory.Build.props` must be the tag, or the release stops.
+  `Directory.Build.props` must be the tag, or the release stops. The signed list is made from the final files: the Windows
+  zip after its programs were signed, the disk images after notarization, and all of them with the update helper.
 - **Actions > rollout** (from `main`, waits for approval) sets the percentage: 50, then 100 after a quiet day or two. 0
   pauses it. **Check now** in Cuebot ignores the percentage.
 - **Actions > withdraw** takes a version back: it is no longer offered, the version before it is, and Cuebots that run it say
-  why. **Critical** makes them leave it after the stream without asking. The GitHub release becomes a pre-release. Run it
+  why; the Flatpak repository goes back too. **Critical** makes them leave it after the stream without asking. The GitHub release becomes a pre-release. Run it
   again with **undo** to take that back. The run's summary lists what is left for the stores and the AUR.
 - `packaging/min-update-from` is the oldest version that may update straight to this release. Raise it when a release needs
   an earlier one to have run first; Cuebot then offers that version before.
 - The indexes live on the branch **update-index** and are published by `docs.yml`, so a docs build that cannot read the
   branch fails instead of publishing a site without them. Each change raises the index's serial number; Cuebot refuses an
   older one, so never put an old index back by hand.
+
+## Flatpak repository key
+
+Cuebot's Flatpak repository (an OSTree repository at `https://techdaddykb.github.io/cuebot/flatpak/`) is signed with a GPG key
+of its own. `packaging/flatpak/repo.sh` makes and checks it, `packaging/flatpak/test-repo.sh` tests that with a throwaway key,
+`flatpak.yml` publishes a release into it and `docs.yml` puts it on the site. The repository travels as a
+`cuebot-flatpak-repo-*.tar` on the release; `updates/flatpak.json` on the `update-index` branch names the one in use.
+
+**There is no key yet.** Without the secret or the public key file the workflow says so and publishes nothing, the site has
+no `flatpak/` folder, and Cuebot offers the `.flatpak` file as before. The update signing key above must exist first: the
+workflow only takes a bundle that is on a release's signed list.
+
+### Creating it (owner, once)
+
+On your own computer, in a GnuPG folder of its own:
+
+```sh
+export GNUPGHOME="$(mktemp -d)"
+gpg --batch --passphrase '' --quick-generate-key 'Cuebot Flatpak <flatpak@example.com>' ed25519 sign never
+gpg --export > packaging/flatpak/cuebot-flatpak.gpg            # public: commit this
+gpg --armor --export-secret-keys | gh secret set FLATPAK_GPG_KEY --repo TechDaddyKB/cuebot --env signing
+gpg --armor --export-secret-keys > cuebot-flatpak-private.asc  # keep offline, then delete it and $GNUPGHOME
+```
+
+Use an address you want people to see in the key. Every installed Flatpak keeps this key, and Flatpak has no rotation for it: a
+new key means that people add the repository again. Keep the offline copy safe.
+
+### What it does
+
+- A Flatpak repository has no stages, so **rollout** adds a release when stable reaches 100 %, and only stable releases.
+- **withdraw** puts the earlier version back as a new commit, because Flatpak refuses to go to an older one.
+- It keeps two commits. Measured with Cuebot 1.0.6: 81 MB for one, 87 MB for two that differ little; 160 MB is the worst
+  case. `repo.sh` stops above 600 MB and `docs.yml` when the whole site passes 950 MB (GitHub Pages allows 1 GB; the rest
+  of the site is about 70 MB).
+- Release bundles (`Cuebot-x86_64.flatpak`) are not connected to the repository on purpose: installing such a bundle over
+  an older one leaves a remote that does not check signatures. People move over by reinstalling once from the
+  `.flatpakref`, keeping their data.
 
 ## macOS: Developer ID and notarization
 

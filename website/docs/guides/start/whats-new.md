@@ -16,6 +16,7 @@ Cuebot can now update itself.
 
 - **Updates in one click.** When there is a new version, Cuebot asks: **Update now**, **After my stream** or **Skip this version**. It checks the download, makes a backup, and opens the new version. Never while you are live. See [Updating Cuebot](updating.md).
 - **One last update by hand.** Cuebot 1.0.6 and older cannot do this, so put this version in place [the old way](updating.md#by-hand) once. After that, Cuebot does it for you.
+- **Flatpak.** Cuebot now points to your software center, once Cuebot's own Flatpak repository has the new version. See [Flatpak](updating.md#flatpak).
 - **A safety net.** If a new version does not start, Cuebot goes back to the one you had, with your data from before the update. You can also [go back yourself](updating.md#going-back).
 - **Update automatically after my stream** is a setting for people who do not want to be asked. It is off at first.
 - **Backups made before an update** are kept on top of your usual number of [backups](../help/backups.md).
