@@ -315,7 +315,7 @@ steps 1 to 3 and 5. A Mac is not needed.
 
 ## Proving that updates work
 
-`.github/workflows/update-proof.yml` lets real Cuebot builds update themselves on Windows and macOS runners, on every pull request that touches the updater. Its builds trust a key made for that run
+`.github/workflows/update-proof.yml` lets real Cuebot builds update themselves on Windows, macOS and Linux runners (AppImage and tarball), on every pull request that touches the updater. Its builds trust a key made for that run
 instead of the update signing key, take updates from a server on the runner, and publish nothing. `Directory.Build.targets` refuses to make such a build in any other workflow or from a tag, and
 `release.yml` stops when it finds one in a release.
 
