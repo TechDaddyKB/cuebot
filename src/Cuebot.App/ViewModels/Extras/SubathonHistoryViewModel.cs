@@ -139,9 +139,12 @@ public sealed partial class SubathonHistoryViewModel : ObservableObject
         };
         if (value == "Dates below") return;
         _loading = true;
-        FromFilter = from?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "";
-        ToFilter = "";
-        _loading = false;
+        try
+        {
+            FromFilter = from?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "";
+            ToFilter = "";
+        }
+        finally { _loading = false; }
         Refresh();
     }
 
@@ -214,8 +217,8 @@ public sealed partial class SubathonHistoryViewModel : ObservableObject
         if (!OwnerChoices.Contains(OwnerFilter))
         {
             _loading = true;
-            OwnerFilter = AllOwners;
-            _loading = false;
+            try { OwnerFilter = AllOwners; }
+            finally { _loading = false; }
         }
         if (!AddChoices.Contains(AddTo)) AddTo = AddChoices.FirstOrDefault() ?? "";
     }

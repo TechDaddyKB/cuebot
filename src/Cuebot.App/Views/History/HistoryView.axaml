@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Cuebot.App.ViewModels"
              xmlns:hvm="using:Cuebot.App.ViewModels.History"
+             xmlns:hv="using:Cuebot.App.Views.History"
              x:Class="Cuebot.App.Views.History.HistoryView"
              x:DataType="hvm:HistoryViewModel">
   <UserControl.Styles>
@@ -103,11 +104,12 @@
                   <TextBlock Classes="muted" Text="{Binding SelectedDetails}" TextWrapping="Wrap" />
                   <TextBlock Classes="error" Text="{Binding SelectedError}" TextWrapping="Wrap" IsVisible="{Binding HasSelectedError}" />
                   <WrapPanel ItemSpacing="8" LineSpacing="6">
-                    <Button Content="Run again with these variables" Classes="accent" Command="{Binding RunAgainCommand}"
-                            ToolTip.Tip="Runs this action again, with the same variable values it had the first time." />
+                    <Button Content="Run current action with these variables" Classes="accent" Command="{Binding RunAgainCommand}"
+                            ToolTip.Tip="Runs the action as it is now, with any changes you made since, and the variable values this run had." />
                     <Button Content="Cancel run" Command="{Binding CancelRunCommand}" IsEnabled="{Binding CanCancelSelected}" ToolTip.Tip="Stops this run if it is still waiting or running." />
                     <Button Content="Open action" Command="{Binding OpenActionCommand}" ToolTip.Tip="Opens this action on the Actions page so you can change it." />
                   </WrapPanel>
+                  <hv:RerunPromptView DataContext="{Binding Rerun}" />
                   <TextBlock Classes="muted" Text="{Binding Status}" TextWrapping="Wrap"
                              IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                 </StackPanel>

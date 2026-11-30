@@ -72,19 +72,22 @@ public sealed record CrashRecord
 
 /// <summary>
 /// The <c>crashes</c> folder: <c>crash-yyyyMMdd-HHmmss-fff.json</c> until the user reported or dismissed it, then
-/// renamed to <c>*.seen.json</c>. The newest <see cref="Keep"/> files are kept.
+/// renamed to <c>*.seen.json</c>. The newest <see cref="Keep"/> files are kept. An error Cuebot survived is a
+/// <c>*.handled.json</c> (the newest <see cref="Keep"/> too): the report form can attach it, but the "closed unexpectedly"
+/// prompt and automatic sending never use it.
 /// </summary>
 public sealed class CrashStore(AppPaths paths)
 {
     public const int Keep = 20;
     private const string SeenSuffix = ".seen.json";
+    private const string HandledSuffix = ".handled.json";
 
     public string Folder => Path.Combine(paths.Shared, "crashes");
 
     public string Write(CrashRecord record)
     {
         Directory.CreateDirectory(Folder);
-        var name = $"crash-{record.Time.LocalDateTime.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture)}.json";
+        var name = $"crash-{record.Time.LocalDateTime.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture)}{(record.Terminating ? ".json" : HandledSuffix)}";
         var path = Path.Combine(Folder, name);
         var temp = path + ".tmp";
         File.WriteAllText(temp, JsonSerializer.Serialize(record, Json.Options));
@@ -106,12 +109,14 @@ public sealed class CrashStore(AppPaths paths)
         try
         {
             return Directory.GetFiles(Folder, "crash-*.json")
-                .Where(f => !f.EndsWith(SeenSuffix, StringComparison.OrdinalIgnoreCase))
+                .Where(f => !f.EndsWith(SeenSuffix, StringComparison.OrdinalIgnoreCase) && !IsHandled(f))
                 .OrderByDescending(f => Path.GetFileName(f), StringComparer.Ordinal)
                 .ToArray();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return []; }
     }
+
+    private static bool IsHandled(string file) => file.EndsWith(HandledSuffix, StringComparison.OrdinalIgnoreCase);
 
     public string? LatestUnseen() => Unseen().FirstOrDefault();
 
@@ -140,8 +145,10 @@ public sealed class CrashStore(AppPaths paths)
     {
         try
         {
-            foreach (var old in Directory.GetFiles(Folder, "crash-*.json").OrderByDescending(f => Path.GetFileName(f), StringComparer.Ordinal).Skip(Keep))
-                File.Delete(old);
+            // Apart, so survived errors never push out a real crash.
+            foreach (var kind in Directory.GetFiles(Folder, "crash-*.json").GroupBy(IsHandled))
+                foreach (var old in kind.OrderByDescending(f => Path.GetFileName(f), StringComparer.Ordinal).Skip(Keep))
+                    File.Delete(old);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }

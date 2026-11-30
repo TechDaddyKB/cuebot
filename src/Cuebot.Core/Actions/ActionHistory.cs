@@ -39,6 +39,9 @@ public sealed record ActionRunEntry
     /// <summary>Nesting depth: 0 for runs started by triggers/UI/requeue, &gt;0 for Run action / script calls.</summary>
     public int Depth { get; init; }
 
+    /// <summary><see cref="ActionDefinitionHash"/> of the action as this run had it, so a later re-run can say it changed.</summary>
+    public string DefinitionHash { get; init; } = "";
+
     /// <summary>Copy of the arguments when the run was queued (what Requeue replays).</summary>
     public IReadOnlyDictionary<string, object?> ArgsWhenQueued { get; init; } = new Dictionary<string, object?>();
 

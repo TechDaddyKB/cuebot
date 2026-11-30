@@ -141,7 +141,7 @@ public sealed partial class ReportProblemViewModel : ObservableObject
         if (!PreviewEdited) RebuildPreview();
     }
 
-    /// <summary>Attaches a crash file (from the crash prompt) and prefills the title.</summary>
+    /// <summary>Attaches a crash file (from the crash prompt or the error toast) and prefills the title.</summary>
     public void AttachCrash(string path)
     {
         _crashFile = path;
@@ -151,7 +151,8 @@ public sealed partial class ReportProblemViewModel : ObservableObject
         {
             IncludeCrash = true;
             if (string.IsNullOrWhiteSpace(Title)) Title = ReportBuilder.DefaultTitle(_info);
-            if (string.IsNullOrWhiteSpace(Actual)) Actual = "Cuebot closed unexpectedly.";
+            if (string.IsNullOrWhiteSpace(Actual))
+                Actual = _info.Crash.Terminating ? "Cuebot closed unexpectedly." : "Cuebot showed an error and kept running.";
         }
     }
 

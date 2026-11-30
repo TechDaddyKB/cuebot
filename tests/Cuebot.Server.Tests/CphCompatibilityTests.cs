@@ -147,6 +147,29 @@ public sealed class CphCompatibilityTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task By_id_means_that_action_even_when_another_has_the_same_name()
+    {
+        var first = _bot.AddAction("Twin");
+        var second = _bot.AddAction("Twin");
+        var parent = _bot.AddAction("Parent", $$"""
+            public class CPHInline
+            {
+                public bool Execute()
+                {
+                    CPH.RunActionById("{{second.Id}}");
+                    CPH.DisableActionById("{{second.Id}}");
+                    return true;
+                }
+            }
+            """);
+        var run = await RunAsync(parent);
+        Assert.True(run.Success, run.Error);
+        Assert.Equal([second.Id], _bot.Engine.History.Entries.Where(e => e.ActionName == "Twin").Select(e => e.ActionId));
+        Assert.True(_bot.Profile.Snapshot.FindAction(first.Id)!.Enabled);
+        Assert.False(_bot.Profile.Snapshot.FindAction(second.Id)!.Enabled);
+    }
+
+    [Fact]
     public async Task Obs_and_tts_methods_go_through_script_functions()
     {
         var action = _bot.AddAction("Obs",

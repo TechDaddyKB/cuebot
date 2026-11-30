@@ -22,8 +22,8 @@ public sealed partial class CphProxy
 
     public void EnableAction(string actionName) => SetActionEnabled(actionName, true);
     public void DisableAction(string actionName) => SetActionEnabled(actionName, false);
-    public void EnableActionById(string actionId) => SetActionEnabled(ActionById(actionId).Name, true);
-    public void DisableActionById(string actionId) => SetActionEnabled(ActionById(actionId).Name, false);
+    public void EnableActionById(string actionId) => SetActionEnabled(ActionById(actionId), true);
+    public void DisableActionById(string actionId) => SetActionEnabled(ActionById(actionId), false);
 
     /// <summary>
     /// Runs an action. With <paramref name="runImmediately"/> (default) it runs now as a nested run with this run's
@@ -56,7 +56,7 @@ public sealed partial class CphProxy
         if (runImmediately && _context is not null && HasFunction("actions.run"))
         {
             // Nested like the "Run action" sub-action: bypasses queues (no deadlock) and counts towards the depth limit.
-            var result = Call("actions.run", new { name = action.Name });
+            var result = Call("actions.run", new { name = action.Id.ToString() });
             return result.ValueKind == JsonValueKind.True;
         }
         var engine = Need(_services.Engine);
@@ -70,6 +70,9 @@ public sealed partial class CphProxy
     {
         if (!Sync(Profile(method).SetActionEnabledAsync(name, enabled))) LogWarn($"{method}: no action named '{name}'");
     }
+
+    private void SetActionEnabled(ActionDefinition action, bool enabled, [System.Runtime.CompilerServices.CallerMemberName] string method = "") =>
+        Sync(Profile(method).SetActionEnabledAsync(action.Id, enabled));
 
     private ActionDefinition ActionById(string actionId) =>
         (Guid.TryParse(actionId, out var id) ? Profile().Snapshot.FindAction(id) : null)

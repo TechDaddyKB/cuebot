@@ -27,6 +27,13 @@ public sealed partial class SupportViewModel : PageViewModel, IDisposable
 
     [ObservableProperty] private int _selectedTab;
 
+    /// <summary>Shows the report form with an error Cuebot survived attached. Sends nothing: the user reads it first.</summary>
+    public void ReviewError(string? path)
+    {
+        if (path is not null) Report.AttachCrash(path);
+        SelectedTab = ReportTab;
+    }
+
     /// <summary>The page lives for the whole session: collect the log and connection states again each time it opens.</summary>
     public override void OnEntered() => Report.Refresh();
 

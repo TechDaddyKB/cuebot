@@ -18,7 +18,9 @@ a time, in order. Perfect for alerts.
 
 The Queues page also shows what is waiting (**Pending**) and what ran (**History**), and has **Pause**, **Resume** and
 **Clear** for each queue. **Pause all** and **Resume all** do every queue at once (handy before a break), and
-**Requeue** runs a finished action again, with the same values it had the first time.
+**Run current action with these variables** runs a finished action again: as it is now, with the variable values it had
+the first time. Cuebot asks first when you changed or deleted that action (see
+[Run it again](history.md#run-it-again)).
 
 A paused queue holds its actions back, except actions with **Always run** ticked under **More**. **Delete** removes a
 queue you made; its actions move to the **Default** queue.

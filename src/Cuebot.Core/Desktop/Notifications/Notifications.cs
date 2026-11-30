@@ -15,6 +15,9 @@ public sealed record DesktopNotification(string Title, string Message)
     public string Id { get; init; } = "";
 
     public int DurationSeconds { get; init; } = 5;
+
+    /// <summary>Cuebot's own toast shows a button with this text; only the button activates it then, and a click elsewhere closes it.</summary>
+    public string ActionLabel { get; init; } = "";
 }
 
 public enum NotificationTarget

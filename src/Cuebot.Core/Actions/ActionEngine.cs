@@ -36,6 +36,24 @@ public sealed record ActionRunStart(Guid RunId, ActionDefinition Action, string 
 public sealed record SubActionStart(ActionDefinition Action, SubActionDefinition Step, ISubActionHandler Handler,
     IReadOnlyDictionary<string, object?> Args);
 
+public enum RequeueState
+{
+    /// <summary>The action is as it was when the run was queued.</summary>
+    Ready,
+
+    /// <summary>The action was edited since that run.</summary>
+    Changed,
+
+    /// <summary>The action was deleted.</summary>
+    ActionGone,
+
+    /// <summary>The run is no longer in the history.</summary>
+    UnknownRun,
+}
+
+/// <summary>What running a past run again would do now; <see cref="CurrentHash"/> is the action's definition hash now.</summary>
+public sealed record RequeueCheck(RequeueState State, ActionRunEntry? Entry, ActionDefinition? Action, string CurrentHash);
+
 /// <summary>Matches events to triggers, queues runs and executes actions' flow trees.</summary>
 public sealed class ActionEngine : IDisposable
 {
@@ -183,19 +201,45 @@ public sealed class ActionEngine : IDisposable
         return RunAsync(action, runArgs, depth: 0, $"Test: {type?.DisplayName ?? "custom arguments"}", ct);
     }
 
+    /// <summary>Every action, to pick one from (an immutable copy).</summary>
+    public IReadOnlyList<ActionDefinition> Actions => _profile.Snapshot.Actions;
+
     /// <summary>
-    /// Runs a past run's action again with the arguments it had when it was queued. Returns false when the run is
-    /// unknown (evicted from history) or its action no longer exists.
+    /// What running a past run again would do now. The action is found by id only: another action that has since taken
+    /// its name is a different action.
+    /// </summary>
+    public RequeueCheck CheckRequeue(Guid runId)
+    {
+        if (History.Find(runId) is not { } entry) return new RequeueCheck(RequeueState.UnknownRun, null, null, "");
+        if (_profile.Snapshot.FindAction(entry.ActionId) is not { } action) return new RequeueCheck(RequeueState.ActionGone, entry, null, "");
+        var hash = ActionDefinitionHash.Of(action);
+        return new RequeueCheck(hash == entry.DefinitionHash ? RequeueState.Ready : RequeueState.Changed, entry, action, hash);
+    }
+
+    /// <summary>
+    /// Runs a past run's action, as it is now, with the arguments that run had when it was queued. Returns false when
+    /// the run is unknown (evicted from history) or its action was deleted: it never falls back to an action that only
+    /// has the same name (see <see cref="CheckRequeue"/> and <see cref="RequeueAsAsync"/>).
     /// </summary>
     public Task<bool> RequeueAsync(Guid runId, CancellationToken ct = default)
     {
-        var entry = History.Find(runId);
-        var action = entry is null ? null : _profile.Snapshot.FindAction(entry.ActionId) ?? FindAction(entry.ActionName);
-        if (entry is null || action is null)
-        {
-            _log.Warn(Source, entry is null ? "That run is no longer in the history" : $"No action named '{entry.ActionName}'");
-            return Task.FromResult(false);
-        }
+        var check = CheckRequeue(runId);
+        if (check is { Entry: { } entry, Action: { } action }) return RequeueAsync(entry, action, ct);
+        _log.Warn(Source, check.Entry is null ? "That run is no longer in the history"
+            : $"Nothing was run: the action '{check.Entry.ActionName}' of that run was deleted");
+        return Task.FromResult(false);
+    }
+
+    /// <summary>Runs the action the user picked with the arguments a past run had when it was queued.</summary>
+    public Task<bool> RequeueAsAsync(Guid runId, Guid actionId, CancellationToken ct = default)
+    {
+        if (History.Find(runId) is { } entry && _profile.Snapshot.FindAction(actionId) is { } action) return RequeueAsync(entry, action, ct);
+        _log.Warn(Source, "Nothing was run: that run is no longer in the history, or the chosen action was deleted");
+        return Task.FromResult(false);
+    }
+
+    private Task<bool> RequeueAsync(ActionRunEntry entry, ActionDefinition action, CancellationToken ct)
+    {
         var args = new Dictionary<string, object?>(entry.ArgsWhenQueued, StringComparer.OrdinalIgnoreCase);
         foreach (var key in EngineArgs) args.Remove(key);
         return RunAsync(action, args, depth: 0, "Requeue", ct);
@@ -271,6 +315,7 @@ public sealed class ActionEngine : IDisposable
                 Source = source,
                 QueuedAt = queuedAt,
                 Depth = depth,
+                DefinitionHash = ActionDefinitionHash.Of(action),
                 ArgsWhenQueued = Copy(runArgs),
             });
         }

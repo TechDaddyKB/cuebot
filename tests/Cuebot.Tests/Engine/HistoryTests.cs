@@ -102,6 +102,89 @@ public class HistoryTests : IDisposable
     }
 
     [Fact]
+    public async Task Requeue_never_runs_another_action_that_took_the_name()
+    {
+        var deleted = _h.Add("A", Record("A %user%"));
+        var other = _h.Add("B", Record("B %user%"));
+        await _h.Run(deleted, new Dictionary<string, object?> { ["user"] = "Alice" });
+        var run = _h.History.Entries.Single().RunId;
+        _h.Profile.Profile.Actions.RemoveAll(a => a.Id == deleted.Id);
+        _h.Profile.Profile.Actions.Single(a => a.Id == other.Id).Name = "A";
+        _h.Profile.NotifyChanged();
+
+        Assert.Equal(RequeueState.ActionGone, _h.Engine.CheckRequeue(run).State);
+        Assert.False(await _h.Engine.RequeueAsync(run));
+        Assert.Equal(["A Alice"], _h.Calls);
+
+        // Only an action the user picks runs, with that run's variables.
+        Assert.True(await _h.Engine.RequeueAsAsync(run, other.Id));
+        Assert.Equal(["A Alice", "B Alice"], _h.Calls);
+        Assert.False(await _h.Engine.RequeueAsAsync(run, deleted.Id));
+        Assert.False(await _h.Engine.RequeueAsAsync(Guid.NewGuid(), other.Id));
+        Assert.Equal(RequeueState.UnknownRun, _h.Engine.CheckRequeue(Guid.NewGuid()).State);
+    }
+
+    [Fact]
+    public async Task A_run_knows_whether_its_action_changed_since()
+    {
+        var action = _h.Add("A", Record("old"));
+        await _h.Run(action);
+        var run = _h.History.Entries.Single();
+        Assert.NotEqual("", run.DefinitionHash);
+        Assert.Equal(RequeueState.Ready, _h.Engine.CheckRequeue(run.RunId).State);
+
+        // What a run does not depend on is no change.
+        var live = _h.Profile.Profile.Actions.Single();
+        live.Name = "Renamed";
+        live.Group = "Group";
+        live.Triggers.Clear();
+        live.SubActions[0].Layout = new NodeLayout(1, 2);
+        live.SubActions[0].Branch("True");
+        _h.Profile.NotifyChanged();
+        Assert.Equal(RequeueState.Ready, _h.Engine.CheckRequeue(run.RunId).State);
+
+        live.SubActions[0].Parameters["text"] = "new";
+        _h.Profile.NotifyChanged();
+        var check = _h.Engine.CheckRequeue(run.RunId);
+        Assert.Equal(RequeueState.Changed, check.State);
+        Assert.NotEqual(run.DefinitionHash, check.CurrentHash);
+        Assert.Equal("Renamed", check.Action!.Name);
+    }
+
+    [Fact]
+    public void Every_part_of_a_definition_that_changes_a_run_changes_the_hash()
+    {
+        static ActionDefinition Make()
+        {
+            var step = Step("test.x", ("a", "1"), ("b", "2"));
+            step.Branch("True").Add(Step("test.y"));
+            return new ActionDefinition { SubActions = [step, Step("test.z")] };
+        }
+        var hash = ActionDefinitionHash.Of(Make());
+        Assert.Equal(hash, ActionDefinitionHash.Of(Make()));   // step ids differ, and that is all
+        Action<ActionDefinition>[] edits =
+        [
+            a => a.RandomAction = true,
+            a => a.ConcurrentSubActions = true,
+            a => a.SubActions.Reverse(),
+            a => a.SubActions.RemoveAt(1),
+            a => a.SubActions[0].Enabled = false,
+            a => a.SubActions[0].Weight = 2,
+            a => a.SubActions[0].Type = "test.w",
+            a => a.SubActions[0].EditedBy = Guid.NewGuid(),
+            a => a.SubActions[0].Parameters["b"] = "3",
+            a => a.SubActions[0].Branches["True"][0].Parameters["c"] = "1",
+            a => a.SubActions[0].Branches = new() { ["False"] = a.SubActions[0].Branches["True"] },
+        ];
+        foreach (var edit in edits)
+        {
+            var changed = Make();
+            edit(changed);
+            Assert.NotEqual(hash, ActionDefinitionHash.Of(changed));
+        }
+    }
+
+    [Fact]
     public async Task Nested_runs_are_recorded_with_their_depth()
     {
         _h.Add("Child", Record("child"));

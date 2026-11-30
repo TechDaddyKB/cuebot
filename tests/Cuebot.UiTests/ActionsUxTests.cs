@@ -50,6 +50,116 @@ public sealed class ActionsUxTests : IAsyncDisposable
 
     private static T Page<T>(MainWindowViewModel vm) where T : PageViewModel => vm.Pages.OfType<T>().Single();
 
+    /// <summary>R2 of the review follow-up: "Run current action" warns about edits and never picks an action by name.</summary>
+    [AvaloniaFact]
+    public async Task Running_a_past_run_again_asks_when_its_action_changed_or_was_deleted()
+    {
+        var action = new ActionDefinition { Name = "Alert", SubActions = [Step("core.setArgument", ("name", "v"), ("value", "1"))] };
+        var other = new ActionDefinition { Name = "Other", SubActions = [Step("core.setArgument", ("name", "v"), ("value", "other"))] };
+        Profile.Profile.Actions.AddRange([action, other]);
+        Profile.NotifyChanged();
+        TestApp.BindingErrors.Clear();
+        var (window, vm) = Open();
+        var history = Page<HistoryViewModel>(vm);
+        var queues = Page<QueuesViewModel>(vm);
+        Assert.True(await Engine.RunAsync(Profile.Snapshot.FindAction("Alert")!, new Dictionary<string, object?> { ["user"] = "Dana" }));
+        await Until(() => history.Runs.Count == 1 && queues.History.Count == 1);
+
+        foreach (var (page, rerun, command, title) in new (PageViewModel, RerunPromptViewModel, System.Windows.Input.ICommand, string)[]
+                 {
+                     (history, history.Rerun, history.RunAgainCommand, "history"), (queues, queues.Rerun, queues.RequeueCommand, "queues"),
+                 })
+        {
+            vm.SelectedPage = page;
+            Pump();
+            if (page == queues) window.GetVisualDescendants().OfType<TabControl>().Single(t => t.Name == "RunTabs").SelectedIndex = 1;
+            Pump();
+            history.SelectedRun = history.Runs.Last();
+            queues.SelectedHistory = queues.History.Last();
+            Pump();
+            Assert.Contains(window.GetVisualDescendants().OfType<Button>(), b => b.IsEffectivelyVisible && b.Content as string == "Run current action with these variables");
+
+            // Edited since: asks, and Cancel runs nothing.
+            var runs = Engine.History.Entries.Count;
+            Profile.Profile.Actions.Single(a => a.Id == action.Id).SubActions[0].Parameters["value"] = title;
+            Profile.NotifyChanged();
+            command.Execute(null);
+            Pump();
+            Assert.True(rerun.IsOpen);
+            Assert.Contains("This action changed since that run", rerun.Message);
+            Save(window, $"{title}-rerun-changed");
+            rerun.CancelCommand.Execute(null);
+            Assert.False(rerun.IsOpen);
+
+            // Edited again while the question is open: asks again instead of running what was not shown.
+            command.Execute(null);
+            Profile.Profile.Actions.Single(a => a.Id == action.Id).SubActions[0].Parameters["value"] = title + "2";
+            Profile.NotifyChanged();
+            await rerun.ConfirmCommand.ExecuteAsync(null);
+            Assert.True(rerun.IsOpen);
+            Assert.Equal(runs, Engine.History.Entries.Count);
+            await rerun.ConfirmCommand.ExecuteAsync(null);
+            Assert.False(rerun.IsOpen);
+            Assert.Equal(runs + 1, Engine.History.Entries.Count);
+            Assert.Equal(title + "2", Engine.History.Entries[0].ArgsAfterRun!["v"]);
+            Assert.Equal("Dana", Engine.History.Entries[0].ArgsWhenQueued["user"]);
+            await Until(() => history.Runs.Count == runs + 1 && queues.History.Count == runs + 1);
+        }
+
+        // Deleted, and another action has its name now: nothing runs until one is picked.
+        Profile.Profile.Actions.RemoveAll(a => a.Id == action.Id);
+        Profile.Profile.Actions.Single(a => a.Id == other.Id).Name = "Alert";
+        Profile.NotifyChanged();
+        var before = Engine.History.Entries.Count;
+        history.SelectedRun = history.Runs.Last();
+        vm.SelectedPage = history;
+        history.RunAgainCommand.Execute(null);
+        Pump();
+        Assert.True(history.Rerun.IsPicking);
+        Assert.Null(history.Rerun.Choice);
+        Assert.False(history.Rerun.ConfirmCommand.CanExecute(null));
+        Assert.Contains("was deleted", history.Rerun.Message);
+        Save(window, "history-rerun-deleted");
+        Assert.Equal(before, Engine.History.Entries.Count);
+        history.Rerun.Choice = history.Rerun.Choices.Single(c => c.Id == other.Id);
+        Assert.True(history.Rerun.ConfirmCommand.CanExecute(null));
+        await history.Rerun.ConfirmCommand.ExecuteAsync(null);
+        Assert.Equal(other.Id, Engine.History.Entries[0].ActionId);
+        Assert.Equal("Dana", Engine.History.Entries[0].ArgsWhenQueued["user"]);
+
+        // Selecting another run drops a question about the first.
+        await Until(() => history.Runs.Count == before + 1);
+        history.SelectedRun = history.Runs.Last();
+        history.RunAgainCommand.Execute(null);
+        Assert.True(history.Rerun.IsOpen);
+        history.SelectedRun = history.Runs[0];
+        Assert.False(history.Rerun.IsOpen);
+        Assert.True(TestApp.BindingErrors.Errors.Count == 0, string.Join("\n", TestApp.BindingErrors.Errors));
+        window.Close();
+    }
+
+    /// <summary>R5 of the review follow-up: the dialog says that a test is real.</summary>
+    [AvaloniaFact]
+    public void The_test_dialog_says_that_it_runs_for_real()
+    {
+        Profile.Profile.Actions.Add(new ActionDefinition { Name = "Alert" });
+        Profile.NotifyChanged();
+        var (window, vm) = Open();
+        var actions = Page<ActionsViewModel>(vm);
+        vm.SelectedPage = actions;
+        actions.SelectedAction = actions.Actions.Single(a => a.Name == "Alert");
+        actions.TestTriggerCommand.Execute(null);
+        Pump();
+        var button = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "TestRunButton");
+        Assert.True(button.IsEffectivelyVisible);
+        Assert.Equal("Run for real with test values", button.Content);
+        var note = window.GetVisualDescendants().OfType<TextBlock>().Single(b => b.Name == "TestRunsForReal");
+        Assert.True(note.IsEffectivelyVisible);
+        Assert.Equal("This really runs the action: chat messages are sent, OBS changes and every other effect happens.", note.Text);
+        Save(window, "actions-test-for-real");
+        window.Close();
+    }
+
     /// <summary>
     /// Issue #5: actions the assistant (MCP/API) created were saved but never appeared on the Actions page until a
     /// restart, because the page only re-read the actions it already had. Same for timers.
@@ -660,7 +770,7 @@ public sealed class ActionsUxTests : IAsyncDisposable
         history.StateFilter = HistoryViewModel.StateFilters[0];
         Assert.Equal(2, history.Runs.Count);
 
-        // Run again with the same args: a new "Requeue" run of Echo with user=Dana.
+        // Run the current action with the same args: a new "Requeue" run of Echo with user=Dana.
         history.SelectedRun = echo;
         await history.RunAgainCommand.ExecuteAsync(null);
         await Until(() => history.Runs.Count == 3 && history.Runs.All(r => !r.IsActive));

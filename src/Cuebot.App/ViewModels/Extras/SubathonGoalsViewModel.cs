@@ -195,8 +195,8 @@ public sealed partial class SubathonTimerCardViewModel : ObservableObject
         DetailText = $"Ran {SubathonService.Format(t.ElapsedSeconds, roundUp: false)}, events added {SubathonService.Format(t.AddedSeconds, roundUp: false)}"
                      + (t.Multiplier != 1 ? $", multiplier ×{t.Multiplier.ToString("0.##", CultureInfo.InvariantCulture)}" : "");
         _loading = true;
-        Multiplier = (decimal)t.Multiplier;   // sub-actions can change it (happy hour)
-        _loading = false;
+        try { Multiplier = (decimal)t.Multiplier; }   // sub-actions can change it (happy hour)
+        finally { _loading = false; }
     }
 
     private double AdjustSeconds => (double)(AdjustMinutes ?? 0) * 60;
@@ -289,8 +289,8 @@ public sealed partial class GoalLadderCardViewModel : ObservableObject
         foreach (var row in Steps)
             row.Reached = row.Points is { } p && ((double)p <= g.Points || g.ReachedThrough is { } r && (double)p <= r);
         _loading = true;
-        Multiplier = (decimal)g.Multiplier;
-        _loading = false;
+        try { Multiplier = (decimal)g.Multiplier; }
+        finally { _loading = false; }
     }
 
     private void LoadSteps(GoalLadder g)
@@ -332,8 +332,8 @@ public sealed partial class GoalLadderCardViewModel : ObservableObject
     {
         var top = Steps.Select(r => r.Points ?? 0).DefaultIfEmpty(0).Max();
         _loading = true;
-        Steps.Add(new GoalStepRowViewModel(this, "", top + 10));
-        _loading = false;
+        try { Steps.Add(new GoalStepRowViewModel(this, "", top + 10)); }
+        finally { _loading = false; }
     }
 
     [RelayCommand] private void AddPoints() => _service.AddPoints(Id, AdjustValue);
