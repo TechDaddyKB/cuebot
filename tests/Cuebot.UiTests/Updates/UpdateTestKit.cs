@@ -193,13 +193,13 @@ internal sealed class FakeInstall : IDisposable
 
     public InstallEnvironment Environment => new(PackageKind.LinuxTarball, Lib + Path.DirectorySeparatorChar, Path.Combine(Lib, "Cuebot"), null, Data);
 
-    public UpdateInstallerOptions Options(string current = "1.1.0", InstallEnvironment? environment = null) => new()
+    public UpdateInstallerOptions Options(string current = "1.1.0", InstallEnvironment? environment = null, IProcessRunner? processes = null) => new()
     {
         DataRoot = Data,
         Install = environment ?? Environment,
         CurrentVersion = SemVersion.Parse(current),
         Publisher = Publisher,
-        Processes = new NoProcesses(),
+        Processes = processes ?? new NoProcesses(),
         CreateBackup = () => Backup?.Invoke() ?? MakeBackup(),
         Arguments = ["--profile", "Night Owl", "--after-update", "1.0.9", "--minimized"],
         StartHelper = (file, args) =>

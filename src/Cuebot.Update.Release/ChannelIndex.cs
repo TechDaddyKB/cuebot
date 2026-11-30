@@ -6,6 +6,12 @@ namespace Cuebot.Update.Release;
 public sealed record WithdrawnRelease(SemVersion Version, string Reason, bool Critical);
 
 /// <summary>
+/// The version each package manager offers now, or null where Cuebot is not published. Cuebot only names a repository or a
+/// package that really exists, and only offers what the package manager already has.
+/// </summary>
+public sealed record PackageVersions(SemVersion? Flatpak = null, SemVersion? Aur = null);
+
+/// <summary>
 /// A channel's index: the newest version, how much of the world gets it, the last version everyone gets, and the withdrawn
 /// ones. Unlike a manifest it changes over time, so <see cref="Serial"/> only grows and an older index is refused.
 /// </summary>
@@ -18,6 +24,8 @@ public sealed record ChannelIndex(
     SemVersion? Previous,
     IReadOnlyList<WithdrawnRelease> Withdrawn)
 {
+    public PackageVersions Packages { get; init; } = new();
+
     public static string FileNameOf(string channel) => channel + ".json";
 
     public WithdrawnRelease? FindWithdrawn(SemVersion version) => Withdrawn.FirstOrDefault(w => w.Version.Equals(version));
@@ -58,12 +66,17 @@ public sealed record ChannelIndex(
                     withdrawn.Add(new WithdrawnRelease(Version(w), w.GetProperty("reason").GetString() ?? "",
                         w.TryGetProperty("critical", out var c) && c.GetBoolean()));
             var issued = DateTimeOffset.Parse(root.GetProperty("issued").GetString() ?? "", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal);
-            return new ChannelIndex(serial, issued, channel, version, rollout, previous, withdrawn);
+            var packages = new PackageVersions();
+            if (root.TryGetProperty("packages", out var pk) && pk.ValueKind == JsonValueKind.Object) packages = new(Package(pk, "flatpak"), Package(pk, "aur"));
+            return new ChannelIndex(serial, issued, channel, version, rollout, previous, withdrawn) { Packages = packages };
         }
         catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
         {
             throw new UpdateTrustException($"The update information cannot be read ({ex.Message}).");
         }
+
+        static SemVersion? Package(JsonElement e, string name) => !e.TryGetProperty(name, out var v) || v.ValueKind == JsonValueKind.Null ? null
+            : SemVersion.TryParse(v.GetString(), out var parsed) ? parsed : throw new UpdateTrustException("The update information has a version that is not valid.");
 
         static SemVersion Version(JsonElement e) => SemVersion.TryParse(e.GetProperty("version").GetString(), out var v)
             ? v : throw new UpdateTrustException("The update information has a version that is not valid.");

@@ -176,6 +176,17 @@
                 </StackPanel>
                 <TextBlock x:Name="InstallError" Classes="error" Text="{Binding InstallError}" IsVisible="{Binding HasInstallError}" TextWrapping="Wrap" />
                 <TextBlock Text="{Binding Instructions}" TextWrapping="Wrap" IsVisible="{Binding !IsInstallable}" />
+                <WrapPanel Orientation="Horizontal" IsVisible="{Binding HasSoftwareCenter}">
+                  <Button x:Name="SoftwareCenterButton" Classes="accent" Content="Update with your software center" Command="{Binding OpenSoftwareCenterCommand}" Margin="0,0,8,0"
+                          ToolTip.Tip="Opens Cuebot's page in your software center (GNOME Software, KDE Discover and so on), where you can update it." />
+                  <Button Content="Get Cuebot with updates" Command="{Binding OpenFlatpakRefCommand}"
+                          ToolTip.Tip="Only for a Cuebot that was installed from a downloaded file: opens the file that installs it from Cuebot's own repository, which keeps it up to date." />
+                </WrapPanel>
+                <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding HasPackageCommand}">
+                  <SelectableTextBlock x:Name="PackageCommand" Text="{Binding PackageCommand}" VerticalAlignment="Center" FontFamily="Cascadia Mono,Consolas,DejaVu Sans Mono,monospace" />
+                  <Button Content="Copy" Command="{Binding CopyPackageCommandCommand}" ToolTip.Tip="Copies the command, so you can paste it into a terminal." />
+                  <TextBlock Classes="muted" Text="Copied" IsVisible="{Binding IsCommandCopied}" VerticalAlignment="Center" />
+                </StackPanel>
                 <StackPanel Orientation="Horizontal" Spacing="8">
                   <Button Content="Open release page" Command="{Binding OpenReleasePageCommand}"
                           ToolTip.Tip="Opens the new version's page on GitHub in your web browser." />

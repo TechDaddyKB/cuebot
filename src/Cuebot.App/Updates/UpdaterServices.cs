@@ -38,6 +38,10 @@ public sealed class UpdaterServices
     public Action<string, string> Notify { get; init; } = (_, _) => { };
     public Action<string> Log { get; init; } = _ => { };
     public UpdateStartNotice? Notice { get; init; }
+    public Action OpenSoftwareCenter { get; init; } = () => { };
+
+    /// <summary>Whether a program is on the PATH (yay, paru).</summary>
+    public Func<string, bool> OnPath { get; init; } = _ => false;
 
     /// <summary>The running app's, or null in a build without an update key: it then only checks and offers the download link.</summary>
     public static UpdaterServices? From(AppHost host, IShellHost shell)
@@ -72,6 +76,8 @@ public sealed class UpdaterServices
             Notify = (title, message) => _ = NotifyAsync(host, title, message),
             Log = message => log.Info("Updates", message),
             Notice = UpdateStartup.Notice,
+            OpenSoftwareCenter = PackageManagers.OpenSoftwareCenter,
+            OnPath = PackageManagers.OnPath,
         };
     }
 

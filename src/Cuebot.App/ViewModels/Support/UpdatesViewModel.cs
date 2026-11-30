@@ -66,7 +66,7 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
 
     public string ReleaseNotes => Available is { } r ? (r.Notes.Trim().Length > 0 ? r.Notes.Trim() : "(no release notes)") : "";
 
-    public string Instructions => PackagingDetector.Instructions(_package);
+    public string Instructions => HasSoftwareCenter ? PackageManagers.FlatpakInstructions : PackagingDetector.Instructions(_package);
 
     private ReleaseAsset? Asset => Available?.FindAsset(PackagingDetector.AssetName(_package, Available.Version.ToString(), _services.Packaging.Architecture));
 

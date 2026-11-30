@@ -286,7 +286,10 @@ public sealed class ReleaseBuilderTests
         var undone = ReleaseBuilder.UndoWithdraw(withdrawn, V("1.2.0"), Now);
         Assert.Equal(5, undone.Serial);
         Assert.Empty(undone.Withdrawn);
-        ReleaseBuilder.Index(undone);
+        var packaged = ReleaseBuilder.SetPackages(undone, new PackageVersions(Flatpak: V("1.1.0")), Now);
+        var read = ChannelIndex.Parse(ReleaseBuilder.Index(packaged));
+        Assert.Equal(("1.1.0", null, 6L), (read.Packages.Flatpak!.ToString(), read.Packages.Aur, read.Serial));
+        Assert.Equal("1.1.0", ReleaseBuilder.Release(read, "stable", V("1.3.0"), 10, Now).Packages.Flatpak!.ToString());   // kept by the next release
     }
 }
 

@@ -47,6 +47,7 @@ public static class ReleaseBuilder
             ["previous"] = index.Previous is { } p ? new JsonObject { ["version"] = p.ToString() } : null,
             ["withdrawn"] = new JsonArray([.. index.Withdrawn.Select(w => new JsonObject
                 { ["version"] = w.Version.ToString(), ["reason"] = w.Reason, ["critical"] = w.Critical })]),
+            ["packages"] = new JsonObject { ["flatpak"] = index.Packages.Flatpak?.ToString(), ["aur"] = index.Packages.Aur?.ToString() },
         };
         var bytes = Bytes(root);
         ChannelIndex.Parse(bytes);
@@ -64,7 +65,7 @@ public static class ReleaseBuilder
         var previous = old is null ? null
             : old.Latest.Equals(version) ? old.Previous
             : old.Rollout == 100 && old.FindWithdrawn(old.Latest) is null ? old.Latest : old.Previous;
-        return new ChannelIndex((old?.Serial ?? 0) + 1, now, channel, version, rollout, previous, old?.Withdrawn ?? []);
+        return new ChannelIndex((old?.Serial ?? 0) + 1, now, channel, version, rollout, previous, old?.Withdrawn ?? []) { Packages = old?.Packages ?? new() };
     }
 
     public static ChannelIndex SetRollout(ChannelIndex old, SemVersion version, int rollout, DateTimeOffset now)
@@ -88,6 +89,9 @@ public static class ReleaseBuilder
         if (withdrawn.Any(w => w.Version.Equals(good))) throw new InvalidOperationException($"v{good} is withdrawn as well; name another version.");
         return next with { Latest = good, Rollout = 100, Previous = null };
     }
+
+    public static ChannelIndex SetPackages(ChannelIndex old, PackageVersions packages, DateTimeOffset now) =>
+        old with { Serial = old.Serial + 1, Issued = now, Packages = packages };
 
     /// <summary>Takes a withdrawal back. The version is not the newest again by itself; release it with a rollout.</summary>
     public static ChannelIndex UndoWithdraw(ChannelIndex old, SemVersion version, DateTimeOffset now)

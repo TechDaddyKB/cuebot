@@ -58,6 +58,15 @@ public sealed partial class UpdatesViewModel
     [ObservableProperty] private bool _canUpdateNow = true;
     [ObservableProperty] private string _manualReason = "";
 
+    /// <summary>The Flatpak repository has this version: the software center updates Cuebot.</summary>
+    [ObservableProperty] private bool _hasSoftwareCenter;
+
+    /// <summary>The command that updates the installed package, where Cuebot is sure of it.</summary>
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasPackageCommand))] private string _packageCommand = "";
+    [ObservableProperty] private bool _isCommandCopied;
+
+    public bool HasPackageCommand => PackageCommand.Length > 0;
+
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasNotice))] private string _notice = "";
     [ObservableProperty] private bool _noticeIsProblem;
 
@@ -160,8 +169,16 @@ public sealed partial class UpdatesViewModel
         try
         {
             index = await _feed.GetIndexAsync(Channel, CancellationToken.None);
-            manifest = await UpdatePlanner.ResolveAsync(index, current, _memory.Value.InstallId, checkNow: !silent,
-                v => _feed.GetManifestAsync(v, CancellationToken.None));
+            // A package manager offers one version of its own: nothing newer is announced before it is there.
+            var packaged = _package switch
+            {
+                PackageKind.Flatpak => index.Packages.Flatpak,
+                PackageKind.SystemPackage => index.Packages.Aur,
+                _ => null,
+            };
+            manifest = packaged is null
+                ? await UpdatePlanner.ResolveAsync(index, current, _memory.Value.InstallId, checkNow: !silent, v => _feed.GetManifestAsync(v, CancellationToken.None))
+                : packaged > current && index.FindWithdrawn(packaged) is null ? await _feed.GetManifestAsync(packaged, CancellationToken.None) : null;
         }
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or IOException)
         {
@@ -192,6 +209,12 @@ public sealed partial class UpdatesViewModel
             Status = "Cuebot is up to date. A newer version is being sent out little by little; Check now offers it right away.";
         Remember(Status);
         ApplyOffer(offer, release);
+        HasSoftwareCenter = _package == PackageKind.Flatpak && release is not null && index.Packages.Flatpak is not null;
+        PackageCommand = _package == PackageKind.SystemPackage && release is not null
+            ? await PackageManagers.UpdateCommandAsync(_updater.Install.Processes, _services.Packaging.BaseDirectory, index.Packages.Aur is not null, _updater.OnPath) ?? ""
+            : "";
+        IsCommandCopied = false;
+        OnPropertyChanged(nameof(Instructions));
         ApplyWithdrawal(index, offer);
         if (release is not null) RaiseFound(release);
         return true;
@@ -363,6 +386,20 @@ public sealed partial class UpdatesViewModel
     private void OpenDownload()
     {
         if (_prepared is { } p) _services.OpenFolder(Path.GetDirectoryName(p.Download)!);
+    }
+
+    [RelayCommand]
+    private void OpenSoftwareCenter() => _updater?.OpenSoftwareCenter();
+
+    [RelayCommand]
+    private void OpenFlatpakRef() => _services.OpenUrl(PackageManagers.FlatpakRefUrl);
+
+    [RelayCommand]
+    private async Task CopyPackageCommand()
+    {
+        if (_services.Clipboard is not { IsAvailable: true } clipboard) return;
+        await clipboard.SetTextAsync(PackageCommand);
+        IsCommandCopied = true;
     }
 
     [RelayCommand]

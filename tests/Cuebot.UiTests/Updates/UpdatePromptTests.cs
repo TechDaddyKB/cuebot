@@ -28,6 +28,9 @@ public sealed class UpdatePromptTests : IDisposable
     private bool _idle = true;
     private int _quits;
     private int _flushes;
+    private int _softwareCenter;
+    private string _onPath = "";
+    private Cuebot.App.Diagnostics.IProcessRunner? _pacman;
 
     public UpdatePromptTests()
     {
@@ -58,7 +61,9 @@ public sealed class UpdatePromptTests : IDisposable
         Updater = new UpdaterServices
         {
             Keys = keys ? FakeUpdateServer.Keys : [],
-            Install = _install.Options(current, environment),
+            Install = _install.Options(current, environment, _pacman),
+            OpenSoftwareCenter = () => _softwareCenter++,
+            OnPath = p => p == _onPath,
             Live = () => _live,
             Idle = () => _idle,
             Flush = () => _flushes++,
@@ -293,16 +298,80 @@ public sealed class UpdatePromptTests : IDisposable
         Assert.Equal(Path.Combine(_install.Data, "updates", "staging", "v1.2.0"), Assert.Single(_opened));
     }
 
+    private static PackagingEnvironment Flatpak => new(false, true, _ => null, f => f == "/.flatpak-info", "/app/lib/cuebot", Architecture.X64);
+    private static PackagingEnvironment Arch => new(false, true, _ => null, _ => false, "/usr/lib/cuebot", Architecture.X64);
+
     [AvaloniaFact]
-    public async Task Package_managers_keep_their_own_way()
+    public async Task A_Flatpak_without_a_repository_gets_the_file_and_no_promise_of_automatic_updates()
     {
-        foreach (var (file, text) in new[] { ("/.flatpak-info", "flatpak update"), ("", "package manager") })
+        var vm = Support(packaging: Flatpak).Updates;
+        await vm.CheckNow();
+        Assert.True(vm.IsUpdateAvailable);
+        Assert.False(vm.IsInstallable || vm.IsBannerVisible || vm.HasDownload || vm.HasSoftwareCenter);
+        Assert.Contains("flatpak install", vm.Instructions);
+        Assert.DoesNotContain("software center", vm.Instructions);
+    }
+
+    [AvaloniaFact]
+    public async Task A_Flatpak_with_a_repository_points_to_the_software_center_and_to_what_it_already_has()
+    {
+        _server.PutRelease("1.3.0", [("a.zip", [1])]);
+        _server.PutIndex(Index("1.3.0") with { Packages = new PackageVersions(Flatpak: V("1.2.0")) });   // 1.3.0 is still being rolled out
+        TestApp.BindingErrors.Clear();
+        var support = Support(packaging: Flatpak);
+        var vm = support.Updates;
+        await vm.CheckNow();
+        Assert.Equal("Update available: v1.2.0", vm.Headline);
+        Assert.True(vm.HasSoftwareCenter);
+        Assert.Contains("Update with your software center", vm.Instructions);
+        vm.OpenSoftwareCenterCommand.Execute(null);
+        Assert.Equal(1, _softwareCenter);
+        vm.OpenFlatpakRefCommand.Execute(null);
+        Assert.Equal("https://techdaddykb.github.io/cuebot/flatpak/io.github.cuebot.Cuebot.flatpakref", Assert.Single(_opened));
+
+        support.SelectedTab = SupportViewModel.UpdatesTab;
+        var window = new Window { Content = new SupportView { DataContext = support }, Width = 1300, Height = 1000, Background = Application.Current!.FindResource("CuebotPanel") as Avalonia.Media.IBrush };
+        window.Show();
+        UiPump.Pump();
+        Assert.Contains(window.GetVisualDescendants().OfType<Button>(), b => b.Name == "SoftwareCenterButton" && b.IsEffectivelyVisible);
+        UiPump.Save(window, "update-flatpak");
+        window.Close();
+        Assert.Empty(TestApp.BindingErrors.Errors);
+
+        var current = Support("1.2.0", packaging: Flatpak).Updates;
+        await current.CheckNow();
+        Assert.False(current.IsUpdateAvailable);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(null, "cuebot-bin", true, "yay", "")]                                  // the AUR does not have it
+    [InlineData("1.2.0", "cuebot-bin", true, "yay", "yay -Syu cuebot-bin")]
+    [InlineData("1.2.0", "cuebot", true, "paru", "paru -Syu cuebot")]
+    [InlineData("1.2.0", "cuebot-bin", true, "", "")]                                  // no AUR helper
+    [InlineData("1.2.0", "cuebot-git", true, "yay", "")]                               // somebody else's package
+    [InlineData(null, "cuebot", false, "", "sudo pacman -Syu")]                        // from a repository
+    [InlineData("1.2.0", "", true, "yay", "")]                                         // no package owns it
+    public async Task An_Arch_package_is_only_given_a_command_that_works(string? aur, string package, bool foreign, string helper, string command)
+    {
+        _server.PutIndex(Index("1.2.0") with { Packages = new PackageVersions(Aur: aur is null ? null : V(aur)) });
+        _pacman = new FakePacman(package, foreign);
+        _onPath = helper;
+        var vm = Support(packaging: Arch).Updates;
+        await vm.CheckNow();
+        Assert.True(vm.IsUpdateAvailable);
+        Assert.False(vm.IsInstallable || vm.IsBannerVisible || vm.HasDownload || vm.HasSoftwareCenter);
+        Assert.Equal(command, vm.PackageCommand);
+        Assert.Contains("package manager", vm.Instructions);
+        Assert.DoesNotContain("AUR", vm.Instructions);
+    }
+
+    private sealed class FakePacman(string package, bool foreign) : Cuebot.App.Diagnostics.IProcessRunner
+    {
+        public Task<Cuebot.App.Diagnostics.ProcessResult> RunAsync(string fileName, IReadOnlyList<string> arguments, TimeSpan timeout, CancellationToken ct = default)
         {
-            var vm = Support(packaging: new PackagingEnvironment(false, true, _ => null, f => f == file, "/usr/lib/cuebot", Architecture.X64)).Updates;
-            await vm.CheckNow();
-            Assert.True(vm.IsUpdateAvailable);
-            Assert.False(vm.IsInstallable || vm.IsBannerVisible || vm.HasDownload);
-            Assert.Contains(text, vm.Instructions);
+            Assert.Equal("pacman", fileName);
+            var ok = arguments[0] == "-Qqo" ? package.Length > 0 && arguments[1] == "/usr/lib/cuebot/Cuebot" : arguments[0] == "-Qqm" && foreign && arguments[1] == package;
+            return Task.FromResult(new Cuebot.App.Diagnostics.ProcessResult(ok ? 0 : 1, ok ? package + "\n" : "", ""));
         }
     }
 

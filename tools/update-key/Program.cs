@@ -15,6 +15,7 @@ const string usage = """
     update-key rollout --index <file> --version <v> --rollout <n>
     update-key withdraw --index <file> --version <v> --reason <text> [--critical] [--fallback <v>]
     update-key undo-withdraw --index <file> --version <v>
+    update-key packages --index <file> [--flatpak <v>|none] [--aur <v>|none]
                                               Change a channel index and sign it with the private key on standard input.
     update-key verify-index --index <file> --channel <c>
     update-key verify-release --dir <files> --version <v>
@@ -103,6 +104,17 @@ static int Run(string[] args)
         }
         case "undo-withdraw":
             return Save(Option("--index"), ReleaseBuilder.UndoWithdraw(Required(), Exact(Option("--version")), now));
+        case "packages":
+        {
+            var old = Required();
+            var packages = new PackageVersions(Package("--flatpak", old.Packages.Flatpak), Package("--aur", old.Packages.Aur));
+            if (packages == old.Packages)
+            {
+                Console.WriteLine("Nothing changed.");
+                return 0;
+            }
+            return Save(Option("--index"), ReleaseBuilder.SetPackages(old, packages, now));
+        }
         case "verify-index":
         {
             var path = Option("--index");
@@ -122,6 +134,13 @@ static int Run(string[] args)
             Console.WriteLine(usage);
             return verb is "" or "help" or "--help" ? 0 : 2;
     }
+
+    SemVersion? Package(string name, SemVersion? current) => OptionOrNull(name) switch
+    {
+        null or "" => current,
+        "none" => null,
+        var v => Exact(v),
+    };
 
     string? OptionOrNull(string name)
     {
