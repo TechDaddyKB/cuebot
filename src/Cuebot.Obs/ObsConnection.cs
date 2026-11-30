@@ -67,6 +67,8 @@ public sealed partial class ObsConnection : IConnectable, IAsyncDisposable
     public bool IsDefault => _isDefault;
 
     public ConnectionState State { get; private set; } = ConnectionState.Disconnected;
+
+    public bool IsSetUp => State != ConnectionState.Disconnected || Settings.AutoConnect || Settings.Password.Length > 0;
     public string StatusMessage { get; private set; } = "Not connected";
     public event Action? StatusChanged;
 

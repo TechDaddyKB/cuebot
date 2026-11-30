@@ -62,7 +62,7 @@ public sealed class ServerManager : IAsyncDisposable
         ApiOperations = new Cuebot.Server.Api.ApiOperations(services, () => Statuses) { OverlayLink = OverlayUrl };
         Mcp = new Cuebot.Server.Mcp.McpServer(ApiOperations, services, () => Settings.Mcp);
         Api = new Cuebot.Server.Api.ApiServer(() => Settings, services, ApiOperations, Mcp);
-        Overlays = new OverlayServer(() => Settings, services);
+        Overlays = new OverlayServer(() => Settings, services, OverlayPresence);
         MigrateSettings();
     }
 
@@ -115,6 +115,9 @@ public sealed class ServerManager : IAsyncDisposable
 
     /// <summary>The overlay server (OBS browser sources).</summary>
     public OverlayServer Overlays { get; private set; }
+
+    /// <summary>When each overlay's page was last heard from (kept when the overlay server restarts).</summary>
+    public OverlayPresence OverlayPresence { get; } = new();
 
     public void SaveSettings() => _file?.ScheduleSave();
 
@@ -418,7 +421,7 @@ public sealed class ServerManager : IAsyncDisposable
                     await Api.StartAsync(address, ct).ConfigureAwait(false);
                     break;
                 case ServerKind.Overlays:
-                    Overlays = new OverlayServer(() => Settings, _services);
+                    Overlays = new OverlayServer(() => Settings, _services, OverlayPresence);
                     Overlays.ClientsChanged += RaiseChanged;
                     await Overlays.StartAsync(address, ct).ConfigureAwait(false);
                     break;

@@ -81,6 +81,7 @@ public sealed class YouTubeService : IConnectable, IAsyncDisposable, Cuebot.Core
 
     public string Name => "YouTube";
     public ConnectionState State { get; private set; } = ConnectionState.Disconnected;
+    public bool IsSetUp => IsConfigured && IsBroadcasterSignedIn;
     public string StatusMessage { get; private set; } = "Not connected";
     public event Action? StatusChanged;
 

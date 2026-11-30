@@ -48,6 +48,7 @@ public sealed class PolyPopService : IConnectable, IAsyncDisposable
 
     public string Name => "PolyPop";
     public ConnectionState State { get; private set; } = ConnectionState.Disconnected;
+    public bool IsSetUp => Settings.AutoStart;
     public string StatusMessage { get; private set; } = "Not started";
     public event Action? StatusChanged;
 

@@ -58,6 +58,7 @@ public sealed class DiscordBotService : IConnectable, IAsyncDisposable
 
     public string Name => ServiceName;
     public ConnectionState State { get; private set; } = ConnectionState.Disconnected;
+    public bool IsSetUp => Settings.BotToken.Trim().Length > 0;
     public string StatusMessage { get; private set; } = "Not connected";
     public event Action? StatusChanged;
 

@@ -77,6 +77,7 @@ public sealed class ObsService : IConnectable, IAsyncDisposable
 
     public string Name => "OBS";
     public ConnectionState State => Default.State;
+    public bool IsSetUp => Default.IsSetUp;
 
     public string StatusMessage
     {

@@ -32,6 +32,7 @@ public abstract class DonationServiceBase : IConnectable, IAsyncDisposable
 
     public abstract string Name { get; }
     public ConnectionState State { get; private set; } = ConnectionState.Disconnected;
+    public bool IsSetUp => Token.Trim().Length > 0;
     public string StatusMessage { get; private set; } = "Not connected";
     public event Action? StatusChanged;
 
