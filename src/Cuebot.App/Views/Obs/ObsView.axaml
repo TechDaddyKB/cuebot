@@ -35,6 +35,7 @@
         <ContentControl.ContentTemplate>
           <DataTemplate x:DataType="obs:ObsConnectionViewModel">
             <StackPanel>
+              <c:PageMessages Margin="0,0,0,8" Error="{Binding Error}" />
               <c:CollapsibleCard CardId="obs.connection" Title="Connection" State="{Binding State}" Detail="{Binding StatusMessage}">
                 <StackPanel Spacing="8">
                   <Grid ColumnDefinitions="*,12,*,12,140" RowDefinitions="Auto,Auto">
@@ -81,7 +82,6 @@
                     <Run Text="Program: " /><Run Text="{Binding CurrentScene}" FontWeight="SemiBold" /><Run Text="   Preview: " /><Run Text="{Binding PreviewScene}" FontWeight="SemiBold" />
                   </TextBlock>
                   <TextBlock Classes="muted" Text="{Binding Outputs}" TextWrapping="Wrap" />
-                  <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                 </StackPanel>
               </c:CollapsibleCard>
 

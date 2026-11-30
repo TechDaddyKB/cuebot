@@ -25,8 +25,8 @@ need to log in with the Spotify account you stream with.
     - **App name**: anything, like `Cuebot for <your name>`.
     - **App description**: anything, like `Song requests for my stream`.
     - **Website**: leave it empty.
-    - **Redirect URIs**: in Cuebot click **Copy redirect address**, paste it here and click **Add**. It looks like
-      `http://127.0.0.1:43117/callback`.
+    - **Redirect URIs**: in Cuebot open the **Spotify song requests** card and click **Copy redirect address**, paste it
+      here and click **Add**. It looks like `http://127.0.0.1:43117/callback`.
     - **Which API/SDKs are you planning to use?**: tick **Web API**.
 5. Tick that you agree with the terms and click **Save**.
 
@@ -46,7 +46,7 @@ You do **not** need the **Client secret**. Leave it alone and never paste it any
 
 ## 3. Sign in
 
-1. In Cuebot, in the **Spotify song requests** card, click **Sign in**. Your browser opens Spotify.
+1. In Cuebot, open the **Spotify song requests** card and click **Sign in**. Your browser opens Spotify.
 2. Spotify shows what Cuebot may do (see what you play, control your player). Click **Agree**.
 3. The browser says "Cuebot is signed in to Spotify. You can close this tab." Close it.
 

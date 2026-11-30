@@ -10,6 +10,13 @@ public sealed class StreamAppsPageViewModel(ObsViewModel obs, StreamAppsViewMode
 
     public StreamAppsViewModel Apps { get; } = apps;
 
+    public override bool HidesCard(string id) => id switch
+    {
+        "obs.controls" or "obs.audio" => !Obs.SelectedConnection.IsConnected,
+        "obs.streamlabs" => !Obs.HasStreamlabs,
+        _ => false,
+    };
+
     public TitsViewModel? Tits { get; init; }
 
     public LumiaViewModel? Lumia { get; init; }

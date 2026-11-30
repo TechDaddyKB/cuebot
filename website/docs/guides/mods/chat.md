@@ -122,7 +122,7 @@ Notes and linked accounts have their own rights; see [Linked accounts in the por
 !!! note "Portals set up before the Chat page"
     Standard Mod, Lead Mod and Tech Lead get the rights in the table above when Cuebot starts. Roles you made yourself
     get **See the combined chat** and **See the mod log** only, or every chat right if the role could already end the
-    stream and ban (**End stream, ban, title and category**). Tick more under **Roles** if you want.
+    stream and ban (**End stream, ban, title and category**). To tick more, open the **Roles** card.
 
 ## Safety limits
 

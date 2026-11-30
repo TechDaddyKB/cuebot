@@ -56,6 +56,7 @@
             </StackPanel>
 
             <StackPanel Grid.Column="2">
+              <c:PageMessages Margin="0,0,0,8" Error="{Binding Error}" />
               <c:CollapsibleCard CardId="support.preview" Title="Preview (exactly what will be sent)" Hint="Read it and send it" Status="{Binding Status}" Problem="{Binding Error}">
                 <StackPanel Spacing="8">
                   <DockPanel>
@@ -102,8 +103,6 @@
                   </Border>
                   <SelectableTextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Status}"
                                        IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                  <TextBlock Classes="error" TextWrapping="Wrap" Text="{Binding Error}"
-                             IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                 </StackPanel>
               </c:CollapsibleCard>
             </StackPanel>

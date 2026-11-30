@@ -18,13 +18,30 @@ public sealed partial class ConnectionStatusViewModel : ObservableObject
     {
         _status = status;
         _wasActive = IsActive;
-        status.StatusChanged += () => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        NoteFailure();
+        status.StatusChanged += () =>
         {
-            _wasActive |= IsActive;
-            OnPropertyChanged(string.Empty);
-            Changed?.Invoke();
-        });
+            NoteFailure();   // now: a retry may already be running when the UI thread gets to look
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                _wasActive |= IsActive;
+                OnPropertyChanged(string.Empty);
+                Changed?.Invoke();
+            });
+        };
     }
+
+    private volatile bool _failed;
+
+    private void NoteFailure()
+    {
+        var state = _status.State;
+        if (state == ConnectionState.Error) _failed = true;
+        else if (state == ConnectionState.Connected) _failed = false;
+    }
+
+    /// <summary>Trying again after it failed: it has not worked since.</summary>
+    public bool IsRetrying => IsConnecting && _failed;
 
     /// <summary>Raised on the UI thread after the status changed.</summary>
     public event Action? Changed;
@@ -49,15 +66,38 @@ public sealed partial class ConnectionStatusViewModel : ObservableObject
     public bool IsActive => _status.State != ConnectionState.Disconnected;
 
     private static readonly TimeSpan ConnectLimit = TimeSpan.FromSeconds(30);
-    private static readonly TimeSpan SettleLimit = TimeSpan.FromSeconds(10);
+    internal static readonly TimeSpan SettleLimit = TimeSpan.FromSeconds(10);
 
     /// <summary>
     /// Connects, as the service's own Connect button does. Returns what went wrong in words that hold no keys (the
     /// service's status), or null.
     /// </summary>
-    public async Task<string?> TryConnectAsync()
+    public async Task<string?> TryConnectAsync(TimeProvider? time = null)
+    {
+        var problem = await ConnectAndSettleAsync(time ?? TimeProvider.System);
+        if (problem is not null) _failed = true;
+        return problem;
+    }
+
+    private async Task<string?> ConnectAndSettleAsync(TimeProvider time)
     {
         if (_status is not IConnectable connectable) return "It connects by itself.";
+        // An error from before says nothing about this try.
+        var news = !IsError;
+        void OnNews() => news = true;
+        _status.StatusChanged += OnNews;
+        try
+        {
+            return await ConnectAndSettleAsync(connectable, () => IsError && news, time);
+        }
+        finally
+        {
+            _status.StatusChanged -= OnNews;
+        }
+    }
+
+    private async Task<string?> ConnectAndSettleAsync(IConnectable connectable, Func<bool> failed, TimeProvider time)
+    {
         try
         {
             using var limit = new CancellationTokenSource(ConnectLimit);
@@ -70,9 +110,12 @@ public sealed partial class ConnectionStatusViewModel : ObservableObject
                 : ex is OperationCanceledException or TimeoutException ? "It did not answer in time."
                 : "It could not connect. The Log tab says more.";
         }
-        // Some connect in the background after this returned.
-        for (var waited = TimeSpan.Zero; IsConnecting && waited < SettleLimit; waited += TimeSpan.FromMilliseconds(100)) await Task.Delay(100);
-        return IsError ? Message.Length > 0 ? Message : "It could not connect." : IsConnecting ? "It is still connecting." : null;
+        // Some connect in the background after this returned, and say "Disconnected" until they do (Spotify).
+        for (var waited = TimeSpan.Zero; !IsConnected && !failed() && waited < SettleLimit; waited += TimeSpan.FromMilliseconds(100))
+            await Task.Delay(TimeSpan.FromMilliseconds(100), time);
+        return IsConnected ? null
+            : IsError ? Message.Length > 0 ? Message : "It could not connect."
+            : IsConnecting ? "It is still connecting." : "It did not connect.";
     }
 }
 

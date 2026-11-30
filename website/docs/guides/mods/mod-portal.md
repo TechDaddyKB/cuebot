@@ -8,8 +8,9 @@ alerts, or more.
 
 ## How it works
 
-1. You tick **Open the mod portal**. Cuebot stays connected to the portal relay while it runs.
-2. You make an **invite** on **Chat > Mod portal**: choose a **role** for it and click **Make invite link**.
+1. On **Chat > Mod portal**, you open the **Let your mods help from anywhere** card and tick **Open the mod portal**.
+   Cuebot stays connected to the portal relay while it runs.
+2. You make an **invite**: open the **Invite a mod** card, choose a **role** for it and click **Make invite link**.
 3. You send the link to your mod privately.
 4. The mod opens it in their browser, or pastes it under **Join with an invite** on the [phone app's](phone-app.md#for-mods)
    **Mods** tab. They sign in with Google, Twitch or Discord, and get the role you chose.
@@ -20,7 +21,7 @@ You can change a mod's role, pause them or remove them at any time. A change app
 
 ## Managing your mods
 
-Each mod has a row under **Mods** on **Chat > Mod portal**:
+On **Chat > Mod portal**, open the **Mods** card. Each mod has a row:
 
 - **Role** and **Their changes**: what they may do, and whether their changes need your OK (see
   [Approving and undoing changes](#approving-and-undoing-changes)).
@@ -107,12 +108,12 @@ until an hour after they last used it.
 
 **It runs on your AI.** The Assistant uses the AI you set up on the [Assistant page](../ai/assistant.md), so your mods'
 messages count against your AI account or API key. Two mods' answers are worked on at a time, and each mod can send
-**30 messages a day** by default. Change the number under **Assistant messages per mod per day** at the top of the
-**Mod portal** page; 0 turns the Assistant off for all mods.
+**30 messages a day** by default. To change the number, open the **Let your mods help from anywhere** card on the
+**Mod portal** page and set **Assistant messages per mod per day**; 0 turns the Assistant off for all mods.
 
 !!! note "Turning it on"
     New portals give **Use the Assistant** to Lead Mod and Tech Lead. If your portal was set up before this feature,
-    no role has it yet: tick **Use the Assistant (on your AI account)** on the roles you want under **Roles**.
+    no role has it yet: tick **Use the Assistant (on your AI account)** on the roles you want (open the **Roles** card).
 
 !!! tip "Channel point redeems"
     A redeem is a reward plus an action. If the mod's role can manage rewards (see [Rewards](#rewards)), the
@@ -141,7 +142,7 @@ change it, so rewards you made on their websites are listed but read-only.
 - Custom Power-ups (bits) are not in the portal: Twitch does not let apps change them.
 
 New portals give this permission to Lead Mod and Tech Lead. If your portal was set up before, tick **Channel point
-rewards (Twitch, Kick)** on the roles you want under **Roles**.
+rewards (Twitch, Kick)** on the roles you want (open the **Roles** card).
 
 ## Uploads
 
@@ -251,8 +252,8 @@ notification too.
 
 Every role has one of these. You can set a different one for a single mod under **Their changes**.
 
-Under **Recent changes by mods**, **Undo** puts back what was there before. If it changed again since, Cuebot asks
-you to press Undo once more to be sure.
+Open the **Recent changes by mods** card: **Undo** puts back what was there before. If it changed again since, Cuebot
+asks you to press Undo once more to be sure.
 
 ![The Recent changes by mods card](../../assets/screens/card-recent-changes-by-mods.png)
 
@@ -268,6 +269,7 @@ paired with this Cuebot, lists the changes waiting for you on its **Mods** tab, 
 
 ![The Invite a mod card with Role, Works for (hours) and Make invite link](../../assets/screens/card-invite-a-mod.png)
 
+- To make one, open the **Invite a mod** card.
 - An invite works **once**, for the hours you choose under **Works for (hours)** (24 by default, at most 30 days).
   The link is shown only once, so copy it with **Copy link** right away.
 - Next to the link is a **QR code**. A mod sitting next to you scans it with the [phone app](phone-app.md#for-mods)

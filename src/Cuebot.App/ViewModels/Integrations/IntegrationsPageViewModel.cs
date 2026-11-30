@@ -21,6 +21,8 @@ public sealed class IntegrationsPageViewModel(IntegrationsViewModel integrations
 
     public DiscordBotViewModel DiscordBot { get; } = discordBot;
 
+    public override bool HidesCard(string id) => id.StartsWith("wavelink.", StringComparison.Ordinal) && !WaveLink.IsAvailable;
+
     private int _selectedTab;
 
     public int SelectedTab

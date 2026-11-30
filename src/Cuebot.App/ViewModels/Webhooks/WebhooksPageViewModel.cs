@@ -16,5 +16,7 @@ public sealed class WebhooksPageViewModel : PageViewModel
 
     public WebhooksViewModel Relay { get; }
 
+    public override bool HidesCard(string id) => id == "relay.shared" && !Relay.HasSharedRelay;
+
     public override IEnumerable<CardEntry> OwnCards => Services.Services.Select(s => new CardEntry(s.CardId, Title, "Services", s.Name));
 }

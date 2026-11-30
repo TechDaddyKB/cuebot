@@ -9,7 +9,7 @@ Go to **Chat > Giveaways & Store**. The store is below the [giveaway](giveaways.
 
 ## Add an item
 
-1. Type a **New item name** and its cost, then click **+ Item**.
+1. Open the **Store** card, type a **New item name** and its cost, and click **+ Item**.
 2. Set **STOCK** (how many there are; `-1` means no limit), and cooldowns: **PER VIEWER** and **EVERYONE**, in seconds.
 3. Tick **Needs approval** if you want to say yes or no first.
 

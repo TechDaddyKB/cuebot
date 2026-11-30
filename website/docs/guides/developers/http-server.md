@@ -43,7 +43,7 @@ Send a `GET` on `/api/` plus a request name from the [Streamer.bot request list]
 `/api/GetActions`, `/api/GetGlobal?variable=deaths` or `/api/GetCredits`. The answers are the same as on the WebSocket.
 `SendMessage` works only on the WebSocket. `ClearCredits` and `ClearFirstWordsCache` work as a `GET` on this computer;
 other devices must `POST` them. If you reach this server through your own web address (a tunnel), add that address to
-the allowed websites under **Network and security**.
+the allowed websites: open the **Network and security** card.
 
 ## OBS docks
 

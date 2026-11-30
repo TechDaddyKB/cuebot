@@ -68,8 +68,8 @@ Add a colon and a format after the name:
 | `%date:yyyy-MM-dd%` | `2026-10-31` |
 | `%time:HH:mm%` | `20:15` (24-hour clock) |
 
-The money sign and the separators come from **Culture** (your language and country), under **Text formatting** on
-the **Settings** page, tab **Audio & text**.
+The money sign and the separators come from **Culture** (your language and country). To change it, go to
+**Settings > Audio & text** and open the **Text formatting** card.
 
 ## ~Global variables~
 

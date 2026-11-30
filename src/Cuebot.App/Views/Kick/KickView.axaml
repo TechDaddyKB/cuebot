@@ -5,165 +5,166 @@
              xmlns:kv="using:Cuebot.App.Views.Kick"
              x:Class="Cuebot.App.Views.Kick.KickView"
              x:DataType="vm:KickViewModel">
-  <ScrollViewer Padding="24">
-    <StackPanel>
-      <c:StatusHeader Title="Kick" Brand="Kick" State="{Binding State}">
-        <c:StatusHeader.Detail>
-          <MultiBinding StringFormat="{}{0} · {1}">
-            <Binding Path="BroadcasterAccount" />
-            <Binding Path="StatusMessage" />
-          </MultiBinding>
-        </c:StatusHeader.Detail>
-        <c:StatusHeader.Actions>
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <Button Content="Connect" Classes="accent" Command="{Binding ConnectCommand}" ToolTip.Tip="Starts listening to your Kick chat and events. You must be signed in first.">
-            <Button.IsEnabled>
-              <MultiBinding Converter="{x:Static BoolConverters.And}">
-                <Binding Path="IsBroadcasterSignedIn" />
-                <Binding Path="State" Converter="{x:Static c:ConnectionStates.CanConnect}" />
-              </MultiBinding>
-            </Button.IsEnabled>
-          </Button>
-            <Button Content="Disconnect" Command="{Binding DisconnectCommand}" IsEnabled="{Binding State, Converter={x:Static c:ConnectionStates.IsActive}}" ToolTip.Tip="Stops listening to Kick. You stay signed in." />
-          </StackPanel>
-        </c:StatusHeader.Actions>
-      </c:StatusHeader>
-
-      <c:CardColumns>
-        <c:CollapsibleCard CardId="kick.connection" Title="Connection" State="{Binding State}" Detail="{Binding StatusMessage}" Problem="{Binding Error}">
-          <StackPanel Spacing="8">
-            <TextBlock Text="{Binding BroadcasterAccount, StringFormat='Broadcaster: {0}'}" />
-            <TextBlock Text="{Binding BotAccount, StringFormat='Bot: {0}'}" />
-            <TextBlock TextWrapping="Wrap" Text="{Binding RealtimeStatus, StringFormat='Real-time chat: {0}'}" />
-            <CheckBox Content="Connect automatically on startup" IsChecked="{Binding AutoConnect}" ToolTip.Tip="Ticked: Cuebot connects to Kick by itself every time it starts." />
-            <TextBlock Classes="error" TextWrapping="Wrap" Text="{Binding MissingScopesMessage}" IsVisible="{Binding HasMissingScopes}"
-                       ToolTip.Tip="Kick only gives Cuebot what you allowed when you signed in. Click Sign in broadcaster (Kick app and sign-in) to allow the new things." />
-            <TextBlock Classes="error" TextWrapping="Wrap" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-            <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Info}" IsVisible="{Binding Info, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-          </StackPanel>
-        </c:CollapsibleCard>
-
-        <c:CollapsibleCard CardId="kick.channel" Title="Channel" Hint="Title and category" Status="{Binding LiveStatus}">
-          <StackPanel Spacing="8">
-            <TextBlock Text="{Binding ChannelSlug, StringFormat='Channel: {0}'}" />
-            <TextBlock Text="{Binding LiveStatus, StringFormat='Stream: {0}'}" />
-            <TextBlock TextWrapping="Wrap" Text="{Binding StreamTitle, StringFormat='Title: {0}'}" />
-            <TextBlock Text="{Binding Category, StringFormat='Category: {0}'}" />
-            <TextBlock TextWrapping="Wrap" Text="{Binding Tags, StringFormat='Tags: {0}'}" />
-            <TextBlock Text="{Binding SubscriberCount, StringFormat='Subscribers: {0}'}" ToolTip.Tip="Active subscriptions, including gifted ones, as Kick counts them." />
-            <Button Content="Refresh" Command="{Binding RefreshChannelCommand}" IsEnabled="{Binding IsBroadcasterSignedIn}" ToolTip.Tip="Asks Kick again for your channel title, category and live status." />
-            <Grid ColumnDefinitions="*,8,Auto">
-              <TextBox Text="{Binding NewTitle}" PlaceholderText="New stream title" ToolTip.Tip="The title you want for your Kick stream." />
-              <Button Grid.Column="2" Content="Set title" Command="{Binding UpdateTitleCommand}" ToolTip.Tip="Changes your Kick stream title right now. Viewers see it." />
-            </Grid>
-            <Grid ColumnDefinitions="*,8,Auto">
-              <TextBox Text="{Binding NewCategory}" PlaceholderText="Category name or id" ToolTip.Tip="The game or category on Kick, written the way Kick names it (or its number)." />
-              <Button Grid.Column="2" Content="Set category" Command="{Binding UpdateCategoryCommand}" ToolTip.Tip="Changes your Kick category right now. Viewers see it." />
-            </Grid>
-            <Grid ColumnDefinitions="*,8,Auto">
-              <TextBox Text="{Binding NewTags}" PlaceholderText="Tags, separated by commas" ToolTip.Tip="Words that describe your stream, like: chill, english, cozy. Empty removes every tag." />
-              <Button Grid.Column="2" Content="Set tags" Command="{Binding UpdateTagsCommand}" IsEnabled="{Binding IsBroadcasterSignedIn}" ToolTip.Tip="Replaces your Kick stream tags right now. Viewers see them." />
-            </Grid>
-            <Button Content="Send stream key to OBS" Command="{Binding SendStreamKeyToObsCommand}" IsVisible="{Binding HasObs}" IsEnabled="{Binding IsBroadcasterSignedIn}"
-                    ToolTip.Tip="Sets OBS to stream to your Kick channel: Cuebot reads your stream address and key from Kick and puts them into OBS's stream settings. The key is never shown. OBS must be connected and not streaming." />
-          </StackPanel>
-        </c:CollapsibleCard>
-
-        <c:CollapsibleCard CardId="kick.rewards" Title="Channel rewards" Problem="{Binding RewardEditor.Error}" Status="What viewers redeem with Kick points">
-          <StackPanel Spacing="8">
-            <TextBlock Classes="muted" TextWrapping="Wrap"
-                       Text="Channel rewards are things your viewers can redeem with Kick points. Cuebot can change, pause, delete or answer redemptions only for rewards that Cuebot itself created: Kick refuses changes to rewards made on kick.com. If you signed in before rewards worked, sign in again to give Cuebot permission." />
-            <kv:KickRewardsView DataContext="{Binding RewardEditor}" />
-          </StackPanel>
-        </c:CollapsibleCard>
-
-        <c:CollapsibleCard CardId="kick.ads" Title="Ads" Hint="Run an ad break" Status="{Binding AdStatus}">
-          <StackPanel Spacing="8">
-            <TextBlock Classes="muted" TextWrapping="Wrap"
-                       Text="Run an ad break on your Kick stream now. Kick decides how many you may run in a period. Your channel must be enrolled in Kick ads first." />
-            <Grid ColumnDefinitions="Auto,8,120,8,Auto">
-              <TextBlock VerticalAlignment="Center" Text="Length (seconds)" />
-              <NumericUpDown Grid.Column="2" Value="{Binding AdLength}" Minimum="7" Maximum="90" Increment="1" FormatString="0" ToolTip.Tip="How long the ad break lasts, from 7 to 90 seconds." />
-              <Button Grid.Column="4" Content="Run ad break" Command="{Binding RunAdCommand}" IsEnabled="{Binding IsBroadcasterSignedIn}" ToolTip.Tip="Starts an ad break on your Kick stream right now. Your viewers see ads." />
-            </Grid>
-            <WrapPanel ItemSpacing="8" LineSpacing="8">
-              <Button Content="Check ads" Command="{Binding RefreshAdStatusCommand}" IsEnabled="{Binding IsBroadcasterSignedIn}" ToolTip.Tip="Asks Kick how many ad breaks you have left and whether ads are on." />
-              <Button Content="Enroll in ads" Command="{Binding EnrollInAdsCommand}" IsEnabled="{Binding IsBroadcasterSignedIn}" ToolTip.Tip="Signs your Kick channel up for Kick's ads. You only need to do this once." />
-            </WrapPanel>
-            <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding AdStatus}" IsVisible="{Binding AdStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-          </StackPanel>
-        </c:CollapsibleCard>
-
-        <c:CollapsibleCard CardId="kick.sign-in" Title="Kick app and sign-in"
-                           Status="{Binding IsBroadcasterSignedIn, Converter={x:Static c:CardText.If}, ConverterParameter='Signed in|Not signed in'}" Problem="{Binding HasMissingScopes, Converter={x:Static c:CardText.If}, ConverterParameter='Needs sign-in: permissions are missing'}" IsBusy="{Binding IsSigningIn}" BusyText="Signing in in your browser">
-          <StackPanel Spacing="8">
-            <TextBlock Classes="muted" TextWrapping="Wrap"
-                       Text="Signing in opens Kick in your web browser. After you allow Cuebot, Kick sends you back to Cuebot on this computer. Sign in the broadcaster (your channel) first; the bot account is optional and is the account that writes messages for your bot." />
-            <WrapPanel ItemSpacing="8" LineSpacing="8" IsVisible="{Binding !IsSigningIn}">
-              <Button Content="Sign in broadcaster" Classes="accent" Command="{Binding SignInBroadcasterCommand}" ToolTip.Tip="Opens Kick in your browser to sign in with your streaming account." />
-              <Button Content="Sign out" Command="{Binding SignOutBroadcasterCommand}" IsEnabled="{Binding IsBroadcasterSignedIn}" ToolTip.Tip="Forgets your Kick sign-in on this computer. You will need to sign in again to use Kick." />
-              <Button Content="Sign in bot account" Command="{Binding SignInBotCommand}" ToolTip.Tip="Optional. Sign in with a second Kick account so chat messages from Cuebot come from it instead of from you." />
-              <Button Content="Sign out bot" Command="{Binding SignOutBotCommand}" IsEnabled="{Binding IsBotSignedIn}" ToolTip.Tip="Forgets the bot account's sign-in on this computer." />
-            </WrapPanel>
-            <StackPanel Spacing="8" IsVisible="{Binding IsSigningIn}">
-              <TextBlock TextWrapping="Wrap" Text="Approve Cuebot in the browser window that opened (sign in to the right Kick account first). Waiting..." />
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button Content="Open page again" Command="{Binding OpenSignInPageCommand}" ToolTip.Tip="Opens the Kick sign-in page in your browser once more." />
-                <Button Content="Cancel" Command="{Binding CancelSignInCommand}" ToolTip.Tip="Stops waiting for the sign-in." />
-              </StackPanel>
+  <DockPanel>
+    <c:PageMessages DockPanel.Dock="Top" Margin="24,12,24,0" Info="{Binding Info}" Error="{Binding Error}" />
+    <ScrollViewer Padding="24">
+      <StackPanel>
+        <c:StatusHeader Title="Kick" Brand="Kick" State="{Binding State}">
+          <c:StatusHeader.Detail>
+            <MultiBinding StringFormat="{}{0} · {1}">
+              <Binding Path="BroadcasterAccount" />
+              <Binding Path="StatusMessage" />
+            </MultiBinding>
+          </c:StatusHeader.Detail>
+          <c:StatusHeader.Actions>
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Button Content="Connect" Classes="accent" Command="{Binding ConnectCommand}" ToolTip.Tip="Starts listening to your Kick chat and events. You must be signed in first.">
+              <Button.IsEnabled>
+                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                  <Binding Path="IsBroadcasterSignedIn" />
+                  <Binding Path="State" Converter="{x:Static c:ConnectionStates.CanConnect}" />
+                </MultiBinding>
+              </Button.IsEnabled>
+            </Button>
+              <Button Content="Disconnect" Command="{Binding DisconnectCommand}" IsEnabled="{Binding State, Converter={x:Static c:ConnectionStates.IsActive}}" ToolTip.Tip="Stops listening to Kick. You stay signed in." />
             </StackPanel>
-            <Expander Header="Advanced: use my own Kick app" HorizontalAlignment="Stretch" IsExpanded="{Binding ShowOwnApp, Mode=OneTime}">
-              <StackPanel Spacing="8">
-                <TextBlock Classes="muted" TextWrapping="Wrap"
-                           Text="Optional unless this build has no Kick app of its own. Create an app at kick.com → Settings → Developer, add the redirect address below exactly as shown, then paste the app's Client ID and Client Secret (its public ID and its secret code) here and sign in again. Leave them empty to use Cuebot's." />
-                <TextBox Text="{Binding ClientId}" PlaceholderText="Client ID" ToolTip.Tip="The public ID of your own Kick app. Leave empty to use Cuebot's." />
-                <TextBox Text="{Binding ClientSecret}" PlaceholderText="Client Secret" PasswordChar="•" ToolTip.Tip="The secret code of your own Kick app. Leave empty to use Cuebot's. It stays hidden." />
-                <Grid ColumnDefinitions="Auto,8,140,16,*">
-                  <TextBlock VerticalAlignment="Center" Text="Redirect port" />
-                  <NumericUpDown Grid.Column="2" Value="{Binding RedirectPort}" Minimum="1024" Maximum="65535" Increment="1" FormatString="0" ToolTip.Tip="The door number on this computer that Kick sends you back to after signing in. Change it only if another program already uses it." />
-                  <SelectableTextBlock Grid.Column="4" VerticalAlignment="Center" Text="{Binding RedirectUri}" />
-                </Grid>
-              </StackPanel>
-            </Expander>
-          </StackPanel>
-        </c:CollapsibleCard>
+          </c:StatusHeader.Actions>
+        </c:StatusHeader>
 
-        <c:CollapsibleCard CardId="kick.events" Title="Events" Hint="Chat and channel events" Status="{Binding RealtimeStatus}">
-          <StackPanel Spacing="8">
-            <CheckBox Content="Real-time chat and channel events (Kick's website websocket, unofficial)" IsChecked="{Binding UseRealtimeChat}" ToolTip.Tip="Ticked: Cuebot listens to Kick chat and events as they happen, the same way the Kick website does. This is not an official Kick feature, so it may stop working if Kick changes it." />
-            <TextBlock Classes="muted" TextWrapping="Wrap"
-                       Text="Cuebot looks up your channel's hidden id numbers on kick.com. If kick.com blocks that, open kick.com/api/v2/channels/YOURNAME in your browser and copy the number after &quot;id&quot; and the number after &quot;chatroom&quot; → &quot;id&quot; into the boxes below." />
-            <Grid ColumnDefinitions="*,8,*">
-              <TextBox Text="{Binding ChannelId}" PlaceholderText="Channel id (automatic)" ToolTip.Tip="Your channel's id number on Kick. Leave empty and Cuebot finds it." />
-              <TextBox Grid.Column="2" Text="{Binding ChatroomId}" PlaceholderText="Chatroom id (automatic)" ToolTip.Tip="Your chat room's id number on Kick. Leave empty and Cuebot finds it." />
-            </Grid>
-            <Grid ColumnDefinitions="Auto,8,140">
-              <TextBlock VerticalAlignment="Center" Text="Check channel (live, viewers, title) every (seconds)" />
-              <NumericUpDown Grid.Column="2" Value="{Binding PollSeconds}" Minimum="15" Maximum="3600" Increment="5" FormatString="0" ToolTip.Tip="How often, in seconds, Cuebot asks Kick if you are live, how many are watching and what your title is." />
-            </Grid>
-            <StackPanel Spacing="8" IsVisible="{Binding UsesBuiltInApp}">
-              <CheckBox Content="Receive Kick's official events through Cuebot's relay (recommended)" IsChecked="{Binding UseSharedEvents}"
-                        ToolTip.Tip="Ticked: follows, subs, gifts, KICKs, reward redemptions, bans and going live come straight from Kick, through Cuebot's event service at hooks.techdaddydigital.com. Kick sends them there for every Cuebot user, and the service passes yours only to your Cuebot, encrypted. Nothing is stored except which Cuebot your Kick account belongs to." />
-              <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding SharedEventsStatus, StringFormat='Official events: {0}'}" />
-              <CheckBox Content="Also receive chat that way" IsChecked="{Binding WebhookChat}"
-                        ToolTip.Tip="Real-time chat already covers chat. Kick lets Cuebot's app receive chat this way for only 1,000 channels in total until Kick verifies it, so leave this off unless real-time chat does not work for you." />
+        <c:CardColumns>
+          <c:CollapsibleCard CardId="kick.connection" Title="Connection" State="{Binding State}" Detail="{Binding StatusMessage}" Problem="{Binding Error}">
+            <StackPanel Spacing="8">
+              <TextBlock Text="{Binding BroadcasterAccount, StringFormat='Broadcaster: {0}'}" />
+              <TextBlock Text="{Binding BotAccount, StringFormat='Bot: {0}'}" />
+              <TextBlock TextWrapping="Wrap" Text="{Binding RealtimeStatus, StringFormat='Real-time chat: {0}'}" />
+              <CheckBox Content="Connect automatically on startup" IsChecked="{Binding AutoConnect}" ToolTip.Tip="Ticked: Cuebot connects to Kick by itself every time it starts." />
+              <TextBlock Classes="error" TextWrapping="Wrap" Text="{Binding MissingScopesMessage}" IsVisible="{Binding HasMissingScopes}"
+                         ToolTip.Tip="Kick only gives Cuebot what you allowed when you signed in. Click Sign in broadcaster (Kick app and sign-in) to allow the new things." />
             </StackPanel>
-            <CheckBox Content="Register webhook events for my own relay (with my own Kick app)" IsChecked="{Binding UseWebhookRelay}" IsVisible="{Binding !UsesBuiltInApp}" ToolTip.Tip="Advanced. Only tick this if you use your own Kick app and run a Cuebot relay (or Cuebot's shared webhooks) and pasted its Kick address into your Kick app's webhook setting." />
-            <CheckBox Content="Watch this channel's 7TV emote set in real time (7TV EventAPI, for the 7TV emote triggers)" IsChecked="{Binding UseSevenTvEvents}" ToolTip.Tip="Ticked: Cuebot notices right away when emotes are added to or removed from your 7TV emote set, so the 7TV emote triggers can start your actions." />
-            <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding SevenTvStatus, StringFormat='7TV: {0}'}" />
-          </StackPanel>
-        </c:CollapsibleCard>
+          </c:CollapsibleCard>
 
-        <c:CollapsibleCard CardId="kick.test" Title="Send a test message" Status="Try your chat connection">
-          <StackPanel Spacing="8">
-            <Grid ColumnDefinitions="*,8,Auto,8,Auto">
-              <TextBox Text="{Binding TestMessage}" PlaceholderText="Message" ToolTip.Tip="Text to post in your Kick chat. Everyone in chat will see it." />
-              <CheckBox Grid.Column="2" Content="As bot" IsChecked="{Binding TestAsBot}" IsEnabled="{Binding IsBotSignedIn}" ToolTip.Tip="Ticked: the message comes from your bot account instead of from you." />
-              <Button Grid.Column="4" Content="Send" Command="{Binding SendTestCommand}" IsEnabled="{Binding IsBroadcasterSignedIn}" ToolTip.Tip="Posts this message in your real Kick chat now." />
-            </Grid>
-          </StackPanel>
-        </c:CollapsibleCard>
-      </c:CardColumns>
-    </StackPanel>
-  </ScrollViewer>
+          <c:CollapsibleCard CardId="kick.channel" Title="Channel" Hint="Title and category" Status="{Binding LiveStatus}">
+            <StackPanel Spacing="8">
+              <TextBlock Text="{Binding ChannelSlug, StringFormat='Channel: {0}'}" />
+              <TextBlock Text="{Binding LiveStatus, StringFormat='Stream: {0}'}" />
+              <TextBlock TextWrapping="Wrap" Text="{Binding StreamTitle, StringFormat='Title: {0}'}" />
+              <TextBlock Text="{Binding Category, StringFormat='Category: {0}'}" />
+              <TextBlock TextWrapping="Wrap" Text="{Binding Tags, StringFormat='Tags: {0}'}" />
+              <TextBlock Text="{Binding SubscriberCount, StringFormat='Subscribers: {0}'}" ToolTip.Tip="Active subscriptions, including gifted ones, as Kick counts them." />
+              <Button Content="Refresh" Command="{Binding RefreshChannelCommand}" IsEnabled="{Binding IsBroadcasterSignedIn}" ToolTip.Tip="Asks Kick again for your channel title, category and live status." />
+              <Grid ColumnDefinitions="*,8,Auto">
+                <TextBox Text="{Binding NewTitle}" PlaceholderText="New stream title" ToolTip.Tip="The title you want for your Kick stream." />
+                <Button Grid.Column="2" Content="Set title" Command="{Binding UpdateTitleCommand}" ToolTip.Tip="Changes your Kick stream title right now. Viewers see it." />
+              </Grid>
+              <Grid ColumnDefinitions="*,8,Auto">
+                <TextBox Text="{Binding NewCategory}" PlaceholderText="Category name or id" ToolTip.Tip="The game or category on Kick, written the way Kick names it (or its number)." />
+                <Button Grid.Column="2" Content="Set category" Command="{Binding UpdateCategoryCommand}" ToolTip.Tip="Changes your Kick category right now. Viewers see it." />
+              </Grid>
+              <Grid ColumnDefinitions="*,8,Auto">
+                <TextBox Text="{Binding NewTags}" PlaceholderText="Tags, separated by commas" ToolTip.Tip="Words that describe your stream, like: chill, english, cozy. Empty removes every tag." />
+                <Button Grid.Column="2" Content="Set tags" Command="{Binding UpdateTagsCommand}" IsEnabled="{Binding IsBroadcasterSignedIn}" ToolTip.Tip="Replaces your Kick stream tags right now. Viewers see them." />
+              </Grid>
+              <Button Content="Send stream key to OBS" Command="{Binding SendStreamKeyToObsCommand}" IsVisible="{Binding HasObs}" IsEnabled="{Binding IsBroadcasterSignedIn}"
+                      ToolTip.Tip="Sets OBS to stream to your Kick channel: Cuebot reads your stream address and key from Kick and puts them into OBS's stream settings. The key is never shown. OBS must be connected and not streaming." />
+            </StackPanel>
+          </c:CollapsibleCard>
+
+          <c:CollapsibleCard CardId="kick.rewards" Title="Channel rewards" Problem="{Binding RewardEditor.Error}" Status="What viewers redeem with Kick points">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="muted" TextWrapping="Wrap"
+                         Text="Channel rewards are things your viewers can redeem with Kick points. Cuebot can change, pause, delete or answer redemptions only for rewards that Cuebot itself created: Kick refuses changes to rewards made on kick.com. If you signed in before rewards worked, sign in again to give Cuebot permission." />
+              <kv:KickRewardsView DataContext="{Binding RewardEditor}" />
+            </StackPanel>
+          </c:CollapsibleCard>
+
+          <c:CollapsibleCard CardId="kick.ads" Title="Ads" Hint="Run an ad break" Status="{Binding AdStatus}">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="muted" TextWrapping="Wrap"
+                         Text="Run an ad break on your Kick stream now. Kick decides how many you may run in a period. Your channel must be enrolled in Kick ads first." />
+              <Grid ColumnDefinitions="Auto,8,120,8,Auto">
+                <TextBlock VerticalAlignment="Center" Text="Length (seconds)" />
+                <NumericUpDown Grid.Column="2" Value="{Binding AdLength}" Minimum="7" Maximum="90" Increment="1" FormatString="0" ToolTip.Tip="How long the ad break lasts, from 7 to 90 seconds." />
+                <Button Grid.Column="4" Content="Run ad break" Command="{Binding RunAdCommand}" IsEnabled="{Binding IsBroadcasterSignedIn}" ToolTip.Tip="Starts an ad break on your Kick stream right now. Your viewers see ads." />
+              </Grid>
+              <WrapPanel ItemSpacing="8" LineSpacing="8">
+                <Button Content="Check ads" Command="{Binding RefreshAdStatusCommand}" IsEnabled="{Binding IsBroadcasterSignedIn}" ToolTip.Tip="Asks Kick how many ad breaks you have left and whether ads are on." />
+                <Button Content="Enroll in ads" Command="{Binding EnrollInAdsCommand}" IsEnabled="{Binding IsBroadcasterSignedIn}" ToolTip.Tip="Signs your Kick channel up for Kick's ads. You only need to do this once." />
+              </WrapPanel>
+              <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding AdStatus}" IsVisible="{Binding AdStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            </StackPanel>
+          </c:CollapsibleCard>
+
+          <c:CollapsibleCard CardId="kick.sign-in" Title="Kick app and sign-in"
+                             Status="{Binding IsBroadcasterSignedIn, Converter={x:Static c:CardText.If}, ConverterParameter='Signed in|Not signed in'}" Problem="{Binding HasMissingScopes, Converter={x:Static c:CardText.If}, ConverterParameter='Needs sign-in: permissions are missing'}" IsBusy="{Binding IsSigningIn}" BusyText="Signing in in your browser">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="muted" TextWrapping="Wrap"
+                         Text="Signing in opens Kick in your web browser. After you allow Cuebot, Kick sends you back to Cuebot on this computer. Sign in the broadcaster (your channel) first; the bot account is optional and is the account that writes messages for your bot." />
+              <WrapPanel ItemSpacing="8" LineSpacing="8" IsVisible="{Binding !IsSigningIn}">
+                <Button Content="Sign in broadcaster" Classes="accent" Command="{Binding SignInBroadcasterCommand}" ToolTip.Tip="Opens Kick in your browser to sign in with your streaming account." />
+                <Button Content="Sign out" Command="{Binding SignOutBroadcasterCommand}" IsEnabled="{Binding IsBroadcasterSignedIn}" ToolTip.Tip="Forgets your Kick sign-in on this computer. You will need to sign in again to use Kick." />
+                <Button Content="Sign in bot account" Command="{Binding SignInBotCommand}" ToolTip.Tip="Optional. Sign in with a second Kick account so chat messages from Cuebot come from it instead of from you." />
+                <Button Content="Sign out bot" Command="{Binding SignOutBotCommand}" IsEnabled="{Binding IsBotSignedIn}" ToolTip.Tip="Forgets the bot account's sign-in on this computer." />
+              </WrapPanel>
+              <StackPanel Spacing="8" IsVisible="{Binding IsSigningIn}">
+                <TextBlock TextWrapping="Wrap" Text="Approve Cuebot in the browser window that opened (sign in to the right Kick account first). Waiting..." />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button Content="Open page again" Command="{Binding OpenSignInPageCommand}" ToolTip.Tip="Opens the Kick sign-in page in your browser once more." />
+                  <Button Content="Cancel" Command="{Binding CancelSignInCommand}" ToolTip.Tip="Stops waiting for the sign-in." />
+                </StackPanel>
+              </StackPanel>
+              <Expander Header="Advanced: use my own Kick app" HorizontalAlignment="Stretch" IsExpanded="{Binding ShowOwnApp, Mode=OneTime}">
+                <StackPanel Spacing="8">
+                  <TextBlock Classes="muted" TextWrapping="Wrap"
+                             Text="Optional unless this build has no Kick app of its own. Create an app at kick.com → Settings → Developer, add the redirect address below exactly as shown, then paste the app's Client ID and Client Secret (its public ID and its secret code) here and sign in again. Leave them empty to use Cuebot's." />
+                  <TextBox Text="{Binding ClientId}" PlaceholderText="Client ID" ToolTip.Tip="The public ID of your own Kick app. Leave empty to use Cuebot's." />
+                  <TextBox Text="{Binding ClientSecret}" PlaceholderText="Client Secret" PasswordChar="•" ToolTip.Tip="The secret code of your own Kick app. Leave empty to use Cuebot's. It stays hidden." />
+                  <Grid ColumnDefinitions="Auto,8,140,16,*">
+                    <TextBlock VerticalAlignment="Center" Text="Redirect port" />
+                    <NumericUpDown Grid.Column="2" Value="{Binding RedirectPort}" Minimum="1024" Maximum="65535" Increment="1" FormatString="0" ToolTip.Tip="The door number on this computer that Kick sends you back to after signing in. Change it only if another program already uses it." />
+                    <SelectableTextBlock Grid.Column="4" VerticalAlignment="Center" Text="{Binding RedirectUri}" />
+                  </Grid>
+                </StackPanel>
+              </Expander>
+            </StackPanel>
+          </c:CollapsibleCard>
+
+          <c:CollapsibleCard CardId="kick.events" Title="Events" Hint="Chat and channel events" Status="{Binding RealtimeStatus}">
+            <StackPanel Spacing="8">
+              <CheckBox Content="Real-time chat and channel events (Kick's website websocket, unofficial)" IsChecked="{Binding UseRealtimeChat}" ToolTip.Tip="Ticked: Cuebot listens to Kick chat and events as they happen, the same way the Kick website does. This is not an official Kick feature, so it may stop working if Kick changes it." />
+              <TextBlock Classes="muted" TextWrapping="Wrap"
+                         Text="Cuebot looks up your channel's hidden id numbers on kick.com. If kick.com blocks that, open kick.com/api/v2/channels/YOURNAME in your browser and copy the number after &quot;id&quot; and the number after &quot;chatroom&quot; → &quot;id&quot; into the boxes below." />
+              <Grid ColumnDefinitions="*,8,*">
+                <TextBox Text="{Binding ChannelId}" PlaceholderText="Channel id (automatic)" ToolTip.Tip="Your channel's id number on Kick. Leave empty and Cuebot finds it." />
+                <TextBox Grid.Column="2" Text="{Binding ChatroomId}" PlaceholderText="Chatroom id (automatic)" ToolTip.Tip="Your chat room's id number on Kick. Leave empty and Cuebot finds it." />
+              </Grid>
+              <Grid ColumnDefinitions="Auto,8,140">
+                <TextBlock VerticalAlignment="Center" Text="Check channel (live, viewers, title) every (seconds)" />
+                <NumericUpDown Grid.Column="2" Value="{Binding PollSeconds}" Minimum="15" Maximum="3600" Increment="5" FormatString="0" ToolTip.Tip="How often, in seconds, Cuebot asks Kick if you are live, how many are watching and what your title is." />
+              </Grid>
+              <StackPanel Spacing="8" IsVisible="{Binding UsesBuiltInApp}">
+                <CheckBox Content="Receive Kick's official events through Cuebot's relay (recommended)" IsChecked="{Binding UseSharedEvents}"
+                          ToolTip.Tip="Ticked: follows, subs, gifts, KICKs, reward redemptions, bans and going live come straight from Kick, through Cuebot's event service at hooks.techdaddydigital.com. Kick sends them there for every Cuebot user, and the service passes yours only to your Cuebot, encrypted. Nothing is stored except which Cuebot your Kick account belongs to." />
+                <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding SharedEventsStatus, StringFormat='Official events: {0}'}" />
+                <CheckBox Content="Also receive chat that way" IsChecked="{Binding WebhookChat}"
+                          ToolTip.Tip="Real-time chat already covers chat. Kick lets Cuebot's app receive chat this way for only 1,000 channels in total until Kick verifies it, so leave this off unless real-time chat does not work for you." />
+              </StackPanel>
+              <CheckBox Content="Register webhook events for my own relay (with my own Kick app)" IsChecked="{Binding UseWebhookRelay}" IsVisible="{Binding !UsesBuiltInApp}" ToolTip.Tip="Advanced. Only tick this if you use your own Kick app and run a Cuebot relay (or Cuebot's shared webhooks) and pasted its Kick address into your Kick app's webhook setting." />
+              <CheckBox Content="Watch this channel's 7TV emote set in real time (7TV EventAPI, for the 7TV emote triggers)" IsChecked="{Binding UseSevenTvEvents}" ToolTip.Tip="Ticked: Cuebot notices right away when emotes are added to or removed from your 7TV emote set, so the 7TV emote triggers can start your actions." />
+              <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding SevenTvStatus, StringFormat='7TV: {0}'}" />
+            </StackPanel>
+          </c:CollapsibleCard>
+
+          <c:CollapsibleCard CardId="kick.test" Title="Send a test message" Status="Try your chat connection">
+            <StackPanel Spacing="8">
+              <Grid ColumnDefinitions="*,8,Auto,8,Auto">
+                <TextBox Text="{Binding TestMessage}" PlaceholderText="Message" ToolTip.Tip="Text to post in your Kick chat. Everyone in chat will see it." />
+                <CheckBox Grid.Column="2" Content="As bot" IsChecked="{Binding TestAsBot}" IsEnabled="{Binding IsBotSignedIn}" ToolTip.Tip="Ticked: the message comes from your bot account instead of from you." />
+                <Button Grid.Column="4" Content="Send" Command="{Binding SendTestCommand}" IsEnabled="{Binding IsBroadcasterSignedIn}" ToolTip.Tip="Posts this message in your real Kick chat now." />
+              </Grid>
+            </StackPanel>
+          </c:CollapsibleCard>
+        </c:CardColumns>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
 </UserControl>

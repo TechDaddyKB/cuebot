@@ -36,7 +36,7 @@ The assistant does not have its own AI. It borrows one you already use. Pick **o
 
 ![Home > Assistant](../../assets/screens/page-assistant.png)
 
-1. Go to **Home > Assistant**.
+1. Go to **Home > Assistant**. Open the **AI, model and approvals** card if it is folded.
 2. In **AI**, pick your choice. **Automatic (first one ready)** uses the first one that works.
 3. Using an AI app? Click **Sign in** if Cuebot asks you to, then **Refresh**. **Program** is usually found by itself.
 4. Using an API key? Paste it into **API key**. It is saved in Cuebot's data folder (in `assistant.json`) and hidden
@@ -45,7 +45,8 @@ The assistant does not have its own AI. It borrows one you already use. Pick **o
    the list next to **List models** shows the choices by itself; pick one, or type a model name.
 
 Once an AI works, these settings fold into one line, **AI, model and approvals**, so the conversation gets the space.
-Click the line to open them again. While something is wrong with the AI, the line says what, in red.
+Open the **AI, model and approvals** card (click the line) to see them again. While something is wrong with the AI, the
+line says what, in red.
 
 ## Using it
 

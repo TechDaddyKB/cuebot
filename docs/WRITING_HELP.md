@@ -102,6 +102,10 @@ a guide, say "open the **VNyan** card". A test fails when a card is missing from
 that do not fold. What is on or off gets a `ToggleSwitch Classes="onOff"`; a button with only an icon needs
 `AutomationProperties.Name`, and tests check both.
 
+How the last thing done on a page went (its **Info**, **Error** or **Message**) goes into a `PageMessages` above the
+cards, never into one of them: a folded card hides it. A card that only shows sometimes (`IsVisible`) also goes into the
+page's **HidesCard**, so Ctrl+K leaves it out. Tests check both.
+
 ## What was tried (the badges and "What's experimental")
 
 `src/Cuebot.Core/Status/integrations-status.json` is the only place that says what was tried with the real app, device
@@ -130,7 +134,9 @@ guide's own **Experimental** box. A new integration page, type prefix, engine or
 The pictures in `website/docs/assets/screens` are taken by `tests/Cuebot.UiTests/DocsScreenshots.cs`: it fills a
 temporary Cuebot with example actions, chat, commands, quotes, a subathon timer and so on, then saves every page, some
 tabs, the action editor (list, flowchart, pickers, code steps) and the phone pairing card. It is skipped in normal test
-runs. To take them again after the app changes, build with the version you are documenting and run it:
+runs. Every picture goes through `NeutralHost`, which puts made-up values in the place of the computer's name,
+addresses, folders and system; a test walks every page for them. To take them again after the app changes, build with
+the version you are documenting and run it:
 
 ```bash
 dotnet build tests/Cuebot.UiTests -c Release -p:Version=0.1.0-rc.9

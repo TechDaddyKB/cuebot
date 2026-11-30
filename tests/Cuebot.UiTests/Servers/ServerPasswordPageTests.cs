@@ -117,6 +117,7 @@ public sealed class ServerPasswordPageTests : IDisposable
         UiPump.Pump();
         Assert.True(Named<TextBlock>(window, "WebSocketPasswordReplacedWarning").IsVisible);
         Assert.False(Named<TextBlock>(window, "WebSocketPasswordLockedWarning").IsVisible);
+        Assert.Equal("Its password was gone; copy the new one", vm.WebSocketProblem);   // cards start folded
         Assert.Equal(_servers.Settings.WebSocket.Password, vm.CopyText("wsPassword"));
         Assert.Equal(24, vm.WebSocketPassword.Length);
         Assert.DoesNotContain(window.GetVisualDescendants().OfType<TextBlock>(), t => (t.Text ?? "").Contains(vm.WebSocketPassword, StringComparison.Ordinal));

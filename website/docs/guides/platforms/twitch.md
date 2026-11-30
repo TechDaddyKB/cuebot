@@ -17,20 +17,20 @@ Cuebot reads your chat, sees follows, subs and raids, and can run your channel f
 
 **Bot account:** open the **Bot account (optional)** card, click **Sign in bot**, then confirm the code while logged in
 as the bot (see [Broadcaster account and bot account](index.md#broadcaster-account-and-bot-account)). Tick **Send chat
-messages as the bot** and, if you like, **Send whispers as the bot**. Type a message under **Send a test message** and
-click **Send** to check it.
+messages as the bot** and, if you like, **Send whispers as the bot**. To check it, open the
+**Send a test message** card, type a message and click **Send**.
 
 ![The Bot account (optional) card with Sign in bot](../../assets/screens/card-bot-account-optional.png)
 
-**Permissions:** the **Settings** tab lists every permission Cuebot asks Twitch for, under **Permissions (scopes)**. You
-can untick ones you do not want. Anything that needs a missing permission is skipped and a warning goes to the log.
-Sign in again on the **Accounts** tab after you change the list. Newer Cuebot versions ask for a few more permissions
-(AutoMod settings, your stream schedule, blocking users): sign in again once to use those features.
+**Permissions:** on the **Settings** tab, open the **Permissions (scopes)** card to see every permission Cuebot asks
+Twitch for. You can untick ones you do not want. Anything that needs a missing permission is skipped and a warning goes
+to the log. Sign in again on the **Accounts** tab after you change the list. Newer Cuebot versions ask for a few more
+permissions (AutoMod settings, your stream schedule, blocking users): sign in again once to use those features.
 
 **Staying signed in:** Twitch asks apps to check every hour that a sign-in still works, even while you are not
 connected. If Twitch stopped accepting it (you changed your password, or disconnected Cuebot under Twitch's
 **Settings > Connections**), the status turns red and asks you to sign in again. When Twitch stops sending one kind of
-event (for example because the bot is no longer a moderator), that event is listed under **Event availability** and
+event (for example because the bot is no longer a moderator), the **Event availability** card lists that event and
 the log says why.
 
 ## The Twitch page, tab by tab

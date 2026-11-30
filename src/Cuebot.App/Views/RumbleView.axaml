@@ -4,68 +4,70 @@
              xmlns:vm="using:Cuebot.App.ViewModels"
              x:Class="Cuebot.App.Views.RumbleView"
              x:DataType="vm:RumbleViewModel">
-  <ScrollViewer Padding="24">
-    <StackPanel>
-      <c:StatusHeader Title="Rumble" Brand="Rumble" Maturity="rumble" State="{Binding State}">
-        <c:StatusHeader.Detail>
-          <MultiBinding StringFormat="{}{0} · {1}">
-            <Binding Path="Channel" />
-            <Binding Path="StatusMessage" />
-          </MultiBinding>
-        </c:StatusHeader.Detail>
-        <c:StatusHeader.Actions>
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <Button Content="Connect" Classes="accent" Command="{Binding ConnectCommand}" IsEnabled="{Binding State, Converter={x:Static c:ConnectionStates.CanConnect}}" ToolTip.Tip="Starts watching your Rumble channel and chat." />
-            <Button Content="Disconnect" Command="{Binding DisconnectCommand}" IsEnabled="{Binding State, Converter={x:Static c:ConnectionStates.IsActive}}" ToolTip.Tip="Stops watching Rumble." />
-          </StackPanel>
-        </c:StatusHeader.Actions>
-      </c:StatusHeader>
-
-      <c:CardColumns>
-        <c:CollapsibleCard CardId="rumble.connection" Title="Connection" State="{Binding State}" Detail="{Binding StatusMessage}" Problem="{Binding Error}">
-          <StackPanel Spacing="8">
-            <TextBlock Classes="muted" TextWrapping="Wrap"
-                       Text="On rumble.com open your account menu → Live Stream API, create a key and paste the full web link here. Cuebot checks it every few seconds for followers, subscribers, rants (paid chat messages) and whether you are live, and reads your live chat while you stream." />
-            <TextBox Text="{Binding LiveStreamApiUrl}" PasswordChar="•" PlaceholderText="https://rumble.com/-livestream-api/get-data?key=..."
-                     ToolTip.Tip="The private web link from Rumble's Live Stream API page. Treat it like a password. It stays hidden." />
-            <StackPanel Orientation="Horizontal" Spacing="16">
-              <TextBlock Text="Check every (seconds)" VerticalAlignment="Center" />
-              <NumericUpDown Value="{Binding PollSeconds}" Minimum="5" Maximum="300" Increment="5" FormatString="0" Width="140" ToolTip.Tip="How often, in seconds, Cuebot asks Rumble for news. Lower is faster but asks Rumble more often." />
-              <CheckBox Content="Connect automatically" IsChecked="{Binding AutoConnect}" ToolTip.Tip="Ticked: Cuebot connects to Rumble by itself every time it starts." />
+  <DockPanel>
+    <c:PageMessages DockPanel.Dock="Top" Margin="24,12,24,0" Error="{Binding Error}" />
+    <ScrollViewer Padding="24">
+      <StackPanel>
+        <c:StatusHeader Title="Rumble" Brand="Rumble" Maturity="rumble" State="{Binding State}">
+          <c:StatusHeader.Detail>
+            <MultiBinding StringFormat="{}{0} · {1}">
+              <Binding Path="Channel" />
+              <Binding Path="StatusMessage" />
+            </MultiBinding>
+          </c:StatusHeader.Detail>
+          <c:StatusHeader.Actions>
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Button Content="Connect" Classes="accent" Command="{Binding ConnectCommand}" IsEnabled="{Binding State, Converter={x:Static c:ConnectionStates.CanConnect}}" ToolTip.Tip="Starts watching your Rumble channel and chat." />
+              <Button Content="Disconnect" Command="{Binding DisconnectCommand}" IsEnabled="{Binding State, Converter={x:Static c:ConnectionStates.IsActive}}" ToolTip.Tip="Stops watching Rumble." />
             </StackPanel>
-            <TextBlock Text="{Binding Channel, StringFormat='Channel: {0}'}" />
-            <TextBlock Text="{Binding LiveStatus}" />
-            <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-          </StackPanel>
-        </c:CollapsibleCard>
+          </c:StatusHeader.Actions>
+        </c:StatusHeader>
 
-        <c:CollapsibleCard CardId="rumble.chat" Title="Send chat (optional)" Hint="Sign in to post messages" Status="{Binding ChatAccount}">
-          <c:CollapsibleCard.HeaderExtra><c:MaturityBadge Status="rumble.writing" /></c:CollapsibleCard.HeaderExtra>
-          <StackPanel Spacing="8">
-            <TextBlock Classes="muted" TextWrapping="Wrap"
-                       Text="Reading chat needs no sign-in. To post messages, sign in with your Rumble account. Cuebot keeps only the login session, never your password. Rumble has no official way for programs to use its chat, so this may stop working if Rumble changes its website." />
-            <TextBlock Text="{Binding ChatAccount}" />
-            <StackPanel Spacing="8" IsVisible="{Binding !IsSignedIn}">
-              <TextBox Text="{Binding Username}" PlaceholderText="Rumble username" ToolTip.Tip="The name you log in to Rumble with." />
-              <TextBox Text="{Binding Password}" PasswordChar="•" PlaceholderText="Password" ToolTip.Tip="Your Rumble password. It is only used to sign in once and is not saved." />
-              <Button Content="Sign in" Command="{Binding SignInCommand}" ToolTip.Tip="Signs in to Rumble so Cuebot can post chat messages." />
+        <c:CardColumns>
+          <c:CollapsibleCard CardId="rumble.connection" Title="Connection" State="{Binding State}" Detail="{Binding StatusMessage}" Problem="{Binding Error}">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="muted" TextWrapping="Wrap"
+                         Text="On rumble.com open your account menu → Live Stream API, create a key and paste the full web link here. Cuebot checks it every few seconds for followers, subscribers, rants (paid chat messages) and whether you are live, and reads your live chat while you stream." />
+              <TextBox Text="{Binding LiveStreamApiUrl}" PasswordChar="•" PlaceholderText="https://rumble.com/-livestream-api/get-data?key=..."
+                       ToolTip.Tip="The private web link from Rumble's Live Stream API page. Treat it like a password. It stays hidden." />
+              <StackPanel Orientation="Horizontal" Spacing="16">
+                <TextBlock Text="Check every (seconds)" VerticalAlignment="Center" />
+                <NumericUpDown Value="{Binding PollSeconds}" Minimum="5" Maximum="300" Increment="5" FormatString="0" Width="140" ToolTip.Tip="How often, in seconds, Cuebot asks Rumble for news. Lower is faster but asks Rumble more often." />
+                <CheckBox Content="Connect automatically" IsChecked="{Binding AutoConnect}" ToolTip.Tip="Ticked: Cuebot connects to Rumble by itself every time it starts." />
+              </StackPanel>
+              <TextBlock Text="{Binding Channel, StringFormat='Channel: {0}'}" />
+              <TextBlock Text="{Binding LiveStatus}" />
             </StackPanel>
-            <Button Content="Sign out" Command="{Binding SignOutCommand}" IsVisible="{Binding IsSignedIn}" ToolTip.Tip="Forgets the Rumble login. Cuebot can still read chat but can no longer post." />
-          </StackPanel>
-        </c:CollapsibleCard>
+          </c:CollapsibleCard>
 
-        <c:CollapsibleCard CardId="rumble.moderation" Title="Moderation" Status="{Binding UnofficialModeration, Converter={x:Static c:CardText.OnOff}}">
-          <c:CollapsibleCard.HeaderExtra><c:MaturityBadge Status="rumble.moderation" /></c:CollapsibleCard.HeaderExtra>
-          <StackPanel Spacing="8">
-            <TextBlock Classes="muted" TextWrapping="Wrap"
-                       Text="Rumble has no official way for programs to moderate chat. Normally the Delete, Timeout and Ban buttons on the Chat page open your Rumble chat so you do it there." />
-            <CheckBox x:Name="UnofficialModerationBox" Content="Rumble moderation through unofficial endpoints" IsChecked="{Binding UnofficialModeration}"
-                      ToolTip.Tip="Ticked: Cuebot deletes messages and mutes viewers on Rumble itself, using your chat sign-in. Unticked: the buttons open Rumble's own pages." />
-            <TextBlock TextWrapping="Wrap" Foreground="#E5534B"
-                       Text="Warning: Rumble's terms do not allow automated use of its website without Rumble's written permission. Rumble could act against your account, and these addresses can change without notice. Use it at your own risk. A timeout becomes a 5-minute mute (or a mute until the stream ends for anything longer), a ban a permanent mute. Unmute viewers on Rumble's website." />
-          </StackPanel>
-        </c:CollapsibleCard>
-      </c:CardColumns>
-    </StackPanel>
-  </ScrollViewer>
+          <c:CollapsibleCard CardId="rumble.chat" Title="Send chat (optional)" Hint="Sign in to post messages" Status="{Binding ChatAccount}">
+            <c:CollapsibleCard.HeaderExtra><c:MaturityBadge Status="rumble.writing" /></c:CollapsibleCard.HeaderExtra>
+            <StackPanel Spacing="8">
+              <TextBlock Classes="muted" TextWrapping="Wrap"
+                         Text="Reading chat needs no sign-in. To post messages, sign in with your Rumble account. Cuebot keeps only the login session, never your password. Rumble has no official way for programs to use its chat, so this may stop working if Rumble changes its website." />
+              <TextBlock Text="{Binding ChatAccount}" />
+              <StackPanel Spacing="8" IsVisible="{Binding !IsSignedIn}">
+                <TextBox Text="{Binding Username}" PlaceholderText="Rumble username" ToolTip.Tip="The name you log in to Rumble with." />
+                <TextBox Text="{Binding Password}" PasswordChar="•" PlaceholderText="Password" ToolTip.Tip="Your Rumble password. It is only used to sign in once and is not saved." />
+                <Button Content="Sign in" Command="{Binding SignInCommand}" ToolTip.Tip="Signs in to Rumble so Cuebot can post chat messages." />
+              </StackPanel>
+              <Button Content="Sign out" Command="{Binding SignOutCommand}" IsVisible="{Binding IsSignedIn}" ToolTip.Tip="Forgets the Rumble login. Cuebot can still read chat but can no longer post." />
+            </StackPanel>
+          </c:CollapsibleCard>
+
+          <c:CollapsibleCard CardId="rumble.moderation" Title="Moderation" Status="{Binding UnofficialModeration, Converter={x:Static c:CardText.OnOff}}">
+            <c:CollapsibleCard.HeaderExtra><c:MaturityBadge Status="rumble.moderation" /></c:CollapsibleCard.HeaderExtra>
+            <StackPanel Spacing="8">
+              <TextBlock Classes="muted" TextWrapping="Wrap"
+                         Text="Rumble has no official way for programs to moderate chat. Normally the Delete, Timeout and Ban buttons on the Chat page open your Rumble chat so you do it there." />
+              <CheckBox x:Name="UnofficialModerationBox" Content="Rumble moderation through unofficial endpoints" IsChecked="{Binding UnofficialModeration}"
+                        ToolTip.Tip="Ticked: Cuebot deletes messages and mutes viewers on Rumble itself, using your chat sign-in. Unticked: the buttons open Rumble's own pages." />
+              <TextBlock TextWrapping="Wrap" Foreground="#E5534B"
+                         Text="Warning: Rumble's terms do not allow automated use of its website without Rumble's written permission. Rumble could act against your account, and these addresses can change without notice. Use it at your own risk. A timeout becomes a 5-minute mute (or a mute until the stream ends for anything longer), a ban a permanent mute. Unmute viewers on Rumble's website." />
+            </StackPanel>
+          </c:CollapsibleCard>
+        </c:CardColumns>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
 </UserControl>

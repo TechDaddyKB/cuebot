@@ -620,12 +620,21 @@ public sealed partial class MainWindowViewModel : ObservableObject
     /// <summary>Shows a page (and its section).</summary>
     public void Navigate(PageViewModel page) => SelectedPage = page;
 
-    /// <summary>The jump box's entries (Ctrl+K): the pages in rail order, then the cards on them, then the other profiles.</summary>
+    /// <summary>The jump box's entries (Ctrl+K): the pages in rail order, then the cards they show now, then the other profiles.</summary>
     public IReadOnlyList<string> JumpTargets =>
-        [.. NavGroups.SelectMany(g => g.Pages).Select(p => p.Title), .. Cards.Select(c => c.JumpText), .. ProfileJumpTargets];
+    [
+        .. NavGroups.SelectMany(g => g.Pages).Select(p => p.Title),
+        .. NavGroups.SelectMany(g => g.Pages).SelectMany(p => CardsOf(p).Where(c => !p.HidesCard(c.Id))).Select(c => c.JumpText),
+        .. ProfileJumpTargets,
+    ];
+
+    /// <summary>What pages show changes (OBS connects): the jump box looks again when the streamer goes to it.</summary>
+    public void RefreshJumpTargets() => OnPropertyChanged(nameof(JumpTargets));
+
+    private static IEnumerable<CardEntry> CardsOf(PageViewModel page) => CardCatalog.On(page.Title).Concat(page.OwnCards);
 
     /// <summary>Every card the jump box and links can open, page by page in rail order.</summary>
-    public IEnumerable<CardEntry> Cards => NavGroups.SelectMany(g => g.Pages).SelectMany(p => CardCatalog.On(p.Title).Concat(p.OwnCards));
+    public IEnumerable<CardEntry> Cards => NavGroups.SelectMany(g => g.Pages).SelectMany(CardsOf);
 
     /// <summary>Where the window remembers which cards are open (the app settings: the same for every profile).</summary>
     public AppSettingsStore CardMemory => _appSettings;

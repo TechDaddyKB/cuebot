@@ -41,8 +41,8 @@ On Ko-fi, a supporter can tick **make this private**. Cuebot respects that:
 - The real name and message are only in `%privateName%` and `%privateMessage%`, for your own use, like a private log.
   Never put those on stream.
 
-If you really want private supporters shown like everyone else, tick **Show private supporters' names and messages**
-under **Ko-fi extras**. The activity feed and credits still hide them.
+If you really want private supporters shown like everyone else, open the **Ko-fi extras** card and tick **Show private
+supporters' names and messages**. The activity feed and credits still hide them.
 
 Cuebot never makes variables from the supporter's email or a shop order's shipping address.
 
@@ -83,7 +83,8 @@ The picture link is optional. It ends up in `%item0.image%`.
 Ko-fi's own goal bar lives only in Ko-fi's alert page. Cuebot keeps its own Ko-fi goal, counted from the payments it
 receives, so you can show it in your overlays and combine it with your actions.
 
-1. Under **Ko-fi extras**, type a title, a **target**, and the **start amount** (what your Ko-fi goal shows already).
+1. Open the **Ko-fi extras** card and type a title, a **target**, and the **start amount** (what your Ko-fi goal shows
+   already).
 2. Pick what counts: donations, memberships, commissions and shop orders.
 3. Type a **currency** like `USD` if you get paid in more than one. Cuebot does not convert, so only payments in that
    currency count. Leave it empty to count everything.

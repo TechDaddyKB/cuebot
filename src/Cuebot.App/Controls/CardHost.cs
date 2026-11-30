@@ -11,6 +11,7 @@ public sealed class CardHost(AppSettingsStore? settings = null)
 {
     private readonly List<CollapsibleCard> _cards = [];
     private string? _pending;
+    private CollapsibleCard? _watched;
     private bool _batch;
 
     /// <summary>The cards of the page (its current tab), in no particular order.</summary>
@@ -44,13 +45,43 @@ public sealed class CardHost(AppSettingsStore? settings = null)
     /// <summary>Opens the card and scrolls to it, now or as soon as the page shows it.</summary>
     public void Reveal(string cardId)
     {
-        _pending = null;
-        if (_cards.FirstOrDefault(c => c.CardId == cardId && c.IsEffectivelyVisible) is { } card) card.Reveal();
-        else _pending = cardId;
+        ForgetPending();
+        var card = _cards.FirstOrDefault(c => c.CardId == cardId);
+        if (card is { IsEffectivelyVisible: true })
+        {
+            card.Reveal();
+            return;
+        }
+        _pending = cardId;
+        Watch(card);
     }
 
     /// <summary>Forgets a card that was asked for but never came (another page is shown now).</summary>
-    public void ForgetPending() => _pending = null;
+    public void ForgetPending()
+    {
+        _pending = null;
+        Watch(null);
+    }
+
+    /// <summary>The card asked for is on the page, but hidden: it, or what it is in, may be shown at any layout.</summary>
+    private void Watch(CollapsibleCard? card)
+    {
+        if (_watched is not null) _watched.LayoutUpdated -= OnWatchedLayout;
+        _watched = card;
+        if (card is not null) card.LayoutUpdated += OnWatchedLayout;
+    }
+
+    private void OnWatchedLayout(object? sender, EventArgs e)
+    {
+        if (_watched is { IsEffectivelyVisible: true }) RevealLater(_watched);
+    }
+
+    private void RevealLater(CollapsibleCard card)
+    {
+        ForgetPending();
+        // The page is still being put together here.
+        Avalonia.Threading.Dispatcher.UIThread.Post(card.Reveal, Avalonia.Threading.DispatcherPriority.Background);
+    }
 
     internal void Add(CollapsibleCard card)
     {
@@ -58,15 +89,15 @@ public sealed class CardHost(AppSettingsStore? settings = null)
         OnCardsChanged();
         if (_pending is not null && card.CardId == _pending)
         {
-            _pending = null;
-            // The page is still being put together here.
-            Avalonia.Threading.Dispatcher.UIThread.Post(card.Reveal, Avalonia.Threading.DispatcherPriority.Background);
+            if (card.IsEffectivelyVisible) RevealLater(card);
+            else Watch(card);
         }
     }
 
     internal void Remove(CollapsibleCard card)
     {
         _cards.Remove(card);
+        if (_watched == card) Watch(null);
         OnCardsChanged();
     }
 

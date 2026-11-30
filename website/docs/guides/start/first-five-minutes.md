@@ -74,7 +74,7 @@ Then, in **Cuebot**:
 1. Go to **Apps > Stream apps** and open **OBS & Streamlabs Desktop**.
 2. Open the **Connection** card. **Host** `127.0.0.1` and **Port** `4455` are right when OBS runs on the
    same computer. Copy the **Password** from OBS into the **Password** box.
-3. Click **Connect**. The scenes from OBS show up in the **Scenes and sources** card.
+3. Click **Connect**. Open the **Scenes and sources** card: the scenes from OBS are listed there.
 4. Tick **Connect automatically and reconnect when OBS restarts**.
 
 ## 4. Your first chat command: `!hello`

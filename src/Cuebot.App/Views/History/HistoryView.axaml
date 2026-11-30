@@ -117,12 +117,12 @@
                 </TextBlock>
               </DockPanel>
             </Border>
-            <Grid DockPanel.Dock="Top" ColumnDefinitions="*,8,170,8,Auto" Margin="0,0,0,6">
+            <Grid x:Name="RunFilters" DockPanel.Dock="Top" ColumnDefinitions="*,8,170,8,Auto" RowDefinitions="Auto,Auto" Margin="0,0,0,6">
               <TextBox x:Name="SearchBox" Text="{Binding Search}" PlaceholderText="Search action, trigger, queue, error or variable"
                        ToolTip.Tip="Type to show only the runs that match. It looks at action names, triggers, queues, errors and variable values." />
-              <ComboBox Grid.Column="2" ItemsSource="{Binding StateFilterOptions}" SelectedItem="{Binding StateFilter}"
+              <ComboBox x:Name="StateFilterBox" Grid.Column="2" ItemsSource="{Binding StateFilterOptions}" SelectedItem="{Binding StateFilter}"
                         HorizontalAlignment="Stretch" ToolTip.Tip="Show all runs, or only those that finished, failed or are still going." />
-              <Button Grid.Column="4" Content="Clear history" Command="{Binding ClearHistoryCommand}" ToolTip.Tip="Empties this list of past runs. Runs that are still waiting or running are kept." />
+              <Button x:Name="ClearHistoryButton" Grid.Column="4" Content="Clear history" Command="{Binding ClearHistoryCommand}" ToolTip.Tip="Empties this list of past runs. Runs that are still waiting or running are kept." />
             </Grid>
             <TextBlock DockPanel.Dock="Top" Classes="muted" Text="{Binding Summary}" Margin="0,0,0,6" />
             <Grid DockPanel.Dock="Top" ColumnDefinitions="86,*,170,110,70,70" Margin="12,0,12,4">
@@ -140,8 +140,8 @@
             <Grid>
               <TextBlock Classes="muted" IsVisible="{Binding !HasSelectedRun}" TextWrapping="Wrap" VerticalAlignment="Center"
                          HorizontalAlignment="Center" TextAlignment="Center" Text="Select a run to see its steps and the variables it had" />
-              <DockPanel IsVisible="{Binding HasSelectedRun}">
-                <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,8">
+              <ScrollViewer x:Name="RunInspector" IsVisible="{Binding HasSelectedRun}">
+                <StackPanel Spacing="8">
                   <TextBlock Classes="h2" Text="{Binding SelectedTitle}" TextWrapping="Wrap" Margin="0" />
                   <TextBlock Classes="muted" Text="{Binding SelectedDetails}" TextWrapping="Wrap" />
                   <TextBlock Classes="error" Text="{Binding SelectedError}" TextWrapping="Wrap" IsVisible="{Binding HasSelectedError}" />
@@ -162,8 +162,6 @@
                   <hv:RerunPromptView DataContext="{Binding Rerun}" />
                   <TextBlock Classes="muted" Text="{Binding Status}" TextWrapping="Wrap"
                              IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                </StackPanel>
-                <ScrollViewer>
                   <StackPanel Spacing="6">
                     <hv:EffectPreviewView DataContext="{Binding Preview}" Margin="0,0,0,10" />
                     <TextBlock Text="Steps" FontWeight="SemiBold" IsVisible="{Binding HasSteps}" ToolTip.Tip="What the run did, in order. Click a step to open it." />
@@ -176,8 +174,8 @@
                                Margin="0,10,0,0" TextWrapping="Wrap" IsVisible="{Binding HasArgsAfterRun}" />
                     <ItemsControl ItemsSource="{Binding ArgsAfterRun}" IsVisible="{Binding HasArgsAfterRun}" />
                   </StackPanel>
-                </ScrollViewer>
-              </DockPanel>
+                </StackPanel>
+              </ScrollViewer>
             </Grid>
           </Border>
         </Grid>

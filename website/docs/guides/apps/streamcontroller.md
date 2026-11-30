@@ -41,13 +41,15 @@ or the action is missing or turned off).
 To update, close StreamController and unzip the new file over the old one.
 
 !!! warning "Only one program at a time"
-    A Stream Deck can only listen to one program. While StreamController uses your Stream Deck, untick **Use Stream
-    Decks on USB** on Cuebot's **Input > Stream Deck** page. After you close StreamController, other programs (Cuebot's
+    A Stream Deck can only listen to one program. While StreamController uses your Stream Deck, go to
+    **Input > Stream Deck** in Cuebot, open the **Direct USB (no Stream Deck app)** card and untick **Use Stream Decks
+    on USB**. After you close StreamController, other programs (Cuebot's
     direct USB, OpenDeck) only find the Stream Deck once you unplug it and plug it back in.
 
 ## Connect it to Cuebot
 
-1. In Cuebot, go to **Input > Stream Deck**. Under **1. Turn on the REST API**, click **Turn on the REST API**.
+1. In Cuebot, go to **Input > Stream Deck** and open the **Set up** card. Under **1. Turn on the REST API**, click
+   **Turn on the REST API**.
 2. Under **3. Pair**, click **Copy** next to the token.
 3. In StreamController, add any Cuebot key (see below). The first time, the **Connection to Cuebot** settings open by
    themselves. You can also find them later: menu (☰) > **Open Settings** > **Plugins** > **Cuebot** > **Open
@@ -81,8 +83,8 @@ Every Cuebot key has a **Button ID**, like `run-3fa2c1`. You can change it to so
 **Set key value**, **Show Alert** and **Show Ok** work on StreamController keys the same way as in the Stream Deck app.
 Keys with the same Button ID change together, also on other pages.
 
-In Cuebot, **Input > Stream Deck** lists StreamController under **Connected Stream Deck apps**, with your Stream Deck
-and every Cuebot key:
+In Cuebot, go to **Input > Stream Deck** and open the **Connected Stream Deck apps** card. It lists StreamController,
+with your Stream Deck and every Cuebot key:
 
 ![Cuebot's Connected Stream Deck apps card showing StreamController, a Stream Deck XL and four Cuebot keys](../../assets/screens/card-connected-streamcontroller.png)
 

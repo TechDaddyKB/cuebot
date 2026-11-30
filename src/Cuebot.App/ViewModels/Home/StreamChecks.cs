@@ -206,6 +206,7 @@ public sealed class StreamChecks : IDisposable
         if (!c.IsConnected)
         {
             var blocks = $"{platform} commands and alerts do not run.";
+            if (c.IsRetrying) return new(CheckState.Blocked, $"Trying to connect again. Until then, {blocks}", last);
             if (c.IsConnecting) return new(CheckState.Unverified, $"Connecting. Until then, {blocks}", last);
             return !c.IsSetUp
                 ? new(CheckState.Blocked, $"Not signed in. {blocks}", last, "Sign in", Do(() => OpenCard(CardOf(platform))))
@@ -226,13 +227,14 @@ public sealed class StreamChecks : IDisposable
         const string blocks = "Scene switching and every other OBS step do not work.";
         if (!c.IsConnected)
         {
+            if (c.IsRetrying) return new(CheckState.Blocked, $"Trying to connect again. Until then: {blocks}", _obsAnswered);
             if (c.IsConnecting) return new(CheckState.Unverified, $"Connecting. Until then: {blocks}", _obsAnswered);
             return new(CheckState.Blocked, Because(c, blocks), _obsAnswered, ReconnectLabel("OBS"), Reconnect(c));
         }
         if (_obsFailed) return new(CheckState.Blocked, $"{_obsProblem} {blocks}", _obsAsked, "Check again", AskObsAsync);
         if (_obsAnswered is not { } at || _obsAsked is null) return new(CheckState.Unverified, "Connected, but not asked for its scene yet.", null, "Check now", AskObsAsync);
         if (_time.GetUtcNow() - at > ObsStale) return new(CheckState.Stale, "It answered, but that was a while ago.", at, "Check again", AskObsAsync);
-        return new(CheckState.Passing, _obsScene.Length > 0 ? $"OBS answers. Its scene is {_obsScene}." : "OBS answers.", at);
+        return new(CheckState.Passing, _obsScene.Length > 0 ? $"OBS answers. It showed the scene \"{_obsScene}\" when asked." : "OBS answers.", at);
     }
 
     private CheckResult OverlayResult(Overlay overlay)

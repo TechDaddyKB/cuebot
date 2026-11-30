@@ -200,7 +200,7 @@ public sealed class DocsScreenshots : IAsyncDisposable
         var servers = vm.Pages.OfType<ServersViewModel>().Single();
         vm.SelectedPage = servers;
         servers.AllowLan = true;
-        servers.ShowPairing = true;
+        NeutralHost.ShowPairing(servers);
         window.Height = 1000;
         Settle();
         window.GetVisualDescendants().OfType<Button>().First(b => Equals(b.Content, "New deck token")).BringIntoView();
@@ -412,6 +412,8 @@ public sealed class DocsScreenshots : IAsyncDisposable
     internal static void Save(TopLevel window, string name)
     {
         Pump();
+        NeutralHost.Apply(window);
+        Pump();
         TestApp.SaveFrame(window, Path.Combine(OutputDir, name + ".png"));
     }
 
@@ -441,6 +443,8 @@ public sealed class DocsScreenshots : IAsyncDisposable
     /// <summary>Saves just one control of the window, for a close-up.</summary>
     private static void SaveControl(Window window, Control control, string name)
     {
+        Pump();
+        NeutralHost.Apply(window);
         Pump();
         var origin = Avalonia.VisualExtensions.TranslatePoint(control, new Avalonia.Point(0, 0), window) ?? throw new InvalidOperationException("Not in the window");
         var area = new Avalonia.Rect(origin, control.Bounds.Size);
@@ -517,6 +521,7 @@ internal static class DocsDemoData
 
     public static void Seed(AppHost host)
     {
+        NeutralHost.Seed(host);
         var profile = host.Get<ProfileService>();
         profile.Profile.Actions.Add(RaidWelcome());
         profile.Profile.Actions.Add(BigEntrance());

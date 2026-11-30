@@ -10,7 +10,7 @@ Both live on **Apps > Servers**, and each one has its own start or connect butto
 
 Other programs connect to it, and your actions answer.
 
-1. On the **Custom WebSocket servers** card, click **+ Server**.
+1. Open the **Custom WebSocket servers** card and click **+ Server**.
 2. Give it a **Name** and a **Port**. Actions use the name to pick the server.
 3. Tick **Start with Cuebot** to start it by itself, or click **Start / stop** to start it now.
 
@@ -23,7 +23,7 @@ The step **Custom server: send message** answers.
 
 Cuebot connects to another program's WebSocket server, and your actions hear what it sends.
 
-1. On the **WebSocket clients** card, click **+ Client**.
+1. Open the **WebSocket clients** card and click **+ Client**.
 2. Type its address, like `ws://127.0.0.1:9000/`. It starts with `ws://` or `wss://`.
 3. Click **Connect / disconnect**. Tick **Connect with Cuebot** to connect by itself next time, and **Reconnect** to
    keep trying when the connection drops.

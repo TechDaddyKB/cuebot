@@ -106,6 +106,7 @@ public partial class MainWindow : Window
 
     private void OnJumpRequested()
     {
+        _boundVm?.RefreshJumpTargets();
         Jump.Focus(NavigationMethod.Tab);
         Jump.IsDropDownOpen = true;
     }

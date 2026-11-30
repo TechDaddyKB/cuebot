@@ -21,7 +21,7 @@ T.I.T.S. then listens on port `42069`. A **port** is the door number an app list
 
 **In Cuebot:**
 
-1. Open **Apps > Stream apps**, tab **T.I.T.S.**
+1. Open **Apps > Stream apps**, tab **T.I.T.S.**, and open the **Connection** card.
 2. Leave **Host** at `127.0.0.1` if T.I.T.S. runs on this computer, and **Port** at `42069`.
 3. Tick **Connect automatically on startup** if you want Cuebot to connect when it starts. **Reconnect when the
    connection drops (or T.I.T.S. is not running yet)** is ticked already.
@@ -30,9 +30,9 @@ T.I.T.S. then listens on port `42069`. A **port** is the door number an app list
 ![The T.I.T.S. tab: the Connection card with Host, Port, Connect and Reload items and triggers, and the Items and Triggers lists](../../assets/screens/tab-stream-apps-t-i-t-s.png)
 
 **How to know it worked:** the status says **Connected to T.I.T.S. at 127.0.0.1:42069 (events connected; 12 items, 3
-triggers)**. The **Items** list shows every item T.I.T.S. can throw, and **Triggers** shows your T.I.T.S. triggers.
-Click **Throw** next to an item to throw it at your avatar as a test (the **Throw** box at the top says how many), or
-**Activate** next to a trigger.
+triggers)**. Open the **Items and triggers** card: the **Items** list shows every item T.I.T.S. can throw, and
+**Triggers** shows your T.I.T.S. triggers. Click **Throw** next to an item to throw it at your avatar as a test (the
+**Throw** box at the top says how many), or **Activate** next to a trigger.
 
 Added something new in T.I.T.S.? Click **Reload items and triggers**.
 
