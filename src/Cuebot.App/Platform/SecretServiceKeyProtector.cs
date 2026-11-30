@@ -32,7 +32,11 @@ internal sealed class SecretServiceKeyProtector(Action<string> warn) : ISecretKe
         catch (Exception ex)
         {
             FallBack("read", ex);
-            return FileKeyProtector.Instance.Load(folder);
+            var kept = FileKeyProtector.Instance.Load(folder);
+            // A dismissed or unanswered unlock prompt: the key is in the keyring, only out of reach.
+            if (kept is null && ex is OperationCanceledException or TimeoutException)
+                throw new SecretKeyUnavailableException("the desktop keyring stayed locked", ex);
+            return kept;
         }
         if (key is not null) return key;
 

@@ -52,7 +52,8 @@ internal static class Program
             return 1;
         }
 
-        // Stored sign-ins and keys are encrypted; on Linux the key lives in the desktop keyring (Windows: DPAPI).
+        // Stored sign-ins and keys are encrypted; the key lives in the desktop keyring on Linux, in the Keychain on
+        // macOS and under DPAPI on Windows.
         var dataRoot = Path.GetFullPath(paths.Root);
         var bridging = Cuebot.Server.Mcp.McpStdioBridge.IsRequested(args);
         void SecretWarning(string m)
@@ -63,8 +64,10 @@ internal static class Program
         SecretStore.Warn = SecretWarning;
         // The data folder's own store (the Google Drive sign-in) and every profile's store use the keyring.
         var profilesRoot = Path.Combine(dataRoot, ProfileCatalog.FolderName) + Path.DirectorySeparatorChar;
-        SecretStore.ProtectorFor = folder => OperatingSystem.IsLinux() && (folder == dataRoot || folder.StartsWith(profilesRoot, StringComparison.Ordinal))
-            ? new SecretServiceKeyProtector(SecretWarning)
+        SecretStore.ProtectorFor = folder =>
+            folder != dataRoot && !folder.StartsWith(profilesRoot, StringComparison.Ordinal) ? FileKeyProtector.Instance
+            : OperatingSystem.IsLinux() ? new SecretServiceKeyProtector(SecretWarning)
+            : OperatingSystem.IsMacOS() ? new MacKeychainKeyProtector(new MacKeychain(), MacKeychain.IsDeveloperSigned(), SecretWarning)
             : FileKeyProtector.Instance;
 
         // AI clients spawn "Cuebot --mcp-stdio"; it only bridges stdio to the running instance's MCP endpoint, reading

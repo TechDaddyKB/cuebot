@@ -24,9 +24,15 @@ public interface ISecretKeyProtector
 }
 
 /// <summary>
+/// A key exists but cannot be read right now (a locked or refused Keychain or keyring). The store is then left as it is,
+/// so the sign-ins are back once the key can be read.
+/// </summary>
+public sealed class SecretKeyUnavailableException(string message, Exception? inner = null) : Exception(message, inner);
+
+/// <summary>
 /// Keeps the key in <c>secrets.key</c> in the data folder: encrypted for the current Windows user (DPAPI) on Windows,
 /// otherwise as plain bytes readable only by its owner. Either way it is never part of a backup. On Linux the app
-/// prefers the desktop keyring and uses this only where none is available.
+/// prefers the desktop keyring and on macOS the Keychain, and uses this only where they are not available.
 /// </summary>
 public sealed class FileKeyProtector : ISecretKeyProtector
 {
@@ -89,6 +95,7 @@ public sealed class SecretStore
     private readonly Dictionary<string, Dictionary<string, string>> _idsByFile = new(StringComparer.Ordinal);
     private byte[]? _key;
     private bool _loaded;
+    private bool _locked;
 
     private SecretStore(string folder, ISecretKeyProtector protector)
     {
@@ -98,7 +105,7 @@ public sealed class SecretStore
 
     /// <summary>
     /// Picks the key protector for a data folder. The app points its own data folder at the desktop keyring on
-    /// Linux; everything else (tests, other folders) uses <see cref="FileKeyProtector"/>.
+    /// Linux and the Keychain on macOS; everything else (tests, other folders) uses <see cref="FileKeyProtector"/>.
     /// </summary>
     public static Func<string, ISecretKeyProtector> ProtectorFor { get; set; } = _ => FileKeyProtector.Instance;
 
@@ -154,6 +161,11 @@ public sealed class SecretStore
             var changed = false;
             foreach (var (pointer, value) in secrets)
             {
+                if (_locked && ids.TryGetValue(pointer, out var kept))
+                {
+                    result[pointer] = kept;   // keep the reference: the stored secret comes back with the key
+                    continue;
+                }
                 if (!ids.TryGetValue(pointer, out var id) || !_entries.TryGetValue(id, out var existing) || existing.File != file)
                 {
                     id = Convert.ToHexString(RandomNumberGenerator.GetBytes(12)).ToLowerInvariant();
@@ -168,6 +180,7 @@ public sealed class SecretStore
                 }
                 result[pointer] = id;
             }
+            if (_locked) return result;   // nothing is written or dropped: the stored secrets are only out of reach
             foreach (var pointer in ids.Keys.Where(p => !secrets.ContainsKey(p)).ToList()) ids.Remove(pointer);
             var keep = result.Values.ToHashSet(StringComparer.Ordinal);
             foreach (var stale in _entries.Where(e => e.Value.File == file && !keep.Contains(e.Key)).Select(e => e.Key).ToList())
@@ -177,6 +190,19 @@ public sealed class SecretStore
             }
             if (changed) Write();
             return result;
+        }
+    }
+
+    /// <summary>
+    /// While the key cannot be read: the ids the settings file refers to (position → id), so that saving the file keeps
+    /// them. Empty otherwise.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> IdsToKeep(string file)
+    {
+        lock (_gate)
+        {
+            EnsureLoaded();
+            return _locked ? new Dictionary<string, string>(Ids(file), StringComparer.Ordinal) : new Dictionary<string, string>();
         }
     }
 
@@ -220,6 +246,12 @@ public sealed class SecretStore
             _key = _protector.Load(_folder) ?? throw new CryptographicException("its key is missing");
             _entries = Decrypt(File.ReadAllBytes(path), _key);
         }
+        catch (SecretKeyUnavailableException ex)
+        {
+            _key = null;
+            _locked = true;
+            Warn?.Invoke($"Stored sign-ins and keys cannot be read right now ({ex.Message}). They are kept: start Cuebot again once the key can be read. Sign-ins made until then last until Cuebot closes.");
+        }
         catch (Exception ex)
         {
             // Keep the unreadable store for inspection; sign-ins it held must be repeated.
@@ -232,6 +264,7 @@ public sealed class SecretStore
 
     private void Write()
     {
+        if (_locked) return;
         if (_key is null)
         {
             if (_entries.Count == 0) return;
