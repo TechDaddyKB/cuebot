@@ -37,35 +37,39 @@ public static class BuiltInVariables
     /// Looks up a built-in. <paramref name="format"/> is replaced by the format to apply (the default one when
     /// none was given, or <c>null</c> when the built-in consumed it, like <c>%random:1-6%</c>).
     /// </summary>
-    public static bool TryGet(string name, ref string? format, TextEnvironment env, out object? value)
+    public static bool TryGet(string name, ref string? format, TextEnvironment env, out object? value) =>
+        TryGet(name, ref format, env.LocalNow(), env.Random, out value);
+
+    /// <summary>The same at a given time (shared with the action preview).</summary>
+    internal static bool TryGet(string name, ref string? format, DateTimeOffset now, Random random, out object? value)
     {
         switch (name.ToLowerInvariant())
         {
             case "date":
-                value = env.LocalNow();
+                value = now;
                 format ??= DateFormat;
                 return true;
             case "time":
-                value = env.LocalNow();
+                value = now;
                 format ??= TimeFormat;
                 return true;
             case "longtime":
-                value = env.LocalNow();
+                value = now;
                 format ??= "T";
                 return true;
             case "datetime":
-                value = env.LocalNow();
+                value = now;
                 format ??= "g";
                 return true;
             case "filedatetime":
-                value = env.LocalNow();
+                value = now;
                 format ??= "yyyyMMdd_HHmmss";
                 return true;
             case "unixtime":
-                value = env.Clock.GetUtcNow().ToUnixTimeSeconds();
+                value = now.ToUnixTimeSeconds();
                 return true;
             case "unixtimems":
-                value = env.Clock.GetUtcNow().ToUnixTimeMilliseconds();
+                value = now.ToUnixTimeMilliseconds();
                 return true;
             case "lf":
                 value = "\n";
@@ -83,7 +87,7 @@ public static class BuiltInVariables
                 value = Guid.NewGuid().ToString();
                 return true;
             case "randomdecimal":
-                value = env.Random.NextDouble();
+                value = random.NextDouble();
                 return true;
             case "random":
                 long min = 1, max = 100;
@@ -96,7 +100,7 @@ public static class BuiltInVariables
                     }
                     format = null;
                 }
-                value = env.Random.NextInt64(min, max + 1);
+                value = random.NextInt64(min, max + 1);
                 return true;
             default:
                 value = null;
