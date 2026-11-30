@@ -66,7 +66,7 @@ public sealed class CustomWebSocketServers(Func<ServerSettings> settings, EventB
             if (downgraded) log.Warn(LogSource, $"'{server.Name}' listens on 127.0.0.1: LAN access is off");
             var handler = new Handler(this, server);
             var endpoint = await WebSocketEndpoint.StartAsync(address, server.Port, server.Endpoint, handler,
-                () => settings().AllowedOrigins, ct).ConfigureAwait(false);
+                () => settings().OriginRules(), ct, onRefused: message => log.Warn(LogSource, $"'{server.Name}': {message}")).ConfigureAwait(false);
             endpoint.ConnectionsChanged += () => Changed?.Invoke();
             _running[server.Id] = endpoint;
             log.Info(LogSource, $"'{server.Name}' listening on {address}:{endpoint.Port}{NetworkPolicy.NormalizePath(server.Endpoint)}");

@@ -19,6 +19,12 @@ A voice library for free voices on your computer, now on Mac too.
 - **Why did (or didn't) this run.** The [Trigger viewer](../actions/history.md#trigger-viewer) shows which actions an event started, and why the others did not run, with the values: "Minimum viewers is 10, but this event has viewers = 3". **Check trigger match** in the [Test trigger window](../actions/action-editor.md#testing-run-and-test-trigger) tells you beforehand, without running anything.
 - **The steps of a run.** [History](../actions/history.md#the-steps-of-a-run) lists every step of a run with its result, time and error, and opens the failed one in the editor. **Copy details** leaves out passwords and names.
 
+Security:
+
+- **Overlays opened from a file** (`file://`, or **Local file** in OBS) can no longer connect by themselves, because a website could pretend to be one. If yours stopped working, let Cuebot's HTTP server serve its folder, or tick **Allow file:// pages and local overlay files** on **Apps > Servers** and give the overlay the WebSocket password. See [Overlays opened from a file](../developers/servers.md#overlays-opened-from-a-file).
+- **WebSocket server passwords.** Turning on the Streamer.bot WebSocket server now makes a password. A server that was already on keeps working as before, with a warning and a **Require a password** button. Websites you allowed, and pages on other devices, need the password to run actions. See [Passwords](../developers/websocket-api.md#passwords).
+- **HTTP server.** Web pages need `Content-Type: application/json` for `DoAction` and the other requests that change something, and other devices can clear the credits only with a `POST`. See [HTTP server](../developers/http-server.md#run-an-action).
+
 Fixes:
 
 - **Piper voices** no longer crash Piper (`Piper failed: exit code -1073740791` on Windows). Voices rebuilt in November 2026 for a newer Piper now speak through the voice engine. Without it, they say what to do instead of crashing.

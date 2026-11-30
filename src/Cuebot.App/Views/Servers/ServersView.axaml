@@ -48,8 +48,17 @@
             <TextBlock Classes="h2" Text="Network and security" />
             <CheckBox Content="Allow LAN connections (servers may listen on 0.0.0.0 or a LAN address)" IsChecked="{Binding AllowLan}" ToolTip.Tip="Ticked: other computers on your home network can reach your Cuebot servers. Leave it unticked unless you need that, because anyone on your network could try to use them." />
             <TextBlock Classes="muted" TextWrapping="Wrap"
-                       Text="Web pages from other websites are not allowed to use these servers. Pages on this computer, OBS local files and apps (Stream Deck plugins, scripts) always can. To allow another website, write its address here, one per line (for example https://my-overlays.example). A * allows every website, which is risky." />
+                       Text="Web pages from other websites are not allowed to use these servers. Pages served on this computer (like http://127.0.0.1) and apps (Stream Deck plugins, scripts) always can. To allow another website, write its address here, one per line (for example https://my-overlays.example). A * allows every website, which is risky." />
             <TextBox Text="{Binding AllowedOrigins}" AcceptsReturn="True" MinHeight="60" PlaceholderText="https://my-overlays.example" ToolTip.Tip="Websites that may talk to your Cuebot servers, one address per line. Leave empty if you do not know you need it." />
+            <CheckBox x:Name="AllowLocalFilesBox" Content="Allow file:// pages and local overlay files" IsChecked="{Binding AllowLocalFiles}" ToolTip.Tip="Ticked: overlays opened from a file on your computer (also OBS browser sources with Local file ticked) may connect. Leave it unticked unless such an overlay stopped working." />
+            <TextBlock Classes="warning" TextWrapping="Wrap"
+                       Text="Any website can pretend to be a file on your computer, so only tick this if you need it. Those pages must then know the password of the WebSocket server, which refuses them while it has none. The Speaker.bot API and your own WebSocket servers have no password, so while this is ticked a website you visit could use those. The HTTP server and Decks never let such pages in." />
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="Safer: share the overlay's folder under HTTP server below and open it as http://127.0.0.1:7474/... in OBS. Then you do not need this." />
+            <StackPanel Spacing="6" IsVisible="{Binding LocalFilesNeedPassword}">
+              <TextBlock Classes="warning" TextWrapping="Wrap" Text="The WebSocket server has no password yet, so it still refuses overlays opened from files." />
+              <Button Content="Make a password" Command="{Binding MakePasswordCommand}" ToolTip.Tip="Makes a random password for overlays opened from files. Tools on this computer that already connect keep working without it." />
+            </StackPanel>
           </StackPanel>
         </Border>
 
@@ -59,7 +68,12 @@
             <TextBlock Classes="h2" Text="WebSocket server (Streamer.bot API)" />
             <TextBlock Classes="muted" TextWrapping="Wrap"
                        Text="Lets overlays, decks and tools made for Streamer.bot connect to Cuebot. They can ask Cuebot to run actions or read data, and they get live events." />
-            <CheckBox Content="Enabled" IsChecked="{Binding WebSocketEnabled}" ToolTip.Tip="Ticked: this server is on after you press Apply. Unticked: it is off." />
+            <CheckBox x:Name="WebSocketEnabledBox" Content="Enabled" IsChecked="{Binding WebSocketEnabled}" ToolTip.Tip="Ticked: this server is on after you press Apply. Unticked: it is off. The first time you turn it on, Cuebot makes a password for it." />
+            <StackPanel x:Name="WebSocketOpenWarning" Spacing="6" IsVisible="{Binding WebSocketIsOpen}">
+              <TextBlock Classes="warning" TextWrapping="Wrap"
+                         Text="This server has no password. Any program on this computer (and, with LAN connections on, any device on your network) can run your actions and send chat messages as you." />
+              <Button Content="Require a password" Command="{Binding RequirePasswordCommand}" ToolTip.Tip="Makes a random password (or uses the one you typed before) and asks every tool for it. Tools that connect now must be given the password before they work again." />
+            </StackPanel>
             <Grid ColumnDefinitions="*,12,140,12,*" RowDefinitions="Auto,Auto">
               <TextBlock Text="Address" />
               <TextBlock Grid.Column="2" Text="Port" />
@@ -68,10 +82,13 @@
               <NumericUpDown Grid.Row="1" Grid.Column="2" Value="{Binding WebSocketPort}" Minimum="1" Maximum="65535" FormatString="0" ToolTip.Tip="The door number tools use to connect. Change it only if another program already uses this number." />
               <TextBox Grid.Row="1" Grid.Column="4" Text="{Binding WebSocketEndpoint}" ToolTip.Tip="The last part of the address that tools connect to. Leave it as it is unless your tool says otherwise." />
             </Grid>
-            <CheckBox Content="Require a password (Streamer.bot authentication)" IsChecked="{Binding WebSocketAuth}" ToolTip.Tip="Ticked: tools must give a password before they can use this server." />
-            <StackPanel Spacing="8" IsVisible="{Binding WebSocketAuth}">
-              <TextBox Text="{Binding WebSocketPassword}" PasswordChar="•" PlaceholderText="Password" ToolTip.Tip="The password tools must use to connect. It stays hidden." />
-              <CheckBox Content="Require it for every request (otherwise only for DoAction, SendMessage and other privileged requests)"
+            <CheckBox Content="Require a password (Streamer.bot authentication)" IsChecked="{Binding WebSocketAuth}" ToolTip.Tip="Ticked: tools must give a password before they can use this server. Untick it for tools that cannot (like Warudo's StreamerBot plugin)." />
+            <StackPanel Spacing="8" IsVisible="{Binding ShowWebSocketPassword}">
+              <Grid ColumnDefinitions="*,8,Auto">
+                <TextBox Text="{Binding WebSocketPassword}" PasswordChar="•" PlaceholderText="Password" ToolTip.Tip="The password tools must use to connect. It stays hidden." />
+                <Button Grid.Column="2" Content="Copy" Tag="wsPassword" Click="OnCopyText" IsEnabled="{Binding HasWebSocketPassword}" ToolTip.Tip="Copies the password so you can paste it into your overlay or tool. Keep it secret." />
+              </Grid>
+              <CheckBox IsVisible="{Binding WebSocketAuth}" Content="Require it for every request (otherwise only for DoAction, SendMessage and other privileged requests)"
                         IsChecked="{Binding WebSocketEnforce}" ToolTip.Tip="Ticked: tools need the password for everything they do. Unticked: only for the risky requests, like running actions or sending chat messages." />
             </StackPanel>
             <TextBlock Text="Connected clients" FontWeight="SemiBold" Margin="0,4,0,0" />
@@ -112,6 +129,8 @@
             <TextBlock Classes="muted" TextWrapping="Wrap"
                        Text="A normal web server. Other programs can run actions through it, and it can show your own overlay folders and two OBS docks (small panels inside OBS): a combined chat and an activity feed. The docks also need the WebSocket server turned on." />
             <CheckBox Content="Enabled" IsChecked="{Binding HttpEnabled}" ToolTip.Tip="Ticked: this web server is on after you press Apply." />
+            <TextBlock Classes="warning" TextWrapping="Wrap" IsVisible="{Binding HttpEnabled}"
+                       Text="This server has no password: any program on this computer (and, with LAN connections on, any device on your network) can run your actions through it. Websites cannot." />
             <Grid ColumnDefinitions="*,12,140" RowDefinitions="Auto,Auto">
               <TextBlock Text="Address" />
               <TextBlock Grid.Column="2" Text="Port" />
@@ -131,7 +150,7 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
             <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
-                       Text="In OBS: Docks → Custom Browser Docks, or add a Browser source. Add ?transparent=1 to the end of the link for a see-through background, or ?password=... (with your password) if the WebSocket server asks for one." />
+                       Text="In OBS: Docks → Custom Browser Docks, or add a Browser source. Add ?transparent=1 to the end of the link for a see-through background (&amp;transparent=1 if the link already has a ?). If the WebSocket server asks for a password, Copy adds it to the link, so do not show that link on stream." />
             <DockPanel Margin="0,4,0,0">
               <Button DockPanel.Dock="Right" Content="+ Folder" Command="{Binding AddMappingCommand}" ToolTip.Tip="Adds a row to share a folder or file from your computer on the web server." />
               <TextBlock Text="Static files (URL path → folder or file)" FontWeight="SemiBold" VerticalAlignment="Center" />
@@ -157,6 +176,8 @@
             <TextBlock Classes="muted" TextWrapping="Wrap"
                        Text="Lets simple tools such as VoiceAttack or AutoHotkey run one of your actions by sending a short message (a datagram) like {&quot;action&quot;:{&quot;name&quot;:&quot;My action&quot;},&quot;args&quot;:{}}." />
             <CheckBox Content="Enabled" IsChecked="{Binding UdpEnabled}" ToolTip.Tip="Ticked: this server is on after you press Apply." />
+            <TextBlock Classes="warning" TextWrapping="Wrap" IsVisible="{Binding UdpEnabled}"
+                       Text="This server has no password: any program on this computer (and, with LAN connections on, any device on your network) can run your actions through it. Websites cannot." />
             <Grid ColumnDefinitions="*,12,140" RowDefinitions="Auto,Auto">
               <TextBlock Text="Address" />
               <TextBlock Grid.Column="2" Text="Port" />

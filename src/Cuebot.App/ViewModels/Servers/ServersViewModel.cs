@@ -60,14 +60,105 @@ public sealed partial class ServersViewModel : PageViewModel
         }
     }
 
+    /// <summary>Read on every connection, so it applies without a restart.</summary>
+    public bool AllowLocalFiles
+    {
+        get => Settings.AllowLocalFiles;
+        set
+        {
+            Settings.AllowLocalFiles = value;
+            Save();
+            OnPropertyChanged();
+            RaiseWebSocketSafety();
+        }
+    }
+
+    /// <summary>Pages opened from files are allowed, but the WebSocket server has no password to ask them for.</summary>
+    public bool LocalFilesNeedPassword => Settings.AllowLocalFiles && Settings.WebSocket.Password.Length == 0;
+
     // ---- Streamer.bot WebSocket ------------------------------------------------------------------------------------
 
-    public bool WebSocketEnabled { get => Settings.WebSocket.Enabled; set { Settings.WebSocket.Enabled = value; Changed(); } }
+    /// <summary>Switching it on makes a password when there is none (not while the server still runs, see <see cref="ServerManager.EnableWebSocket"/>).</summary>
+    public bool WebSocketEnabled
+    {
+        get => Settings.WebSocket.Enabled;
+        set
+        {
+            var made = false;
+            if (value) made = _servers.EnableWebSocket();
+            else Settings.WebSocket.Enabled = false;
+            Changed();
+            RaiseWebSocketSafety();
+            if (made) Message = PasswordMade;
+        }
+    }
+
+    private const string PasswordMade =
+        "Cuebot made a password for the WebSocket server. Copy it from the server's card into the overlays and tools that connect.";
+
     public string WebSocketAddress { get => Settings.WebSocket.Address; set { Settings.WebSocket.Address = value.Trim(); Changed(); } }
     public decimal WebSocketPort { get => Settings.WebSocket.Port; set { Settings.WebSocket.Port = (int)value; Changed(); } }
     public string WebSocketEndpoint { get => Settings.WebSocket.Endpoint; set { Settings.WebSocket.Endpoint = value.Trim(); Changed(); } }
-    public bool WebSocketAuth { get => Settings.WebSocket.AuthenticationEnabled; set { Settings.WebSocket.AuthenticationEnabled = value; Changed(); } }
-    public string WebSocketPassword { get => Settings.WebSocket.Password; set { Settings.WebSocket.Password = value; Changed(); } }
+    public bool WebSocketAuth
+    {
+        get => Settings.WebSocket.AuthenticationEnabled;
+        set
+        {
+            Settings.WebSocket.AuthenticationEnabled = value;
+            Changed();
+            RaiseWebSocketSafety();
+        }
+    }
+
+    public string WebSocketPassword
+    {
+        get => Settings.WebSocket.Password;
+        set
+        {
+            Settings.WebSocket.Password = value;
+            Changed();
+            RaiseWebSocketSafety();
+        }
+    }
+
+    /// <summary>The server is on and anything on this computer can run actions without a password.</summary>
+    public bool WebSocketIsOpen => _servers.WebSocketIsOpen;
+
+    /// <summary>Shows the password boxes: authentication is on, or pages opened from files need the password anyway.</summary>
+    public bool ShowWebSocketPassword => Settings.WebSocket.AuthenticationEnabled || Settings.AllowLocalFiles;
+
+    public bool HasWebSocketPassword => Settings.WebSocket.Password.Length > 0;
+
+    [RelayCommand]
+    private void RequirePassword()
+    {
+        var made = _servers.RequireWebSocketPassword();
+        Changed(nameof(WebSocketAuth));
+        RaiseWebSocketSafety();
+        Message = made ? PasswordMade : "The WebSocket server now asks for its password. Copy it into the overlays and tools that connect.";
+    }
+
+    /// <summary>A password for pages opened from files, without asking the tools that connect already for it.</summary>
+    [RelayCommand]
+    private void MakePassword()
+    {
+        if (HasWebSocketPassword) return;
+        Settings.WebSocket.Password = Cuebot.Server.StreamerBot.StreamerBotAuth.NewPassword();
+        Changed(nameof(WebSocketPassword));
+        RaiseWebSocketSafety();
+        Message = PasswordMade;
+    }
+
+    private void RaiseWebSocketSafety()
+    {
+        OnPropertyChanged(nameof(WebSocketAuth));
+        OnPropertyChanged(nameof(WebSocketPassword));
+        OnPropertyChanged(nameof(WebSocketIsOpen));
+        OnPropertyChanged(nameof(ShowWebSocketPassword));
+        OnPropertyChanged(nameof(HasWebSocketPassword));
+        OnPropertyChanged(nameof(LocalFilesNeedPassword));
+        OnPropertyChanged(nameof(DockUrls));
+    }
     public bool WebSocketEnforce { get => Settings.WebSocket.EnforceAuthentication; set { Settings.WebSocket.EnforceAuthentication = value; Changed(); } }
 
     // ---- Overlays --------------------------------------------------------------------------------------------------
@@ -85,7 +176,9 @@ public sealed partial class ServersViewModel : PageViewModel
     public ObservableCollection<HttpMappingViewModel> Mappings { get; } = [];
 
     /// <summary>The chat and activity dock URLs (OBS: Docks → Custom Browser Docks, or a browser source).</summary>
-    public IReadOnlyList<DockUrlViewModel> DockUrls => _servers.DockUrls.Select(d => new DockUrlViewModel(d.Name, d.Url)).ToArray();
+    public IReadOnlyList<DockUrlViewModel> DockUrls => _servers.DockUrls.Select(d => new DockUrlViewModel(d.Name, d.Url,
+        Settings.WebSocket is { AuthenticationEnabled: true, EnforceAuthentication: true, Password.Length: > 0 } ws
+            ? $"{d.Url}?password={Uri.EscapeDataString(ws.Password)}" : d.Url)).ToArray();
 
     [RelayCommand]
     private void AddMapping()
@@ -168,6 +261,7 @@ public sealed partial class ServersViewModel : PageViewModel
     /// <summary>The real text behind a copy button (token included even while it is masked on screen).</summary>
     internal string CopyText(string what)
     {
+        if (what == "wsPassword") return Settings.WebSocket.Password;
         var token = _servers.EnsureApiToken();
         RaiseApiChanged();
         return what switch
@@ -360,10 +454,12 @@ public sealed class ServerStatusViewModel(ServerStatus status)
         : status.Message;
 }
 
-public sealed class DockUrlViewModel(string name, string url)
+/// <param name="copyUrl">What the copy button copies: the link with the WebSocket password when the dock needs it (never shown).</param>
+public sealed class DockUrlViewModel(string name, string url, string copyUrl)
 {
     public string Name => name;
     public string Url => url;
+    internal string CopyUrl => copyUrl;
 }
 
 public sealed partial class HttpMappingViewModel(ServersViewModel owner, HttpMapping mapping) : ObservableObject

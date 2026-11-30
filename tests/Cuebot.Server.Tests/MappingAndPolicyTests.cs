@@ -81,21 +81,70 @@ public sealed class MappingAndPolicyTests
 
     [Theory]
     [InlineData(null, true)]
-    [InlineData("null", true)]
+    [InlineData("", true)]
+    [InlineData("null", false)]             // any website can send it from a sandboxed frame
+    [InlineData("NULL", false)]
+    [InlineData("file://", false)]          // System.Uri calls it loopback
+    [InlineData("file:///", false)]
+    [InlineData("http://absolute", false)]  // OBS local-file browser sources
     [InlineData("http://localhost:3000", true)]
+    [InlineData("http://localhost.evil.example", false)]
+    [InlineData("http://[::1]:3000", true)]
     [InlineData("http://127.0.0.1:7474", true)]
     [InlineData("https://evil.example", false)]
     [InlineData("https://overlays.example", true)]
     [InlineData("http://overlays.example", false)]
     public void Origins(string? origin, bool allowed) =>
-        Assert.Equal(allowed, NetworkPolicy.IsOriginAllowed(origin, ["https://overlays.example/"]));
+        Assert.Equal(allowed, NetworkPolicy.IsOriginAllowed(origin, new OriginRules(["https://overlays.example/"])));
+
+    [Theory]
+    [InlineData(null, OriginTrust.Local)]
+    [InlineData("http://127.0.0.1:7474", OriginTrust.Local)]
+    [InlineData("null", OriginTrust.LocalFile)]
+    [InlineData("file://", OriginTrust.LocalFile)]
+    [InlineData("http://absolute", OriginTrust.LocalFile)]
+    [InlineData("https://overlays.example", OriginTrust.Page)]
+    [InlineData("https://evil.example", OriginTrust.Refused)]
+    public void Local_files_are_told_apart_when_allowed(string? origin, OriginTrust trust) =>
+        Assert.Equal(trust, NetworkPolicy.Classify(origin, new OriginRules(["https://overlays.example"], AllowLocalFiles: true)));
+
+    [Fact]
+    public void A_star_keeps_allowing_everything_but_only_loopback_is_local()
+    {
+        var all = new OriginRules(["*"]);
+        Assert.Equal(OriginTrust.Page, NetworkPolicy.Classify("null", all));
+        Assert.Equal(OriginTrust.Page, NetworkPolicy.Classify("https://anything.example", all));
+        Assert.Equal(OriginTrust.Local, NetworkPolicy.Classify("http://localhost:3000", all));
+    }
+
+    [Theory]
+    [InlineData("127.0.0.1", "evil.example:7474", true)]
+    [InlineData("::ffff:127.0.0.1", "evil.example:7474", true)]
+    [InlineData("127.0.0.1", "127.0.0.1:7474", false)]
+    [InlineData("127.0.0.1", "localhost:7474", false)]
+    [InlineData("127.0.0.1", "streampc:7474", false)]
+    [InlineData("127.0.0.1", "streampc.local:7474", false)]
+    [InlineData("127.0.0.1", "tunnel.example", false)]       // listed
+    [InlineData("192.168.1.20", "pc.home.example:7474", false)]
+    public void Rebound_names_are_spotted(string remote, string host, bool rebound) =>
+        Assert.Equal(rebound, NetworkPolicy.LooksRebound(IPAddress.Parse(remote), host, new OriginRules(["https://tunnel.example"])));
+
+    [Theory]
+    [InlineData("application/json", true)]
+    [InlineData("application/json; charset=utf-8", true)]
+    [InlineData("text/plain", false)]
+    [InlineData("text/plain; x=application/json", false)]
+    [InlineData("application/x-www-form-urlencoded", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void Json_content_types(string? type, bool json) => Assert.Equal(json, NetworkPolicy.IsJson(type));
 
     [Fact]
     public void Same_ip_host_is_allowed_but_names_are_not_trusted()
     {
-        Assert.True(NetworkPolicy.IsOriginAllowed("http://192.168.1.5:7474", [], "192.168.1.5:8080"));
-        Assert.False(NetworkPolicy.IsOriginAllowed("http://rebind.example:7474", [], "rebind.example:8080"));
-        Assert.True(NetworkPolicy.IsOriginAllowed("https://anything.example", ["*"]));
+        Assert.True(NetworkPolicy.IsOriginAllowed("http://192.168.1.5:7474", OriginRules.LocalOnly, "192.168.1.5:8080"));
+        Assert.False(NetworkPolicy.IsOriginAllowed("http://rebind.example:7474", OriginRules.LocalOnly, "rebind.example:8080"));
+        Assert.True(NetworkPolicy.IsOriginAllowed("https://anything.example", new OriginRules(["*"])));
     }
 
     [Fact]

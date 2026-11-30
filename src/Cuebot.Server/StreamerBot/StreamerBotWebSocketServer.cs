@@ -17,17 +17,17 @@ public sealed class StreamerBotWebSocketServer : IWebSocketHandler, IAsyncDispos
 {
     private readonly StreamerBotWebSocketSettings _settings;
     private readonly StreamerBotRequests _requests;
-    private readonly Func<IReadOnlyCollection<string>> _origins;
+    private readonly Func<OriginRules> _origins;
     private readonly Action<string>? _warn;
     private readonly ConcurrentDictionary<string, Session> _sessions = new();
     private WebSocketEndpoint? _endpoint;
 
     public StreamerBotWebSocketServer(StreamerBotWebSocketSettings settings, StreamerBotRequests requests,
-        Func<IReadOnlyCollection<string>>? origins = null, Action<string>? warn = null)
+        Func<OriginRules>? origins = null, Action<string>? warn = null)
     {
         _settings = settings;
         _requests = requests;
-        _origins = origins ?? (() => []);
+        _origins = origins ?? (() => OriginRules.LocalOnly);
         _warn = warn;
     }
 
@@ -41,12 +41,38 @@ public sealed class StreamerBotWebSocketServer : IWebSocketHandler, IAsyncDispos
                 s.SubscriptionCount))
             .ToArray();
 
-    private bool AuthRequired => _settings.AuthenticationEnabled && _settings.Password.Length > 0;
+    private bool HasPassword => _settings.Password.Length > 0;
+
+    private bool AuthRequired => _settings.AuthenticationEnabled && HasPassword;
+
+    /// <summary>
+    /// Whether this client has to know the password, authentication on or off: pages that are not on this computer's
+    /// loopback address and pages opened from files (which any website can pose as).
+    /// </summary>
+    private bool ChecksPassword(Session session) => AuthRequired || (HasPassword && session.Connection.Trust != OriginTrust.Local);
+
+    /// <summary>Whether a client that has not authenticated may make this request.</summary>
+    private bool NeedsPassword(Session session, string request)
+    {
+        if (session.Authenticated) return false;
+        if (session.Connection.Trust == OriginTrust.LocalFile) return true;   // everything: any website can be one
+        if (AuthRequired && _settings.EnforceAuthentication) return true;
+        return (AuthRequired || session.Connection.Trust == OriginTrust.Page) && StreamerBotRequests.Privileged.Contains(request);
+    }
+
+    /// <summary>Whether events may be sent to this client.</summary>
+    private bool MayReceive(Session session) => session.Authenticated
+        || (session.Connection.Trust != OriginTrust.LocalFile && (!AuthRequired || !_settings.EnforceAuthentication));
+
+    private string? Refuse(OriginTrust trust) => trust == OriginTrust.LocalFile && !HasPassword
+        ? "Set a WebSocket password on Cuebot's Servers page first; pages opened from files need it"
+        : null;
 
     public async Task StartAsync(IPAddress address, CancellationToken ct = default)
     {
         if (_endpoint is not null) return;
-        _endpoint = await WebSocketEndpoint.StartAsync(address, _settings.Port, _settings.Endpoint, this, _origins, ct).ConfigureAwait(false);
+        _endpoint = await WebSocketEndpoint.StartAsync(address, _settings.Port, _settings.Endpoint, this, _origins, ct,
+            Refuse, _warn).ConfigureAwait(false);
     }
 
     /// <summary>Forwards a bus event to the sessions subscribed to its Streamer.bot name.</summary>
@@ -68,7 +94,7 @@ public sealed class StreamerBotWebSocketServer : IWebSocketHandler, IAsyncDispos
     /// <summary>Sends an event (already in envelope form) to subscribed, authorized sessions.</summary>
     public async Task<int> SendEventAsync(StreamerBotEventName name, JsonObject message)
     {
-        var targets = _sessions.Values.Where(s => s.IsSubscribed(name) && (!AuthRequired || s.Authenticated || !_settings.EnforceAuthentication)).ToArray();
+        var targets = _sessions.Values.Where(s => s.IsSubscribed(name) && MayReceive(s)).ToArray();
         if (targets.Length == 0) return 0;
         var text = message.ToJsonString();
         var sent = await Task.WhenAll(targets.Select(s => s.Connection.SendAsync(text))).ConfigureAwait(false);
@@ -85,7 +111,7 @@ public sealed class StreamerBotWebSocketServer : IWebSocketHandler, IAsyncDispos
             catch (JsonException) { payload = data; }
         }
         var message = StreamerBotEnvelope.Create(new StreamerBotEventName("General", "Custom"), payload, DateTimeOffset.Now).ToJsonString();
-        var targets = _sessions.Values.Where(s => !AuthRequired || s.Authenticated || !_settings.EnforceAuthentication).ToArray();
+        var targets = _sessions.Values.Where(MayReceive).ToArray();
         var sent = await Task.WhenAll(targets.Select(s => s.Connection.SendAsync(message))).ConfigureAwait(false);
         return sent.Count(x => x);
     }
@@ -101,7 +127,7 @@ public sealed class StreamerBotWebSocketServer : IWebSocketHandler, IAsyncDispos
             ["request"] = "Hello",
             ["info"] = StreamerBotRequests.Info(),
         };
-        if (AuthRequired)
+        if (ChecksPassword(session))
         {
             hello["authentication"] = new JsonObject { ["salt"] = session.Salt, ["challenge"] = session.Challenge };
         }
@@ -149,18 +175,20 @@ public sealed class StreamerBotWebSocketServer : IWebSocketHandler, IAsyncDispos
             }
             else
             {
-                if (AuthRequired && !session.Authenticated
-                    && (_settings.EnforceAuthentication || StreamerBotRequests.Privileged.Contains(request)))
+                if (NeedsPassword(session, request))
                 {
                     // Some clients (e.g. the Warudo StreamerBot plugin) never authenticate and ignore this answer, so
                     // say it once per client where the user can see it.
                     if (!session.WarnedUnauthenticated)
                     {
                         session.WarnedUnauthenticated = true;
-                        _warn?.Invoke($"Refused {request} from {session.Connection.Remote}: the client has not authenticated. " +
-                                      "Clients that cannot authenticate (such as Warudo's StreamerBot plugin) need Authentication off.");
+                        _warn?.Invoke(AuthRequired
+                            ? $"Refused {request} from {session.Connection.Remote}: the client has not authenticated. " +
+                              "Clients that cannot authenticate (such as Warudo's StreamerBot plugin) need Authentication off."
+                            : $"Refused a request from {session.Connection.Remote}: a web page that is not on this computer needs the WebSocket password, and " +
+                              (HasPassword ? "it has not sent it." : "none is set."));
                     }
-                    return Error(id, "Authentication required");
+                    return Error(id, HasPassword ? "Authentication required" : "Authentication required: set a WebSocket password on Cuebot's Servers page");
                 }
                 body = request.ToLowerInvariant() switch
                 {
@@ -190,7 +218,7 @@ public sealed class StreamerBotWebSocketServer : IWebSocketHandler, IAsyncDispos
 
     private JsonObject Authenticate(Session session, JsonElement message)
     {
-        if (!AuthRequired) return [];
+        if (!ChecksPassword(session)) return [];
         if (!StreamerBotAuth.Verify(_settings.Password, session.Salt, session.Challenge, StreamerBotRequests.Str(message, "authentication")))
         {
             throw new RequestException("Authentication failed");

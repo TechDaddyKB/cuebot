@@ -313,7 +313,7 @@ public sealed class OverlayServer : IAsyncDisposable
         // The page is served from this server, so its own origin is always fine (also by host name on a LAN).
         var origin = request.Headers.Origin.ToString();
         var sameOrigin = origin.Length > 0 && string.Equals(origin, $"{request.Scheme}://{request.Host.Value}", StringComparison.OrdinalIgnoreCase);
-        if (!sameOrigin && !NetworkPolicy.IsOriginAllowed(origin, _settings().AllowedOrigins, request.Host.Value))
+        if (!sameOrigin && !NetworkPolicy.IsOriginAllowed(origin, _settings().OriginRules(), request.Host.Value))
         {
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
             return;
