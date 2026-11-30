@@ -73,6 +73,8 @@ public sealed class DesktopShell : IShellHost, IDisposable
         var model = new MainWindowViewModel(_host, this);
         model.Settings.Profiles.ProfilesChanged += UpdateTrayProfiles;
         _window = new MainWindow { DataContext = model };
+        model.ShowWindowRequested += ShowWindow;
+        if (Diagnostics.CrashCapture.UiErrors is { } errors) errors.Notify = error => { if (!_quitting) model.ShowSurvivedError(error); };
         ApplyPlacement(_window);
         TrackPlacement(_window);
         _window.Closing += OnClosing;

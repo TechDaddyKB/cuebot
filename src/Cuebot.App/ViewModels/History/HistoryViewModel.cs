@@ -12,7 +12,7 @@ public sealed record RunArgRow(string Name, string Value, bool Changed);
 
 /// <summary>
 /// History page. Tab 1: Action History — recent runs (newest first) with search and state filter, an arguments
-/// inspector (when queued / after the run, changes highlighted), "Run again with these args" (requeue), cancel for
+/// inspector (when queued / after the run, changes highlighted), "Run current action with these variables" (requeue), cancel for
 /// active runs and "Open action". Pending work per queue is summarized with a link to the Queues page, which owns
 /// pausing and clearing queues. Tab 2: <see cref="TriggerViewerViewModel"/>.
 /// </summary>
@@ -28,12 +28,15 @@ public sealed partial class HistoryViewModel : PageViewModel
     {
         _engine = engine;
         Triggers = new TriggerViewerViewModel(bus, registry);
+        Rerun = new RerunPromptViewModel(engine, text => Status = text);
         engine.History.Changed += (_, _) => OnUi(ScheduleRefresh);
         engine.Queues.Changed += () => OnUi(ScheduleRefresh);
         Refresh();
     }
 
     public TriggerViewerViewModel Triggers { get; }
+
+    public RerunPromptViewModel Rerun { get; }
 
     public IReadOnlyList<string> StateFilterOptions => StateFilters;
 
@@ -79,7 +82,11 @@ public sealed partial class HistoryViewModel : PageViewModel
 
     partial void OnSearchChanged(string value) => Refresh();
     partial void OnStateFilterChanged(string value) => Refresh();
-    partial void OnSelectedRunChanged(RunRowViewModel? value) => ShowArgs();
+    partial void OnSelectedRunChanged(RunRowViewModel? value)
+    {
+        if (value is not null) Rerun.CloseUnless(value.RunId);
+        ShowArgs();
+    }
 
     private void ScheduleRefresh()
     {
@@ -183,23 +190,10 @@ public sealed partial class HistoryViewModel : PageViewModel
             target.SyncTo(rows.Select(r => target.FirstOrDefault(c => c == r) ?? r).ToArray());
     }
 
-    /// <summary>Runs the selected run's action again with the arguments it had when it was queued.</summary>
+    /// <summary>Runs the selected run's action, as it is now, with the arguments that run had (asks first when it changed).</summary>
     // Completes when the new run ends (it may wait in a paused queue), so allow running again meanwhile.
     [RelayCommand(AllowConcurrentExecutions = true)]
-    private async Task RunAgain()
-    {
-        if (SelectedRun is not { } run) return;
-        Status = $"Queued '{run.ActionName}' again with its original arguments.";
-        try
-        {
-            var ok = await _engine.RequeueAsync(run.RunId);
-            if (!ok) Status = $"Could not run '{run.ActionName}' again — see Dashboard log.";
-        }
-        catch (OperationCanceledException)
-        {
-            // Cancelled from here or the Queues page; the history shows it.
-        }
-    }
+    private Task RunAgain() => SelectedRun is { } run ? Rerun.StartAsync(run.Entry) : Task.CompletedTask;
 
     [RelayCommand]
     private void CancelRun()

@@ -180,6 +180,16 @@ public sealed class MainWindowTests : IAsyncDisposable
         }
         Assert.Equal(["Scene: BRB", "Shout out"], dashboard.QuickActions.Select(q => q.Name));
         Save(window, "dashboard");
+
+        // A row runs its own action, never another one that took the name after it was deleted.
+        profile.Profile.Actions.RemoveAll(a => a.Name == "Shout out");
+        profile.Profile.Actions.Single(a => a.Name == "Scene: BRB").Name = "Shout out";
+        profile.NotifyChanged();
+        dashboard.QuickActions[1].RunCommand.Execute(null);
+        await Task.Delay(50);
+        Pump();
+        Assert.Equal(4, dashboard.RunsToday);
+        Assert.Contains(dashboard.Log, l => l.Message.Contains("'Shout out' was deleted"));
         window.Width = 960;
         window.Height = 600;
         Save(window, "dashboard-960");

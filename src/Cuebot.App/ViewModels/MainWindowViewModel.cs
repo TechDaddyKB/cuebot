@@ -362,10 +362,47 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     partial void OnSelectedPageChanged(PageViewModel? oldValue, PageViewModel newValue)
     {
-        oldValue?.OnLeft();
+        Try(() => oldValue?.OnLeft());
         SyncGroupSelection(newValue);
-        newValue.OnEntered();
+        Try(newValue.OnEntered);
         OnPropertyChanged(nameof(ShowApprovalNotice));
+
+        // A page that fails here must not stop the change half way (the window would keep showing the old page): the
+        // change finishes, and the error is thrown again on its own for the UI thread's handler.
+        static void Try(Action step)
+        {
+            try { step(); }
+            catch (Exception ex)
+            {
+                var error = System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(ex);
+                Avalonia.Threading.Dispatcher.UIThread.Post(error.Throw);
+            }
+        }
+    }
+
+    // ---- Errors in the window that Cuebot survived ----
+
+    /// <summary>Raised when the window should come to the front (it may be minimized or in the tray).</summary>
+    public event Action? ShowWindowRequested;
+
+    /// <summary>A toast whose button opens the report form with the error attached. Nothing is sent from here.</summary>
+    public void ShowSurvivedError(Cuebot.App.Diagnostics.SurvivedError error)
+    {
+        var toast = _host.Get<Cuebot.Core.Desktop.Notifications.IToastPresenter>();
+        if (!toast.IsAvailable) return;
+        var message = "Cuebot hit an error and kept running. If a page looks wrong, open another page, or restart Cuebot when you can.";
+        if (error.Path is not null) message += " Send report lets you read the report first.";
+        toast.Show(new Cuebot.Core.Desktop.Notifications.DesktopNotification("Something went wrong", message)
+        {
+            ActionLabel = error.Path is null ? "" : "Send report",
+            DurationSeconds = 20,
+        }, () =>
+        {
+            if (error.Path is null) return;
+            Support.ReviewError(error.Path);
+            SelectedPage = Support;
+            ShowWindowRequested?.Invoke();
+        });
     }
 
     // ---- Mod changes waiting for approval: a strip above every page, a sidebar badge and a notification ----

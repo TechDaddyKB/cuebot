@@ -96,7 +96,7 @@ later):
 
 You don't need a real raid. **Test trigger…** starts the action as if the trigger had fired, with values you type.
 
-![The Test trigger window: pick the trigger, type name=value lines, click Run test](../../assets/screens/actions-test-trigger.png)
+![The Test trigger window: pick the trigger, type name=value lines, click Run for real with test values](../../assets/screens/actions-test-trigger.png)
 
 1. Click **Test trigger…** (or press ++f5++).
 2. **Run as if this trigger fired** already shows **Twitch › Raid**.
@@ -107,7 +107,7 @@ You don't need a real raid. **Test trigger…** starts the action as if the trig
     viewers=25
     ```
 
-4. Click **Run test**.
+4. Click **Run for real with test values**.
 
 Under the buttons you see `Testing 'Welcome raiders'...`, then `Test of 'Welcome raiders' completed`. In your chat:
 *RAID! Welcome 25 friends from Bob!*

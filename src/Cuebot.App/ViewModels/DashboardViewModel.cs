@@ -50,6 +50,7 @@ public sealed partial class DashboardViewModel : PageViewModel
     public DashboardViewModel(AppLog log, ActionEngine engine, IEnumerable<IConnectionStatus> connections) : base("Dashboard")
     {
         _engine = engine;
+        _log = log;
         Connections = connections.Select(c => new ConnectionStatusViewModel(c)).ToArray();
         foreach (var c in Connections) c.Changed += RefreshSidebar;
         RefreshSidebar();
@@ -59,6 +60,7 @@ public sealed partial class DashboardViewModel : PageViewModel
     }
 
     private readonly ActionEngine _engine;
+    private readonly AppLog _log;
     private DateOnly _today = DateOnly.FromDateTime(DateTime.Now);
     private const int MaxEvents = 200;
     private const int MaxQuickActions = 6;
@@ -184,7 +186,7 @@ public sealed partial class DashboardViewModel : PageViewModel
         Append(Runs, run, atTop: true);
         OnPropertyChanged(nameof(HasRuns));
         if (run.ExcludedFromHistory) return;
-        var existing = QuickActions.FirstOrDefault(q => q.Name == run.ActionName);
+        var existing = QuickActions.FirstOrDefault(q => q.ActionId == run.ActionId);
         if (existing is not null) QuickActions.Remove(existing);
         QuickActions.Insert(0, new QuickActionViewModel(run, RunAgain));
         while (QuickActions.Count > MaxQuickActions) QuickActions.RemoveAt(QuickActions.Count - 1);
@@ -198,7 +200,13 @@ public sealed partial class DashboardViewModel : PageViewModel
 
     public bool HasQuickActions => QuickActions.Count > 0;
 
-    private void RunAgain(string name) => _ = _engine.RunByNameAsync(name);
+    /// <summary>By id, never by name: another action may have taken the name since.</summary>
+    private void RunAgain(QuickActionViewModel quick)
+    {
+        if (_engine.Actions.FirstOrDefault(a => a.Id == quick.ActionId) is { } action) _ = _engine.RunAsync(action, source: "Run action");
+        else _log.Warn("Actions", $"Nothing was run: the action '{quick.Name}' was deleted");
+    }
+
     public ObservableCollection<LogEntry> Log { get; } = [];
     public ObservableCollection<ActionRunRecord> Runs { get; } = [];
     public bool HasRuns => Runs.Count > 0;
@@ -221,13 +229,14 @@ public sealed partial class DashboardViewModel : PageViewModel
 }
 
 /// <summary>One quick-action row on the Dashboard.</summary>
-public sealed partial class QuickActionViewModel(ActionRunRecord run, Action<string> runAgain)
+public sealed partial class QuickActionViewModel(ActionRunRecord run, Action<QuickActionViewModel> runAgain)
 {
+    public Guid ActionId => run.ActionId;
     public string Name => run.ActionName;
     public bool Succeeded => run.Success;
     public string LastRun => "Last run " + run.CompletedAt.ToLocalTime().ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture)
                              + (run.Success ? "" : " (failed)");
 
     [RelayCommand]
-    private void Run() => runAgain(Name);
+    private void Run() => runAgain(this);
 }

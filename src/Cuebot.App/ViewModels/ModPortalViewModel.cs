@@ -358,8 +358,8 @@ public sealed partial class ModPermissionViewModel(ModRoleViewModel role, Portal
     internal void Load(bool on)
     {
         _loading = true;
-        IsOn = on;
-        _loading = false;
+        try { IsOn = on; }
+        finally { _loading = false; }
     }
 
     partial void OnIsOnChanged(bool value)

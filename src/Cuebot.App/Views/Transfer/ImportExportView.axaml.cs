@@ -34,7 +34,7 @@ public partial class ImportExportView : UserControl
             using var reader = new StreamReader(stream);
             vm.LoadText(await reader.ReadToEndAsync(), files[0].Name);
         }
-        catch (IOException ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             vm.ImportStatus = "Could not read the file: " + ex.Message;
         }
@@ -58,7 +58,7 @@ public partial class ImportExportView : UserControl
             await writer.WriteAsync(content);
             vm.ReportSaved(file.Name);
         }
-        catch (IOException ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             vm.ExportStatus = "Save failed: " + ex.Message;
         }

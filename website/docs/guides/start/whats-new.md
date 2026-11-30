@@ -15,6 +15,11 @@ A voice library for free voices on your computer, now on Mac too.
 Fixes:
 
 - **Piper voices** no longer crash Piper (`Piper failed: exit code -1073740791` on Windows). Voices rebuilt in November 2026 for a newer Piper now speak through the voice engine. Without it, they say what to do instead of crashing.
+- **Errors no longer close Cuebot mid-stream.** Most errors in the window are now caught and logged, and a notice offers to [send a report](../help/troubleshooting.md#something-went-wrong-but-cuebot-kept-running). Nothing is sent without you.
+- **Running something again runs the right action.** The button on History and Queues is now **Run current action with these variables**. It tells you when the action changed since that run, and never runs another action that took a deleted one's name. The Dashboard's quick actions follow the same rule. See [Run it again](../actions/history.md#run-it-again).
+- **C# scripts:** `RunActionById`, `EnableActionById` and `DisableActionById` use exactly that action, also when another one has the same name.
+- **Exports** (quotes, stream data, timer and goal history) keep the old file when making the new one fails.
+- **Testing says what it does.** **Run test** in the [Test trigger window](../actions/action-editor.md#testing-run-and-test-trigger) is now **Run for real with test values**: chat messages, OBS changes and other effects really happen.
 
 ## 1.0.6
 

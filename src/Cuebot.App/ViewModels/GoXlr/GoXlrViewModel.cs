@@ -263,8 +263,8 @@ public sealed partial class GoXlrFaderRowViewModel(GoXlrViewModel owner, string 
         ChannelName = Cuebot.GoXlr.Protocol.GoXlrNames.Label(f.Channel);
         Muted = f.Muted;
         _updating = true;
-        Volume = Cuebot.GoXlr.Protocol.GoXlrNames.Percent(m.Volume(f.Channel));
-        _updating = false;
+        try { Volume = Cuebot.GoXlr.Protocol.GoXlrNames.Percent(m.Volume(f.Channel)); }
+        finally { _updating = false; }
         OnPropertyChanged(nameof(MuteLabel));
     }
 

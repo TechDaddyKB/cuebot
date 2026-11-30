@@ -78,8 +78,8 @@ public partial class ColorField : UserControl
         if (Input.Text != text)
         {
             _updating = true;
-            Input.Text = text;
-            _updating = false;
+            try { Input.Text = text; }
+            finally { _updating = false; }
         }
         var valid = IsColor(text);
         Input.Classes.Set("error", !valid);

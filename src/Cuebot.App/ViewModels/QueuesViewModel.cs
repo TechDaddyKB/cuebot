@@ -130,9 +130,12 @@ public sealed partial class QueuesViewModel : PageViewModel
         profile.Changed += () => OnUi(RefreshQueues);
         engine.Queues.Changed += () => OnUi(RefreshQueues);
         engine.History.Changed += (_, _) => OnUi(ScheduleRunsRefresh);
+        Rerun = new History.RerunPromptViewModel(engine, text => Status = text);
         RefreshQueues();
         RefreshRuns();
     }
+
+    public History.RerunPromptViewModel Rerun { get; }
 
     public ObservableCollection<QueueRowViewModel> Queues { get; } = [];
     public ObservableCollection<RunRowViewModel> Pending { get; } = [];
@@ -159,7 +162,11 @@ public sealed partial class QueuesViewModel : PageViewModel
         ? "No finished runs yet. Actions marked 'Exclude from history' never appear here."
         : $"{History.Count} finished run(s), newest first (the last {_engine.History.Capacity} are kept)";
 
-    partial void OnSelectedRunChanged(RunRowViewModel? value) => ShowArgs();
+    partial void OnSelectedRunChanged(RunRowViewModel? value)
+    {
+        if (value is not null) Rerun.CloseUnless(value.RunId);
+        ShowArgs();
+    }
 
     // Each list has its own selection (a list box clears a selected item it does not contain); the inspector shows
     // whichever was picked last.
@@ -345,20 +352,7 @@ public sealed partial class QueuesViewModel : PageViewModel
 
     // The command completes when the requeued run ends (it may wait in a paused queue), so allow requeueing again meanwhile.
     [RelayCommand(AllowConcurrentExecutions = true)]
-    private async Task Requeue()
-    {
-        if (SelectedRun is not { } run) return;
-        Status = $"Requeued '{run.ActionName}'.";
-        try
-        {
-            var ok = await _engine.RequeueAsync(run.RunId);
-            if (!ok) Status = $"Could not requeue '{run.ActionName}' — see Dashboard log.";
-        }
-        catch (OperationCanceledException)
-        {
-            // Cancelled from this page or by clearing its queue; the history shows it.
-        }
-    }
+    private Task Requeue() => SelectedRun is { } run ? Rerun.StartAsync(run.Entry) : Task.CompletedTask;
 
     [RelayCommand]
     private void CancelRun()

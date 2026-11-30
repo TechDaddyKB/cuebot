@@ -253,8 +253,8 @@ public abstract partial class WaveLinkVolumeRow : ObservableObject
     protected void ShowVolume(double volume)
     {
         _updating = true;
-        Volume = volume;
-        _updating = false;
+        try { Volume = volume; }
+        finally { _updating = false; }
     }
 }
 

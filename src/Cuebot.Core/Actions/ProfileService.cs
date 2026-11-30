@@ -128,12 +128,18 @@ public sealed class ProfileService : IDisposable
     }
 
     /// <summary>Enables or disables an action by name. Returns false when no such action exists.</summary>
-    public async Task<bool> SetActionEnabledAsync(string name, bool enabled)
+    public Task<bool> SetActionEnabledAsync(string name, bool enabled) =>
+        SetActionEnabledAsync(a => string.Equals(a.Name, name, StringComparison.OrdinalIgnoreCase), enabled);
+
+    /// <summary>The same for exactly this action, whatever others are called.</summary>
+    public Task<bool> SetActionEnabledAsync(Guid id, bool enabled) => SetActionEnabledAsync(a => a.Id == id, enabled);
+
+    private async Task<bool> SetActionEnabledAsync(Func<ActionDefinition, bool> match, bool enabled)
     {
         var found = false;
         await EditAsync(p =>
         {
-            var action = p.Actions.FirstOrDefault(a => string.Equals(a.Name, name, StringComparison.OrdinalIgnoreCase));
+            var action = p.Actions.FirstOrDefault(match);
             if (action is null) return;
             found = true;
             action.Enabled = enabled;

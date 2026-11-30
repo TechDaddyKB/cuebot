@@ -21,8 +21,8 @@ public partial class ChatView : UserControl
             Title = "Import YouTube member emotes", AllowMultiple = true, FileTypeFilter = [EmoteImages],
         });
         if (files.Count == 0) return;
-        await _vm.Options.ImportYouTubeEmotesAsync(files.Select(f => (f.Name, (Func<Task<Stream>>)f.OpenReadAsync)));
-        foreach (var file in files) file.Dispose();
+        try { await _vm.Options.ImportYouTubeEmotesAsync(files.Select(f => (f.Name, (Func<Task<Stream>>)f.OpenReadAsync))); }
+        finally { foreach (var file in files) file.Dispose(); }
     }
 
     public ChatView()

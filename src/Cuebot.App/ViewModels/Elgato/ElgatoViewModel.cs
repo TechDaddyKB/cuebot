@@ -177,10 +177,13 @@ public sealed partial class ElgatoLightRowViewModel : ObservableObject
         if (_pending is null && Light.State is { } s)
         {
             _syncing = true;
-            IsOn = s.On;
-            Brightness = s.Brightness;
-            if (s.Kelvin is { } k) Temperature = k;
-            _syncing = false;
+            try
+            {
+                IsOn = s.On;
+                Brightness = s.Brightness;
+                if (s.Kelvin is { } k) Temperature = k;
+            }
+            finally { _syncing = false; }
         }
         OnPropertyChanged(nameof(Name));
         OnPropertyChanged(nameof(Details));

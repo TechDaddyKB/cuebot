@@ -109,8 +109,19 @@ Good to know:
 - Prefer to send it yourself? **Open GitHub issue in browser** opens GitHub with the report filled in, for your own
   GitHub account. You can also **Copy report** or **Save report**. **Open reports folder** shows the reports you saved.
 
+### Something went wrong, but Cuebot kept running
+
+Most errors in the Cuebot window no longer close Cuebot: your actions, chat and overlays keep going. Cuebot shows a small
+**Something went wrong** notice and writes the details to the log and to a file. **Send report** on the notice opens the
+**Report a problem** form with the error filled in. Nothing is sent until you click **Send report** there. Click anywhere
+else on the notice to close it. If a page looks wrong afterwards, open another page, or restart Cuebot when you can.
+
+Some errors still close Cuebot: one while it starts, running out of memory, or the same error over and over.
+
+### Cuebot closed unexpectedly
+
 If Cuebot closed unexpectedly, it says so the next time it starts and offers to send a report. Tick **Send crash
-reports automatically** to let Cuebot do that by itself.
+reports automatically** to let Cuebot do that by itself. That is only for these crashes, never for errors Cuebot kept running through.
 
 Trying an [experimental feature](experimental.md)? Please report how it went, even when it worked.
 

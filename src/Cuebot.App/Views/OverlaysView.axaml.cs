@@ -34,7 +34,7 @@ public partial class OverlaysView : UserControl
             copy.Position = 0;
             await page.ImportPackageAsync(copy, overlayId);
         }
-        catch (IOException ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             page.Status = "Could not read the file: " + ex.Message;
         }
@@ -67,7 +67,7 @@ public partial class OverlaysView : UserControl
             output.SetLength(0);
             await buffer.CopyToAsync(output);
         }
-        catch (IOException ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             page.Status = "Could not save the package: " + ex.Message;
         }
@@ -101,7 +101,7 @@ public partial class OverlaysView : UserControl
             copy.Position = 0;
             page.AddWidget(row.Id, copy, files[0].Name);
         }
-        catch (IOException ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             page.Status = "Could not read the file: " + ex.Message;
         }

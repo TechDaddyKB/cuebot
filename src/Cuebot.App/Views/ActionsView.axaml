@@ -569,9 +569,12 @@
                        Text="Available as %name% in the sub-actions, plus the trigger arguments (triggerType, triggerName, triggerCategory, eventType, eventSource, __source...) and isTest=true. The trigger's filter settings are not checked; the run goes through the action's queue." />
             <TextBlock Classes="error" Text="{Binding Test.Error}" IsVisible="{Binding Test.Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           </StackPanel>
+          <TextBlock x:Name="TestRunsForReal" TextWrapping="Wrap" FontWeight="SemiBold"
+                     Text="This really runs the action: chat messages are sent, OBS changes and every other effect happens." />
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
             <Button Content="Cancel" Command="{Binding Test.CancelCommand}" />
-            <Button Content="Run test" Classes="accent" Command="{Binding Test.RunCommand}" />
+            <Button x:Name="TestRunButton" Content="Run for real with test values" Classes="accent" Command="{Binding Test.RunCommand}"
+                    ToolTip.Tip="Runs every step of the action now, with the values above." />
           </StackPanel>
         </StackPanel>
       </Border>

@@ -111,7 +111,7 @@ public static class ReportBuilder
     };
 
     public static string DefaultTitle(CollectedInfo info) =>
-        info.Crash is { } crash ? Truncate($"Crash: {SecretScrubber.ScrubText(crash.Summary)}", 120) : "";
+        info.Crash is { } crash ? Truncate($"{(crash.Terminating ? "Crash" : "Error")}: {SecretScrubber.ScrubText(crash.Summary)}", 120) : "";
 
     public static string Build(ReportInput input, CollectedInfo info, ReportOptions options)
     {

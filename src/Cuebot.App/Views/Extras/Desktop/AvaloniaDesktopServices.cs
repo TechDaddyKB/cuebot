@@ -47,15 +47,17 @@ public sealed class AvaloniaToastPresenter : IToastPresenter
 
     private void ShowOnUi(DesktopNotification notification, Action activated)
     {
-        var window = CreateWindow(notification);
+        Window? shown = null;
         var clicked = false;
-        window.PointerPressed += (_, _) =>
+        void Click(bool activate)
         {
             if (clicked) return;
             clicked = true;
-            activated();
-            window.Close();
-        };
+            if (activate) activated();
+            shown!.Close();
+        }
+        var window = shown = CreateWindow(notification, () => Click(activate: true));
+        window.PointerPressed += (_, _) => Click(activate: notification.ActionLabel.Length == 0);
         window.Closed += (_, _) =>
         {
             _open.Remove(window);
@@ -68,13 +70,20 @@ public sealed class AvaloniaToastPresenter : IToastPresenter
     }
 
     /// <summary>The toast window (public for screenshots and tests).</summary>
-    public static Window CreateWindow(DesktopNotification notification)
+    public static Window CreateWindow(DesktopNotification notification, Action? action = null)
     {
         var text = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
         if (notification.Title.Length > 0)
             text.Children.Add(new TextBlock { Text = notification.Title, FontWeight = FontWeight.SemiBold, FontSize = 15, TextWrapping = TextWrapping.Wrap });
         if (notification.Message.Length > 0)
             text.Children.Add(new TextBlock { Text = notification.Message, TextWrapping = TextWrapping.Wrap, Opacity = 0.85 });
+
+        if (notification.ActionLabel.Length > 0)
+        {
+            var button = new Button { Name = "ToastAction", Content = notification.ActionLabel, Margin = new Thickness(0, 6, 0, 0) };
+            button.Click += (_, _) => action?.Invoke();
+            text.Children.Add(button);
+        }
 
         var row = new DockPanel();
         if (LoadIcon(notification.IconPath) is { } icon)

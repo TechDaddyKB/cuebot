@@ -114,11 +114,12 @@ You will make three small things:
 
 - **In your chat:** type `!hello`. Cuebot answers "Hello YourName, welcome in!".
 - **Without chat:** click **Test trigger…** (or press ++f5++). The **Arguments** box already says `user=TestUser`.
-  Change it to `user=Bob` if you like, and click **Run test**. Cuebot runs the action as if Bob had typed the
-  command.
+  Change it to `user=Bob` if you like, and click **Run for real with test values**. Cuebot runs the action as
+  if Bob had typed the command.
 
 !!! note "A test is real"
-    **Run** and **Run test** really do what the action says. Here, that means a real message in your chat.
+    **Run** and **Run for real with test values** really do what the action says. Here, that means a real message in
+    your chat.
 
 ## 5. It did not answer?
 
