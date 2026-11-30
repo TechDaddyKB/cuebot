@@ -237,7 +237,8 @@ class CompanionUiTest {
         compose.waitUntil(5_000) { count("POST /api/v1/chat/send") == 1 }
         assertTrue(requests.last { it.url.encodedPath == "/api/v1/chat/send" }.body!!.utf8().contains("\"as\":\"bot\""))
 
-        // Moderate (by the line's click action: the keyboard from sending moves the list): warn is greyed with its reason; a 10 minute timeout goes to Cuebot.
+        // Moderate (scroll to it first, and use the line's click action: the keyboard from sending shrinks and moves the list): warn is greyed with its reason; a 10 minute timeout goes to Cuebot.
+        compose.onNodeWithTag("chat-list").performScrollToNode(hasTestTag("chat-line-m1"))
         compose.onNodeWithTag("chat-line-m1").performSemanticsAction(SemanticsActions.OnClick)
         compose.waitUntilExactlyOneExists(hasTestTag("mod-dialog"), 5_000)
         compose.onNodeWithTag("mod-warn").assertIsNotEnabled()
@@ -247,6 +248,7 @@ class CompanionUiTest {
         compose.waitUntilExactlyOneExists(hasText("Timed out for 10 min"), 5_000)
 
         // Ban asks first.
+        compose.onNodeWithTag("chat-list").performScrollToNode(hasTestTag("chat-line-m1"))
         compose.onNodeWithTag("chat-line-m1").performSemanticsAction(SemanticsActions.OnClick)
         compose.waitUntilExactlyOneExists(hasTestTag("mod-ban"), 5_000)
         compose.onNodeWithTag("mod-ban").performScrollTo().performClick()
