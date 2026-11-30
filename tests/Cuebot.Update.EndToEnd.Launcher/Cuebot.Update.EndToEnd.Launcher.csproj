@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The "Cuebot.exe" of a fake version on Windows, where a script cannot be one: starts e2ecuebot as told by launch.txt
+       beside it, and ends as it does. Never shipped. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>Cuebot</AssemblyName>
+    <RootNamespace>Cuebot.Update.EndToEnd.Launcher</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+</Project>

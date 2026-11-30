@@ -2,7 +2,8 @@ using System.Diagnostics;
 using Cuebot.Update;
 
 // fakecuebot host <point> apply|rollback|resume <state>: the helper's code, killed at <point> ("-" for never).
-if (args is ["host", var point, var command, var statePath])
+// "host-login" also writes the real login entry.
+if (args is ["host" or "host-login", var point, var command, var statePath])
 {
     var options = new UpdaterOptions
     {
@@ -11,6 +12,7 @@ if (args is ["host", var point, var command, var statePath])
         RenameDelay = TimeSpan.FromMilliseconds(50),
         Healthy = TimeSpan.FromSeconds(60),
         Poll = TimeSpan.FromMilliseconds(20),
+        Login = args[0] == "host-login" ? new LoginResume() : NoLoginResume.Instance,
         At = at =>
         {
             if (at != point) return;
