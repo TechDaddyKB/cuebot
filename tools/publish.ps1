@@ -45,6 +45,12 @@ foreach ($rid in $Runtimes) {
             -c $Configuration -r $rid --self-contained true -o $out -p:DebugType=none
         if ($LASTEXITCODE -ne 0) { throw "publish failed for $rid" }
         Publish-Helper $rid $out
+        # Every file of the package, so that an update knows what is Cuebot's (tools/write-file-list.sh).
+        $list = Join-Path $out "cuebot-files.txt"
+        Set-Content -Path $list -Value "" -NoNewline
+        $base = (Resolve-Path $out).Path
+        $files = Get-ChildItem -Path $out -Recurse -File | ForEach-Object { $_.FullName.Substring($base.Length + 1).Replace('\', '/') } | Sort-Object
+        [System.IO.File]::WriteAllLines($list, [string[]]$files)
     }
 
     if ($rid -like "win-*") {
