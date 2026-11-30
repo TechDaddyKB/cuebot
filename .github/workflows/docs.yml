@@ -1,4 +1,5 @@
-# Publishes website/ to GitHub Pages (https://techdaddykb.github.io/cuebot/) when it changes on main.
+# Publishes website/ to GitHub Pages (https://techdaddykb.github.io/cuebot/) when it changes on main, together with the
+# signed update files of the update-index branch (under updates/), which release.yml, rollout.yml and withdraw.yml change.
 name: Docs site
 
 on:
@@ -26,6 +27,19 @@ jobs:
           python-version: "3.12"
       - run: pip install -r website/requirements.txt
       - run: mkdocs build --strict -f website/mkdocs.yml -d ../_site
+      # Cuebot asks for updates there, so a site without them must not go out because the branch could not be read.
+      - name: Add the update files
+        run: |
+          status=0
+          git ls-remote --exit-code origin refs/heads/update-index > /dev/null || status=$?
+          case "$status" in
+            0)
+              git fetch --depth=1 origin update-index
+              git archive FETCH_HEAD updates | tar -x -C _site
+              ;;
+            2) echo "::notice::There is no update-index branch yet: no signed release has been published." ;;
+            *) echo "::error::Could not read the update-index branch."; exit 1 ;;
+          esac
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site

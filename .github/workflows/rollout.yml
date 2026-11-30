@@ -1,0 +1,88 @@
+name: rollout
+
+# Raises (or lowers) how many installed Cuebots are offered the newest version of a channel (docs/CODE_SIGNING.md,
+# "Rolling out and withdrawing"). Run it by hand from main; it waits for an approval.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version, without v (it must be the channel's newest)
+        required: true
+      percentage:
+        description: Offered to this many percent (0 pauses it)
+        required: true
+        default: '50'
+      channel:
+        description: Channel
+        type: choice
+        options: [stable, prerelease]
+        default: stable
+
+permissions: {}
+
+concurrency:
+  group: update-index
+  cancel-in-progress: false
+
+jobs:
+  # GitHub creates a missing environment with no protection, so a deleted or edited one would otherwise let anyone with
+  # write access change what every Cuebot is offered. Fails closed.
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    steps:
+      - name: Check the branch and that an approval is needed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::Run this from main."; exit 1; }
+          reviewers=$(gh api "repos/$GITHUB_REPOSITORY/environments/update-rollout" \
+            --jq '[.protection_rules[] | select(.type == "required_reviewers") | .reviewers[]] | length')
+          if [ "${reviewers:-0}" -lt 1 ]; then
+            echo "::error::The update-rollout environment has no required reviewer (docs/CODE_SIGNING.md)."
+            exit 1
+          fi
+
+  # Pauses here until a required reviewer approves.
+  approve:
+    needs: check
+    runs-on: ubuntu-latest
+    environment: update-rollout
+    steps:
+      - run: echo "Approved."
+
+  rollout:
+    needs: approve
+    runs-on: ubuntu-latest
+    environment: signing
+    permissions:
+      contents: write
+      actions: write   # starts docs.yml, which publishes the index
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73   # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet build tools/update-key -c Release -o "$RUNNER_TEMP/update-key"
+      - run: tools/update-key/channel-branch.sh checkout "$RUNNER_TEMP/index"
+      - name: Change the rollout
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+          VERSION: ${{ inputs.version }}
+          PERCENTAGE: ${{ inputs.percentage }}
+          CHANNEL: ${{ inputs.channel }}
+        run: |
+          [ -n "$UPDATE_SIGNING_KEY" ] || { echo "::error::The secret UPDATE_SIGNING_KEY is not set on the signing environment."; exit 1; }
+          index="$RUNNER_TEMP/index/updates/$CHANNEL.json"
+          tool="$RUNNER_TEMP/update-key/update-key.dll"
+          printf '%s' "$UPDATE_SIGNING_KEY" | dotnet "$tool" rollout --index "$index" --version "$VERSION" --rollout "$PERCENTAGE"
+          dotnet "$tool" verify-index --index "$index" --channel "$CHANNEL"
+      - name: Push the index
+        env:
+          MESSAGE: ${{ inputs.channel }} v${{ inputs.version }} at ${{ inputs.percentage }} %
+        run: tools/update-key/channel-branch.sh push "$RUNNER_TEMP/index" "$MESSAGE"
+      - name: Publish it with the docs site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run docs.yml --repo "$GITHUB_REPOSITORY" --ref main
