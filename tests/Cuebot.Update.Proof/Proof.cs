@@ -8,7 +8,7 @@ namespace Cuebot.Update.Proof;
 public sealed class ProofFailure(string message) : Exception(message);
 
 /// <summary>How the packages of this system are put in place.</summary>
-public enum Packaging { WindowsZip, MacDmg, LinuxTarball }
+public enum Packaging { WindowsZip, MacDmg, LinuxTarball, LinuxAppImage }
 
 /// <summary>
 /// One installed Cuebot (a real one, built for the proof), its data, and the pretend release site. Everything is in one
@@ -32,7 +32,7 @@ public sealed class Proof : IDisposable
         Work = Path.Combine(Path.GetFullPath(work), "Übung mit Leerzeichen");
         Apps = Directory.CreateDirectory(Path.Combine(Work, "Programme ñ")).FullName;
         Data = Directory.CreateDirectory(Path.Combine(Work, "Daten ü")).FullName;
-        Target = Path.Combine(Apps, packaging == Packaging.MacDmg ? "Cuebot.app" : "Cuebot");
+        Target = Path.Combine(Apps, packaging switch { Packaging.MacDmg => "Cuebot.app", Packaging.LinuxAppImage => "Cuebot.AppImage", _ => "Cuebot" });
     }
 
     public Packaging Packaging { get; }
@@ -41,8 +41,11 @@ public sealed class Proof : IDisposable
     public string Data { get; set; }
     public string Target { get; set; }
     public string ProgramFolder => ProgramFolderOf(Target);
-    public string Exe => Path.Combine(ProgramFolder, OperatingSystem.IsWindows() ? "Cuebot.exe" : "Cuebot");
-    private UpdateKind Kind => Packaging == Packaging.MacDmg ? UpdateKind.MacApp : UpdateKind.Folder;
+    public string Exe => ExeOf(Target);
+    private string ExeOf(string root) => Packaging == Packaging.LinuxAppImage ? root : Path.Combine(ProgramFolderOf(root), OperatingSystem.IsWindows() ? "Cuebot.exe" : "Cuebot");
+    private UpdateKind Kind => Packaging switch { Packaging.MacDmg => UpdateKind.MacApp, Packaging.LinuxAppImage => UpdateKind.AppImage, _ => UpdateKind.Folder };
+    /// <summary>Whether people can put files of their own into the program folder.</summary>
+    public bool IsFolder => Kind == UpdateKind.Folder;
     public string Previous => UpdatePaths.PreviousFor(Target, Kind);
     public string Staged => UpdatePaths.StagedFor(Target, Kind);
     public string FailedFor(string version) => UpdatePaths.FailedFor(Target, Kind, version);
@@ -60,6 +63,7 @@ public sealed class Proof : IDisposable
     {
         Packaging.WindowsZip => "Cuebot-win-x64.zip",
         Packaging.MacDmg => RuntimeInformation.ProcessArchitecture == Architecture.Arm64 ? "Cuebot-macos-arm64.dmg" : "Cuebot-macos-x64.dmg",
+        Packaging.LinuxAppImage => "Cuebot-x86_64.AppImage",
         _ => $"Cuebot-{version}-linux-x64.tar.gz",
     };
 
@@ -80,6 +84,10 @@ public sealed class Proof : IDisposable
                 Directory.Move(Directory.GetDirectories(unpacked).Single(), to);
                 break;
             }
+            case Packaging.LinuxAppImage:
+                File.Copy(package, to);
+                Run("chmod", "u+x", to);
+                break;
             case Packaging.MacDmg:
             {
                 var mount = MountImage(package);
@@ -88,7 +96,7 @@ public sealed class Proof : IDisposable
                 break;
             }
         }
-        Check(File.Exists(Path.Combine(ProgramFolderOf(to), Path.GetFileName(Exe))), $"{package} is installed in {to}");
+        Check(File.Exists(ExeOf(to)), $"{package} is installed in {to}");
     }
 
     /// <param name="at">Where; in /Volumes the system makes the folder itself.</param>

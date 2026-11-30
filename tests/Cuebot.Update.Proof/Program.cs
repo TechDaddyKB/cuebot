@@ -3,7 +3,7 @@ using System.Security.Cryptography;
 namespace Cuebot.Update.Proof;
 
 /// <summary>
-/// <c>update-proof --kind zip|dmg|tarball --old P --new P --broken P --key FILE --work DIR [--different P --tampered P --unsigned P]
+/// <c>update-proof --kind zip|dmg|tarball|appimage --old P --new P --broken P --key FILE --work DIR [--different P --tampered P --unsigned P]
 /// [--click SCRIPT] [--signed] [--adhoc]</c>. The packages are real Cuebots built for the proof (CuebotUpdateProof).
 /// </summary>
 public static class Program
@@ -17,6 +17,7 @@ public static class Program
             "zip" => Packaging.WindowsZip,
             "dmg" => Packaging.MacDmg,
             "tarball" => Packaging.LinuxTarball,
+            "appimage" => Packaging.LinuxAppImage,
             var k => throw new ArgumentException($"Unknown kind {k}"),
         };
         var key = Convert.FromBase64String(File.ReadAllText(Need("--key")).Trim());
@@ -54,11 +55,12 @@ public sealed class Scenarios(Proof p, bool signed, string? click)
         if (signed && p.Packaging == Packaging.MacDmg) Proof.Check(signature.Length > "TeamIdentifier=".Length && !signature.Contains("not set", StringComparison.Ordinal), "it is signed by a team: " + signature);
         p.Start();
         p.WaitOpen(Proof.Old);
+        if (p.Packaging == Packaging.LinuxAppImage) Mounted();
         var secret = p.Say("secret");
         Proof.Check(secret.Length > 0, "it has a stored secret");
         if (p.Packaging == Packaging.MacDmg && signed) Proof.Equal("macOS Keychain", p.Say("protector"), "its key is in the Keychain");
         p.Notes = "mine";
-        if (p.Packaging != Packaging.MacDmg) File.WriteAllText(p.PluginPath, "my plugin");
+        if (p.IsFolder) File.WriteAllText(p.PluginPath, "my plugin");
         File.WriteAllText(Path.Combine(p.Apps, "other.txt"), "not Cuebot's");
 
         p.Publish(Proof.New, newPackage);
@@ -92,9 +94,12 @@ public sealed class Scenarios(Proof p, bool signed, string? click)
             p.CheckForUpdates(Proof.New);
         }
 
-        Title("A Cuebot that an AI app uses still runs from the program folder: nothing is lost, and it says so");
-        using (var bridge = p.StartBridge())
+        // An AppImage's programs run from a mount of the old file, which stays: they do not stop an update.
+        using var untouched = p.Packaging == Packaging.LinuxAppImage ? p.StartBridge() : null;
+        if (untouched is null)
         {
+            Title("A Cuebot that an AI app uses still runs from the program folder: nothing is lost, and it says so");
+            using var bridge = p.StartBridge();
             Thread.Sleep(TimeSpan.FromSeconds(3));
             Proof.Check(!bridge.HasExited, "it runs");
             pid = p.Pid;
@@ -114,6 +119,13 @@ public sealed class Scenarios(Proof p, bool signed, string? click)
 
         Title("Update");
         Update(Proof.Old, Proof.New, click: true);
+        if (untouched is not null)
+        {
+            Mounted();
+            Proof.Check(!untouched.HasExited, "the Cuebot that an AI app uses went on from the old file");
+            untouched.StandardInput.Close();
+            if (!untouched.WaitForExit(20_000)) untouched.Kill();
+        }
         Proof.Equal("mine", p.Notes, "the data is as it was");
         UserFiles();
         Proof.Equal(secret, p.Say("secret"), "the stored secret is readable");
@@ -228,6 +240,15 @@ public sealed class Scenarios(Proof p, bool signed, string? click)
         p.NoLoginEntry();
     }
 
+    /// <summary>It is a real AppImage: what runs is in its mount, not unpacked somewhere.</summary>
+    private void Mounted()
+    {
+        var exe = File.ResolveLinkTarget($"/proc/{p.Pid}/exe", returnFinalTarget: false)?.FullName ?? "";
+        Proof.Check(exe.Contains("/.mount_", StringComparison.Ordinal), "it runs from the AppImage's mount: " + exe);
+        var type = File.ReadLines("/proc/mounts").Select(l => l.Split(' ')).Where(m => exe.StartsWith(m[1] + "/", StringComparison.Ordinal) && m[1].Contains("/.mount_", StringComparison.Ordinal)).Select(m => m[2]).FirstOrDefault() ?? "";
+        Proof.Check(type.StartsWith("fuse", StringComparison.Ordinal), "which is a FUSE mount (" + type + ")");
+    }
+
     private string Data(string name) => Directory.CreateDirectory(Path.Combine(p.Work, "Daten " + name)).FullName;
 
     private void Refused(string exe, string data, string reason, string newPackage)
@@ -281,7 +302,7 @@ public sealed class Scenarios(Proof p, bool signed, string? click)
 
     private void UserFiles()
     {
-        if (p.Packaging != Packaging.MacDmg) Proof.Equal("my plugin", File.ReadAllText(p.PluginPath), "the streamer's own library is still there");
+        if (p.IsFolder) Proof.Equal("my plugin", File.ReadAllText(p.PluginPath), "the streamer's own library is still there");
         Proof.Equal("not Cuebot's", File.ReadAllText(Path.Combine(p.Apps, "other.txt")), "files next to the program are untouched");
     }
 
