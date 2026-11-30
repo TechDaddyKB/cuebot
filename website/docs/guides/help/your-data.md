@@ -39,7 +39,11 @@ as you can get at the key. On Linux without a keyring, all it takes is reading t
 administrator rights can get at it too. So only run programs you trust, and don't share your data folder with anyone.
 
 If your keyring or Keychain is locked, or you refuse Cuebot access to it, Cuebot starts without your sign-ins and keeps them.
-Let it in and start Cuebot again, and they are back.
+Let it in and start Cuebot again, and they are back. What you sign in to or type until then lasts until you close Cuebot.
+
+Until then, Cuebot also refuses what it would need a secret for: the WebSocket server answers nobody who needs its
+password, Throne gifts with a URL token are refused, a profile cannot be copied, and data from an older Cuebot is not
+moved into its first profile yet.
 
 !!! warning "Going back to 1.0.6 on a Mac"
     Cuebot 1.0.6 and older do not look in the Keychain, so after going back you have to sign in again.

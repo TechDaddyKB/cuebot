@@ -87,6 +87,11 @@ secret = base64( sha256( password + salt ) )
 answer = base64( sha256( secret + challenge ) )
 ```
 
+If Cuebot asks for a password but has none, nobody gets in. That happens when the password cannot be read (a
+[locked keyring or Keychain](../help/your-data.md#your-sign-ins-are-locked)): start Cuebot again, or type a password to
+use until then. When the password is gone, for example after you restored a backup on another computer, Cuebot makes a
+new one and says so on the server's card. Give it to the tools that connect.
+
 With **Require it for every request** unticked, only risky requests need the password: `DoAction`, `SendMessage`,
 `ExecuteCodeTrigger`, `ClearCredits` and `ClearFirstWordsCache`.
 
