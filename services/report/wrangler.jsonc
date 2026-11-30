@@ -16,7 +16,12 @@
     "PER_INSTALL_PER_HOUR": "5",
     "PER_INSTALL_PER_DAY": "20",
     "PER_IP_PER_HOUR": "10",
-    "PER_DAY": "300"
+    "PER_IP_PER_DAY": "30",
+    "PER_DAY": "300",
+    "DRY_RUNS_PER_IP_PER_HOUR": "10",
+    "DRY_RUNS_PER_DAY": "200",
+    "COMMENTS_PER_CRASH_PER_DAY": "5",
+    "REPORTS_PUBLIC": "true"
   },
   "observability": { "enabled": false }
 }

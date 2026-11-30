@@ -18,8 +18,12 @@ Live at `https://cuebot-report-intake.kris-barrantes.workers.dev` (the app posts
   - **dryRun** checks the request and that the App can reach the repository, and files nothing.
 - Answers `201 {number, url, duplicate}`, `200 {ok}` (dry run), `400` (with the reason), `413`, `429` (with
   `Retry-After`) or `502` (GitHub refused; no details leak).
-- **Limits** (`wrangler.jsonc` vars): 5 reports per install per hour, 20 per day; 10 per IP per hour; 300 per day in
-  all. They and the crash-signature map live in one SQLite-backed Durable Object (`Intake`, Workers Free plan).
+- **Limits** (`wrangler.jsonc` vars): 5 reports per install per hour, 20 per day; 10 per IP per hour, 30 per day; 300
+  per day in all. An IPv6 client counts by its /64, because one customer has at least a whole /64. Dry runs have limits
+  of their own (10 per IP per hour, 200 per day). A repeated crash adds at most 5 comments in 24 hours, one per install;
+  later repeats are accepted without a comment. All of it and the crash-signature map live in one SQLite-backed Durable
+  Object (`Intake`, Workers Free plan). Install ids are chosen by the client, so they only keep honest apps in check:
+  someone with many networks can still use up the daily cap. A private repository (below) keeps that spam out of sight.
 - **Privacy:** the app scrubs reports before showing the preview (`SecretScrubber`); the Worker scrubs again (tokens
   and keys of GitHub, Slack, OpenAI, Anthropic, Google, xAI, Twitch; bearer headers; JWTs; `*token=`/`*secret=`/
   `password=` values; RTMP stream keys; e-mail addresses) and defuses `@mentions` so a report cannot ping anyone. The
@@ -54,6 +58,11 @@ labels: `gh label create crash`, `gh label create from-app` (`bug` exists).
   delete the old key on GitHub and the downloaded file.
 - **Stop it** (spam, abuse): suspend the App's installation on GitHub, or `npx wrangler delete`; the app then shows
   "could not reach the report service" and offers the browser link.
+- **Private triage:** to keep reports out of the public issues, create a private repository with the labels `bug`,
+  `crash`, `enhancement` and `from-app`, install the **Cuebot Reports** App on it (and remove it from the public one), set `GITHUB_REPO` to
+  it and `REPORTS_PUBLIC` to `"false"`, and deploy. Answers then carry no link, and the crash map starts over: issue
+  numbers belong to the old repository, so also rename the Durable Object (`idFromName("intake")`). Move good reports to
+  the public issues by hand.
 - **Change limits:** edit `wrangler.jsonc` vars and `npx wrangler deploy`.
 
 ## Tests
