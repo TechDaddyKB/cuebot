@@ -218,6 +218,28 @@ public class UserSettingsTests
     }
 
     [Fact]
+    public async Task Muting_a_user_drops_what_waits_and_ignores_them_on_that_platform_only()
+    {
+        await using var h = await StartAsync();
+        h.Service.Paused = true;
+        await h.SayAsync(Message("Troll", "a"));
+        await h.SayAsync(Message("Viewer", "b"));
+        var waiting = h.Service.Queue[0];
+        Assert.Equal(("Twitch", "Troll"), (waiting.Platform, waiting.User));
+
+        Assert.True(h.Service.MuteUser(waiting.Platform, waiting.UserId, waiting.User));
+        Assert.False(h.Service.MuteUser("Twitch", "", " "));
+        Assert.Equal(["Viewer"], h.Service.Queue.Select(q => q.User));
+        Assert.True(h.Users.Find("Twitch", waiting.UserId, "Troll")!.Ignored);
+        Assert.Null(h.Users.Find("YouTube", "", "Troll"));
+
+        h.Service.Paused = false;
+        await h.SayAsync(Message("Troll", "c"));
+        await h.DrainAsync();
+        Assert.Equal(["Viewer says b"], h.Spoken);
+    }
+
+    [Fact]
     public async Task Users_are_persisted_and_reloaded()
     {
         await using var h = await StartAsync();

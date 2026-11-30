@@ -92,7 +92,7 @@ public sealed class SpeechService : IAsyncDisposable
     /// <summary>The waiting texts in the order they will play.</summary>
     public IReadOnlyList<QueuedSpeech> Queue =>
         _queue.Snapshot().Select(r => new QueuedSpeech(r.Id, r.Text, r.Options.Alias ?? r.Voice?.Name ?? "",
-            r.Options.UserName, r.Options.Priority, r.Options.Source)).ToArray();
+            r.Options.UserName, r.Options.Priority, r.Options.Source, r.Options.Platform, r.Options.UserId)).ToArray();
 
     /// <summary>What was spoken this session, newest first.</summary>
     public IReadOnlyList<SpeechHistoryEntry> History
@@ -272,6 +272,18 @@ public sealed class SpeechService : IAsyncDisposable
         }
         if (count > 0) RaiseStateChanged();
         return count;
+    }
+
+    /// <summary>
+    /// Never reads this viewer's chat aloud again (<see cref="SpeechUser.Ignored"/>, as "!tts ignore" does) and drops what
+    /// they have waiting or playing. Returns false without a user.
+    /// </summary>
+    public bool MuteUser(string platform, string userId, string userName)
+    {
+        if (string.IsNullOrWhiteSpace(userId) && string.IsNullOrWhiteSpace(userName)) return false;
+        Users.Update(platform, userId, userName, u => u.Ignored = true);
+        StopUser(platform, userId, userName);
+        return true;
     }
 
     /// <summary>Drops (or stops) the text of one chat message. Returns true when it was found.</summary>

@@ -368,11 +368,16 @@ public sealed partial class MainWindowViewModel : ObservableObject
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PageDescription))]
+    [NotifyPropertyChangedFor(nameof(PageDescription), nameof(ShowGroupInHeader))]
     private PageViewModel _selectedPage;
 
     /// <summary>The section of the selected page.</summary>
-    [ObservableProperty] private NavGroupViewModel? _currentGroup;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowGroupInHeader))]
+    private NavGroupViewModel? _currentGroup;
+
+    /// <summary>The header shows "Section / Page", but not the section when it has the page's own name ("Settings / Settings").</summary>
+    public bool ShowGroupInHeader => CurrentGroup is { } group && group.Name != SelectedPage.Title;
 
     public string PageDescription => PageDescriptions.GetValueOrDefault(SelectedPage.Title, "");
 

@@ -382,8 +382,9 @@
         </Border>
         <StackPanel x:Name="PageHeader" DockPanel.Dock="Top" Margin="24,16,24,2" Spacing="2">
           <StackPanel Orientation="Horizontal" Spacing="8">
-            <TextBlock Text="{Binding CurrentGroup.Name}" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource CuebotAccent}" />
-            <TextBlock Text="/" FontSize="20" Classes="muted" VerticalAlignment="Center" />
+            <TextBlock x:Name="PageGroup" Text="{Binding CurrentGroup.Name}" IsVisible="{Binding ShowGroupInHeader}"
+                       FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource CuebotAccent}" />
+            <TextBlock x:Name="PageGroupSlash" Text="/" IsVisible="{Binding ShowGroupInHeader}" FontSize="20" Classes="muted" VerticalAlignment="Center" />
             <TextBlock x:Name="PageTitle" Text="{Binding SelectedPage.Title}" FontSize="20" FontWeight="SemiBold" />
           </StackPanel>
           <TextBlock Text="{Binding PageDescription}" Classes="hint" FontSize="12.5" />

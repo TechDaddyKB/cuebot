@@ -36,9 +36,20 @@ internal sealed class FakePlayer : IAudioPlayer
         [new AudioDevice("spk", "Speakers", true), new AudioDevice("vcable", "Virtual cable", false)];
 }
 
+/// <summary>Keeps "playing" until it is cancelled (Skip).</summary>
+internal sealed class EndlessPlayer : IAudioPlayer
+{
+    public Task PlayAsync(byte[] audio, PlaybackOptions options, CancellationToken ct) => Task.Delay(Timeout.Infinite, ct);
+
+    public IReadOnlyList<AudioDevice> GetOutputDevices() => [];
+}
+
 internal sealed class FakeInput : IAudioInput
 {
     public int Monitors { get; private set; }
+
+    /// <summary>Reports a microphone level to the last one listening.</summary>
+    public Action<double>? Level { get; private set; }
 
     public IReadOnlyList<AudioDevice> GetInputDevices() =>
         [new AudioDevice("mic", "Desk microphone", true), new AudioDevice("headset", "Headset", false)];
@@ -46,6 +57,7 @@ internal sealed class FakeInput : IAudioInput
     public IDisposable MonitorLevel(string? deviceId, Action<double> onLevelDb)
     {
         Monitors++;
+        Level = onLevelDb;
         onLevelDb(-20);
         return new Stop();
     }
@@ -59,7 +71,7 @@ internal sealed class FakeInput : IAudioInput
 /// <summary>A speech service over fake engines and devices, persisting to a temp speech.json.</summary>
 internal sealed class SpeechHarness : IAsyncDisposable
 {
-    public SpeechHarness(Action<SpeechSettings>? seed = null)
+    public SpeechHarness(Action<SpeechSettings>? seed = null, IAudioPlayer? player = null)
     {
         Dir = Directory.CreateTempSubdirectory("cuebot-ui-speech-").FullName;
         Log = new AppLog();
@@ -74,7 +86,7 @@ internal sealed class SpeechHarness : IAsyncDisposable
         Cloud = new FakeEngine("azure", "Microsoft Azure", () => settings.Engines.Azure.Key.Length > 0,
             [new VoiceInfo("en-US-JennyNeural", "Jenny", "en-US") { Styles = ["whispering"] }]);
         Input = new FakeInput();
-        Speech = new SpeechService(File, [Local, Cloud], new FakePlayer(), new EventBus(Log), Log, audioInput: Input);
+        Speech = new SpeechService(File, [Local, Cloud], player ?? new FakePlayer(), new EventBus(Log), Log, audioInput: Input);
         ViewModel = new SpeechViewModel(Speech, Input);
     }
 

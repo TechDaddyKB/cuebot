@@ -119,7 +119,7 @@ public sealed partial class SpeechGateViewModel : ObservableObject, IDisposable
     public string AvailabilityText =>
         !IsAvailable ? "No audio input backend is available, so VoiceGate cannot listen to a microphone."
         : Gate.ActiveProfile.Length == 0 ? "Off. Pick an active profile to hold speech while you talk."
-        : _ctx.Speech.VoiceGateHolding ? "Holding speech — the microphone is above the threshold."
+        : _ctx.Speech.VoiceGateHolding ? $"{SpeechOverviewViewModel.HeldText}: the microphone is above the threshold."
         : $"Listening with \"{Gate.ActiveProfile}\".";
 
     public bool IsHolding => _ctx.Speech.VoiceGateHolding;

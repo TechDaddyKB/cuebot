@@ -210,7 +210,7 @@ public sealed partial class OverlaysViewModel : PageViewModel
         if (alerts is not null)
             alerts.Changed += () => OnUi(() => { OnPropertyChanged(nameof(AlertsPaused)); OnPropertyChanged(nameof(AlertsMuted)); });
         store.Changed += _ => OnUi(() => { if (!_editing) Refresh(); });
-        servers.StatusChanged += () => OnUi(() => OnPropertyChanged(nameof(ServerHint)));
+        servers.StatusChanged += () => OnUi(OnServerChanged);
         Refresh();
     }
 
@@ -481,11 +481,34 @@ public sealed partial class OverlaysViewModel : PageViewModel
         get
         {
             if (_servers?.Statuses.FirstOrDefault(s => s.Kind == ServerKind.Overlays) is not { } status || status.Running) return "";
-            if (!status.Enabled) return "The overlay server is off, so these links will not load. Turn it on on the Servers page.";
+            if (!status.Enabled) return "The overlay server is off, so these links will not load.";
             return status.Message == "Not running"
                 ? "The overlay server is not running, so these links will not load yet."
-                : $"The overlay server could not start: {status.Message}. Check it on the Servers page.";
+                : $"The overlay server could not start. {status.Message.TrimEnd('.')}. Check it on the Servers page.";
         }
+    }
+
+    private bool CanStartServer() => ServerHint.Length > 0;
+
+    /// <summary>Turns the overlay server on (and keeps it on) and starts it now; a failure shows in <see cref="ServerHint"/>.</summary>
+    [RelayCommand(CanExecute = nameof(CanStartServer))]
+    private async Task StartServer()
+    {
+        if (_servers is null) return;
+        if (!_servers.Settings.Overlays.Enabled)
+        {
+            _servers.Settings.Overlays.Enabled = true;
+            _servers.SaveSettings();
+        }
+        await _servers.RestartAsync(ServerKind.Overlays);
+        OnServerChanged();
+        Status = _servers.Statuses.First(s => s.Kind == ServerKind.Overlays).Running ? "The overlay server is running." : "";
+    }
+
+    private void OnServerChanged()
+    {
+        OnPropertyChanged(nameof(ServerHint));
+        StartServerCommand.NotifyCanExecuteChanged();
     }
 
     partial void OnNewCanvasChanged(CanvasPreset value)
@@ -600,7 +623,7 @@ public sealed partial class OverlaysViewModel : PageViewModel
     {
         if (_servers is null) return false;
         if (_servers.Statuses.FirstOrDefault(s => s.Kind == ServerKind.Overlays) is { Running: true }) return true;
-        Status = $"The {what} runs on the overlay server, which is not running. Turn it on on the Servers page.";
+        Status = $"The {what} runs on the overlay server, which is not running. Click Start overlay server.";
         return false;
     }
 

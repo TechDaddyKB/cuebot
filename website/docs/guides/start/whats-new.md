@@ -33,6 +33,14 @@ Fixes:
 
 - **Imports** that fail part-way no longer leave half of the import behind.
 - **Backups** never hold part of a file any more when the disk fills up.
+- **Skip and mute in the speech queue.** Every waiting text has **Skip**, and chat texts have **Mute user**, which never reads that viewer's chat again. See [The queue and VoiceGate](../sound/text-to-speech.md#the-queue-and-voicegate).
+- **Start overlay server.** When the overlay server is off, the Overlays page has a button that starts it, and says why if it cannot. See [The overlay server](../overlays/overlays.md#the-overlay-server).
+
+Fixes:
+
+- **Speech** shows one state in one place, instead of "Idle" and "Playing" together. **Play** and **Pause** follow it.
+- **Overlays** fit the smallest window: no widget buttons are cut off, and the page scrolls.
+- **Page titles** no longer repeat, like "Settings / Settings".
 - **Piper voices** no longer crash Piper (`Piper failed: exit code -1073740791` on Windows). Voices rebuilt in November 2026 for a newer Piper now speak through the voice engine. Without it, they say what to do instead of crashing.
 - **Errors no longer close Cuebot mid-stream.** Most errors in the window are now caught and logged, and a notice offers to [send a report](../help/troubleshooting.md#something-went-wrong-but-cuebot-kept-running). Nothing is sent without you.
 - **Running something again runs the right action.** The button on History and Queues is now **Run current action with these variables**. It tells you when the action changed since that run, and never runs another action that took a deleted one's name. The Dashboard's quick actions follow the same rule. See [Run it again](../actions/history.md#run-it-again).

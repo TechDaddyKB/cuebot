@@ -3,6 +3,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Cuebot.App.ViewModels;
 using Cuebot.App.Views;
 using Cuebot.Core;
@@ -63,6 +64,79 @@ public sealed class OverlaysPageTests : IAsyncDisposable
         Assert.False(vm.HasOverlays);
         Assert.Equal("The overlay server is not running, so these links will not load yet.", vm.ServerHint);   // on by default, not started here
         AssertNoBindingErrors();
+        window.Close();
+    }
+
+    private static int FreePort()
+    {
+        using var probe = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        probe.Start();
+        return ((System.Net.IPEndPoint)probe.LocalEndpoint).Port;
+    }
+
+    private static Button StartButton(Window window) => window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "StartServerButton");
+
+    [AvaloniaFact]
+    public async Task The_banner_turns_the_overlay_server_on_and_starts_it()
+    {
+        var settings = Servers.Settings.Overlays;
+        (settings.Enabled, settings.Port, settings.WidgetPort) = (false, FreePort(), FreePort());
+        var vm = new OverlaysViewModel(Store, Servers);
+        var window = Open(new OverlaysView(), vm);
+        var banner = window.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "ServerBanner");
+        var button = StartButton(window);
+        Assert.True(banner.IsVisible);
+        Assert.Equal("The overlay server is off, so these links will not load.", vm.ServerHint);
+        Assert.Equal("Start overlay server", Avalonia.Automation.AutomationProperties.GetName(button));
+        SaveBothThemes(window, "overlays-server-banner");
+
+        // From the keyboard, as a screen reader user would.
+        Assert.True(button.Focus());
+        window.KeyPressQwerty(Avalonia.Input.PhysicalKey.Space, Avalonia.Input.RawInputModifiers.None);
+        window.KeyReleaseQwerty(Avalonia.Input.PhysicalKey.Space, Avalonia.Input.RawInputModifiers.None);
+        await vm.StartServerCommand.ExecutionTask!;
+        Pump();
+
+        Assert.True(settings.Enabled);   // stays on for the next start
+        Assert.True(Servers.Overlays.IsRunning);
+        using var client = new System.Net.Sockets.TcpClient();
+        await client.ConnectAsync(System.Net.IPAddress.Loopback, settings.Port, TestContext.Current.CancellationToken);
+        Assert.Equal("", vm.ServerHint);
+        Assert.Equal("The overlay server is running.", vm.Status);
+        Assert.False(banner.IsVisible);
+        AssertNoBindingErrors();
+        window.Close();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_banner_says_when_a_port_is_taken_and_can_try_again(bool pagePort)
+    {
+        var settings = Servers.Settings.Overlays;
+        (settings.Enabled, settings.Port, settings.WidgetPort) = (false, FreePort(), FreePort());
+        var taken = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, pagePort ? settings.Port : settings.WidgetPort);
+        taken.Start();
+        var vm = new OverlaysViewModel(Store, Servers);
+        var window = Open(new OverlaysView(), vm);
+        try
+        {
+            await vm.StartServerCommand.ExecuteAsync(null);
+            Pump();
+            Assert.False(Servers.Overlays.IsRunning);
+            Assert.StartsWith("The overlay server could not start. Could not listen", vm.ServerHint);
+            Assert.Contains($"is port {settings.Port} or {settings.WidgetPort} in use?", vm.ServerHint);
+            Assert.Equal(vm.ServerHint, window.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "ServerBannerText").Text);
+            Assert.True(StartButton(window).IsEffectivelyEnabled);
+        }
+        finally
+        {
+            taken.Stop();
+        }
+        await vm.StartServerCommand.ExecuteAsync(null);
+        Pump();
+        Assert.True(Servers.Overlays.IsRunning);
+        Assert.Equal("", vm.ServerHint);
         window.Close();
     }
 
