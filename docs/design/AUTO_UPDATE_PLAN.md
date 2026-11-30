@@ -2,6 +2,9 @@
 
 - **Status (2026-11-17):** proposal, nothing built. Written while v1.0.0 is being released. Section 11 lists the
   decisions Kris needs to make before phase 1 starts.
+- **Update (2026-11-29):** the desktop half (phases 0, 3, 4, 5 and 8, with Flatpak and AUR updates added) is scheduled
+  as WP8 in [REVIEW_FOLLOWUP_PLAN.md](REVIEW_FOLLOWUP_PLAN.md), which tracks its status. macOS is no longer blocked:
+  Developer ID signing and notarization shipped in 1.0.5.
 - **Owner:** Kris.
 - **Builders:** the Linux session (DailyDriver) builds the desktop updater, the server side of the compatibility work
   and the release pipeline. The Android work runs where the Android tests run. The Mac session builds the iOS side and,
