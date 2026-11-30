@@ -26,6 +26,11 @@ public sealed class MacFactAttribute : FactAttribute
     public MacFactAttribute() => Skip = OperatingSystem.IsMacOS() ? null : "macOS only";
 }
 
+public sealed class MacTheoryAttribute : TheoryAttribute
+{
+    public MacTheoryAttribute() => Skip = OperatingSystem.IsMacOS() ? null : "macOS only";
+}
+
 public sealed class WindowsFactAttribute : FactAttribute
 {
     public WindowsFactAttribute() => Skip = OperatingSystem.IsWindows() ? null : "Windows only";
@@ -353,12 +358,16 @@ public sealed class Install : IDisposable
     public void Wait(UpdatePhase phase, int seconds = 120)
     {
         var until = DateTime.UtcNow.AddSeconds(seconds);
-        while (DateTime.UtcNow < until)
+        var ended = DateTime.MaxValue;   // since when it is over, with another result
+        while (DateTime.UtcNow < until && DateTime.UtcNow - ended < TimeSpan.FromSeconds(15))
         {
-            if (Store.TryRead(out var state) && state.State == phase && HelperLog.Contains("Finished with code", StringComparison.Ordinal) && !UpdateHelper.IsBusy(Data)) return;
+            var over = Store.TryRead(out var state) && HelperLog.Contains("Finished with code", StringComparison.Ordinal) && !UpdateHelper.IsBusy(Data);
+            if (over && state?.State == phase) return;
+            if (!over || state?.State is not (UpdatePhase.Healthy or UpdatePhase.Failed or UpdatePhase.RolledBack)) ended = DateTime.MaxValue;
+            else if (ended == DateTime.MaxValue) ended = DateTime.UtcNow;
             Thread.Sleep(50);
         }
-        Assert.Fail($"The state is {State.State} ({State.Error})\n{HelperLog}\n{string.Join('\n', Started)}");
+        Assert.Fail($"{(Store.TryRead(out var now) ? $"The state is {now.State} ({now.Error})" : "There is no state")}\n{HelperLog}\n{string.Join('\n', Started)}");
     }
 
     public string[] Started

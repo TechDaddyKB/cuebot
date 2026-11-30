@@ -2,8 +2,8 @@ using System.Diagnostics;
 using Cuebot.Update;
 
 // fakecuebot host <point> apply|rollback|resume <state>: the helper's code, killed at <point> ("-" for never).
-// "host-login" also writes the real login entry.
-if (args is ["host" or "host-login", var point, var command, var statePath])
+// "host-login" also writes the real login entry, "host-any-bundle" takes any Mac bundle for a signed one.
+if (args is ["host" or "host-login" or "host-any-bundle", var point, var command, var statePath])
 {
     var options = new UpdaterOptions
     {
@@ -12,6 +12,7 @@ if (args is ["host" or "host-login", var point, var command, var statePath])
         RenameDelay = TimeSpan.FromMilliseconds(50),
         Healthy = TimeSpan.FromSeconds(60),
         Poll = TimeSpan.FromMilliseconds(20),
+        Bundles = args[0] == "host-any-bundle" ? new AnyBundle() : new CodeSignVerifier(),
         Login = args[0] == "host-login" ? new LoginResume() : NoLoginResume.Instance,
         At = at =>
         {
@@ -67,4 +68,9 @@ switch (behaviour)
     default:   // "hang"
         Thread.Sleep(TimeSpan.FromSeconds(60));
         return 0;
+}
+
+internal sealed class AnyBundle : IBundleVerifier
+{
+    public string? Check(string current, string staged) => null;
 }

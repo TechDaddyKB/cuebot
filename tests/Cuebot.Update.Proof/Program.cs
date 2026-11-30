@@ -50,6 +50,8 @@ public sealed class Scenarios(Proof p, bool signed, string? click)
         p.InstallByHand(oldPackage);
         if (p.Packaging == Packaging.MacDmg && signed) QuarantineApp();
         var signature = Signature(p.Target);
+        if (signed && p.Packaging == Packaging.WindowsZip) Proof.Check(signature.StartsWith("Valid ", StringComparison.Ordinal) && !signature.Contains("Update Proof", StringComparison.Ordinal), "it is signed by the real publisher: " + signature);
+        if (signed && p.Packaging == Packaging.MacDmg) Proof.Check(signature.Length > "TeamIdentifier=".Length && !signature.Contains("not set", StringComparison.Ordinal), "it is signed by a team: " + signature);
         p.Start();
         p.WaitOpen(Proof.Old);
         var secret = p.Say("secret");
@@ -89,6 +91,26 @@ public sealed class Scenarios(Proof p, bool signed, string? click)
             p.NoLoginEntry();
             p.CheckForUpdates(Proof.New);
         }
+
+        Title("A Cuebot that an AI app uses still runs from the program folder: nothing is lost, and it says so");
+        using (var bridge = p.StartBridge())
+        {
+            Thread.Sleep(TimeSpan.FromSeconds(3));
+            Proof.Check(!bridge.HasExited, "it runs");
+            pid = p.Pid;
+            p.Command("update-now");
+            p.WaitExit(pid);
+            p.WaitState(UpdatePhase.Failed, TimeSpan.FromMinutes(2));
+            p.WaitOpen(Proof.Old);
+            Console.WriteLine("      " + p.Say("notice"));
+            Proof.Check(p.Say("notice").Contains($"(process {bridge.Id}) still runs", StringComparison.Ordinal), "it says which");
+            Proof.Check(!bridge.HasExited, "that one was left alone");
+            Nothing(Proof.Old, stagedMayStay: true);
+            p.NoLoginEntry();
+            bridge.StandardInput.Close();
+            if (!bridge.WaitForExit(20_000)) bridge.Kill();
+        }
+        p.CheckForUpdates(Proof.New);
 
         Title("Update");
         Update(Proof.Old, Proof.New, click: true);
@@ -172,15 +194,14 @@ public sealed class Scenarios(Proof p, bool signed, string? click)
         Proof.Equal("Cuebot.app", string.Join(' ', p.Siblings), "nothing else is next to it");
 
         Title("Run from the disk image");
-        var mount = p.MountImage(oldPackage, inVolumes: true);
+        var mount = p.MountImage(oldPackage, $"/Volumes/Cuebot Proof {Environment.ProcessId}");
         try { Refused(Path.Combine(mount, "Cuebot.app", "Contents", "MacOS", "Cuebot"), Data("image"), "disk image", newPackage); }
         finally { Proof.Run("/usr/bin/hdiutil", "detach", "-force", mount); }
 
         Title("Run from a translocated place");
-        var translocated = Path.Combine(p.Work, "AppTranslocation", "1", "d", "Cuebot.app");
-        Directory.CreateDirectory(Path.GetDirectoryName(translocated)!);
-        Proof.Run("/usr/bin/ditto", p.Target, translocated);
-        Refused(Path.Combine(translocated, "Contents", "MacOS", "Cuebot"), Data("translocated"), "temporary place", newPackage);
+        var translocated = p.MountImage(oldPackage, Path.Combine(p.Work, "AppTranslocation", "1", "d"));   // read-only, as macOS makes it
+        try { Refused(Path.Combine(translocated, "Cuebot.app", "Contents", "MacOS", "Cuebot"), Data("translocated"), "temporary place", newPackage); }
+        finally { Proof.Run("/usr/bin/hdiutil", "detach", "-force", translocated); }
 
         Title("Run from a folder that cannot be written");
         var locked = Directory.CreateDirectory(Path.Combine(p.Work, "Nur lesen")).FullName;

@@ -91,9 +91,11 @@ public sealed class Proof : IDisposable
         Check(File.Exists(Path.Combine(ProgramFolderOf(to), Path.GetFileName(Exe))), $"{package} is installed in {to}");
     }
 
-    public string MountImage(string image, bool inVolumes = false)
+    /// <param name="at">Where; in /Volumes the system makes the folder itself.</param>
+    public string MountImage(string image, string? at = null)
     {
-        var mount = inVolumes ? $"/Volumes/Cuebot Proof {Environment.ProcessId}" : Directory.CreateDirectory(Path.Combine(Work, "mount " + Guid.NewGuid().ToString("N")[..6])).FullName;
+        var mount = at ?? Path.Combine(Work, "mount " + Guid.NewGuid().ToString("N")[..6]);
+        if (!mount.StartsWith("/Volumes/", StringComparison.Ordinal)) Directory.CreateDirectory(mount);
         Run("/usr/bin/hdiutil", "attach", "-readonly", "-nobrowse", "-noautoopen", "-mountpoint", mount, image);
         return mount;
     }
@@ -132,6 +134,14 @@ public sealed class Proof : IDisposable
         _started.Add(Process.Start(info) ?? throw new ProofFailure("Cuebot did not start"));
     }
 
+    /// <summary>What an AI app runs: it stays while its input is open.</summary>
+    public Process StartBridge()
+    {
+        var info = new ProcessStartInfo(Exe) { UseShellExecute = false, WorkingDirectory = Work, RedirectStandardInput = true, CreateNoWindow = true };
+        foreach (var arg in new[] { "--mcp-stdio", "--data", Data }) info.ArgumentList.Add(arg);
+        return Process.Start(info) ?? throw new ProofFailure("The bridge did not start");
+    }
+
     public Dictionary<string, JsonElement>? Status(string? data = null)
     {
         try
@@ -151,7 +161,14 @@ public sealed class Proof : IDisposable
     public int Pid => int.Parse(Say("pid"), CultureInfo.InvariantCulture);
 
     public void WaitOpen(string version, bool api = true) =>
-        Wait(TimeSpan.FromMinutes(3), () => Answers(version) && (!api || Say("api") == "True"), $"Cuebot {version} is open" + (api ? " and its API server runs" : ""));
+        Wait(TimeSpan.FromMinutes(3), () =>
+        {
+            if (Answers(version) && (!api || Say("api") == "True")) return true;
+            // What an update starts is not among these; the Cuebots started here end with 0 when they close for one.
+            if (_started.LastOrDefault() is { HasExited: true, ExitCode: not 0 } ended)
+                throw new ProofFailure($"NOT TRUE: Cuebot {version} is open. The one started here ended with {ended.ExitCode}; what it said is above.");
+            return false;
+        }, $"Cuebot {version} is open" + (api ? " and its API server runs" : ""));
 
     public void Command(string command)
     {
@@ -285,6 +302,8 @@ public sealed class Proof : IDisposable
 
     public void Dump()
     {
+        foreach (var process in _started)
+            Console.WriteLine(process.HasExited ? $"process {process.Id} ended with {process.ExitCode}" : $"process {process.Id} still runs");
         void Show(string title, Func<string> text)
         {
             Console.WriteLine($"---- {title}");

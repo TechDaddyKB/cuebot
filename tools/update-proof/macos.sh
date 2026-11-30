@@ -38,15 +38,26 @@ case "$1" in
   signed)
     # A login keychain of its own, unlocked, so that no prompt waits for nobody; the runner's own is put back.
     keychain="$RUNNER_TEMP/update-proof.keychain-db"
-    before="$(security default-keychain -d user | tr -d ' "')"
+    before="$(security default-keychain -d user | sed -e 's/^ *"//' -e 's/" *$//')"
     password="$(uuidgen)"
     echo "::add-mask::$password"
     security create-keychain -p "$password" "$keychain"
     security set-keychain-settings "$keychain"
     security unlock-keychain -p "$password" "$keychain"
-    restore() { security default-keychain -d user -s "$before"; security delete-keychain "$keychain"; }
+    searched=()
+    while IFS= read -r line; do searched+=("$line"); done < <(security list-keychains -d user | sed -e 's/^ *"//' -e 's/" *$//')
+    restore() {
+      security default-keychain -d user -s "$before"
+      security list-keychains -d user -s "${searched[@]}"
+      security delete-keychain "$keychain"
+    }
     trap restore EXIT
+    # New items go to the default keychain, and are only found in those that are searched.
     security default-keychain -d user -s "$keychain"
+    security list-keychains -d user -s "$keychain" "${searched[@]}"
+    # Off on some runner images, where spctl would accept anything.
+    spctl --status || sudo spctl --global-enable || true
+    spctl --status || echo "::warning::Gatekeeper is off on this runner: what it would say is only seen through spctl's source."
     "$tools/proof/update-proof" --kind dmg --signed --old "$out/1.1.0.dmg" --new "$out/1.1.1.dmg" --broken "$out/1.1.2.dmg" --key "$key" --work "$work"
     ;;
   *) sed -n '2,7p' "$0" >&2; exit 2 ;;

@@ -78,11 +78,18 @@ public static class Program
         DataRoot = data,
         Install = new InstallEnvironment(KindOf(baseDir, appImage), baseDir, process, appImage.Length > 0 ? appImage : null, data),
         CurrentVersion = SemVersion.Parse(version),
-        // A Mac bundle made by a test has no developer team: the app would refuse it, and the test wants to see the helper do it.
-        Publisher = Environment.GetEnvironmentVariable("E2E_ANY_PUBLISHER") == "1" ? new AnyPublisher() : PublisherCheck.ForThisSystem(new ProcessRunner()),
+        // What tests make on a Mac has no developer team, which the real check refuses (there is a test for that). This
+        // replacement only exists in this test program: Cuebot itself has nothing that selects it.
+        Publisher = OperatingSystem.IsMacOS() && Environment.GetEnvironmentVariable("E2E_REAL_PUBLISHER") != "1" ? new AnyPublisher() : PublisherCheck.ForThisSystem(new ProcessRunner()),
         Processes = new ProcessRunner(),
         CreateBackup = () => new BackupService(new AppPaths(data), () => 10).Create(BackupService.BeforeUpdateReason).Path,
-        StartHelper = Environment.GetEnvironmentVariable("E2E_NO_HELPER") == "1" ? (_, _) => true : UpdateHelper.Start,   // the test runs its own
+        StartHelper = Environment.GetEnvironmentVariable("E2E_HELPER") switch
+        {
+            "none" => (_, _) => true,   // the test runs its own
+            // The helper's code in the test's own program, which takes any bundle for a signed one. The real helper cannot.
+            "any-bundle" => (_, args) => UpdateHelper.Start(Path.Combine(AppContext.BaseDirectory, "fakecuebot"), ["host-any-bundle", "-", .. args]),
+            _ => UpdateHelper.Start,
+        },
         Arguments = Environment.GetEnvironmentVariable("E2E_ARGS")?.Split('\n') ?? ["--kept", "a b", "--after-update", "0.9"],
     };
 
