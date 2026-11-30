@@ -556,8 +556,21 @@
 
     <!-- Test trigger overlay -->
     <Border IsVisible="{Binding Test.IsOpen}" Background="{DynamicResource CuebotOverlay}">
-      <Border Classes="card" Width="520" HorizontalAlignment="Center" VerticalAlignment="Center">
-        <StackPanel Spacing="10">
+      <Border Classes="card" Width="640" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button Content="Cancel" Command="{Binding Test.CancelCommand}" />
+            <Button x:Name="TestCheckButton" Content="Check trigger match" Command="{Binding Test.CheckCommand}"
+                    ToolTip.Tip="Says whether an event with these values would start the action, and if not, why. Nothing runs." />
+            <Button x:Name="TestPreviewButton" Content="Preview effects" Command="{Binding Test.PreviewEffectsCommand}"
+                    ToolTip.Tip="Shows what the action would do with these values, step by step. Nothing runs, is sent or is saved. Steps that cannot be previewed say so." />
+            <Button x:Name="TestRunButton" Content="Run for real with test values" Classes="accent" Command="{Binding Test.RunCommand}"
+                    ToolTip.Tip="Runs every step of the action now, with the values above." />
+          </StackPanel>
+          <TextBlock DockPanel.Dock="Bottom" Margin="0,10,0,0" x:Name="TestRunsForReal" TextWrapping="Wrap" FontWeight="SemiBold"
+                     Text="Run for real with test values really runs the action: chat messages are sent, OBS changes and every other effect happens." />
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Spacing="10">
           <TextBlock Classes="h2" Text="{Binding Test.ActionName, StringFormat='Test trigger · {0}'}" />
           <StackPanel Spacing="4">
             <TextBlock Text="Run as if this trigger fired" />
@@ -589,16 +602,12 @@
               </ItemsControl>
             </ScrollViewer>
           </StackPanel>
-          <TextBlock x:Name="TestRunsForReal" TextWrapping="Wrap" FontWeight="SemiBold"
-                     Text="This really runs the action: chat messages are sent, OBS changes and every other effect happens." />
-          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-            <Button Content="Cancel" Command="{Binding Test.CancelCommand}" />
-            <Button x:Name="TestCheckButton" Content="Check trigger match" Command="{Binding Test.CheckCommand}"
-                    ToolTip.Tip="Says whether an event with these values would start the action, and if not, why. Nothing runs." />
-            <Button x:Name="TestRunButton" Content="Run for real with test values" Classes="accent" Command="{Binding Test.RunCommand}"
-                    ToolTip.Tip="Runs every step of the action now, with the values above." />
+          <ScrollViewer MaxHeight="280" IsVisible="{Binding Test.Preview.IsOpen}">
+            <hv:EffectPreviewView DataContext="{Binding Test.Preview}" />
+          </ScrollViewer>
           </StackPanel>
-        </StackPanel>
+          </ScrollViewer>
+        </DockPanel>
       </Border>
     </Border>
 

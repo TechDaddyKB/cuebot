@@ -120,7 +120,7 @@ settings (5), Support (5), plus the other Apps pages.
 | F5 | **Live readiness panel** (both) | The required checks for this profile (chat received, OBS answers a read-only call, overlay connected), each Passing, Blocked, Stale or Unverified with one fix button. The pinned controls from U5 go here. | todo |
 | F6 | **Import staging and dependency mapping** (Codex #8) | Building on R3: list the missing OBS scenes, files, voices and accounts, let the user map them, then **Enable** as a separate step. | todo |
 | F7 | **Command and action templates** (Grok) | Starter templates in the empty Commands pane: !uptime, !so, !followage, !sr, !points, !quote. They reuse F2's "create off, preview, enable". | todo |
-| F8 | **Dry run / preview effects** (Codex #6) | Only after F3 and F4: an allow-list of steps that can be previewed. Anything else (scripts, files, integrations, globals) shows as "not previewed". No external writes. | todo |
+| F8 | **Dry run / preview effects** (Codex #6) | Only after F3 and F4: an allow-list of steps that can be previewed. Anything else (scripts, files, integrations, globals) shows as "not previewed". No external writes. | done (PR pending) |
 
 ### WP7. Parked (needs Kris's decision or demand first)
 

@@ -1,0 +1,51 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:hvm="using:Cuebot.App.ViewModels.History"
+             x:Class="Cuebot.App.Views.History.EffectPreviewView"
+             x:DataType="hvm:EffectPreviewViewModel"
+             IsVisible="{Binding IsOpen}">
+  <UserControl.Styles>
+    <Style Selector="TextBlock.state">
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.state.planned">
+      <Setter Property="Foreground" Value="{DynamicResource CuebotAccent}" />
+    </Style>
+    <Style Selector="TextBlock.state.bad">
+      <Setter Property="Foreground" Value="{DynamicResource CuebotBad}" />
+    </Style>
+  </UserControl.Styles>
+  <StackPanel Spacing="6">
+    <DockPanel>
+      <Button DockPanel.Dock="Right" x:Name="ClosePreviewButton" Content="Close preview" Command="{Binding CloseCommand}" FontSize="12" Padding="8,2" MinHeight="0"
+              VerticalContentAlignment="Center" ToolTip.Tip="Hides the preview. It is not kept anywhere." />
+      <TextBlock x:Name="PreviewHeading" Text="{Binding Heading}" FontWeight="SemiBold" VerticalAlignment="Center"
+                 ToolTip.Tip="What the action would do. No step ran, nothing was sent and nothing was saved." />
+    </DockPanel>
+    <TextBlock Classes="muted" Text="{Binding Summary}" TextWrapping="Wrap" FontSize="12"
+               IsVisible="{Binding Summary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    <ItemsControl x:Name="PreviewSteps" ItemsSource="{Binding Steps}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate DataType="hvm:PreviewStepRow">
+          <Button Classes="row" Margin="{Binding Indent}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="6,4"
+                  Click="OnOpenStep" ToolTip.Tip="Opens this step on the Actions page.">
+            <StackPanel>
+              <Grid ColumnDefinitions="26,*,Auto">
+                <TextBlock Classes="muted" Text="{Binding Number}" />
+                <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="2" Text="{Binding StateText}" Classes="state" Classes.planned="{Binding IsPlanned}" Classes.bad="{Binding IsBad}"
+                           Classes.muted="{Binding IsNotPreviewed}" FontSize="12" Margin="6,0,0,0" />
+              </Grid>
+              <TextBlock Text="{Binding Text}" IsVisible="{Binding HasText}" FontSize="12" Margin="26,0,0,0" TextWrapping="Wrap" />
+              <TextBlock Classes="muted" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" FontSize="12" Margin="26,0,0,0" TextWrapping="Wrap" />
+              <TextBlock Classes="error" Text="{Binding Problem}" IsVisible="{Binding HasProblem}" FontSize="12" Margin="26,0,0,0" TextWrapping="Wrap" />
+            </StackPanel>
+          </Button>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <TextBlock Classes="error" Text="{Binding Problem}" TextWrapping="Wrap"
+               IsVisible="{Binding Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+  </StackPanel>
+</UserControl>

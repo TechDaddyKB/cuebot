@@ -36,6 +36,12 @@ public sealed partial class ActionsViewModel : PageViewModel
     {
         _profile = profile;
         _registry = registry;
+        Test = new TestTriggerViewModel(registry);
+        Test.Preview.OpenStepRequested += (actionId, steps) =>
+        {
+            Test.CancelCommand.Execute(null);
+            ShowStep(actionId, steps);
+        };
         _engine = engine;
         _settings = settings;
         _snapToGrid = settings?.Settings.General.FlowchartSnapToGrid ?? true;
@@ -48,7 +54,7 @@ public sealed partial class ActionsViewModel : PageViewModel
 
     public ObservableCollection<ActionItemViewModel> Actions { get; } = [];
     public TypePickerViewModel Picker { get; } = new();
-    public TestTriggerViewModel Test { get; } = new();
+    public TestTriggerViewModel Test { get; }
 
     /// <summary>Writes text to the system clipboard; set by the view (null in tests or without a window).</summary>
     public Func<string, Task>? WriteSystemClipboard { get; set; }
@@ -679,6 +685,11 @@ public sealed partial class ActionsViewModel : PageViewModel
         {
             var snapshot = _profile.Snapshot.Actions.FirstOrDefault(a => a.Id == action.Definition.Id) ?? action.Definition;
             return option.Trigger is { } trigger ? _engine.ExplainTest(snapshot, trigger, args) : null;
+        }, (option, args) =>
+        {
+            var snapshot = _profile.Snapshot.Actions.FirstOrDefault(a => a.Id == action.Definition.Id) ?? action.Definition;
+            var trigger = option.Trigger is null ? null : snapshot.Triggers.FirstOrDefault(t => t.Id == option.Trigger.Id) ?? option.Trigger;
+            return _engine.PreparePreview(snapshot, _engine.TestArguments(trigger, args));
         });
     }
 

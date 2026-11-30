@@ -155,7 +155,7 @@ public sealed class ActionsUxTests : IAsyncDisposable
         Assert.Equal("Run for real with test values", button.Content);
         var note = window.GetVisualDescendants().OfType<TextBlock>().Single(b => b.Name == "TestRunsForReal");
         Assert.True(note.IsEffectivelyVisible);
-        Assert.Equal("This really runs the action: chat messages are sent, OBS changes and every other effect happens.", note.Text);
+        Assert.Equal("Run for real with test values really runs the action: chat messages are sent, OBS changes and every other effect happens.", note.Text);
         Save(window, "actions-test-for-real");
         window.Close();
     }

@@ -308,12 +308,45 @@ Right-click a step (it gets selected first) for:
   - **Check trigger match** does check them, with the same values: it says whether an event like this would start the
     action now, and if not, why ("Minimum viewers is 10, but this event has viewers = 3"). It runs nothing and uses up no
     cooldown.
+  - **Preview effects** shows what the action would do with the same values, step by step, without running it. See
+    [Preview effects](#preview-effects).
   - Empty lines and lines starting with `#` are skipped. A bad line shows an error, like `Line 3: expected name=value`.
 
 ![The Test trigger window](../../assets/screens/actions-test-trigger.png)
 
 **Run** and **Run for real with test values** are **real**: the steps really happen. Every run also shows up on the [History](history.md) page, unless the
 action has **Exclude from history** ticked.
+
+### Preview effects
+
+**Preview effects** in the Test trigger window follows the action's steps and shows what they **would** do. It is marked
+**Preview, nothing ran**: no step runs, nothing is sent, opened or saved, and it does not show up in
+[History](history.md). Click a line to open its step.
+
+What it can show:
+
+- **Logic:** If, Switch, While, Group, Run at the same time, Stop, the loop steps, and **Run action** when every step of
+  the other action can be previewed. Delays are shown, not waited for.
+- **Variables:** Set variable, Split text into inputs, Pick color, and Get global variable with the value it has now.
+- **Chat messages** on Twitch, YouTube, Kick and Rumble, and to any platform, with the variables filled in.
+- **OBS:** changes to scenes, sources and filters. They are made from the step's settings only. Cuebot does not ask OBS,
+  so it cannot tell whether the scene exists.
+
+Everything else says **Not previewed**: code, programs, files, web requests, changes to global variables and user
+variables, sounds, speech, integrations, streaming and recording, queues, and so on.
+
+- **Unavailable values.** Cuebot cannot know what a step that is not previewed sets, so it does not guess. After it you
+  see, for example, `[%user%: set by a step that is not previewed]`, even for a variable that had a value before. Steps
+  known to leave variables alone, like **Write to log**, do not do this.
+- **Random is not picked.** A random step shows every possibility with its chance, and a random number shows
+  `one of 1 to 6`.
+- **Both ways.** When an If depends on something unavailable or random, both ways are shown as **Might do**.
+- **Limits.** A loop is followed for 50 rounds and a preview for 3,000 steps and 3 seconds. It lists 200 lines and says
+  when it ends early.
+
+A preview assumes that every step works, and does not follow other actions or anything that happens meanwhile. It uses
+the values as a real event would, so `%isTest%` is `false`. It does not check the trigger's settings: use **Check trigger
+match** for that.
 
 ## Copy, paste and duplicate
 

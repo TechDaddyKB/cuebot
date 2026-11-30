@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Cuebot.App.ViewModels.History;
 using Cuebot.Core.Actions;
+using Cuebot.Core.Actions.Preview;
 using Cuebot.Core.Variables;
 
 namespace Cuebot.App.ViewModels.Actions;
@@ -21,6 +22,7 @@ public sealed partial class TestTriggerViewModel : ObservableObject
 {
     private Func<TestTriggerOption, IReadOnlyDictionary<string, object?>, Task>? _run;
     private Func<TestTriggerOption, IReadOnlyDictionary<string, object?>, ActionExplanation?>? _check;
+    private Func<TestTriggerOption, IReadOnlyDictionary<string, object?>, PreviewRequest>? _preview;
 
     [ObservableProperty] private bool _isOpen;
     [ObservableProperty] private string _actionName = "";
@@ -39,8 +41,14 @@ public sealed partial class TestTriggerViewModel : ObservableObject
 
     public ObservableCollection<TestTriggerOption> Options { get; } = [];
 
+    /// <summary>"Preview effects": what the action would do with the values above.</summary>
+    public EffectPreviewViewModel Preview { get; }
+
+    public TestTriggerViewModel(Registry? registry = null) => Preview = new EffectPreviewViewModel(registry);
+
     public void Open(ActionItemViewModel action, Func<TestTriggerOption, IReadOnlyDictionary<string, object?>, Task> run,
-        Func<TestTriggerOption, IReadOnlyDictionary<string, object?>, ActionExplanation?>? check = null)
+        Func<TestTriggerOption, IReadOnlyDictionary<string, object?>, ActionExplanation?>? check = null,
+        Func<TestTriggerOption, IReadOnlyDictionary<string, object?>, PreviewRequest>? preview = null)
     {
         ActionName = action.Name;
         Options.Clear();
@@ -52,6 +60,7 @@ public sealed partial class TestTriggerViewModel : ObservableObject
         Error = "";
         _run = run;
         _check = check;
+        _preview = preview;
         ClearCheck();
         IsOpen = true;
     }
@@ -70,6 +79,7 @@ public sealed partial class TestTriggerViewModel : ObservableObject
     {
         Checks.Clear();
         CheckSummary = "";
+        Preview.Close();
     }
 
     private bool CanCheck => Selected?.Trigger is not null;
@@ -83,6 +93,17 @@ public sealed partial class TestTriggerViewModel : ObservableObject
         Error = error ?? "";
         ClearCheck();
         if (error is null && check(option, args) is { } explanation) CheckSummary = TriggerCheckRow.Fill(Checks, explanation);
+    }
+
+    /// <summary>Shows what the action would do with these values, without running it.</summary>
+    [RelayCommand]
+    private async Task PreviewEffects()
+    {
+        if (Selected is not { } option || _preview is not { } preview) return;
+        var args = ParseArguments(Arguments, out var error);
+        Error = error ?? "";
+        ClearCheck();
+        if (error is null) await Preview.ShowAsync(() => preview(option, args));
     }
 
     /// <summary>Parses "key=value" lines. Blank lines and lines starting with # are ignored.</summary>
@@ -121,6 +142,8 @@ public sealed partial class TestTriggerViewModel : ObservableObject
         IsOpen = false;
         _run = null;
         _check = null;
+        _preview = null;
+        Preview.Close();
         await run(option, args);
     }
 
@@ -130,6 +153,8 @@ public sealed partial class TestTriggerViewModel : ObservableObject
         IsOpen = false;
         _run = null;
         _check = null;
+        _preview = null;
+        Preview.Close();
     }
 }
 

@@ -42,6 +42,17 @@ the alert really shows.
 - **You deleted the action.** Cuebot says so and asks which action to run instead. It never picks one by itself, not
   even one that has the same name.
 
+### Preview it first
+
+**Preview with these variables** shows what the action, as it is now, would do with the variable values that run had.
+It is marked **Preview, nothing ran**: no step runs, nothing is sent and nothing is saved. Steps that cannot be previewed
+say so, and what they set is unavailable in the steps after them. See [Preview effects](action-editor.md#preview-effects).
+
+- **You changed the action since that run.** The preview says so and shows the action as it is now.
+- **You deleted the action.** There is nothing to preview.
+
+The preview is gone when you close it or select another run.
+
 ## Trigger viewer
 
 The **Trigger viewer** tab shows every event that comes in, like a follow, a chat message or a scene change, even when
