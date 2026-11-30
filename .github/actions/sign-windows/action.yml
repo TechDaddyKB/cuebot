@@ -1,0 +1,55 @@
+name: Sign Cuebot for Windows
+description: >-
+  Signs Cuebot's own files (Cuebot.exe, cuebot-update.exe, Cuebot*.dll, its ffmpeg) with Azure Artifact Signing and checks the
+  result (docs/CODE_SIGNING.md). The job needs id-token write and the signing environment.
+inputs:
+  folder: { description: The published program, required: true }
+  client-id: { description: Azure client, required: true }
+  tenant-id: { description: Azure tenant, required: true }
+  subscription-id: { description: Azure subscription, required: true }
+  endpoint: { description: Signing endpoint, required: true }
+  account: { description: Signing account, required: true }
+  profile: { description: Certificate profile, required: true }
+  ffmpeg: { description: Whether the program has its ffmpeg and that is signed too, default: 'true' }
+runs:
+  using: composite
+  steps:
+    - name: List Cuebot's own files to sign
+      id: sign-list
+      shell: pwsh
+      env:
+        FOLDER: ${{ inputs.folder }}
+        FFMPEG: ${{ inputs.ffmpeg }}
+      run: |
+        $files = @(Get-ChildItem $env:FOLDER -File |
+          Where-Object { $_.Name -in 'Cuebot.exe', 'cuebot-update.exe' -or $_.Name -like 'Cuebot*.dll' } | ForEach-Object FullName)
+        if ($env:FFMPEG -eq 'true') { $files += @(Get-ChildItem (Join-Path $env:FOLDER 'ffmpeg') -Filter *.exe | ForEach-Object FullName) }
+        "files=$($files -join ',')" >> $env:GITHUB_OUTPUT
+    - name: Azure login
+      uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906   # v3.1.0
+      with:
+        client-id: ${{ inputs.client-id }}
+        tenant-id: ${{ inputs.tenant-id }}
+        subscription-id: ${{ inputs.subscription-id }}
+    - name: Sign with Azure Artifact Signing
+      uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82   # v2.0.0
+      with:
+        endpoint: ${{ inputs.endpoint }}
+        signing-account-name: ${{ inputs.account }}
+        certificate-profile-name: ${{ inputs.profile }}
+        files: ${{ steps.sign-list.outputs.files }}
+        file-digest: SHA256
+        timestamp-rfc3161: http://timestamp.acs.microsoft.com
+        timestamp-digest: SHA256
+        description: Cuebot
+        description-url: https://techdaddydigital.com/cuebot/
+    - name: Check the signature
+      shell: pwsh
+      env:
+        FOLDER: ${{ inputs.folder }}
+      run: |
+        foreach ($name in 'Cuebot.exe', 'cuebot-update.exe') {
+          $sig = Get-AuthenticodeSignature (Join-Path $env:FOLDER $name)
+          "${name}: $($sig.Status): $($sig.SignerCertificate.Subject)"
+          if ($sig.Status -ne 'Valid') { throw "$name is not validly signed" }
+        }

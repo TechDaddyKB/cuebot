@@ -139,46 +139,19 @@ jobs:
           $version = (& artifacts/publish/win-x64/cuebot-update.exe --version | Out-String).Trim()
           if ($version -notmatch '^\d+\.\d+\.\d+') { throw "cuebot-update.exe answered '$version'" }
           $version
-      # Signs Cuebot's own files (Cuebot.exe, cuebot-update.exe, Cuebot*.dll) with Azure Artifact Signing when the repository variables
-      # in docs/CODE_SIGNING.md are set. Pull requests and forks build unsigned packages.
-      - name: List Cuebot's own files to sign
-        id: sign-list
+      # Signs Cuebot's own files when the repository variables in docs/CODE_SIGNING.md are set. Pull requests and forks build
+      # unsigned packages.
+      - name: Sign
         if: ${{ vars.AZURE_SIGNING_ACCOUNT != '' && github.event_name != 'pull_request' }}
-        shell: pwsh
-        run: |
-          $files = @(Get-ChildItem artifacts/publish/win-x64 -File |
-            Where-Object { $_.Name -in 'Cuebot.exe', 'cuebot-update.exe' -or $_.Name -like 'Cuebot*.dll' } | ForEach-Object FullName) +
-            @(Get-ChildItem artifacts/publish/win-x64/ffmpeg -Filter *.exe | ForEach-Object FullName)
-          "files=$($files -join ',')" >> $env:GITHUB_OUTPUT
-      - name: Azure login
-        if: ${{ steps.sign-list.outcome == 'success' }}
-        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906   # v3.1.0
+        uses: ./.github/actions/sign-windows
         with:
+          folder: artifacts/publish/win-x64
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-      - name: Sign with Azure Artifact Signing
-        if: ${{ steps.sign-list.outcome == 'success' }}
-        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82   # v2.0.0
-        with:
           endpoint: ${{ vars.AZURE_SIGNING_ENDPOINT }}
-          signing-account-name: ${{ vars.AZURE_SIGNING_ACCOUNT }}
-          certificate-profile-name: ${{ vars.AZURE_SIGNING_PROFILE }}
-          files: ${{ steps.sign-list.outputs.files }}
-          file-digest: SHA256
-          timestamp-rfc3161: http://timestamp.acs.microsoft.com
-          timestamp-digest: SHA256
-          description: Cuebot
-          description-url: https://techdaddydigital.com/cuebot/
-      - name: Check the signature
-        if: ${{ steps.sign-list.outcome == 'success' }}
-        shell: pwsh
-        run: |
-          foreach ($name in 'Cuebot.exe', 'cuebot-update.exe') {
-            $sig = Get-AuthenticodeSignature "artifacts/publish/win-x64/$name"
-            "${name}: $($sig.Status): $($sig.SignerCertificate.Subject)"
-            if ($sig.Status -ne 'Valid') { throw "$name is not validly signed" }
-          }
+          account: ${{ vars.AZURE_SIGNING_ACCOUNT }}
+          profile: ${{ vars.AZURE_SIGNING_PROFILE }}
       - run: ./tools/publish.ps1 -Runtimes win-x64 -ZipOnly
         shell: pwsh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -341,40 +314,16 @@ jobs:
             mkdir -p artifacts/ffmpeg && mv "artifacts/ffmpeg-download/ffmpeg-$rid" "artifacts/ffmpeg/$rid"
             chmod +x artifacts/ffmpeg/$rid/ff*
           done
-      # Signing material, only where the signing environment's secrets exist. The certificate goes into a temporary
-      # keychain that is deleted at the end; the notary key is a file in the runner's temp folder.
+      # Signing material, only where the signing environment's secrets exist.
       - name: Import the Developer ID certificate and the notary key
-        env:
-          MACOS_CERT_P12_BASE64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
-          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
-          MACOS_SIGN_ID: ${{ secrets.MACOS_SIGN_ID }}
-          NOTARY_KEY_P8_BASE64: ${{ secrets.NOTARY_KEY_P8_BASE64 }}
-          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
-          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
-        run: |
-          if [ -z "$MACOS_CERT_P12_BASE64" ] || [ -z "$MACOS_SIGN_ID" ]; then
-            echo "No Developer ID secrets: the disk images are ad-hoc signed and not notarized."
-            exit 0
-          fi
-          keychain="$RUNNER_TEMP/cuebot-signing.keychain-db"
-          keychain_password="$(uuidgen)"
-          echo "::add-mask::$keychain_password"
-          security create-keychain -p "$keychain_password" "$keychain"
-          security set-keychain-settings -lut 21600 "$keychain"
-          security unlock-keychain -p "$keychain_password" "$keychain"
-          printf '%s' "$MACOS_CERT_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/devid.p12"
-          security import "$RUNNER_TEMP/devid.p12" -k "$keychain" -P "$MACOS_CERT_PASSWORD" -T /usr/bin/codesign
-          rm -f "$RUNNER_TEMP/devid.p12"
-          security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain" > /dev/null
-          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
-          echo "CUEBOT_MACOS_SIGN_IDENTITY=$MACOS_SIGN_ID" >> "$GITHUB_ENV"
-          echo "CUEBOT_SIGNING_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
-          if [ -n "$NOTARY_KEY_P8_BASE64" ] && [ -n "$NOTARY_KEY_ID" ] && [ -n "$NOTARY_ISSUER_ID" ]; then
-            printf '%s' "$NOTARY_KEY_P8_BASE64" | base64 --decode > "$RUNNER_TEMP/notary-key.p8"
-            echo "CUEBOT_NOTARY_KEY_PATH=$RUNNER_TEMP/notary-key.p8" >> "$GITHUB_ENV"
-            echo "CUEBOT_NOTARY_KEY_ID=$NOTARY_KEY_ID" >> "$GITHUB_ENV"
-            echo "CUEBOT_NOTARY_ISSUER_ID=$NOTARY_ISSUER_ID" >> "$GITHUB_ENV"
-          fi
+        uses: ./.github/actions/macos-signing
+        with:
+          cert-p12-base64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+          cert-password: ${{ secrets.MACOS_CERT_PASSWORD }}
+          sign-id: ${{ secrets.MACOS_SIGN_ID }}
+          notary-key-p8-base64: ${{ secrets.NOTARY_KEY_P8_BASE64 }}
+          notary-key-id: ${{ secrets.NOTARY_KEY_ID }}
+          notary-issuer-id: ${{ secrets.NOTARY_ISSUER_ID }}
       # Developer ID signed and notarized when the secrets above exist, ad-hoc signed otherwise (Gatekeeper then asks
       # before the first start on another Mac).
       - name: Build Cuebot.app disk images (Apple silicon and Intel)

@@ -44,7 +44,7 @@ updates:
         update-types: [minor, patch]
 
   - package-ecosystem: github-actions
-    directory: /
+    directories: [/, '/.github/actions/*']   # the workflows, and the steps they share
     schedule: { interval: weekly }
     groups:
       actions:
