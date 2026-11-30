@@ -7,7 +7,7 @@ if (args is ["host" or "host-login" or "host-any-bundle", var point, var command
 {
     var options = new UpdaterOptions
     {
-        WaitForExit = TimeSpan.FromSeconds(20),
+        WaitForExit = TimeSpan.FromSeconds(60),
         RenameRetry = TimeSpan.FromSeconds(2),
         RenameDelay = TimeSpan.FromMilliseconds(50),
         Healthy = TimeSpan.FromSeconds(60),
@@ -34,6 +34,7 @@ for (var attempt = 0; ; attempt++)
 {
     try
     {
+        File.WriteAllText(Path.Combine(test, $"cwd-{version}.txt"), Environment.CurrentDirectory);
         File.AppendAllText(Path.Combine(test, "started.txt"), $"{version} {string.Join(' ', args)}\n");
         break;
     }

@@ -30,6 +30,8 @@ internal sealed class Updater
     private readonly UpdateLog _log;
     private UpdateState _state;
     private ProgramLock? _lock;
+    private string _command = "";
+    private string? _unfinished;   // why a rollback of a version that failed could not be done now
 
     private string _parked => UpdatePaths.ParkedFor(_state);
 
@@ -42,6 +44,14 @@ internal sealed class Updater
     }
 
     public static int Run(string command, string statePath, UpdaterOptions options)
+    {
+        string? message = null;
+        var code = Run(command, statePath, options, ref message);
+        if (message is not null) options.Tell(message);   // last: the streamer may take long to read it, and nothing is held any more
+        return code;
+    }
+
+    private static int Run(string command, string statePath, UpdaterOptions options, ref string? message)
     {
         statePath = Path.GetFullPath(statePath);
         if (Path.GetFileName(statePath) != UpdatePaths.StateFileName || !File.Exists(statePath)) return ExitCode.Refused;
@@ -69,13 +79,22 @@ internal sealed class Updater
             try
             {
                 var code = updater.Run(command);
+                message = updater.Message();
                 log.Write($"Finished with code {code}");
                 return code;
+            }
+            catch (Exception ex) when (IsExpected(ex) && updater._state.State == UpdatePhase.Swapping)
+            {
+                updater._unfinished = ex.Message;
+                message = updater.Message();
+                throw;
             }
             finally
             {
                 updater._lock?.Dispose();
-                options.Login.Remove(statePath);   // whatever happened: never run twice at a login
+                // Whatever happened, never run twice at a login; except what only a restart can finish, once for each.
+                if (updater._unfinished is null) options.Login.Remove(statePath);
+                else options.Login.Register(statePath, log.Write);
             }
         }
         catch (Exception ex) when (IsExpected(ex))
@@ -85,8 +104,13 @@ internal sealed class Updater
         }
     }
 
+    private string? Message() => _unfinished is null ? null :
+        $"Cuebot {_state.To} did not start properly, and Cuebot {_state.From} could not be put back yet ({_unfinished.TrimEnd('.')}).\n\n" +
+        $"Restart your computer: Cuebot is then put back when you sign in. If Cuebot does not open after that, open it from {_state.Previous}.";
+
     private int Run(string command)
     {
+        _command = command;
         _options.Login.Remove(_store.Path);   // one shot: even a helper that dies now is not started by the next login
         switch (command)
         {
@@ -208,8 +232,8 @@ internal sealed class Updater
             if (others.Count == 0) return null;
             if (DateTime.UtcNow >= until)
             {
-                foreach (var (pid, file) in others) _log.Write($"Process {pid} runs from the program folder: {file}");
-                var (first, program) = others[0];
+                foreach (var other in others) _log.Write($"Process {other.Pid} runs from the program folder: {other.File}");
+                var (first, program) = (others[0].Pid, others[0].File);
                 var hint = Path.GetFileName(program) == Path.GetFileName(_state.Launch.File) ? " It may belong to an AI app that uses Cuebot's tools." : "";
                 return $"{Path.GetFileName(program)} (process {first}) still runs from Cuebot's program folder.{hint} Close it and try again.";
             }
@@ -292,7 +316,11 @@ internal sealed class Updater
         {
             if (from is null ? UpdatePaths.Exists(_state.Previous) : from == Park && !done) Rename(Park, _state.Previous, _parked);
             if (from is null or Park || from == Away && !done) Rename(Away, _state.Target, _state.Previous);
-            if (from is null or Park or Away || from == In && !done) Rename(In, _state.Staged, _state.Target);
+            if (from is null or Park or Away || from == In && !done)
+            {
+                if (UpdatePaths.Exists(_state.Staged)) Save(s => s.Placed = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+                Rename(In, _state.Staged, _state.Target);
+            }
             Save(s => { s.State = UpdatePhase.Swapped; s.Step = null; s.Starts = 0; s.Error = null; });
         }
         catch (Exception ex) when (IsExpected(ex))
@@ -430,6 +458,11 @@ internal sealed class Updater
     {
         var before = _state.State;
         if (!TakeLock()) return NotRolledBack(before, "another Cuebot runs from the same program folder.");
+        if (reason is not null)
+        {
+            if (_command != "resume") _options.Login.Register(_store.Path, _log.Write);
+            EndLeftovers();
+        }
         _log.Write("Going back to " + _state.From + (reason is null ? "" : ": " + reason));
         if (!(_state.Kind == UpdateKind.AppImage ? File.Exists(_state.Previous) : Directory.Exists(_state.Previous)))
         {
@@ -448,6 +481,52 @@ internal sealed class Updater
             return NotRolledBack(before, ex.Message);
         }
         return MoveBack(null, false, before);
+    }
+
+    /// <summary>
+    /// Programs a version that failed left running (an ffmpeg, the Cuebot of an AI app) can hold its folder, and the streamer
+    /// would be left without a Cuebot. They are ended when they are this user's, one of the failed version's own files, and
+    /// started since it was put in place. Not what somebody put into the folder, and nothing when going back by choice.
+    /// </summary>
+    private void EndLeftovers()
+    {
+        if (_state.Kind == UpdateKind.AppImage || _state.Placed <= 0) return;
+        var own = OwnFiles();
+        // Linux computes a process's start from the time since boot, which is not exact.
+        var since = _state.Placed - (OperatingSystem.IsLinux() ? 2000 : 0);
+        List<RunningProgram> Leftovers() => [.. RunningPrograms.In(_state.Target).Where(p => p.IsMine && p.Start >= since && own(p.File))];
+        var until = DateTime.UtcNow + _options.Leftovers;
+        while (Leftovers() is { Count: > 0 } left)
+        {
+            if (DateTime.UtcNow >= until)
+            {
+                foreach (var program in left)
+                {
+                    _log.Write($"Ending process {program.Pid}, left running by Cuebot {_state.To}: {program.File}");
+                    RunningPrograms.End(program, _options.Leftovers);
+                }
+                return;
+            }
+            Thread.Sleep(_options.Poll);
+        }
+    }
+
+    /// <summary>Whether a file in the target is part of the release: all of a bundle, what its list names in a folder.</summary>
+    private Func<string, bool> OwnFiles()
+    {
+        if (_state.Kind == UpdateKind.MacApp) return _ => true;
+        try
+        {
+            var folder = UpdatePaths.Real(Path.GetDirectoryName(_state.Launch.File)!);
+            var comparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+            var files = File.ReadLines(Path.Combine(folder, UpdatePaths.FileListName)).Where(l => !string.IsNullOrWhiteSpace(l))
+                .Select(l => Path.GetFullPath(Path.Combine(folder, l.Trim()))).ToHashSet(comparer);
+            return files.Contains;
+        }
+        catch (Exception ex) when (IsExpected(ex) || ex is ArgumentException)
+        {
+            return _ => false;
+        }
     }
 
     /// <summary>A leftover of an earlier failure of the same version makes way, or gets a neighbour.</summary>
@@ -511,6 +590,7 @@ internal sealed class Updater
         TrySave(s => { s.State = before; s.Step = null; s.Error = "The older version could not be put back: " + reason; });
         // A version the streamer wanted to leave still works; one that failed twice would only fail again.
         if (before == UpdatePhase.Healthy) Start("the current version");
+        else _unfinished = reason;
         return ExitCode.Incomplete;
     }
 

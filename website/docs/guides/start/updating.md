@@ -64,6 +64,8 @@ more. From then on it is updated with your other apps. Your actions and settings
 - If the new version does not start properly twice, Cuebot goes back to the version you had. If you could not have used the
   new one, your data from just before the update is put back; otherwise your data stays and Cuebot asks. What the new
   version had written is kept in a backup. Cuebot tells you, and you can send a report.
+- To go back from a version that failed, Cuebot ends what that version left running from its own folder. If Windows still
+  holds the folder, a message asks you to restart your computer; signing in then puts the old version back.
 - A new version that is open is never closed or undone by the updater, whatever happens.
 - A power cut in the middle is finished the next time you sign in to your computer, or when you open Cuebot.
 - Your phone stays paired. The phone app may lose the connection for half a minute while Cuebot restarts.

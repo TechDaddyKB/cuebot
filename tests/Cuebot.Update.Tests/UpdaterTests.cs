@@ -156,7 +156,7 @@ public class UpdaterTests
     }
 
     [Fact]
-    public void A_version_that_failed_is_put_back_whatever_still_runs_from_it()
+    public void A_program_a_failed_version_left_running_is_ended_and_the_old_version_put_back()
     {
         using var box = new Sandbox();
         box.Stage("crash");
@@ -168,14 +168,121 @@ public class UpdaterTests
                 RenameRetry = TimeSpan.FromSeconds(10),
                 At = at => { if (at == "after:in") stays = box.Hang(box.Target); },
             }));
-            Assert.Equal("1.0.0", box.VersionAt(box.Target));
+            Assert.True(stays!.WaitForExit(10_000));
+            Assert.Equal(("1.0.0", "1.1.0"), (box.VersionAt(box.Target), box.VersionAt(box.Failed)));
         }
         finally
         {
-            stays?.Kill();
-            stays?.WaitForExit();
-            stays?.Dispose();
+            End(stays);
         }
+    }
+
+    /// <summary>Not part of the release, started before the new version was there, or something in another version's folder: never ended.</summary>
+    [Theory]
+    [InlineData("not listed")]
+    [InlineData("older")]
+    [InlineData("previous")]
+    public void Other_programs_are_never_ended(string which)
+    {
+        using var box = new Sandbox();
+        box.Stage("crash");
+        if (which == "not listed") File.Delete(Path.Combine(box.Staged, UpdatePaths.FileListName));
+        Process? stays = null;
+        try
+        {
+            var code = box.Run("apply", Sandbox.Options with
+            {
+                RenameRetry = TimeSpan.FromSeconds(1),
+                At = at =>
+                {
+                    if (at != "after:in") return;
+                    stays = box.Hang(which == "previous" ? box.Previous : box.Target);
+                    if (which == "older") box.Store.Write(box.State with { Placed = DateTimeOffset.UtcNow.AddMinutes(5).ToUnixTimeMilliseconds() });
+                },
+            });
+            Assert.False(stays!.HasExited);
+            // Windows may not move a folder with a program in it.
+            if (!OperatingSystem.IsWindows()) Assert.Equal(ExitCode.RolledBack, code);
+            else Assert.Contains(code, (int[])[ExitCode.RolledBack, ExitCode.Incomplete]);
+        }
+        finally
+        {
+            End(stays);
+        }
+    }
+
+    /// <summary>A child of the version that crashed with the program folder as its working directory: Windows holds the folder.</summary>
+    [Fact]
+    public void A_folder_that_is_somebodys_working_directory_is_finished_after_a_restart()
+    {
+        using var box = new Sandbox();
+        box.Stage("crash");
+        Process? stays = null;
+        var log = new List<string>();
+        var told = new List<string>();
+        try
+        {
+            var options = Sandbox.Options with { RenameRetry = TimeSpan.FromSeconds(1), Login = new RecordingLogin(log), Tell = told.Add };
+            var code = box.Run("apply", options with { At = at => { if (at == "after:in") stays = box.Hang(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar), box.Target); } });
+            Assert.False(stays!.HasExited);
+            if (!OperatingSystem.IsWindows())
+            {
+                Assert.Equal((ExitCode.RolledBack, "remove"), (code, log[^1]));
+                return;
+            }
+            Assert.Equal((ExitCode.Incomplete, UpdatePhase.Starting, "1.1.0", "1.0.0"), (code, box.State.State, box.VersionAt(box.Target), box.VersionAt(box.Previous)));
+            Assert.Equal("register", log[^1]);
+            Assert.Contains("Restart your computer", Assert.Single(told));
+            End(stays);   // the restart
+            Assert.Equal(ExitCode.RolledBack, box.Run("resume", options with { RenameRetry = TimeSpan.FromSeconds(10) }));
+            Assert.Equal(("1.0.0", "remove"), (box.VersionAt(box.Target), log[^1]));
+            Assert.Single(told);
+        }
+        finally
+        {
+            End(stays);
+        }
+    }
+
+    [Fact]
+    public void The_new_version_does_not_start_in_its_own_folder()
+    {
+        using var box = new Sandbox();
+        box.Stage("healthy");
+        Assert.Equal(ExitCode.Done, box.Run("apply"));
+        var folder = File.ReadAllText(Path.Combine(box.Root, "cwd-1.1.0.txt"));
+        Assert.Equal(UpdatePaths.Real(Path.GetDirectoryName(box.Target)!), UpdatePaths.Real(folder));
+    }
+
+    [Fact]
+    public void Running_programs_are_found_with_their_start_and_user()
+    {
+        using var box = new Sandbox();
+        box.Stage("healthy");
+        var before = DateTimeOffset.UtcNow.AddSeconds(-3).ToUnixTimeMilliseconds();
+        using var stays = box.Hang(box.Target);
+        try
+        {
+            var program = Assert.Single(RunningPrograms.In(box.Target));
+            Assert.Equal((stays.Id, true), (program.Pid, program.IsMine));
+            Assert.InRange(program.Start, before, DateTimeOffset.UtcNow.AddSeconds(3).ToUnixTimeMilliseconds());
+            Assert.Empty(RunningPrograms.In(box.Staged));
+            RunningPrograms.End(program with { Start = program.Start - 60_000 }, TimeSpan.FromSeconds(1));   // its number was reused
+            Assert.False(stays.HasExited);
+            RunningPrograms.End(program, TimeSpan.FromSeconds(5));
+            Assert.True(stays.WaitForExit(10_000));
+        }
+        finally
+        {
+            End(stays);
+        }
+    }
+
+    private static void End(Process? process)
+    {
+        if (process is null) return;
+        if (!process.HasExited) process.Kill();
+        process.WaitForExit();
     }
 
     [Fact]
@@ -450,13 +557,20 @@ public class UpdaterTests
     {
         using var box = new Sandbox();
         box.Stage("crash-silent");
-        var code = box.Run("apply", Sandbox.Options with { At = at => { if (at == "try:back-in") throw new IOException("locked"); } });
+        var log = new List<string>();
+        var told = new List<string>();
+        var options = Sandbox.Options with { Login = new RecordingLogin(log), Tell = told.Add };
+        var code = box.Run("apply", options with { At = at => { if (at == "try:back-in") throw new IOException("locked"); } });
         Assert.Equal(ExitCode.Incomplete, code);
+        Assert.Equal("register", log[^1]);   // the next login tries again
+        Assert.Contains("(locked)", Assert.Single(told));
+        Assert.Equal(ExitCode.Incomplete, box.Run("resume", options with { At = at => { if (at == "try:back-out") throw new IOException("still locked"); } }));
+        Assert.Equal(("register", 2), (log[^1], told.Count));
         Assert.Equal(UpdatePhase.Starting, box.State.State);
         Assert.Equal("1.1.0", box.VersionAt(box.Target));
         Assert.Equal("1.0.0", box.VersionAt(box.Previous));
-        Assert.Equal(ExitCode.RolledBack, box.Run("rollback"));
-        Assert.Equal("1.0.0", box.VersionAt(box.Target));
+        Assert.Equal(ExitCode.RolledBack, box.Run("rollback", options));
+        Assert.Equal(("1.0.0", "remove", 2), (box.VersionAt(box.Target), log[^1], told.Count));
     }
 
     [Fact]

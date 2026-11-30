@@ -90,6 +90,8 @@ public sealed record UpdateState
     public string? Step { get; set; }
     /// <summary>Where the version before the previous one is kept meanwhile, when the usual name was taken. Only the helper's.</summary>
     public string? Parked { get; set; }
+    /// <summary>When the new version was put in place (Unix time, milliseconds): what runs from the target since then is its own. Only the helper's.</summary>
+    public long Placed { get; set; }
     /// <summary>
     /// The new version's window (or its headless services) is up. Cuebot sets it; from then on the helper never ends the
     /// process, however long it takes to become healthy.

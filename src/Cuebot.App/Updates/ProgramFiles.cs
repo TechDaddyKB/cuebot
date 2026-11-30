@@ -7,7 +7,7 @@ namespace Cuebot.App.Updates;
 /// </summary>
 public static class ProgramFiles
 {
-    public const string ListName = "cuebot-files.txt";
+    public const string ListName = Cuebot.Update.UpdatePaths.FileListName;
 
     /// <summary>Unknown files that are carried over are few and small; more than this is somebody's own folder.</summary>
     internal const int MaxCarried = 500;

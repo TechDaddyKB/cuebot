@@ -38,6 +38,7 @@ internal sealed class Sandbox : IDisposable
         WaitForExit = TimeSpan.FromSeconds(20),
         // Windows holds on to a program's folder for a moment after it ended.
         RenameRetry = TimeSpan.FromSeconds(OperatingSystem.IsWindows() ? 3 : 0.4),
+        Leftovers = TimeSpan.FromSeconds(0.5),
         Others = TimeSpan.FromSeconds(5),
         RenameDelay = TimeSpan.FromMilliseconds(40),
         Healthy = TimeSpan.FromSeconds(60),   // Generous: a loaded runner starts processes slowly.
@@ -72,6 +73,7 @@ internal sealed class Sandbox : IDisposable
         File.WriteAllText(Path.Combine(folder, "version.txt"), version);
         File.WriteAllText(Path.Combine(folder, "behaviour.txt"), behaviour == "before-main" ? "healthy" : behaviour);
         File.WriteAllText(Path.Combine(folder, "test.txt"), Root);
+        File.WriteAllLines(Path.Combine(folder, UpdatePaths.FileListName), Directory.EnumerateFiles(folder).Select(f => Path.GetFileName(f)!).ToArray());
         if (behaviour == "before-main") File.Delete(Path.Combine(folder, "fakecuebot.dll"));   // The apphost fails without it.
     }
 
@@ -102,9 +104,9 @@ internal sealed class Sandbox : IDisposable
     public int Run(string command, UpdaterOptions? options = null) => Updater.Run(command, Store.Path, options ?? Options);
 
     /// <summary>A program that runs from the folder until it is ended.</summary>
-    public Process Hang(string folder)
+    public Process Hang(string folder, string? workingDirectory = null)
     {
-        var info = new ProcessStartInfo(Path.Combine(folder, "fakecuebot" + Exe)) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Root };
+        var info = new ProcessStartInfo(Path.Combine(folder, "fakecuebot" + Exe)) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = workingDirectory ?? Root };
         foreach (var arg in new[] { "host", "-", "apply", Path.Combine(Root, "stays", UpdatePaths.StateFileName) }) info.ArgumentList.Add(arg);
         Directory.CreateDirectory(Path.Combine(Root, "stays", "other"));
         using var self = Process.GetCurrentProcess();
@@ -116,7 +118,12 @@ internal sealed class Sandbox : IDisposable
             Failed = UpdatePaths.FailedFor(Path.Combine(Root, "stays", "other", "Cuebot"), UpdateKind.Folder, "1.1.0"), Launch = new UpdateLaunch { File = Path.Combine(Root, "stays", "other", "Cuebot", "x") },
             WaitPid = self.Id, WaitPidStart = UpdateProcess.StartTimeOf(self),
         });
-        return Process.Start(info)!;
+        File.Delete(Path.Combine(Root, "stays", UpdatePaths.LogFileName));
+        var process = Process.Start(info)!;
+        // Until it is that program, not just a copy of this one, and has begun its work.
+        for (var i = 0; i < 1500 && !File.Exists(Path.Combine(Root, "stays", UpdatePaths.LogFileName)) && !process.HasExited; i++) Thread.Sleep(20);
+        Assert.False(process.HasExited);
+        return process;
     }
 
     /// <summary>Runs the helper's code in its own process, killed at a point.</summary>

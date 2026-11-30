@@ -6,6 +6,8 @@ internal sealed record UpdaterOptions
     public TimeSpan WaitForExit { get; init; } = TimeSpan.FromSeconds(60);
     /// <summary>For programs that Cuebot started from its folder to end after it.</summary>
     public TimeSpan Others { get; init; } = TimeSpan.FromSeconds(15);
+    /// <summary>For programs a failed version left running to end by themselves, and then to end when asked.</summary>
+    public TimeSpan Leftovers { get; init; } = TimeSpan.FromSeconds(3);
     public TimeSpan RenameRetry { get; init; } = TimeSpan.FromSeconds(30);
     public TimeSpan RenameDelay { get; init; } = TimeSpan.FromMilliseconds(250);
     /// <summary>For the new version to report that it works.</summary>
@@ -18,6 +20,9 @@ internal sealed record UpdaterOptions
 
     /// <summary>Finishing an interrupted swap at the next login; tests leave the desktop alone.</summary>
     public ILoginResume Login { get; init; } = NoLoginResume.Instance;
+
+    /// <summary>Says something when no Cuebot can; shows nothing in tests.</summary>
+    public Action<string> Tell { get; init; } = _ => { };
 
     public IBundleVerifier Bundles { get; init; } = new CodeSignVerifier();
 

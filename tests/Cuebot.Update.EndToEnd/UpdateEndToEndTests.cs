@@ -351,10 +351,12 @@ public sealed class UpdateEndToEndTests(PublishedHelper helper) : IClassFixture<
         using var process = System.Diagnostics.Process.Start(start)!;
         try
         {
+            WaitFor(() => RunningPrograms.In(i.Target).Any(p => p.Pid == process.Id));
             Assert.Equal((0, ""), i.Update());
             i.Wait(UpdatePhase.Failed);
             Assert.False(process.HasExited);
-            Assert.Contains(process.Id.ToString(System.Globalization.CultureInfo.InvariantCulture), i.State.Error);
+            // The old version says it once and takes it out of the state.
+            Assert.Contains($"(process {process.Id}) still runs from Cuebot's program folder", i.WaitStarted(2)[1]);
             Assert.Equal(("1.1.0", "none"), (i.VersionAt(i.Target), i.VersionAt(i.Previous)));
             Assert.StartsWith("1.1.0 start", i.WaitStarted(1)[0]);   // the old one is open again
         }
@@ -412,9 +414,9 @@ public sealed class UpdateEndToEndTests(PublishedHelper helper) : IClassFixture<
         i.Release("1.2.0", "healthy");
         Assert.Equal((0, ""), i.Update());   // the disk image was opened, the bundle copied and staged for real
         i.Wait(UpdatePhase.Failed);
-        Assert.Contains("not signed by a developer team", i.State.Error);
+        Assert.Contains("not signed by a developer team", i.WaitStarted(2)[1]);
         Assert.Equal(("1.1.0", "none"), (i.VersionAt(i.Target), i.VersionAt(i.Previous)));
-        Assert.StartsWith("1.1.0 start", i.WaitStarted(1)[0]);
+        Assert.StartsWith("1.1.0 start", i.Started[0]);
     }
 
     [MacTheory]

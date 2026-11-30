@@ -6,6 +6,9 @@ public static class UpdatePaths
     public const string StateFileName = "update-state.json";
     public const string LogFileName = "cuebot-update.log";
 
+    /// <summary>The list of a release's files, next to the program (tools/write-file-list.sh, ProgramFiles in the app).</summary>
+    public const string FileListName = "cuebot-files.txt";
+
     /// <summary>The helper's file name in every package that can update itself.</summary>
     public static string HelperFileName => OperatingSystem.IsWindows() ? "cuebot-update.exe" : "cuebot-update";
 
@@ -126,7 +129,7 @@ public static class UpdatePaths
         version.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '+' or '_');
 
     /// <summary>The path with links in its folders followed, so a data folder cannot hide in the program folder behind one.</summary>
-    internal static string Real(string path)
+    public static string Real(string path)
     {
         var full = Path.GetFullPath(path);
         var parent = Path.GetDirectoryName(full);
