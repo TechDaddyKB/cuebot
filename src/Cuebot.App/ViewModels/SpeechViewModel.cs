@@ -41,8 +41,6 @@ public sealed partial class SpeechViewModel : PageViewModel
 
     [ObservableProperty] private int _selectedTab;
 
-    public string StatusText => Overview.StatusText;
-
     public override IReadOnlyList<string> SubPages { get; } =
         ["Overview", "Engines", "Voice aliases", "Users", "Chat & commands", "Filters", "Events", "VoiceGate & queue"];
 
@@ -68,7 +66,6 @@ public sealed partial class SpeechViewModel : PageViewModel
         Overview.Refresh();
         Events.Refresh();
         Gate.Refresh();
-        OnPropertyChanged(nameof(StatusText));
     }
 
     public override string ToString() => Title;

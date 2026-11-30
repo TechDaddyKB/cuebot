@@ -40,9 +40,9 @@ password must match Cuebot's. If OBS runs on another computer, use that computer
 port through its firewall. See [OBS Studio](../apps/obs.md).
 
 **My overlay is empty in OBS.**
-Check that the overlay server is on (**Apps > Servers**, **Overlay server**). Copy the link again with **Copy link**:
-if someone clicked **New link**, the old link stopped working. Right-click the browser source in OBS and choose
-**Refresh**. See [Cuebot's servers](../developers/servers.md) and [Overlays](../overlays/overlays.md).
+If **Overlays > Overlays & Widgets** says the overlay server is off or not running, click **Start overlay server**.
+Copy the link again with **Copy link**: if someone clicked **New link**, the old link stopped working. Right-click the
+browser source in OBS and choose **Refresh**. See [Cuebot's servers](../developers/servers.md) and [Overlays](../overlays/overlays.md).
 
 **Chat gets two answers to one command.**
 Two actions react to it. Often it is the example **!hello** action in the **Examples** group. Turn one of them off.

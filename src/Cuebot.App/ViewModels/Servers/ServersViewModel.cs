@@ -305,6 +305,7 @@ public sealed partial class ServersViewModel : PageViewModel
         foreach (var item in CustomClients) item.Refresh();
         Remote?.Refresh();   // the "can others connect" hint follows the REST API
         OnPropertyChanged(nameof(DockUrls));
+        OnPropertyChanged(nameof(OverlaysEnabled));   // the Overlays page can turn it on
     }
 
     // ---- Custom servers and clients --------------------------------------------------------------------------------

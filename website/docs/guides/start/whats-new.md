@@ -11,9 +11,14 @@ A voice library for free voices on your computer, now on Mac too.
 - **Voice library.** Piper voices old and new, Kokoro (in six languages), Kitten, Matcha and sherpa-onnx voices such as GLaDOS all work, on Windows, macOS and Linux, after a one-time **Get voice engine**. See [the voice library](../sound/text-to-speech.md#the-voice-library-free-voices-on-your-computer).
 - **Import voices.** Add a Piper voice (`.onnx` and `.onnx.json`) or a `.tar.bz2` / `.tar.gz` voice package, and open the voices folder from Cuebot. Voices you copy in show up without a restart. Imported voices are in your backups; downloaded ones are not, since Cuebot can download them again.
 - **Your Piper voices move in** by themselves, without downloading them again.
+- **Skip and mute in the speech queue.** Every waiting text has **Skip**, and chat texts have **Mute user**, which never reads that viewer's chat again. See [The queue and VoiceGate](../sound/text-to-speech.md#the-queue-and-voicegate).
+- **Start overlay server.** When the overlay server is off, the Overlays page has a button that starts it, and says why if it cannot. See [The overlay server](../overlays/overlays.md#the-overlay-server).
 
 Fixes:
 
+- **Speech** shows one state in one place, instead of "Idle" and "Playing" together. **Play** and **Pause** follow it.
+- **Overlays** fit the smallest window: no widget buttons are cut off, and the page scrolls.
+- **Page titles** no longer repeat, like "Settings / Settings".
 - **Piper voices** no longer crash Piper (`Piper failed: exit code -1073740791` on Windows). Voices rebuilt in November 2026 for a newer Piper now speak through the voice engine. Without it, they say what to do instead of crashing.
 
 ## 1.0.6

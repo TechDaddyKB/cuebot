@@ -80,12 +80,16 @@ Some OBS settings worth knowing:
 ### The overlay server
 
 The page needs Cuebot's **overlay server** to be running. A **server** is a part of Cuebot that answers web pages,
-here the overlay pages in OBS. If it is off, the Overlays page says so in red, for example "The overlay server is off,
-so these links will not load. Turn it on on the Servers page."
+here the overlay pages in OBS. If it is off, the Overlays page says so at the top: "The overlay server is off, so these
+links will not load."
+
+Click **Start overlay server** next to that message. Cuebot turns the server on, starts it now, and starts it with
+Cuebot from then on. If it cannot start, the message says why. For example, another program may already use its port
+(its "door number"): close that program or change the port as below, then click the button again.
 
 ![The Overlay server card on the Servers page](../../assets/screens/card-overlay-server.png)
 
-To turn it on:
+You can also turn it on, or change its settings, on the Servers page:
 
 1. Go to **Apps > Servers**, card **Overlay server**.
 2. Tick **Enabled**.
@@ -106,7 +110,7 @@ The card has three settings. You rarely need to change them.
 
 ## The overlay row
 
-Each overlay is one row on the page. From left to right:
+Each overlay has its own block on the page, with these parts:
 
 | Part | What it does |
 | --- | --- |
@@ -127,7 +131,7 @@ Each overlay is one row on the page. From left to right:
 
 ### The widget rows
 
-Under each overlay, every widget and layer has its own row:
+Under each overlay, every widget and layer has its own row: its name and buttons, and below them where it sits.
 
 | Part | What it does |
 | --- | --- |
@@ -254,7 +258,7 @@ code always stays yours: mods never see or change a widget's HTML, CSS or JavaSc
 
 | What you see | What to do |
 | --- | --- |
-| The page says "The overlay server is off" or "not running" | Turn on the overlay server, see [The overlay server](#the-overlay-server). |
+| The page says "The overlay server is off" or "not running" | Click **Start overlay server** next to the message. See [The overlay server](#the-overlay-server). |
 | "The designer runs on the overlay server, which is not running" after **Design…** or **Edit…** | Same: the designer and the widget editor need the overlay server too. |
 | OBS shows nothing | Check the link was pasted whole (it ends in a long secret), the overlay server runs, and the source's **Width** and **Height** match the canvas. Did you click **New link**? Then paste the new link. |
 | The overlay is too small or cut off in OBS | The browser source size does not match the canvas. Set **Width** and **Height** to the numbers in the **CANVAS** column. |

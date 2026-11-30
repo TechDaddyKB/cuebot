@@ -1,5 +1,8 @@
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.VisualTree;
 using Cuebot.App.ViewModels.Speech;
 using Cuebot.Speech;
@@ -69,23 +72,114 @@ public sealed class SpeechViewModelTests
     }
 
     [AvaloniaFact]
-    public async Task Play_and_pause_are_separate_buttons_with_a_clear_state()
+    public async Task Play_and_pause_are_separate_buttons_that_follow_the_one_state()
     {
         await using var h = new SpeechHarness();
         var overview = h.ViewModel.Overview;
-        Assert.Equal("Playing", overview.QueueState);
-        Assert.False(overview.PlayCommand.CanExecute(null));
-        Assert.True(overview.PauseCommand.CanExecute(null));
+        AssertState(overview, SpeechState.Idle, "Idle", canPlay: false, canPause: true);
 
         overview.PauseCommand.Execute(null);
         Assert.True(h.Speech.Paused);
-        Assert.Equal("Paused", overview.QueueState);
-        Assert.True(overview.PlayCommand.CanExecute(null));
-        Assert.False(overview.PauseCommand.CanExecute(null));
+        AssertState(overview, SpeechState.Paused, "Paused", canPlay: true, canPause: false);
+
+        overview.Enabled = false;   // off beats paused: neither button would do anything
+        AssertState(overview, SpeechState.Off, "Speech is off", canPlay: false, canPause: false);
+        overview.Enabled = true;
+        AssertState(overview, SpeechState.Paused, "Paused", canPlay: true, canPause: false);
 
         overview.PlayCommand.Execute(null);
         Assert.False(h.Speech.Paused);
-        Assert.Equal("Playing", overview.QueueState);
+        AssertState(overview, SpeechState.Idle, "Idle", canPlay: false, canPause: true);
+    }
+
+    [AvaloniaFact]
+    public async Task While_a_text_is_read_the_state_is_speaking()
+    {
+        await using var h = new SpeechHarness(player: new EndlessPlayer());
+        await h.Speech.StartAsync(TestContext.Current.CancellationToken);
+        await h.Speech.SpeakAsync("Hello");
+        for (var i = 0; i < 200 && h.ViewModel.Overview.State != SpeechState.Speaking; i++)
+        {
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+            UiPump.Pump();
+        }
+        AssertState(h.ViewModel.Overview, SpeechState.Speaking, "Speaking", canPlay: false, canPause: true);
+    }
+
+    [AvaloniaFact]
+    public async Task The_voice_gate_is_worded_the_same_on_both_tabs()
+    {
+        await using var h = new SpeechHarness(s => s.VoiceGate.Profiles.Add(new VoiceGateProfile { Name = "Desk", ThresholdDb = -60 }));
+        Assert.True(h.Speech.ActivateVoiceGateProfile("Desk"));
+        h.Input.Level!(-20);   // you are talking
+        UiPump.Pump();
+        AssertState(h.ViewModel.Overview, SpeechState.Held, "Held while you talk", canPlay: false, canPause: true);
+        Assert.StartsWith("Held while you talk", h.ViewModel.Gate.AvailabilityText);
+    }
+
+    [AvaloniaFact]
+    public async Task The_page_shows_its_state_once()
+    {
+        await using var h = new SpeechHarness();
+        var window = SpeechWindow.Show(h.ViewModel);
+        var shown = window.GetVisualDescendants().OfType<TextBlock>()
+            .Where(t => t.IsEffectivelyVisible && t.Text is "Idle" or "Playing" or "Speaking" or "Paused").ToList();
+        Assert.Equal("SpeechStateText", Assert.Single(shown).Name);
+
+        var play = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "SpeechPlay");
+        var pause = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "SpeechPause");
+        Assert.Equal(("Play", "Pause"), (AutomationProperties.GetName(play), AutomationProperties.GetName(pause)));
+        Assert.Equal((false, true), (play.IsEffectivelyEnabled, pause.IsEffectivelyEnabled));
+        h.Speech.Paused = true;   // from a hotkey or an action
+        UiPump.Pump();
+        Assert.Equal("Paused", shown[0].Text);
+        var pill = window.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "SpeechStatePill");
+        Assert.Equal(pill.FindResource(pill.ActualThemeVariant, "CuebotWarn"), pill.BorderBrush);
+        Assert.Equal((true, false), (play.IsEffectivelyEnabled, pause.IsEffectivelyEnabled));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task Waiting_texts_can_be_skipped_one_by_one_and_their_viewer_muted()
+    {
+        await using var h = new SpeechHarness();
+        h.Speech.Paused = true;
+        foreach (var (text, user, source) in new[] { ("one", "alice", "chat"), ("two", "bob", "chat"), ("three", "alice", "chat"), ("raid", "carl", "event"), ("plain", "", "action") })
+            await h.Speech.SpeakAsync(text, new SpeakOptions { UserName = user, UserId = user.Length > 0 ? "id-" + user : "", Platform = user.Length > 0 ? "Twitch" : "", Source = source });
+        var window = SpeechWindow.Show(h.ViewModel);
+        Button[] Buttons(string content) => window.GetVisualDescendants().OfType<ItemsControl>().Single(i => i.Name == "QueueList")
+            .GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible && b.Content as string == content).ToArray();
+
+        // Every row has Skip; only chat texts can mute (an event is announced, not read from the viewer's chat).
+        Assert.Equal(5, Buttons("Skip").Length);
+        Assert.Equal(["Mute alice", "Mute bob", "Mute alice"], Buttons("Mute user").Select(b => AutomationProperties.GetName(b)));
+        Assert.Equal("Skip the waiting text from bob: two", AutomationProperties.GetName(Buttons("Skip")[1]));
+        Assert.Equal("Skip the waiting text: plain", AutomationProperties.GetName(Buttons("Skip")[4]));
+
+        // The keyboard reaches them too.
+        Assert.True(Buttons("Skip")[1].Focus());
+        window.KeyPressQwerty(PhysicalKey.Space, RawInputModifiers.None);
+        window.KeyReleaseQwerty(PhysicalKey.Space, RawInputModifiers.None);
+        UiPump.Pump();
+        Assert.Equal(["one", "three", "raid", "plain"], h.Speech.Queue.Select(q => q.Text));
+        Assert.DoesNotContain(h.Speech.Users.All, u => u.Ignored);
+
+        Buttons("Mute user")[0].Command!.Execute(Buttons("Mute user")[0].CommandParameter);
+        UiPump.Pump();
+        Assert.Equal(["raid", "plain"], h.Speech.Queue.Select(q => q.Text));
+        var alice = Assert.Single(h.Speech.Users.All, u => u.Ignored);
+        Assert.Equal(("Twitch", "id-alice", "alice"), (alice.Platform, alice.UserId, alice.UserName));
+
+        // It is the Users tab's Ignored, so it can be undone there.
+        h.ViewModel.Users.Refresh();
+        Assert.True(h.ViewModel.Users.Users.Single(u => u.Title == "alice").Ignored);
+        window.Close();
+    }
+
+    private static void AssertState(SpeechOverviewViewModel overview, SpeechState state, string text, bool canPlay, bool canPause)
+    {
+        Assert.Equal((state, text), (overview.State, overview.StateText));
+        Assert.Equal((canPlay, canPause), (overview.PlayCommand.CanExecute(null), overview.PauseCommand.CanExecute(null)));
     }
 
     [AvaloniaFact]

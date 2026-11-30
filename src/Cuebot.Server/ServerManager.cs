@@ -405,7 +405,7 @@ public sealed class ServerManager : IAsyncDisposable
         {
             await StopCoreAsync(kind).ConfigureAwait(false);
             var message = ex is IOException or System.Net.Sockets.SocketException
-                ? $"Could not listen (is port {PortSetting(kind)} in use?): {ex.Message}"
+                ? $"Could not listen (is port {PortSetting(kind)}{(kind == ServerKind.Overlays ? $" or {s.Overlays.WidgetPort}" : "")} in use?): {ex.Message}"
                 : ex.Message;
             lock (_errors) _errors[kind] = message;
             _services.Log.Error(LogSource, $"{kind} failed to start", ex);

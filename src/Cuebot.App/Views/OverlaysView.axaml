@@ -1,46 +1,66 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Cuebot.App.ViewModels"
+             xmlns:c="using:Cuebot.App.Controls"
              x:Class="Cuebot.App.Views.OverlaysView"
              x:DataType="vm:OverlaysViewModel">
-  <DockPanel Margin="24,24,24,16">
-    <StackPanel DockPanel.Dock="Top" Spacing="4">
+  <DockPanel>
+    <!-- These two stay in view while the rest of the page scrolls. -->
+    <Border x:Name="ServerBanner" DockPanel.Dock="Top" Background="{DynamicResource CuebotCard}" BorderBrush="{DynamicResource CuebotWarn}" BorderThickness="1"
+            CornerRadius="8" Padding="12,10" Margin="24,8,24,0"
+            IsVisible="{Binding ServerHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <c:Icon Kind="triangle-alert" Width="18" Height="18" Margin="0,0,10,0" VerticalAlignment="Center" Foreground="{DynamicResource CuebotWarn}" />
+        <TextBlock Grid.Column="1" x:Name="ServerBannerText" Text="{Binding ServerHint}" TextWrapping="Wrap" VerticalAlignment="Center" />
+        <Button Grid.Column="2" x:Name="StartServerButton" Classes="accent" Content="Start overlay server" Command="{Binding StartServerCommand}"
+                Margin="12,0,0,0" VerticalAlignment="Center" AutomationProperties.Name="Start overlay server"
+                ToolTip.Tip="Turns the overlay server on and starts it now, so your links load in OBS. It also starts with Cuebot from now on." />
+      </Grid>
+    </Border>
+    <TextBlock x:Name="StatusLine" DockPanel.Dock="Top" Text="{Binding Status}" Classes="muted" Margin="24,8,24,0" TextWrapping="Wrap"
+               IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
+  <!-- One scrolling page: in a small window the cards above must not squeeze the overlays out of it. -->
+  <ScrollViewer>
+  <StackPanel Margin="24,8,24,16">
+    <StackPanel Spacing="4">
       <TextBlock Classes="h1" Text="Overlays &amp; Widgets" />
       <TextBlock Classes="muted" TextWrapping="Wrap"
                  Text="An overlay is a picture that sits on top of your stream, like a chat box, alerts or a goal bar. Cuebot hosts each one on this computer. To show it, add it to OBS as a Browser Source with the overlay's link and the canvas size. Design… opens the overlay in your web browser so you can arrange widgets, text, images and video. StreamElements custom widgets (.zip) also work and get chat and alerts from every platform Cuebot is connected to." />
     </StackPanel>
 
-    <TextBlock DockPanel.Dock="Top" Classes="error" Text="{Binding ServerHint}" TextWrapping="Wrap" Margin="0,8,0,0"
-               IsVisible="{Binding ServerHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-
     <!-- New overlay -->
-    <Border DockPanel.Dock="Top" Classes="card" Margin="0,12,0,8">
-      <Grid ColumnDefinitions="*,8,210,8,Auto,8,Auto,8,Auto,8,Auto,8,Auto,8,Auto">
-        <TextBox Text="{Binding NewName}" PlaceholderText="New overlay name" ToolTip.Tip="A name for the new overlay, like Main scene." />
-        <ComboBox Grid.Column="2" ItemsSource="{x:Static vm:OverlaysViewModel.Presets}" SelectedItem="{Binding NewCanvas}" HorizontalAlignment="Stretch" ToolTip.Tip="How big the overlay is. Pick the same size as your OBS canvas, usually 1920x1080." />
-        <NumericUpDown Grid.Column="4" Value="{Binding NewWidth}" Minimum="16" Maximum="7680" FormatString="0" Width="110"
-                       IsVisible="{Binding IsCustomSize}" ToolTip.Tip="How wide the overlay is, in pixels (the tiny dots of the screen)." />
-        <NumericUpDown Grid.Column="6" Value="{Binding NewHeight}" Minimum="16" Maximum="7680" FormatString="0" Width="110"
-                       IsVisible="{Binding IsCustomSize}" ToolTip.Tip="How tall the overlay is, in pixels (the tiny dots of the screen)." />
-        <Button Grid.Column="8" Content="+ Overlay" Classes="accent" Command="{Binding CreateCommand}" ToolTip.Tip="Creates a new empty overlay with the name and size you chose." />
-        <Button Grid.Column="10" Content="Import from StreamElements…" Command="{Binding ShowStreamElementsOverlaysCommand}"
-                IsVisible="{Binding CanImportFromStreamElements}" IsEnabled="{Binding !StreamElementsBusy}"
-                ToolTip.Tip="Copy an overlay from your StreamElements account (custom widgets, text, images, labels and the alert box). Your StreamElements overlays are not changed." />
-        <Button Grid.Column="12" Content="Import package…" Click="OnImportPackage" IsVisible="{Binding CanShare}"
-                ToolTip.Tip="Opens an overlay file (.cuebot-overlay) that someone shared with you. It becomes a new overlay with its own link." />
-        <Button Grid.Column="14" Content="Browse gallery…" Command="{Binding BrowseGalleryCommand}" IsVisible="{Binding CanBrowseGallery}"
-                IsEnabled="{Binding !GalleryBusy}"
-                ToolTip.Tip="Shows overlays and widgets that other streamers shared. Each one was checked before it was listed." />
-      </Grid>
+    <Border Classes="card" Margin="0,12,0,8">
+      <StackPanel Spacing="8">
+        <Grid ColumnDefinitions="*,8,210">
+          <TextBox Text="{Binding NewName}" PlaceholderText="New overlay name" ToolTip.Tip="A name for the new overlay, like Main scene." />
+          <ComboBox Grid.Column="2" ItemsSource="{x:Static vm:OverlaysViewModel.Presets}" SelectedItem="{Binding NewCanvas}" HorizontalAlignment="Stretch" ToolTip.Tip="How big the overlay is. Pick the same size as your OBS canvas, usually 1920x1080." />
+        </Grid>
+        <WrapPanel ItemSpacing="8" LineSpacing="8">
+          <NumericUpDown Value="{Binding NewWidth}" Minimum="16" Maximum="7680" FormatString="0" Width="110"
+                         IsVisible="{Binding IsCustomSize}" ToolTip.Tip="How wide the overlay is, in pixels (the tiny dots of the screen)." />
+          <NumericUpDown Value="{Binding NewHeight}" Minimum="16" Maximum="7680" FormatString="0" Width="110"
+                         IsVisible="{Binding IsCustomSize}" ToolTip.Tip="How tall the overlay is, in pixels (the tiny dots of the screen)." />
+          <Button Content="+ Overlay" Classes="accent" Command="{Binding CreateCommand}" ToolTip.Tip="Creates a new empty overlay with the name and size you chose." />
+          <Button Content="Import from StreamElements…" Command="{Binding ShowStreamElementsOverlaysCommand}"
+                  IsVisible="{Binding CanImportFromStreamElements}" IsEnabled="{Binding !StreamElementsBusy}"
+                  ToolTip.Tip="Copy an overlay from your StreamElements account (custom widgets, text, images, labels and the alert box). Your StreamElements overlays are not changed." />
+          <Button Content="Import package…" Click="OnImportPackage" IsVisible="{Binding CanShare}"
+                  ToolTip.Tip="Opens an overlay file (.cuebot-overlay) that someone shared with you. It becomes a new overlay with its own link." />
+          <Button Content="Browse gallery…" Command="{Binding BrowseGalleryCommand}" IsVisible="{Binding CanBrowseGallery}"
+                  IsEnabled="{Binding !GalleryBusy}"
+                  ToolTip.Tip="Shows overlays and widgets that other streamers shared. Each one was checked before it was listed." />
+        </WrapPanel>
+      </StackPanel>
     </Border>
 
     <!-- Community gallery -->
-    <Border DockPanel.Dock="Top" Classes="card" Margin="0,0,0,8" IsVisible="{Binding GalleryOpen}">
+    <Border Classes="card" Margin="0,0,0,8" IsVisible="{Binding GalleryOpen}">
       <StackPanel Spacing="8">
-        <Grid ColumnDefinitions="*,Auto,8,200,8,Auto,8,Auto">
-          <TextBlock Text="Community gallery" FontWeight="SemiBold" VerticalAlignment="Center" />
-          <TextBlock Grid.Column="1" Text="Add widgets to" Classes="muted" VerticalAlignment="Center" />
-          <ComboBox Grid.Column="3" ItemsSource="{Binding Overlays}" SelectedItem="{Binding GalleryTarget}" HorizontalAlignment="Stretch"
+        <TextBlock Text="Community gallery" FontWeight="SemiBold" />
+        <WrapPanel ItemSpacing="8" LineSpacing="8">
+          <TextBlock Text="Add widgets to" Classes="muted" VerticalAlignment="Center" />
+          <ComboBox ItemsSource="{Binding Overlays}" SelectedItem="{Binding GalleryTarget}" Width="200"
                     ToolTip.Tip="Widgets you import from the gallery are added to this overlay. A whole overlay always becomes a new overlay.">
             <ComboBox.ItemTemplate>
               <DataTemplate x:DataType="vm:OverlayRowViewModel">
@@ -48,10 +68,10 @@
               </DataTemplate>
             </ComboBox.ItemTemplate>
           </ComboBox>
-          <Button Grid.Column="5" Content="Share yours…" Command="{Binding ShareToGalleryCommand}"
+          <Button Content="Share yours…" Command="{Binding ShareToGalleryCommand}"
                   ToolTip.Tip="Opens the instructions for sharing your own overlay in the gallery (export it with Share, add a preview picture, and send it in on GitHub)." />
-          <Button Grid.Column="7" Content="Close" Command="{Binding CloseGalleryCommand}" ToolTip.Tip="Hides the gallery." />
-        </Grid>
+          <Button Content="Close" Command="{Binding CloseGalleryCommand}" ToolTip.Tip="Hides the gallery." />
+        </WrapPanel>
         <ScrollViewer MaxHeight="420">
           <ItemsControl ItemsSource="{Binding GalleryItems}">
             <ItemsControl.ItemTemplate>
@@ -85,7 +105,7 @@
     </Border>
 
     <!-- StreamElements overlays to import -->
-    <Border DockPanel.Dock="Top" Classes="card" Margin="0,0,0,8" IsVisible="{Binding StreamElementsOpen}">
+    <Border Classes="card" Margin="0,0,0,8" IsVisible="{Binding StreamElementsOpen}">
       <StackPanel Spacing="6">
         <Grid ColumnDefinitions="*,Auto">
           <TextBlock Text="Your StreamElements overlays" FontWeight="SemiBold" VerticalAlignment="Center" />
@@ -107,21 +127,21 @@
     </Border>
 
     <!-- Alert queue on every overlay -->
-    <Border DockPanel.Dock="Top" Classes="card" Margin="0,0,0,8" IsVisible="{Binding HasAlertQueue}">
-      <Grid ColumnDefinitions="Auto,12,*,Auto">
-        <TextBlock Text="Alerts" FontWeight="SemiBold" VerticalAlignment="Center" />
-        <TextBlock Grid.Column="2" Classes="muted" VerticalAlignment="Center" TextWrapping="Wrap"
+    <Border Classes="card" Margin="0,0,0,8" IsVisible="{Binding HasAlertQueue}">
+      <StackPanel Spacing="8">
+        <TextBlock Text="Alerts" FontWeight="SemiBold" />
+        <TextBlock Classes="muted" TextWrapping="Wrap"
                    Text="These work for every overlay: Pause holds new alerts until you resume, Skip ends the alert that is playing, and Mute silences alert sounds and spoken alerts (text-to-speech)." />
-        <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6">
+        <WrapPanel ItemSpacing="6" LineSpacing="6">
           <ToggleButton Content="Pause alerts" IsChecked="{Binding AlertsPaused}" ToolTip.Tip="Pressed: new alerts wait in line. The alert on screen right now finishes. Press again to let them play." />
           <Button Content="Skip alert" Command="{Binding SkipAlertCommand}" ToolTip.Tip="Ends the alert on screen right now and moves on to the next one." />
           <ToggleButton Content="Mute alerts" IsChecked="{Binding AlertsMuted}" ToolTip.Tip="Pressed: alert sounds, videos and spoken alerts (text-to-speech) are silent. Press again to hear them." />
-        </StackPanel>
-      </Grid>
+        </WrapPanel>
+      </StackPanel>
     </Border>
 
     <!-- Cuebot chat polls and predictions -->
-    <Expander DockPanel.Dock="Top" Header="Chat poll and prediction (every platform)" Margin="0,0,0,8" HorizontalAlignment="Stretch"
+    <Expander Header="Chat poll and prediction (every platform)" Margin="0,0,0,8" HorizontalAlignment="Stretch"
               IsVisible="{Binding HasPolls}">
       <StackPanel Spacing="8" DataContext="{Binding Polls}" x:DataType="vm:ChatPollPanelViewModel">
         <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Commands}" />
@@ -130,12 +150,12 @@
             <TextBlock Text="Poll" FontWeight="SemiBold" />
             <TextBox Text="{Binding PollTitle}" PlaceholderText="Question" ToolTip.Tip="The question viewers vote on, like Which game next?" />
             <TextBox Text="{Binding PollChoices}" PlaceholderText="Choices, one per line" AcceptsReturn="True" MinHeight="72" ToolTip.Tip="The answers viewers can pick. Write each one on its own line." />
-            <StackPanel Orientation="Horizontal" Spacing="6">
+            <WrapPanel ItemSpacing="6" LineSpacing="6">
               <NumericUpDown Value="{Binding PollSeconds}" Minimum="0" Maximum="3600" FormatString="0" Width="120"
                              ToolTip.Tip="How many seconds voting stays open. 0 keeps it open until you press End poll." />
               <Button Content="Start poll" Classes="accent" Command="{Binding StartPollCommand}" IsEnabled="{Binding !PollRunning}" ToolTip.Tip="Opens the vote. Viewers on every platform vote in chat." />
               <Button Content="End poll" Command="{Binding EndPollCommand}" IsEnabled="{Binding PollRunning}" ToolTip.Tip="Closes the vote now and shows the result." />
-            </StackPanel>
+            </WrapPanel>
             <TextBlock Text="{Binding PollStatus}" TextWrapping="Wrap"
                        IsVisible="{Binding PollStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           </StackPanel>
@@ -164,10 +184,7 @@
       </StackPanel>
     </Expander>
 
-    <TextBlock DockPanel.Dock="Top" Text="{Binding Status}" Classes="muted" Margin="0,0,0,6" TextWrapping="Wrap"
-               IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-
-    <Grid DockPanel.Dock="Top" ColumnDefinitions="220,110,*,Auto" Margin="12,4,12,4" IsVisible="{Binding HasOverlays}">
+    <Grid ColumnDefinitions="220,110,*" Margin="12,4,12,4" IsVisible="{Binding HasOverlays}">
       <TextBlock Classes="muted" Text="NAME" />
       <TextBlock Grid.Column="1" Classes="muted" Text="CANVAS" />
       <TextBlock Grid.Column="2" Classes="muted" Text="OBS BROWSER SOURCE LINK" />
@@ -177,12 +194,13 @@
         <ListBox.ItemTemplate>
           <DataTemplate DataType="vm:OverlayRowViewModel">
             <StackPanel Spacing="6">
-            <Grid ColumnDefinitions="220,110,*,Auto">
+            <Grid ColumnDefinitions="220,110,*">
               <TextBox Text="{Binding Name, UpdateSourceTrigger=LostFocus}" Margin="0,0,8,0" />
               <TextBlock Grid.Column="1" Text="{Binding Canvas}" Classes="muted" VerticalAlignment="Center" />
               <TextBlock Grid.Column="2" Text="{Binding DisplayUrl}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                    FontFamily="monospace" FontSize="12" Margin="0,0,8,0" />
-              <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6">
+            </Grid>
+              <WrapPanel ItemSpacing="6" LineSpacing="6">
                 <Button Content="Copy link" Click="OnCopyLink" ToolTip.Tip="Copies this overlay's link so you can paste it into an OBS Browser Source." />
                 <Button Content="New link" Command="{Binding NewLinkCommand}"
                         ToolTip.Tip="Makes a new link and stops the old one working, for example if someone else saw it. You must paste the new link into OBS." />
@@ -252,41 +270,53 @@
                   </DropDownButton.Flyout>
                 </DropDownButton>
                 <Button Content="Delete" Command="{Binding DeleteCommand}" ToolTip.Tip="Deletes this overlay. Its link stops working, so remove it from OBS too." />
-              </StackPanel>
-            </Grid>
+              </WrapPanel>
             <ItemsControl ItemsSource="{Binding Layers}" IsVisible="{Binding HasLayers}" Margin="16,0,0,0">
               <ItemsControl.ItemTemplate>
                 <DataTemplate DataType="vm:LayerRowViewModel">
-                  <Grid ColumnDefinitions="204,Auto,6,Auto,14,Auto,6,Auto,14,Auto,6,Auto,14,Auto,6,Auto,*,Auto" Margin="0,2">
-                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Grid.Column="1" Classes="muted" Text="X" VerticalAlignment="Center" />
-                    <NumericUpDown Grid.Column="3" Value="{Binding X}" Minimum="-7680" Maximum="7680" FormatString="0" Width="110"
-                                   ToolTip.Tip="How far from the left edge of the overlay, in pixels." />
-                    <TextBlock Grid.Column="5" Classes="muted" Text="Y" VerticalAlignment="Center" />
-                    <NumericUpDown Grid.Column="7" Value="{Binding Y}" Minimum="-7680" Maximum="7680" FormatString="0" Width="110"
-                                   ToolTip.Tip="How far from the top edge of the overlay, in pixels." />
-                    <TextBlock Grid.Column="9" Classes="muted" Text="W" VerticalAlignment="Center" />
-                    <NumericUpDown Grid.Column="11" Value="{Binding Width}" Minimum="1" Maximum="7680" FormatString="0" Width="110"
-                                   ToolTip.Tip="How wide this widget is, in pixels." />
-                    <TextBlock Grid.Column="13" Classes="muted" Text="H" VerticalAlignment="Center" />
-                    <NumericUpDown Grid.Column="15" Value="{Binding Height}" Minimum="1" Maximum="7680" FormatString="0" Width="110"
-                                   ToolTip.Tip="How tall this widget is, in pixels." />
-                    <StackPanel Grid.Column="17" Orientation="Horizontal" Spacing="6">
-                      <Button Content="Edit…" Command="{Binding EditCommand}"
-                              ToolTip.Tip="Opens this widget in your web browser so you can change its settings and try it with pretend events." />
-                      <DropDownButton Content="Share" IsVisible="{Binding CanShare}" ToolTip.Tip="Save this widget (for example an alert box with its designs) as one file">
-                        <DropDownButton.Flyout>
-                          <MenuFlyout Placement="BottomEdgeAlignedLeft">
-                            <MenuItem Header="Export package…" Click="OnExport" Tag="own" IsVisible="{Binding !HasCustomCode}" />
-                            <MenuItem Header="Export with its code (I own the rights to share it)…" Click="OnExport" Tag="custom"
-                                      IsVisible="{Binding HasCustomCode}"
-                                      ToolTip.Tip="Only for code you wrote or may share: widgets bought from a creator usually may not be passed on" />
-                          </MenuFlyout>
-                        </DropDownButton.Flyout>
-                      </DropDownButton>
-                      <Button Content="Remove" Command="{Binding RemoveCommand}" ToolTip.Tip="Takes this widget off the overlay. It stays in your widget library." />
-                    </StackPanel>
-                  </Grid>
+                  <!-- Two lines (name and buttons, then where it sits), so the row fits the narrowest window. -->
+                  <StackPanel Spacing="4" Margin="0,4">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
+                      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                        <Button Content="Edit…" AutomationProperties.Name="{Binding Name, StringFormat='Edit {0}'}" Command="{Binding EditCommand}"
+                                ToolTip.Tip="Opens this widget in your web browser so you can change its settings and try it with pretend events." />
+                        <DropDownButton Content="Share" AutomationProperties.Name="{Binding Name, StringFormat='Share {0}'}" IsVisible="{Binding CanShare}" ToolTip.Tip="Save this widget (for example an alert box with its designs) as one file">
+                          <DropDownButton.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                              <MenuItem Header="Export package…" Click="OnExport" Tag="own" IsVisible="{Binding !HasCustomCode}" />
+                              <MenuItem Header="Export with its code (I own the rights to share it)…" Click="OnExport" Tag="custom"
+                                        IsVisible="{Binding HasCustomCode}"
+                                        ToolTip.Tip="Only for code you wrote or may share: widgets bought from a creator usually may not be passed on" />
+                            </MenuFlyout>
+                          </DropDownButton.Flyout>
+                        </DropDownButton>
+                        <Button Content="Remove" AutomationProperties.Name="{Binding Name, StringFormat='Remove {0}'}" Command="{Binding RemoveCommand}" ToolTip.Tip="Takes this widget off the overlay. It stays in your widget library." />
+                      </StackPanel>
+                    </Grid>
+                    <WrapPanel ItemSpacing="14" LineSpacing="6">
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock Classes="muted" Text="X" VerticalAlignment="Center" />
+                        <NumericUpDown Value="{Binding X}" Minimum="-7680" Maximum="7680" FormatString="0" Width="110"
+                                       AutomationProperties.Name="{Binding Name, StringFormat='Left position of {0}'}" ToolTip.Tip="How far from the left edge of the overlay, in pixels." />
+                      </StackPanel>
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock Classes="muted" Text="Y" VerticalAlignment="Center" />
+                        <NumericUpDown Value="{Binding Y}" Minimum="-7680" Maximum="7680" FormatString="0" Width="110"
+                                       AutomationProperties.Name="{Binding Name, StringFormat='Top position of {0}'}" ToolTip.Tip="How far from the top edge of the overlay, in pixels." />
+                      </StackPanel>
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock Classes="muted" Text="W" VerticalAlignment="Center" />
+                        <NumericUpDown Value="{Binding Width}" Minimum="1" Maximum="7680" FormatString="0" Width="110"
+                                       AutomationProperties.Name="{Binding Name, StringFormat='Width of {0}'}" ToolTip.Tip="How wide this widget is, in pixels." />
+                      </StackPanel>
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock Classes="muted" Text="H" VerticalAlignment="Center" />
+                        <NumericUpDown Value="{Binding Height}" Minimum="1" Maximum="7680" FormatString="0" Width="110"
+                                       AutomationProperties.Name="{Binding Name, StringFormat='Height of {0}'}" ToolTip.Tip="How tall this widget is, in pixels." />
+                      </StackPanel>
+                    </WrapPanel>
+                  </StackPanel>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
@@ -297,5 +327,7 @@
       <TextBlock Classes="hint" Text="No overlays yet. Create one above, then add its link to OBS as a browser source."
                  HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasOverlays}" />
     </Grid>
+  </StackPanel>
+  </ScrollViewer>
   </DockPanel>
 </UserControl>

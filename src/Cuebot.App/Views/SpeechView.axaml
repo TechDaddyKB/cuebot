@@ -48,12 +48,7 @@
   </UserControl.Styles>
 
   <DockPanel Margin="24,8,24,0">
-    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="12" Margin="0,0,0,4">
-      <TextBlock x:Name="SubPageTitle" Text="{Binding SubPageTitle}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
-      <Border Classes="pill">
-        <TextBlock x:Name="Status" Text="{Binding StatusText}" FontSize="12" />
-      </Border>
-    </StackPanel>
+    <TextBlock x:Name="SubPageTitle" DockPanel.Dock="Top" Text="{Binding SubPageTitle}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,4" />
     <TabControl x:Name="Tabs" Classes="subpages" SelectedIndex="{Binding SelectedTab}">
       <TabItem Header="Overview">
         <sv:SpeechOverviewView DataContext="{Binding Overview}" />

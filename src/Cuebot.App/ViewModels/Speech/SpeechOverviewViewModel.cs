@@ -4,12 +4,46 @@ using Cuebot.Speech;
 
 namespace Cuebot.App.ViewModels.Speech;
 
+/// <summary>What speech is doing, in one word for the whole page.</summary>
+public enum SpeechState
+{
+    /// <summary>The main switch is off.</summary>
+    Off,
+
+    /// <summary>Paused by hand; the text being read finishes.</summary>
+    Paused,
+
+    /// <summary>VoiceGate waits while the microphone hears you.</summary>
+    Held,
+
+    /// <summary>A text is being read.</summary>
+    Speaking,
+
+    /// <summary>Nothing to read.</summary>
+    Idle,
+}
+
 public sealed record QueueItemViewModel(long Id, string Text, string Meta, string User)
 {
+    public string Platform { get; init; } = "";
+    public string UserId { get; init; } = "";
+    public string Source { get; init; } = "";
+
     public bool HasUser => User.Length > 0;
 
+    /// <summary>Muting is about a viewer's chat, so only chat texts offer it (events are still announced).</summary>
+    public bool CanMute => HasUser && Source == "chat";
+
+    // What a screen reader says for the row's buttons, so each row's are told apart.
+    public string SkipName => HasUser ? $"Skip the waiting text from {User}: {Text}" : $"Skip the waiting text: {Text}";
+    public string StopUserName => $"Skip every waiting text from {User}";
+    public string MuteUserName => $"Mute {User}";
+
     public static QueueItemViewModel From(QueuedSpeech q) =>
-        new(q.Id, q.Text, Join(q.Alias.Length > 0 ? q.Alias : "default voice", q.User, q.Source, q.Priority != 0 ? $"priority {q.Priority}" : ""), q.User);
+        new(q.Id, q.Text, Join(q.Alias.Length > 0 ? q.Alias : "default voice", q.User, q.Source, q.Priority != 0 ? $"priority {q.Priority}" : ""), q.User)
+        {
+            Platform = q.Platform, UserId = q.UserId, Source = q.Source,
+        };
 
     internal static string Join(params string[] parts) => string.Join(" · ", parts.Where(p => !string.IsNullOrWhiteSpace(p)));
 }
@@ -46,7 +80,12 @@ public sealed partial class SpeechOverviewViewModel : ObservableObject
     public bool Enabled
     {
         get => Speech.Enabled;
-        set { Speech.Enabled = value; OnPropertyChanged(); }
+        set
+        {
+            Speech.Enabled = value;
+            OnPropertyChanged();
+            OnStateChanged();
+        }
     }
 
     public bool EventsEnabled
@@ -62,25 +101,51 @@ public sealed partial class SpeechOverviewViewModel : ObservableObject
         {
             Speech.Paused = value;
             OnPropertyChanged();
-            OnPropertyChanged(nameof(StatusText));
-            OnPropertyChanged(nameof(QueueState));
-            PlayCommand.NotifyCanExecuteChanged();
-            PauseCommand.NotifyCanExecuteChanged();
+            OnStateChanged();
         }
     }
 
-    /// <summary>The queue's state next to Play and Pause: "Playing" or "Paused" (and why it is holding).</summary>
-    public string QueueState =>
-        !Speech.Enabled ? "Speech is off"
-        : Speech.Paused ? "Paused"
-        : Speech.VoiceGateHolding ? "Held while you talk"
-        : "Playing";
+    /// <summary>What speech is doing. The page's one state: the label, Play and Pause all follow it.</summary>
+    public SpeechState State =>
+        !Speech.Enabled ? SpeechState.Off
+        : Speech.Paused ? SpeechState.Paused
+        : Speech.VoiceGateHolding ? SpeechState.Held
+        : Speech.CurrentText is not null ? SpeechState.Speaking
+        : SpeechState.Idle;
+
+    /// <summary><see cref="State"/> in words, next to Play and Pause.</summary>
+    public string StateText => State switch
+    {
+        SpeechState.Off => "Speech is off",
+        SpeechState.Paused => "Paused",
+        SpeechState.Held => HeldText,
+        SpeechState.Speaking => "Speaking",
+        _ => "Idle",
+    };
+
+    /// <summary>How the whole page says that VoiceGate is holding speech.</summary>
+    internal const string HeldText = "Held while you talk";
+
+    /// <summary>The label is green while texts are read as they come, and amber while something holds them.</summary>
+    public bool IsHeldUp => State is SpeechState.Off or SpeechState.Paused or SpeechState.Held;
+
+    private void OnStateChanged()
+    {
+        OnPropertyChanged(nameof(State));
+        OnPropertyChanged(nameof(StateText));
+        OnPropertyChanged(nameof(IsHeldUp));
+        OnPropertyChanged(nameof(CanPlay));
+        PlayCommand.NotifyCanExecuteChanged();
+        PauseCommand.NotifyCanExecuteChanged();
+    }
+
+    public bool CanPlay => State == SpeechState.Paused;
 
     /// <summary>Lets the queue read waiting texts again.</summary>
-    [RelayCommand(CanExecute = nameof(Paused))]
+    [RelayCommand(CanExecute = nameof(CanPlay))]
     private void Play() => Paused = false;
 
-    private bool CanPause() => !Paused;
+    private bool CanPause() => State is SpeechState.Held or SpeechState.Speaking or SpeechState.Idle;
 
     /// <summary>Holds the queue; the text being read finishes.</summary>
     [RelayCommand(CanExecute = nameof(CanPause))]
@@ -89,13 +154,6 @@ public sealed partial class SpeechOverviewViewModel : ObservableObject
     public string CurrentText => Speech.CurrentText ?? "Nothing is playing.";
 
     public bool IsSpeaking => Speech.CurrentText is not null;
-
-    public string StatusText =>
-        !Speech.Enabled ? "Speech is off"
-        : Speech.Paused ? "Paused"
-        : Speech.VoiceGateHolding ? "Held by VoiceGate"
-        : Speech.CurrentText is not null ? "Speaking"
-        : "Idle";
 
     public IReadOnlyList<QueueItemViewModel> Queue { get; private set; } = [];
 
@@ -164,11 +222,8 @@ public sealed partial class SpeechOverviewViewModel : ObservableObject
         OnPropertyChanged(nameof(HasHistory));
         OnPropertyChanged(nameof(CurrentText));
         OnPropertyChanged(nameof(IsSpeaking));
-        OnPropertyChanged(nameof(StatusText));
         OnPropertyChanged(nameof(Paused));
-        OnPropertyChanged(nameof(QueueState));
-        PlayCommand.NotifyCanExecuteChanged();
-        PauseCommand.NotifyCanExecuteChanged();
+        OnStateChanged();
         OnPropertyChanged(nameof(Enabled));
         OnPropertyChanged(nameof(EventsEnabled));
     }
@@ -210,7 +265,7 @@ public sealed partial class SpeechOverviewViewModel : ObservableObject
 
     /// <summary>Drops just this waiting text.</summary>
     [RelayCommand]
-    private void RemoveQueued(QueueItemViewModel? item)
+    private void SkipQueued(QueueItemViewModel? item)
     {
         if (item is not null) Speech.RemoveQueued(item.Id);
     }
@@ -220,5 +275,12 @@ public sealed partial class SpeechOverviewViewModel : ObservableObject
     private void StopUser(QueueItemViewModel? item)
     {
         if (item is { HasUser: true }) Speech.StopUser(null, null, item.User);
+    }
+
+    /// <summary>Never reads this viewer's chat again (Ignored on the Users tab) and drops what they have waiting.</summary>
+    [RelayCommand]
+    private void MuteUser(QueueItemViewModel? item)
+    {
+        if (item is { CanMute: true }) Speech.MuteUser(item.Platform, item.UserId, item.User);
     }
 }
