@@ -193,7 +193,7 @@ public sealed partial class SubathonTimerCardViewModel : ObservableObject
             _ => "Not started",
         };
         DetailText = $"Ran {SubathonService.Format(t.ElapsedSeconds, roundUp: false)}, events added {SubathonService.Format(t.AddedSeconds, roundUp: false)}"
-                     + (t.Multiplier != 1 ? $", multiplier ×{t.Multiplier.ToString("0.##", CultureInfo.InvariantCulture)}" : "");
+                     + (SubathonService.ShowsMultiplier(t.Multiplier) ? $", multiplier ×{t.Multiplier.ToString("0.##", CultureInfo.InvariantCulture)}" : "");
         _loading = true;
         try { Multiplier = (decimal)t.Multiplier; }   // sub-actions can change it (happy hour)
         finally { _loading = false; }

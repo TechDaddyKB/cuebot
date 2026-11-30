@@ -210,7 +210,8 @@ public sealed partial class AssistantViewModel : PageViewModel
         // A check that finishes after the streamer picked another AI must not overwrite the newer one's fields (the
         // page's first Automatic check could land after a quick switch and show the wrong provider).
         var asked = SelectedChoice;
-        var chosen = asked.Provider ?? await _service.ResolveProviderAsync();
+        // Not the turn's token: stopping an answer must not stop the status check.
+        var chosen = asked.Provider ?? await _service.ResolveProviderAsync(CancellationToken.None);
         if (!ReferenceEquals(asked, SelectedChoice)) return;
         Effective = chosen;
         if (chosen is null)
@@ -219,7 +220,7 @@ public sealed partial class AssistantViewModel : PageViewModel
             ProviderStatus = "No AI is ready yet. Choose one in the AI list, then sign in to it or add its API key.";
             return;
         }
-        var status = await _service.SafeStatusAsync(chosen);
+        var status = await _service.SafeStatusAsync(chosen, CancellationToken.None);
         if (!ReferenceEquals(asked, SelectedChoice)) return;
         ProviderReady = status.Ready;
         ProviderStatus = SelectedChoice.Provider is null ? $"Using {chosen.Name}: {status.Message}" : status.Message;
@@ -235,7 +236,7 @@ public sealed partial class AssistantViewModel : PageViewModel
         if (Effective is not { } provider) return;
         try
         {
-            var models = await provider.ListModelsAsync();
+            var models = await provider.ListModelsAsync(CancellationToken.None);
             if (!ReferenceEquals(provider, Effective)) return;   // the streamer switched providers meanwhile
             Models.Clear();
             foreach (var model in models) Models.Add(model);

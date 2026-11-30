@@ -110,7 +110,7 @@ public sealed class WebSocketEndpoint : IAsyncDisposable
     private static Task Reject(HttpContext context, int status, string? message = null)
     {
         context.Response.StatusCode = status;
-        return message is null ? Task.CompletedTask : context.Response.WriteAsync(message);
+        return message is null ? Task.CompletedTask : context.Response.WriteAsync(message, context.RequestAborted);
     }
 
     public async ValueTask DisposeAsync()

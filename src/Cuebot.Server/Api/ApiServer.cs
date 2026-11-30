@@ -27,11 +27,15 @@ public sealed class ApiServer : IAsyncDisposable
     private readonly Func<ServerSettings> _settings;
     private readonly ServerServices _services;
     private readonly CancellationTokenSource _stopping = new();
+    // Taken once: a request still being answered may ask for it after _stopping is disposed.
+    private readonly CancellationToken _stoppingToken;
+    private int _disposed;
     private KestrelListener? _listener;
     private int _eventStreams;
 
     public ApiServer(Func<ServerSettings> settings, ServerServices services, ApiOperations operations, McpServer mcp)
     {
+        _stoppingToken = _stopping.Token;
         _settings = settings;
         _services = services;
         Operations = operations;
@@ -108,7 +112,7 @@ public sealed class ApiServer : IAsyncDisposable
             return;
         }
 
-        using var cts = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted, _stopping.Token);
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted, _stoppingToken);
         if (isMcp)
         {
             await Mcp.HandleHttpAsync(context, cts.Token).ConfigureAwait(false);
@@ -129,7 +133,8 @@ public sealed class ApiServer : IAsyncDisposable
         {
             await WriteJsonAsync(context, ex.Status, ex.ToJson()).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (cts.IsCancellationRequested)
+        // Asked of both: a write can end through RequestAborted before the linked source has heard of it.
+        catch (OperationCanceledException) when (cts.IsCancellationRequested || context.RequestAborted.IsCancellationRequested)
         {
             // Client went away or the server is stopping.
         }
@@ -393,7 +398,7 @@ public sealed class ApiServer : IAsyncDisposable
 
     private static string? Text(JsonNode? node) => node is JsonValue v && v.TryGetValue<string>(out var s) ? s : node?.ToJsonString();
 
-    private static string BaseUrl(HttpContext context) => $"http://{context.Request.Host.Value}{Prefix}";
+    private static string BaseUrl(HttpContext context) => $"{context.Request.Scheme}://{context.Request.Host.Value}{Prefix}";
 
     /// <summary>The JSON body, or null when empty. Invalid JSON is a 400.</summary>
     private static async Task<JsonNode?> BodyAsync(HttpContext context)
@@ -415,7 +420,7 @@ public sealed class ApiServer : IAsyncDisposable
     {
         context.Response.StatusCode = status;
         context.Response.ContentType = "application/json; charset=utf-8";
-        return context.Response.WriteAsync(body?.ToJsonString() ?? "null");
+        return context.Response.WriteAsync(body?.ToJsonString() ?? "null", context.RequestAborted);
     }
 
     // ---- Module WebSockets (/api/v1/{route}) ------------------------------------------------------------------------
@@ -563,8 +568,10 @@ public sealed class ApiServer : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        if (Interlocked.Exchange(ref _disposed, 1) == 1) return;
         await _stopping.CancelAsync().ConfigureAwait(false);
         var listener = Interlocked.Exchange(ref _listener, null);
         if (listener is not null) await listener.DisposeAsync().ConfigureAwait(false);
+        _stopping.Dispose();
     }
 }

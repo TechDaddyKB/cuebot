@@ -42,6 +42,16 @@ public sealed class SubathonTests : IDisposable
 
     private static double Left(SubathonService s, string name = "") => s.Timer(name)!.RemainingSeconds;
 
+    [Theory]
+    [InlineData(1, false)]
+    [InlineData(0.1 + 0.2 + 0.7, false)]   // 1 but for rounding
+    [InlineData(1.004, false)]             // would read "×1"
+    [InlineData(1.01, true)]
+    [InlineData(0.99, true)]
+    [InlineData(2, true)]
+    public void A_multiplier_is_shown_when_it_would_not_read_as_1(double multiplier, bool shown) =>
+        Assert.Equal(shown, SubathonService.ShowsMultiplier(multiplier));
+
     [Fact]
     public void Counts_down_pauses_resumes_and_ends()
     {

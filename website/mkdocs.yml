@@ -1,5 +1,7 @@
 # The Cuebot documentation site (GitHub Pages): https://techdaddykb.github.io/cuebot/
 # Build locally: pip install -r website/requirements.txt && mkdocs serve -f website/mkdocs.yml
+# (on Windows requirements.in: the .txt is locked for Linux, with hashes). After a change of requirements.in, with Python 3.12:
+# cd website && pip-compile --generate-hashes --strip-extras requirements.in
 # The pages under docs/reference/triggers and docs/reference/sub-actions are generated from src/Cuebot.Core/Help
 # by tests/Cuebot.UiTests/ActionHelpTests.cs (CUEBOT_WRITE_REFERENCE=1); docs/reference/csharp, script-functions,
 # rest-api.md and mcp-tools.md by DeveloperReferenceTests.cs (see docs/WRITING_HELP.md). Do not edit them by hand.

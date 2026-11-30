@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Net;
 
 namespace Cuebot.Server.Hosting;
@@ -93,6 +94,7 @@ internal static class NetworkPolicy
     /// A page opened from a file: "null" (Firefox, fetch from file:// pages; also sandboxed frames on any website),
     /// "file://" (Chromium's WebSockets) or "http://absolute" (OBS browser sources with "Local file" ticked).
     /// </summary>
+    [SuppressMessage("Security", "S5332", Justification = "Compared with the Origin OBS sends; nothing is requested from it.")]
     internal static bool IsLocalFile(string origin) =>
         string.Equals(origin, "null", StringComparison.OrdinalIgnoreCase)
         || origin.StartsWith("file:", StringComparison.OrdinalIgnoreCase)

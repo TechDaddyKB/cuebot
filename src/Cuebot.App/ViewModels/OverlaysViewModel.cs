@@ -449,10 +449,8 @@ public sealed partial class OverlaysViewModel : PageViewModel
         try
         {
             var json = await _streamElements.GetOverlayAsync(summary.Id, CancellationToken.None);
-            StreamElementsImportResult? result = null;
-            Edit(() => result = StreamElementsOverlayImport.Import(json, _store, _widgets));
+            var result = Edit(() => StreamElementsOverlayImport.Import(json, _store, _widgets));
             Refresh();
-            if (result is null) return;
             Status = $"Imported \"{result.Overlay.Name}\" with {result.Imported} widget{(result.Imported == 1 ? "" : "s")}."
                      + (result.Skipped.Count > 0 ? " Not imported: " + string.Join(", ", result.Skipped) + "." : "")
                      + " Copy its link into OBS; alert and label settings can be changed with Edit….";
@@ -652,6 +650,13 @@ public sealed partial class OverlaysViewModel : PageViewModel
     {
         _editing = true;
         try { action(); }
+        finally { _editing = false; }
+    }
+
+    private T Edit<T>(Func<T> action)
+    {
+        _editing = true;
+        try { return action(); }
         finally { _editing = false; }
     }
 

@@ -218,8 +218,7 @@ public sealed partial class WaveLinkViewModel : ObservableObject
 /// <summary>A slider value sent to Wave Link once the user pauses (not on every pixel of a drag).</summary>
 public abstract partial class WaveLinkVolumeRow : ObservableObject
 {
-    private static readonly TimeSpan Debounce = TimeSpan.FromMilliseconds(120);
-    private CancellationTokenSource? _pending;
+    private readonly Debounce _slider = new(TimeSpan.FromMilliseconds(120));
     private bool _updating;
     private double _volume;
 
@@ -229,23 +228,13 @@ public abstract partial class WaveLinkVolumeRow : ObservableObject
         set
         {
             if (!SetProperty(ref _volume, value) || _updating) return;
-            _pending?.Cancel();
-            var pending = _pending = new CancellationTokenSource();
-            _ = SendLaterAsync(value, pending.Token);
+            _ = SendLaterAsync(value);
         }
     }
 
-    private async Task SendLaterAsync(double value, CancellationToken ct)
+    private async Task SendLaterAsync(double value)
     {
-        try
-        {
-            await Task.Delay(Debounce, ct);
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-        await SendAsync(value);
+        if (await _slider.RestsAsync()) await SendAsync(value);
     }
 
     protected abstract Task SendAsync(double volume);

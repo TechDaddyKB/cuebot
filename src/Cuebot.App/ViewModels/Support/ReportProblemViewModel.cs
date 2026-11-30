@@ -282,7 +282,7 @@ public sealed partial class ReportProblemViewModel : ObservableObject
     internal static string VersionOf(EnvironmentSnapshot environment)
     {
         var version = (environment.AppVersion.Length > 0 ? environment.AppVersion : "0.0.0").Split('+')[0].Trim();
-        return System.Text.RegularExpressions.Regex.IsMatch(version, "^[0-9A-Za-z.+-]{1,40}$") ? version : "0.0.0";
+        return version.Length is > 0 and <= 40 && version.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '+' or '-') ? version : "0.0.0";
     }
 
     internal static string OsOf(EnvironmentSnapshot environment) =>

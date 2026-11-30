@@ -183,7 +183,7 @@ public sealed class OverlayServer : IAsyncDisposable
             case ["o", var id, "layers"] when Authorize(id, request) is { } overlay:
                 response.ContentType = "application/json; charset=utf-8";
                 response.Headers.CacheControl = "no-store";
-                await response.WriteAsync(new JsonArray([.. overlay.Layers.Select(OverlayWidgetHost.LayerConfig)]).ToJsonString())
+                await response.WriteAsync(new JsonArray([.. overlay.Layers.Select(OverlayWidgetHost.LayerConfig)]).ToJsonString(), context.RequestAborted)
                     .ConfigureAwait(false);
                 return;
             case ["runtime", var file] when RuntimeFiles.Contains(file):
@@ -218,7 +218,7 @@ public sealed class OverlayServer : IAsyncDisposable
             .Replace("{{title}}", WebUtility.HtmlEncode(overlay.Name), StringComparison.Ordinal);
         context.Response.ContentType = "text/html; charset=utf-8";
         context.Response.Headers.CacheControl = "no-store";
-        await context.Response.WriteAsync(page).ConfigureAwait(false);
+        await context.Response.WriteAsync(page, context.RequestAborted).ConfigureAwait(false);
     }
 
     /// <summary><c>{src, fieldData, widgetDuration}</c>: the document's path on the widget port and the widget's settings.</summary>
@@ -229,7 +229,7 @@ public sealed class OverlayServer : IAsyncDisposable
         json["src"] = $"/w/{overlay.Id:D}/{layer.Id:D}?key={OverlayWidgetHost.FrameKey(overlay.Token, layer.Id)}";
         context.Response.ContentType = "application/json; charset=utf-8";
         context.Response.Headers.CacheControl = "no-store";
-        await context.Response.WriteAsync(json.ToJsonString()).ConfigureAwait(false);
+        await context.Response.WriteAsync(json.ToJsonString(), context.RequestAborted).ConfigureAwait(false);
     }
 
     /// <summary>The widget port: widget documents (by frame key), runtime files and assets; nothing else.</summary>
@@ -250,12 +250,12 @@ public sealed class OverlayServer : IAsyncDisposable
             case ["p", var draftId] when _editor.Draft(draftId) is { } draft:
                 response.ContentType = "text/html; charset=utf-8";
                 response.Headers.CacheControl = "no-store";
-                await response.WriteAsync(draft).ConfigureAwait(false);
+                await response.WriteAsync(draft, context.RequestAborted).ConfigureAwait(false);
                 return;
             case ["w", var id, var layerId] when WidgetLayer(id, layerId, request.Query["key"].ToString()) is { } layer:
                 response.ContentType = "text/html; charset=utf-8";
                 response.Headers.CacheControl = "no-store";
-                await response.WriteAsync(OverlayWidgetHost.Document(_services.Widgets?.CodeFor(layer) ?? WidgetCode.Empty)).ConfigureAwait(false);
+                await response.WriteAsync(OverlayWidgetHost.Document(_services.Widgets?.CodeFor(layer) ?? WidgetCode.Empty), context.RequestAborted).ConfigureAwait(false);
                 return;
             case ["runtime", var file] when RuntimeFiles.Contains(file):
                 await WriteRuntimeAsync(context, file).ConfigureAwait(false);
@@ -294,7 +294,7 @@ public sealed class OverlayServer : IAsyncDisposable
             _ => "text/css; charset=utf-8",
         };
         context.Response.Headers.CacheControl = "no-cache";
-        await context.Response.WriteAsync(Resource(file)).ConfigureAwait(false);
+        await context.Response.WriteAsync(Resource(file), context.RequestAborted).ConfigureAwait(false);
     }
 
     private static async Task WriteAssetAsync(HttpContext context, string path)
@@ -305,7 +305,7 @@ public sealed class OverlayServer : IAsyncDisposable
         response.Headers.CacheControl = "public, max-age=31536000, immutable";
         // Opened directly (e.g. an SVG), an asset may not run script on the overlay server's origin.
         response.Headers.ContentSecurityPolicy = "sandbox";
-        await response.SendFileAsync(path).ConfigureAwait(false);
+        await response.SendFileAsync(path, context.RequestAborted).ConfigureAwait(false);
     }
 
     private async Task AcceptAsync(HttpContext context, Overlay overlay)

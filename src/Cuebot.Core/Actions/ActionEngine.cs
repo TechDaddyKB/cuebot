@@ -159,7 +159,8 @@ public sealed class ActionEngine : IDisposable
         {
             TriggerArgs.AddDerived(m.Args);
             AddTriggerArgs(m.Args, m.Type, m.Trigger, e.Type);
-            started.Add(RunAsync(m.Action, m.Args, depth: 0, m.Type.DisplayName, default, newRunId: runId));
+            // Nobody who raised an event can call its runs off; RunAsync itself ends them when the engine shuts down.
+            started.Add(RunAsync(m.Action, m.Args, depth: 0, m.Type.DisplayName, CancellationToken.None, newRunId: runId));
         }
         return started;
     }

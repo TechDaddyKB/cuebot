@@ -67,6 +67,12 @@ public sealed class ShellContext
 
     private readonly List<(LogLevel Level, string Message)> _pending = [];
 
+    /// <summary>What was noted before there was a context.</summary>
+    public IReadOnlyList<(LogLevel Level, string Message)> Notes
+    {
+        init => _pending.AddRange(value);
+    }
+
     /// <summary>Things that happened before the log existed (backups, restores), written once it does.</summary>
     public void Note(LogLevel level, string message)
     {

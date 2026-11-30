@@ -110,7 +110,7 @@ internal sealed class OverlayDesigner(Func<ServerSettings> settings, ServerServi
             .Replace("{{title}}", WebUtility.HtmlEncode(overlay.Name), StringComparison.Ordinal);
         context.Response.ContentType = "text/html; charset=utf-8";
         context.Response.Headers.CacheControl = "no-store";
-        await context.Response.WriteAsync(page).ConfigureAwait(false);
+        await context.Response.WriteAsync(page, context.RequestAborted).ConfigureAwait(false);
     }
 
     /// <summary>The overlay (without its token) and the element library, for the designer.</summary>

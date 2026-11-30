@@ -54,12 +54,8 @@ public static class FolderLauncher
     public static void Open(string path)
     {
         Directory.CreateDirectory(path);
-        var info = OperatingSystem.IsWindows()
-            ? new ProcessStartInfo("explorer.exe") { ArgumentList = { path } }
-            : OperatingSystem.IsMacOS()
-                ? new ProcessStartInfo("open") { ArgumentList = { path } }
-                : new ProcessStartInfo("xdg-open") { ArgumentList = { path } };   // also goes through the portal in Flatpak
-        info.UseShellExecute = false;
+        if (SystemPrograms.Opener() is not { } opener) return;
+        var info = new ProcessStartInfo(opener) { ArgumentList = { path }, UseShellExecute = false };
         try { Process.Start(info)?.Dispose(); }
         catch (System.ComponentModel.Win32Exception) { }
     }
@@ -71,12 +67,8 @@ public static class FileLauncher
     public static void Open(string path)
     {
         if (!File.Exists(path)) return;
-        var info = OperatingSystem.IsWindows()
-            ? new ProcessStartInfo("explorer.exe") { ArgumentList = { path } }
-            : OperatingSystem.IsMacOS()
-                ? new ProcessStartInfo("open") { ArgumentList = { path } }
-                : new ProcessStartInfo("xdg-open") { ArgumentList = { path } };
-        info.UseShellExecute = false;
+        if (SystemPrograms.Opener() is not { } opener) return;
+        var info = new ProcessStartInfo(opener) { ArgumentList = { path }, UseShellExecute = false };
         try { Process.Start(info)?.Dispose(); }
         catch (System.ComponentModel.Win32Exception) { }
     }

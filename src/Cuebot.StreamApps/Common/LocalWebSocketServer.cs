@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Net.Sockets;
 using System.Net.WebSockets;
@@ -91,12 +92,15 @@ internal sealed class LocalWebSocketServer : IAsyncDisposable
         if (headers.TryGetValue("Origin", out var origin) && !IsLocalOrigin(origin))
             return await RefuseAsync(stream, "403 Forbidden", ct).ConfigureAwait(false);
 
-        var accept = Convert.ToBase64String(SHA1.HashData(Encoding.ASCII.GetBytes(key + Rfc6455Guid)));
+        var accept = AcceptKey(key);
         var response = "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" +
                        $"Sec-WebSocket-Accept: {accept}\r\n\r\n";
         await stream.WriteAsync(Encoding.ASCII.GetBytes(response), ct).ConfigureAwait(false);
         return WebSocket.CreateFromStream(stream, new WebSocketCreationOptions { IsServer = true, KeepAliveInterval = TimeSpan.FromSeconds(30) });
     }
+
+    [SuppressMessage("Security", "S4790", Justification = "RFC 6455 (section 4.2.2) prescribes SHA-1 for Sec-WebSocket-Accept: proof that the server speaks WebSocket, no secret and no signature.")]
+    private static string AcceptKey(string key) => Convert.ToBase64String(SHA1.HashData(Encoding.ASCII.GetBytes(key + Rfc6455Guid)));
 
     /// <summary>
     /// No Origin (native apps such as PolyPop and VNyan) or a page served on this PC. Never "null" or "file://": any

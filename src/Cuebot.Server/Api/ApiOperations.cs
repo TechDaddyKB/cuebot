@@ -91,13 +91,12 @@ public sealed partial class ApiOperations(ServerServices services, Func<IReadOnl
         obj["id"] = existing.Id.ToString();
         var action = FromNode<ActionDefinition>(obj, "action");
         var result = ValidateOrThrow(action);
-        var found = false;
-        await Profile.EditAsync(p =>
+        var found = await Profile.EditAsync(p =>
         {
             var index = p.Actions.FindIndex(a => a.Id == existing.Id);
-            if (index < 0) return;
+            if (index < 0) return false;
             p.Actions[index] = action;
-            found = true;
+            return true;
         }).ConfigureAwait(false);
         if (!found) throw ApiException.NotFound($"Action '{idOrName}' not found");
         services.Log.Info(LogSource, $"Action '{action.Name}' updated");
@@ -107,8 +106,7 @@ public sealed partial class ApiOperations(ServerServices services, Func<IReadOnl
     public async Task<JsonObject> DeleteActionAsync(string idOrName)
     {
         var existing = FindAction(idOrName);
-        var removed = 0;
-        await Profile.EditAsync(p => removed = p.Actions.RemoveAll(a => a.Id == existing.Id)).ConfigureAwait(false);
+        var removed = await Profile.EditAsync(p => p.Actions.RemoveAll(a => a.Id == existing.Id)).ConfigureAwait(false);
         if (removed == 0) throw ApiException.NotFound($"Action '{idOrName}' not found");
         services.Log.Info(LogSource, $"Action '{existing.Name}' deleted");
         return new JsonObject { ["deleted"] = true, ["id"] = existing.Id.ToString(), ["name"] = existing.Name };
@@ -282,8 +280,8 @@ public sealed partial class ApiOperations(ServerServices services, Func<IReadOnl
             ["command"] = ToObject(Commands.Get(command.Id) ?? command),
             ["action"] = ToObject(Profile.Snapshot.FindAction(action.Id) ?? action),
         };
-        var all = new JsonArray([.. warnings.Select(w => w?.DeepClone()), .. result.Warnings.Select(w => w?.DeepClone())]);
-        if (all.Count > 0) json["warnings"] = all;
+        var all = warnings.Concat(result.Warnings).Select(w => w?.DeepClone()).ToArray();
+        if (all.Length > 0) json["warnings"] = new JsonArray(all);
         return json;
     }
 
@@ -310,7 +308,7 @@ public sealed partial class ApiOperations(ServerServices services, Func<IReadOnl
 
     private JsonArray ValidateCommand(CommandDefinition command)
     {
-        var errors = new JsonArray();
+        var errors = new List<JsonNode>();
         var warnings = new JsonArray();
         command.Name = (command.Name ?? "").Trim();
         command.Group ??= "";
@@ -341,7 +339,7 @@ public sealed partial class ApiOperations(ServerServices services, Func<IReadOnl
             }
         }
         if (command.Commands.Count == 0) warnings.Add(Problem("commands", "No trigger text: the command never matches (e.g. [\"!hello\"])"));
-        if (errors.Count > 0) throw ApiException.BadRequest("The command is not valid", errors);
+        if (errors.Count > 0) throw ApiException.BadRequest("The command is not valid", new JsonArray([.. errors]));
         return warnings;
     }
 
@@ -400,13 +398,12 @@ public sealed partial class ApiOperations(ServerServices services, Func<IReadOnl
         obj["id"] = existing.Id.ToString();
         var timer = FromNode<TimerDefinition>(obj, "timer");
         ValidateTimer(timer);
-        var found = false;
-        await Profile.EditAsync(p =>
+        var found = await Profile.EditAsync(p =>
         {
             var index = p.Timers.FindIndex(t => t.Id == existing.Id);
-            if (index < 0) return;
+            if (index < 0) return false;
             p.Timers[index] = timer;
-            found = true;
+            return true;
         }).ConfigureAwait(false);
         if (!found) throw ApiException.NotFound($"Timer '{idOrName}' not found");
         services.Log.Info(LogSource, $"Timer '{timer.Name}' updated");
@@ -436,7 +433,7 @@ public sealed partial class ApiOperations(ServerServices services, Func<IReadOnl
 
     private static void ValidateTimer(TimerDefinition timer)
     {
-        var errors = new JsonArray();
+        var errors = new List<JsonNode>();
         timer.Name = (timer.Name ?? "").Trim();
         if (timer.Name.Length == 0) errors.Add(Problem("name", "The timer needs a name"));
         if (!string.IsNullOrWhiteSpace(timer.Cron))
@@ -453,7 +450,7 @@ public sealed partial class ApiOperations(ServerServices services, Func<IReadOnl
             errors.Add(Problem("intervalSeconds", "Must be at least 1"));
         }
         if (timer.MinChatLines < 0) errors.Add(Problem("minChatLines", "Must be 0 or more"));
-        if (errors.Count > 0) throw ApiException.BadRequest("The timer is not valid", errors);
+        if (errors.Count > 0) throw ApiException.BadRequest("The timer is not valid", new JsonArray([.. errors]));
     }
 
     // ---- Global variables ------------------------------------------------------------------------------------------

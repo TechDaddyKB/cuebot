@@ -224,8 +224,7 @@ public sealed partial class GoXlrViewModel : ObservableObject
 /// <summary>One fader: the channel on it, its volume (sent once the slider pauses) and a mute toggle.</summary>
 public sealed partial class GoXlrFaderRowViewModel(GoXlrViewModel owner, string fader) : ObservableObject
 {
-    private static readonly TimeSpan Debounce = TimeSpan.FromMilliseconds(120);
-    private CancellationTokenSource? _pending;
+    private readonly Debounce _slider = new(TimeSpan.FromMilliseconds(120));
     private bool _updating;
     private double _volume;
     private string _channel = "";
@@ -244,17 +243,13 @@ public sealed partial class GoXlrFaderRowViewModel(GoXlrViewModel owner, string 
         set
         {
             if (!SetProperty(ref _volume, value) || _updating) return;
-            _pending?.Cancel();
-            var pending = _pending = new CancellationTokenSource();
-            _ = SendLaterAsync(value, pending.Token);
+            _ = SendLaterAsync(value);
         }
     }
 
-    private async Task SendLaterAsync(double value, CancellationToken ct)
+    private async Task SendLaterAsync(double value)
     {
-        try { await Task.Delay(Debounce, ct); }
-        catch (OperationCanceledException) { return; }
-        await owner.SetVolumeAsync(_channel, value);
+        if (await _slider.RestsAsync()) await owner.SetVolumeAsync(_channel, value);
     }
 
     internal void Update(GoXlrFader f, GoXlrMixer m)

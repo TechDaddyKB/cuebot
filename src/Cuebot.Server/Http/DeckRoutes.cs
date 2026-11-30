@@ -204,7 +204,7 @@ internal sealed class DeckRoutes(DeckService decks, Func<string>? token = null)
     {
         context.Response.ContentType = "text/html; charset=utf-8";
         context.Response.Headers.CacheControl = "no-cache";
-        return context.Response.WriteAsync(html);
+        return context.Response.WriteAsync(html, context.RequestAborted);
     }
 
     private static Task Json(HttpContext context, int status, JsonNode body)
@@ -212,7 +212,7 @@ internal sealed class DeckRoutes(DeckService decks, Func<string>? token = null)
         context.Response.StatusCode = status;
         context.Response.ContentType = "application/json; charset=utf-8";
         context.Response.Headers.CacheControl = "no-cache";
-        return context.Response.WriteAsync(body.ToJsonString());
+        return context.Response.WriteAsync(body.ToJsonString(), context.RequestAborted);
     }
 
     private static Task Status(HttpContext context, int status, string? text = null)
@@ -220,6 +220,6 @@ internal sealed class DeckRoutes(DeckService decks, Func<string>? token = null)
         context.Response.StatusCode = status;
         if (text is null) return Task.CompletedTask;
         context.Response.ContentType = "text/plain; charset=utf-8";
-        return context.Response.WriteAsync(text);
+        return context.Response.WriteAsync(text, context.RequestAborted);
     }
 }
