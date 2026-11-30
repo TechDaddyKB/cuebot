@@ -11,7 +11,10 @@ val releaseKeystore: String? = System.getenv("ANDROID_KEYSTORE_FILE")?.takeIf { 
 
 android {
     namespace = "digital.techdaddy.cuebot.companion"
-    compileSdk = 37
+    // Compose 1.13 (BOM 2026.11) needs API 37.1 to compile against; targetSdk stays 37.
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         applicationId = "digital.techdaddy.cuebot.companion"
