@@ -61,7 +61,7 @@ The phone and the computer must be on the **same network**: the same Wi-Fi at ho
 
 1. Go to **Apps > Servers**.
 2. Make sure the **REST API** and the **HTTP server** are on, and **Allow LAN connections** is ticked.
-3. In the REST API card, find **Pair a phone** and tick **Show pairing code**.
+3. Open the **REST API** card, find **Pair a phone** and tick **Show pairing code**.
 4. Pick your home network under **Address** (it usually starts with `192.168`). A QR code appears.
 
 If something stops the phone from connecting, the card lists what to change first.

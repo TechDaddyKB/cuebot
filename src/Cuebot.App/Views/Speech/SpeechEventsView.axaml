@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Cuebot.App.Controls"
              xmlns:sp="using:Cuebot.App.ViewModels.Speech"
              x:Class="Cuebot.App.Views.Speech.SpeechEventsView"
              x:DataType="sp:SpeechEventsViewModel">
@@ -9,13 +10,12 @@
         <ColumnDefinition Width="*" MaxWidth="1180" />
       </Grid.ColumnDefinitions>
     <StackPanel Margin="0,12,0,24">
-      <Border Classes="card">
-        <StackPanel Spacing="10">
-          <Grid ColumnDefinitions="*,Auto">
-            <TextBlock Classes="h2" Text="Speak events" />
-            <ToggleSwitch Grid.Column="1" IsChecked="{Binding Enabled}" OnContent="On" OffContent="Off"
+      <c:CollapsibleCard CardId="speech.events" Title="Speak events" Status="Follows, subs, raids and more">
+        <c:CollapsibleCard.HeaderExtra>
+          <ToggleSwitch Classes="onOff" AutomationProperties.Name="Speak events" IsChecked="{Binding Enabled}"
                           ToolTip.Tip="Master switch. When off, no stream events (follows, subs, raids...) are read aloud." />
-          </Grid>
+        </c:CollapsibleCard.HeaderExtra>
+        <StackPanel Spacing="10">
           <Grid ColumnDefinitions="*,16,*" RowDefinitions="Auto,Auto">
             <TextBlock Classes="label" Text="Voice alias" />
             <ComboBox Grid.Row="1" ItemsSource="{Binding AliasChoices}" SelectedItem="{Binding Alias}"
@@ -42,7 +42,7 @@
                     ToolTip.Tip="Forgets who already followed this session, so their next follow is read aloud again." />
           </Grid>
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
 
       <Grid ColumnDefinitions="240,12,*">
         <Border Classes="card" VerticalAlignment="Top">
@@ -70,7 +70,7 @@
                   <StackPanel Spacing="10">
                     <Grid ColumnDefinitions="*,Auto">
                       <TextBlock Classes="h2" Text="{Binding Label}" />
-                      <ToggleSwitch Grid.Column="1" IsChecked="{Binding Enabled}" OnContent="Spoken" OffContent="Silent"
+                      <ToggleSwitch Grid.Column="1" AutomationProperties.Name="{Binding Label, StringFormat='{}{0}: spoken or silent'}" IsChecked="{Binding Enabled}" OnContent="Spoken" OffContent="Silent"
                                     ToolTip.Tip="Spoken: this kind of event is read aloud. Silent: it is skipped." />
                     </Grid>
                     <StackPanel Spacing="3">
@@ -93,7 +93,7 @@
                       <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="sp:EventMessageViewModel">
                           <Grid ColumnDefinitions="Auto,8,*,8,Auto,8,Auto" Margin="0,0,0,6">
-                            <CheckBox IsChecked="{Binding Enabled}" MinWidth="0" ToolTip.Tip="Tick to allow this message to be picked. Untick to keep it saved but never use it." />
+                            <CheckBox AutomationProperties.Name="{Binding Text, StringFormat='Allow: {0}'}" IsChecked="{Binding Enabled}" MinWidth="0" ToolTip.Tip="Tick to allow this message to be picked. Untick to keep it saved but never use it." />
                             <TextBox Grid.Column="2" Text="{Binding Text}"
                                      ToolTip.Tip="What is said. Use the %variables% listed below, like %name%." />
                             <NumericUpDown Grid.Column="4" Value="{Binding Weight}" Minimum="1" Maximum="100" Width="110"
@@ -111,13 +111,12 @@
             </ContentControl.ContentTemplate>
           </ContentControl>
 
-          <Border Classes="card">
+          <c:CollapsibleCard CardId="speech.event-variables" Title="Variables" Status="Words you can use in the texts">
             <StackPanel Spacing="4">
-              <TextBlock Classes="label" Text="Variables" />
               <SelectableTextBlock Classes="mono" Text="{Binding Variables}" TextWrapping="Wrap" />
               <TextBlock Classes="hint" Text="%name% is the user, %gift% the number of gifted subs, %title% the reward, %input% the viewer's text. Missing values are left empty." />
             </StackPanel>
-          </Border>
+          </c:CollapsibleCard>
         </StackPanel>
       </Grid>
     </StackPanel>

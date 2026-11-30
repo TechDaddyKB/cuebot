@@ -29,7 +29,7 @@
                          FontWeight="SemiBold" PlaceholderText="Group name" ToolTip.Tip="The name of this group. Change it and click away to rename." />
                 <TextBlock Classes="h2" Text="No group" IsVisible="{Binding IsUngrouped}" VerticalAlignment="Center" />
                 <TextBlock Grid.Column="2" Text="{Binding CountText}" Classes="muted" VerticalAlignment="Center" />
-                <CheckBox Grid.Column="4" Content="Enabled" IsChecked="{Binding Enabled}" IsVisible="{Binding IsGroup}"
+                <ToggleSwitch Classes="onOff" Grid.Column="4" AutomationProperties.Name="Enabled" IsChecked="{Binding Enabled}" IsVisible="{Binding IsGroup}"
                           ToolTip.Tip="Turns every hotkey of this group on or off at once. Each hotkey keeps its own Enabled setting." />
                 <Button Grid.Column="6" Content="Delete group" Command="{Binding DeleteCommand}" IsVisible="{Binding IsGroup}"
                         ToolTip.Tip="Deletes only the group. Its hotkeys stay, just without a group." />
@@ -81,7 +81,7 @@
                                     PlaceholderText="Run action (optional)" ToolTip.Tip="An action to run when you press the keys. The 'Hotkey pressed' trigger starts anyway." />
                           <ComboBox Grid.Column="8" ItemsSource="{Binding GroupNames}" SelectedItem="{Binding Group}" HorizontalAlignment="Stretch"
                                     PlaceholderText="Group" ToolTip.Tip="The group this hotkey is listed under. Make groups with + Group." />
-                          <CheckBox Grid.Column="10" Content="Enabled" IsChecked="{Binding Enabled}" ToolTip.Tip="Unticked: pressing these keys does nothing." />
+                          <ToggleSwitch Classes="onOff" Grid.Column="10" AutomationProperties.Name="Enabled" IsChecked="{Binding Enabled}" ToolTip.Tip="Off: pressing these keys does nothing." />
                           <Button Grid.Column="12" Content="Test" Command="{Binding TestCommand}" ToolTip.Tip="Runs this hotkey now, as if you pressed the keys." />
                           <Button Grid.Column="14" Content="Remove" Command="{Binding RemoveCommand}" ToolTip.Tip="Deletes this hotkey." />
                         </Grid>

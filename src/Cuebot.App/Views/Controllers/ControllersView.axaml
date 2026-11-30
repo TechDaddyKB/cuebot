@@ -27,9 +27,8 @@
                  Text="Xbox, PlayStation, Switch Pro and generic USB/Bluetooth joysticks become triggers for your actions: Controller Button, Button Combo, Axis (a stick or trigger), Hat / D-Pad, Connected and Disconnected. Cuebot hears the controller even when another window is in front. Settings are stored in controllers.json." />
 
       <!-- Status and settings -->
-      <Border Classes="card">
+      <c:CollapsibleCard CardId="controllers.status" Title="Status" State="{Binding State}" Detail="{Binding StatusMessage}">
         <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="Status" />
           <TextBlock TextWrapping="Wrap">
             <Run Text="{Binding State}" FontWeight="SemiBold" /><Run Text="  " /><Run Text="{Binding StatusMessage}" Foreground="{StaticResource CuebotMuted}" />
           </TextBlock>
@@ -74,12 +73,11 @@
           <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Info}" IsVisible="{Binding Info, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           <TextBlock Classes="error" TextWrapping="Wrap" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
 
       <!-- Learn -->
-      <Border Classes="card">
+      <c:CollapsibleCard CardId="controllers.learn" Title="Learn an input" Hint="Find the name of a button" Status="{Binding LearnText}" IsBusy="{Binding IsLearning}" BusyText="Waiting for a button">
         <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="Learn an input" />
           <TextBlock Classes="muted" TextWrapping="Wrap"
                      Text="Click Learn, then press the button (or move the stick, trigger or D-pad) you want to use. The trigger settings that match it are shown below. The trigger editor's Button and Axis lists also suggest what you pressed most recently." />
           <StackPanel Orientation="Horizontal" Spacing="8">
@@ -88,12 +86,11 @@
           <TextBlock Text="{Binding LearnText}" TextWrapping="Wrap" FontWeight="SemiBold" />
           <SelectableTextBlock Text="{Binding LearnSettings}" TextWrapping="Wrap" />
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
 
       <!-- Connected controllers -->
-      <Border Classes="card">
+      <c:CollapsibleCard CardId="controllers.list" Title="Connected controllers" Status="{Binding Rows.Count, StringFormat='Connected: {0}'}">
         <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="Connected controllers" />
           <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding HasNoControllers}"
                      Text="No controllers. Plug one in or pair it over Bluetooth. On Linux, PlayStation and Switch controllers need read access to /dev/hidraw* for rumble and lights (install your distribution's steam-devices / game-devices-udev rules); the Flatpak needs device access." />
           <ItemsControl Name="ControllerRows" ItemsSource="{Binding Rows}">
@@ -137,7 +134,7 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

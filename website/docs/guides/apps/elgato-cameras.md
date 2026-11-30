@@ -30,7 +30,7 @@ instead, using the standard controls every USB webcam has.
 ![The Camera Hub (webcams) card](../../assets/screens/card-camera-hub-webcams.png)
 
 1. Plug in your webcam.
-2. In Cuebot open **Apps > Apps & devices**, then **Lights & cameras** in the list on the left. Scroll to the card
+2. In Cuebot open **Apps > Apps & devices**, then **Lights & cameras** in the list on the left. Open the card
    **Camera Hub (webcams)**.
 3. Optional: in **Only webcams named**, type part of a webcam's name, like `Elgato`, if Cuebot should leave your other
    webcams alone. Empty means every webcam.

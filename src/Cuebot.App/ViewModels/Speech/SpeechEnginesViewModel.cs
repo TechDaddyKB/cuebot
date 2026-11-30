@@ -101,6 +101,7 @@ public sealed partial class EngineCardViewModel : ObservableObject
 
     public string Id => _engine.Id;
     public string Name => _engine.DisplayName;
+    public string CardId => "speech.engine." + _engine.Id;
 
     /// <summary>Its id in integrations-status.json (null: no status recorded).</summary>
     public string? StatusId => IntegrationStatuses.ForEngine(_engine.Id)?.Id;

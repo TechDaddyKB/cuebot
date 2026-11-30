@@ -48,6 +48,7 @@ public sealed class GoXlrViewTests : IDisposable
                 Background = app.FindResource("CuebotPanel") as Avalonia.Media.IBrush,
             };
             window.Show();
+            window.OpenCards();
             UiPump.Pump();
             Assert.True(vm.HasNoDevice);
             Assert.Equal("—", vm.Detected);

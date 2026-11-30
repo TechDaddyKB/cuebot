@@ -133,7 +133,7 @@ Inside **Run at the same time**, a Stop in one lane stops the other lanes too.
 ![A purple Celebrate group in the list, with its two steps inside](../../assets/screens/actions-sub-actions.png)
 
 A **Group** (group **Core**) holds steps in its **Steps** branch and runs them in order. It keeps a long action tidy,
-and lets you switch a whole part on or off with one tick box.
+and lets you switch a whole part on or off with one switch.
 
 | Setting | What it does |
 | --- | --- |

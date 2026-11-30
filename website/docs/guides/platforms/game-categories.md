@@ -85,8 +85,8 @@ first, the question is taken back.
 
 ![The Try it card](../../assets/screens/card-try-it.png)
 
-Type a game's name under **Try it** and click **Ask now**. Cuebot acts as if that game just started: the question
-shows up everywhere it would on stream. Answer **Ignore** if you don't want the category changed.
+Open the **Try it** card, type a game's name and click **Ask now**. Cuebot acts as if that game just started: the
+question shows up everywhere it would on stream. Answer **Ignore** if you don't want the category changed.
 
 The **Request answered** trigger runs when anyone answers, so an action can thank the mod or post the new category in
 chat.

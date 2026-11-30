@@ -20,7 +20,8 @@ Shopify reaches Cuebot through a relay. Set one up first: see [Webhooks](webhook
     - **Order creation** is optional. It also runs for orders that are never paid (bank deposit, cash on delivery,
       cancelled), so someone could set off an alert without paying. Celebrate on **Order Paid**.
 5. Below the webhook list, Shopify shows the key your webhooks are signed with ("Your webhooks are signed with ..."). It
-   is one key for the whole store. Copy it into the **Shopify** card on the **Services** tab and tick **Enabled**.
+   is one key for the whole store. Open the **Shopify** card on the **Services** tab, copy it there and switch
+   the card **On**.
 6. Click **Send test** next to the webhook in Shopify. The card shows the last delivery with its API version, and the
    event is marked as a test.
 

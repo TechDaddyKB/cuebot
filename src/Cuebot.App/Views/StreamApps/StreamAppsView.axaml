@@ -11,12 +11,10 @@
                  Text="Meld Studio and PolyPop can both start your actions (as triggers) and be controlled by them (as sub-actions, the steps inside an action). Settings are stored in streamapps.json. Nothing connects automatically unless you tick the box." />
 
       <!-- Meld Studio -->
-      <Border Classes="card" DataContext="{Binding Meld}" x:DataType="vm:MeldCardViewModel">
+      <c:CollapsibleCard CardId="apps.meld" Title="Meld Studio"
+                         State="{Binding State}" Detail="{Binding StatusMessage}" Problem="{Binding Error}" DataContext="{Binding Meld}" x:DataType="vm:MeldCardViewModel">
+        <c:CollapsibleCard.HeaderExtra><c:MaturityBadge Status="meld" /></c:CollapsibleCard.HeaderExtra>
         <StackPanel Spacing="8">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <TextBlock Classes="h2" Text="Meld Studio" />
-            <c:MaturityBadge Status="meld" Margin="0,0,0,8" />
-          </StackPanel>
           <TextBlock Classes="muted" TextWrapping="Wrap"
                      Text="In Meld Studio open File → Preferences → Advanced and switch on &quot;Allow remote connections&quot;. Meld listens on port 13376 and has no password, so only allow it on networks you trust." />
           <Grid ColumnDefinitions="Auto,*,Auto,140" RowDefinitions="Auto">
@@ -65,15 +63,13 @@
           <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Info}" />
           <TextBlock Classes="error" TextWrapping="Wrap" Text="{Binding Error}" />
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
 
       <!-- PolyPop -->
-      <Border Classes="card" DataContext="{Binding PolyPop}" x:DataType="vm:PolyPopCardViewModel">
+      <c:CollapsibleCard CardId="apps.polypop" Title="PolyPop"
+                         State="{Binding State}" Detail="{Binding StatusMessage}" Problem="{Binding Error}" DataContext="{Binding PolyPop}" x:DataType="vm:PolyPopCardViewModel">
+        <c:CollapsibleCard.HeaderExtra><c:MaturityBadge Status="polypop" /></c:CollapsibleCard.HeaderExtra>
         <StackPanel Spacing="8">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <TextBlock Classes="h2" Text="PolyPop" />
-            <c:MaturityBadge Status="polypop" Margin="0,0,0,8" />
-          </StackPanel>
           <TextBlock Classes="muted" TextWrapping="Wrap"
                      Text="Install the community WebSocket plugin in PolyPop (a WebSocket is a live two-way link between two programs), add a WebSocket source and set its Port to the port below (the plugin's default is 38031; Streamer.bot setups use 9652). Add a WebSocket Alert for each alert name and connect its variables as &lt;name&gt;." />
           <ComboBox ItemsSource="{Binding Modes}" SelectedIndex="{Binding ModeIndex}" MinWidth="320"
@@ -112,7 +108,7 @@
           <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Info}" />
           <TextBlock Classes="error" TextWrapping="Wrap" Text="{Binding Error}" />
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

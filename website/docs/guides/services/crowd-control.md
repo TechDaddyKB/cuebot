@@ -13,7 +13,7 @@ becomes a trigger. Example: a viewer sends "Spawn Creeper", and Cuebot plays a h
 ## Set it up
 
 1. In the Crowd Control app, open **Overlays & Assets** and copy your private overlay web link (it ends in `?key=...`).
-2. In Cuebot, go to **Apps > Apps & devices**, tab **Apps & services**, and find the **Crowd Control** card.
+2. In Cuebot, go to **Apps > Apps & devices**, tab **Apps & services**, and open the **Crowd Control** card.
 3. Paste the link into **Overlay URL**. It stays hidden as dots.
 4. Tick **Connect automatically on startup** if Cuebot should connect by itself every time it starts.
 5. Click **Connect**. The status says "Connected to Crowd Control; waiting for effects".

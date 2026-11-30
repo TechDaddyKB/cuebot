@@ -49,6 +49,7 @@ public sealed class ElgatoViewTests : IDisposable
                 Background = app.FindResource("CuebotPanel") as Avalonia.Media.IBrush,
             };
             window.Show();
+            window.OpenCards();
             UiPump.Pump();
 
             var row = Assert.Single(vm.Lights.Rows);

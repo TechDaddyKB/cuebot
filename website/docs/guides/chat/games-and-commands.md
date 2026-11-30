@@ -35,7 +35,7 @@ money leaderboard in chat. They use the [Top spenders](top-spenders.md) list and
 
 ### Changing a command
 
-Each command has a card:
+Each command has a card. Click it to open it:
 
 - **The switch** turns it on or off.
 - **The words** that run it. Put several with commas, like `!top, !leaderboard`. Rename `!points` to `!cookies` if

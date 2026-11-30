@@ -56,6 +56,7 @@ public sealed class MusicPageTests : IAsyncDisposable
                 Background = app.FindResource("CuebotPanel") as Avalonia.Media.IBrush,
             };
             window.Show();
+            window.OpenCards();
             UiPump.Pump();
             Assert.Equal("Nothing is playing", vm.NowTitle);
 

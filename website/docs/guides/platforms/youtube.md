@@ -7,8 +7,8 @@ It also explains YouTube's daily limit, the quota.
 
 ![Platforms > YouTube](../../assets/screens/page-youtube.png)
 
-1. Go to **Platforms > YouTube** and click **Sign in with the browser**. (No browser on this computer? Use **Sign in
-   with a code**.)
+1. Go to **Platforms > YouTube**, open the **Accounts** card and click **Sign in with the browser**. (No browser on this
+   computer? Use **Sign in with a code**.)
 2. Google asks which account to use. Pick the channel you stream on.
 3. Allow Cuebot to manage your YouTube account.
 
@@ -51,7 +51,7 @@ much Cuebot uses:
 - **Watch scheduled broadcasts** runs the **Broadcast added / removed** triggers, but doubles the cost of checking for
   broadcasts.
 
-If you stream a lot and run out, open **Advanced: use my own Google Cloud project** and follow the steps there. That
+If you stream a lot and run out, open the **Your own Google Cloud project** card and follow the steps there. That
 gives you your own allowance.
 
 !!! note "Your own Google Cloud project"

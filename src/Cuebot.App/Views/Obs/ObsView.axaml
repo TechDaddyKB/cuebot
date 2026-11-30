@@ -22,6 +22,7 @@
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <Ellipse Classes="status" Classes.good="{Binding IsGood}" Classes.bad="{Binding IsBad}" />
                 <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
+                <TextBlock Classes="muted" Text="{Binding State}" VerticalAlignment="Center" />
               </StackPanel>
             </DataTemplate>
           </ListBox.ItemTemplate>
@@ -34,9 +35,8 @@
         <ContentControl.ContentTemplate>
           <DataTemplate x:DataType="obs:ObsConnectionViewModel">
             <StackPanel>
-              <Border Classes="card">
+              <c:CollapsibleCard CardId="obs.connection" Title="Connection" State="{Binding State}" Detail="{Binding StatusMessage}">
                 <StackPanel Spacing="8">
-                  <TextBlock Classes="h2" Text="Connection" />
                   <Grid ColumnDefinitions="*,12,*,12,140" RowDefinitions="Auto,Auto">
                     <TextBlock Text="Name" />
                     <TextBlock Grid.Column="2" Text="Host" />
@@ -64,11 +64,11 @@
                   <TextBlock Classes="muted" Text="{Binding Version}" />
                   <TextBlock Classes="muted" Text="{Binding Details}" TextWrapping="Wrap" />
                 </StackPanel>
-              </Border>
+              </c:CollapsibleCard>
 
-              <Border Classes="card" IsVisible="{Binding IsConnected}">
+              <c:CollapsibleCard CardId="obs.controls" Title="Controls"
+                                 Problem="{Binding Error}" Status="Streaming, recording and replay" IsVisible="{Binding IsConnected}">
                 <StackPanel Spacing="8">
-                  <TextBlock Classes="h2" Text="Controls" />
                   <WrapPanel ItemSpacing="8" LineSpacing="8">
                     <Button Content="{Binding StreamConfirm.Text}" Command="{Binding ToggleStreamCommand}" Classes.danger="{Binding StreamConfirm.IsArmed}" ToolTip.Tip="Starts your live stream if it is off, or ends it if it is on. Your viewers see this right away. Click once, then click again within 5 seconds to confirm." />
                     <Button Content="Start / stop recording" Command="{Binding ToggleRecordCommand}" ToolTip.Tip="Starts saving a video file if OBS is not recording, or stops recording if it is." />
@@ -83,11 +83,10 @@
                   <TextBlock Classes="muted" Text="{Binding Outputs}" TextWrapping="Wrap" />
                   <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                 </StackPanel>
-              </Border>
+              </c:CollapsibleCard>
 
-              <Border Classes="card">
+              <c:CollapsibleCard CardId="obs.scenes" Title="Scenes and sources" Status="{Binding Scenes.Count, StringFormat='Scenes: {0}'}">
                 <StackPanel Spacing="8">
-                  <TextBlock Classes="h2" Text="Scenes and sources" />
                   <TextBlock Classes="muted" Text="Click a scene to see what is in it. Tick a source to show it, untick to hide it. The ▶ button makes that scene live." />
                   <Grid ColumnDefinitions="280,16,*">
                     <ListBox x:Name="SceneList" ItemsSource="{Binding Scenes}" SelectedItem="{Binding SelectedScene}" MaxHeight="420">
@@ -97,7 +96,7 @@
                             <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                             <TextBlock Grid.Column="1" Classes="muted" Margin="6,0" VerticalAlignment="Center"
                                        Text="{Binding Badge}" />
-                            <Button Grid.Column="2" Content="▶" Padding="8,2" ToolTip.Tip="Makes this scene the live one (Program) in OBS."
+                            <Button Grid.Column="2" Content="▶" AutomationProperties.Name="Make this scene live" Padding="8,2" ToolTip.Tip="Makes this scene the live one (Program) in OBS."
                                     Command="{Binding #SceneList.((obs:ObsConnectionViewModel)DataContext).SwitchSceneCommand}"
                                     CommandParameter="{Binding}" />
                           </Grid>
@@ -116,21 +115,20 @@
                     </ItemsControl>
                   </Grid>
                 </StackPanel>
-              </Border>
+              </c:CollapsibleCard>
 
-              <Border Classes="card" IsVisible="{Binding IsConnected}">
+              <c:CollapsibleCard CardId="obs.audio" Title="Audio" Status="{Binding Audio.Count, StringFormat='Sources: {0}'}" IsVisible="{Binding IsConnected}">
                 <StackPanel Spacing="8">
-                  <TextBlock Classes="h2" Text="Audio" />
                   <ItemsControl ItemsSource="{Binding Audio}">
                     <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemSpacing="16" LineSpacing="4" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="obs:ObsAudioViewModel">
-                        <CheckBox IsChecked="{Binding Muted}" Content="{Binding Name, StringFormat='{}{0} muted'}" ToolTip.Tip="Ticked: this sound is muted in OBS." />
+                        <CheckBox IsChecked="{Binding Muted}" Content="{Binding Name, StringFormat='Muted: {0}'}" ToolTip.Tip="Ticked: this sound is muted in OBS." />
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
                 </StackPanel>
-              </Border>
+              </c:CollapsibleCard>
             </StackPanel>
           </DataTemplate>
         </ContentControl.ContentTemplate>
@@ -140,12 +138,10 @@
       <ContentControl Content="{Binding Streamlabs}" IsVisible="{Binding HasStreamlabs}">
         <ContentControl.ContentTemplate>
           <DataTemplate x:DataType="obs:StreamlabsViewModel">
-            <Border Classes="card" x:Name="SlobsCard">
+            <c:CollapsibleCard CardId="obs.streamlabs" Title="Streamlabs Desktop"
+                               State="{Binding State}" Detail="{Binding StatusMessage}" Problem="{Binding Error}" x:Name="SlobsCard">
+              <c:CollapsibleCard.HeaderExtra><c:MaturityBadge Status="streamlabs-desktop.extras" /></c:CollapsibleCard.HeaderExtra>
               <StackPanel Spacing="8">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                  <TextBlock Classes="h2" Text="Streamlabs Desktop" />
-                  <c:MaturityBadge Status="streamlabs-desktop.extras" Margin="0,0,0,8" />
-                </StackPanel>
                 <TextBlock Classes="muted" TextWrapping="Wrap"
                            Text="In Streamlabs Desktop open Settings → Remote Control, click the QR code to show details and copy the port (door number) and the API token (a secret code)." />
                 <Grid ColumnDefinitions="*,12,140" RowDefinitions="Auto,Auto">
@@ -181,7 +177,7 @@
                 </ItemsControl>
                 <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
               </StackPanel>
-            </Border>
+            </c:CollapsibleCard>
           </DataTemplate>
         </ContentControl.ContentTemplate>
       </ContentControl>

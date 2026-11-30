@@ -17,7 +17,7 @@ later without rebuilding your actions.
 
 1. On pulsoid.net, open **Account > Tokens** ([pulsoid.net/ui/keys](https://pulsoid.net/ui/keys)) and create a new
    token. It must be allowed to read your heart rate (`data:heart_rate:read`). Copy it.
-2. In Cuebot, go to **Apps > Apps & devices**, tab **Apps & services**, and find the **Pulsoid** card.
+2. In Cuebot, go to **Apps > Apps & devices**, tab **Apps & services**, and open the **Pulsoid** card.
 3. Paste the token into **Access token**. Under it, the card shows that a token is saved.
 4. Tick **Connect automatically on startup** if Cuebot should connect by itself every time it starts.
 5. Click **Connect**. The status says "Connected to Pulsoid; waiting for heart rate data".

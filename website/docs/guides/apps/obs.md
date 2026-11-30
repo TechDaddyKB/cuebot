@@ -22,8 +22,8 @@ OBS Studio 28 or newer (it has the WebSocket server built in). A few steps need 
 
 1. In OBS, open **Tools > WebSocket Server Settings**, tick **Enable WebSocket server** and click **Show Connect
    Info**.
-2. In Cuebot, open **Apps > Stream apps** and the **OBS & Streamlabs Desktop** tab. Under **OBS Studio**, check **Host**
-   and **Port** and paste the **Password** from OBS.
+2. In Cuebot, open **Apps > Stream apps** and the **OBS & Streamlabs Desktop** tab. Open the **Connection** card and
+   check **Host** and **Port** and paste the **Password** from OBS.
 3. Click **Connect**, and tick **Connect automatically and reconnect when OBS restarts**.
 
 When OBS is closed, Cuebot tries again after 2 seconds, then waits a little longer each time (up to 30 seconds), so

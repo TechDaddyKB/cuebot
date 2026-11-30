@@ -275,9 +275,9 @@
         </StackPanel>
       </Border>
 
-      <Border Classes="card">
+      <c:CollapsibleCard CardId="donations.events" Title="Last events"
+                         Status="{Binding HasNoEvents, Converter={x:Static c:CardText.If}, ConverterParameter='None yet|What arrived, newest first'}">
         <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="Last events" />
           <TextBlock Classes="muted" Text="No events yet. Send a test event to try your triggers." IsVisible="{Binding HasNoEvents}" />
           <ItemsControl ItemsSource="{Binding RecentEvents}">
             <ItemsControl.ItemTemplate>
@@ -292,7 +292,7 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
     </StackPanel>
     </ScrollViewer>
   </Grid>

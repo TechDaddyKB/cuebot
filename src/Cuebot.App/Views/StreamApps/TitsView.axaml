@@ -10,9 +10,8 @@
       <c:MaturityBadge Status="tits" Margin="0,0,0,8" />
       <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,0,0,8"
                  Text="Twitch Integrated Throwing System by Remasuri3. Throw items and activate triggers from actions; item hits and trigger starts/ends become triggers. Settings are stored in streamapps.json." />
-      <Border Classes="card">
+      <c:CollapsibleCard CardId="tits.connection" Title="Connection" State="{Binding State}" Detail="{Binding StatusMessage}" Problem="{Binding Error}">
         <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="Connection" />
           <TextBlock Classes="muted" TextWrapping="Wrap"
                      Text="In T.I.T.S. open Settings and switch the API on. It uses port 42069 (the &quot;door&quot; Cuebot connects to) and has no password. Cuebot uses two web addresses on it: /websocket to send requests and /events to hear about hits and triggers." />
           <Grid ColumnDefinitions="Auto,*,Auto,140" RowDefinitions="Auto">
@@ -39,12 +38,11 @@
           <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Info}" />
           <TextBlock Classes="error" TextWrapping="Wrap" Text="{Binding Error}" />
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
 
-      <Border Classes="card">
+      <c:CollapsibleCard CardId="tits.items" Title="Items and triggers" Status="{Binding Items.Count, StringFormat='Items: {0}'}">
         <StackPanel Spacing="8">
           <Grid ColumnDefinitions="*,Auto,100">
-            <TextBlock Classes="h2" Text="Items" VerticalAlignment="Center" />
             <TextBlock Grid.Column="1" Text="Throw" VerticalAlignment="Center" Margin="0,0,8,0" />
             <NumericUpDown Grid.Column="2" Value="{Binding ThrowAmount}" Minimum="1" Maximum="500" FormatString="0"
                              ToolTip.Tip="How many of an item are thrown when you press its button below." />
@@ -75,7 +73,7 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

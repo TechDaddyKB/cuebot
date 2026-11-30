@@ -37,7 +37,7 @@
               <DataTemplate DataType="vm:CommandGroupViewModel">
                 <StackPanel Margin="0,0,0,8">
                   <StackPanel Orientation="Horizontal">
-                    <Button Classes="row" Content="{Binding Chevron}" Command="{Binding ToggleExpandedCommand}" Padding="4,0" MinWidth="0"
+                    <Button Classes="row" Content="{Binding Chevron}" AutomationProperties.Name="Show or hide the group" Command="{Binding ToggleExpandedCommand}" Padding="4,0" MinWidth="0"
                             ToolTip.Tip="Hides or shows the commands in this group. Ctrl+- and Ctrl+* do it for all groups." />
                     <CheckBox IsChecked="{Binding Enabled}" IsThreeState="False" Margin="4,0"
                               ToolTip.Tip="Turns every command in this group on or off at once.">
@@ -50,7 +50,7 @@
                         <Button Classes="row" Classes.selected="{Binding IsSelected}"
                                 Command="{Binding SelectCommand}">
                           <Grid ColumnDefinitions="Auto,*">
-                            <CheckBox IsChecked="{Binding Enabled}" MinWidth="0" Margin="0,0,8,0" ToolTip.Tip="Ticked: viewers can use this command. Unticked: it is switched off." />
+                            <ToggleSwitch Classes="onOff bare" AutomationProperties.Name="{Binding Name, StringFormat='{}{0}: on or off'}" IsChecked="{Binding Enabled}" Margin="0,0,8,0" ToolTip.Tip="On: viewers can use this command. Off: it is switched off." />
                             <StackPanel Grid.Column="1">
                               <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                               <TextBlock Text="{Binding Aliases}" Classes="muted" TextTrimming="CharacterEllipsis" />
@@ -97,7 +97,7 @@
                              ToolTip.Tip="A short note about the command. Actions and replies can use it as %commandDescription%." />
                   </StackPanel>
                   <WrapPanel ItemSpacing="16" LineSpacing="4">
-                    <CheckBox Content="Enabled" IsChecked="{Binding Enabled}" ToolTip.Tip="Ticked: viewers can use this command. Unticked: it is switched off." />
+                    <ToggleSwitch Classes="onOff" AutomationProperties.Name="Enabled" IsChecked="{Binding Enabled}" ToolTip.Tip="On: viewers can use this command. Off: it is switched off." />
                     <CheckBox Content="Listed by 'Get commands'" IsChecked="{Binding Include}" ToolTip.Tip="Ticked: this command shows up when an action builds a list of your commands for chat. It does not change whether the command works." />
                   </WrapPanel>
                   <StackPanel Orientation="Horizontal" Spacing="8">

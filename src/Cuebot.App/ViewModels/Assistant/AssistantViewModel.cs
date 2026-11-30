@@ -38,8 +38,22 @@ public sealed partial class AssistantViewModel : PageViewModel
     public IReadOnlyList<ProviderChoice> Choices { get; }
 
     [ObservableProperty] private ProviderChoice _selectedChoice;
-    [ObservableProperty] private string _providerStatus = "";
-    [ObservableProperty] private bool _providerReady;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SetupSummary), nameof(SetupProblem))]
+    private string _providerStatus = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SetupSummary), nameof(SetupProblem), nameof(NeedsSetup))]
+    private bool _providerReady;
+
+    /// <summary>No AI works yet: the settings card stays open until one does.</summary>
+    public bool NeedsSetup => !ProviderReady;
+
+    /// <summary>The settings card's line while folded: the AI in use and its model.</summary>
+    public string SetupSummary => ProviderReady && Model.Length > 0 ? $"{ProviderStatus} Model: {Model}" : ProviderStatus;
+
+    /// <summary>What is wrong with the chosen AI ("" while it works or was not checked yet).</summary>
+    public string SetupProblem => ProviderReady ? "" : ProviderStatus;
 
     /// <summary>The provider the settings below apply to: the chosen one, or (automatic) the one in use.</summary>
     [ObservableProperty] private IAssistantProvider? _effective;
@@ -58,6 +72,7 @@ public sealed partial class AssistantViewModel : PageViewModel
         Models.Clear();
         OnPropertyChanged(nameof(HasModels));
         OnPropertyChanged(nameof(Model));
+        OnPropertyChanged(nameof(SetupSummary));
         OnPropertyChanged(nameof(ApiKey));
         OnPropertyChanged(nameof(UsesApiKey));
         OnPropertyChanged(nameof(IsCli));
@@ -171,6 +186,7 @@ public sealed partial class AssistantViewModel : PageViewModel
             _service.Settings.For(p.Id).Model = value.Trim();
             _service.SaveSettings();
             OnPropertyChanged();
+            OnPropertyChanged(nameof(SetupSummary));
         }
     }
 

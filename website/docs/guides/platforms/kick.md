@@ -7,7 +7,7 @@ This page shows how to sign Cuebot in to Kick, so it can read your chat, see fol
 ![Platforms > Kick](../../assets/screens/page-kick.png)
 
 1. Go to **Platforms > Kick**. In your browser, log in to Kick as your streaming account first.
-2. Click **Sign in broadcaster**.
+2. Open the **Kick app and sign-in** card and click **Sign in broadcaster**.
 3. Approve Cuebot in the browser window that opens.
 
 Cuebot looks up your channel by itself. If kick.com blocks that, the page shows how to copy two numbers from kick.com
@@ -29,9 +29,10 @@ On the Kick page you can also set your stream title (**Set title**), category (*
 tags**, separated by commas), and see how many subscribers you have.
 
 **Channel rewards** works like the Twitch rewards editor. **Load from Kick** lists your rewards; pick one to change its
-**Title** (up to 50 characters), **Cost**, **Colour** and **Description** (up to 200), and tick **Enabled**, **Paused**,
-**Viewer input required** or **Skip the request queue**. Then **Save to Kick**. **+ Reward** starts a new one, Ctrl+D
-copies the selected one, and **Delete** removes it. Kick has no cooldowns or per-stream limits for rewards.
+**Title** (up to 50 characters), **Cost**, **Colour** and **Description** (up to 200), switch it **On** or **Off**, and
+tick **Paused**, **Viewer input required** or **Skip the request queue**. Then **Save to Kick**. **+ Reward** starts a
+new one, Ctrl+D copies the selected one, and **Delete** removes it. Kick has no cooldowns or per-stream limits for
+rewards.
 
 Kick allows **50 rewards per channel**, enabled and disabled. Above the list Cuebot shows how many you use ("12 of 50
 rewards used"); at 50, **+ Reward** turns off. Like on Twitch, Kick only lets the app that made a reward change it.

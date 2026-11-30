@@ -27,6 +27,10 @@ Security:
 - **Safer imports.** An import replaces nothing you have unless you choose **Overwrite**, and everything that starts by itself comes in switched off. Pick what to switch on afterwards; code and programs need your own tick. The import report stays on the page. See [bring your actions across](../start/moving-from-streamer-bot.md#switch-on-what-you-imported).
 - **Safer restores.** Cuebot checks the whole backup first and swaps it in completely or not at all. If it fails, you keep the data you had and Cuebot tells you why. See [Backups](../help/backups.md#if-a-restore-does-not-work).
 - **For developers: imports through the REST API and the Assistant's tools** follow the same rules. `POST /import/apply` and `apply_import` without a `mode` now add copies instead of overwriting, actions with triggers, commands and timers come in off unless `enable` says otherwise, and overwriting makes a backup first. Send `mode: overwrite` and `enable: true` for the old behaviour; code and programs also need `enable` on their own entry in `items`.
+- **Cards fold.** Pages with many cards start with each card as one line with its status, so nothing is far to scroll. Click a card to open it; Cuebot remembers the ones you leave open. **Expand all** and **Collapse all** do the whole page, and a problem shows in red without opening anything. On the Assistant page, the settings fold by themselves once an AI works. See [Cards](../start/first-five-minutes.md#cards).
+- **Jump to a card.** ++ctrl+k++ also finds cards, like "VNyan" or "REST API", opens them and scrolls to them.
+- **One kind of on/off switch** for actions, triggers, sub-actions, commands, timers, watchers, hotkeys, rewards and servers, and an **Off** badge on actions that are switched off.
+- **Screen readers** hear a name for every button and switch, and what colours mean is also said in words.
 - **What was tried.** Badges in Cuebot say which parts are untested, partly tested or experimental, on their pages and in the pickers. Click one to open [What's experimental](../help/experimental.md).
 
 Cuebot can now update itself.

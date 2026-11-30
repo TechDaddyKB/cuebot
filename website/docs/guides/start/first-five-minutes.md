@@ -16,11 +16,27 @@ are listed next to it.
     the list next to it. The list has a longer title than the rail icon: **Chat & Events** for **Chat**, **Decks &
     Input** for **Input**, **Overlays & Widgets** for **Overlays** and **Integrations** for **Apps**.
 
-Two handy things:
+Handy things:
 
-- Press ++ctrl+k++ (or click "Jump to a page…" at the top) and type a page name, like "timers", to jump there.
+- Press ++ctrl+k++ (or click "Jump to a page or card…" at the top) and type a page name, like "timers", or the name of
+  a card, like "VNyan". Cuebot goes there and opens the card.
 - The top bar shows a small chip for each thing that is connected, like Twitch or OBS. With more than four, the chips
   shrink to a coloured letter and a dot; hover one to see its name and status.
+
+### Cards
+
+![The VTuber apps page: every card is one line, and VNyan is open](../../assets/screens/cards-one-open.png)
+
+Pages with several cards start with the cards folded, so you see all of them at once. Each line has the card's name and
+how it is doing, like *Connected* or *Off*. A problem shows in **red**.
+
+- **Click a card** to open it, and click it again to fold it. With the keyboard: ++tab++ to it, then ++enter++ or
+  ++space++.
+- A card you open **stays open** the next time, in every profile. A card you fold stays folded.
+- **Expand all** and **Collapse all**, at the top right, open or fold every card on the page.
+- Folding only hides. What you typed stays, and a sign-in that is running goes on.
+
+On **Home > Assistant**, the settings card folds by itself once an AI works, so the conversation gets the space.
 
 Cuebot saves your changes by itself, a moment after you make them. ++ctrl+s++ saves everything right away.
 
@@ -29,11 +45,12 @@ Cuebot saves your changes by itself, a moment after you make them. ++ctrl+s++ sa
 ![The Twitch page, with the sign-in buttons](../../assets/screens/page-twitch.png)
 
 1. Go to **Platforms > Twitch** and open the **Accounts** tab.
-2. Under **Broadcaster account** click **Sign in with Twitch**.
+2. Click the **Sign in** card to open it, then click **Sign in with Twitch**.
 3. Your browser opens Twitch, and Cuebot shows a short code. Check that you are logged in to Twitch as **your
    streaming account**, then confirm the code on Twitch.
 4. Back in Cuebot, the page now shows your account. Cuebot connects by itself.
-5. Tick **Connect automatically on startup**, so you never have to do this again.
+5. Open the **Broadcaster account** card and tick **Connect automatically on startup**, so you never have to do this
+   again.
 
 On YouTube, Kick or Rumble instead? See [Connecting your platforms](../platforms/index.md). The rest of this page
 works the same on every platform.
@@ -51,9 +68,9 @@ First, in **OBS**:
 Then, in **Cuebot**:
 
 1. Go to **Apps > Stream apps** and open **OBS & Streamlabs Desktop**.
-2. Under **OBS Studio**, check the connection. **Host** `127.0.0.1` and **Port** `4455` are right when OBS runs on the
+2. Open the **Connection** card. **Host** `127.0.0.1` and **Port** `4455` are right when OBS runs on the
    same computer. Copy the **Password** from OBS into the **Password** box.
-3. Click **Connect**. The scenes from OBS show up under **Scenes and sources**.
+3. Click **Connect**. The scenes from OBS show up in the **Scenes and sources** card.
 4. Tick **Connect automatically and reconnect when OBS restarts**.
 
 ## 4. Your first chat command: `!hello`
@@ -77,7 +94,7 @@ You will make three small things:
 2. Click the **+** button (its tip says "Creates a new chat command, like !hello.").
 3. In **Name**, type `hello`. This name is just for you.
 4. In the big box under **Commands**, replace `!newcommand` with `!hello`.
-5. Make sure **Enabled** is ticked.
+5. Make sure its switch says **On**.
 
 ### Make the action
 
@@ -126,7 +143,7 @@ You will make three small things:
 Check these, in order:
 
 1. Is the platform connected? Look for its chip in the top bar.
-2. Is the **command** ticked **Enabled** on the Commands page?
+2. Is the **command's** switch on, on the Commands page?
 3. Is the **action** **On**, and is the trigger's switch on?
 4. Does the trigger's **Command** say `hello`?
 5. Open **Chat > History** (see [History](../actions/history.md)). Every run is listed there. If your action is missing, the trigger did not fire. If it is

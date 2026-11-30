@@ -8,8 +8,8 @@ veadotube mini and veadotube are PNGTuber apps: your avatar is a set of pictures
 1. Open veadotube mini (or veadotube). Its WebSocket server must be on: it is by default (veadotube mini: in the
    program settings; veadotube: the **websocket server** panel). For push-to-talk from Cuebot, also tick **use
    websocket** in veadotube mini's push-to-talk settings.
-2. In Cuebot open **Apps > Stream apps**, tab **VTuber apps**, and press **Connect** in the veadotube card. Your avatar states appear in
-   a list with their pictures; press **Show** next to one to test it.
+2. In Cuebot open **Apps > Stream apps**, tab **VTuber apps**, open the veadotube card and press **Connect**. Your
+   avatar states appear in a list with their pictures; press **Show** next to one to test it.
 3. In an action, add **veadotube > Change avatar state** and type the state's name, or **Push-to-talk on/off**.
 
 veadotube picks a new "door" (port) number every time it starts, so there is nothing to type in. Leave **Which

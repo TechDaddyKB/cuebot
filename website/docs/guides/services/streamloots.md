@@ -14,7 +14,7 @@ trigger. Example: a viewer plays the card "Hydrate", and Cuebot plays a gulping 
 
 1. On streamloots.com, open your dashboard and go to **Alerts & Widgets > Alerts**. Show the alerts web link (it starts
    with `https://widgets.streamloots.com/alerts/`) and copy it.
-2. In Cuebot, go to **Apps > Apps & devices**, tab **Apps & services**, and find the **StreamLoots** card.
+2. In Cuebot, go to **Apps > Apps & devices**, tab **Apps & services**, and open the **StreamLoots** card.
 3. Paste the link into **Alerts widget URL**. It stays hidden as dots.
 4. Tick **Connect automatically on startup** if Cuebot should connect by itself every time it starts.
 5. Click **Connect**. The status says "Connected to the StreamLoots alerts stream; waiting for alerts".

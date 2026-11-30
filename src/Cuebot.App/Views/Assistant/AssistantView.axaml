@@ -22,14 +22,15 @@
     </Style>
   </UserControl.Styles>
 
-  <DockPanel Margin="24,24,24,12">
-    <!-- Which AI, its status and options. -->
-    <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,10">
-      <TextBlock Classes="h1" Text="Assistant" />
-      <c:MaturityBadge Status="assistant" Margin="0,0,0,8" />
-      <TextBlock Classes="muted" TextWrapping="Wrap"
-                 Text="Ask an AI to help you set Cuebot up: build or change actions, commands and timers, explain features, or work out an integration. It works through Cuebot's own set of tools (called MCP tools). Before it deletes something, imports something or sends a chat message, it waits for you to press Approve, unless you allow it under Approvals. It never talks to your viewers." />
-      <Border Classes="card">
+  <DockPanel Margin="24,12,24,12">
+    <!-- Which AI, its status and options. Folds itself once an AI works, so the conversation gets the space. -->
+    <c:CollapsibleCard x:Name="AssistantSetup" DockPanel.Dock="Top" CardId="assistant.setup" Title="AI, model and approvals"
+                       Status="{Binding SetupSummary}" Problem="{Binding SetupProblem}" ExpandedByDefault="{Binding NeedsSetup}">
+      <c:CollapsibleCard.HeaderExtra><c:MaturityBadge Status="assistant" /></c:CollapsibleCard.HeaderExtra>
+      <ScrollViewer MaxHeight="420" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="10">
+          <TextBlock Classes="muted" TextWrapping="Wrap"
+                     Text="Ask an AI to help you set Cuebot up: build or change actions, commands and timers, explain features, or work out an integration. It works through Cuebot's own set of tools (called MCP tools). Before it deletes something, imports something or sends a chat message, it waits for you to press Approve, unless you allow it under Approvals. It never talks to your viewers." />
         <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12" RowSpacing="8">
           <TextBlock Classes="label" Text="AI" VerticalAlignment="Center" />
           <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
@@ -114,7 +115,7 @@
                   <Border Classes="bubble" Padding="8,2" Margin="0,0,6,0" BorderBrush="{DynamicResource CuebotLine}" BorderThickness="1">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                       <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
-                      <Button Content="✕" Padding="5,0" MinHeight="0" Height="20" FontSize="11" VerticalContentAlignment="Center" VerticalAlignment="Center"
+                      <Button Content="✕" AutomationProperties.Name="{Binding Label, StringFormat='Ask again before {0}'}" Padding="5,0" MinHeight="0" Height="20" FontSize="11" VerticalContentAlignment="Center" VerticalAlignment="Center"
                               ToolTip.Tip="Forget this one: the assistant asks again before it uses this tool."
                               Command="{Binding $parent[ItemsControl].((vm:AssistantViewModel)DataContext).ForgetToolCommand}" CommandParameter="{Binding}" />
                     </StackPanel>
@@ -126,8 +127,9 @@
                     ToolTip.Tip="The assistant asks again before every one of these tools." />
           </WrapPanel>
         </Grid>
-      </Border>
-    </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+    </c:CollapsibleCard>
 
     <!-- Message box. Enter sends, Shift+Enter starts a new line. -->
     <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" RowDefinitions="Auto,*" Margin="0,10,0,0">
@@ -141,7 +143,7 @@
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <TextBlock Text="📎" VerticalAlignment="Center" />
                 <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
-                <Button Content="✕" Padding="5,0" MinHeight="0" Height="20" FontSize="11" VerticalContentAlignment="Center" VerticalAlignment="Center" ToolTip.Tip="Removes this file from the message."
+                <Button Content="✕" AutomationProperties.Name="{Binding Name, StringFormat='Remove {0}'}" Padding="5,0" MinHeight="0" Height="20" FontSize="11" VerticalContentAlignment="Center" VerticalAlignment="Center" ToolTip.Tip="Removes this file from the message."
                         Command="{Binding $parent[ItemsControl].((vm:AssistantViewModel)DataContext).RemoveAttachmentCommand}" CommandParameter="{Binding}" />
               </StackPanel>
             </Border>

@@ -124,6 +124,8 @@ public sealed class MainWindowTests : IAsyncDisposable
                 {
                     vm.SelectedPage = page;
                     Save(window, $"page-{FileName(page.Title)}{suffix}");
+                    window.OpenCards();   // what is in the folded cards is checked too
+                    Save(window, $"page-{FileName(page.Title)}-open{suffix}");
                 }
             }
         }

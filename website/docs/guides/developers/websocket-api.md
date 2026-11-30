@@ -6,9 +6,9 @@ two-way connection), and Cuebot has the same server, so they work with Cuebot to
 
 ## Turning it on
 
-1. Go to **Apps > Servers**, find **WebSocket server (Streamer.bot API)**, tick **Enabled**, and click **Apply and
-   restart servers**. Cuebot makes a password for it: click **Copy** next to **Password** and paste it into the tool.
-   A tool without a place for a password needs **Require a password** unticked.
+1. Go to **Apps > Servers**, open the **WebSocket server (Streamer.bot API)** card, switch it **On**, and click **Apply
+   and restart servers**. Cuebot makes a password for it: click **Copy** next to **Password** and paste it into the
+   tool. A tool without a place for a password needs **Require a password** unticked.
 2. Point the tool at `ws://127.0.0.1:8080/`, the same address Streamer.bot used.
 
 Port **8080** and **Endpoint** `/` are what Streamer.bot used, so most tools work without changes. **Connected

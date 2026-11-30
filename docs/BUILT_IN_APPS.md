@@ -61,7 +61,7 @@ default settings Cuebot streams chat (`liveChatMessages.streamList`), so one liv
 hour, mostly broadcast checks; a user who turns streaming off, or whose stream falls back to polling, uses about 2,500
 (see `src/Cuebot.YouTube/YOUTUBE.md`). Even so the default quota covers only a few dozen streaming hours a day across
 all users: request a higher quota (the YouTube API Services audit) before relying on it, and point heavy users to
-**Advanced: use my own Google Cloud project**, which gives them their own quota.
+the YouTube page's **Your own Google Cloud project** card, which gives them their own quota.
 
 ### Kick
 

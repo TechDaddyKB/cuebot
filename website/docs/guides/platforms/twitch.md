@@ -10,13 +10,13 @@ Cuebot reads your chat, sees follows, subs and raids, and can run your channel f
 ![Signing in to Twitch](../../assets/twitch.png)
 
 1. Go to **Platforms > Twitch**, tab **Accounts**.
-2. Under **Broadcaster account** click **Sign in with Twitch**.
+2. Click the **Sign in** card to open it, then click **Sign in with Twitch**.
 3. Twitch opens in your browser and Cuebot shows a code. Confirm that code on Twitch.
 4. Cuebot connects by itself.
 5. Tick **Connect automatically on startup**, so Cuebot connects every time it starts.
 
-**Bot account:** under **Bot account (optional)** click **Sign in bot**, then confirm the code while logged in as the
-bot (see [Broadcaster account and bot account](index.md#broadcaster-account-and-bot-account)). Tick **Send chat
+**Bot account:** open the **Bot account (optional)** card, click **Sign in bot**, then confirm the code while logged in
+as the bot (see [Broadcaster account and bot account](index.md#broadcaster-account-and-bot-account)). Tick **Send chat
 messages as the bot** and, if you like, **Send whispers as the bot**. Type a message under **Send a test message** and
 click **Send** to check it.
 
@@ -53,8 +53,8 @@ Once you are signed in, the other tabs let you run your channel from Cuebot, wit
 
 **Rewards:** your channel point rewards. **Load from Twitch** shows them; **+ Reward** makes a new one. Set its
 **Title**, **Cost**, **Colour**, **Prompt**, cooldowns and limits, tick **User input required** if viewers type
-something with it, or **Skip the request queue** to approve it straight away. **Enabled** and **Paused** switch it on,
-off or on hold, and **Delete** removes it. Then **Save to Twitch**. Twitch only lets Cuebot change rewards Cuebot made:
+something with it, or **Skip the request queue** to approve it straight away. The switch turns it on or off, **Paused**
+puts it on hold, and **Delete** removes it. Then **Save to Twitch**. Twitch only lets Cuebot change rewards Cuebot made:
 rewards you made on the Twitch website show here as read-only, but they still start your actions.
 
 Twitch allows **50 rewards per channel**, enabled and disabled, wherever they were made. Above the list Cuebot shows how

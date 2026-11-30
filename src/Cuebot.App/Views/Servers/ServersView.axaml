@@ -44,9 +44,9 @@
     <ScrollViewer Grid.Column="2" Padding="0,0,8,24">
       <StackPanel MaxWidth="980" HorizontalAlignment="Left">
         <!-- Network -->
-        <Border Classes="card">
+        <c:CollapsibleCard CardId="servers.network" Title="Network and security"
+                           Status="{Binding AllowLan, Converter={x:Static c:CardText.If}, ConverterParameter='Other devices may connect|This computer only'}" Problem="{Binding LocalFilesNeedPassword, Converter={x:Static c:CardText.If}, ConverterParameter='Needs a WebSocket password'}">
           <StackPanel Spacing="8">
-            <TextBlock Classes="h2" Text="Network and security" />
             <CheckBox Content="Allow LAN connections (servers may listen on 0.0.0.0 or a LAN address)" IsChecked="{Binding AllowLan}" ToolTip.Tip="Ticked: other computers on your home network can reach your Cuebot servers. Leave it unticked unless you need that, because anyone on your network could try to use them." />
             <TextBlock Classes="muted" TextWrapping="Wrap"
                        Text="Web pages from other websites are not allowed to use these servers. Pages served on this computer (like http://127.0.0.1) and apps (Stream Deck plugins, scripts) always can. To allow another website, write its address here, one per line (for example https://my-overlays.example). A * allows every website, which is risky." />
@@ -61,15 +61,15 @@
               <Button Content="Make a password" Command="{Binding MakePasswordCommand}" ToolTip.Tip="Makes a random password for overlays opened from files. Tools on this computer that already connect keep working without it." />
             </StackPanel>
           </StackPanel>
-        </Border>
+        </c:CollapsibleCard>
 
         <!-- Streamer.bot WebSocket -->
-        <Border Classes="card">
+        <c:CollapsibleCard CardId="servers.websocket" Title="WebSocket server (Streamer.bot API)"
+                           Status="{Binding WebSocketEnabled, Converter={x:Static c:CardText.OnOff}}" Problem="{Binding WebSocketIsOpen, Converter={x:Static c:CardText.If}, ConverterParameter='Open to other devices without a password'}">
           <StackPanel Spacing="8">
-            <TextBlock Classes="h2" Text="WebSocket server (Streamer.bot API)" />
             <TextBlock Classes="muted" TextWrapping="Wrap"
                        Text="Lets overlays, decks and tools made for Streamer.bot connect to Cuebot. They can ask Cuebot to run actions or read data, and they get live events." />
-            <CheckBox x:Name="WebSocketEnabledBox" Content="Enabled" IsChecked="{Binding WebSocketEnabled}" ToolTip.Tip="Ticked: this server is on after you press Apply. Unticked: it is off. The first time you turn it on, Cuebot makes a password for it." />
+            <ToggleSwitch Classes="onOff" x:Name="WebSocketEnabledBox" AutomationProperties.Name="WebSocket server" IsChecked="{Binding WebSocketEnabled}" ToolTip.Tip="On: this server is on after you press Apply. Off: it is off. The first time you turn it on, Cuebot makes a password for it." />
             <StackPanel x:Name="WebSocketOpenWarning" Spacing="6" IsVisible="{Binding WebSocketIsOpen}">
               <TextBlock Classes="warning" TextWrapping="Wrap"
                          Text="This server has no password. Any program on this computer (and, with LAN connections on, any device on your network) can run your actions and send chat messages as you." />
@@ -102,15 +102,14 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
           </StackPanel>
-        </Border>
+        </c:CollapsibleCard>
 
         <!-- Overlays -->
-        <Border Classes="card">
+        <c:CollapsibleCard CardId="servers.overlays" Title="Overlay server" Status="{Binding OverlaysEnabled, Converter={x:Static c:CardText.OnOff}}">
           <StackPanel Spacing="8">
-            <TextBlock Classes="h2" Text="Overlay server" />
             <TextBlock Classes="muted" TextWrapping="Wrap"
                        Text="Shows your overlays in OBS Browser Sources. Each overlay has its own secret link on the Overlays &amp; Widgets page. With LAN access on, other computers on your network can load overlays too." />
-            <CheckBox Content="Enabled" IsChecked="{Binding OverlaysEnabled}" ToolTip.Tip="Ticked: overlays can be shown in OBS after you press Apply." />
+            <ToggleSwitch Classes="onOff" AutomationProperties.Name="Overlay server" IsChecked="{Binding OverlaysEnabled}" ToolTip.Tip="On: overlays can be shown in OBS after you press Apply." />
             <Grid ColumnDefinitions="*,12,140,12,140" RowDefinitions="Auto,Auto">
               <TextBlock Text="Address" />
               <TextBlock Grid.Column="2" Text="Port" />
@@ -121,15 +120,14 @@
                              ToolTip.Tip="A second door number just for widgets. Keeping widgets on their own door means a widget cannot reach the overlay page or Cuebot itself, which is safer." />
             </Grid>
           </StackPanel>
-        </Border>
+        </c:CollapsibleCard>
 
         <!-- HTTP -->
-        <Border Classes="card">
+        <c:CollapsibleCard CardId="servers.http" Title="HTTP server" Status="{Binding HttpEnabled, Converter={x:Static c:CardText.OnOff}}">
           <StackPanel Spacing="8">
-            <TextBlock Classes="h2" Text="HTTP server" />
             <TextBlock Classes="muted" TextWrapping="Wrap"
                        Text="A normal web server. Other programs can run actions through it, and it can show your own overlay folders and two OBS docks (small panels inside OBS): a combined chat and an activity feed. The docks also need the WebSocket server turned on." />
-            <CheckBox Content="Enabled" IsChecked="{Binding HttpEnabled}" ToolTip.Tip="Ticked: this web server is on after you press Apply." />
+            <ToggleSwitch Classes="onOff" AutomationProperties.Name="HTTP server" IsChecked="{Binding HttpEnabled}" ToolTip.Tip="On: this web server is on after you press Apply." />
             <TextBlock Classes="warning" TextWrapping="Wrap" IsVisible="{Binding HttpEnabled}"
                        Text="This server has no password: any program on this computer (and, with LAN connections on, any device on your network) can run your actions through it. Websites cannot." />
             <Grid ColumnDefinitions="*,12,140" RowDefinitions="Auto,Auto">
@@ -168,15 +166,14 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
           </StackPanel>
-        </Border>
+        </c:CollapsibleCard>
 
         <!-- UDP -->
-        <Border Classes="card">
+        <c:CollapsibleCard CardId="servers.udp" Title="UDP server" Status="{Binding UdpEnabled, Converter={x:Static c:CardText.OnOff}}">
           <StackPanel Spacing="8">
-            <TextBlock Classes="h2" Text="UDP server" />
             <TextBlock Classes="muted" TextWrapping="Wrap"
                        Text="Lets simple tools such as VoiceAttack or AutoHotkey run one of your actions by sending a short message (a datagram) like {&quot;action&quot;:{&quot;name&quot;:&quot;My action&quot;},&quot;args&quot;:{}}." />
-            <CheckBox Content="Enabled" IsChecked="{Binding UdpEnabled}" ToolTip.Tip="Ticked: this server is on after you press Apply." />
+            <ToggleSwitch Classes="onOff" AutomationProperties.Name="UDP server" IsChecked="{Binding UdpEnabled}" ToolTip.Tip="On: this server is on after you press Apply." />
             <TextBlock Classes="warning" TextWrapping="Wrap" IsVisible="{Binding UdpEnabled}"
                        Text="This server has no password: any program on this computer (and, with LAN connections on, any device on your network) can run your actions through it. Websites cannot." />
             <Grid ColumnDefinitions="*,12,140" RowDefinitions="Auto,Auto">
@@ -186,12 +183,11 @@
               <NumericUpDown Grid.Row="1" Grid.Column="2" Value="{Binding UdpPort}" Minimum="1" Maximum="65535" FormatString="0" ToolTip.Tip="The door number tools send their messages to. Change it only if another program already uses this number." />
             </Grid>
           </StackPanel>
-        </Border>
+        </c:CollapsibleCard>
 
         <!-- Speaker.bot -->
-        <Border Classes="card">
+        <c:CollapsibleCard CardId="servers.speakerbot" Title="Speaker.bot API" Status="{Binding SpeakerWebSocketEnabled, Converter={x:Static c:CardText.OnOff}}">
           <StackPanel Spacing="8">
-            <TextBlock Classes="h2" Text="Speaker.bot API" />
             <TextBlock Classes="muted" TextWrapping="Wrap"
                        Text="Lets tools made for Speaker.bot (including Streamer.bot's Speaker.bot link) control Cuebot's spoken text (text-to-speech): speak with a voice alias, stop, pause, switch on and more." />
             <WrapPanel ItemSpacing="16">
@@ -207,15 +203,15 @@
               <NumericUpDown Grid.Row="1" Grid.Column="4" Value="{Binding SpeakerUdpPort}" Minimum="1" Maximum="65535" FormatString="0" ToolTip.Tip="The door number for the UDP messages." />
             </Grid>
           </StackPanel>
-        </Border>
+        </c:CollapsibleCard>
 
         <!-- REST API -->
-        <Border Classes="card">
+        <c:CollapsibleCard CardId="servers.rest" Title="REST API"
+                           Status="{Binding ApiEnabled, Converter={x:Static c:CardText.OnOff}}" IsBusy="{Binding ShowPairing}" BusyText="Showing the pairing code">
           <StackPanel Spacing="8">
-            <TextBlock Classes="h2" Text="REST API" />
             <TextBlock Classes="muted" TextWrapping="Wrap"
                        Text="Lets scripts and other apps manage your actions, commands, timers and variables over the web (at /api/v1; the full description is at /api/v1/openapi.json, and live events are at /api/v1/events). Every request must include the token below (a secret code) as Authorization: Bearer followed by the token." />
-            <CheckBox Content="Enabled" IsChecked="{Binding ApiEnabled}" ToolTip.Tip="Ticked: the REST API is on after you press Apply. The MCP server shares the same door number but has its own Enabled box." />
+            <ToggleSwitch Classes="onOff" AutomationProperties.Name="REST API" IsChecked="{Binding ApiEnabled}" ToolTip.Tip="On: the REST API is on after you press Apply. The MCP server shares the same door number but has its own switch." />
             <Grid ColumnDefinitions="*,12,140" RowDefinitions="Auto,Auto">
               <TextBlock Text="Address" />
               <TextBlock Grid.Column="2" Text="Port (shared with MCP)" ToolTip.Tip="The door number. The MCP server for AI helpers uses the same one." />
@@ -266,15 +262,14 @@
                          Text="Decks on this computer (OBS docks, your browser) never need a token. Other devices need the deck token, which the code and the deck links include." />
             </StackPanel>
           </StackPanel>
-        </Border>
+        </c:CollapsibleCard>
 
         <!-- MCP -->
-        <Border Classes="card">
+        <c:CollapsibleCard CardId="servers.mcp" Title="MCP server (AI assistants)" Status="{Binding McpEnabled, Converter={x:Static c:CardText.OnOff}}">
           <StackPanel Spacing="8">
-            <TextBlock Classes="h2" Text="MCP server (AI assistants)" />
             <TextBlock Classes="muted" TextWrapping="Wrap"
                        Text="Lets an AI helper of your choice manage Cuebot. It uses a standard way for AI to use tools (the Model Context Protocol, MCP). The AI can list and build actions, look up triggers and sub-actions, create commands and timers, and run and fix actions. It uses the same door number and token as the REST API." />
-            <CheckBox Content="Enabled" IsChecked="{Binding McpEnabled}" ToolTip.Tip="Ticked: AI helpers can connect after you press Apply. You do not need to turn on the REST API for this." />
+            <ToggleSwitch Classes="onOff" AutomationProperties.Name="MCP server" IsChecked="{Binding McpEnabled}" ToolTip.Tip="On: AI helpers can connect after you press Apply. You do not need to turn on the REST API for this." />
             <CheckBox Content="Confirm destructive tools (delete, import, send chat): the AI has to ask you and pass back a confirmation token"
                       IsChecked="{Binding McpRequireConfirmation}"
                       ToolTip.Tip="Ticked: before the AI deletes, imports or sends a chat message, it has to ask you first. Recommended." />
@@ -306,7 +301,7 @@
             <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
                        Text="The token is hidden in these snippets unless Show is on; Copy always copies the complete snippet including the token." />
           </StackPanel>
-        </Border>
+        </c:CollapsibleCard>
 
         <!-- Remote instances (other Cuebots, over the REST API listener) -->
         <Panel IsVisible="{Binding Remote, Converter={x:Static ObjectConverters.IsNotNull}}">
@@ -314,11 +309,10 @@
         </Panel>
 
         <!-- Custom servers -->
-        <Border Classes="card">
+        <c:CollapsibleCard CardId="servers.custom" Title="Custom WebSocket servers" Status="{Binding CustomServers.Count, StringFormat='Set up: {0}'}">
           <StackPanel Spacing="8">
             <DockPanel>
               <Button DockPanel.Dock="Right" Content="+ Server" Command="{Binding AddCustomServerCommand}" ToolTip.Tip="Adds a WebSocket server of your own that other programs can connect to." />
-              <TextBlock Classes="h2" Text="Custom WebSocket servers" VerticalAlignment="Center" />
             </DockPanel>
             <TextBlock Classes="muted" TextWrapping="Wrap"
                        Text="Your own live connection points (WebSocket servers) that other programs can connect to. Use the triggers Custom server connection opened / message / closed to react, and the sub-action Custom server: send message to talk back." />
@@ -346,14 +340,13 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
           </StackPanel>
-        </Border>
+        </c:CollapsibleCard>
 
         <!-- Custom clients -->
-        <Border Classes="card">
+        <c:CollapsibleCard CardId="servers.clients" Title="WebSocket clients" Status="{Binding CustomClients.Count, StringFormat='Set up: {0}'}">
           <StackPanel Spacing="8">
             <DockPanel>
               <Button DockPanel.Dock="Right" Content="+ Client" Command="{Binding AddCustomClientCommand}" ToolTip.Tip="Adds a connection from Cuebot to another WebSocket server." />
-              <TextBlock Classes="h2" Text="WebSocket clients" VerticalAlignment="Center" />
             </DockPanel>
             <TextBlock Classes="muted" TextWrapping="Wrap"
                        Text="Live connections that Cuebot makes to other programs' WebSocket servers. Use the triggers Client connected / message / disconnected to react, and the sub-actions Client: send message and Client: connect / disconnect to control them." />
@@ -380,7 +373,7 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
           </StackPanel>
-        </Border>
+        </c:CollapsibleCard>
       </StackPanel>
     </ScrollViewer>
   </Grid>

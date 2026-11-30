@@ -25,7 +25,7 @@ walks you through `!hello` step by step.
 2. **Name**: a name just for you, like `discord`. Viewers never see it.
 3. **Commands**: what viewers type, like `!discord`. Put each one on its own line. Extra lines are other names for the
    same command (aliases), like `!dc`. They share one cooldown and one counter.
-4. Leave **Enabled** ticked.
+4. Leave the switch **On**.
 
 **Listed by 'Get commands'** decides whether the command shows up when an action builds a list of your commands for
 chat (with the **Get commands** sub-action). It does not change whether the command works.

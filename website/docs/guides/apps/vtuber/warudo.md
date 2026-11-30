@@ -14,7 +14,7 @@ Cuebot uses the same connection as Warudo's built-in Stream Deck support, so you
       for things like showing a hat.
     - **On Stream Deck Message**: sets its **Message** output to the text Cuebot sends, for example a viewer's name,
       then runs **Exit**.
-2. In Cuebot press **Connect** in the Warudo card. Your receiver names appear in a list with a test button each.
+2. In Cuebot open the Warudo card and press **Connect**. Your receiver names appear in a list with a test button each.
 3. Use the steps **Warudo > Trigger Warudo blueprint**, **Warudo toggle on/off**, **Get Warudo toggle state** or
    **Send message to Warudo**.
 

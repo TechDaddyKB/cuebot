@@ -5,7 +5,7 @@ a message with a voice, stop, pause, and switch speech on and off.
 
 ## Turning it on
 
-1. Go to **Apps > Servers** and find the **Speaker.bot API** card.
+1. Go to **Apps > Servers** and open the **Speaker.bot API** card.
 2. Tick **WebSocket API** (port 7580), **UDP API** (port 6669) or both.
 3. Click **Apply and restart servers**.
 

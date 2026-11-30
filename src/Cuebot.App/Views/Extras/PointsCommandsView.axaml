@@ -1,47 +1,48 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Cuebot.App.Controls"
              xmlns:vm="using:Cuebot.App.ViewModels.Extras"
              x:Class="Cuebot.App.Views.Extras.PointsCommandsView"
              x:DataType="vm:PointsCommandsViewModel">
   <UserControl.DataTemplates>
     <DataTemplate DataType="vm:PointsCommandRowViewModel">
-      <Border Classes="card" Margin="0,0,0,8">
+      <c:CollapsibleCard CardId="{Binding CardId}" Title="{Binding Name}" Status="{Binding Words}">
+        <c:CollapsibleCard.HeaderExtra>
+          <ToggleSwitch AutomationProperties.Name="{Binding Name, StringFormat='{}{0}: on or off'}" IsChecked="{Binding Enabled}" Classes="onOff"
+                        ToolTip.Tip="On: Cuebot answers this command in chat. Off: it stays quiet." />
+        </c:CollapsibleCard.HeaderExtra>
         <StackPanel Spacing="8">
-          <Grid ColumnDefinitions="Auto,12,220,12,*,12,130,12,Auto,4,90,12,Auto,4,90">
-            <ToggleSwitch IsChecked="{Binding Enabled}" OnContent="" OffContent="" VerticalAlignment="Center"
-                          ToolTip.Tip="On: Cuebot answers this command in chat. Off: it stays quiet." />
-            <TextBlock Grid.Column="2" Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-            <TextBox Grid.Column="4" Text="{Binding Words, UpdateSourceTrigger=LostFocus}" FontFamily="monospace"
+          <Grid ColumnDefinitions="*,12,130,12,Auto,4,90,12,Auto,4,90">
+            <TextBox Text="{Binding Words, UpdateSourceTrigger=LostFocus}" FontFamily="monospace"
                      ToolTip.Tip="The words that run it. Separate several with commas, like !top, !leaderboard." />
-            <ComboBox Grid.Column="6" ItemsSource="{x:Static vm:PointsCommandRowViewModel.Roles}" SelectedItem="{Binding MinimumRole}"
+            <ComboBox Grid.Column="2" ItemsSource="{x:Static vm:PointsCommandRowViewModel.Roles}" SelectedItem="{Binding MinimumRole}"
                       HorizontalAlignment="Stretch" ToolTip.Tip="Who may use it: everyone, or only subscribers, VIPs, moderators or you." />
-            <TextBlock Grid.Column="8" Text="Wait" Classes="muted" VerticalAlignment="Center" />
-            <NumericUpDown Grid.Column="10" Value="{Binding CooldownSeconds}" Minimum="0" Increment="5" FormatString="0"
+            <TextBlock Grid.Column="4" Text="Wait" Classes="muted" VerticalAlignment="Center" />
+            <NumericUpDown Grid.Column="6" Value="{Binding CooldownSeconds}" Minimum="0" Increment="5" FormatString="0"
                            ToolTip.Tip="Seconds before anyone can use it again. 0 means no wait." />
-            <TextBlock Grid.Column="12" Text="Per viewer" Classes="muted" VerticalAlignment="Center" />
-            <NumericUpDown Grid.Column="14" Value="{Binding UserCooldownSeconds}" Minimum="0" Increment="5" FormatString="0"
+            <TextBlock Grid.Column="8" Text="Per viewer" Classes="muted" VerticalAlignment="Center" />
+            <NumericUpDown Grid.Column="10" Value="{Binding UserCooldownSeconds}" Minimum="0" Increment="5" FormatString="0"
                            ToolTip.Tip="Seconds before the same viewer can use it again. 0 means no wait." />
           </Grid>
           <TextBlock Text="{Binding Description}" Classes="muted" TextWrapping="Wrap" />
-          <Expander Header="Replies" HorizontalAlignment="Stretch">
-            <StackPanel Spacing="6">
-              <TextBlock Classes="muted" TextWrapping="Wrap"
-                         Text="Words in braces are filled in: {user} is who typed it, {balance} their points. Leave a reply empty to say nothing in that case." />
-              <ItemsControl ItemsSource="{Binding Replies}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate DataType="vm:PointsReplyViewModel">
-                    <Grid ColumnDefinitions="140,8,*" Margin="0,0,0,4">
-                      <TextBlock Text="{Binding Key}" Classes="muted" VerticalAlignment="Center" FontFamily="monospace" />
-                      <TextBox Grid.Column="2" Text="{Binding Text, UpdateSourceTrigger=LostFocus}" TextWrapping="Wrap" />
-                    </Grid>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-              <Button Content="Reset replies" Command="{Binding ResetRepliesCommand}" ToolTip.Tip="Puts this command's replies back to how Cuebot ships them." />
-            </StackPanel>
-          </Expander>
+          <StackPanel Spacing="6">
+            <TextBlock Text="Replies" FontWeight="SemiBold" />
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="Words in braces are filled in: {user} is who typed it, {balance} their points. Leave a reply empty to say nothing in that case." />
+            <ItemsControl ItemsSource="{Binding Replies}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:PointsReplyViewModel">
+                  <Grid ColumnDefinitions="140,8,*" Margin="0,0,0,4">
+                    <TextBlock Text="{Binding Key}" Classes="muted" VerticalAlignment="Center" FontFamily="monospace" />
+                    <TextBox Grid.Column="2" Text="{Binding Text, UpdateSourceTrigger=LostFocus}" TextWrapping="Wrap" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button Content="Reset replies" Command="{Binding ResetRepliesCommand}" ToolTip.Tip="Puts this command's replies back to how Cuebot ships them." />
+          </StackPanel>
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
     </DataTemplate>
   </UserControl.DataTemplates>
 
@@ -76,10 +77,9 @@
       </TabItem>
       <TabItem Header="Games">
         <ScrollViewer>
-          <StackPanel Spacing="8" Margin="0,8,0,0">
-            <Border Classes="card">
+          <StackPanel Margin="0,8,0,0">
+            <c:CollapsibleCard CardId="points.game-rules" Title="Rules" Status="Bets, chances and payouts">
               <StackPanel Spacing="8">
-                <TextBlock Classes="h2" Text="Rules" />
                 <Grid ColumnDefinitions="Auto,8,110,24,Auto,8,110,24,Auto,8,110" RowDefinitions="Auto,6,Auto,6,Auto">
                   <TextBlock Text="Smallest bet" VerticalAlignment="Center" />
                   <NumericUpDown Grid.Column="2" Value="{Binding MinimumBet}" Minimum="1" Increment="10" FormatString="0" ToolTip.Tip="The fewest points a viewer can bet." />
@@ -101,7 +101,7 @@
                 <TextBlock Text="{Binding GameOdds}" Classes="muted" TextWrapping="Wrap" />
                 <Button Content="Reset rules" Command="{Binding ResetGamesCommand}" ToolTip.Tip="Puts the bets, chances and payouts back to how Cuebot ships them." />
               </StackPanel>
-            </Border>
+            </c:CollapsibleCard>
             <ItemsControl ItemsSource="{Binding GameCommands}" />
           </StackPanel>
         </ScrollViewer>

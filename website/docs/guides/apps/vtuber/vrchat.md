@@ -10,7 +10,7 @@ Cuebot can set your VRChat avatar parameters, write in your chatbox and show the
 ![The VRChat (OSC) card with Send to, Listen on and a chatbox test](../../../assets/screens/card-vrchat-osc.png)
 
 1. In VRChat open the **Action Menu**, then **Options > OSC**, and make sure OSC is **Enabled**.
-2. In Cuebot press **Connect** in the VRChat card.
+2. In Cuebot open the VRChat card and press **Connect**.
 3. Use the steps **VRChat > Set avatar parameter**, **Send chatbox message** or **Show typing bubble**.
 
 **Parameters** are the switches and sliders your avatar has, like `Hat` or `Outfit`. Type the name exactly as in your

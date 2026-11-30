@@ -20,7 +20,7 @@ Go to **Chat > Points**.
 
 ## How viewers earn points
 
-Under **Earning** (these are the starting values; change any of them):
+Open the **Earning** card (these are the starting values; change any of them):
 
 | Setting | Starts at | Means |
 | --- | --- | --- |

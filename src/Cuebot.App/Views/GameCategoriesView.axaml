@@ -1,13 +1,13 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Cuebot.App.Controls"
              xmlns:vm="using:Cuebot.App.ViewModels"
              x:Class="Cuebot.App.Views.GameCategoriesView"
              x:DataType="vm:GameCategoriesViewModel">
   <ScrollViewer>
     <StackPanel Spacing="12" Margin="0,0,0,24" MaxWidth="900" HorizontalAlignment="Left">
-      <Border Classes="card">
+      <c:CollapsibleCard CardId="games.detection" Title="Game detection" Hint="See which Steam game you play" Status="{Binding Playing}">
         <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="Game detection" />
           <TextBlock Classes="muted" TextWrapping="Wrap"
                      Text="Cuebot sees which Steam game you are playing. The triggers Game started (Steam) and Game stopped (Steam) run your actions, and the category switch below uses it." />
           <CheckBox Name="DetectSteam" Content="Watch Steam for games" IsChecked="{Binding DetectSteam}" />
@@ -17,11 +17,11 @@
                    MinHeight="120" MaxHeight="220"
                    ToolTip.Tip="Streaming tools such as VTube Studio and VBridger come from Steam too, and Steam reports them as running just like a game. Anything listed here is never treated as the game you play." />
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
 
-      <Border Classes="card">
+      <c:CollapsibleCard CardId="games.category" Title="Switch the stream category"
+                         Status="{Binding Enabled, Converter={x:Static c:CardText.OnOff}}" Problem="{Binding OverridesError}">
         <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="Switch the stream category" />
           <TextBlock Classes="muted" TextWrapping="Wrap"
                      Text="When a game starts and your platforms have a category for it, Cuebot asks first: a strip at the top of this window, a notification, the Home page of the mod portal (for mods who may control the stream) and the companion app's approvals. The first answer wins. Nothing changes until someone says yes, and an unanswered request expires." />
           <CheckBox Name="CategoryEnabled" Content="Ask to switch the category when a game starts" IsChecked="{Binding Enabled}" />
@@ -57,11 +57,10 @@
                    PlaceholderText="e.g. Counter-Strike 2 = Counter-Strike" />
           <TextBlock Classes="error" Text="{Binding OverridesError}" IsVisible="{Binding OverridesError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
 
-      <Border Classes="card">
+      <c:CollapsibleCard CardId="games.try" Title="Try it" Hint="Act as if a game started" Status="{Binding Status}">
         <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="Try it" />
           <TextBlock Classes="muted" TextWrapping="Wrap" Text="Acts as if this game just started, without launching it. Answer Ignore if you do not want the category changed." />
           <DockPanel>
             <Button DockPanel.Dock="Right" Content="Ask now" Command="{Binding TestCommand}" Margin="8,0,0,0" />
@@ -69,7 +68,7 @@
           </DockPanel>
           <TextBlock Classes="muted" Text="{Binding Status}" TextWrapping="Wrap" />
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

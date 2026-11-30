@@ -32,6 +32,9 @@ public sealed partial class SpeechViewModel : PageViewModel
 
     public SpeechOverviewViewModel Overview { get; }
     public SpeechEnginesViewModel Engines { get; }
+
+    public override IEnumerable<CardEntry> OwnCards =>
+        Engines.LocalEngines.Concat(Engines.CloudEngines).Select(e => new CardEntry(e.CardId, Title, "Engines", e.Name));
     public SpeechAliasesViewModel Aliases { get; }
     public SpeechUsersViewModel Users { get; }
     public SpeechChatViewModel Chat { get; }

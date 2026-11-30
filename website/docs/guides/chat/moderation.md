@@ -161,7 +161,7 @@ on YouTube.
 
 Cuebot keeps some quota back so your chat keeps arriving. Moderation stops when less than **Units moderation must
 leave for reading chat** is left (2,000 at first; change it on the **YouTube** page under **Polling and quota**). For
-more quota, use your own Google project: see **Advanced: use my own Google Cloud project** on the YouTube page.
+more quota, use your own Google project: see the **Your own Google Cloud project** card on the YouTube page.
 
 YouTube can only lift a ban when it knows the ban's id. Cuebot keeps that id in the mod log. So **Unban** works for
 bans you made from Cuebot, even after a restart. Lift other bans in YouTube Studio.

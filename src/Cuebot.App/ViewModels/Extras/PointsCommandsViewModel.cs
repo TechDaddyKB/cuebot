@@ -41,6 +41,7 @@ public sealed partial class PointsCommandRowViewModel : ObservableObject
 
     public PointsCommandKind Kind { get; }
     public string Name => PointsCommandsViewModel.NameOf(Kind);
+    public string CardId => "points.command." + Kind;
     public string Description => PointsCommandsViewModel.DescriptionOf(Kind);
     public ObservableCollection<PointsReplyViewModel> Replies { get; } = [];
     public static IReadOnlyList<ChatPermission> Roles { get; } = Enum.GetValues<ChatPermission>();
@@ -111,6 +112,9 @@ public sealed partial class PointsCommandsViewModel : PageViewModel
     }
 
     public override IReadOnlyList<string> SubPages { get; } = ["Commands", "Games", "Linked accounts"];
+
+    public override IEnumerable<CardEntry> OwnCards =>
+        Commands.Select(c => new CardEntry(c.CardId, Title, IsGame(c.Kind) ? "Games" : "Commands", c.Name));
 
     [ObservableProperty] private int _selectedTab;
 

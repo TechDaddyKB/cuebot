@@ -11,12 +11,9 @@
                  Text="Show the song you are playing on stream, run actions when it changes, and let viewers request songs on Spotify. The guide &quot;Music and now playing&quot; on the Cuebot docs site walks through it step by step." />
 
       <!-- Now playing -->
-      <Border Classes="card">
+      <c:CollapsibleCard CardId="music.now" Title="Now playing" Hint="The song you play" Status="{Binding NowTitle}" Problem="{Binding Error}">
+        <c:CollapsibleCard.HeaderExtra><c:MaturityBadge Status="now-playing" /></c:CollapsibleCard.HeaderExtra>
         <StackPanel Spacing="8">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <TextBlock Classes="h2" Text="Now playing" />
-            <c:MaturityBadge Status="now-playing" Margin="0,0,0,8" />
-          </StackPanel>
           <Border Padding="12" CornerRadius="6" Background="{DynamicResource CuebotRaised}">
             <StackPanel>
               <TextBlock Name="NowTitle" Text="{Binding NowTitle}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
@@ -46,12 +43,11 @@
           <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Info}" />
           <TextBlock Classes="error" TextWrapping="Wrap" Text="{Binding Error}" />
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
 
       <!-- Text file for OBS -->
-      <Border Classes="card">
+      <c:CollapsibleCard CardId="music.obs" Title="Show it in OBS" Status="{Binding WriteTextFile, Converter={x:Static c:CardText.OnOff}}">
         <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="Show it in OBS" />
           <TextBlock Classes="muted" TextWrapping="Wrap"
                      Text="Cuebot can keep a small text file with the song in it. In OBS add a Text source, tick &quot;Read from file&quot; and pick this file: the text on stream changes with every song." />
           <CheckBox Content="Write the song to a text file" IsChecked="{Binding WriteTextFile}"
@@ -71,15 +67,13 @@
           </Grid>
           <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding FileMessage}" />
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
 
       <!-- Spotify -->
-      <Border Classes="card">
+      <c:CollapsibleCard CardId="music.spotify" Title="Spotify song requests" Hint="Let viewers request songs"
+                         Status="{Binding SpotifyStatus}" Problem="{Binding SpotifyError}" IsBusy="{Binding SigningIn}" BusyText="Signing in in your browser">
+        <c:CollapsibleCard.HeaderExtra><c:MaturityBadge Status="spotify" /></c:CollapsibleCard.HeaderExtra>
         <StackPanel Spacing="8">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <TextBlock Classes="h2" Text="Spotify song requests" />
-            <c:MaturityBadge Status="spotify" Margin="0,0,0,8" />
-          </StackPanel>
           <TextBlock Classes="muted" TextWrapping="Wrap"
                      Text="Viewers can add songs to your Spotify queue (for example with a !sr command), and Cuebot can skip, pause and change the volume. Spotify asks every streamer to make their own free Spotify app for this. It takes about two minutes:" />
           <TextBlock TextWrapping="Wrap" Text="1. Click &quot;Open Spotify for Developers&quot;, log in and click Create app. Any name and description are fine." />
@@ -126,7 +120,7 @@
           <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding SpotifyInfo}" />
           <TextBlock Classes="error" TextWrapping="Wrap" Text="{Binding SpotifyError}" />
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

@@ -15,13 +15,10 @@
       <ContentControl Name="UsbCard" Content="{Binding Usb}" IsVisible="{Binding HasUsb}">
         <ContentControl.ContentTemplate>
           <DataTemplate x:DataType="vm:StreamDeckUsbViewModel">
-            <Border Classes="card">
+            <c:CollapsibleCard CardId="streamdeck.usb" Title="Direct USB (no Stream Deck app)" State="{Binding State}" Detail="{Binding StatusMessage}">
+              <c:CollapsibleCard.HeaderExtra><c:MaturityBadge Status="stream-deck.usb" /></c:CollapsibleCard.HeaderExtra>
               <StackPanel Spacing="8">
                 <Grid ColumnDefinitions="*,Auto">
-                  <StackPanel Orientation="Horizontal" Spacing="8">
-                    <TextBlock Classes="h2" Text="Direct USB (no Stream Deck app)" />
-                    <c:MaturityBadge Status="stream-deck.usb" Margin="0,0,0,8" />
-                  </StackPanel>
                   <Button Grid.Column="1" Content="Scan now" Command="{Binding RescanCommand}" ToolTip.Tip="Looks for Stream Decks plugged into this computer again." />
                 </Grid>
                 <TextBlock Classes="muted" TextWrapping="Wrap"
@@ -84,15 +81,14 @@
                 </ItemsControl>
                 <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Message}" />
               </StackPanel>
-            </Border>
+            </c:CollapsibleCard>
           </DataTemplate>
         </ContentControl.ContentTemplate>
       </ContentControl>
 
       <!-- Setup -->
-      <Border Classes="card">
+      <c:CollapsibleCard CardId="streamdeck.setup" Title="Set up" Hint="Connect the plugin" Status="{Binding ApiState}">
         <StackPanel Spacing="10">
-          <TextBlock Classes="h2" Text="Set up" />
 
           <StackPanel Spacing="4">
             <TextBlock FontWeight="SemiBold" Text="1. Turn on the REST API" />
@@ -148,13 +144,12 @@
 
           <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Message}" />
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
 
       <!-- Connected apps -->
-      <Border Classes="card">
+      <c:CollapsibleCard CardId="streamdeck.apps" Title="Connected Stream Deck apps" Status="{Binding Instances.Count, StringFormat='Connected: {0}'}">
         <StackPanel Spacing="8">
           <Grid ColumnDefinitions="*,Auto">
-            <TextBlock Classes="h2" Text="Connected Stream Deck apps" />
             <Button Grid.Column="1" Content="Refresh" Command="{Binding RefreshCommand}" ToolTip.Tip="Updates the list of connected Stream Deck apps and their keys." />
           </Grid>
           <TextBlock Classes="muted" Text="None yet. Install the plugin and enter the token." IsVisible="{Binding HasNoInstances}" TextWrapping="Wrap" />
@@ -191,7 +186,7 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

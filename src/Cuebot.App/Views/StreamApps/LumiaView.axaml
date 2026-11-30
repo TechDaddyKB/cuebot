@@ -10,9 +10,8 @@
       <c:MaturityBadge Status="lumia" Margin="0,0,0,8" />
       <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,0,0,8"
                  Text="Run Lumia commands, set light colours, simulate alerts and send chat-bot messages from actions; Lumia's chat, commands, alerts and state changes become triggers. Settings are stored in streamapps.json." />
-      <Border Classes="card">
+      <c:CollapsibleCard CardId="lumia.connection" Title="Connection" State="{Binding State}" Detail="{Binding StatusMessage}" Problem="{Binding Error}">
         <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="Connection" />
           <TextBlock Classes="muted" TextWrapping="Wrap"
                      Text="In Lumia Stream open Settings → API, switch on &quot;Enable Developers API&quot; and click &quot;Copy Token&quot;, then paste the token below. A token is a long secret code that lets Cuebot control Lumia. Lumia listens on port 39231 (the &quot;door&quot; Cuebot connects to)." />
           <Grid ColumnDefinitions="Auto,*,Auto,140" RowDefinitions="Auto,Auto" >
@@ -55,11 +54,10 @@
           <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Info}" />
           <TextBlock Classes="error" TextWrapping="Wrap" Text="{Binding Error}" />
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
 
-      <Border Classes="card">
+      <c:CollapsibleCard CardId="lumia.commands" Title="Commands" Status="{Binding Commands.Count, StringFormat='Listed: {0}'}">
         <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="Commands" />
           <TextBlock Classes="muted" Text="Connect to list Lumia's chat commands." IsVisible="{Binding HasNoCommands}" />
           <ItemsControl Name="LumiaCommands" ItemsSource="{Binding Commands}">
             <ItemsControl.ItemTemplate>
@@ -72,7 +70,7 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

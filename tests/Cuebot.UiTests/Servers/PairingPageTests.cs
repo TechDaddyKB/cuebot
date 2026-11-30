@@ -38,6 +38,7 @@ public sealed class PairingPageTests : IDisposable
         var vm = new ServersViewModel(_servers);
         var window = new Window { Content = new ServersView { DataContext = vm }, Width = 1000, Height = 3600 };
         window.Show();
+        window.OpenCards();
         UiPump.Pump();
 
         Assert.Null(vm.PairingQr);

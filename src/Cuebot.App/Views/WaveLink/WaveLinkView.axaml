@@ -15,9 +15,9 @@
         <TextBlock Name="WaveLinkUnavailable" TextWrapping="Wrap" Text="{Binding UnavailableText}" />
       </Border>
 
-      <Border Classes="card" IsVisible="{Binding IsAvailable}">
+      <c:CollapsibleCard CardId="wavelink.connection" Title="Connection"
+                         State="{Binding State}" Detail="{Binding StatusMessage}" Problem="{Binding Error}" IsVisible="{Binding IsAvailable}">
         <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="Connection" />
           <Grid ColumnDefinitions="Auto,240,Auto,140" RowDefinitions="Auto">
             <TextBlock Text="Version" VerticalAlignment="Center" Margin="0,0,8,0" />
             <ComboBox Grid.Column="1" ItemsSource="{Binding ApiChoices}" SelectedIndex="{Binding ApiIndex}" HorizontalAlignment="Stretch"
@@ -44,11 +44,11 @@
           <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Info}" />
           <TextBlock Classes="error" TextWrapping="Wrap" Text="{Binding Error}" />
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
 
-      <Border Classes="card" IsVisible="{Binding IsAvailable}">
+      <c:CollapsibleCard CardId="wavelink.channels" Title="{Binding ChannelsHeader}"
+                         Status="{Binding Channels.Count, StringFormat='Channels: {0}'}" IsVisible="{Binding IsAvailable}">
         <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="{Binding ChannelsHeader}" />
           <TextBlock Classes="muted" Text="Connect to list Wave Link's channels and mixes." IsVisible="{Binding HasNoChannels}" />
           <ItemsControl Name="WaveLinkChannels" ItemsSource="{Binding Channels}">
             <ItemsControl.ItemTemplate>
@@ -79,11 +79,11 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
 
-      <Border Classes="card" IsVisible="{Binding IsAvailable}">
+      <c:CollapsibleCard CardId="wavelink.meters" Title="Level meters"
+                         Status="{Binding LevelMeters, Converter={x:Static c:CardText.OnOff}}" IsVisible="{Binding IsAvailable}">
         <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="Level meters" />
           <TextBlock Classes="muted" TextWrapping="Wrap"
                      Text="Wave Link reports how loud each channel is many times a second. Cuebot only passes this on as &quot;Level meter updated&quot; events when you switch it on here, and then at most as often as the number below (each event includes every meter that moved)." />
           <CheckBox Content="Publish level meter events" IsChecked="{Binding LevelMeters}" ToolTip.Tip="Lets the Level meter updated trigger run. Leave it off unless an action needs it, because it creates a lot of events." />
@@ -92,7 +92,7 @@
             <NumericUpDown Value="{Binding LevelMeterRate}" Minimum="1" Maximum="30" FormatString="0" Width="140" ToolTip.Tip="The most level meter events Cuebot sends each second. Lower numbers keep Cuebot calmer." />
           </StackPanel>
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

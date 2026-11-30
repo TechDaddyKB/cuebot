@@ -50,7 +50,7 @@
                   <TextBox Text="{Binding Description}" MaxLength="200" TextWrapping="Wrap" ToolTip.Tip="A short explanation viewers see when they pick this reward, up to 200 characters. If viewers must type something, say what here." />
                 </StackPanel>
                 <WrapPanel>
-                  <CheckBox Content="Enabled" IsChecked="{Binding IsEnabled}" Margin="0,0,16,0" ToolTip.Tip="Untick to hide the reward from your viewers without deleting it." />
+                  <ToggleSwitch Classes="onOff" AutomationProperties.Name="Enabled" IsChecked="{Binding IsEnabled}" Margin="0,0,16,0" ToolTip.Tip="Off: your viewers do not see the reward. It is not deleted." />
                   <CheckBox Content="Paused" IsChecked="{Binding IsPaused}" IsEnabled="{Binding !IsNew}" Margin="0,0,16,0" ToolTip.Tip="Viewers still see the reward but cannot redeem it for now. Kick creates rewards unpaused, so this works after the first save." />
                   <CheckBox Content="Viewer input required" IsChecked="{Binding IsUserInputRequired}" Margin="0,0,16,0" ToolTip.Tip="The viewer must type a message when they redeem it. Your action can read it as %input%." />
                   <CheckBox Content="Skip the request queue" IsChecked="{Binding SkipQueue}" ToolTip.Tip="Kick normally keeps redemptions waiting for you to accept them. Tick this to mark them as done straight away." />

@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Cuebot.App.Controls"
              xmlns:sp="using:Cuebot.App.ViewModels.Speech"
              xmlns:speech="using:Cuebot.Speech"
              x:Class="Cuebot.App.Views.Speech.SpeechGateView"
@@ -18,9 +19,8 @@
         <ColumnDefinition Width="*" MaxWidth="1180" />
       </Grid.ColumnDefinitions>
     <StackPanel Margin="0,12,0,24">
-      <Border Classes="card">
+      <c:CollapsibleCard CardId="speech.voicegate" Title="VoiceGate" Hint="Pauses speech while you talk" Status="{Binding AvailabilityText}">
         <StackPanel Spacing="10">
-          <TextBlock Classes="h2" Text="VoiceGate" />
           <TextBlock Classes="hint" Text="Pauses the spoken-text queue while you are talking into your microphone, so the computer voice does not talk over you. A text that is already playing finishes first." />
           <Grid ColumnDefinitions="Auto,10,*">
             <Ellipse Classes="status" Classes.good="{Binding IsListening}" Classes.bad="{Binding IsHolding}" />
@@ -83,7 +83,7 @@
                 <StackPanel Spacing="6">
                   <Grid ColumnDefinitions="*,Auto">
                     <TextBlock Classes="label" Text="Live level" VerticalAlignment="Center" />
-                    <ToggleSwitch Grid.Column="1" IsChecked="{Binding IsMonitoring}" OnContent="Meter on" OffContent="Meter off"
+                    <ToggleSwitch Grid.Column="1" AutomationProperties.Name="Level meter" IsChecked="{Binding IsMonitoring}" OnContent="Meter on" OffContent="Meter off"
                                   IsEnabled="{Binding IsAvailable}"
                                   ToolTip.Tip="Shows how loud your microphone is right now, so you can set the threshold. Turn it off when you are done." />
                   </Grid>
@@ -96,11 +96,10 @@
             </StackPanel>
           </Grid>
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
 
-      <Border Classes="card">
+      <c:CollapsibleCard CardId="speech.queue" Title="Queue" Status="How long and how many texts may wait">
         <StackPanel Spacing="10">
-          <TextBlock Classes="h2" Text="Queue" />
           <Grid ColumnDefinitions="*,16,*" RowDefinitions="Auto,Auto,Auto">
             <TextBlock Classes="label" Text="Most texts waiting (0: unlimited)" />
             <NumericUpDown Grid.Row="1" Value="{Binding MaxQueueLength}" Minimum="0" Maximum="10000"
@@ -127,7 +126,7 @@
             <TextBlock Classes="hint" Text="Files are WAV audio, or the voice service's own format (MP3 or OGG) for online voices." />
           </StackPanel>
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
     </StackPanel>
   </Grid>
   </ScrollViewer>
