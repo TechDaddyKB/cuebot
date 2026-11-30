@@ -3,7 +3,7 @@
 This page lists every place you can get Cuebot, for your computer and your phone. The other pages point here, so this
 is the list to trust.
 
-**Newest release: 1.0.6** (23 November 2026). This list was last checked on 29 November 2026.
+**Newest release: 1.1.0** (30 November 2026). This list was last checked on 30 November 2026.
 
 ## For your computer
 

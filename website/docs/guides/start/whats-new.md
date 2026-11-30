@@ -9,45 +9,57 @@ To get the newest version, see [Updating Cuebot](updating.md). For every place t
     Some notes below say to update the phone app from Google Play. It is not there for everyone yet. Until it is, install
     the newest [APK](../mods/phone-app.md#get-the-app) on Android.
 
-## Unreleased
+## 1.1.0
 
-A voice library for free voices on your computer, now on Mac too.
+Cuebot updates itself from now on, the Dashboard says whether you are ready to go live, and you can see why an action did
+or did not run.
 
-- **Voice library.** Piper voices old and new, Kokoro (in six languages), Kitten, Matcha and sherpa-onnx voices such as GLaDOS all work, on Windows, macOS and Linux, after a one-time **Get voice engine**. See [the voice library](../sound/text-to-speech.md#the-voice-library-free-voices-on-your-computer).
-- **Import voices.** Add a Piper voice (`.onnx` and `.onnx.json`) or a `.tar.bz2` / `.tar.gz` voice package, and open the voices folder from Cuebot. Voices you copy in show up without a restart. Imported voices are in your backups; downloaded ones are not, since Cuebot can download them again.
-- **Your Piper voices move in** by themselves, without downloading them again.
-- **Why did (or didn't) this run.** The [Trigger viewer](../actions/history.md#trigger-viewer) shows which actions an event started, and why the others did not run, with the values: "Minimum viewers is 10, but this event has viewers = 3". **Check trigger match** in the [Test trigger window](../actions/action-editor.md#testing-run-and-test-trigger) tells you beforehand, without running anything.
-- **Preview effects.** The [Test trigger window](../actions/action-editor.md#preview-effects) shows what an action would do, step by step, without running it: chat messages, changes in OBS, and the way each If takes. [History](../actions/history.md#preview-it-first) does the same with the variables of a past run. Code, files, integrations and other steps it cannot preview say so, and what they set is unavailable instead of guessed.
-- **The steps of a run.** [History](../actions/history.md#the-steps-of-a-run) lists every step of a run with its result, time and error, and opens the failed one in the editor. **Copy details** leaves out passwords and names.
+- **Updates in one click.** When there is a new version, Cuebot asks: **Update now**, **After my stream** or **Skip this version**. It checks the download, makes a backup, and opens the new version. Never while you are live. See [Updating Cuebot](updating.md).
+- **One last update by hand.** Cuebot 1.0.6 and older cannot do this, so put this version in place [the old way](updating.md#by-hand) once. After that, Cuebot does it for you.
+- **A safety net.** If a new version does not start, Cuebot goes back to the one you had, with your data from before the update. A version whose window keeps failing counts as one that does not start properly. You can also [go back yourself](updating.md#going-back).
+- **Update automatically after my stream** is a setting for people who do not want to be asked. It is off at first.
+- **Flatpak.** Cuebot now points to your software center, once Cuebot's own Flatpak repository has the new version. See [Flatpak](updating.md#flatpak).
+- **Backups made before an update** are kept on top of your usual number of [backups](../help/backups.md).
+
+The Dashboard and your actions:
+
 - **A setup checklist for new profiles.** The Dashboard takes you through signing in, OBS (you can skip it), a first command and an overlay. The command and its action are made together, switched off, with a preview that sends nothing. See [The Dashboard](dashboard.md#the-setup-checklist).
 - **Live readiness.** The Dashboard says whether chat arrives, OBS answers and your overlays are connected: passing, blocked, stale or unverified, with one button that helps. It never runs anything. See [Live readiness](dashboard.md#live-readiness).
 - **A Dashboard you can read.** "2 of 3 you use" instead of "0 of 48", **Connect all**, one line for each event with filters and **Why?**, and pinned actions that stay in place (they replace the quick actions that moved around). See [The Dashboard](dashboard.md).
 - **Command templates.** `!uptime`, `!so`, `!followage`, `!sr`, `!points` and `!quote`, made off and previewed first. See [Start from a template](../chat/commands.md#start-from-a-template).
+- **Why did (or didn't) this run.** The [Trigger viewer](../actions/history.md#trigger-viewer) shows which actions an event started, and why the others did not run, with the values: "Minimum viewers is 10, but this event has viewers = 3". **Check trigger match** in the [Test trigger window](../actions/action-editor.md#testing-run-and-test-trigger) tells you beforehand, without running anything.
+- **Preview effects.** The [Test trigger window](../actions/action-editor.md#preview-effects) shows what an action would do, step by step, without running it: chat messages, changes in OBS, and the way each If takes. [History](../actions/history.md#preview-it-first) does the same with the variables of a past run. Code, files, integrations and other steps it cannot preview say so, and what they set is unavailable instead of guessed.
+- **The steps of a run.** [History](../actions/history.md#the-steps-of-a-run) lists every step of a run with its result, time and error, and opens the failed one in the editor. **Copy details** leaves out passwords and names.
 
-Security:
+Voices:
 
-- **Overlays opened from a file** (`file://`, or **Local file** in OBS) can no longer connect by themselves, because a website could pretend to be one. If yours stopped working, let Cuebot's HTTP server serve its folder, or tick **Allow file:// pages and local overlay files** on **Apps > Servers** and give the overlay the WebSocket password. See [Overlays opened from a file](../developers/servers.md#overlays-opened-from-a-file).
-- **WebSocket server passwords.** Turning on the Streamer.bot WebSocket server now makes a password. A server that was already on keeps working as before, with a warning and a **Require a password** button. If the password is gone or cannot be read, the server refuses what needs it instead of letting everyone in; a password that is gone is replaced, and the Servers page says so. Websites you allowed, and pages on other devices, need the password to run actions. See [Passwords](../developers/websocket-api.md#passwords).
-- **HTTP server.** Web pages need `Content-Type: application/json` for `DoAction` and the other requests that change something, and other devices can clear the credits only with a `POST`. See [HTTP server](../developers/http-server.md#run-an-action).
-- **Sign-ins on a Mac.** The key that locks your sign-ins moves into the Keychain by itself. If the Keychain (or the keyring on Linux) is locked, Cuebot keeps your sign-ins instead of dropping them, whatever you change meanwhile. Copying a profile, and moving older data into its first profile, wait until they can be read. See [Your data](../help/your-data.md#your-sign-ins-are-locked).
-- **Safer imports.** An import replaces nothing you have unless you choose **Overwrite**, and everything that starts by itself comes in switched off. Pick what to switch on afterwards; code, programs, web requests, raw OBS requests, and reading files or the clipboard in an import that also sends things need your own tick. A queue you already have is used, not copied. The import report stays on the page. See [bring your actions across](../start/moving-from-streamer-bot.md#switch-on-what-you-imported).
-- **Safer restores.** Cuebot checks the whole backup first and swaps it in completely or not at all. If it fails, you keep the data you had and Cuebot tells you why. See [Backups](../help/backups.md#if-a-restore-does-not-work).
-- **What an import needs.** Before you import, Cuebot lists the OBS scenes, files, voices, accounts and other things it names that you do not have, and you pick yours instead. After the import it says what is still to settle, and it asks before it switches such an action on. See [settle what it needs](../start/moving-from-streamer-bot.md#settle-what-it-needs).
-- **For developers: imports through the REST API and the Assistant's tools** follow the same rules. `POST /import/apply` and `apply_import` without a `mode` now add copies instead of overwriting (and use the queues you have), actions with triggers, commands and timers come in off unless `enable` says otherwise, and overwriting makes a backup first. Send `mode: overwrite` and `enable: true` for the old behaviour; code, programs, web requests and the like, and actions with something missing or not checked also need `enable` on their own entry in `items`. `/import/preview` lists `dependencies`, and `mappings` picks other things ([REST API](../../reference/rest-api.md#post-importapply)).
+- **Voice library.** Piper voices old and new, Kokoro (in six languages), Kitten, Matcha and sherpa-onnx voices such as GLaDOS all work, on Windows, macOS and Linux, after a one-time **Get voice engine**. See [the voice library](../sound/text-to-speech.md#the-voice-library-free-voices-on-your-computer).
+- **Import voices.** Add a Piper voice (`.onnx` and `.onnx.json`) or a `.tar.bz2` / `.tar.gz` voice package, and open the voices folder from Cuebot. Voices you copy in show up without a restart. Imported voices are in your backups; downloaded ones are not, since Cuebot can download them again.
+- **Your Piper voices move in** by themselves, without downloading them again.
+
+Easier to find your way:
+
 - **Cards fold.** Pages with many cards start with each card as one line with its status, so nothing is far to scroll. Click a card to open it; Cuebot remembers the ones you leave open. **Expand all** and **Collapse all** do the whole page, and a problem shows in red without opening anything. On the Assistant page, the settings fold by themselves once an AI works. See [Cards](../start/first-five-minutes.md#cards).
 - **Jump to a card.** ++ctrl+k++ also finds cards, like "VNyan" or "REST API", opens them and scrolls to them.
 - **One kind of on/off switch** for actions, triggers, sub-actions, commands, timers, watchers, hotkeys, rewards and servers, and an **Off** badge on actions that are switched off.
 - **Screen readers** hear a name for every button and switch, and what colours mean is also said in words.
 - **What was tried.** Badges in Cuebot say which parts are untested, partly tested or experimental, on their pages and in the pickers. Click one to open [What's experimental](../help/experimental.md).
+- **Skip and mute in the speech queue.** Every waiting text has **Skip**, and chat texts have **Mute user**, which never reads that viewer's chat again. See [The queue and VoiceGate](../sound/text-to-speech.md#the-queue-and-voicegate).
+- **Start overlay server.** When the overlay server is off, the Overlays page has a button that starts it, and says why if it cannot. See [The overlay server](../overlays/overlays.md#the-overlay-server).
 
-Cuebot can now update itself.
+Imports and restores:
 
-- **Updates in one click.** When there is a new version, Cuebot asks: **Update now**, **After my stream** or **Skip this version**. It checks the download, makes a backup, and opens the new version. Never while you are live. See [Updating Cuebot](updating.md).
-- **One last update by hand.** Cuebot 1.0.6 and older cannot do this, so put this version in place [the old way](updating.md#by-hand) once. After that, Cuebot does it for you.
-- **Flatpak.** Cuebot now points to your software center, once Cuebot's own Flatpak repository has the new version. See [Flatpak](updating.md#flatpak).
-- **A safety net.** If a new version does not start, Cuebot goes back to the one you had, with your data from before the update. A version whose window keeps failing counts as one that does not start properly. You can also [go back yourself](updating.md#going-back).
-- **Update automatically after my stream** is a setting for people who do not want to be asked. It is off at first.
-- **Backups made before an update** are kept on top of your usual number of [backups](../help/backups.md).
+- **Safer imports.** An import replaces nothing you have unless you choose **Overwrite**, and everything that starts by itself comes in switched off. Pick what to switch on afterwards; code, programs, web requests, raw OBS requests, and reading files or the clipboard in an import that also sends things need your own tick. A queue you already have is used, not copied. The import report stays on the page. See [bring your actions across](../start/moving-from-streamer-bot.md#switch-on-what-you-imported).
+- **What an import needs.** Before you import, Cuebot lists the OBS scenes, files, voices, accounts and other things it names that you do not have, and you pick yours instead. After the import it says what is still to settle, and it asks before it switches such an action on. See [settle what it needs](../start/moving-from-streamer-bot.md#settle-what-it-needs).
+- **Safer restores.** Cuebot checks the whole backup first and swaps it in completely or not at all. If it fails, you keep the data you had and Cuebot tells you why. See [Backups](../help/backups.md#if-a-restore-does-not-work).
+- **For developers: imports through the REST API and the Assistant's tools** follow the same rules. `POST /import/apply` and `apply_import` without a `mode` now add copies instead of overwriting (and use the queues you have), actions with triggers, commands and timers come in off unless `enable` says otherwise, and overwriting makes a backup first. Send `mode: overwrite` and `enable: true` for the old behaviour; code, programs, web requests and the like, and actions with something missing or not checked also need `enable` on their own entry in `items`. `/import/preview` lists `dependencies`, and `mappings` picks other things ([REST API](../../reference/rest-api.md#post-importapply)).
+
+Security (please read if you use overlays from files or other programs with Cuebot):
+
+- **Overlays opened from a file** (`file://`, or **Local file** in OBS) can no longer connect by themselves, because a website could pretend to be one. If yours stopped working, let Cuebot's HTTP server serve its folder, or tick **Allow file:// pages and local overlay files** on **Apps > Servers** and give the overlay the WebSocket password. See [Overlays opened from a file](../developers/servers.md#overlays-opened-from-a-file).
+- **WebSocket server passwords.** Turning on the Streamer.bot WebSocket server now makes a password. A server that was already on keeps working as before, with a warning and a **Require a password** button. If the password is gone or cannot be read, the server refuses what needs it instead of letting everyone in; a password that is gone is replaced, and the Servers page says so. Websites you allowed, and pages on other devices, need the password to run actions. See [Passwords](../developers/websocket-api.md#passwords).
+- **HTTP server.** Web pages need `Content-Type: application/json` for `DoAction` and the other requests that change something, and other devices can clear the credits only with a `POST`. See [HTTP server](../developers/http-server.md#run-an-action).
+- **Sign-ins on a Mac.** The key that locks your sign-ins moves into the Keychain by itself. If the Keychain (or the keyring on Linux) is locked, Cuebot keeps your sign-ins instead of dropping them, whatever you change meanwhile. Copying a profile, and moving older data into its first profile, wait until they can be read. See [Your data](../help/your-data.md#your-sign-ins-are-locked).
 
 Fixes:
 
@@ -55,11 +67,6 @@ Fixes:
 - **Backups** never hold part of a file any more when the disk fills up, and a file with an impossible date no longer stops Cuebot from starting.
 - **Restoring a backup** that fails no longer signs you out of Google Drive.
 - **Throne's URL token** still protects you when it cannot be read: gifts are refused until it is back or you make a new one. See [Throne](../services/throne.md).
-- **Skip and mute in the speech queue.** Every waiting text has **Skip**, and chat texts have **Mute user**, which never reads that viewer's chat again. See [The queue and VoiceGate](../sound/text-to-speech.md#the-queue-and-voicegate).
-- **Start overlay server.** When the overlay server is off, the Overlays page has a button that starts it, and says why if it cannot. See [The overlay server](../overlays/overlays.md#the-overlay-server).
-
-Fixes:
-
 - **Speech** shows one state in one place, instead of "Idle" and "Playing" together. **Play** and **Pause** follow it.
 - **Overlays** fit the smallest window: no widget buttons are cut off, and the page scrolls.
 - **Page titles** no longer repeat, like "Settings / Settings".
