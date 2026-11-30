@@ -8,10 +8,10 @@ namespace Cuebot.Update.Release;
 public static class UpdateKeys
 {
     /// <summary>The key releases are signed with now: base64 of the 32-byte Ed25519 public key.</summary>
-    public const string Current = "";
+    public const string Current = "EnP/oYcfJTiX/3BXcNb27giSAAlJkpsZnmxZgku1YQE=";
 
     /// <summary>The key that replaces it one day, so that a rotation is accepted by every Cuebot that already shipped with it.</summary>
-    public const string Next = "";
+    public const string Next = "HmUp+1IITW5qYi1k35zSV8xIIXZmyW3PnH6g0qa3ZEU=";
 
     public static IReadOnlyList<byte[]> BuiltIn { get; } = Parse(Current, Next);
 

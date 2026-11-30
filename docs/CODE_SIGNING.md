@@ -79,8 +79,10 @@ each channel has a small signed index (`stable.json`, `prerelease.json`) that sa
 serves both under `https://techdaddykb.github.io/cuebot/updates/`; a release also carries `cuebot-release.json`,
 `SHA256SUMS` and their `.sig` files. The design is in [design/AUTO_UPDATE_PLAN.md](design/AUTO_UPDATE_PLAN.md).
 
-**There is no key yet.** Until the steps below are done, releases carry an unsigned `SHA256SUMS` only, the workflow says so
-in a warning, and Cuebot behaves as before: it checks GitHub and links to the download.
+**The keys were made on 2026-11-30** and the two public ones are in `UpdateKeys.cs`. `UPDATE_SIGNING_KEY` is set on the
+environment **update-signing** (required reviewer). The owner keeps the private keys; make sure there is an offline copy of
+both. Without the secret, releases carry an unsigned `SHA256SUMS` only and the workflow says so in a warning. The rulesets
+below are still to be made.
 
 ### Creating it (owner, once)
 
@@ -170,9 +172,9 @@ of its own. `packaging/flatpak/repo.sh` makes and checks it, `packaging/flatpak/
 `flatpak.yml` publishes a release into it and `docs.yml` puts it on the site. The repository travels as a
 `cuebot-flatpak-repo-*.tar` on the release; `updates/flatpak.json` on the `update-index` branch names the one in use.
 
-**There is no key yet.** Without the secret or the public key file the workflow says so and publishes nothing, the site has
-no `flatpak/` folder, and Cuebot offers the `.flatpak` file as before. The update signing key above must exist first: the
-workflow only takes a bundle that is on a release's signed list.
+**The key was made on 2026-11-30** (`packaging/flatpak/cuebot-flatpak.gpg`, secret `FLATPAK_GPG_KEY` on
+**update-signing**). Without the secret or the public key file the workflow says so and publishes nothing. The repository
+appears with the first signed release that reaches 100 % of stable installs.
 
 ### Creating it (owner, once)
 
