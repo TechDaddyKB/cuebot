@@ -613,8 +613,8 @@ public sealed partial class CommandsViewModel : PageViewModel
     }
 
     /// <summary>
-    /// The warning for command words that another enabled command, or an enabled action's Twitch "Chat command"
-    /// trigger, also answers: viewers would get two replies. Empty when the command is off or uses search patterns.
+    /// The warning for what else answers the command (<see cref="CommandConflicts"/>): viewers would get two replies.
+    /// Empty when the command is off.
     /// </summary>
     internal string FindDuplicates(CommandDefinition command)
     {
