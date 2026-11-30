@@ -10,7 +10,9 @@ Modules plug platform integrations into the core action engine. Read `src/Cuebot
   `userId`, `message`, ...). Values should be strings, numbers, or bools.
 - **ITriggerType / EventTriggerType / ITriggerProvider** (`Actions/Abstractions.cs`, `Actions/Registry.cs`):
   a trigger listens to event types and filters with its settings. Most modules expose one `ITriggerProvider`
-  building a table of `EventTriggerType`s.
+  building a table of `EventTriggerType`s. `Matches` must not change anything: the engine also calls it to explain why
+  a trigger did or did not fire (several times, with other settings). A trigger type that remembers something between
+  events (a cooldown, the last value) implements `IStatefulTriggerType` and changes it only when `commit` is true.
 - **ISubActionHandler**: one step of an action. Parameters are described with `ParameterDescriptor`s; the UI
   renders editors from them, so modules ship no views. Values arrive with `%arg%` / `~global~` substituted
   (except `ParameterKind.Code`). Return `SubActionResult.Next`, `.Stop`, or `.TakeBranch(name)` (declare

@@ -628,6 +628,26 @@ public sealed partial class ActionsViewModel : PageViewModel
         return true;
     }
 
+    /// <summary>Raised when <see cref="ShowStep"/> selected a step, so the view can bring it into view.</summary>
+    public event Action<SubActionItemViewModel>? StepShown;
+
+    /// <summary>
+    /// Selects an action and the first of these steps it still contains (History links). Returns false when the action no
+    /// longer exists.
+    /// </summary>
+    public bool ShowStep(Guid actionId, IReadOnlyList<Guid> stepIds)
+    {
+        if (!SelectAction(actionId) || SelectedAction is not { } action) return false;
+        var byId = action.Steps.Descendants().GroupBy(s => s.Definition.Id).ToDictionary(g => g.Key, g => g.First());
+        if (stepIds.Select(byId.GetValueOrDefault).FirstOrDefault(s => s is not null) is { } step)
+        {
+            SelectCommand.Execute(step);
+            StepShown?.Invoke(step);
+        }
+        else EditStatus = "That step is no longer in this action.";
+        return true;
+    }
+
     [RelayCommand]
     private async Task RunAction()
     {
@@ -655,6 +675,10 @@ public sealed partial class ActionsViewModel : PageViewModel
             try { ok = await _engine.TestTriggerAsync(snapshot, trigger, args); }
             catch (OperationCanceledException) { ok = false; }
             LastRunResult = ok ? $"Test of '{action.Name}' completed" : $"Test of '{action.Name}' failed or was cancelled — see Dashboard log";
+        }, (option, args) =>
+        {
+            var snapshot = _profile.Snapshot.Actions.FirstOrDefault(a => a.Id == action.Definition.Id) ?? action.Definition;
+            return option.Trigger is { } trigger ? _engine.ExplainTest(snapshot, trigger, args) : null;
         });
     }
 

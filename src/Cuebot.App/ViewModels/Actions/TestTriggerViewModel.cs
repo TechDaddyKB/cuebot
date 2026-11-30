@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Cuebot.App.ViewModels.History;
 using Cuebot.Core.Actions;
 using Cuebot.Core.Variables;
 
@@ -19,18 +20,27 @@ public sealed record TestTriggerOption(string Display, TriggerDefinition? Trigge
 public sealed partial class TestTriggerViewModel : ObservableObject
 {
     private Func<TestTriggerOption, IReadOnlyDictionary<string, object?>, Task>? _run;
+    private Func<TestTriggerOption, IReadOnlyDictionary<string, object?>, ActionExplanation?>? _check;
 
     [ObservableProperty] private bool _isOpen;
     [ObservableProperty] private string _actionName = "";
-    [ObservableProperty] private TestTriggerOption? _selected;
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CheckCommand))]
+    private TestTriggerOption? _selected;
     public const string DefaultArguments = "user=TestUser\nmessage=Hello from a test";
 
     [ObservableProperty] private string _arguments = DefaultArguments;
     [ObservableProperty] private string _error = "";
 
+    /// <summary>"It would run." or "It would not run.", after "Check trigger match".</summary>
+    [ObservableProperty] private string _checkSummary = "";
+
+    public ObservableCollection<TriggerCheckRow> Checks { get; } = [];
+
     public ObservableCollection<TestTriggerOption> Options { get; } = [];
 
-    public void Open(ActionItemViewModel action, Func<TestTriggerOption, IReadOnlyDictionary<string, object?>, Task> run)
+    public void Open(ActionItemViewModel action, Func<TestTriggerOption, IReadOnlyDictionary<string, object?>, Task> run,
+        Func<TestTriggerOption, IReadOnlyDictionary<string, object?>, ActionExplanation?>? check = null)
     {
         ActionName = action.Name;
         Options.Clear();
@@ -41,6 +51,8 @@ public sealed partial class TestTriggerViewModel : ObservableObject
         Selected = Options[0];
         Error = "";
         _run = run;
+        _check = check;
+        ClearCheck();
         IsOpen = true;
     }
 
@@ -48,6 +60,29 @@ public sealed partial class TestTriggerViewModel : ObservableObject
     partial void OnSelectedChanged(TestTriggerOption? value)
     {
         if (value is not null) Arguments = value.Sample;
+        ClearCheck();
+    }
+
+    // The result belongs to the values it was made with.
+    partial void OnArgumentsChanged(string value) => ClearCheck();
+
+    private void ClearCheck()
+    {
+        Checks.Clear();
+        CheckSummary = "";
+    }
+
+    private bool CanCheck => Selected?.Trigger is not null;
+
+    /// <summary>Says whether an event with these values would start the action, and if not why. Runs nothing.</summary>
+    [RelayCommand(CanExecute = nameof(CanCheck))]
+    private void Check()
+    {
+        if (Selected is not { } option || _check is not { } check) return;
+        var args = ParseArguments(Arguments, out var error);
+        Error = error ?? "";
+        ClearCheck();
+        if (error is null && check(option, args) is { } explanation) CheckSummary = TriggerCheckRow.Fill(Checks, explanation);
     }
 
     /// <summary>Parses "key=value" lines. Blank lines and lines starting with # are ignored.</summary>
@@ -85,6 +120,7 @@ public sealed partial class TestTriggerViewModel : ObservableObject
         }
         IsOpen = false;
         _run = null;
+        _check = null;
         await run(option, args);
     }
 
@@ -93,6 +129,7 @@ public sealed partial class TestTriggerViewModel : ObservableObject
     {
         IsOpen = false;
         _run = null;
+        _check = null;
     }
 }
 

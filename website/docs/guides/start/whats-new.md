@@ -11,6 +11,8 @@ A voice library for free voices on your computer, now on Mac too.
 - **Voice library.** Piper voices old and new, Kokoro (in six languages), Kitten, Matcha and sherpa-onnx voices such as GLaDOS all work, on Windows, macOS and Linux, after a one-time **Get voice engine**. See [the voice library](../sound/text-to-speech.md#the-voice-library-free-voices-on-your-computer).
 - **Import voices.** Add a Piper voice (`.onnx` and `.onnx.json`) or a `.tar.bz2` / `.tar.gz` voice package, and open the voices folder from Cuebot. Voices you copy in show up without a restart. Imported voices are in your backups; downloaded ones are not, since Cuebot can download them again.
 - **Your Piper voices move in** by themselves, without downloading them again.
+- **Why did (or didn't) this run.** The [Trigger viewer](../actions/history.md#trigger-viewer) shows which actions an event started, and why the others did not run, with the values: "Minimum viewers is 10, but this event has viewers = 3". **Check trigger match** in the [Test trigger window](../actions/action-editor.md#testing-run-and-test-trigger) tells you beforehand, without running anything.
+- **The steps of a run.** [History](../actions/history.md#the-steps-of-a-run) lists every step of a run with its result, time and error, and opens the failed one in the editor. **Copy details** leaves out passwords and names.
 
 Fixes:
 

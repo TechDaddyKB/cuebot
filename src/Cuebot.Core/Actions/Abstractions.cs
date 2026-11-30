@@ -114,7 +114,10 @@ public interface ITriggerType
     IReadOnlyCollection<string> EventTypes { get; }
     IReadOnlyList<ParameterDescriptor> Parameters { get; }
 
-    /// <summary>Decide whether the event starts the action. May add extra arguments to <paramref name="args"/>.</summary>
+    /// <summary>
+    /// Decide whether the event starts the action. May add extra arguments to <paramref name="args"/> but must change
+    /// nothing else: explaining a trigger asks too (see <see cref="IStatefulTriggerType"/>).
+    /// </summary>
     bool Matches(BotEvent e, TriggerDefinition trigger, ParameterValues settings, IDictionary<string, object?> args);
 }
 
@@ -166,9 +169,21 @@ public sealed class ActionRunContext
     /// <summary>The run this context belongs to (empty outside a run).</summary>
     public Guid RunId { get; internal init; }
 
+    /// <summary>The run's step list, or null when it keeps none (excluded from history, outside a run).</summary>
+    internal RunTrace? Trace { get; init; }
+
+    /// <summary>The step running now, which the steps and runs it starts belong to.</summary>
+    internal RunTrace.Step? CurrentStep { get; set; }
+
+    /// <summary>The lane (1, 2...) when this is one of several running at the same time.</summary>
+    internal int? Lane { get; init; }
+
     public string Resolve(string template) => VariableResolver.Resolve(template, Args, Globals.Get);
 
     /// <summary>A copy with its own argument dictionary, for steps that run concurrently.</summary>
-    internal ActionRunContext Fork() =>
-        new(Action, new Dictionary<string, object?>(Args, StringComparer.OrdinalIgnoreCase), Engine, Globals, Log, Depth) { RunId = RunId };
+    internal ActionRunContext Fork(int? lane = null) =>
+        new(Action, new Dictionary<string, object?>(Args, StringComparer.OrdinalIgnoreCase), Engine, Globals, Log, Depth)
+        {
+            RunId = RunId, Trace = Trace, CurrentStep = CurrentStep, Lane = lane ?? Lane,
+        };
 }

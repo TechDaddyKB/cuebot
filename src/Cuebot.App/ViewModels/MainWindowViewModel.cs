@@ -206,6 +206,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
             if (actions.SelectAction(id)) SelectedPage = actions;
             else history.Status = "That action no longer exists.";
         };
+        history.OpenStepRequested += (id, steps) =>
+        {
+            if (actions.ShowStep(id, steps)) SelectedPage = actions;
+            else history.Status = "That action no longer exists.";
+        };
         history.Triggers.CreateActionRequested += type =>
         {
             actions.CreateActionFromTrigger(type);

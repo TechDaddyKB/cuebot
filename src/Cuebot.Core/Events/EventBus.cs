@@ -13,6 +13,14 @@ public sealed class BotEvent
             : new Dictionary<string, object?>(args, StringComparer.OrdinalIgnoreCase);
     }
 
+    /// <summary>The same event with its arguments read through <paramref name="args"/> (explaining a trigger).</summary>
+    internal BotEvent(BotEvent original, IReadOnlyDictionary<string, object?> args)
+    {
+        Type = original.Type;
+        Args = args;
+        Time = original.Time;
+    }
+
     /// <summary>Namespaced event type, e.g. "twitch.chatMessage" or "obs.sceneChanged".</summary>
     public string Type { get; }
 

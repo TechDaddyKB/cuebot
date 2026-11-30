@@ -42,6 +42,48 @@
         <SelectableTextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" />
       </Grid>
     </DataTemplate>
+    <DataTemplate DataType="hvm:RunStepRow">
+      <StackPanel Margin="{Binding Indent}">
+        <Button Classes="row" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="6,4"
+                Click="OnOpenStep"
+                ToolTip.Tip="Opens this step on the Actions page.">
+          <StackPanel>
+            <Grid ColumnDefinitions="26,*,Auto,Auto">
+              <TextBlock Classes="muted" Text="{Binding Number}" />
+              <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+              <TextBlock Grid.Column="2" Classes="muted" Text="{Binding Duration}" FontSize="12" VerticalAlignment="Center" Margin="6,0" />
+              <TextBlock Grid.Column="3" Text="{Binding StateText}" Classes="state" Classes.good="{Binding IsOk}" Classes.bad="{Binding IsBad}"
+                         Classes.active="{Binding IsRunning}" FontSize="12" />
+            </Grid>
+            <TextBlock Classes="muted" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" FontSize="12" Margin="26,0,0,0" TextWrapping="Wrap" />
+            <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" FontSize="12" Margin="26,0,0,0" TextWrapping="Wrap" />
+          </StackPanel>
+        </Button>
+        <Button Content="Show the run it started" IsVisible="{Binding HasChildRun}" FontSize="12" Margin="26,0,0,4" Padding="8,2" MinHeight="0" VerticalContentAlignment="Center"
+                Click="OnOpenChildRun"
+                ToolTip.Tip="Selects the run of the other action that this step started, with its own steps." />
+      </StackPanel>
+    </DataTemplate>
+    <DataTemplate DataType="hvm:TriggerCheckRow">
+      <hv:TriggerCheckView />
+    </DataTemplate>
+    <DataTemplate DataType="hvm:DispatchDecisionRow">
+      <StackPanel Margin="0,2,0,6">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Text="{Binding ActionName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding TriggerName}" />
+          <TextBlock Grid.Column="1" Text="{Binding Outcome}" Classes="state" Classes.good="{Binding Ran}" Margin="6,0,0,0" />
+        </Grid>
+        <TextBlock Classes="muted" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" TextWrapping="Wrap" FontSize="12" />
+        <WrapPanel ItemSpacing="6" LineSpacing="4" Margin="0,2,0,0">
+          <Button Content="Open action" FontSize="12" Padding="8,2" MinHeight="0" VerticalContentAlignment="Center"
+                  Click="OnOpenDecisionAction"
+                  ToolTip.Tip="Opens this action on the Actions page so you can change it." />
+          <Button Content="Show run" FontSize="12" Padding="8,2" MinHeight="0" VerticalContentAlignment="Center" IsVisible="{Binding HasRun}"
+                  Click="OnShowDecisionRun"
+                  ToolTip.Tip="Shows this run and its steps on the Action history tab." />
+        </WrapPanel>
+      </StackPanel>
+    </DataTemplate>
     <DataTemplate DataType="vm:NameValueRow">
       <Grid ColumnDefinitions="130,*">
         <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
@@ -97,7 +139,7 @@
           <Border Grid.Column="2" Classes="card" Margin="0">
             <Grid>
               <TextBlock Classes="muted" IsVisible="{Binding !HasSelectedRun}" TextWrapping="Wrap" VerticalAlignment="Center"
-                         HorizontalAlignment="Center" TextAlignment="Center" Text="Select a run to see the variables it had" />
+                         HorizontalAlignment="Center" TextAlignment="Center" Text="Select a run to see its steps and the variables it had" />
               <DockPanel IsVisible="{Binding HasSelectedRun}">
                 <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,8">
                   <TextBlock Classes="h2" Text="{Binding SelectedTitle}" TextWrapping="Wrap" Margin="0" />
@@ -107,6 +149,12 @@
                     <Button Content="Run current action with these variables" Classes="accent" Command="{Binding RunAgainCommand}"
                             ToolTip.Tip="Runs the action as it is now, with any changes you made since, and the variable values this run had." />
                     <Button Content="Cancel run" Command="{Binding CancelRunCommand}" IsEnabled="{Binding CanCancelSelected}" ToolTip.Tip="Stops this run if it is still waiting or running." />
+                    <Button x:Name="OpenFailedStepButton" Content="Open failed step" Command="{Binding OpenFailedStepCommand}" IsVisible="{Binding HasFailedStep}"
+                            ToolTip.Tip="Opens the step that failed on the Actions page." />
+                    <Button Content="Show the run that started it" Command="{Binding OpenParentRunCommand}" IsVisible="{Binding HasParentRun}"
+                            ToolTip.Tip="Selects the run of the action that started this one." />
+                    <Button Content="Copy details" Click="OnCopyRun"
+                            ToolTip.Tip="Copies this run's steps and variables as text. Passwords, keys, account names and e-mail addresses are left out." />
                     <Button Content="Open action" Command="{Binding OpenActionCommand}" ToolTip.Tip="Opens this action on the Actions page so you can change it." />
                   </WrapPanel>
                   <hv:RerunPromptView DataContext="{Binding Rerun}" />
@@ -115,6 +163,10 @@
                 </StackPanel>
                 <ScrollViewer>
                   <StackPanel Spacing="6">
+                    <TextBlock Text="Steps" FontWeight="SemiBold" IsVisible="{Binding HasSteps}" ToolTip.Tip="What the run did, in order. Click a step to open it." />
+                    <ItemsControl x:Name="StepList" ItemsSource="{Binding Steps}" IsVisible="{Binding HasSteps}" />
+                    <TextBlock Classes="muted" Text="{Binding StepsSummary}" TextWrapping="Wrap" FontSize="12"
+                               IsVisible="{Binding StepsSummary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     <TextBlock Text="Variables when queued" FontWeight="SemiBold" ToolTip.Tip="The values the action received when it started waiting in line." />
                     <ItemsControl ItemsSource="{Binding ArgsWhenQueued}" />
                     <TextBlock Text="Variables after the run (added or changed ones are coloured)" FontWeight="SemiBold"
@@ -146,7 +198,7 @@
           <Border Grid.Column="2" Classes="card" Margin="0">
             <Grid>
               <TextBlock Classes="muted" IsVisible="{Binding !Triggers.HasSelection}" TextWrapping="Wrap" VerticalAlignment="Center"
-                         HorizontalAlignment="Center" TextAlignment="Center" Text="Select an event to see its variables" />
+                         HorizontalAlignment="Center" TextAlignment="Center" Text="Select an event to see what it started and its variables" />
               <DockPanel IsVisible="{Binding Triggers.HasSelection}">
                 <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,8">
                   <TextBlock Classes="h2" Text="{Binding Triggers.SelectedTitle}" TextWrapping="Wrap" Margin="0" />
@@ -166,7 +218,22 @@
                 </StackPanel>
                 <ScrollViewer>
                   <StackPanel Spacing="6">
-                    <TextBlock Text="Variables" FontWeight="SemiBold" ToolTip.Tip="The details this event carries. An action can use each one as a %name% variable." />
+                    <TextBlock Text="Why did (or didn't) this run" FontWeight="SemiBold" ToolTip.Tip="What this event started, and why the other actions that listen for it did not run." />
+                    <TextBlock Classes="muted" Text="{Binding Triggers.DecisionsSummary}" TextWrapping="Wrap" />
+                    <ItemsControl x:Name="DecisionList" ItemsSource="{Binding Triggers.Decisions}" />
+                    <ComboBox ItemsSource="{Binding Triggers.ActionChoices}" SelectedItem="{Binding Triggers.CheckedAction}"
+                              PlaceholderText="Check another action" HorizontalAlignment="Stretch"
+                              ToolTip.Tip="Choose an action to see whether this event would start it now, as it is set up now. Nothing runs.">
+                      <ComboBox.ItemTemplate>
+                        <DataTemplate DataType="hvm:ActionChoice">
+                          <TextBlock Text="{Binding Display}" />
+                        </DataTemplate>
+                      </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <TextBlock Text="{Binding Triggers.CheckSummary}" FontWeight="SemiBold"
+                               IsVisible="{Binding Triggers.CheckSummary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <ItemsControl ItemsSource="{Binding Triggers.Checks}" />
+                    <TextBlock Text="Variables" FontWeight="SemiBold" Margin="0,10,0,0" ToolTip.Tip="The details this event carries. An action can use each one as a %name% variable." />
                     <ItemsControl ItemsSource="{Binding Triggers.Args}" />
                   </StackPanel>
                 </ScrollViewer>

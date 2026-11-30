@@ -32,6 +32,16 @@ public sealed class TriggerEventRow(BotEvent e, IReadOnlyList<ITriggerType> trig
     }
 }
 
+/// <summary>What an event did with one trigger of one action.</summary>
+public sealed record DispatchDecisionRow(Guid ActionId, string ActionName, string TriggerName, string Outcome, string Detail, bool Ran, Guid? RunId)
+{
+    public bool HasDetail => Detail.Length > 0;
+    public bool HasRun => RunId is not null;
+}
+
+/// <summary>An action to check against the selected event.</summary>
+public sealed record ActionChoice(Guid Id, string Display);
+
 /// <summary>One trigger type offered by "Create action from this trigger".</summary>
 public sealed record TriggerTypeOption(string Display, ITriggerType Type);
 
@@ -44,12 +54,14 @@ public sealed partial class TriggerViewerViewModel : ObservableObject
     public const int Capacity = 500;
 
     private readonly Registry _registry;
+    private readonly ActionEngine? _engine;
     private readonly LinkedList<TriggerEventRow> _all = new();
     private readonly Dictionary<string, IReadOnlyList<ITriggerType>> _byEventType = new(StringComparer.Ordinal);
 
-    public TriggerViewerViewModel(EventBus bus, Registry registry)
+    public TriggerViewerViewModel(EventBus bus, Registry registry, ActionEngine? engine = null)
     {
         _registry = registry;
+        _engine = engine;
         bus.Subscribe(e => Ui(() => Add(e)));
     }
 
@@ -57,11 +69,26 @@ public sealed partial class TriggerViewerViewModel : ObservableObject
     public ObservableCollection<NameValueRow> Args { get; } = [];
     public ObservableCollection<TriggerTypeOption> TriggerOptions { get; } = [];
 
+    /// <summary>What the selected event started, and why the other actions did not run.</summary>
+    public ObservableCollection<DispatchDecisionRow> Decisions { get; } = [];
+
+    /// <summary>Every action, for "Check another action".</summary>
+    public ObservableCollection<ActionChoice> ActionChoices { get; } = [];
+
+    /// <summary>How the chosen action fares with the selected event now.</summary>
+    public ObservableCollection<TriggerCheckRow> Checks { get; } = [];
+
     /// <summary>Every event as it arrives, paused or not (the Dashboard's activity feed).</summary>
     public event Action<TriggerEventRow>? Seen;
 
     /// <summary>Raised by "Create action from this trigger"; the main window creates the action and opens it.</summary>
     public event Action<ITriggerType>? CreateActionRequested;
+
+    /// <summary>Raised to show an action on the Actions page.</summary>
+    public event Action<Guid>? OpenActionRequested;
+
+    /// <summary>Raised to show a run on the Action history tab.</summary>
+    public event Action<Guid>? ShowRunRequested;
 
     [ObservableProperty] private string _search = "";
     [ObservableProperty] private bool _isPaused;
@@ -73,6 +100,9 @@ public sealed partial class TriggerViewerViewModel : ObservableObject
     private TriggerEventRow? _selectedEvent;
 
     [ObservableProperty] private TriggerTypeOption? _selectedTrigger;
+    [ObservableProperty] private string _decisionsSummary = "";
+    [ObservableProperty] private ActionChoice? _checkedAction;
+    [ObservableProperty] private string _checkSummary = "";
 
     public bool HasSelection => SelectedEvent is not null;
     public string SelectedTitle => SelectedEvent?.Title ?? "";
@@ -107,6 +137,76 @@ public sealed partial class TriggerViewerViewModel : ObservableObject
         }
         SelectedTrigger = TriggerOptions.FirstOrDefault();
         OnPropertyChanged(nameof(HasTriggerOptions));
+        ShowDecisions();
+    }
+
+    private void ShowDecisions()
+    {
+        Decisions.Clear();
+        ActionChoices.Clear();
+        CheckedAction = null;
+        DecisionsSummary = "";
+        if (SelectedEvent is not { } row || _engine is null) return;
+        foreach (var action in _engine.Actions.OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase))
+            ActionChoices.Add(new ActionChoice(action.Id, action.Group.Length > 0 ? $"{action.Name} ({action.Group})" : action.Name));
+        try
+        {
+            if (_engine.Decisions.Find(row.Event) is not { } record)
+            {
+                DecisionsSummary = (_engine.Decisions.WasDropped(row.Event) ? "What happened with this event is no longer kept."
+                    : "No action has a trigger for this event.") + CommandNote(row.Event);
+                return;
+            }
+            foreach (var d in record.Decisions.OrderBy(d => d.Outcome == DispatchOutcome.Ran ? 0 : 1))
+            {
+                var ran = d.Outcome == DispatchOutcome.Ran;
+                Decisions.Add(new DispatchDecisionRow(d.ActionId, d.ActionName, $"{d.Type.Category} › {d.Type.DisplayName}",
+                    ran ? "Ran" : d.Outcome == DispatchOutcome.AlreadyStarted ? "Already started" : "Did not run", ran ? RunText(d.RunId) : string.Join("\n", record.Explain(d)), ran, ran ? d.RunId : null));
+            }
+            var count = record.Decisions.Count(d => d.Outcome == DispatchOutcome.Ran);
+            DecisionsSummary = (count == 0 ? "This event started no action." : count == 1 ? "This event started 1 action." : $"This event started {count} actions.")
+                               + (record.Omitted > 0 ? $" {record.Omitted} more triggers that did not match are not listed." : "") + CommandNote(row.Event);
+        }
+        catch (Exception ex)
+        {
+            DecisionsSummary = $"What happened could not be read: {ex.Message}";
+        }
+    }
+
+    private string RunText(Guid? runId) => runId is { } id && _engine?.History.Find(id) is { } run
+        ? run.State == ActionRunState.Pending
+            ? $"It is waiting in the queue '{run.Queue}'{(_engine.Queues.IsPaused(run.Queue) ? ", which is paused" : "")}."
+            : run.Error is { Length: > 0 } error ? $"{run.State}: {error}" : run.State.ToString()
+        : "The action was started.";
+
+    /// <summary>A command that was held back never becomes a "Command triggered" event; its own event says why.</summary>
+    private static string CommandNote(BotEvent e) => e.Type switch
+    {
+        Cuebot.Core.Commands.CommandService.CooldownEvent =>
+            $" The command was on cooldown ({VariableResolver.Format(e.Args.GetValueOrDefault("remaining"))} s left), so \"Command triggered\" actions did not run.",
+        Cuebot.Core.Commands.CommandService.DeniedEvent =>
+            " This viewer may not use the command, so \"Command triggered\" actions did not run.",
+        _ => "",
+    };
+
+    partial void OnCheckedActionChanged(ActionChoice? value)
+    {
+        Checks.Clear();
+        CheckSummary = "";
+        if (value is null || SelectedEvent is not { } row || _engine?.Actions.FirstOrDefault(a => a.Id == value.Id) is not { } action) return;
+        CheckSummary = TriggerCheckRow.Fill(Checks, _engine.Explain(row.Event, action));
+    }
+
+    [RelayCommand]
+    private void OpenDecisionAction(DispatchDecisionRow? row)
+    {
+        if (row is not null) OpenActionRequested?.Invoke(row.ActionId);
+    }
+
+    [RelayCommand]
+    private void ShowDecisionRun(DispatchDecisionRow? row)
+    {
+        if (row?.RunId is { } run) ShowRunRequested?.Invoke(run);
     }
 
     private static void Ui(Action action)

@@ -57,9 +57,10 @@ public static class HeartRateThreshold
 }
 
 /// <summary>"Heart rate above/below threshold": state is kept per trigger instance so each one fires once per crossing.</summary>
-internal sealed class HeartRateThresholdTrigger(string category, string eventType, string typeId, bool above) : ITriggerType
+internal sealed class HeartRateThresholdTrigger(string category, string eventType, string typeId, bool above) : IStatefulTriggerType
 {
-    private readonly ConcurrentDictionary<Guid, bool> _beyond = new();
+    private readonly Dictionary<Guid, bool> _beyond = [];
+    private readonly object _gate = new();
 
     public string TypeId => typeId;
     public string Category => category;
@@ -77,30 +78,33 @@ internal sealed class HeartRateThresholdTrigger(string category, string eventTyp
         },
     ];
 
-    public bool Matches(BotEvent e, TriggerDefinition trigger, ParameterValues settings, IDictionary<string, object?> args)
+    public bool Matches(BotEvent e, TriggerDefinition trigger, ParameterValues settings, IDictionary<string, object?> args) =>
+        Matches(e, trigger, settings, args, commit: true, out _);
+
+    public bool Matches(BotEvent e, TriggerDefinition trigger, ParameterValues settings, IDictionary<string, object?> args, bool commit, out string? heldBack)
     {
+        heldBack = null;
         var bpm = HeartRateThreshold.Bpm(e);
         if (double.IsNaN(bpm)) return false;
         var threshold = settings.GetDouble("threshold", above ? 120 : 60);
-        var fire = false;
-        _beyond.AddOrUpdate(trigger.Id, _ =>
+        var hysteresis = settings.GetDouble("hysteresis", 5);
+        bool fire;
+        lock (_gate)
         {
-            var (f, b) = HeartRateThreshold.Evaluate(false, bpm, threshold, settings.GetDouble("hysteresis", 5), above);
-            fire = f;
-            return b;
-        }, (_, beyond) =>
-        {
-            var (f, b) = HeartRateThreshold.Evaluate(beyond, bpm, threshold, settings.GetDouble("hysteresis", 5), above);
-            fire = f;
-            return b;
-        });
+            var was = _beyond.GetValueOrDefault(trigger.Id);
+            (fire, var beyond) = HeartRateThreshold.Evaluate(was, bpm, threshold, hysteresis, above);
+            if (commit) _beyond[trigger.Id] = beyond;
+            if (!fire && beyond && (above ? bpm >= threshold : bpm <= threshold))
+                heldBack = $"It already ran for this crossing; it runs again after the rate {(above ? "drops below" : "rises above")} "
+                    + $"{Math.Round(above ? threshold - Math.Max(0, hysteresis) : threshold + Math.Max(0, hysteresis), 1).ToString(CultureInfo.InvariantCulture)} BPM.";
+        }
         if (fire) args["heartRateThreshold"] = threshold;
         return fire;
     }
 }
 
 /// <summary>"Heart rate changed": throttled by a minimum interval and a minimum change, per trigger instance.</summary>
-internal sealed class HeartRateChangedTrigger(string category, string eventType, string typeId, TimeProvider clock) : ITriggerType
+internal sealed class HeartRateChangedTrigger(string category, string eventType, string typeId, TimeProvider clock) : IStatefulTriggerType
 {
     private readonly ConcurrentDictionary<Guid, (DateTimeOffset Time, double Bpm)> _last = new();
     private readonly object _gate = new();
@@ -116,8 +120,12 @@ internal sealed class HeartRateChangedTrigger(string category, string eventType,
         new("minChange", "Minimum change (BPM)", ParameterKind.Number) { DefaultValue = "1" },
     ];
 
-    public bool Matches(BotEvent e, TriggerDefinition trigger, ParameterValues settings, IDictionary<string, object?> args)
+    public bool Matches(BotEvent e, TriggerDefinition trigger, ParameterValues settings, IDictionary<string, object?> args) =>
+        Matches(e, trigger, settings, args, commit: true, out _);
+
+    public bool Matches(BotEvent e, TriggerDefinition trigger, ParameterValues settings, IDictionary<string, object?> args, bool commit, out string? heldBack)
     {
+        heldBack = null;
         var bpm = HeartRateThreshold.Bpm(e);
         if (double.IsNaN(bpm)) return false;
         var now = clock.GetUtcNow();
@@ -125,12 +133,21 @@ internal sealed class HeartRateChangedTrigger(string category, string eventType,
         {
             if (_last.TryGetValue(trigger.Id, out var last))
             {
-                if (now - last.Time < TimeSpan.FromSeconds(Math.Max(0, settings.GetDouble("minInterval", 5)))) return false;
-                if (Math.Abs(bpm - last.Bpm) < Math.Max(0, settings.GetDouble("minChange", 1))) return false;
+                var wait = TimeSpan.FromSeconds(Math.Max(0, settings.GetDouble("minInterval", 5))) - (now - last.Time);
+                if (wait > TimeSpan.Zero)
+                {
+                    heldBack = $"It ran moments ago; the minimum time between runs has {Math.Ceiling(wait.TotalSeconds):0} s left.";
+                    return false;
+                }
+                if (Math.Abs(bpm - last.Bpm) < Math.Max(0, settings.GetDouble("minChange", 1)))
+                {
+                    heldBack = $"The rate changed by less than the minimum since the last run ({last.Bpm.ToString(CultureInfo.InvariantCulture)} BPM).";
+                    return false;
+                }
                 args["lastTriggeredHeartRate"] = last.Bpm;
                 args["heartRateChange"] = bpm - last.Bpm;
             }
-            _last[trigger.Id] = (now, bpm);
+            if (commit) _last[trigger.Id] = (now, bpm);
             return true;
         }
     }
