@@ -81,7 +81,7 @@ public sealed partial class SetupChecklistViewModel : ObservableObject
         _platform = StreamChecks.ChatPlatforms.FirstOrDefault(p => p == S.Platform) ?? StreamChecks.ChatPlatforms[0];
         if (S.Shown is null)
         {
-            S.Shown = !AlreadyWorks(profile.Snapshot.Actions);
+            S.Shown = !AlreadyWorks(profile.Snapshot);
             _memory.Save();
         }
         Refresh();
@@ -145,14 +145,15 @@ public sealed partial class SetupChecklistViewModel : ObservableObject
     [ObservableProperty] private string _overlayStatus = "";
 
     /// <summary>
-    /// Something was set up before the checklist existed: an account, OBS, a command, an overlay, or an action that is not
-    /// one of the examples. Decided once for a profile.
+    /// Something was set up before the checklist existed: any connection, a command, an overlay, a timer, or an action that
+    /// is not an example as Cuebot made it (a changed or switched-on example counts). Decided once for a profile.
     /// </summary>
-    private bool AlreadyWorks(IReadOnlyList<ActionDefinition> actions) =>
-        _connections.Any(c => c.IsSetUp && (c.Name == "OBS" || Platforms.Contains(c.Name)))
+    private bool AlreadyWorks(ProfileSnapshot profile) =>
+        _connections.Any(c => c.IsSetUp)
         || _commands.Snapshot.Count > 0
         || _overlays.All().Count > 0
-        || actions.Any(a => a.Group != SampleProfile.Group);
+        || profile.Timers.Count > 0
+        || profile.Actions.Any(a => !SampleProfile.IsUntouched(a));
 
     [RelayCommand]
     private void Hide() => IsShown = false;
