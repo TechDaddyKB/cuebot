@@ -325,10 +325,12 @@ public static class OpenApiDocument
                 ["post"] = Op("applyImport", "Import/export", "Import a Cuebot bundle (CUEBOT1:...) or a Streamer.bot export. Nothing in it is run, and what could start by itself comes in switched off",
                     body: Obj(("data", Str()), ("mode", Enum("overwrite", "addAsNew", "skip")),
                         ("items", Arr(Obj(("kind", Enum("action", "queue", "command", "timer", "global")), ("name", Str()), ("sourceId", Str()), ("include", Bool()), ("mode", Enum("overwrite", "addAsNew", "skip")), ("enable", Bool())))),
-                        ("enable", Bool()), ("continueWithoutBackup", Bool())),
+                        ("enable", Bool()), ("continueWithoutBackup", Bool()),
+                        ("mappings", Arr(Obj(("kind", Str()), ("value", Str()), ("connection", Str()), ("canvas", Str()), ("to", Str()))))),
                     responses: Responses(("200", "Imported", Obj(("summary", Str()), ("added", Int()), ("overwritten", Int()), ("skipped", Int()), ("renamed", Arr(Str())),
-                        ("backup", Str()), ("switchedOff", Arr(Obj(("kind", Str()), ("id", Str()), ("name", Str()), ("wasOn", Bool()), ("needsReview", Bool()), ("reviewReason", Str())))))),
-                        Bad(), ("409", "The backup before the import failed; nothing was imported", Ref("Error")))),
+                        ("backup", Str()), ("switchedOff", Arr(Obj(("kind", Str()), ("id", Str()), ("name", Str()), ("wasOn", Bool()), ("needsReview", Bool()), ("reviewReason", Str()), ("unresolved", Arr(Str()))))),
+                        ("unresolved", Arr(Obj(("id", Str()), ("name", Str()), ("needs", Arr(Ref("ImportDependency")))))))),
+                        Bad(), ("409", "The backup before the import failed, or another profile is being opened; nothing was imported", Ref("Error")))),
             },
             ["/export"] = new JsonObject
             {
@@ -453,7 +455,9 @@ public static class OpenApiDocument
             ("items", Arr(Obj(("kind", Str()), ("sourceId", Str()), ("name", Str()), ("group", Str()), ("conflict", Enum("None", "SameId", "SameName")),
                 ("conflictTargetName", Str()), ("include", Bool()), ("mode", Str()), ("containsCode", Bool()), ("startsOff", Bool()), ("needsReview", Bool()), ("reviewReason", Str()), ("placeholderCount", Int()),
                 ("details", Arr(Str())), ("warnings", Arr(Str()))))),
-            ("warnings", Arr(Str())), ("mapped", Arr(Str())), ("placeholders", Int()), ("containsCode", Bool())),
+            ("warnings", Arr(Str())), ("mapped", Arr(Str())), ("placeholders", Int()), ("containsCode", Bool()), ("dependencies", Arr(Ref("ImportDependency")))),
+        ["ImportDependency"] = Obj(("kind", Str()), ("value", Str()), ("connection", Str()), ("canvas", Str()), ("state", Enum("Present", "Missing", "Unknown")),
+            ("note", Str()), ("canMap", Bool()), ("choices", Arr(Str())), ("mappedTo", Str()), ("usedBy", Arr(Str()))),
     };
 
     // ---- builders --------------------------------------------------------------------------------------------------

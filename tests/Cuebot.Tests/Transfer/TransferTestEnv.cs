@@ -14,13 +14,13 @@ namespace Cuebot.Tests.Transfer;
 internal sealed class TransferTestEnv : IDisposable
 {
     /// <param name="paths">The folder the stores save to; null keeps everything in memory.</param>
-    public TransferTestEnv(AppPaths? paths = null)
+    public TransferTestEnv(AppPaths? paths = null, Func<IEnumerable<IImportDependencySource>>? sources = null, Registry? registry = null)
     {
         Log = new AppLog();
         Profile = new ProfileService(paths, Log);
         Commands = new CommandStore(paths, Log);
         Globals = new GlobalVariables(paths, Log);
-        Service = new TransferService(Profile, Commands, Globals, log: Log);
+        Service = new TransferService(Profile, Commands, Globals, () => registry, log: Log, dependencySources: sources);
     }
 
     public AppLog Log { get; }

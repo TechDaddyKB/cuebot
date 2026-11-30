@@ -716,6 +716,55 @@ public sealed class RestApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_import_lists_what_it_needs_and_takes_mappings()
+    {
+        await Bot.Profile.EditAsync(p =>
+        {
+            p.Queues.Add(new Cuebot.Core.Actions.QueueDefinition { Name = "Mine" });
+            p.Actions.Add(new Cuebot.Core.Actions.ActionDefinition
+            {
+                Name = "Alert", Queue = "Theirs",
+                Triggers = [new Cuebot.Core.Actions.TriggerDefinition { Type = "command.triggered" }],
+                SubActions = [new Cuebot.Core.Actions.SubActionDefinition { Type = "core.log", Parameters = { ["message"] = "Theirs" } }],
+            });
+        });
+        var data = (await _host.GetAsync("/api/v1/export?actions=Alert")).Body!["data"]!.GetValue<string>();
+
+        var (_, plan) = await _host.PostAsync("/api/v1/import/preview", new { data });
+        var need = Assert.Single(plan!["dependencies"]!.AsArray())!;
+        Assert.Equal(("Queue", "Theirs", "Missing", true), (need["kind"]!.GetValue<string>(), need["value"]!.GetValue<string>(),
+            need["state"]!.GetValue<string>(), need["canMap"]!.GetValue<bool>()));
+        Assert.Contains(need["choices"]!.AsArray(), c => c!.GetValue<string>() == "Mine");
+        Assert.Equal("Alert", Assert.Single(need["usedBy"]!.AsArray())!.GetValue<string>());
+
+        // Missing something is like needing a review: enable alone does not keep it on.
+        var (_, left) = await _host.PostAsync("/api/v1/import/apply", new { data, enable = true });
+        Assert.False(Bot.Profile.Snapshot.FindAction("Alert (2)")!.Enabled);
+        Assert.Equal("Queue 'Theirs' (missing)", left!["switchedOff"]![0]!["unresolved"]![0]!.GetValue<string>());
+        Assert.Equal("Theirs", left["unresolved"]![0]!["needs"]![0]!["value"]!.GetValue<string>());
+        await _host.PostAsync("/api/v1/import/apply", new { data, items = new[] { new { kind = "action", name = "Alert", enable = true } } });
+        Assert.True(Bot.Profile.Snapshot.FindAction("Alert (3)")!.Enabled);
+
+        var (status, settled) = await _host.PostAsync("/api/v1/import/apply",
+            new { data, enable = true, mappings = new[] { new { kind = "queue", value = "theirs", to = "Mine" } } });
+        Assert.Equal(200, status);
+        Assert.Empty(settled!["unresolved"]!.AsArray());
+        var mapped = Bot.Profile.Snapshot.FindAction("Alert (4)")!;
+        Assert.Equal(("Mine", "Theirs", true), (mapped.Queue, mapped.SubActions[0].Parameters["message"], mapped.Enabled));
+
+        foreach (var bad in new object[]
+                 {
+                     new { kind = "queue", value = "Nope", to = "Mine" }, new { kind = "nope", value = "Theirs", to = "Mine" },
+                     new { kind = "queue", value = "Theirs", to = "%x%" }, new { kind = "queue", value = "Theirs" }, new { kind = "7", value = "Theirs", to = "x" }, "text",
+                 })
+            Assert.Equal(400, (await _host.PostAsync("/api/v1/import/apply", new { data, mappings = new[] { bad } })).Status);
+        Assert.Null(Bot.Profile.Snapshot.FindAction("Alert (5)"));
+
+        Bot.Transfer.ActiveProfile = () => ("x", true);
+        Assert.Equal(409, (await _host.PostAsync("/api/v1/import/apply", new { data })).Status);
+    }
+
+    [Fact]
     public async Task Events_stream_as_server_sent_events()
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, "/api/v1/events?types=custom.*,action.runCompleted");

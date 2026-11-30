@@ -359,7 +359,7 @@ public sealed class ApiServer : IAsyncDisposable
             {
                 var body = await BodyAsync(context).ConfigureAwait(false) as JsonObject ?? [];
                 result = await ops.ApplyImportAsync(Text(body["data"]), Text(body["mode"]), body["items"] as JsonArray,
-                    Flag(body["enable"]), Flag(body["continueWithoutBackup"])).ConfigureAwait(false);
+                    Flag(body["enable"]), Flag(body["continueWithoutBackup"]), body["mappings"] as JsonArray).ConfigureAwait(false);
                 break;
 
                 static bool Flag(JsonNode? node) => node is JsonValue v && v.TryGetValue<bool>(out var on) && on;

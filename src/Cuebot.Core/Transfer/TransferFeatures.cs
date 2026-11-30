@@ -2,6 +2,8 @@ using System.Text.Json;
 using Cuebot.Core.Actions;
 using Cuebot.Core.Commands;
 using Cuebot.Core.Logging;
+using Cuebot.Core.Overlays;
+using Cuebot.Core.Profiles;
 using Cuebot.Core.Scripting;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -16,7 +18,13 @@ public static class TransferFeatures
         services.AddSingleton(sp => new TransferService(
             sp.GetRequiredService<ProfileService>(), sp.GetRequiredService<CommandStore>(), sp.GetRequiredService<GlobalVariables>(),
             // The registry is read lazily: it is built from handlers that need ScriptApi, which includes our script functions.
-            () => sp.GetService<Registry>(), sp.GetService<AppPaths>(), sp.GetService<AppLog>()));
+            () => sp.GetService<Registry>(), sp.GetService<AppPaths>(), sp.GetService<AppLog>(),
+            () => sp.GetServices<IImportDependencySource>())
+        {
+            ActiveProfile = () => sp.GetService<ProfileSwitcher>() is { } switcher ? (switcher.Current?.Id, switcher.IsSwitching) : (null, false),
+        });
+        services.AddSingleton<IImportDependencySource>(sp => new CoreDependencySource(sp.GetServices<ImportAccount>, sp.GetServices<IConnectionStatus>,
+            sp.GetService<OverlayStore>, sp.GetService<ElementStore>));
         services.AddSingleton<IScriptFunctionProvider>(sp => new TransferScriptFunctions(sp.GetRequiredService<TransferService>(),
             sp.GetRequiredService<ProfileService>(), sp.GetRequiredService<CommandStore>()));
         return services;

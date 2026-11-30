@@ -14,11 +14,41 @@ can bring your Streamer.bot actions across. Text-to-speech is built in, so you d
 2. In **Cuebot**, go to **Settings > Import / Export**, tab **Import**.
 3. Paste the text into the big box (or click **Paste**). You can also load a file with **Open file…**.
 4. Click **Preview**. Nothing runs while you import.
-5. Tick what you want and click **Import selected**.
-6. Under **Enable imported items**, tick what should be on and click **Switch on ticked**.
+5. Look at **What it needs** on the right and pick what to use instead of things you do not have
+   ([more below](#settle-what-it-needs)).
+6. Tick what you want and click **Import selected**.
+7. Under **Enable imported items**, tick what should be on and click **Switch on ticked**.
 
 Imports bring actions (with their sub-actions, triggers and queues), commands, timers and global variables. The same
 box also takes a Cuebot code (it starts with `CUEBOT1:`) or a `.cuebot` file from a friend.
+
+### Settle what it needs
+
+An import can name things from the other computer: an OBS scene, a sound file, a voice. **What it needs** lists the ones
+to look at, and which actions use them:
+
+- **missing**: you do not have it. Pick one of yours from the list, or click **Choose…** for a file or folder. Choose
+  **Leave as it is** to fix it later.
+- **not checked**: Cuebot cannot tell right now. OBS is not connected, for example, or the file is on a network drive.
+  Connect OBS yourself and click **Check again**. Cuebot never connects anything to find out.
+- **read it yourself**: code, or a raw OBS request. Cuebot does not look inside and never changes it.
+
+It looks for:
+
+- OBS connections, scenes, sources, inputs, transitions, profiles and scene collections, and Streamlabs Desktop scenes
+  and sources
+- files and folders
+- voices
+- accounts you need to sign in to, and apps Cuebot connects to
+- queues, other actions, commands, timers and global variables
+- overlays, and steps or triggers Cuebot cannot run
+
+Picking something changes only the settings that hold exactly that name. So with "Raid Welcome" replaced by "Raid", a
+chat message with the words "Raid Welcome" stays as it is. Text with `%variables%` stays too: it is only known when the
+action runs. Filters, and names inside JSON settings, are not checked.
+
+The review stays while you visit other pages. It closes when you click **Close review** or **Clear**, preview another
+import, close Cuebot or switch profile. An import never goes into another profile than the one you previewed it in.
 
 ### When you already have something with that name
 
@@ -42,13 +72,18 @@ import, **Enable imported items** lists them:
 - Normal items are already ticked. Untick what you do not want yet.
 - Items that run **code** or **programs**, press keys or change files are not ticked, and neither is an action that
   runs one of them. Open them on the Actions page, read what they do, and tick them only if you trust them.
-- Items that were off in the import are not ticked either.
+- Items that were off in the import, and items that **still need** something, are not ticked either.
+
+If you tick something that still needs a scene, file, voice or account, **Switch on ticked** asks first: **Switch on only
+the ready ones**, **Switch on all ticked anyway** or **Cancel**. An action counts as needing what the imported actions it
+runs need.
 
 Click **Switch on ticked**, or **Leave all off** to do it later on the Actions, Commands and Timers pages.
 
 ### Read the import report
 
-The **Import report** stays on the page after the import. It can have three lists:
+The **Import report** stays on the page after the import. **Still to settle** names what each imported action still
+needs; **Check again** looks again. It can have three more lists:
 
 - **Converted**: brought across and ready.
 - **Kept as disabled placeholders**: things Cuebot does not have yet. They are kept, switched off, with all their

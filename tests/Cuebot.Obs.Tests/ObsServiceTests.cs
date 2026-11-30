@@ -3,6 +3,7 @@ using Cuebot.Core;
 using Cuebot.Core.Events;
 using Cuebot.Core.Logging;
 using Cuebot.Core.Storage;
+using Cuebot.Core.Transfer;
 using Cuebot.Obs.Protocol;
 using Cuebot.Obs.Tests.Fakes;
 
@@ -221,6 +222,56 @@ public sealed class ObsServiceTests : IAsyncLifetime
             if (DateTime.UtcNow > deadline) throw new TimeoutException("Condition not met within 10 s");
             await Task.Delay(20);
         }
+    }
+
+    [Fact]
+    public async Task What_an_import_needs_is_unknown_offline_and_read_from_the_lists_when_connected()
+    {
+        var source = new ObsDependencySource(_obs);
+        DependencyAnswer Check(DependencyKind kind, string value, string connection = "", bool triggers = false, string canvas = "") =>
+            source.Check(new DependencyQuery(kind, value, connection, canvas, triggers));
+
+        Assert.All(new[] { DependencyKind.ObsScene, DependencyKind.ObsSource, DependencyKind.ObsInput, DependencyKind.ObsTransition, DependencyKind.StreamlabsScene },
+            kind => Assert.Equal(DependencyState.Unknown, Check(kind, "Nowhere").State));
+        await _obs.ConnectAsync();
+        var requests = _server.Requests.Count;
+        var batches = _server.Batches.Count;
+
+        var found = Check(DependencyKind.ObsScene, "Gaming");
+        Assert.Equal(DependencyState.Present, found.State);
+        var missing = Check(DependencyKind.ObsScene, "gaming");   // OBS cares about capitals
+        Assert.Equal(DependencyState.Missing, missing.State);
+        Assert.Equal(["Gaming", "Starting"], missing.Choices);
+        Assert.Equal(DependencyState.Present, Check(DependencyKind.ObsScene, "gaming", triggers: true).State);   // triggers do not
+        Assert.Equal(DependencyState.Present, Check(DependencyKind.ObsInput, "Mic").State);
+        Assert.Equal(DependencyState.Missing, Check(DependencyKind.ObsInput, "Gaming").State);
+        Assert.Equal(DependencyState.Present, Check(DependencyKind.ObsSource, "Gaming").State);   // a nested scene is a source
+        Assert.Equal(DependencyState.Unknown, Check(DependencyKind.ObsScene, "Gaming", canvas: "Vertical").State);
+        Assert.Equal(DependencyState.Unknown, Check(DependencyKind.ObsScene, "Gaming", "No such connection").State);
+        Assert.Equal(DependencyState.Missing, Check(DependencyKind.ObsConnection, "No such connection").State);
+        Assert.Equal(DependencyState.Missing, Check(DependencyKind.ObsFile, Path.Combine(_directory, "gone.png")).State);
+
+        // A second OBS that is off: the same scene there is unknown, and a trigger may still mean that one.
+        var second = _obs.AddConnection("Stream PC", "192.0.2.1");
+        Assert.False(second.IsConnected);
+        Assert.Equal(DependencyState.Unknown, Check(DependencyKind.ObsScene, "Gaming", "stream pc").State);
+        Assert.Equal(DependencyState.Unknown, Check(DependencyKind.ObsScene, "Nowhere", triggers: true).State);
+        Assert.Equal(DependencyState.Missing, Check(DependencyKind.ObsScene, "Nowhere").State);
+        Assert.Equal(DependencyState.Unknown, Check(DependencyKind.ObsFile, Path.Combine(_directory, "gone.png"), "Stream PC").State);
+        Assert.Equal((requests, batches), (_server.Requests.Count, _server.Batches.Count));   // nothing was sent to OBS
+
+        // The lists are kept after a disconnect for the editors, but say nothing about now.
+        await _obs.DisconnectAsync();
+        Assert.NotEmpty(_obs.Scenes);
+        Assert.Equal(DependencyState.Unknown, Check(DependencyKind.ObsScene, "Gaming").State);
+    }
+
+    [Fact]
+    public async Task Scenes_of_an_obs_that_did_not_list_them_are_not_missing()
+    {
+        _server.Handler = (type, data) => type == "GetSceneList" ? FakeReply.Fail(207, "Not ready") : Answer(type, data);
+        await _obs.ConnectAsync();
+        Assert.Equal(DependencyState.Unknown, new ObsDependencySource(_obs).Check(new DependencyQuery(DependencyKind.ObsScene, "Gaming", "", "", false)).State);
     }
 
     private FakeReply? Answer(string requestType, JsonElement data) => requestType switch

@@ -10,8 +10,8 @@ namespace Cuebot.App.ViewModels.Transfer;
 
 /// <summary>
 /// "Import / Export": paste or open a Cuebot or Streamer.bot import string, review it as a tree (include checkboxes,
-/// conflict markers, add as copy / overwrite / skip), read the import report, import, then pick what to switch on (all
-/// automation comes in off). The export tab builds a
+/// conflict markers, add as copy / overwrite / skip), settle what it needs (OBS scenes, files, voices, accounts), import,
+/// then pick what to switch on (all automation comes in off). The review stays until it is closed. The export tab builds a
 /// Cuebot string or .cuebot file from selected actions, commands, timers and global variables.
 /// </summary>
 public sealed class ImportExportViewModel : PageViewModel
@@ -22,6 +22,7 @@ public sealed class ImportExportViewModel : PageViewModel
     private readonly GlobalVariables _globals;
     private readonly IClipboardService? _clipboard;
     private ImportPlan? _plan;
+    private ImportChanges? _imported;
     private string _importText = "";
     private string _importStatus = "";
     private string _previewHeader = "";
@@ -43,6 +44,10 @@ public sealed class ImportExportViewModel : PageViewModel
         ImportWithoutBackupCommand = new AsyncRelayCommand(() => ImportAsync(withoutBackup: true), () => HasPlan && !_importing);
         CancelImportCommand = new RelayCommand(CancelImport);
         EnableCommand = new AsyncRelayCommand(EnableAsync, () => EnableItems.Any(i => i.IsSelected));
+        EnableAnywayCommand = new AsyncRelayCommand(() => EnableAsync(EnableChoice.Anyway));
+        EnableReadyCommand = new AsyncRelayCommand(() => EnableAsync(EnableChoice.OnlyReady));
+        CancelEnableCommand = new RelayCommand(() => EnableProblem = null);
+        CheckAgainCommand = new RelayCommand(CheckAgain);
         LeaveOffCommand = new RelayCommand(LeaveOff);
         ClearImportCommand = new RelayCommand(ClearImport);
         PasteCommand = new AsyncRelayCommand(PasteAsync);
@@ -97,6 +102,37 @@ public sealed class ImportExportViewModel : PageViewModel
     public ObservableCollection<EnableItemViewModel> EnableItems { get; } = [];
     public bool HasEnableItems => EnableItems.Count > 0;
 
+    /// <summary>What the import needs and does not find, or was told to replace. The first <see cref="MaxNeeds"/> of them.</summary>
+    public ObservableCollection<DependencyViewModel> Needs { get; } = [];
+    public bool HasNeeds => Needs.Count > 0;
+
+    /// <summary>"3 missing, 1 not checked, 12 found".</summary>
+    public string NeedsSummary
+    {
+        get => _needsSummary;
+        private set => SetProperty(ref _needsSummary, value);
+    }
+
+    private string _needsSummary = "";
+    internal const int MaxNeeds = 100;
+
+    /// <summary>The actions just imported that still need something, one line each.</summary>
+    public ObservableCollection<string> UnresolvedLines { get; } = [];
+    public bool HasUnresolved => UnresolvedLines.Count > 0;
+
+    /// <summary>What the ticked items still need, while Cuebot asks whether to switch them on anyway; else null.</summary>
+    public string? EnableProblem
+    {
+        get => _enableProblem;
+        private set
+        {
+            if (SetProperty(ref _enableProblem, value)) OnPropertyChanged(nameof(HasEnableProblem));
+        }
+    }
+
+    public bool HasEnableProblem => _enableProblem is not null;
+    private string? _enableProblem;
+
     /// <summary>Why the backup before the import failed, while Cuebot asks whether to import anyway; else null.</summary>
     public string? BackupProblem
     {
@@ -115,6 +151,10 @@ public sealed class ImportExportViewModel : PageViewModel
     public IAsyncRelayCommand ImportWithoutBackupCommand { get; }
     public IRelayCommand CancelImportCommand { get; }
     public IAsyncRelayCommand EnableCommand { get; }
+    public IAsyncRelayCommand EnableAnywayCommand { get; }
+    public IAsyncRelayCommand EnableReadyCommand { get; }
+    public IRelayCommand CancelEnableCommand { get; }
+    public IRelayCommand CheckAgainCommand { get; }
     public IRelayCommand LeaveOffCommand { get; }
     public IRelayCommand ClearImportCommand { get; }
     public IAsyncRelayCommand PasteCommand { get; }
@@ -129,18 +169,26 @@ public sealed class ImportExportViewModel : PageViewModel
 
     public void Preview()
     {
-        ClearPreview();
-        ClearReport();
+        ImportPlan plan;
         try
         {
-            _plan = _transfer.Preview(ImportText);
+            plan = _transfer.Preview(ImportText);
         }
         catch (TransferFormatException ex)
         {
+            // The report of an import that is in stays; nothing replaced it.
+            if (HasPlan)
+            {
+                ClearPreview();
+                ClearReport();
+            }
             ImportStatus = "Cannot import: " + ex.Message;
             RaisePlanChanged();
             return;
         }
+        ClearPreview();
+        ClearReport();
+        _plan = plan;
 
         var header = _plan.Bundle.Header;
         PreviewHeader = string.Join(" · ", new[]
@@ -158,14 +206,16 @@ public sealed class ImportExportViewModel : PageViewModel
                  })
         {
             var items = _plan.Of(kind).Select(i => new ImportItemViewModel(i)).ToList();
-            if (items.Count > 0) PreviewGroups.Add(new ImportGroupViewModel(title, items));
+            if (items.Count > 0) PreviewGroups.Add(new ImportGroupViewModel(title, items, RefreshNeeds));
         }
+        RefreshNeeds();
         foreach (var line in _plan.Report.Mapped) ReportMapped.Add(line);
         foreach (var p in _plan.Report.Placeholders) ReportPlaceholders.Add($"{p.ActionName}: {p.ItemKind} type {p.OriginalType}");
         foreach (var w in _plan.Report.Warnings) ReportWarnings.Add(w);
         var conflicts = _plan.Items.Count(i => i.HasConflict);
         ImportStatus = $"{_plan.Items.Count} item(s) ready to import" + (conflicts > 0 ? $", {conflicts} conflict(s): yours stay as they are unless you choose Overwrite" : "")
-                       + (ReportPlaceholders.Count > 0 ? $", {ReportPlaceholders.Count} placeholder(s)" : "") + ".";
+                       + (ReportPlaceholders.Count > 0 ? $", {ReportPlaceholders.Count} placeholder(s)" : "")
+                       + (Needs.Any(n => n.IsUnresolved) ? ". Look at What it needs before you import" : "") + ".";
         RaisePlanChanged();
     }
 
@@ -186,10 +236,16 @@ public sealed class ImportExportViewModel : PageViewModel
             if (changes.Renamed.Count > 0) ResultLines.Add("Renamed: " + string.Join("; ", changes.Renamed));
             if (changes.Backup is { } backup) ResultLines.Add($"A backup of what you had before is in Settings > Backups ({backup}).");
             else if (withoutBackup) ResultLines.Add("No backup was made before this import.");
+            _imported = changes;
+            foreach (var item in changes.Unresolved) UnresolvedLines.Add(Line(item));
             foreach (var item in changes.SwitchedOff)
             {
                 var row = new EnableItemViewModel(item);
-                row.PropertyChanged += (_, _) => EnableCommand.NotifyCanExecuteChanged();
+                row.PropertyChanged += (_, e) =>
+                {
+                    if (e.PropertyName == nameof(EnableItemViewModel.IsSelected)) EnableProblem = null;   // it asked about other ticks
+                    EnableCommand.NotifyCanExecuteChanged();
+                };
                 EnableItems.Add(row);
             }
             if (HasEnableItems) ImportStatus += " Everything that starts by itself is switched off. Pick what to switch on under Enable imported items.";
@@ -199,7 +255,7 @@ public sealed class ImportExportViewModel : PageViewModel
             BackupProblem = ex.Message + " Import anyway? Things you chose to overwrite cannot be brought back without a backup.";
             ImportStatus = "Not imported yet: the backup failed.";
         }
-        catch (ImportFailedException ex)
+        catch (Exception ex) when (ex is ImportFailedException or ImportProfileChangedException)
         {
             ImportStatus = ex.Message;
         }
@@ -216,14 +272,35 @@ public sealed class ImportExportViewModel : PageViewModel
         ImportStatus = "Not imported. Nothing was changed.";
     }
 
-    private async Task EnableAsync()
+    private enum EnableChoice { Ask, OnlyReady, Anyway }
+
+    private Task EnableAsync() => EnableAsync(EnableChoice.Ask);
+
+    private async Task EnableAsync(EnableChoice choice)
     {
+        EnableProblem = null;
         var picked = EnableItems.Where(i => i.IsSelected).Select(i => i.Item).ToList();
-        if (picked.Count == 0) return;
         try
         {
-            var count = await _transfer.EnableAsync(picked);
+            if (choice == EnableChoice.OnlyReady)
+            {
+                var waiting = _transfer.Recheck(picked).Select(u => u.Id).ToHashSet();
+                picked.RemoveAll(i => waiting.Contains(i.Id));
+            }
+            if (picked.Count == 0)
+            {
+                if (choice == EnableChoice.OnlyReady) ImportStatus = "Nothing was switched on: everything you ticked still needs something.";
+                return;
+            }
+            var count = await _transfer.EnableAsync(picked, evenUnresolved: choice == EnableChoice.Anyway);
             ImportStatus = $"Switched on {count} imported item(s).";
+        }
+        catch (ImportUnresolvedException ex)
+        {
+            EnableProblem = "Not everything these need is there, so they may do nothing or fail:\n" + string.Join("\n", ex.Items.Take(10).Select(Line))
+                + (ex.Items.Count > 10 ? $"\nand {ex.Items.Count - 10} more" : "");
+            ImportStatus = "Nothing was switched on yet: choose under Enable imported items.";
+            return;
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException)
         {
@@ -235,9 +312,71 @@ public sealed class ImportExportViewModel : PageViewModel
         RaisePlanChanged();
     }
 
+    private static string Line(ImportUnresolvedItem item) =>
+        $"{item.Name}: {string.Join(", ", item.Needs.Take(5))}" + (item.Needs.Count > 5 ? $" and {item.Needs.Count - 5} more" : "");
+
+    /// <summary>Looks again: at what the preview needs, or at what the imported items still need.</summary>
+    private void CheckAgain()
+    {
+        if (HasPlan)
+        {
+            RefreshNeeds();
+        }
+        else if (_imported is { } imported)
+        {
+            var now = _transfer.Recheck(imported);
+            UnresolvedLines.Clear();
+            foreach (var item in now) UnresolvedLines.Add(Line(item));
+            foreach (var row in EnableItems) row.Needs = now.FirstOrDefault(u => u.Id == row.Item.Id)?.Needs ?? [];
+        }
+        RaisePlanChanged();
+    }
+
+    /// <summary>Works out again what the import needs; rows that are still there keep their place.</summary>
+    private void RefreshNeeds()
+    {
+        if (_plan is not { } plan) return;
+        var all = _transfer.Dependencies(plan);
+        var unresolved = all.Count(d => d.IsUnresolved);
+        var shown = all.Where(d => d.IsUnresolved || d.MappedTo is not null || d.Key.Kind == DependencyKind.Script)
+            .OrderBy(d => d.Key.Kind == DependencyKind.Script).ToList();
+        var rows = Needs.ToDictionary(n => n.Key);
+        for (var i = 0; i < Math.Min(shown.Count, MaxNeeds); i++)
+        {
+            if (rows.Remove(shown[i].Key, out var row))
+            {
+                row.Show(shown[i]);
+                if (Needs.IndexOf(row) is var at && at != i) Needs.Move(at, i);
+            }
+            else
+            {
+                Needs.Insert(i, new DependencyViewModel(shown[i], (key, to) =>
+                {
+                    plan.Map(key, to);
+                    if (_plan == plan) RefreshNeeds();
+                }));
+            }
+        }
+        foreach (var gone in rows.Values) Needs.Remove(gone);
+
+        var missing = all.Count(d => d.IsUnresolved && d.State == DependencyState.Missing);
+        NeedsSummary = string.Join(", ", new[]
+        {
+            missing > 0 ? $"{missing} missing" : "",
+            unresolved - missing > 0 ? $"{unresolved - missing} not checked" : "",
+            $"{all.Count(d => d.State == DependencyState.Present)} found",
+        }.Where(t => t.Length > 0)) + (shown.Count > MaxNeeds ? $". The first {MaxNeeds} are listed; more follow as you settle these." : ".");
+
+        var perItem = TransferService.Unresolved(plan, all);
+        foreach (var item in PreviewGroups.SelectMany(g => g.Items).Where(i => i.Item.Kind == TransferKind.Action))
+            item.Needs = perItem.GetValueOrDefault(item.Item.SourceId ?? Guid.Empty) ?? [];
+        OnPropertyChanged(nameof(HasNeeds));
+    }
+
     private void LeaveOff()
     {
         EnableItems.Clear();
+        EnableProblem = null;
         ImportStatus = "Left switched off. You can switch them on later on the Actions, Commands and Timers pages.";
         ResultLines.Add(ImportStatus);
         RaisePlanChanged();
@@ -274,6 +413,8 @@ public sealed class ImportExportViewModel : PageViewModel
         _plan = null;
         PreviewHeader = "";
         PreviewGroups.Clear();
+        Needs.Clear();
+        NeedsSummary = "";
         BackupProblem = null;
     }
 
@@ -283,7 +424,10 @@ public sealed class ImportExportViewModel : PageViewModel
         ReportPlaceholders.Clear();
         ReportWarnings.Clear();
         ResultLines.Clear();
+        UnresolvedLines.Clear();
+        _imported = null;
         EnableItems.Clear();
+        EnableProblem = null;
     }
 
     private void RaisePlanChanged()
@@ -296,6 +440,8 @@ public sealed class ImportExportViewModel : PageViewModel
         OnPropertyChanged(nameof(HasResult));
         OnPropertyChanged(nameof(HasReport));
         OnPropertyChanged(nameof(HasEnableItems));
+        OnPropertyChanged(nameof(HasNeeds));
+        OnPropertyChanged(nameof(HasUnresolved));
         NotifyImport();
     }
 
@@ -460,13 +606,20 @@ public sealed class ExportChoiceViewModel(Guid id, string name, string group) : 
 /// <summary>A category node in the import preview tree ("Actions", "Commands", …).</summary>
 public sealed class ImportGroupViewModel : ObservableObject
 {
-    public ImportGroupViewModel(string title, IReadOnlyList<ImportItemViewModel> items)
+    private readonly Action? _choiceChanged;
+    private bool _settingAll;
+
+    /// <param name="choiceChanged">Called after what comes in changed (once for a whole group).</param>
+    public ImportGroupViewModel(string title, IReadOnlyList<ImportItemViewModel> items, Action? choiceChanged = null)
     {
         Title = title;
         Items = items;
+        _choiceChanged = choiceChanged;
         foreach (var item in items) item.PropertyChanged += (_, e) =>
         {
+            if (_settingAll || e.PropertyName is not (nameof(ImportItemViewModel.Include) or nameof(ImportItemViewModel.Mode))) return;
             if (e.PropertyName == nameof(ImportItemViewModel.Include)) OnPropertyChanged(nameof(IncludeAll));
+            _choiceChanged?.Invoke();
         };
     }
 
@@ -481,8 +634,11 @@ public sealed class ImportGroupViewModel : ObservableObject
         set
         {
             var include = value ?? false;
+            _settingAll = true;
             foreach (var item in Items) item.Include = include;
+            _settingAll = false;
             OnPropertyChanged();
+            _choiceChanged?.Invoke();
         }
     }
 }
@@ -518,6 +674,24 @@ public sealed class ImportItemViewModel(ImportItem item) : ObservableObject
         _ => "New",
     };
 
+    /// <summary>What it needs that is missing or was not checked.</summary>
+    public IReadOnlyList<ImportDependency> Needs
+    {
+        get => _needs;
+        set
+        {
+            _needs = value;
+            OnPropertyChanged(nameof(HasNeeds));
+            OnPropertyChanged(nameof(NeedsText));
+            OnPropertyChanged(nameof(NeedsTip));
+        }
+    }
+
+    private IReadOnlyList<ImportDependency> _needs = [];
+    public bool HasNeeds => Needs.Count > 0;
+    public string NeedsText => $"needs {Needs.Count}";
+    public string NeedsTip => "Missing or not checked:\n" + string.Join("\n", Needs.Take(10)) + (Needs.Count > 10 ? $"\nand {Needs.Count - 10} more" : "");
+
     public bool Include
     {
         get => Item.Include;
@@ -551,8 +725,9 @@ public sealed class ImportDetailViewModel(string text)
 /// <summary>An imported item that came in switched off, with its tick under "Enable imported items".</summary>
 public sealed class EnableItemViewModel(ImportedOffItem item) : ObservableObject
 {
-    // Code, programs and the like need the user's own tick; so does what its author had switched off.
-    private bool _isSelected = item.WasOn && !item.NeedsReview;
+    // Code, programs and the like need the user's own tick; so does what its author had switched off, or misses something.
+    private bool _isSelected = item.WasOn && !item.NeedsReview && item.Unresolved.Count == 0;
+    private IReadOnlyList<ImportDependency> _needs = item.Unresolved;
 
     public ImportedOffItem Item { get; } = item;
     public string Text { get; } = $"{item.Name} ({item.Kind.ToString().ToLowerInvariant()})";
@@ -561,6 +736,21 @@ public sealed class EnableItemViewModel(ImportedOffItem item) : ObservableObject
     public string Note { get; } = item.NeedsReview ? item.ReviewReason + " Tick it only after you have read it on the Actions page."
         : item.WasOn ? "" : "Was switched off in the import.";
     public bool HasNote => Note.Length > 0;
+
+    /// <summary>What it needs that is missing or was not checked; switching it on asks first.</summary>
+    public IReadOnlyList<ImportDependency> Needs
+    {
+        get => _needs;
+        set
+        {
+            _needs = value;
+            OnPropertyChanged(nameof(HasNeeds));
+            OnPropertyChanged(nameof(NeedsText));
+        }
+    }
+
+    public bool HasNeeds => Needs.Count > 0;
+    public string NeedsText => "Still needs: " + string.Join(", ", Needs.Take(5)) + (Needs.Count > 5 ? $" and {Needs.Count - 5} more" : "");
     public string DetailText { get; } = item.Details.Count > 0 ? string.Join("\n", item.Details) : item.Name;
 
     public bool IsSelected
@@ -568,4 +758,81 @@ public sealed class EnableItemViewModel(ImportedOffItem item) : ObservableObject
         get => _isSelected;
         set => SetProperty(ref _isSelected, value);
     }
+}
+
+/// <summary>One thing the import needs, and what to use instead. Picking something only changes the import, not your setup.</summary>
+public sealed class DependencyViewModel(ImportDependency dependency, Action<DependencyKey, string?> map) : ObservableObject
+{
+    public const string Leave = "Leave as it is";
+
+    private ImportDependency _dependency = dependency;
+    private IReadOnlyList<string> _choices = ChoicesFor(dependency);
+
+    public DependencyKey Key => _dependency.Key;
+    public bool IsUnresolved => _dependency.IsUnresolved;
+    public bool IsMissing => _dependency is { IsUnresolved: true, State: DependencyState.Missing };
+    public string Title => $"{_dependency.KindText}: {Key.Value}"
+        + (Key.Connection.Length > 0 && Key.Connection != DependencyKey.ChatScope ? $" (on {Key.Connection})" : "")
+        + (Key.Canvas.Length > 0 ? $" (canvas {Key.Canvas})" : "");
+    public string StateText => Key.Kind == DependencyKind.Script ? "read it yourself" : _dependency.StateText;
+    public string Note => _dependency.Note;
+    public bool HasNote => Note.Length > 0;
+    public string UsedBy => "Used by " + string.Join(", ", _dependency.UsedBy.Take(3).Select(u => u.Name))
+        + (_dependency.UsedBy.Count > 3 ? $" and {_dependency.UsedBy.Count - 3} more" : "");
+
+    /// <summary>A file or folder is picked from the disk.</summary>
+    public bool CanBrowse => _dependency.CanMap && Key.Kind is DependencyKind.File or DependencyKind.Folder or DependencyKind.ObsFile;
+    public bool IsFolder => Key.Kind == DependencyKind.Folder;
+
+    /// <summary>There is something to pick from; while OBS is not connected there is not.</summary>
+    public bool CanPick => _dependency.CanMap && !CanBrowse && _choices.Count > 1;
+    public string PickLabel => $"Use instead of {_dependency.KindText} {Key.Value}";
+    public IReadOnlyList<string> Choices => _choices;
+    public bool IsMapped => _dependency.MappedTo is not null;
+    public string MappedText => "Uses: " + _dependency.MappedTo;
+
+    /// <summary>The chosen one, or <see cref="Leave"/>. A list that is being taken down sets null, which changes nothing.</summary>
+    public string? Choice
+    {
+        get => _dependency.MappedTo ?? Leave;
+        set
+        {
+            if (value is null || value == Choice || !_choices.Contains(value)) return;
+            Map(value == Leave ? null : value);
+        }
+    }
+
+    public IRelayCommand UndoCommand => _undo ??= new RelayCommand(() => Map(null));
+    private RelayCommand? _undo;
+
+    /// <summary>Uses <paramref name="value"/> instead (a picked file); null leaves it as it is. False when the name cannot be used.</summary>
+    public bool Map(string? value)
+    {
+        try
+        {
+            map(Key, value);
+            return true;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+    }
+
+    internal void Show(ImportDependency dependency)
+    {
+        _dependency = dependency;
+        var choices = ChoicesFor(dependency);
+        if (!choices.SequenceEqual(_choices))
+        {
+            _choices = choices;
+            OnPropertyChanged(nameof(Choices));
+        }
+        foreach (var name in new[] { nameof(IsUnresolved), nameof(IsMissing), nameof(StateText), nameof(Note), nameof(HasNote), nameof(UsedBy), nameof(CanPick),
+                     nameof(CanBrowse), nameof(Choice), nameof(IsMapped), nameof(MappedText) })
+            OnPropertyChanged(name);
+    }
+
+    private static List<string> ChoicesFor(ImportDependency d) =>
+        [Leave, .. (d.MappedTo is { } mapped && !d.Choices.Contains(mapped) ? d.Choices.Prepend(mapped) : d.Choices).Where(c => c != Leave)];
 }

@@ -370,6 +370,12 @@ public sealed class McpTests : IAsyncLifetime
         Assert.Contains("kept on: Bundle me", asked["action"]!.GetValue<string>());
         Assert.Contains("replace nothing", asked["action"]!.GetValue<string>());
 
+        // So is what is used instead.
+        var (_, askedAgain) = await _host.CallAsync("apply_import", Args(("data", data), ("mappings",
+            new JsonArray(new JsonObject { ["kind"] = "obsScene", ["value"] = "Raid", ["to"] = "Gaming" }))));
+        Assert.Contains("'Gaming' instead of obsScene 'Raid'", askedAgain["action"]!.GetValue<string>());
+        Assert.NotNull(preview["dependencies"]);
+
         var (applyError, applied) = await ConfirmedAsync("apply_import", Args(("data", data), ("mode", "addAsNew")));
         Assert.False(applyError, applied.ToJsonString());
         Assert.Equal(2, Bot.Profile.Snapshot.Actions.Count(a => a.Name.StartsWith("Bundle me", StringComparison.Ordinal)));

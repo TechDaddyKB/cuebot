@@ -40,6 +40,16 @@ public partial class ImportExportView : UserControl
         }
     }
 
+    private async void OnChooseDependency(object? sender, RoutedEventArgs e)
+    {
+        if (Vm is not { } vm || (sender as Control)?.DataContext is not DependencyViewModel row || TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage) return;
+        var title = "Use instead of " + row.Key.Value;
+        var picked = row.IsFolder
+            ? (await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = title })).FirstOrDefault()?.TryGetLocalPath()
+            : (await storage.OpenFilePickerAsync(new FilePickerOpenOptions { Title = title })).FirstOrDefault()?.TryGetLocalPath();
+        if (picked is not null && !row.Map(picked)) vm.ImportStatus = "That path cannot be used: part of it, like %name% or ~name~, would be read as a variable.";
+    }
+
     private async void OnSaveFile(object? sender, RoutedEventArgs e)
     {
         if (Vm is not { } vm || TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage) return;

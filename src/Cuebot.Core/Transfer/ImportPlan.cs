@@ -105,6 +105,29 @@ public sealed class ImportPlan
     public List<ImportItem> Items { get; } = [];
     public ImportReport Report { get; init; } = new();
 
+    /// <summary>What to use instead of the things the import names (see <see cref="Map"/>).</summary>
+    public IReadOnlyDictionary<DependencyKey, string> Mappings => _mappings;
+    private readonly Dictionary<DependencyKey, string> _mappings = [];
+
+    /// <summary>The profile it was previewed for; it is only imported into that one.</summary>
+    public string? ProfileId { get; internal set; }
+
+    /// <summary>What every bundle action needs, in bundle order; worked out once.</summary>
+    internal IReadOnlyList<IReadOnlyList<DependencyUse>>? Uses { get; set; }
+
+    /// <summary>
+    /// Uses <paramref name="value"/> wherever the import names <paramref name="key"/>; null leaves it as it is. Only whole
+    /// parameters that hold exactly that name are changed, never text with variables and never code. Pick only what
+    /// <see cref="TransferService.Dependencies"/> says can be picked (<see cref="ImportDependency.CanMap"/>).
+    /// </summary>
+    public void Map(DependencyKey key, string? value)
+    {
+        if (value is null) _mappings.Remove(key);
+        else if (!DependencyBindings.IsLiteral(value))
+            throw new ArgumentException("Pick a plain name, without variables.", nameof(value));
+        else _mappings[key] = value;
+    }
+
     public IEnumerable<ImportItem> Of(TransferKind kind) => Items.Where(i => i.Kind == kind);
 }
 
@@ -114,6 +137,14 @@ public sealed class ImportPlan
 public sealed record ImportedOffItem(TransferKind Kind, Guid Id, string Name, bool WasOn, string ReviewReason, IReadOnlyList<string> Details)
 {
     public bool NeedsReview => ReviewReason.Length > 0;
+
+    /// <summary>What it still needed when it was imported, itself or through an imported action it runs.</summary>
+    public IReadOnlyList<ImportDependency> Unresolved { get; internal set; } = [];
+
+    /// <summary>Every action of the same import, to check again what it needs.</summary>
+    internal IReadOnlyCollection<Guid> ImportedActions { get; set; } = [];
+
+    internal string? ProfileId { get; set; }
 }
 
 /// <summary>How <see cref="TransferService.ApplyAsync"/> goes about an import.</summary>
@@ -148,6 +179,9 @@ public sealed class ImportChanges
     /// <summary>What came in switched off, in import order.</summary>
     public List<ImportedOffItem> SwitchedOff { get; } = [];
 
+    /// <summary>The imported actions that still need something, also those that came in switched on.</summary>
+    public IReadOnlyList<ImportUnresolvedItem> Unresolved { get; internal set; } = [];
+
     /// <summary>The backup made before the import replaced anything (file name), if one was made.</summary>
     public string? Backup { get; set; }
 
@@ -156,5 +190,6 @@ public sealed class ImportChanges
 
     public string Summary =>
         $"{Added} added, {Overwritten} overwritten, {Skipped} skipped" + (Renamed.Count > 0 ? $", {Renamed.Count} renamed" : "")
-        + (SwitchedOff.Count > 0 ? $", {SwitchedOff.Count} switched off" : "");
+        + (SwitchedOff.Count > 0 ? $", {SwitchedOff.Count} switched off" : "")
+        + (Unresolved.Count > 0 ? $", {Unresolved.Count} with something to settle" : "");
 }

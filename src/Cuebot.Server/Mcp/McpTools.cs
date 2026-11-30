@@ -197,14 +197,16 @@ public static partial class McpTools
 
             // ---- import / export ----
             new("preview_import", "Preview import",
-                "Show what importing a Cuebot bundle (CUEBOT1:...) or a Streamer.bot export would add or overwrite. Changes nothing.",
+                "Show what importing a Cuebot bundle (CUEBOT1:...) or a Streamer.bot export would add or overwrite, and what it needs from outside "
+                + "(dependencies: OBS scenes and sources, files, voices, accounts...; Present, Missing, or Unknown when it cannot be checked, e.g. OBS is off). Changes nothing.",
                 Schema(["data"], ("data", Str("The import string or bundle JSON"))), readOnly, (a, _) => Done(ops.PreviewImport(ReqStr(a, "data")))),
             new("apply_import", "Apply import",
                 "Import a bundle, all or nothing. mode decides what happens to items that clash with existing ones (overwrite, addAsNew, skip; "
                 + "without it copies are added and nothing is replaced); items can override single entries. Run preview_import first. Nothing "
                 + "in the import is run. Actions with triggers, commands and timers come in switched off (listed in switchedOff). enable keeps "
                 + "them on as in the import, except items with needsReview (code, programs, keys, files): those only stay on with enable on "
-                + "that item, and only when the streamer has read them and asked for it.",
+                + "that item, and only when the streamer has read them and asked for it. The same goes for actions whose dependencies are Missing or Unknown. "
+                + "mappings uses something else instead of what the import names; ask the streamer which. unresolved lists what is still needed.",
                 Schema(["data"], ("data", Str("The import string or bundle JSON")), ("mode", Enum("overwrite", "addAsNew", "skip")),
                     ("items", new JsonObject
                     {
@@ -212,11 +214,19 @@ public static partial class McpTools
                         ["items"] = Schema(["kind"], ("kind", Enum("action", "queue", "command", "timer", "global")), ("name", Str("Item name")),
                             ("sourceId", Str("Item id in the import")), ("include", Bool("Import it")), ("mode", Enum("overwrite", "addAsNew", "skip")),
                             ("enable", Bool("Keep it on if it is on in the import, also when it needs a review"))),
-                    }), ("enable", Bool("Keep items on that are on in the import (not those that need a review)")),
+                    }), ("enable", Bool("Keep items on that are on in the import (not those that need a review or miss something)")),
+                    ("mappings", new JsonObject
+                    {
+                        ["type"] = "array",
+                        ["items"] = Schema(["kind", "value", "to"], ("kind", Str("From dependencies in the preview, where canMap is true")), ("value", Str("Its name in the import")),
+                            ("connection", Str("Only when the same name is there on several OBS connections")), ("canvas", Str("Only when it is there on several canvases")),
+                            ("to", Str("What to use instead, like one of choices"))),
+                    }),
                     ("continueWithoutBackup", Bool("Import even when the backup before replacing things failed; ask the streamer first")), Confirm()),
                 new McpToolHints(ReadOnly: false, Destructive: true),
                 async (a, _) => await ops.ApplyImportAsync(ReqStr(a, "data"), OptStr(a, "mode"), a["items"] as JsonArray,
-                    OptBool(a, "enable") ?? false, OptBool(a, "continueWithoutBackup") ?? false).ConfigureAwait(false))
+                    OptBool(a, "enable") ?? false, OptBool(a, "continueWithoutBackup") ?? false,
+                    a["mappings"] as JsonArray).ConfigureAwait(false))
             {
                 Confirmation = a =>
                 {
@@ -226,11 +236,13 @@ public static partial class McpTools
                     var chosen = (a["items"] as JsonArray ?? []).OfType<JsonObject>().ToList();
                     var enabled = chosen.Where(i => i["enable"] is JsonValue v && v.TryGetValue<bool>(out var on) && on)
                         .Select(i => (string?)i["name"] ?? (string?)i["sourceId"] ?? "?").ToList();
+                    var mapped = (a["mappings"] as JsonArray ?? []).OfType<JsonObject>().Select(m => $"'{m["to"]}' instead of {m["kind"]} '{m["value"]}'").ToList();
                     var replaced = chosen.Count(i => string.Equals((string?)i["mode"], "overwrite", StringComparison.OrdinalIgnoreCase));
                     return $"Import {items.Count} item(s) ({conflicts} clash with existing ones, mode {OptStr(a, "mode") ?? "add as copy, replace nothing"}"
                         + (replaced > 0 ? $", {replaced} replaced one by one" : "") + "); "
                         + (OptBool(a, "enable") == true ? "switched on as in the import (code and programs off)" : "everything that starts by itself switched off")
                         + (enabled.Count > 0 ? $"; kept on: {string.Join(", ", enabled)}" : "")
+                        + (mapped.Count > 0 ? $"; uses {string.Join(", ", mapped)}" : "")
                         + (OptBool(a, "continueWithoutBackup") == true ? "; without a backup" : "");
                 },
             },
