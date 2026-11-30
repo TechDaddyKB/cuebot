@@ -74,6 +74,7 @@ public sealed class SignedInScreenshots
             {
                 vm.SelectedPage = page;
                 Settle();
+                OpenAllCards(window);
                 Save(window, "page-" + Slug(page.Title));
                 var tabs = window.GetVisualDescendants().OfType<TabControl>().FirstOrDefault()?.Items.OfType<TabItem>()
                     .Where(t => t.Header is string && t.IsVisible).ToList() ?? [];
@@ -82,6 +83,7 @@ public sealed class SignedInScreenshots
                 {
                     tab.IsSelected = true;
                     Settle();
+                    OpenAllCards(window);
                     Save(window, "tab-" + FileSlug(page.Title) + "-" + FileSlug((string)tab.Header!));
                     SaveCards(window, cards);
                 }

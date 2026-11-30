@@ -68,6 +68,7 @@ public sealed class DocsScreenshots : IAsyncDisposable
         {
             vm.SelectedPage = page;
             Settle();
+            OpenAllCards(window);
             Save(window, "page-" + Slug(page.Title));
         }
 
@@ -83,12 +84,14 @@ public sealed class DocsScreenshots : IAsyncDisposable
             // The page's own tabs only (not tabs inside them), and some headers change once picked ("Queue — empty").
             var tabs = window.GetVisualDescendants().OfType<TabControl>().FirstOrDefault()?.Items.OfType<TabItem>()
                 .Where(t => t.Header is string && t.IsVisible).ToList() ?? [];
+            OpenAllCards(window);
             if (tabs.Count == 0) SaveCards(window, cards);
             foreach (var tab in tabs)
             {
                 var header = (string)tab.Header!;
                 tab.IsSelected = true;
                 Settle();
+                OpenAllCards(window);
                 Save(window, "tab-" + FileSlug(page.Title) + "-" + FileSlug(header));
                 SaveCards(window, cards);
             }
@@ -119,8 +122,21 @@ public sealed class DocsScreenshots : IAsyncDisposable
             Settle();
             SelectTab(window, tab);
             Settle();
+            OpenAllCards(window);
             Save(window, name);
         }
+
+        // How such a page really starts: every card folded.
+        vm.SelectedPage = vm.Pages.Single(p => p.Title == "Stream apps");
+        Settle();
+        SelectTab(window, "VTuber apps");
+        Settle();
+        foreach (var card in CardPump.Cards(window)) card.IsExpanded = false;
+        Settle();
+        Save(window, "cards-folded");
+        CardPump.Card(window, "apps.vnyan").IsExpanded = true;
+        Settle();
+        Save(window, "cards-one-open");
 
         // Pairing the phone app: the QR code on the Servers page (a throwaway token of this temporary profile).
         var servers = vm.Pages.OfType<ServersViewModel>().Single();
@@ -300,6 +316,13 @@ public sealed class DocsScreenshots : IAsyncDisposable
         window.Close();
     }
 
+    /// <summary>The pictures show what is in the cards, which start folded in the app.</summary>
+    internal static void OpenAllCards(Window window)
+    {
+        window.OpenCards();
+        Settle();
+    }
+
     /// <summary>Opens the tab with this header on the current page (only that page is in the window). Fails when there is none, so the list stays right.</summary>
     internal static void SelectTab(Window window, string header)
     {
@@ -380,6 +403,8 @@ public sealed class DocsScreenshots : IAsyncDisposable
         foreach (var card in window.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("card") && b.IsEffectivelyVisible).ToList())
         {
             var heading = card.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(t => t.Classes.Contains("h2"))?.Text;
+            // Media Requests has a Now playing card too; the picture in the guides is Music's.
+            if (card.TemplatedParent is Cuebot.App.Controls.CollapsibleCard { CardId: "media.now" }) continue;
             if (string.IsNullOrWhiteSpace(heading) || !done.Add(FileSlug(heading))) continue;
             card.BringIntoView();
             Pump();
