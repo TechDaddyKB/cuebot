@@ -32,8 +32,9 @@ public sealed class ClientDisconnectTests
             started.TrySetResult();
             try
             {
-                var big = JsonValue.Create(new string('x', 1024 * 1024));
-                while (true) await ApiServer.WriteJsonAsync(context, 200, big);   // more than any buffer holds
+                // One answer, larger than the socket buffers of any system: a second one could not set its status.
+                await ApiServer.WriteJsonAsync(context, 200, JsonValue.Create(new string('x', 64 * 1024 * 1024)));
+                ended.TrySetResult(null);
             }
             catch (Exception ex)
             {
