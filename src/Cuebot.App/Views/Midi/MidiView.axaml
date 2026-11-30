@@ -1,11 +1,13 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Cuebot.App.ViewModels.Midi"
+             xmlns:c="using:Cuebot.App.Controls"
              x:Class="Cuebot.App.Views.Midi.MidiView"
              x:DataType="vm:MidiViewModel">
   <ScrollViewer Padding="24">
     <StackPanel MaxWidth="980" HorizontalAlignment="Left">
       <TextBlock Classes="h1" Text="MIDI" />
+      <c:MaturityBadge Status="midi" Margin="0,0,0,8" />
       <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,0,0,8"
                  Text="MIDI is how music gear (keyboards, pads, knob boxes) talks to a computer. A MIDI In device sends its key and knob presses to Cuebot and starts the MIDI Message trigger (only for the events you set up below). A MIDI Out device receives what your actions send with the MIDI sub-actions (Note On, Control Change, Generic Event, Sysex Event). The same device can be in both lists. Settings are stored in midi.json." />
       <TextBlock TextWrapping="Wrap">

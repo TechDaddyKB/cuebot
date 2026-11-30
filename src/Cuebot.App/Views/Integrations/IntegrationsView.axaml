@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Cuebot.App.ViewModels.Integrations"
+             xmlns:c="using:Cuebot.App.Controls"
              x:Class="Cuebot.App.Views.Integrations.IntegrationsView"
              x:DataType="vm:IntegrationsViewModel">
   <ScrollViewer Padding="24">
@@ -95,7 +96,10 @@
       <Border Classes="card" DataContext="{Binding Pulsoid}" x:DataType="vm:PulsoidCardViewModel">
         <StackPanel Spacing="8">
           <Grid ColumnDefinitions="*,Auto">
-            <TextBlock Classes="h2" Text="Pulsoid" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Classes="h2" Text="Pulsoid" />
+              <c:MaturityBadge Status="pulsoid" Margin="0,0,0,8" />
+            </StackPanel>
             <TextBlock Grid.Column="1" Name="PulsoidBpm" Text="{Binding Bpm}" FontSize="22" FontWeight="SemiBold" />
           </Grid>
           <TextBlock Classes="muted" TextWrapping="Wrap"
@@ -119,7 +123,10 @@
       <Border Classes="card" DataContext="{Binding HypeRate}" x:DataType="vm:HypeRateCardViewModel">
         <StackPanel Spacing="8">
           <Grid ColumnDefinitions="*,Auto">
-            <TextBlock Classes="h2" Text="HypeRate" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Classes="h2" Text="HypeRate" />
+              <c:MaturityBadge Status="hyperate" Margin="0,0,0,8" />
+            </StackPanel>
             <TextBlock Grid.Column="1" Name="HypeRateBpm" Text="{Binding Bpm}" FontSize="22" FontWeight="SemiBold" />
           </Grid>
           <TextBlock Classes="muted" TextWrapping="Wrap"
@@ -143,7 +150,10 @@
       <!-- StreamLoots -->
       <Border Classes="card" IsVisible="{Binding HasStreamLoots}">
         <StackPanel Spacing="8" DataContext="{Binding StreamLoots}" x:DataType="vm:StreamLootsCardViewModel">
-          <TextBlock Classes="h2" Text="StreamLoots" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Classes="h2" Text="StreamLoots" />
+            <c:MaturityBadge Status="streamloots" Margin="0,0,0,8" />
+          </StackPanel>
           <TextBlock Classes="muted" TextWrapping="Wrap"
                      Text="On streamloots.com open your dashboard → Alerts &amp; Widgets → Alerts, show the alerts web link (https://widgets.streamloots.com/alerts/...) and paste it here. Chest purchases, gifts and card redemptions become triggers for your actions. The Test button on the StreamLoots website sends real test alerts through this connection." />
           <TextBox Name="StreamLootsUrl" Text="{Binding AlertsUrl}" PasswordChar="•" PlaceholderText="Alerts widget URL" ToolTip.Tip="The private web link of your StreamLoots alerts. Treat it like a password. It stays hidden." />
@@ -171,7 +181,10 @@
       <!-- Crowd Control -->
       <Border Classes="card" IsVisible="{Binding HasCrowdControl}">
         <StackPanel Spacing="8" DataContext="{Binding CrowdControl}" x:DataType="vm:CrowdControlCardViewModel">
-          <TextBlock Classes="h2" Text="Crowd Control" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Classes="h2" Text="Crowd Control" />
+            <c:MaturityBadge Status="crowd-control" Margin="0,0,0,8" />
+          </StackPanel>
           <TextBlock Classes="muted" TextWrapping="Wrap"
                      Text="In the Crowd Control app open Overlays &amp; Assets, copy your private overlay web link (it ends in ?key=...) and paste it here. Cuebot then hears what the overlay hears: effect requests, successes, failures, refunds, timed effects, coin purchases and game sessions. It reconnects by itself." />
           <TextBox Name="CrowdControlUrl" Text="{Binding OverlayUrl}" PasswordChar="•" PlaceholderText="Overlay URL" ToolTip.Tip="Your private Crowd Control overlay link. Treat it like a password. It stays hidden." />

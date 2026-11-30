@@ -86,6 +86,29 @@ writing; never guess.
 The same rules apply to `ToolTip.Tip` and help lines in the other pages: say what the control does and what happens
 when you use it, in one short sentence, without jargon.
 
+## What was tried (the badges and "What's experimental")
+
+`src/Cuebot.Core/Status/integrations-status.json` is the only place that says what was tried with the real app, device
+or service. The app's badges (`MaturityBadge`, `MaturityTag`) read it, and `website/hooks/integrations_status.py` builds
+the tables of `website/docs/guides/help/experimental.md` from it. Do not write rows into that page.
+
+- **maturity**: `tested`, `partly` (only some of it was tried with the real thing), `untested` (only Cuebot's tests),
+  or `experimental` (unofficial or undocumented, or a real try could not confirm it). Raise it only after somebody
+  tried the real thing. A part that differs goes under **capabilities** with its own id (`rumble.writing`).
+- **lastVerified** and **evidence**: the date of the last real try and the file in this repository that records it.
+  Leave both out when no file does; a test fails when the file does not name the date.
+- **pages**, **types**, **engines**, **providers**: where it is in the app (`"Stream apps > OBSBOT"`), its trigger and
+  sub-action type ids (one ending in a dot covers all that start with it), speech engines and assistant providers.
+- **platforms**: the systems it applies to, when not all. **scope**: what a badge beside something bigger is about.
+- **note**: one or two plain sentences for the tooltip.
+- **docs**: the rows of the page, in order. `covers` lists the ids; their maturity decides the table. A row nobody tried
+  needs `try` (what a tester should try), a partly checked row has none, and a tested row is one list line.
+
+To change a status: edit the entry and its row, then update that row in
+`tests/Cuebot.UiTests/TestData/experimental-rows.md` (it guards against losing or rewording rows by accident) and the
+guide's own **Experimental** box. A new integration page, type prefix, engine or provider needs an entry, or
+`IntegrationStatusTests` fails; put `<c:MaturityBadge Status="id" />` beside its title unless it is tested.
+
 ## Screenshots on the documentation site
 
 The pictures in `website/docs/assets/screens` are taken by `tests/Cuebot.UiTests/DocsScreenshots.cs`: it fills a

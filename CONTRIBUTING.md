@@ -9,6 +9,8 @@ Thanks for helping. Bug reports, feature ideas and pull requests are all welcome
 - **Help text and docs:** in-app help for triggers and sub-actions lives in `src/Cuebot.Core/Help`, the documentation
   site in `website/`. Both are written for streamers who are not programmers: see
   [docs/WRITING_HELP.md](docs/WRITING_HELP.md). A new trigger or sub-action needs its help, or the tests fail.
+- **What was tried with the real thing:** edit `src/Cuebot.Core/Status/integrations-status.json`, which feeds the app's
+  badges and the What's experimental page (how: [docs/WRITING_HELP.md](docs/WRITING_HELP.md#what-was-tried-the-badges-and-whats-experimental)).
 
 ## Clean room
 

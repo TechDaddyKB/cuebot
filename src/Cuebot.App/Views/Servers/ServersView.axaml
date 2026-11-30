@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:sv="using:Cuebot.App.ViewModels.Servers"
              xmlns:sviews="using:Cuebot.App.Views.Servers"
+             xmlns:c="using:Cuebot.App.Controls"
              x:Class="Cuebot.App.Views.Servers.ServersView"
              x:DataType="sv:ServersViewModel"
              x:Name="Root">
@@ -215,7 +216,10 @@
             <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
                        Text="Treat the token like a password: anyone who has it can change and run your actions. Press Regenerate if it ever leaks. Your Twitch, YouTube and other platform logins are never available through the API." />
 
-            <TextBlock Text="Pair a phone" FontWeight="SemiBold" Margin="0,8,0,0" />
+            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+              <TextBlock Text="Pair a phone" FontWeight="SemiBold" />
+              <c:MaturityBadge Status="phone-app" />
+            </StackPanel>
             <TextBlock Classes="muted" TextWrapping="Wrap"
                        Text="Scan this code with the Cuebot Companion app on your Android phone or tablet (or the phone's Camera) to use your decks and see the dashboard. The phone must be on the same network as this computer." />
             <TextBlock Classes="warning" TextWrapping="Wrap"

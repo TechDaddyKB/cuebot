@@ -109,6 +109,10 @@ public abstract partial class DonationCardViewModel : ObservableObject
     }
 
     public string Name => _service.Name;
+
+    /// <summary>Its id in integrations-status.json ("Pally.gg" is "pally").</summary>
+    public string StatusId => Name == "Pally.gg" ? "pally" : Name.ToLowerInvariant();
+
     public string State => _service.State.ToString();
     public string StatusMessage => _service.StatusMessage;
     public bool IsConnected => _service.State == Cuebot.Core.ConnectionState.Connected;

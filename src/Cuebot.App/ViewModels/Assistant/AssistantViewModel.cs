@@ -518,6 +518,9 @@ public sealed record AllowedTool(string Tool, string Label);
 /// <summary>An entry in the provider picker; <see cref="Provider"/> is null for automatic.</summary>
 public sealed record ProviderChoice(string Id, string Name, IAssistantProvider? Provider)
 {
+    /// <summary>Its id in integrations-status.json (null: no status of its own).</summary>
+    public string? StatusId => Cuebot.Core.Status.IntegrationStatuses.ForProvider(Id)?.Id;
+
     public override string ToString() => Name;
 }
 

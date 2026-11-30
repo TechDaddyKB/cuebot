@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Cuebot.App.ViewModels"
+             xmlns:c="using:Cuebot.App.Controls"
              x:Class="Cuebot.App.Views.ModPortalView"
              x:DataType="vm:ModPortalViewModel">
   <ScrollViewer>
@@ -28,7 +29,10 @@
 
       <Border Classes="card">
         <StackPanel Spacing="6">
-          <TextBlock Classes="h2" Text="Let your mods help from anywhere" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Classes="h2" Text="Let your mods help from anywhere" />
+            <c:MaturityBadge Status="mod-portal" Margin="0,0,0,8" />
+          </StackPanel>
           <TextBlock Classes="muted" TextWrapping="Wrap"
                      Text="Invite a mod with a role. They open the link, sign in with Google, Twitch or Discord, and get what that role allows: running actions, changing commands, sound alerts and more. Steps that run code, programs or files are never available to mods." />
           <CheckBox Name="PortalOpen" Content="Open the mod portal" IsChecked="{Binding PortalOpen}"
