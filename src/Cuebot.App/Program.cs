@@ -109,6 +109,20 @@ internal static class Program
             return answered ? 0 : 1;
         }
 
+        // A folder is never replaced under a running Cuebot, also one with another data folder.
+        if (InstallTarget.ProgramOf(InstallEnvironment.Current(dataRoot)) is { } program)
+        {
+            if (!ProgramShare.TryTake(program, TimeSpan.FromSeconds(30), out var share))
+            {
+                const string updating = "Cuebot is being updated from another window. It opens again by itself, or try again in a minute.";
+                Console.Error.WriteLine(updating);
+                instance.Dispose();
+                if (!options.Headless) ShowProblem(args, updating);
+                return 1;
+            }
+            ProgramShare.Current = share;
+        }
+
         // Before anything else can go wrong: a new version that did not start properly twice is put back by the helper.
         var restarted = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(SwitchMarker))
             || !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(LinuxBackend.FallbackMarker));
@@ -128,12 +142,7 @@ internal static class Program
         {
             // Opening a half-swapped data folder would save over it, so say why instead of starting.
             Console.Error.WriteLine(ex.Message);
-            if (!options.Headless)
-            {
-                App.StartupProblem = ex.Message;
-                BuildAvaloniaApp(OperatingSystem.IsLinux() ? LinuxBackend.Choose(args, Environment.GetEnvironmentVariable) : DisplayBackend.Default)
-                    .StartWithClassicDesktopLifetime(args);
-            }
+            if (!options.Headless) ShowProblem(args, ex.Message);
             instance.Dispose();
             return 1;
         }
@@ -157,6 +166,17 @@ internal static class Program
             instance.Dispose();
             if (ctx.RestartRequested) Restart(ctx.SwitchingProfile ? StartupOptions.WithoutProfile(args) : args, ctx.SwitchingProfile ? ctx.OpenProfile?.Id : null);
         }
+    }
+
+    /// <summary>Not after an update: the backup from before it was made a moment ago, and the new version is being watched.</summary>
+    internal static bool WantsStartupBackup(bool onStart, bool relaunched, StartupOptions options) =>
+        onStart && !relaunched && options.AfterUpdate is null;
+
+    private static void ShowProblem(string[] args, string problem)
+    {
+        App.StartupProblem = problem;
+        BuildAvaloniaApp(OperatingSystem.IsLinux() ? LinuxBackend.Choose(args, Environment.GetEnvironmentVariable) : DisplayBackend.Default)
+            .StartWithClassicDesktopLifetime(args);
     }
 
     /// <summary>
@@ -193,11 +213,13 @@ internal static class Program
                 settings.TrySave();
             });
             if (safety is not null) notes.Add((LogLevel.Info, $"Restored a backup; the previous data was saved as {safety.Name}"));
+            UpdateStartup.RestoreFinished(safety is not null, null);
         }
         catch (Exception ex) when (StagedRestore.IsFailure(ex))
         {
             settings = new AppSettingsStore(paths);   // the old app.json is back
             notes.Add((LogLevel.Error, $"Restoring the backup failed, so your data is unchanged: {ex.Message}"));
+            UpdateStartup.RestoreFinished(false, ex.Message);
         }
 
         if (options.ResetWindow && settings.Settings.Window is not null)
@@ -207,7 +229,7 @@ internal static class Program
             notes.Add((LogLevel.Info, "Window position reset (--reset-window)"));
         }
 
-        if (settings.Settings.Backups.OnStart && !relaunched && backups.HasData)
+        if (WantsStartupBackup(settings.Settings.Backups.OnStart, relaunched, options) && backups.HasData)
         {
             try
             {

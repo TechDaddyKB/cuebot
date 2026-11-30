@@ -82,8 +82,13 @@ public static class UpdateHttp
 /// Reads the signed channel index and release manifests from Cuebot's site. Throws <see cref="HttpRequestException"/> (or a
 /// cancellation) when they cannot be reached and <see cref="UpdateTrustException"/> when they cannot be trusted.
 /// </summary>
-public sealed class UpdateFeed(HttpClient http, IReadOnlyList<byte[]> keys, UpdaterMemoryStore memory)
+public sealed class UpdateFeed(HttpClient http, IReadOnlyList<byte[]> keys, UpdaterMemoryStore memory, IndexFloors? floors = null)
 {
+    /// <summary>An index that has not changed for this long may be an old one that someone keeps serving.</summary>
+    public static readonly TimeSpan OldAfter = TimeSpan.FromDays(120);
+
+    private readonly IndexFloors _floors = floors ?? IndexFloors.BuiltIn;
+
     public const string BaseUrl = "https://techdaddykb.github.io/cuebot/updates/";
     private const int MaxInfoBytes = 256 * 1024;
     private const int MaxSignatureBytes = 1024;
@@ -95,7 +100,7 @@ public sealed class UpdateFeed(HttpClient http, IReadOnlyList<byte[]> keys, Upda
         var name = NameOf(channel);
         var uri = new Uri(BaseUrl + ChannelIndex.FileNameOf(name));
         var (content, signature) = await GetSignedAsync(uri, ct).ConfigureAwait(false);
-        var index = ChannelIndex.Verify(keys, content, signature, name, memory.Value.Serials.GetValueOrDefault(name));
+        var index = ChannelIndex.Verify(keys, content, signature, name, Math.Max(memory.Value.Serials.GetValueOrDefault(name), _floors.SerialOf(name)), _floors.IssuedOf(name));
         if (index.Serial > memory.Value.Serials.GetValueOrDefault(name)) memory.Update(m => m.Serials[name] = index.Serial);
         return index;
     }

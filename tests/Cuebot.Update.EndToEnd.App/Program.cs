@@ -30,21 +30,33 @@ public static class Program
 
         using var instance = SingleInstance.TryAcquire(data);
         if (instance is null) { Say("already running"); return 1; }
+        var env = new InstallEnvironment(Environment.GetEnvironmentVariable("APPIMAGE") is null ? PackageKind.LinuxTarball : PackageKind.AppImage, folder, null,
+            Environment.GetEnvironmentVariable("APPIMAGE"), data);
+        ProgramShare? share = null;
+        if (InstallTarget.ProgramOf(env) is { } program && !ProgramShare.TryTake(program, TimeSpan.FromSeconds(10), out share)) { Say("being updated"); return 1; }
+        using var held = share;
         if (UpdateStartup.Begin(data, SemVersion.Parse(version), folder, StartupOptions.Parse(args), false, UpdateHelper.Probe, UpdateHelper.Start, DateTimeOffset.UtcNow))
         {
             Say("handed over");
             return 0;
         }
+        var backups = new BackupService(new AppPaths(data), () => 10);
+        UpdateStartup.RestoreFinished(backups.ApplyPendingRestore() is not null, null);
         if (UpdateStartup.Notice is { } n)
             Say(n.RolledBackFrom is not null ? $"rolled back from {n.RolledBackFrom}, by request {n.ByRequest}, restored {n.DataRestored}" : n.Error ?? n.GoBackError ?? $"updated from {n.UpdatedFrom}");
-        var backups = new BackupService(new AppPaths(data), () => 10);
-        backups.ApplyPendingRestore();
         var health = new UpdateHealth(data, SemVersion.Parse(version), folder);
         switch (behaviour)
         {
             case "crash":
                 File.WriteAllText(Path.Combine(data, "actions.json"), "ruined by " + version);
                 return 3;
+            case "close":   // closed while still starting
+                health.CleanExit();
+                return 0;
+            case "open":   // works for the streamer, but never gets healthy
+                health.MarkUiUp();
+                Thread.Sleep(TimeSpan.FromSeconds(8));
+                return 0;
             case "quit":   // opened, everything running, closed by the streamer right away
                 health.MarkReady();
                 health.CleanExit();

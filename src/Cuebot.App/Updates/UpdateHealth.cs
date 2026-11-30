@@ -1,4 +1,3 @@
-using System.Net.NetworkInformation;
 using Cuebot.App.Shell;
 using Cuebot.Core.Logging;
 using Cuebot.Update;
@@ -36,7 +35,9 @@ public sealed class UpdateHealth(string dataRoot, SemVersion current, string bas
             try
             {
                 await windowShown.ConfigureAwait(false);
-                while (!ApiReady(servers)) await Task.Delay(1000).ConfigureAwait(false);
+                health.MarkUiUp();
+                while (!ApiReady(servers.Api.IsRunning, servers.Settings.Api.Enabled || servers.Settings.Mcp.Enabled, servers.ErrorOf(Cuebot.Server.ServerKind.Api)))
+                    await Task.Delay(1000).ConfigureAwait(false);
                 health.MarkReady();
                 await Task.Delay(SettleTime).ConfigureAwait(false);
                 if (health.MarkHealthy(host.Backups)) host.Get<AppLog>().Info("Updates", $"Cuebot v{SemVersion.Current} runs well; the update is complete");
@@ -46,22 +47,10 @@ public sealed class UpdateHealth(string dataRoot, SemVersion current, string bas
     }
 
     /// <summary>
-    /// The REST API answers, is switched off, or cannot start because another program has its port: that is not the
-    /// update's fault.
+    /// The REST API answers, is switched off, or has said why it could not start (its port is taken, the address is wrong):
+    /// Cuebot runs, and going back would not help. Only "has not tried yet" is waited for.
     /// </summary>
-    private static bool ApiReady(Cuebot.Server.ServerManager servers)
-    {
-        var api = servers.Settings.Api;
-        if (servers.Api.IsRunning || !(api.Enabled || servers.Settings.Mcp.Enabled)) return true;
-        try
-        {
-            return IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(l => l.Port == api.Port);
-        }
-        catch (Exception ex) when (ex is NetworkInformationException or PlatformNotSupportedException)
-        {
-            return false;
-        }
-    }
+    internal static bool ApiReady(bool running, bool wanted, string? error) => running || !wanted || error is not null;
 
     /// <summary>This is the new version of an update that is not healthy yet.</summary>
     private bool IsProving([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out UpdateState? state) =>
@@ -79,17 +68,32 @@ public sealed class UpdateHealth(string dataRoot, SemVersion current, string bas
         new UpdaterMemoryStore(dataRoot).Update(m => m.HelperTries = 0);
         backups?.PrunePinned(KeepPinnedBackups);
         Delete(Path.Combine(UpdatePaths.UpdatesFolder(dataRoot), "staging"));
-        foreach (var failed in FailedVersions(state)) Delete(failed);
+        var memory = new UpdaterMemoryStore(dataRoot);
+        foreach (var version in memory.Value.LeftBehind)
+            foreach (var failed in FailedFolders(state, version)) Delete(failed);
+        memory.Update(m =>
+        {
+            m.LeftBehind.Clear();
+            m.UsedVersion = null;
+        });
         return true;
     }
 
-    /// <summary>Versions that were undone, left next to the program until another update works.</summary>
-    private static IEnumerable<string> FailedVersions(UpdateState state)
+    /// <summary>Where the helper put a version it undid: exactly its own names, whatever else is next to the program.</summary>
+    private static IEnumerable<string> FailedFolders(UpdateState state, string version)
     {
-        var name = Path.GetFileName(state.Target);
-        if (state.Kind == UpdateKind.MacApp && name.EndsWith(".app", StringComparison.OrdinalIgnoreCase)) name = name[..^4];
-        return Directory.EnumerateFileSystemEntries(Path.GetDirectoryName(state.Target)!)
-            .Where(p => Path.GetFileName(p).StartsWith(name + ".failed-v", StringComparison.Ordinal) && !UpdatePaths.IsLink(p)).ToArray();
+        if (!SemVersion.TryParse(version, out var parsed) || parsed.ToString() != version) return [];
+        var name = UpdatePaths.FailedFor(state.Target, state.Kind, version);
+        return Enumerable.Range(1, 9).Select(n => n == 1 ? name : UpdatePaths.Numbered(name, state.Kind, n)).Where(p => !UpdatePaths.IsLink(p));
+    }
+
+    /// <summary>The window is up: the helper leaves this process alone, and there may be work in its data from now on.</summary>
+    internal void MarkUiUp()
+    {
+        if (!IsProving(out var state)) return;
+        state.UiUp = true;
+        UpdateStartup.TryWrite(_store, state);
+        new UpdaterMemoryStore(dataRoot).Update(m => m.UsedVersion = current.ToString());
     }
 
     /// <summary>The profile is open, the API server runs and the window has been shown.</summary>
@@ -106,8 +110,9 @@ public sealed class UpdateHealth(string dataRoot, SemVersion current, string bas
             MarkHealthy(null);
             return;
         }
-        if (Interlocked.Exchange(ref _done, 1) != 0 || !IsProving(out var state) || state.Starts == 0) return;
-        state.Starts--;
+        if (Interlocked.Exchange(ref _done, 1) != 0 || !IsProving(out var state)) return;
+        state.Closed = true;
+        if (state.Starts > 0) state.Starts--;
         UpdateStartup.TryWrite(_store, state);
     }
 

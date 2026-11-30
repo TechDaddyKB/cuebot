@@ -295,6 +295,12 @@ public sealed class ServerManager : IAsyncDisposable
         }
     }
 
+    /// <summary>Why a server could not start, or null.</summary>
+    public string? ErrorOf(ServerKind kind)
+    {
+        lock (_errors) return _errors.GetValueOrDefault(kind);
+    }
+
     private ServerStatus Status(ServerKind kind, string name, bool enabled, bool running, int port, int clients)
     {
         string message, address;

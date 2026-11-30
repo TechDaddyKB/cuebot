@@ -63,6 +63,7 @@ public sealed class Install : IDisposable
         _helper = helper;
         AppImage = appImage;
         Root = Directory.CreateTempSubdirectory("cuebot-e2e-").FullName;
+        Directory.CreateDirectory(Path.Combine(Root, "home"));
         Data = Directory.CreateDirectory(Path.Combine(Root, "data")).FullName;
         Directory.CreateDirectory(Path.Combine(Root, "apps"));
         File.WriteAllText(Path.Combine(Data, "actions.json"), "mine");
@@ -96,7 +97,7 @@ public sealed class Install : IDisposable
     public UpdateStateStore Store => UpdateStateStore.ForData(Data);
     public UpdateState State => Store.Read() ?? throw new InvalidOperationException("no state");
     public string Actions => File.ReadAllText(Path.Combine(Data, "actions.json"));
-    public string[] Siblings => [.. Directory.EnumerateFileSystemEntries(Path.Combine(Root, "apps")).Select(p => Path.GetFileName(p)).Order(StringComparer.Ordinal)];
+    public string[] Siblings => [.. Directory.EnumerateFileSystemEntries(Path.Combine(Root, "apps")).Select(p => Path.GetFileName(p)).Where(n => !n.EndsWith(".update-lock", StringComparison.Ordinal)).Order(StringComparer.Ordinal)];
     /// <summary>The helper holds its log while it works: waits for it.</summary>
     public string HelperLog
     {
@@ -136,6 +137,7 @@ public sealed class Install : IDisposable
         ("lib/cuebot-update", File.ReadAllBytes(_helper), true),
         ("lib/libcoreclr.so", [1], false),
         ("lib/Cuebot.dll", Encoding.UTF8.GetBytes(version), false),
+        ("lib/cuebot-files.txt", "Cuebot\ncuebot-update\nlibcoreclr.so\nCuebot.dll\ncuebot-files.txt\n../share/LICENSE\n"u8.ToArray(), false),
         ("share/LICENSE", "MIT"u8.ToArray(), false),
     ];
 
@@ -225,9 +227,15 @@ public sealed class Install : IDisposable
 
     // ---- running ----
 
-    private static (int Code, string Output) Run(string file, IEnumerable<string> args)
+    /// <summary>Where the helper would write its login entry: never the real desktop's folder.</summary>
+    public string Autostart => Path.Combine(Root, "home", ".config", "autostart");
+
+    private (int Code, string Output) Run(string file, IEnumerable<string> args)
     {
         var info = new ProcessStartInfo(file) { RedirectStandardOutput = true, UseShellExecute = false };
+        info.Environment["HOME"] = Path.Combine(Root, "home");
+        info.Environment["XDG_CONFIG_HOME"] = Path.Combine(Root, "home", ".config");
+        info.Environment["XDG_DATA_HOME"] = Path.Combine(Root, "home", ".local", "share");
         foreach (var a in args) info.ArgumentList.Add(a);
         using var process = Process.Start(info)!;
         var output = process.StandardOutput.ReadToEndAsync();

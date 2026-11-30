@@ -35,6 +35,15 @@ public sealed class UpdaterMemory
     /// </summary>
     public int HelperTries { get; set; }
 
+    /// <summary>The temp folder the helper last ran from, so that exactly that one is cleared away.</summary>
+    public string? HelperFolder { get; set; }
+
+    /// <summary>Versions that were undone and whose folder is still next to the program, until an update works.</summary>
+    public List<string> LeftBehind { get; set; } = [];
+
+    /// <summary>The new version of an update whose window was up: there may be work in its data that a restore would lose.</summary>
+    public string? UsedVersion { get; set; }
+
     /// <summary>The withdrawal banner was closed for this version.</summary>
     public string? DismissedWithdrawal { get; set; }
 }
@@ -48,21 +57,34 @@ public sealed class UpdaterMemoryStore
     public UpdaterMemoryStore(string dataRoot)
     {
         _path = Path.Combine(UpdatePaths.UpdatesFolder(dataRoot), FileName);
-        try
-        {
-            if (File.Exists(_path)) Value = JsonSerializer.Deserialize<UpdaterMemory>(File.ReadAllText(_path), Json.Options) ?? new();
-        }
-        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or NotSupportedException) { }
+        Load();
         if (Value.InstallId.Length == 0) Value.InstallId = Guid.NewGuid().ToString("N");
     }
 
-    public UpdaterMemory Value { get; } = new();
+    private void Load()
+    {
+        try
+        {
+            if (File.Exists(_path) && JsonSerializer.Deserialize<UpdaterMemory>(File.ReadAllText(_path), Json.Options) is { } stored)
+            {
+                stored.LeftBehind ??= [];
+                stored.Serials ??= [];
+                Value = stored;
+            }
+        }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or NotSupportedException) { }
+    }
+
+    public UpdaterMemory Value { get; private set; } = new();
 
     /// <summary>Changes and saves. A failed save is ignored: the change then lasts until Cuebot closes.</summary>
     public void Update(Action<UpdaterMemory> change)
     {
         lock (_gate)
         {
+            var id = Value.InstallId;
+            Load();   // start-up and the Updates page each have a store: neither undoes the other's change
+            if (Value.InstallId.Length == 0) Value.InstallId = id;
             change(Value);
             try
             {

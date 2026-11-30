@@ -128,7 +128,6 @@ public sealed class InstallTargetTests : IDisposable
         var process = InstallProgram(folder);
         Directory.CreateDirectory(Path.Combine(folder, "de"));
         File.WriteAllText(Path.Combine(folder, "de", "X.resources.dll"), "");
-        Directory.CreateDirectory(Path.Combine(folder, "ffmpeg"));
         var (target, _) = InstallTarget.Resolve(_install.Environment with { BaseDirectory = folder, ProcessPath = process });
         Assert.Equal((folder, "lib"), (target!.Target, target.Inner));
     }
@@ -159,7 +158,33 @@ public sealed class InstallTargetTests : IDisposable
         Directory.Delete(Path.Combine(_install.Lib, "photos"));
         Directory.CreateDirectory(Path.Combine(_install.Lib, "de"));   // looks like a language folder
         File.WriteAllText(Path.Combine(_install.Lib, "de", "reise.txt"), "mine");
-        Assert.Contains("de", Reason(_install.Environment));
+        Assert.Contains("de/reise.txt", Reason(_install.Environment));
+    }
+
+    [Fact]
+    public void Without_its_list_of_files_nothing_is_swapped()
+    {
+        File.Delete(Path.Combine(_install.Lib, ProgramFiles.ListName));
+        Assert.Contains("list of its files", Reason(_install.Environment));
+    }
+
+    [Fact]
+    public void A_users_file_that_looks_like_a_program_file_is_not_counted_as_Cuebots()
+    {
+        File.WriteAllText(Path.Combine(_install.Lib, "MyPlugin.dll"), "mine");
+        var (target, _) = InstallTarget.Resolve(_install.Environment);
+        Assert.Equal(["lib/MyPlugin.dll"], target!.UnknownFiles(out var problem));
+        Assert.Null(problem);
+        for (var n = 0; n <= ProgramFiles.MaxCarried; n++) File.WriteAllText(Path.Combine(_install.Lib, $"x{n}.dll"), "");
+        Assert.Contains("many files", Reason(_install.Environment));
+    }
+
+    [Fact]
+    public void A_link_in_the_program_folder_is_not_followed()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        Directory.CreateSymbolicLink(Path.Combine(_install.Lib, "elsewhere"), _install.Data);
+        Assert.Contains("elsewhere", Reason(_install.Environment));
     }
 
     [Fact]
@@ -171,6 +196,7 @@ public sealed class InstallTargetTests : IDisposable
         Assert.Equal((_install.Lib, "lib"), (target!.Target, target.Inner));
         File.WriteAllText(Path.Combine(_install.Target, "share", "other-program"), "x");
         Directory.CreateDirectory(Path.Combine(_install.Lib, "python3.13"));
+        File.WriteAllText(Path.Combine(_install.Lib, "python3.13", "os.py"), "");
         Assert.Contains("python3.13", Reason(_install.Environment));
     }
 
@@ -304,6 +330,127 @@ public sealed class UpdateInstallerTests : IDisposable
     }
 
     [Fact]
+    public async Task Unknown_files_are_carried_over_and_never_lost()
+    {
+        var installer = Installer();
+        var prepared = await Prepare(installer);
+        File.WriteAllText(Path.Combine(_install.Lib, "MyPlugin.dll"), "mine");   // also when it came after the unpacking
+        _install.HelperStarts = false;
+        Assert.Throws<UpdateInstallException>(() => { installer.Begin(prepared); });
+        Assert.Equal("mine", File.ReadAllText(Path.Combine(_install.Target + ".new", "lib", "MyPlugin.dll")));
+        _install.HelperStarts = true;
+        Assert.True(installer.Begin(prepared));   // again: what was carried already is fine
+        Assert.Equal("mine", File.ReadAllText(Path.Combine(_install.Lib, "MyPlugin.dll")));   // copied, not moved
+
+        File.WriteAllText(Path.Combine(_install.Lib, "holiday.jpg"), "mine");
+        Assert.Contains("holiday.jpg", Assert.Throws<UpdateInstallException>(() => { installer.Begin(prepared); }).Message);
+        File.Delete(Path.Combine(_install.Lib, "holiday.jpg"));
+        File.WriteAllText(Path.Combine(_install.Target + ".new", "lib", "MyPlugin.dll"), "the release's own");
+        Assert.Contains("MyPlugin.dll", Assert.Throws<UpdateInstallException>(() => { installer.Begin(prepared); }).Message);
+    }
+
+    [Fact]
+    public async Task A_second_Cuebot_in_the_same_folder_stops_preparing_and_installing()
+    {
+        var installer = Installer();
+        Directory.CreateDirectory(_install.Target + ".new");
+        File.WriteAllText(Path.Combine(_install.Target + ".new", "the other ones"), "");
+        using (ProgramLock.Shared(_install.Target))
+            Assert.Equal(UpdateInstaller.OtherCuebot, (await Assert.ThrowsAsync<UpdateInstallException>(() => Prepare(installer))).Message);
+        Assert.True(File.Exists(Path.Combine(_install.Target + ".new", "the other ones")));   // not touched
+        var prepared = await Prepare(installer);
+        using (ProgramLock.Shared(_install.Target))
+            Assert.Throws<UpdateInstallException>(() => { installer.Begin(prepared); });
+        Assert.Empty(_install.HelperRuns);
+        Assert.Null(_install.State);
+    }
+
+    [Fact]
+    public async Task Nothing_is_unpacked_while_a_helper_is_at_work()
+    {
+        Directory.CreateDirectory(Path.Combine(_install.Data, "updates"));
+        using (new FileStream(UpdatePaths.LogFile(_install.Data), FileMode.Create, FileAccess.ReadWrite, FileShare.None))
+            await Assert.ThrowsAsync<UpdateInstallException>(() => Prepare());
+        Assert.False(Directory.Exists(_install.Target + ".new"));
+    }
+
+    [Fact]
+    public void The_running_Cuebot_swaps_its_share_for_the_lock_and_takes_it_back()
+    {
+        Assert.True(ProgramShare.TryTake(_install.Target, TimeSpan.Zero, out var share));
+        Assert.Null(ProgramLock.Exclusive(_install.Target));
+        using (share!.TryExclusive())
+        {
+            Assert.Null(ProgramLock.Shared(_install.Target));
+            Assert.False(ProgramShare.TryTake(_install.Target, TimeSpan.Zero, out _));   // a Cuebot opened meanwhile does not run
+        }
+        Assert.Null(ProgramLock.Exclusive(_install.Target));
+        using (ProgramLock.Shared(_install.Target)) Assert.Null(share.TryExclusive());
+        Assert.Null(ProgramLock.Exclusive(_install.Target));   // still held after the refusal
+        share.Dispose();
+        using var free = ProgramLock.Exclusive(_install.Target);
+        Assert.NotNull(free);
+    }
+
+    [Fact]
+    public async Task What_was_unpacked_reaches_the_disk_before_the_state_says_staged()
+    {
+        var synced = new HashSet<string>();
+        DurableFiles.Synced = p => { lock (synced) synced.Add(p); };
+        try
+        {
+            await Prepare();
+        }
+        finally { DurableFiles.Synced = null; }
+        var staged = _install.Target + ".new";
+        foreach (var path in Directory.EnumerateFileSystemEntries(staged, "*", SearchOption.AllDirectories).Append(staged).Append(Path.GetDirectoryName(staged)!))
+            Assert.Contains(path, synced);
+        Assert.Null(_install.State);
+    }
+
+    [Fact]
+    public async Task The_next_start_finds_the_data_folder_without_the_environment()
+    {
+        _install.DataFromEnvironment = _install.Data;
+        var installer = Installer();
+        installer.Begin(await Prepare(installer));
+        Assert.Equal(["--profile", "Night Owl", "--data", _install.Data], _install.State!.Launch.Args);
+        Assert.Equal(["--data", "/x"], UpdateHelper.LaunchArguments(["--data", "/x"], "/y"));
+    }
+
+    [Fact]
+    public async Task Every_Cuebot_program_file_must_carry_the_same_signature()
+    {
+        var staged = Directory.CreateDirectory(Path.Combine(_install.Root, "staged")).FullName;
+        Directory.CreateDirectory(Path.Combine(staged, "ffmpeg"));
+        foreach (var name in (string[])["Cuebot.exe", "cuebot-update.exe", "Cuebot.dll", "Cuebot.Core.dll", "Avalonia.dll", "createdump.exe", "ffmpeg/ffmpeg.exe"]) File.WriteAllText(Path.Combine(staged, name), "");
+        var target = new InstallTarget(UpdateKind.Folder, _install.Target, "running", "");
+        AuthenticodeResult running = new(0, "CN=Kris");
+        var odd = new Dictionary<string, AuthenticodeResult>();
+        AuthenticodeResult Read(string file) => file == "running" ? running : odd.GetValueOrDefault(Path.GetFileName(file), Path.GetFileName(file) is "Avalonia.dll" or "createdump.exe" ? new(0, "CN=Other") : new(0, "CN=Kris"));
+        Task Check() => new AuthenticodeCheck(Read).CheckAsync(staged, target, TestContext.Current.CancellationToken);
+
+        await Check();   // third-party files keep their makers' signatures
+        foreach (var name in (string[])["Cuebot.exe", "cuebot-update.exe", "Cuebot.dll", "Cuebot.Core.dll", "ffmpeg.exe"])
+            foreach (var bad in (AuthenticodeResult[])[new(AuthenticodeResult.NoSignature, null), new(0, "CN=Other"), new(unchecked((int)0x80096010), null)])
+            {
+                odd.Clear();
+                odd[name] = bad;
+                await Assert.ThrowsAsync<UpdateTrustException>(Check);
+            }
+        odd.Clear();
+        running = new(AuthenticodeResult.NoSignature, null);
+        odd["Cuebot.dll"] = new(AuthenticodeResult.NoSignature, null);
+        await Check();   // built from source
+        running = new(unchecked((int)0x800B0109), null);   // an untrusted root is no reason to skip the check
+        await Assert.ThrowsAsync<UpdateTrustException>(Check);
+        running = new(0, "CN=Kris");
+        odd.Clear();
+        File.Delete(Path.Combine(staged, "cuebot-update.exe"));
+        await Assert.ThrowsAsync<UpdateTrustException>(Check);
+    }
+
+    [Fact]
     public async Task A_helper_that_does_not_run_stops_the_update()
     {
         var installer = Installer();
@@ -409,7 +556,7 @@ public sealed class UpdateInstallerTests : IDisposable
         installer.BeginGoBack(restoreData: false);
         Assert.Null(_install.State!.Backup);
         Assert.Throws<UpdateInstallException>(() => installer.BeginGoBack(restoreData: true));
-        foreach (var (file, _) in _install.HelperRuns) Directory.Delete(Path.GetDirectoryName(file)!, recursive: true);
+        foreach (var (file, _) in _install.HelperRuns.Where(r => Directory.Exists(Path.GetDirectoryName(r.File)))) Directory.Delete(Path.GetDirectoryName(file)!, recursive: true);
     }
 
     [Fact]
@@ -455,6 +602,45 @@ public sealed class PinnedBackupTests : IDisposable
         for (var i = 0; i < 5; i++) Assert.False(Create("startup").IsPinned);
         Assert.True(File.Exists(pinned.Path));
         Assert.Equal(3, _service.List().Count);   // two plus the pinned one
+    }
+
+    [Fact]
+    public void A_backup_before_an_update_fails_when_any_file_cannot_be_read()
+    {
+        if (OperatingSystem.IsWindows() || Environment.UserName == "root") return;   // Unix permissions
+        var locked = Path.Combine(_root, "globals.json");
+        File.WriteAllText(locked, "{}");
+        File.SetUnixFileMode(locked, UnixFileMode.None);
+        try
+        {
+            Assert.Contains("globals.json", Assert.Throws<IOException>(() => _service.CreateComplete(BackupService.BeforeUpdateReason)).Message);
+            Assert.Empty(_service.List());
+            Assert.Empty(Directory.GetFiles(_service.Folder));   // no half of one
+            Assert.NotNull(Create("startup"));   // an ordinary one goes on without it
+        }
+        finally { File.SetUnixFileMode(locked, UnixFileMode.UserRead | UnixFileMode.UserWrite); }
+    }
+
+    [Fact]
+    public void A_restore_leaves_alone_what_the_backup_could_not_hold()
+    {
+        if (OperatingSystem.IsWindows() || Environment.UserName == "root") return;   // Unix permissions
+        var locked = Path.Combine(_root, "globals.json");
+        File.WriteAllText(locked, "before");
+        File.SetUnixFileMode(locked, UnixFileMode.None);
+        _now = DateTime.Now;
+        var backup = _service.Create("manual");
+        File.SetUnixFileMode(locked, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        File.WriteAllText(locked, "changed since");                          // skipped, and newer than the backup
+        File.WriteAllText(Path.Combine(_root, "new.json"), "came after");    // really new: the restore takes it away
+        File.SetLastWriteTime(Path.Combine(_root, "new.json"), _now.AddMinutes(1));
+        var old = Path.Combine(_root, "left-out.json");                      // there before, but not in this backup
+        File.WriteAllText(old, "old");
+        File.SetLastWriteTime(old, _now.AddDays(-3));
+        _service.RestoreNow(backup.Path);
+        Assert.Equal("changed since", File.ReadAllText(locked));
+        Assert.Equal("old", File.ReadAllText(old));
+        Assert.False(File.Exists(Path.Combine(_root, "new.json")));
     }
 
     [Fact]
@@ -528,12 +714,15 @@ public sealed class UpdateStartupTests : IDisposable
         var health = Health;
         Directory.CreateDirectory(Path.Combine(_install.Data, "updates", "staging", "v1.2.0"));
         Directory.CreateDirectory(_install.Target + ".failed-v1.1.9");
+        Directory.CreateDirectory(_install.Target + ".failed-vacation");
+        new UpdaterMemoryStore(_install.Data).Update(m => m.LeftBehind.AddRange(["1.1.9", "acation", "../x"]));
         Directory.CreateDirectory(Path.Combine(_install.Root, "apps", "Other.failed-v1"));
         Assert.True(health.MarkHealthy(null));
         Assert.Equal((UpdatePhase.Healthy, 0), (_install.State!.State, _install.State.Starts));
         Assert.False(Directory.Exists(Path.Combine(_install.Data, "updates", "staging")));
         Assert.False(Directory.Exists(_install.Target + ".failed-v1.1.9"));
         Assert.True(Directory.Exists(Path.Combine(_install.Root, "apps", "Other.failed-v1")));
+        Assert.True(Directory.Exists(_install.Target + ".failed-vacation"));   // not one of the helper's names
         Assert.True(Directory.Exists(_install.Target + ".previous"));   // for Go back
         for (var i = 0; i < 5; i++) Assert.False(Begin("1.2.0"));
         Assert.Empty(_install.HelperRuns);
@@ -609,7 +798,7 @@ public sealed class UpdateStartupTests : IDisposable
         var backup = _install.MakeBackup();
         _install.Write(UpdatePhase.RolledBack, backup: backup, request: UpdateState.RestoreBackup);
         Assert.False(Begin("1.1.0", ["--rolled-back-from", "1.2.0"]));
-        Assert.Equal(("1.2.0", false, true), (UpdateStartup.Notice!.RolledBackFrom, UpdateStartup.Notice.ByRequest, UpdateStartup.Notice.DataRestored));
+        Assert.Equal(("1.2.0", false, false), (UpdateStartup.Notice!.RolledBackFrom, UpdateStartup.Notice.ByRequest, UpdateStartup.Notice.DataRestored));   // not yet
         var marker = Path.Combine(_install.Data, BackupService.PendingRestoreFile);
         Assert.Equal(backup, File.ReadAllText(marker));
         Assert.Equal("1.2.0", Memory.SkippedVersion);
@@ -618,11 +807,84 @@ public sealed class UpdateStartupTests : IDisposable
 
         // The same start applies it, and no later start does again.
         File.WriteAllText(Path.Combine(_install.Data, "actions.json"), "{\"broken\":1}");
-        new BackupService(new AppPaths(_install.Data), () => 10).ApplyPendingRestore();
+        var safety = new BackupService(new AppPaths(_install.Data), () => 10).ApplyPendingRestore();
+        UpdateStartup.RestoreFinished(safety is not null, null);
+        Assert.True(UpdateStartup.Notice.DataRestored);
+        Assert.Equal("undone-update", safety!.Reason);
+        Assert.True(safety.IsPinned);   // what the undone version had written is kept
         Assert.Equal("{}", File.ReadAllText(Path.Combine(_install.Data, "actions.json")));
         Assert.False(Begin("1.1.0"));
         Assert.Null(UpdateStartup.Notice);
         Assert.False(File.Exists(marker));
+    }
+
+    [Theory]
+    [InlineData(true, 0)]      // its window was up: there may be work in the data
+    [InlineData(false, 25)]    // hours after the update
+    public void Data_someone_may_have_worked_on_is_not_replaced_without_asking(bool used, int hours)
+    {
+        var backup = _install.MakeBackup();
+        File.SetLastWriteTimeUtc(backup, DateTime.UtcNow.AddHours(-hours));
+        _install.Write(UpdatePhase.Starting);
+        if (used) Health.MarkUiUp();
+        _install.Write(UpdatePhase.RolledBack, backup: backup, request: UpdateState.RestoreBackup);
+        Begin("1.1.0", ["--rolled-back-from", "1.2.0"]);
+        Assert.Equal((backup, false), (UpdateStartup.Notice!.AskRestore, UpdateStartup.Notice.DataRestored));
+        Assert.False(File.Exists(Path.Combine(_install.Data, BackupService.PendingRestoreFile)));
+        UpdateStartup.RestoreFinished(false, null);
+        Assert.False(UpdateStartup.Notice.DataRestored);
+    }
+
+    [Fact]
+    public void Going_back_with_the_data_on_request_restores_it()
+    {
+        var backup = _install.MakeBackup();
+        new UpdaterMemoryStore(_install.Data).Update(m => (m.WentBackFrom, m.UsedVersion) = ("1.2.0", "1.2.0"));
+        _install.Write(UpdatePhase.RolledBack, backup: backup, request: UpdateState.RestoreBackup);
+        Begin("1.1.0", ["--rolled-back-from", "1.2.0"]);
+        Assert.True(File.Exists(Path.Combine(_install.Data, BackupService.PendingRestoreFile)));
+        UpdateStartup.RestoreFinished(false, "The backup is damaged");
+        Assert.Equal((false, "The backup is damaged"), (UpdateStartup.Notice!.DataRestored, UpdateStartup.Notice.RestoreError));
+    }
+
+    [Fact]
+    public void A_closed_or_open_window_is_recorded_for_the_helper()
+    {
+        _install.Write(UpdatePhase.Starting);
+        Begin("1.2.0");
+        Health.MarkUiUp();
+        Assert.True(_install.State!.UiUp);
+        Health.CleanExit();
+        Assert.Equal((true, 0, UpdatePhase.Starting), (_install.State!.Closed, _install.State.Starts, _install.State.State));
+        Begin("1.2.0");   // the next start begins afresh
+        Assert.Equal((false, false, 1), (_install.State!.Closed, _install.State.UiUp, _install.State.Starts));
+    }
+
+    [Theory]
+    [InlineData(true, true, null, true)]
+    [InlineData(false, false, null, true)]
+    [InlineData(false, true, "Could not listen (is port 7475 in use?): denied", true)]   // any recorded error: going back would not help
+    [InlineData(false, true, null, false)]
+    public void The_API_server_is_waited_for_only_until_it_has_tried(bool running, bool wanted, string? error, bool ready) =>
+        Assert.Equal(ready, UpdateHealth.ApiReady(running, wanted, error));
+
+    [Fact]
+    public void The_first_start_after_an_update_makes_no_backup_while_it_is_watched()
+    {
+        Assert.True(Cuebot.App.Program.WantsStartupBackup(true, false, StartupOptions.Parse([])));
+        Assert.False(Cuebot.App.Program.WantsStartupBackup(true, false, StartupOptions.Parse(["--after-update", "1.1.0"])));
+        Assert.True(Cuebot.App.Program.WantsStartupBackup(true, false, StartupOptions.Parse(["--rolled-back-from", "1.2.0"])));
+    }
+
+    [Fact]
+    public void Two_stores_of_the_updaters_memory_do_not_undo_each_other()
+    {
+        var a = new UpdaterMemoryStore(_install.Data);
+        a.Update(_ => { });
+        var b = new UpdaterMemoryStore(_install.Data);
+        b.Update(m => m.HelperTries = 2);
+        a.Update(m => m.SkippedVersion = "1.2.0");
+        Assert.Equal((2, "1.2.0"), (Memory.HelperTries, Memory.SkippedVersion));
     }
 
     [Theory]

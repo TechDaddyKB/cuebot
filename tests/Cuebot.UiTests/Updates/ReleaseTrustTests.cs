@@ -121,6 +121,22 @@ public sealed class ReleaseTrustTests : IDisposable
     }
 
     [Fact]
+    public async Task A_fresh_install_refuses_an_index_from_before_it_was_built()
+    {
+        var floors = IndexFloors.Parse("stable=7@2026-12-01T00:00:00Z;prerelease=oops;nonsense");
+        Assert.Equal((7, 0), (floors.SerialOf("stable"), floors.SerialOf("prerelease")));
+        var feed = new UpdateFeed(_http, FakeUpdateServer.Keys, _memory, floors);
+        var issued = new DateTimeOffset(2026, 12, 2, 0, 0, 0, TimeSpan.Zero);
+        _server.PutIndex(Index("1.2.0", serial: 6) with { Issued = issued });
+        await Assert.ThrowsAsync<UpdateTrustException>(() => feed.GetIndexAsync(UpdateChannel.Stable, Ct));
+        _server.PutIndex(Index("1.2.0", serial: 8) with { Issued = issued.AddDays(-30) });
+        await Assert.ThrowsAsync<UpdateTrustException>(() => feed.GetIndexAsync(UpdateChannel.Stable, Ct));
+        _server.PutIndex(Index("1.2.0", serial: 8) with { Issued = issued });
+        Assert.Equal(8, (await feed.GetIndexAsync(UpdateChannel.Stable, Ct)).Serial);
+        Assert.Equal(0, IndexFloors.Parse(null).SerialOf("stable"));
+    }
+
+    [Fact]
     public async Task One_channels_index_is_not_accepted_for_the_other()
     {
         // The pre-release index, really signed, served as the stable one.
@@ -282,7 +298,13 @@ public sealed class ReleaseBuilderTests
         Assert.Equal((4, "1.1.0", 100), (withdrawn.Serial, withdrawn.Latest.ToString(), withdrawn.Rollout));
         Assert.Equal("Chat stopped", withdrawn.FindWithdrawn(V("1.2.0"))!.Reason);
         Assert.Throws<InvalidOperationException>(() => ReleaseBuilder.Release(withdrawn, "stable", V("1.2.0"), 10, Now));
-        Assert.Throws<InvalidOperationException>(() => ReleaseBuilder.Withdraw(withdrawn, V("1.1.0"), "bad too", false, null, Now));   // nothing to go back to
+        // Nothing before it (also the very first signed release): named, withdrawn, offered to nobody.
+        var first0 = ReleaseBuilder.Withdraw(ReleaseBuilder.Release(null, "stable", V("1.1.0"), 10, Now), V("1.1.0"), "bad", true, null, Now);
+        Assert.Equal((2, "1.1.0", 0), (first0.Serial, first0.Latest.ToString(), first0.Rollout));
+        Assert.Empty(UpdatePlanner.Candidates(ChannelIndex.Parse(ReleaseBuilder.Index(first0)), V("1.0.0"), "x", checkNow: true));
+        Assert.Equal("1.1.1", ReleaseBuilder.Release(first0, "stable", V("1.1.1"), 10, Now).Latest.ToString());
+        // Running the release's job again keeps the percentage.
+        Assert.Equal((4, 50, "1.1.0"), (ReleaseBuilder.Release(half, "stable", V("1.2.0"), 10, Now) is var again ? again.Serial : 0, again.Rollout, again.Previous!.ToString()));
         var undone = ReleaseBuilder.UndoWithdraw(withdrawn, V("1.2.0"), Now);
         Assert.Equal(5, undone.Serial);
         Assert.Empty(undone.Withdrawn);

@@ -36,7 +36,6 @@ public sealed partial class UpdatesViewModel
     private UpdateOffer? _offer;
     private PreparedUpdate? _prepared;
     private CancellationTokenSource? _work;
-    private bool _goBackWhenQuiet;
 
     /// <summary>This build can install updates. Without an update key it only checks and links to the download.</summary>
     public bool CanInstall => _updater is not null;
@@ -57,6 +56,11 @@ public sealed partial class UpdatesViewModel
     [ObservableProperty] private string _liveReason = "";
     [ObservableProperty] private bool _canUpdateNow = true;
     [ObservableProperty] private string _manualReason = "";
+
+    /// <summary>The update information was refused or is old.</summary>
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasFeedWarning))] private string _feedWarning = "";
+
+    public bool HasFeedWarning => FeedWarning.Length > 0;
 
     /// <summary>The Flatpak repository has this version: the software center updates Cuebot.</summary>
     [ObservableProperty] private bool _hasSoftwareCenter;
@@ -93,7 +97,11 @@ public sealed partial class UpdatesViewModel
     public bool ShowThreeButtons => Step == UpdateStep.Offered;
 
     /// <summary>The browser download, where Cuebot does not install the update.</summary>
-    public bool ShowDownloadLink => HasDownload && _offer is null;
+    /// <remarks>
+    /// Not in a build that checks signatures: what GitHub's answer alone names has not been checked, so only the release
+    /// page is linked.
+    /// </remarks>
+    public bool ShowDownloadLink => HasDownload && CannotInstall;
 
     /// <summary>Cuebot offers to install this one itself, so the steps by hand are not shown.</summary>
     public bool IsInstallable => _offer is not null;
@@ -112,9 +120,7 @@ public sealed partial class UpdatesViewModel
     {
         UpdateStep.Offered => $"Cuebot v{_offer?.Version} is ready.",
         UpdateStep.Downloading => $"Getting Cuebot v{_offer?.Version}. {Progress}",
-        UpdateStep.Waiting when _goBackWhenQuiet => $"Cuebot goes back to v{GoBackVersion} when your stream has been over for 10 minutes.",
         UpdateStep.Waiting => $"Cuebot updates to v{_offer?.Version} when your stream has been over for 10 minutes.",
-        UpdateStep.Countdown when _goBackWhenQuiet => $"Cuebot goes back to v{GoBackVersion} in {SecondsLeft} seconds.",
         UpdateStep.Countdown => $"Cuebot updates to v{_offer?.Version} in {SecondsLeft} seconds.",
         UpdateStep.Installing => "Making a backup. Cuebot restarts in a moment.",
         UpdateStep.Manual => $"Cuebot v{_offer?.Version} is downloaded and checked. Put it in place by hand.",
@@ -143,19 +149,21 @@ public sealed partial class UpdatesViewModel
         if (_updater.Notice is { } n)
         {
             NoticeIsProblem = n.RolledBackFrom is not null && !n.ByRequest;
+            var undone = n.ByRequest
+                ? $"Cuebot went back from v{n.RolledBackFrom} to v{_services.CurrentVersion}"
+                : $"Cuebot v{n.RolledBackFrom} did not start properly, so Cuebot went back to v{_services.CurrentVersion}";
             Notice = n switch
             {
-                { RolledBackFrom: { } failed, ByRequest: true, DataRestored: true } =>
-                    $"Cuebot went back from v{failed} to v{_services.CurrentVersion} and restored your data from just before the update.",
-                { RolledBackFrom: { } failed, ByRequest: true } => $"Cuebot went back from v{failed} to v{_services.CurrentVersion}.",
-                { RolledBackFrom: { } failed, DataRestored: true } =>
-                    $"Cuebot v{failed} did not start properly, so Cuebot went back to v{_services.CurrentVersion} and restored your data from just before the update.",
-                { RolledBackFrom: { } failed } => $"Cuebot v{failed} did not start properly, so Cuebot went back to v{_services.CurrentVersion}.",
+                { RolledBackFrom: not null, DataRestored: true } => $"{undone} and restored your data from just before the update.",
+                { RolledBackFrom: not null, RestoreError: { } error } => $"{undone}. Your data from before the update could not be restored ({error}), so it is as v{n.RolledBackFrom} left it.",
+                { RolledBackFrom: not null, AskRestore: not null } => $"{undone}. Your data is as you left it in v{n.RolledBackFrom}. If something is wrong with it, you can restore it from just before the update.",
+                { RolledBackFrom: not null } => $"{undone}.",
                 { UpdatedFrom: { } from } => $"Cuebot was updated from v{from} to v{_services.CurrentVersion}.",
                 { GoBackError: { } error } => $"Cuebot could not go back: {error}",
                 { Error: { } error } => $"The last update was not installed: {error}",
                 _ => "",
             };
+            CanRestoreFromNotice = n.AskRestore is not null && File.Exists(n.AskRestore);
         }
     }
 
@@ -187,10 +195,15 @@ public sealed partial class UpdatesViewModel
         catch (Exception ex) when (ex is UpdateTrustException or UpdateDownloadException)
         {
             _updater.Log($"Update information was refused: {ex.Message}");
+            // Told also when Cuebot checked by itself: someone may be keeping it from the real one.
+            FeedWarning = $"{ex.Message} Cuebot does not use it, so it cannot tell whether there is a newer version. Look on the release page.";
             if (!silent) Status = $"{ex.Message} Nothing was installed.";
             return true;
         }
 
+        FeedWarning = _services.Clock() - index.Issued > UpdateFeed.OldAfter
+            ? $"The update information is from {index.Issued.LocalDateTime:d}. If there have been releases since, something keeps Cuebot from seeing them: look on the release page."
+            : "";
         _memory.Update(_ => { });   // keeps the install ID this answer was worked out with
         RefreshGoBack();
         ReleaseInfo? release = null;
@@ -208,7 +221,7 @@ public sealed partial class UpdatesViewModel
         if (release is null && index.Latest > current && index.FindWithdrawn(index.Latest) is null && silent)
             Status = "Cuebot is up to date. A newer version is being sent out little by little; Check now offers it right away.";
         Remember(Status);
-        ApplyOffer(offer, release);
+        ApplyOffer(offer, release, critical: index.FindWithdrawn(current) is { Critical: true });
         HasSoftwareCenter = _package == PackageKind.Flatpak && release is not null && index.Packages.Flatpak is not null;
         PackageCommand = _package == PackageKind.SystemPackage && release is not null
             ? await PackageManagers.UpdateCommandAsync(_updater.Install.Processes, _services.Packaging.BaseDirectory, index.Packages.Aur is not null, _updater.OnPath) ?? ""
@@ -220,7 +233,7 @@ public sealed partial class UpdatesViewModel
         return true;
     }
 
-    private void ApplyOffer(UpdateOffer? offer, ReleaseInfo? release)
+    private void ApplyOffer(UpdateOffer? offer, ReleaseInfo? release, bool critical = false)
     {
         // A check never disturbs an update that is already being fetched or waiting for the stream to end.
         if (Step is UpdateStep.Downloading or UpdateStep.Waiting or UpdateStep.Countdown or UpdateStep.Installing) return;
@@ -241,7 +254,7 @@ public sealed partial class UpdatesViewModel
             || (memory.PostponedVersion == version && memory.AskAgainAfter is { } after && _services.Clock() < after);
         RefreshLive();
         StartTimer();
-        if (memory.SkippedVersion != version && (AutoAfterStream || memory.AfterStreamVersion == version)) _ = AfterStream();
+        if (memory.SkippedVersion != version && (AutoAfterStream || memory.AfterStreamVersion == version)) _ = AfterStream(critical);
     }
 
     private void ApplyWithdrawal(ChannelIndex index, UpdateOffer? offer)
@@ -251,10 +264,13 @@ public sealed partial class UpdatesViewModel
         WithdrawalShown = withdrawn is not null && _memory?.Value.DismissedWithdrawal != withdrawn.Version.ToString();
         if (withdrawn is not { Critical: true } || Step is not (UpdateStep.None or UpdateStep.Offered)) return;
         if (offer?.Asset is not null) _ = AfterStream(critical: true);
+        // There is nothing to update to, and going back is the streamer's choice: this version has been in use, so its data
+        // must not be replaced, and the older one may not understand it.
         else if (CanGoBack)
         {
-            _goBackWhenQuiet = true;
-            Arm(skipCountdown: false);
+            WithdrawalShown = true;
+            IsAskingGoBack = true;
+            _updater?.Notify("This version of Cuebot was withdrawn", $"{Withdrawn} Open Updates to go back to v{GoBackVersion}.");
         }
     }
 
@@ -264,7 +280,6 @@ public sealed partial class UpdatesViewModel
     {
         if (_updater is null || _offer is null || Step is UpdateStep.Downloading or UpdateStep.Installing) return;
         InstallError = "";
-        _goBackWhenQuiet = false;
         if (!RefreshLive()) return;
         _afterStream.Cancel();
         if (!await PrepareAsync()) return;
@@ -284,7 +299,6 @@ public sealed partial class UpdatesViewModel
     {
         if (_updater is null || _offer is null || _memory is null || Step is UpdateStep.Downloading or UpdateStep.Waiting or UpdateStep.Countdown or UpdateStep.Installing) return;
         InstallError = "";
-        _goBackWhenQuiet = false;
         var version = _offer.Version.ToString();
         _memory.Update(m => m.AfterStreamVersion = version);
         if (!await PrepareAsync() || Step == UpdateStep.Manual) return;
@@ -331,7 +345,7 @@ public sealed partial class UpdatesViewModel
                 break;
             case AfterStreamPhase.Due:
                 _timer?.Stop();
-                _ = _goBackWhenQuiet ? GoBackAsync(restoreData: CanRestoreOnGoBack, allowUnknown: false) : InstallAsync(allowUnknown: false);
+                _ = InstallAsync(allowUnknown: false);
                 break;
         }
     }
@@ -371,7 +385,6 @@ public sealed partial class UpdatesViewModel
         _work?.Cancel();
         _timer?.Stop();
         _afterStream.Cancel();
-        _goBackWhenQuiet = false;
         if (_offer is null)
         {
             Step = UpdateStep.None;
@@ -404,6 +417,22 @@ public sealed partial class UpdatesViewModel
 
     [RelayCommand]
     private void ShowUpdates() => ShowRequested?.Invoke();
+
+    /// <summary>"Restore my data" after a version that had been in use was undone: never without this click.</summary>
+    [ObservableProperty] private bool _canRestoreFromNotice;
+
+    [RelayCommand]
+    private void RestoreFromNotice()
+    {
+        if (_updater?.Notice?.AskRestore is not { } zip || !CanRestoreFromNotice) return;
+        if (_updater.Live() is { IsLive: true } live)
+        {
+            Notice = LiveMessage(live, "can restore");
+            return;
+        }
+        try { _updater.RestoreAndRestart(zip); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { Notice = $"The backup could not be restored: {ex.Message}"; }
+    }
 
     [RelayCommand]
     private void DismissNotice() => Notice = "";
@@ -444,19 +473,18 @@ public sealed partial class UpdatesViewModel
     private void CancelGoBack() => IsAskingGoBack = false;
 
     [RelayCommand]
-    private Task GoBackAndRestore() => GoBackAsync(restoreData: true, allowUnknown: true);
+    private Task GoBackAndRestore() => GoBackAsync(restoreData: true);
 
     [RelayCommand]
-    private Task GoBackAndKeep() => GoBackAsync(restoreData: false, allowUnknown: true);
+    private Task GoBackAndKeep() => GoBackAsync(restoreData: false);
 
-    private async Task GoBackAsync(bool restoreData, bool allowUnknown)
+    private async Task GoBackAsync(bool restoreData)
     {
         if (_updater is null || _installer is null || _memory is null || Step == UpdateStep.Installing) return;
         var live = _updater.Live();
-        if (live.IsLive || (!allowUnknown && live.State != LiveState.NotLive))
+        if (live.IsLive)
         {
-            GoBackError = live.IsLive ? LiveMessage(live, "goes back") : "";
-            if (!allowUnknown) Arm(skipCountdown: false);
+            GoBackError = LiveMessage(live, "can go back");
             return;
         }
         var before = Step;
@@ -473,7 +501,7 @@ public sealed partial class UpdatesViewModel
         {
             _memory.Update(m => m.WentBackFrom = null);
             GoBackError = ex.Message;
-            Step = before is UpdateStep.Waiting or UpdateStep.Countdown ? (_offer is null ? UpdateStep.None : UpdateStep.Offered) : before;
+            Step = before;
             RefreshGoBack();
             return;
         }

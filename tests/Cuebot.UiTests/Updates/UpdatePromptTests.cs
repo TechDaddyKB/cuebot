@@ -29,6 +29,7 @@ public sealed class UpdatePromptTests : IDisposable
     private int _quits;
     private int _flushes;
     private int _softwareCenter;
+    private readonly List<string> _restores = [];
     private string _onPath = "";
     private Cuebot.App.Diagnostics.IProcessRunner? _pacman;
 
@@ -70,6 +71,7 @@ public sealed class UpdatePromptTests : IDisposable
             Announce = (from, to) => _announced.Add((from, to)),
             AnnounceTime = TimeSpan.Zero,
             Quit = () => _quits++,
+            RestoreAndRestart = _restores.Add,
             Notice = notice,
         },
     });
@@ -261,14 +263,15 @@ public sealed class UpdatePromptTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task An_index_that_cannot_be_reached_falls_back_to_the_download_link()
+    public async Task An_index_that_cannot_be_reached_falls_back_to_the_release_page()
     {
         _server.Files.Remove(UpdateFeed.BaseUrl + "stable.json");
         _server.Files["https://api.github.com/repos/TechDaddyKB/cuebot/releases/latest"] = System.Text.Encoding.UTF8.GetBytes(FakeGitHub.Release("v1.2.0"));
         var vm = Support(packaging: new PackagingEnvironment(false, true, n => n == "APPIMAGE" ? "/x" : null, _ => false, "/tmp", Architecture.X64)).Updates;
         await vm.CheckNow();
-        Assert.True(vm.IsUpdateAvailable && vm.ShowDownloadLink);
-        Assert.False(vm.IsInstallable || vm.IsBannerVisible);
+        Assert.True(vm.IsUpdateAvailable);
+        // GitHub's answer has not been checked: the release page is linked, no file is.
+        Assert.False(vm.IsInstallable || vm.IsBannerVisible || vm.ShowDownloadLink);
     }
 
     [AvaloniaFact]
@@ -408,30 +411,65 @@ public sealed class UpdatePromptTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task A_critical_withdrawal_schedules_the_way_out_with_a_countdown()
+    public async Task A_critical_withdrawal_never_goes_back_or_restores_by_itself()
     {
-        InstalledUpdate();
+        InstalledUpdate();   // healthy: in use, perhaps for weeks
         _server.PutIndex(Index("1.1.0", withdrawn: new WithdrawnRelease(V("1.2.0"), "Data loss", true)));
         var vm = Updates("1.2.0");
-        vm.AutoAfterStream = true;   // even then: not without the countdown
+        vm.AutoAfterStream = true;
         await vm.CheckNow();
-        Assert.Equal(UpdateStep.Waiting, vm.Step);
-        Pass(vm, TimeSpan.FromSeconds(605));
-        Assert.Equal(UpdateStep.Countdown, vm.Step);
-        Assert.Contains("goes back to v1.1.0", vm.BannerText);
-        Pass(vm, TimeSpan.FromSeconds(61));
-        await Until(() => _quits == 1);
-        Assert.Equal("rollback", _install.HelperRuns[^1].Args[0]);
+        Assert.True(vm.IsAskingGoBack && vm.WithdrawalShown);   // asks, with both choices
+        Pass(vm, TimeSpan.FromHours(2));
+        Assert.Equal((UpdateStep.None, 0), (vm.Step, _quits));
+        Assert.Empty(_install.HelperRuns);
+        Assert.Equal(UpdatePhase.Healthy, _install.State!.State);
+        Assert.Null(_install.State.Request);
+    }
 
-        _install.HelperRuns.ForEach(r => Directory.Delete(Path.GetDirectoryName(r.File)!, recursive: true));
-        _install.HelperRuns.Clear();
+    [AvaloniaFact]
+    public async Task A_critical_withdrawal_with_a_fix_updates_after_the_stream_with_a_countdown()
+    {
         _server.PutRelease("1.2.1", [("Cuebot-1.2.1-linux-x64.tar.gz", Tarball("1.2.1"))]);
         _server.PutIndex(Index("1.2.1", serial: 7, withdrawn: new WithdrawnRelease(V("1.2.0"), "Data loss", true)));
         _install.Write(UpdatePhase.Healthy);
         var fix = Updates("1.2.0");
+        fix.AutoAfterStream = true;   // even then: not without the countdown
         await fix.CheckNow();
         await Until(() => fix.Step == UpdateStep.Waiting);
+        Pass(fix, TimeSpan.FromSeconds(605));
+        Assert.Equal(UpdateStep.Countdown, fix.Step);
         Assert.Contains("updates to v1.2.1", fix.BannerText);
+    }
+
+    [AvaloniaFact]
+    public async Task A_used_version_that_was_undone_restores_only_on_a_click()
+    {
+        var zip = _install.MakeBackup();
+        var vm = Support(notice: new UpdateStartNotice(RolledBackFrom: "1.2.0", AskRestore: zip)).Updates;
+        Assert.Contains("Your data is as you left it in v1.2.0", vm.Notice);
+        Assert.DoesNotContain("restored your data", vm.Notice);
+        Assert.True(vm.CanRestoreFromNotice);
+        Assert.Empty(_restores);
+        vm.RestoreFromNoticeCommand.Execute(null);
+        Assert.Equal([zip], _restores);
+        Assert.Contains("could not be restored (disk full)", Support(notice: new UpdateStartNotice(RolledBackFrom: "1.2.0", RestoreError: "disk full")).Updates.Notice);
+        await Task.CompletedTask;
+    }
+
+    [AvaloniaFact]
+    public async Task Refused_or_old_update_information_is_told_also_by_a_silent_check()
+    {
+        _server.PutIndex(Index("1.2.0"), FakeUpdateServer.OtherPrivateKey);
+        var vm = Updates();
+        await vm.CheckOnStartAsync();
+        Assert.Contains("not signed by Cuebot", vm.FeedWarning);
+        _server.PutIndex(Index("1.2.0") with { Issued = _install.Now.AddDays(-200) });
+        await vm.CheckNow();
+        Assert.Contains("release page", vm.FeedWarning);
+        Assert.True(vm.IsInstallable);   // old is not wrong
+        _server.PutIndex(Index("1.2.0", serial: 6) with { Issued = _install.Now.AddDays(-5) });
+        await vm.CheckNow();
+        Assert.False(vm.HasFeedWarning);
     }
 
     [AvaloniaFact]

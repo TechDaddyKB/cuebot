@@ -136,6 +136,8 @@ internal static class Kit
         Directory.CreateDirectory(folder);
         foreach (var name in (string[])["Cuebot", InstallTarget.HelperName, RuntimeFile, "Cuebot.dll", "Cuebot.deps.json", "Cuebot.runtimeconfig.json", "LICENSE"])
             File.WriteAllText(Path.Combine(folder, name), "old");
+        File.WriteAllLines(Path.Combine(folder, ProgramFiles.ListName),
+            ["Cuebot", InstallTarget.HelperName, RuntimeFile, "Cuebot.dll", "Cuebot.deps.json", "Cuebot.runtimeconfig.json", "LICENSE", ProgramFiles.ListName, "de/X.resources.dll", "../share/LICENSE", "../share/icons/cuebot.png"]);
         return Path.Combine(folder, "Cuebot");
     }
 }
@@ -183,12 +185,15 @@ internal sealed class FakeInstall : IDisposable
         Lib = Path.Combine(Target, "lib");
         Kit.InstallProgram(Lib);
         Directory.CreateDirectory(Path.Combine(Target, "share", "icons"));
+        File.WriteAllText(Path.Combine(Target, "share", "icons", "cuebot.png"), "");
         File.WriteAllText(Path.Combine(Target, "share", "LICENSE"), "MIT");
     }
 
     public UpdateStateStore Store => UpdateStateStore.ForData(Data);
     public string StatePath => Store.Path;
     public UpdateState? State => Store.Read();
+    public Func<string, IDisposable?>? Exclusive { get; set; }
+    public string? DataFromEnvironment { get; set; }
     public bool ProbeWorks { get; set; } = true;
 
     public InstallEnvironment Environment => new(PackageKind.LinuxTarball, Lib + Path.DirectorySeparatorChar, Path.Combine(Lib, "Cuebot"), null, Data);
@@ -209,6 +214,8 @@ internal sealed class FakeInstall : IDisposable
         },
         ProbeHelper = _ => ProbeWorks,
         FreeBytes = _ => Free,
+        Exclusive = Exclusive ?? (target => ProgramLock.Exclusive(target)),
+        DataFromEnvironment = DataFromEnvironment,
     };
 
     public string MakeBackup()
