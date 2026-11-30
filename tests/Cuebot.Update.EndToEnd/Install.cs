@@ -96,7 +96,15 @@ public sealed class Install : IDisposable
     public string Failed => UpdatePaths.FailedFor(Target, Kind, "1.2.0");
     public UpdateStateStore Store => UpdateStateStore.ForData(Data);
     public UpdateState State => Store.Read() ?? throw new InvalidOperationException("no state");
-    public string Actions => File.ReadAllText(Path.Combine(Data, "actions.json"));
+    /// <summary>Empty while a restore swaps the file in, which is when a waiting test may look.</summary>
+    public string Actions
+    {
+        get
+        {
+            try { return File.ReadAllText(Path.Combine(Data, "actions.json")); }
+            catch (FileNotFoundException) { return ""; }
+        }
+    }
     public string[] Siblings => [.. Directory.EnumerateFileSystemEntries(Path.Combine(Root, "apps")).Select(p => Path.GetFileName(p)).Where(n => !n.EndsWith(".update-lock", StringComparison.Ordinal)).Order(StringComparer.Ordinal)];
     /// <summary>The helper holds its log while it works: waits for it.</summary>
     public string HelperLog
