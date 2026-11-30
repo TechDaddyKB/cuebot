@@ -40,6 +40,17 @@ internal sealed class EngineHarness : IDisposable
                 (e, s, _) => RangeMatches(e, s)),
             new EventTriggerType("custom.codeEvent", "Test", "Custom code event", "custom.codeEvent",
                 [new ParameterDescriptor("eventName", "Event")], (e, s, _) => Equals(e.Args.GetValueOrDefault("eventName"), s["eventName"])),
+            new EventTriggerType("test.broken", "Test", "Broken trigger", "test.event", [],
+                (_, _, _) => throw new InvalidOperationException("the filter broke")),
+            new EventTriggerType("test.text", "Test", "Text event", "test.text",
+                [
+                    new ParameterDescriptor("contains", "Message contains"),
+                    new ParameterDescriptor("kind", "Kind", ParameterKind.Choice) { DefaultValue = "Any", Choices = ["Any", "big", "small"] },
+                    new ParameterDescriptor("ignoreBot", "Ignore the bot", ParameterKind.Boolean) { DefaultValue = "false" },
+                ],
+                (e, s, _) => (s["contains"].Length == 0 || $"{e.Args.GetValueOrDefault("message")}".Contains(s["contains"], StringComparison.OrdinalIgnoreCase))
+                             && (s["kind"] == "Any" || Equals(e.Args.GetValueOrDefault("kind"), s["kind"]))
+                             && !(s.GetBool("ignoreBot") && Equals(e.Args.GetValueOrDefault("isBot"), true))),
             new EventTriggerType("test.event", "Test", "Test event", "test.event",
                 [new ParameterDescriptor("match", "Match")],
                 (e, s, _) => s["match"] == "" || Equals(e.Args.GetValueOrDefault("value"), s["match"])),

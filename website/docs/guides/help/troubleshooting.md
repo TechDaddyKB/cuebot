@@ -12,10 +12,14 @@ Your action did not run when it should have? Check these, in order:
 1. **Is it connected?** The top bar shows a chip for each connection. No Twitch chip means Twitch is not connected.
 2. **Is it switched on?** The action must be **On**, and its trigger's switch must be on too. For a command, the
    command must be **Enabled** on **Automation > Commands**.
-3. **Did the trigger fire?** Open **Chat > History** (see [History](../actions/history.md)). Every run is listed. Your action is missing? Then the trigger did
-   not match. Check its settings, like the command name or reward name.
-4. **Did a step fail?** In **History**, click the run to see its values. Then look at the log: **Home > Dashboard**, tab
-   **Log**. Warnings show up there, for example a Twitch permission you did not give.
+3. **Did the trigger fire?** Open **Chat > History**, tab **Trigger viewer**, and click the event. **Why did (or didn't)
+   this run** names the setting that did not match, like "Minimum viewers is 10, but this event has viewers = 3" (see
+   [History](../actions/history.md#trigger-viewer)). The event is not there at all? Then the platform did not send it:
+   check the connection. No event yet? Use **Check trigger match** in the
+   [Test trigger window](../actions/action-editor.md#testing-run-and-test-trigger) with values you type.
+4. **Did a step fail?** In **History**, tab **Action history**, click the run. **Steps** shows the failed step in red, and
+   **Open failed step** opens it. Then look at the log: **Home > Dashboard**, tab **Log**. Warnings show up there, for
+   example a Twitch permission you did not give.
 5. **Is the queue paused?** Look at **Automation > Queues** (see [Queues](../actions/queues.md)).
 
 ## Common problems

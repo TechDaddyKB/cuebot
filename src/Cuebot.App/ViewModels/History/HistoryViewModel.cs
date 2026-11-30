@@ -22,12 +22,15 @@ public sealed partial class HistoryViewModel : PageViewModel
 
     private readonly ActionEngine _engine;
     private readonly Dictionary<Guid, RunRowViewModel> _rows = [];
+    private DispatcherTimer? _stepTimer;
     private bool _refreshPosted;
 
     public HistoryViewModel(ActionEngine engine, EventBus bus, Registry registry) : base("History")
     {
         _engine = engine;
-        Triggers = new TriggerViewerViewModel(bus, registry);
+        Triggers = new TriggerViewerViewModel(bus, registry, engine);
+        Triggers.OpenActionRequested += id => OpenActionRequested?.Invoke(id);
+        Triggers.ShowRunRequested += ShowRun;
         Rerun = new RerunPromptViewModel(engine, text => Status = text);
         engine.History.Changed += (_, _) => OnUi(ScheduleRefresh);
         engine.Queues.Changed += () => OnUi(ScheduleRefresh);
@@ -44,11 +47,17 @@ public sealed partial class HistoryViewModel : PageViewModel
     public ObservableCollection<RunArgRow> ArgsWhenQueued { get; } = [];
     public ObservableCollection<RunArgRow> ArgsAfterRun { get; } = [];
 
+    /// <summary>The selected run's timeline.</summary>
+    public ObservableCollection<RunStepRow> Steps { get; } = [];
+
     /// <summary>Raised to show the Queues page (pending work lives there).</summary>
     public event Action? OpenQueuesRequested;
 
     /// <summary>Raised to show an action on the Actions page.</summary>
     public event Action<Guid>? OpenActionRequested;
+
+    /// <summary>Raised to show a step on the Actions page: the action, then the step's id and the ids of the steps around it.</summary>
+    public event Action<Guid, IReadOnlyList<Guid>>? OpenStepRequested;
 
     [ObservableProperty] private int _selectedTab;
     [ObservableProperty] private string _search = "";
@@ -56,10 +65,15 @@ public sealed partial class HistoryViewModel : PageViewModel
     [ObservableProperty] private string _status = "";
     [ObservableProperty] private string _pendingSummary = "";
     [ObservableProperty] private int _activeCount;
+    [ObservableProperty] private string _stepsSummary = "";
+    [ObservableProperty] private bool _hasSteps;
+
+    /// <summary>The failed step of the selected run, for "Open failed step".</summary>
+    [ObservableProperty] private bool _hasFailedStep;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSelectedRun), nameof(CanCancelSelected), nameof(SelectedTitle), nameof(SelectedDetails),
-        nameof(HasArgsAfterRun), nameof(SelectedError), nameof(HasSelectedError))]
+        nameof(HasArgsAfterRun), nameof(SelectedError), nameof(HasSelectedError), nameof(HasParentRun))]
     private RunRowViewModel? _selectedRun;
 
     public bool HasSelectedRun => SelectedRun is not null;
@@ -67,6 +81,7 @@ public sealed partial class HistoryViewModel : PageViewModel
     public bool HasArgsAfterRun => SelectedRun?.Entry.ArgsAfterRun is not null;
     public string SelectedTitle => SelectedRun is { } r ? $"{r.ActionName} · {r.StateText}" : "";
     public string SelectedError => SelectedRun?.Entry.Error ?? "";
+    public bool HasParentRun => SelectedRun?.Entry.ParentRunId is { } parent && _engine.History.Find(parent) is not null;
     public bool HasSelectedError => !string.IsNullOrEmpty(SelectedError);
 
     public string SelectedDetails => SelectedRun is not { } r
@@ -86,6 +101,8 @@ public sealed partial class HistoryViewModel : PageViewModel
     {
         if (value is not null) Rerun.CloseUnless(value.RunId);
         ShowArgs();
+        ShowSteps();
+        WatchSteps();
     }
 
     private void ScheduleRefresh()
@@ -130,7 +147,50 @@ public sealed partial class HistoryViewModel : PageViewModel
         OnPropertyChanged(nameof(SelectedError));
         OnPropertyChanged(nameof(HasSelectedError));
         OnPropertyChanged(nameof(HasArgsAfterRun));
+        OnPropertyChanged(nameof(HasParentRun));
         ShowArgs();
+        ShowSteps();
+        WatchSteps();
+    }
+
+    /// <summary>Steps raise no event of their own (a busy chat would flood the window), so a run that is going is read once a second.</summary>
+    private void WatchSteps()
+    {
+        if (SelectedRun is not { Entry.State: ActionRunState.Running })
+        {
+            _stepTimer?.Stop();
+            return;
+        }
+        if (_stepTimer is null)
+        {
+            _stepTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            _stepTimer.Tick += (_, _) => ShowSteps();
+        }
+        _stepTimer.Start();
+    }
+
+    private void ShowSteps()
+    {
+        var steps = SelectedRun?.Entry.Steps ?? [];
+        Steps.SyncTo(steps.Select(RunStepRow.From).Select(r => Steps.FirstOrDefault(c => c == r) ?? r).ToArray());
+        HasSteps = steps.Count > 0;
+        HasFailedStep = RunStepRow.FailedStep(steps) is not null;
+        var omitted = SelectedRun?.Entry.OmittedSteps ?? 0;
+        StepsSummary = omitted == 0 ? "" : $"{omitted} more steps ran. A run keeps {ActionRunEntry.MaxSteps} of its steps.";
+    }
+
+    /// <summary>Selects a run on the Action history tab.</summary>
+    internal void ShowRun(Guid runId)
+    {
+        SelectedTab = 0;
+        Refresh();
+        if (Runs.All(r => r.RunId != runId))
+        {
+            Search = "";
+            StateFilter = StateFilters[0];
+        }
+        if (Runs.FirstOrDefault(r => r.RunId == runId) is { } run) SelectedRun = run;
+        else Status = "That run is no longer in the history.";
     }
 
     private bool Matches(ActionRunEntry e)
@@ -211,6 +271,37 @@ public sealed partial class HistoryViewModel : PageViewModel
 
     [RelayCommand]
     private void OpenQueues() => OpenQueuesRequested?.Invoke();
+
+    [RelayCommand]
+    private void OpenFailedStep()
+    {
+        if (SelectedRun is not { } run) return;
+        var steps = run.Entry.Steps;
+        if (RunStepRow.FailedStep(steps) is { } failed) OpenStepRequested?.Invoke(run.Entry.ActionId, RunStepRow.Path(steps, failed));
+    }
+
+    [RelayCommand]
+    private void OpenStep(RunStepRow? row)
+    {
+        if (SelectedRun is not { } run || row is null) return;
+        var steps = run.Entry.Steps;
+        if (steps.FirstOrDefault(s => s.Number == row.Number) is { } step) OpenStepRequested?.Invoke(run.Entry.ActionId, RunStepRow.Path(steps, step));
+    }
+
+    [RelayCommand]
+    private void OpenChildRun(RunStepRow? row)
+    {
+        if (row?.ChildRun is { } child) ShowRun(child);
+    }
+
+    [RelayCommand]
+    private void OpenParentRun()
+    {
+        if (SelectedRun?.Entry.ParentRunId is { } parent) ShowRun(parent);
+    }
+
+    /// <summary>The selected run as text without secrets and names, for the clipboard.</summary>
+    public string? CopyText() => SelectedRun is { } run ? RunReport.Text(run.Entry) : null;
 
     [RelayCommand]
     private void OpenAction()

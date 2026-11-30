@@ -9,7 +9,7 @@ namespace Cuebot.Rumble.Triggers;
 /// and cooldowns. On a match it adds <c>command</c>, <c>input</c>, <c>rawInput</c>, <c>input0..inputN</c> and
 /// <c>inputCount</c>.
 /// </summary>
-internal sealed class CommandTriggerType(CooldownTracker cooldowns) : ITriggerType
+internal sealed class CommandTriggerType(CooldownTracker cooldowns) : IStatefulTriggerType
 {
     public const string Id = "rumble.command";
 
@@ -32,15 +32,19 @@ internal sealed class CommandTriggerType(CooldownTracker cooldowns) : ITriggerTy
         new("caseSensitive", "Case sensitive", ParameterKind.Boolean) { DefaultValue = "false" },
     ];
 
-    public bool Matches(BotEvent e, TriggerDefinition trigger, ParameterValues settings, IDictionary<string, object?> args)
+    public bool Matches(BotEvent e, TriggerDefinition trigger, ParameterValues settings, IDictionary<string, object?> args) =>
+        Matches(e, trigger, settings, args, commit: true, out _);
+
+    public bool Matches(BotEvent e, TriggerDefinition trigger, ParameterValues settings, IDictionary<string, object?> args, bool commit, out string? heldBack)
     {
+        heldBack = null;
         var message = e.Args.GetString("message");
         var match = CommandMatcher.Match(message, settings["command"], CommandMatcher.ParseMode(settings["match"]),
             settings.GetBool("caseSensitive"));
         if (match is null) return false;
         if (ChatPermissions.Of(e.Args) < ChatPermissions.Parse(settings["permission"])) return false;
         if (!cooldowns.TryStart(trigger.Id, CooldownUser(e.Args),
-                Seconds(settings.GetDouble("globalCooldown")), Seconds(settings.GetDouble("userCooldown"))))
+                Seconds(settings.GetDouble("globalCooldown")), Seconds(settings.GetDouble("userCooldown")), commit, out heldBack))
             return false;
 
         args["command"] = match.Command;

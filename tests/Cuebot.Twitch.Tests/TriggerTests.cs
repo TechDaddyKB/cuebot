@@ -78,6 +78,27 @@ public sealed class CommandTriggerTests
 
     private bool Matches(BotEvent e, Dictionary<string, string> settings) => Matches(e, settings, out _);
 
+    /// <summary>Asking (commit: false) starts no cooldown, and says which one holds a message back.</summary>
+    [Fact]
+    public void Asking_uses_up_no_cooldown()
+    {
+        var settings = ParameterValues.From(_trigger.Parameters, new Dictionary<string, string> { ["command"] = "!go", ["globalCooldown"] = "30", ["userCooldown"] = "60" });
+        var stateful = Assert.IsAssignableFrom<IStatefulTriggerType>(_trigger);
+        bool Ask(bool commit, out string? why) => stateful.Matches(Chat("!go", "u1"), _definition, settings, new Dictionary<string, object?>(), commit, out why);
+
+        Assert.True(Ask(commit: false, out _));
+        Assert.True(Ask(commit: false, out _));
+        Assert.True(Ask(commit: true, out _));
+        Assert.False(Ask(commit: false, out var why));
+        Assert.Equal("The global cooldown has 30 s left.", why);
+        _time.Advance(TimeSpan.FromSeconds(31));
+        Assert.False(Ask(commit: false, out why));
+        Assert.Equal("This viewer's cooldown has 29 s left.", why);
+        _time.Advance(TimeSpan.FromSeconds(30));
+        Assert.True(Ask(commit: true, out why));
+        Assert.Null(why);
+    }
+
     [Fact]
     public void Listens_to_chat_messages() => Assert.Equal([TwitchEventTypes.ChatMessage], _trigger.EventTypes);
 

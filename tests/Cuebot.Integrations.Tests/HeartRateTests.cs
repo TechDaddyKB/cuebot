@@ -284,6 +284,38 @@ public sealed class HeartRateTriggerTests
         Assert.True(Fire(below, c, 59));
     }
 
+    /// <summary>Explaining a heart rate trigger leaves what it remembers alone and says what it waits for.</summary>
+    [Fact]
+    public void Asking_changes_nothing_the_triggers_remember()
+    {
+        static bool Ask(ITriggerType type, TriggerDefinition t, int bpm, Dictionary<string, string> settings, out string? why) =>
+            Assert.IsAssignableFrom<IStatefulTriggerType>(type).Matches(Pulse(bpm), t, ParameterValues.From(type.Parameters, settings),
+                new Dictionary<string, object?>(), commit: false, out why);
+
+        var above = Get("pulsoid.heartRateAbove");
+        var a = new TriggerDefinition();
+        var s = new Dictionary<string, string> { ["threshold"] = "100", ["hysteresis"] = "10" };
+        Assert.True(Ask(above, a, 120, s, out _));
+        Assert.True(Fire(above, a, 120, s));
+        Assert.False(Ask(above, a, 80, s, out var why));   // would re-arm it if it changed anything
+        Assert.Null(why);
+        Assert.False(Fire(above, a, 120, s));
+        Assert.False(Ask(above, a, 120, s, out why));
+        Assert.Equal("It already ran for this crossing; it runs again after the rate drops below 90 BPM.", why);
+
+        var clock = new ManualClock();
+        var changed = Get("pulsoid.heartRateChanged", clock);
+        var c = new TriggerDefinition();
+        var changes = new Dictionary<string, string> { ["minInterval"] = "5", ["minChange"] = "3" };
+        Assert.True(Ask(changed, c, 80, changes, out _));
+        Assert.True(Fire(changed, c, 80, changes));
+        Assert.False(Ask(changed, c, 99, changes, out why));
+        Assert.Equal("It ran moments ago; the minimum time between runs has 5 s left.", why);
+        clock.Advance(TimeSpan.FromSeconds(6));
+        Assert.True(Ask(changed, c, 99, changes, out _));
+        Assert.True(Fire(changed, c, 83, changes));   // still compared with 80
+    }
+
     [Fact]
     public void Changed_trigger_is_throttled_by_time_and_change()
     {

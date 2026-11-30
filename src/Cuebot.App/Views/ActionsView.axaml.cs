@@ -33,6 +33,7 @@ public partial class ActionsView : UserControl
                 };
                 ConnectClipboard(vm);
                 vm.ActionSelectionRequested += ShowActionSelection;
+                vm.StepShown += ShowStep;
             }
         };
         ActionList.SelectionChanged += (_, _) =>
@@ -81,6 +82,14 @@ public partial class ActionsView : UserControl
             foreach (var row in selected.OfType<ActionItemViewModel>().Where(r => !items.Contains(r)).ToArray()) selected.Remove(row);
         }
         finally { _showingSelection = false; }
+    }
+
+    /// <summary>Brings a step another page linked to into view (the rows may not exist before the page is shown).</summary>
+    private void ShowStep(SubActionItemViewModel step)
+    {
+        if (TriggersTab.IsSelected) EditorTabs.SelectedIndex = 0;
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => ListEditor.GetVisualDescendants().OfType<Button>()
+            .FirstOrDefault(b => b.DataContext == step)?.BringIntoView(), Avalonia.Threading.DispatcherPriority.Background);
     }
 
     private void ConnectClipboard(ActionsViewModel vm)

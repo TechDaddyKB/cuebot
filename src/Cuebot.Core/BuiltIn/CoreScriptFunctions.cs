@@ -40,7 +40,7 @@ public sealed class CoreScriptFunctions : IScriptFunctionProvider
         {
             var name = a.GetString("name");
             var target = ctx.Engine.FindAction(name) ?? throw new ScriptException($"No action named '{name}'");
-            return await ctx.Engine.RunAsync(target, ctx.Args, ctx.Depth + 1, $"Script in '{ctx.Action.Name}'", ct, ctx.RunId);
+            return await ctx.Engine.RunNestedAsync(ctx, target, $"Script in '{ctx.Action.Name}'", ct);
         }),
         new("actions.cancel", "Cancel the running and queued runs of an action (blank = this action); returns how many", ["name", "includePending", "includeThisRun"],
             (ctx, a, ct) =>

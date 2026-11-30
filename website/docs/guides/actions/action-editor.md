@@ -303,12 +303,15 @@ Right-click a step (it gets selected first) for:
   - The values become `%name%` variables. Numbers become real numbers.
   - Cuebot also adds the trigger's own values (`%triggerName%`, `%triggerCategory%`, `%eventType%`, ...) and
     `%isTest%` = `true`.
-  - The trigger's settings (filters) are not checked. The run waits in the action's queue like a real one.
+  - The trigger's settings (filters) are not checked when you run it. The run waits in the action's queue like a real one.
+  - **Check trigger match** does check them, with the same values: it says whether an event like this would start the
+    action now, and if not, why ("Minimum viewers is 10, but this event has viewers = 3"). It runs nothing and uses up no
+    cooldown.
   - Empty lines and lines starting with `#` are skipped. A bad line shows an error, like `Line 3: expected name=value`.
 
 ![The Test trigger window](../../assets/screens/actions-test-trigger.png)
 
-Both are **real**: the steps really happen. Every run also shows up on the [History](history.md) page, unless the
+**Run** and **Run for real with test values** are **real**: the steps really happen. Every run also shows up on the [History](history.md) page, unless the
 action has **Exclude from history** ticked.
 
 ## Copy, paste and duplicate

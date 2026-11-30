@@ -6,6 +6,9 @@ public sealed record QueueState(string Name, bool Blocking, bool Paused, int Pen
     public bool IsDefault => string.Equals(Name, QueueService.DefaultQueue, StringComparison.OrdinalIgnoreCase);
 }
 
+/// <summary>What holds a run back in its queue.</summary>
+internal enum QueueHold { None, Paused, Busy, SameAction }
+
 /// <summary>
 /// Action queues. Every top-level run waits here until it may start:
 /// <list type="bullet">
@@ -74,6 +77,25 @@ public sealed class QueueService : IDisposable
     {
         lock (_gate) return _queues.TryGetValue(Normalize(name), out var q) && q.Paused;
     }
+
+    /// <summary>What a run starting now would wait for.</summary>
+    internal QueueHold WhyWaits(string? queue, bool alwaysRun, Guid? exclusiveKey)
+    {
+        var name = Normalize(queue);
+        lock (_gate)
+            return _queues.TryGetValue(name, out var q) ? HoldLocked(q, IsBlocking(q.Name), alwaysRun, exclusiveKey)
+                : exclusiveKey is { } key && _busyKeys.Contains(key) ? QueueHold.SameAction : QueueHold.None;
+    }
+
+    /// <summary>Runs of an action without a queue never overlap unless it is marked Concurrent.</summary>
+    internal static Guid? ExclusiveKey(ActionDefinition action) =>
+        string.IsNullOrWhiteSpace(action.Queue) && !action.Concurrent ? action.Id : null;
+
+    private QueueHold HoldLocked(Runtime q, bool blocking, bool alwaysRun, Guid? exclusiveKey) =>
+        blocking && q.Running > 0 ? QueueHold.Busy
+        : q.Paused && !alwaysRun ? QueueHold.Paused
+        : exclusiveKey is { } key && _busyKeys.Contains(key) ? QueueHold.SameAction
+        : QueueHold.None;
 
     public int GetPendingCount(string? name)
     {
@@ -184,9 +206,9 @@ public sealed class QueueService : IDisposable
         {
             var next = node.Next;
             var r = node.Value;
-            if (blocking && q.Running > 0) break;
-            var held = (q.Paused && !r.AlwaysRun) || (r.ExclusiveKey is { } k && _busyKeys.Contains(k));
-            if (!held)
+            var hold = HoldLocked(q, blocking, r.AlwaysRun, r.ExclusiveKey);
+            if (hold == QueueHold.Busy) break;
+            if (hold == QueueHold.None)
             {
                 q.Waiting.Remove(node);
                 q.Running++;

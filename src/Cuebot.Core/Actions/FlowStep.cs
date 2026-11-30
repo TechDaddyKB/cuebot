@@ -1,3 +1,5 @@
+using Cuebot.Core.BuiltIn;
+
 namespace Cuebot.Core.Actions;
 
 /// <summary>
@@ -28,8 +30,11 @@ public sealed class FlowStep
         Definition.Branches.TryGetValue(name, out var list) ? list : [];
 
     /// <summary>Runs a branch's enabled steps in order.</summary>
-    public Task<FlowOutcome> RunBranchAsync(string name, CancellationToken ct) =>
-        _engine.RunChainAsync(_context, GetBranch(name), ct);
+    public Task<FlowOutcome> RunBranchAsync(string name, CancellationToken ct)
+    {
+        NoteBranch(name);
+        return _engine.RunChainAsync(_context, GetBranch(name), ct);
+    }
 
     /// <summary>Runs ONE enabled child of a branch, picked by <see cref="SubActionDefinition.Weight"/>.</summary>
     public Task<FlowOutcome> RunRandomChildAsync(string name, CancellationToken ct) =>
@@ -38,6 +43,13 @@ public sealed class FlowStep
     /// <summary>Runs all enabled children of a branch at the same time (see <see cref="ActionDefinition.ConcurrentSubActions"/>).</summary>
     public Task<FlowOutcome> RunBranchConcurrentlyAsync(string name, CancellationToken ct) =>
         _engine.RunConcurrentlyAsync(_context, GetBranch(name), ct);
+
+    private void NoteBranch(string name)
+    {
+        if (_context.Trace is not { } trace) return;
+        if (Handler is WhileSubAction) trace.Iterated(_context.CurrentStep);
+        else if (Handler.Branches.Count != 1) trace.Took(_context.CurrentStep, name);
+    }
 
     /// <summary>Runs the named branches at the same time, each in order, and waits until all of them are done.</summary>
     public Task<FlowOutcome> RunBranchesTogetherAsync(IEnumerable<string> names, CancellationToken ct) =>

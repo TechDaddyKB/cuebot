@@ -4,6 +4,8 @@
              xmlns:graph="using:Cuebot.App.Graph"
              xmlns:controls="using:Cuebot.App.Controls"
              xmlns:gate="using:Cuebot.App.Views"
+             xmlns:hvm="using:Cuebot.App.ViewModels.History"
+             xmlns:hv="using:Cuebot.App.Views.History"
              x:Class="Cuebot.App.Views.ActionsView"
              x:DataType="vm:ActionsViewModel">
   <UserControl.DataTemplates>
@@ -569,10 +571,24 @@
                        Text="Available as %name% in the sub-actions, plus the trigger arguments (triggerType, triggerName, triggerCategory, eventType, eventSource, __source...) and isTest=true. The trigger's filter settings are not checked; the run goes through the action's queue." />
             <TextBlock Classes="error" Text="{Binding Test.Error}" IsVisible="{Binding Test.Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           </StackPanel>
+          <StackPanel Spacing="4" IsVisible="{Binding Test.CheckSummary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+            <TextBlock x:Name="TestCheckSummary" Text="{Binding Test.CheckSummary}" FontWeight="SemiBold" />
+            <ScrollViewer MaxHeight="170">
+              <ItemsControl ItemsSource="{Binding Test.Checks}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="hvm:TriggerCheckRow">
+                    <hv:TriggerCheckView />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </StackPanel>
           <TextBlock x:Name="TestRunsForReal" TextWrapping="Wrap" FontWeight="SemiBold"
                      Text="This really runs the action: chat messages are sent, OBS changes and every other effect happens." />
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
             <Button Content="Cancel" Command="{Binding Test.CancelCommand}" />
+            <Button x:Name="TestCheckButton" Content="Check trigger match" Command="{Binding Test.CheckCommand}"
+                    ToolTip.Tip="Says whether an event with these values would start the action, and if not, why. Nothing runs." />
             <Button x:Name="TestRunButton" Content="Run for real with test values" Classes="accent" Command="{Binding Test.RunCommand}"
                     ToolTip.Tip="Runs every step of the action now, with the values above." />
           </StackPanel>
