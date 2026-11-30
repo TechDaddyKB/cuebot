@@ -19,8 +19,9 @@ alert on your overlay.
 5. Tick **Connect automatically on startup** if Cuebot should connect by itself every time it starts.
 6. Click **Connect**. The status says "Connected to Pally.gg (all your pages)" or "Connected to Pally.gg (page
    my-charity)".
-7. Click **Test through Pally.gg**. Cuebot asks Pally.gg's own server to send a sample tip back. In a moment it shows
-   under **Last events**. This proves the real connection works. It is marked as a test (`%isTest%` = True).
+7. Click **Test through Pally.gg**. Cuebot asks Pally.gg's own server to send a sample tip back. Open the **Last
+   events** card: in a moment it shows there. This proves the real connection works. It is marked as a test (`%isTest%`
+   = True).
 
 ![The Pally.gg card on Apps > Donations](../../assets/screens/donations-pally-gg.png)
 

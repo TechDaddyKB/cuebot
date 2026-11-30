@@ -42,7 +42,7 @@ The checks for this profile: chat on each platform you use, OBS, and each overla
 | It says | That means |
 | --- | --- |
 | **Passing** | Cuebot saw it work, not long ago. |
-| **Blocked** | It does not work now. The line says what that stops. |
+| **Blocked** | It does not work now, or it failed and is being tried again. The line says what that stops. |
 | **Stale** | It worked, but that was a while ago or before a reconnect. |
 | **Unverified** | Nothing has been seen yet, like a chat nobody has written in. |
 

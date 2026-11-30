@@ -22,7 +22,7 @@ Cuebot works with both kinds of Wave Link:
 ![The Wave Link page (on Linux it only shows that Wave Link is not available)](../../assets/screens/tab-apps-devices-wave-link.png)
 
 1. Open Wave Link.
-2. In Cuebot open **Apps > Apps & devices**, then **Wave Link** in the list on the left.
+2. In Cuebot open **Apps > Apps & devices**, then **Wave Link** in the list on the left. Open the **Connection** card.
 3. Leave **Version** on **Detect automatically** and **Port (0 = detect)** on `0`. (A **port** is the door number an
    app listens on. Cuebot finds Wave Link's door by itself.)
 4. Click **Connect**.
@@ -30,9 +30,9 @@ Cuebot works with both kinds of Wave Link:
    closes** if you often start Wave Link after Cuebot.
 
 **How you know it worked:** the status says **Connected to Wave Link 3 on port …** (or **Wave Link 1.x/2.x**), and
-**Detected** shows the version and port. The **Channels** card lists your channels and mixes with a volume slider and a
-**Mute** button each, so you can try them right away. **Test** checks that Wave Link answers and says how fast.
-**Monitor** next to a mix makes it the mix you hear in your own headphones.
+**Detected** shows the version and port. Open the **Channels** card: it lists your channels and mixes with a volume
+slider and a **Mute** button each, so you can try them right away. **Test** checks that Wave Link answers and says how
+fast. **Monitor** next to a mix makes it the mix you hear in your own headphones.
 
 With Wave Link 1.x/2.x the card is called **Inputs (volume = Monitor Mix)**: the older Wave Link has two fixed mixes,
 **Monitor Mix** (your headphones) and **Stream Mix**, and the slider there changes the Monitor Mix.
@@ -94,8 +94,9 @@ Full details: [Wave Link triggers](../../reference/triggers/wave-link.md).
 ### Level meters
 
 Wave Link says how loud each channel is many times a second. That is a lot of events, so Cuebot ignores them until you
-tick **Publish level meter events** in the **Level meters** card. **Events per second** (1 to 30) limits how often the
-**Level meter updated** trigger can run. Leave it off unless an action needs it, for example a "you are loud" warning.
+open the **Level meters** card and tick **Publish level meter events**. **Events per second** (1 to 30) limits how often
+the **Level meter updated** trigger can run. Leave it off unless an action needs it, for example a "you are loud"
+warning.
 
 ## Examples
 

@@ -21,8 +21,8 @@ Patreon reaches Cuebot through a relay. Set one up first: see [Webhooks](webhook
 Patreon.
 
 !!! tip "Or let Cuebot set it up"
-    With the Patreon API connected (below), click **Create webhook** under **Patreon extras**. Cuebot creates the
-    webhook for the address on the Relay tab, with every event, and saves the secret for you.
+    With the Patreon API connected (below), open the **Patreon extras** card and click **Create webhook**. Cuebot
+    creates the webhook for the address on the Relay tab, with every event, and saves the secret for you.
 
 ## Connect the Patreon API (optional)
 

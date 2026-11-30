@@ -16,13 +16,13 @@ web address, so the message goes through a **relay** first. If you have not set 
 
 ## Set it up
 
-1. In Cuebot, open **Apps > Webhooks**, tab **Relay**. Make sure a relay is on (for example, tick **Use the shared
-   relay**).
-2. Under **Webhook URLs**, click **Copy** next to **Throne**.
+1. In Cuebot, open **Apps > Webhooks**, tab **Relay**. Make sure a relay is on (for example, open the **The easy way:
+   Cuebot's shared relay** card and tick **Use the shared relay**).
+2. Open the **Webhook URLs** card and click **Copy** next to **Throne**.
 3. On throne.com, open **Settings > Integrations > Webhooks**. Add a webhook and paste the address.
 4. In Cuebot, on the **Services** tab, make sure the **Throne** card is **On**.
 5. On Throne's webhook page, click the test button. In Cuebot the Throne card shows "Last delivery ... Handled", and
-   the gift appears under **Last events**.
+   the gift appears in the **Last events** card.
 
 ![The Throne card on Apps > Webhooks > Services](../../assets/screens/card-throne.png)
 

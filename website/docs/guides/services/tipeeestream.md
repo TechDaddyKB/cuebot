@@ -18,7 +18,7 @@ shows a tip alert on your overlay.
    it.
 5. Tick **Connect automatically on startup** if Cuebot should connect by itself every time it starts.
 6. Click **Connect**. The status line says **Connected** and "Connected to TipeeeStream (Socket.IO v2)".
-7. Pick **donation** in the list and click **Send test event**. It appears under **Last events**, and your actions
+7. Pick **donation** in the list and click **Send test event**. It appears in the **Last events** card, and your actions
    run (with `%isTest%` = True). Nothing is sent to TipeeeStream.
 
 ![The TipeeeStream card on Apps > Donations](../../assets/screens/donations-tipeeestream.png)

@@ -20,7 +20,7 @@ GoXLR app. TC-Helicon's app cannot be controlled by other programs, so you need 
 ![The GoXLR page](../../assets/screens/tab-apps-devices-goxlr.png)
 
 1. Install and start the GoXLR Utility, and check your GoXLR works in it.
-2. In Cuebot open **Apps > Apps & devices**, then **GoXLR** in the list on the left.
+2. In Cuebot open **Apps > Apps & devices**, then **GoXLR** in the list on the left. Open the **Connection** card.
 3. Leave **Host** on `localhost` (this computer) and **Port** on `14564`. (A **port** is the door number an app listens
    on. 14564 is the GoXLR Utility's.)
 4. Leave **Device serial** empty, unless you have more than one GoXLR: then type the serial number of the one to use.
@@ -29,9 +29,9 @@ GoXLR app. TC-Helicon's app cannot be controlled by other programs, so you need 
    it closes** is ticked already, so Cuebot finds the Utility by itself when you start it later.
 
 **How you know it worked:** the status says **Connected to GoXLR Utility …** with its version, and **Detected** shows
-your GoXLR and its serial number. The **Device** card now shows your faders with a volume slider and a **Mute** button
-each, your **Profile** and **Mic profile** (pick one and click **Load**), a **Mute mic (cough)** button and buttons for
-the voice effects. **Test** checks that the Utility answers and says how fast.
+your GoXLR and its serial number. Open the **Device** card: it now shows your faders with a volume slider and a **Mute**
+button each, your **Profile** and **Mic profile** (pick one and click **Load**), a **Mute mic (cough)** button and
+buttons for the voice effects. **Test** checks that the Utility answers and says how fast.
 
 ### GoXLR on another computer
 

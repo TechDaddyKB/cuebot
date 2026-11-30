@@ -16,13 +16,13 @@ one tick.
 
 ## Make a hook
 
-1. In Cuebot, open **Apps > Webhooks**, tab **Services**, and scroll to **Custom webhooks**.
+1. In Cuebot, open **Apps > Webhooks**, tab **Services**, and open the **Custom webhooks** card.
 2. Type a short name into **Hook name, e.g. doorbell**. Use letters, digits and dashes; other characters become
    dashes.
 3. Click **Add hook**. The hook appears in the list with a **token**: a secret code made just for this hook, shown
    as dots. Tick **Show** to see it (not while you are live).
-4. Open the **Relay** tab. Under **Webhook URLs**, click **Copy** next to **Custom webhook**. The address ends in
-   `/custom`.
+4. On the **Relay** tab, open the **Webhook URLs** card and click **Copy** next to **Custom webhook**. The address ends
+   in `/custom`.
 5. Build your hook's full address: add `/` and the hook name, then `?token=` and the token:
 
     ```text
@@ -125,8 +125,8 @@ IFTTT may need a paid plan for its Webhooks service. To go the other way (Cuebot
 
 ## Troubleshooting
 
-The relay always answers "OK" to the caller, even when Cuebot later refuses the call. So look in Cuebot: the **Custom
-webhooks** card shows the last delivery, and the **Relay** tab lists **Recent deliveries**.
+The relay always answers "OK" to the caller, even when Cuebot later refuses the call. So look in Cuebot: open the
+**Custom webhooks** card for the last delivery, and the **Recent deliveries** card on the **Relay** tab.
 
 | You see | What to do |
 | --- | --- |

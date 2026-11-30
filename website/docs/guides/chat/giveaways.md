@@ -9,7 +9,7 @@ Go to **Chat > Giveaways & Store**. The giveaway is the top part of the page; th
 
 ## Run a giveaway
 
-1. Type the **Prize**, like `A Steam game`.
+1. Open the **Giveaway** card and type the **Prize**, like `A Steam game`.
 2. The join command (the box that shows `!join`) is what viewers type to enter. `!join 3` buys 3 tickets.
 3. Set **Ticket cost** (0 for free), **Tickets per viewer**, how many **Winners**, and **Seconds** (how long entries
    stay open; 0 keeps them open until you click **Close entries**).

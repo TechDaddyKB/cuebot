@@ -20,7 +20,7 @@ shortcut.
 
 ![The Startup switches list on Settings > About](../../assets/screens/card-startup-switches.png)
 
-**Settings > About** lists these switches too, under **Startup switches**.
+**Settings > About** lists these switches too: open the **Startup switches** card.
 
 Every option also works with `/` instead of `--`, like Streamer.bot's `/headless` and `/resetwindow`. The one
 exception is `--backend=…` on Linux: it only works with `--`.

@@ -55,11 +55,11 @@ The page also has [your own WebSocket servers and clients](websocket-clients.md)
 ## Keeping it safe
 
 - Every server only listens on **this computer** (the address `127.0.0.1`). Other devices cannot reach it.
-- To let your phone, tablet or a second computer reach Cuebot, tick **Allow LAN connections** under **Network and
-  security**. Then set the server's **Address** to `0.0.0.0` (every network) or to this computer's home-network
+- To let your phone, tablet or a second computer reach Cuebot, open the **Network and security** card and tick **Allow
+  LAN connections**. Then set the server's **Address** to `0.0.0.0` (every network) or to this computer's home-network
   address. Only do this on a home network you trust: anyone on it could try to use your servers.
-- Web pages from other websites are not allowed in. Pages this computer serves (like `http://127.0.0.1`) and apps
-  always are. To allow one website, type its address in the box under **Network and security**, one per line, like
+- Web pages from other websites are not allowed in. Pages this computer serves (like `http://127.0.0.1`) and apps always
+  are. To allow one website, open the **Network and security** card and type its address in the box, one per line, like
   `https://my-overlays.example`. Leave it empty if you do not know you need it. A `*` lets every website in, which is
   risky. On the WebSocket server, a website you allow can read things, but needs the password to run actions.
 - Overlays opened from a **file** on your computer are not allowed in either. See
@@ -79,13 +79,13 @@ of these:
 
 **Best: let Cuebot serve the file.** Nothing becomes less safe.
 
-1. On **Apps > Servers**, turn on the **HTTP server**. Click **+ Folder**, type `/overlays`, and pick the overlay's
-   folder. Click **Apply and restart servers**.
+1. On **Apps > Servers**, open the **HTTP server** card and turn it on. Click **+ Folder**, type `/overlays`, and pick
+   the overlay's folder. Click **Apply and restart servers**.
 2. In OBS, untick **Local file** on the browser source and type `http://127.0.0.1:7474/overlays/` plus the file's name.
 
 **Or: allow files.**
 
-1. Under **Network and security**, tick **Allow file:// pages and local overlay files**.
+1. Open the **Network and security** card and tick **Allow file:// pages and local overlay files**.
 2. If Cuebot says the WebSocket server has no password, click **Make a password**. Copy it from the WebSocket server's
    card into the overlay's settings.
 

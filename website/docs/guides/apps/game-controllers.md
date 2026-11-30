@@ -23,10 +23,10 @@ Bluetooth joysticks, including flight sticks, wheels and button boxes.
 
 1. Plug in or pair your controller.
 2. In Cuebot open **Input > Input**, then **Game controllers** in the list on the left.
-3. Look at **Connected controllers**: your controller is listed with its number (`#1` is the first), its name and kind,
-   its battery, and the buttons and sticks you press, live.
-4. Click **Learn** in **Learn an input**, then press a button (or move a stick, trigger or D-pad). Cuebot shows which
-   trigger and settings match it. You do not need to remember button names.
+3. Open the **Connected controllers** card: your controller is listed with its number (`#1` is the first), its name and
+   kind, its battery, and the buttons and sticks you press, live.
+4. Open the **Learn an input** card and click **Learn**, then press a button (or move a stick, trigger or D-pad). Cuebot
+   shows which trigger and settings match it. You do not need to remember button names.
 
 ![The Connected controllers card](../../assets/screens/card-connected-controllers.png)
 

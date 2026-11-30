@@ -179,8 +179,9 @@ The label above **Play** and **Pause** says what speech is doing: **Idle** (noth
 
 ![Audio > Speech > VoiceGate & queue](../../assets/screens/tab-speech-voicegate-queue.png)
 
-**VoiceGate** (on **VoiceGate & queue**) waits while *you* are talking into your microphone, so the computer voice does
-not talk over you. Pick your **Microphone** in a profile. The same tab sets how long the waiting line may get.
+**VoiceGate** (on **VoiceGate & queue**, open the **VoiceGate** card) waits while *you* are talking into your
+microphone, so the computer voice does not talk over you. Pick your **Microphone** in a profile. The same tab sets how
+long the waiting line may get.
 
 ## Silent on Linux?
 

@@ -33,7 +33,7 @@ You need the Elgato Stream Deck app, version 7.1 or newer.
 
 The plugin talks to Cuebot through Cuebot's **REST API** (a door that other programs can knock on).
 
-1. Go to **Input > Stream Deck**.
+1. Go to **Input > Stream Deck** and open the **Set up** card.
 2. Under **1. Turn on the REST API**, click **Turn on the REST API**. Cuebot also makes a **token** for you: a long
    secret code, like a password, that the plugin uses to prove it is allowed in.
 
@@ -52,7 +52,7 @@ If there is no **Show file** button, the page tells you where to download the fi
 3. Copy them from Cuebot, under **3. Pair**. Each has a **Copy** button.
 4. The dot turns green when it is connected. You only do this once: every Cuebot key shares it.
 
-Cuebot lists connected Stream Deck apps under **Connected Stream Deck apps**.
+Open the **Connected Stream Deck apps** card to see the Stream Deck apps that are connected.
 
 ### The Cuebot keys
 
@@ -84,7 +84,7 @@ Each key has a **Button ID**: a name you choose, like `brb`. Cuebot's actions us
    settings show **Host**, **Port** and **API token** like in Step 3 above.
 
 The plugin runs on Node.js, so `node` must be installed. In Cuebot, OpenDeck shows up as "Stream Deck 7.1.0 on
-Windows" under **Connected Stream Deck apps**, because that is what OpenDeck tells plugins.
+Windows" in the **Connected Stream Deck apps** card, because that is what OpenDeck tells plugins.
 
 ![OpenDeck with a Cuebot key: the key shows a title sent by Cuebot, and its settings are connected to Cuebot](../../assets/screens/opendeck-cuebot-key.png)
 

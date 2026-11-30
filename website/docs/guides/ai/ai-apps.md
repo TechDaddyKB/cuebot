@@ -28,7 +28,7 @@ The MCP server is **on from the start**. It only listens on this computer and as
 
 - The **MCP URL** is `http://127.0.0.1:7475/mcp`. It shares its door number (port) with the
   [REST API](../developers/rest-api.md), but has its own switch.
-- The token is the REST API's token. It is on the **REST API** card: **Show** shows it, **Copy** copies it and
+- The token is the REST API's token. Open the **REST API** card: **Show** shows it, **Copy** copies it and
   **Regenerate** makes a new one (then update your AI app too).
 - Apps that start programs themselves (like Claude Desktop) run a small helper, `Cuebot --mcp-stdio`, which connects
   to the Cuebot that is already running. So Cuebot must be open, with MCP turned on.
