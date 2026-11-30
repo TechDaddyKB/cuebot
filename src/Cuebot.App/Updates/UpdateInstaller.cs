@@ -344,7 +344,9 @@ public static class UpdateHelper
     {
         try
         {
-            using var process = Process.Start(StartInfo(file, ["--version"]));
+            var info = StartInfo(file, ["--version"]);
+            info.RedirectStandardOutput = info.RedirectStandardError = true;   // Cuebot's own output stays its own
+            using var process = Process.Start(info);
             if (process is null) return false;
             if (process.WaitForExit(TimeSpan.FromSeconds(20))) return process.ExitCode == 0;
             process.Kill();

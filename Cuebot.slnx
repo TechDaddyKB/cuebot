@@ -54,6 +54,8 @@
     <Project Path="tests/Cuebot.Tests/Cuebot.Tests.csproj" />
     <Project Path="tests/Cuebot.Twitch.Tests/Cuebot.Twitch.Tests.csproj" />
     <Project Path="tests/Cuebot.UiTests/Cuebot.UiTests.csproj" />
+    <Project Path="tests/Cuebot.Update.EndToEnd.App/Cuebot.Update.EndToEnd.App.csproj" />
+    <Project Path="tests/Cuebot.Update.EndToEnd/Cuebot.Update.EndToEnd.csproj" />
     <Project Path="tests/Cuebot.Update.FakeApp/Cuebot.Update.FakeApp.csproj" />
     <Project Path="tests/Cuebot.Update.Tests/Cuebot.Update.Tests.csproj" />
     <Project Path="tests/Cuebot.VoiceControl.Tests/Cuebot.VoiceControl.Tests.csproj" />

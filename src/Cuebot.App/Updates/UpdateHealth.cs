@@ -37,7 +37,7 @@ public sealed class UpdateHealth(string dataRoot, SemVersion current, string bas
             {
                 await windowShown.ConfigureAwait(false);
                 while (!ApiReady(servers)) await Task.Delay(1000).ConfigureAwait(false);
-                health._ready = true;
+                health.MarkReady();
                 await Task.Delay(SettleTime).ConfigureAwait(false);
                 if (health.MarkHealthy(host.Backups)) host.Get<AppLog>().Info("Updates", $"Cuebot v{SemVersion.Current} runs well; the update is complete");
             }
@@ -91,6 +91,9 @@ public sealed class UpdateHealth(string dataRoot, SemVersion current, string bas
         return Directory.EnumerateFileSystemEntries(Path.GetDirectoryName(state.Target)!)
             .Where(p => Path.GetFileName(p).StartsWith(name + ".failed-v", StringComparison.Ordinal) && !UpdatePaths.IsLink(p)).ToArray();
     }
+
+    /// <summary>The profile is open, the API server runs and the window has been shown.</summary>
+    internal void MarkReady() => _ready = true;
 
     /// <summary>
     /// The streamer closed Cuebot before the minute was over. With everything started that is no failed start, and the
