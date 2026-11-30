@@ -321,7 +321,9 @@ public sealed class ImportDependencyTests : IDisposable
             Queues = [new QueueDefinition { Name = "Alerts" }],
             Actions = [new ActionDefinition { Name = "A", Queue = "Alerts", SubActions = [Step("core.setActionQueuePause", ("queue", "Alerts"))] }],
         };
-        await _env.Service.ApplyAsync(Plan(bundle));
+        var copy = Plan(bundle);
+        copy.Of(TransferKind.Queue).Single().Mode = ImportMode.AddAsNew;
+        await _env.Service.ApplyAsync(copy);
         Assert.Equal(("Alerts (2)", "Alerts (2)"), (Applied("A").Queue, Applied("A").SubActions[0].Parameters["queue"]));
 
         bundle.Actions[0].Name = "B";

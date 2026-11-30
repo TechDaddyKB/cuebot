@@ -270,6 +270,27 @@ public sealed class UiExceptionTests : IAsyncDisposable
         Assert.Equal(UiExceptionGuard.TotalLimit, survived);
     }
 
+    [Fact]
+    public void A_failure_that_keeps_coming_is_exposed_until_it_has_stopped_for_a_while()
+    {
+        var handler = Handler();
+        Assert.False(handler.IsFailing);
+        Assert.True(handler.Survive(Boom()));
+        Assert.True(handler.Survive(Thrown(new FormatException())));
+        Assert.True(handler.Survive(Boom()));
+        Assert.False(handler.IsFailing);   // now and then is not "keeps failing"
+        for (var i = 0; i < 5; i++)
+        {
+            _now += UiExceptionHandler.LayoutRetry;   // a layout that is tried again every two seconds
+            Assert.True(handler.Survive(Boom()));
+            Assert.True(handler.IsFailing);
+        }
+        _now += UiExceptionGuard.FailingWindow - TimeSpan.FromSeconds(1);
+        Assert.True(handler.IsFailing);
+        _now += TimeSpan.FromSeconds(1);
+        Assert.False(handler.IsFailing);
+    }
+
     // ---- Files, log and toasts ----
 
     [Fact]

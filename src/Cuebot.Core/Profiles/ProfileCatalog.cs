@@ -82,8 +82,9 @@ public sealed class ProfileCatalog
     private readonly string _dataFolder;
     private ProfileList _list;
 
-    private ProfileCatalog(string dataFolder, ProfileList list, bool moved)
+    private ProfileCatalog(string dataFolder, ProfileList list, bool moved, bool postponed = false)
     {
+        MovePostponed = postponed;
         _dataFolder = dataFolder;
         _list = list;
         MovedExistingData = moved;
@@ -96,7 +97,13 @@ public sealed class ProfileCatalog
     /// <summary>This open moved a data folder from before profiles into the first profile.</summary>
     public bool MovedExistingData { get; }
 
-    public string FolderOf(string id) => Path.Combine(_dataFolder, FolderName, id);
+    /// <summary>
+    /// The move into the first profile waits (<see cref="MustPostponeMove"/>): until the next start the data folder itself
+    /// is the only profile, and profiles cannot be changed.
+    /// </summary>
+    public bool MovePostponed { get; }
+
+    public string FolderOf(string id) => MovePostponed ? _dataFolder : Path.Combine(_dataFolder, FolderName, id);
 
     public string ActiveFolder => FolderOf(Active.Id);
 
@@ -115,7 +122,7 @@ public sealed class ProfileCatalog
     /// </summary>
     public static bool NeedsMove(string dataFolder) =>
         !File.Exists(Path.Combine(dataFolder, FileName)) && Directory.Exists(dataFolder)
-        && Directory.EnumerateFileSystemEntries(dataFolder).Any(e => !SharedEntries.Contains(Path.GetFileName(e)));
+        && PersonaEntries(dataFolder).Length > 0;
 
     /// <summary>
     /// The active profile's folder as <c>profiles.json</c> says, without changing anything (for tools that only read,
@@ -141,12 +148,14 @@ public sealed class ProfileCatalog
         var moved = false;
         if (list is null)
         {
-            moved = MoveIntoFirstProfile(root);
+            var postponed = MustPostponeMove(root);
+            moved = !postponed && MoveIntoFirstProfile(root);
             list = new ProfileList
             {
                 Active = FirstId,
                 Profiles = [new ProfileEntry { Id = FirstId, Name = "Main", Color = Colors[0], Created = DateTimeOffset.Now }],
             };
+            if (postponed) return new ProfileCatalog(root, list, false, postponed: true);
         }
         var catalog = new ProfileCatalog(root, list, moved);
         foreach (var dir in Directory.EnumerateDirectories(Path.Combine(root, FolderName)))
@@ -178,8 +187,12 @@ public sealed class ProfileCatalog
     /// </summary>
     public ProfileEntry Create(string name, string? color = null, string? copyFrom = null, ProfileParts parts = ProfileParts.None)
     {
+        CheckMoved();
         var trimmed = CheckName(name, null);
         var source = copyFrom is null ? null : Find(copyFrom) ?? throw new ArgumentException($"There is no profile '{copyFrom}'.", nameof(copyFrom));
+        if (source is not null && parts != ProfileParts.None && SecretStore.For(FolderOf(source.Id)).IsLocked)
+            throw new InvalidOperationException("The stored sign-ins and passwords of this profile cannot be read right now, so a copy would lose them. "
+                + "Start Cuebot again once the Keychain or keyring gives out their key, then copy the profile. You can make an empty profile now.");
         var id = NewId(trimmed);
         var folder = FolderOf(id);
         Directory.CreateDirectory(folder);
@@ -193,6 +206,7 @@ public sealed class ProfileCatalog
     public void Rename(string id, string name)
     {
         var profile = Find(id) ?? throw new ArgumentException($"There is no profile '{id}'.", nameof(id));
+        CheckMoved();
         profile.Name = CheckName(name, profile);
         Save();
     }
@@ -200,6 +214,7 @@ public sealed class ProfileCatalog
     public void SetColor(string id, string color)
     {
         var profile = Find(id) ?? throw new ArgumentException($"There is no profile '{id}'.", nameof(id));
+        CheckMoved();
         profile.Color = color;
         Save();
     }
@@ -216,6 +231,12 @@ public sealed class ProfileCatalog
     }
 
     // ---- helpers ------------------------------------------------------------------------------------------------
+
+    private void CheckMoved()
+    {
+        if (MovePostponed)
+            throw new InvalidOperationException("Profiles cannot be changed yet: your stored sign-ins cannot be read right now, so your data has not been moved into its profile. Start Cuebot again once the Keychain or keyring gives out their key.");
+    }
 
     private string CheckName(string name, ProfileEntry? self)
     {
@@ -275,38 +296,40 @@ public sealed class ProfileCatalog
         foreach (var dir in Directory.EnumerateDirectories(from)) CopyFolder(dir, Path.Combine(to, Path.GetFileName(dir)));
     }
 
+    /// <summary>The data folder's entries that belong to a profile. Secret stores belong to the folder they are in.</summary>
+    private static string[] PersonaEntries(string root) => Directory.EnumerateFileSystemEntries(root)
+        .Where(e => Path.GetFileName(e) is var name && !SharedEntries.Contains(name)
+            && !name.StartsWith(SecretStore.FileName, StringComparison.OrdinalIgnoreCase)
+            && !name.StartsWith(FileKeyProtector.FileName, StringComparison.OrdinalIgnoreCase)).ToArray();
+
     /// <summary>
-    /// Moves every persona entry of a data folder from before profiles into <c>profiles/main/</c>. The key of its
-    /// secret store is saved for the new folder first (the Linux keyring keeps one per folder), so an interrupted move
-    /// still finds it; the secrets of the shared files (the Google Drive sign-in in <c>app.json</c>, the API token in
-    /// <c>servers.json</c>) are copied to a store in the data folder. True when something was moved.
+    /// Opening the data folder would move it into the first profile, but its stored sign-ins cannot be read right now:
+    /// they cannot come along, so the move waits for a start that can read them.
+    /// </summary>
+    public static bool MustPostponeMove(string dataFolder) =>
+        NeedsMove(dataFolder) && File.Exists(Path.Combine(dataFolder, SecretStore.FileName))
+        && !File.Exists(Path.Combine(dataFolder, FolderName, FirstId, SecretStore.FileName))
+        && SecretStore.For(dataFolder).IsLocked;
+
+    /// <summary>
+    /// Moves every persona entry of a data folder from before profiles into <c>profiles/main/</c>. Its secret store and
+    /// the key are copied there first (the Linux keyring keeps one key per folder), so an interrupted move still finds
+    /// them. The data folder's own store keeps the secrets of the shared files (the Google Drive sign-in in
+    /// <c>app.json</c>, the API token in <c>servers.json</c>). True when something was moved.
     /// </summary>
     private static bool MoveIntoFirstProfile(string root)
     {
         var target = Path.Combine(root, FolderName, FirstId);
-        var entries = Directory.EnumerateFileSystemEntries(root).Where(e => !SharedEntries.Contains(Path.GetFileName(e))).ToArray();
+        var entries = PersonaEntries(root);
         if (entries.Length == 0) return false;
         Directory.CreateDirectory(target);
-
-        if (File.Exists(Path.Combine(root, SecretStore.FileName)))
-        {
-            try
-            {
-                if (SecretStore.ProtectorFor(root).Load(root) is { } key) SecretStore.ProtectorFor(target).Save(target, key);
-            }
-            catch (Exception ex)
-            {
-                // The store could not have been read anyway; it says so (and asks to sign in again) when it is opened.
-                SecretStore.Warn?.Invoke($"The key for stored sign-ins could not be moved to the profile ({ex.Message}).");
-            }
-        }
+        var store = SecretStore.For(root);
+        if (!File.Exists(Path.Combine(target, SecretStore.FileName))) store.CopyAllTo(target);
 
         foreach (var entry in entries) MoveInto(entry, Path.Combine(target, Path.GetFileName(entry)));
 
-        // Stores opened before the move point at the old places.
-        SecretStore.ResetCache(root);
-        foreach (var shared in new[] { "app.json", ServerSettingsFile, "updates.json" })
-            SecretStore.For(target).CopyFileTo(shared, SecretStore.For(root));
+        store.KeepOnly(SharedEntries.Contains);
+        SecretStore.ResetCache(root);   // stores opened before the move point at the old places
         return true;
     }
 
@@ -319,8 +342,17 @@ public sealed class ProfileCatalog
         var shared = Path.Combine(root, ServerSettingsFile);
         var own = Path.Combine(activeFolder, ServerSettingsFile);
         if (File.Exists(shared) || !File.Exists(own)) return;
+        // Its secrets have to come along; until they can, it is used where it is (ServerSettingsPath).
+        if (SecretStore.For(activeFolder).IsLocked || SecretStore.For(root).IsLocked) return;
         SecretStore.For(activeFolder).CopyFileTo(ServerSettingsFile, SecretStore.For(root));
         File.Move(own, shared);
+    }
+
+    /// <summary>Where the servers' settings are: in the data folder, or still in the profile while they could not be lifted.</summary>
+    public static string ServerSettingsPath(AppPaths paths)
+    {
+        var (shared, own) = (paths.SharedFile(ServerSettingsFile), paths.File(ServerSettingsFile));
+        return !File.Exists(shared) && File.Exists(own) ? own : shared;
     }
 
     /// <summary>Moves a file or folder, merging into what is already there (the newer copy wins).</summary>
@@ -359,6 +391,7 @@ public sealed class ProfileCatalog
 
     private void Save()
     {
+        if (MovePostponed) return;   // profiles.json says that the move is done
         var path = Path.Combine(_dataFolder, FileName);
         var temp = path + ".tmp";
         File.WriteAllText(temp, JsonSerializer.Serialize(_list, Json.Options));

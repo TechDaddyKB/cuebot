@@ -75,6 +75,10 @@
                          Text="This server has no password. Any program on this computer (and, with LAN connections on, any device on your network) can run your actions and send chat messages as you." />
               <Button Content="Require a password" Command="{Binding RequirePasswordCommand}" ToolTip.Tip="Makes a random password (or uses the one you typed before) and asks every tool for it. Tools that connect now must be given the password before they work again." />
             </StackPanel>
+            <TextBlock x:Name="WebSocketPasswordLockedWarning" Classes="warning" TextWrapping="Wrap" IsVisible="{Binding WebSocketPasswordLocked}"
+                       Text="Cuebot cannot read this server's password right now, so it refuses every request that needs it. Start Cuebot again once the Keychain or keyring gives out the key for stored passwords, or type a password below to use until then." />
+            <TextBlock x:Name="WebSocketPasswordReplacedWarning" Classes="warning" TextWrapping="Wrap" IsVisible="{Binding WebSocketPasswordReplaced}"
+                       Text="This server's password was gone (for example because the settings came from another computer), so Cuebot made a new one. Copy it below into the overlays and tools that connect." />
             <Grid ColumnDefinitions="*,12,140,12,*" RowDefinitions="Auto,Auto">
               <TextBlock Text="Address" />
               <TextBlock Grid.Column="2" Text="Port" />

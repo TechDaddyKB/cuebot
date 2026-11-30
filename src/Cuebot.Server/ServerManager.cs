@@ -191,8 +191,34 @@ public sealed class ServerManager : IAsyncDisposable
     }
 
     /// <summary>The WebSocket server can run actions and asks nobody on this computer for a password.</summary>
-    public bool WebSocketIsOpen =>
-        Settings.WebSocket.Enabled && !(Settings.WebSocket.AuthenticationEnabled && Settings.WebSocket.Password.Length > 0);
+    public bool WebSocketIsOpen => Settings.WebSocket.Enabled && !Settings.WebSocket.AuthenticationEnabled;
+
+    /// <summary>The WebSocket server asks for a password that cannot be read right now, so it refuses what needs it.</summary>
+    public bool WebSocketPasswordLocked => Settings.WebSocket is { AuthenticationEnabled: true, Password.Length: 0 } && SecretsLocked;
+
+    /// <summary>The WebSocket server's password was gone, so this run of Cuebot made a new one.</summary>
+    public bool WebSocketPasswordReplaced { get; private set; }
+
+    /// <summary>Stored passwords and tokens cannot be read until Cuebot starts again.</summary>
+    public bool SecretsLocked => _file?.SecretsLocked == true;
+
+    /// <summary>
+    /// A server that asks for a password needs one: when it is gone (settings from another computer come without their
+    /// secrets) a new one is made. One that only cannot be read right now is kept and comes back with its key.
+    /// </summary>
+    private void EnsureWebSocketPassword()
+    {
+        if (Settings.WebSocket is not { AuthenticationEnabled: true, Password.Length: 0 } ws) return;
+        if (SecretsLocked)
+        {
+            WarnWebSocket("the password cannot be read right now, so requests that need it are refused. Start Cuebot again once its key can be read, or type a password on the Servers page.");
+            return;
+        }
+        ws.Password = StreamerBotAuth.NewPassword();
+        WebSocketPasswordReplaced = true;
+        SaveSettings();
+        WarnWebSocket("it asks for a password but had none, so a new one was made. Copy it from the Servers page into the overlays and tools that connect.");
+    }
 
     /// <summary>
     /// Switches the Streamer.bot WebSocket server on. One that was off and has no password gets a random one, required
@@ -203,15 +229,20 @@ public sealed class ServerManager : IAsyncDisposable
     {
         var isNew = !Settings.WebSocket.Enabled && !WebSocket.IsRunning;
         Settings.WebSocket.Enabled = true;
-        var made = isNew && Settings.WebSocket.Password.Length == 0 && RequireWebSocketPassword();
+        // A password that is only out of reach may belong to a server whose authentication is off on purpose.
+        var made = isNew && Settings.WebSocket.Password.Length == 0
+            && !(SecretsLocked && SecretJson.WasUnreadable(Settings.WebSocket, nameof(StreamerBotWebSocketSettings.Password))) && RequireWebSocketPassword();
         SaveSettings();
         return made;
     }
 
-    /// <summary>Turns WebSocket authentication on, with a random password when there is none (then true). Never logged.</summary>
+    /// <summary>
+    /// Turns WebSocket authentication on, with a random password when there is none (then true). Never logged. While
+    /// secrets are out of reach none is made: it would be gone at the next start, or stand in for the real one.
+    /// </summary>
     public bool RequireWebSocketPassword()
     {
-        var made = Settings.WebSocket.Password.Length == 0;
+        var made = Settings.WebSocket.Password.Length == 0 && !SecretsLocked;
         if (made) Settings.WebSocket.Password = StreamerBotAuth.NewPassword();
         Settings.WebSocket.AuthenticationEnabled = true;
         SaveSettings();
@@ -400,11 +431,13 @@ public sealed class ServerManager : IAsyncDisposable
             switch (kind)
             {
                 case ServerKind.WebSocket:
+                    EnsureWebSocketPassword();
                     WebSocket = new StreamerBotWebSocketServer(s.WebSocket, Requests, Origins, WarnWebSocket);
                     WebSocket.ClientsChanged += RaiseChanged;
                     await WebSocket.StartAsync(address, ct).ConfigureAwait(false);
                     break;
                 case ServerKind.Http:
+                    if (s.AllowLan) EnsureDeckToken();
                     Http = new HttpApiServer(() => Settings, Requests, _services.Decks);
                     await Http.StartAsync(address, ct).ConfigureAwait(false);
                     break;

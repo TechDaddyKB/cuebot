@@ -30,6 +30,15 @@ public sealed class UiExceptionHandler
     private readonly UiExceptionGuard _guard = new();
     private readonly Dictionary<string, string> _files = [];
 
+    private long _repeatedAt = long.MinValue;   // UTC ticks
+
+    /// <summary>
+    /// Something in the window keeps failing (a page that cannot lay itself out) although Cuebot goes on: true until a
+    /// <see cref="UiExceptionGuard.FailingWindow"/> has passed without it. From any thread.
+    /// </summary>
+    public bool IsFailing => Interlocked.Read(ref _repeatedAt) is var at && at != long.MinValue
+        && Clock().UtcTicks - at < UiExceptionGuard.FailingWindow.Ticks;
+
     /// <summary>The main window is up (see <c>ShellContext.UiReady</c>).</summary>
     public required Func<bool> IsWindowUp { get; init; }
 
@@ -79,6 +88,7 @@ public sealed class UiExceptionHandler
         }
         try
         {
+            if (decision.Repeating) Interlocked.Exchange(ref _repeatedAt, Clock().UtcTicks);
             _lastRecent = decision.Recent;
             if (decision.Save) Save(ex, decision.Signature);
             var path = _files.GetValueOrDefault(decision.Signature);

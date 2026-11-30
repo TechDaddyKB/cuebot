@@ -730,6 +730,40 @@ public sealed class UpdateStartupTests : IDisposable
     }
 
     [Fact]
+    public void A_window_that_keeps_failing_is_not_healthy_and_closing_it_is_a_failed_start()
+    {
+        _install.Write(UpdatePhase.Starting);
+        var failing = true;
+        UpdateHealth Watch() => new(_install.Data, V("1.2.0"), _install.Lib, () => failing);
+        Begin("1.2.0");
+        var health = Watch();
+        health.MarkUiUp();
+        health.MarkReady();
+        Assert.False(health.MarkHealthy(null));
+        Assert.Equal((UpdatePhase.Starting, true), (_install.State!.State, _install.State.UiUp));   // the helper leaves it running
+        health.CleanExit();
+        Assert.Equal((UpdatePhase.Starting, 1, true), (_install.State!.State, _install.State.Starts, _install.State.Closed));
+        Begin("1.2.0");
+        Watch().CleanExit();
+        Assert.Equal(2, _install.State!.Starts);
+        Assert.True(Begin("1.2.0"));   // the third start goes back
+        Assert.Equal("rollback", Assert.Single(_install.HelperRuns).Args[0]);
+    }
+
+    [Fact]
+    public void A_window_that_works_again_becomes_healthy()
+    {
+        _install.Write(UpdatePhase.Starting);
+        Begin("1.2.0");
+        var failing = true;
+        var health = new UpdateHealth(_install.Data, V("1.2.0"), _install.Lib, () => failing);
+        Assert.False(health.MarkHealthy(null));
+        failing = false;
+        Assert.True(health.MarkHealthy(null));
+        Assert.Equal((UpdatePhase.Healthy, 0), (_install.State!.State, _install.State.Starts));
+    }
+
+    [Fact]
     public void Moving_the_data_into_the_first_profile_leaves_the_journal_where_it_is()
     {
         _install.Write(UpdatePhase.Starting);

@@ -33,10 +33,22 @@ public sealed class TriggerEventRow(BotEvent e, IReadOnlyList<ITriggerType> trig
 }
 
 /// <summary>What an event did with one trigger of one action.</summary>
-public sealed record DispatchDecisionRow(Guid ActionId, string ActionName, string TriggerName, string Outcome, string Detail, bool Ran, Guid? RunId)
+public sealed partial class DispatchDecisionRow(Guid actionId, string actionName, string triggerName, string outcome, string detail, bool ran, Guid? runId) : ObservableObject
 {
-    public bool HasDetail => Detail.Length > 0;
+    public Guid ActionId { get; } = actionId;
+    public string ActionName { get; } = actionName;
+    public string TriggerName { get; } = triggerName;
+    public string Outcome { get; } = outcome;
+    public bool Ran { get; } = ran;
+    public Guid? RunId { get; } = runId;
     public bool HasRun => RunId is not null;
+
+    /// <summary>Why; filled in a moment later when finding out takes time.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasDetail))]
+    private string _detail = detail;
+
+    public bool HasDetail => Detail.Length > 0;
 }
 
 /// <summary>An action to check against the selected event.</summary>
@@ -140,8 +152,39 @@ public sealed partial class TriggerViewerViewModel : ObservableObject
         ShowDecisions();
     }
 
+    private CancellationTokenSource _explaining = new();
+    private CancellationTokenSource _checking = new();
+
+    /// <summary>The last explanations asked for (tests wait for it).</summary>
+    internal Task Explaining { get; private set; } = Task.CompletedTask;
+
+    /// <summary>Ends the explanations no longer wanted.</summary>
+    private static CancellationToken Restart(ref CancellationTokenSource source)
+    {
+        source.Cancel();
+        source = new CancellationTokenSource();
+        return source.Token;
+    }
+
+    /// <summary>Finds out why on a background thread: a trigger's filter can be slow, and it is asked many times.</summary>
+    private static async Task ExplainAsync(DispatchRecord record, IReadOnlyList<(DispatchDecision Decision, DispatchDecisionRow Row)> rows, CancellationToken ct)
+    {
+        var limit = new ExplainLimit(ct);
+        try
+        {
+            foreach (var (decision, row) in rows)
+            {
+                var why = await Task.Run(() => limit.IsUp ? null : record.Explain(decision, limit), ct).WaitAsync(ExplainLimit.Default * 2, ct);
+                if (why is not null) row.Detail = string.Join("\n", why);
+            }
+        }
+        catch (OperationCanceledException) { }   // another event is selected
+        catch (TimeoutException) { }   // a filter that does not come back: the rows say what is known
+    }
+
     private void ShowDecisions()
     {
+        var ct = Restart(ref _explaining);
         Decisions.Clear();
         ActionChoices.Clear();
         CheckedAction = null;
@@ -157,12 +200,18 @@ public sealed partial class TriggerViewerViewModel : ObservableObject
                     : "No action has a trigger for this event.") + CommandNote(row.Event);
                 return;
             }
+            var slow = new List<(DispatchDecision, DispatchDecisionRow)>();
             foreach (var d in record.Decisions.OrderBy(d => d.Outcome == DispatchOutcome.Ran ? 0 : 1))
             {
                 var ran = d.Outcome == DispatchOutcome.Ran;
-                Decisions.Add(new DispatchDecisionRow(d.ActionId, d.ActionName, $"{d.Type.Category} › {d.Type.DisplayName}",
-                    ran ? "Ran" : d.Outcome == DispatchOutcome.AlreadyStarted ? "Already started" : "Did not run", ran ? RunText(d.RunId) : string.Join("\n", record.Explain(d)), ran, ran ? d.RunId : null));
+                var probe = DispatchRecord.NeedsProbe(d);
+                var decided = new DispatchDecisionRow(d.ActionId, d.ActionName, $"{d.Type.Category} › {d.Type.DisplayName}",
+                    ran ? "Ran" : d.Outcome == DispatchOutcome.AlreadyStarted ? "Already started" : "Did not run",
+                    ran ? RunText(d.RunId) : probe ? "The trigger's settings do not match this event." : string.Join("\n", record.Explain(d)), ran, ran ? d.RunId : null);
+                Decisions.Add(decided);
+                if (probe) slow.Add((d, decided));
             }
+            Explaining = ExplainAsync(record, slow, ct);
             var count = record.Decisions.Count(d => d.Outcome == DispatchOutcome.Ran);
             DecisionsSummary = (count == 0 ? "This event started no action." : count == 1 ? "This event started 1 action." : $"This event started {count} actions.")
                                + (record.Omitted > 0 ? $" {record.Omitted} more triggers that did not match are not listed." : "") + CommandNote(row.Event);
@@ -191,10 +240,21 @@ public sealed partial class TriggerViewerViewModel : ObservableObject
 
     partial void OnCheckedActionChanged(ActionChoice? value)
     {
+        var ct = Restart(ref _checking);
         Checks.Clear();
         CheckSummary = "";
         if (value is null || SelectedEvent is not { } row || _engine?.Actions.FirstOrDefault(a => a.Id == value.Id) is not { } action) return;
-        CheckSummary = TriggerCheckRow.Fill(Checks, _engine.Explain(row.Event, action));
+        Explaining = CheckAsync(_engine, row.Event, action, ct);
+    }
+
+    private async Task CheckAsync(ActionEngine engine, BotEvent e, ActionDefinition action, CancellationToken ct)
+    {
+        try
+        {
+            var explanation = await engine.ExplainAsync(e, action, ct);
+            if (!ct.IsCancellationRequested) CheckSummary = TriggerCheckRow.Fill(Checks, explanation);
+        }
+        catch (OperationCanceledException) { }   // another one is checked
     }
 
     [RelayCommand]

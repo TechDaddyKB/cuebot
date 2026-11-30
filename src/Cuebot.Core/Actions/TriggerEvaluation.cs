@@ -75,6 +75,31 @@ public sealed record ActionExplanation(Guid ActionId, string ActionName, IReadOn
 }
 
 /// <summary>
+/// How long an explanation may take in all, and when it is no longer wanted. Asking a trigger's filter again and again can
+/// be slow (a regular expression); what is not done in time is left out.
+/// </summary>
+public sealed class ExplainLimit(TimeSpan total, CancellationToken ct = default)
+{
+    public static readonly TimeSpan Default = TimeSpan.FromSeconds(2);
+
+    private readonly long _start = System.Diagnostics.Stopwatch.GetTimestamp();
+
+    public ExplainLimit(CancellationToken ct = default) : this(Default, ct)
+    {
+    }
+
+    /// <summary>The time is up. Throws when the explanation is no longer wanted.</summary>
+    public bool IsUp
+    {
+        get
+        {
+            ct.ThrowIfCancellationRequested();
+            return System.Diagnostics.Stopwatch.GetElapsedTime(_start) >= total;
+        }
+    }
+}
+
+/// <summary>
 /// The rules that decide whether a trigger starts its action, in one place: <see cref="ActionEngine.Dispatch"/> runs them
 /// for real and <see cref="ActionEngine.Explain"/> asks them with <c>commit: false</c> and a report.
 /// </summary>
@@ -89,7 +114,7 @@ internal sealed class TriggerEvaluator(Registry registry, StreamLiveState live, 
     /// made and written down.
     /// </summary>
     public DispatchOutcome Evaluate(ActionDefinition action, TriggerDefinition trigger, ITriggerType type, BotEvent e, bool commit,
-        List<TriggerCheck>? report, out TriggerMatch? match, out string? detail)
+        List<TriggerCheck>? report, out TriggerMatch? match, out string? detail, ExplainLimit? limit = null)
     {
         match = null;
         detail = null;
@@ -141,7 +166,7 @@ internal sealed class TriggerEvaluator(Registry registry, StreamLiveState live, 
         }
         if (report is not null)
         {
-            foreach (var text in FilterProbe.Explain(type, trigger, e)) report.Add(new(TriggerCheckKind.Filter, false, text));
+            foreach (var text in FilterProbe.Explain(type, trigger, e, limit)) report.Add(new(TriggerCheckKind.Filter, false, text));
         }
         return failed ?? DispatchOutcome.Filtered;
     }
@@ -215,17 +240,23 @@ internal sealed class TriggerEvaluator(Registry registry, StreamLiveState live, 
 /// Finds which settings of a trigger an event does not meet by asking the trigger's own filter: it runs it once while
 /// noting what the filter reads, then again with one setting at a time changed. The setting whose change lets the event
 /// through is the one that said no. So the filter stays the only copy of its rule. Nothing is committed.
+/// A value of the event (viewer text) never becomes a setting: the filter may read that as a regular expression. Where only
+/// the wanted value itself will do, the event gets the setting's value instead.
 /// </summary>
 internal static class FilterProbe
 {
     private const int MaxRuns = 300;
     private const int MaxValueLength = 120;
 
-    public static IReadOnlyList<string> Explain(ITriggerType type, TriggerDefinition trigger, BotEvent e)
+    public static IReadOnlyList<string> Explain(ITriggerType type, TriggerDefinition trigger, BotEvent e, ExplainLimit? limit = null)
     {
         try
         {
-            return new Probe(type, trigger, e).Explain();
+            return new Probe(type, trigger, e, limit ?? new ExplainLimit()).Explain();
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -233,7 +264,19 @@ internal static class FilterProbe
         }
     }
 
-    private sealed class Probe(ITriggerType type, TriggerDefinition trigger, BotEvent e)
+    /// <summary>What is different from the real settings and the real event.</summary>
+    private sealed record Change(IReadOnlyDictionary<string, string> Settings, IReadOnlyDictionary<string, object?> Values)
+    {
+        public static readonly Change None = new(new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase), new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase));
+
+        public Change WithSetting(string key, string value) =>
+            this with { Settings = new Dictionary<string, string>(Settings, StringComparer.OrdinalIgnoreCase) { [key] = value } };
+
+        public Change WithValue(string key, object? value) =>
+            this with { Values = new Dictionary<string, object?>(Values, StringComparer.OrdinalIgnoreCase) { [key] = value } };
+    }
+
+    private sealed class Probe(ITriggerType type, TriggerDefinition trigger, BotEvent e, ExplainLimit limit)
     {
         private readonly Dictionary<string, ParameterDescriptor> _parameters =
             type.Parameters.GroupBy(p => p.Key, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
@@ -241,15 +284,17 @@ internal static class FilterProbe
 
         public IReadOnlyList<string> Explain()
         {
-            var changed = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var change = Change.None;
+            var blamed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var lines = new List<string>();
-            var trace = Run(changed);
+            var trace = Run(change);
             if (trace.Matched) return ["Its settings match this event now, but did not when it came in."];
-            while (!trace.Matched && _runs < MaxRuns)
+            while (!trace.Matched && !IsOver)
             {
-                if (Relax(trace, changed) is not { } step) break;
+                if (Relax(trace, change, blamed) is not { } step) break;
                 lines.Add(Line(trace, step.Key));
-                changed[step.Key] = step.Value;
+                blamed.Add(step.Key);
+                change = step.Change;
                 trace = step.After;
             }
             if (!trace.Matched && lines.Count == 0) lines.Add(Unknown(trace));
@@ -257,20 +302,22 @@ internal static class FilterProbe
         }
 
         /// <summary>The setting to blame: changing it lets the event through, or at least past the point it stopped.</summary>
-        private (string Key, string Value, Trace After)? Relax(Trace trace, Dictionary<string, string> changed)
+        private (string Key, Change Change, Trace After)? Relax(Trace trace, Change change, HashSet<string> blamed)
         {
-            (string, string, Trace)? further = null;
-            var settings = trace.Reads.Where(r => r.IsSetting && !changed.ContainsKey(r.Key)).Select(r => r.Key)
+            (string, Change, Trace)? further = null;
+            var settings = trace.Reads.Where(r => r.IsSetting && !blamed.Contains(r.Key)).Select(r => r.Key)
                 .Reverse().Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             foreach (var key in settings)
             {
                 if (!_parameters.TryGetValue(key, out var p)) continue;
-                foreach (var value in Alternatives(p, Raw(p), trace))
+                var alternatives = Alternatives(p, Raw(p), trace).Select(value => change.WithSetting(key, value));
+                if (p.Kind is not (ParameterKind.Boolean or ParameterKind.Number)) alternatives = alternatives.Concat(Wanted(trace, key, Raw(p), change));
+                foreach (var candidate in alternatives)
                 {
-                    if (_runs >= MaxRuns) return further;
-                    var after = Run(new Dictionary<string, string>(changed, StringComparer.OrdinalIgnoreCase) { [key] = value });
-                    if (after.Matched) return (key, value, after);
-                    if (further is null && after.Reads.Count > trace.Reads.Count && !after.Threw) further = (key, value, after);
+                    if (IsOver) return further;
+                    var after = Run(candidate);
+                    if (after.Matched) return (key, candidate, after);
+                    if (further is null && after.Reads.Count > trace.Reads.Count && !after.Threw) further = (key, candidate, after);
                 }
             }
             return further;
@@ -281,14 +328,38 @@ internal static class FilterProbe
             IEnumerable<string> options = p.Kind switch
             {
                 ParameterKind.Boolean => [bool.TryParse(raw, out var on) && on ? "false" : "true"],
-                ParameterKind.Number => [p.DefaultValue, "0", "", "-1000000000", "1000000000", .. Values(trace)],
-                ParameterKind.Choice => [p.DefaultValue, "Any", "", .. p.Choices.Take(12), .. Values(trace)],
-                _ => [p.DefaultValue, "", .. Values(trace)],
+                ParameterKind.Number => [p.DefaultValue, "0", "", "-1000000000", "1000000000", .. Values(trace).Where(IsNumber)],
+                ParameterKind.Choice => [p.DefaultValue, "Any", "", .. p.Choices.Take(12), .. Values(trace).Where(v => p.Choices.Contains(v, StringComparer.OrdinalIgnoreCase))],
+                _ => [p.DefaultValue, "", AnyText],
             };
             return options.Where(o => o != raw).Distinct(StringComparer.Ordinal);
         }
 
-        /// <summary>The event's own values: a text setting that must equal one of them is met by it.</summary>
+        /// <summary>What every text meets where a setting is a regular expression.</summary>
+        private const string AnyText = ".*";
+
+        private static bool IsNumber(string value) =>
+            double.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out _);
+
+        private bool IsOver => _runs >= MaxRuns || limit.IsUp;
+
+        /// <summary>The event with the wanted text where it has another: the value compared with the setting first, then the others.</summary>
+        private static IEnumerable<Change> Wanted(Trace trace, string key, string raw, Change change)
+        {
+            // An empty setting that has to be filled in: both get the same made-up text.
+            if (raw.Length == 0) change = change.WithSetting(key, raw = "cuebot");
+            var at = trace.Reads.FindIndex(r => r.IsSetting && string.Equals(r.Key, key, StringComparison.OrdinalIgnoreCase));
+            var values = trace.Reads.Skip(at + 1).Concat(trace.Reads.Take(at).Reverse()).Where(r => !r.IsSetting && r.Found && VariableResolver.Format(r.Value).Length > 0)
+                .DistinctBy(r => r.Key, StringComparer.OrdinalIgnoreCase).Take(6);
+            foreach (var value in values)
+            {
+                yield return change.WithValue(value.Key, raw);
+                if (bool.TryParse(raw, out var on)) yield return change.WithValue(value.Key, on);
+                else if (long.TryParse(raw, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var number)) yield return change.WithValue(value.Key, number);
+            }
+        }
+
+        /// <summary>The event's own values: a number or choice that must equal one of them is met by it.</summary>
         private static IEnumerable<string> Values(Trace trace) =>
             trace.Reads.Where(r => !r.IsSetting && r.Found).Select(r => VariableResolver.Format(r.Value)).Where(v => v.Length is > 0 and < 500).Reverse().Take(6);
 
@@ -339,12 +410,12 @@ internal static class FilterProbe
             return text.Length > MaxValueLength ? text[..(MaxValueLength - 3)] + "..." : text;
         }
 
-        private Trace Run(Dictionary<string, string> changed)
+        private Trace Run(Change change)
         {
             _runs++;
             var trace = new Trace();
             var raw = new Dictionary<string, string>(trigger.Settings, StringComparer.OrdinalIgnoreCase);
-            foreach (var (key, value) in changed) raw[key] = value;
+            foreach (var (key, value) in change.Settings) raw[key] = value;
             var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (var d in type.Parameters) values[d.Key] = d.Canonical(raw.TryGetValue(d.Key, out var v) ? v : d.DefaultValue);
             var copy = new TriggerDefinition
@@ -352,11 +423,16 @@ internal static class FilterProbe
                 Id = trigger.Id, Type = trigger.Type, Enabled = trigger.Enabled, Settings = raw, AlwaysRun = trigger.AlwaysRun,
                 OnlyWhileLive = trigger.OnlyWhileLive, LivePlatforms = trigger.LivePlatforms,
             };
+            var args = new Dictionary<string, object?>(e.Args, StringComparer.OrdinalIgnoreCase);
+            foreach (var (key, value) in change.Values) args[key] = value;
+            // Noted with the event's real value: that is what the explanation is about.
+            void Noted(string key, bool found, object? value) =>
+                trace.Reads.Add(change.Values.ContainsKey(key) ? new Read(false, key, e.Args.TryGetValue(key, out var real), real) : new Read(false, key, found, value));
             try
             {
-                trace.Matched = TriggerEvaluator.Ask(type, new BotEvent(e, new Recording<object?>(e.Args, (k, f, v) => trace.Reads.Add(new Read(false, k, f, v)))),
+                trace.Matched = TriggerEvaluator.Ask(type, new BotEvent(e, new Recording<object?>(args, Noted)),
                     copy, new ParameterValues(new Recording<string>(values, (k, f, v) => trace.Reads.Add(new Read(true, k, f, v)))),
-                    new Dictionary<string, object?>(e.Args, StringComparer.OrdinalIgnoreCase), commit: false, out var heldBack)
+                    new Dictionary<string, object?>(args, StringComparer.OrdinalIgnoreCase), commit: false, out var heldBack)
                     || heldBack is not null;   // the settings match; a cooldown is another matter
             }
             catch (Exception)

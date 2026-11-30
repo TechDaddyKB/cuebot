@@ -313,4 +313,119 @@ public sealed class TriggerExplanationTests : IDisposable
         var each = (GC.GetAllocatedBytesForCurrentThread() - before) / 100;
         Assert.True(each < 4_000, $"{each} bytes per event");
     }
+
+    // ---- Viewer text and time --------------------------------------------------------------------------------------
+
+    /// <summary>A trigger type with a text setting whose filter the test provides.</summary>
+    private sealed class TextType(Func<BotEvent, ParameterValues, bool> filter) : ITriggerType
+    {
+        public string TypeId => "test.probe";
+        public string Category => "Test";
+        public string DisplayName => "Probe";
+        public IReadOnlyCollection<string> EventTypes => ["test.probe"];
+        public IReadOnlyList<ParameterDescriptor> Parameters { get; } = [new("pattern", "Pattern"), new("who", "Who")];
+        public bool Matches(BotEvent e, TriggerDefinition trigger, ParameterValues settings, IDictionary<string, object?> args) => filter(e, settings);
+    }
+
+    [Fact]
+    public void Viewer_text_never_becomes_a_setting()
+    {
+        const string evil = "(a+)+$";
+        var asked = new List<string>();
+        var type = new TextType((e, s) =>
+        {
+            asked.Add(s["pattern"]);
+            asked.Add(s["who"]);
+            return s["pattern"].Length > 0 && System.Text.RegularExpressions.Regex.IsMatch($"{e.Args.GetValueOrDefault("message")}", s["pattern"])
+                && Equals(e.Args.GetValueOrDefault("user"), s["who"]);
+        });
+        var e = Event("test.probe", ("message", evil), ("user", "attacker.*"));
+        var lines = FilterProbe.Explain(type, Trigger("test.probe", ("pattern", "^!go"), ("who", "ann")), e);
+
+        Assert.Equal(["Pattern is \"^!go\", but this event has message = \"(a+)+$\".", "Who is \"ann\", but this event has message = \"(a+)+$\" and user = \"attacker.*\"."], lines);
+        Assert.DoesNotContain(evil, asked);
+        Assert.DoesNotContain("attacker.*", asked);
+    }
+
+    [Fact]
+    public void A_required_text_is_named_though_the_event_has_another()
+    {
+        var type = new TextType((e, s) => Equals(e.Args.GetValueOrDefault("user"), s["who"]));
+        Assert.Equal(["Who is \"ann\", but this event has user = \"bob\"."],
+            FilterProbe.Explain(type, Trigger("test.probe", ("who", "ann")), Event("test.probe", ("user", "bob"))));
+        Assert.Equal(["Who is empty, but this event has user = \"bob\"."],
+            FilterProbe.Explain(type, Trigger("test.probe"), Event("test.probe", ("user", "bob"))));
+    }
+
+    [Fact]
+    public void A_slow_filter_is_given_up_on_when_the_time_is_up()
+    {
+        var asked = 0;
+        var type = new TextType((e, s) =>
+        {
+            asked++;
+            _ = (s["pattern"], s["who"], e.Args.GetValueOrDefault("message"));
+            Thread.Sleep(20);
+            return false;
+        });
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var lines = FilterProbe.Explain(type, Trigger("test.probe", ("pattern", "a"), ("who", "b")), Event("test.probe", ("message", "m")),
+            new ExplainLimit(TimeSpan.FromMilliseconds(60)));
+        Assert.InRange(asked, 1, 5);
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5));
+        Assert.StartsWith("The trigger's settings do not match this event", Assert.Single(lines));
+    }
+
+    [Fact]
+    public void An_explanation_that_is_no_longer_wanted_stops()
+    {
+        using var cancel = new CancellationTokenSource();
+        var asked = 0;
+        var type = new TextType((e, s) =>
+        {
+            if (++asked == 2) cancel.Cancel();
+            return s["pattern"] == "never" && e.Args.ContainsKey("message");
+        });
+        Assert.Throws<OperationCanceledException>(() => FilterProbe.Explain(type, Trigger("test.probe", ("pattern", "a")), Event("test.probe", ("message", "m")), new ExplainLimit(cancel.Token)));
+        Assert.Equal(2, asked);
+    }
+
+    [Fact]
+    public async Task The_asked_action_is_explained_first_and_on_a_background_thread()
+    {
+        for (var i = 0; i < 5; i++) _h.AddWithTrigger($"Other {i}", Trigger("test.range"));
+        var action = _h.AddWithTrigger("Mine", Trigger("test.range", ("minAmount", "10")));
+        var e = Event("test.range", ("amount", 3));
+
+        var late = _h.Engine.Explain(e, action, limit: new ExplainLimit(TimeSpan.Zero));
+        Assert.False(late.WouldRun);
+        Assert.Contains(late.Notes, n => n.Text.StartsWith("There was no time", StringComparison.Ordinal));
+
+        var explained = await _h.Engine.ExplainAsync(e, action, CancellationToken.None);
+        Assert.Equal("Min is 10, but this event has amount = 3.", Assert.Single(explained.Triggers).Summary);
+        Assert.Empty(explained.Notes);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _h.Engine.ExplainAsync(e, action, new CancellationToken(true)));
+    }
+
+    [Fact]
+    public async Task Explaining_does_not_hold_up_the_caller()
+    {
+        using var go = new ManualResetEventSlim();
+        var type = new TextType((_, _) => go.Wait(TimeSpan.FromSeconds(1)));
+        var registry = new Registry([], [type]);
+        using var engine = new ActionEngine(_h.Bus, _h.Profile, registry, _h.Globals, _h.Log);
+        var action = new ActionDefinition { Name = "Slow", Triggers = [Trigger("test.probe")] };
+        var explaining = engine.ExplainAsync(Event("test.probe"), action, CancellationToken.None);
+        Assert.False(explaining.IsCompleted);
+        go.Set();
+        Assert.True((await explaining).WouldRun);
+    }
+
+    [Fact]
+    public void The_cache_of_command_patterns_is_bounded()
+    {
+        for (var i = 0; i < Cuebot.Core.Commands.CommandMatcher.MaxCachedPatterns + 50; i++)
+            Cuebot.Core.Commands.CommandMatcher.Match("hello", $"hello{i}|hello", Cuebot.Core.Commands.CommandMode.Regex, Cuebot.Core.Commands.CommandLocation.Anywhere, false);
+        Assert.InRange(Cuebot.Core.Commands.CommandMatcher.CachedPatterns, 1, Cuebot.Core.Commands.CommandMatcher.MaxCachedPatterns);
+    }
 }

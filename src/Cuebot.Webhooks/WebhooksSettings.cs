@@ -63,6 +63,12 @@ public sealed class WebhookServiceSettings
     /// <summary>The signing secret / verification token. A secret.</summary>
     [Secret]
     public string Secret { get; set; } = "";
+
+    /// <summary>
+    /// For a service that works without a secret (Throne): one was set, so deliveries are refused while it cannot be read
+    /// or is gone (settings from another computer come without their secrets).
+    /// </summary>
+    public bool SecretRequired { get; set; }
 }
 
 public sealed class CustomWebhookSettings

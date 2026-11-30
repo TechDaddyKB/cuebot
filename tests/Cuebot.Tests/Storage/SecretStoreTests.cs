@@ -204,57 +204,36 @@ public sealed class SecretStoreTests : IDisposable
         to.ByName = from.ByName;
     }
 
-    /// <summary>A key kept in memory that can be out of reach, like a locked Keychain.</summary>
-    private sealed class LockableProtector : ISecretKeyProtector
-    {
-        public byte[]? Key;
-        public bool Locked;
-        public string Name => "test";
-        public byte[]? Load(string folder) => Locked ? throw new SecretKeyUnavailableException("locked") : Key;
-        public void Save(string folder, byte[] key) => Key = key;
-    }
-
     [Fact]
     public void A_locked_key_keeps_every_stored_secret_until_it_can_be_read()
     {
-        var protector = new LockableProtector();
-        var before = SecretStore.ProtectorFor;
-        SecretStore.ProtectorFor = folder => folder == Path.GetFullPath(_dir) ? protector : before(folder);
-        try
+        using var protector = new LockableProtector(_dir);
+        using (var file = Open())
         {
-            using (var file = Open())
-            {
-                Copy(Sample(), file.Value);
-                file.SaveNow();
-            }
-            var store = File.ReadAllBytes(Path.Combine(_dir, SecretStore.FileName));
-
-            protector.Locked = true;
-            SecretStore.ResetCache(_dir);
-            using (var locked = Open())
-            {
-                Assert.Equal("", locked.Value.ClientSecret);
-                locked.Value.ClientId = "changed";
-                locked.Value.Bot.AccessToken = "signed in again meanwhile";
-                locked.SaveNow();
-                locked.SaveNow();
-            }
-            Assert.Equal(store, File.ReadAllBytes(Path.Combine(_dir, SecretStore.FileName)));
-            Assert.Empty(Directory.GetFiles(_dir, "*.unreadable-*"));
-            Assert.DoesNotContain("signed in again", File.ReadAllText(FilePath));
-
-            protector.Locked = false;
-            SecretStore.ResetCache(_dir);
-            using var reopened = Open();
-            Assert.Equal("changed", reopened.Value.ClientId);
-            Assert.Equal("TOP-SECRET-1", reopened.Value.ClientSecret);
-            Assert.Equal("TOP-SECRET-2", reopened.Value.Bot.AccessToken);
-            Assert.Equal("TOP-SECRET-3", reopened.Value.Extra[0].AccessToken);
-            Assert.Equal("TOP-SECRET-4", reopened.Value.ByName["x"].AccessToken);
+            Copy(Sample(), file.Value);
+            file.SaveNow();
         }
-        finally
+        var store = File.ReadAllBytes(Path.Combine(_dir, SecretStore.FileName));
+
+        protector.Restart(locked: true);
+        using (var locked = Open())
         {
-            SecretStore.ProtectorFor = before;
+            Assert.Equal("", locked.Value.ClientSecret);
+            locked.Value.ClientId = "changed";
+            locked.Value.Bot.AccessToken = "signed in again meanwhile";
+            locked.SaveNow();
+            locked.SaveNow();
         }
+        Assert.Equal(store, File.ReadAllBytes(Path.Combine(_dir, SecretStore.FileName)));
+        Assert.Empty(Directory.GetFiles(_dir, "*.unreadable-*"));
+        Assert.DoesNotContain("signed in again", File.ReadAllText(FilePath));
+
+        protector.Restart(locked: false);
+        using var reopened = Open();
+        Assert.Equal("changed", reopened.Value.ClientId);
+        Assert.Equal("TOP-SECRET-1", reopened.Value.ClientSecret);
+        Assert.Equal("TOP-SECRET-2", reopened.Value.Bot.AccessToken);
+        Assert.Equal("TOP-SECRET-3", reopened.Value.Extra[0].AccessToken);
+        Assert.Equal("TOP-SECRET-4", reopened.Value.ByName["x"].AccessToken);
     }
 }

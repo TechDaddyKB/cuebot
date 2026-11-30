@@ -43,7 +43,11 @@ public sealed class StreamerBotWebSocketServer : IWebSocketHandler, IAsyncDispos
 
     private bool HasPassword => _settings.Password.Length > 0;
 
-    private bool AuthRequired => _settings.AuthenticationEnabled && HasPassword;
+    /// <summary>
+    /// Also without a password (it cannot be read right now, or is gone): then nobody can authenticate, and what needs the
+    /// password is refused rather than open to everyone.
+    /// </summary>
+    private bool AuthRequired => _settings.AuthenticationEnabled;
 
     /// <summary>
     /// Whether this client has to know the password, authentication on or off: pages that are not on this computer's
@@ -183,7 +187,9 @@ public sealed class StreamerBotWebSocketServer : IWebSocketHandler, IAsyncDispos
                     {
                         session.WarnedUnauthenticated = true;
                         _warn?.Invoke(AuthRequired
-                            ? $"Refused {request} from {session.Connection.Remote}: the client has not authenticated. " +
+                            ? !HasPassword
+                                ? $"Refused {request} from {session.Connection.Remote}: the server asks for its password, but has none it can read. See the Servers page."
+                                : $"Refused {request} from {session.Connection.Remote}: the client has not authenticated. " +
                               "Clients that cannot authenticate (such as Warudo's StreamerBot plugin) need Authentication off."
                             : $"Refused a request from {session.Connection.Remote}: a web page that is not on this computer needs the WebSocket password, and " +
                               (HasPassword ? "it has not sent it." : "none is set."));
@@ -219,6 +225,7 @@ public sealed class StreamerBotWebSocketServer : IWebSocketHandler, IAsyncDispos
     private JsonObject Authenticate(Session session, JsonElement message)
     {
         if (!ChecksPassword(session)) return [];
+        if (!HasPassword) throw new RequestException("Authentication failed: the server has no password it can read; see Cuebot's Servers page");
         if (!StreamerBotAuth.Verify(_settings.Password, session.Salt, session.Challenge, StreamerBotRequests.Str(message, "authentication")))
         {
             throw new RequestException("Authentication failed");

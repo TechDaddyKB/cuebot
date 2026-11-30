@@ -886,10 +886,10 @@ public sealed partial class ApiOperations(ServerServices services, Func<IReadOnl
 
     /// <summary>
     /// Imports <paramref name="data"/>. <paramref name="mode"/> (overwrite, addAsNew, skip) applies to every conflict
-    /// (without one, copies are added and existing globals kept); <paramref name="items"/> overrides single items:
+    /// (without one, copies are added and existing queues and globals kept); <paramref name="items"/> overrides single items:
     /// <c>[{kind, name | sourceId, include?, mode?, enable?}]</c>. Actions with triggers, commands and timers come in
     /// switched off; <paramref name="enable"/> keeps the state they have in the import, except for items that need a
-    /// review (code, programs, keys, files), which only their own <c>enable</c> keeps on. All or nothing: a failed
+    /// review (code, programs, keys, files, web requests...), which only their own <c>enable</c> keeps on. All or nothing: a failed
     /// backup (409, unless <paramref name="continueWithoutBackup"/>) or store (500) leaves everything as it was.
     /// <paramref name="mappings"/> picks other things than the import names: <c>[{kind, value, connection?, canvas?, to}]</c>.
     /// An action that still needs something is treated like one that needs a review.

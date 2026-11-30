@@ -204,14 +204,8 @@ internal static class Program
 
         try
         {
-            var drive = settings.Settings.Backups.GoogleDrive;
-            var safety = backups.ApplyPendingRestore(afterSwap: () =>
-            {
-                settings = new AppSettingsStore(paths);   // app.json came from the backup too
-                // ...but the Google Drive sign-in stays the current one, so a restore from Drive never signs out of it.
-                settings.Settings.Backups.GoogleDrive = drive;
-                settings.TrySave();
-            });
+            var safety = RestorePending(backups, settings);
+            if (safety is not null) settings = new AppSettingsStore(paths);   // app.json came from the backup too
             if (safety is not null) notes.Add((LogLevel.Info, $"Restored a backup; the previous data was saved as {safety.Name}"));
             UpdateStartup.RestoreFinished(safety is not null, null);
         }
@@ -229,30 +223,13 @@ internal static class Program
             notes.Add((LogLevel.Info, "Window position reset (--reset-window)"));
         }
 
-        if (WantsStartupBackup(settings.Settings.Backups.OnStart, relaunched, options) && backups.HasData)
-        {
-            try
-            {
-                var backup = backups.Create("startup");
-                notes.Add((LogLevel.Info, $"Backup created: {backup.Name}"));
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
-            {
-                notes.Add((LogLevel.Error, $"Start-up backup failed: {ex.Message}"));
-            }
-        }
+        if (WantsStartupBackup(settings.Settings.Backups.OnStart, relaunched, options))
+            notes.AddRange(TryBackup(backups, "startup", "Backup created", "Start-up backup"));
 
-        if (ProfileCatalog.NeedsMove(paths.Root))
-        {
-            try
-            {
-                notes.Add((LogLevel.Info, $"Backup created before moving the data into the first profile: {backups.Create("before-profiles").Name}"));
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
-            {
-                notes.Add((LogLevel.Error, $"Backup before moving the data into the first profile failed: {ex.Message}"));
-            }
-        }
+        if (ProfileCatalog.MustPostponeMove(paths.Root))
+            notes.Add((LogLevel.Warning, "Your data is not moved into its profile yet, because the stored sign-ins cannot be read right now. Cuebot uses it where it is; start Cuebot again once the Keychain or keyring gives out their key."));
+        else if (ProfileCatalog.NeedsMove(paths.Root))
+            notes.AddRange(TryBackup(backups, "before-profiles", "Backup created before moving the data into the first profile", "Backup before moving the data into the first profile"));
         var profiles = ProfileCatalog.Open(paths.Root);
         if (profiles.MovedExistingData) notes.Add((LogLevel.Info, $"Moved the data into the first profile, {profiles.Active.Name} ({profiles.ActiveFolder})"));
         if (options.Profile is { } wanted)
@@ -266,6 +243,30 @@ internal static class Program
             PreviousProfile = switching ? profiles.Find(switchedFrom!) : null };
         foreach (var (level, message) in notes) ctx.Note(level, message);
         return ctx;
+    }
+
+    /// <summary>
+    /// Applies a scheduled restore, but keeps the current Google Drive sign-in, so a restore from Drive never signs out of
+    /// it. Only app.json's text is changed for that: the secret store is outside the restore, and changing it would not be
+    /// undone when the restore fails.
+    /// </summary>
+    internal static BackupInfo? RestorePending(BackupService backups, AppSettingsStore settings)
+    {
+        var drive = AppSettingsStore.ReadDriveJson(settings.Path);
+        return backups.ApplyPendingRestore(afterSwap: () => AppSettingsStore.PutDriveJson(settings.Path, drive));
+    }
+
+    /// <summary>Makes a backup when there is anything to back up. A failure is only noted: it must never keep Cuebot from starting.</summary>
+    internal static IReadOnlyList<(LogLevel, string)> TryBackup(BackupService backups, string reason, string made, string what)
+    {
+        try
+        {
+            return backups.HasData ? [(LogLevel.Info, $"{made}: {backups.Create(reason).Name}")] : [];
+        }
+        catch (Exception ex) when (StagedRestore.IsFailure(ex))
+        {
+            return [(LogLevel.Error, $"{what} failed: {ex.Message}")];
+        }
     }
 
     /// <summary>A virus scanner or sync tool can hold a file for a moment, so this tries for a few seconds.</summary>

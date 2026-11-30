@@ -148,41 +148,67 @@ public sealed class SecretStore
     }
 
     /// <summary>
-    /// Stores the secrets of one settings file (position → value) and returns the id for each position. Positions
-    /// keep their id while the file has them; secrets the file no longer has are removed.
+    /// The key exists but cannot be read right now: the stored secrets are out of reach until Cuebot starts again, so an
+    /// empty secret says nothing about whether one is stored.
     /// </summary>
-    public IReadOnlyDictionary<string, string> Update(string file, IReadOnlyDictionary<string, string> secrets)
+    public bool IsLocked
+    {
+        get
+        {
+            lock (_gate)
+            {
+                EnsureLoaded();
+                return _locked;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Stores the secrets of one settings file and returns the id for each (null: no reference can be written). A secret
+    /// keeps the id its object had, or, where the object was replaced, the id of its <see cref="SecretSlot.Fixed"/> place;
+    /// secrets the file no longer has are removed. While the key cannot be read nothing is stored or removed, and only
+    /// ids the file had already are returned: the stored secrets come back with the key.
+    /// </summary>
+    public IReadOnlyList<string?> Update(string file, IReadOnlyList<SecretSlot> slots)
     {
         lock (_gate)
         {
             EnsureLoaded();
             var ids = Ids(file);
-            var result = new Dictionary<string, string>(StringComparer.Ordinal);
-            var changed = false;
-            foreach (var (pointer, value) in secrets)
+            var result = new string?[slots.Count];
+            var used = new Dictionary<string, string>(StringComparer.Ordinal);
+            for (var i = 0; i < slots.Count; i++)
             {
-                if (_locked && ids.TryGetValue(pointer, out var kept))
-                {
-                    result[pointer] = kept;   // keep the reference: the stored secret comes back with the key
-                    continue;
-                }
-                if (!ids.TryGetValue(pointer, out var id) || !_entries.TryGetValue(id, out var existing) || existing.File != file)
-                {
-                    id = Convert.ToHexString(RandomNumberGenerator.GetBytes(12)).ToLowerInvariant();
-                    ids[pointer] = id;
-                    _entries[id] = new Entry(file, value);
-                    changed = true;
-                }
-                else if (existing.Value != value)
-                {
-                    _entries[id] = existing with { Value = value };
-                    changed = true;
-                }
-                result[pointer] = id;
+                if (slots[i].Id is not { } id || !IsUsable(slots[i], id)) continue;
+                // Two entries with one reference (a file edited by hand) part as soon as their values do.
+                if (used.TryAdd(id, slots[i].Value) || _locked || used[id] == slots[i].Value) result[i] = id;
             }
-            if (_locked) return result;   // nothing is written or dropped: the stored secrets are only out of reach
-            foreach (var pointer in ids.Keys.Where(p => !secrets.ContainsKey(p)).ToList()) ids.Remove(pointer);
-            var keep = result.Values.ToHashSet(StringComparer.Ordinal);
+            for (var i = 0; i < slots.Count; i++)
+                if (result[i] is null && slots[i].Fixed && ids.TryGetValue(slots[i].Pointer, out var id) && IsUsable(slots[i], id) && used.TryAdd(id, slots[i].Value))
+                    result[i] = id;
+            if (_locked) return result;
+
+            var changed = false;
+            for (var i = 0; i < slots.Count; i++)
+            {
+                var slot = slots[i];
+                if (slot.Value.Length == 0) continue;
+                if (result[i] is not { } id)
+                {
+                    id = result[i] = Convert.ToHexString(RandomNumberGenerator.GetBytes(12)).ToLowerInvariant();
+                    _entries[id] = new Entry(file, slot.Value);
+                    changed = true;
+                }
+                else if (_entries[id].Value != slot.Value)
+                {
+                    _entries[id] = new Entry(file, slot.Value);
+                    changed = true;
+                }
+            }
+            ids.Clear();
+            for (var i = 0; i < slots.Count; i++)
+                if (result[i] is { } id) ids[slots[i].Pointer] = id;
+            var keep = result.OfType<string>().ToHashSet(StringComparer.Ordinal);
             foreach (var stale in _entries.Where(e => e.Value.File == file && !keep.Contains(e.Key)).Select(e => e.Key).ToList())
             {
                 _entries.Remove(stale);
@@ -190,19 +216,9 @@ public sealed class SecretStore
             }
             if (changed) Write();
             return result;
-        }
-    }
 
-    /// <summary>
-    /// While the key cannot be read: the ids the settings file refers to (position → id), so that saving the file keeps
-    /// them. Empty otherwise.
-    /// </summary>
-    public IReadOnlyDictionary<string, string> IdsToKeep(string file)
-    {
-        lock (_gate)
-        {
-            EnsureLoaded();
-            return _locked ? new Dictionary<string, string>(Ids(file), StringComparer.Ordinal) : new Dictionary<string, string>();
+            bool IsUsable(SecretSlot slot, string id) =>
+                _locked || (slot.Value.Length > 0 && _entries.TryGetValue(id, out var entry) && entry.File == file);
         }
     }
 
@@ -227,6 +243,38 @@ public sealed class SecretStore
             target.Write();
         }
         return copied.Count;
+    }
+
+    /// <summary>
+    /// Copies the whole store and its key to another folder that has none, unless it cannot be read. The key goes first:
+    /// a store there always has it.
+    /// </summary>
+    internal void CopyAllTo(string folder)
+    {
+        lock (_gate)
+        {
+            EnsureLoaded();
+            var path = Path.Combine(_folder, FileName);
+            if (_key is null || !File.Exists(path)) return;
+            ProtectorFor(Path.GetFullPath(folder)).Save(folder, _key);
+            var copy = Path.Combine(folder, FileName);
+            File.Copy(path, copy + ".tmp", overwrite: true);
+            File.Move(copy + ".tmp", copy, overwrite: true);
+        }
+    }
+
+    /// <summary>Removes the secrets of every other settings file (and the store file when none are left).</summary>
+    internal void KeepOnly(Func<string, bool> file)
+    {
+        lock (_gate)
+        {
+            EnsureLoaded();
+            if (_locked || _entries.Count == 0) return;
+            var gone = _entries.Where(e => !file(e.Value.File)).Select(e => e.Key).ToList();
+            foreach (var id in gone) _entries.Remove(id);
+            if (_entries.Count == 0) File.Delete(Path.Combine(_folder, FileName));
+            else if (gone.Count > 0) Write();
+        }
     }
 
     private Dictionary<string, string> Ids(string file)
@@ -305,3 +353,10 @@ public sealed class SecretStore
 
     private sealed record Entry(string File, string Value);
 }
+
+/// <summary>One secret of a settings file, as it is saved.</summary>
+/// <param name="Pointer">Its position in the file.</param>
+/// <param name="Value">Its value; empty when there is none, or it cannot be read.</param>
+/// <param name="Id">The id the object that holds it is known by.</param>
+/// <param name="Fixed">The position always means the same secret (no list entry, whose position says nothing about which it is).</param>
+public sealed record SecretSlot(string Pointer, string Value, string? Id, bool Fixed);

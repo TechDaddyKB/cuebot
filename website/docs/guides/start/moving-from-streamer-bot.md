@@ -54,9 +54,10 @@ import, close Cuebot or switch profile. An import never goes into another profil
 
 Each such item has a list with three choices:
 
-- **Add as copy** (already chosen): keeps yours and adds the imported one next to it, like "Raid alert (2)".
+- **Add as copy** (already chosen for most): keeps yours and adds the imported one next to it, like "Raid alert (2)".
 - **Overwrite**: replaces yours with the imported one.
-- **Skip**: keeps yours and leaves the imported one out. A global variable you already have starts with this choice.
+- **Skip**: keeps yours and leaves the imported one out. A **queue** or global variable you already have starts with
+  this choice, and the imported actions use your queue.
 
 Before an import overwrites anything, Cuebot makes a [backup](../help/backups.md) of your data folder, so you can go
 back. If that backup fails, nothing is imported and Cuebot asks first.
@@ -70,8 +71,9 @@ Nothing you import can start by itself. Actions with triggers, commands and time
 import, **Enable imported items** lists them:
 
 - Normal items are already ticked. Untick what you do not want yet.
-- Items that run **code** or **programs**, press keys or change files are not ticked, and neither is an action that
-  runs one of them. Open them on the Actions page, read what they do, and tick them only if you trust them.
+- Items that run **code** or **programs**, press keys, change files, make **web requests**, control another Cuebot or
+  send raw requests to OBS and other apps are not ticked. Neither are items that read files or the clipboard when the
+  import can also send things, like chat messages. The same goes for an action that runs one of them. Open them on the Actions page, read what they do, and tick them only if you trust them.
 - Items that were off in the import, and items that **still need** something, are not ticked either.
 
 If you tick something that still needs a scene, file, voice or account, **Switch on ticked** asks first: **Switch on only

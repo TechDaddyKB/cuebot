@@ -9,10 +9,12 @@ public sealed class DeckTokenTests
     private static readonly IPAddress Phone = IPAddress.Parse("192.168.1.50");
 
     [Fact]
-    public void Without_a_token_every_device_may_use_decks()
+    public void Without_a_token_only_this_computer_may_use_decks()
     {
-        Assert.True(DeckRoutes.IsAuthorized("", Phone, "", ""));
-        Assert.True(DeckRoutes.IsAuthorized(null, Phone, null, null));
+        Assert.False(DeckRoutes.IsAuthorized("", Phone, "", ""));
+        Assert.False(DeckRoutes.IsAuthorized(null, Phone, null, null));
+        Assert.False(DeckRoutes.IsAuthorized("", Phone, "cb_any", ""));
+        Assert.True(DeckRoutes.IsAuthorized("", IPAddress.Loopback, "", ""));
     }
 
     [Fact]

@@ -28,13 +28,17 @@ public sealed class DispatchRecord(BotEvent e, IReadOnlyList<DispatchDecision> d
     public BotEvent Event { get; } = e;
     public IReadOnlyList<DispatchDecision> Decisions { get; } = decisions;
 
+    /// <summary>Explaining this decision asks the trigger's filter, which can be slow.</summary>
+    public static bool NeedsProbe(DispatchDecision decision) => decision.Outcome == DispatchOutcome.Filtered;
+
     /// <summary>Further triggers that did not start anything and were not kept.</summary>
     public int Omitted { get; } = omitted;
 
     /// <summary>Why a decision came out as it did, with the values compared.</summary>
-    public IReadOnlyList<string> Explain(DispatchDecision decision) => decision.Outcome switch
+    /// <remarks>Finding out takes a while for a decision that <see cref="NeedsProbe"/>: not on the UI thread.</remarks>
+    public IReadOnlyList<string> Explain(DispatchDecision decision, ExplainLimit? limit = null) => decision.Outcome switch
     {
-        DispatchOutcome.Filtered => FilterProbe.Explain(decision.Type, decision.Trigger, Event),
+        DispatchOutcome.Filtered => FilterProbe.Explain(decision.Type, decision.Trigger, Event, limit),
         DispatchOutcome.HeldBack when decision.Detail is { } detail => [detail],
         DispatchOutcome.Failed => [$"Checking its settings failed: {decision.Detail}"],
         _ => [TriggerEvaluator.Text(decision.Outcome)],

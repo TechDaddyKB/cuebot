@@ -6,11 +6,16 @@ namespace Cuebot.App.Updates;
 
 /// <summary>
 /// Decides when a new version has proved itself: its profile is open, the REST API server runs, the window has been shown,
-/// and it then ran for a minute. Until then a crash counts towards the automatic rollback.
+/// and it then ran for a minute. Until then a crash counts towards the automatic rollback. So does a window in which
+/// something keeps failing (errors Cuebot survives): while it does, the version is not healthy, and closing Cuebot then
+/// is a failed start. It is never ended for it: the window works well enough to be up.
 /// </summary>
-public sealed class UpdateHealth(string dataRoot, SemVersion current, string baseDirectory)
+/// <param name="windowFails">Something in the window keeps failing right now.</param>
+public sealed class UpdateHealth(string dataRoot, SemVersion current, string baseDirectory, Func<bool>? windowFails = null)
 {
     public static readonly TimeSpan SettleTime = TimeSpan.FromSeconds(60);
+
+    private static readonly TimeSpan FailingCheck = TimeSpan.FromSeconds(5);
 
     /// <summary>Pinned backups kept once an update is healthy.</summary>
     public const int KeepPinnedBackups = 3;
@@ -19,6 +24,8 @@ public sealed class UpdateHealth(string dataRoot, SemVersion current, string bas
     private int _done;
     private volatile bool _ready;
 
+    private bool WindowFails => windowFails?.Invoke() == true;
+
     /// <summary>The watch of this process; null when no update is being proved.</summary>
     public static UpdateHealth? Active { get; private set; }
 
@@ -26,7 +33,7 @@ public sealed class UpdateHealth(string dataRoot, SemVersion current, string bas
     public static void Watch(ShellContext ctx, AppHost host, Task windowShown)
     {
         var root = ctx.Paths.Shared;
-        var watch = new UpdateHealth(root, SemVersion.Current, AppContext.BaseDirectory);
+        var watch = new UpdateHealth(root, SemVersion.Current, AppContext.BaseDirectory, () => Diagnostics.CrashCapture.UiErrors?.IsFailing == true);
         if (!watch.IsProving(out _)) return;
         var health = Active = watch;
         var servers = host.Get<Cuebot.Server.ServerManager>();
@@ -40,7 +47,10 @@ public sealed class UpdateHealth(string dataRoot, SemVersion current, string bas
                     await Task.Delay(1000).ConfigureAwait(false);
                 health.MarkReady();
                 await Task.Delay(SettleTime).ConfigureAwait(false);
-                if (health.MarkHealthy(host.Backups)) host.Get<AppLog>().Info("Updates", $"Cuebot v{SemVersion.Current} runs well; the update is complete");
+                if (health.WindowFails) host.Get<AppLog>().Warn("Updates", $"Something in Cuebot v{SemVersion.Current}'s window keeps failing, so the update is not complete yet");
+                bool healthy;
+                while (!(healthy = health.MarkHealthy(host.Backups)) && health.WindowFails) await Task.Delay(FailingCheck).ConfigureAwait(false);
+                if (healthy) host.Get<AppLog>().Info("Updates", $"Cuebot v{SemVersion.Current} runs well; the update is complete");
             }
             catch (ObjectDisposedException) { }   // quitting
         });
@@ -57,9 +67,10 @@ public sealed class UpdateHealth(string dataRoot, SemVersion current, string bas
         _store.TryRead(out state) && state.State is UpdatePhase.Starting or UpdatePhase.Swapped && state.To == current.ToString()
         && UpdateStartup.RunsFrom(state, baseDirectory);
 
-    /// <summary>Writes <c>healthy</c> and clears up after the update. False when there was nothing to mark.</summary>
+    /// <summary>Writes <c>healthy</c> and clears up after the update. False when there was nothing to mark, or the window keeps failing.</summary>
     public bool MarkHealthy(BackupService? backups)
     {
+        if (WindowFails) return false;
         if (Interlocked.Exchange(ref _done, 1) != 0 || !IsProving(out var state)) return false;
         state.State = UpdatePhase.Healthy;
         state.Starts = 0;
@@ -101,18 +112,20 @@ public sealed class UpdateHealth(string dataRoot, SemVersion current, string bas
 
     /// <summary>
     /// The streamer closed Cuebot before the minute was over. With everything started that is no failed start, and the
-    /// helper must not take it for one; before that, the start does not count.
+    /// helper must not take it for one; before that, the start does not count. A window that kept failing is a failed start,
+    /// also when it was closed by hand; the helper only learns that it was, and does not open it again.
     /// </summary>
     public void CleanExit()
     {
-        if (_ready)
+        var failing = WindowFails;
+        if (_ready && !failing)
         {
             MarkHealthy(null);
             return;
         }
         if (Interlocked.Exchange(ref _done, 1) != 0 || !IsProving(out var state)) return;
         state.Closed = true;
-        if (state.Starts > 0) state.Starts--;
+        if (state.Starts > 0 && !failing) state.Starts--;
         UpdateStartup.TryWrite(_store, state);
     }
 

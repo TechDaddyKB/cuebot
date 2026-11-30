@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Cuebot.Core;
 using Cuebot.Core.Storage;
 
@@ -210,6 +211,33 @@ public sealed class AppSettingsStore
         {
             return false;
         }
+    }
+
+    /// <summary>
+    /// The Google Drive settings as the app.json at <paramref name="path"/> holds them: sign-ins as references into the
+    /// secret store, which is neither read nor changed. Empty when there are none.
+    /// </summary>
+    internal static JsonObject ReadDriveJson(string path) =>
+        (Parse(path)?["backups"] as JsonObject)?["googleDrive"]?.DeepClone() as JsonObject ?? [];
+
+    /// <summary>Puts Google Drive settings into an app.json, without touching the secret store. Throws when it cannot be written.</summary>
+    internal static void PutDriveJson(string path, JsonObject drive)
+    {
+        var root = Parse(path);
+        if (root is null && File.Exists(path)) File.Copy(path, $"{path}.corrupt-{DateTime.Now:yyyyMMddHHmmss}", overwrite: true);
+        root ??= [];
+        if (root["backups"] is not JsonObject backups) root["backups"] = backups = [];
+        backups["googleDrive"] = drive.DeepClone();
+        var temp = path + ".tmp";
+        File.WriteAllText(temp, root.ToJsonString(Json.Options));
+        File.Move(temp, path, overwrite: true);
+    }
+
+    private static JsonObject? Parse(string path)
+    {
+        if (!File.Exists(path)) return null;
+        try { return JsonNode.Parse(File.ReadAllText(path), documentOptions: new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip }) as JsonObject; }
+        catch (JsonException) { return null; }
     }
 
     private static AppSettings Load(string path, out string? error, out bool needsSave)

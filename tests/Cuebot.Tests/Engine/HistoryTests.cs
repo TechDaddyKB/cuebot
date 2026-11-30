@@ -184,6 +184,40 @@ public class HistoryTests : IDisposable
         }
     }
 
+    public static TheoryData<string, SubActionDefinition?> Damaged => new()
+    {
+        { "type", new SubActionDefinition { Type = null! } },
+        { "parameters", new SubActionDefinition { Type = "test.x", Parameters = null! } },
+        { "branches", new SubActionDefinition { Type = "test.x", Branches = null! } },
+        { "branch", new SubActionDefinition { Type = "test.x", Branches = new() { ["True"] = null! } } },
+        { "step", null },
+    };
+
+    [Theory]
+    [MemberData(nameof(Damaged))]
+    public async Task A_hand_edited_definition_still_runs_and_skips_as_before(string part, SubActionDefinition? step)
+    {
+        Assert.NotEqual("", ActionDefinitionHash.Of(new ActionDefinition { SubActions = [step!] }));
+        if (step is null) return;   // an engine that meets one ends the run with an error, hash or not
+        step.Enabled = false;   // skipped, so nothing about it matters
+        var action = new ActionDefinition { Name = part, SubActions = [step, Record("ran")] };
+        Assert.True(await _h.Engine.RunAsync(action));
+        Assert.Contains("ran", _h.Calls);
+    }
+
+    [Fact]
+    public void Hashing_never_throws_and_what_has_no_hash_is_never_called_unchanged()
+    {
+        Assert.Equal("", ActionDefinitionHash.Of(null!));
+        Assert.NotEqual("", ActionDefinitionHash.Of(new ActionDefinition { SubActions = null! }));
+        Assert.NotEqual(ActionDefinitionHash.Of(new ActionDefinition { SubActions = [new SubActionDefinition { Type = null! }] }),
+            ActionDefinitionHash.Of(new ActionDefinition { SubActions = [new SubActionDefinition { Type = "" }] }));
+        var action = _h.Add("A", Record("x"));
+        var id = Guid.NewGuid();
+        _h.History.Add(new ActionRunEntry { RunId = id, ActionId = action.Id, ActionName = "A", Queue = "Default", Source = "Test", DefinitionHash = "" });
+        Assert.Equal(RequeueState.Changed, _h.Engine.CheckRequeue(id).State);
+    }
+
     [Fact]
     public async Task Nested_runs_are_recorded_with_their_depth()
     {

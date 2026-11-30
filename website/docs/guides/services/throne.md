@@ -43,6 +43,10 @@ check. To make sure only *your* Throne webhook gets in, add a URL token:
 Clicking **Generate token** again makes a new one, and the old one stops working: update the address in Throne
 straight away. Without a token the card says "No URL token — Throne's signature alone is checked".
 
+If Cuebot cannot read your token (a [locked keyring or Keychain](../help/your-data.md#your-sign-ins-are-locked)) or it is
+gone, for example after you restored a backup on another computer, messages are refused and the card says so. Start
+Cuebot again, or generate a new token.
+
 ## What Cuebot can do
 
 | Trigger | When it runs | Useful variables |

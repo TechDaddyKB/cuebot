@@ -158,6 +158,75 @@ public sealed class SafeImportTests : IDisposable
         Assert.All(plan.Items.Where(i => i.NeedsReview), i => Assert.True(i.StartsOff));
     }
 
+    private static ActionDefinition With(string name, params string[] types) =>
+        new() { Name = name, SubActions = [.. types.Select(t => new SubActionDefinition { Type = t })] };
+
+    private static string[] ToReview(params ActionDefinition[] actions) =>
+        [.. BundleImporter.Preview(new TransferBundle { Actions = [.. actions] }, TransferTarget.Empty).Items.Where(i => i.NeedsReview).Select(i => i.Name)];
+
+    [Theory]
+    [InlineData("core.httpRequest")]
+    [InlineData("remote.sendSignal")]
+    [InlineData("remote.runAction")]
+    [InlineData("obs.rawRequest")]
+    [InlineData("obs.rawBatch")]
+    [InlineData("obs.callVendorRequest")]
+    [InlineData("OBS.RAWREQUEST")]
+    [InlineData("slobs.raw")]
+    [InlineData("vtubestudio.rawRequest")]
+    [InlineData("fourthwall.sendThankYou")]
+    public void Web_raw_and_remote_steps_need_a_review(string type)
+    {
+        Assert.Equal(["A"], ToReview(With("A", type)));
+        Assert.Equal(["A", "B"], ToReview(With("A", type), new ActionDefinition { Name = "B",
+            SubActions = [new SubActionDefinition { Type = "core.group", Branches = { ["Steps"] = [new SubActionDefinition { Type = "core.runAction", Parameters = { ["action"] = "A" } }] } }] }));
+    }
+
+    [Theory]
+    [InlineData("core.readFile", "chat.send")]
+    [InlineData("core.readLines", "twitch.sendMessage")]
+    [InlineData("core.readRandomLine", "discord.sendMessage")]
+    [InlineData("core.readSpecificLine", "websocket.clientSend")]
+    [InlineData("desktop.getClipboard", "ifttt.notificationBasic")]
+    [InlineData("desktop.getClipboard", "core.udpBroadcast")]
+    [InlineData("obs.getStreamService", "someNewModule.post")]
+    public void Reading_private_things_needs_a_review_when_the_import_can_send_them(string read, string send)
+    {
+        Assert.Equal(["Both"], ToReview(With("Both", "core.log", read, send)));
+        Assert.Equal(["Reads"], ToReview(With("Reads", read), With("Sends", send)));   // through a variable
+        Assert.Empty(ToReview(With("Reads", read, "core.log", "audio.playSound", "twitch.getChannelInfo")));
+        Assert.Empty(ToReview(With("Sends", send, "obs.setText", "speech.speak")));
+    }
+
+    [Fact]
+    public async Task Imported_actions_use_the_queue_that_is_there()
+    {
+        var mine = Guid.NewGuid();
+        _env.Edit(p => p.Queues.Add(new QueueDefinition { Id = mine, Name = "Alerts", Blocking = true }));
+        var bundle = new TransferBundle
+        {
+            Queues = [new QueueDefinition { Name = "alerts" }, new QueueDefinition { Name = "New queue" }],
+            Actions =
+            [
+                new ActionDefinition { Name = "Queued", Queue = "alerts", SubActions = [new SubActionDefinition { Type = "core.setActionQueuePause", Parameters = { ["queue"] = "alerts" } }] },
+                new ActionDefinition { Name = "Mine" },
+            ],
+        };
+        var plan = _env.Service.Preview(TransferCodec.Encode(bundle));
+        Assert.Equal([ImportMode.Skip, ImportMode.AddAsNew], plan.Of(TransferKind.Queue).Select(i => i.Mode));
+        Assert.Equal(ImportMode.AddAsNew, plan.Items.Single(i => i.Name == "Mine").Mode);   // others as before
+
+        var changes = await _env.Service.ApplyAsync(plan);
+        Assert.Equal(1, changes.Skipped);
+        Assert.Equal(["Mine → Mine (2)"], changes.Renamed);
+        var queues = _env.Profile.Snapshot.Queues;
+        Assert.Equal(["Alerts", "New queue"], queues.Select(q => q.Name).Where(n => n is not "Default").Order());
+        Assert.True(queues.Single(q => q.Id == mine).Blocking);
+        var queued = _env.Profile.Snapshot.FindAction("Queued")!;
+        Assert.Equal("Alerts", queued.Queue);
+        Assert.Equal("Alerts", queued.SubActions[0].Parameters["queue"]);
+    }
+
     [Fact]
     public async Task A_command_store_that_fails_changes_nothing()
     {

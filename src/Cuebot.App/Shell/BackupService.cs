@@ -219,7 +219,7 @@ public sealed class BackupService
             var length = source.Length;
             long total = read;
             var entry = zip.CreateEntry(Path.GetRelativePath(Root, file).Replace('\\', '/'), CompressionLevel.Optimal);
-            entry.LastWriteTime = File.GetLastWriteTime(file);
+            entry.LastWriteTime = ZipTime(file);
             using var target = entry.Open();
             for (; read > 0; read = source.Read(buffer))
             {
@@ -229,6 +229,19 @@ public sealed class BackupService
             if (complete && total < length) throw new IOException($"{Relative(file)} changed while it was read");
         }
         return true;
+    }
+
+    /// <summary>The oldest and newest times a zip can hold.</summary>
+    private static readonly DateTime ZipEpoch = new(1980, 1, 1), ZipEnd = new(2107, 12, 31, 23, 59, 58);
+
+    /// <summary>When the file was last changed, as close as a zip can say. A file deleted meanwhile "is" from 1601.</summary>
+    private static DateTimeOffset ZipTime(string file)
+    {
+        DateTime time;
+        try { time = File.GetLastWriteTime(file); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { time = ZipEpoch; }   // only for show
+        time = time < ZipEpoch ? ZipEpoch : time > ZipEnd ? ZipEnd : time;
+        return new DateTimeOffset(DateTime.SpecifyKind(time, DateTimeKind.Unspecified), TimeSpan.Zero);   // a zip holds local time, without a zone
     }
 
     /// <summary>The data folder holds something worth backing up (a fresh folder does not).</summary>
