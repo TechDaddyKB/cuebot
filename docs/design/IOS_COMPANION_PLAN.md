@@ -117,6 +117,7 @@ event: <event type, e.g. twitch.cheer>
 data: {"type": "<event type>", "time": "<ISO-8601>", "args": { … }}
 ```
 `dashboard.changed` arrives as `{"type": "dashboard.changed", "time": "…", "args": {"revision": 42}}`.
+`system.updating` arrives as `{"type": "system.updating", "time": "…", "args": {"from": "1.1.0", "to": "1.2.0", "expectedSeconds": 30}}` just before Cuebot closes for an update (or to go back). The app should show "Cuebot is updating to v1.2.0" instead of a connection error and keep retrying for up to 3 minutes; that part is not built yet.
 A limit on the number of open streams answers HTTP 429. The app keeps a single stream open per paired Cuebot.
 
 **`GET /deck/{id}/state`** returns the deck view:

@@ -67,6 +67,8 @@ ws.onmessage = (message) => {
 | `GetUserPronouns` | A viewer's pronouns (`platform`, `userLogin`), from alejo.io. |
 | `ClearFirstWordsCache` | Forgets who already chatted today, so "first words" can run again. |
 
+Before Cuebot closes for an update it sends `System.Updating` (`from`, `to`, `expectedSeconds`); connect again after that.
+
 Events arrive as `{ "timeStamp": "…", "event": { "source": "Twitch", "type": "Follow" }, "data": { … } }`. The
 names and the data follow Streamer.bot's own lists, so tools made for Streamer.bot find what they expect.
 

@@ -2,7 +2,7 @@
 
 Windows release builds sign `Cuebot.exe` and Cuebot's own DLLs (`Cuebot*.dll`) with **Azure Artifact Signing**
 (formerly Trusted Signing), so Windows shows a verified publisher instead of "Unknown publisher". Third-party DLLs are
-left as their authors shipped them. Linux packages are not signed. macOS disk images are signed with a Developer ID certificate and notarized by Apple (see
+left as their authors shipped them. Linux packages are not code signed. Every release also gets a signed list of checksums for updates (see [Update signing key](#update-signing-key)). macOS disk images are signed with a Developer ID certificate and notarized by Apple (see
 [macOS](#macos-developer-id-and-notarization) below).
 
 Signing does not make SmartScreen's "Windows protected your PC" disappear on day one: SmartScreen trusts a publisher once
@@ -70,6 +70,69 @@ the subscription.
 
 Basic plan: US$9.99 a month for up to 5,000 signatures. Each Windows build signs about 25 files, so every push to `main`
 and every release fit easily.
+
+## Update signing key
+
+Cuebot installs an update only when it is on a list signed with Cuebot's own Ed25519 key, which is separate from the
+Windows and Mac certificates. The list is `cuebot-release.json` (every file of a release with its size and SHA-256), and
+each channel has a small signed index (`stable.json`, `prerelease.json`) that says which version is offered. GitHub Pages
+serves both under `https://techdaddykb.github.io/cuebot/updates/`; a release also carries `cuebot-release.json`,
+`SHA256SUMS` and their `.sig` files. The design is in [design/AUTO_UPDATE_PLAN.md](design/AUTO_UPDATE_PLAN.md).
+
+**There is no key yet.** Until the steps below are done, releases carry an unsigned `SHA256SUMS` only, the workflow says so
+in a warning, and Cuebot behaves as before: it checks GitHub and links to the download.
+
+### Creating it (owner, once)
+
+On your own computer, not in CI. `tools/update-key` writes the private key to a new file that only you can read and prints
+only the public key:
+
+```sh
+dotnet run --project tools/update-key -- generate --out ~/cuebot-update.key
+gh secret set UPDATE_SIGNING_KEY --repo TechDaddyKB/cuebot --env signing < ~/cuebot-update.key
+dotnet run --project tools/update-key -- generate --out ~/cuebot-update-next.key
+```
+
+1. Put the first public key in `Current` and the second in `Next` in `src/Cuebot.Update.Release/UpdateKeys.cs`, and merge
+   that. The next release is the first one that can be signed, and the first one that can update itself.
+2. Keep offline copies of **both** private keys (the second one is not a secret anywhere yet), then delete the files.
+3. Make the environment **update-rollout** (Settings > Environments) with a **required reviewer**, limited to the `main`
+   branch. `rollout.yml` and `withdraw.yml` refuse to run without a reviewer.
+4. Allow only `main` and `v*` tags on the **signing** environment, if that is not set yet: its secret can now update every
+   Cuebot.
+5. Protect the branch **update-index** from deletion and force pushes once the first signed release has made it (the
+   workflows push to it normally).
+
+### Rotating it
+
+Cuebot accepts both embedded keys. To move to the next one: set `UPDATE_SIGNING_KEY` to the private key of `Next`; in the
+same release make that key `Current` and put a freshly made one in `Next`. Installs that shipped before `Next` was embedded
+must update by hand once. When a key has leaked, do this at once and never sign with the old one again. Cuebots that still
+embed the leaked key would accept it until they are updated.
+
+### Checking a download by hand
+
+```sh
+sha256sum --check --ignore-missing SHA256SUMS
+{ printf 'MCowBQYDK2VwAyEA' | base64 -d; printf '%s' "$PUBLIC_KEY" | base64 -d; } > cuebot.der   # the key from UpdateKeys.cs
+base64 -d SHA256SUMS.sig > SHA256SUMS.bin
+openssl pkeyutl -verify -pubin -keyform DER -inkey cuebot.der -rawin -in SHA256SUMS -sigfile SHA256SUMS.bin
+```
+
+### Rolling out and withdrawing
+
+- A release tag offers the version to the pre-release channel at once and to 10 % of stable installs. The version in
+  `Directory.Build.props` must be the tag, or the release stops.
+- **Actions > rollout** (from `main`, waits for approval) sets the percentage: 50, then 100 after a quiet day or two. 0
+  pauses it. **Check now** in Cuebot ignores the percentage.
+- **Actions > withdraw** takes a version back: it is no longer offered, the version before it is, and Cuebots that run it say
+  why. **Critical** makes them leave it after the stream without asking. The GitHub release becomes a pre-release. Run it
+  again with **undo** to take that back. The run's summary lists what is left for the stores and the AUR.
+- `packaging/min-update-from` is the oldest version that may update straight to this release. Raise it when a release needs
+  an earlier one to have run first; Cuebot then offers that version before.
+- The indexes live on the branch **update-index** and are published by `docs.yml`, so a docs build that cannot read the
+  branch fails instead of publishing a site without them. Each change raises the index's serial number; Cuebot refuses an
+  older one, so never put an old index back by hand.
 
 ## macOS: Developer ID and notarization
 

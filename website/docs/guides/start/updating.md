@@ -1,34 +1,103 @@
 # Updating Cuebot
 
-A new Cuebot version brings fixes and new features. This page shows how to put it in place without losing anything,
-and how to let Cuebot tell you when a new version is out.
+A new Cuebot version brings fixes and new features. Cuebot tells you when there is one, and on most computers it can
+put it in place for you.
 
-## Getting the new version
-
-![Settings > Support > Updates](../../assets/screens/support-updates.png)
-
-1. Close Cuebot.
-2. Download the new version from the [releases page](https://github.com/TechDaddyKB/cuebot/releases), the same file
-   you picked when [installing](installing.md).
-3. Unzip it over the old folder, or into a new folder. On a Mac, drag the new Cuebot into **Applications** and
-   choose **Replace**.
-
-Your actions and settings are **not** in the program folder, so nothing is lost. They live in your
+Your actions and settings are **not** in the program folder, so an update never touches them. They live in your
 [data folder](../help/your-data.md).
 
-!!! note "On a Mac"
-    If hotkeys or key presses stop working after an update, see "After updating on a Mac" on
-    [Installing Cuebot](installing.md#mac).
+!!! note "Coming from Cuebot 1.0.6 or older?"
+    Those versions cannot update themselves. Get the new version [by hand](#by-hand) one last time. From then on, Cuebot
+    does it for you.
 
-## Being told about new versions
+## When there is a new version
+
+Cuebot looks for a new version when it starts (at most once a day). When there is one, a bar at the top of the window
+asks what to do:
+
+- **Update now**: Cuebot gets the new version, checks it, makes a backup, closes, and opens as the new version. That
+  takes about 30 seconds after the download. You cannot choose this while you are live.
+- **After my stream**: Cuebot gets the new version now and waits. When your stream has been over for 10 minutes and no
+  action is running, it counts down from 60 seconds and updates. Click **Cancel** during that minute to stop it.
+- **Skip this version**: Cuebot does not ask about this version any more. It asks again when there is a newer one.
+- **Ask me tomorrow** hides the bar until then.
+
+**What's new** shows the release notes.
+
+| You use | What happens |
+| --- | --- |
+| Windows zip | Cuebot updates itself. |
+| Linux AppImage or tarball | Cuebot updates itself. |
+| Mac | Cuebot updates itself when it is in **Applications**. |
+| Flatpak | Your software center updates it, or `flatpak update`. Cuebot tells you when there is a new version. |
+| Arch Linux package | Your package manager updates it, for example `yay -Syu cuebot`. |
+
+If your Cuebot only shows **Open release page** and a download, it does not install updates itself. Update it
+[by hand](#by-hand).
+
+## Is it safe?
+
+- Cuebot only installs files that we signed. If even one byte of the download is different, it is deleted and nothing
+  is installed.
+- A backup is made first. These **before update** backups are kept on top of your usual number of
+  [backups](../help/backups.md); Cuebot keeps the newest three.
+- Cuebot never updates while you are live on any platform, or while OBS or Meld Studio is streaming. When Cuebot cannot
+  tell (nothing is connected), it only updates when you click **Update now**.
+- If the new version does not start properly twice, Cuebot goes back to the version you had, and puts your data from
+  just before the update back. It tells you, and you can send a report.
+- Your phone stays paired. The phone app may lose the connection for half a minute while Cuebot restarts.
+
+## Going back
+
+Something not working since the update? In the left rail click **Settings**, then the **Support** page, then the
+**Updates** tab. Under **Previous version** click **Go back to v…** and choose:
+
+- **Go back and restore my data from before the update** (recommended). What you changed since the update is undone, but
+  the older version gets data it understands. Your current data is kept as a backup.
+- **Go back and keep my current data**. Only the program changes. The older version may not understand settings made by
+  the newer one.
+
+You cannot go back while you are live.
+
+If we find a bad problem in a version, we **withdraw** it. Cuebot then shows a red bar that says why, with the way out.
+For a very bad problem, Cuebot leaves that version by itself after your stream, with the same 60 seconds to cancel.
+
+## Settings
+
+![Settings > Support > Updates](../../assets/screens/support-updates.png)
 
 In the left rail click **Settings**, then the **Support** page, then the **Updates** tab.
 
 - "Check for updates when Cuebot starts (at most once a day)" is ticked from the start. Untick it if you would rather
   check yourself.
-- **Check now** looks right away.
+- "Update automatically after my stream" is off from the start. Tick it and Cuebot gets new versions without asking, and
+  installs them when your stream has been over for 10 minutes. There is no countdown then.
+- **Check now** looks right away. New versions are sent out little by little over a few days; **Check now** gives you
+  the new one at once.
 - **Channel** is **Stable** at first, which tells you about full releases like 1.0. Set it to **Prerelease** to also
   hear about test versions before they're ready, if you like trying new things early.
-- When there is a new version, **Open release page** takes you to its download.
 
-Cuebot only checks GitHub for a newer release. It never downloads or installs anything by itself.
+To look for a new version, Cuebot asks our documentation site and GitHub. It sends nothing about you.
+
+## By hand
+
+This always works, and it is the only way for Cuebot 1.0.6 and older.
+
+1. Close Cuebot.
+2. Download the new version from the [releases page](https://github.com/TechDaddyKB/cuebot/releases), the same file
+   you picked when [installing](installing.md).
+3. Put it in place:
+    - **Windows:** unzip it over the old folder and choose to replace the files. A folder that holds nothing but Cuebot
+      is best: then Cuebot can update itself next time.
+    - **Linux AppImage:** make the new file executable and use it in place of the old one.
+    - **Linux tarball:** unpack it and use the new folder in place of the old one.
+    - **Mac:** open the `.dmg`, drag the new Cuebot into **Applications** and choose **Replace**.
+
+!!! note "Why does Cuebot say I have to do it by hand?"
+    Cuebot only replaces a folder it may write to and that holds nothing but Cuebot. It does not touch a folder like
+    **Downloads** with other files in it, or **Program Files**. It still gets and checks the download, and opens the
+    folder for you. Move Cuebot to a folder of its own, like `Documents\Cuebot`, and the next update works by itself.
+
+!!! note "On a Mac"
+    If hotkeys or key presses stop working after an update, see "After updating on a Mac" on
+    [Installing Cuebot](installing.md#mac).

@@ -151,6 +151,9 @@ data: {"type":"twitch.follow","time":"2026-11-01T18:00:00+00:00","args":{"user":
 - For a chat window, ask for `chat.received`, `chat.moderated` and `chat.modLog`: a message in the same shape as `GET /chat`, a deletion, ban or timeout, and a new mod log row. Cuebot only sends these when `types` asks for them.
   Leave it out to get everything.
 - `action.runCompleted` arrives every time an action finishes.
+- `system.updating` arrives just before Cuebot closes to change to another version, with
+  `{"from":"1.1.0","to":"1.2.0","expectedSeconds":30}`. Keep trying to connect for up to 3 minutes before you show an
+  error, and read `GET /status` again afterwards.
 - A line `: ping` comes every 15 seconds so you know the line is still open.
 - At most 16 programs can listen at the same time.
 

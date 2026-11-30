@@ -69,6 +69,7 @@ Google Cloud project and so on). See [docs/BUILT_IN_APPS.md](docs/BUILT_IN_APPS.
 | `src/Cuebot.Server`, `Cuebot.Remote` | Local WebSocket/HTTP/UDP servers and links between Cuebot instances. |
 | `src/Cuebot.Scripting` | C# and Python script runners. |
 | `src/Cuebot.Assistant` | The Assistant page: AI providers working through Cuebot's MCP tools ([docs/ASSISTANT.md](docs/ASSISTANT.md)). |
+| `src/Cuebot.Update.Core`, `Cuebot.Update.Release` | The update journal shared with the update helper; signed release manifests and channel indexes (`tools/update-key` makes them). |
 | `src/Cuebot.App` | Avalonia UI and composition root. |
 | `tests/*` | xunit tests per project. `Cuebot.UiTests` renders every page headlessly and writes screenshots. |
 | `clients/` | Cuebot Companion, the phone and tablet app (`android/`, `ios/`). |
@@ -109,6 +110,7 @@ downloads and installs the new build for real.
 Push a tag such as `v0.1.0`. The release workflow builds and tests everything, publishes a GitHub release (Windows
 zip, AppImage, Flatpak, Linux tarballs) and prepares the AUR `PKGBUILD`/`.SRCINFO` files, pushing them to the AUR when
 the repository has an `AUR_SSH_PRIVATE_KEY` secret. Windows packages are code-signed with Azure Artifact Signing when the signing environment is
-set up; see [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md). A tag with a hyphen (`v0.1.0-rc.1`) is a release candidate: a
+set up; see [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md). The tag must be the `<Version>` in `Directory.Build.props`. Releases carry a signed list of their files, and installed
+Cuebots are offered them in stages: see [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md#update-signing-key). A tag with a hyphen (`v0.1.0-rc.1`) is a release candidate: a
 GitHub pre-release, and nothing goes to the AUR. CI also smoke-tests every Linux package on a headless Wayland
 compositor and on X11.

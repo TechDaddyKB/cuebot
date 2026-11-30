@@ -5,6 +5,12 @@
 - **Update (2026-11-29):** the desktop half (phases 0, 3, 4, 5 and 8, with Flatpak and AUR updates added) is scheduled
   as WP8 in [REVIEW_FOLLOWUP_PLAN.md](REVIEW_FOLLOWUP_PLAN.md), which tracks its status. macOS is no longer blocked:
   Developer ID signing and notarization shipped in 1.0.5.
+- **Built so far (2026-11-30):** the app and release-pipeline half of phases 0, 3 and 5. Where it differs from the text below:
+  signatures cover a line naming the channel and version plus the file's bytes; the index has `previous` (what installs
+  outside the rollout are offered); skip, rollout ID and serials are in `updates/updater.json`, outside backups; the pinned
+  backup's name is `before-update-v<version>`; nothing is replaced unless the whole folder is Cuebot's own; closing Cuebot
+  normally once everything has started counts as healthy; a critical withdrawal with no fix goes back with the data from
+  before the update. `minCompanionLevel` and `apiLevel` wait for phase 1.
 - **Owner:** Kris.
 - **Builders:** the Linux session (DailyDriver) builds the desktop updater, the server side of the compatibility work
   and the release pipeline. The Android work runs where the Android tests run. The Mac session builds the iOS side and,

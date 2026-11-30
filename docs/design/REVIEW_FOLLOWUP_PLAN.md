@@ -158,13 +158,13 @@ What changed since that plan was written (2026-11-17):
 
 | ID | Piece | Scope | Days | Status |
 |---|---|---|---|---|
-| A0 | Release manifest | Ed25519 signing key in the release environment, the `cuebot-release.json` + `.sig` + `SHA256SUMS` job, and the channel index (stable and pre-release) on a static host. | 2 | todo |
-| A1 | Download and prompt | In-app download into `<data>/updates/staging`, resumable and size-capped. Verify the manifest, then the SHA-256, then Authenticode on Windows and the code signature on macOS. Three-button prompt, live deferral, a `system.updating` event to the phones. | 3 | todo |
+| A0 | Release manifest | Ed25519 signing key in the release environment, the `cuebot-release.json` + `.sig` + `SHA256SUMS` job, and the channel index (stable and pre-release) on a static host. | 2 | built on v110/wp8-app, not merged; unused until the owner makes the key ([CODE_SIGNING.md](../CODE_SIGNING.md#update-signing-key)); workflows linted, never run |
+| A1 | Download and prompt | In-app download into `<data>/updates/staging`, resumable and size-capped. Verify the manifest, then the SHA-256, then Authenticode on Windows and the code signature on macOS. Three-button prompt, live deferral, a `system.updating` event to the phones. | 3 | built on v110/wp8-app, not merged; needs the A2 helper to install; Authenticode and codesign checks not run on Windows or macOS; phone apps do not show `system.updating` yet |
 | A2 | Helper and swap | `cuebot-update` (Native AOT, signed on Windows and macOS, run from a temp copy). Journal, rename retries, pinned backup, health check and two-start rollback. Platforms: Windows zip folder swap, Linux tarball folder swap, AppImage file swap. | 7 | todo |
 | A3 | macOS | Swap `Cuebot.app` for `Cuebot.previous.app` outside the bundle. Check the new bundle's signature and Team ID before swapping. Fall back to the download link when running from the disk image or a read-only (translocated) place. Test on the Mac host. | 3 | todo |
 | A4 | Flatpak and AUR | **Flatpak:** publish a Flatpak repository (OSTree, signed) on a static host, and have the `.flatpakref` add it, so GNOME Software, KDE Discover and `flatpak update` update Cuebot. Flathub is a later option. Inside the sandbox, Cuebot then shows "Update with your software center" with a button that opens it. **AUR:** check that `cuebot-bin` is published (the README says it is not yet) and stays current from `release.yml`. Cuebot shows the right `yay`/`paru` command. Neither replaces files itself. | 3 | todo |
-| A5 | Go back, withdraw, rollout | "Go back to vX", withdrawn-release banner, staged rollout bucket, `withdraw.yml`. | 3 | todo |
-| A6 | Moving existing users over | 1.0.6 and older cannot update themselves. Release notes and the update prompt in the first updater release explain the one last manual update in a single line, per OS. | 0.5 | todo |
+| A5 | Go back, withdraw, rollout | "Go back to vX", withdrawn-release banner, staged rollout bucket, `withdraw.yml`. | 3 | built on v110/wp8-app, not merged; workflows linted, never run; going back needs the A2 helper |
+| A6 | Moving existing users over | 1.0.6 and older cannot update themselves. Release notes and the update prompt in the first updater release explain the one last manual update in a single line, per OS. | 0.5 | docs written on v110/wp8-app, not merged; the GitHub release notes line is added when the first updater release is made |
 
 **Tests:** AUTO_UPDATE_PLAN section 9:
 - update, crash on start (rollback), crash before `Main`, helper killed between renames, locked folder;
@@ -172,13 +172,13 @@ What changed since that plan was written (2026-11-17):
 - the manual matrix before the first self-updating release: Windows zip in Downloads, on a second drive and in
   Program Files.
 
-**Decisions** (from AUTO_UPDATE_PLAN section 11; still open):
-1. custom helper (recommended) or Velopack;
-2. where the channel index and Flatpak repository live: GitHub Pages or the techdaddydigital.com Worker;
-3. "Update automatically after my stream" as an opt-in setting;
-4. when the program folder is not writable on Windows (Program Files): manual fallback, or ask for elevation;
-5. how many pinned backups to keep;
-6. Flatpak repository now, or Flathub.
+**Decisions** (from AUTO_UPDATE_PLAN section 11):
+1. decided: custom helper;
+2. decided for the channel index and manifests: GitHub Pages, beside the docs site;
+3. decided: "Update automatically after my stream" is opt-in and off;
+4. decided: a program folder that is not writable gets the checked download and manual steps;
+5. decided: three pinned backups;
+6. Flatpak repository now, or Flathub (A4).
 
 ## 3. Order of work
 
