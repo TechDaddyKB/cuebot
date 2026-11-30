@@ -102,4 +102,25 @@ public sealed class ServerPasswordPageTests : IDisposable
         Assert.Equal(24, _servers.Settings.WebSocket.Password.Length);
         window.Close();
     }
+
+    [AvaloniaFact]
+    public async Task A_password_that_was_gone_is_told_on_the_page_without_showing_it()
+    {
+        _servers.Settings.WebSocket.Port = 0;
+        _servers.Settings.WebSocket.Enabled = true;
+        _servers.Settings.WebSocket.AuthenticationEnabled = true;   // and no password
+        var (vm, window) = Open();
+        Assert.False(Named<TextBlock>(window, "WebSocketPasswordReplacedWarning").IsVisible);
+        Assert.False(vm.WebSocketIsOpen);
+
+        await _servers.RestartAsync(ServerKind.WebSocket);
+        UiPump.Pump();
+        Assert.True(Named<TextBlock>(window, "WebSocketPasswordReplacedWarning").IsVisible);
+        Assert.False(Named<TextBlock>(window, "WebSocketPasswordLockedWarning").IsVisible);
+        Assert.Equal(_servers.Settings.WebSocket.Password, vm.CopyText("wsPassword"));
+        Assert.Equal(24, vm.WebSocketPassword.Length);
+        Assert.DoesNotContain(window.GetVisualDescendants().OfType<TextBlock>(), t => (t.Text ?? "").Contains(vm.WebSocketPassword, StringComparison.Ordinal));
+        window.Close();
+        await _servers.DisposeAsync();
+    }
 }

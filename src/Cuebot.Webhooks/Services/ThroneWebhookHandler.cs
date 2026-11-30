@@ -41,7 +41,19 @@ public sealed class ThroneWebhookHandler : WebhookServiceBase
 
     /// <param name="publicKey">The raw 32-byte Ed25519 verification key; Throne's own when null (tests pass their own).</param>
     internal ThroneWebhookHandler(JsonFile<WebhooksSettings> settings, EventBus bus, AppLog log, byte[]? publicKey)
-        : base(settings, bus, log) => _publicKey = publicKey ?? ThronePublicKey;
+        : base(settings, bus, log)
+    {
+        _publicKey = publicKey ?? ThronePublicKey;
+        if (!Settings.SecretRequired && (Settings.Secret.Trim().Length > 0 || SecretJson.WasUnreadable(Settings, nameof(Settings.Secret))))
+        {
+            Settings.SecretRequired = true;
+            SaveSettings();
+        }
+        if (Settings.SecretRequired && Settings.Secret.Trim().Length == 0)
+            log.Warn(DisplayName, settings.SecretsLocked
+                ? "The URL token cannot be read right now, so deliveries are refused. Start Cuebot again once its key can be read."
+                : "The URL token is gone, so deliveries are refused. Generate a new one on the Webhooks page and update the URL on throne.com.");
+    }
 
     public override string Service => Route;
     public override string DisplayName => "Throne";
@@ -58,7 +70,8 @@ public sealed class ThroneWebhookHandler : WebhookServiceBase
     {
         if (!CheckSignature(_publicKey, delivery)) return false;
         var token = Settings.Secret.Trim();
-        return token.Length == 0 || WebhookVerification.TokensEqual(token, GivenToken(delivery, delivery.Path.Trim('/')));
+        if (token.Length == 0) return !Settings.SecretRequired;
+        return WebhookVerification.TokensEqual(token, GivenToken(delivery, delivery.Path.Trim('/')));
     }
 
     /// <summary>The Ed25519 check of <c>timestamp "." body</c>, within ten minutes of <see cref="WebhookDelivery.ReceivedAt"/>.</summary>

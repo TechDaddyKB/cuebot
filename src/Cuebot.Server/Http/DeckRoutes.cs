@@ -87,15 +87,18 @@ internal sealed class DeckRoutes(DeckService decks, Func<string>? token = null)
         }
     }
 
-    /// <summary>No token set, a request from this computer, or the right token in the header or <c>?token=</c>.</summary>
+    /// <summary>
+    /// A request from this computer, or the right token in the header or <c>?token=</c>. Without a token (ServerManager
+    /// makes one before other devices can connect) only this computer gets in.
+    /// </summary>
     private bool Authorized(HttpContext context) => IsAuthorized(token?.Invoke(), context.Connection.RemoteIpAddress,
         context.Request.Headers[TokenHeader].ToString(), context.Request.Query["token"].ToString());
 
     internal static bool IsAuthorized(string? expected, IPAddress? remote, string? header, string? query)
     {
-        if (string.IsNullOrEmpty(expected)) return true;
         if (remote is { IsIPv4MappedToIPv6: true }) remote = remote.MapToIPv4();
         if (remote is not null && IPAddress.IsLoopback(remote)) return true;
+        if (string.IsNullOrEmpty(expected)) return remote is null;   // not a network connection
         return Cuebot.Server.Api.ApiToken.Matches(expected, string.IsNullOrEmpty(header) ? query : header);
     }
 

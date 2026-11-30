@@ -96,6 +96,9 @@ public sealed partial class ServersViewModel : PageViewModel
     private const string PasswordMade =
         "Cuebot made a password for the WebSocket server. Copy it from the server's card into the overlays and tools that connect.";
 
+    private const string PasswordLocked =
+        "Cuebot cannot read its stored passwords right now, so it makes none. Start Cuebot again once the Keychain or keyring gives out their key, or type a password to use until then.";
+
     public string WebSocketAddress { get => Settings.WebSocket.Address; set { Settings.WebSocket.Address = value.Trim(); Changed(); } }
     public decimal WebSocketPort { get => Settings.WebSocket.Port; set { Settings.WebSocket.Port = (int)value; Changed(); } }
     public string WebSocketEndpoint { get => Settings.WebSocket.Endpoint; set { Settings.WebSocket.Endpoint = value.Trim(); Changed(); } }
@@ -124,6 +127,12 @@ public sealed partial class ServersViewModel : PageViewModel
     /// <summary>The server is on and anything on this computer can run actions without a password.</summary>
     public bool WebSocketIsOpen => _servers.WebSocketIsOpen;
 
+    /// <summary>The server asks for a password it cannot read, so it refuses what needs it.</summary>
+    public bool WebSocketPasswordLocked => _servers.WebSocketPasswordLocked;
+
+    /// <summary>The password was gone and a new one was made: the tools that connect need it.</summary>
+    public bool WebSocketPasswordReplaced => _servers.WebSocketPasswordReplaced;
+
     /// <summary>Shows the password boxes: authentication is on, or pages opened from files need the password anyway.</summary>
     public bool ShowWebSocketPassword => Settings.WebSocket.AuthenticationEnabled || Settings.AllowLocalFiles;
 
@@ -135,7 +144,7 @@ public sealed partial class ServersViewModel : PageViewModel
         var made = _servers.RequireWebSocketPassword();
         Changed(nameof(WebSocketAuth));
         RaiseWebSocketSafety();
-        Message = made ? PasswordMade : "The WebSocket server now asks for its password. Copy it into the overlays and tools that connect.";
+        Message = made ? PasswordMade : WebSocketPasswordLocked ? PasswordLocked : "The WebSocket server now asks for its password. Copy it into the overlays and tools that connect.";
     }
 
     /// <summary>A password for pages opened from files, without asking the tools that connect already for it.</summary>
@@ -143,6 +152,11 @@ public sealed partial class ServersViewModel : PageViewModel
     private void MakePassword()
     {
         if (HasWebSocketPassword) return;
+        if (_servers.SecretsLocked)
+        {
+            Message = PasswordLocked;
+            return;
+        }
         Settings.WebSocket.Password = Cuebot.Server.StreamerBot.StreamerBotAuth.NewPassword();
         Changed(nameof(WebSocketPassword));
         RaiseWebSocketSafety();
@@ -154,6 +168,8 @@ public sealed partial class ServersViewModel : PageViewModel
         OnPropertyChanged(nameof(WebSocketAuth));
         OnPropertyChanged(nameof(WebSocketPassword));
         OnPropertyChanged(nameof(WebSocketIsOpen));
+        OnPropertyChanged(nameof(WebSocketPasswordLocked));
+        OnPropertyChanged(nameof(WebSocketPasswordReplaced));
         OnPropertyChanged(nameof(ShowWebSocketPassword));
         OnPropertyChanged(nameof(HasWebSocketPassword));
         OnPropertyChanged(nameof(LocalFilesNeedPassword));
@@ -395,10 +411,10 @@ public sealed partial class ServersViewModel : PageViewModel
             Clients.Add($"{c.Remote}  ·  since {c.ConnectedAt:HH:mm:ss}  ·  {(c.Authenticated ? "authenticated" : "not authenticated")}  ·  {c.Subscriptions} subscriptions");
         }
         RaiseApiChanged();
+        RaiseWebSocketSafety();   // starting a server without its password makes one
         foreach (var item in CustomServers) item.Refresh();
         foreach (var item in CustomClients) item.Refresh();
         Remote?.Refresh();   // the "can others connect" hint follows the REST API
-        OnPropertyChanged(nameof(DockUrls));
         OnPropertyChanged(nameof(OverlaysEnabled));   // the Overlays page can turn it on
     }
 
