@@ -107,7 +107,10 @@ You don't need a real raid. **Test trigger…** starts the action as if the trig
     viewers=25
     ```
 
-4. Click **Run for real with test values**.
+4. Click **Preview effects** to see what would happen, without anything happening. The first lines show the chat message
+   and the way the If takes. Steps that cannot be previewed say so (see
+   [Preview effects](action-editor.md#preview-effects)).
+5. Click **Run for real with test values**.
 
 Under the buttons you see `Testing 'Welcome raiders'...`, then `Test of 'Welcome raiders' completed`. In your chat:
 *RAID! Welcome 25 friends from Bob!*

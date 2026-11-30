@@ -148,6 +148,8 @@
                   <WrapPanel ItemSpacing="8" LineSpacing="6">
                     <Button Content="Run current action with these variables" Classes="accent" Command="{Binding RunAgainCommand}"
                             ToolTip.Tip="Runs the action as it is now, with any changes you made since, and the variable values this run had." />
+                    <Button x:Name="PreviewRunButton" Content="Preview with these variables" Command="{Binding PreviewRunCommand}"
+                            ToolTip.Tip="Shows what the action, as it is now, would do with the variable values this run had. Nothing runs, is sent or is saved." />
                     <Button Content="Cancel run" Command="{Binding CancelRunCommand}" IsEnabled="{Binding CanCancelSelected}" ToolTip.Tip="Stops this run if it is still waiting or running." />
                     <Button x:Name="OpenFailedStepButton" Content="Open failed step" Command="{Binding OpenFailedStepCommand}" IsVisible="{Binding HasFailedStep}"
                             ToolTip.Tip="Opens the step that failed on the Actions page." />
@@ -163,6 +165,7 @@
                 </StackPanel>
                 <ScrollViewer>
                   <StackPanel Spacing="6">
+                    <hv:EffectPreviewView DataContext="{Binding Preview}" Margin="0,0,0,10" />
                     <TextBlock Text="Steps" FontWeight="SemiBold" IsVisible="{Binding HasSteps}" ToolTip.Tip="What the run did, in order. Click a step to open it." />
                     <ItemsControl x:Name="StepList" ItemsSource="{Binding Steps}" IsVisible="{Binding HasSteps}" />
                     <TextBlock Classes="muted" Text="{Binding StepsSummary}" TextWrapping="Wrap" FontSize="12"

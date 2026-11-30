@@ -24,6 +24,7 @@ public sealed partial class HistoryViewModel : PageViewModel
     private readonly Dictionary<Guid, RunRowViewModel> _rows = [];
     private DispatcherTimer? _stepTimer;
     private bool _refreshPosted;
+    private Guid _previewedRun;
 
     public HistoryViewModel(ActionEngine engine, EventBus bus, Registry registry) : base("History")
     {
@@ -32,6 +33,8 @@ public sealed partial class HistoryViewModel : PageViewModel
         Triggers.OpenActionRequested += id => OpenActionRequested?.Invoke(id);
         Triggers.ShowRunRequested += ShowRun;
         Rerun = new RerunPromptViewModel(engine, text => Status = text);
+        Preview = new EffectPreviewViewModel(registry);
+        Preview.OpenStepRequested += (action, steps) => OpenStepRequested?.Invoke(action, steps);
         engine.History.Changed += (_, _) => OnUi(ScheduleRefresh);
         engine.Queues.Changed += () => OnUi(ScheduleRefresh);
         Refresh();
@@ -40,6 +43,9 @@ public sealed partial class HistoryViewModel : PageViewModel
     public TriggerViewerViewModel Triggers { get; }
 
     public RerunPromptViewModel Rerun { get; }
+
+    /// <summary>"Preview with these variables": what the selected run's action would do now.</summary>
+    public EffectPreviewViewModel Preview { get; }
 
     public IReadOnlyList<string> StateFilterOptions => StateFilters;
 
@@ -100,6 +106,7 @@ public sealed partial class HistoryViewModel : PageViewModel
     partial void OnSelectedRunChanged(RunRowViewModel? value)
     {
         if (value is not null) Rerun.CloseUnless(value.RunId);
+        if (value is not null && value.RunId != _previewedRun) Preview.Close();
         ShowArgs();
         ShowSteps();
         WatchSteps();
@@ -254,6 +261,23 @@ public sealed partial class HistoryViewModel : PageViewModel
     // Completes when the new run ends (it may wait in a paused queue), so allow running again meanwhile.
     [RelayCommand(AllowConcurrentExecutions = true)]
     private Task RunAgain() => SelectedRun is { } run ? Rerun.StartAsync(run.Entry) : Task.CompletedTask;
+
+    /// <summary>Shows what the selected run's action, as it is now, would do with the arguments that run had. Runs nothing.</summary>
+    [RelayCommand]
+    private async Task PreviewRun()
+    {
+        if (SelectedRun is not { } run) return;
+        Status = "";
+        _previewedRun = run.RunId;
+        var check = _engine.CheckRequeue(run.RunId);
+        if (check is not { Entry: { } entry, Action: { } action })
+        {
+            Status = check.State == RequeueState.ActionGone ? "The action of this run was deleted, so there is nothing to preview." : "That run is no longer in the history.";
+            return;
+        }
+        await Preview.ShowAsync(() => _engine.PreparePreview(action, ActionEngine.ReplayArguments(entry)),
+            check.State == RequeueState.Changed ? "This action changed since that run. The preview shows it as it is now." : null);
+    }
 
     [RelayCommand]
     private void CancelRun()

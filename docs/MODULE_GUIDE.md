@@ -17,6 +17,10 @@ Modules plug platform integrations into the core action engine. Read `src/Cuebot
   renders editors from them, so modules ship no views. Values arrive with `%arg%` / `~global~` substituted
   (except `ParameterKind.Code`). Return `SubActionResult.Next`, `.Stop`, or `.TakeBranch(name)` (declare
   `Branches`). Throwing fails the action and is logged. Sub-actions may write results into `context.Args`.
+  A step is **not previewed** ("Preview effects") and counts as setting every variable unless Cuebot.Core says otherwise.
+  Only Core can list one, and never by calling its handler: a planned effect in words in `Actions/Preview/EffectPreviews.cs`,
+  or its id in `Actions/Preview/UnpreviewedSteps.cs` when its code leaves the run alone. `PreviewArchitectureTests` checks
+  both, and that nothing in `Actions/Preview` can reach a handler, a service, the network, files or programs.
 - **IScriptFunctionProvider / ScriptApi** (`Scripting/ScriptApi.cs`): functions callable from user C#/Python
   scripts, e.g. `twitch.sendMessage`. Arguments arrive as a JSON object; return a JSON-serializable value.
 - **IConnectionStatus** (`ConnectionStatus.cs`): implement on each connection service for the dashboard.

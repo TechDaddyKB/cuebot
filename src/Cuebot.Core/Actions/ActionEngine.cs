@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Runtime.ExceptionServices;
+using Cuebot.Core.Actions.Preview;
 using Cuebot.Core.BuiltIn;
 using Cuebot.Core.Chat;
 using Cuebot.Core.Events;
@@ -306,15 +307,35 @@ public sealed class ActionEngine : IDisposable
     public Task<bool> TestTriggerAsync(ActionDefinition action, TriggerDefinition? trigger,
         IReadOnlyDictionary<string, object?>? args = null, CancellationToken ct = default)
     {
-        var runArgs = args is null
-            ? new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
-            : new Dictionary<string, object?>(args, StringComparer.OrdinalIgnoreCase);
         var type = trigger is null ? null : _registry.GetTrigger(trigger.Type);
-        TriggerArgs.AddDerived(runArgs);
-        if (type is not null) AddTriggerArgs(runArgs, type, trigger, type.EventTypes.FirstOrDefault() ?? "");
+        var runArgs = TestArguments(trigger, args);
         runArgs["isTest"] = true;
         return RunAsync(action, runArgs, depth: 0, $"Test: {type?.DisplayName ?? "custom arguments"}", ct);
     }
+
+    /// <summary>The variables an event of this trigger with these values starts a run with. Runs nothing.</summary>
+    public Dictionary<string, object?> TestArguments(TriggerDefinition? trigger, IReadOnlyDictionary<string, object?>? args)
+    {
+        var runArgs = args is null
+            ? new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
+            : new Dictionary<string, object?>(args, StringComparer.OrdinalIgnoreCase);
+        TriggerArgs.AddDerived(runArgs);
+        if (trigger is not null && _registry.GetTrigger(trigger.Type) is { } type)
+            AddTriggerArgs(runArgs, type, trigger, type.EventTypes.FirstOrDefault() ?? "");
+        return runArgs;
+    }
+
+    /// <summary>The variables a past run was queued with, without the ones every run gets anew.</summary>
+    public static Dictionary<string, object?> ReplayArguments(ActionRunEntry entry)
+    {
+        var args = new Dictionary<string, object?>(entry.ArgsWhenQueued, StringComparer.OrdinalIgnoreCase);
+        foreach (var key in EngineArgs) args.Remove(key);
+        return args;
+    }
+
+    /// <summary>The copies a preview of this action works from (<see cref="ActionPreviewer"/>). Runs nothing.</summary>
+    public PreviewRequest PreparePreview(ActionDefinition action, IReadOnlyDictionary<string, object?> variables) =>
+        PreviewRequests.Create(action, Actions, _globals, variables);
 
     /// <summary>Every action, to pick one from (an immutable copy).</summary>
     public IReadOnlyList<ActionDefinition> Actions => _profile.Snapshot.Actions;
@@ -353,12 +374,8 @@ public sealed class ActionEngine : IDisposable
         return Task.FromResult(false);
     }
 
-    private Task<bool> RequeueAsync(ActionRunEntry entry, ActionDefinition action, CancellationToken ct)
-    {
-        var args = new Dictionary<string, object?>(entry.ArgsWhenQueued, StringComparer.OrdinalIgnoreCase);
-        foreach (var key in EngineArgs) args.Remove(key);
-        return RunAsync(action, args, depth: 0, "Requeue", ct);
-    }
+    private Task<bool> RequeueAsync(ActionRunEntry entry, ActionDefinition action, CancellationToken ct) =>
+        RunAsync(action, ReplayArguments(entry), depth: 0, "Requeue", ct);
 
     /// <summary>Cancels a pending or running run (e.g. "Break running" in the UI). Returns false if it already ended.</summary>
     public bool Cancel(Guid runId)
