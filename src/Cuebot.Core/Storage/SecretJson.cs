@@ -27,6 +27,8 @@ public static class SecretJson
         {
             var ids = Store(path).Update(Path.GetFileName(path), found.ToDictionary(f => f.Key, f => f.Value.Value, StringComparer.Ordinal));
             foreach (var (pointer, (parent, name, _)) in found) parent[name] = Prefix + ids[pointer];
+            foreach (var (pointer, id) in Store(path).IdsToKeep(Path.GetFileName(path)))
+                if (!found.ContainsKey(pointer)) KeepReference(node, pointer, id);
         }
         return node?.ToJsonString(Json.Options) ?? "null";
     }
@@ -44,6 +46,22 @@ public static class SecretJson
         Collect(value, node, "", found);
         needsSave = found.Keys.Any(p => !resolved.Contains(p));
         return value;
+    }
+
+    // Puts a reference back where the file had one, if its place is still there and empty.
+    private static void KeepReference(JsonNode? node, string pointer, string id)
+    {
+        var parts = pointer.Split('/').Skip(1).Select(p => p.Replace("~1", "/").Replace("~0", "~")).ToArray();
+        foreach (var part in parts[..^1])
+            node = node switch
+            {
+                JsonObject o => o[part],
+                JsonArray a when int.TryParse(part, out var i) && i < a.Count => a[i],
+                _ => null,
+            };
+        if (node is JsonObject parent && parent[parts[^1]] is null or JsonValue && parent.TryGetPropertyValue(parts[^1], out var now)
+            && (now is null || now is JsonValue v && v.TryGetValue(out string? s) && s.Length == 0))
+            parent[parts[^1]] = Prefix + id;
     }
 
     private static bool HasStore(string path) => File.Exists(Path.Combine(Folder(path), SecretStore.FileName));
