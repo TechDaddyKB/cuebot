@@ -16,7 +16,7 @@ Security:
 
 - **Overlays opened from a file** (`file://`, or **Local file** in OBS) can no longer connect by themselves, because a website could pretend to be one. If yours stopped working, let Cuebot's HTTP server serve its folder, or tick **Allow file:// pages and local overlay files** on **Apps > Servers** and give the overlay the WebSocket password. See [Overlays opened from a file](../developers/servers.md#overlays-opened-from-a-file).
 - **WebSocket server passwords.** Turning on the Streamer.bot WebSocket server now makes a password. A server that was already on keeps working as before, with a warning and a **Require a password** button. Websites you allowed, and pages on other devices, need the password to run actions. See [Passwords](../developers/websocket-api.md#passwords).
-- **HTTP server.** `DoAction` and the other requests that change something need `Content-Type: application/json`, and other devices can clear the credits only with a `POST`. See [HTTP server](../developers/http-server.md#run-an-action).
+- **HTTP server.** Web pages need `Content-Type: application/json` for `DoAction` and the other requests that change something, and other devices can clear the credits only with a `POST`. See [HTTP server](../developers/http-server.md#run-an-action).
 
 Fixes:
 

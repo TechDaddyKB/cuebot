@@ -155,7 +155,8 @@ public sealed class HttpApiServer : IAsyncDisposable
             await Json(context, 405, new JsonObject { ["error"] = $"{name} needs POST" }).ConfigureAwait(false);
             return;
         }
-        if (isPost && NoContent.Contains(name) && !NetworkPolicy.IsJson(context.Request.ContentType))
+        // Browsers always say where a cross-site POST comes from; scripts and apps (curl -d, button boxes) do not.
+        if (isPost && NoContent.Contains(name) && context.Request.Headers.Origin.Count > 0 && !NetworkPolicy.IsJson(context.Request.ContentType))
         {
             await Json(context, 415, new JsonObject { ["error"] = $"{name} needs Content-Type: application/json" }).ConfigureAwait(false);
             return;

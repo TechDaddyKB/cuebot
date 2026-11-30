@@ -33,8 +33,8 @@ Send a `POST` to `/DoAction` (or `/api/DoAction`):
 
 Cuebot answers `204` (done, nothing to say) or `404` when there is no such action. It must be a `POST`: a plain link
 (a `GET`) is refused, so a web page cannot run your actions by accident. The same goes for `ExecuteCodeTrigger`.
-Always send `Content-Type: application/json`, also for `ClearCredits` and `ClearFirstWordsCache` sent as a `POST`;
-Cuebot answers `415` without it. (`curl -d` sends another type unless you add the header, as above.) Pages opened
+A web page has to send `Content-Type: application/json`, also for `ClearCredits` and `ClearFirstWordsCache` sent as a
+`POST`; Cuebot answers `415` without it. Scripts and programs such as `curl` can leave it out. Pages opened
 [from a file](servers.md#overlays-opened-from-a-file) cannot use this server.
 
 ## Read things

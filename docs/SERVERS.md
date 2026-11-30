@@ -40,8 +40,8 @@ same on Windows and Linux, and has WebSockets built in. An empty host is used: n
   loopback needs it for privileged requests (and is refused them while there is no password). Apps and loopback pages
   follow the authentication setting alone.
 - **HTTP requests that change something** (`DoAction`, `ExecuteCodeTrigger`, `ClearCredits`, `ClearFirstWordsCache`, deck
-  presses) need `Content-Type: application/json` as a POST (415 otherwise), so a browser must send a preflight, which
-  untrusted origins fail. `DoAction`/`ExecuteCodeTrigger` are POST only; the two `Clear*` requests keep Streamer.bot's GET
+  presses) need `Content-Type: application/json` as a POST with an Origin (415 otherwise), so a browser must send a
+  preflight, which untrusted origins fail. Scripts and apps send no Origin and may use any type, except for decks. `DoAction`/`ExecuteCodeTrigger` are POST only; the two `Clear*` requests keep Streamer.bot's GET
   from this computer (browsers mark cross-site GETs to loopback) and need POST from other devices.
 - **DNS rebinding.** WebSockets and POSTs always carry an Origin, and a rebound name is not loopback. Same-origin GETs
   carry none, so the HTTP API refuses GETs that arrive over loopback for a dotted DNS name that is not a home-network
@@ -541,7 +541,7 @@ founder,og,verified,staff,gifter,premium}.svg`.
 
 | Endpoint | Behaviour |
 | --- | --- |
-| `POST /api/DoAction` (and `/DoAction`) | body `{action: {id \| name}, args}` with `Content-Type: application/json` → 204; 404 unknown action; GET → 405; other content type → 415 |
+| `POST /api/DoAction` (and `/DoAction`) | body `{action: {id \| name}, args}` → 204; 404 unknown action; GET → 405; a page (Origin) with another type than `application/json` → 415 |
 | `GET /api/GetActions`, `GetInfo`, `GetEvents`, `GetBroadcaster`, `GetActiveViewers`, `GetCodeTriggers`, `GetCommands`, `GetGlobals`, `GetGlobal?variable=`, `*GetUserGlobals`, `GetCredits`, `TestCredits`, emotes, `GetMonitoredYouTubeBroadcasts`, `GetUserPronouns` | same JSON bodies as the WebSocket responses (query string = request fields) |
 | `GET /api/GetCredits`, `TestCredits` | the documented HTTP shape (`Events.Follows`, `User.Moderator`, `TopBits.All`, ...) plus the WebSocket fields |
 | `GET /api/ClearCredits`, `/api/ClearFirstWordsCache` | 204; from other devices only as a POST |

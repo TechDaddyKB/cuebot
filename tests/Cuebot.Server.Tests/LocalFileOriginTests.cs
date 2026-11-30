@@ -164,23 +164,32 @@ public sealed class LocalFileOriginTests
     [InlineData("text/plain")]
     [InlineData("application/x-www-form-urlencoded")]
     [InlineData("multipart/form-data")]
-    public async Task Http_requests_that_change_something_need_a_json_content_type(string contentType)
+    public async Task Pages_need_a_json_content_type_to_change_something_over_http_and_scripts_do_not(string contentType)
     {
         await using var bot = await BotAsync();
         using var http = Http(bot);
-        using var response = await http.SendAsync(DoAction(null, contentType));
+        using var response = await http.SendAsync(DoAction("http://localhost:8080", contentType));
         Assert.Equal(HttpStatusCode.UnsupportedMediaType, response.StatusCode);
         foreach (var name in new[] { "ExecuteCodeTrigger", "ClearCredits", "ClearFirstWordsCache" })
         {
-            using var other = await http.PostAsync("/api/" + name, new StringContent("{}", Encoding.UTF8, contentType));
+            using var request = new HttpRequestMessage(HttpMethod.Post, "/api/" + name) { Content = new StringContent("{}", Encoding.UTF8, contentType) };
+            request.Headers.Add("Origin", "http://localhost:8080");
+            using var other = await http.SendAsync(request);
             Assert.Equal(HttpStatusCode.UnsupportedMediaType, other.StatusCode);
         }
         using var untyped = new ByteArrayContent("""{"action":{"name":"Web"}}"""u8.ToArray());
-        using var none = await http.PostAsync("/api/DoAction", untyped);
+        using var page = new HttpRequestMessage(HttpMethod.Post, "/api/DoAction") { Content = untyped };
+        page.Headers.Add("Origin", "http://localhost:8080");
+        using var none = await http.SendAsync(page);
         Assert.Equal(HttpStatusCode.UnsupportedMediaType, none.StatusCode);
         Assert.Empty(bot.Runs);
 
-        using var json = await http.SendAsync(DoAction(null, "application/json"));   // StringContent adds charset=utf-8
+        // No Origin: not a page (curl -d, a button box), so nothing a website could send.
+        using var script = await http.SendAsync(DoAction(null, contentType));
+        Assert.Equal(HttpStatusCode.NoContent, script.StatusCode);
+        await bot.WaitForRunAsync("Web");
+
+        using var json = await http.SendAsync(DoAction("http://localhost:8080", "application/json"));   // StringContent adds charset=utf-8
         Assert.Equal(HttpStatusCode.NoContent, json.StatusCode);
         await bot.WaitForRunAsync("Web");
     }
