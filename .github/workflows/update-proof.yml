@@ -1,6 +1,6 @@
 name: update-proof
 
-# Real Cuebot builds update themselves on real Windows and macOS: the window, the helper, the swap, the health check, the
+# Real Cuebot builds update themselves on real Windows, macOS and Linux (AppImage in a FUSE mount, and tarball): the window, the helper, the swap, the health check, the
 # rollback and Go back (tests/Cuebot.Update.Proof). The builds accept releases signed with a key that is made for this run
 # and thrown away, from a server on the runner; Directory.Build.targets refuses such a build anywhere but here, and release.yml
 # looks for its marker. Nothing is published or uploaded.
@@ -24,6 +24,7 @@ on:
       - 'tools/publish*'
       - 'tools/write-file-list.sh'
       - 'packaging/macos/**'
+      - 'packaging/linux/**'
       - 'Directory.Build.props'
       - 'Directory.Build.targets'
       - '.github/actions/**'
@@ -108,6 +109,24 @@ jobs:
           dotnet-version: '10.0.x'
       - run: tools/update-proof/macos.sh build ${{ matrix.rid }} ${{ matrix.arch }}
       - run: tools/update-proof/macos.sh adhoc
+
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [appimage, tarball]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+      - run: sudo apt-get update && sudo apt-get install -y xvfb dbus-x11 fuse3
+      - run: tools/update-proof/linux.sh build ${{ matrix.kind }}
+      - run: tools/update-proof/linux.sh prove ${{ matrix.kind }}
 
   signed-windows:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.signed && github.ref == 'refs/heads/main' }}
