@@ -1,7 +1,7 @@
 import { env } from "cloudflare:test";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { appJwt, resetTokenCache } from "../src/github";
-import { handler, issueBody, issueTitle, parseReport, type Env } from "../src/index";
+import { clientNetwork, handler, issueBody, issueTitle, parseReport, type Env } from "../src/index";
 import { scrub } from "../src/scrub";
 
 const BASE = "https://intake.example";
@@ -208,5 +208,56 @@ describe("the intake", () => {
 		const failed = await send(report({ installId: "c".repeat(32) }));
 		expect(failed.status).toBe(502);
 		expect(await failed.text()).not.toContain("boom");
+	});
+
+	it("counts an IPv6 customer's whole /64 as one, and IPv4 addresses singly", async () => {
+		expect(clientNetwork("192.0.2.7")).toBe("192.0.2.7");
+		expect(clientNetwork("::ffff:192.0.2.7")).toBe("192.0.2.7");
+		expect(clientNetwork("2001:db8:1:2:3:4:5:6")).toBe("2001:db8:1:2::/64");
+		expect(clientNetwork("2001:0DB8:1:2::9")).toBe("2001:db8:1:2::/64");
+		expect(clientNetwork("2001:db8::1")).toBe("2001:db8:0:0::/64");
+		expect(clientNetwork("::1")).toBe("0:0:0:0::/64");
+		for (let i = 0; i < 5; i++)
+			expect((await send(report({ installId: i.toString(16).padStart(32, "e") }), `2001:db8:7:7::${i + 1}`)).status).toBe(201);
+		expect((await send(report({ installId: "f".repeat(32) }), "2001:db8:7:7:ffff::1")).status).toBe(429);
+		expect((await send(report({ installId: "f".repeat(32) }), "2001:db8:7:8::1")).status).toBe(201);
+	});
+
+	it("limits reports per IP over a day, whatever the hourly limit", async () => {
+		testEnv = { ...testEnv };
+		const intake = env.INTAKE.get(env.INTAKE.idFromName("day-limit"));
+		const start = Date.now() - 20 * 3_600_000;
+		let taken = 0;
+		for (let hour = 0; hour < 20; hour++)
+			for (let i = 0; i < 5; i++)
+				if ((await intake.take(`${hour}-${i}`, "192.0.2.50", start + hour * 3_600_000 + i)).ok) taken++;
+		expect(taken).toBe(30);
+	});
+
+	it("limits dry runs without using up the reports' limits", async () => {
+		const ip = "192.0.2.77";
+		const statuses: number[] = [];
+		for (let i = 0; i < 12; i++) statuses.push((await send(report({ dryRun: true, installId: "1".repeat(32) }), ip)).status);
+		expect(statuses.filter((s) => s === 200)).toHaveLength(10);
+		expect(statuses.at(-1)).toBe(429);
+		expect((await send(report({ installId: "1".repeat(32) }), ip)).status).toBe(201);
+	});
+
+	it("stops commenting on a crash that is sent over and over, and still accepts the reports", async () => {
+		const crash = (n: number) => report({ kind: "crash", signature: "0badc0de0badc0de", installId: n.toString(16).padStart(32, "9") });
+		const first = (await (await send(crash(0))).json()) as any;
+		const repeat = async (n: number) => (await (await send(crash(n))).json()) as any;
+		expect(await repeat(1)).toMatchObject({ number: first.number, duplicate: true });
+		expect(await repeat(1)).toMatchObject({ duplicate: true });
+		expect(github.issues.get(first.number)!.comments).toHaveLength(1);
+		for (let n = 2; n < 10; n++) expect(await repeat(n)).toMatchObject({ number: first.number, duplicate: true });
+		expect(github.issues.get(first.number)!.comments).toHaveLength(5);
+	});
+
+	it("gives no link when the reports go to a private repository", async () => {
+		testEnv = { ...testEnv, REPORTS_PUBLIC: "false" };
+		const result = (await (await send(report({ installId: "7".repeat(32) }))).json()) as any;
+		expect(result.url).toBe("");
+		expect(result.number).toBeGreaterThan(0);
 	});
 });

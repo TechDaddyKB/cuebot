@@ -4,13 +4,14 @@
 //   POST /v1/reports   {kind, title, body, version, os, installId, signature?, dryRun?}
 //     201 {number, url, duplicate}   an issue was created, or (crashes) a comment was added to the open issue
 //                                    already filed for the same crash signature
+//                                    (REPORTS_PUBLIC "false": url is "", because the reporter could not open it)
 //     200 {ok: true}                 dryRun: everything checked, GitHub reachable, nothing filed
 //     400 / 413 / 429 / 502 {error}
 //   GET /                            {name, ok}
 //
 // The Worker signs in to GitHub as a GitHub App that can only write issues on one repository. Rate limits (per
 // install, per IP and overall) and the crash-signature map live in one Durable Object. Text is scrubbed again here
-// (secret shapes, e-mail addresses) and @mentions are defused, because the issues are public.
+// (secret shapes, e-mail addresses) and @mentions are defused, because the issues may be public.
 
 import { DurableObject } from "cloudflare:workers";
 import { addComment, createIssue, getIssue, checkAccess, GitHubError, type GitHubConfig } from "./github";
@@ -30,7 +31,14 @@ export interface Env {
 	PER_INSTALL_PER_HOUR?: string;
 	PER_INSTALL_PER_DAY?: string;
 	PER_IP_PER_HOUR?: string;
+	PER_IP_PER_DAY?: string;
 	PER_DAY?: string;
+	DRY_RUNS_PER_IP_PER_HOUR?: string;
+	DRY_RUNS_PER_DAY?: string;
+	/** Comments a crash issue gets in 24 hours; later repeats are accepted without one. */
+	COMMENTS_PER_CRASH_PER_DAY?: string;
+	/** "false" when GITHUB_REPO is private: the answers then carry no link. */
+	REPORTS_PUBLIC?: string;
 }
 
 export interface Report {
@@ -101,6 +109,26 @@ export function labelsFor(report: Report): string[] {
 	return report.kind === "feature" ? ["enhancement", "from-app"] : ["from-app"];
 }
 
+/**
+ * Who a request counts as: an IPv4 address, or an IPv6 address's /64 (one customer usually has at least a whole /64, so
+ * counting single addresses would be no limit at all).
+ */
+export function clientNetwork(ip: string): string {
+	if (!ip.includes(":")) return ip;
+	const mapped = ip.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i);
+	if (mapped) return mapped[1];
+	const [head, tail] = ip.toLowerCase().split("%")[0].split("::");
+	const left = head ? head.split(":") : [];
+	const right = tail ? tail.split(":") : [];
+	const groups = tail === undefined ? left : [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right];
+	return `${groups.slice(0, 4).map((g) => (parseInt(g, 16) || 0).toString(16)).join(":")}::/64`;
+}
+
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+
+type Quota = { ok: true } | { ok: false; retryAfter: number };
+
 /** Rate limits and the crash map. One instance ("intake") serialises every report, which is plenty at this volume. */
 export class Intake extends DurableObject<Env> {
 	constructor(ctx: DurableObjectState, env: Env) {
@@ -113,20 +141,50 @@ export class Intake extends DurableObject<Env> {
 	/**
 	 * Counts one report against every limit, or refuses it with the seconds to wait. Nothing is counted when refused.
 	 */
-	take(installId: string, ip: string, now: number): { ok: true } | { ok: false; retryAfter: number } {
-		const hour = 3_600_000;
-		const day = 24 * hour;
-		const limits: [string, number, number][] = [
-			[`install:${installId}`, hour, Number(this.env.PER_INSTALL_PER_HOUR ?? 5)],
-			[`install:${installId}`, day, Number(this.env.PER_INSTALL_PER_DAY ?? 20)],
-			[`ip:${ip}`, hour, Number(this.env.PER_IP_PER_HOUR ?? 10)],
-			["all", day, Number(this.env.PER_DAY ?? 300)],
-		];
+	take(installId: string, ip: string, now: number): Quota {
+		return this.count(
+			[
+				[`install:${installId}`, HOUR, Number(this.env.PER_INSTALL_PER_HOUR ?? 5)],
+				[`install:${installId}`, DAY, Number(this.env.PER_INSTALL_PER_DAY ?? 20)],
+				[`ip:${ip}`, HOUR, Number(this.env.PER_IP_PER_HOUR ?? 10)],
+				[`ip:${ip}`, DAY, Number(this.env.PER_IP_PER_DAY ?? 30)],
+				["all", DAY, Number(this.env.PER_DAY ?? 300)],
+			],
+			now,
+		);
+	}
+
+	/** Dry runs cost a GitHub token, so they have limits of their own; they never use up the reports' limits. */
+	takeDryRun(ip: string, now: number): Quota {
+		return this.count(
+			[
+				[`dry:${ip}`, HOUR, Number(this.env.DRY_RUNS_PER_IP_PER_HOUR ?? 10)],
+				["dry", DAY, Number(this.env.DRY_RUNS_PER_DAY ?? 200)],
+			],
+			now,
+		);
+	}
+
+	/**
+	 * Whether a repeat of this crash may still be added as a comment: once per install in 24 hours, and a few in all, so
+	 * nobody can fill an issue by sending its signature again and again.
+	 */
+	takeComment(signature: string, installId: string, now: number): boolean {
+		return this.count(
+			[
+				[`comment:${signature}:${installId}`, DAY, 1],
+				[`comment:${signature}`, DAY, Number(this.env.COMMENTS_PER_CRASH_PER_DAY ?? 5)],
+			],
+			now,
+		).ok;
+	}
+
+	private count(limits: [bucket: string, window: number, max: number][], now: number): Quota {
 		const sql = this.ctx.storage.sql;
-		sql.exec("DELETE FROM hits WHERE at < ?", now - day);
+		sql.exec("DELETE FROM hits WHERE at < ?", now - DAY);
 		for (const [bucket, window, max] of limits) {
 			const rows = sql.exec<{ n: number; oldest: number }>("SELECT COUNT(*) AS n, MIN(at) AS oldest FROM hits WHERE bucket = ? AND at >= ?", bucket, now - window).one();
-			if (rows.n >= max) return { ok: false, retryAfter: Math.max(1, Math.ceil((rows.oldest + window - now) / 1000)) };
+			if (rows.n >= max) return { ok: false, retryAfter: Math.max(1, Math.ceil(((rows.oldest ?? now) + window - now) / 1000)) };
 		}
 		for (const bucket of new Set(limits.map((l) => l[0]))) sql.exec("INSERT INTO hits (bucket, at) VALUES (?, ?)", bucket, now);
 		return { ok: true };
@@ -171,25 +229,31 @@ export function handler(fetchImpl: typeof fetch = (input, init) => fetch(input, 
 				fetch: fetchImpl,
 			};
 			const intake = env.INTAKE.get(env.INTAKE.idFromName("intake"));
+			const ip = clientNetwork(request.headers.get("CF-Connecting-IP") ?? "unknown");
+			const link = (url: string) => (env.REPORTS_PUBLIC === "false" ? "" : url);
+			const tooMany = (retryAfter: number) =>
+				json(429, { error: "Too many reports from here; try again later", retryAfter }, { "Retry-After": String(retryAfter) });
 			try {
 				if (report.dryRun) {
+					const dry = await intake.takeDryRun(ip, Date.now());
+					if (!dry.ok) return tooMany(dry.retryAfter);
 					await checkAccess(config);
 					return json(200, { ok: true });
 				}
-				const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
 				const quota = await intake.take(report.installId, ip, Date.now());
-				if (!quota.ok)
-					return json(429, { error: "Too many reports from here; try again later", retryAfter: quota.retryAfter }, { "Retry-After": String(quota.retryAfter) });
+				if (!quota.ok) return tooMany(quota.retryAfter);
 
 				const body = await issueBody(report);
 				if (report.kind === "crash" && report.signature) {
 					const known = await intake.crashIssue(report.signature);
 					const existing = known === null ? null : await getIssue(config, known);
 					if (known !== null && existing?.state === "open") {
-						const reporter = await shortHash(report.installId);
-						const extra = scrub(report.body).length > 0 ? `\n\n<details><summary>Report</summary>\n\n${scrub(report.body)}\n\n</details>` : "";
-						await addComment(config, known, `Seen again in Cuebot ${report.version}${report.os ? ` on ${scrub(report.os)}` : ""} (reporter ${reporter}).${extra}`);
-						return json(201, { number: known, url: existing.url, duplicate: true });
+						if (await intake.takeComment(report.signature, report.installId, Date.now())) {
+							const reporter = await shortHash(report.installId);
+							const extra = scrub(report.body).length > 0 ? `\n\n<details><summary>Report</summary>\n\n${scrub(report.body)}\n\n</details>` : "";
+							await addComment(config, known, `Seen again in Cuebot ${report.version}${report.os ? ` on ${scrub(report.os)}` : ""} (reporter ${reporter}).${extra}`);
+						}
+						return json(201, { number: known, url: link(existing.url), duplicate: true });
 					}
 					const issue = await createIssue(
 						config,
@@ -198,10 +262,10 @@ export function handler(fetchImpl: typeof fetch = (input, init) => fetch(input, 
 						labelsFor(report),
 					);
 					await intake.rememberCrash(report.signature, issue.number);
-					return json(201, { ...issue, duplicate: false });
+					return json(201, { ...issue, url: link(issue.url), duplicate: false });
 				}
 				const issue = await createIssue(config, issueTitle(report), body, labelsFor(report));
-				return json(201, { ...issue, duplicate: false });
+				return json(201, { ...issue, url: link(issue.url), duplicate: false });
 			} catch (e) {
 				if (e instanceof GitHubError) return json(502, { error: "GitHub did not take the report; try again later" });
 				throw e;

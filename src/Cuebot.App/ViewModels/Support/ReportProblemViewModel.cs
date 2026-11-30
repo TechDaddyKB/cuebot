@@ -88,6 +88,8 @@ public sealed partial class ReportProblemViewModel : ObservableObject
         _reportSettings.Save();
     }
 
+    private bool _sent;
+
     public bool HasIssue => IssueUrl.Length > 0;
 
     partial void OnIssueUrlChanged(string value) => OnPropertyChanged(nameof(HasIssue));
@@ -247,7 +249,11 @@ public sealed partial class ReportProblemViewModel : ObservableObject
                 return;
             }
             IssueUrl = result.Url;
-            Status = result.Duplicate
+            _sent = true;
+            // No link: the report went to a private list, where the reporter could not open it.
+            Status = result.Url.Length == 0
+                ? $"Thanks! Your report was received (number {result.Number})."
+                : result.Duplicate
                 ? $"Thanks! This crash was already reported, so your report was added to issue #{result.Number}."
                 : $"Thanks! Your report is issue #{result.Number}.";
         }
@@ -261,8 +267,9 @@ public sealed partial class ReportProblemViewModel : ObservableObject
     public async Task<bool> SendCrashAsync(string crashFile)
     {
         AttachCrash(crashFile);
+        _sent = false;
         await Send();
-        return HasIssue;
+        return _sent;
     }
 
     [RelayCommand]
