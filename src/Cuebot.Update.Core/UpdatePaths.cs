@@ -126,7 +126,7 @@ public static class UpdatePaths
         version.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '+' or '_');
 
     /// <summary>The path with links in its folders followed, so a data folder cannot hide in the program folder behind one.</summary>
-    private static string Real(string path)
+    internal static string Real(string path)
     {
         var full = Path.GetFullPath(path);
         var parent = Path.GetDirectoryName(full);

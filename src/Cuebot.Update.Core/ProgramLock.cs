@@ -18,10 +18,12 @@ public sealed class ProgramLock : IDisposable
 
     /// <summary>Null when somebody holds it exclusively.</summary>
     /// <exception cref="UnauthorizedAccessException">The folder cannot be written, so nothing there can be updated either.</exception>
+    /// <exception cref="IOException">The lock could not be had for another reason, such as a full disk.</exception>
     public static ProgramLock? Shared(string target) => Open(target, FileAccess.Read, FileShare.Read);
 
     /// <summary>Null when a Cuebot runs from the program, or another update is at work on it.</summary>
     /// <exception cref="UnauthorizedAccessException">The folder cannot be written, so nothing there can be updated either.</exception>
+    /// <exception cref="IOException">The lock could not be had for another reason, such as a full disk.</exception>
     public static ProgramLock? Exclusive(string target) => Open(target, FileAccess.ReadWrite, FileShare.None);
 
     private static ProgramLock? Open(string target, FileAccess access, FileShare share)
@@ -32,16 +34,23 @@ public sealed class ProgramLock : IDisposable
         {
             return new ProgramLock(new FileStream(path, FileMode.OpenOrCreate, access, share));
         }
-        catch (IOException ex) when (ex is not (DirectoryNotFoundException or FileNotFoundException or PathTooLongException))
+        catch (IOException ex) when (IsHeld(ex))
         {
-            // Read-only file systems report an I/O error as well; nothing is updated there.
             return null;
         }
-        catch (IOException ex)
+        catch (IOException ex) when (ex is DirectoryNotFoundException or FileNotFoundException or PathTooLongException || IsReadOnly(ex))
         {
             throw new UnauthorizedAccessException(ex.Message, ex);
         }
     }
+
+    /// <summary>Only this means that somebody has the lock.</summary>
+    internal static bool IsHeld(IOException ex) => OperatingSystem.IsWindows()
+        ? (ex.HResult & 0xFFFF) is 32 or 33                                // ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION
+        : ex.HResult == (OperatingSystem.IsMacOS() ? 35 : 11);             // EWOULDBLOCK
+
+    /// <summary>A disk image, an app macOS runs from a temporary place, a read-only mount: nothing is updated there.</summary>
+    internal static bool IsReadOnly(IOException ex) => OperatingSystem.IsWindows() ? (ex.HResult & 0xFFFF) == 19 : ex.HResult == 30;   // ERROR_WRITE_PROTECT, EROFS
 
     public void Dispose() => _file.Dispose();
 }

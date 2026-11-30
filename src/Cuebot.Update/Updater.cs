@@ -122,6 +122,12 @@ internal sealed class Updater
             Save(s => s.Error = reason);
             return ExitCode.NotApplied;
         }
+        // Not when a version that failed is put back, or when a swap is half done: then going on is what helps.
+        if (_state.State == UpdatePhase.Staged || command == "rollback" && _state.State == UpdatePhase.Healthy)
+        {
+            if (WaitForOthers() is { } others)
+                return _state.State == UpdatePhase.Staged ? NotApplied(others) : NotRolledBack(UpdatePhase.Healthy, others);
+        }
         // A login after a power cut finishes what follows. Not for a resume, so it can never repeat itself.
         if (command != "resume") _options.Login.Register(_store.Path, _log.Write);
 
@@ -167,6 +173,7 @@ internal sealed class Updater
             {
                 return true;   // The folder cannot be changed at all: the checks that follow say so.
             }
+            catch (IOException) { }   // a full disk: no proof that nobody runs from it
             if (DateTime.UtcNow >= until) return false;
             Thread.Sleep(_options.Poll);
         }
@@ -188,6 +195,26 @@ internal sealed class Updater
             Thread.Sleep(_options.Poll);
         }
         return true;
+    }
+
+    /// <summary>Why the program folder must not be moved now, or null: an ffmpeg, a Cuebot an AI app uses (--mcp-stdio).</summary>
+    private string? WaitForOthers()
+    {
+        if (_state.Kind == UpdateKind.AppImage) return null;   // its programs run from a mount of the old file, which stays
+        var until = DateTime.UtcNow + _options.Others;
+        while (true)
+        {
+            var others = RunningPrograms.In(_state.Target);
+            if (others.Count == 0) return null;
+            if (DateTime.UtcNow >= until)
+            {
+                foreach (var (pid, file) in others) _log.Write($"Process {pid} runs from the program folder: {file}");
+                var (first, program) = others[0];
+                var hint = Path.GetFileName(program) == Path.GetFileName(_state.Launch.File) ? " It may belong to an AI app that uses Cuebot's tools." : "";
+                return $"{Path.GetFileName(program)} (process {first}) still runs from Cuebot's program folder.{hint} Close it and try again.";
+            }
+            Thread.Sleep(_options.Poll);
+        }
     }
 
     // ---- the swap ----

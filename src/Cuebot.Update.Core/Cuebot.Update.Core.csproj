@@ -9,4 +9,7 @@
     <!-- A new advisory for the SDK stays visible, but does not break every build. -->
     <WarningsNotAsErrors>NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
   </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Cuebot.Update.Tests" />
+  </ItemGroup>
 </Project>

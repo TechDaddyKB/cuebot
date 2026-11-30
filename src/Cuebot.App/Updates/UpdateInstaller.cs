@@ -120,7 +120,7 @@ public sealed class UpdateInstaller(UpdateDownloader downloader, UpdateInstaller
         {
             return options.Exclusive(target.Target) ?? throw new UpdateInstallException(OtherCuebot);
         }
-        catch (UnauthorizedAccessException ex)
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
         {
             throw new UpdateInstallException($"Cuebot may not change its folder: {ex.Message}", ex);
         }
@@ -361,12 +361,24 @@ public static class UpdateHelper
                      () => Directory.CreateDirectory(Path.Combine(UpdatePaths.UpdatesFolder(dataRoot), "helper")).FullName])
         {
             var copy = Path.Combine(folder(), Path.GetFileName(helper));
-            File.Copy(helper, copy, overwrite: true);
+            CopyContent(helper, copy);
             if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(copy, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
             memory.Update(m => m.HelperFolder = Path.GetDirectoryName(copy));
             if (probe(copy) && start(copy, [verb, statePath])) return;
         }
         throw new UpdateInstallException("The update helper could not be started.");
+    }
+
+    /// <summary>
+    /// Only what is in the file. On a Mac an app from the web keeps its quarantine mark, and a copy that keeps it too would be
+    /// a downloaded program on its own, which macOS stops or asks about.
+    /// </summary>
+    internal static void CopyContent(string from, string to)
+    {
+        File.Delete(to);   // never written over: macOS ends a program whose signed file changes
+        using var source = new FileStream(from, FileMode.Open, FileAccess.Read, FileShare.Read);
+        using var copy = new FileStream(to, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        source.CopyTo(copy);
     }
 
     private const string TempPrefix = "cuebot-update-run-";

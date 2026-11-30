@@ -129,6 +129,71 @@ public class UpdaterTests
     }
 
     [Fact]
+    public void A_program_that_runs_from_the_folder_stops_the_swap_and_going_back()
+    {
+        using var box = new Sandbox();
+        box.Stage("healthy");
+        using (var stays = box.Hang(box.Target))
+        {
+            Assert.Equal(ExitCode.NotApplied, box.Run("apply", Sandbox.Options with { Others = TimeSpan.FromSeconds(0.2) }));
+            Assert.Contains($"(process {stays.Id}) still runs from Cuebot's program folder", box.State.Error);
+            Assert.Equal((UpdatePhase.Failed, "1.0.0", "1.1.0"), (box.State.State, box.VersionAt(box.Target), box.VersionAt(box.Staged)));
+            stays.Kill();
+            stays.WaitForExit();
+        }
+        box.Store.Write(box.State with { State = UpdatePhase.Staged });
+        Assert.Equal(ExitCode.Done, box.Run("apply"));
+
+        using (var stays = box.Hang(box.Target))
+        {
+            Assert.Equal(ExitCode.Incomplete, box.Run("rollback", Sandbox.Options with { Others = TimeSpan.FromSeconds(0.2) }));
+            Assert.Equal((UpdatePhase.Healthy, "1.1.0"), (box.State.State, box.VersionAt(box.Target)));
+            Assert.Contains("still runs", box.State.Error);
+            stays.Kill();
+            stays.WaitForExit();
+        }
+        Assert.Equal(ExitCode.RolledBack, box.Run("rollback"));
+    }
+
+    [Fact]
+    public void A_version_that_failed_is_put_back_whatever_still_runs_from_it()
+    {
+        using var box = new Sandbox();
+        box.Stage("crash");
+        Process? stays = null;
+        try
+        {
+            Assert.Equal(ExitCode.RolledBack, box.Run("apply", Sandbox.Options with
+            {
+                RenameRetry = TimeSpan.FromSeconds(10),
+                At = at => { if (at == "after:in") stays = box.Hang(box.Target); },
+            }));
+            Assert.Equal("1.0.0", box.VersionAt(box.Target));
+        }
+        finally
+        {
+            stays?.Kill();
+            stays?.WaitForExit();
+            stays?.Dispose();
+        }
+    }
+
+    [Fact]
+    public void Only_a_held_lock_means_that_a_Cuebot_runs()
+    {
+        using var box = new Sandbox();
+        box.Stage("healthy");
+        using (ProgramLock.Exclusive(box.Target)) Assert.Null(ProgramLock.Shared(box.Target));
+        using (var share = ProgramLock.Shared(box.Target)) Assert.NotNull(share);
+        // A disk image: 30 is EROFS, 19 ERROR_WRITE_PROTECT. A full disk is neither held nor read-only.
+        var readOnly = new IOException("", OperatingSystem.IsWindows() ? unchecked((int)0x80070013) : 30);
+        var full = new IOException("", OperatingSystem.IsWindows() ? unchecked((int)0x80070070) : 28);
+        Assert.Equal((false, true, false, false), (ProgramLock.IsHeld(readOnly), ProgramLock.IsReadOnly(readOnly), ProgramLock.IsHeld(full), ProgramLock.IsReadOnly(full)));
+        if (OperatingSystem.IsLinux() && Environment.GetEnvironmentVariable("CUEBOT_TEST_READ_ONLY") is { Length: > 0 } folder)
+            Assert.Throws<UnauthorizedAccessException>(() => ProgramLock.Shared(Path.Combine(folder, "Cuebot")));
+    }
+
+    [Fact]
     public void The_lock_is_held_for_the_renames_and_free_for_the_new_version()
     {
         using var box = new Sandbox();

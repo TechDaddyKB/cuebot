@@ -4,6 +4,8 @@ namespace Cuebot.Update;
 internal sealed record UpdaterOptions
 {
     public TimeSpan WaitForExit { get; init; } = TimeSpan.FromSeconds(60);
+    /// <summary>For programs that Cuebot started from its folder to end after it.</summary>
+    public TimeSpan Others { get; init; } = TimeSpan.FromSeconds(15);
     public TimeSpan RenameRetry { get; init; } = TimeSpan.FromSeconds(30);
     public TimeSpan RenameDelay { get; init; } = TimeSpan.FromMilliseconds(250);
     /// <summary>For the new version to report that it works.</summary>

@@ -38,6 +38,7 @@ internal sealed class Sandbox : IDisposable
         WaitForExit = TimeSpan.FromSeconds(20),
         // Windows holds on to a program's folder for a moment after it ended.
         RenameRetry = TimeSpan.FromSeconds(OperatingSystem.IsWindows() ? 3 : 0.4),
+        Others = TimeSpan.FromSeconds(5),
         RenameDelay = TimeSpan.FromMilliseconds(40),
         Healthy = TimeSpan.FromSeconds(60),   // Generous: a loaded runner starts processes slowly.
         Stop = TimeSpan.FromSeconds(5),
@@ -99,6 +100,24 @@ internal sealed class Sandbox : IDisposable
     }
 
     public int Run(string command, UpdaterOptions? options = null) => Updater.Run(command, Store.Path, options ?? Options);
+
+    /// <summary>A program that runs from the folder until it is ended.</summary>
+    public Process Hang(string folder)
+    {
+        var info = new ProcessStartInfo(Path.Combine(folder, "fakecuebot" + Exe)) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Root };
+        foreach (var arg in new[] { "host", "-", "apply", Path.Combine(Root, "stays", UpdatePaths.StateFileName) }) info.ArgumentList.Add(arg);
+        Directory.CreateDirectory(Path.Combine(Root, "stays", "other"));
+        using var self = Process.GetCurrentProcess();
+        // A state of its own, which waits for this test's process.
+        new UpdateStateStore(Path.Combine(Root, "stays", UpdatePaths.StateFileName)).Write(new UpdateState
+        {
+            State = UpdatePhase.Staged, Kind = UpdateKind.Folder, From = "1.0.0", To = "1.1.0", Target = Path.Combine(Root, "stays", "other", "Cuebot"),
+            Staged = UpdatePaths.StagedFor(Path.Combine(Root, "stays", "other", "Cuebot"), UpdateKind.Folder), Previous = UpdatePaths.PreviousFor(Path.Combine(Root, "stays", "other", "Cuebot"), UpdateKind.Folder),
+            Failed = UpdatePaths.FailedFor(Path.Combine(Root, "stays", "other", "Cuebot"), UpdateKind.Folder, "1.1.0"), Launch = new UpdateLaunch { File = Path.Combine(Root, "stays", "other", "Cuebot", "x") },
+            WaitPid = self.Id, WaitPidStart = UpdateProcess.StartTimeOf(self),
+        });
+        return Process.Start(info)!;
+    }
 
     /// <summary>Runs the helper's code in its own process, killed at a point.</summary>
     public int RunProcess(string command, string killAt = "-")

@@ -35,9 +35,9 @@ public sealed class ProgramShare : IDisposable
                     return true;
                 }
             }
-            catch (UnauthorizedAccessException)
+            catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
             {
-                return true;   // the folder cannot be changed, so nothing updates it either
+                return true;   // the folder cannot be changed (a disk image, a full disk), so nothing updates it either
             }
             if (DateTime.UtcNow >= until) return false;
             Thread.Sleep(200);
@@ -55,7 +55,7 @@ public sealed class ProgramShare : IDisposable
             {
                 exclusive = ProgramLock.Exclusive(_target);
             }
-            catch (UnauthorizedAccessException) { }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or IOException) { }
             if (exclusive is not null) return new Holder(this, exclusive);
             TakeBack();
             return null;
@@ -70,7 +70,7 @@ public sealed class ProgramShare : IDisposable
             {
                 if ((_share = ProgramLock.Shared(_target)) is not null) return;
             }
-            catch (UnauthorizedAccessException) { return; }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or IOException) { return; }
             Thread.Sleep(100);   // the other one only looked
         }
     }

@@ -150,6 +150,16 @@ public sealed class AuthenticodeCheck(Func<string, AuthenticodeResult>? read = n
     [SupportedOSPlatform("windows")]
     private static int Verify(string file)
     {
+        // A root certificate Windows has not needed before is only fetched without the cache-only flag.
+        const int untrustedRoot = unchecked((int)0x800B0109), chaining = unchecked((int)0x800B010A);
+        const uint cacheOnlyUrls = 0x1000, noRevocationCheck = 0x10;
+        var code = Verify(file, cacheOnlyUrls);
+        return code is untrustedRoot or chaining ? Verify(file, noRevocationCheck) : code;
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static int Verify(string file, uint providerFlags)
+    {
         var action = new Guid("00AAC56B-CD44-11d0-8CC2-00C04FC295EE");
         var path = Marshal.StringToHGlobalUni(file);
         var info = Marshal.AllocHGlobal(Marshal.SizeOf<FileInfoNative>());
@@ -163,7 +173,7 @@ public sealed class AuthenticodeCheck(Func<string, AuthenticodeResult>? read = n
                 UnionChoice = 1,         // a file
                 FileInfo = info,
                 StateAction = 1,         // verify
-                ProviderFlags = 0x1000,  // cache-only URL retrieval
+                ProviderFlags = providerFlags,
             };
             var result = WinVerifyTrust(new IntPtr(-1), ref action, ref data);
             data.StateAction = 2;        // close
