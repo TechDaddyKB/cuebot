@@ -291,7 +291,8 @@ public sealed class BackupServiceTests : IDisposable
     [Fact]
     public void A_restore_that_fails_at_the_last_step_leaves_the_stored_sign_in_alone()
     {
-        SignIn("old");
+        // A backup from before sign-ins were kept apart: opening its app.json moves them into the store.
+        File.WriteAllText(Path.Combine(_root, "app.json"), """{"backups":{"googleDrive":{"clientId":"c","clientSecret":"IN-THE-FILE","refreshToken":"OLD"}}}""");
         var service = Service();
         var backup = service.Create("manual").Path;
         SignIn("new");
