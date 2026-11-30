@@ -62,7 +62,7 @@
                       <NumericUpDown Grid.Column="4" Grid.Row="1" Value="{Binding MaxPerUserPerStream}" Minimum="0" IsReadOnly="{Binding IsReadOnly}" ToolTip.Tip="The most times one viewer can use this reward in one stream. 0 means no limit." />
                     </Grid>
                     <WrapPanel IsEnabled="{Binding IsManageable}">
-                      <CheckBox Content="Enabled" IsChecked="{Binding IsEnabled}" Margin="0,0,16,0" ToolTip.Tip="Untick to hide the reward from your viewers without deleting it." />
+                      <ToggleSwitch Classes="onOff" AutomationProperties.Name="Enabled" IsChecked="{Binding IsEnabled}" Margin="0,0,16,0" ToolTip.Tip="Off: your viewers do not see the reward. It is not deleted." />
                       <CheckBox Content="Paused" IsChecked="{Binding IsPaused}" Margin="0,0,16,0" ToolTip.Tip="Viewers still see the reward but cannot use it for now." />
                       <CheckBox Content="User input required" IsChecked="{Binding IsUserInputRequired}" Margin="0,0,16,0" ToolTip.Tip="The viewer must type a message when they use this reward. Your action can read it as %input%." />
                       <CheckBox Content="Skip the request queue" IsChecked="{Binding SkipQueue}" ToolTip.Tip="Twitch normally keeps redeemed rewards waiting for you to accept them. Tick this to mark them as done straight away." />

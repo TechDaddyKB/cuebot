@@ -374,6 +374,34 @@
     <Setter Property="Background" Value="{DynamicResource CuebotSelected}" />
   </Style>
 
+  <!-- ===== On/off switches: every list and editor uses these; checkboxes are for picking several and for options ===== -->
+  <Style Selector="ToggleSwitch.onOff">
+    <Setter Property="OnContent" Value="On" />
+    <Setter Property="OffContent" Value="Off" />
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <!-- In a list row, where the words would repeat on every line. -->
+  <Style Selector="ToggleSwitch.onOff.bare">
+    <Setter Property="OnContent" Value="" />
+    <Setter Property="OffContent" Value="" />
+    <Setter Property="Margin" Value="0,0,4,0" />
+  </Style>
+  <!-- "Off" beside the name of something switched off, so it is not only shown by dimming. -->
+  <Style Selector="Border.offBadge">
+    <Setter Property="Background" Value="{DynamicResource CuebotRaised}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CuebotLine}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="7" />
+    <Setter Property="Padding" Value="6,0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.offBadge > TextBlock">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{DynamicResource CuebotMuted}" />
+  </Style>
+
   <!-- ===== Inputs: a shade darker than the card they sit on ===== -->
   <Style Selector="TextBox, ComboBox, NumericUpDown, AutoCompleteBox, CalendarDatePicker, TimePicker">
     <Setter Property="MinHeight" Value="32" />

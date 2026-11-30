@@ -135,7 +135,7 @@ public sealed class PageShortcutsTests : IAsyncDisposable
         vm.AddTimerCommand.Execute(null);
         var window = Show(new TimersView { DataContext = vm });
         var timer = Assert.Single(vm.Timers);
-        var enabled = window.GetVisualDescendants().OfType<CheckBox>().First(c => c.DataContext == timer && Equals(c.Content, "Enabled"));
+        var enabled = window.GetVisualDescendants().OfType<ToggleSwitch>().First(c => c.DataContext == timer);
         enabled.Focus();
         Pump();
 

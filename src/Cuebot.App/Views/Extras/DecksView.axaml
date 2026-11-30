@@ -38,7 +38,7 @@
                   <StackPanel Spacing="8">
                     <Grid ColumnDefinitions="*,12,Auto">
                       <TextBox x:Name="DeckName" Text="{Binding Name}" PlaceholderText="Deck name" FontWeight="SemiBold" ToolTip.Tip="A name for this deck. It is shown in the list on the left." />
-                      <CheckBox Grid.Column="2" Content="Enabled" IsChecked="{Binding Enabled}" ToolTip.Tip="Unticked: the deck stops working in browsers and its buttons do nothing." />
+                      <ToggleSwitch Classes="onOff" Grid.Column="2" AutomationProperties.Name="Enabled" IsChecked="{Binding Enabled}" ToolTip.Tip="Off: the deck stops working in browsers and its buttons do nothing." />
                     </Grid>
                     <Grid ColumnDefinitions="Auto,8,*,8,Auto">
                       <TextBlock Text="Address" VerticalAlignment="Center" />
