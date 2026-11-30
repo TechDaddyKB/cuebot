@@ -379,7 +379,7 @@ public sealed class ActionEngine : IDisposable
         if (History.Find(runId) is not { } entry) return new RequeueCheck(RequeueState.UnknownRun, null, null, "");
         if (_profile.Snapshot.FindAction(entry.ActionId) is not { } action) return new RequeueCheck(RequeueState.ActionGone, entry, null, "");
         var hash = ActionDefinitionHash.Of(action);
-        return new RequeueCheck(hash == entry.DefinitionHash ? RequeueState.Ready : RequeueState.Changed, entry, action, hash);
+        return new RequeueCheck(hash.Length > 0 && hash == entry.DefinitionHash ? RequeueState.Ready : RequeueState.Changed, entry, action, hash);
     }
 
     /// <summary>
