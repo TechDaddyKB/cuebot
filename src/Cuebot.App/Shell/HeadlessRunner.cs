@@ -63,6 +63,7 @@ public static class HeadlessRunner
         {
             log.Info("Cuebot", "Running headless; press Ctrl+C to stop");
             var start = host.StartAsync();
+            Updates.UpdateHealth.Watch(ctx, host, Task.CompletedTask);
             var reason = stopped.Task.GetAwaiter().GetResult();
             log.Info("Cuebot", $"Stopping ({reason})");
             if (!start.Wait(TimeSpan.FromSeconds(5))) log.Warn("Cuebot", "Services were still starting; shutting down anyway");

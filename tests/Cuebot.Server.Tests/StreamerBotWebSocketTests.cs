@@ -301,6 +301,15 @@ public sealed class StreamerBotWebSocketTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Clients_hear_that_Cuebot_closes_for_an_update()
+    {
+        await _client.RequestAsync("Subscribe", new { events = new { System = new[] { "*" } } });
+        _bot.Bus.Publish(new BotEvent("system.updating", new Dictionary<string, object?> { ["from"] = "1.1.0", ["to"] = "1.2.0", ["expectedSeconds"] = 30 }));
+        var e = await _client.NextAsync(WsClient.IsEvent("System", "Updating"));
+        Assert.Equal("1.2.0", S(e["data"]!["to"]));
+    }
+
+    [Fact]
     public async Task Broadcast_json_reaches_clients_as_General_Custom()
     {
         await _client.NextAsync(m => S(m["request"]) == "Hello");

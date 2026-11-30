@@ -149,6 +149,21 @@ public sealed class CompanionApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Events_stream_tells_that_Cuebot_closes_for_an_update()
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/v1/events?types=system.updating");
+        using var response = await _host.Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
+        using var reader = new StreamReader(await response.Content.ReadAsStreamAsync());
+        Assert.Equal(": connected", await reader.ReadLineAsync());
+        Bot.Bus.Publish(new Cuebot.Core.Events.BotEvent("system.updating", new Dictionary<string, object?> { ["from"] = "1.1.0", ["to"] = "1.2.0", ["expectedSeconds"] = 30 }));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        string? line;
+        do line = await reader.ReadLineAsync(timeout.Token); while (line is not null && !line.StartsWith("data: ", StringComparison.Ordinal));
+        var args = JsonNode.Parse(line![6..])!["args"]!;
+        Assert.Equal(("1.1.0", "1.2.0", 30), (args["from"]!.GetValue<string>(), args["to"]!.GetValue<string>(), args["expectedSeconds"]!.GetValue<int>()));
+    }
+
+    [Fact]
     public async Task A_burst_of_changes_sends_one_notice_with_the_last_revision()
     {
         var timer = Bot.Subathon.AddTimer("Main");

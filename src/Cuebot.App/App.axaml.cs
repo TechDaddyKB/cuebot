@@ -49,6 +49,7 @@ public partial class App : Application
                 _ = host.DisposeAsync();
             };
             _ = host.StartAsync();
+            Updates.UpdateHealth.Watch(ctx, host, ctx.UiReady);
         }
         base.OnFrameworkInitializationCompleted();
     }

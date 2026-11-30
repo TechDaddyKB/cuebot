@@ -13,6 +13,9 @@ public sealed record RestoreFailure(string Zip, string Message, DateTime When);
 public sealed record BackupInfo(string Path, DateTime Created, string Reason, long Size)
 {
     public string Name => System.IO.Path.GetFileName(Path);
+
+    /// <summary>Made before an update: kept until the updater no longer needs it, whatever "keep the newest" says.</summary>
+    public bool IsPinned => Reason == BackupService.BeforeUpdateReason || Reason.StartsWith(BackupService.BeforeUpdateReason + "-", StringComparison.Ordinal);
 }
 
 /// <summary>
@@ -39,17 +42,23 @@ public sealed class BackupService
 
     /// <summary>Subfolder of <see cref="Folder"/> for backups downloaded from Google Drive (never listed or pruned).</summary>
     public const string DownloadsFolderName = "downloads";
+
+    /// <summary>The reason of the backup made before an update: pinned, so <see cref="Prune"/> never deletes it.</summary>
+    public const string BeforeUpdateReason = "before-update";
+
+    /// <summary>The updater's folder in the data folder (<see cref="Cuebot.Update.UpdatePaths.UpdatesFolder"/>).</summary>
+    public const string UpdatesFolder = "updates";
     private const string Prefix = "cuebot-";
     private const string StampFormat = "yyyyMMdd-HHmmss";
 
     /// <summary>
     /// Top-level folders never included in (or replaced by) a backup: logs, the backups themselves and everything
     /// Cuebot downloads again when needed (Python, the voice engine, Piper's program, speech-recognition models,
-    /// caches). Piper voices alone made one backup 420 MB (2026-11-14). The voice library is in backups except the
+    /// caches) and the updater's own files. Piper voices alone made one backup 420 MB (2026-11-14). The voice library is in backups except the
     /// voices Cuebot can download again (<see cref="IsRedownloadableVoice"/>): imported voices may exist nowhere else.
     /// </summary>
     public static readonly IReadOnlySet<string> ExcludedFolders =
-        new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "logs", "python", "piper", "voice-engine", "models", "cache", FolderName, StagedRestore.WorkFolderName };
+        new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "logs", "python", "piper", "voice-engine", "models", "cache", UpdatesFolder, FolderName, StagedRestore.WorkFolderName };
 
     /// <summary>The voice library's folder in the data folder.</summary>
     public const string VoicesFolder = "voices";
@@ -187,12 +196,12 @@ public sealed class BackupService
     /// <summary>The data folder holds something worth backing up (a fresh folder does not).</summary>
     public bool HasData => DataFiles().Any();
 
-    /// <summary>Deletes the oldest backups beyond the configured count.</summary>
+    /// <summary>Deletes the oldest backups beyond the configured count; pinned ones are neither counted nor deleted.</summary>
     public void Prune()
     {
         var keep = Math.Max(1, Keep());
         var pending = PendingRestore;
-        foreach (var old in List().Skip(keep).Where(b => !MustKeep(b, pending)))
+        foreach (var old in List().Where(b => !b.IsPinned).Skip(keep).Where(b => !MustKeep(b, pending)))
         {
             try { File.Delete(old.Path); }
             catch (IOException) { }
@@ -203,6 +212,31 @@ public sealed class BackupService
     /// <summary>Backups pruning leaves alone, however old (the one about to be restored).</summary>
     private static bool MustKeep(BackupInfo backup, string? pendingRestore) =>
         pendingRestore is not null && string.Equals(Path.GetFullPath(backup.Path), pendingRestore, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Keeps the newest <paramref name="keep"/> pinned backups (the updater calls this once an update has proved itself).</summary>
+    public void PrunePinned(int keep)
+    {
+        var pending = PendingRestore;
+        foreach (var old in List().Where(b => b.IsPinned).Skip(Math.Max(1, keep)).Where(b => !MustKeep(b, pending)))
+        {
+            try { File.Delete(old.Path); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+        Changed?.Invoke();
+    }
+
+    /// <summary>The size of what the next backup zips, at most.</summary>
+    public long EstimateSize()
+    {
+        long total = 0;
+        foreach (var file in DataFiles())
+        {
+            try { total += new FileInfo(file).Length; }
+            catch (IOException) { }
+        }
+        return total;
+    }
 
     /// <summary>Marks <paramref name="zip"/> to be restored at the next start.</summary>
     public void ScheduleRestore(string zip)

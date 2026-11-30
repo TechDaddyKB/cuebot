@@ -1,0 +1,61 @@
+using System.Diagnostics;
+using Cuebot.Update;
+
+// fakecuebot host <point> apply|rollback|resume <state>: the helper's code, killed at <point> ("-" for never).
+if (args is ["host", var point, var command, var statePath])
+{
+    var options = new UpdaterOptions
+    {
+        WaitForExit = TimeSpan.FromSeconds(20),
+        RenameRetry = TimeSpan.FromSeconds(2),
+        RenameDelay = TimeSpan.FromMilliseconds(50),
+        Healthy = TimeSpan.FromSeconds(60),
+        Poll = TimeSpan.FromMilliseconds(20),
+        At = at =>
+        {
+            if (at != point) return;
+            Process.GetCurrentProcess().Kill();   // No clean-up of any kind runs.
+            Thread.Sleep(Timeout.Infinite);
+        },
+    };
+    return Updater.Run(command, statePath, options);
+}
+
+// Otherwise a "Cuebot" whose folder says which version it is and how it behaves.
+var folder = AppContext.BaseDirectory;
+var version = File.ReadAllText(Path.Combine(folder, "version.txt"));
+var behaviour = File.ReadAllText(Path.Combine(folder, "behaviour.txt"));
+var test = File.ReadAllText(Path.Combine(folder, "test.txt"));   // the test's folder
+
+for (var attempt = 0; ; attempt++)
+{
+    try
+    {
+        File.AppendAllText(Path.Combine(test, "started.txt"), $"{version} {string.Join(' ', args)}\n");
+        break;
+    }
+    catch (IOException) when (attempt < 100)
+    {
+        Thread.Sleep(20);   // The test is reading it.
+    }
+}
+var store = new UpdateStateStore(Path.Combine(test, "data", "updates", UpdatePaths.StateFileName));
+if (behaviour == "crash-silent") return 3;
+if (store.TryRead(out var state) && state.State == UpdatePhase.Starting)
+{
+    Thread.Sleep(100);   // Cuebot needs far longer to get here.
+    if (store.TryRead(out state)) store.Write(state with { Starts = state.Starts + 1 });
+}
+switch (behaviour)
+{
+    case "crash":
+        return 3;
+    case "healthy":
+        Thread.Sleep(100);
+        if (store.TryRead(out state) && state.State == UpdatePhase.Starting)
+            store.Write(state with { State = UpdatePhase.Healthy, Starts = 0, Error = null });
+        return 0;
+    default:   // "hang"
+        Thread.Sleep(TimeSpan.FromSeconds(60));
+        return 0;
+}

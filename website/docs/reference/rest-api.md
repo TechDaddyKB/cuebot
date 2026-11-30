@@ -1139,7 +1139,7 @@ curl -H "Authorization: Bearer YOUR_TOKEN" \
 
 ### GET /events
 
-Keeps the connection open and sends you each Cuebot event as it happens (Server-Sent Events), like twitch.chatMessage, plus action.runCompleted when a run ends and dashboard.changed (with the new revision) when something GET /dashboard shows has changed. Add ?types=twitch.* for only some. For a chat window, ask for chat.received (a message, shaped as in GET /chat), chat.moderated (a deletion, ban or timeout, whoever made it) and chat.modLog (a new mod log row) by name: they are only sent when types asks for them. At most 16 at once.
+Keeps the connection open and sends you each Cuebot event as it happens (Server-Sent Events), like twitch.chatMessage, plus action.runCompleted when a run ends and dashboard.changed (with the new revision) when something GET /dashboard shows has changed. system.updating (with from, to and expectedSeconds) says that Cuebot is about to close and come back as another version; keep trying to connect for up to 3 minutes before showing an error. Add ?types=twitch.* for only some. For a chat window, ask for chat.received (a message, shaped as in GET /chat), chat.moderated (a deletion, ban or timeout, whoever made it) and chat.modLog (a new mod log row) by name: they are only sent when types asks for them. At most 16 at once.
 
 | In the address | What it is |
 | --- | --- |

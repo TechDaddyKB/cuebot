@@ -260,6 +260,7 @@ Open **Settings > Troubleshooting** in the app. It goes through the usual causes
   `sudo firewall-cmd --reload`.
 - On Android 17 and newer, the app needs **local network access** (**Nearby devices** in the app's settings). It
   asks for it once you have paired.
+- Is Cuebot updating? It closes and opens again in about 30 seconds. Your pairing stays, so just wait a moment.
 - Did the computer get a new address? Pair again with a fresh code.
 
 !!! note "New"

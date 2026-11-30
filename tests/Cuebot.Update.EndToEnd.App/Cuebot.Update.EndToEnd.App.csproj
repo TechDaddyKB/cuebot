@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Two small programs for the end-to-end update tests, made of the app's real updater code: "update" downloads, stages and
+       hands over to the real helper, "app" is a version of Cuebot that starts, counts and proves itself (or does not).
+       Never shipped. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>e2ecuebot</AssemblyName>
+    <RootNamespace>Cuebot.Update.EndToEnd</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Cuebot.App\Cuebot.App.csproj" />
+  </ItemGroup>
+</Project>

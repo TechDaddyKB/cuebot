@@ -15,7 +15,7 @@ public sealed class BackupRowViewModel(BackupInfo info)
     public BackupInfo Info { get; } = info;
     public string Name => Info.Name;
     public string Created => Info.Created.ToString("yyyy-MM-dd HH:mm:ss");
-    public string Reason => Info.Reason.Length == 0 ? "backup" : Info.Reason.Replace('-', ' ');
+    public string Reason => Info.IsPinned ? "before update (kept)" : Info.Reason.Length == 0 ? "backup" : Info.Reason.Replace('-', ' ');
     public string Size => FormatSize(Info.Size);
 
     public static string FormatSize(long size) => size switch

@@ -62,7 +62,7 @@ public sealed class ProfileCatalog
     /// </summary>
     public static readonly IReadOnlySet<string> SharedEntries = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
-        FileName, FolderName, ServerSettingsFile, "app.json", "updates.json", "instance.lock", "instance.sock", "restore.pending", "restore.failed", "restore.attempt", "restore.work",
+        FileName, FolderName, ServerSettingsFile, "app.json", "updates.json", "updates", "instance.lock", "instance.sock", "restore.pending", "restore.failed", "restore.attempt", "restore.work",
         "logs", "backups", "python", "piper", "voices", "voice-engine", "models", "cache", "crashes", "reports",
     };
 

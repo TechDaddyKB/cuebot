@@ -15,6 +15,18 @@ public sealed partial class SupportViewModel : PageViewModel, IDisposable
         Updates = new UpdatesViewModel(services);
         CrashBanner = new CrashBannerViewModel(new CrashStore(services.Paths), Report);
         CrashBanner.ReportRequested += () => SelectedTab = ReportTab;
+        Updates.ReportRequested += title =>
+        {
+            Report.Title = title;
+            Report.Refresh();
+            SelectedTab = ReportTab;
+            ShowRequested?.Invoke();
+        };
+        Updates.ShowRequested += () =>
+        {
+            SelectedTab = UpdatesTab;
+            ShowRequested?.Invoke();
+        };
         _ = Report.DetectGhAsync();
         if (services.CheckUpdatesOnStart) _ = Updates.CheckOnStartAsync();
     }
@@ -24,6 +36,9 @@ public sealed partial class SupportViewModel : PageViewModel, IDisposable
 
     /// <summary>Show this as a banner in the main window (see <c>CrashBannerView</c>).</summary>
     public CrashBannerViewModel CrashBanner { get; }
+
+    /// <summary>A banner asked for this page.</summary>
+    public event Action? ShowRequested;
 
     [ObservableProperty] private int _selectedTab;
 

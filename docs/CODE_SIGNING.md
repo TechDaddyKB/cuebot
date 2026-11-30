@@ -1,8 +1,8 @@
 # Code signing (maintainers)
 
-Windows release builds sign `Cuebot.exe` and Cuebot's own DLLs (`Cuebot*.dll`) with **Azure Artifact Signing**
+Windows release builds sign `Cuebot.exe`, the update helper `cuebot-update.exe` and Cuebot's own DLLs (`Cuebot*.dll`) with **Azure Artifact Signing**
 (formerly Trusted Signing), so Windows shows a verified publisher instead of "Unknown publisher". Third-party DLLs are
-left as their authors shipped them. Linux packages are not signed. macOS disk images are signed with a Developer ID certificate and notarized by Apple (see
+left as their authors shipped them. Linux packages are not code signed. Every release also gets a signed list of checksums for updates (see [Update signing key](#update-signing-key)). macOS disk images are signed with a Developer ID certificate and notarized by Apple (see
 [macOS](#macos-developer-id-and-notarization) below).
 
 Signing does not make SmartScreen's "Windows protected your PC" disappear on day one: SmartScreen trusts a publisher once
@@ -14,9 +14,9 @@ release must be signed with the same identity to keep that reputation.
 The `windows-package` job in `.github/workflows/build.yml`:
 
 1. publishes the Windows build without zipping it (`tools/publish.ps1 -NoZip`),
-2. signs `Cuebot.exe` and `Cuebot*.dll` with `azure/artifact-signing-action`, logging in to Azure through OpenID Connect
+2. signs `Cuebot.exe`, `cuebot-update.exe` and `Cuebot*.dll` with `azure/artifact-signing-action`, logging in to Azure through OpenID Connect
    (no stored password or secret),
-3. checks that `Cuebot.exe` carries a valid signature,
+3. checks that `Cuebot.exe` and `cuebot-update.exe` carry a valid signature,
 4. zips the signed files (`tools/publish.ps1 -ZipOnly`).
 
 Signing runs only when the variable `AZURE_SIGNING_ACCOUNT` is set, and never for pull requests, so forks and pull
@@ -70,6 +70,107 @@ the subscription.
 
 Basic plan: US$9.99 a month for up to 5,000 signatures. Each Windows build signs about 25 files, so every push to `main`
 and every release fit easily.
+
+## Update signing key
+
+Cuebot installs an update only when it is on a list signed with Cuebot's own Ed25519 key, which is separate from the
+Windows and Mac certificates. The list is `cuebot-release.json` (every file of a release with its size and SHA-256), and
+each channel has a small signed index (`stable.json`, `prerelease.json`) that says which version is offered. GitHub Pages
+serves both under `https://techdaddykb.github.io/cuebot/updates/`; a release also carries `cuebot-release.json`,
+`SHA256SUMS` and their `.sig` files. The design is in [design/AUTO_UPDATE_PLAN.md](design/AUTO_UPDATE_PLAN.md).
+
+**There is no key yet.** Until the steps below are done, releases carry an unsigned `SHA256SUMS` only, the workflow says so
+in a warning, and Cuebot behaves as before: it checks GitHub and links to the download.
+
+### Creating it (owner, once)
+
+On your own computer, not in CI. `tools/update-key` writes the private key to a new file that only you can read and prints
+only the public key:
+
+```sh
+dotnet run --project tools/update-key -- generate --out ~/cuebot-update.key
+gh secret set UPDATE_SIGNING_KEY --repo TechDaddyKB/cuebot --env signing < ~/cuebot-update.key
+dotnet run --project tools/update-key -- generate --out ~/cuebot-update-next.key
+```
+
+1. Put the first public key in `Current` and the second in `Next` in `src/Cuebot.Update.Release/UpdateKeys.cs`, and merge
+   that. The next release is the first one that can be signed, and the first one that can update itself.
+2. Keep offline copies of **both** private keys (the second one is not a secret anywhere yet), then delete the files.
+3. Make the environment **update-rollout** (Settings > Environments) with a **required reviewer**, limited to the `main`
+   branch. `rollout.yml` and `withdraw.yml` refuse to run without a reviewer.
+4. Allow only `main` and `v*` tags on the **signing** environment, if that is not set yet: its secret can now update every
+   Cuebot.
+5. Protect the branch **update-index** from deletion and force pushes once the first signed release has made it (the
+   workflows push to it normally).
+
+### Rotating it
+
+Cuebot accepts both embedded keys. To move to the next one: set `UPDATE_SIGNING_KEY` to the private key of `Next`; in the
+same release make that key `Current` and put a freshly made one in `Next`. Installs that shipped before `Next` was embedded
+must update by hand once. When a key has leaked, do this at once and never sign with the old one again. Cuebots that still
+embed the leaked key would accept it until they are updated.
+
+### Checking a download by hand
+
+```sh
+sha256sum --check --ignore-missing SHA256SUMS
+{ printf 'MCowBQYDK2VwAyEA' | base64 -d; printf '%s' "$PUBLIC_KEY" | base64 -d; } > cuebot.der   # the key from UpdateKeys.cs
+base64 -d SHA256SUMS.sig > SHA256SUMS.bin
+openssl pkeyutl -verify -pubin -keyform DER -inkey cuebot.der -rawin -in SHA256SUMS -sigfile SHA256SUMS.bin
+```
+
+### Rolling out and withdrawing
+
+- A release tag offers the version to the pre-release channel at once and to 10 % of stable installs. The version in
+  `Directory.Build.props` must be the tag, or the release stops. The signed list is made from the final files: the Windows
+  zip after its programs were signed, the disk images after notarization, and all of them with the update helper.
+- **Actions > rollout** (from `main`, waits for approval) sets the percentage: 50, then 100 after a quiet day or two. 0
+  pauses it. **Check now** in Cuebot ignores the percentage.
+- **Actions > withdraw** takes a version back: it is no longer offered, the version before it is, and Cuebots that run it say
+  why; the Flatpak repository goes back too. **Critical** makes them leave it after the stream without asking. The GitHub release becomes a pre-release. Run it
+  again with **undo** to take that back. The run's summary lists what is left for the stores and the AUR.
+- `packaging/min-update-from` is the oldest version that may update straight to this release. Raise it when a release needs
+  an earlier one to have run first; Cuebot then offers that version before.
+- The indexes live on the branch **update-index** and are published by `docs.yml`, so a docs build that cannot read the
+  branch fails instead of publishing a site without them. Each change raises the index's serial number; Cuebot refuses an
+  older one, so never put an old index back by hand.
+
+## Flatpak repository key
+
+Cuebot's Flatpak repository (an OSTree repository at `https://techdaddykb.github.io/cuebot/flatpak/`) is signed with a GPG key
+of its own. `packaging/flatpak/repo.sh` makes and checks it, `packaging/flatpak/test-repo.sh` tests that with a throwaway key,
+`flatpak.yml` publishes a release into it and `docs.yml` puts it on the site. The repository travels as a
+`cuebot-flatpak-repo-*.tar` on the release; `updates/flatpak.json` on the `update-index` branch names the one in use.
+
+**There is no key yet.** Without the secret or the public key file the workflow says so and publishes nothing, the site has
+no `flatpak/` folder, and Cuebot offers the `.flatpak` file as before. The update signing key above must exist first: the
+workflow only takes a bundle that is on a release's signed list.
+
+### Creating it (owner, once)
+
+On your own computer, in a GnuPG folder of its own:
+
+```sh
+export GNUPGHOME="$(mktemp -d)"
+gpg --batch --passphrase '' --quick-generate-key 'Cuebot Flatpak <flatpak@example.com>' ed25519 sign never
+gpg --export > packaging/flatpak/cuebot-flatpak.gpg            # public: commit this
+gpg --armor --export-secret-keys | gh secret set FLATPAK_GPG_KEY --repo TechDaddyKB/cuebot --env signing
+gpg --armor --export-secret-keys > cuebot-flatpak-private.asc  # keep offline, then delete it and $GNUPGHOME
+```
+
+Use an address you want people to see in the key. Every installed Flatpak keeps this key, and Flatpak has no rotation for it: a
+new key means that people add the repository again. Keep the offline copy safe.
+
+### What it does
+
+- A Flatpak repository has no stages, so **rollout** adds a release when stable reaches 100 %, and only stable releases.
+- **withdraw** puts the earlier version back as a new commit, because Flatpak refuses to go to an older one.
+- It keeps two commits. Measured with Cuebot 1.0.6: 81 MB for one, 87 MB for two that differ little; 160 MB is the worst
+  case. `repo.sh` stops above 600 MB and `docs.yml` when the whole site passes 950 MB (GitHub Pages allows 1 GB; the rest
+  of the site is about 70 MB).
+- Release bundles (`Cuebot-x86_64.flatpak`) are not connected to the repository on purpose: installing such a bundle over
+  an older one leaves a remote that does not check signatures. People move over by reinstalling once from the
+  `.flatpakref`, keeping their data.
 
 ## macOS: Developer ID and notarization
 

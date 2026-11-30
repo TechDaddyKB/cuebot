@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Avalonia;
 using Cuebot.App.Platform;
 using Cuebot.App.Shell;
+using Cuebot.App.Updates;
 using Cuebot.Core;
 using Cuebot.Core.Logging;
 using Cuebot.Core.Profiles;
@@ -17,7 +18,7 @@ internal static class Program
     /// Set on the Cuebot a profile switch starts, to the id of the profile it switched from: it skips the start-up
     /// backup and "Profile started" names the previous profile.
     /// </summary>
-    private const string SwitchMarker = "CUEBOT_PROFILE_SWITCH";
+    internal const string SwitchMarker = "CUEBOT_PROFILE_SWITCH";
 
     /// <summary>The display backend in use, logged at startup.</summary>
     public static string BackendName { get; private set; } = "default";
@@ -108,6 +109,16 @@ internal static class Program
             return answered ? 0 : 1;
         }
 
+        // Before anything else can go wrong: a new version that did not start properly twice is put back by the helper.
+        var restarted = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(SwitchMarker))
+            || !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(LinuxBackend.FallbackMarker));
+        if (UpdateStartup.Begin(dataRoot, SemVersion.Current, AppContext.BaseDirectory, options, restarted,
+                UpdateHelper.Probe, UpdateHelper.Start, DateTimeOffset.UtcNow))
+        {
+            instance.Dispose();
+            return 0;
+        }
+
         ShellContext ctx;
         try
         {
@@ -133,9 +144,13 @@ internal static class Program
             if (options.Headless)
             {
                 BackendName = "none (headless)";
-                return HeadlessRunner.Run(ctx);
+                var headless = HeadlessRunner.Run(ctx);
+                UpdateHealth.Active?.CleanExit();
+                return headless;
             }
-            return RunDesktop(args, ctx);
+            var code = RunDesktop(args, ctx);
+            if (code == 0) UpdateHealth.Active?.CleanExit();
+            return code;
         }
         finally
         {
@@ -317,7 +332,7 @@ internal static class Program
     /// <summary>Starts a new Cuebot with the same arguments (minus one-shot switches) after this one has exited.</summary>
     private static void Restart(string[] args, string? switchedFrom)
     {
-        var kept = args.Where(a => !a.Equals("--reset-window", StringComparison.OrdinalIgnoreCase)
+        var kept = StartupOptions.WithoutValues(args, [UpdateHelper.AfterUpdateSwitch, UpdateHelper.RolledBackSwitch]).Where(a => !a.Equals("--reset-window", StringComparison.OrdinalIgnoreCase)
                                    && !a.Equals("--minimized", StringComparison.OrdinalIgnoreCase)).ToArray();
         try
         {

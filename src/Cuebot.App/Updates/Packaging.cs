@@ -79,7 +79,7 @@ public static class PackagingDetector
         _ => null,
     };
 
-    /// <summary>How to install an update for this packaging. Cuebot never installs updates itself.</summary>
+    /// <summary>How to install an update for this packaging by hand.</summary>
     public static string Instructions(PackageKind kind) => kind switch
     {
         PackageKind.WindowsZip =>
@@ -87,9 +87,9 @@ public static class PackagingDetector
         PackageKind.AppImage =>
             "Download the new AppImage, make it executable and use it in place of the old one. Your data stays where it is.",
         PackageKind.Flatpak =>
-            "Cuebot is installed as a Flatpak: update it with \"flatpak update\" (or your software centre), or install the new .flatpak bundle from the release page.",
+            "Download the new .flatpak file from the release page and install it (\"flatpak install Cuebot-x86_64.flatpak\"). Your data stays where it is.",
         PackageKind.SystemPackage =>
-            "Cuebot was installed by your package manager: update it there (for example \"yay -Syu cuebot\" or \"paru -Syu\") instead of downloading.",
+            "Cuebot was installed by your package manager: update it there instead of downloading.",
         PackageKind.LinuxTarball =>
             "Download the tarball for your architecture and unpack it over the old folder. Your data stays where it is.",
         PackageKind.MacApp =>
