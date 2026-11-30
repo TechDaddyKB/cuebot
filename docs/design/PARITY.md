@@ -21,7 +21,7 @@ Legend: ✅ done · 🟡 partial · ❌ missing · ⛔ out of scope · ➕ Cuebo
 | Signals: local/remote send & wait | ✓ | Local and remote: Send/Wait for remote signal (one instance or any, args, timeout, overwrite variables), Remote signal received + instance connected/disconnected triggers, script functions (`src/Cuebot.Remote`). Instances link directly over the REST API WebSocket (`/api/v1/remote`, the other instance's API token) instead of Streamer.bot's cloud Website Integration; Send Remote Trigger is covered by Send remote signal + Remote signal received; tested with two instances on loopback | ✅ | 6 |
 | Pending actions + Action History (inspect variables, requeue) | ✓ | History page: inspector, filters, run again, cancel; pending work per queue | ✅ | 4 |
 | Node-graph editor | — | ✓ | ➕ | — |
-| Copy/paste triggers, sub-actions, actions; undo/redo | ✓ | Copy/paste (also across instances), per-action undo/redo, Ctrl+C/V/D/Z/Y; whole-action delete not undoable | ✅ | 4 |
+| Copy/paste triggers, sub-actions, actions; undo/redo | ✓ | Copy/paste (also across instances), per-action undo/redo, Ctrl+C/V/D/Z/Y; a deleted whole action comes back with Undo delete within the session (the last 20 deletes); a bin that survives a restart is not built | ✅ | 4 |
 
 ## 2. Variables and text
 

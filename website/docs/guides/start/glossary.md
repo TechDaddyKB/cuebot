@@ -53,7 +53,8 @@ Deck](../apps/stream-deck.md). See [Decks](../apps/decks.md).
 
 **Engine**: The thing that makes a text-to-speech voice, like Windows voices or ElevenLabs.
 
-**Encrypted**: Scrambled with a secret key, so that nobody else can read it. Cuebot stores your sign-ins this way.
+**Encrypted**: Scrambled, so that nobody can read it without the secret key. Cuebot stores your sign-ins this way. See
+[Your data](../help/your-data.md#your-sign-ins-are-locked).
 
 **Export to code**: Turns a whole action into one C# or Python script, so you can read or change it as code. See
 [Export to code](../developers/export-to-code.md).

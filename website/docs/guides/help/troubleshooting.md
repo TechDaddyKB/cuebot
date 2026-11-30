@@ -75,7 +75,7 @@ Open **Settings > Troubleshooting** in the app: it goes through the usual causes
 [The phone app](../mods/phone-app.md).
 
 **Hotkeys stopped working after updating on a Mac.**
-macOS sees each update as a new app. See "After updating on a Mac" on [Installing Cuebot](../start/installing.md#mac).
+Cuebot is signed since 1.0.5, so macOS sees it as a new app once when you come from 1.0.4 or older. See "After updating on a Mac" on [Installing Cuebot](../start/installing.md#mac).
 
 **I lost the window.**
 Start Cuebot again: the running copy comes to the front. Still off-screen? Close Cuebot and start it with

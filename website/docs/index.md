@@ -38,7 +38,8 @@ Updating from an earlier version? See [What's new](guides/start/whats-new.md).
 ## Download
 
 Get Cuebot from the [releases page on GitHub](https://github.com/TechDaddyKB/cuebot/releases). The newest full release
-is marked **Latest**. The [installation guide](guides/start/installing.md) tells you which file to pick.
+is marked **Latest**. [Where to get Cuebot](guides/start/get-cuebot.md) tells you which file to pick, and where to get the
+phone app.
 
 ## What else is here
 
