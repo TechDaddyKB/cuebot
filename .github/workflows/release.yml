@@ -45,11 +45,11 @@ jobs:
             var="CUEBOT_$name"
             [ -n "${!var}" ] || echo "::warning::Secret $var is not set: this release asks users for their own app there."
           done
-      - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '10.0.x'
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: ffmpeg-linux-*
           path: artifacts/ffmpeg-download
@@ -61,7 +61,7 @@ jobs:
           version="${GITHUB_REF_NAME#v}"
           packaging/linux/build-tarball.sh "$version" linux-x64
           packaging/linux/build-tarball.sh "$version" linux-arm64
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: linux-tarballs
           path: artifacts/Cuebot-*-linux-*.tar.gz
@@ -78,14 +78,14 @@ jobs:
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       - run: clients/android/ci/release.sh "${GITHUB_REF_NAME#v}" "$((${{ github.run_number }} + 100))"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android
           path: clients/android/dist/*
@@ -97,7 +97,7 @@ jobs:
     if: ${{ !cancelled() && needs.build.result == 'success' && needs.tarballs.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: dist
           merge-multiple: true
@@ -128,7 +128,7 @@ jobs:
     container: archlinux:base-devel
     steps:
       - run: pacman -Syu --noconfirm --needed git openssh
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Pin versions and checksums, write .SRCINFO
         env:
           GH_TOKEN: ${{ github.token }}
@@ -144,7 +144,7 @@ jobs:
           gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --dir dl --pattern 'Cuebot-*-linux-*.tar.gz'
           useradd -m builder && chown -R builder .
           su builder -c "packaging/aur/prepare.sh $version dl/cuebot-$version.tar.gz dl/Cuebot-$version-linux-x64.tar.gz dl/Cuebot-$version-linux-arm64.tar.gz"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: aur-packages
           path: artifacts/aur

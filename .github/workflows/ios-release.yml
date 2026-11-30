@@ -41,7 +41,7 @@ jobs:
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Check the signing secrets
         id: secrets
         run: |
@@ -142,7 +142,7 @@ jobs:
     timeout-minutes: 90
     environment: app-store-review
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Submit to App Review
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}

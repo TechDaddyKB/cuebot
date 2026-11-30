@@ -77,11 +77,12 @@ public class ObsProtocolTests
     public async Task Batch_waits_for_its_sleeps_beyond_the_request_timeout()
     {
         await using var server = FakeObsServer.Start();
-        await using var client = new ObsClient(requestTimeout: TimeSpan.FromMilliseconds(300));
+        await using var client = new ObsClient(requestTimeout: TimeSpan.FromSeconds(2));
         await client.ConnectAsync(server.Uri, "");
-        using var sleep = JsonDocument.Parse("""{"requestType":"Sleep","requestData":{"sleepMillis":900}}""");
+        using var sleep = JsonDocument.Parse("""{"requestType":"Sleep","requestData":{"sleepMillis":3000}}""");
 
-        // Before the fix the batch timed out after 300 ms × 1 request while OBS was still sleeping.
+        // Waiting only the 2 s request timeout would give up while OBS is still sleeping. The batch may take 5 s: the 2 s
+        // left after the sleep are for slow CI runners. Batch_timeout_counts_sleep_millis_and_frames checks the exact sum.
         var results = await client.RequestBatchAsync([sleep.RootElement.Clone()]);
 
         Assert.True(results[0].GetProperty("requestStatus").GetProperty("result").GetBoolean());

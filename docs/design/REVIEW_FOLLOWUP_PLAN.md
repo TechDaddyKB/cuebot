@@ -36,10 +36,10 @@ the changelog. Status: `todo`, `doing`, `done (PR #)`, `dropped (why)`.
 
 | ID | Sev | Finding | Fix | Status |
 |---|---|---|---|---|
-| C1 | H | `ObsProtocolTests.Batch_waits_for_its_sleeps_beyond_the_request_timeout` fails on Windows runners. The batch deadline is 300 ms + 900 ms sleep, against a fake server that sleeps 900 ms: 300 ms of slack. It fails on main and on PR 66. | Widen the margin (for example a 1 s request timeout with a 2.5 s sleep). Keep the pure `BatchTimeout` calculation test as the exact check. | todo |
-| C2 | H | The `voices` workflow fails its Whisper check: WER 0.36 for both macOS GLaDOS clips ("bifurcate"). Linux and Windows pass. | Download the macOS and Linux GLaDOS WAVs from the same run and compare (length, silence, listen). If they are intelligible, give the GLaDOS voice its own WER baseline and add a length and silence check. If words are lost, find out whether the macOS runtime differs before releasing the voice library. | todo |
-| C3 | L | `MediaCleanerTests.Transparent_video_stays_transparent` fails with an ffmpeg that has no VP9-alpha support (`MediaCleanerTests.cs:81-90`). | Skip unless the libvpx-vp9 decoder is present (or `Tools.Bundled`). | todo |
-| C4 | L | Workflows that hold signing and OAuth secrets pin actions by tag (`build.yml`, `release.yml`, `android.yml`, `ios-release.yml`). Only the two Azure actions are pinned by SHA. | Pin by SHA, starting with those four. Dependabot already updates GitHub Actions. | todo |
+| C1 | H | `ObsProtocolTests.Batch_waits_for_its_sleeps_beyond_the_request_timeout` fails on Windows runners. The batch deadline is 300 ms + 900 ms sleep, against a fake server that sleeps 900 ms: 300 ms of slack. It fails on main and on PR 66. | Widen the margin (for example a 1 s request timeout with a 2.5 s sleep). Keep the pure `BatchTimeout` calculation test as the exact check. | done (PR pending) |
+| C2 | H | The `voices` workflow failed on both macOS GLaDOS clips: Whisper has to hear "follow" and "white" and heard "bifurcate" (the 0.36 WER the reviews quote is only printed). **What is known:** the clip differs from run to run on every OS, so one take is a lottery. In the six runs checked, it was noticeably garbled in three on macOS, one on Windows and none on Linux. Whether macOS is really worse is open: six takes are too few. | Five takes per OS, and Whisper has to understand three; every other voice still has to pass its single take. Compare the per-OS counts of the next runs: if macOS stays clearly worse, look into its runtime before releasing the voice library. | doing (PR 68) |
+| C3 | L | `MediaCleanerTests.Transparent_video_stays_transparent` fails with an ffmpeg that has no VP9-alpha support (`MediaCleanerTests.cs:81-90`). | Skip unless the libvpx-vp9 decoder is present (or `Tools.Bundled`). | done (PR pending) |
+| C4 | L | Workflows that hold signing and OAuth secrets pin actions by tag (`build.yml`, `release.yml`, `android.yml`, `ios-release.yml`). Only the two Azure actions are pinned by SHA. | Pin by SHA, starting with those four. Dependabot already updates GitHub Actions. | done (PR pending) |
 
 ### WP2. Docs that disagree with the app (about 1 day)
 
@@ -207,7 +207,7 @@ Release whenever a package lands and Kris says to release. Nothing here changes 
 4. **S2:** move the portal exchange to the Worker and rotate the secrets (recommended), or accept the risk as the other
    built-in apps do.
 5. **R3:** import automation **off** by default (recommended), or keep the source state with a clear warning.
-6. **C2:** if the GLaDOS clips are intelligible, accept a per-voice WER baseline.
+6. **C2:** decided 2026-11-29 (delegated): several takes for GLaDOS instead of a lower bar.
 7. **WP8:** the six updater decisions listed in WP8.
 8. **U7:** remember expanded cards for each person across all profiles (proposed), or per profile.
 

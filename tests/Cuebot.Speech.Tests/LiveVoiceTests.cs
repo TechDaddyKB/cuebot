@@ -85,6 +85,9 @@ public sealed class LiveVoiceTests : IDisposable
         {
             Assert.Equal(VoiceBackend.VoiceEngine, engine.Choose(voice).Backend);
             await SpeakAndCheckAsync(engine, voice.Id, "engine");
+            // GLaDOS sounds different every time: VITS samples its timing and tone. voices.yml listens to all its takes.
+            for (var take = 2; take <= 5 && voice.Id.Contains("glados", StringComparison.Ordinal); take++)
+                await SpeakAndCheckAsync(engine, voice.Id, $"take{take}");
         }
         const string kokoro = "kokoro-int8-multi-lang-v1_0";
         await SpeakAndCheckAsync(engine, $"{kokoro}#af_heart", "engine");
