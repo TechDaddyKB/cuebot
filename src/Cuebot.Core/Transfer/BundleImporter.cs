@@ -245,6 +245,8 @@ public static class BundleImporter
         return new ImportItem
         {
             Kind = kind, SourceId = id, Name = name, Group = group, Conflict = conflict,
+            // A queue is shared by name: a copy would let the imported actions run next to yours instead of waiting for them.
+            Mode = kind == TransferKind.Queue && conflict != ConflictKind.None ? ImportMode.Skip : ImportMode.AddAsNew,
             ConflictTargetId = conflict == ConflictKind.None ? null : target.Id, ConflictTargetName = target.Name ?? "",
             ContainsCode = containsCode, PlaceholderCount = placeholders, StartsOff = startsOff, ReviewReason = reviewReason,
         };

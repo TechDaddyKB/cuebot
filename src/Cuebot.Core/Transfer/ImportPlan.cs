@@ -47,8 +47,8 @@ public sealed class ImportItem
     public bool Include { get; set; } = true;
 
     /// <summary>
-    /// Starts with a choice that changes nothing you have: a copy next to yours, or (a global variable, which cannot
-    /// have a copy with the same name) keeping yours. Replacing is always the user's own choice.
+    /// Starts with a choice that changes nothing you have: a copy next to yours, or keeping yours (a queue, which the
+    /// imported actions then use, and a global variable, which cannot have a copy with the same name). Replacing is always the user's own choice.
     /// </summary>
     public ImportMode Mode { get; set; } = ImportMode.AddAsNew;
 
@@ -62,8 +62,9 @@ public sealed class ImportItem
     public bool StartsOff { get; init; }
 
     /// <summary>
-    /// Why the user should read this item before switching it on: it runs code or programs, presses keys or changes
-    /// files, itself or through another action of the import. Empty when there is nothing to review.
+    /// Why the user should read this item before switching it on: it runs code or programs, presses keys, changes files,
+    /// makes web requests or the like (see ImportReview), itself or through another action of the import. Empty when
+    /// there is nothing to review.
     /// </summary>
     public string ReviewReason { get; init; } = "";
 

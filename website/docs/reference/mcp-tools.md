@@ -201,7 +201,7 @@ There are 128 tools.
 
 ## apply_import
 
-**Apply import.** Import a bundle, all or nothing. mode decides what happens to items that clash with existing ones (overwrite, addAsNew, skip; without it copies are added and nothing is replaced); items can override single entries. Run preview_import first. Nothing in the import is run. Actions with triggers, commands and timers come in switched off (listed in switchedOff). enable keeps them on as in the import, except items with needsReview (code, programs, keys, files): those only stay on with enable on that item, and only when the streamer has read them and asked for it. The same goes for actions whose dependencies are Missing or Unknown. mappings uses something else instead of what the import names; ask the streamer which. unresolved lists what is still needed.
+**Apply import.** Import a bundle, all or nothing. mode decides what happens to items that clash with existing ones (overwrite, addAsNew, skip; without it copies are added, existing queues are used and nothing is replaced); items can override single entries. Run preview_import first. Nothing in the import is run. Actions with triggers, commands and timers come in switched off (listed in switchedOff). enable keeps them on as in the import, except items with needsReview (code, programs, keys, files, web requests, raw requests, other Cuebots): those only stay on with enable on that item, and only when the streamer has read them and asked for it. The same goes for actions whose dependencies are Missing or Unknown. mappings uses something else instead of what the import names; ask the streamer which. unresolved lists what is still needed.
 
 | Input | Type | What it is |
 | --- | --- | --- |
