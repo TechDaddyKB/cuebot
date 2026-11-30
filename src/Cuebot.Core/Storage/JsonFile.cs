@@ -53,6 +53,9 @@ public sealed class JsonFile<T> : IDisposable where T : class, new()
 
     public T Value { get; private set; }
 
+    /// <summary>This file's secrets are stored but cannot be read until Cuebot starts again (see <see cref="SecretStore.IsLocked"/>).</summary>
+    public bool SecretsLocked => SecretJson.IsLocked(_path);
+
     public void ScheduleSave()
     {
         var text = SecretJson.Serialize(Value, _path);

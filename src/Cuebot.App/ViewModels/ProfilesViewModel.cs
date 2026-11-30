@@ -134,7 +134,7 @@ public sealed partial class ProfilesViewModel : ObservableObject
             NewColor = NextFreeColor();
             ProfilesChanged?.Invoke();
         }
-        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IOException or UnauthorizedAccessException)
         {
             Status = ex.Message;
         }
@@ -153,7 +153,7 @@ public sealed partial class ProfilesViewModel : ObservableObject
             Selected = Rows.FirstOrDefault(r => r.Id == row.Id);
             ProfilesChanged?.Invoke();
         }
-        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IOException or UnauthorizedAccessException)
         {
             Status = ex.Message;
         }
