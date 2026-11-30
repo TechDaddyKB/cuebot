@@ -98,12 +98,15 @@ internal sealed class LocalWebSocketServer : IAsyncDisposable
         return WebSocket.CreateFromStream(stream, new WebSocketCreationOptions { IsServer = true, KeepAliveInterval = TimeSpan.FromSeconds(30) });
     }
 
-    /// <summary>No Origin (native apps such as PolyPop), "null" (local files) or a page on this PC.</summary>
+    /// <summary>
+    /// No Origin (native apps such as PolyPop and VNyan) or a page served on this PC. Never "null" or "file://": any
+    /// website can send "null" from a sandboxed frame, and no app that connects here is a page opened from a file.
+    /// </summary>
     internal static bool IsLocalOrigin(string origin)
     {
         var o = origin.Trim();
-        if (o.Length == 0 || o == "null") return true;
-        return Uri.TryCreate(o, UriKind.Absolute, out var uri)
+        if (o.Length == 0) return true;
+        return Uri.TryCreate(o, UriKind.Absolute, out var uri) && !uri.IsFile
                && (uri.IsLoopback || string.Equals(uri.Host, "localhost", StringComparison.OrdinalIgnoreCase));
     }
 

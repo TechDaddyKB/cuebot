@@ -14,7 +14,8 @@ namespace Cuebot.Server.SpeakerBot;
 /// Clients that send Subscribe (optionally <c>events: ["SpeechStarted", ...]</c>) receive speech events as
 /// <c>{timeStamp, event: {source: "SpeakerBot", type}, data}</c>.
 /// </summary>
-public sealed class SpeakerBotWebSocketServer(SpeakerBotSettings settings, SpeakerBotApi api, Func<IReadOnlyCollection<string>>? origins = null)
+public sealed class SpeakerBotWebSocketServer(SpeakerBotSettings settings, SpeakerBotApi api, Func<OriginRules>? origins = null,
+    Action<string>? warn = null)
     : IWebSocketHandler, IAsyncDisposable
 {
     private readonly ConcurrentDictionary<string, HashSet<string>> _subscriptions = new();
@@ -29,7 +30,7 @@ public sealed class SpeakerBotWebSocketServer(SpeakerBotSettings settings, Speak
     {
         if (_endpoint is not null) return;
         _endpoint = await WebSocketEndpoint.StartAsync(address, settings.WebSocketPort, settings.Endpoint, this,
-            origins ?? (() => []), ct).ConfigureAwait(false);
+            origins ?? (() => OriginRules.LocalOnly), ct, onRefused: warn).ConfigureAwait(false);
     }
 
     public async Task<int> PublishAsync(BotEvent e)

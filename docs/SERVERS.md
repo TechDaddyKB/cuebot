@@ -15,11 +15,40 @@ same on Windows and Linux, and has WebSockets built in. An empty host is used: n
   has its own token. Turn either off on the Servers page.
 - Every server binds **127.0.0.1**. A non-loopback address (0.0.0.0, a LAN IP) is used only when "Allow LAN
   connections" (`allowLan`) is on; otherwise it is downgraded to 127.0.0.1 with a log warning.
-- **Origin check** on every WebSocket upgrade and every HTTP API call: no Origin (apps, plugins, curl), `null`
-  (file:// pages, OBS local-file browser sources), loopback pages and pages served by Cuebot on the same IP are
-  allowed; other web origins only when listed in `allowedOrigins` (or `*`). Plain cross-site GETs (`Sec-Fetch-Site:
-  cross-site`) are refused too, and the HTTP `DoAction`/`ExecuteCodeTrigger` need POST. Names are never trusted
-  for the same-host rule (DNS rebinding).
+- **Origin check** on every WebSocket upgrade and every HTTP API call (`NetworkPolicy.Classify`): no Origin (apps,
+  plugins, curl) and loopback pages are *local*; pages served by Cuebot on the same IP and origins listed in
+  `allowedOrigins` (or `*`) are *pages*; everything else is refused. Plain cross-site GETs (`Sec-Fetch-Site:
+  cross-site`) are refused too. Names are never trusted for the same-host rule (DNS rebinding).
+- **Local files are not trusted by default.** Pages opened from files send `null` (Firefox, `fetch`), `file://`
+  (Chromium WebSockets) or `http://absolute` (OBS "Local file" browser sources, which serve the file under that name).
+  Any website can send `null` from a sandboxed frame, so it proves nothing. `allowLocalFiles` ("Allow file:// pages and
+  local overlay files", off by default, also for servers.json files from before it existed) lets all three in on the
+  servers that have a password or token, and on two that have none:
+
+  | Server | Local file origin, `allowLocalFiles` on |
+  | --- | --- |
+  | Streamer.bot WebSocket | only with a password set (403 otherwise), and only after Authenticate: every other request is refused and no events are sent, with authentication on or off |
+  | REST API, MCP, overlay feed | as any client: their token is needed anyway |
+  | Speaker.bot WebSocket, custom WebSocket servers | let in: they have no password, so any website could use them meanwhile (the Servers page says so) |
+  | HTTP API, Decks | still refused: no password. Serve the file from a mapping instead |
+
+  A `*` in `allowedOrigins` still allows every origin, `null` included. `LocalWebSocketServer` (PolyPop, VNyan) never
+  accepts local files; only native apps connect to it. None of Cuebot's own clients sends these origins: overlays, docks
+  and decks are served over http by Cuebot, the Stream Deck and StreamController plugins, the phone apps, linked Cuebots
+  and the MCP bridge send no Origin, and the mod portal pages talk to the relay only.
+- **The Streamer.bot WebSocket asks pages for the password even with authentication off**: a *page* that is not on
+  loopback needs it for privileged requests (and is refused them while there is no password). Apps and loopback pages
+  follow the authentication setting alone.
+- **HTTP requests that change something** (`DoAction`, `ExecuteCodeTrigger`, `ClearCredits`, `ClearFirstWordsCache`, deck
+  presses) need `Content-Type: application/json` as a POST (415 otherwise), so a browser must send a preflight, which
+  untrusted origins fail. `DoAction`/`ExecuteCodeTrigger` are POST only; the two `Clear*` requests keep Streamer.bot's GET
+  from this computer (browsers mark cross-site GETs to loopback) and need POST from other devices.
+- **DNS rebinding.** WebSockets and POSTs always carry an Origin, and a rebound name is not loopback. Same-origin GETs
+  carry none, so the HTTP API refuses GETs that arrive over loopback for a dotted DNS name that is not a home-network
+  name (`.local`, `.lan`, ...) or in `allowedOrigins`. Static files, docks and deck pages are not checked.
+- **New WebSocket servers get a password.** Switching the server on on the Servers page makes a random one (and turns
+  authentication on) when there is none. A server that was already on, or is still running, is never changed; the page
+  warns and offers "Require a password". The password is a `[Secret]` setting.
 - Optional WebSocket password (Streamer.bot handshake). Enforced for every request by default; when not enforced,
   privileged requests (DoAction, SendMessage, ExecuteCodeTrigger, ClearCredits, ClearFirstWordsCache) still need it.
   The password is never logged; comparison is constant-time.
@@ -512,10 +541,10 @@ founder,og,verified,staff,gifter,premium}.svg`.
 
 | Endpoint | Behaviour |
 | --- | --- |
-| `POST /api/DoAction` (and `/DoAction`) | body `{action: {id \| name}, args}` → 204; 404 unknown action; GET → 405 |
+| `POST /api/DoAction` (and `/DoAction`) | body `{action: {id \| name}, args}` with `Content-Type: application/json` → 204; 404 unknown action; GET → 405; other content type → 415 |
 | `GET /api/GetActions`, `GetInfo`, `GetEvents`, `GetBroadcaster`, `GetActiveViewers`, `GetCodeTriggers`, `GetCommands`, `GetGlobals`, `GetGlobal?variable=`, `*GetUserGlobals`, `GetCredits`, `TestCredits`, emotes, `GetMonitoredYouTubeBroadcasts`, `GetUserPronouns` | same JSON bodies as the WebSocket responses (query string = request fields) |
 | `GET /api/GetCredits`, `TestCredits` | the documented HTTP shape (`Events.Follows`, `User.Moderator`, `TopBits.All`, ...) plus the WebSocket fields |
-| `GET /api/ClearCredits`, `/api/ClearFirstWordsCache` | 204 |
+| `GET /api/ClearCredits`, `/api/ClearFirstWordsCache` | 204; from other devices only as a POST |
 | `POST /api/ExecuteCodeTrigger` | `{triggerName, args}` → 204 |
 | `/feed/chat`, `/feed/events` | built-in OBS docks (combined chat, activity feed); connect to the WebSocket server; `?transparent=1`, `?password=`, `?port=` |
 | mapped paths | static files from `http.mappings` (path → folder or file; folders serve index.html) |
@@ -663,8 +692,8 @@ Module: `src/Cuebot.Server/Api` (`ApiServer` routing, `ApiOperations` shared wit
   API or MCP is first enabled or started; shown masked on the Servers page with Show / Copy / Regenerate. Compared in
   constant time (SHA-256 of both, `FixedTimeEquals`), never logged. Wrong or missing token → 401 with
   `WWW-Authenticate: Bearer`.
-- **Origins** as for the other servers (no Origin, `null`, loopback and same-IP pages; others only when listed in
-  `allowedOrigins`); `Sec-Fetch-Site: cross-site` without Origin is refused → 403. CORS preflights answered for allowed
+- **Origins** as for the other servers (no Origin, loopback and same-IP pages; others only when listed in
+  `allowedOrigins`, local files only with `allowLocalFiles`); `Sec-Fetch-Site: cross-site` without Origin is refused → 403. CORS preflights answered for allowed
   origins (Authorization, Content-Type, Mcp-Session-Id, MCP-Protocol-Version).
 - Never exposed: settings files (twitch.json, youtube.json, servers.json...), platform tokens, the API token. Action
   parameters are user content and are returned as stored. Edits are logged ("Action 'X' updated") without values.

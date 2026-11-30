@@ -33,12 +33,17 @@ Send a `POST` to `/DoAction` (or `/api/DoAction`):
 
 Cuebot answers `204` (done, nothing to say) or `404` when there is no such action. It must be a `POST`: a plain link
 (a `GET`) is refused, so a web page cannot run your actions by accident. The same goes for `ExecuteCodeTrigger`.
+Always send `Content-Type: application/json`, also for `ClearCredits` and `ClearFirstWordsCache` sent as a `POST`;
+Cuebot answers `415` without it. (`curl -d` sends another type unless you add the header, as above.) Pages opened
+[from a file](servers.md#overlays-opened-from-a-file) cannot use this server.
 
 ## Read things
 
 Send a `GET` on `/api/` plus a request name from the [Streamer.bot request list](websocket-api.md#requests), like
 `/api/GetActions`, `/api/GetGlobal?variable=deaths` or `/api/GetCredits`. The answers are the same as on the WebSocket.
-`SendMessage` works only on the WebSocket.
+`SendMessage` works only on the WebSocket. `ClearCredits` and `ClearFirstWordsCache` work as a `GET` on this computer;
+other devices must `POST` them. If you reach this server through your own web address (a tunnel), add that address to
+the allowed websites under **Network and security**.
 
 ## OBS docks
 
@@ -47,7 +52,8 @@ OBS open **Docks > Custom Browser Docks** and paste the link. You can also add o
 
 - The docks get their messages from the [WebSocket server](websocket-api.md), so turn that on too.
 - Add `?transparent=1` to the end of the link for a see-through background.
-- If the WebSocket server asks for a password, add `?password=...` (with your password) to the link.
+- If the WebSocket server asks for a password, **Copy** adds it to the link, like `?password=...`. Do not show that link
+  on stream. Docks you added before need the new link. For a see-through background too, add `&transparent=1`.
 
 ## Your own files
 

@@ -18,10 +18,19 @@ public sealed class ServerSettings
 
     /// <summary>
     /// Web origins (e.g. "https://my-overlay.example") allowed to open WebSockets and POST to the HTTP API, besides
-    /// local pages (localhost, 127.0.0.1, file:// / OBS local files) and native clients that send no Origin.
-    /// "*" allows every origin.
+    /// local pages (localhost, 127.0.0.1) and native clients that send no Origin. "*" allows every origin.
     /// </summary>
     public List<string> AllowedOrigins { get; set; } = [];
+
+    /// <summary>
+    /// Lets pages opened from files (file://, OBS "Local file" browser sources; their Origin is often "null") connect to
+    /// the WebSocket servers, the REST API and the overlay server. Off by default: every website can send a "null" Origin
+    /// from a sandboxed frame. The Streamer.bot WebSocket also needs its password from such pages, and refuses them while
+    /// it has none. The HTTP API and Decks never accept them: those have no password.
+    /// </summary>
+    public bool AllowLocalFiles { get; set; }
+
+    internal Hosting.OriginRules OriginRules() => new(AllowedOrigins, AllowLocalFiles);
 
     public StreamerBotWebSocketSettings WebSocket { get; set; } = new();
     public HttpServerSettings Http { get; set; } = new();

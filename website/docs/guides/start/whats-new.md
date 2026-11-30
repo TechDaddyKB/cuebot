@@ -12,6 +12,12 @@ A voice library for free voices on your computer, now on Mac too.
 - **Import voices.** Add a Piper voice (`.onnx` and `.onnx.json`) or a `.tar.bz2` / `.tar.gz` voice package, and open the voices folder from Cuebot. Voices you copy in show up without a restart. Imported voices are in your backups; downloaded ones are not, since Cuebot can download them again.
 - **Your Piper voices move in** by themselves, without downloading them again.
 
+Security:
+
+- **Overlays opened from a file** (`file://`, or **Local file** in OBS) can no longer connect by themselves, because a website could pretend to be one. If yours stopped working, let Cuebot's HTTP server serve its folder, or tick **Allow file:// pages and local overlay files** on **Apps > Servers** and give the overlay the WebSocket password. See [Overlays opened from a file](../developers/servers.md#overlays-opened-from-a-file).
+- **WebSocket server passwords.** Turning on the Streamer.bot WebSocket server now makes a password. A server that was already on keeps working as before, with a warning and a **Require a password** button. Websites you allowed, and pages on other devices, need the password to run actions. See [Passwords](../developers/websocket-api.md#passwords).
+- **HTTP server.** `DoAction` and the other requests that change something need `Content-Type: application/json`, and other devices can clear the credits only with a `POST`. See [HTTP server](../developers/http-server.md#run-an-action).
+
 Fixes:
 
 - **Piper voices** no longer crash Piper (`Piper failed: exit code -1073740791` on Windows). Voices rebuilt in November 2026 for a newer Piper now speak through the voice engine. Without it, they say what to do instead of crashing.

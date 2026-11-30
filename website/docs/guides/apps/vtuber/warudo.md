@@ -87,7 +87,8 @@ Action** node, which also works with Cuebot. It runs Cuebot actions from Warudo.
 
 1. Turn on Cuebot's Streamer.bot-compatible WebSocket server on **Apps > Servers** (see
    [WebSocket API](../../developers/websocket-api.md)).
-2. Leave **Authentication** off for that server. The plugin cannot log in, so with authentication on every **Do
+2. Untick **Require a password** for that server (Cuebot ticks it when you first turn the server on) and click **Apply
+   and restart servers**. The plugin cannot log in, so with authentication on every **Do
    StreamerBot Action** is refused, and the plugin ignores the refusal: the node silently does nothing. Cuebot writes
    a warning to the log when this happens. The server listens on 127.0.0.1 by default, so other computers cannot
    reach it anyway.

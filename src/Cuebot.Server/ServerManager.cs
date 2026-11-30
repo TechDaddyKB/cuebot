@@ -187,6 +187,34 @@ public sealed class ServerManager : IAsyncDisposable
         return Settings.Http.DeckToken;
     }
 
+    /// <summary>The WebSocket server can run actions and asks nobody on this computer for a password.</summary>
+    public bool WebSocketIsOpen =>
+        Settings.WebSocket.Enabled && !(Settings.WebSocket.AuthenticationEnabled && Settings.WebSocket.Password.Length > 0);
+
+    /// <summary>
+    /// Switches the Streamer.bot WebSocket server on. One that was off and has no password gets a random one, required
+    /// from then on. A server that is already running keeps working as it is: its clients may not know a password.
+    /// Returns whether a password was made.
+    /// </summary>
+    public bool EnableWebSocket()
+    {
+        var isNew = !Settings.WebSocket.Enabled && !WebSocket.IsRunning;
+        Settings.WebSocket.Enabled = true;
+        var made = isNew && Settings.WebSocket.Password.Length == 0 && RequireWebSocketPassword();
+        SaveSettings();
+        return made;
+    }
+
+    /// <summary>Turns WebSocket authentication on, with a random password when there is none (then true). Never logged.</summary>
+    public bool RequireWebSocketPassword()
+    {
+        var made = Settings.WebSocket.Password.Length == 0;
+        if (made) Settings.WebSocket.Password = StreamerBotAuth.NewPassword();
+        Settings.WebSocket.AuthenticationEnabled = true;
+        SaveSettings();
+        return made;
+    }
+
     /// <summary>
     /// The phone pairing link for <paramref name="host"/> (an address from <see cref="Api.PairingLink.LanAddresses"/>).
     /// Makes the API and deck tokens when missing. It holds the API token: show it only when asked.
@@ -241,7 +269,7 @@ public sealed class ServerManager : IAsyncDisposable
     public string EditorUrl(Guid overlayId, Guid layerId) =>
         $"{OverlayBaseUrl}/edit/{overlayId:D}/{layerId:D}?editor={Uri.EscapeDataString(EnsureEditorToken())}";
 
-    private IReadOnlyCollection<string> Origins() => Settings.AllowedOrigins;
+    private OriginRules Origins() => Settings.OriginRules();
 
     public IReadOnlyList<ServerStatus> Statuses
     {
@@ -375,7 +403,8 @@ public sealed class ServerManager : IAsyncDisposable
                     Udp = UdpJsonListener.Start(address, s.Udp.Port, "UDP server", OnUdpDoAction, _services.Log);
                     break;
                 case ServerKind.SpeakerBotWebSocket:
-                    SpeakerBotWebSocket = new SpeakerBotWebSocketServer(s.SpeakerBot, SpeakerApi(), Origins);
+                    SpeakerBotWebSocket = new SpeakerBotWebSocketServer(s.SpeakerBot, SpeakerApi(), Origins,
+                        message => _services.Log.Warn(LogSource, $"Speaker.bot WebSocket API: {message}"));
                     SpeakerBotWebSocket.ClientsChanged += RaiseChanged;
                     await SpeakerBotWebSocket.StartAsync(address, ct).ConfigureAwait(false);
                     break;

@@ -19,6 +19,10 @@ public sealed class WebSocketEndpoint : IAsyncDisposable
     private readonly ConcurrentDictionary<string, WebSocketConnection> _connections = new();
     private readonly CancellationTokenSource _stopping = new();
 
+    private Func<OriginTrust, string?>? _refuse;
+    private Action<string>? _onRefused;
+    private int _toldLocalFile;
+
     private WebSocketEndpoint(KestrelListener listener) => _listener = listener;
 
     public int Port => _listener.Port;
@@ -31,16 +35,19 @@ public sealed class WebSocketEndpoint : IAsyncDisposable
 
     public WebSocketConnection? Find(string id) => _connections.GetValueOrDefault(id);
 
-    /// <param name="allowedOrigins">Read on every request so settings changes apply without a restart.</param>
+    /// <param name="origins">Read on every request so settings changes apply without a restart.</param>
+    /// <param name="refuse">A reason to refuse a connection the rules let in, or null; also read on every request.</param>
+    /// <param name="onRefused">Called with the origin's kind of problem when a page is refused (for the log).</param>
     public static async Task<WebSocketEndpoint> StartAsync(IPAddress address, int port, string path, IWebSocketHandler handler,
-        Func<IReadOnlyCollection<string>> allowedOrigins, CancellationToken ct = default)
+        Func<OriginRules> origins, CancellationToken ct = default, Func<OriginTrust, string?>? refuse = null,
+        Action<string>? onRefused = null)
     {
         WebSocketEndpoint? endpoint = null;
         var normalized = NetworkPolicy.NormalizePath(path);
         var listener = await KestrelListener.StartAsync(address, port,
-            context => endpoint is null ? Reject(context, 503) : endpoint.HandleAsync(context, normalized, handler, allowedOrigins()),
+            context => endpoint is null ? Reject(context, 503) : endpoint.HandleAsync(context, normalized, handler, origins()),
             ct).ConfigureAwait(false);
-        endpoint = new WebSocketEndpoint(listener);
+        endpoint = new WebSocketEndpoint(listener) { _refuse = refuse, _onRefused = onRefused };
         return endpoint;
     }
 
@@ -52,7 +59,7 @@ public sealed class WebSocketEndpoint : IAsyncDisposable
         return sent.Count(s => s);
     }
 
-    private async Task HandleAsync(HttpContext context, string path, IWebSocketHandler handler, IReadOnlyCollection<string> origins)
+    private async Task HandleAsync(HttpContext context, string path, IWebSocketHandler handler, OriginRules rules)
     {
         if (!string.Equals(NetworkPolicy.NormalizePath(context.Request.Path.Value), path, StringComparison.OrdinalIgnoreCase))
         {
@@ -64,14 +71,25 @@ public sealed class WebSocketEndpoint : IAsyncDisposable
             await Reject(context, 426, "WebSocket connections only").ConfigureAwait(false);
             return;
         }
-        if (!NetworkPolicy.IsOriginAllowed(context.Request.Headers.Origin, origins, context.Request.Host.Value))
+        string? origin = context.Request.Headers.Origin;
+        var trust = NetworkPolicy.Classify(origin, rules, context.Request.Host.Value);
+        var refusal = trust == OriginTrust.Refused ? "Origin not allowed" : _refuse?.Invoke(trust);
+        if (refusal is not null)
         {
-            await Reject(context, 403, "Origin not allowed").ConfigureAwait(false);
+            // Overlays opened from files used to connect without asking, so say once why they no longer do. The origin
+            // itself is the page's text: never log it.
+            if (NetworkPolicy.IsLocalFile((origin ?? "").Trim()) && Interlocked.Exchange(ref _toldLocalFile, 1) == 0)
+            {
+                _onRefused?.Invoke(trust == OriginTrust.Refused
+                    ? "Refused a page opened from a file (or a hidden frame on a website). If it is your own overlay, see \"Allow file:// pages and local overlay files\" on the Servers page."
+                    : $"Refused a page opened from a file: {refusal}");
+            }
+            await Reject(context, 403, refusal).ConfigureAwait(false);
             return;
         }
 
         using var socket = await context.WebSockets.AcceptWebSocketAsync().ConfigureAwait(false);
-        var connection = new WebSocketConnection(socket, $"{context.Connection.RemoteIpAddress}:{context.Connection.RemotePort}");
+        var connection = new WebSocketConnection(socket, $"{context.Connection.RemoteIpAddress}:{context.Connection.RemotePort}") { Trust = trust };
         _connections[connection.Id] = connection;
         ConnectionsChanged?.Invoke();
         try

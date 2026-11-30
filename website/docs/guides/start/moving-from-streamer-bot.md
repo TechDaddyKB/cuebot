@@ -45,8 +45,9 @@ After an import, the **Import report** has three lists:
 - **Run C# code** (Streamer.bot's "Execute C# Code") runs your C# code, with Streamer.bot's `CPH` methods. Almost all of them work. See
   [Writing code](../developers/writing-code.md).
 - Cuebot's **WebSocket server (Streamer.bot API)** on **Apps > Servers** speaks Streamer.bot's language, so overlays
-  and tools made for Streamer.bot keep working. Turn it on there first (see
-  [WebSocket API](../developers/websocket-api.md)).
+  and tools made for Streamer.bot keep working. Turn it on there first and give
+  the tools its password (see [WebSocket API](../developers/websocket-api.md)). Overlays opened from a file need
+  [one more step](../developers/servers.md#overlays-opened-from-a-file).
 - The start options `/headless` and `/resetwindow` work (see [Command-line options](../help/command-line-options.md)).
 
 ## What is different

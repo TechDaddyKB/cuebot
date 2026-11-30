@@ -20,6 +20,9 @@ public sealed class WebSocketConnection : IAsyncDisposable
 
     public string Id { get; } = Guid.NewGuid().ToString();
     public string Remote { get; }
+
+    /// <summary>Who connected, judged by its Origin header.</summary>
+    public OriginTrust Trust { get; internal init; } = OriginTrust.Local;
     public DateTimeOffset ConnectedAt { get; } = DateTimeOffset.Now;
     public bool IsOpen => _socket.State == WebSocketState.Open;
 

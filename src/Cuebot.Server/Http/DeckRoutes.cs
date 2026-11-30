@@ -18,7 +18,7 @@ namespace Cuebot.Server.Http;
 /// <item><c>POST /deck/{id}/press</c> <c>{"item":"&lt;id&gt;"}</c> runs a button; <c>POST /deck/{id}/page</c>
 /// <c>{"delta":1}</c> or <c>{"page":2}</c> changes page for every open copy of the deck.</item>
 /// </list>
-/// POSTs follow the server's allowed origins, like the API. Decks are addressed by id, not name.
+/// POSTs follow the server's allowed origins, like the API, and need <c>Content-Type: application/json</c>. Decks are addressed by id, not name.
 /// </summary>
 internal sealed class DeckRoutes(DeckService decks, Func<string>? token = null)
 {
@@ -69,6 +69,11 @@ internal sealed class DeckRoutes(DeckService decks, Func<string>? token = null)
                 if (!originAllowed)
                 {
                     await Status(context, 403, "Origin not allowed").ConfigureAwait(false);
+                    return;
+                }
+                if (!NetworkPolicy.IsJson(context.Request.ContentType))
+                {
+                    await Status(context, 415, "Content-Type: application/json required").ConfigureAwait(false);
                     return;
                 }
                 await PostAsync(context, id, route).ConfigureAwait(false);

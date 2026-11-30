@@ -15,7 +15,7 @@ public partial class ServersView : UserControl
         if (TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard) return;
         try
         {
-            await clipboard.SetTextAsync(dock.Url);
+            await clipboard.SetTextAsync(dock.CopyUrl);
             page.Message = $"Copied {dock.Url}";
         }
         catch (Exception ex) when (ex is InvalidOperationException or PlatformNotSupportedException)
@@ -32,7 +32,7 @@ public partial class ServersView : UserControl
         try
         {
             await clipboard.SetTextAsync(page.CopyText(what));
-            page.Message = what == "token" ? "Copied the token." : "Copied.";
+            page.Message = what switch { "token" => "Copied the token.", "wsPassword" => "Copied the password.", _ => "Copied." };
         }
         catch (Exception ex) when (ex is InvalidOperationException or PlatformNotSupportedException)
         {

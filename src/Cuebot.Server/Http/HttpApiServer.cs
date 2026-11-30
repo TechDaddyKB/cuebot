@@ -26,6 +26,12 @@ public sealed class HttpApiServer : IAsyncDisposable
     /// <summary>Requests that run actions; only POST (a JSON body), never a plain GET a web page could trigger.</summary>
     private static readonly HashSet<string> PostOnly = new(["DoAction", "ExecuteCodeTrigger"], StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// Requests Streamer.bot answers to a GET although they change something. Browsers mark cross-site GETs to this
+    /// computer (Sec-Fetch-Site) but not those to a LAN address, so other devices have to POST.
+    /// </summary>
+    private static readonly HashSet<string> LocalGetOnly = new(["ClearCredits", "ClearFirstWordsCache"], StringComparer.OrdinalIgnoreCase);
+
     private static readonly FileExtensionContentTypeProvider ContentTypes = new();
 
     private readonly Func<ServerSettings> _settings;
@@ -57,7 +63,9 @@ public sealed class HttpApiServer : IAsyncDisposable
         var request = context.Request;
         var path = request.Path.Value ?? "/";
         var origin = request.Headers.Origin.ToString();
-        var originAllowed = NetworkPolicy.IsOriginAllowed(origin, settings.AllowedOrigins, request.Host.Value);
+        // This server has no password, so pages opened from files never get in: any website can pose as one.
+        var rules = settings.OriginRules();
+        var originAllowed = NetworkPolicy.Classify(origin, rules, request.Host.Value) is OriginTrust.Local or OriginTrust.Page;
         // Browsers send no Origin on plain cross-site GETs (<img>, links) but do mark them cross-site.
         if (origin.Length == 0 && string.Equals(request.Headers["Sec-Fetch-Site"], "cross-site", StringComparison.OrdinalIgnoreCase)
             && !settings.AllowedOrigins.Any(a => a.Trim() == "*"))
@@ -85,7 +93,8 @@ public sealed class HttpApiServer : IAsyncDisposable
 
         if (ApiRequest(path) is { } name)
         {
-            if (!originAllowed)
+            if (!originAllowed || (origin.Length == 0 && !HttpMethods.IsPost(request.Method)
+                                   && NetworkPolicy.LooksRebound(context.Connection.RemoteIpAddress, request.Host.Value ?? "", rules)))
             {
                 await Text(context, 403, "Origin not allowed").ConfigureAwait(false);
                 return;
@@ -140,9 +149,15 @@ public sealed class HttpApiServer : IAsyncDisposable
 
     private async Task HandleApiAsync(HttpContext context, string name)
     {
-        if (PostOnly.Contains(name) && !HttpMethods.IsPost(context.Request.Method))
+        var isPost = HttpMethods.IsPost(context.Request.Method);
+        if (!isPost && (PostOnly.Contains(name) || (LocalGetOnly.Contains(name) && !IsLoopback(context.Connection.RemoteIpAddress))))
         {
             await Json(context, 405, new JsonObject { ["error"] = $"{name} needs POST" }).ConfigureAwait(false);
+            return;
+        }
+        if (isPost && NoContent.Contains(name) && !NetworkPolicy.IsJson(context.Request.ContentType))
+        {
+            await Json(context, 415, new JsonObject { ["error"] = $"{name} needs Content-Type: application/json" }).ConfigureAwait(false);
             return;
         }
         JsonElement body;
@@ -175,6 +190,9 @@ public sealed class HttpApiServer : IAsyncDisposable
                 new JsonObject { ["error"] = ex.Message }).ConfigureAwait(false);
         }
     }
+
+    private static bool IsLoopback(IPAddress? remote) =>
+        remote is not null && IPAddress.IsLoopback(remote.IsIPv4MappedToIPv6 ? remote.MapToIPv4() : remote);
 
     /// <summary>POST: the JSON body. GET: the query string as an object (values that look like JSON are parsed).</summary>
     private static async Task<JsonElement> ReadBodyAsync(HttpRequest request)

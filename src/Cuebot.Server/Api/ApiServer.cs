@@ -66,7 +66,7 @@ public sealed class ApiServer : IAsyncDisposable
 
         // Origins: as the other servers (local pages and native clients yes, other websites only when allowed).
         var origin = request.Headers.Origin.ToString();
-        var originAllowed = NetworkPolicy.IsOriginAllowed(origin, settings.AllowedOrigins, request.Host.Value);
+        var originAllowed = NetworkPolicy.IsOriginAllowed(origin, settings.OriginRules(), request.Host.Value);
         if (origin.Length == 0 && string.Equals(request.Headers["Sec-Fetch-Site"], "cross-site", StringComparison.OrdinalIgnoreCase)
             && !settings.AllowedOrigins.Any(a => a.Trim() == "*"))
         {

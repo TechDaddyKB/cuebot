@@ -44,6 +44,10 @@ Check that the overlay server is on (**Apps > Servers**, **Overlay server**). Co
 if someone clicked **New link**, the old link stopped working. Right-click the browser source in OBS and choose
 **Refresh**. See [Cuebot's servers](../developers/servers.md) and [Overlays](../overlays/overlays.md).
 
+**An overlay opened from a file stopped connecting.**
+Overlays with **Local file** ticked in OBS, or with an address that starts with `file://`, are no longer let in by
+themselves. See [Overlays opened from a file](../developers/servers.md#overlays-opened-from-a-file).
+
 **Chat gets two answers to one command.**
 Two actions react to it. Often it is the example **!hello** action in the **Examples** group. Turn one of them off.
 
