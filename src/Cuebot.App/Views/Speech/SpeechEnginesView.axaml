@@ -20,18 +20,12 @@
     </DataTemplate>
 
     <DataTemplate DataType="sp:EngineCardViewModel">
-      <Border Classes="card">
+      <c:CollapsibleCard CardId="{Binding CardId}" Title="{Binding Name}" Status="{Binding Status}" Problem="{Binding TestError}">
+        <c:CollapsibleCard.HeaderExtra><c:MaturityBadge Status="{Binding StatusId}" /></c:CollapsibleCard.HeaderExtra>
         <StackPanel Spacing="8">
-          <Grid ColumnDefinitions="Auto,*,Auto">
-            <Ellipse Classes="status" Classes.good="{Binding IsAvailable}" Margin="0,0,10,0" />
-            <StackPanel Grid.Column="1">
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="15" />
-                <c:MaturityBadge Status="{Binding StatusId}" />
-              </StackPanel>
-              <TextBlock Classes="hint" Text="{Binding Status}" />
-            </StackPanel>
-            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Classes="hint" Text="{Binding Status}" VerticalAlignment="Center" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
               <TextBlock Classes="hint" Text="{Binding TestResult}" VerticalAlignment="Center" />
               <Button Content="Test" Command="{Binding TestCommand}" ToolTip.Tip="Checks that this speech engine works and lists the voices it offers." />
             </StackPanel>
@@ -111,7 +105,7 @@
             </ListBox.ItemTemplate>
           </ListBox>
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
     </DataTemplate>
   </UserControl.DataTemplates>
 

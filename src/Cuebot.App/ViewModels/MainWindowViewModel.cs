@@ -199,7 +199,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
         // Cross-page links from the History page.
         history.OpenQueuesRequested += () => SelectedPage = queues;
-        Support.CrashBanner.ReportRequested += () => SelectedPage = Support;
+        Support.CrashBanner.ReportRequested += () => ShowCard("support.report");
         history.OpenActionRequested += id =>
         {
             if (actions.SelectAction(id)) SelectedPage = actions;
@@ -440,7 +440,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
         {
             if (error.Path is null) return;
             Support.ReviewError(error.Path);
-            SelectedPage = Support;
+            ShowCard("support.report");
+            ShowCard("support.preview");
             ShowWindowRequested?.Invoke();
         });
     }
@@ -591,8 +592,27 @@ public sealed partial class MainWindowViewModel : ObservableObject
     /// <summary>Shows a page (and its section).</summary>
     public void Navigate(PageViewModel page) => SelectedPage = page;
 
-    /// <summary>Page names for the jump box (Ctrl+K), in rail order.</summary>
-    public IReadOnlyList<string> JumpTargets => [.. NavGroups.SelectMany(g => g.Pages).Select(p => p.Title), .. ProfileJumpTargets];
+    /// <summary>The jump box's entries (Ctrl+K): the pages in rail order, then the cards on them, then the other profiles.</summary>
+    public IReadOnlyList<string> JumpTargets =>
+        [.. NavGroups.SelectMany(g => g.Pages).Select(p => p.Title), .. Cards.Select(c => c.JumpText), .. ProfileJumpTargets];
+
+    /// <summary>Every card the jump box and links can open, page by page in rail order.</summary>
+    public IEnumerable<CardEntry> Cards => NavGroups.SelectMany(g => g.Pages).SelectMany(p => CardCatalog.On(p.Title).Concat(p.OwnCards));
+
+    /// <summary>Where the window remembers which cards are open (the app settings: the same for every profile).</summary>
+    public AppSettingsStore CardMemory => _appSettings;
+
+    /// <summary>A card was asked for and its page is now selected; the window opens the card and scrolls to it.</summary>
+    public event Action<CardEntry>? CardRequested;
+
+    /// <summary>Goes to the card's page and opens the card. False when no page has it.</summary>
+    public bool ShowCard(string id)
+    {
+        if (Cards.FirstOrDefault(c => c.Id == id) is not { } card || Pages.FirstOrDefault(p => p.Title == card.Page) is not { } page) return false;
+        SelectedPage = page;
+        CardRequested?.Invoke(card);
+        return true;
+    }
 
     /// <summary>Ctrl+K: the window focuses the jump box.</summary>
     public event Action? JumpRequested;
@@ -602,18 +622,21 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     /// <summary>
     /// Opens the page with this title (case-insensitive), or else the first page in the jump list whose title contains
-    /// it (what the jump box's list shows first); a "Profile: name" entry switches to that profile. False when there is
-    /// none.
+    /// it (what the jump box's list shows first); a card's entry also opens that card, and a "Profile: name" entry
+    /// switches to that profile. False when there is none.
     /// </summary>
     public bool JumpTo(string? title)
     {
         var text = title?.Trim();
         if (string.IsNullOrEmpty(text)) return false;
         if (JumpToProfile(text)) return true;
+        if (Cards.FirstOrDefault(c => string.Equals(c.JumpText, text, StringComparison.OrdinalIgnoreCase)) is { } named) return ShowCard(named.Id);
         var partial = JumpTargets.FirstOrDefault(t => t.Contains(text, StringComparison.OrdinalIgnoreCase));
         var page = Pages.FirstOrDefault(p => string.Equals(p.Title, text, StringComparison.OrdinalIgnoreCase))
                    ?? Pages.FirstOrDefault(p => p.Title == partial);
-        if (page is null) return partial is not null && JumpToProfile(partial);
+        if (page is null)
+            return partial is not null
+                   && (Cards.FirstOrDefault(c => c.JumpText == partial) is { } card ? ShowCard(card.Id) : JumpToProfile(partial));
         SelectedPage = page;
         return true;
     }
@@ -622,8 +645,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
     [RelayCommand]
     private void OpenAbout()
     {
-        SelectedPage = Settings;
         Settings.ShowAbout();
+        ShowCard("settings.about");
     }
 
     public NavGroupViewModel? GroupOf(PageViewModel page) => NavGroups.FirstOrDefault(g => g.Pages.Contains(page));
@@ -698,6 +721,9 @@ public sealed partial class NavGroupViewModel(MainWindowViewModel owner, NavSect
     /// <summary>True when a page in this section shows a badge (a dot on the rail icon).</summary>
     public bool HasBadge => Pages.Any(p => p.HasBadge);
 
+    /// <summary>The section's name, with the dot's meaning in words.</summary>
+    public string AccessibleName => HasBadge ? $"{Name}: something waits for you" : Name;
+
     /// <summary>Call once: keeps <see cref="HasBadge"/> current.</summary>
     internal void WatchBadges()
     {
@@ -705,6 +731,7 @@ public sealed partial class NavGroupViewModel(MainWindowViewModel owner, NavSect
             page.PropertyChanged += (_, e) =>
             {
                 if (e.PropertyName == nameof(PageViewModel.HasBadge)) OnPropertyChanged(nameof(HasBadge));
+                if (e.PropertyName == nameof(PageViewModel.HasBadge)) OnPropertyChanged(nameof(AccessibleName));
             };
     }
 

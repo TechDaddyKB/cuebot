@@ -31,19 +31,17 @@
       </c:StatusHeader>
 
       <c:CardColumns>
-        <Border Classes="card">
+        <c:CollapsibleCard CardId="youtube.connection" Title="Connection" State="{Binding State}" Detail="{Binding StatusMessage}" Problem="{Binding Error}">
           <StackPanel Spacing="8">
-            <TextBlock Classes="h2" Text="Connection" />
             <TextBlock Text="{Binding CurrentBroadcast}" TextWrapping="Wrap" />
             <Button Content="Open broadcast on YouTube" Command="{Binding OpenBroadcastCommand}" IsVisible="{Binding HasBroadcast}" ToolTip.Tip="Opens your current live stream on YouTube in your web browser." />
             <CheckBox Content="Connect automatically on startup" IsChecked="{Binding AutoConnect}" ToolTip.Tip="Connects to YouTube as soon as Cuebot starts." />
             <TextBlock Classes="error" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           </StackPanel>
-        </Border>
+        </c:CollapsibleCard>
 
-        <Border Classes="card">
+        <c:CollapsibleCard CardId="youtube.accounts" Title="Accounts" Hint="Sign in" Status="{Binding BroadcasterAccount}" IsBusy="{Binding IsSigningIn}" BusyText="Signing in">
           <StackPanel Spacing="8">
-            <TextBlock Classes="h2" Text="Accounts" />
             <TextBlock Text="{Binding BroadcasterAccount, StringFormat='Broadcaster: {0}'}" TextWrapping="Wrap" />
             <StackPanel Orientation="Horizontal" Spacing="8" IsEnabled="{Binding !IsSigningIn}">
               <Button Content="Sign in with the browser" Classes="accent" Command="{Binding BrowserSignInBroadcasterCommand}" IsVisible="{Binding ShowBrowserSignIn}"
@@ -75,24 +73,22 @@
               <Button Content="Cancel" Command="{Binding CancelSignInCommand}" ToolTip.Tip="Stops signing in. Nothing is changed." />
             </StackPanel>
           </StackPanel>
-        </Border>
+        </c:CollapsibleCard>
 
-        <Border Classes="card">
-          <Expander Header="Advanced: use my own Google Cloud project" HorizontalAlignment="Stretch" IsExpanded="{Binding ShowOwnApp, Mode=OneTime}">
-            <StackPanel Spacing="8">
-              <TextBlock Classes="muted" TextWrapping="Wrap"
-                         Text="Most people can skip this. You only need it if this version of Cuebot comes without a Google app of its own, or if you want your own daily allowance (quota) for YouTube instead of sharing Cuebot's. In console.cloud.google.com create a project, switch on the YouTube Data API v3, set up the consent screen (External; add yourself as a test user or publish it), then create a client ID of type 'TVs and Limited Input devices' (sign in with a code) or 'Desktop app' (sign in through the browser). Paste its client ID and secret here, then sign in again. Leave them empty to use Cuebot's." />
-              <TextBox Text="{Binding ClientId}" PlaceholderText="Client ID (....apps.googleusercontent.com)" ToolTip.Tip="The Client ID (a long code ending in apps.googleusercontent.com) of your own Google project. Leave empty to use Cuebot's." />
-              <TextBox Text="{Binding ClientSecret}" PasswordChar="•" PlaceholderText="Client secret" ToolTip.Tip="The matching secret code of your own Google project. It is hidden as dots. Keep it private." />
-              <TextBlock Classes="muted" TextWrapping="Wrap"
-                         Text="While the consent screen is in 'Testing', Google signs you out after 7 days. Set it to 'In production' (no review is needed for your own use) to stay signed in." />
-            </StackPanel>
-          </Expander>
-        </Border>
-
-        <Border Classes="card">
+        <c:CollapsibleCard CardId="youtube.own-app" Title="Your own Google Cloud project"
+                           Status="{Binding ShowOwnApp, Mode=OneTime, Converter={x:Static c:CardText.If}, ConverterParameter='Needed: this Cuebot has no Google app of its own|Most people can skip this'}">
           <StackPanel Spacing="8">
-            <TextBlock Classes="h2" Text="Polling and quota" />
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="Most people can skip this. You only need it if this version of Cuebot comes without a Google app of its own, or if you want your own daily allowance (quota) for YouTube instead of sharing Cuebot's. In console.cloud.google.com create a project, switch on the YouTube Data API v3, set up the consent screen (External; add yourself as a test user or publish it), then create a client ID of type 'TVs and Limited Input devices' (sign in with a code) or 'Desktop app' (sign in through the browser). Paste its client ID and secret here, then sign in again. Leave them empty to use Cuebot's." />
+            <TextBox Text="{Binding ClientId}" PlaceholderText="Client ID (....apps.googleusercontent.com)" ToolTip.Tip="The Client ID (a long code ending in apps.googleusercontent.com) of your own Google project. Leave empty to use Cuebot's." />
+            <TextBox Text="{Binding ClientSecret}" PasswordChar="•" PlaceholderText="Client secret" ToolTip.Tip="The matching secret code of your own Google project. It is hidden as dots. Keep it private." />
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="While the consent screen is in 'Testing', Google signs you out after 7 days. Set it to 'In production' (no review is needed for your own use) to stay signed in." />
+          </StackPanel>
+        </c:CollapsibleCard>
+
+        <c:CollapsibleCard CardId="youtube.quota" Title="Polling and quota" Hint="How often Cuebot asks YouTube" Status="{Binding QuotaUsage}">
+          <StackPanel Spacing="8">
             <TextBlock Classes="muted" TextWrapping="Wrap"
                        Text="Every time Cuebot asks YouTube for something, it uses up part of a daily allowance (quota). Cuebot checks for broadcasts, viewer numbers and new subscribers again and again. Checking less often makes the allowance last longer, but events arrive later." />
             <CheckBox Content="Stream live chat (messages arrive as they are posted, for a fraction of the quota)" IsChecked="{Binding StreamChat}"
@@ -118,17 +114,16 @@
             <TextBlock Text="{Binding QuotaEstimate}" TextWrapping="Wrap" />
             <TextBlock Text="{Binding QuotaUsage}" TextWrapping="Wrap" Classes="muted" />
           </StackPanel>
-        </Border>
+        </c:CollapsibleCard>
 
-        <Border Classes="card">
+        <c:CollapsibleCard CardId="youtube.test" Title="Send a test message" Status="Try your chat connection">
           <StackPanel Spacing="8">
-            <TextBlock Classes="h2" Text="Send a test message" />
             <Grid ColumnDefinitions="*,8,Auto">
               <TextBox Text="{Binding TestMessage}" PlaceholderText="Message to the live chat" ToolTip.Tip="Type a message to post in your YouTube live chat as a test. Real viewers will see it." />
               <Button Grid.Column="2" Content="Send" Command="{Binding SendTestCommand}" ToolTip.Tip="Posts the message in your YouTube live chat now." />
             </Grid>
           </StackPanel>
-        </Border>
+        </c:CollapsibleCard>
       </c:CardColumns>
     </StackPanel>
   </ScrollViewer>

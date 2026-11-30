@@ -10,9 +10,8 @@
       <TextBlock Classes="info" Text="{Binding Info}" IsVisible="{Binding Info, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 
       <c:CardColumns>
-        <Border Classes="card">
+        <c:CollapsibleCard CardId="twitch.broadcaster" Title="Broadcaster account" State="{Binding State}" Detail="{Binding Account}">
           <StackPanel Spacing="8">
-            <TextBlock Classes="h2" Text="Broadcaster account" />
             <TextBlock Text="{Binding Account, StringFormat='Account: {0}'}" />
             <WrapPanel Classes="actions">
               <Button Content="Sign out" Command="{Binding SignOutCommand}" IsEnabled="{Binding IsAuthorized}"
@@ -21,11 +20,11 @@
             <CheckBox Content="Connect automatically on startup" IsChecked="{Binding AutoConnect}"
                       ToolTip.Tip="Connects to Twitch as soon as Cuebot starts, so your events and chat work right away." />
           </StackPanel>
-        </Border>
+        </c:CollapsibleCard>
 
-        <Border Classes="card">
+        <c:CollapsibleCard CardId="twitch.sign-in" Title="Sign in"
+                           Status="{Binding IsAuthorized, Converter={x:Static c:CardText.If}, ConverterParameter='Signed in|Not signed in'}" IsBusy="{Binding IsAuthorizing}" BusyText="Waiting for you to confirm the code on Twitch">
           <StackPanel Spacing="8">
-            <TextBlock Classes="h2" Text="Sign in" />
             <TextBlock Classes="hint"
                        Text="Twitch opens in your web browser. Check that the code shown here matches the one on the Twitch page, then confirm. You can choose which permissions Cuebot asks for on the Settings tab." />
             <Button Content="Sign in with Twitch" Classes="accent" Command="{Binding AuthorizeCommand}" IsVisible="{Binding !IsAuthorizing}"
@@ -47,11 +46,11 @@
               </StackPanel>
             </Expander>
           </StackPanel>
-        </Border>
+        </c:CollapsibleCard>
 
-        <Border Classes="card">
+        <c:CollapsibleCard CardId="twitch.bot" Title="Bot account (optional)"
+                           State="{Binding BotState}" Detail="{Binding BotStatusMessage}" IsBusy="{Binding IsBotAuthorizing}" BusyText="Waiting for you to confirm the code on Twitch">
           <StackPanel Spacing="8">
-            <TextBlock Classes="h2" Text="Bot account (optional)" />
             <TextBlock Classes="hint"
                        Text="A second Twitch account that sends your chat messages and whispers, so they do not come from you. Your own account still receives every event. Before signing in, log in to twitch.tv as the bot in your browser (or open the link in a private window)." />
             <TextBlock>
@@ -74,11 +73,10 @@
             <CheckBox Content="Send chat messages as the bot" IsChecked="{Binding SendChatAsBot}" ToolTip.Tip="Chat messages that Cuebot sends will show the bot's name instead of yours." />
             <CheckBox Content="Send whispers as the bot" IsChecked="{Binding SendWhispersAsBot}" ToolTip.Tip="Private messages (whispers) that Cuebot sends will show the bot's name instead of yours." />
           </StackPanel>
-        </Border>
+        </c:CollapsibleCard>
 
-        <Border Classes="card">
+        <c:CollapsibleCard CardId="twitch.test" Title="Send a test message" Status="Try your chat connection">
           <StackPanel Spacing="8">
-            <TextBlock Classes="h2" Text="Send a test message" />
             <Grid ColumnDefinitions="*,8,160,8,Auto">
               <TextBox Text="{Binding TestMessage}" PlaceholderText="Message" ToolTip.Tip="Type a message to send to your Twitch chat as a test. Real viewers will see it." />
               <ComboBox Grid.Column="2" ItemsSource="{x:Static tw:TwitchAccountsViewModel.SenderChoices}" SelectedItem="{Binding TestSender}"
@@ -86,7 +84,7 @@
               <Button Grid.Column="4" Content="Send" Command="{Binding SendTestCommand}" ToolTip.Tip="Posts the message in your Twitch chat now." />
             </Grid>
           </StackPanel>
-        </Border>
+        </c:CollapsibleCard>
       </c:CardColumns>
     </StackPanel>
   </ScrollViewer>

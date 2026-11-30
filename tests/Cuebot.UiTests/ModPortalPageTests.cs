@@ -48,6 +48,7 @@ public sealed class ModPortalPageTests
             Background = Application.Current!.FindResource("CuebotPanel") as Avalonia.Media.IBrush,
         };
         window.Show();
+        window.OpenCards();
         UiPump.Pump();
         return window;
     }

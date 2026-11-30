@@ -13,6 +13,53 @@ public sealed class AppSettings
     public BackupSettings Backups { get; set; } = new();
     public TextSettings Text { get; set; } = new();
     public WindowPlacement? Window { get; set; }
+    public CardSettings Cards { get; set; } = new();
+}
+
+/// <summary>
+/// Which cards (<see cref="Controls.CollapsibleCard"/>) the streamer opened or folded, by card id. Only choices that
+/// differ from how the card starts are kept. Ids no page has any more (a renamed card, another version) are left alone.
+/// </summary>
+public sealed class CardSettings
+{
+    /// <summary>More than Cuebot has cards; the oldest go first.</summary>
+    public const int Most = 500;
+
+    public List<string> Expanded { get; set; } = [];
+    public List<string> Collapsed { get; set; } = [];
+
+    /// <summary>Open (true), folded (false) or not remembered (null).</summary>
+    public bool? Recall(string? id)
+    {
+        if (string.IsNullOrEmpty(id)) return null;
+        return Expanded.Contains(id) ? true : Collapsed.Contains(id) ? false : null;
+    }
+
+    /// <summary>Keeps a choice, or drops it when it is how the card starts anyway. True when something changed.</summary>
+    public bool Remember(string? id, bool expanded, bool expandedByDefault)
+    {
+        if (string.IsNullOrEmpty(id)) return false;
+        var wanted = expanded == expandedByDefault ? (bool?)null : expanded;
+        if (Recall(id) == wanted) return false;
+        Expanded.RemoveAll(c => c == id);
+        Collapsed.RemoveAll(c => c == id);
+        if (wanted is { } value)
+        {
+            var list = value ? Expanded : Collapsed;
+            list.Add(id);
+            if (list.Count > Most) list.RemoveRange(0, list.Count - Most);
+        }
+        return true;
+    }
+
+    /// <summary>A file edited by hand, or written by another version.</summary>
+    internal void Normalize()
+    {
+        Expanded = Clean(Expanded);
+        Collapsed = Clean(Collapsed).Except(Expanded).ToList();
+
+        static List<string> Clean(List<string>? ids) => (ids ?? []).Where(id => !string.IsNullOrWhiteSpace(id)).Distinct().TakeLast(Most).ToList();
+    }
 }
 
 public sealed class GeneralSettings
@@ -176,6 +223,8 @@ public sealed class AppSettingsStore
             settings.General ??= new GeneralSettings();
             settings.Backups ??= new BackupSettings();
             settings.Text ??= new TextSettings();
+            settings.Cards ??= new CardSettings();
+            settings.Cards.Normalize();
             settings.General.UiScale = UiZoom.Normalize(settings.General.UiScale);
             if (settings.Backups.Keep < 1) settings.Backups.Keep = BackupSettings.DefaultKeep;
             settings.Backups.GoogleDrive ??= new GoogleDriveBackupSettings();

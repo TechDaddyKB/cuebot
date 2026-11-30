@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Cuebot.App.Controls"
              xmlns:vm="using:Cuebot.App.ViewModels.GoXlr"
              x:Class="Cuebot.App.Views.GoXlr.GoXlrView"
              x:DataType="vm:GoXlrViewModel">
@@ -9,9 +10,8 @@
       <TextBlock Classes="muted" TextWrapping="Wrap"
                  Text="The GoXLR and GoXLR Mini become triggers, sub-actions and script functions through the free GoXLR Utility program (Linux, Windows and macOS), which Cuebot talks to on your computer (door number 14564). TC-Helicon's own GoXLR app cannot be controlled by other programs, so install the GoXLR Utility instead. Settings are stored in goxlr.json." />
 
-      <Border Classes="card">
+      <c:CollapsibleCard CardId="goxlr.connection" Title="Connection" State="{Binding State}" Detail="{Binding StatusMessage}" Problem="{Binding Error}">
         <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="Connection" />
           <Grid ColumnDefinitions="Auto,240,Auto,140" RowDefinitions="Auto,Auto" RowSpacing="8">
             <TextBlock Text="Host" VerticalAlignment="Center" Margin="0,0,8,0" />
             <TextBox Grid.Column="1" Name="GoXlrHost" Text="{Binding Host}" PlaceholderText="localhost" ToolTip.Tip="The computer where the GoXLR Utility runs. Use localhost for this computer." />
@@ -38,11 +38,10 @@
           <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Info}" />
           <TextBlock Classes="error" TextWrapping="Wrap" Text="{Binding Error}" />
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
 
-      <Border Classes="card">
+      <c:CollapsibleCard CardId="goxlr.device" Title="Device" Hint="Faders, buttons and profiles" Status="{Binding DeviceSummary}">
         <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="Device" />
           <TextBlock Classes="muted" Text="Connect to show the GoXLR's faders, profiles and effects." IsVisible="{Binding HasNoDevice}" />
           <TextBlock Classes="muted" Text="{Binding DeviceSummary}" TextWrapping="Wrap" IsVisible="{Binding HasDevice}" />
           <ItemsControl Name="GoXlrFaders" ItemsSource="{Binding Faders}">
@@ -84,7 +83,7 @@
             </ItemsControl>
           </StackPanel>
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

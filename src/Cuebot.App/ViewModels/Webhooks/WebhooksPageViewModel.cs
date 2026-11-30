@@ -15,4 +15,6 @@ public sealed class WebhooksPageViewModel : PageViewModel
     public WebhookServicesViewModel Services { get; }
 
     public WebhooksViewModel Relay { get; }
+
+    public override IEnumerable<CardEntry> OwnCards => Services.Services.Select(s => new CardEntry(s.CardId, Title, "Services", s.Name));
 }

@@ -27,12 +27,9 @@
         </StackPanel>
       </Border>
 
-      <Border Classes="card">
+      <c:CollapsibleCard CardId="portal.relay" Title="Let your mods help from anywhere" Hint="Opens the mod portal" Status="{Binding RelayStatus}">
+        <c:CollapsibleCard.HeaderExtra><c:MaturityBadge Status="mod-portal" /></c:CollapsibleCard.HeaderExtra>
         <StackPanel Spacing="6">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <TextBlock Classes="h2" Text="Let your mods help from anywhere" />
-            <c:MaturityBadge Status="mod-portal" Margin="0,0,0,8" />
-          </StackPanel>
           <TextBlock Classes="muted" TextWrapping="Wrap"
                      Text="Invite a mod with a role. They open the link, sign in with Google, Twitch or Discord, and get what that role allows: running actions, changing commands, sound alerts and more. Steps that run code, programs or files are never available to mods." />
           <CheckBox Name="PortalOpen" Content="Open the mod portal" IsChecked="{Binding PortalOpen}"
@@ -49,11 +46,11 @@
           </StackPanel>
           <TextBlock Classes="muted" Text="{Binding Message}" TextWrapping="Wrap" />
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
 
-      <Border Classes="card">
+      <c:CollapsibleCard CardId="portal.invite" Title="Invite a mod"
+                         Status="{Binding HasNoInvites, Converter={x:Static c:CardText.If}, ConverterParameter='No open invites|Invites are open'}" IsBusy="{Binding HasNewInvite}" BusyText="A new invite link is showing">
         <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="Invite a mod" />
           <Grid ColumnDefinitions="*,12,*,12,120" RowDefinitions="Auto,Auto,Auto,Auto">
             <TextBlock Text="Role" />
             <TextBlock Grid.Column="2" Text="Note for yourself" />
@@ -105,14 +102,13 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
 
-      <Border Classes="card">
+      <c:CollapsibleCard CardId="portal.mods" Title="Mods" Status="{Binding Members.Count, StringFormat='Mods: {0}'}">
         <StackPanel Spacing="8">
           <DockPanel>
             <Button DockPanel.Dock="Right" Content="Sign everyone out" Command="{Binding SignOutEveryoneCommand}"
                     ToolTip.Tip="Signs every mod out on every device. They keep their role and sign in again with their account." />
-            <TextBlock Classes="h2" Text="Mods" VerticalAlignment="Center" />
           </DockPanel>
           <TextBlock Classes="muted" Text="Nobody has joined yet." IsVisible="{Binding HasNoMembers}" />
           <ItemsControl ItemsSource="{Binding Members}">
@@ -145,12 +141,12 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
 
 
-      <Border Classes="card">
+      <c:CollapsibleCard CardId="portal.changes" Title="Recent changes by mods"
+                         Status="{Binding HasNoRecent, Converter={x:Static c:CardText.If}, ConverterParameter='None yet|Newest first, with Undo'}">
         <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="Recent changes by mods" />
           <TextBlock Classes="muted" Text="No changes yet." IsVisible="{Binding HasNoRecent}" />
           <ItemsControl ItemsSource="{Binding Recent}">
             <ItemsControl.ItemTemplate>
@@ -165,13 +161,12 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
 
-      <Border Classes="card">
+      <c:CollapsibleCard CardId="portal.roles" Title="Roles" Status="{Binding Roles.Count, StringFormat='Roles: {0}'}">
         <StackPanel Spacing="8">
           <DockPanel>
             <Button DockPanel.Dock="Right" Content="+ Role" Command="{Binding AddRoleCommand}" ToolTip.Tip="Adds a role you can set up from scratch." />
-            <TextBlock Classes="h2" Text="Roles" VerticalAlignment="Center" />
           </DockPanel>
           <TextBlock Classes="muted" TextWrapping="Wrap"
                      Text="The level decides which steps a role's mods may add or change: 1 chat, sounds, alerts and logic; 2 scenes, audio, raids, polls and timeouts; 3 going live, bans, title and category; 4 variables, web requests and devices. Code, programs and files are never allowed." />
@@ -207,7 +202,7 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

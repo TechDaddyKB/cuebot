@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Cuebot.App.Controls"
              xmlns:vm="using:Cuebot.App.ViewModels.Extras"
              x:Class="Cuebot.App.Views.Extras.GiveawaysStoreView"
              x:DataType="vm:GiveawaysStoreViewModel">
@@ -15,9 +16,8 @@
     <ScrollViewer Margin="0,12,0,0">
       <StackPanel Spacing="12">
         <!-- Giveaway -->
-        <Border Classes="card">
+        <c:CollapsibleCard CardId="points.giveaway" Title="Giveaway" Hint="Give something away" Status="{Binding GiveawaySummary}">
           <StackPanel Spacing="8">
-            <TextBlock Text="Giveaway" FontWeight="SemiBold" FontSize="16" />
             <Grid ColumnDefinitions="*,8,140" RowDefinitions="Auto,Auto">
               <TextBox Text="{Binding Prize}" PlaceholderText="Prize, e.g. A Steam game of your choice" ToolTip.Tip="What the winner gets. It is shown in chat and on the Giveaway widget." />
               <TextBox Grid.Column="2" Text="{Binding JoinCommand}" PlaceholderText="!join" ToolTip.Tip="What viewers type in chat to enter the giveaway." />
@@ -59,13 +59,13 @@
             </StackPanel>
             <TextBlock Text="{Binding GiveawaySummary}" TextWrapping="Wrap" />
           </StackPanel>
-        </Border>
+        </c:CollapsibleCard>
 
         <!-- Store -->
-        <Border Classes="card">
+        <c:CollapsibleCard CardId="points.store" Title="Store"
+                           Status="{Binding Items.Count, StringFormat='Items: {0}'}" Problem="{Binding HasPending, Converter={x:Static c:CardText.If}, ConverterParameter='Someone waits for your approval'}">
           <StackPanel Spacing="8">
             <Grid ColumnDefinitions="*,Auto,8,140">
-              <TextBlock Text="Store" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center" />
               <TextBlock Grid.Column="1" Text="Redeem command" Classes="muted" VerticalAlignment="Center" />
               <TextBox Grid.Column="3" Text="{Binding RedeemCommand, UpdateSourceTrigger=LostFocus}"
                        ToolTip.Tip="What viewers type in chat to buy something, followed by the item's name and anything it needs (a song, a message)." />
@@ -96,7 +96,7 @@
                     </Grid>
                     <Grid ColumnDefinitions="*,Auto,Auto,Auto">
                       <TextBox Text="{Binding Description, UpdateSourceTrigger=LostFocus}" PlaceholderText="Description (optional)" Margin="0,0,8,0" ToolTip.Tip="A short text that explains the item to viewers." />
-                      <CheckBox Grid.Column="1" Content="Available" IsChecked="{Binding Enabled}" Margin="0,0,12,0" ToolTip.Tip="Unticked: viewers cannot buy this item right now." />
+                      <ToggleSwitch Grid.Column="1" OnContent="Available" OffContent="Not available" MinWidth="0" VerticalAlignment="Center" AutomationProperties.Name="Available" IsChecked="{Binding Enabled}" Margin="0,0,12,0" ToolTip.Tip="Off: viewers cannot buy this item right now." />
                       <CheckBox Grid.Column="2" Content="Needs approval" IsChecked="{Binding NeedsApproval}" Margin="0,0,12,0"
                                 ToolTip.Tip="Ticked: a purchase waits in the list below until you press Approve. Reject gives the points back." />
                       <CheckBox Grid.Column="3" Content="Subscribers only" IsChecked="{Binding SubscribersOnly}" ToolTip.Tip="Ticked: only your subscribers can buy this item." />
@@ -129,7 +129,7 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
           </StackPanel>
-        </Border>
+        </c:CollapsibleCard>
       </StackPanel>
     </ScrollViewer>
   </DockPanel>

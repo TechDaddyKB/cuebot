@@ -36,6 +36,7 @@ public sealed class ServerPasswordPageTests : IDisposable
         var vm = new ServersViewModel(_servers);
         var window = new Window { Content = new ServersView { DataContext = vm }, Width = 1000, Height = 3600 };
         window.Show();
+        window.OpenCards();
         UiPump.Pump();
         return (vm, window);
     }
@@ -47,7 +48,7 @@ public sealed class ServerPasswordPageTests : IDisposable
     public void Switching_the_server_on_makes_a_password_and_hides_it()
     {
         var (vm, window) = Open();
-        Named<CheckBox>(window, "WebSocketEnabledBox").IsChecked = true;
+        Named<ToggleSwitch>(window, "WebSocketEnabledBox").IsChecked = true;
         UiPump.Pump();
 
         var settings = _servers.Settings.WebSocket;

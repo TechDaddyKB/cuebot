@@ -129,6 +129,7 @@ public sealed partial class WebhookCardViewModel : ObservableObject
 
     public string Name => _service.DisplayName;
     public string Route => _service.Service;
+    public string CardId => "webhooks.service." + _service.Service;
     public string SecretLabel { get; }
     public string Help { get; }
     public bool CanGenerate { get; }

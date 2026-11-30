@@ -13,9 +13,8 @@
         <TabItem Header="General">
           <ScrollViewer>
             <StackPanel MaxWidth="760" HorizontalAlignment="Left" Margin="0,12,0,24">
-              <Border Classes="card">
+              <c:CollapsibleCard CardId="settings.window" Title="Window and tray" Status="Tray icon, closing and starting">
                 <StackPanel Spacing="10">
-                  <TextBlock Classes="h2" Text="Window and tray" />
                   <CheckBox Content="Show an icon in the system tray" IsChecked="{Binding ShowTrayIcon}" ToolTip.Tip="Ticked: Cuebot shows a small icon next to your clock (the system tray), where you can open or close it." />
                   <CheckBox Content="Closing the window keeps Cuebot running in the tray" IsChecked="{Binding CloseToTray}"
                             IsEnabled="{Binding ShowTrayIcon}"
@@ -23,10 +22,9 @@
                   <CheckBox Content="Start minimized (same as --minimized)" IsChecked="{Binding StartMinimized}" ToolTip.Tip="Ticked: Cuebot starts out of sight (hidden or minimized) so it does not cover your screen." />
                   <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding TrayStatus}" />
                 </StackPanel>
-              </Border>
-              <Border Classes="card">
+              </c:CollapsibleCard>
+              <c:CollapsibleCard CardId="settings.appearance" Title="Appearance" Status="Theme, zoom, density and the flowchart">
                 <StackPanel Spacing="10">
-                  <TextBlock Classes="h2" Text="Appearance" />
                   <StackPanel Orientation="Horizontal" Spacing="12">
                     <TextBlock Text="Theme" VerticalAlignment="Center" />
                     <ComboBox x:Name="ThemePicker" ItemsSource="{Binding Themes}" SelectedItem="{Binding Theme}" MinWidth="160" ToolTip.Tip="Choose a light or dark look for Cuebot." />
@@ -53,7 +51,7 @@
                             ToolTip.Tip="Ticked: rows, cards and buttons take less room, so more fits on screen. Text stays the same size." />
                   <TextBlock Classes="muted" TextWrapping="Wrap" Text="Zoom scales the whole app, including its text, menus and pop-ups. The text in Chat has its own size under Chat options." />
                 </StackPanel>
-              </Border>
+              </c:CollapsibleCard>
             </StackPanel>
           </ScrollViewer>
         </TabItem>
@@ -61,9 +59,8 @@
         <TabItem Header="Profiles">
           <ScrollViewer>
             <StackPanel MaxWidth="820" HorizontalAlignment="Left" Margin="0,12,0,24" DataContext="{Binding Profiles}" x:DataType="vm:ProfilesViewModel">
-              <Border Classes="card">
+              <c:CollapsibleCard CardId="settings.profiles" Title="Your profiles" Status="Switch, rename or remove a profile">
                 <StackPanel Spacing="8">
-                  <TextBlock Classes="h2" Text="Your profiles" />
                   <TextBlock Classes="muted" TextWrapping="Wrap"
                              Text="A profile is a whole Cuebot for one persona: its own Twitch, YouTube, Kick and Rumble accounts, mods, donation services, actions, commands and overlays. Only one profile runs at a time. Switching saves everything and opens Cuebot again on the other profile." />
                   <TextBlock Classes="muted" IsVisible="{Binding !IsAvailable}" Text="Profiles are not available here." />
@@ -103,10 +100,9 @@
                     </StackPanel>
                   </StackPanel>
                 </StackPanel>
-              </Border>
-              <Border Classes="card" IsVisible="{Binding IsAvailable}">
+              </c:CollapsibleCard>
+              <c:CollapsibleCard CardId="settings.new-profile" Title="New profile" Status="Make a Cuebot for another persona" IsVisible="{Binding IsAvailable}">
                 <StackPanel Spacing="10">
-                  <TextBlock Classes="h2" Text="New profile" />
                   <StackPanel Orientation="Horizontal" Spacing="10">
                     <TextBlock Text="Name" VerticalAlignment="Center" />
                     <TextBox Text="{Binding NewName}" Width="220" MaxLength="40" PlaceholderText="Like Kitsune or Night Owl" AutomationProperties.Name="New profile name" />
@@ -138,7 +134,7 @@
                   <Button Content="Make profile" Classes="accent" Command="{Binding CreateCommand}" HorizontalAlignment="Left"
                           ToolTip.Tip="Makes the new profile. It opens when you switch to it." />
                 </StackPanel>
-              </Border>
+              </c:CollapsibleCard>
               <TextBlock Text="{Binding Status}" Classes="muted" TextWrapping="Wrap" Margin="4,0" />
             </StackPanel>
           </ScrollViewer>
@@ -147,11 +143,10 @@
         <TabItem Header="Audio &amp; text">
           <ScrollViewer>
             <StackPanel MaxWidth="760" HorizontalAlignment="Left" Margin="0,12,0,24">
-              <Border Classes="card">
+              <c:CollapsibleCard CardId="settings.audio" Title="Audio" Status="Speakers and microphones">
                 <StackPanel Spacing="10">
                   <DockPanel>
                     <Button DockPanel.Dock="Right" Content="Refresh" Command="{Binding RefreshAudioCommand}" ToolTip.Tip="Looks again for speakers and microphones, for example after you plugged one in." />
-                    <TextBlock Classes="h2" Text="Audio" VerticalAlignment="Center" Margin="0" />
                   </DockPanel>
                   <StackPanel Orientation="Horizontal" Spacing="8">
                     <TextBlock Classes="muted" Text="Backend" VerticalAlignment="Center" Width="120" FontSize="14" />
@@ -186,10 +181,9 @@
                   <TextBlock Classes="muted" TextWrapping="Wrap"
                              Text="Sound and speech sub-actions can pick a speaker by its name from this list. If you leave the name empty, your computer's normal speaker is used." />
                 </StackPanel>
-              </Border>
-              <Border Classes="card">
+              </c:CollapsibleCard>
+              <c:CollapsibleCard CardId="settings.text" Title="Text formatting" Status="How numbers, money and dates are written">
                 <StackPanel Spacing="10">
-                  <TextBlock Classes="h2" Text="Text formatting" />
                   <StackPanel Orientation="Horizontal" Spacing="12">
                     <TextBlock Text="Culture" VerticalAlignment="Center" />
                     <ComboBox x:Name="CulturePicker" ItemsSource="{x:Static vm:SettingsViewModel.CultureOptions}"
@@ -206,7 +200,7 @@
                   <TextBlock Classes="muted" TextWrapping="Wrap"
                              Text="Decides how amounts and dates look when you format them, like %amount:c2% for money, and how %date% and %time% are written. Plain numbers and yes/no values without a format are always written the same way everywhere (5.5, true)." />
                 </StackPanel>
-              </Border>
+              </c:CollapsibleCard>
             </StackPanel>
           </ScrollViewer>
         </TabItem>
@@ -332,7 +326,7 @@
         <TabItem Header="About">
           <ScrollViewer>
             <StackPanel MaxWidth="760" HorizontalAlignment="Left" Margin="0,12,0,24">
-              <Border Classes="card">
+              <c:CollapsibleCard CardId="settings.about" Title="About Cuebot" Status="{Binding Version}">
                 <Grid ColumnDefinitions="140,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto">
                   <TextBlock Classes="muted" Text="Version" Margin="0,4" />
                   <TextBlock Grid.Column="1" Text="{Binding Version}" Margin="0,4" />
@@ -351,17 +345,15 @@
                   <TextBlock Grid.Row="5" Grid.Column="1" Margin="0,4" TextWrapping="Wrap"
                              Text="MIT. Cuebot is a clean-room project, not affiliated with Streamer.bot or Speaker.bot." />
                 </Grid>
-              </Border>
-              <Border Classes="card">
+              </c:CollapsibleCard>
+              <c:CollapsibleCard CardId="settings.switches" Title="Startup switches" Status="For starting Cuebot from a terminal">
                 <StackPanel Spacing="6">
-                  <TextBlock Classes="h2" Text="Startup switches" />
                   <SelectableTextBlock FontFamily="monospace" FontSize="12" TextWrapping="Wrap"
                                        Text="--headless   --minimized   --data &lt;folder&gt;   --reset-window   --backend=wayland|x11" />
                 </StackPanel>
-              </Border>
-              <Border Classes="card">
+              </c:CollapsibleCard>
+              <c:CollapsibleCard CardId="settings.shortcuts" Title="Keyboard shortcuts" Status="Every key Cuebot listens to">
                 <StackPanel Spacing="6">
-                  <TextBlock Classes="h2" Text="Keyboard shortcuts" />
                   <ItemsControl x:Name="ShortcutList" ItemsSource="{x:Static shell:AppShortcuts.All}">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate x:DataType="shell:AppShortcut">
@@ -376,7 +368,7 @@
                   <TextBlock Classes="muted" TextWrapping="Wrap"
                              Text="Ctrl+Alt shortcuts do nothing while you are typing in a text box (on some keyboards the AltGr key types letters there). Page shortcuts work when a list on that page is selected." />
                 </StackPanel>
-              </Border>
+              </c:CollapsibleCard>
             </StackPanel>
           </ScrollViewer>
         </TabItem>

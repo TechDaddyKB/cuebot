@@ -68,6 +68,7 @@ public sealed class VoiceLibraryPanelTests : IAsyncDisposable
             Assert.Contains("Get voice engine", rows["kokoro-en-v0_19"].Note);
             Assert.Equal("Get voice engine", panel.EngineButton);
         }
+        window.OpenCards();
         Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "half-copied" && t.IsEffectivelyVisible);
         UiPump.Save(window, "speech-voice-library");
 

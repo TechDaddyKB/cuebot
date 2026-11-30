@@ -278,7 +278,7 @@ public sealed class SpeechViewModelTests
         // Rendered: the key sits only in a masked text box, never in a text block or tooltip.
         var window = SpeechWindow.Show(h.ViewModel);
         h.ViewModel.SelectedTab = 1;
-        UiPump.Pump();
+        window.OpenCards();
         var visuals = window.GetVisualDescendants().ToArray();
         Assert.DoesNotContain(visuals.OfType<TextBlock>(), t => t.Text?.Contains(Secret, StringComparison.Ordinal) == true);
         Assert.DoesNotContain(visuals.OfType<Control>(), c => ToolTip.GetTip(c)?.ToString()?.Contains(Secret, StringComparison.Ordinal) == true);

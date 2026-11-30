@@ -45,6 +45,7 @@ public sealed class MidiViewTests : IDisposable
                 Background = app.FindResource("CuebotPanel") as Avalonia.Media.IBrush,
             };
             window.Show();
+            window.OpenCards();
             await PumpUntil(() => vm.InputPorts.Count == 1 && vm.OutputPorts.Count == 1);
 
             Assert.Equal("Pads", Assert.Single(vm.Inputs).Name);

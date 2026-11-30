@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Cuebot.App.Controls"
              xmlns:vm="using:Cuebot.App.ViewModels"
              xmlns:scripting="using:Cuebot.Scripting"
              x:Class="Cuebot.App.Views.ScriptingView"
@@ -12,9 +13,8 @@
                  Text="This page is for people who write code. Add a 'Run C# code' or 'Run Python code' step to an action to run your own program. A script can do anything on your computer, so only run code you understand and trust." />
 
       <Grid ColumnDefinitions="*,12,*">
-        <Border Classes="card">
+        <c:CollapsibleCard CardId="scripting.python" Title="Python runtime" State="{Binding State}" Detail="{Binding StatusMessage}">
           <StackPanel Spacing="8">
-            <TextBlock Classes="h2" Text="Python runtime" />
             <TextBlock>
               <Run Text="{Binding State}" FontWeight="SemiBold" /><Run Text="  " /><Run Text="{Binding Version}" />
             </TextBlock>
@@ -26,11 +26,10 @@
             <TextBlock Text="Advanced: use an existing Python interpreter instead" Classes="muted" />
             <TextBox Text="{Binding CustomPythonPath}" PlaceholderText="/usr/bin/python3 or C:\Python313\python.exe" ToolTip.Tip="Optional. The location of a Python program already on your computer, if you want Cuebot to use it instead of its own. Leave empty otherwise." />
           </StackPanel>
-        </Border>
+        </c:CollapsibleCard>
 
-        <Border Grid.Column="2" Classes="card">
+        <c:CollapsibleCard CardId="scripting.packages" Title="Python packages" Status="{Binding Packages.Count, StringFormat='Installed: {0}'}" Grid.Column="2">
           <DockPanel>
-            <TextBlock DockPanel.Dock="Top" Classes="h2" Text="Python packages" />
             <Grid DockPanel.Dock="Top" ColumnDefinitions="*,8,Auto,8,Auto" Margin="0,0,0,8" IsEnabled="{Binding IsReady}">
               <TextBox Text="{Binding PackageSpec}" PlaceholderText="requests or numpy==2.1.0" ToolTip.Tip="The name of an add-on library for Python scripts (a package), optionally with a version, like numpy==2.1.0." />
               <Button Grid.Column="2" Content="Install" Command="{Binding InstallPackageCommand}" IsEnabled="{Binding !IsBusy}" ToolTip.Tip="Downloads and adds that package for your Python scripts." />
@@ -49,20 +48,19 @@
               </ListBox.ItemTemplate>
             </ListBox>
           </DockPanel>
-        </Border>
+        </c:CollapsibleCard>
       </Grid>
 
-      <Border Classes="card">
+      <c:CollapsibleCard CardId="scripting.output" Title="Output"
+                         Status="{Binding IsBusy, Converter={x:Static c:CardText.If}, ConverterParameter='Working|Nothing running'}">
         <StackPanel Spacing="6">
-          <TextBlock Classes="h2" Text="Output" />
           <TextBox Text="{Binding Output}" IsReadOnly="True" AcceptsReturn="True" MinHeight="100" MaxHeight="240"
                    FontFamily="Cascadia Mono,Consolas,DejaVu Sans Mono,monospace" FontSize="12" />
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
 
-      <Border Classes="card">
+      <c:CollapsibleCard CardId="scripting.api" Title="Script API" Status="{Binding Functions.Count, StringFormat='Functions: {0}'}">
         <StackPanel Spacing="6">
-          <TextBlock Classes="h2" Text="Script API" />
           <TextBlock Classes="muted" TextWrapping="Wrap"
                      Text="For script writers. In C#, use await Cb.Call(&quot;name&quot;, new { ... }) to use a function and Args[&quot;user&quot;] to read a variable. In Python, use cb.call(&quot;name&quot;, key=value) and cb.get_arg(&quot;user&quot;). Return false to stop the rest of the action. The functions you can use are listed below." />
           <ItemsControl ItemsSource="{Binding Functions}">
@@ -73,7 +71,7 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

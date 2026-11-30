@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Cuebot.App.Controls"
              xmlns:tw="using:Cuebot.App.ViewModels.Twitch"
              x:Class="Cuebot.App.Views.Twitch.TwitchPollsView"
              x:DataType="tw:TwitchPollsViewModel">
@@ -8,9 +9,8 @@
       <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       <TextBlock Classes="info" Text="{Binding Info}" IsVisible="{Binding Info, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       <Grid ColumnDefinitions="*,12,*">
-        <Border Classes="card" VerticalAlignment="Top">
+        <c:CollapsibleCard CardId="twitch.poll" Title="Poll" Status="Ask your viewers" VerticalAlignment="Top">
           <StackPanel Spacing="10">
-            <TextBlock Classes="h2" Text="Poll" />
             <StackPanel>
               <TextBlock Classes="label" Text="Question" />
               <TextBox Text="{Binding PollTitle}" MaxLength="60" ToolTip.Tip="The question viewers vote on, up to 60 characters." />
@@ -33,11 +33,10 @@
             </WrapPanel>
             <TextBlock Classes="hint" Text="{Binding PollStatus}" />
           </StackPanel>
-        </Border>
+        </c:CollapsibleCard>
 
-        <Border Grid.Column="2" Classes="card" VerticalAlignment="Top">
+        <c:CollapsibleCard CardId="twitch.prediction" Title="Prediction" Status="Let viewers bet channel points" Grid.Column="2" VerticalAlignment="Top">
           <StackPanel Spacing="10">
-            <TextBlock Classes="h2" Text="Prediction" />
             <StackPanel>
               <TextBlock Classes="label" Text="Question" />
               <TextBox Text="{Binding PredictionTitle}" MaxLength="45" ToolTip.Tip="The question viewers bet their channel points on, up to 45 characters. Example: Will I win this round?" />
@@ -62,7 +61,7 @@
             </Grid>
             <TextBlock Classes="hint" Text="{Binding PredictionStatus}" />
           </StackPanel>
-        </Border>
+        </c:CollapsibleCard>
       </Grid>
     </StackPanel>
   </ScrollViewer>
