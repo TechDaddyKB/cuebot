@@ -240,6 +240,9 @@ public sealed class CommandStore : Users.IViewerDataStore, IDisposable
         _countersFile?.Flush();
     }
 
+    /// <summary>Writes pending changes to disk now; returns why that failed, or null.</summary>
+    public Exception? TrySave() => _file?.TrySave() ?? _countersFile?.TrySave();
+
     private bool Mutate(Func<List<CommandDefinition>, bool> change)
     {
         lock (_gate)

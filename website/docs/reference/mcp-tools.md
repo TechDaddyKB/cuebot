@@ -201,13 +201,15 @@ There are 128 tools.
 
 ## apply_import
 
-**Apply import.** Import a bundle. mode decides what happens to items that clash with existing ones (overwrite, addAsNew, skip); items can override single entries. Run preview_import first. Nothing in the import is run.
+**Apply import.** Import a bundle, all or nothing. mode decides what happens to items that clash with existing ones (overwrite, addAsNew, skip; without it copies are added and nothing is replaced); items can override single entries. Run preview_import first. Nothing in the import is run. Actions with triggers, commands and timers come in switched off (listed in switchedOff). enable keeps them on as in the import, except items with needsReview (code, programs, keys, files): those only stay on with enable on that item, and only when the streamer has read them and asked for it.
 
 | Input | Type | What it is |
 | --- | --- | --- |
 | `data` (required) | text | The import string or bundle JSON |
 | `mode` | one of `overwrite`, `addAsNew`, `skip` |  |
 | `items` | list of object |  |
+| `enable` | true/false | Keep items on that are on in the import (not those that need a review) |
+| `continueWithoutBackup` | true/false | Import even when the backup before replacing things failed; ask the streamer first |
 | `confirmationToken` | text | Only when a previous call answered confirmationRequired: the token it returned, after the user agreed |
 
 ## change_user_points

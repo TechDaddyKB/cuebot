@@ -105,7 +105,24 @@ internal static class Program
             return answered ? 0 : 1;
         }
 
-        var ctx = Prepare(options, paths, instance);
+        ShellContext ctx;
+        try
+        {
+            ctx = Prepare(options, paths, instance);
+        }
+        catch (RestoreRecoveryException ex)
+        {
+            // Opening a half-swapped data folder would save over it, so say why instead of starting.
+            Console.Error.WriteLine(ex.Message);
+            if (!options.Headless)
+            {
+                App.StartupProblem = ex.Message;
+                BuildAvaloniaApp(OperatingSystem.IsLinux() ? LinuxBackend.Choose(args, Environment.GetEnvironmentVariable) : DisplayBackend.Default)
+                    .StartWithClassicDesktopLifetime(args);
+            }
+            instance.Dispose();
+            return 1;
+        }
         // Crash capture: unhandled exceptions are saved to crashes/crash-*.json (never sent); notes a previous crash.
         Cuebot.App.Diagnostics.CrashCapture.Install(ctx);
         try
@@ -131,9 +148,17 @@ internal static class Program
     private static ShellContext Prepare(StartupOptions options, AppPaths paths, SingleInstance instance)
     {
         var notes = new List<(LogLevel, string)>();
-        var settings = new AppSettingsStore(paths);
-        if (settings.LoadError is { } loadError) notes.Add((LogLevel.Warning, loadError));
+        AppSettingsStore settings = null!;
         var backups = new BackupService(paths, () => settings.Settings.Backups.Keep);
+        // Before anything is read: a restore that was cut off is finished or undone.
+        switch (Recover(backups))
+        {
+            case RestoreRecovery.PutBack: notes.Add((LogLevel.Warning, "Restoring a backup was interrupted; the earlier data was put back")); break;
+            case RestoreRecovery.Discarded: notes.Add((LogLevel.Warning, "Restoring a backup was interrupted before it changed anything")); break;
+            case RestoreRecovery.Finished: notes.Add((LogLevel.Info, "Finished restoring a backup after an interruption")); break;
+        }
+        settings = new AppSettingsStore(paths);
+        if (settings.LoadError is { } loadError) notes.Add((LogLevel.Warning, loadError));
         var switchedFrom = Environment.GetEnvironmentVariable(SwitchMarker);
         var switching = !string.IsNullOrEmpty(switchedFrom);
         Environment.SetEnvironmentVariable(SwitchMarker, null);   // not for this Cuebot's own children and restarts
@@ -141,19 +166,20 @@ internal static class Program
 
         try
         {
-            if (backups.ApplyPendingRestore() is { } safety)
+            var drive = settings.Settings.Backups.GoogleDrive;
+            var safety = backups.ApplyPendingRestore(afterSwap: () =>
             {
-                notes.Add((LogLevel.Info, $"Restored a backup; the previous data was saved as {safety.Name}"));
-                var drive = settings.Settings.Backups.GoogleDrive;
                 settings = new AppSettingsStore(paths);   // app.json came from the backup too
                 // ...but the Google Drive sign-in stays the current one, so a restore from Drive never signs out of it.
                 settings.Settings.Backups.GoogleDrive = drive;
                 settings.TrySave();
-            }
+            });
+            if (safety is not null) notes.Add((LogLevel.Info, $"Restored a backup; the previous data was saved as {safety.Name}"));
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        catch (Exception ex) when (StagedRestore.IsFailure(ex))
         {
-            notes.Add((LogLevel.Error, $"Restoring the backup failed: {ex.Message}"));
+            settings = new AppSettingsStore(paths);   // the old app.json is back
+            notes.Add((LogLevel.Error, $"Restoring the backup failed, so your data is unchanged: {ex.Message}"));
         }
 
         if (options.ResetWindow && settings.Settings.Window is not null)
@@ -200,6 +226,22 @@ internal static class Program
             PreviousProfile = switching ? profiles.Find(switchedFrom!) : null };
         foreach (var (level, message) in notes) ctx.Note(level, message);
         return ctx;
+    }
+
+    /// <summary>A virus scanner or sync tool can hold a file for a moment, so this tries for a few seconds.</summary>
+    private static RestoreRecovery Recover(BackupService backups)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return backups.RecoverInterruptedRestore();
+            }
+            catch (RestoreRecoveryException) when (attempt < 6)
+            {
+                Thread.Sleep(500);
+            }
+        }
     }
 
     private static int RunDesktop(string[] args, ShellContext ctx)

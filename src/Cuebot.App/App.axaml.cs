@@ -11,6 +11,9 @@ public partial class App : Application
 {
     private DesktopShell? _shell;
 
+    /// <summary>Why Cuebot cannot start (see <see cref="RestoreRecoveryException"/>); shown instead of the app.</summary>
+    internal static string? StartupProblem { get; set; }
+
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
@@ -19,7 +22,11 @@ public partial class App : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
-        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        if (StartupProblem is { } problem && ApplicationLifetime is IClassicDesktopStyleApplicationLifetime stopped)
+        {
+            stopped.MainWindow = new Views.Support.StartupProblemWindow(problem);
+        }
+        else if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             // Program prepares the context; anything else launching the desktop lifetime gets a default one.
             var ctx = ShellContext.Current ??= CreateDefaultContext();

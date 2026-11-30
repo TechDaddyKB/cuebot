@@ -140,7 +140,7 @@ public sealed class ImportExportPageTests : IAsyncDisposable
         Assert.True(window.GetVisualDescendants().OfType<TreeViewItem>().Count() >= 5);
         SaveBothThemes(window, "import-preview");
 
-        foreach (var item in actions.Items) item.Mode = "Add as new";
+        foreach (var item in actions.Items) item.Mode = "Add as copy";
         vm.PreviewGroups.Single(g => g.Title == "Commands").IncludeAll = false;
         await vm.ImportAsync();
         Assert.False(vm.HasPlan);
@@ -160,24 +160,111 @@ public sealed class ImportExportPageTests : IAsyncDisposable
     {
         Seed();
         var backups = 0;
-        var vm = new ImportExportViewModel(Get<TransferService>(), Get<ProfileService>(), Get<CommandStore>(), Get<GlobalVariables>(),
-            backupBeforeReplace: () => { backups++; return "cuebot-backup-test.zip"; });
+        var vm = NewViewModel();
+        Get<TransferService>().BackupBeforeReplace = () => { backups++; return "cuebot-backup-test.zip"; };
         vm.ExportActions.Single(a => a.Name == "Celebrate").IsSelected = true;
         vm.BuildExportCommand.Execute(null);
         var exported = vm.ExportString;
 
         vm.ImportText = exported;
         vm.PreviewCommand.Execute(null);
-        foreach (var item in vm.PreviewGroups.Single(g => g.Title == "Actions").Items) item.Mode = "Add as new";
-        await vm.ImportAsync();
+        await vm.ImportAsync(); // conflicts default to a copy
         Assert.Equal(0, backups);
-        Assert.DoesNotContain("backup", vm.ImportStatus);
+        Assert.DoesNotContain(vm.ResultLines, l => l.Contains("backup"));
 
         vm.ImportText = exported;
-        vm.PreviewCommand.Execute(null); // conflicts default to overwrite
+        vm.PreviewCommand.Execute(null);
+        foreach (var item in vm.PreviewGroups.Single(g => g.Title == "Actions").Items) item.Mode = "Overwrite";
         await vm.ImportAsync();
         Assert.Equal(1, backups);
-        Assert.Contains("cuebot-backup-test.zip", vm.ImportStatus);
+        Assert.Contains(vm.ResultLines, l => l.Contains("cuebot-backup-test.zip"));
+    }
+
+    [AvaloniaFact]
+    public async Task A_failed_backup_asks_before_anything_is_imported()
+    {
+        Seed();
+        var vm = NewViewModel();
+        Get<TransferService>().BackupBeforeReplace = () => throw new IOException("disk full");
+        var window = new Window { Content = new ImportExportView { DataContext = vm }, Width = 1280, Height = 860 };
+        window.Show();
+        vm.ExportActions.Single(a => a.Name == "Celebrate").IsSelected = true;
+        vm.BuildExportCommand.Execute(null);
+        await Get<ProfileService>().EditAsync(p => p.Actions.Single(a => a.Name == "Celebrate").Group = "Mine");
+        vm.ImportText = vm.ExportString;
+        vm.PreviewCommand.Execute(null);
+        vm.PreviewGroups.Single(g => g.Title == "Actions").Items[0].Mode = "Overwrite";
+
+        await vm.ImportAsync();
+        Pump();
+        Assert.True(vm.HasBackupProblem);
+        Assert.Contains("disk full", vm.BackupProblem);
+        Assert.True(vm.HasPlan);
+        Assert.Equal("Mine", Get<ProfileService>().Snapshot.FindAction("Celebrate")!.Group);
+        SaveBothThemes(window, "import-backup-failed");
+
+        vm.CancelImportCommand.Execute(null);
+        Assert.False(vm.HasBackupProblem);
+        Assert.Equal("Mine", Get<ProfileService>().Snapshot.FindAction("Celebrate")!.Group);
+
+        await vm.ImportAsync();
+        await vm.ImportWithoutBackupCommand.ExecuteAsync(null);
+        Assert.Equal("", Get<ProfileService>().Snapshot.FindAction("Celebrate")!.Group);
+        Assert.Contains("No backup was made before this import.", vm.ResultLines);
+        AssertNoBindingErrors();
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task The_report_stays_and_imported_items_are_switched_on_by_choice()
+    {
+        var bundle = new TransferBundle
+        {
+            Actions =
+            [
+                new ActionDefinition { Name = "Greet", Triggers = [new TriggerDefinition { Type = "twitch.follow" }], SubActions = [new SubActionDefinition { Type = "core.delay" }] },
+                new ActionDefinition { Name = "Scripted", Triggers = [new TriggerDefinition { Type = "twitch.follow" }], SubActions = [new SubActionDefinition { Type = "code.csharp" }] },
+            ],
+            Timers = [new TimerDefinition { Name = "Tick" }, new TimerDefinition { Name = "Author's off", Enabled = false }],
+            Commands = [new CommandDefinition { Name = "Hi", Commands = ["!hi"] }],
+        };
+        var vm = NewViewModel();
+        var view = new ImportExportView { DataContext = vm };
+        var window = new Window { Content = view, Width = 1280, Height = 860 };
+        window.Show();
+        vm.LoadText(TransferCodec.Encode(bundle), "test.cuebot");
+        Pump();
+        var warnings = vm.ReportWarnings.Count;
+        await vm.ImportAsync();
+        Pump();
+
+        Assert.False(vm.HasPlan);
+        Assert.True(vm.HasReport);
+        Assert.NotEmpty(vm.ResultLines);
+        Assert.Equal(warnings, vm.ReportWarnings.Count); // the report is still there
+        Assert.True(view.FindControl<Border>("EnableCard")!.IsEffectivelyVisible);
+        Assert.Equal(["Author's off", "Greet", "Hi", "Scripted", "Tick"], vm.EnableItems.Select(i => i.Item.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(["Greet", "Hi", "Tick"], vm.EnableItems.Where(i => i.IsSelected).Select(i => i.Item.Name).Order(StringComparer.Ordinal));
+        Assert.True(vm.EnableItems.Single(i => i.Item.Name == "Scripted").NeedsReview);
+        var profile = Get<ProfileService>();
+        Assert.All(profile.Snapshot.Actions, a => Assert.False(a.Enabled));
+        Assert.All(profile.Snapshot.Timers, t => Assert.False(t.Enabled));
+        Assert.False(Get<CommandStore>().Snapshot[0].Enabled);
+        SaveBothThemes(window, "import-enable");
+
+        await vm.EnableCommand.ExecuteAsync(null);
+        Assert.True(profile.Snapshot.FindAction("Greet")!.Enabled);
+        Assert.False(profile.Snapshot.FindAction("Scripted")!.Enabled); // needs its own tick
+        Assert.True(Get<CommandStore>().Snapshot[0].Enabled);
+        Assert.Equal(2, vm.EnableItems.Count);
+        vm.EnableItems.Single(i => i.NeedsReview).IsSelected = true;
+        await vm.EnableCommand.ExecuteAsync(null);
+        Assert.True(profile.Snapshot.FindAction("Scripted")!.Enabled);
+        vm.LeaveOffCommand.Execute(null);
+        Assert.False(vm.HasEnableItems);
+        Pump();
+        AssertNoBindingErrors();
+        window.Close();
     }
 
     [AvaloniaFact]

@@ -98,6 +98,9 @@ public sealed class AppHost : IAsyncDisposable
             SampleProfile.Seed(profile.Profile);
             profile.NotifyChanged();
         }
+        // Every way to import (the page, the REST API, the Assistant's tools) backs up before it replaces anything.
+        host.Get<Cuebot.Core.Transfer.TransferService>().BackupBeforeReplace =
+            () => settings.Settings.Backups.BeforeImport && host.Backups.HasData ? host.Backups.Create("import").Name : null;
         return host;
     }
 

@@ -184,8 +184,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
                 host.Get<Cuebot.Portal.Uploads.PortalMediaStore>()),
             new Transfer.ImportExportViewModel(host.Get<Cuebot.Core.Transfer.TransferService>(), host.Get<Cuebot.Core.Actions.ProfileService>(),
                 host.Get<Cuebot.Core.Commands.CommandStore>(), host.Get<Cuebot.Core.Actions.GlobalVariables>(),
-                host.Get<Cuebot.Core.Desktop.Clipboard.IClipboardService>(),
-                () => host.Settings.Settings.Backups.BeforeImport && host.Backups.HasData ? host.Backups.Create("import").Name : null),
+                host.Get<Cuebot.Core.Desktop.Clipboard.IClipboardService>()),
             new ScriptingViewModel(host.Get<PythonRuntime>(), host.Get<Cuebot.Core.Scripting.ScriptApi>()),
             new OverlaysViewModel(host.Get<Cuebot.Core.Overlays.OverlayStore>(), host.Get<Cuebot.Server.ServerManager>(),
                 host.Get<Cuebot.Core.Overlays.Widgets.WidgetLibrary>(), host.Get<Cuebot.Core.Overlays.OverlayAlertQueue>(),
@@ -218,6 +217,14 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Status = new StatusBarViewModel(host, Dashboard);
         Status.ProblemsRequested += () => SelectedPage = Support;
         SyncGroupSelection(Dashboard);
+        _backups = host.Backups;
+        DismissRestoreProblemCommand = new RelayCommand(DismissRestoreProblem);
+        OpenBackupsCommand = new RelayCommand(() =>
+        {
+            Settings.SubPageIndex = Settings.SubPages.ToList().IndexOf("Backups");
+            SelectedPage = Settings;
+        });
+        _backups.Changed += () => Avalonia.Threading.Dispatcher.UIThread.Post(RaiseRestoreProblem);
         WatchModApprovals(host);
         WatchModerationNotices(host);
         WatchRequests(host);
@@ -331,6 +338,29 @@ public sealed partial class MainWindowViewModel : ObservableObject
     public StatusBarViewModel Status { get; }
 
     public string Version => BackupService.Version;
+
+    // ---- a restore that failed at start ----
+
+    private readonly BackupService _backups;
+
+    /// <summary>What to tell about a backup that could not be restored at start ("" when nothing failed).</summary>
+    public string RestoreProblem => _backups.FailedRestore is { } f
+        ? $"{Path.GetFileName(f.Zip)} could not be restored. Your data is as it was before. {f.Message}" : "";
+    public bool HasRestoreProblem => _backups.FailedRestore is not null;
+    public IRelayCommand DismissRestoreProblemCommand { get; }
+    public IRelayCommand OpenBackupsCommand { get; }
+
+    private void DismissRestoreProblem()
+    {
+        try { _backups.DismissFailedRestore(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }   // shown again at the next start
+    }
+
+    private void RaiseRestoreProblem()
+    {
+        OnPropertyChanged(nameof(RestoreProblem));
+        OnPropertyChanged(nameof(HasRestoreProblem));
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PageDescription))]

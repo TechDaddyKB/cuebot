@@ -200,24 +200,38 @@ public static partial class McpTools
                 "Show what importing a Cuebot bundle (CUEBOT1:...) or a Streamer.bot export would add or overwrite. Changes nothing.",
                 Schema(["data"], ("data", Str("The import string or bundle JSON"))), readOnly, (a, _) => Done(ops.PreviewImport(ReqStr(a, "data")))),
             new("apply_import", "Apply import",
-                "Import a bundle. mode decides what happens to items that clash with existing ones (overwrite, addAsNew, skip); items can "
-                + "override single entries. Run preview_import first. Nothing in the import is run.",
+                "Import a bundle, all or nothing. mode decides what happens to items that clash with existing ones (overwrite, addAsNew, skip; "
+                + "without it copies are added and nothing is replaced); items can override single entries. Run preview_import first. Nothing "
+                + "in the import is run. Actions with triggers, commands and timers come in switched off (listed in switchedOff). enable keeps "
+                + "them on as in the import, except items with needsReview (code, programs, keys, files): those only stay on with enable on "
+                + "that item, and only when the streamer has read them and asked for it.",
                 Schema(["data"], ("data", Str("The import string or bundle JSON")), ("mode", Enum("overwrite", "addAsNew", "skip")),
                     ("items", new JsonObject
                     {
                         ["type"] = "array",
                         ["items"] = Schema(["kind"], ("kind", Enum("action", "queue", "command", "timer", "global")), ("name", Str("Item name")),
-                            ("sourceId", Str("Item id in the import")), ("include", Bool("Import it")), ("mode", Enum("overwrite", "addAsNew", "skip"))),
-                    }), Confirm()),
+                            ("sourceId", Str("Item id in the import")), ("include", Bool("Import it")), ("mode", Enum("overwrite", "addAsNew", "skip")),
+                            ("enable", Bool("Keep it on if it is on in the import, also when it needs a review"))),
+                    }), ("enable", Bool("Keep items on that are on in the import (not those that need a review)")),
+                    ("continueWithoutBackup", Bool("Import even when the backup before replacing things failed; ask the streamer first")), Confirm()),
                 new McpToolHints(ReadOnly: false, Destructive: true),
-                async (a, _) => await ops.ApplyImportAsync(ReqStr(a, "data"), OptStr(a, "mode"), a["items"] as JsonArray).ConfigureAwait(false))
+                async (a, _) => await ops.ApplyImportAsync(ReqStr(a, "data"), OptStr(a, "mode"), a["items"] as JsonArray,
+                    OptBool(a, "enable") ?? false, OptBool(a, "continueWithoutBackup") ?? false).ConfigureAwait(false))
             {
                 Confirmation = a =>
                 {
                     var plan = ops.PreviewImport(ReqStr(a, "data"));
                     var items = plan["items"]!.AsArray();
                     var conflicts = items.Count(i => i!["conflict"]!.GetValue<string>() != "None");
-                    return $"Import {items.Count} item(s) ({conflicts} clash with existing ones, mode {OptStr(a, "mode") ?? "overwrite"})";
+                    var chosen = (a["items"] as JsonArray ?? []).OfType<JsonObject>().ToList();
+                    var enabled = chosen.Where(i => i["enable"] is JsonValue v && v.TryGetValue<bool>(out var on) && on)
+                        .Select(i => (string?)i["name"] ?? (string?)i["sourceId"] ?? "?").ToList();
+                    var replaced = chosen.Count(i => string.Equals((string?)i["mode"], "overwrite", StringComparison.OrdinalIgnoreCase));
+                    return $"Import {items.Count} item(s) ({conflicts} clash with existing ones, mode {OptStr(a, "mode") ?? "add as copy, replace nothing"}"
+                        + (replaced > 0 ? $", {replaced} replaced one by one" : "") + "); "
+                        + (OptBool(a, "enable") == true ? "switched on as in the import (code and programs off)" : "everything that starts by itself switched off")
+                        + (enabled.Count > 0 ? $"; kept on: {string.Join(", ", enabled)}" : "")
+                        + (OptBool(a, "continueWithoutBackup") == true ? "; without a backup" : "");
                 },
             },
             new("export_bundle", "Export bundle",

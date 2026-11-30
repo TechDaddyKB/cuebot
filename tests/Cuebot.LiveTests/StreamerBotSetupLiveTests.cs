@@ -50,10 +50,12 @@ public sealed class StreamerBotSetupLiveTests
         await slobs.ConnectAsync();
         await WaitAsync(() => slobs.State == ConnectionState.Connected, () => $"Streamlabs Desktop did not connect ({slobs.StatusMessage})");
 
-        // Import exactly as the Import page does.
+        // Import as the Import page does, switched on as in the export.
         var transfer = provider.GetRequiredService<TransferService>();
         var fixture = Path.Combine(AppContext.BaseDirectory, "TestData", "streamerbot-exported-setup.sb");
-        await transfer.ApplyAsync(transfer.Preview(await File.ReadAllTextAsync(fixture)));
+        var plan = transfer.Preview(await File.ReadAllTextAsync(fixture));
+        foreach (var item in plan.Items) item.Enable = true;
+        await transfer.ApplyAsync(plan);
         var profile = provider.GetRequiredService<ProfileService>();
         var log = Path.Combine(dataDirectory, "stream-log.txt");
         await profile.EditAsync(p => p.Actions.Single(a => a.Name == "E2E Stream online").SubActions

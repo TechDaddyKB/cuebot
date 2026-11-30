@@ -11,9 +11,14 @@ A voice library for free voices on your computer, now on Mac too.
 - **Voice library.** Piper voices old and new, Kokoro (in six languages), Kitten, Matcha and sherpa-onnx voices such as GLaDOS all work, on Windows, macOS and Linux, after a one-time **Get voice engine**. See [the voice library](../sound/text-to-speech.md#the-voice-library-free-voices-on-your-computer).
 - **Import voices.** Add a Piper voice (`.onnx` and `.onnx.json`) or a `.tar.bz2` / `.tar.gz` voice package, and open the voices folder from Cuebot. Voices you copy in show up without a restart. Imported voices are in your backups; downloaded ones are not, since Cuebot can download them again.
 - **Your Piper voices move in** by themselves, without downloading them again.
+- **Safer imports.** An import replaces nothing you have unless you choose **Overwrite**, and everything that starts by itself comes in switched off. Pick what to switch on afterwards; code and programs need your own tick. The import report stays on the page. See [bring your actions across](../start/moving-from-streamer-bot.md#switch-on-what-you-imported).
+- **Safer restores.** Cuebot checks the whole backup first and swaps it in completely or not at all. If it fails, you keep the data you had and Cuebot tells you why. See [Backups](../help/backups.md#if-a-restore-does-not-work).
+- **For developers: imports through the REST API and the Assistant's tools** follow the same rules. `POST /import/apply` and `apply_import` without a `mode` now add copies instead of overwriting, actions with triggers, commands and timers come in off unless `enable` says otherwise, and overwriting makes a backup first. Send `mode: overwrite` and `enable: true` for the old behaviour; code and programs also need `enable` on their own entry in `items`.
 
 Fixes:
 
+- **Imports** that fail part-way no longer leave half of the import behind.
+- **Backups** never hold part of a file any more when the disk fills up.
 - **Piper voices** no longer crash Piper (`Piper failed: exit code -1073740791` on Windows). Voices rebuilt in November 2026 for a newer Piper now speak through the voice engine. Without it, they say what to do instead of crashing.
 
 ## 1.0.6

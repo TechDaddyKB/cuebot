@@ -45,7 +45,29 @@ public sealed class ImportItem
     public string ConflictTargetName { get; init; } = "";
 
     public bool Include { get; set; } = true;
-    public ImportMode Mode { get; set; } = ImportMode.Overwrite;
+
+    /// <summary>
+    /// Starts with a choice that changes nothing you have: a copy next to yours, or (a global variable, which cannot
+    /// have a copy with the same name) keeping yours. Replacing is always the user's own choice.
+    /// </summary>
+    public ImportMode Mode { get; set; } = ImportMode.AddAsNew;
+
+    /// <summary>
+    /// Keeps the item's on/off state from the import. When false (the default) an item with <see cref="StartsOff"/>
+    /// comes in switched off, whatever the import says.
+    /// </summary>
+    public bool Enable { get; set; }
+
+    /// <summary>The item could start something by itself (triggers, a command, a timer) or needs a review first.</summary>
+    public bool StartsOff { get; init; }
+
+    /// <summary>
+    /// Why the user should read this item before switching it on: it runs code or programs, presses keys or changes
+    /// files, itself or through another action of the import. Empty when there is nothing to review.
+    /// </summary>
+    public string ReviewReason { get; init; } = "";
+
+    public bool NeedsReview => ReviewReason.Length > 0;
 
     /// <summary>Read-only summary lines for the preview tree (triggers, steps).</summary>
     public List<string> Details { get; } = [];
@@ -86,6 +108,31 @@ public sealed class ImportPlan
     public IEnumerable<ImportItem> Of(TransferKind kind) => Items.Where(i => i.Kind == kind);
 }
 
+/// <summary>An imported action, command or timer that came in switched off, for "Enable imported items".</summary>
+/// <param name="WasOn">It was on in the import (an import can also hold items its author had switched off).</param>
+/// <param name="ReviewReason">See <see cref="ImportItem.ReviewReason"/>; empty when it needs no review.</param>
+public sealed record ImportedOffItem(TransferKind Kind, Guid Id, string Name, bool WasOn, string ReviewReason, IReadOnlyList<string> Details)
+{
+    public bool NeedsReview => ReviewReason.Length > 0;
+}
+
+/// <summary>How <see cref="TransferService.ApplyAsync"/> goes about an import.</summary>
+public sealed record ImportOptions
+{
+    /// <summary>Go on when the backup before an import that replaces data fails. Only after asking the user.</summary>
+    public bool ContinueWithoutBackup { get; init; }
+}
+
+/// <summary>The backup before the import failed, so nothing was imported. Ask, then set <see cref="ImportOptions.ContinueWithoutBackup"/>.</summary>
+public sealed class ImportBackupException(string message, Exception inner) : Exception(message, inner);
+
+/// <summary>The import failed part-way. The message says where, why, and whether everything was put back.</summary>
+public sealed class ImportFailedException(string message, bool rolledBack, Exception inner) : Exception(message, inner)
+{
+    /// <summary>Everything is as it was before the import.</summary>
+    public bool RolledBack { get; } = rolledBack;
+}
+
 /// <summary>The profile edits an import resolves to (pure data; <see cref="TransferService"/> applies it).</summary>
 public sealed class ImportChanges
 {
@@ -98,9 +145,16 @@ public sealed class ImportChanges
     public int Overwritten { get; set; }
     public int Skipped { get; set; }
 
+    /// <summary>What came in switched off, in import order.</summary>
+    public List<ImportedOffItem> SwitchedOff { get; } = [];
+
+    /// <summary>The backup made before the import replaced anything (file name), if one was made.</summary>
+    public string? Backup { get; set; }
+
     /// <summary>Old name → new name for every item renamed by "add as new".</summary>
     public List<string> Renamed { get; } = [];
 
     public string Summary =>
-        $"{Added} added, {Overwritten} overwritten, {Skipped} skipped" + (Renamed.Count > 0 ? $", {Renamed.Count} renamed" : "");
+        $"{Added} added, {Overwritten} overwritten, {Skipped} skipped" + (Renamed.Count > 0 ? $", {Renamed.Count} renamed" : "")
+        + (SwitchedOff.Count > 0 ? $", {SwitchedOff.Count} switched off" : "");
 }

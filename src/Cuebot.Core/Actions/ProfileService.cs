@@ -143,6 +143,9 @@ public sealed class ProfileService : IDisposable
 
     public void Flush() => _file?.Flush();
 
+    /// <summary>Writes pending changes to disk now; returns why that failed, or null.</summary>
+    public Exception? TrySave() => _file?.TrySave();
+
     private ProfileSnapshot CreateSnapshot()
     {
         var copy = Json.Clone(_profile);

@@ -15,16 +15,40 @@ can bring your Streamer.bot actions across. Text-to-speech is built in, so you d
 3. Paste the text into the big box (or click **Paste**). You can also load a file with **Open file…**.
 4. Click **Preview**. Nothing runs while you import.
 5. Tick what you want and click **Import selected**.
+6. Under **Enable imported items**, tick what should be on and click **Switch on ticked**.
 
 Imports bring actions (with their sub-actions, triggers and queues), commands, timers and global variables. The same
 box also takes a Cuebot code (it starts with `CUEBOT1:`) or a `.cuebot` file from a friend.
 
-Before an import replaces anything, Cuebot makes a [backup](../help/backups.md) of your data folder, so you can go
-back.
+### When you already have something with that name
+
+Each such item has a list with three choices:
+
+- **Add as copy** (already chosen): keeps yours and adds the imported one next to it, like "Raid alert (2)".
+- **Overwrite**: replaces yours with the imported one.
+- **Skip**: keeps yours and leaves the imported one out. A global variable you already have starts with this choice.
+
+Before an import overwrites anything, Cuebot makes a [backup](../help/backups.md) of your data folder, so you can go
+back. If that backup fails, nothing is imported and Cuebot asks first.
+
+An import is all or nothing. If something cannot be saved, for example because the disk is full, Cuebot puts everything
+back as it was and tells you what went wrong.
+
+### Switch on what you imported
+
+Nothing you import can start by itself. Actions with triggers, commands and timers come in switched **off**. After the
+import, **Enable imported items** lists them:
+
+- Normal items are already ticked. Untick what you do not want yet.
+- Items that run **code** or **programs**, press keys or change files are not ticked, and neither is an action that
+  runs one of them. Open them on the Actions page, read what they do, and tick them only if you trust them.
+- Items that were off in the import are not ticked either.
+
+Click **Switch on ticked**, or **Leave all off** to do it later on the Actions, Commands and Timers pages.
 
 ### Read the import report
 
-After an import, the **Import report** has three lists:
+The **Import report** stays on the page after the import. It can have three lists:
 
 - **Converted**: brought across and ready.
 - **Kept as disabled placeholders**: things Cuebot does not have yet. They are kept, switched off, with all their

@@ -227,6 +227,15 @@
                            Text="A backup is a zip file (a packed folder) with a copy of your data folder. Log files and the Python that Cuebot downloaded are not included." />
               </StackPanel>
             </Border>
+            <Border DockPanel.Dock="Top" x:Name="RestoreFailedCard" Classes="card" IsVisible="{Binding RestoreFailed, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <StackPanel Spacing="8">
+                <TextBlock Text="{Binding RestoreFailed}" Classes="error" TextWrapping="Wrap" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button Content="Try again at the next start" Command="{Binding RetryRestoreCommand}" ToolTip.Tip="Plans the same restore again. It happens the next time Cuebot starts." />
+                  <Button Content="Dismiss" Command="{Binding DismissRestoreFailedCommand}" ToolTip.Tip="Hides this message. Your data stays as it is." />
+                </StackPanel>
+              </StackPanel>
+            </Border>
             <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
               <Button Content="Back up now" Classes="accent" Command="{Binding BackUpNowCommand}" ToolTip.Tip="Saves a backup of your data right now." />
               <Button Content="Open folder" Command="{Binding OpenBackupFolderCommand}" ToolTip.Tip="{Binding BackupFolder}" />

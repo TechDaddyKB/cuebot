@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
+using Cuebot.Core;
 using Cuebot.Core.Actions;
 using Cuebot.Core.Commands;
 using Cuebot.Core.Logging;
@@ -12,12 +13,13 @@ namespace Cuebot.Tests.Transfer;
 /// <summary>An in-memory profile, command store and globals with a <see cref="TransferService"/> over them.</summary>
 internal sealed class TransferTestEnv : IDisposable
 {
-    public TransferTestEnv()
+    /// <param name="paths">The folder the stores save to; null keeps everything in memory.</param>
+    public TransferTestEnv(AppPaths? paths = null)
     {
         Log = new AppLog();
-        Profile = new ProfileService(null, Log);
-        Commands = new CommandStore(null, Log);
-        Globals = new GlobalVariables(null, Log);
+        Profile = new ProfileService(paths, Log);
+        Commands = new CommandStore(paths, Log);
+        Globals = new GlobalVariables(paths, Log);
         Service = new TransferService(Profile, Commands, Globals, log: Log);
     }
 

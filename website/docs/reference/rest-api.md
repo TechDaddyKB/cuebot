@@ -1097,15 +1097,17 @@ curl -X POST -H "Authorization: Bearer YOUR_TOKEN" -H "Content-Type: application
 
 ### POST /import/apply
 
-Imports a Cuebot share text (CUEBOT1:...) or a Streamer.bot export. Nothing in it runs. mode says what to do when something with the same id or name is already there. Check it with /import/preview first.
+Imports a Cuebot share text (CUEBOT1:...) or a Streamer.bot export. Nothing in it runs. Actions with triggers, commands and timers come in switched off, and nothing you have is replaced unless mode says so. If saving fails, everything stays as it was. Check it with /import/preview first.
 
 | Body field | Type | What it is |
 | --- | --- | --- |
 | `data` | text | The import text: a Cuebot share text (starts with CUEBOT1:), Cuebot share JSON, or a Streamer.bot export string. |
-| `mode` | one of `overwrite`, `addAsNew`, `skip` | What to do when something with the same id or name is already there. overwrite: replace it. addAsNew: add a copy with a new name. skip: keep yours. |
-| `items` | list of object | Choices for single things, like [{"kind": "action", "name": "Say hello", "include": false}]. kind is action, queue, command, timer or global. Leave it out to import everything. |
+| `mode` | one of `overwrite`, `addAsNew`, `skip` | What to do when something with the same id or name is already there. overwrite: replace it. addAsNew: add a copy with a new name (a global variable keeps your value). skip: keep yours. Left out: addAsNew. (Before version 1.1 it was overwrite.) |
+| `items` | list of object | Choices for single things, like [{"kind": "action", "name": "Say hello", "include": false}]. Each can have include, mode and enable. kind is action, queue, command, timer or global. Leave it out to import everything. |
+| `enable` | true/false | true keeps imported things switched on if they are on in the import. Things that run code or programs, press keys or change files still come in off, unless their own entry in items says enable. Left out: false. |
+| `continueWithoutBackup` | true/false | true imports even when the backup before replacing something fails. Without it you get a 409 and nothing is imported. |
 
-**Answers:** `200` Imported; `400` Invalid request (details lists each problem); `401` Missing or wrong token; `403` Origin not allowed; `503` That part of Cuebot is not available (its module is not loaded or not ready).
+**Answers:** `200` Imported; `400` Invalid request (details lists each problem); `409` The backup before the import failed; nothing was imported; `401` Missing or wrong token; `403` Origin not allowed; `503` That part of Cuebot is not available (its module is not loaded or not ready).
 
 ```bash
 curl -X POST -H "Authorization: Bearer YOUR_TOKEN" -H "Content-Type: application/json" \
