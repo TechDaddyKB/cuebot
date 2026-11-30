@@ -5,7 +5,11 @@ namespace Cuebot.Core.Actions;
 
 /// <summary>One trigger that matched an event, before the range rule picks which ones run.</summary>
 internal sealed record TriggerMatch(ActionDefinition Action, TriggerDefinition Trigger, ITriggerType Type,
-    Dictionary<string, object?> Args, double? RangeWidth);
+    Dictionary<string, object?> Args, double? RangeWidth)
+{
+    /// <summary>Where the dispatch noted it (<see cref="DispatchRecorder"/>).</summary>
+    public int Place { get; init; } = -1;
+}
 
 /// <summary>
 /// Streamer.bot's range-trigger rule. A range trigger is a trigger type with a numeric "minX"/"maxX" setting pair (bits,
@@ -44,14 +48,15 @@ public static class RangeTriggers
         return max.Value - min.Value;
     }
 
-    /// <summary>Drops matches that a narrower match of the same range trigger type overrides.</summary>
-    internal static IEnumerable<TriggerMatch> MostSpecific(IReadOnlyList<TriggerMatch> matches)
-    {
-        var narrowest = matches.Where(m => m.RangeWidth is not null)
+    /// <summary>The narrowest matching range of each range trigger type.</summary>
+    internal static Dictionary<string, double> Narrowest(IReadOnlyList<TriggerMatch> matches) =>
+        matches.Where(m => m.RangeWidth is not null)
             .GroupBy(m => m.Type.TypeId, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.Min(m => m.RangeWidth!.Value), StringComparer.OrdinalIgnoreCase);
-        return matches.Where(m => m.RangeWidth is not { } width || m.Trigger.AlwaysRun || width <= narrowest[m.Type.TypeId]);
-    }
+
+    /// <summary>False when a narrower match of the same range trigger type overrides this one.</summary>
+    internal static bool IsMostSpecific(TriggerMatch m, Dictionary<string, double> narrowest) =>
+        m.RangeWidth is not { } width || m.Trigger.AlwaysRun || width <= narrowest[m.Type.TypeId];
 
     private static double? Number(string text) =>
         double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : null;

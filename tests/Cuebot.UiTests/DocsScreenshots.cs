@@ -7,6 +7,7 @@ using Cuebot.App;
 using Cuebot.App.ViewModels;
 using Cuebot.App.Views;
 using Cuebot.Core;
+using Microsoft.Extensions.DependencyInjection;
 using Cuebot.App.ViewModels.Actions;
 using Cuebot.App.ViewModels.Servers;
 using Cuebot.Core.Actions;
@@ -40,6 +41,61 @@ public sealed class DocsScreenshots : IAsyncDisposable
         _host = AppHost.Create(new AppPaths(_profiles.ActiveFolder, _dataDir));
     }
 
+    /// <summary>A connection that only says what it is told; nothing is contacted.</summary>
+    private sealed class DemoConnection(string name, bool setUp, ConnectionState state, string message = "") : IConnectionStatus
+    {
+        public string Name => name;
+        public bool IsSetUp => setUp;
+        public ConnectionState State => state;
+        public string StatusMessage => message;
+        public event Action? StatusChanged { add { } remove { } }
+    }
+
+    /// <summary>A profile where nothing is set up, and one that is ready but for OBS.</summary>
+    private static void FirstRunAndReadiness()
+    {
+        Shoot([new("Twitch", false, ConnectionState.Disconnected), new("OBS", false, ConnectionState.Disconnected)], (window, vm, _) =>
+        {
+            Save(window, "dashboard-setup");
+            vm.SelectedPage = vm.Pages.OfType<CommandsViewModel>().Single();
+            Settle();
+            Save(window, "commands-templates");
+        });
+        Shoot([new("Twitch", true, ConnectionState.Connected), new("OBS", true, ConnectionState.Error, "Could not reach OBS at 127.0.0.1:4455")], (window, vm, host) =>
+        {
+            host.Get<Cuebot.Core.Events.EventBus>().Publish(new Cuebot.Core.Events.BotEvent(Cuebot.Core.Chat.ChatHub.MessageEvent,
+                new Dictionary<string, object?> { ["platform"] = "Twitch", ["user"] = "CozyCass", ["message"] = "hi", ["messageId"] = "1" }));
+            Settle();
+            vm.Dashboard.RefreshState();
+            Settle();
+            SaveControl(window, CardPump.Card(window, "dashboard.readiness"), "dashboard-readiness");
+        });
+
+        static void Shoot(DemoConnection[] connections, Action<MainWindow, MainWindowViewModel, AppHost> shots)
+        {
+            var folder = Directory.CreateTempSubdirectory("cuebot-docs-first-").FullName;
+            var host = AppHost.Create(new AppPaths(folder), overrides: s =>
+            {
+                foreach (var real in s.Where(d => d.ServiceType == typeof(IConnectionStatus)).ToList()) s.Remove(real);
+                foreach (var c in connections) s.AddSingleton<IConnectionStatus>(c);
+            });
+            try
+            {
+                var vm = new MainWindowViewModel(host);
+                var window = new MainWindow { DataContext = vm, Width = 1360, Height = 860 };
+                window.Show();
+                Settle();
+                shots(window, vm, host);
+                window.Close();
+            }
+            finally
+            {
+                host.DisposeAsync().AsTask().GetAwaiter().GetResult();
+                Directory.Delete(folder, recursive: true);
+            }
+        }
+    }
+
     [AvaloniaFact]
     public void Write_the_documentation_screenshots()
     {
@@ -62,12 +118,15 @@ public sealed class DocsScreenshots : IAsyncDisposable
         Settle();
 
         DocsDemoData.RunSome(_host);
+        foreach (var name in new[] { "Stream starting", "Hydration break" })
+            if (_host.Get<ProfileService>().Snapshot.FindAction(name) is { } action) vm.Dashboard.Pins.Pin(action.Id);
         Settle();
         DemoRewards(vm);
         foreach (var page in vm.Pages)
         {
             vm.SelectedPage = page;
             Settle();
+            OpenAllCards(window);
             Save(window, "page-" + Slug(page.Title));
         }
 
@@ -83,12 +142,14 @@ public sealed class DocsScreenshots : IAsyncDisposable
             // The page's own tabs only (not tabs inside them), and some headers change once picked ("Queue — empty").
             var tabs = window.GetVisualDescendants().OfType<TabControl>().FirstOrDefault()?.Items.OfType<TabItem>()
                 .Where(t => t.Header is string && t.IsVisible).ToList() ?? [];
+            OpenAllCards(window);
             if (tabs.Count == 0) SaveCards(window, cards);
             foreach (var tab in tabs)
             {
                 var header = (string)tab.Header!;
                 tab.IsSelected = true;
                 Settle();
+                OpenAllCards(window);
                 Save(window, "tab-" + FileSlug(page.Title) + "-" + FileSlug(header));
                 SaveCards(window, cards);
             }
@@ -119,20 +180,35 @@ public sealed class DocsScreenshots : IAsyncDisposable
             Settle();
             SelectTab(window, tab);
             Settle();
+            OpenAllCards(window);
             Save(window, name);
         }
+
+        // How such a page really starts: every card folded.
+        vm.SelectedPage = vm.Pages.Single(p => p.Title == "Stream apps");
+        Settle();
+        SelectTab(window, "VTuber apps");
+        Settle();
+        foreach (var card in CardPump.Cards(window)) card.IsExpanded = false;
+        Settle();
+        Save(window, "cards-folded");
+        CardPump.Card(window, "apps.vnyan").IsExpanded = true;
+        Settle();
+        Save(window, "cards-one-open");
 
         // Pairing the phone app: the QR code on the Servers page (a throwaway token of this temporary profile).
         var servers = vm.Pages.OfType<ServersViewModel>().Single();
         vm.SelectedPage = servers;
         servers.AllowLan = true;
-        servers.ShowPairing = true;
+        NeutralHost.ShowPairing(servers);
         window.Height = 1000;
         Settle();
         window.GetVisualDescendants().OfType<Button>().First(b => Equals(b.Content, "New deck token")).BringIntoView();
         Settle();
         Save(window, "servers-pairing");
         window.Height = 860;
+
+        FirstRunAndReadiness();
 
         // Strips above every page: Cuebot's own request (a category switch) and a mod's change waiting for approval.
         vm.SelectedPage = vm.Dashboard;
@@ -300,6 +376,13 @@ public sealed class DocsScreenshots : IAsyncDisposable
         window.Close();
     }
 
+    /// <summary>The pictures show what is in the cards, which start folded in the app.</summary>
+    internal static void OpenAllCards(Window window)
+    {
+        window.OpenCards();
+        Settle();
+    }
+
     /// <summary>Opens the tab with this header on the current page (only that page is in the window). Fails when there is none, so the list stays right.</summary>
     internal static void SelectTab(Window window, string header)
     {
@@ -328,6 +411,8 @@ public sealed class DocsScreenshots : IAsyncDisposable
 
     internal static void Save(TopLevel window, string name)
     {
+        Pump();
+        NeutralHost.Apply(window);
         Pump();
         TestApp.SaveFrame(window, Path.Combine(OutputDir, name + ".png"));
     }
@@ -359,6 +444,8 @@ public sealed class DocsScreenshots : IAsyncDisposable
     private static void SaveControl(Window window, Control control, string name)
     {
         Pump();
+        NeutralHost.Apply(window);
+        Pump();
         var origin = Avalonia.VisualExtensions.TranslatePoint(control, new Avalonia.Point(0, 0), window) ?? throw new InvalidOperationException("Not in the window");
         var area = new Avalonia.Rect(origin, control.Bounds.Size);
         using var frame = window.CaptureRenderedFrame() ?? throw new InvalidOperationException("No frame");
@@ -380,6 +467,8 @@ public sealed class DocsScreenshots : IAsyncDisposable
         foreach (var card in window.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("card") && b.IsEffectivelyVisible).ToList())
         {
             var heading = card.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(t => t.Classes.Contains("h2"))?.Text;
+            // Media Requests has a Now playing card too; the picture in the guides is Music's.
+            if (card.TemplatedParent is Cuebot.App.Controls.CollapsibleCard { CardId: "media.now" }) continue;
             if (string.IsNullOrWhiteSpace(heading) || !done.Add(FileSlug(heading))) continue;
             card.BringIntoView();
             Pump();
@@ -432,6 +521,7 @@ internal static class DocsDemoData
 
     public static void Seed(AppHost host)
     {
+        NeutralHost.Seed(host);
         var profile = host.Get<ProfileService>();
         profile.Profile.Actions.Add(RaidWelcome());
         profile.Profile.Actions.Add(BigEntrance());

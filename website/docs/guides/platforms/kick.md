@@ -7,7 +7,7 @@ This page shows how to sign Cuebot in to Kick, so it can read your chat, see fol
 ![Platforms > Kick](../../assets/screens/page-kick.png)
 
 1. Go to **Platforms > Kick**. In your browser, log in to Kick as your streaming account first.
-2. Click **Sign in broadcaster**.
+2. Open the **Kick app and sign-in** card and click **Sign in broadcaster**.
 3. Approve Cuebot in the browser window that opens.
 
 Cuebot looks up your channel by itself. If kick.com blocks that, the page shows how to copy two numbers from kick.com
@@ -25,13 +25,14 @@ your old sign-in did not allow. Click **Sign in broadcaster** once more and appr
 
 ## Your channel and rewards
 
-On the Kick page you can also set your stream title (**Set title**), category (**Set category**) and tags (**Set
-tags**, separated by commas), and see how many subscribers you have.
+Open the **Channel** card on the Kick page to set your stream title (**Set title**), category (**Set category**) and
+tags (**Set tags**, separated by commas), and see how many subscribers you have.
 
-**Channel rewards** works like the Twitch rewards editor. **Load from Kick** lists your rewards; pick one to change its
-**Title** (up to 50 characters), **Cost**, **Colour** and **Description** (up to 200), and tick **Enabled**, **Paused**,
-**Viewer input required** or **Skip the request queue**. Then **Save to Kick**. **+ Reward** starts a new one, Ctrl+D
-copies the selected one, and **Delete** removes it. Kick has no cooldowns or per-stream limits for rewards.
+Open the **Channel rewards** card: it works like the Twitch rewards editor. **Load from Kick** lists your rewards; pick
+one to change its **Title** (up to 50 characters), **Cost**, **Colour** and **Description** (up to 200), switch it
+**On** or **Off**, and tick **Paused**, **Viewer input required** or **Skip the request queue**. Then **Save to Kick**.
+**+ Reward** starts a new one, Ctrl+D copies the selected one, and **Delete** removes it. Kick has no cooldowns or
+per-stream limits for rewards.
 
 Kick allows **50 rewards per channel**, enabled and disabled. Above the list Cuebot shows how many you use ("12 of 50
 rewards used"); at 50, **+ Reward** turns off. Like on Twitch, Kick only lets the app that made a reward change it.
@@ -53,7 +54,7 @@ and puts them straight into OBS's stream settings, so you never have to copy the
 
 ## Ads
 
-In the **Ads** box, **Run ad break** starts an ad break of 7 to 90 seconds right now. **Check ads** shows how many ad
+Open the **Ads** card. **Run ad break** starts an ad break of 7 to 90 seconds right now. **Check ads** shows how many ad
 breaks you have left; Kick decides how many you may run in a period. Your channel must be enrolled in Kick ads first:
 **Enroll in ads** does that once. Actions can do the same with the **Run ad break** and **Get ad status** sub-actions.
 
@@ -62,10 +63,10 @@ breaks you have left; Kick decides how many you may run in a period. Your channe
 ## Kick's events
 
 Cuebot hears your Kick chat and most events through the same real-time connection the Kick website uses. Some things,
-like KICKs gifts and channel reward redemptions, Kick only sends reliably as its official events. With Cuebot's own
-Kick app (the normal case) tick **Receive Kick's official events through Cuebot's relay** in the **Events** box (it
-is on by default): Kick sends them to Cuebot's event service, which passes yours, encrypted, only to your Cuebot.
-Nothing else is needed. The line under it shows whether it works.
+like KICKs gifts and channel reward redemptions, Kick only sends reliably as its official events. With Cuebot's own Kick
+app (the normal case) open the **Events** card and tick **Receive Kick's official events through Cuebot's relay** (it is
+on by default): Kick sends them to Cuebot's event service, which passes yours, encrypted, only to your Cuebot. Nothing
+else is needed. The line under it shows whether it works.
 
 **Also receive chat that way** is off by default: real-time chat already covers chat, and Kick lets Cuebot's app
 receive chat this way for only a limited number of channels in total.

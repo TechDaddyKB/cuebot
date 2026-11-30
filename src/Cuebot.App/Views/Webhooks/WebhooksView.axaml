@@ -1,99 +1,99 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Cuebot.App.Controls"
              xmlns:vm="using:Cuebot.App.ViewModels.Webhooks"
              x:Class="Cuebot.App.Views.Webhooks.WebhooksView"
              x:DataType="vm:WebhooksViewModel">
-  <ScrollViewer Padding="24">
-    <StackPanel MaxWidth="900" HorizontalAlignment="Left">
-      <TextBlock Classes="h1" Text="Webhook relay" />
-      <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,0,0,8"
-                 Text="Ko-fi, Patreon, Kick and other services can only send messages to a public web address, and your computer does not have one. A relay is a helper on the internet that receives them for Cuebot, so you do not need to change your router. Use Cuebot's shared relay (nothing to set up), or set up your own on a free Cloudflare account, which also keeps messages for up to 24 hours while Cuebot is closed. Either way Cuebot checks the signatures (proof of who sent a message); no relay ever sees your service secrets." />
+  <DockPanel>
+    <c:PageMessages DockPanel.Dock="Top" Margin="24,12,24,0" Info="{Binding Info}" Error="{Binding Error}" />
+    <ScrollViewer Padding="24">
+      <StackPanel MaxWidth="900" HorizontalAlignment="Left">
+        <TextBlock Classes="h1" Text="Webhook relay" />
+        <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,0,0,8"
+                   Text="Ko-fi, Patreon, Kick and other services can only send messages to a public web address, and your computer does not have one. A relay is a helper on the internet that receives them for Cuebot, so you do not need to change your router. Use Cuebot's shared relay (nothing to set up), or set up your own on a free Cloudflare account, which also keeps messages for up to 24 hours while Cuebot is closed. Either way Cuebot checks the signatures (proof of who sent a message); no relay ever sees your service secrets." />
 
-      <!-- Shared relay -->
-      <Border Classes="card" IsVisible="{Binding HasSharedRelay}">
-        <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="The easy way: Cuebot's shared relay" />
-          <TextBlock Classes="muted" TextWrapping="Wrap"
-                     Text="Nothing to set up. Services send their messages to hooks.techdaddydigital.com, which passes them straight to Cuebot, locked so only your Cuebot can read them. Nothing is stored: messages that arrive while Cuebot is closed are dropped, so you never get a flood of old alerts at the start of a stream." />
-          <CheckBox Name="UseSharedRelay" Content="Use the shared relay" IsChecked="{Binding UseSharedRelay}"
-                    ToolTip.Tip="Tick to receive webhooks through Cuebot's shared relay. The web addresses below change to the shared ones." />
-          <TextBlock Classes="muted" FontSize="12" Text="{Binding SharedStatus}" TextWrapping="Wrap" />
-        </StackPanel>
-      </Border>
-
-      <!-- Relay -->
-      <Border Classes="card">
-        <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="Or your own relay" />
-          <TextBlock Classes="muted" TextWrapping="Wrap"
-                     Text="Set it up by running services/relay/setup.ps1 (Windows) or services/relay/setup.sh (Linux) from the Cuebot source folder. It asks you to sign in to Cloudflare in your browser and then shows the three values to type below. Details are in services/relay/README.md." />
-          <Grid ColumnDefinitions="130,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="6">
-            <TextBlock Text="Relay URL" VerticalAlignment="Center" />
-            <TextBox Grid.Column="1" Name="RelayUrl" Text="{Binding Url}" PlaceholderText="https://cuebot-relay.yourname.workers.dev" ToolTip.Tip="The web address of your relay, shown by the setup script."  />
-            <TextBlock Grid.Row="1" Text="Connect token" VerticalAlignment="Center" />
-            <TextBox Grid.Row="1" Grid.Column="1" Name="RelayToken" Text="{Binding ConnectToken}" PasswordChar="•" PlaceholderText="Connect token" ToolTip.Tip="A secret code from the setup script that lets Cuebot collect messages from your relay. It is hidden as dots. Keep it private." />
-            <TextBlock Grid.Row="2" Grid.Column="1" Classes="muted" Text="{Binding MaskedToken}" />
-            <TextBlock Grid.Row="3" Text="Route secret" VerticalAlignment="Center" />
-            <TextBox Grid.Row="3" Grid.Column="1" Name="RelayRouteSecret" Text="{Binding RouteSecret}" PasswordChar="•" PlaceholderText="Route secret (part of every webhook URL)" ToolTip.Tip="A secret code from the setup script that is built into every webhook web address below. It is hidden as dots. Keep it private." />
-            <TextBlock Grid.Row="4" Grid.Column="1" Classes="muted" Text="{Binding MaskedRouteSecret}" />
-          </Grid>
-          <CheckBox Content="Use the webhook relay" IsChecked="{Binding Enabled}" ToolTip.Tip="Tick to collect messages from your relay. Untick to stop using it." />
-          <CheckBox Content="Connect automatically on startup" IsChecked="{Binding AutoConnect}" ToolTip.Tip="Connects to your relay as soon as Cuebot starts." />
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <Button Content="Connect" Classes="accent" Command="{Binding ConnectCommand}" ToolTip.Tip="Connects Cuebot to your relay to collect messages." />
-            <Button Content="Disconnect" Command="{Binding DisconnectCommand}" ToolTip.Tip="Stops collecting messages from your relay." />
+        <!-- Shared relay -->
+        <c:CollapsibleCard CardId="relay.shared" Title="The easy way: Cuebot's shared relay"
+                           Status="{Binding UseSharedRelay, Converter={x:Static c:CardText.OnOff}}" IsVisible="{Binding HasSharedRelay}">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="Nothing to set up. Services send their messages to hooks.techdaddydigital.com, which passes them straight to Cuebot, locked so only your Cuebot can read them. Nothing is stored: messages that arrive while Cuebot is closed are dropped, so you never get a flood of old alerts at the start of a stream." />
+            <CheckBox Name="UseSharedRelay" Content="Use the shared relay" IsChecked="{Binding UseSharedRelay}"
+                      ToolTip.Tip="Tick to receive webhooks through Cuebot's shared relay. The web addresses below change to the shared ones." />
+            <TextBlock Classes="muted" FontSize="12" Text="{Binding SharedStatus}" TextWrapping="Wrap" />
           </StackPanel>
-          <TextBlock Name="RelayStatus" TextWrapping="Wrap">
-            <Run Text="{Binding State}" FontWeight="SemiBold" /><Run Text="  " /><Run Text="{Binding StatusMessage}" Foreground="{StaticResource CuebotMuted}" />
-          </TextBlock>
-          <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Missing}" />
-        </StackPanel>
-      </Border>
+        </c:CollapsibleCard>
 
-      <!-- Routes -->
-      <Border Classes="card">
-        <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="Webhook URLs" />
-          <TextBlock Classes="muted" TextWrapping="Wrap"
-                     Text="Copy each web address into that service's webhook settings (for Kick: your developer app, &quot;Enable webhooks&quot;). Treat them like passwords: anyone who knows one can send fake messages. Cuebot throws those away because their signature does not match." />
-          <TextBlock Classes="muted" Text="No services with webhooks are installed." IsVisible="{Binding HasNoRoutes}" />
-          <ItemsControl Name="WebhookRoutes" ItemsSource="{Binding Routes}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="vm:WebhookRouteViewModel">
-                <Grid ColumnDefinitions="130,*,Auto" Margin="0,3">
-                  <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" VerticalAlignment="Center" />
-                  <TextBox Grid.Column="1" Text="{Binding Url, Mode=OneWay}" IsReadOnly="True" Margin="0,0,8,0" ToolTip.Tip="The web address to give to this service. It contains a secret, so do not show it on stream." />
-                  <Button Grid.Column="2" Content="Copy" Command="{Binding CopyCommand}" ToolTip.Tip="Copies this web address so you can paste it into the service's webhook settings." />
-                </Grid>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-          <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Info}" />
-          <TextBlock Classes="error" TextWrapping="Wrap" Text="{Binding Error}" />
-        </StackPanel>
-      </Border>
+        <!-- Relay -->
+        <c:CollapsibleCard CardId="relay.own" Title="Or your own relay" State="{Binding State}" Detail="{Binding StatusMessage}">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="Set it up by running services/relay/setup.ps1 (Windows) or services/relay/setup.sh (Linux) from the Cuebot source folder. It asks you to sign in to Cloudflare in your browser and then shows the three values to type below. Details are in services/relay/README.md." />
+            <Grid ColumnDefinitions="130,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="6">
+              <TextBlock Text="Relay URL" VerticalAlignment="Center" />
+              <TextBox Grid.Column="1" Name="RelayUrl" Text="{Binding Url}" PlaceholderText="https://cuebot-relay.yourname.workers.dev" ToolTip.Tip="The web address of your relay, shown by the setup script."  />
+              <TextBlock Grid.Row="1" Text="Connect token" VerticalAlignment="Center" />
+              <TextBox Grid.Row="1" Grid.Column="1" Name="RelayToken" Text="{Binding ConnectToken}" PasswordChar="•" PlaceholderText="Connect token" ToolTip.Tip="A secret code from the setup script that lets Cuebot collect messages from your relay. It is hidden as dots. Keep it private." />
+              <TextBlock Grid.Row="2" Grid.Column="1" Classes="muted" Text="{Binding MaskedToken}" />
+              <TextBlock Grid.Row="3" Text="Route secret" VerticalAlignment="Center" />
+              <TextBox Grid.Row="3" Grid.Column="1" Name="RelayRouteSecret" Text="{Binding RouteSecret}" PasswordChar="•" PlaceholderText="Route secret (part of every webhook URL)" ToolTip.Tip="A secret code from the setup script that is built into every webhook web address below. It is hidden as dots. Keep it private." />
+              <TextBlock Grid.Row="4" Grid.Column="1" Classes="muted" Text="{Binding MaskedRouteSecret}" />
+            </Grid>
+            <CheckBox Content="Use the webhook relay" IsChecked="{Binding Enabled}" ToolTip.Tip="Tick to collect messages from your relay. Untick to stop using it." />
+            <CheckBox Content="Connect automatically on startup" IsChecked="{Binding AutoConnect}" ToolTip.Tip="Connects to your relay as soon as Cuebot starts." />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button Content="Connect" Classes="accent" Command="{Binding ConnectCommand}" ToolTip.Tip="Connects Cuebot to your relay to collect messages." />
+              <Button Content="Disconnect" Command="{Binding DisconnectCommand}" ToolTip.Tip="Stops collecting messages from your relay." />
+            </StackPanel>
+            <TextBlock Name="RelayStatus" TextWrapping="Wrap">
+              <Run Text="{Binding State}" FontWeight="SemiBold" /><Run Text="  " /><Run Text="{Binding StatusMessage}" Foreground="{StaticResource CuebotMuted}" />
+            </TextBlock>
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Missing}" />
+          </StackPanel>
+        </c:CollapsibleCard>
 
-      <!-- Recent deliveries -->
-      <Border Classes="card">
-        <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="Recent deliveries" />
-          <TextBlock Classes="muted" Text="Nothing received since Cuebot started." IsVisible="{Binding HasNoDeliveries}" />
-          <ItemsControl Name="WebhookDeliveries" ItemsSource="{Binding Deliveries}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="vm:WebhookDeliveryRowViewModel">
-                <Grid ColumnDefinitions="80,140,120,*" Margin="0,2">
-                  <TextBlock Classes="muted" Text="{Binding Time}" />
-                  <TextBlock Grid.Column="1" TextTrimming="CharacterEllipsis">
-                    <Run Text="{Binding Service}" /><Run Text="{Binding Path}" Foreground="{StaticResource CuebotMuted}" />
-                  </TextBlock>
-                  <TextBlock Grid.Column="2" Text="{Binding Outcome}" FontWeight="SemiBold" />
-                  <TextBlock Grid.Column="3" Classes="muted" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" />
-                </Grid>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </StackPanel>
-      </Border>
-    </StackPanel>
-  </ScrollViewer>
+        <!-- Routes -->
+        <c:CollapsibleCard CardId="relay.urls" Title="Webhook URLs" Problem="{Binding Error}" Status="{Binding Routes.Count, StringFormat='Addresses: {0}'}">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="Copy each web address into that service's webhook settings (for Kick: your developer app, &quot;Enable webhooks&quot;). Treat them like passwords: anyone who knows one can send fake messages. Cuebot throws those away because their signature does not match." />
+            <TextBlock Classes="muted" Text="No services with webhooks are installed." IsVisible="{Binding HasNoRoutes}" />
+            <ItemsControl Name="WebhookRoutes" ItemsSource="{Binding Routes}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:WebhookRouteViewModel">
+                  <Grid ColumnDefinitions="130,*,Auto" Margin="0,3">
+                    <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <TextBox Grid.Column="1" Text="{Binding Url, Mode=OneWay}" IsReadOnly="True" Margin="0,0,8,0" ToolTip.Tip="The web address to give to this service. It contains a secret, so do not show it on stream." />
+                    <Button Grid.Column="2" Content="Copy" Command="{Binding CopyCommand}" ToolTip.Tip="Copies this web address so you can paste it into the service's webhook settings." />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </c:CollapsibleCard>
+
+        <!-- Recent deliveries -->
+        <c:CollapsibleCard CardId="relay.deliveries" Title="Recent deliveries"
+                           Status="{Binding HasNoDeliveries, Converter={x:Static c:CardText.If}, ConverterParameter='None yet|What arrived, newest first'}">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="muted" Text="Nothing received since Cuebot started." IsVisible="{Binding HasNoDeliveries}" />
+            <ItemsControl Name="WebhookDeliveries" ItemsSource="{Binding Deliveries}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:WebhookDeliveryRowViewModel">
+                  <Grid ColumnDefinitions="80,140,120,*" Margin="0,2">
+                    <TextBlock Classes="muted" Text="{Binding Time}" />
+                    <TextBlock Grid.Column="1" TextTrimming="CharacterEllipsis">
+                      <Run Text="{Binding Service}" /><Run Text="{Binding Path}" Foreground="{StaticResource CuebotMuted}" />
+                    </TextBlock>
+                    <TextBlock Grid.Column="2" Text="{Binding Outcome}" FontWeight="SemiBold" />
+                    <TextBlock Grid.Column="3" Classes="muted" Text="{Binding Detail}" TextTrimming="CharacterEllipsis" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </c:CollapsibleCard>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
 </UserControl>

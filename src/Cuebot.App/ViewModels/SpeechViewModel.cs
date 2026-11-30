@@ -32,6 +32,9 @@ public sealed partial class SpeechViewModel : PageViewModel
 
     public SpeechOverviewViewModel Overview { get; }
     public SpeechEnginesViewModel Engines { get; }
+
+    public override IEnumerable<CardEntry> OwnCards =>
+        Engines.LocalEngines.Concat(Engines.CloudEngines).Select(e => new CardEntry(e.CardId, Title, "Engines", e.Name));
     public SpeechAliasesViewModel Aliases { get; }
     public SpeechUsersViewModel Users { get; }
     public SpeechChatViewModel Chat { get; }
@@ -40,8 +43,6 @@ public sealed partial class SpeechViewModel : PageViewModel
     public SpeechGateViewModel Gate { get; }
 
     [ObservableProperty] private int _selectedTab;
-
-    public string StatusText => Overview.StatusText;
 
     public override IReadOnlyList<string> SubPages { get; } =
         ["Overview", "Engines", "Voice aliases", "Users", "Chat & commands", "Filters", "Events", "VoiceGate & queue"];
@@ -68,7 +69,6 @@ public sealed partial class SpeechViewModel : PageViewModel
         Overview.Refresh();
         Events.Refresh();
         Gate.Refresh();
-        OnPropertyChanged(nameof(StatusText));
     }
 
     public override string ToString() => Title;

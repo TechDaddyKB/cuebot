@@ -167,14 +167,21 @@ waiting and what was spoken.
 | To skip the text being read | Click **Skip**. |
 | To throw away everything waiting | Click **Clear**. |
 | To go through the line one text at a time | Click **Pause**, then **Speak next** for each text. |
+| To throw away one waiting text | Click **Skip** under that text. |
+| To throw away all of one viewer's waiting texts | Click **Stop user** under one of them. What they write later is read again. |
+| To never hear a viewer's chat again | Click **Mute user** under one of their chat texts. It also throws away what they have waiting. |
 
-A label next to **Play** and **Pause** says what the queue is doing: **Playing**, **Paused**, or **Held while you
-talk** (when VoiceGate waits for you).
+**Mute user** ticks **Ignored** for that viewer on the **Users** tab. Untick it there to hear them again. Events, like
+their follow or raid, are still announced.
+
+The label above **Play** and **Pause** says what speech is doing: **Idle** (nothing to read), **Speaking**,
+**Paused**, **Held while you talk** (VoiceGate waits for you), or **Speech is off**.
 
 ![Audio > Speech > VoiceGate & queue](../../assets/screens/tab-speech-voicegate-queue.png)
 
-**VoiceGate** (on **VoiceGate & queue**) waits while *you* are talking into your microphone, so the computer voice does
-not talk over you. Pick your **Microphone** in a profile. The same tab sets how long the waiting line may get.
+**VoiceGate** (on **VoiceGate & queue**, open the **VoiceGate** card) waits while *you* are talking into your
+microphone, so the computer voice does not talk over you. Pick your **Microphone** in a profile. The same tab sets how
+long the waiting line may get.
 
 ## Silent on Linux?
 

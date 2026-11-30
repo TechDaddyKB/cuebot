@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- cuebot-update: swaps the program folder while Cuebot is closed (docs/design/AUTO_UPDATE_PLAN.md, section 4.4).
+       An ordinary build makes a managed program for the tests. tools/publish-helper.sh and tools/publish.ps1 publish it
+       for the packages: Native AOT (CuebotHelperAot=true), or a trimmed single file where AOT cannot be built. -->
+  <PropertyGroup>
+    <!-- WinExe: no console window flashes up on Windows; elsewhere it is the same as Exe. -->
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>cuebot-update</AssemblyName>
+    <RootNamespace>Cuebot.Update</RootNamespace>
+    <ApplicationIcon>..\Cuebot.App\Assets\cuebot.ico</ApplicationIcon>
+    <IsAotCompatible>true</IsAotCompatible>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- A new advisory for the SDK stays visible, but does not break every build. -->
+    <WarningsNotAsErrors>NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(CuebotHelperAot)' == 'true'">
+    <PublishAot>true</PublishAot>
+    <OptimizationPreference>Size</OptimizationPreference>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(CuebotHelperAot)' == 'false'">
+    <PublishSingleFile>true</PublishSingleFile>
+    <PublishTrimmed>true</PublishTrimmed>
+    <SelfContained>true</SelfContained>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Cuebot.Update.Core\Cuebot.Update.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Cuebot.Update.Tests" />
+    <InternalsVisibleTo Include="fakecuebot" />
+  </ItemGroup>
+</Project>

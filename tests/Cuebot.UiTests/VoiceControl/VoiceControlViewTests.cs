@@ -39,6 +39,7 @@ public sealed class VoiceControlViewTests : IDisposable
             var view = new VoiceControlView { DataContext = vm };
             var window = new Window { Content = view, Width = 1100, Height = 900, Background = app.FindResource("CuebotPanel") as Avalonia.Media.IBrush };
             window.Show();
+            window.OpenCards();
             vm.Selected = vm.Commands[0];
             await vm.StartCommand.ExecuteAsync(null);
             Assert.True(vm.IsListening);

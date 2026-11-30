@@ -1,7 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Cuebot.App.ViewModels"
-             xmlns:hvm="using:Cuebot.App.ViewModels.History"
+             xmlns:home="using:Cuebot.App.ViewModels.Home"
+             xmlns:cmd="using:Cuebot.Core.Commands"
              xmlns:log="using:Cuebot.Core.Logging"
              xmlns:actions="using:Cuebot.Core.Actions"
              xmlns:c="using:Cuebot.App.Controls"
@@ -20,20 +21,57 @@
     <Style Selector="c|Icon.tileIcon.bad">
       <Setter Property="Foreground" Value="{DynamicResource CuebotBad}" />
     </Style>
+    <Style Selector="Border.pill">
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Padding" Value="6,1" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Background" Value="{DynamicResource CuebotRaised}" />
+    </Style>
+    <Style Selector="Border.pill > TextBlock">
+      <Setter Property="FontSize" Value="11.5" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Border.pill.good > TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource CuebotGood}" />
+    </Style>
+    <Style Selector="Border.pill.warn > TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource CuebotWarn}" />
+    </Style>
+    <Style Selector="Border.pill.bad > TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource CuebotBad}" />
+    </Style>
+    <Style Selector="Button.link">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="4,2" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Foreground" Value="{DynamicResource CuebotAccent}" />
+    </Style>
+    <Style Selector="Border.step">
+      <Setter Property="BorderBrush" Value="{DynamicResource CuebotLine}" />
+      <Setter Property="BorderThickness" Value="0,1,0,0" />
+      <Setter Property="Padding" Value="0,8" />
+      <!-- A group a screen reader stops at, with how it is going as its name. -->
+      <Setter Property="AutomationProperties.AccessibilityView" Value="Content" />
+      <Setter Property="AutomationProperties.ControlTypeOverride" Value="Group" />
+    </Style>
   </UserControl.Styles>
 
-  <Grid RowDefinitions="Auto,*" Margin="24,16,24,24">
+  <ScrollViewer x:Name="Scroll" HorizontalScrollBarVisibility="Disabled">
+    <StackPanel x:Name="Body" Margin="24,16,24,24">
     <!-- ===== Status tiles ===== -->
-    <UniformGrid x:Name="Tiles" Columns="4" Margin="0,0,0,12">
-      <Border Classes="card" Margin="0,0,12,0" ToolTip.Tip="How many of your services (Twitch, OBS and so on) are connected right now.">
+    <Grid x:Name="Tiles" ColumnDefinitions="*,*,*,*" Margin="0,0,0,12">
+      <Border Classes="card" Margin="0,0,12,0" ToolTip.Tip="How many of the services you set up (Twitch, OBS and so on) are connected right now.">
         <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto">
           <TextBlock Classes="label" TextTrimming="CharacterEllipsis" Text="CONNECTED" />
           <c:Icon Grid.Column="1" Classes="tileIcon" Classes.bad="{Binding ConnectionsBad}" Kind="plug" />
-          <TextBlock Grid.Row="1" Classes="tileValue" Text="{Binding ConnectedCount}" />
-          <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Classes="muted" Text="{Binding ConnectionsDetail}" TextTrimming="CharacterEllipsis" />
+          <TextBlock Grid.Row="1" Grid.ColumnSpan="2" x:Name="ConnectedTile" TextTrimming="CharacterEllipsis" FontWeight="Bold">
+            <Run FontSize="24" Text="{Binding ConnectedNumber, Mode=OneWay}" /><Run Text="{Binding ConnectedWords, Mode=OneWay}" />
+          </TextBlock>
+          <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Classes="muted" Text="{Binding ConnectionsDetail}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding ConnectionsDetail}" />
         </Grid>
       </Border>
-      <Border Classes="card" Margin="0,0,12,0" ToolTip.Tip="How many times your actions ran today, and how many of those failed.">
+      <Border Grid.Column="1" Classes="card" Margin="0,0,12,0" ToolTip.Tip="How many times your actions ran today, and how many of those failed.">
         <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto">
           <TextBlock Classes="label" TextTrimming="CharacterEllipsis" Text="RUNS TODAY" />
           <c:Icon Grid.Column="1" Classes="tileIcon" Classes.bad="{Binding HasFailures}" Kind="zap" />
@@ -41,7 +79,7 @@
           <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Classes="muted" Text="{Binding RunsDetail}" TextTrimming="CharacterEllipsis" />
         </Grid>
       </Border>
-      <Border Classes="card" Margin="0,0,12,0" ToolTip.Tip="How many things happened today that can start an action: chat messages, follows, hotkeys and so on.">
+      <Border Grid.Column="2" Classes="card" Margin="0,0,12,0" ToolTip.Tip="How many things happened today that can start an action: chat messages, follows, hotkeys and so on.">
         <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto">
           <TextBlock Classes="label" TextTrimming="CharacterEllipsis" Text="EVENTS TODAY" />
           <c:Icon Grid.Column="1" Classes="tileIcon" Kind="radio" />
@@ -49,7 +87,7 @@
           <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Classes="muted" Text="{Binding EventsDetail}" TextTrimming="CharacterEllipsis" />
         </Grid>
       </Border>
-      <Border Classes="card" Margin="0" ToolTip.Tip="Warnings and errors Cuebot wrote to the Log tab. Open the Log tab to read what went wrong.">
+      <Border Grid.Column="3" Classes="card" Margin="0" ToolTip.Tip="Warnings and errors Cuebot wrote to the Log tab. Open the Log tab to read what went wrong.">
         <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto">
           <TextBlock Classes="label" TextTrimming="CharacterEllipsis" Text="PROBLEMS" />
           <c:Icon Grid.Column="1" Classes="tileIcon" Classes.bad="{Binding HasErrors}" Kind="triangle-alert" />
@@ -57,32 +95,212 @@
           <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Classes="muted" Text="{Binding ProblemsDetail}" TextTrimming="CharacterEllipsis" />
         </Grid>
       </Border>
-    </UniformGrid>
+    </Grid>
 
-    <Grid Grid.Row="1" ColumnDefinitions="3*,12,2*">
-      <!-- ===== Activity: events and the log ===== -->
-      <Border Classes="card" Margin="0" Padding="12,8,12,12">
+    <!-- ===== Connect what is set up ===== -->
+    <Border x:Name="ConnectRow" Classes="card" Padding="12,8" IsVisible="{Binding ShowConnectAll}">
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+        <Button x:Name="ConnectAll" Classes="accent" Content="Connect all" Command="{Binding ConnectAllCommand}" VerticalAlignment="Center"
+                ToolTip.Tip="Connects everything you set up that is not connected. Services you never set up are left alone." />
+        <TextBlock Grid.Column="1" Classes="muted" Classes.error="{Binding ConnectAllFailed}" Text="{Binding ConnectAllLine}" TextWrapping="Wrap" VerticalAlignment="Center"
+                   AutomationProperties.LiveSetting="Polite" />
+      </Grid>
+    </Border>
+
+    <Grid ColumnDefinitions="3*,12,2*">
+      <StackPanel x:Name="Left" VerticalAlignment="Top">
+        <!-- ===== First run ===== -->
+        <c:CollapsibleCard x:Name="SetupCard" CardId="dashboard.setup" Title="Get ready for your first stream" Status="{Binding Setup.Progress, FallbackValue=''}" ExpandedByDefault="True"
+                           IsVisible="{Binding Setup.IsShown, FallbackValue=False}">
+          <StackPanel DataContext="{Binding Setup}" x:DataType="home:SetupChecklistViewModel" Spacing="0">
+            <ProgressBar Minimum="0" Maximum="4" Value="{Binding DoneCount, Mode=OneWay}" Height="6" Margin="0,0,0,8" AutomationProperties.Name="{Binding Progress}" />
+            <Border Classes="step" x:Name="PlatformStepRow" AutomationProperties.Name="{Binding PlatformStep.AccessibleName}">
+              <StackPanel Spacing="6">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                  <StackPanel>
+                    <TextBlock FontWeight="SemiBold" TextWrapping="Wrap">
+                      <Run Text="{Binding PlatformStep.Number, Mode=OneWay}" /><Run Text=". " /><Run Text="{Binding PlatformStep.Title, Mode=OneWay}" />
+                    </TextBlock>
+                    <TextBlock Classes="muted" FontSize="12" Text="{Binding PlatformStep.Detail}" TextWrapping="Wrap" />
+                  </StackPanel>
+                  <Border Grid.Column="1" Classes="pill" Classes.good="{Binding PlatformStep.IsDone}" Classes.bad="{Binding PlatformStep.IsBlocked}" VerticalAlignment="Top">
+                    <TextBlock Text="{Binding PlatformStep.StateText}" />
+                  </Border>
+                </Grid>
+                <WrapPanel ItemSpacing="8" LineSpacing="6" IsVisible="{Binding PlatformStep.IsOpen}">
+                  <ComboBox ItemsSource="{Binding Platforms}" SelectedItem="{Binding Platform}" MinWidth="110" AutomationProperties.Name="Where you stream"
+                            ToolTip.Tip="Where you stream. You can sign in to more than one later." />
+                  <Button Classes="accent" x:Name="SignInButton" Content="{Binding SignInLabel}" Command="{Binding SignInCommand}"
+                          ToolTip.Tip="Opens the sign-in card of that platform's page." />
+                </WrapPanel>
+              </StackPanel>
+            </Border>
+            <Border Classes="step" x:Name="ObsStepRow" AutomationProperties.Name="{Binding ObsStep.AccessibleName}">
+              <StackPanel Spacing="6">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                  <StackPanel>
+                    <TextBlock FontWeight="SemiBold" TextWrapping="Wrap">
+                      <Run Text="{Binding ObsStep.Number, Mode=OneWay}" /><Run Text=". " /><Run Text="{Binding ObsStep.Title, Mode=OneWay}" />
+                    </TextBlock>
+                    <TextBlock Classes="muted" FontSize="12" Text="{Binding ObsStep.Detail}" TextWrapping="Wrap" />
+                  </StackPanel>
+                  <Border Grid.Column="1" Classes="pill" Classes.good="{Binding ObsStep.IsDone}" Classes.bad="{Binding ObsStep.IsBlocked}" VerticalAlignment="Top">
+                    <TextBlock Text="{Binding ObsStep.StateText}" />
+                  </Border>
+                </Grid>
+                <WrapPanel ItemSpacing="8" LineSpacing="6">
+                  <Button Content="Set up OBS" Command="{Binding SetUpObsCommand}" IsVisible="{Binding ObsStep.IsOpen}" ToolTip.Tip="Opens the OBS connection card." />
+                  <Button Classes="link" Content="Skip OBS" Command="{Binding SkipObsCommand}" CommandParameter="skip" IsVisible="{Binding ObsStep.IsOpen}"
+                          ToolTip.Tip="Chat commands work without OBS. You can connect it any time." />
+                  <Button Classes="link" Content="Do it after all" AutomationProperties.Name="Connect OBS after all" Command="{Binding SkipObsCommand}" CommandParameter="undo"
+                          IsVisible="{Binding ObsStep.IsSkipped}" ToolTip.Tip="Puts this step back on the list." />
+                </WrapPanel>
+              </StackPanel>
+            </Border>
+            <Border Classes="step" x:Name="CommandStepRow" AutomationProperties.Name="{Binding CommandStep.AccessibleName}">
+              <StackPanel Spacing="6">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                  <StackPanel>
+                    <TextBlock FontWeight="SemiBold" TextWrapping="Wrap">
+                      <Run Text="{Binding CommandStep.Number, Mode=OneWay}" /><Run Text=". " /><Run Text="{Binding CommandStep.Title, Mode=OneWay}" />
+                    </TextBlock>
+                    <TextBlock Classes="muted" FontSize="12" Text="{Binding CommandStep.Detail}" TextWrapping="Wrap" />
+                  </StackPanel>
+                  <Border Grid.Column="1" Classes="pill" Classes.good="{Binding CommandStep.IsDone}" Classes.bad="{Binding CommandStep.IsBlocked}" VerticalAlignment="Top">
+                    <TextBlock Text="{Binding CommandStep.StateText}" />
+                  </Border>
+                </Grid>
+                <Panel IsVisible="{Binding CommandStep.IsOpen}">
+                <StackPanel Spacing="6" DataContext="{Binding First}" x:DataType="home:StarterViewModel">
+                  <Grid ColumnDefinitions="110,8,*" IsVisible="{Binding CanEdit}">
+                    <TextBox x:Name="StarterWord" Text="{Binding Word}" AutomationProperties.Name="The word viewers type" ToolTip.Tip="What viewers type, like !hello." />
+                    <TextBox Grid.Column="2" x:Name="StarterMessage" Text="{Binding Message}" AutomationProperties.Name="What Cuebot answers"
+                             ToolTip.Tip="What Cuebot writes in chat. %user% is the person who typed the command." />
+                  </Grid>
+                  <Border Background="{DynamicResource CuebotRaised}" CornerRadius="6" Padding="10,6">
+                    <StackPanel Spacing="2">
+                      <TextBlock Classes="muted" FontSize="11.5" Text="Preview with a made-up viewer. Nothing is sent." TextWrapping="Wrap" />
+                      <ItemsControl x:Name="StarterPreview" ItemsSource="{Binding Preview}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate DataType="cmd:StarterPreviewLine">
+                            <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </Border>
+                  <TextBlock Classes="warning" Text="{Binding Warning}" IsVisible="{Binding HasWarning}" TextWrapping="Wrap" FontSize="12" />
+                  <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" TextWrapping="Wrap" FontSize="12" />
+                  <TextBlock Classes="error" Text="{Binding Missing}" IsVisible="{Binding HasMissing}" TextWrapping="Wrap" FontSize="12" />
+                  <WrapPanel ItemSpacing="8" LineSpacing="6">
+                    <Button Classes="accent" x:Name="MakeCommandButton" Content="Make it, off" Command="{Binding UseCommand}" IsVisible="{Binding CanUse}" AutomationProperties.Name="{Binding UseName}"
+                            ToolTip.Tip="Makes the command and the action it runs, both switched off." />
+                    <Button Classes="accent" x:Name="TurnOnCommandButton" Content="Turn on" Command="{Binding EnableCommand}" IsVisible="{Binding IsWaiting}" AutomationProperties.Name="{Binding EnableName}"
+                            ToolTip.Tip="Switches the command and its action on. From then on viewers can use it." />
+                    <Button Classes="link" Content="Edit the command" Command="{Binding ShowCommandCommand}" IsVisible="{Binding IsMade}" ToolTip.Tip="Opens the command on the Commands page." />
+                    <Button Classes="link" Content="Edit the action" Command="{Binding ShowActionCommand}" IsVisible="{Binding IsMade}" ToolTip.Tip="Opens the action on the Actions page." />
+                  </WrapPanel>
+                </StackPanel>
+                </Panel>
+              </StackPanel>
+            </Border>
+            <Border Classes="step" x:Name="OverlayStepRow" AutomationProperties.Name="{Binding OverlayStep.AccessibleName}">
+              <StackPanel Spacing="6">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                  <StackPanel>
+                    <TextBlock FontWeight="SemiBold" TextWrapping="Wrap">
+                      <Run Text="{Binding OverlayStep.Number, Mode=OneWay}" /><Run Text=". " /><Run Text="{Binding OverlayStep.Title, Mode=OneWay}" />
+                    </TextBlock>
+                    <TextBlock Classes="muted" FontSize="12" Text="{Binding OverlayStep.Detail}" TextWrapping="Wrap" />
+                  </StackPanel>
+                  <Border Grid.Column="1" Classes="pill" Classes.good="{Binding OverlayStep.IsDone}" Classes.bad="{Binding OverlayStep.IsBlocked}" VerticalAlignment="Top">
+                    <TextBlock Text="{Binding OverlayStep.StateText}" />
+                  </Border>
+                </Grid>
+                <WrapPanel ItemSpacing="8" LineSpacing="6">
+                  <Button Content="{Binding OverlayLabel}" Command="{Binding DoOverlayCommand}" IsVisible="{Binding OverlayStep.IsOpen}"
+                          ToolTip.Tip="Makes an overlay with a chat box when you have none, copies its link for an OBS browser source, or starts the overlay server." />
+                  <Button Classes="link" Content="Open Overlays" Command="{Binding OpenOverlaysCommand}" IsVisible="{Binding OverlayStep.IsOpen}" ToolTip.Tip="Opens the Overlays &amp; Widgets page." />
+                  <Button Classes="link" Content="Skip the overlay" Command="{Binding SkipOverlayCommand}" CommandParameter="skip" IsVisible="{Binding OverlayStep.IsOpen}"
+                          ToolTip.Tip="You can add one any time on the Overlays page." />
+                  <Button Classes="link" Content="Do it after all" AutomationProperties.Name="Add an overlay after all" Command="{Binding SkipOverlayCommand}" CommandParameter="undo"
+                          IsVisible="{Binding OverlayStep.IsSkipped}" ToolTip.Tip="Puts this step back on the list." />
+                </WrapPanel>
+                <TextBlock Classes="muted" FontSize="12" Text="{Binding OverlayStatus}" IsVisible="{Binding OverlayStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                           TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+              </StackPanel>
+            </Border>
+            <Border BorderBrush="{DynamicResource CuebotLine}" BorderThickness="0,1,0,0" Padding="0,8">
+              <WrapPanel ItemSpacing="8" LineSpacing="4">
+                <TextBlock Classes="muted" FontSize="12" Text="Coming from Streamer.bot?" VerticalAlignment="Center" />
+                <Button Classes="link" Content="Import your actions" Command="{Binding ImportActionsCommand}" ToolTip.Tip="Opens the Import / Export page." />
+                <Button Classes="link" x:Name="HideSetup" Content="Hide this checklist" Command="{Binding HideCommand}"
+                        ToolTip.Tip="Hides the list. Setup checklist, at the bottom of the Dashboard's right side, brings it back." />
+              </WrapPanel>
+            </Border>
+          </StackPanel>
+        </c:CollapsibleCard>
+
+        <!-- ===== Activity: events and the log ===== -->
+        <Border x:Name="ActivityCard" Classes="card" Margin="0" Padding="12,8,12,12">
         <TabControl x:Name="Activity">
           <TabItem Header="Events">
-            <Panel>
-              <ListBox x:Name="EventFeed" ItemsSource="{Binding Events}" Background="Transparent">
+            <DockPanel DataContext="{Binding Feed}" x:DataType="home:EventFeedViewModel">
+              <ListBox DockPanel.Dock="Top" x:Name="EventFilters" AutoScrollToSelectedItem="False" Classes="chips" ItemContainerTheme="{StaticResource ChipItem}" ItemsSource="{x:Static home:EventFeedViewModel.Filters}" SelectedItem="{Binding Filter}"
+                       Margin="0,0,0,6" AutomationProperties.Name="Which events to show">
                 <ListBox.ItemTemplate>
-                  <DataTemplate DataType="hvm:TriggerEventRow">
-                    <Grid ColumnDefinitions="Auto,*" Margin="0,2">
-                      <TextBlock Classes="muted" Text="{Binding Time}" FontSize="11.5" Width="86" VerticalAlignment="Top" Margin="0,2,0,0" />
+                  <DataTemplate DataType="home:FeedFilter">
+                    <TextBlock Text="{Binding Label}" FontSize="12" ToolTip.Tip="{Binding Tip}" />
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+              <Panel>
+              <ListBox x:Name="EventFeed" ItemsSource="{Binding Rows}" Background="Transparent" AutomationProperties.Name="What just happened">
+                <ListBox.Styles>
+                  <Style Selector="ListBoxItem" x:DataType="home:FeedRowViewModel">
+                    <Setter Property="Padding" Value="6,4" />
+                    <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}" />
+                  </Style>
+                </ListBox.Styles>
+                <ListBox.ItemTemplate>
+                  <DataTemplate DataType="home:FeedRowViewModel">
+                    <Grid ColumnDefinitions="64,*,Auto" ColumnSpacing="6">
+                      <TextBlock Classes="muted" Text="{Binding Time}" FontSize="11.5" VerticalAlignment="Top" Margin="0,2,0,0" />
                       <StackPanel Grid.Column="1">
-                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Classes="muted" Text="{Binding Preview}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                        <WrapPanel ItemSpacing="6" LineSpacing="2">
+                          <Border Classes="pill" IsVisible="{Binding HasSource}" Background="{Binding Source, Converter={x:Static c:PlatformBrush.Instance}}" MaxWidth="150">
+                            <TextBlock Text="{Binding Source}" Foreground="White" TextTrimming="CharacterEllipsis" />
+                          </Border>
+                          <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                          <TextBlock Classes="muted" Text="{Binding User}" IsVisible="{Binding HasUser}" TextWrapping="Wrap" />
+                          <ItemsControl ItemsSource="{Binding Tags}">
+                            <ItemsControl.ItemsPanel>
+                              <ItemsPanelTemplate><WrapPanel ItemSpacing="4" /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate x:DataType="x:String">
+                                <Border Classes="pill"><TextBlock Text="{Binding}" /></Border>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                        </WrapPanel>
+                        <TextBlock Classes="muted" Text="{Binding Detail}" FontSize="12" TextTrimming="CharacterEllipsis" IsVisible="{Binding HasDetail}" />
+                      </StackPanel>
+                      <StackPanel Grid.Column="2" HorizontalAlignment="Right">
+                        <TextBlock Classes="muted" Classes.error="{Binding IsProblem}" Text="{Binding Outcome}" FontSize="11.5" TextAlignment="Right" />
+                        <Button Classes="link" Content="Why?" FontSize="11.5" Padding="4,0" HorizontalAlignment="Right" Command="{Binding WhyCommand}" AutomationProperties.Name="{Binding WhyName}"
+                                ToolTip.Tip="Opens the Trigger viewer: which actions this started, and why the others did not run." />
                       </StackPanel>
                     </Grid>
                   </DataTemplate>
                 </ListBox.ItemTemplate>
               </ListBox>
-              <StackPanel IsVisible="{Binding !HasEvents}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6">
+              <StackPanel IsVisible="{Binding !HasRows}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6">
                 <c:Icon Kind="radio" Width="28" Height="28" Foreground="{DynamicResource CuebotMuted}" HorizontalAlignment="Center" />
-                <TextBlock Classes="muted" Text="Events show up here as they happen: chat, follows, scenes, hotkeys…" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="320" />
+                <TextBlock Classes="muted" Text="{Binding EmptyText}" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="320" />
               </StackPanel>
-            </Panel>
+              </Panel>
+            </DockPanel>
           </TabItem>
           <TabItem Header="Log">
             <DockPanel>
@@ -97,40 +315,99 @@
             </DockPanel>
           </TabItem>
         </TabControl>
-      </Border>
+        </Border>
+      </StackPanel>
 
-      <Grid Grid.Column="2" RowDefinitions="Auto,12,*">
-        <!-- ===== Quick actions ===== -->
-        <Border Classes="card" Margin="0">
-          <StackPanel Spacing="8">
-            <TextBlock Classes="h2" Text="Quick actions" Margin="0" />
-            <TextBlock Classes="muted" Text="Actions you run show up here, to run again with one click." TextWrapping="Wrap"
-                       IsVisible="{Binding !HasQuickActions}" />
-            <ItemsControl x:Name="QuickActionList" ItemsSource="{Binding QuickActions}">
+      <StackPanel x:Name="Right" Grid.Column="2" VerticalAlignment="Top">
+        <!-- ===== Ready for a stream? ===== -->
+        <c:CollapsibleCard CardId="dashboard.readiness" Title="Live readiness" Status="{Binding Readiness.Summary}" Problem="{Binding Readiness.Problem}" ExpandedByDefault="True">
+          <StackPanel DataContext="{Binding Readiness}" x:DataType="home:ReadinessViewModel" Spacing="8">
+            <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="The checks of this profile. They only look: nothing runs and nothing goes live." />
+            <TextBlock Classes="muted" Text="No checks are chosen." IsVisible="{Binding !HasRows}" />
+            <ItemsControl x:Name="Checks" ItemsSource="{Binding Rows}">
               <ItemsControl.ItemTemplate>
-                <DataTemplate DataType="vm:QuickActionViewModel">
-                  <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,2">
-                    <Ellipse Classes="status" Classes.good="{Binding Succeeded}" Classes.bad="{Binding !Succeeded}" VerticalAlignment="Center" Margin="0,0,8,0" />
-                    <StackPanel Grid.Column="1">
+                <DataTemplate DataType="home:ReadinessRowViewModel">
+                  <Border Classes="step" AutomationProperties.Name="{Binding AccessibleName}">
+                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,32" ColumnSpacing="8">
                       <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                      <TextBlock Classes="muted" Text="{Binding LastRun}" FontSize="11.5" />
+                      <Border Grid.Column="1" Classes="pill" HorizontalAlignment="Right" Classes.good="{Binding IsPassing}" Classes.bad="{Binding IsBlocked}" Classes.warn="{Binding IsStale}">
+                        <TextBlock Text="{Binding StateText}" />
+                      </Border>
+                      <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Classes="muted" FontSize="12" Height="34" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
+                                 Text="{Binding Detail}" ToolTip.Tip="{Binding Detail}" />
+                      <TextBlock Grid.Row="2" Classes="muted" FontSize="11.5" Text="{Binding Checked}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                      <Button Grid.Row="2" Grid.Column="1" Padding="8,3" Content="{Binding FixLabel}" Command="{Binding FixCommand}" IsVisible="{Binding HasFix}"
+                              AutomationProperties.Name="{Binding FixName}" VerticalAlignment="Center" />
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <WrapPanel ItemSpacing="8" LineSpacing="6">
+              <Button x:Name="RefreshChecks" Content="Refresh checks" Command="{Binding RefreshCommand}" ToolTip.Tip="Asks OBS which scene it shows, and looks at the other checks again." />
+              <Button Content="Choose checks" IsVisible="{Binding HasChoices}" ToolTip.Tip="Pick which checks this profile needs.">
+                <Button.Flyout>
+                  <Flyout Placement="Bottom">
+                    <StackPanel MaxWidth="280">
+                      <TextBlock Classes="muted" TextWrapping="Wrap" Text="Ticked: this profile needs it." Margin="0,0,0,4" />
+                      <ScrollViewer MaxHeight="280">
+                        <ItemsControl ItemsSource="{Binding Choices}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="home:CheckChoiceViewModel">
+                              <CheckBox Content="{Binding Name}" IsChecked="{Binding Required}" />
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </ScrollViewer>
                     </StackPanel>
-                    <Button Grid.Column="2" Command="{Binding RunCommand}" ToolTip.Tip="Runs this action again right now." Padding="8,4"
-                            AutomationProperties.Name="{Binding Name, StringFormat='Run {0} again'}">
+                  </Flyout>
+                </Button.Flyout>
+              </Button>
+            </WrapPanel>
+          </StackPanel>
+        </c:CollapsibleCard>
+
+        <!-- ===== Pinned actions ===== -->
+        <c:CollapsibleCard CardId="dashboard.pins" Title="Pinned actions" Hint="Your own buttons, always in the same place" ExpandedByDefault="True">
+          <StackPanel DataContext="{Binding Pins}" x:DataType="home:PinnedActionsViewModel" Spacing="8">
+            <TextBlock Classes="muted" FontSize="12" Text="Pin the actions you want at hand while you stream. They stay where you put them." TextWrapping="Wrap" IsVisible="{Binding !HasPins}" />
+            <ItemsControl x:Name="QuickActionList" ItemsSource="{Binding Items}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="home:PinnedActionViewModel">
+                  <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6" Margin="0,2">
+                    <StackPanel VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Classes="muted" Classes.error="{Binding LastFailed}" Text="{Binding Line}" FontSize="11.5" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Line}" />
+                    </StackPanel>
+                    <Button Grid.Column="1" Command="{Binding RunCommand}" ToolTip.Tip="Really runs this action, right now." Padding="8,4" AutomationProperties.Name="{Binding RunName}">
                       <StackPanel Orientation="Horizontal" Spacing="4">
                         <c:Icon Kind="play" Width="13" Height="13" />
                         <TextBlock Text="Run" />
                       </StackPanel>
                     </Button>
+                    <Button Grid.Column="2" Content="⋯" Padding="8,4" AutomationProperties.Name="{Binding Name, StringFormat='More for {0}'}" ToolTip.Tip="Move or unpin it.">
+                      <Button.Flyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedRight">
+                          <MenuItem Header="Move up" Command="{Binding MoveUpCommand}" />
+                          <MenuItem Header="Move down" Command="{Binding MoveDownCommand}" />
+                          <MenuItem Header="Unpin" Command="{Binding UnpinCommand}" />
+                        </MenuFlyout>
+                      </Button.Flyout>
+                    </Button>
                   </Grid>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" IsVisible="{Binding HasChoices}">
+              <ComboBox x:Name="PinChoice" ItemsSource="{Binding Choices}" SelectedItem="{Binding Choice}" PlaceholderText="Pick an action" HorizontalAlignment="Stretch"
+                        AutomationProperties.Name="Action to pin" ToolTip.Tip="Actions that are not pinned yet; those that ran recently come first." />
+              <Button Grid.Column="1" x:Name="PinButton" Content="Pin" Command="{Binding PinCommand}" ToolTip.Tip="Adds the picked action below the others." />
+            </Grid>
           </StackPanel>
-        </Border>
+        </c:CollapsibleCard>
 
         <!-- ===== What ran, and every connection (the top bar shows only the ones in use) ===== -->
-        <Border Grid.Row="2" Classes="card" Margin="0" Padding="12,8,12,12">
+        <Border x:Name="SideCard" Classes="card" Margin="0" Padding="12,8,12,12">
           <TabControl x:Name="SideTabs">
             <TabItem Header="Runs">
               <Panel>
@@ -141,6 +418,7 @@
                         <StackPanel Orientation="Horizontal" Spacing="6">
                           <Ellipse Classes="status" Classes.good="{Binding Success}" Classes.bad="{Binding !Success}" Width="8" Height="8" />
                           <TextBlock Text="{Binding ActionName}" FontWeight="SemiBold" />
+                          <TextBlock Classes="error" FontSize="12" Text="Failed" IsVisible="{Binding !Success}" VerticalAlignment="Center" />
                         </StackPanel>
                         <TextBlock Classes="muted" Text="{Binding Source}" />
                         <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" FontSize="12" />
@@ -177,7 +455,10 @@
             </TabItem>
           </TabControl>
         </Border>
-      </Grid>
+        <Button Classes="link" x:Name="ShowSetup" Content="Setup checklist" Command="{Binding ShowSetupCommand}" IsVisible="{Binding !Setup.IsShown, FallbackValue=False}" Margin="0,8,0,0"
+                ToolTip.Tip="Shows the list for a new profile: sign in, OBS, a first command and an overlay." />
+      </StackPanel>
     </Grid>
-  </Grid>
+    </StackPanel>
+  </ScrollViewer>
 </UserControl>

@@ -22,7 +22,7 @@ public sealed record UserPronouns(string Login, PronounInfo Primary, PronounInfo
 /// Looks up pronouns from the public alejo.io API (https://api.pronouns.alejo.io/v1: /pronouns for the catalogue,
 /// /users/{login} per Twitch user; 404 = none set). Results, including "none", are cached in memory.
 /// </summary>
-public sealed class PronounService
+public sealed class PronounService : IDisposable
 {
     public const string DefaultBaseUrl = "https://api.pronouns.alejo.io/v1/";
     public static readonly TimeSpan UserTtl = TimeSpan.FromMinutes(30);
@@ -35,6 +35,7 @@ public sealed class PronounService
     private readonly ConcurrentDictionary<string, (DateTimeOffset At, UserPronouns? Value)> _users = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, Task<UserPronouns?>> _inFlight = new(StringComparer.OrdinalIgnoreCase);
     private readonly SemaphoreSlim _catalogueGate = new(1, 1);
+    private readonly CancellationTokenSource _stopping = new();
     private (DateTimeOffset At, IReadOnlyDictionary<string, PronounInfo> Map)? _catalogue;
 
     public PronounService(HttpClient http, AppLog log, TimeProvider? time = null, string baseUrl = DefaultBaseUrl)
@@ -69,6 +70,8 @@ public sealed class PronounService
 
     private async Task<UserPronouns?> FetchAsync(string login, CancellationToken ct)
     {
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, _stopping.Token);
+        ct = linked.Token;
         try
         {
             using var doc = await GetJsonAsync($"users/{Uri.EscapeDataString(login)}", ct).ConfigureAwait(false);
@@ -83,6 +86,10 @@ public sealed class PronounService
             _users[login] = (_time.GetUtcNow(), result);
             if (result is not null) PronounsResolved?.Invoke(result);
             return result;
+        }
+        catch (Exception) when (_stopping.IsCancellationRequested)
+        {
+            return null;   // shut down while looking up
         }
         catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException)
         {
@@ -121,6 +128,9 @@ public sealed class PronounService
             _catalogueGate.Release();
         }
     }
+
+    /// <summary>Ends lookups still running, without logging or raising events.</summary>
+    public void Dispose() => _stopping.Cancel();
 
     public void ClearCache()
     {

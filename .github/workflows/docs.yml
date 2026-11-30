@@ -1,16 +1,14 @@
-# Publishes website/ to GitHub Pages (https://techdaddykb.github.io/cuebot/) when it changes on main.
+# Publishes website/ to GitHub Pages (https://techdaddykb.github.io/cuebot/) when it changes on main, together with the
+# signed update files of the update-index branch (under updates/), which release.yml, rollout.yml and withdraw.yml change.
 name: Docs site
 
 on:
   push:
     branches: [main]
-    paths: ["website/**", ".github/workflows/docs.yml"]
+    paths: ["website/**", "src/Cuebot.Core/Status/integrations-status.json", ".github/workflows/docs.yml"]
   workflow_dispatch:
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
+permissions: {}
 
 concurrency:
   group: pages
@@ -19,23 +17,69 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      - run: pip install -r website/requirements.txt
+      - run: 'pip install --require-hashes --only-binary :all: -r website/requirements.txt'
       - run: mkdocs build --strict -f website/mkdocs.yml -d ../_site
-      - uses: actions/upload-pages-artifact@v5
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: "10.0.x"
+      # Cuebot asks for updates there, so a site without them must not go out because the branch could not be read.
+      - name: Add the update files
+        env:
+          PREVIOUS_KEY: ${{ vars.UPDATE_PREVIOUS_KEY }}
+        run: |
+          status=0
+          git ls-remote --exit-code origin refs/heads/update-index > /dev/null || status=$?
+          case "$status" in
+            0)
+              git fetch --depth=1 origin update-index
+              dotnet build tools/update-key -c Release -o "$RUNNER_TEMP/update-key"
+              tools/update-key/check-branch.sh FETCH_HEAD _site "$RUNNER_TEMP/update-key/update-key.dll"
+              ;;
+            2) echo "::notice::There is no update-index branch yet: no signed release has been published." ;;
+            *) echo "::error::Could not read the update-index branch."; exit 1 ;;
+          esac
+      # The signed Flatpak repository (flatpak.yml): never one that does not verify with the public key in the repository.
+      - name: Add the Flatpak repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pointer=_site/updates/flatpak.json
+          if [ ! -f "$pointer" ]; then
+            echo "::notice::There is no Flatpak repository yet."
+          else
+            sudo apt-get update && sudo apt-get install -y ostree jq
+            asset="$(jq -er .asset "$pointer")"
+            gh release download "v$(jq -er .version "$pointer")" --repo "$GITHUB_REPOSITORY" --dir . --pattern "$asset"
+            echo "$(jq -er .sha256 "$pointer")  $asset" | sha256sum --check
+            mkdir -p _site/flatpak/repo
+            if tar -tvf "$asset" | grep -qv '^[-d]'; then echo "::error::The repository holds something that is not a file or folder."; exit 1; fi
+            tar -xf "$asset" -C _site/flatpak/repo
+            packaging/flatpak/repo.sh verify _site/flatpak/repo
+            packaging/flatpak/repo.sh files _site/flatpak
+          fi
+          mb="$(du -sm --apparent-size _site | cut -f1)"
+          echo "The site is $mb MB."
+          [ "$mb" -le 950 ] || { echo "::error::GitHub Pages takes at most 1 GB; this site is $mb MB."; exit 1; }
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: _site
 
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

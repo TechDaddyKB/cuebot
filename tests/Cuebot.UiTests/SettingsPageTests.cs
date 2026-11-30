@@ -91,6 +91,43 @@ public sealed class SettingsPageTests : IAsyncDisposable
     }
 
     [AvaloniaFact]
+    public void A_restore_that_failed_at_start_is_told_until_dismissed_and_can_be_tried_again()
+    {
+        TestApp.BindingErrors.Clear();
+        _host.Backups.ScheduleRestore(_host.Backups.Create("manual").Path);
+        File.WriteAllBytes(_host.Backups.PendingRestore!, [1, 2, 3]);
+        Assert.ThrowsAny<Exception>(() => _host.Backups.ApplyPendingRestore());
+
+        var (window, vm) = Open();
+        Assert.Contains("could not be restored", vm.RestoreProblem);
+        Assert.True(window.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "RestoreProblemBanner").IsVisible);
+        vm.OpenBackupsCommand.Execute(null);
+        Save(window, "settings-restore-failed");
+        Assert.Equal("Backups", vm.Settings.SubPageTitle);
+        Assert.NotNull(vm.Settings.RestoreFailed);
+        vm.Settings.RetryRestoreCommand.Execute(null);   // still not a zip
+        Assert.StartsWith("Cannot restore", vm.Settings.BackupStatus);
+
+        vm.DismissRestoreProblemCommand.Execute(null);
+        Pump();
+        Assert.False(vm.HasRestoreProblem);
+        Assert.Null(vm.Settings.RestoreFailed);
+        Assert.False(window.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "RestoreProblemBanner").IsVisible);
+        Assert.True(TestApp.BindingErrors.Errors.Count == 0, string.Join("\n", TestApp.BindingErrors.Errors));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void A_start_that_cannot_go_on_says_why()
+    {
+        var window = new Cuebot.App.Views.Support.StartupProblemWindow(new RestoreRecoveryException(_dataDir, new IOException("locked")).Message);
+        window.Show();
+        Save(window, "startup-problem");
+        Assert.Contains(window.GetVisualDescendants().OfType<SelectableTextBlock>(), t => t.Text!.Contains("restore.work") && t.Text.Contains("locked"));
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void Changing_a_setting_writes_app_json()
     {
         var (window, vm) = Open();

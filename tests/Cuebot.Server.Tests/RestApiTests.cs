@@ -677,6 +677,94 @@ public sealed class RestApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_import_replaces_and_starts_nothing_unless_asked()
+    {
+        await _host.PostAsync("/api/v1/actions", LogAction("Exported"));
+        await _host.PostAsync("/api/v1/commands", new JsonObject { ["name"] = "Hello", ["commands"] = new JsonArray("!hello") });
+        await Bot.Profile.EditAsync(p => p.Actions.Add(new Cuebot.Core.Actions.ActionDefinition
+        {
+            Name = "Scripted", SubActions = [new Cuebot.Core.Actions.SubActionDefinition { Type = "code.csharp" }],
+        }));
+        var data = (await _host.GetAsync("/api/v1/export?actions=Exported,Scripted&commands=Hello")).Body!["data"]!.GetValue<string>();
+
+        var (_, plan) = await _host.PostAsync("/api/v1/import/preview", new { data });
+        var scripted = plan!["items"]!.AsArray().Single(i => i!["name"]!.GetValue<string>() == "Scripted")!;
+        Assert.True(scripted["needsReview"]!.GetValue<bool>());
+        Assert.Equal("AddAsNew", scripted["mode"]!.GetValue<string>());
+
+        var (_, result) = await _host.PostAsync("/api/v1/import/apply", new { data });
+        Assert.Equal(0, result!["overwritten"]!.GetValue<int>());
+        Assert.Equal(["Exported (2)", "Hello (2)", "Scripted (2)"], result["switchedOff"]!.AsArray().Select(i => i!["name"]!.GetValue<string>()).Order());
+        Assert.False(Bot.Profile.Snapshot.FindAction("Exported (2)")!.Enabled);
+        Assert.False(Bot.Commands.Find("Hello (2)")!.Enabled);
+
+        // enable keeps the state, but code needs its own word.
+        await _host.PostAsync("/api/v1/import/apply", new { data, enable = true });
+        Assert.True(Bot.Profile.Snapshot.FindAction("Exported (3)")!.Enabled);
+        Assert.False(Bot.Profile.Snapshot.FindAction("Scripted (3)")!.Enabled);
+        await _host.PostAsync("/api/v1/import/apply", new { data, items = new[] { new { kind = "action", name = "Scripted", enable = true } } });
+        Assert.True(Bot.Profile.Snapshot.FindAction("Scripted (4)")!.Enabled);
+
+        // The backup before replacing fails: nothing changes until the caller says so.
+        Bot.Transfer.BackupBeforeReplace = () => throw new IOException("disk full");
+        var (status, refused) = await _host.PostAsync("/api/v1/import/apply", new { data, mode = "overwrite" });
+        Assert.Equal(409, status);
+        Assert.Contains("disk full", refused!["error"]!.GetValue<string>());
+        Assert.True(Bot.Profile.Snapshot.FindAction("Exported")!.Enabled);
+        Assert.Equal(200, (await _host.PostAsync("/api/v1/import/apply", new { data, mode = "overwrite", continueWithoutBackup = true })).Status);
+        Assert.False(Bot.Profile.Snapshot.FindAction("Exported")!.Enabled);
+    }
+
+    [Fact]
+    public async Task An_import_lists_what_it_needs_and_takes_mappings()
+    {
+        await Bot.Profile.EditAsync(p =>
+        {
+            p.Queues.Add(new Cuebot.Core.Actions.QueueDefinition { Name = "Mine" });
+            p.Actions.Add(new Cuebot.Core.Actions.ActionDefinition
+            {
+                Name = "Alert", Queue = "Theirs",
+                Triggers = [new Cuebot.Core.Actions.TriggerDefinition { Type = "command.triggered" }],
+                SubActions = [new Cuebot.Core.Actions.SubActionDefinition { Type = "core.log", Parameters = { ["message"] = "Theirs" } }],
+            });
+        });
+        var data = (await _host.GetAsync("/api/v1/export?actions=Alert")).Body!["data"]!.GetValue<string>();
+
+        var (_, plan) = await _host.PostAsync("/api/v1/import/preview", new { data });
+        var need = Assert.Single(plan!["dependencies"]!.AsArray())!;
+        Assert.Equal(("Queue", "Theirs", "Missing", true), (need["kind"]!.GetValue<string>(), need["value"]!.GetValue<string>(),
+            need["state"]!.GetValue<string>(), need["canMap"]!.GetValue<bool>()));
+        Assert.Contains(need["choices"]!.AsArray(), c => c!.GetValue<string>() == "Mine");
+        Assert.Equal("Alert", Assert.Single(need["usedBy"]!.AsArray())!.GetValue<string>());
+
+        // Missing something is like needing a review: enable alone does not keep it on.
+        var (_, left) = await _host.PostAsync("/api/v1/import/apply", new { data, enable = true });
+        Assert.False(Bot.Profile.Snapshot.FindAction("Alert (2)")!.Enabled);
+        Assert.Equal("Queue 'Theirs' (missing)", left!["switchedOff"]![0]!["unresolved"]![0]!.GetValue<string>());
+        Assert.Equal("Theirs", left["unresolved"]![0]!["needs"]![0]!["value"]!.GetValue<string>());
+        await _host.PostAsync("/api/v1/import/apply", new { data, items = new[] { new { kind = "action", name = "Alert", enable = true } } });
+        Assert.True(Bot.Profile.Snapshot.FindAction("Alert (3)")!.Enabled);
+
+        var (status, settled) = await _host.PostAsync("/api/v1/import/apply",
+            new { data, enable = true, mappings = new[] { new { kind = "queue", value = "theirs", to = "Mine" } } });
+        Assert.Equal(200, status);
+        Assert.Empty(settled!["unresolved"]!.AsArray());
+        var mapped = Bot.Profile.Snapshot.FindAction("Alert (4)")!;
+        Assert.Equal(("Mine", "Theirs", true), (mapped.Queue, mapped.SubActions[0].Parameters["message"], mapped.Enabled));
+
+        foreach (var bad in new object[]
+                 {
+                     new { kind = "queue", value = "Nope", to = "Mine" }, new { kind = "nope", value = "Theirs", to = "Mine" },
+                     new { kind = "queue", value = "Theirs", to = "%x%" }, new { kind = "queue", value = "Theirs" }, new { kind = "7", value = "Theirs", to = "x" }, "text",
+                 })
+            Assert.Equal(400, (await _host.PostAsync("/api/v1/import/apply", new { data, mappings = new[] { bad } })).Status);
+        Assert.Null(Bot.Profile.Snapshot.FindAction("Alert (5)"));
+
+        Bot.Transfer.ActiveProfile = () => ("x", true);
+        Assert.Equal(409, (await _host.PostAsync("/api/v1/import/apply", new { data })).Status);
+    }
+
+    [Fact]
     public async Task Events_stream_as_server_sent_events()
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, "/api/v1/events?types=custom.*,action.runCompleted");

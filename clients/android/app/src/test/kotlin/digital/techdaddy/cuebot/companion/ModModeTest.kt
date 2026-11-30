@@ -9,6 +9,7 @@ import digital.techdaddy.cuebot.companion.ui.mod.ModViewModel
 import digital.techdaddy.cuebot.core.portal.PortalCrypto
 import digital.techdaddy.cuebot.core.portal.PortalLink
 import digital.techdaddy.cuebot.core.portal.PortalSession
+import digital.techdaddy.cuebot.core.portal.PortalSignIn
 import digital.techdaddy.cuebot.core.portal.string
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -52,6 +53,8 @@ class FakePortalCuebot {
     /** Device keys Cuebot knows, as base64url, and whether `resume` should ask for a new sign-in. */
     val devices = CopyOnWriteArrayList<String>()
     @Volatile var signInAgain = false
+    /** The one-time value for phones that can sign in with an ID token; null for an older Cuebot. */
+    @Volatile var nonce: String? = null
     private val sockets = CopyOnWriteArrayList<WebSocket>()
 
     /** Drops every open connection, as the relay does when its side of the path goes away. */
@@ -88,11 +91,12 @@ class FakePortalCuebot {
                 "providers" -> { {
                     put("ok", true)
                     put("providers", buildJsonArray {
-                        add(buildJsonObject { put("id", "google"); put("name", "Google"); put("pkce", true); put("authorize", "https://accounts.google.com/o/oauth2/v2/auth?client_id=test") })
+                        add(buildJsonObject { put("id", "google"); put("name", "Google"); put("pkce", true); put("authorize", "https://accounts.google.com/o/oauth2/v2/auth?client_id=test")
+                            nonce?.takeIf { "id_token" in r["flows"].toString() }?.let { put("flow", "id_token"); put("nonce", it) } })
                     })
                 } }
                 "signin" -> {
-                    val ok = proven == true && r.string("code") == "test" && r.string("verifier")!!.length >= 43
+                    val ok = proven == true && (if (nonce == null) r.string("code") == "test" else r.string("idToken") == "a.b.c" && r.string("nonce") == nonce && "code" !in r) && r.string("verifier")!!.length >= 43
                     if (ok) devices += (r["device"] as JsonObject).string("key")!!
                     { put("ok", ok); if (ok) { put("name", "SamTheMod"); put("role", "Lead Mod") } else put("error", "The sign-in failed.") }
                 }
@@ -169,6 +173,17 @@ class ModViewModelTest {
         assertEquals(ModViewModel.DEVICE_NAME, (signin["device"] as JsonObject).string("name"))
         assertNull(memberships.pending)
         assertNotNull(keys.open(m.keyAlias))
+        vm.home()
+    }
+
+    @Test fun `a newer Cuebot gets an ID token instead of a code`() {
+        portal.nonce = "n-1"
+        val vm = viewModel()
+        val url = vm.join().toHttpUrl()
+        assertEquals("id_token", url.queryParameter("response_type"))
+        assertEquals(PortalSignIn.signInNonce(memberships.pending!!), url.queryParameter("nonce"))
+        vm.finishSignIn("cuebot-portal://signin?id_token=a.b.c&state=${stateOf(url.toString())}")
+        eventually("portal") { vm.state.value is ModState.Portal }
         vm.home()
     }
 

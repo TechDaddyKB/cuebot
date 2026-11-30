@@ -19,7 +19,7 @@ public static class AppShortcuts
     public static readonly IReadOnlyList<AppShortcut> Window =
     [
         new("save", "Ctrl+S", "Save everything now", Anywhere),
-        new("jump", "Ctrl+K", "Jump to a page", Anywhere),
+        new("jump", "Ctrl+K", "Jump to a page or card", Anywhere),
         new("help", "F1", "Open the Support page", Anywhere),
         new("fullScreen", "F11", "Full screen on or off (Esc also leaves full screen)", Anywhere),
         new("zoomIn", "Ctrl+=", "Zoom in", Anywhere, ["Ctrl+OemPlus", "Ctrl+Shift+OemPlus", "Ctrl+Add"]),

@@ -16,7 +16,7 @@ Fourthwall reaches Cuebot through a relay. Set one up first: see [Webhooks](webh
 2. In your Fourthwall admin, open **Settings > For developers > Webhooks**. Create a webhook with that address and
    tick the events you want.
 3. Copy the shop's **webhook secret key**. It is one key for the whole shop.
-4. Back in Cuebot, on the **Services** tab, paste it into the **Fourthwall** card and tick **Enabled**.
+4. Back in Cuebot, on the **Services** tab, open the **Fourthwall** card, paste it there and switch the card **On**.
 5. In Fourthwall, click **Send test notification**. The card shows the last delivery, and the event is marked as a
    test.
 
@@ -26,9 +26,9 @@ Fourthwall reaches Cuebot through a relay. Set one up first: see [Webhooks](webh
 Fourthwall trigger, including an anonymous donation.
 
 !!! tip "Or let Cuebot set up the webhook"
-    With the Fourthwall API connected (below), click **Set up webhook** under **Fourthwall extras**. Cuebot creates the
-    webhook for the address on the Relay tab with every event it understands, or adds the ones missing. Fourthwall
-    never gives the secret key through the API, so step 3 is still needed.
+    With the Fourthwall API connected (below), open the **Fourthwall extras** card and click **Set up webhook**. Cuebot
+    creates the webhook for the address on the Relay tab with every event it understands, or adds the ones missing.
+    Fourthwall never gives the secret key through the API, so step 3 is still needed.
 
 ## What counts as money
 
@@ -47,8 +47,8 @@ Only money that really arrived counts:
 
 A supporter may leave their name blank. Cuebot then says "Anonymous", and `%isAnonymous%` is true.
 
-Tick **Hide supporter names on stream** under **Fourthwall extras** to show "A supporter" instead of anyone's name in
-the feed, speech, alerts and `%user%`. `%fw.username%` still has the name they typed, for private use.
+Open the **Fourthwall extras** card and tick **Hide supporter names on stream** to show "A supporter" instead of
+anyone's name in the feed, speech, alerts and `%user%`. `%fw.username%` still has the name they typed, for private use.
 
 Emails (`%fw.email%`) are private: never put them in chat or on screen.
 
@@ -70,8 +70,8 @@ filters take names. Cuebot remembers each member's last tier, so `%direction%` s
 Fourthwall's stream gifting lets viewers buy merch for other viewers while you are live.
 
 - **Gift Purchase** runs when someone buys gifts. It shows as a merch alert, marked as a gift. `%fw.giftUrls%` holds
-  the links where winners claim them: type your shop's address into **Shop address** under **Fourthwall extras**
-  (Cuebot fills it in when the API is connected).
+  the links where winners claim them: open the **Fourthwall extras** card and type your shop's address into
+  **Shop address** (Cuebot fills it in when the API is connected).
 - **Gift Draw Started** and **Gift Draw Ended** run around a draw. `%fw.winners%` lists the winners for a chat
   message.
 

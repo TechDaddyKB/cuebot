@@ -34,17 +34,20 @@ public static class BundleImporter
         foreach (var queue in bundle.Queues)
             plan.Items.Add(Item(TransferKind.Queue, queue.Id, queue.Name, "", target.Queues.Select(q => (q.Id, q.Name))));
 
+        var review = ImportReview.Reasons(bundle.Actions);
         foreach (var action in bundle.Actions)
         {
             var steps = TransferReferences.Walk(action.SubActions).ToList();
+            var reason = review.GetValueOrDefault(action, "");
             var item = Item(TransferKind.Action, action.Id, action.Name, action.Group, target.Actions.Select(a => (a.Id, a.Name)),
                 containsCode: steps.Any(s => s.Type.StartsWith("code.", StringComparison.OrdinalIgnoreCase)),
-                placeholders: steps.Count(IsPlaceholder));
+                placeholders: steps.Count(IsPlaceholder), startsOff: action.Triggers.Count > 0 || reason.Length > 0, reviewReason: reason);
             foreach (var trigger in action.Triggers)
                 item.Details.Add($"Trigger: {trigger.Type}{Describe(trigger.Settings)}{(trigger.Enabled ? "" : " (disabled)")}");
             foreach (var step in steps)
                 item.Details.Add($"Step: {(IsPlaceholder(step) ? "placeholder " + step.Parameters.GetValueOrDefault(PlaceholderTypeKey) : step.Type)}{(step.Enabled ? "" : " (disabled)")}");
             if (item.ContainsCode) item.Warnings.Add("Contains script code. Read it before you enable or run this action.");
+            else if (item.NeedsReview) item.Warnings.Add($"{item.ReviewReason} Read it before you enable or run this action.");
             if (item.PlaceholderCount > 0) item.Warnings.Add($"{item.PlaceholderCount} step(s) could not be converted and were kept as disabled placeholders.");
             foreach (var (kind, value) in TransferReferences.Find(action).Distinct())
                 if (!Resolves(kind, value, bundle, target))
@@ -54,14 +57,14 @@ public static class BundleImporter
 
         foreach (var command in bundle.Commands)
         {
-            var item = Item(TransferKind.Command, command.Id, command.Name, command.Group, target.Commands.Select(c => (c.Id, c.Name)));
+            var item = Item(TransferKind.Command, command.Id, command.Name, command.Group, target.Commands.Select(c => (c.Id, c.Name)), startsOff: true);
             item.Details.Add("Commands: " + string.Join(", ", command.Commands));
             plan.Items.Add(item);
         }
 
         foreach (var timer in bundle.Timers)
         {
-            var item = Item(TransferKind.Timer, timer.Id, timer.Name, "", target.Timers.Select(t => (t.Id, t.Name)));
+            var item = Item(TransferKind.Timer, timer.Id, timer.Name, "", target.Timers.Select(t => (t.Id, t.Name)), startsOff: true);
             item.Details.Add(timer.Cron is { Length: > 0 } cron ? "Cron: " + cron : $"Every {timer.IntervalSeconds} s");
             plan.Items.Add(item);
         }
@@ -73,6 +76,7 @@ public static class BundleImporter
             {
                 Kind = TransferKind.Global, Name = global.Name,
                 Conflict = exists ? ConflictKind.SameName : ConflictKind.None, ConflictTargetName = exists ? global.Name : "",
+                Mode = ImportMode.Skip,
             };
             item.Details.Add($"Value: {global.Value.ToString()}{(global.Persisted ? "" : " (temporary)")}");
             plan.Items.Add(item);
@@ -133,6 +137,15 @@ public static class BundleImporter
             return (id, finalName);
         }
 
+        // An item that could start something by itself comes in off unless the user chose otherwise.
+        bool IsOn(ImportItem item, Guid id, string name, bool enabled)
+        {
+            var on = enabled && (item.Enable || !item.StartsOff);
+            if (!on && item.StartsOff)
+                changes.SwitchedOff.Add(new ImportedOffItem(item.Kind, id, name, enabled, item.ReviewReason, item.Details));
+            return on;
+        }
+
         ImportItem ItemFor(TransferKind kind, Guid id) => plan.Items.First(i => i.Kind == kind && i.SourceId == id);
 
         foreach (var queue in bundle.Queues)
@@ -148,6 +161,7 @@ public static class BundleImporter
             {
                 var copy = Json.Clone(command);
                 (copy.Id, copy.Name) = d;
+                copy.Enabled = IsOn(ItemFor(TransferKind.Command, command.Id), copy.Id, copy.Name, copy.Enabled);
                 changes.Commands.Add(copy);
             }
 
@@ -156,11 +170,12 @@ public static class BundleImporter
             {
                 var copy = Json.Clone(timer);
                 (copy.Id, copy.Name) = d;
+                copy.Enabled = IsOn(ItemFor(TransferKind.Timer, timer.Id), copy.Id, copy.Name, copy.Enabled);
                 changes.Timers.Add(copy);
             }
 
         // Names of every action first, so references between imported actions resolve whatever the order.
-        var pending = new List<ActionDefinition>();
+        var pending = new List<(ActionDefinition Action, List<DependencyUse> Uses)>();
         foreach (var action in bundle.Actions)
         {
             var item = ItemFor(TransferKind.Action, action.Id);
@@ -169,11 +184,18 @@ public static class BundleImporter
             copy.Name = d.Name;
             if (item.HasConflict && item.Mode == ImportMode.AddAsNew) TransferReferences.RenewIds(copy, d.Id);
             else copy.Id = d.Id;
-            pending.Add(copy);
+            copy.Enabled = IsOn(item, copy.Id, copy.Name, copy.Enabled);
+            pending.Add((copy, DependencyBindings.Collect(copy, null).Where(u => u.Rewrite is not null).ToList()));
         }
-        foreach (var copy in pending)
+        foreach (var (copy, uses) in pending)
         {
             TransferReferences.Rewrite(copy, (kind, value) => map.GetValueOrDefault((kind, value)));
+            // The keys are from before the rewrite: what the import itself says.
+            foreach (var use in uses)
+            {
+                if (plan.Mappings.TryGetValue(use.Key, out var mapped)) use.Rewrite!(mapped);
+                else if (DependencyBindings.TransferKindOf(use.Key.Kind) is { } kind && map.GetValueOrDefault((kind, use.Key.Value)) is { } renamed) use.Rewrite!(renamed);
+            }
             changes.Actions.Add(copy);
         }
 
@@ -212,7 +234,7 @@ public static class BundleImporter
     public static bool IsPlaceholder(SubActionDefinition step) => step.Parameters.ContainsKey(PlaceholderMarkerKey);
 
     private static ImportItem Item(TransferKind kind, Guid id, string name, string group, IEnumerable<(Guid Id, string Name)> existing,
-        bool containsCode = false, int placeholders = 0)
+        bool containsCode = false, int placeholders = 0, bool startsOff = false, string reviewReason = "")
     {
         var list = existing.ToList();
         var byId = list.FirstOrDefault(e => e.Id == id);
@@ -223,8 +245,10 @@ public static class BundleImporter
         return new ImportItem
         {
             Kind = kind, SourceId = id, Name = name, Group = group, Conflict = conflict,
+            // A queue is shared by name: a copy would let the imported actions run next to yours instead of waiting for them.
+            Mode = kind == TransferKind.Queue && conflict != ConflictKind.None ? ImportMode.Skip : ImportMode.AddAsNew,
             ConflictTargetId = conflict == ConflictKind.None ? null : target.Id, ConflictTargetName = target.Name ?? "",
-            ContainsCode = containsCode, PlaceholderCount = placeholders,
+            ContainsCode = containsCode, PlaceholderCount = placeholders, StartsOff = startsOff, ReviewReason = reviewReason,
         };
     }
 

@@ -29,9 +29,9 @@ jobs:
           - { rid: osx-x64, os: macos-latest }
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: cache
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: artifacts/ffmpeg/${{ matrix.rid }}
           key: ffmpeg-${{ matrix.rid }}-${{ hashFiles('tools/ffmpeg/build.sh') }}
@@ -53,7 +53,7 @@ jobs:
         run: |
           artifacts/ffmpeg/${{ matrix.rid }}/ffmpeg -hide_banner -version | tee version.txt
           ! grep -qE -- '--enable-(gpl|nonfree)' version.txt
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           retention-days: 7
           name: ffmpeg-${{ matrix.rid }}
@@ -67,15 +67,15 @@ jobs:
         os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '10.0.x'
       - name: Install Linux test dependencies
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y espeak-ng python3
       # The upload cleaner's tests run against Cuebot's own ffmpeg (tests/Cuebot.Portal.Tests/MediaCleanerTests).
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ffmpeg-${{ runner.os == 'Windows' && 'win-x64' || 'linux-x64' }}
           path: artifacts/ffmpeg/${{ runner.os == 'Windows' && 'win-x64' || 'linux-x64' }}
@@ -110,63 +110,51 @@ jobs:
       CUEBOT_KICK_CLIENT_SECRET: ${{ secrets.CUEBOT_KICK_CLIENT_SECRET }}
       CUEBOT_TREATSTREAM_CLIENT_ID: ${{ secrets.CUEBOT_TREATSTREAM_CLIENT_ID }}
       CUEBOT_TREATSTREAM_CLIENT_SECRET: ${{ secrets.CUEBOT_TREATSTREAM_CLIENT_SECRET }}
+      CUEBOT_PORTAL_SIGNIN_SECRETS: ${{ vars.CUEBOT_PORTAL_SIGNIN_SECRETS }}
       CUEBOT_PORTAL_GOOGLE_CLIENT_ID: ${{ secrets.CUEBOT_PORTAL_GOOGLE_CLIENT_ID }}
       CUEBOT_PORTAL_GOOGLE_CLIENT_SECRET: ${{ secrets.CUEBOT_PORTAL_GOOGLE_CLIENT_SECRET }}
       CUEBOT_PORTAL_TWITCH_CLIENT_ID: ${{ secrets.CUEBOT_PORTAL_TWITCH_CLIENT_ID }}
       CUEBOT_PORTAL_TWITCH_CLIENT_SECRET: ${{ secrets.CUEBOT_PORTAL_TWITCH_CLIENT_SECRET }}
       CUEBOT_PORTAL_DISCORD_CLIENT_ID: ${{ secrets.CUEBOT_PORTAL_DISCORD_CLIENT_ID }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # A fresh install refuses channel indexes older than the ones published when it was built.
+      - name: Note the published update indexes
+        shell: bash
+        run: echo "CUEBOT_UPDATE_FLOORS=$(tools/update-key/floors.sh)" >> "$GITHUB_ENV"
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '10.0.x'
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ffmpeg-win-x64
           path: artifacts/ffmpeg/win-x64
       - run: ./tools/publish.ps1 -Runtimes win-x64 -NoZip
         shell: pwsh
-      # Signs Cuebot's own files (Cuebot.exe, Cuebot*.dll) with Azure Artifact Signing when the repository variables
-      # in docs/CODE_SIGNING.md are set. Pull requests and forks build unsigned packages.
-      - name: List Cuebot's own files to sign
-        id: sign-list
-        if: ${{ vars.AZURE_SIGNING_ACCOUNT != '' && github.event_name != 'pull_request' }}
+        env:
+          CUEBOT_HELPER_AOT: require
+      - name: Check that the update helper runs
         shell: pwsh
         run: |
-          $files = @(Get-ChildItem artifacts/publish/win-x64 -File |
-            Where-Object { $_.Name -eq 'Cuebot.exe' -or $_.Name -like 'Cuebot*.dll' } | ForEach-Object FullName) +
-            @(Get-ChildItem artifacts/publish/win-x64/ffmpeg -Filter *.exe | ForEach-Object FullName)
-          "files=$($files -join ',')" >> $env:GITHUB_OUTPUT
-      - name: Azure login
-        if: ${{ steps.sign-list.outcome == 'success' }}
-        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906   # v3.1.0
+          $version = (& artifacts/publish/win-x64/cuebot-update.exe --version | Out-String).Trim()
+          if ($version -notmatch '^\d+\.\d+\.\d+') { throw "cuebot-update.exe answered '$version'" }
+          $version
+      # Signs Cuebot's own files when the repository variables in docs/CODE_SIGNING.md are set. Pull requests and forks build
+      # unsigned packages.
+      - name: Sign
+        if: ${{ vars.AZURE_SIGNING_ACCOUNT != '' && github.event_name != 'pull_request' }}
+        uses: ./.github/actions/sign-windows
         with:
+          folder: artifacts/publish/win-x64
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-      - name: Sign with Azure Artifact Signing
-        if: ${{ steps.sign-list.outcome == 'success' }}
-        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82   # v2.0.0
-        with:
           endpoint: ${{ vars.AZURE_SIGNING_ENDPOINT }}
-          signing-account-name: ${{ vars.AZURE_SIGNING_ACCOUNT }}
-          certificate-profile-name: ${{ vars.AZURE_SIGNING_PROFILE }}
-          files: ${{ steps.sign-list.outputs.files }}
-          file-digest: SHA256
-          timestamp-rfc3161: http://timestamp.acs.microsoft.com
-          timestamp-digest: SHA256
-          description: Cuebot
-          description-url: https://techdaddydigital.com/cuebot/
-      - name: Check the signature
-        if: ${{ steps.sign-list.outcome == 'success' }}
-        shell: pwsh
-        run: |
-          $sig = Get-AuthenticodeSignature artifacts/publish/win-x64/Cuebot.exe
-          "$($sig.Status): $($sig.SignerCertificate.Subject)"
-          if ($sig.Status -ne 'Valid') { throw "Cuebot.exe is not validly signed" }
+          account: ${{ vars.AZURE_SIGNING_ACCOUNT }}
+          profile: ${{ vars.AZURE_SIGNING_PROFILE }}
       - run: ./tools/publish.ps1 -Runtimes win-x64 -ZipOnly
         shell: pwsh
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           retention-days: 7   # build outputs only; the account's artifact quota filled up at the 90-day default
           name: Cuebot-win-x64
@@ -187,21 +175,26 @@ jobs:
       CUEBOT_KICK_CLIENT_SECRET: ${{ secrets.CUEBOT_KICK_CLIENT_SECRET }}
       CUEBOT_TREATSTREAM_CLIENT_ID: ${{ secrets.CUEBOT_TREATSTREAM_CLIENT_ID }}
       CUEBOT_TREATSTREAM_CLIENT_SECRET: ${{ secrets.CUEBOT_TREATSTREAM_CLIENT_SECRET }}
+      CUEBOT_PORTAL_SIGNIN_SECRETS: ${{ vars.CUEBOT_PORTAL_SIGNIN_SECRETS }}
       CUEBOT_PORTAL_GOOGLE_CLIENT_ID: ${{ secrets.CUEBOT_PORTAL_GOOGLE_CLIENT_ID }}
       CUEBOT_PORTAL_GOOGLE_CLIENT_SECRET: ${{ secrets.CUEBOT_PORTAL_GOOGLE_CLIENT_SECRET }}
       CUEBOT_PORTAL_TWITCH_CLIENT_ID: ${{ secrets.CUEBOT_PORTAL_TWITCH_CLIENT_ID }}
       CUEBOT_PORTAL_TWITCH_CLIENT_SECRET: ${{ secrets.CUEBOT_PORTAL_TWITCH_CLIENT_SECRET }}
       CUEBOT_PORTAL_DISCORD_CLIENT_ID: ${{ secrets.CUEBOT_PORTAL_DISCORD_CLIENT_ID }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # A fresh install refuses channel indexes older than the ones published when it was built.
+      - name: Note the published update indexes
+        shell: bash
+        run: echo "CUEBOT_UPDATE_FLOORS=$(tools/update-key/floors.sh)" >> "$GITHUB_ENV"
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '10.0.x'
       - name: Install packaging and smoke-test tools
         run: |
           sudo apt-get update
           sudo apt-get install -y flatpak flatpak-builder xvfb xdotool scrot sway grim jq weston dbus-x11
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ffmpeg-linux-x64
           path: artifacts/ffmpeg/linux-x64
@@ -209,7 +202,10 @@ jobs:
         run: |
           chmod +x artifacts/ffmpeg/linux-x64/ff*
           packaging/linux/build-appimage.sh linux-x64
-      - uses: actions/upload-artifact@v7
+          artifacts/AppDir/usr/lib/cuebot/cuebot-update --version
+        env:
+          CUEBOT_HELPER_AOT: require
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           retention-days: 7   # build outputs only; the account's artifact quota filled up at the 90-day default
           name: Cuebot-x86_64.AppImage
@@ -221,11 +217,17 @@ jobs:
             artifacts/flatpak-build packaging/flatpak/io.github.cuebot.Cuebot.yml
           flatpak build-bundle artifacts/flatpak-repo artifacts/Cuebot-x86_64.flatpak io.github.cuebot.Cuebot
           flatpak install --user -y --noninteractive artifacts/Cuebot-x86_64.flatpak
-      - uses: actions/upload-artifact@v7
+          # Flatpak updates Cuebot: the update helper must not be in there.
+          flatpak run --command=sh io.github.cuebot.Cuebot -c '[ -x /app/lib/cuebot/Cuebot ] && [ ! -e /app/lib/cuebot/cuebot-update ]'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           retention-days: 7   # build outputs only; the account's artifact quota filled up at the 90-day default
           name: Cuebot-x86_64.flatpak
           path: artifacts/Cuebot-x86_64.flatpak
+      - name: Test the Flatpak repository script (throwaway key, made-up versions)
+        run: |
+          sudo apt-get install -y ostree
+          packaging/flatpak/test-repo.sh
       - name: Smoke test on Wayland (native backend, no X server), X11, Wayland-to-X11 fallback and hung-Wayland watchdog
         run: |
           # Ubuntu 24.04's sway 1.9 only offers xdg_wm_base v2 (Avalonia needs v3+), so native Wayland is
@@ -239,7 +241,7 @@ jobs:
           dbus-run-session -- packaging/linux/smoke-test.sh fallback appimage artifacts/Cuebot-x86_64.AppImage --appimage-extract-and-run || status=1
           dbus-run-session -- packaging/linux/smoke-test.sh hang appimage artifacts/Cuebot-x86_64.AppImage --appimage-extract-and-run || status=1
           exit $status
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           retention-days: 7   # build outputs only; the account's artifact quota filled up at the 90-day default
@@ -252,8 +254,8 @@ jobs:
     needs: ffmpeg
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ffmpeg-osx-arm64
           path: artifacts/ffmpeg/osx-arm64
@@ -261,7 +263,7 @@ jobs:
         run: |
           chmod +x artifacts/ffmpeg/osx-arm64/ff*
           echo "CUEBOT_FFMPEG_DIR=$PWD/artifacts/ffmpeg/osx-arm64" >> "$GITHUB_ENV"
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '10.0.x'
       - name: Install macOS test dependencies
@@ -287,17 +289,22 @@ jobs:
       CUEBOT_KICK_CLIENT_SECRET: ${{ secrets.CUEBOT_KICK_CLIENT_SECRET }}
       CUEBOT_TREATSTREAM_CLIENT_ID: ${{ secrets.CUEBOT_TREATSTREAM_CLIENT_ID }}
       CUEBOT_TREATSTREAM_CLIENT_SECRET: ${{ secrets.CUEBOT_TREATSTREAM_CLIENT_SECRET }}
+      CUEBOT_PORTAL_SIGNIN_SECRETS: ${{ vars.CUEBOT_PORTAL_SIGNIN_SECRETS }}
       CUEBOT_PORTAL_GOOGLE_CLIENT_ID: ${{ secrets.CUEBOT_PORTAL_GOOGLE_CLIENT_ID }}
       CUEBOT_PORTAL_GOOGLE_CLIENT_SECRET: ${{ secrets.CUEBOT_PORTAL_GOOGLE_CLIENT_SECRET }}
       CUEBOT_PORTAL_TWITCH_CLIENT_ID: ${{ secrets.CUEBOT_PORTAL_TWITCH_CLIENT_ID }}
       CUEBOT_PORTAL_TWITCH_CLIENT_SECRET: ${{ secrets.CUEBOT_PORTAL_TWITCH_CLIENT_SECRET }}
       CUEBOT_PORTAL_DISCORD_CLIENT_ID: ${{ secrets.CUEBOT_PORTAL_DISCORD_CLIENT_ID }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # A fresh install refuses channel indexes older than the ones published when it was built.
+      - name: Note the published update indexes
+        shell: bash
+        run: echo "CUEBOT_UPDATE_FLOORS=$(tools/update-key/floors.sh)" >> "$GITHUB_ENV"
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '10.0.x'
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: ffmpeg-osx-*
           path: artifacts/ffmpeg-download
@@ -307,40 +314,16 @@ jobs:
             mkdir -p artifacts/ffmpeg && mv "artifacts/ffmpeg-download/ffmpeg-$rid" "artifacts/ffmpeg/$rid"
             chmod +x artifacts/ffmpeg/$rid/ff*
           done
-      # Signing material, only where the signing environment's secrets exist. The certificate goes into a temporary
-      # keychain that is deleted at the end; the notary key is a file in the runner's temp folder.
+      # Signing material, only where the signing environment's secrets exist.
       - name: Import the Developer ID certificate and the notary key
-        env:
-          MACOS_CERT_P12_BASE64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
-          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
-          MACOS_SIGN_ID: ${{ secrets.MACOS_SIGN_ID }}
-          NOTARY_KEY_P8_BASE64: ${{ secrets.NOTARY_KEY_P8_BASE64 }}
-          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
-          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
-        run: |
-          if [ -z "$MACOS_CERT_P12_BASE64" ] || [ -z "$MACOS_SIGN_ID" ]; then
-            echo "No Developer ID secrets: the disk images are ad-hoc signed and not notarized."
-            exit 0
-          fi
-          keychain="$RUNNER_TEMP/cuebot-signing.keychain-db"
-          keychain_password="$(uuidgen)"
-          echo "::add-mask::$keychain_password"
-          security create-keychain -p "$keychain_password" "$keychain"
-          security set-keychain-settings -lut 21600 "$keychain"
-          security unlock-keychain -p "$keychain_password" "$keychain"
-          printf '%s' "$MACOS_CERT_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/devid.p12"
-          security import "$RUNNER_TEMP/devid.p12" -k "$keychain" -P "$MACOS_CERT_PASSWORD" -T /usr/bin/codesign
-          rm -f "$RUNNER_TEMP/devid.p12"
-          security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain" > /dev/null
-          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
-          echo "CUEBOT_MACOS_SIGN_IDENTITY=$MACOS_SIGN_ID" >> "$GITHUB_ENV"
-          echo "CUEBOT_SIGNING_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
-          if [ -n "$NOTARY_KEY_P8_BASE64" ] && [ -n "$NOTARY_KEY_ID" ] && [ -n "$NOTARY_ISSUER_ID" ]; then
-            printf '%s' "$NOTARY_KEY_P8_BASE64" | base64 --decode > "$RUNNER_TEMP/notary-key.p8"
-            echo "CUEBOT_NOTARY_KEY_PATH=$RUNNER_TEMP/notary-key.p8" >> "$GITHUB_ENV"
-            echo "CUEBOT_NOTARY_KEY_ID=$NOTARY_KEY_ID" >> "$GITHUB_ENV"
-            echo "CUEBOT_NOTARY_ISSUER_ID=$NOTARY_ISSUER_ID" >> "$GITHUB_ENV"
-          fi
+        uses: ./.github/actions/macos-signing
+        with:
+          cert-p12-base64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+          cert-password: ${{ secrets.MACOS_CERT_PASSWORD }}
+          sign-id: ${{ secrets.MACOS_SIGN_ID }}
+          notary-key-p8-base64: ${{ secrets.NOTARY_KEY_P8_BASE64 }}
+          notary-key-id: ${{ secrets.NOTARY_KEY_ID }}
+          notary-issuer-id: ${{ secrets.NOTARY_ISSUER_ID }}
       # Developer ID signed and notarized when the secrets above exist, ad-hoc signed otherwise (Gatekeeper then asks
       # before the first start on another Mac).
       - name: Build Cuebot.app disk images (Apple silicon and Intel)
@@ -351,6 +334,10 @@ jobs:
           esac
           packaging/macos/build-app.sh "$version" osx-arm64
           packaging/macos/build-app.sh "$version" osx-x64
+          artifacts/Cuebot-macos-arm64/Cuebot.app/Contents/MacOS/cuebot-update --version
+          file artifacts/Cuebot-macos-x64/Cuebot.app/Contents/MacOS/cuebot-update | grep x86_64
+        env:
+          CUEBOT_HELPER_AOT: require
       - name: Smoke test the Apple silicon app
         run: |
           app=artifacts/Cuebot-macos-arm64/Cuebot.app
@@ -370,7 +357,7 @@ jobs:
         run: |
           [ -z "${CUEBOT_SIGNING_KEYCHAIN:-}" ] || security delete-keychain "$CUEBOT_SIGNING_KEYCHAIN" || true
           rm -f "$RUNNER_TEMP/devid.p12" "$RUNNER_TEMP/notary-key.p8"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           retention-days: 7   # build outputs only; the account's artifact quota filled up at the 90-day default
           name: Cuebot-macos
@@ -388,8 +375,8 @@ jobs:
           install -m755 /usr/bin/sway /usr/local/bin/sway
           useradd -m builder
           echo 'builder ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/builder
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ffmpeg-linux-x64
           path: artifacts/ffmpeg/linux-x64
@@ -435,7 +422,7 @@ jobs:
             su builder -c "dbus-run-session -- packaging/linux/smoke-test.sh $mode arch-bin cuebot" || status=1
           done
           exit $status
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           retention-days: 7   # build outputs only; the account's artifact quota filled up at the 90-day default
@@ -453,13 +440,13 @@ jobs:
       run:
         working-directory: services/portal
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24'
           cache: npm
           cache-dependency-path: services/portal/package-lock.json
-      - run: npm ci
+      - run: npm ci --ignore-scripts   # nothing here needs an install script: the tools come as platform packages
       - run: npm run typecheck
       - run: npm test
       - name: The embedded portal UI matches services/portal/ui (run npm run build in services/portal/ and commit)
@@ -471,18 +458,18 @@ jobs:
       run:
         working-directory: plugins/streamdeck
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24'
           cache: npm
           cache-dependency-path: plugins/streamdeck/package-lock.json
-      - run: npm ci
+      - run: npm ci --ignore-scripts   # nothing here needs an install script: the tools come as platform packages
       - run: npm run typecheck
       - run: npm test
       - run: npm run validate
       - run: npm run pack
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           retention-days: 7   # build outputs only; the account's artifact quota filled up at the 90-day default
           name: Cuebot-StreamDeck-plugin
@@ -495,14 +482,14 @@ jobs:
       run:
         working-directory: plugins/streamcontroller
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
-      - run: pip install pytest websocket-client requests
+      - run: 'pip install --require-hashes --only-binary :all: -r requirements-dev.txt'
       - run: python -m pytest -q tests
       - run: scripts/pack.sh
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           retention-days: 7
           name: Cuebot-StreamController-plugin

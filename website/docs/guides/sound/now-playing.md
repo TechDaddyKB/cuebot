@@ -25,9 +25,9 @@ Want viewers to pick the songs? See [Song requests](song-requests.md) (Spotify) 
 
 ![Audio > Music](../../assets/screens/page-music.png)
 
-1. Open **Audio > Music**.
+1. Open **Audio > Music**, and open the **Now playing** card.
 2. Tick **Watch what plays**.
-3. Start a song in your music player. Its name, artist and player show up at the top of the page within a second or
+3. Start a song in your music player. Its name, artist and player show up at the top of the card within a second or
    two.
 4. Leave **Show songs from** on **Automatic**. If you have several players open (say Spotify and a YouTube tab) and
    Cuebot shows the wrong one, pick **One player on this computer** and type part of its name, like `spotify`. The
@@ -40,7 +40,7 @@ test.
 
 ### Put it on stream (OBS)
 
-1. On the Music page, tick **Write the song to a text file**.
+1. On the Music page, open the **Show it in OBS** card and tick **Write the song to a text file**.
 2. Click **Copy file path**.
 3. In OBS, click **+** under **Sources**, choose **Text** (on Linux: **Text (FreeType 2)**) and click **OK**.
 4. Tick **Read from file**, click **Browse** and paste the path you copied. Click **OK**.
@@ -69,7 +69,7 @@ You do not even need **Watch what plays** for this: **Get now playing** looks wh
 
 ## Say every new song in chat
 
-1. Tick **Watch what plays** on the Music page.
+1. On the Music page, open the **Now playing** card and tick **Watch what plays**.
 2. Make an action with the trigger **Now playing › Song changed**.
 3. Add **Send chat message (any platform)** with `🎵 %title% by %artist%`.
 

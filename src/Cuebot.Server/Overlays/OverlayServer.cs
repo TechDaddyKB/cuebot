@@ -57,8 +57,11 @@ public sealed class OverlayServer : IAsyncDisposable
     private Action<Cuebot.Core.Actions.GlobalVariableChange>? _globalChanged;
 
     /// <param name="settings">Read per request, so origin changes apply immediately.</param>
-    public OverlayServer(Func<ServerSettings> settings, ServerServices services)
+    /// <param name="services">Cuebot's services.</param>
+    /// <param name="presence">When each overlay's page was last heard from; kept by the caller across restarts.</param>
+    public OverlayServer(Func<ServerSettings> settings, ServerServices services, OverlayPresence? presence = null)
     {
+        Presence = presence ?? new OverlayPresence();
         _settings = settings;
         _services = services;
         _editor = new OverlayEditor(settings, services) { WidgetPort = () => WidgetPort };
@@ -70,6 +73,9 @@ public sealed class OverlayServer : IAsyncDisposable
     /// <summary>The bound widget port (another origin for widget frames).</summary>
     public int WidgetPort => _widgetListener?.Port ?? 0;
     public bool IsRunning => _listener is not null;
+
+    /// <summary>Which overlays have a page open, and when they were last heard from.</summary>
+    public OverlayPresence Presence { get; }
 
     /// <summary>Connected overlay pages.</summary>
     public int ClientCount => _clients.Count;
@@ -177,7 +183,7 @@ public sealed class OverlayServer : IAsyncDisposable
             case ["o", var id, "layers"] when Authorize(id, request) is { } overlay:
                 response.ContentType = "application/json; charset=utf-8";
                 response.Headers.CacheControl = "no-store";
-                await response.WriteAsync(new JsonArray([.. overlay.Layers.Select(OverlayWidgetHost.LayerConfig)]).ToJsonString())
+                await response.WriteAsync(new JsonArray([.. overlay.Layers.Select(OverlayWidgetHost.LayerConfig)]).ToJsonString(), context.RequestAborted)
                     .ConfigureAwait(false);
                 return;
             case ["runtime", var file] when RuntimeFiles.Contains(file):
@@ -212,7 +218,7 @@ public sealed class OverlayServer : IAsyncDisposable
             .Replace("{{title}}", WebUtility.HtmlEncode(overlay.Name), StringComparison.Ordinal);
         context.Response.ContentType = "text/html; charset=utf-8";
         context.Response.Headers.CacheControl = "no-store";
-        await context.Response.WriteAsync(page).ConfigureAwait(false);
+        await context.Response.WriteAsync(page, context.RequestAborted).ConfigureAwait(false);
     }
 
     /// <summary><c>{src, fieldData, widgetDuration}</c>: the document's path on the widget port and the widget's settings.</summary>
@@ -223,7 +229,7 @@ public sealed class OverlayServer : IAsyncDisposable
         json["src"] = $"/w/{overlay.Id:D}/{layer.Id:D}?key={OverlayWidgetHost.FrameKey(overlay.Token, layer.Id)}";
         context.Response.ContentType = "application/json; charset=utf-8";
         context.Response.Headers.CacheControl = "no-store";
-        await context.Response.WriteAsync(json.ToJsonString()).ConfigureAwait(false);
+        await context.Response.WriteAsync(json.ToJsonString(), context.RequestAborted).ConfigureAwait(false);
     }
 
     /// <summary>The widget port: widget documents (by frame key), runtime files and assets; nothing else.</summary>
@@ -244,12 +250,12 @@ public sealed class OverlayServer : IAsyncDisposable
             case ["p", var draftId] when _editor.Draft(draftId) is { } draft:
                 response.ContentType = "text/html; charset=utf-8";
                 response.Headers.CacheControl = "no-store";
-                await response.WriteAsync(draft).ConfigureAwait(false);
+                await response.WriteAsync(draft, context.RequestAborted).ConfigureAwait(false);
                 return;
             case ["w", var id, var layerId] when WidgetLayer(id, layerId, request.Query["key"].ToString()) is { } layer:
                 response.ContentType = "text/html; charset=utf-8";
                 response.Headers.CacheControl = "no-store";
-                await response.WriteAsync(OverlayWidgetHost.Document(_services.Widgets?.CodeFor(layer) ?? WidgetCode.Empty)).ConfigureAwait(false);
+                await response.WriteAsync(OverlayWidgetHost.Document(_services.Widgets?.CodeFor(layer) ?? WidgetCode.Empty), context.RequestAborted).ConfigureAwait(false);
                 return;
             case ["runtime", var file] when RuntimeFiles.Contains(file):
                 await WriteRuntimeAsync(context, file).ConfigureAwait(false);
@@ -288,7 +294,7 @@ public sealed class OverlayServer : IAsyncDisposable
             _ => "text/css; charset=utf-8",
         };
         context.Response.Headers.CacheControl = "no-cache";
-        await context.Response.WriteAsync(Resource(file)).ConfigureAwait(false);
+        await context.Response.WriteAsync(Resource(file), context.RequestAborted).ConfigureAwait(false);
     }
 
     private static async Task WriteAssetAsync(HttpContext context, string path)
@@ -299,7 +305,7 @@ public sealed class OverlayServer : IAsyncDisposable
         response.Headers.CacheControl = "public, max-age=31536000, immutable";
         // Opened directly (e.g. an SVG), an asset may not run script on the overlay server's origin.
         response.Headers.ContentSecurityPolicy = "sandbox";
-        await response.SendFileAsync(path).ConfigureAwait(false);
+        await response.SendFileAsync(path, context.RequestAborted).ConfigureAwait(false);
     }
 
     private async Task AcceptAsync(HttpContext context, Overlay overlay)
@@ -313,7 +319,7 @@ public sealed class OverlayServer : IAsyncDisposable
         // The page is served from this server, so its own origin is always fine (also by host name on a LAN).
         var origin = request.Headers.Origin.ToString();
         var sameOrigin = origin.Length > 0 && string.Equals(origin, $"{request.Scheme}://{request.Host.Value}", StringComparison.OrdinalIgnoreCase);
-        if (!sameOrigin && !NetworkPolicy.IsOriginAllowed(origin, _settings().AllowedOrigins, request.Host.Value))
+        if (!sameOrigin && !NetworkPolicy.IsOriginAllowed(origin, _settings().OriginRules(), request.Host.Value))
         {
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
             return;
@@ -325,6 +331,7 @@ public sealed class OverlayServer : IAsyncDisposable
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(_stopping.Token, context.RequestAborted);
         client.Outbox.Enqueue(Hello(overlay, _services.SessionData, _services.AlertQueue, _services.Polls, _services.Giveaways, _services.Media));
         _clients[connection.Id] = client;
+        Presence.Opened(overlay.Id);
         ClientsChanged?.Invoke();
         var sending = client.SendLoopAsync(linked.Token);
         try
@@ -334,6 +341,7 @@ public sealed class OverlayServer : IAsyncDisposable
         finally
         {
             _clients.TryRemove(connection.Id, out _);
+            Presence.Closed(overlay.Id);
             ClientsChanged?.Invoke();
             await linked.CancelAsync().ConfigureAwait(false);
             try { await sending.ConfigureAwait(false); }
@@ -374,6 +382,7 @@ public sealed class OverlayServer : IAsyncDisposable
     /// </summary>
     private async Task OnMessageAsync(OverlayClient client, string message)
     {
+        Presence.Heard(client.OverlayId);
         if (message == "ping")
         {
             client.Outbox.Enqueue(new OverlayMessage("\"pong\"", client.OverlayId, Droppable: true));

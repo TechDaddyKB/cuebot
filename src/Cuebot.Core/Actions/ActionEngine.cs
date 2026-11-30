@@ -1,6 +1,8 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Runtime.ExceptionServices;
+using Cuebot.Core.Actions.Preview;
+using Cuebot.Core.BuiltIn;
 using Cuebot.Core.Chat;
 using Cuebot.Core.Events;
 using Cuebot.Core.Logging;
@@ -36,6 +38,24 @@ public sealed record ActionRunStart(Guid RunId, ActionDefinition Action, string 
 public sealed record SubActionStart(ActionDefinition Action, SubActionDefinition Step, ISubActionHandler Handler,
     IReadOnlyDictionary<string, object?> Args);
 
+public enum RequeueState
+{
+    /// <summary>The action is as it was when the run was queued.</summary>
+    Ready,
+
+    /// <summary>The action was edited since that run.</summary>
+    Changed,
+
+    /// <summary>The action was deleted.</summary>
+    ActionGone,
+
+    /// <summary>The run is no longer in the history.</summary>
+    UnknownRun,
+}
+
+/// <summary>What running a past run again would do now; <see cref="CurrentHash"/> is the action's definition hash now.</summary>
+public sealed record RequeueCheck(RequeueState State, ActionRunEntry? Entry, ActionDefinition? Action, string CurrentHash);
+
 /// <summary>Matches events to triggers, queues runs and executes actions' flow trees.</summary>
 public sealed class ActionEngine : IDisposable
 {
@@ -61,7 +81,7 @@ public sealed class ActionEngine : IDisposable
     private readonly GlobalVariables _globals;
     private readonly AppLog _log;
     private readonly IRandomSource _random;
-    private readonly StreamLiveState _live;
+    private readonly TriggerEvaluator _triggers;
     private readonly ConcurrentDictionary<Guid, ActiveRun> _active = new();
     private readonly CancellationTokenSource _shutdown = new();
     private readonly bool _ownsQueues;
@@ -70,7 +90,7 @@ public sealed class ActionEngine : IDisposable
     public ActionEngine(EventBus bus, ProfileService profile, Registry registry, GlobalVariables globals, AppLog log,
         QueueService? queues = null, ActionHistory? history = null, IRandomSource? random = null, StreamLiveState? live = null)
     {
-        _live = live ?? new StreamLiveState();
+        _triggers = new TriggerEvaluator(registry, live ?? new StreamLiveState(), log, Source);
         _bus = bus;
         _profile = profile;
         _registry = registry;
@@ -94,48 +114,193 @@ public sealed class ActionEngine : IDisposable
     public QueueService Queues { get; }
     public ActionHistory History { get; }
 
+    /// <summary>What was decided about the latest events, for the Trigger viewer.</summary>
+    public DispatchLog Decisions { get; } = new();
+
     public void Start() => _subscription ??= _bus.Subscribe(OnEvent);
 
     /// <summary>Find actions triggered by the event and start them. Returns the started runs (for tests).</summary>
     public IReadOnlyList<Task<bool>> Dispatch(BotEvent e)
     {
         var matches = new List<TriggerMatch>();
+        DispatchRecorder? record = null;
         foreach (var action in _profile.Snapshot.Actions)
         {
-            if (!action.Enabled) continue;
+            if (!action.Enabled)
+            {
+                NoteTurnedOff(action, action.Triggers, e, ref record);
+                continue;
+            }
             foreach (var trigger in action.Triggers)
             {
-                if (!trigger.Enabled) continue;
-                var type = _registry.GetTrigger(trigger.Type);
-                if (type is null || !type.EventTypes.Contains(e.Type)) continue;
-                if (!_live.Allows(trigger.OnlyWhileLive, trigger.LivePlatforms)) continue; // "Test trigger" skips this
-
-                var args = new Dictionary<string, object?>(e.Args, StringComparer.OrdinalIgnoreCase);
-                var settings = ParameterValues.From(type.Parameters, trigger.Settings);
-                bool matched;
-                try
+                if (!trigger.Enabled)
                 {
-                    matched = type.Matches(e, trigger, settings, args);
-                }
-                catch (Exception ex)
-                {
-                    _log.Error(Source, $"Trigger '{type.DisplayName}' on '{action.Name}' failed", ex);
+                    NoteTurnedOff(action, [trigger], e, ref record);
                     continue;
                 }
-                if (matched) matches.Add(new TriggerMatch(action, trigger, type, args, RangeTriggers.Width(type, settings)));
+                if (_triggers.Listener(trigger, e) is not { } type) continue;
+                var outcome = _triggers.Evaluate(action, trigger, type, e, commit: true, report: null, out var match, out var detail);
+                var place = (record ??= new DispatchRecorder(e)).Add(action, trigger, type, outcome, detail);
+                if (match is not null) matches.Add(match with { Place = place });
             }
         }
 
-        var started = new List<Task<bool>>();
-        var ran = new HashSet<Guid>();
-        foreach (var m in RangeTriggers.MostSpecific(matches))
+        var start = new List<(TriggerMatch Match, Guid RunId)>();
+        foreach (var (m, outcome) in TriggerEvaluator.Choose(matches))
         {
-            if (!ran.Add(m.Action.Id)) continue; // one run per event per action, even if several triggers match
+            var runId = outcome == DispatchOutcome.Ran ? Guid.NewGuid() : (Guid?)null;
+            record?.Set(m.Place, outcome, runId);
+            if (runId is { } id) start.Add((m, id));
+        }
+        record?.SaveTo(Decisions);
+
+        var started = new List<Task<bool>>();
+        foreach (var (m, runId) in start)
+        {
             TriggerArgs.AddDerived(m.Args);
             AddTriggerArgs(m.Args, m.Type, m.Trigger, e.Type);
-            started.Add(RunAsync(m.Action, m.Args, source: m.Type.DisplayName));
+            // Nobody who raised an event can call its runs off; RunAsync itself ends them when the engine shuts down.
+            started.Add(RunAsync(m.Action, m.Args, depth: 0, m.Type.DisplayName, CancellationToken.None, newRunId: runId));
         }
         return started;
+    }
+
+    /// <summary>Remembers the triggers that would have listened if they were on. Never throws: what is off must stay harmless.</summary>
+    private void NoteTurnedOff(ActionDefinition action, IReadOnlyList<TriggerDefinition> triggers, BotEvent e, ref DispatchRecorder? record)
+    {
+        try
+        {
+            foreach (var trigger in triggers)
+            {
+                if (_triggers.Listener(trigger, e) is not { } type) continue;
+                var outcome = _triggers.Evaluate(action, trigger, type, e, commit: true, report: null, out _, out var detail);
+                (record ??= new DispatchRecorder(e)).Add(action, trigger, type, outcome, detail);
+            }
+        }
+        catch (Exception)
+        {
+            // Only the record misses it.
+        }
+    }
+
+    /// <summary>
+    /// Why this event would (or would not) start <paramref name="action"/> now, trigger by trigger, by the same rules as
+    /// <see cref="Dispatch"/>. Runs nothing, publishes nothing and uses up no cooldown. Never throws, except when it is
+    /// cancelled through <paramref name="limit"/>. It can take as long as that allows: not for the UI thread
+    /// (<see cref="ExplainAsync"/>).
+    /// </summary>
+    /// <param name="only">Explain only this trigger (an action's trigger as the editor has it).</param>
+    public ActionExplanation Explain(BotEvent e, ActionDefinition action, Guid? only = null, ExplainLimit? limit = null)
+    {
+        try
+        {
+            return ExplainCore(e, action, only, limit ?? new ExplainLimit());
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _log.Warn(Source, $"Explaining '{action.Name}' failed: {ex.Message}");
+            return new ActionExplanation(action.Id, action.Name, [], []) { Error = ex.Message };
+        }
+    }
+
+    /// <summary>
+    /// "Check trigger match": <see cref="Explain"/> for an event made up from the test values, as the trigger's platform
+    /// would send it. The event is not published.
+    /// </summary>
+    public ActionExplanation ExplainTest(ActionDefinition action, TriggerDefinition trigger, IReadOnlyDictionary<string, object?> args, ExplainLimit? limit = null)
+    {
+        var current = action.Triggers.FirstOrDefault(t => t.Id == trigger.Id) ?? trigger;
+        var type = _registry.GetTrigger(current.Type)?.EventTypes.FirstOrDefault() ?? "";
+        return Explain(new BotEvent(type, args), action, current.Id, limit);
+    }
+
+    /// <summary><see cref="Explain"/> on a background thread; gives up on a filter that does not come back.</summary>
+    /// <exception cref="OperationCanceledException">It is no longer wanted.</exception>
+    public Task<ActionExplanation> ExplainAsync(BotEvent e, ActionDefinition action, CancellationToken ct) =>
+        InTimeAsync(action, () => Explain(e, action, limit: new ExplainLimit(ct)), ct);
+
+    /// <summary><see cref="ExplainTest"/> on a background thread, like <see cref="ExplainAsync"/>.</summary>
+    /// <exception cref="OperationCanceledException">It is no longer wanted.</exception>
+    public Task<ActionExplanation> ExplainTestAsync(ActionDefinition action, TriggerDefinition trigger, IReadOnlyDictionary<string, object?> args, CancellationToken ct) =>
+        InTimeAsync(action, () => ExplainTest(action, trigger, args, new ExplainLimit(ct)), ct);
+
+    private static async Task<ActionExplanation> InTimeAsync(ActionDefinition action, Func<ActionExplanation> explain, CancellationToken ct)
+    {
+        // Ends by itself when the limit is up, unless a single filter hangs.
+        try { return await Task.Run(explain, ct).WaitAsync(ExplainLimit.Default * 2, ct).ConfigureAwait(false); }
+        catch (TimeoutException) { return new ActionExplanation(action.Id, action.Name, [], []) { Error = "it took too long." }; }
+    }
+
+    private ActionExplanation ExplainCore(BotEvent e, ActionDefinition action, Guid? only, ExplainLimit limit)
+    {
+        // The other actions count too: one of their triggers can be the narrower one. The asked one is first, so that it
+        // is explained even when there is no time for all.
+        var actions = _profile.Snapshot.Actions.Where(a => a.Id != action.Id).Prepend(action).ToList();
+        var skipped = false;
+        var matches = new List<TriggerMatch>();
+        var reports = new List<(TriggerDefinition Trigger, string Title, List<TriggerCheck> Checks, DispatchOutcome Outcome, TriggerMatch? Match)>();
+        foreach (var candidate in actions)
+        {
+            if (candidate != action && limit.IsUp)
+            {
+                skipped = true;
+                break;
+            }
+            foreach (var trigger in candidate.Triggers)
+            {
+                var report = candidate == action && (only is null || trigger.Id == only) ? new List<TriggerCheck>() : null;
+                var type = _registry.GetTrigger(trigger.Type);
+                var outcome = DispatchOutcome.UnknownTrigger;
+                TriggerMatch? match = null;
+                if (_triggers.Listener(trigger, e) is { } listener)
+                {
+                    outcome = _triggers.Evaluate(candidate, trigger, listener, e, commit: false, report, out match, out _, limit);
+                    if (match is not null) matches.Add(match);
+                }
+                else if (report is not null)
+                {
+                    if (type is null) report.Add(new(TriggerCheckKind.Event, false, $"Cuebot does not know the trigger type '{trigger.Type}'."));
+                    else
+                    {
+                        outcome = DispatchOutcome.WrongEvent;
+                        TriggerEvaluator.ReportWrongEvent(report, type, e);
+                    }
+                }
+                if (report is not null)
+                    reports.Add((trigger, type is null ? trigger.Type : $"{type.Category} › {type.DisplayName}", report, outcome, match));
+            }
+        }
+
+        var chosen = TriggerEvaluator.Choose(matches).ToDictionary(c => (object)c.Match, c => c.Outcome, ReferenceEqualityComparer.Instance);
+        var triggers = reports.Select(r =>
+        {
+            var outcome = r.Match is null ? r.Outcome : chosen[r.Match];
+            if (outcome is DispatchOutcome.LessSpecific or DispatchOutcome.AlreadyStarted)
+                r.Checks.Add(new(TriggerCheckKind.Specificity, outcome == DispatchOutcome.AlreadyStarted ? null : false, TriggerEvaluator.Text(outcome)));
+            return new TriggerExplanation(r.Trigger.Id, r.Title, outcome, r.Checks);
+        }).ToArray();
+
+        var notes = new List<TriggerCheck>();
+        if (skipped) notes.Add(new(TriggerCheckKind.Specificity, null, "There was no time to compare it with the triggers of every other action."));
+        if (action.Triggers.Count == 0) notes.Add(new(TriggerCheckKind.Trigger, false, "The action has no triggers, so no event starts it."));
+        if (triggers.Any(t => t.Outcome is DispatchOutcome.Ran or DispatchOutcome.AlreadyStarted)) notes.Add(QueueNote(action));
+        return new ActionExplanation(action.Id, action.Name, triggers, notes);
+    }
+
+    private TriggerCheck QueueNote(ActionDefinition action)
+    {
+        var queue = QueueService.Normalize(action.Queue);
+        return Queues.WhyWaits(queue, action.AlwaysRun, QueueService.ExclusiveKey(action)) switch
+        {
+            QueueHold.Paused => new(TriggerCheckKind.Queue, null, $"It would wait: the queue '{queue}' is paused."),
+            QueueHold.Busy => new(TriggerCheckKind.Queue, null, $"It would wait: the queue '{queue}' runs one action at a time and is busy."),
+            QueueHold.SameAction => new(TriggerCheckKind.Queue, null, "It would wait until its current run ends."),
+            _ => new(TriggerCheckKind.Queue, true, $"The queue '{queue}' would start it at once."),
+        };
     }
 
     public Task<bool> RunAsync(ActionDefinition action, IReadOnlyDictionary<string, object?>? args = null,
@@ -173,33 +338,75 @@ public sealed class ActionEngine : IDisposable
     public Task<bool> TestTriggerAsync(ActionDefinition action, TriggerDefinition? trigger,
         IReadOnlyDictionary<string, object?>? args = null, CancellationToken ct = default)
     {
-        var runArgs = args is null
-            ? new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
-            : new Dictionary<string, object?>(args, StringComparer.OrdinalIgnoreCase);
         var type = trigger is null ? null : _registry.GetTrigger(trigger.Type);
-        TriggerArgs.AddDerived(runArgs);
-        if (type is not null) AddTriggerArgs(runArgs, type, trigger, type.EventTypes.FirstOrDefault() ?? "");
+        var runArgs = TestArguments(trigger, args);
         runArgs["isTest"] = true;
         return RunAsync(action, runArgs, depth: 0, $"Test: {type?.DisplayName ?? "custom arguments"}", ct);
     }
 
+    /// <summary>The variables an event of this trigger with these values starts a run with. Runs nothing.</summary>
+    public Dictionary<string, object?> TestArguments(TriggerDefinition? trigger, IReadOnlyDictionary<string, object?>? args)
+    {
+        var runArgs = args is null
+            ? new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
+            : new Dictionary<string, object?>(args, StringComparer.OrdinalIgnoreCase);
+        TriggerArgs.AddDerived(runArgs);
+        if (trigger is not null && _registry.GetTrigger(trigger.Type) is { } type)
+            AddTriggerArgs(runArgs, type, trigger, type.EventTypes.FirstOrDefault() ?? "");
+        return runArgs;
+    }
+
+    /// <summary>The variables a past run was queued with, without the ones every run gets anew.</summary>
+    public static Dictionary<string, object?> ReplayArguments(ActionRunEntry entry)
+    {
+        var args = new Dictionary<string, object?>(entry.ArgsWhenQueued, StringComparer.OrdinalIgnoreCase);
+        foreach (var key in EngineArgs) args.Remove(key);
+        return args;
+    }
+
+    /// <summary>The copies a preview of this action works from (<see cref="ActionPreviewer"/>). Runs nothing.</summary>
+    public PreviewRequest PreparePreview(ActionDefinition action, IReadOnlyDictionary<string, object?> variables) =>
+        PreviewRequests.Create(action, Actions, _globals, variables);
+
+    /// <summary>Every action, to pick one from (an immutable copy).</summary>
+    public IReadOnlyList<ActionDefinition> Actions => _profile.Snapshot.Actions;
+
     /// <summary>
-    /// Runs a past run's action again with the arguments it had when it was queued. Returns false when the run is
-    /// unknown (evicted from history) or its action no longer exists.
+    /// What running a past run again would do now. The action is found by id only: another action that has since taken
+    /// its name is a different action.
+    /// </summary>
+    public RequeueCheck CheckRequeue(Guid runId)
+    {
+        if (History.Find(runId) is not { } entry) return new RequeueCheck(RequeueState.UnknownRun, null, null, "");
+        if (_profile.Snapshot.FindAction(entry.ActionId) is not { } action) return new RequeueCheck(RequeueState.ActionGone, entry, null, "");
+        var hash = ActionDefinitionHash.Of(action);
+        return new RequeueCheck(hash.Length > 0 && hash == entry.DefinitionHash ? RequeueState.Ready : RequeueState.Changed, entry, action, hash);
+    }
+
+    /// <summary>
+    /// Runs a past run's action, as it is now, with the arguments that run had when it was queued. Returns false when
+    /// the run is unknown (evicted from history) or its action was deleted: it never falls back to an action that only
+    /// has the same name (see <see cref="CheckRequeue"/> and <see cref="RequeueAsAsync"/>).
     /// </summary>
     public Task<bool> RequeueAsync(Guid runId, CancellationToken ct = default)
     {
-        var entry = History.Find(runId);
-        var action = entry is null ? null : _profile.Snapshot.FindAction(entry.ActionId) ?? FindAction(entry.ActionName);
-        if (entry is null || action is null)
-        {
-            _log.Warn(Source, entry is null ? "That run is no longer in the history" : $"No action named '{entry.ActionName}'");
-            return Task.FromResult(false);
-        }
-        var args = new Dictionary<string, object?>(entry.ArgsWhenQueued, StringComparer.OrdinalIgnoreCase);
-        foreach (var key in EngineArgs) args.Remove(key);
-        return RunAsync(action, args, depth: 0, "Requeue", ct);
+        var check = CheckRequeue(runId);
+        if (check is { Entry: { } entry, Action: { } action }) return RequeueAsync(entry, action, ct);
+        _log.Warn(Source, check.Entry is null ? "That run is no longer in the history"
+            : $"Nothing was run: the action '{check.Entry.ActionName}' of that run was deleted");
+        return Task.FromResult(false);
     }
+
+    /// <summary>Runs the action the user picked with the arguments a past run had when it was queued.</summary>
+    public Task<bool> RequeueAsAsync(Guid runId, Guid actionId, CancellationToken ct = default)
+    {
+        if (History.Find(runId) is { } entry && _profile.Snapshot.FindAction(actionId) is { } action) return RequeueAsync(entry, action, ct);
+        _log.Warn(Source, "Nothing was run: that run is no longer in the history, or the chosen action was deleted");
+        return Task.FromResult(false);
+    }
+
+    private Task<bool> RequeueAsync(ActionRunEntry entry, ActionDefinition action, CancellationToken ct) =>
+        RunAsync(action, ReplayArguments(entry), depth: 0, "Requeue", ct);
 
     /// <summary>Cancels a pending or running run (e.g. "Break running" in the UI). Returns false if it already ended.</summary>
     public bool Cancel(Guid runId)
@@ -235,8 +442,16 @@ public sealed class ActionEngine : IDisposable
         return targets.Count(Cancel);
     }
 
-    internal async Task<bool> RunAsync(ActionDefinition action, IReadOnlyDictionary<string, object?>? args, int depth,
-        string source, CancellationToken ct, Guid? parentRunId = null)
+    /// <summary>Runs another action from inside a run, with a copy of its arguments; the step running now is its parent.</summary>
+    internal Task<bool> RunNestedAsync(ActionRunContext parent, ActionDefinition action, string source, CancellationToken ct)
+    {
+        var runId = Guid.NewGuid();
+        parent.Trace?.Started(parent.CurrentStep, runId);
+        return RunAsync(action, parent.Args, parent.Depth + 1, source, ct, parent.RunId, runId);
+    }
+
+    private async Task<bool> RunAsync(ActionDefinition action, IReadOnlyDictionary<string, object?>? args, int depth,
+        string source, CancellationToken ct, Guid? parentRunId = null, Guid? newRunId = null)
     {
         if (depth > MaxDepth)
         {
@@ -244,7 +459,7 @@ public sealed class ActionEngine : IDisposable
                 $"'{action.Name}' exceeded the maximum nesting depth of {MaxDepth}; is an action running itself?");
         }
 
-        var runId = Guid.NewGuid();
+        var runId = newRunId ?? Guid.NewGuid();
         var queue = QueueService.Normalize(action.Queue);
         var queuedAt = DateTimeOffset.Now;
         var runArgs = args is null
@@ -260,6 +475,7 @@ public sealed class ActionEngine : IDisposable
         StreamerBotArgs.Set(runArgs, "isTest", false);
 
         var tracked = !action.ExcludeFromHistory;
+        var trace = tracked ? new RunTrace() : null;
         if (tracked)
         {
             History.Add(new ActionRunEntry
@@ -271,6 +487,9 @@ public sealed class ActionEngine : IDisposable
                 Source = source,
                 QueuedAt = queuedAt,
                 Depth = depth,
+                ParentRunId = parentRunId,
+                Trace = trace,
+                DefinitionHash = ActionDefinitionHash.Of(action),
                 ArgsWhenQueued = Copy(runArgs),
             });
         }
@@ -288,8 +507,7 @@ public sealed class ActionEngine : IDisposable
             if (depth == 0)
             {
                 // Nested runs (Run action, scripts) bypass queues: waiting would deadlock a blocking queue.
-                Guid? exclusive = string.IsNullOrWhiteSpace(action.Queue) && !action.Concurrent ? action.Id : null;
-                lease = await Queues.EnterAsync(queue, action.AlwaysRun, exclusive, linked.Token).ConfigureAwait(false);
+                lease = await Queues.EnterAsync(queue, action.AlwaysRun, QueueService.ExclusiveKey(action), linked.Token).ConfigureAwait(false);
             }
 
             active.Started = true;
@@ -301,7 +519,8 @@ public sealed class ActionEngine : IDisposable
                 History.Update(runId, e => e with { State = ActionRunState.Running, StartedAt = startedAt });
             }
             RunStarted?.Invoke(new ActionRunStart(runId, action, source, depth, queuedAt, startedAt, runArgs));
-            var context = new ActionRunContext(action, runArgs, this, _globals, _log, depth) { RunId = runId };
+            var context = new ActionRunContext(action, runArgs, this, _globals, _log, depth) { RunId = runId, Trace = trace };
+            trace?.Begin();
             await RunBodyAsync(context, action, linked.Token).ConfigureAwait(false);
             state = ActionRunState.Completed;
         }
@@ -368,13 +587,50 @@ public sealed class ActionEngine : IDisposable
     /// <summary>Runs a chain in order until it ends or a step stops it / signals a loop.</summary>
     internal async Task<FlowOutcome> RunChainAsync(ActionRunContext context, IReadOnlyList<SubActionDefinition> chain, CancellationToken ct)
     {
-        foreach (var step in chain)
+        var next = 0;
+        var outcome = FlowOutcome.Stop;   // what a step that throws amounts to
+        try
         {
-            if (!step.Enabled) continue;
-            var outcome = await RunStepAsync(context, step, ct).ConfigureAwait(false);
-            if (outcome != FlowOutcome.Completed) return outcome;
+            while (next < chain.Count)
+            {
+                var step = chain[next++];
+                if (!step.Enabled)
+                {
+                    Skipped(context, step, "Turned off");
+                    continue;
+                }
+                outcome = FlowOutcome.Stop;
+                outcome = await RunStepAsync(context, step, ct).ConfigureAwait(false);
+                if (outcome != FlowOutcome.Completed) return outcome;
+            }
+            return outcome = FlowOutcome.Completed;
         }
-        return FlowOutcome.Completed;
+        finally
+        {
+            // Continue skips the rest of every iteration, which is no news.
+            if (outcome != FlowOutcome.Continue)
+            {
+                for (; next < chain.Count && context.Trace is not null; next++)
+                    Skipped(context, chain[next], chain[next].Enabled ? "Not reached" : "Turned off");
+            }
+        }
+    }
+
+    private void Skipped(ActionRunContext context, SubActionDefinition step, string why) =>
+        context.Trace?.Skip(context.CurrentStep, context.Lane, step, StepName(step), why);
+
+    /// <summary>What the step list calls a step: a group by its name, others by what they are. Never throws.</summary>
+    private string StepName(SubActionDefinition step)
+    {
+        try
+        {
+            if (step.Type == GroupSubAction.Id && step.Parameters.TryGetValue("name", out var name) && name.Length is > 0 and < 100) return name;
+            return _registry.GetSubAction(step.Type)?.DisplayName ?? step.Type;
+        }
+        catch (Exception)
+        {
+            return step.Type ?? "";
+        }
     }
 
     /// <summary>Runs ONE enabled step of <paramref name="candidates"/>, picked by weight.</summary>
@@ -389,9 +645,13 @@ public sealed class ActionEngine : IDisposable
     /// Runs every enabled step at once. Each gets its own copy of the arguments; afterwards the changes are merged
     /// back in step order (later steps win). A Stop or failure cancels the siblings that are still running.
     /// </summary>
-    internal Task<FlowOutcome> RunConcurrentlyAsync(ActionRunContext context, IReadOnlyList<SubActionDefinition> steps, CancellationToken ct) =>
-        RunForksAsync(context, steps.Where(s => s.Enabled).Select(step => (Func<ActionRunContext, CancellationToken, Task<FlowOutcome>>)
+    internal Task<FlowOutcome> RunConcurrentlyAsync(ActionRunContext context, IReadOnlyList<SubActionDefinition> steps, CancellationToken ct)
+    {
+        foreach (var step in steps)
+            if (!step.Enabled) Skipped(context, step, "Turned off");
+        return RunForksAsync(context, steps.Where(s => s.Enabled).Select(step => (Func<ActionRunContext, CancellationToken, Task<FlowOutcome>>)
             ((fork, token) => RunStepAsync(fork, step, token))).ToArray(), ct);
+    }
 
     /// <summary>
     /// Runs every lane (a chain of steps, run in order) at once, the same way as <see cref="RunConcurrentlyAsync"/>:
@@ -426,7 +686,7 @@ public sealed class ActionEngine : IDisposable
 
         var baseline = new Dictionary<string, object?>(context.Args, StringComparer.OrdinalIgnoreCase);
         using var siblings = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        var forks = work.Select(_ => context.Fork()).ToArray();
+        var forks = work.Select((_, i) => context.Fork(work.Count > 1 ? i + 1 : null)).ToArray();
         var tasks = work.Select((run, i) => RunForkAsync(forks[i], run)).ToArray();
         try
         {
@@ -483,6 +743,44 @@ public sealed class ActionEngine : IDisposable
     internal async Task<(FlowOutcome Outcome, string? Branch)> RunSingleStepAsync(ActionRunContext context, SubActionDefinition step,
         CancellationToken ct)
     {
+        if (context.Trace is not { } trace) return await RunSingleStepCoreAsync(context, step, ct).ConfigureAwait(false);
+        var parent = context.CurrentStep;
+        var entry = context.CurrentStep = trace.Start(parent, context.Lane, step, StepName(step));
+        try
+        {
+            var result = await RunSingleStepCoreAsync(context, step, ct).ConfigureAwait(false);
+            if (result.Branch is { } branch) trace.Took(entry, branch);
+            trace.End(entry, ActionStepState.Ok, note: EndNote(result.Outcome));
+            return result;
+        }
+        catch (Exception ex)
+        {
+            EndFailed(trace, entry, ex);
+            throw;
+        }
+        finally
+        {
+            context.CurrentStep = parent;
+        }
+    }
+
+    private static string? EndNote(FlowOutcome outcome) => outcome switch
+    {
+        FlowOutcome.Stop => "Stopped the action",
+        FlowOutcome.Break => "Left the loop",
+        FlowOutcome.Continue => "Next loop round",
+        _ => null,
+    };
+
+    private static void EndFailed(RunTrace trace, RunTrace.Step entry, Exception ex)
+    {
+        if (ex is OperationCanceledException) trace.End(entry, ActionStepState.Cancelled);
+        else trace.End(entry, ActionStepState.Failed, ex.Message);
+    }
+
+    private async Task<(FlowOutcome Outcome, string? Branch)> RunSingleStepCoreAsync(ActionRunContext context, SubActionDefinition step,
+        CancellationToken ct)
+    {
         ct.ThrowIfCancellationRequested();
         var handler = _registry.GetSubAction(step.Type)
             ?? throw new InvalidOperationException($"Unknown sub-action type '{step.Type}' (is its module installed?)");
@@ -511,6 +809,28 @@ public sealed class ActionEngine : IDisposable
         RunChainAsync(context, steps, ct);
 
     private async Task<FlowOutcome> RunStepAsync(ActionRunContext context, SubActionDefinition step, CancellationToken ct)
+    {
+        if (context.Trace is not { } trace) return await RunStepCoreAsync(context, step, ct).ConfigureAwait(false);
+        var parent = context.CurrentStep;
+        var entry = context.CurrentStep = trace.Start(parent, context.Lane, step, StepName(step));
+        try
+        {
+            var outcome = await RunStepCoreAsync(context, step, ct).ConfigureAwait(false);
+            trace.End(entry, ActionStepState.Ok, note: EndNote(outcome));
+            return outcome;
+        }
+        catch (Exception ex)
+        {
+            EndFailed(trace, entry, ex);
+            throw;
+        }
+        finally
+        {
+            context.CurrentStep = parent;
+        }
+    }
+
+    private async Task<FlowOutcome> RunStepCoreAsync(ActionRunContext context, SubActionDefinition step, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         var handler = _registry.GetSubAction(step.Type)
@@ -543,6 +863,7 @@ public sealed class ActionEngine : IDisposable
         }
 
         if (!result.Continue) return result.ToOutcome();
+        if (result.Branch is { } taken) context.Trace?.Took(context.CurrentStep, taken);
         if (result.Branch is not null && step.Branches.TryGetValue(result.Branch, out var branch))
         {
             return await RunChainAsync(context, branch, ct).ConfigureAwait(false);

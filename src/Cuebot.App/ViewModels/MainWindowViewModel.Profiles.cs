@@ -48,8 +48,8 @@ public sealed partial class MainWindowViewModel
     [RelayCommand]
     private void ManageProfiles()
     {
-        SelectedPage = Settings;
         Settings.ShowProfiles();
+        ShowCard("settings.profiles");
     }
 
     private void OnProfilesChanged()

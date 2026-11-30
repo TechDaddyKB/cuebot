@@ -38,6 +38,8 @@ public static class KickServiceCollectionExtensions
             return kick;
         });
         services.AddSingleton<IConnectionStatus>(sp => sp.GetRequiredService<KickService>());
+        services.AddSingleton(sp => new Cuebot.Core.Transfer.ImportAccount("Kick", () => sp.GetRequiredService<KickService>().IsBroadcasterSignedIn, CanChat: true));
+        services.AddSingleton(sp => new Cuebot.Core.Transfer.ImportAccount("Kick bot", () => sp.GetRequiredService<KickService>().IsBotSignedIn));
         services.AddSingleton<Cuebot.Core.Chat.IStreamLiveStatus>(sp => sp.GetRequiredService<KickService>());
         services.AddSingleton<Cuebot.Core.Games.IStreamCategoryTarget>(sp => new KickCategoryTarget(sp.GetRequiredService<KickService>()));
         services.AddSingleton<Cuebot.Core.Rewards.IChannelRewards>(sp => new KickChannelRewards(sp.GetRequiredService<KickService>()));

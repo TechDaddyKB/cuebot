@@ -14,8 +14,8 @@ Rumble works a little differently. Reading works with a "key link" from Rumble. 
    `https://rumble.com/-livestream-api/get-data?key=`.
 3. Click **Connect**. Cuebot now sees followers, subscribers, rants (paid chat messages), whether you are live, and your
    chat.
-4. **To write in chat (optional):** under **Send chat (optional)**, type your Rumble username and password and click
-   **Sign in**. Cuebot keeps only the login session, never your password.
+4. **To write in chat (optional):** open the **Send chat (optional)** card, type your Rumble username and password and
+   click **Sign in**. Cuebot keeps only the login session, never your password.
 
 ![The Connection card with the key link box](../../assets/screens/card-connection.png)
 
@@ -26,7 +26,7 @@ Rumble works a little differently. Reading works with a "key link" from Rumble. 
     website. Reading followers, live state and chat was tried with a real Rumble channel; writing in chat is not
     confirmed yet. See [What's experimental](../help/experimental.md).
 
-**Moderation (experimental)**: Rumble has no official way for apps to moderate. At first, the moderation buttons on
+**Moderation** (marked **Experimental**): Rumble has no official way for apps to moderate. At first, the moderation buttons on
 the **Chat** page open Rumble's own chat, where you do it yourself. Tick **Rumble moderation through unofficial
 endpoints** to let Cuebot delete messages and mute viewers itself. Read the warning first: see
 [Moderating your chat](../chat/moderation.md#rumble).

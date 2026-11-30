@@ -11,7 +11,7 @@ brackets.
 
 | Page | What it is for | Guide |
 | --- | --- | --- |
-| **Dashboard** | What is connected, and what just happened. Tabs: **Connections**, **Events**, **Runs** and **Log**. The **Log** tab shows warnings, like a missing Twitch permission. | [Troubleshooting](../help/troubleshooting.md) |
+| **Dashboard** | The setup checklist, live readiness, pinned actions, and what just happened. Tabs: **Events**, **Log**, **Runs** and **Connections**. The **Log** tab shows warnings, like a missing Twitch permission. | [The Dashboard](dashboard.md) |
 | **Assistant** | Ask an AI to set Cuebot up for you. | [The setup assistant](../ai/assistant.md) |
 
 <div class="grid" markdown>
@@ -198,7 +198,7 @@ brackets.
 | Page | What it is for | Guide |
 | --- | --- | --- |
 | **Settings** | Tabs **General** (tray, theme, zoom, compact layout), **Profiles** (your personas), **Audio & text** (sound devices, number and date format), **Backups**, **Google Drive** and **About** (version, data folder, startup switches and keyboard shortcuts). | [Profiles](../platforms/profiles.md), [Backups](../help/backups.md), [Google Drive backups](../help/google-drive-backups.md), [Your data](../help/your-data.md), [Settings](#the-settings-page) |
-| **Import / Export** | Bring in Streamer.bot actions, or share your own. Tabs **Import** and **Export**. | [Moving from Streamer.bot](moving-from-streamer-bot.md) |
+| **Import / Export** | Bring in Streamer.bot actions, see what they need (scenes, files, voices) and pick yours, or share your own. Tabs **Import** and **Export**. | [Moving from Streamer.bot](moving-from-streamer-bot.md) |
 | **Support** | Report a problem, and check for updates. Tabs **Report a problem** and **Updates**. | [Asking for help](../help/troubleshooting.md#asking-for-help), [Updating Cuebot](updating.md) |
 
 <div class="grid" markdown>

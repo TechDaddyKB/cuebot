@@ -20,7 +20,7 @@ when someone raids you, Cuebot can turn your lights red for five seconds.
 
 **In Cuebot:**
 
-1. Open **Apps > Stream apps**, tab **Lumia Stream**.
+1. Open **Apps > Stream apps**, tab **Lumia Stream**, and open the **Connection** card.
 2. Leave **Host** at `127.0.0.1` if Lumia runs on this computer, and **Port** at `39231`. A **port** is the door
    number an app listens on.
 3. Paste the token into **Token**. It is shown as dots. Keep it private.

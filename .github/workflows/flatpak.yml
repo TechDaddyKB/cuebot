@@ -1,0 +1,118 @@
+name: flatpak
+
+# Puts a release into Cuebot's Flatpak repository (packaging/flatpak/repo.sh, docs/CODE_SIGNING.md). Called by rollout.yml
+# when a release reaches everyone, because a Flatpak repository cannot roll out in stages, and by withdraw.yml to go back.
+# Both wait for an approval first. The repository is a .tar on the release; docs.yml publishes the newest with the site.
+# Without the secret FLATPAK_GPG_KEY nothing is published: never an unsigned repository.
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: A stable release, without v
+        type: string
+        required: true
+
+permissions: {}
+
+jobs:
+  repository:
+    runs-on: ubuntu-24.04
+    environment: update-signing
+    concurrency:
+      group: update-index
+      cancel-in-progress: false
+    permissions:
+      contents: write   # the repository on the release, the pointer on the update-index branch
+      actions: write    # starts docs.yml
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ inputs.version }}
+      PREVIOUS_KEY: ${{ vars.UPDATE_PREVIOUS_KEY }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+      - name: Check the signing keys
+        id: keys
+        env:
+          FLATPAK_GPG_KEY: ${{ secrets.FLATPAK_GPG_KEY }}
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::'$VERSION' is not a stable version."; exit 1; }
+          missing=()
+          [ -n "$FLATPAK_GPG_KEY" ] || missing+=("the secret FLATPAK_GPG_KEY")
+          [ -n "$UPDATE_SIGNING_KEY" ] || missing+=("the secret UPDATE_SIGNING_KEY")
+          [ -f packaging/flatpak/cuebot-flatpak.gpg ] || missing+=("packaging/flatpak/cuebot-flatpak.gpg")
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::warning title=No Flatpak repository::Nothing was published, because this is missing: $(IFS=,; echo "${missing[*]}"). See docs/CODE_SIGNING.md."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73   # v6.1.0
+        if: steps.keys.outputs.configured == 'true'
+        with:
+          dotnet-version: '10.0.x'
+      - name: Install Flatpak and OSTree
+        if: steps.keys.outputs.configured == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak ostree jq
+          dotnet build tools/update-key -c Release -o "$RUNNER_TEMP/update-key"
+      - name: Download the release's bundle and check it against the signed list
+        if: steps.keys.outputs.configured == 'true'
+        run: |
+          gh release download "v$VERSION" --repo "$GITHUB_REPOSITORY" --dir release \
+            --pattern Cuebot-x86_64.flatpak --pattern cuebot-release.json --pattern cuebot-release.json.sig
+          dotnet "$RUNNER_TEMP/update-key/update-key.dll" verify-release --dir release --version "$VERSION" --previous-key "$PREVIOUS_KEY"
+          sum="$(jq -er '.assets[] | select(.name == "Cuebot-x86_64.flatpak") | .sha256' release/cuebot-release.json)"
+          echo "$sum  release/Cuebot-x86_64.flatpak" | sha256sum --check
+      - name: Get the repository so far
+        if: steps.keys.outputs.configured == 'true'
+        run: |
+          tools/update-key/channel-branch.sh checkout "$RUNNER_TEMP/index"
+          pointer="$RUNNER_TEMP/index/updates/flatpak.json"
+          mkdir repo
+          if [ -f "$pointer" ]; then
+            gh release download "v$(jq -er .version "$pointer")" --repo "$GITHUB_REPOSITORY" --dir . --pattern "$(jq -er .asset "$pointer")"
+            echo "$(jq -er .sha256 "$pointer")  $(jq -er .asset "$pointer")" | sha256sum --check
+            if tar -tvf "$(jq -er .asset "$pointer")" | grep -qv '^[-d]'; then echo "::error::The repository holds something that is not a file or folder."; exit 1; fi
+            tar -xf "$(jq -er .asset "$pointer")" -C repo
+            packaging/flatpak/repo.sh verify repo
+          fi
+      - name: Add the release and sign
+        if: steps.keys.outputs.configured == 'true'
+        env:
+          FLATPAK_GPG_KEY: ${{ secrets.FLATPAK_GPG_KEY }}
+        run: |
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"
+          mkdir -m 700 "$GNUPGHOME"
+          trap 'gpgconf --kill all || true; rm -rf "$GNUPGHOME"' EXIT
+          printf '%s' "$FLATPAK_GPG_KEY" | gpg --batch --quiet --import
+          CUEBOT_FLATPAK_KEY="$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr/ { print $10; exit }')"
+          export CUEBOT_FLATPAK_KEY
+          public="$(gpg --batch --show-keys --with-colons packaging/flatpak/cuebot-flatpak.gpg | awk -F: '/^fpr/ { print $10; exit }')"
+          [ "$CUEBOT_FLATPAK_KEY" = "$public" ] || { echo "::error::FLATPAK_GPG_KEY is not the key of packaging/flatpak/cuebot-flatpak.gpg."; exit 1; }
+          packaging/flatpak/repo.sh add repo release/Cuebot-x86_64.flatpak
+          packaging/flatpak/repo.sh finish repo
+          packaging/flatpak/repo.sh verify repo
+      - name: Attach it to the release
+        if: steps.keys.outputs.configured == 'true'
+        run: |
+          asset="cuebot-flatpak-repo-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.tar"
+          tar -cf "$asset" -C repo .
+          gh release upload "v$VERSION" "$asset" --repo "$GITHUB_REPOSITORY"
+          jq -n --arg version "$VERSION" --arg asset "$asset" --arg sha256 "$(sha256sum "$asset" | cut -d' ' -f1)" \
+            '{version: $version, asset: $asset, sha256: $sha256}' > "$RUNNER_TEMP/index/updates/flatpak.json"
+      - name: Tell Cuebot which version the repository has
+        if: steps.keys.outputs.configured == 'true'
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          for channel in stable prerelease; do
+            index="$RUNNER_TEMP/index/updates/$channel.json"
+            if [ -f "$index" ]; then
+              printf '%s' "$UPDATE_SIGNING_KEY" | dotnet "$RUNNER_TEMP/update-key/update-key.dll" packages --index "$index" --flatpak "$VERSION" --previous-key "$PREVIOUS_KEY"
+              dotnet "$RUNNER_TEMP/update-key/update-key.dll" verify-index --index "$index" --channel "$channel" --previous-key "$PREVIOUS_KEY"
+            fi
+          done
+          tools/update-key/channel-branch.sh push "$RUNNER_TEMP/index" "Flatpak repository: v$VERSION"
+          gh workflow run docs.yml --repo "$GITHUB_REPOSITORY" --ref main

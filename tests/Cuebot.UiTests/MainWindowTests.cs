@@ -124,6 +124,8 @@ public sealed class MainWindowTests : IAsyncDisposable
                 {
                     vm.SelectedPage = page;
                     Save(window, $"page-{FileName(page.Title)}{suffix}");
+                    window.OpenCards();   // what is in the folded cards is checked too
+                    Save(window, $"page-{FileName(page.Title)}-open{suffix}");
                 }
             }
         }
@@ -137,7 +139,7 @@ public sealed class MainWindowTests : IAsyncDisposable
     }
 
     [AvaloniaFact]
-    public async Task Dashboard_shows_tiles_activity_and_quick_actions()
+    public async Task Dashboard_shows_tiles_activity_and_pinned_actions()
     {
         var profile = _host.Get<Cuebot.Core.Actions.ProfileService>();
         profile.Profile.Actions.AddRange(
@@ -149,9 +151,12 @@ public sealed class MainWindowTests : IAsyncDisposable
         TestApp.BindingErrors.Clear();
         var (window, vm) = Open();
         var dashboard = vm.Dashboard;
-        Assert.False(dashboard.HasEvents);
-        Assert.False(dashboard.HasQuickActions);
-        Assert.Equal($"0 of {dashboard.Connections.Count}", dashboard.ConnectedCount);
+        Assert.False(dashboard.Feed.HasRows);
+        Assert.False(dashboard.Pins.HasPins);
+        Assert.Equal("None yet", dashboard.ConnectedCount);   // nothing is set up: not "0 of 48"
+        Assert.Equal("Nothing is set up yet", dashboard.ConnectionsDetail);
+        dashboard.Pins.Pin(profile.Snapshot.FindAction("Scene: BRB")!.Id);
+        dashboard.Pins.Pin(profile.Snapshot.FindAction("Shout out")!.Id);
         Save(window, "dashboard-empty");
 
         _host.Get<Cuebot.Core.Events.EventBus>().Publish(new Cuebot.Core.Events.BotEvent("Twitch.ChatMessage",
@@ -170,16 +175,29 @@ public sealed class MainWindowTests : IAsyncDisposable
         Assert.Equal(3, dashboard.RunsToday);
         Assert.Equal("No failures", dashboard.RunsDetail);
         Assert.True(dashboard.ProblemCount >= 1);
-        // One row per action, most recent first.
-        Assert.Equal(["Shout out", "Scene: BRB"], dashboard.QuickActions.Select(q => q.Name));
-        dashboard.QuickActions[1].RunCommand.Execute(null);
+        // Pins stay where they were put, whatever ran last.
+        Assert.Equal(["Scene: BRB", "Shout out"], dashboard.Pins.Items.Select(q => q.Name));
+        dashboard.Pins.Items[1].RunCommand.Execute(null);
         for (var i = 0; i < 100 && dashboard.RunsToday < 4; i++)
         {
             Pump();
             await Task.Delay(10);
         }
-        Assert.Equal(["Scene: BRB", "Shout out"], dashboard.QuickActions.Select(q => q.Name));
+        Assert.Equal(["Scene: BRB", "Shout out"], dashboard.Pins.Items.Select(q => q.Name));
         Save(window, "dashboard");
+
+        // A row runs its own action, never another one that took the name after it was deleted.
+        profile.Profile.Actions.RemoveAll(a => a.Name == "Shout out");
+        profile.Profile.Actions.Single(a => a.Name == "Scene: BRB").Name = "Shout out";
+        profile.NotifyChanged();
+        Pump();
+        Assert.Equal(["Shout out", "Shout out"], dashboard.Pins.Items.Select(q => q.Name));
+        Assert.False(dashboard.Pins.Items[1].RunCommand.CanExecute(null));
+        Assert.Contains("was deleted", dashboard.Pins.Items[1].Reason);
+        dashboard.Pins.Items[1].RunCommand.Execute(null);
+        await Task.Delay(50);
+        Pump();
+        Assert.Equal(4, dashboard.RunsToday);
         window.Width = 960;
         window.Height = 600;
         Save(window, "dashboard-960");

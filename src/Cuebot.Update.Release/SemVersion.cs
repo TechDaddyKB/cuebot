@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Reflection;
 
-namespace Cuebot.App.Updates;
+namespace Cuebot.Update.Release;
 
 /// <summary>
 /// A semantic version (major.minor.patch[-prerelease][+build]), compared by SemVer 2.0 rules: build metadata is

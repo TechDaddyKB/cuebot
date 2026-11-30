@@ -24,8 +24,8 @@ Two words you will see:
 
 1. Plug in your device.
 2. In Cuebot open **Input > Input**, then **MIDI** in the list on the left.
-3. In the **MIDI In** card, pick your device in the **Device** list. If it is not there, click **Refresh device list**
-   in **New device settings**.
+3. Open the **MIDI In** card and pick your device in the **Device** list. If it is not there, open the **New device
+   settings** card and click **Refresh device list**.
 4. Optional: type a short name of your own in **Name (optional)**, like `Pads`. Your actions use this name.
 5. Click **Add MIDI In**. The device gets a row with its state; click **Open** if it is not open yet.
 
@@ -55,7 +55,7 @@ An **event** is one key, pad, knob or button on your device, with a name you cho
 
 ![The Events card](../../assets/screens/card-events-select-a-midi-in-device.png)
 
-1. Click your device's row in **MIDI In**, so the **Events** card belongs to it.
+1. Click your device's row in the **MIDI In** card, then open the **Events** card. It now belongs to that device.
 2. Click **Learn new event**.
 3. Press the pad, or turn the knob, on your device. Cuebot adds an event and fills in **Command** (the kind of message,
    like **NoteOn** for a key or **ControlChange** for a knob), **Ch** (the MIDI channel, 1 to 16) and **Data** (which
@@ -82,7 +82,7 @@ knob really sends. **Clear** empties the list.
 
 ![The MIDI Out card and Test send](../../assets/screens/card-midi-out.png)
 
-1. In the **MIDI Out** card, pick the device in the list, optionally give it a name, and click **Add MIDI Out**.
+1. Open the **MIDI Out** card, pick the device in the list, optionally give it a name, and click **Add MIDI Out**.
 2. Try it with **Test send**: pick the device, the kind of message (like **NoteOn**), the channel and two numbers (like
    `60` for the key and `127` for how hard), and click **Send**. Many pad controllers light up a pad this way.
 3. **Send SysEx** sends an advanced device-specific message, typed as hex numbers like `F0 7E 7F 06 01 F7`. Only for
@@ -141,7 +141,7 @@ Off** unticked, so the pad stays lit. Which note and velocity give which colour 
 | **…the device is in use by another program** (Windows) | Another program (often a DAW or the maker's own app) has the device open, and on Windows only one program can. Close the other program, then click **Open**. |
 | **The device was unplugged** / **The device closed (unplugged?)** | Plug it back in. With **Reopen** ticked, Cuebot opens it again by itself. |
 | **The ALSA sequencer could not be opened (…)** (Linux) | Load the `snd-seq` kernel module (`sudo modprobe snd-seq`). In the Flatpak, Cuebot needs device access. |
-| The trigger never runs | Is the device **Open**? Is the event ticked on? Look at **Incoming messages**: if nothing shows up there when you press a key, Cuebot gets nothing from the device. |
+| The trigger never runs | Is the device **Open**? Is the event ticked on? Open the **Incoming messages** card: if nothing shows up there when you press a key, Cuebot gets nothing from the device. |
 | The trigger runs twice per key | You get the key press and the release. Tick **Ignore NoteOff** on the event. |
 | **No MIDI Out device named '…'.** | The **Device** in a step has a name that is not on the MIDI page. Use the name from the **MIDI Out** list. |
 

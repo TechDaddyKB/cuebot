@@ -9,5 +9,5 @@ and the phone app puts your buttons, your stream's numbers and your mods' change
   phone or browser.
 - [Chat for mods](chat.md): your chat from every platform in one list, with delete, timeout, ban and a log of
   what each mod did.
-- [The phone app](phone-app.md): your decks, your dashboard and your mods' changes on Android, and mod mode for
+- [The phone app](phone-app.md): your decks, your dashboard and your mods' changes on Android, iPhone and iPad, and mod mode for
   helping someone else.

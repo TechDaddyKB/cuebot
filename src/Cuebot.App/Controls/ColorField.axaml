@@ -3,7 +3,7 @@
              x:Class="Cuebot.App.Controls.ColorField">
   <!-- A colour: pick one from the swatch dropdown, or type a colour code or name for anything else. -->
   <Grid ColumnDefinitions="Auto,4,*">
-    <DropDownButton x:Name="PickButton" Padding="6,4" VerticalAlignment="Stretch" ToolTip.Tip="Choose a colour">
+    <DropDownButton x:Name="PickButton" Padding="6,4" VerticalAlignment="Stretch" ToolTip.Tip="Choose a colour" AutomationProperties.Name="Choose a colour">
       <Border x:Name="Swatch" Width="18" Height="18" CornerRadius="4" BorderThickness="1" BorderBrush="#80808080" />
       <DropDownButton.Flyout>
         <Flyout Placement="BottomEdgeAlignedLeft">

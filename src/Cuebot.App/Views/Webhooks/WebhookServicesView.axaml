@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Cuebot.App.ViewModels.Webhooks"
+             xmlns:c="using:Cuebot.App.Controls"
              x:Class="Cuebot.App.Views.Webhooks.WebhookServicesView"
              x:DataType="vm:WebhookServicesViewModel">
   <ScrollViewer Padding="24">
@@ -12,12 +13,14 @@
       <ItemsControl ItemsSource="{Binding Services}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:WebhookCardViewModel">
-            <Border Classes="card">
+            <c:CollapsibleCard CardId="{Binding CardId}" Title="{Binding Name}" Status="{Binding LastDelivery}">
+              <c:CollapsibleCard.HeaderExtra>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <c:MaturityBadge Status="{Binding Route}" />
+                  <ToggleSwitch Classes="onOff" IsChecked="{Binding Enabled}" AutomationProperties.Name="{Binding Name, StringFormat='{}{0}: on or off'}" ToolTip.Tip="Switches this service on or off. When off, its messages are ignored." />
+                </StackPanel>
+              </c:CollapsibleCard.HeaderExtra>
               <StackPanel Spacing="8">
-                <Grid ColumnDefinitions="*,Auto">
-                  <TextBlock Classes="h2" Text="{Binding Name}" />
-                  <ToggleSwitch Grid.Column="1" IsChecked="{Binding Enabled}" OnContent="Enabled" OffContent="Off" ToolTip.Tip="Switches this service on or off. When off, its messages are ignored." />
-                </Grid>
                 <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Help}" />
                 <TextBox Name="Secret" Text="{Binding Secret}" PasswordChar="•" PlaceholderText="{Binding SecretLabel}" ToolTip.Tip="The secret code you set up on the service's website. Cuebot uses it to check that messages really come from that service. It is hidden as dots. Keep it private." />
                 <TextBlock Classes="muted" Text="{Binding MaskedSecret}" />
@@ -32,14 +35,14 @@
                 </StackPanel>
                 <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Info}" />
               </StackPanel>
-            </Border>
+            </c:CollapsibleCard>
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
 
-      <Border Classes="card" DataContext="{Binding Kofi}" x:DataType="vm:KofiOptionsViewModel">
+      <c:CollapsibleCard CardId="webhooks.kofi" Title="Ko-fi extras"
+                         Status="Private supporters and your goal" DataContext="{Binding Kofi}" x:DataType="vm:KofiOptionsViewModel">
         <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="Ko-fi extras" />
           <CheckBox Content="Show private supporters' names and messages" IsChecked="{Binding ShowPrivateSupporters}"
                     ToolTip.Tip="Off (best): when a supporter ticks 'make this private' on Ko-fi, triggers and overlays get &quot;Anonymous&quot; and no message. Their real name and message are only in %privateName% and %privateMessage%. The activity feed and credits always hide them." />
           <TextBlock Classes="muted" TextWrapping="Wrap"
@@ -71,11 +74,11 @@
           </StackPanel>
           <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Summary}" />
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
 
-      <Border Classes="card" DataContext="{Binding Patreon}" x:DataType="vm:PatreonOptionsViewModel">
+      <c:CollapsibleCard CardId="webhooks.patreon" Title="Patreon extras" Hint="The Patreon API, optional"
+                         Status="{Binding Status}" DataContext="{Binding Patreon}" x:DataType="vm:PatreonOptionsViewModel">
         <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="Patreon extras" />
           <TextBlock Classes="muted" TextWrapping="Wrap"
                      Text="Optional Patreon API connection. On patreon.com/portal/registration/register-clients create a client for yourself and copy its Client ID, Client Secret, Creator's Access Token and Creator's Refresh Token here. Cuebot then reads your campaign's currency, tiers and patron count, syncs the member list every 6 hours, tells upgrades from downgrades, and can create the webhook for you. Tokens are saved like the other secrets and never written to the log." />
           <Grid ColumnDefinitions="*,8,*" RowDefinitions="Auto,8,Auto">
@@ -106,11 +109,12 @@
                     ToolTip.Tip="When a patron linked Twitch or YouTube on Patreon, Cuebot sets their user variables isPatron, patreonTier, patreonStatus, patreonAmount and patreonSince." />
           <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Info}" />
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
 
-      <Border Classes="card" DataContext="{Binding Fourthwall}" x:DataType="vm:FourthwallOptionsViewModel">
+      <c:CollapsibleCard CardId="webhooks.fourthwall" Title="Fourthwall extras" Hint="The Fourthwall API, optional"
+                         Status="{Binding Status}" DataContext="{Binding Fourthwall}" x:DataType="vm:FourthwallOptionsViewModel">
+        <c:CollapsibleCard.HeaderExtra><c:MaturityBadge Status="fourthwall.api" /></c:CollapsibleCard.HeaderExtra>
         <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="Fourthwall extras" />
           <CheckBox Content="Hide supporter names on stream" IsChecked="{Binding HideSupporterNames}"
                     ToolTip.Tip="Shows &quot;A supporter&quot; instead of the name of anyone who orders, donates, gifts, joins or gets a thank-you (feed, speech, alerts, %user%). %fw.username% keeps the real name for private use." />
           <StackPanel Orientation="Horizontal" Spacing="8">
@@ -154,11 +158,12 @@
           <TextBlock Classes="error" TextWrapping="Wrap" Text="{Binding GiftingNote}" />
           <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Info}" />
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
 
-      <Border Classes="card" DataContext="{Binding Shopify}" x:DataType="vm:ShopifyOptionsViewModel">
+      <c:CollapsibleCard CardId="webhooks.shopify" Title="Shopify extras" Hint="Orders and messages"
+                         Problem="{Binding MessageNote}" Status="{Binding Status}" DataContext="{Binding Shopify}" x:DataType="vm:ShopifyOptionsViewModel">
+        <c:CollapsibleCard.HeaderExtra><c:MaturityBadge Status="shopify.extras" /></c:CollapsibleCard.HeaderExtra>
         <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="Shopify extras" />
           <StackPanel Orientation="Horizontal" Spacing="8">
             <TextBlock Text="Buyer's name on stream" VerticalAlignment="Center" />
             <ComboBox ItemsSource="{Binding NameChoices}" SelectedItem="{Binding NameOnStream}" MinWidth="140"
@@ -216,11 +221,12 @@
           </StackPanel>
           <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Info}" />
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
 
-      <Border Classes="card" DataContext="{Binding Custom}" x:DataType="vm:CustomHooksViewModel">
+      <c:CollapsibleCard CardId="webhooks.custom" Title="Custom webhooks"
+                         Problem="{Binding Error}" Status="{Binding Hooks.Count, StringFormat='Hooks: {0}'}" DataContext="{Binding Custom}" x:DataType="vm:CustomHooksViewModel">
+        <c:CollapsibleCard.HeaderExtra><c:MaturityBadge Status="custom-webhooks" /></c:CollapsibleCard.HeaderExtra>
         <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="Custom webhooks" />
           <TextBlock Classes="muted" TextWrapping="Wrap"
                      Text="Your own hooks for IFTTT, Zapier, scripts or other apps. Another program calls a web address ending in /custom/&lt;name&gt;?token=&lt;token&gt; (or sends the token in an X-Cuebot-Token header). The Custom Webhook trigger then gets the hook name, method, headers, query, body and the body's top-level JSON keys as variables." />
           <StackPanel Orientation="Horizontal" Spacing="8">
@@ -239,7 +245,7 @@
                     <CheckBox Content="Show" IsChecked="{Binding ShowToken}" ToolTip.Tip="Shows the secret token instead of dots. Do not show it on stream." />
                   </StackPanel>
                   <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
-                    <ToggleSwitch IsChecked="{Binding Enabled}" OnContent="On" OffContent="Off" ToolTip.Tip="Switches this hook on or off. When off, calls to it are ignored." />
+                    <ToggleSwitch AutomationProperties.Name="Hook on or off" IsChecked="{Binding Enabled}" OnContent="On" OffContent="Off" ToolTip.Tip="Switches this hook on or off. When off, calls to it are ignored." />
                     <Button Content="Test" Command="{Binding TestCommand}" ToolTip.Tip="Pretends this hook was called, so you can try your triggers. Nothing leaves your computer." />
                     <Button Content="New token" Command="{Binding RegenerateCommand}" ToolTip.Tip="Makes a new secret token. The old one stops working, so update every program that calls this hook." />
                     <Button Content="Remove" Command="{Binding RemoveCommand}" ToolTip.Tip="Deletes this hook. Programs that call it will stop working." />
@@ -252,11 +258,11 @@
           <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Info}" />
           <TextBlock Classes="error" TextWrapping="Wrap" Text="{Binding Error}" />
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
 
-      <Border Classes="card">
+      <c:CollapsibleCard CardId="webhooks.events" Title="Last events"
+                         Status="{Binding HasNoEvents, Converter={x:Static c:CardText.If}, ConverterParameter='None yet|What arrived, newest first'}">
         <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="Last events" />
           <TextBlock Classes="muted" Text="No events yet. Send a test event to try your triggers." IsVisible="{Binding HasNoEvents}" />
           <ItemsControl ItemsSource="{Binding RecentEvents}">
             <ItemsControl.ItemTemplate>
@@ -271,7 +277,7 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

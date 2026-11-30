@@ -13,7 +13,7 @@ Windows and Mac.
 ![The nizima LIVE card](../../../assets/screens/card-nizima-live.png)
 
 1. In nizima LIVE open the **Plugin Manager** and switch the plug-in function on. It shows a port number, usually 22022.
-2. In Cuebot press **Connect** in the nizima LIVE card. The first time, **Cuebot** now appears in nizima LIVE's
+2. In Cuebot open the nizima LIVE card and press **Connect**. The first time, **Cuebot** now appears in nizima LIVE's
    Plugin Manager: switch it on there. Cuebot remembers this, so you only do it once.
 3. The card lists your model's expressions, each with an **On/off** test button.
 4. Use the steps under **nizima LIVE** in an action, for example **nizima LIVE expression on/off** or **Play nizima LIVE

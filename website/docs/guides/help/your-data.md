@@ -25,13 +25,28 @@ completely separate setup? Start Cuebot with `--data <folder>` to use another da
 
 ## Your sign-ins are locked
 
-Sign-ins, API keys and passwords are stored **encrypted**: scrambled so that only you can unlock them.
+Sign-ins, API keys and passwords are stored **encrypted**: scrambled with a secret key. Where the key is kept depends on
+your computer:
 
-- On **Windows**, your Windows account holds the key.
+- On **Windows**, the key is in a file called `secrets.key`, locked to your Windows account.
 - On **Linux**, your desktop's keyring (like GNOME Keyring or KWallet) holds it. Without a keyring, Cuebot uses a file
   only your user can read.
-- On **macOS**, the key is in a file called `secrets.key` that only your user can read, next to the sign-ins. (Cuebot
-  doesn't use the macOS Keychain.)
+- On **macOS**, the key is in your login Keychain (from Cuebot 1.1.0). A Cuebot you built yourself keeps it in a file
+  only your user can read.
+
+Other people's normal accounts on the computer cannot read your sign-ins. Programs you run yourself can: anything running
+as you can get at the key. On Linux without a keyring, all it takes is reading the key file. Someone with
+administrator rights can get at it too. So only run programs you trust, and don't share your data folder with anyone.
+
+If your keyring or Keychain is locked, or you refuse Cuebot access to it, Cuebot starts without your sign-ins and keeps them.
+Let it in and start Cuebot again, and they are back. What you sign in to or type until then lasts until you close Cuebot.
+
+Until then, Cuebot also refuses what it would need a secret for: the WebSocket server answers nobody who needs its
+password, Throne gifts with a URL token are refused, a profile cannot be copied, and data from an older Cuebot is not
+moved into its first profile yet.
+
+!!! warning "Going back to 1.0.6 on a Mac"
+    Cuebot 1.0.6 and older do not look in the Keychain, so after going back you have to sign in again.
 
 Each profile has its own locked sign-ins, in its own folder.
 

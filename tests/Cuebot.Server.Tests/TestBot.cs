@@ -190,6 +190,7 @@ internal sealed class TestBot : IAsyncDisposable
     {
         to.AllowLan = from.AllowLan;
         to.AllowedOrigins = from.AllowedOrigins;
+        to.AllowLocalFiles = from.AllowLocalFiles;
         to.WebSocket = from.WebSocket;
         to.Http = from.Http;
         to.Udp = from.Udp;

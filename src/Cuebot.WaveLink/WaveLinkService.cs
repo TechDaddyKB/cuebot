@@ -60,6 +60,7 @@ public sealed class WaveLinkService : IConnectable, IAsyncDisposable, IWaveLinkH
 
     public string Name => "Wave Link";
     public ConnectionState State { get; private set; } = ConnectionState.Disconnected;
+    public bool IsSetUp => Settings.AutoConnect && UnsupportedReason is null;
     public string StatusMessage { get; private set; } = "Not connected";
     public event Action? StatusChanged;
 

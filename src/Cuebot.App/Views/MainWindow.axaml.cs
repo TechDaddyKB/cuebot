@@ -5,6 +5,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.VisualTree;
+using Cuebot.App.Controls;
 using Cuebot.App.Shell;
 using Cuebot.App.ViewModels;
 
@@ -46,6 +47,49 @@ public partial class MainWindow : Window
     private const double CaptionButtonsWidth = 140;
 
     private MainWindowViewModel? _boundVm;
+    private CardHost _cards = new();
+
+    private void OnExpandAll(object? sender, RoutedEventArgs e) => _cards.ExpandAll();
+
+    private void OnCollapseAll(object? sender, RoutedEventArgs e) => _cards.CollapseAll();
+
+    /// <summary>The page's cards: their memory, Expand all and Collapse all, and jumps to one of them.</summary>
+    private void BindCards(MainWindowViewModel vm)
+    {
+        _cards.CardsChanged -= ShowCardButtons;
+        _cards = new CardHost(vm.CardMemory);
+        _cards.CardsChanged += ShowCardButtons;
+        CollapsibleCard.SetHost(PageHost, _cards);
+        ShowCardButtons();
+    }
+
+    private bool _cardButtonsPosted;
+
+    /// <summary>Posted: cards come and go in the middle of a layout pass, which must not change the header above them.</summary>
+    private void ShowCardButtons()
+    {
+        if (_cardButtonsPosted) return;
+        _cardButtonsPosted = true;
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            _cardButtonsPosted = false;
+            CardButtons.IsVisible = _cards.HasSeveral;
+        }, Avalonia.Threading.DispatcherPriority.Loaded);
+    }
+
+    /// <summary>Shows the card's tab, then opens the card and scrolls to it.</summary>
+    private void RevealCard(CardEntry card)
+    {
+        _cards.ForgetPending();
+        UpdateLayout();   // the page that was just picked, so that its tabs exist
+        if (card.Tab.Length > 0
+            && PageHost.GetVisualDescendants().OfType<TabItem>().FirstOrDefault(t => Equals(t.Header, card.Tab)) is { IsSelected: false } tab)
+        {
+            tab.IsSelected = true;
+            UpdateLayout();
+        }
+        _cards.Reveal(card.Id);
+    }
 
     /// <summary>The state to go back to when full screen ends (it may have started from the ⤡ caption button).</summary>
     private WindowState _beforeFullScreen = WindowState.Normal;
@@ -62,6 +106,7 @@ public partial class MainWindow : Window
 
     private void OnJumpRequested()
     {
+        _boundVm?.RefreshJumpTargets();
         Jump.Focus(NavigationMethod.Tab);
         Jump.IsDropDownOpen = true;
     }
@@ -88,7 +133,8 @@ public partial class MainWindow : Window
         if (DataContext is not MainWindowViewModel vm || !vm.JumpTo(title)) return;
         Jump.Text = "";
         Jump.SelectedItem = null;
-        PageHost.Focus();
+        // A jump to a card leaves the focus on the card's header.
+        if (FocusManager?.GetFocusedElement() is not CardHeaderButton) PageHost.Focus();
     }
 
     private const string ShortcutTag = "cuebot-shortcut";
@@ -101,6 +147,7 @@ public partial class MainWindow : Window
         {
             _boundVm.JumpRequested -= OnJumpRequested;
             _boundVm.FullScreenRequested -= ToggleFullScreen;
+            _boundVm.CardRequested -= RevealCard;
             _boundVm.PropertyChanged -= OnViewModelPropertyChanged;
         }
         if (DataContext is not MainWindowViewModel vm) return;
@@ -108,6 +155,8 @@ public partial class MainWindow : Window
         vm.PropertyChanged += OnViewModelPropertyChanged;
         vm.JumpRequested += OnJumpRequested;
         vm.FullScreenRequested += ToggleFullScreen;
+        vm.CardRequested += RevealCard;
+        BindCards(vm);
         vm.IsTypingText = IsTypingText;
         foreach (var shortcut in AppShortcuts.Window)
         {
@@ -120,6 +169,7 @@ public partial class MainWindow : Window
 
     private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
+        if (e.PropertyName is nameof(MainWindowViewModel.SelectedPage)) _cards.ForgetPending();
         if (e.PropertyName is nameof(MainWindowViewModel.UiScale) or nameof(MainWindowViewModel.CompactDensity)) ApplyZoom();
     }
 
@@ -130,7 +180,7 @@ public partial class MainWindow : Window
         var scale = UiZoom.Normalize(vm.UiScale);
         UiZoom.Current = scale;
         Classes.Set("compact", vm.CompactDensity);
-        if (ZoomLayer.LayoutTransform is not ScaleTransform current || current.ScaleX != scale)
+        if (ZoomLayer.LayoutTransform is not ScaleTransform current || !current.ScaleX.Equals(scale))   // exactly: both are Normalize's steps
             ZoomLayer.LayoutTransform = new ScaleTransform(scale, scale);
         if (OperatingSystem.IsWindows())
         {

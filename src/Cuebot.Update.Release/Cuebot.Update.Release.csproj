@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Release manifests, channel indexes and their Ed25519 signatures: shared by the app (which checks them) and
+       tools/update-key (which makes them). -->
+  <ItemGroup>
+    <PackageReference Include="BouncyCastle.Cryptography" />
+  </ItemGroup>
+  <!-- The update proof's throwaway key; see CuebotGuardUpdateProof in Directory.Build.targets. -->
+  <ItemGroup Condition="'$(CuebotUpdateProof)' == 'true'">
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>CUEBOT-UPDATE-PROOF</_Parameter1>
+      <_Parameter2>$(CUEBOT_UPDATE_PROOF_KEY)</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+  <!--
+    The channel indexes when this was built (tools/update-key/floors.sh, in release builds): a fresh install does not accept
+    an older one than was already published, so an attacker cannot freeze it on old versions.
+  -->
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute" Condition="'$(CUEBOT_UPDATE_FLOORS)' != ''">
+      <_Parameter1>CuebotUpdateFloors</_Parameter1>
+      <_Parameter2>$(CUEBOT_UPDATE_FLOORS)</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+</Project>

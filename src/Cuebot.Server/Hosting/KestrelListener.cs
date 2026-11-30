@@ -43,7 +43,17 @@ internal sealed class KestrelListener : IAsyncDisposable
         });
         var app = builder.Build();
         app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(30) });
-        app.Run(handler);
+        app.Run(async context =>
+        {
+            try
+            {
+                await handler(context).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
+            {
+                // The client went away while it was being answered: nobody to answer, and no error of Cuebot's.
+            }
+        });
         try
         {
             await app.StartAsync(ct).ConfigureAwait(false);

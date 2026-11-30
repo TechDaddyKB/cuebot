@@ -1081,7 +1081,7 @@ curl -X POST -H "Authorization: Bearer YOUR_TOKEN" -H "Content-Type: application
 
 ### POST /import/preview
 
-Shows what an import would add or change, without changing anything. Send the import text in data: a Cuebot share text (starts with CUEBOT1:) or a Streamer.bot export.
+Shows what an import would add or change, without changing anything. Send the import text in data: a Cuebot share text (starts with CUEBOT1:) or a Streamer.bot export. dependencies lists what the import needs, like OBS scenes, files, voices and accounts, and whether you have it.
 
 | Body field | Type | What it is |
 | --- | --- | --- |
@@ -1097,19 +1097,22 @@ curl -X POST -H "Authorization: Bearer YOUR_TOKEN" -H "Content-Type: application
 
 ### POST /import/apply
 
-Imports a Cuebot share text (CUEBOT1:...) or a Streamer.bot export. Nothing in it runs. mode says what to do when something with the same id or name is already there. Check it with /import/preview first.
+Imports a Cuebot share text (CUEBOT1:...) or a Streamer.bot export. Nothing in it runs. Actions with triggers, commands and timers come in switched off, and nothing you have is replaced unless mode says so. If saving fails, everything stays as it was. Check it with /import/preview first.
 
 | Body field | Type | What it is |
 | --- | --- | --- |
 | `data` | text | The import text: a Cuebot share text (starts with CUEBOT1:), Cuebot share JSON, or a Streamer.bot export string. |
-| `mode` | one of `overwrite`, `addAsNew`, `skip` | What to do when something with the same id or name is already there. overwrite: replace it. addAsNew: add a copy with a new name. skip: keep yours. |
-| `items` | list of object | Choices for single things, like [{"kind": "action", "name": "Say hello", "include": false}]. kind is action, queue, command, timer or global. Leave it out to import everything. |
+| `mode` | one of `overwrite`, `addAsNew`, `skip` | What to do when something with the same id or name is already there. overwrite: replace it. addAsNew: add a copy with a new name (a global variable keeps your value). skip: keep yours. Left out: addAsNew. (Before version 1.1 it was overwrite.) |
+| `items` | list of object | Choices for single things, like [{"kind": "action", "name": "Say hello", "include": false}]. Each can have include, mode and enable. kind is action, queue, command, timer or global. Leave it out to import everything. |
+| `enable` | true/false | true keeps imported things switched on if they are on in the import. Things that run code or programs, press keys or change files still come in off, unless their own entry in items says enable. So do actions that need something that is missing or could not be checked. Left out: false. |
+| `continueWithoutBackup` | true/false | true imports even when the backup before replacing something fails. Without it you get a 409 and nothing is imported. |
+| `mappings` | list of object | What to use instead of something the import names, like [{"kind": "obsScene", "value": "Raid Welcome", "to": "Raid"}]. Use kind and value from dependencies in the preview, for entries whose canMap is true. Add connection or canvas when the same name is there twice. Only settings that hold exactly that name change, never code. Leave it out to change nothing. |
 
-**Answers:** `200` Imported; `400` Invalid request (details lists each problem); `401` Missing or wrong token; `403` Origin not allowed; `503` That part of Cuebot is not available (its module is not loaded or not ready).
+**Answers:** `200` Imported; `400` Invalid request (details lists each problem); `409` The backup before the import failed, or another profile is being opened; nothing was imported; `401` Missing or wrong token; `403` Origin not allowed; `503` That part of Cuebot is not available (its module is not loaded or not ready).
 
 ```bash
 curl -X POST -H "Authorization: Bearer YOUR_TOKEN" -H "Content-Type: application/json" \
-  -d '{"data":"CUEBOT1:PASTE_THE_WHOLE_IMPORT_TEXT_HERE","mode":"addAsNew","items":[{"kind":"action","name":"Say hello","include":true,"mode":"overwrite"}]}' \
+  -d '{"data":"CUEBOT1:PASTE_THE_WHOLE_IMPORT_TEXT_HERE","mode":"addAsNew","items":[{"kind":"action","name":"Say hello","include":true,"mode":"overwrite"}],"mappings":[{"kind":"obsScene","value":"Raid Welcome","to":"Raid"}]}' \
   "http://127.0.0.1:7475/api/v1/import/apply"
 ```
 
@@ -1137,7 +1140,7 @@ curl -H "Authorization: Bearer YOUR_TOKEN" \
 
 ### GET /events
 
-Keeps the connection open and sends you each Cuebot event as it happens (Server-Sent Events), like twitch.chatMessage, plus action.runCompleted when a run ends and dashboard.changed (with the new revision) when something GET /dashboard shows has changed. Add ?types=twitch.* for only some. For a chat window, ask for chat.received (a message, shaped as in GET /chat), chat.moderated (a deletion, ban or timeout, whoever made it) and chat.modLog (a new mod log row) by name: they are only sent when types asks for them. At most 16 at once.
+Keeps the connection open and sends you each Cuebot event as it happens (Server-Sent Events), like twitch.chatMessage, plus action.runCompleted when a run ends and dashboard.changed (with the new revision) when something GET /dashboard shows has changed. system.updating (with from, to and expectedSeconds) says that Cuebot is about to close and come back as another version; keep trying to connect for up to 3 minutes before showing an error. Add ?types=twitch.* for only some. For a chat window, ask for chat.received (a message, shaped as in GET /chat), chat.moderated (a deletion, ban or timeout, whoever made it) and chat.modLog (a new mod log row) by name: they are only sent when types asks for them. At most 16 at once.
 
 | In the address | What it is |
 | --- | --- |
@@ -1427,3 +1430,19 @@ The objects the answers above name, with their fields.
 | `mapped` | list of text | For Streamer.bot imports: what was turned into what, like "Send Message → twitch.sendMessage". |
 | `placeholders` | whole number | How many Streamer.bot steps Cuebot could not turn into its own. They come in as turned-off stand-in steps for you to redo. |
 | `containsCode` | true/false | true when the import has C# or Python code steps. Read code before you run it. |
+| `dependencies` | list of [ImportDependency](#importdependency) | What the import needs from outside, one entry for each thing. |
+
+### ImportDependency
+
+| Field | Type | What it is |
+| --- | --- | --- |
+| `kind` | text | What it is, like ObsScene, ObsSource, File, Voice, Account, Queue or Step (a step this Cuebot cannot run). |
+| `value` | text | Its name in the import, like a scene name or the path of a sound file. |
+| `connection` | text | For OBS: the name of the OBS connection the steps use. Empty for the default one. |
+| `canvas` | text | For OBS: the canvas the steps use. Empty for the main one. |
+| `state` | one of `Present`, `Missing`, `Unknown` | Present: you have it. Missing: you do not. Unknown: Cuebot cannot tell right now, for example because OBS is not connected. |
+| `note` | text | Why, or what to do about it. Can be empty. |
+| `canMap` | true/false | true when you can pick another one with mappings in /import/apply. |
+| `choices` | list of text | What you have to pick from when it is missing, as far as Cuebot knows (at most 50; others work too). |
+| `mappedTo` | text | What was picked instead, if anything. |
+| `usedBy` | list of text | The names of the actions that need it. |

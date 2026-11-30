@@ -22,6 +22,9 @@ public interface IShellHost
 
     bool CanRestart { get; }
 
+    /// <summary>Shuts down cleanly (the update helper starts Cuebot again).</summary>
+    void Quit();
+
     /// <summary>The streamer profiles, or null where there are none (tests, the designer).</summary>
     Cuebot.Core.Profiles.ProfileCatalog? Profiles { get; }
 
@@ -51,12 +54,8 @@ public static class FolderLauncher
     public static void Open(string path)
     {
         Directory.CreateDirectory(path);
-        var info = OperatingSystem.IsWindows()
-            ? new ProcessStartInfo("explorer.exe") { ArgumentList = { path } }
-            : OperatingSystem.IsMacOS()
-                ? new ProcessStartInfo("open") { ArgumentList = { path } }
-                : new ProcessStartInfo("xdg-open") { ArgumentList = { path } };   // also goes through the portal in Flatpak
-        info.UseShellExecute = false;
+        if (SystemPrograms.Opener() is not { } opener) return;
+        var info = new ProcessStartInfo(opener) { ArgumentList = { path }, UseShellExecute = false };
         try { Process.Start(info)?.Dispose(); }
         catch (System.ComponentModel.Win32Exception) { }
     }
@@ -68,12 +67,8 @@ public static class FileLauncher
     public static void Open(string path)
     {
         if (!File.Exists(path)) return;
-        var info = OperatingSystem.IsWindows()
-            ? new ProcessStartInfo("explorer.exe") { ArgumentList = { path } }
-            : OperatingSystem.IsMacOS()
-                ? new ProcessStartInfo("open") { ArgumentList = { path } }
-                : new ProcessStartInfo("xdg-open") { ArgumentList = { path } };
-        info.UseShellExecute = false;
+        if (SystemPrograms.Opener() is not { } opener) return;
+        var info = new ProcessStartInfo(opener) { ArgumentList = { path }, UseShellExecute = false };
         try { Process.Start(info)?.Dispose(); }
         catch (System.ComponentModel.Win32Exception) { }
     }
@@ -111,6 +106,11 @@ public sealed class DetachedShellHost(AppSettingsStore settings, Cuebot.Core.Pro
     public void OpenFolder(string path) { }
 
     public void Restart() { }
+
+    /// <summary><see cref="Quit"/> was called (tests).</summary>
+    public bool QuitRequested { get; private set; }
+
+    public void Quit() => QuitRequested = true;
 
     public bool CanRestart => false;
 }

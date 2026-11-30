@@ -42,6 +42,8 @@ public sealed partial class StreamDeckViewModel : PageViewModel
 
     public bool HasUsb => Usb is not null;
 
+    public override bool HidesCard(string id) => id == "streamdeck.usb" && !HasUsb;
+
     // ---- Status ----------------------------------------------------------------------------------------------------
 
     public string State => _hub.State.ToString();

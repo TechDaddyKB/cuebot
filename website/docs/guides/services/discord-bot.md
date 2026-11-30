@@ -75,8 +75,8 @@ To send an embed without a bot:
 3. On the left, click **Bot**.
 4. Click **Reset Token**, then **Yes, do it!**. Discord may ask for your password or a code from your phone.
 5. Click **Copy**. The **token** is now copied. It is like a password for your bot.
-6. In Cuebot, paste the token into the **Bot token** box on the **Discord bot** tab. Cuebot hides it and stores it
-   encrypted.
+6. In Cuebot, on the **Discord bot** tab, open the **1. Create your bot** card and paste the token into the **Bot
+   token** box. Cuebot hides it and stores it encrypted.
 
 !!! warning "Keep the token secret"
     Anyone with the token can control your bot. Never show it on stream and never send it to anyone. If it leaks, go back
@@ -124,7 +124,7 @@ reach 10,000 users.
 
 ![The Slash commands card with Add command, Register and Default reply](../../assets/screens/card-slash-commands.png)
 
-1. On the **Discord bot** tab, under **Slash commands**, click **Add command**.
+1. On the **Discord bot** tab, open the **Slash commands** card and click **Add command**.
 2. Type the name without the slash, like `socials`, and a short description, like `Shows my socials`.
 3. Optional: a **Text box**, for something people type after the command (for example `song`). Your action gets what
    they typed as `%option%`.

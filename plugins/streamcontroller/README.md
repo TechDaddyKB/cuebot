@@ -20,8 +20,9 @@ run their Stream Deck with StreamController instead of Cuebot's direct USB mode.
 
 ```bash
 cd streamcontroller
-python -m pytest -q tests          # needs pytest, websocket-client, requests
-scripts/pack.sh                    # dist/Cuebot-StreamController-plugin.zip
+pip install -r requirements-dev.txt   # locked: pip-compile --generate-hashes --strip-extras requirements-dev.in
+python -m pytest -q tests
+scripts/pack.sh                       # dist/Cuebot-StreamController-plugin.zip
 ```
 
 To try it, copy (or symlink) `io_github_cuebot_Cuebot` into StreamController's `data/plugins` folder and restart

@@ -109,7 +109,7 @@ class ModViewModel(
         _state.value = ModState.Busy(title, "Connecting to the streamer's Cuebot…")
         viewModelScope.launch {
             val link = connect(target) { chooseProvider(target) } ?: return@launch
-            val answer = link.request("providers")
+            val answer = link.request("providers", PortalSignIn.FLOWS)
             link.close()
             val providers = PortalProvider.list(answer)
             _state.value = if (!answer.ok || providers.isEmpty()) ModState.Problem(answer.error ?: "This Cuebot has no sign-in options set up.")
@@ -136,15 +136,13 @@ class ModViewModel(
         _state.value = ModState.Problem("Signing in needs a web browser on this phone, like Chrome. Install or turn one on, then try again.")
     }
 
-    /** Back from the provider: the return page opened cuebot-portal://signin?code=…&state=… */
+    /** Back from the provider: the return page opened cuebot-portal://signin?code=…&state=… (or id_token=…) */
     fun finishSignIn(returnLink: String) {
         val pending = memberships.pending
         memberships.pending = null
         val again = pending?.let { p -> { chooseProvider(p.target) } }
-        val code = when (val r = PortalSignIn.readReturn(returnLink, pending)) {
-            is PortalSignIn.Return.Failed -> { _state.value = ModState.Problem(r.message, again); return }
-            is PortalSignIn.Return.Code -> r.code
-        }
+        val result = PortalSignIn.readReturn(returnLink, pending)
+        if (result is PortalSignIn.Return.Failed) { _state.value = ModState.Problem(result.message, again); return }
         val target = pending!!.target
         _state.value = ModState.Busy("Signing in", "Checking your account with the streamer's Cuebot…")
         viewModelScope.launch {
@@ -155,7 +153,8 @@ class ModViewModel(
             val (alias, key) = reuse ?: newAlias().let { it to memberships.keys.create(it) }
             val body = buildJsonObject {
                 put("provider", pending.provider)
-                put("code", code)
+                if (result is PortalSignIn.Return.Code) put("code", result.code)
+                if (result is PortalSignIn.Return.IdToken) { put("idToken", result.token); put("nonce", pending.nonce) }
                 put("verifier", pending.verifier)
                 put("device", link.deviceProof(key, DEVICE_NAME))
                 target.invite?.let { put("invite", it) }

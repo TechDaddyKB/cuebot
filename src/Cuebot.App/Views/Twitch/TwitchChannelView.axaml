@@ -11,10 +11,9 @@
       <TextBlock Classes="info" Text="{Binding Info}" IsVisible="{Binding Info, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 
       <c:CardColumns>
-        <Border Classes="card">
+        <c:CollapsibleCard CardId="twitch.stream-info" Title="Stream info" Hint="Title, category and tags" Status="{Binding StreamStatus}">
           <StackPanel Spacing="10">
             <Grid ColumnDefinitions="*,Auto">
-              <TextBlock Classes="h2" Text="Stream info" />
               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
                 <TextBlock Classes="hint" Text="{Binding StreamStatus}" VerticalAlignment="Center" />
                 <Button Content="Load from Twitch" Command="{Binding LoadCommand}" IsEnabled="{Binding IsSignedIn}"
@@ -57,11 +56,10 @@
             <Button Content="Save to Twitch" Classes="accent" Command="{Binding SaveCommand}" IsEnabled="{Binding IsSignedIn}"
                     ToolTip.Tip="Updates your title, category, tags and branded-content setting on Twitch right now. Viewers see the change." />
           </StackPanel>
-        </Border>
+        </c:CollapsibleCard>
 
-        <Border Classes="card">
+        <c:CollapsibleCard CardId="twitch.quick" Title="Quick actions" Status="Markers, clips, ads, raids and shout-outs">
           <StackPanel Spacing="10">
-            <TextBlock Classes="h2" Text="Quick actions" />
             <Grid ColumnDefinitions="*,8,Auto,8,Auto">
               <TextBox Text="{Binding MarkerDescription}" PlaceholderText="Marker description (optional)" ToolTip.Tip="An optional note for the marker, to help you find this moment in your video later." />
               <Button Grid.Column="2" Content="Create marker" Command="{Binding CreateMarkerCommand}" ToolTip.Tip="Puts a bookmark at this moment of your live stream, so you can jump back to it when editing." />
@@ -82,7 +80,7 @@
               <Button Grid.Column="2" Content="Send shoutout" Command="{Binding ShoutoutCommand}" ToolTip.Tip="Shows your viewers a shoutout card for that channel and announces it in chat. Twitch limits how often you can do this." />
             </Grid>
           </StackPanel>
-        </Border>
+        </c:CollapsibleCard>
       </c:CardColumns>
     </StackPanel>
   </ScrollViewer>

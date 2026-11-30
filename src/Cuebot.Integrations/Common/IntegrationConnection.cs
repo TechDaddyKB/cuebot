@@ -34,6 +34,7 @@ public abstract class IntegrationConnection : IConnectable, IAsyncDisposable
 
     public string Name { get; }
     public ConnectionState State { get; private set; } = ConnectionState.Disconnected;
+    public bool IsSetUp => AutoConnect && MissingSettings() is null;
     public string StatusMessage { get; private set; } = "Not connected";
     public event Action? StatusChanged;
 

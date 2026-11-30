@@ -65,7 +65,7 @@ public static class InfoGatherer
     {
         var modules = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var name in ModuleSettingsFiles)
-            if (ReadSmall(name == ProfileCatalog.ServerSettingsFile ? paths.SharedFile(name) : paths.File(name)) is { } text) modules[name] = text;
+            if (ReadSmall(name == ProfileCatalog.ServerSettingsFile ? ProfileCatalog.ServerSettingsPath(paths) : paths.File(name)) is { } text) modules[name] = text;
         var accounts = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var text in modules.Values) accounts.UnionWith(SecretScrubber.CollectAccountNames(text));
         return new CollectedInfo
@@ -111,7 +111,7 @@ public static class ReportBuilder
     };
 
     public static string DefaultTitle(CollectedInfo info) =>
-        info.Crash is { } crash ? Truncate($"Crash: {SecretScrubber.ScrubText(crash.Summary)}", 120) : "";
+        info.Crash is { } crash ? Truncate($"{(crash.Terminating ? "Crash" : "Error")}: {SecretScrubber.ScrubText(crash.Summary)}", 120) : "";
 
     public static string Build(ReportInput input, CollectedInfo info, ReportOptions options)
     {

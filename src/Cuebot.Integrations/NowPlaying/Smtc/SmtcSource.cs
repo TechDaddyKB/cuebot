@@ -29,6 +29,7 @@ internal sealed class ChildLineProcess : ILineProcess
         {
             UseShellExecute = false,
             CreateNoWindow = true,
+            WorkingDirectory = Path.GetTempPath(),   // not Cuebot's: on Windows that keeps the program folder from being updated
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,

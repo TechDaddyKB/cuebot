@@ -1,0 +1,26 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:hvm="using:Cuebot.App.ViewModels.History"
+             x:Class="Cuebot.App.Views.History.RerunPromptView"
+             x:DataType="hvm:RerunPromptViewModel"
+             IsVisible="{Binding IsOpen}">
+  <Border BorderBrush="{DynamicResource CuebotWarn}" BorderThickness="1" CornerRadius="6" Padding="10">
+    <StackPanel Spacing="8">
+      <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+      <ComboBox x:Name="RerunChoices" ItemsSource="{Binding Choices}" SelectedItem="{Binding Choice}" IsVisible="{Binding IsPicking}"
+                PlaceholderText="Choose an action" HorizontalAlignment="Stretch"
+                ToolTip.Tip="The action to run with this run's variables. Nothing runs until you click Run it now.">
+        <ComboBox.ItemTemplate>
+          <DataTemplate DataType="hvm:RerunChoice">
+            <TextBlock Text="{Binding Display}" />
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+      <WrapPanel ItemSpacing="8" LineSpacing="6">
+        <Button x:Name="RerunConfirm" Classes="accent" Content="Run it now" Command="{Binding ConfirmCommand}"
+                ToolTip.Tip="Runs the action as it is now, with this run's variables." />
+        <Button Content="Cancel" Command="{Binding CancelCommand}" ToolTip.Tip="Closes this question. Nothing runs." />
+      </WrapPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

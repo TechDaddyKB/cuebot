@@ -38,8 +38,22 @@ public sealed partial class AssistantViewModel : PageViewModel
     public IReadOnlyList<ProviderChoice> Choices { get; }
 
     [ObservableProperty] private ProviderChoice _selectedChoice;
-    [ObservableProperty] private string _providerStatus = "";
-    [ObservableProperty] private bool _providerReady;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SetupSummary), nameof(SetupProblem))]
+    private string _providerStatus = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SetupSummary), nameof(SetupProblem), nameof(NeedsSetup))]
+    private bool _providerReady;
+
+    /// <summary>No AI works yet: the settings card stays open until one does.</summary>
+    public bool NeedsSetup => !ProviderReady;
+
+    /// <summary>The settings card's line while folded: the AI in use and its model.</summary>
+    public string SetupSummary => ProviderReady && Model.Length > 0 ? $"{ProviderStatus} Model: {Model}" : ProviderStatus;
+
+    /// <summary>What is wrong with the chosen AI ("" while it works or was not checked yet).</summary>
+    public string SetupProblem => ProviderReady ? "" : ProviderStatus;
 
     /// <summary>The provider the settings below apply to: the chosen one, or (automatic) the one in use.</summary>
     [ObservableProperty] private IAssistantProvider? _effective;
@@ -58,6 +72,7 @@ public sealed partial class AssistantViewModel : PageViewModel
         Models.Clear();
         OnPropertyChanged(nameof(HasModels));
         OnPropertyChanged(nameof(Model));
+        OnPropertyChanged(nameof(SetupSummary));
         OnPropertyChanged(nameof(ApiKey));
         OnPropertyChanged(nameof(UsesApiKey));
         OnPropertyChanged(nameof(IsCli));
@@ -171,6 +186,7 @@ public sealed partial class AssistantViewModel : PageViewModel
             _service.Settings.For(p.Id).Model = value.Trim();
             _service.SaveSettings();
             OnPropertyChanged();
+            OnPropertyChanged(nameof(SetupSummary));
         }
     }
 
@@ -194,7 +210,8 @@ public sealed partial class AssistantViewModel : PageViewModel
         // A check that finishes after the streamer picked another AI must not overwrite the newer one's fields (the
         // page's first Automatic check could land after a quick switch and show the wrong provider).
         var asked = SelectedChoice;
-        var chosen = asked.Provider ?? await _service.ResolveProviderAsync();
+        // Not the turn's token: stopping an answer must not stop the status check.
+        var chosen = asked.Provider ?? await _service.ResolveProviderAsync(CancellationToken.None);
         if (!ReferenceEquals(asked, SelectedChoice)) return;
         Effective = chosen;
         if (chosen is null)
@@ -203,7 +220,7 @@ public sealed partial class AssistantViewModel : PageViewModel
             ProviderStatus = "No AI is ready yet. Choose one in the AI list, then sign in to it or add its API key.";
             return;
         }
-        var status = await _service.SafeStatusAsync(chosen);
+        var status = await _service.SafeStatusAsync(chosen, CancellationToken.None);
         if (!ReferenceEquals(asked, SelectedChoice)) return;
         ProviderReady = status.Ready;
         ProviderStatus = SelectedChoice.Provider is null ? $"Using {chosen.Name}: {status.Message}" : status.Message;
@@ -219,7 +236,7 @@ public sealed partial class AssistantViewModel : PageViewModel
         if (Effective is not { } provider) return;
         try
         {
-            var models = await provider.ListModelsAsync();
+            var models = await provider.ListModelsAsync(CancellationToken.None);
             if (!ReferenceEquals(provider, Effective)) return;   // the streamer switched providers meanwhile
             Models.Clear();
             foreach (var model in models) Models.Add(model);
@@ -518,6 +535,9 @@ public sealed record AllowedTool(string Tool, string Label);
 /// <summary>An entry in the provider picker; <see cref="Provider"/> is null for automatic.</summary>
 public sealed record ProviderChoice(string Id, string Name, IAssistantProvider? Provider)
 {
+    /// <summary>Its id in integrations-status.json (null: no status of its own).</summary>
+    public string? StatusId => Cuebot.Core.Status.IntegrationStatuses.ForProvider(Id)?.Id;
+
     public override string ToString() => Name;
 }
 

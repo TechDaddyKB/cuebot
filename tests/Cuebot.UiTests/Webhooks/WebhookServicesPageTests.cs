@@ -48,6 +48,7 @@ public sealed class WebhookServicesPageTests : IAsyncDisposable
                 Background = app.FindResource("CuebotPanel") as Avalonia.Media.IBrush,
             };
             window.Show();
+            window.OpenCards();
             UiPump.Pump();
             Assert.True(vm.HasNoEvents);
             Assert.Equal(["Ko-fi", "Patreon", "Fourthwall", "Shopify", "Throne"], vm.Services.Select(s => s.Name));

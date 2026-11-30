@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Avalonia;
 using Cuebot.App.Platform;
 using Cuebot.App.Shell;
+using Cuebot.App.Updates;
 using Cuebot.Core;
 using Cuebot.Core.Logging;
 using Cuebot.Core.Profiles;
@@ -17,7 +18,7 @@ internal static class Program
     /// Set on the Cuebot a profile switch starts, to the id of the profile it switched from: it skips the start-up
     /// backup and "Profile started" names the previous profile.
     /// </summary>
-    private const string SwitchMarker = "CUEBOT_PROFILE_SWITCH";
+    internal const string SwitchMarker = "CUEBOT_PROFILE_SWITCH";
 
     /// <summary>The display backend in use, logged at startup.</summary>
     public static string BackendName { get; private set; } = "default";
@@ -52,7 +53,8 @@ internal static class Program
             return 1;
         }
 
-        // Stored sign-ins and keys are encrypted; on Linux the key lives in the desktop keyring (Windows: DPAPI).
+        // Stored sign-ins and keys are encrypted; the key lives in the desktop keyring on Linux, in the Keychain on
+        // macOS and under DPAPI on Windows.
         var dataRoot = Path.GetFullPath(paths.Root);
         var bridging = Cuebot.Server.Mcp.McpStdioBridge.IsRequested(args);
         void SecretWarning(string m)
@@ -63,8 +65,10 @@ internal static class Program
         SecretStore.Warn = SecretWarning;
         // The data folder's own store (the Google Drive sign-in) and every profile's store use the keyring.
         var profilesRoot = Path.Combine(dataRoot, ProfileCatalog.FolderName) + Path.DirectorySeparatorChar;
-        SecretStore.ProtectorFor = folder => OperatingSystem.IsLinux() && (folder == dataRoot || folder.StartsWith(profilesRoot, StringComparison.Ordinal))
-            ? new SecretServiceKeyProtector(SecretWarning)
+        SecretStore.ProtectorFor = folder =>
+            folder != dataRoot && !folder.StartsWith(profilesRoot, StringComparison.Ordinal) ? FileKeyProtector.Instance
+            : OperatingSystem.IsLinux() ? new SecretServiceKeyProtector(SecretWarning)
+            : OperatingSystem.IsMacOS() ? new MacKeychainKeyProtector(new MacKeychain(), MacKeychain.IsDeveloperSigned(), SecretWarning)
             : FileKeyProtector.Instance;
 
         // AI clients spawn "Cuebot --mcp-stdio"; it only bridges stdio to the running instance's MCP endpoint, reading
@@ -105,7 +109,43 @@ internal static class Program
             return answered ? 0 : 1;
         }
 
-        var ctx = Prepare(options, paths, instance);
+        // A folder is never replaced under a running Cuebot, also one with another data folder.
+        if (InstallTarget.ProgramOf(InstallEnvironment.Current(dataRoot)) is { } program)
+        {
+            if (!ProgramShare.TryTake(program, TimeSpan.FromSeconds(30), out var share))
+            {
+                const string updating = "Cuebot is being updated from another window. It opens again by itself, or try again in a minute.";
+                Console.Error.WriteLine(updating);
+                instance.Dispose();
+                if (!options.Headless) ShowProblem(args, updating);
+                return 1;
+            }
+            ProgramShare.Current = share;
+        }
+
+        // Before anything else can go wrong: a new version that did not start properly twice is put back by the helper.
+        var restarted = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(SwitchMarker))
+            || !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(LinuxBackend.FallbackMarker));
+        if (UpdateStartup.Begin(dataRoot, SemVersion.Current, AppContext.BaseDirectory, options, restarted,
+                UpdateHelper.Probe, UpdateHelper.Start, DateTimeOffset.UtcNow))
+        {
+            instance.Dispose();
+            return 0;
+        }
+
+        ShellContext ctx;
+        try
+        {
+            ctx = Prepare(options, paths, instance);
+        }
+        catch (RestoreRecoveryException ex)
+        {
+            // Opening a half-swapped data folder would save over it, so say why instead of starting.
+            Console.Error.WriteLine(ex.Message);
+            if (!options.Headless) ShowProblem(args, ex.Message);
+            instance.Dispose();
+            return 1;
+        }
         // Crash capture: unhandled exceptions are saved to crashes/crash-*.json (never sent); notes a previous crash.
         Cuebot.App.Diagnostics.CrashCapture.Install(ctx);
         try
@@ -113,15 +153,30 @@ internal static class Program
             if (options.Headless)
             {
                 BackendName = "none (headless)";
-                return HeadlessRunner.Run(ctx);
+                var headless = HeadlessRunner.Run(ctx);
+                UpdateHealth.Active?.CleanExit();
+                return headless;
             }
-            return RunDesktop(args, ctx);
+            var code = RunDesktop(args, ctx);
+            if (code == 0) UpdateHealth.Active?.CleanExit();
+            return code;
         }
         finally
         {
             instance.Dispose();
             if (ctx.RestartRequested) Restart(ctx.SwitchingProfile ? StartupOptions.WithoutProfile(args) : args, ctx.SwitchingProfile ? ctx.OpenProfile?.Id : null);
         }
+    }
+
+    /// <summary>Not after an update: the backup from before it was made a moment ago, and the new version is being watched.</summary>
+    internal static bool WantsStartupBackup(bool onStart, bool relaunched, StartupOptions options) =>
+        onStart && !relaunched && options.AfterUpdate is null;
+
+    private static void ShowProblem(string[] args, string problem)
+    {
+        App.StartupProblem = problem;
+        BuildAvaloniaApp(OperatingSystem.IsLinux() ? LinuxBackend.Choose(args, Environment.GetEnvironmentVariable) : DisplayBackend.Default)
+            .StartWithClassicDesktopLifetime(args);
     }
 
     /// <summary>
@@ -131,9 +186,17 @@ internal static class Program
     private static ShellContext Prepare(StartupOptions options, AppPaths paths, SingleInstance instance)
     {
         var notes = new List<(LogLevel, string)>();
-        var settings = new AppSettingsStore(paths);
-        if (settings.LoadError is { } loadError) notes.Add((LogLevel.Warning, loadError));
+        AppSettingsStore settings = null!;
         var backups = new BackupService(paths, () => settings.Settings.Backups.Keep);
+        // Before anything is read: a restore that was cut off is finished or undone.
+        switch (Recover(backups))
+        {
+            case RestoreRecovery.PutBack: notes.Add((LogLevel.Warning, "Restoring a backup was interrupted; the earlier data was put back")); break;
+            case RestoreRecovery.Discarded: notes.Add((LogLevel.Warning, "Restoring a backup was interrupted before it changed anything")); break;
+            case RestoreRecovery.Finished: notes.Add((LogLevel.Info, "Finished restoring a backup after an interruption")); break;
+        }
+        settings = new AppSettingsStore(paths);
+        if (settings.LoadError is { } loadError) notes.Add((LogLevel.Warning, loadError));
         var switchedFrom = Environment.GetEnvironmentVariable(SwitchMarker);
         var switching = !string.IsNullOrEmpty(switchedFrom);
         Environment.SetEnvironmentVariable(SwitchMarker, null);   // not for this Cuebot's own children and restarts
@@ -141,19 +204,16 @@ internal static class Program
 
         try
         {
-            if (backups.ApplyPendingRestore() is { } safety)
-            {
-                notes.Add((LogLevel.Info, $"Restored a backup; the previous data was saved as {safety.Name}"));
-                var drive = settings.Settings.Backups.GoogleDrive;
-                settings = new AppSettingsStore(paths);   // app.json came from the backup too
-                // ...but the Google Drive sign-in stays the current one, so a restore from Drive never signs out of it.
-                settings.Settings.Backups.GoogleDrive = drive;
-                settings.TrySave();
-            }
+            var safety = RestorePending(backups, settings);
+            if (safety is not null) settings = new AppSettingsStore(paths);   // app.json came from the backup too
+            if (safety is not null) notes.Add((LogLevel.Info, $"Restored a backup; the previous data was saved as {safety.Name}"));
+            UpdateStartup.RestoreFinished(safety is not null, null);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        catch (Exception ex) when (StagedRestore.IsFailure(ex))
         {
-            notes.Add((LogLevel.Error, $"Restoring the backup failed: {ex.Message}"));
+            settings = new AppSettingsStore(paths);   // the old app.json is back
+            notes.Add((LogLevel.Error, $"Restoring the backup failed, so your data is unchanged: {ex.Message}"));
+            UpdateStartup.RestoreFinished(false, ex.Message);
         }
 
         if (options.ResetWindow && settings.Settings.Window is not null)
@@ -163,30 +223,13 @@ internal static class Program
             notes.Add((LogLevel.Info, "Window position reset (--reset-window)"));
         }
 
-        if (settings.Settings.Backups.OnStart && !relaunched && backups.HasData)
-        {
-            try
-            {
-                var backup = backups.Create("startup");
-                notes.Add((LogLevel.Info, $"Backup created: {backup.Name}"));
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
-            {
-                notes.Add((LogLevel.Error, $"Start-up backup failed: {ex.Message}"));
-            }
-        }
+        if (WantsStartupBackup(settings.Settings.Backups.OnStart, relaunched, options))
+            notes.AddRange(TryBackup(backups, "startup", "Backup created", "Start-up backup"));
 
-        if (ProfileCatalog.NeedsMove(paths.Root))
-        {
-            try
-            {
-                notes.Add((LogLevel.Info, $"Backup created before moving the data into the first profile: {backups.Create("before-profiles").Name}"));
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
-            {
-                notes.Add((LogLevel.Error, $"Backup before moving the data into the first profile failed: {ex.Message}"));
-            }
-        }
+        if (ProfileCatalog.MustPostponeMove(paths.Root))
+            notes.Add((LogLevel.Warning, "Your data is not moved into its profile yet, because the stored sign-ins cannot be read right now. Cuebot uses it where it is; start Cuebot again once the Keychain or keyring gives out their key."));
+        else if (ProfileCatalog.NeedsMove(paths.Root))
+            notes.AddRange(TryBackup(backups, "before-profiles", "Backup created before moving the data into the first profile", "Backup before moving the data into the first profile"));
         var profiles = ProfileCatalog.Open(paths.Root);
         if (profiles.MovedExistingData) notes.Add((LogLevel.Info, $"Moved the data into the first profile, {profiles.Active.Name} ({profiles.ActiveFolder})"));
         if (options.Profile is { } wanted)
@@ -197,9 +240,48 @@ internal static class Program
         var profilePaths = new AppPaths(profiles.ActiveFolder, paths.Root);
 
         var ctx = new ShellContext { Options = options, Paths = profilePaths, Settings = settings, Instance = instance, Profiles = profiles, OpenProfile = profiles.Active,
-            PreviousProfile = switching ? profiles.Find(switchedFrom!) : null };
-        foreach (var (level, message) in notes) ctx.Note(level, message);
+            PreviousProfile = switching ? profiles.Find(switchedFrom!) : null, Notes = notes };
         return ctx;
+    }
+
+    /// <summary>
+    /// Applies a scheduled restore, but keeps the current Google Drive sign-in, so a restore from Drive never signs out of
+    /// it. Only app.json's text is changed for that: the secret store is outside the restore, and changing it would not be
+    /// undone when the restore fails.
+    /// </summary>
+    internal static BackupInfo? RestorePending(BackupService backups, AppSettingsStore settings)
+    {
+        var drive = AppSettingsStore.ReadDriveJson(settings.Path);
+        return backups.ApplyPendingRestore(afterSwap: () => AppSettingsStore.PutDriveJson(settings.Path, drive));
+    }
+
+    /// <summary>Makes a backup when there is anything to back up. A failure is only noted: it must never keep Cuebot from starting.</summary>
+    internal static IReadOnlyList<(LogLevel, string)> TryBackup(BackupService backups, string reason, string made, string what)
+    {
+        try
+        {
+            return backups.HasData ? [(LogLevel.Info, $"{made}: {backups.Create(reason).Name}")] : [];
+        }
+        catch (Exception ex) when (StagedRestore.IsFailure(ex))
+        {
+            return [(LogLevel.Error, $"{what} failed: {ex.Message}")];
+        }
+    }
+
+    /// <summary>A virus scanner or sync tool can hold a file for a moment, so this tries for a few seconds.</summary>
+    private static RestoreRecovery Recover(BackupService backups)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return backups.RecoverInterruptedRestore();
+            }
+            catch (RestoreRecoveryException) when (attempt < 6)
+            {
+                Thread.Sleep(500);
+            }
+        }
     }
 
     private static int RunDesktop(string[] args, ShellContext ctx)
@@ -272,7 +354,7 @@ internal static class Program
     /// <summary>Starts a new Cuebot with the same arguments (minus one-shot switches) after this one has exited.</summary>
     private static void Restart(string[] args, string? switchedFrom)
     {
-        var kept = args.Where(a => !a.Equals("--reset-window", StringComparison.OrdinalIgnoreCase)
+        var kept = StartupOptions.WithoutValues(args, [UpdateHelper.AfterUpdateSwitch, UpdateHelper.RolledBackSwitch]).Where(a => !a.Equals("--reset-window", StringComparison.OrdinalIgnoreCase)
                                    && !a.Equals("--minimized", StringComparison.OrdinalIgnoreCase)).ToArray();
         try
         {

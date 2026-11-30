@@ -1,0 +1,155 @@
+name: withdraw
+
+# Withdraws a bad release, or takes that back (docs/CODE_SIGNING.md, "Rolling out and withdrawing"): the channels stop
+# offering it, Cuebots that run it show why and offer the way out, and the GitHub release becomes a pre-release with the
+# reason on top. Run it by hand from main; it waits for an approval.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version, without v
+        required: true
+      reason:
+        description: Why, in one sentence that streamers read
+        required: true
+      critical:
+        description: Critical (Cuebots that run it update or go back after the stream without asking)
+        type: boolean
+        default: false
+      fallback:
+        description: Version to offer instead (empty is the one before it)
+        default: ''
+      undo:
+        description: Take the withdrawal back
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  # GitHub creates a missing environment with no protection, so a deleted or edited one would otherwise let anyone with
+  # write access change what every Cuebot is offered. Fails closed.
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    steps:
+      - name: Check the branch and that an approval is needed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::Run this from main."; exit 1; }
+          reviewers=$(gh api "repos/$GITHUB_REPOSITORY/environments/update-rollout" \
+            --jq '[.protection_rules[] | select(.type == "required_reviewers") | .reviewers[]] | length')
+          if [ "${reviewers:-0}" -lt 1 ]; then
+            echo "::error::The update-rollout environment has no required reviewer (docs/CODE_SIGNING.md)."
+            exit 1
+          fi
+
+  # Pauses here until a required reviewer approves.
+  approve:
+    needs: check
+    runs-on: ubuntu-latest
+    environment: update-rollout
+    steps:
+      - run: echo "Approved."
+
+  withdraw:
+    needs: approve
+    runs-on: ubuntu-latest
+    environment: update-signing
+    # Only while it writes: an approval that is still waiting must not hold back a withdrawal.
+    concurrency:
+      group: update-index
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      actions: write   # starts docs.yml, which publishes the index
+    outputs:
+      flatpak: ${{ steps.flatpak.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73   # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet build tools/update-key -c Release -o "$RUNNER_TEMP/update-key"
+      - run: tools/update-key/channel-branch.sh checkout "$RUNNER_TEMP/index"
+      - name: Change the channels
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+          PREVIOUS_KEY: ${{ vars.UPDATE_PREVIOUS_KEY }}
+          VERSION: ${{ inputs.version }}
+          REASON: ${{ inputs.reason }}
+          CRITICAL: ${{ inputs.critical }}
+          FALLBACK: ${{ inputs.fallback }}
+          UNDO: ${{ inputs.undo }}
+        run: |
+          [ -n "$UPDATE_SIGNING_KEY" ] || { echo "::error::The secret UPDATE_SIGNING_KEY is not set on the update-signing environment."; exit 1; }
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "::error::'$VERSION' is not a version."; exit 1; }
+          tool="$RUNNER_TEMP/update-key/update-key.dll"
+          channels=(prerelease)
+          case "$VERSION" in *-*) ;; *) channels+=(stable) ;; esac
+          for channel in "${channels[@]}"; do
+            index="$RUNNER_TEMP/index/updates/$channel.json"
+            if [ "$UNDO" = true ]; then
+              args=(undo-withdraw --index "$index" --version "$VERSION")
+            else
+              args=(withdraw --index "$index" --version "$VERSION" --reason "$REASON" --fallback "$FALLBACK")
+              if [ "$CRITICAL" = true ]; then args+=(--critical); fi
+            fi
+            printf '%s' "$UPDATE_SIGNING_KEY" | dotnet "$tool" "${args[@]}" --previous-key "$PREVIOUS_KEY"
+            dotnet "$tool" verify-index --index "$index" --channel "$channel" --previous-key "$PREVIOUS_KEY"
+          done
+      - name: See whether the Flatpak repository has it
+        id: flatpak
+        env:
+          VERSION: ${{ inputs.version }}
+          UNDO: ${{ inputs.undo }}
+        run: |
+          pointer="$RUNNER_TEMP/index/updates/flatpak.json"
+          if [ "$UNDO" != true ] && [ -f "$pointer" ] && [ "$(jq -er .version "$pointer")" = "$VERSION" ]; then
+            echo "version=$(jq -er .latest.version "$RUNNER_TEMP/index/updates/stable.json")" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Push the index
+        env:
+          MESSAGE: ${{ inputs.undo && 'Offer again' || 'Withdraw' }} v${{ inputs.version }}
+        run: tools/update-key/channel-branch.sh push "$RUNNER_TEMP/index" "$MESSAGE"
+      - name: Publish it with the docs site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run docs.yml --repo "$GITHUB_REPOSITORY" --ref main
+      - name: Mark the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          REASON: ${{ inputs.reason }}
+          UNDO: ${{ inputs.undo }}
+        run: |
+          gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" --json body --jq .body | sed '/^> \*\*Withdrawn:\*\*/d' > body.md
+          if [ "$UNDO" = true ]; then
+            case "$VERSION" in *-*) flag=--prerelease ;; *) flag=--prerelease=false ;; esac
+            gh release edit "v$VERSION" --repo "$GITHUB_REPOSITORY" "$flag" --notes-file body.md
+          else
+            { printf '> **Withdrawn:** %s\n\n' "$REASON"; cat body.md; } > notes.md
+            gh release edit "v$VERSION" --repo "$GITHUB_REPOSITORY" --prerelease --notes-file notes.md
+          fi
+      - name: What is left to do by hand
+        run: |
+          {
+            echo "- Google Play: halt the staged rollout of this version."
+            echo "- App Store: pause the phased release, and ask for an expedited review of the fix."
+            echo "- AUR: push the previous version's PKGBUILD with a higher pkgrel, or the fix."
+            echo "- After an undo: the version is not the newest again by itself. Release a new one, or run the release's update-index job again."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # Flatpak follows a repository, not the channel index: it gets the earlier version as a new commit.
+  flatpak:
+    needs: withdraw
+    if: ${{ needs.withdraw.outputs.flatpak != '' }}
+    uses: ./.github/workflows/flatpak.yml
+    permissions:
+      contents: write
+      actions: write
+    with:
+      version: ${{ needs.withdraw.outputs.flatpak }}
+    secrets: inherit   # the update-signing environment's, which the called job names

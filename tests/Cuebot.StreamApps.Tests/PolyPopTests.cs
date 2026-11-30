@@ -131,6 +131,8 @@ public sealed class PolyPopServerTests : IAsyncLifetime
     {
         await Assert.ThrowsAnyAsync<WebSocketException>(() => PluginAsync("/other"));
         await Assert.ThrowsAnyAsync<WebSocketException>(() => PluginAsync("/", origin: "https://evil.example"));
+        await Assert.ThrowsAnyAsync<WebSocketException>(() => PluginAsync("/", origin: "null"));
+        await Assert.ThrowsAnyAsync<WebSocketException>(() => PluginAsync("/", origin: "file://"));
         using var local = await PluginAsync("/", origin: "http://localhost:8080");
         await Wait.UntilAsync(() => _polyPop.IsConnected, "local page accepted");
     }

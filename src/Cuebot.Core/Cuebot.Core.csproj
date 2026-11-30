@@ -6,6 +6,8 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Cuebot.Tests" />
+    <!-- The import's dependency tables, checked against everything the full app registers. -->
+    <InternalsVisibleTo Include="Cuebot.UiTests" />
     <!-- The session-bus client (Desktop/DBus) for MPRIS now playing, and its tests. -->
     <InternalsVisibleTo Include="Cuebot.Integrations" />
     <InternalsVisibleTo Include="Cuebot.Integrations.Tests" />
@@ -15,12 +17,23 @@
     <EmbeddedResource Include="Overlays\Widgets\BuiltIn\**\*" LogicalName="Cuebot.Core.Widgets.%(RecursiveDir)%(Filename)%(Extension)" />
     <!-- Plain-language help for triggers and sub-actions (ActionHelp), as Cuebot.Core.Help.{file}.json. -->
     <EmbeddedResource Include="Help\*.json" LogicalName="Cuebot.Core.Help.%(Filename)%(Extension)" />
+    <!-- What was tried with the real thing (IntegrationStatuses); the docs build reads the same file. -->
+    <EmbeddedResource Include="Status\integrations-status.json" LogicalName="Cuebot.Core.Status.integrations-status.json" />
   </ItemGroup>
 
   <!--
     The OAuth apps registered for Cuebot (BuiltInApps), compiled in from environment variables that CI fills from
     repository secrets. Unset variables leave that service without a built-in app. See docs/BUILT_IN_APPS.md.
   -->
+  <PropertyGroup>
+    <!--
+      false leaves the mod portal's Google and Twitch client secrets out of the build (docs/BUILT_IN_APPS.md, "Mod portal
+      sign-in"): mods then sign in with ID tokens only, which need no secret. Unset or true compiles them in.
+    -->
+    <CUEBOT_PORTAL_SIGNIN_SECRETS Condition="'$(CUEBOT_PORTAL_SIGNIN_SECRETS)' == ''">true</CUEBOT_PORTAL_SIGNIN_SECRETS>
+    <_CuebotPortalGoogleSecret Condition="'$(CUEBOT_PORTAL_SIGNIN_SECRETS)' == 'true'">$(CUEBOT_PORTAL_GOOGLE_CLIENT_SECRET)</_CuebotPortalGoogleSecret>
+    <_CuebotPortalTwitchSecret Condition="'$(CUEBOT_PORTAL_SIGNIN_SECRETS)' == 'true'">$(CUEBOT_PORTAL_TWITCH_CLIENT_SECRET)</_CuebotPortalTwitchSecret>
+  </PropertyGroup>
   <ItemGroup>
     <_CuebotBuiltInApp Include="TwitchClientId" Value="$(CUEBOT_TWITCH_CLIENT_ID)" />
     <_CuebotBuiltInApp Include="GoogleClientId" Value="$(CUEBOT_GOOGLE_CLIENT_ID)" />
@@ -32,9 +45,9 @@
     <_CuebotBuiltInApp Include="TreatStreamClientId" Value="$(CUEBOT_TREATSTREAM_CLIENT_ID)" />
     <_CuebotBuiltInApp Include="TreatStreamClientSecret" Value="$(CUEBOT_TREATSTREAM_CLIENT_SECRET)" />
     <_CuebotBuiltInApp Include="PortalGoogleClientId" Value="$(CUEBOT_PORTAL_GOOGLE_CLIENT_ID)" />
-    <_CuebotBuiltInApp Include="PortalGoogleClientSecret" Value="$(CUEBOT_PORTAL_GOOGLE_CLIENT_SECRET)" />
+    <_CuebotBuiltInApp Include="PortalGoogleClientSecret" Value="$(_CuebotPortalGoogleSecret)" />
     <_CuebotBuiltInApp Include="PortalTwitchClientId" Value="$(CUEBOT_PORTAL_TWITCH_CLIENT_ID)" />
-    <_CuebotBuiltInApp Include="PortalTwitchClientSecret" Value="$(CUEBOT_PORTAL_TWITCH_CLIENT_SECRET)" />
+    <_CuebotBuiltInApp Include="PortalTwitchClientSecret" Value="$(_CuebotPortalTwitchSecret)" />
     <_CuebotBuiltInApp Include="PortalDiscordClientId" Value="$(CUEBOT_PORTAL_DISCORD_CLIENT_ID)" />
   </ItemGroup>
 
@@ -42,6 +55,8 @@
     <PropertyGroup>
       <_CuebotBuiltInAppsFile>$(IntermediateOutputPath)BuiltInApps.g.cs</_CuebotBuiltInAppsFile>
     </PropertyGroup>
+    <Error Condition="'$(CUEBOT_PORTAL_SIGNIN_SECRETS)' != 'true' and '$(CUEBOT_PORTAL_SIGNIN_SECRETS)' != 'false'"
+           Text="CUEBOT_PORTAL_SIGNIN_SECRETS must be true or false." />
     <!-- OAuth client IDs and secrets are URL-safe tokens; anything else is a misconfigured secret. -->
     <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('%(_CuebotBuiltInApp.Value)', '^[A-Za-z0-9._~+/=-]*$'))"
            Text="Built-in app value %(_CuebotBuiltInApp.Identity) has characters an OAuth client ID or secret cannot contain." />

@@ -88,6 +88,8 @@ public sealed partial class ReportProblemViewModel : ObservableObject
         _reportSettings.Save();
     }
 
+    private bool _sent;
+
     public bool HasIssue => IssueUrl.Length > 0;
 
     partial void OnIssueUrlChanged(string value) => OnPropertyChanged(nameof(HasIssue));
@@ -139,7 +141,7 @@ public sealed partial class ReportProblemViewModel : ObservableObject
         if (!PreviewEdited) RebuildPreview();
     }
 
-    /// <summary>Attaches a crash file (from the crash prompt) and prefills the title.</summary>
+    /// <summary>Attaches a crash file (from the crash prompt or the error toast) and prefills the title.</summary>
     public void AttachCrash(string path)
     {
         _crashFile = path;
@@ -149,7 +151,8 @@ public sealed partial class ReportProblemViewModel : ObservableObject
         {
             IncludeCrash = true;
             if (string.IsNullOrWhiteSpace(Title)) Title = ReportBuilder.DefaultTitle(_info);
-            if (string.IsNullOrWhiteSpace(Actual)) Actual = "Cuebot closed unexpectedly.";
+            if (string.IsNullOrWhiteSpace(Actual))
+                Actual = _info.Crash.Terminating ? "Cuebot closed unexpectedly." : "Cuebot showed an error and kept running.";
         }
     }
 
@@ -247,7 +250,11 @@ public sealed partial class ReportProblemViewModel : ObservableObject
                 return;
             }
             IssueUrl = result.Url;
-            Status = result.Duplicate
+            _sent = true;
+            // No link: the report went to a private list, where the reporter could not open it.
+            Status = result.Url.Length == 0
+                ? $"Thanks! Your report was received (number {result.Number})."
+                : result.Duplicate
                 ? $"Thanks! This crash was already reported, so your report was added to issue #{result.Number}."
                 : $"Thanks! Your report is issue #{result.Number}.";
         }
@@ -261,8 +268,9 @@ public sealed partial class ReportProblemViewModel : ObservableObject
     public async Task<bool> SendCrashAsync(string crashFile)
     {
         AttachCrash(crashFile);
+        _sent = false;
         await Send();
-        return HasIssue;
+        return _sent;
     }
 
     [RelayCommand]
@@ -274,7 +282,7 @@ public sealed partial class ReportProblemViewModel : ObservableObject
     internal static string VersionOf(EnvironmentSnapshot environment)
     {
         var version = (environment.AppVersion.Length > 0 ? environment.AppVersion : "0.0.0").Split('+')[0].Trim();
-        return System.Text.RegularExpressions.Regex.IsMatch(version, "^[0-9A-Za-z.+-]{1,40}$") ? version : "0.0.0";
+        return version.Length is > 0 and <= 40 && version.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '+' or '-') ? version : "0.0.0";
     }
 
     internal static string OsOf(EnvironmentSnapshot environment) =>

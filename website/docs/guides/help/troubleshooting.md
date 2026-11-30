@@ -12,10 +12,14 @@ Your action did not run when it should have? Check these, in order:
 1. **Is it connected?** The top bar shows a chip for each connection. No Twitch chip means Twitch is not connected.
 2. **Is it switched on?** The action must be **On**, and its trigger's switch must be on too. For a command, the
    command must be **Enabled** on **Automation > Commands**.
-3. **Did the trigger fire?** Open **Chat > History** (see [History](../actions/history.md)). Every run is listed. Your action is missing? Then the trigger did
-   not match. Check its settings, like the command name or reward name.
-4. **Did a step fail?** In **History**, click the run to see its values. Then look at the log: **Home > Dashboard**, tab
-   **Log**. Warnings show up there, for example a Twitch permission you did not give.
+3. **Did the trigger fire?** Open **Chat > History**, tab **Trigger viewer**, and click the event. **Why did (or didn't)
+   this run** names the setting that did not match, like "Minimum viewers is 10, but this event has viewers = 3" (see
+   [History](../actions/history.md#trigger-viewer)). The event is not there at all? Then the platform did not send it:
+   check the connection. No event yet? Use **Check trigger match** in the
+   [Test trigger window](../actions/action-editor.md#testing-run-and-test-trigger) with values you type.
+4. **Did a step fail?** In **History**, tab **Action history**, click the run. **Steps** shows the failed step in red, and
+   **Open failed step** opens it. Then look at the log: **Home > Dashboard**, tab **Log**. Warnings show up there, for
+   example a Twitch permission you did not give.
 5. **Is the queue paused?** Look at **Automation > Queues** (see [Queues](../actions/queues.md)).
 
 ## Common problems
@@ -40,9 +44,13 @@ password must match Cuebot's. If OBS runs on another computer, use that computer
 port through its firewall. See [OBS Studio](../apps/obs.md).
 
 **My overlay is empty in OBS.**
-Check that the overlay server is on (**Apps > Servers**, **Overlay server**). Copy the link again with **Copy link**:
-if someone clicked **New link**, the old link stopped working. Right-click the browser source in OBS and choose
-**Refresh**. See [Cuebot's servers](../developers/servers.md) and [Overlays](../overlays/overlays.md).
+If **Overlays > Overlays & Widgets** says the overlay server is off or not running, click **Start overlay server**.
+Copy the link again with **Copy link**: if someone clicked **New link**, the old link stopped working. Right-click the
+browser source in OBS and choose **Refresh**. See [Cuebot's servers](../developers/servers.md) and [Overlays](../overlays/overlays.md).
+
+**An overlay opened from a file stopped connecting.**
+Overlays with **Local file** ticked in OBS, or with an address that starts with `file://`, are no longer let in by
+themselves. See [Overlays opened from a file](../developers/servers.md#overlays-opened-from-a-file).
 
 **Chat gets two answers to one command.**
 Two actions react to it. Often it is the example **!hello** action in the **Examples** group. Turn one of them off.
@@ -75,7 +83,7 @@ Open **Settings > Troubleshooting** in the app: it goes through the usual causes
 [The phone app](../mods/phone-app.md).
 
 **Hotkeys stopped working after updating on a Mac.**
-macOS sees each update as a new app. See "After updating on a Mac" on [Installing Cuebot](../start/installing.md#mac).
+Cuebot is signed since 1.0.5, so macOS sees it as a new app once when you come from 1.0.4 or older. See "After updating on a Mac" on [Installing Cuebot](../start/installing.md#mac).
 
 **I lost the window.**
 Start Cuebot again: the running copy comes to the front. Still off-screen? Close Cuebot and start it with
@@ -95,7 +103,7 @@ recent log.
    often can't show what was on your screen, such as a message in the Assistant chat. Example: "I asked the
    Assistant to make a !lurk command. It showed:" and then the error, copied exactly. Cuebot won't send a report that has only a
    title, unless a crash is attached.
-3. Under **Include**, leave the boxes as they are, unless you have a reason to change them.
+3. Leave the boxes in the **Include** card as they are, unless you have a reason to open the card and change them.
 4. Read the **Preview** on the right. That is exactly what will be sent. You can change or delete anything in it.
 5. Click **Send report**. You do not need a GitHub account. **Open the issue** then shows your report in the browser.
 
@@ -109,8 +117,19 @@ Good to know:
 - Prefer to send it yourself? **Open GitHub issue in browser** opens GitHub with the report filled in, for your own
   GitHub account. You can also **Copy report** or **Save report**. **Open reports folder** shows the reports you saved.
 
+### Something went wrong, but Cuebot kept running
+
+Most errors in the Cuebot window no longer close Cuebot: your actions, chat and overlays keep going. Cuebot shows a small
+**Something went wrong** notice and writes the details to the log and to a file. **Send report** on the notice opens the
+**Report a problem** form with the error filled in. Nothing is sent until you click **Send report** there. Click anywhere
+else on the notice to close it. If a page looks wrong afterwards, open another page, or restart Cuebot when you can.
+
+Some errors still close Cuebot: one while it starts, running out of memory, or the same error over and over.
+
+### Cuebot closed unexpectedly
+
 If Cuebot closed unexpectedly, it says so the next time it starts and offers to send a report. Tick **Send crash
-reports automatically** to let Cuebot do that by itself.
+reports automatically** to let Cuebot do that by itself. That is only for these crashes, never for errors Cuebot kept running through.
 
 Trying an [experimental feature](experimental.md)? Please report how it went, even when it worked.
 

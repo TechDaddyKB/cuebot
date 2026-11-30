@@ -104,15 +104,37 @@ public sealed class DeckRouteTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Press_from_a_foreign_origin_is_refused()
+    public Task Press_from_a_foreign_origin_is_refused() => PressIsRefused("https://evil.example");
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]   // decks have no password, so the local files setting does not open them
+    public Task Press_from_a_null_origin_is_refused(bool allowLocalFiles)
     {
+        _settings.AllowLocalFiles = allowLocalFiles;
+        return PressIsRefused("null");
+    }
+
+    [Fact]
+    public async Task Press_needs_a_json_body_that_browsers_must_preflight()
+    {
+        using var press = await _http.PostAsync($"/deck/{_deck.Id}/press",
+            new StringContent($"{{\"item\":\"{_deck.Pages[0].Items[0].Id}\"}}", Encoding.UTF8, "text/plain"));
+        Assert.Equal(HttpStatusCode.UnsupportedMediaType, press.StatusCode);
+    }
+
+    private async Task PressIsRefused(string origin)
+    {
+        var events = new List<BotEvent>();
+        _bus.Subscribe(e => { lock (events) events.Add(e); });
         using var request = new HttpRequestMessage(HttpMethod.Post, $"/deck/{_deck.Id}/press")
         {
             Content = new StringContent($"{{\"item\":\"{_deck.Pages[0].Items[0].Id}\"}}", Encoding.UTF8, "application/json"),
         };
-        request.Headers.Add("Origin", "https://evil.example");
+        request.Headers.Add("Origin", origin);
         using var response = await _http.SendAsync(request);
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        lock (events) Assert.DoesNotContain(events, e => e.Type == DeckEvents.ItemPressed);
     }
 
     [Fact]

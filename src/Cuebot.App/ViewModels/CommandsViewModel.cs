@@ -465,22 +465,38 @@ public sealed partial class CommandEditorViewModel : ObservableObject
 /// <summary>Commands page: commands.json grouped by group, with an editor for the selected command.</summary>
 public sealed partial class CommandsViewModel : PageViewModel
 {
-    /// <summary>The type id of the Twitch "Chat command" trigger (Cuebot.Twitch's CommandTriggerType) and its setting.</summary>
-    private const string ChatCommandTrigger = "twitch.command";
-    private const string ChatCommandSetting = "command";
-
     private readonly CommandStore _store;
     private readonly GroupStore _groups;
     private readonly ProfileService? _profile;
     private readonly Dictionary<Guid, CommandRowViewModel> _rows = [];
     private readonly HashSet<string> _collapsed = new(StringComparer.OrdinalIgnoreCase);
 
-    public CommandsViewModel(CommandStore store, GroupStore groups, ProfileService? profile = null) : base("Commands")
+    public CommandsViewModel(CommandStore store, GroupStore groups, ProfileService? profile = null, CommandStarters? starters = null) : base("Commands")
     {
+        if (starters is not null)
+        {
+            _starters = CommandStarters.All.Select(s => new Home.StarterViewModel(s, starters)
+            {
+                OpenConnection = name => OpenCard(Home.StreamChecks.CardOf(name)),
+                OpenCommand = id => Show(id),
+                OpenAction = id => OpenAction(id),
+            }).ToArray();
+            foreach (var starter in _starters)
+                starter.Changed += () =>
+                {
+                    Refresh();
+                    if (starter.IsWaiting) Show(starter.Starter.CommandId);
+                };
+        }
         _store = store;
         _groups = groups;
         _profile = profile;
-        if (profile is not null) profile.Changed += () => OnUi(() => Editor?.RefreshDuplicates());
+        if (profile is not null)
+            profile.Changed += () => OnUi(() =>
+            {
+                Editor?.RefreshDuplicates();
+                RefreshStarters();
+            });
         store.Changed += () => OnUi(Refresh);
         store.CountersChanged += id => OnUi(() =>
         {
@@ -491,6 +507,50 @@ public sealed partial class CommandsViewModel : PageViewModel
     }
 
     public ObservableCollection<CommandGroupViewModel> Groups { get; } = [];
+
+    private readonly IReadOnlyList<Home.StarterViewModel> _starters = [];
+
+    /// <summary>The templates shown while no command is selected.</summary>
+    public IReadOnlyList<Home.StarterViewModel> Templates => _starters.Where(s => CommandStarters.Templates.Contains(s.Starter)).ToArray();
+
+    public bool HasTemplates => _starters.Count > 0;
+
+    /// <summary>Open a card, a page or an action; set by the window.</summary>
+    public Action<string> OpenCard { get; set; } = _ => { };
+    public Action<string> OpenPage { get; set; } = _ => { };
+    public Action<Guid> OpenAction { get; set; } = _ => { };
+
+    /// <summary>The starter the selected command was made from, while its command or action is off.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasWaitingStarter))]
+    private Home.StarterViewModel? _waitingStarter;
+
+    public bool HasWaitingStarter => WaitingStarter is not null;
+
+    private void RefreshStarters()
+    {
+        foreach (var starter in _starters) starter.Refresh();
+        WaitingStarter = _starters.FirstOrDefault(s => s.IsWaiting && s.Starter.CommandId == Editor?.Id);
+    }
+
+    public override void OnEntered() => RefreshStarters();   // a sign-in since then may have filled a gap
+
+    [RelayCommand]
+    private void ImportCommands() => OpenPage("Import / Export");
+
+    /// <summary>Shows the templates again: nothing selected.</summary>
+    [RelayCommand]
+    private void ShowTemplates() => Select(null);
+
+    /// <summary>Selects a command by id. False when it is gone.</summary>
+    public bool Show(Guid id)
+    {
+        if (!_rows.ContainsKey(id)) Refresh();
+        if (!_rows.TryGetValue(id, out var row)) return false;
+        Filter = "";
+        Select(_rows.GetValueOrDefault(id, row));
+        return true;
+    }
 
     [ObservableProperty] private string _filter = "";
 
@@ -541,6 +601,7 @@ public sealed partial class CommandsViewModel : PageViewModel
             else Select(null);
         }
         OnPropertyChanged(nameof(Summary));
+        RefreshStarters();
     }
 
     [RelayCommand]
@@ -548,42 +609,17 @@ public sealed partial class CommandsViewModel : PageViewModel
     {
         foreach (var r in _rows.Values) r.IsSelected = r == row;
         Editor = row is not null && _store.Get(row.Id) is { } copy ? new CommandEditorViewModel(_store, _groups, copy, FindDuplicates) : null;
+        RefreshStarters();
     }
 
     /// <summary>
-    /// The warning for command words that another enabled command, or an enabled action's Twitch "Chat command"
-    /// trigger, also answers: viewers would get two replies. Empty when the command is off or uses search patterns.
+    /// The warning for what else answers the command (<see cref="CommandConflicts"/>): viewers would get two replies.
+    /// Empty when the command is off.
     /// </summary>
     internal string FindDuplicates(CommandDefinition command)
     {
-        if (!command.Enabled || command.Mode == CommandMode.Regex) return "";
-        var commands = _store.Snapshot;
-        var actions = _profile?.Snapshot.Actions ?? [];
-        var lines = new List<string>();
-        foreach (var word in command.Commands.Select(w => w.Trim()).Where(w => w.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase))
-        {
-            var others = new List<string>();
-            foreach (var other in commands)
-            {
-                if (other.Id == command.Id || !other.Enabled || other.Mode == CommandMode.Regex) continue;
-                if (other.Commands.Any(w => string.Equals(w.Trim(), word, StringComparison.OrdinalIgnoreCase)))
-                    others.Add($"the command '{other.Name}'{InGroup(other.Group)}");
-            }
-            foreach (var action in actions)
-            {
-                if (!action.Enabled) continue;
-                if (action.Triggers.Any(t => t.Enabled && t.Type == ChatCommandTrigger
-                                             && t.Settings.TryGetValue(ChatCommandSetting, out var w)
-                                             && string.Equals(w.Trim(), word, StringComparison.OrdinalIgnoreCase)))
-                    others.Add($"the action '{action.Name}'{InGroup(action.Group)}");
-            }
-            if (others.Count == 0) continue;
-            var list = others.Count == 1 ? others[0] : string.Join(", ", others.Take(others.Count - 1)) + " and " + others[^1];
-            lines.Add($"{word} is also answered by {list}. Turn one off, or viewers get two replies.");
-        }
-        return string.Join('\n', lines);
-
-        static string InGroup(string group) => group.Length > 0 ? $" ({group})" : "";
+        if (!command.Enabled) return "";
+        return string.Join('\n', CommandConflicts.Find(command, _store.Snapshot, _profile?.Snapshot.Actions ?? []));
     }
 
     internal void SetEnabled(CommandRowViewModel row, bool enabled) => _store.SetEnabled(row.Id, enabled);

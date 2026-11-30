@@ -5,20 +5,8 @@ download. You do not need to install anything else first.
 
 ## Pick your download
 
-Go to the [releases page](https://github.com/TechDaddyKB/cuebot/releases) and open the newest release (it's marked
-**Latest**). Releases marked **Pre-release** are test versions; skip those unless you want to try new things early.
-Under **Assets**, pick the file for your computer:
-
-| Your computer | File to download |
-| --- | --- |
-| Windows 10 or 11 | `Cuebot-win-x64.zip` |
-| Linux (most people) | `Cuebot-x86_64.AppImage` |
-| Linux, with Flatpak | `Cuebot-x86_64.flatpak` |
-| Linux, ARM computer or if you prefer a plain folder | `Cuebot-<version>-linux-arm64.tar.gz` or `...-linux-x64.tar.gz` |
-| Mac with Apple silicon (M1 or newer) | `Cuebot-macos-arm64.dmg` |
-| Mac with an Intel chip | `Cuebot-macos-x64.dmg` |
-| Android phone or tablet (Android 10 or newer): the [phone app](../mods/phone-app.md) | `Cuebot-Companion-<version>.apk` |
-| Elgato Stream Deck app (Windows or Mac): the [Cuebot plugin](../apps/stream-deck.md) | `io.github.cuebot.streamdeck.streamDeckPlugin` |
+**[Where to get Cuebot](get-cuebot.md)** lists the right file for your computer (and your phone). Download it from the
+[releases page](https://github.com/TechDaddyKB/cuebot/releases/latest), under **Assets**.
 
 !!! warning "Experimental"
     Cuebot for Mac is new. See [What's experimental](../help/experimental.md).
@@ -43,11 +31,7 @@ You need macOS 15 (Sequoia) or newer. Not sure which chip your Mac has? Open the
 2. Drag **Cuebot** onto the **Applications** folder next to it.
 3. Open **Applications** and double-click **Cuebot**.
 
-!!! note "\"Cuebot cannot be opened\" or \"Apple could not verify Cuebot\""
-    macOS asks before the first start, because this Cuebot is not yet signed by Apple. Click **Done** (or
-    **OK**), open **System Settings > Privacy & Security**, scroll down and click **Open Anyway** next to Cuebot. You
-    only do this once. (On older Macs, right-click **Cuebot** and choose **Open** instead; macOS 15 no longer offers
-    that shortcut.)
+Cuebot is signed, and notarized (checked) by Apple, so it opens without a security warning.
 
 When you turn on Voice Control, macOS asks whether Cuebot may use the microphone. Click **Allow**.
 
@@ -55,9 +39,10 @@ Hotkeys and the **Keyboard press** step need permission too: macOS asks for **In
 **Accessibility** the first time. See [Hotkeys](../actions/hotkeys.md).
 
 !!! note "After updating on a Mac"
-    This Cuebot is not signed by Apple yet, so macOS sees each update as a new app. If hotkeys or key presses stop
-    working after an update while **System Settings > Privacy & Security** still shows Cuebot turned on, select Cuebot
-    in **Input Monitoring** and **Accessibility**, remove it with **−**, and add it again with **+**.
+    Cuebot is signed since 1.0.5. Coming from 1.0.4 or older, macOS sees it as a new app once. If hotkeys or
+    key presses stop working after that update while **System Settings > Privacy & Security** still shows Cuebot turned
+    on, select Cuebot in **Input Monitoring** and **Accessibility**, remove it with **−**, and add it again with **+**.
+    Allow the microphone again too, if Cuebot asks.
 
 !!! note "Notifications on a Mac"
     Cuebot's system notifications on a Mac come from **Script Editor** (a helper that is part of macOS). If none
@@ -94,7 +79,7 @@ tar -xzf Cuebot-<version>-linux-x64.tar.gz
 
 ### Arch Linux
 
-The AUR packages `cuebot` and `cuebot-bin` come with the first full (non-test) release.
+Cuebot is not on the AUR yet. Use the AppImage, the Flatpak or the tarball above.
 
 Linux has a few extras, like sound players and the Stream Deck. See the [Linux page](../help/linux.md).
 

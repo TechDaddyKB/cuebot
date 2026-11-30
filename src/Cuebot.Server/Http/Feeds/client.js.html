@@ -9,7 +9,10 @@ function cuebotConnect(events, onEvent) {
   const status = document.getElementById('status');
   if (params.get('transparent')) document.body.classList.add('transparent');
   const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
-  const sha = async text => b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
+  const sha = async text => {
+    const bytes = new TextEncoder().encode(text);
+    return b64(crypto.subtle ? await crypto.subtle.digest('SHA-256', bytes) : cuebotSha256(bytes));
+  };
   let retry = 1000;
   function open() {
     const ws = new WebSocket('ws://' + host + ':' + port + endpoint);
@@ -18,15 +21,17 @@ function cuebotConnect(events, onEvent) {
       let msg; try { msg = JSON.parse(e.data); } catch { return; }
       if (msg.request === 'Hello') {
         retry = 1000;
-        if (msg.authentication) {
-          if (!password || !crypto.subtle) { status.textContent = 'This server needs a password: add ?password=... to the dock URL'; return; }
+        // Without a password, subscribe anyway: it may only be needed for running actions.
+        if (msg.authentication && password) {
           const secret = await sha(password + msg.authentication.salt);
           send({ request: 'Authenticate', id: 'auth', authentication: await sha(secret + msg.authentication.challenge) });
         }
         send({ request: 'Subscribe', id: 'subscribe', events });
         return;
       }
-      if (msg.id === 'subscribe') { status.textContent = msg.status === 'ok' ? '' : ('Cuebot: ' + (msg.error || 'subscribe failed')); return; }
+      if (msg.id === 'subscribe') { status.textContent = msg.status === 'ok' ? ''
+          : (msg.error || '').startsWith('Authentication') && !password ? 'This server needs a password: add ?password=... to the dock URL'
+          : ('Cuebot: ' + (msg.error || 'subscribe failed')); return; }
       if (msg.id === 'auth' && msg.status !== 'ok') { status.textContent = 'Cuebot: wrong password'; return; }
       if (msg.event && msg.data) onEvent(msg.event, msg.data);
     };
@@ -36,4 +41,38 @@ function cuebotConnect(events, onEvent) {
     };
   }
   open();
+}
+
+// SHA-256 for pages on a LAN address: browsers offer crypto.subtle only on https and this computer.
+function cuebotSha256(bytes) {
+  const primes = [];
+  for (let n = 2; primes.length < 64; n++) if (primes.every(p => n % p)) primes.push(n);
+  const frac = x => ((x - Math.floor(x)) * 4294967296) | 0;
+  const k = primes.map(p => frac(Math.cbrt(p)));
+  const h = primes.slice(0, 8).map(p => frac(Math.sqrt(p)));
+  const size = ((bytes.length + 8) >> 6) + 1 << 6;
+  const data = new Uint8Array(size);
+  data.set(bytes);
+  data[bytes.length] = 0x80;
+  const view = new DataView(data.buffer);
+  view.setUint32(size - 4, bytes.length * 8);
+  const rot = (x, n) => x >>> n | x << 32 - n;
+  const w = new Int32Array(64);
+  for (let at = 0; at < size; at += 64) {
+    for (let i = 0; i < 64; i++) {
+      if (i < 16) { w[i] = view.getInt32(at + i * 4); continue; }
+      const x = w[i - 15], y = w[i - 2];
+      w[i] = w[i - 16] + (rot(x, 7) ^ rot(x, 18) ^ x >>> 3) + w[i - 7] + (rot(y, 17) ^ rot(y, 19) ^ y >>> 10) | 0;
+    }
+    let [a, b, c, d, e, f, g, l] = h;
+    for (let i = 0; i < 64; i++) {
+      const t = l + (rot(e, 6) ^ rot(e, 11) ^ rot(e, 25)) + (e & f ^ ~e & g) + k[i] + w[i] | 0;
+      const u = (rot(a, 2) ^ rot(a, 13) ^ rot(a, 22)) + (a & b ^ a & c ^ b & c) | 0;
+      l = g; g = f; f = e; e = d + t | 0; d = c; c = b; b = a; a = t + u | 0;
+    }
+    [a, b, c, d, e, f, g, l].forEach((v, i) => { h[i] = h[i] + v | 0; });
+  }
+  const out = new DataView(new ArrayBuffer(32));
+  h.forEach((v, i) => out.setInt32(i * 4, v));
+  return out.buffer;
 }

@@ -33,12 +33,14 @@ public partial class SubathonGoalsView : UserControl
         if (file is null) return;
         try
         {
+            // Made first: opening the file empties it, so a failure here must not cost the file that is being replaced.
+            var text = vm.ExportCsv();
             await using var stream = await file.OpenWriteAsync();
             await using var writer = new StreamWriter(stream);
-            await writer.WriteAsync(vm.ExportCsv());
+            await writer.WriteAsync(text);
             vm.ReportExport(file.Name);
         }
-        catch (IOException ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             vm.Status = "Export failed: " + ex.Message;
         }

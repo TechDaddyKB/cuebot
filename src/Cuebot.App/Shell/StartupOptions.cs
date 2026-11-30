@@ -28,6 +28,12 @@ public sealed record StartupOptions
     /// <summary>Ask the instance running on this data folder to quit, then exit (Streamer.bot <c>/shutdown</c>).</summary>
     public bool Shutdown { get; init; }
 
+    /// <summary>The update helper started this new version; the version it replaced.</summary>
+    public string? AfterUpdate { get; init; }
+
+    /// <summary>The update helper put this version back; the version it undid.</summary>
+    public string? RolledBackFrom { get; init; }
+
     public bool ShowHelp { get; init; }
 
     public IReadOnlyList<string> Unknown { get; init; } = [];
@@ -73,6 +79,8 @@ public sealed record StartupOptions
                 case "help" or "h" or "?": options = options with { ShowHelp = true }; break;
                 case "shutdown": options = options with { Shutdown = true }; break;
                 case "backend": options = options with { Backend = value ?? Next(args, ref i) }; break;
+                case Updates.UpdateHelper.AfterUpdateSwitch: options = options with { AfterUpdate = value ?? Next(args, ref i) }; break;
+                case Updates.UpdateHelper.RolledBackSwitch: options = options with { RolledBackFrom = value ?? Next(args, ref i) }; break;
                 case "profile":
                     var profile = value ?? Next(args, ref i);
                     if (string.IsNullOrWhiteSpace(profile)) errors.Add("--profile needs a profile name");
@@ -97,12 +105,15 @@ public sealed record StartupOptions
     /// <paramref name="args"/> without <c>--profile</c> and its value, for a restart that switches profile (the
     /// switch is in <c>profiles.json</c> already).
     /// </summary>
-    public static string[] WithoutProfile(IReadOnlyList<string> args)
+    public static string[] WithoutProfile(IReadOnlyList<string> args) => WithoutValues(args, ["profile"]);
+
+    /// <summary><paramref name="args"/> without the named switches and their values.</summary>
+    public static string[] WithoutValues(IReadOnlyList<string> args, IReadOnlyCollection<string> names)
     {
         var kept = new List<string>();
         for (var i = 0; i < args.Count; i++)
         {
-            if (TrySplit(args[i], out var name, out var value) && name == "profile")
+            if (TrySplit(args[i], out var name, out var value) && names.Contains(name))
             {
                 if (value is null) Next(args, ref i);
                 continue;

@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Cuebot.App.Controls"
              xmlns:sp="using:Cuebot.App.ViewModels.Speech"
              xmlns:speech="using:Cuebot.Speech"
              xmlns:sv="using:Cuebot.App.Views.Speech"
@@ -11,12 +12,9 @@
         <ColumnDefinition Width="*" MaxWidth="1180" />
       </Grid.ColumnDefinitions>
     <StackPanel Margin="0,12,0,24">
-      <Border Classes="card">
+      <c:CollapsibleCard CardId="speech.read-chat" Title="Read chat aloud" Status="Which messages are spoken, and how">
+        <c:CollapsibleCard.HeaderExtra><ToggleSwitch Classes="onOff" AutomationProperties.Name="Read chat aloud" IsChecked="{Binding SpeakChatEnabled}" ToolTip.Tip="On: Cuebot reads your viewers' chat messages out loud with text-to-speech." /></c:CollapsibleCard.HeaderExtra>
         <StackPanel Spacing="10">
-          <Grid ColumnDefinitions="*,Auto">
-            <TextBlock Classes="h2" Text="Read chat aloud" />
-            <ToggleSwitch Grid.Column="1" IsChecked="{Binding SpeakChatEnabled}" OnContent="On" OffContent="Off" ToolTip.Tip="On: Cuebot reads your viewers' chat messages out loud with text-to-speech." />
-          </Grid>
           <Grid ColumnDefinitions="*,16,*,16,*" RowDefinitions="Auto,Auto">
             <TextBlock Classes="label" Text="Mode" />
             <ComboBox Grid.Row="1" ItemsSource="{Binding Modes}" SelectedItem="{Binding Mode}"
@@ -55,14 +53,11 @@
             <CheckBox Content="Keep a user's random voice (sticky)" IsChecked="{Binding StickyRandom}" IsEnabled="{Binding RandomVoices}" ToolTip.Tip="Ticked: a person keeps the same random voice every time. Unticked: they may get a different one for each message." />
           </WrapPanel>
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
 
-      <Border Classes="card">
+      <c:CollapsibleCard CardId="speech.tts-command" Title="The !tts command" Status="What chat can control">
+        <c:CollapsibleCard.HeaderExtra><ToggleSwitch Classes="onOff" AutomationProperties.Name="The !tts command" IsChecked="{Binding CommandsEnabled}" ToolTip.Tip="On: viewers can control speech from chat with the !tts command." /></c:CollapsibleCard.HeaderExtra>
         <StackPanel Spacing="10">
-          <Grid ColumnDefinitions="*,Auto">
-            <TextBlock Classes="h2" Text="The !tts command" />
-            <ToggleSwitch Grid.Column="1" IsChecked="{Binding CommandsEnabled}" OnContent="On" OffContent="Off" ToolTip.Tip="On: viewers can control speech from chat with the !tts command." />
-          </Grid>
           <Grid ColumnDefinitions="*,16,*,16,*" RowDefinitions="Auto,Auto">
             <TextBlock Classes="label" Text="Command word" />
             <TextBox Grid.Row="1" Text="{Binding Prefix}" PlaceholderText="!tts" ToolTip.Tip="The word viewers type to use the speech commands. You can rename it." />
@@ -96,7 +91,7 @@
                 <DataTemplate DataType="sp:SubCommandRowViewModel">
                   <Grid ColumnDefinitions="200,90,*,140,70" Margin="0,3">
                     <StackPanel Orientation="Horizontal" Spacing="4">
-                      <CheckBox IsChecked="{Binding Enabled}" MinWidth="0" VerticalAlignment="Center" ToolTip.Tip="Ticked: viewers allowed below can use this sub-command. Unticked: only you can." />
+                      <ToggleSwitch Classes="onOff bare" AutomationProperties.Name="{Binding Name, StringFormat='{}{0}: on or off'}" IsChecked="{Binding Enabled}" VerticalAlignment="Center" ToolTip.Tip="On: viewers allowed below can use this sub-command. Off: only you can." />
                       <StackPanel VerticalAlignment="Center">
                         <TextBlock Classes="mono" Text="{Binding Name}" FontWeight="SemiBold" />
                         <TextBlock Classes="hint" Text="{Binding Usage}" TextTrimming="CharacterEllipsis" MaxWidth="160" />
@@ -117,11 +112,10 @@
             </ItemsControl>
           </Border>
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
 
-      <Border Classes="card">
+      <c:CollapsibleCard CardId="speech.speak-commands" Title="Speaking commands" Hint="Chat words whose text is spoken" Status="{Binding SpeakCommands}">
         <StackPanel Spacing="10">
-          <TextBlock Classes="h2" Text="Speaking commands" />
           <Grid ColumnDefinitions="*,16,2*" RowDefinitions="Auto,Auto">
             <TextBlock Classes="label" Text="Prefixes whose text is spoken" />
             <TextBox Grid.Row="1" Text="{Binding SpeakCommands}" PlaceholderText="!say, !&quot;" ToolTip.Tip="Chat words that make Cuebot speak whatever comes after them, like !say hello. Separate them with commas." />
@@ -149,16 +143,15 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
 
-      <Border Classes="card">
+      <c:CollapsibleCard CardId="speech.chat-moderation" Title="Moderation" Status="When messages are stopped">
         <StackPanel Spacing="6">
-          <TextBlock Classes="h2" Text="Moderation" />
           <CheckBox Content="Stop a message when a moderator deletes it" IsChecked="{Binding SkipOnMessageDeleted}" ToolTip.Tip="Ticked: if a chat message is deleted while it is waiting to be read or being read, Cuebot stops reading it." />
           <CheckBox Content="Stop a user's messages when they are timed out" IsChecked="{Binding SkipOnTimeout}" ToolTip.Tip="Ticked: when someone is timed out (muted for a while), their waiting messages are not read." />
           <CheckBox Content="Stop a user's messages when they are banned" IsChecked="{Binding SkipOnBan}" ToolTip.Tip="Ticked: when someone is banned, their waiting messages are not read." />
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
     </StackPanel>
   </Grid>
   </ScrollViewer>

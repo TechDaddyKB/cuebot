@@ -119,6 +119,7 @@ public sealed class PortalRelayClient : IConnectable, IAsyncDisposable
 
     public PortalDirectory Directory => _directory;
     public ConnectionState State { get; private set; } = ConnectionState.Disconnected;
+    public bool IsSetUp => Wanted;
     public string StatusMessage { get; private set; } = "Not connected";
     public event Action? StatusChanged;
 

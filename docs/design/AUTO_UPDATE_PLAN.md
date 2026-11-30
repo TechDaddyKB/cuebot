@@ -5,6 +5,17 @@
 - **Update (2026-11-29):** the desktop half (phases 0, 3, 4, 5 and 8, with Flatpak and AUR updates added) is scheduled
   as WP8 in [REVIEW_FOLLOWUP_PLAN.md](REVIEW_FOLLOWUP_PLAN.md), which tracks its status. macOS is no longer blocked:
   Developer ID signing and notarization shipped in 1.0.5.
+- **Built so far (2026-11-30):** phases 0, 3, 4 and 5, the code of phase 8, and a Flatpak repository. Where it differs from the text below:
+  signatures cover a line naming the channel and version plus the file's bytes; the index has `previous` (what installs
+  outside the rollout are offered); skip, rollout ID and serials are in `updates/updater.json`, outside backups; the pinned
+  backup's name is `before-update-v<version>`; nothing is replaced unless the whole folder is Cuebot's own; closing Cuebot
+  normally once everything has started counts as healthy; after three starts in a row that hand over to the helper, Cuebot
+  opens anyway; the index also says which version the Flatpak repository and the AUR have; a critical withdrawal with no fix goes back with the data from
+  before the update. `minCompanionLevel` and `apiLevel` wait for phase 1.
+- **After the adversarial review (2026-11-30):** every running Cuebot holds a shared lock next to its program, unpacking and
+  swapping hold it exclusively; the helper never ends a Cuebot whose window is up and stops watching one that was closed;
+  its deadline does not count sleep; data is only restored by itself when nobody can have used the undone version; a backup
+  before an update is complete or fails; packages ship `cuebot-files.txt`; the signing keys have an environment of their own.
 - **Owner:** Kris.
 - **Builders:** the Linux session (DailyDriver) builds the desktop updater, the server side of the compatibility work
   and the release pipeline. The Android work runs where the Android tests run. The Mac session builds the iOS side and,

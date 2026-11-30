@@ -39,8 +39,8 @@ public sealed class CodeEditor : UserControl
         {
             if (_syncing) return;
             _syncing = true;
-            SetCurrentValue(TextProperty, _editor.Text);
-            _syncing = false;
+            try { SetCurrentValue(TextProperty, _editor.Text); }
+            finally { _syncing = false; }
         };
         Content = _editor;
         ApplyLanguage();
@@ -64,8 +64,8 @@ public sealed class CodeEditor : UserControl
         if (change.Property == TextProperty && !_syncing)
         {
             _syncing = true;
-            _editor.Text = Text ?? "";
-            _syncing = false;
+            try { _editor.Text = Text ?? ""; }
+            finally { _syncing = false; }
         }
         else if (change.Property == LanguageProperty)
         {

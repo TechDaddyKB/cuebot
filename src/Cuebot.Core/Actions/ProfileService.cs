@@ -127,13 +127,27 @@ public sealed class ProfileService : IDisposable
         return Task.CompletedTask;
     }
 
+    /// <summary>The same, with what <paramref name="edit"/> returns (whether it found what it was to change).</summary>
+    public async Task<T> EditAsync<T>(Func<BotProfile, T> edit)
+    {
+        var result = default(T)!;
+        await EditAsync(p => { result = edit(p); }).ConfigureAwait(false);
+        return result;
+    }
+
     /// <summary>Enables or disables an action by name. Returns false when no such action exists.</summary>
-    public async Task<bool> SetActionEnabledAsync(string name, bool enabled)
+    public Task<bool> SetActionEnabledAsync(string name, bool enabled) =>
+        SetActionEnabledAsync(a => string.Equals(a.Name, name, StringComparison.OrdinalIgnoreCase), enabled);
+
+    /// <summary>The same for exactly this action, whatever others are called.</summary>
+    public Task<bool> SetActionEnabledAsync(Guid id, bool enabled) => SetActionEnabledAsync(a => a.Id == id, enabled);
+
+    private async Task<bool> SetActionEnabledAsync(Func<ActionDefinition, bool> match, bool enabled)
     {
         var found = false;
         await EditAsync(p =>
         {
-            var action = p.Actions.FirstOrDefault(a => string.Equals(a.Name, name, StringComparison.OrdinalIgnoreCase));
+            var action = p.Actions.FirstOrDefault(match);
             if (action is null) return;
             found = true;
             action.Enabled = enabled;
@@ -142,6 +156,9 @@ public sealed class ProfileService : IDisposable
     }
 
     public void Flush() => _file?.Flush();
+
+    /// <summary>Writes pending changes to disk now; returns why that failed, or null.</summary>
+    public Exception? TrySave() => _file?.TrySave();
 
     private ProfileSnapshot CreateSnapshot()
     {

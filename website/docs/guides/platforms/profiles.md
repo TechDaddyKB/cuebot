@@ -27,8 +27,8 @@ You start with one profile, called **Main**. If you used Cuebot before profiles 
 ## Make a profile
 
 1. Go to **Settings**, tab **Profiles**. (Or click the profile name in the top bar and choose **Manage profiles…**.)
-2. Under **New profile**, type a **Name**, like `Night Owl`, and pick a **Colour**. The colour shows next to the name,
-   so you can tell at a glance which persona is open.
+2. Open the **New profile** card, type a **Name**, like `Night Owl`, and pick a **Colour**. The colour shows next to the
+   name, so you can tell at a glance which persona is open.
 3. **Start with**: choose **Nothing: start empty**, or **A copy of** another profile. A copy lets you tick the parts
    to bring along:
     - actions, timers, queues and watchers;

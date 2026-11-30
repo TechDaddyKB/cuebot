@@ -20,8 +20,9 @@ Cuebot's shared relay, which needs no setup, or set up your own.
 
 ## The easy way: the shared relay
 
-On the **Relay** tab, tick **Use the shared relay**. That is all. Under **Webhook URLs**, click **Copy** next to each
-service and paste the address into that service's webhook settings.
+On the **Relay** tab, open the **The easy way: Cuebot's shared relay** card and tick **Use the shared relay**. That is
+all. Open the **Webhook URLs** card, click **Copy** next to each service and paste the address into that service's
+webhook settings.
 
 ![The shared relay card](../../assets/screens/card-the-easy-way-cuebot-s-shared-relay.png)
 
@@ -64,10 +65,10 @@ relay. Cuebot picks them up from there. While Cuebot is closed, the relay keeps 
 
 1. Run `services/relay/setup.ps1` (Windows) or `services/relay/setup.sh` (Linux) from the Cuebot source folder. It asks you to sign in
    to Cloudflare in your browser.
-2. At the end it shows three values. Type them into the **Relay** tab: **Relay URL**, **Connect token** and **Route
-   secret**.
+2. At the end it shows three values. On the **Relay** tab, open the **Or your own relay** card and type them there:
+   **Relay URL**, **Connect token** and **Route secret**.
 3. Untick **Use the shared relay** if it is on. Tick **Use the webhook relay** and click **Connect**.
-4. Under **Webhook URLs**, click **Copy** next to each service and paste the address into that service's webhook
+4. Open the **Webhook URLs** card, click **Copy** next to each service and paste the address into that service's webhook
    settings.
 
 The full steps are in the
@@ -81,7 +82,7 @@ The full steps are in the
 
 ![Apps > Webhooks > Services](../../assets/screens/tab-webhooks-services.png)
 
-On the **Services** tab, each service has a card: switch it to **Enabled**, enter the secret or token the service
+On the **Services** tab, each service has a card: switch it **On**, open it, enter the secret or token the service
 gives you, and click **Send test event** to try your actions. Each service's page has the exact steps:
 
 | Service | What it sends | What you enter in Cuebot | Page |

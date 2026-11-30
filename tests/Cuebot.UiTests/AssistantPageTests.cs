@@ -261,7 +261,9 @@ public sealed class AssistantPageTests : IAsyncDisposable
         PumpUntil(() => page.ProviderReady);
         bool Visible<T>(string name) where T : Control => window.GetVisualDescendants().OfType<T>().Any(c => c.Name == name && c.IsEffectivelyVisible);
 
-        // Approvals: a row in the settings card, Ask every time by default.
+        // Approvals: a row in the settings card, Ask every time by default. The card folded itself: an AI is set up.
+        PumpUntil(() => CardPump.Cards(window).Any(c => c is { CardId: "assistant.setup", IsExpanded: false }));
+        window.OpenCards();
         Assert.Equal(AssistantApprovals.Ask, page.SelectedApproval.Value);
         PumpUntil(() => Visible<ComboBox>("AssistantApprovals"));
         Assert.False(page.HasAllowedTools);

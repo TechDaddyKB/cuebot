@@ -15,8 +15,8 @@ a smile, an angry face, a surprised face and so on. Its card is on **Apps > Stre
       under it, or VSeeFace's own expressions cover Cuebot's.
     - **VMagicMirror**, **VNyan**, **Warudo**: look for "VMC" or "VMC protocol" in the settings and switch on receiving.
 2. Check the port number. Most apps use **39539**, which is Cuebot's default.
-3. In Cuebot press **Connect** in the VMC card, type an expression like `Joy` and press **Show for 3 seconds**. Watch
-   your avatar: VMC never answers, so Cuebot cannot tell whether the app heard it.
+3. In Cuebot open the VMC card and press **Connect**, type an expression like `Joy` and press **Show for 3 seconds**.
+   Watch your avatar: VMC never answers, so Cuebot cannot tell whether the app heard it.
 4. In an action, use **Show avatar expression (VMC)** and pick an expression. Set **For (seconds)** to make it go away
    by itself.
 

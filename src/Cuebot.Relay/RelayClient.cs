@@ -106,6 +106,7 @@ public sealed class RelayClient : IConnectable, IAsyncDisposable
 
     public string Name => "Webhook relay";
     public ConnectionState State { get; private set; } = ConnectionState.Disconnected;
+    public bool IsSetUp => Settings.Enabled && MissingSettings() is null;
     public string StatusMessage { get; private set; } = "Not connected";
     public event Action? StatusChanged;
 

@@ -203,4 +203,37 @@ public sealed class SecretStoreTests : IDisposable
         to.Extra = from.Extra;
         to.ByName = from.ByName;
     }
+
+    [Fact]
+    public void A_locked_key_keeps_every_stored_secret_until_it_can_be_read()
+    {
+        using var protector = new LockableProtector(_dir);
+        using (var file = Open())
+        {
+            Copy(Sample(), file.Value);
+            file.SaveNow();
+        }
+        var store = File.ReadAllBytes(Path.Combine(_dir, SecretStore.FileName));
+
+        protector.Restart(locked: true);
+        using (var locked = Open())
+        {
+            Assert.Equal("", locked.Value.ClientSecret);
+            locked.Value.ClientId = "changed";
+            locked.Value.Bot.AccessToken = "signed in again meanwhile";
+            locked.SaveNow();
+            locked.SaveNow();
+        }
+        Assert.Equal(store, File.ReadAllBytes(Path.Combine(_dir, SecretStore.FileName)));
+        Assert.Empty(Directory.GetFiles(_dir, "*.unreadable-*"));
+        Assert.DoesNotContain("signed in again", File.ReadAllText(FilePath));
+
+        protector.Restart(locked: false);
+        using var reopened = Open();
+        Assert.Equal("changed", reopened.Value.ClientId);
+        Assert.Equal("TOP-SECRET-1", reopened.Value.ClientSecret);
+        Assert.Equal("TOP-SECRET-2", reopened.Value.Bot.AccessToken);
+        Assert.Equal("TOP-SECRET-3", reopened.Value.Extra[0].AccessToken);
+        Assert.Equal("TOP-SECRET-4", reopened.Value.ByName["x"].AccessToken);
+    }
 }

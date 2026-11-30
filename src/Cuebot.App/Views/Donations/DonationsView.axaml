@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Cuebot.App.ViewModels.Donations"
+             xmlns:c="using:Cuebot.App.Controls"
              x:Class="Cuebot.App.Views.Donations.DonationsView"
              x:DataType="vm:DonationsViewModel">
   <Grid ColumnDefinitions="240,12,*" Margin="24,12,24,0">
@@ -16,6 +17,7 @@
                 <StackPanel Grid.Column="1">
                   <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
                   <TextBlock Text="{Binding State}" Classes="muted" FontSize="12" />
+                  <c:MaturityTag Status="{Binding StatusId}" Margin="0,2,0,0" />
                 </StackPanel>
               </Grid>
             </DataTemplate>
@@ -31,7 +33,10 @@
 
       <Border Classes="card" DataContext="{Binding Streamlabs}" x:DataType="vm:StreamlabsCardViewModel" IsVisible="{Binding IsSelected}">
         <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="Streamlabs" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Classes="h2" Text="Streamlabs" />
+            <c:MaturityBadge Status="streamlabs" Margin="0,0,0,8" />
+          </StackPanel>
           <TextBlock Classes="muted" TextWrapping="Wrap"
                      Text="On streamlabs.com open Settings → API Settings → API Tokens and copy the Socket API Token (the menu sometimes moves; connecting your own app below fills it in too). Cuebot connects to Streamlabs (using that token) for donations, charity donations, merch, loyalty store redemptions and Prime gifts." />
           <TextBox Name="StreamlabsToken" Text="{Binding Token}" PasswordChar="•" PlaceholderText="Socket API token"
@@ -41,6 +46,7 @@
           <CheckBox Content="Also publish the Twitch/YouTube events Streamlabs relays (follows, subs, bits, raids, Super Chats)" IsChecked="{Binding RelayPlatformEvents}" ToolTip.Tip="Streamlabs also passes on follows, subs and so on. Tick only if you do not already get them from Twitch or YouTube directly, or they may run twice." />
           <Expander Header="Optional: connect your own Streamlabs app (alerts, wheel, points, back-fill)" HorizontalAlignment="Stretch" IsExpanded="{Binding ShowOwnApp, Mode=OneTime}">
             <StackPanel Spacing="8">
+              <c:MaturityBadge Status="streamlabs.own-app" />
               <TextBlock Classes="muted" TextWrapping="Wrap"
                          Text="Needed only for the Streamlabs steps (skip or pause alerts, custom alerts, alert profiles, wheel, jar, credits, media share, Cloudbot points) and for fetching donations missed while the connection was down. On streamlabs.com open Settings → API Settings → Register App, set the redirect URL to the address below, whitelist your own Streamlabs account, then copy the Client ID and Client Secret here. Until Streamlabs approves the app it may make 5 requests a minute. Connecting also fills in the socket token." />
               <TextBox Text="{Binding ClientId}" PlaceholderText="Client ID" ToolTip.Tip="The public ID of your Streamlabs app." />
@@ -83,7 +89,10 @@
 
       <Border Classes="card" DataContext="{Binding StreamElements}" x:DataType="vm:StreamElementsCardViewModel" IsVisible="{Binding IsSelected}">
         <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="StreamElements" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Classes="h2" Text="StreamElements" />
+            <c:MaturityBadge Status="streamelements" Margin="0,0,0,8" />
+          </StackPanel>
           <TextBlock Classes="muted" TextWrapping="Wrap"
                      Text="On streamelements.com click your avatar (top right), choose your channel name, pick the channel whose events you want and copy the JWT token. A token belongs to one platform account: if Twitch, YouTube and Kick are linked, copy it while switched to the right one. Cuebot then gets tips, merch, store redemptions, tip moderation, go-live, session data, chatbot and song request events, and can use points, the store, the bot and more in actions." />
           <TextBox Name="StreamElementsToken" Text="{Binding Token}" PasswordChar="•" PlaceholderText="JWT token"
@@ -119,7 +128,10 @@
       <Border Classes="card" DataContext="{Binding TipeeeStream}" x:DataType="vm:TipeeeStreamCardViewModel"
               IsVisible="{Binding IsSelected}">
         <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="TipeeeStream" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Classes="h2" Text="TipeeeStream" />
+            <c:MaturityBadge Status="tipeeestream" Margin="0,0,0,8" />
+          </StackPanel>
           <TextBlock Classes="muted" TextWrapping="Wrap"
                      Text="On tipeeestream.com open your account's API page and copy the API key. Cuebot looks up TipeeeStream's socket server, connects with the key and joins your room, so donations arrive as they happen." />
           <TextBox Name="TipeeeStreamKey" Text="{Binding Token}" PasswordChar="•" PlaceholderText="API key"
@@ -148,7 +160,10 @@
       <Border Classes="card" DataContext="{Binding DonorDrive}" x:DataType="vm:DonorDriveCardViewModel"
               IsVisible="{Binding IsSelected}">
         <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="DonorDrive (Extra Life and other charities)" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Classes="h2" Text="DonorDrive (Extra Life and other charities)" />
+            <c:MaturityBadge Status="donordrive" Margin="0,0,0,8" />
+          </StackPanel>
           <TextBlock Classes="muted" TextWrapping="Wrap"
                      Text="No key needed: DonorDrive's public API is read with your participant (or team) id, the number in your fundraising page's address. Cuebot checks for changes at most every 15 seconds, as DonorDrive asks, and reports new donations, incentives and goal changes." />
           <ComboBox ItemsSource="{Binding Programs}" SelectedIndex="{Binding ProgramIndex}" MinWidth="320" ToolTip.Tip="Which charity fundraising site you use, like Extra Life. Pick Custom for another DonorDrive charity." />
@@ -185,7 +200,10 @@
       <Border Classes="card" DataContext="{Binding TreatStream}" x:DataType="vm:TreatStreamCardViewModel"
               IsVisible="{Binding IsSelected}">
         <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="TreatStream" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Classes="h2" Text="TreatStream" />
+            <c:MaturityBadge Status="treatstream" Margin="0,0,0,8" />
+          </StackPanel>
           <TextBlock Classes="muted" TextWrapping="Wrap"
                      Text="Sign in with TreatStream in your browser. Cuebot then gets a pass (a token) that lets it receive treats as they are sent." />
           <StackPanel Orientation="Horizontal" Spacing="8">
@@ -228,7 +246,10 @@
       <Border Classes="card" DataContext="{Binding Pally}" x:DataType="vm:PallyCardViewModel"
               IsVisible="{Binding IsSelected}">
         <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="Pally.gg" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Classes="h2" Text="Pally.gg" />
+            <c:MaturityBadge Status="pally" Margin="0,0,0,8" />
+          </StackPanel>
           <TextBlock Classes="muted" TextWrapping="Wrap"
                      Text="On pally.gg open Dashboard → Settings → API Keys and create a key for Cuebot. Cuebot listens to Pally for campaign tips on all your pages, or only on the page whose slug you enter (pally.gg/p/your-slug)." />
           <TextBox Name="PallyKey" Text="{Binding Token}" PasswordChar="•" PlaceholderText="API key"
@@ -254,9 +275,9 @@
         </StackPanel>
       </Border>
 
-      <Border Classes="card">
+      <c:CollapsibleCard CardId="donations.events" Title="Last events"
+                         Status="{Binding HasNoEvents, Converter={x:Static c:CardText.If}, ConverterParameter='None yet|What arrived, newest first'}">
         <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="Last events" />
           <TextBlock Classes="muted" Text="No events yet. Send a test event to try your triggers." IsVisible="{Binding HasNoEvents}" />
           <ItemsControl ItemsSource="{Binding RecentEvents}">
             <ItemsControl.ItemTemplate>
@@ -271,7 +292,7 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
     </StackPanel>
     </ScrollViewer>
   </Grid>

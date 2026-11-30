@@ -36,6 +36,12 @@ public sealed partial class ActionsViewModel : PageViewModel
     {
         _profile = profile;
         _registry = registry;
+        Test = new TestTriggerViewModel(registry);
+        Test.Preview.OpenStepRequested += (actionId, steps) =>
+        {
+            Test.CancelCommand.Execute(null);
+            ShowStep(actionId, steps);
+        };
         _engine = engine;
         _settings = settings;
         _snapToGrid = settings?.Settings.General.FlowchartSnapToGrid ?? true;
@@ -48,7 +54,7 @@ public sealed partial class ActionsViewModel : PageViewModel
 
     public ObservableCollection<ActionItemViewModel> Actions { get; } = [];
     public TypePickerViewModel Picker { get; } = new();
-    public TestTriggerViewModel Test { get; } = new();
+    public TestTriggerViewModel Test { get; }
 
     /// <summary>Writes text to the system clipboard; set by the view (null in tests or without a window).</summary>
     public Func<string, Task>? WriteSystemClipboard { get; set; }
@@ -628,6 +634,26 @@ public sealed partial class ActionsViewModel : PageViewModel
         return true;
     }
 
+    /// <summary>Raised when <see cref="ShowStep"/> selected a step, so the view can bring it into view.</summary>
+    public event Action<SubActionItemViewModel>? StepShown;
+
+    /// <summary>
+    /// Selects an action and the first of these steps it still contains (History links). Returns false when the action no
+    /// longer exists.
+    /// </summary>
+    public bool ShowStep(Guid actionId, IReadOnlyList<Guid> stepIds)
+    {
+        if (!SelectAction(actionId) || SelectedAction is not { } action) return false;
+        var byId = action.Steps.Descendants().GroupBy(s => s.Definition.Id).ToDictionary(g => g.Key, g => g.First());
+        if (stepIds.Select(byId.GetValueOrDefault).FirstOrDefault(s => s is not null) is { } step)
+        {
+            SelectCommand.Execute(step);
+            StepShown?.Invoke(step);
+        }
+        else EditStatus = "That step is no longer in this action.";
+        return true;
+    }
+
     [RelayCommand]
     private async Task RunAction()
     {
@@ -655,6 +681,16 @@ public sealed partial class ActionsViewModel : PageViewModel
             try { ok = await _engine.TestTriggerAsync(snapshot, trigger, args); }
             catch (OperationCanceledException) { ok = false; }
             LastRunResult = ok ? $"Test of '{action.Name}' completed" : $"Test of '{action.Name}' failed or was cancelled — see Dashboard log";
+        }, async (option, args, ct) =>
+        {
+            // Copies: this is read on a background thread.
+            var snapshot = _profile.Snapshot.Actions.FirstOrDefault(a => a.Id == action.Definition.Id) ?? Json.Clone(action.Definition);
+            return option.Trigger is { } trigger ? await _engine.ExplainTestAsync(snapshot, Json.Clone(trigger), args, ct) : null;
+        }, (option, args) =>
+        {
+            var snapshot = _profile.Snapshot.Actions.FirstOrDefault(a => a.Id == action.Definition.Id) ?? action.Definition;
+            var trigger = option.Trigger is null ? null : snapshot.Triggers.FirstOrDefault(t => t.Id == option.Trigger.Id) ?? option.Trigger;
+            return _engine.PreparePreview(snapshot, _engine.TestArguments(trigger, args));
         });
     }
 

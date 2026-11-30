@@ -97,7 +97,28 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Settings.Profiles.ProfilesChanged += OnProfilesChanged;
         Support = new Cuebot.App.ViewModels.Support.SupportViewModel(Cuebot.App.ViewModels.Support.SupportServices.From(host, shellHost));
         var log = host.Get<AppLog>();
-        Dashboard = new DashboardViewModel(log, host.Get<ActionEngine>(), host.GetAll<IConnectionStatus>());
+        var dashboardMemory = new Home.DashboardMemory(host.Get<Cuebot.Core.Storage.JsonFile<Home.DashboardSettings>>());
+        Home.StreamChecks? checks = null;
+        Dashboard = new DashboardViewModel(log, host.Get<ActionEngine>(), host.GetAll<IConnectionStatus>(), connections =>
+        {
+            var obs = host.Get<ObsService>();
+            checks = new Home.StreamChecks(connections, host.Get<EventBus>(), async ct =>
+            {
+                var scene = await obs.RequestAsync("GetCurrentProgramScene", ct: ct).ConfigureAwait(false);
+                return scene.TryGetProperty("currentProgramSceneName", out var name) ? name.GetString() : null;
+            }, host.Get<Cuebot.Core.Overlays.OverlayStore>(), host.Get<Cuebot.Server.ServerManager>(), log: log)
+            {
+                Platform = () => dashboardMemory.Settings.Setup.Platform,
+            };
+            return new DashboardParts
+            {
+                Memory = dashboardMemory,
+                Checks = checks,
+                Setup = new Home.SetupChecklistViewModel(dashboardMemory, connections, host.Get<Cuebot.Core.Commands.CommandStarters>(),
+                    host.Get<Cuebot.Core.Commands.CommandStore>(), host.Get<ProfileService>(), host.Get<Cuebot.Core.Overlays.OverlayStore>(),
+                    host.Get<Cuebot.Server.ServerManager>(), host.Get<Cuebot.Core.Desktop.Clipboard.IClipboardService>(), Accounts(host)),
+            };
+        });
         var actions = new ActionsViewModel(host.Get<ProfileService>(), host.Get<Registry>(), host.Get<ActionEngine>(), host.Settings);
         var queues = new QueuesViewModel(host.Get<ProfileService>(), host.Get<ActionEngine>());
         var history = new History.HistoryViewModel(host.Get<ActionEngine>(), host.Get<EventBus>(), host.Get<Registry>());
@@ -107,7 +128,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
             Dashboard,
             new ChatViewModel(host.Get<Cuebot.Core.Chat.ChatHub>(), Cuebot.App.ViewModels.Chat.ChatPageServices.From(host)),
             actions,
-            new CommandsViewModel(host.Get<Cuebot.Core.Commands.CommandStore>(), host.Get<Cuebot.Core.Users.GroupStore>(), host.Get<ProfileService>()),
+            new CommandsViewModel(host.Get<Cuebot.Core.Commands.CommandStore>(), host.Get<Cuebot.Core.Users.GroupStore>(), host.Get<ProfileService>(),
+                host.Get<Cuebot.Core.Commands.CommandStarters>()),
             history,
             new Cuebot.App.ViewModels.Assistant.AssistantViewModel(host.Get<Cuebot.Assistant.AssistantService>()),
             queues,
@@ -184,8 +206,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
                 host.Get<Cuebot.Portal.Uploads.PortalMediaStore>()),
             new Transfer.ImportExportViewModel(host.Get<Cuebot.Core.Transfer.TransferService>(), host.Get<Cuebot.Core.Actions.ProfileService>(),
                 host.Get<Cuebot.Core.Commands.CommandStore>(), host.Get<Cuebot.Core.Actions.GlobalVariables>(),
-                host.Get<Cuebot.Core.Desktop.Clipboard.IClipboardService>(),
-                () => host.Settings.Settings.Backups.BeforeImport && host.Backups.HasData ? host.Backups.Create("import").Name : null),
+                host.Get<Cuebot.Core.Desktop.Clipboard.IClipboardService>()),
             new ScriptingViewModel(host.Get<PythonRuntime>(), host.Get<Cuebot.Core.Scripting.ScriptApi>()),
             new OverlaysViewModel(host.Get<Cuebot.Core.Overlays.OverlayStore>(), host.Get<Cuebot.Server.ServerManager>(),
                 host.Get<Cuebot.Core.Overlays.Widgets.WidgetLibrary>(), host.Get<Cuebot.Core.Overlays.OverlayAlertQueue>(),
@@ -200,10 +221,20 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
         // Cross-page links from the History page.
         history.OpenQueuesRequested += () => SelectedPage = queues;
-        Support.CrashBanner.ReportRequested += () => SelectedPage = Support;
+        Support.CrashBanner.ReportRequested += () => ShowCard("support.report");
+        Support.ShowRequested += () =>
+        {
+            if (Support.SelectedTab == Cuebot.App.ViewModels.Support.SupportViewModel.ReportTab) ShowCard("support.report");
+            else SelectedPage = Support;
+        };
         history.OpenActionRequested += id =>
         {
             if (actions.SelectAction(id)) SelectedPage = actions;
+            else history.Status = "That action no longer exists.";
+        };
+        history.OpenStepRequested += (id, steps) =>
+        {
+            if (actions.ShowStep(id, steps)) SelectedPage = actions;
             else history.Status = "That action no longer exists.";
         };
         history.Triggers.CreateActionRequested += type =>
@@ -214,10 +245,19 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
         NavGroups = BuildGroups(Pages);
         _selectedPage = Dashboard;
+        WireDashboard(host, checks!, actions, history);
         _isSectionListOpen = !host.Settings.Settings.General.CollapseSectionList;
         Status = new StatusBarViewModel(host, Dashboard);
         Status.ProblemsRequested += () => SelectedPage = Support;
         SyncGroupSelection(Dashboard);
+        _backups = host.Backups;
+        DismissRestoreProblemCommand = new RelayCommand(DismissRestoreProblem);
+        OpenBackupsCommand = new RelayCommand(() =>
+        {
+            Settings.SubPageIndex = Settings.SubPages.ToList().IndexOf("Backups");
+            SelectedPage = Settings;
+        });
+        _backups.Changed += () => Avalonia.Threading.Dispatcher.UIThread.Post(RaiseRestoreProblem);
         WatchModApprovals(host);
         WatchModerationNotices(host);
         WatchRequests(host);
@@ -332,12 +372,40 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     public string Version => BackupService.Version;
 
+    // ---- a restore that failed at start ----
+
+    private readonly BackupService _backups;
+
+    /// <summary>What to tell about a backup that could not be restored at start ("" when nothing failed).</summary>
+    public string RestoreProblem => _backups.FailedRestore is { } f
+        ? $"{Path.GetFileName(f.Zip)} could not be restored. Your data is as it was before. {f.Message}" : "";
+    public bool HasRestoreProblem => _backups.FailedRestore is not null;
+    public IRelayCommand DismissRestoreProblemCommand { get; }
+    public IRelayCommand OpenBackupsCommand { get; }
+
+    private void DismissRestoreProblem()
+    {
+        try { _backups.DismissFailedRestore(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }   // shown again at the next start
+    }
+
+    private void RaiseRestoreProblem()
+    {
+        OnPropertyChanged(nameof(RestoreProblem));
+        OnPropertyChanged(nameof(HasRestoreProblem));
+    }
+
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PageDescription))]
+    [NotifyPropertyChangedFor(nameof(PageDescription), nameof(ShowGroupInHeader))]
     private PageViewModel _selectedPage;
 
     /// <summary>The section of the selected page.</summary>
-    [ObservableProperty] private NavGroupViewModel? _currentGroup;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowGroupInHeader))]
+    private NavGroupViewModel? _currentGroup;
+
+    /// <summary>The header shows "Section / Page", but not the section when it has the page's own name ("Settings / Settings").</summary>
+    public bool ShowGroupInHeader => CurrentGroup is { } group && group.Name != SelectedPage.Title;
 
     public string PageDescription => PageDescriptions.GetValueOrDefault(SelectedPage.Title, "");
 
@@ -362,10 +430,48 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     partial void OnSelectedPageChanged(PageViewModel? oldValue, PageViewModel newValue)
     {
-        oldValue?.OnLeft();
+        Try(() => oldValue?.OnLeft());
         SyncGroupSelection(newValue);
-        newValue.OnEntered();
+        Try(newValue.OnEntered);
         OnPropertyChanged(nameof(ShowApprovalNotice));
+
+        // A page that fails here must not stop the change half way (the window would keep showing the old page): the
+        // change finishes, and the error is thrown again on its own for the UI thread's handler.
+        static void Try(Action step)
+        {
+            try { step(); }
+            catch (Exception ex)
+            {
+                var error = System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(ex);
+                Avalonia.Threading.Dispatcher.UIThread.Post(error.Throw);
+            }
+        }
+    }
+
+    // ---- Errors in the window that Cuebot survived ----
+
+    /// <summary>Raised when the window should come to the front (it may be minimized or in the tray).</summary>
+    public event Action? ShowWindowRequested;
+
+    /// <summary>A toast whose button opens the report form with the error attached. Nothing is sent from here.</summary>
+    public void ShowSurvivedError(Cuebot.App.Diagnostics.SurvivedError error)
+    {
+        var toast = _host.Get<Cuebot.Core.Desktop.Notifications.IToastPresenter>();
+        if (!toast.IsAvailable) return;
+        var message = "Cuebot hit an error and kept running. If a page looks wrong, open another page, or restart Cuebot when you can.";
+        if (error.Path is not null) message += " Send report lets you read the report first.";
+        toast.Show(new Cuebot.Core.Desktop.Notifications.DesktopNotification("Something went wrong", message)
+        {
+            ActionLabel = error.Path is null ? "" : "Send report",
+            DurationSeconds = 20,
+        }, () =>
+        {
+            if (error.Path is null) return;
+            Support.ReviewError(error.Path);
+            ShowCard("support.report");
+            ShowCard("support.preview");
+            ShowWindowRequested?.Invoke();
+        });
     }
 
     // ---- Mod changes waiting for approval: a strip above every page, a sidebar badge and a notification ----
@@ -514,8 +620,37 @@ public sealed partial class MainWindowViewModel : ObservableObject
     /// <summary>Shows a page (and its section).</summary>
     public void Navigate(PageViewModel page) => SelectedPage = page;
 
-    /// <summary>Page names for the jump box (Ctrl+K), in rail order.</summary>
-    public IReadOnlyList<string> JumpTargets => [.. NavGroups.SelectMany(g => g.Pages).Select(p => p.Title), .. ProfileJumpTargets];
+    /// <summary>The jump box's entries (Ctrl+K): the pages in rail order, then the cards they show now, then the other profiles.</summary>
+    public IReadOnlyList<string> JumpTargets =>
+    [
+        .. NavGroups.SelectMany(g => g.Pages).Select(p => p.Title),
+        .. NavGroups.SelectMany(g => g.Pages).SelectMany(p => CardsOf(p).Where(c => !p.HidesCard(c.Id))).Select(c => c.JumpText),
+        .. ProfileJumpTargets,
+    ];
+
+    /// <summary>What pages show changes (OBS connects): the jump box looks again when the streamer goes to it.</summary>
+    public void RefreshJumpTargets() => OnPropertyChanged(nameof(JumpTargets));
+
+    private static IEnumerable<CardEntry> CardsOf(PageViewModel page) => CardCatalog.On(page.Title).Concat(page.OwnCards);
+
+    /// <summary>Every card the jump box and links can open, page by page in rail order.</summary>
+    public IEnumerable<CardEntry> Cards => NavGroups.SelectMany(g => g.Pages).SelectMany(CardsOf);
+
+    /// <summary>Where the window remembers which cards are open (the app settings: the same for every profile).</summary>
+    public AppSettingsStore CardMemory => _appSettings;
+
+    /// <summary>A card was asked for and its page is now selected; the window opens the card and scrolls to it.</summary>
+    public event Action<CardEntry>? CardRequested;
+
+    /// <summary>Goes to the card's page and opens the card. False when no page has it.</summary>
+    public bool ShowCard(string id)
+    {
+        if (Cards.FirstOrDefault(c => c.Id == id) is not { } card || Pages.FirstOrDefault(p => p.Title == card.Page) is not { } page) return false;
+        SelectedPage = page;
+        if (id == "dashboard.setup") Dashboard.ShowSetupCommand.Execute(null);   // asked for, so it shows again
+        CardRequested?.Invoke(card);
+        return true;
+    }
 
     /// <summary>Ctrl+K: the window focuses the jump box.</summary>
     public event Action? JumpRequested;
@@ -525,18 +660,21 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
     /// <summary>
     /// Opens the page with this title (case-insensitive), or else the first page in the jump list whose title contains
-    /// it (what the jump box's list shows first); a "Profile: name" entry switches to that profile. False when there is
-    /// none.
+    /// it (what the jump box's list shows first); a card's entry also opens that card, and a "Profile: name" entry
+    /// switches to that profile. False when there is none.
     /// </summary>
     public bool JumpTo(string? title)
     {
         var text = title?.Trim();
         if (string.IsNullOrEmpty(text)) return false;
         if (JumpToProfile(text)) return true;
+        if (Cards.FirstOrDefault(c => string.Equals(c.JumpText, text, StringComparison.OrdinalIgnoreCase)) is { } named) return ShowCard(named.Id);
         var partial = JumpTargets.FirstOrDefault(t => t.Contains(text, StringComparison.OrdinalIgnoreCase));
         var page = Pages.FirstOrDefault(p => string.Equals(p.Title, text, StringComparison.OrdinalIgnoreCase))
                    ?? Pages.FirstOrDefault(p => p.Title == partial);
-        if (page is null) return partial is not null && JumpToProfile(partial);
+        if (page is null)
+            return partial is not null
+                   && (Cards.FirstOrDefault(c => c.JumpText == partial) is { } card ? ShowCard(card.Id) : JumpToProfile(partial));
         SelectedPage = page;
         return true;
     }
@@ -545,8 +683,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
     [RelayCommand]
     private void OpenAbout()
     {
-        SelectedPage = Settings;
         Settings.ShowAbout();
+        ShowCard("settings.about");
     }
 
     public NavGroupViewModel? GroupOf(PageViewModel page) => NavGroups.FirstOrDefault(g => g.Pages.Contains(page));
@@ -621,6 +759,9 @@ public sealed partial class NavGroupViewModel(MainWindowViewModel owner, NavSect
     /// <summary>True when a page in this section shows a badge (a dot on the rail icon).</summary>
     public bool HasBadge => Pages.Any(p => p.HasBadge);
 
+    /// <summary>The section's name, with the dot's meaning in words.</summary>
+    public string AccessibleName => HasBadge ? $"{Name}: something waits for you" : Name;
+
     /// <summary>Call once: keeps <see cref="HasBadge"/> current.</summary>
     internal void WatchBadges()
     {
@@ -628,6 +769,7 @@ public sealed partial class NavGroupViewModel(MainWindowViewModel owner, NavSect
             page.PropertyChanged += (_, e) =>
             {
                 if (e.PropertyName == nameof(PageViewModel.HasBadge)) OnPropertyChanged(nameof(HasBadge));
+                if (e.PropertyName == nameof(PageViewModel.HasBadge)) OnPropertyChanged(nameof(AccessibleName));
             };
     }
 

@@ -43,6 +43,7 @@ public static class SpeechServiceCollectionExtensions
             Standings = sp.GetService<Cuebot.Core.Chat.AccountStandings>(),
         });
 
+        services.AddSingleton<Cuebot.Core.Transfer.IImportDependencySource, VoiceDependencySource>();
         services.AddSingleton<ISubActionHandler, SpeakSubAction>();
         services.AddSingleton<ISubActionHandler, SkipSpeechSubAction>();
         services.AddSingleton<ISubActionHandler, SpeakNextSubAction>();

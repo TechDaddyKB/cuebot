@@ -18,13 +18,30 @@ public sealed partial class ConnectionStatusViewModel : ObservableObject
     {
         _status = status;
         _wasActive = IsActive;
-        status.StatusChanged += () => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        NoteFailure();
+        status.StatusChanged += () =>
         {
-            _wasActive |= IsActive;
-            OnPropertyChanged(string.Empty);
-            Changed?.Invoke();
-        });
+            NoteFailure();   // now: a retry may already be running when the UI thread gets to look
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                _wasActive |= IsActive;
+                OnPropertyChanged(string.Empty);
+                Changed?.Invoke();
+            });
+        };
     }
+
+    private volatile bool _failed;
+
+    private void NoteFailure()
+    {
+        var state = _status.State;
+        if (state == ConnectionState.Error) _failed = true;
+        else if (state == ConnectionState.Connected) _failed = false;
+    }
+
+    /// <summary>Trying again after it failed: it has not worked since.</summary>
+    public bool IsRetrying => IsConnecting && _failed;
 
     /// <summary>Raised on the UI thread after the status changed.</summary>
     public event Action? Changed;
@@ -34,40 +51,130 @@ public sealed partial class ConnectionStatusViewModel : ObservableObject
     public string Message => _status.StatusMessage;
     public bool IsConnected => _status.State == ConnectionState.Connected;
     public bool IsError => _status.State == ConnectionState.Error;
+    public bool IsConnecting => _status.State == ConnectionState.Connecting;
+
+    /// <summary>An account is signed in, a key is saved, or it connects by itself.</summary>
+    public bool IsSetUp => _status.IsSetUp;
+
+    /// <summary>Set up, active now, or active at some point this session (so a drop stays visible).</summary>
+    public bool InUse => IsActive || _wasActive || IsSetUp;
+
+    /// <summary>Set up, not connected, and something a button can connect.</summary>
+    public bool CanConnect => _status is IConnectable && IsSetUp && !IsConnected && !IsConnecting;
 
     /// <summary>Connected, connecting or failing: something the user set up.</summary>
     public bool IsActive => _status.State != ConnectionState.Disconnected;
 
-    /// <summary>Shown in the sidebar: active now, or active at some point this session (so a drop stays visible).</summary>
-    public bool ShowInSidebar => IsActive || _wasActive;
+    private static readonly TimeSpan ConnectLimit = TimeSpan.FromSeconds(30);
+    internal static readonly TimeSpan SettleLimit = TimeSpan.FromSeconds(10);
+
+    /// <summary>
+    /// Connects, as the service's own Connect button does. Returns what went wrong in words that hold no keys (the
+    /// service's status), or null.
+    /// </summary>
+    public async Task<string?> TryConnectAsync(TimeProvider? time = null)
+    {
+        var problem = await ConnectAndSettleAsync(time ?? TimeProvider.System);
+        if (problem is not null) _failed = true;
+        return problem;
+    }
+
+    private async Task<string?> ConnectAndSettleAsync(TimeProvider time)
+    {
+        if (_status is not IConnectable connectable) return "It connects by itself.";
+        // An error from before says nothing about this try.
+        var news = !IsError;
+        void OnNews() => news = true;
+        _status.StatusChanged += OnNews;
+        try
+        {
+            return await ConnectAndSettleAsync(connectable, () => IsError && news, time);
+        }
+        finally
+        {
+            _status.StatusChanged -= OnNews;
+        }
+    }
+
+    private async Task<string?> ConnectAndSettleAsync(IConnectable connectable, Func<bool> failed, TimeProvider time)
+    {
+        try
+        {
+            using var limit = new CancellationTokenSource(ConnectLimit);
+            await connectable.ConnectAsync(limit.Token).WaitAsync(ConnectLimit);
+        }
+        catch (Exception ex)
+        {
+            if (IsConnected) return null;
+            return IsError && Message.Length > 0 ? Message
+                : ex is OperationCanceledException or TimeoutException ? "It did not answer in time."
+                : "It could not connect. The Log tab says more.";
+        }
+        // Some connect in the background after this returned, and say "Disconnected" until they do (Spotify).
+        for (var waited = TimeSpan.Zero; !IsConnected && !failed() && waited < SettleLimit; waited += TimeSpan.FromMilliseconds(100))
+            await Task.Delay(TimeSpan.FromMilliseconds(100), time);
+        return IsConnected ? null
+            : IsError ? Message.Length > 0 ? Message : "It could not connect."
+            : IsConnecting ? "It is still connecting." : "It did not connect.";
+    }
 }
 
-/// <summary>Connection overview, recent action runs and the live log.</summary>
+/// <summary>The optional parts of the Dashboard; tests of one part leave out the others.</summary>
+public sealed class DashboardParts
+{
+    public Home.DashboardMemory Memory { get; init; } = new();
+    public Home.SetupChecklistViewModel? Setup { get; init; }
+    public Home.StreamChecks? Checks { get; init; }
+    public TimeProvider? Time { get; init; }
+}
+
+/// <summary>What is connected and ready, what just happened, and the actions the streamer pinned.</summary>
 public sealed partial class DashboardViewModel : PageViewModel
 {
     private const int MaxRows = 500;
 
-    public DashboardViewModel(AppLog log, ActionEngine engine, IEnumerable<IConnectionStatus> connections) : base("Dashboard")
+    /// <param name="parts">Makes the parts that need the connections' view models.</param>
+    public DashboardViewModel(AppLog log, ActionEngine engine, IEnumerable<IConnectionStatus> connections,
+        Func<IReadOnlyList<ConnectionStatusViewModel>, DashboardParts>? parts = null) : base("Dashboard")
     {
-        _engine = engine;
+        _log = log;
         Connections = connections.Select(c => new ConnectionStatusViewModel(c)).ToArray();
-        foreach (var c in Connections) c.Changed += RefreshSidebar;
+        var made = parts?.Invoke(Connections) ?? new DashboardParts();
+        Setup = made.Setup;
+        _checks = made.Checks ?? new Home.StreamChecks(Connections);
+        Readiness = new Home.ReadinessViewModel(made.Memory, _checks.All, _checks.AskObsAsync, made.Time);
+        Pins = new Home.PinnedActionsViewModel(made.Memory, engine, Connections, log);
+        Feed = new Home.EventFeedViewModel(engine);
+        Feed.EventCounted += Count;
+        foreach (var c in Connections) c.Changed += OnConnectionChanged;
+        _checks.Changed += () => OnUi(RefreshState);
         RefreshSidebar();
         foreach (var entry in log.Recent()) AddLog(entry);
         log.EntryAdded += entry => OnUi(() => AddLog(entry));
         engine.RunCompleted += run => OnUi(() => AddRun(run));
     }
 
-    private readonly ActionEngine _engine;
+    private readonly Home.StreamChecks _checks;
+    private readonly AppLog _log;
     private DateOnly _today = DateOnly.FromDateTime(DateTime.Now);
-    private const int MaxEvents = 200;
-    private const int MaxQuickActions = 6;
 
     public IReadOnlyList<ConnectionStatusViewModel> Connections { get; }
 
+    /// <summary>The first-run checklist (null in tests without one).</summary>
+    public Home.SetupChecklistViewModel? Setup { get; }
+
+    /// <summary>Ready for a stream? The checks of this profile.</summary>
+    public Home.ReadinessViewModel Readiness { get; }
+
+    /// <summary>The actions the streamer pinned.</summary>
+    public Home.PinnedActionsViewModel Pins { get; }
+
+    /// <summary>What just happened, one row for each real event.</summary>
+    public Home.EventFeedViewModel Feed { get; }
+
     /// <summary>
-    /// The sidebar's short list: only connections in use, so two dozen services that were never set up don't crowd the
-    /// navigation. The Dashboard shows all of them.
+    /// The connections in use (the top bar's chips and every count), so two dozen services that were never set up don't
+    /// crowd the window. The Dashboard's Connections tab shows all of them.
     /// </summary>
     public ObservableCollection<ConnectionStatusViewModel> SidebarConnections { get; } = [];
 
@@ -81,33 +188,116 @@ public sealed partial class DashboardViewModel : PageViewModel
 
     public bool FullChipsShown => HasSidebarConnections && !CompactChips;
 
+    private void OnConnectionChanged()
+    {
+        _checks.ConnectionsChanged();
+        RefreshState();
+    }
+
+    /// <summary>Everything that is read from connections, actions, overlays and settings, again (UI thread).</summary>
+    public void RefreshState()
+    {
+        RefreshSidebar();
+        Readiness.Update();
+        Pins.Refresh();
+        Setup?.Refresh();
+    }
+
+    public override void OnEntered() => RefreshState();
+
+    /// <summary>Shown again because the streamer asked for it.</summary>
+    [RelayCommand]
+    private void ShowSetup()
+    {
+        if (Setup is null) return;
+        Setup.Refresh();
+        Setup.IsShown = true;
+    }
+
     private void RefreshSidebar()
     {
+        var wanted = Connections.Where(c => c.InUse).ToList();
+        if (!wanted.SequenceEqual(SidebarConnections))
+        {
+            SidebarConnections.Clear();
+            foreach (var c in wanted) SidebarConnections.Add(c);
+            OnPropertyChanged(nameof(HasSidebarConnections));
+            OnPropertyChanged(nameof(CompactChips));
+            OnPropertyChanged(nameof(FullChipsShown));
+        }
         OnPropertyChanged(nameof(ConnectedCount));
+        OnPropertyChanged(nameof(ConnectedNumber));
+        OnPropertyChanged(nameof(ConnectedWords));
         OnPropertyChanged(nameof(ConnectionsDetail));
         OnPropertyChanged(nameof(ConnectionsBad));
-        var wanted = Connections.Where(c => c.ShowInSidebar).ToList();
-        if (wanted.SequenceEqual(SidebarConnections)) return;
-        SidebarConnections.Clear();
-        foreach (var c in wanted) SidebarConnections.Add(c);
-        OnPropertyChanged(nameof(HasSidebarConnections));
-        OnPropertyChanged(nameof(CompactChips));
-        OnPropertyChanged(nameof(FullChipsShown));
+        ConnectAllCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(ShowConnectAll));
+        OnPropertyChanged(nameof(ConnectAllLine));
     }
 
     // ===== Status tiles =====
 
-    public string ConnectedCount => $"{Connections.Count(c => c.IsConnected)} of {Connections.Count}";
+    /// <summary>"2 of 3 you use".</summary>
+    public string ConnectedCount => ConnectedNumber + ConnectedWords;
 
-    public string ConnectionsDetail => Connections.Count(c => c.IsError) switch
+    public string ConnectedNumber => SidebarConnections.Count == 0 ? "None" : $"{SidebarConnections.Count(c => c.IsConnected)} of {SidebarConnections.Count}";
+    public string ConnectedWords => SidebarConnections.Count == 0 ? " yet" : " you use";
+
+    public string ConnectionsDetail => SidebarConnections.Count(c => c.IsError) switch
     {
-        0 when Connections.Any(c => c.IsConnected) => "Connected services are fine",
-        0 => "Nothing connected yet",
-        1 => "1 connection has an error",
+        0 when SidebarConnections.Count == 0 => "Nothing is set up yet",
+        0 when SidebarConnections.All(c => c.IsConnected) => "Everything you use is connected",
+        0 => "Not connected: " + string.Join(", ", SidebarConnections.Where(c => !c.IsConnected).Select(c => c.Name)),
+        1 => "Error: " + SidebarConnections.First(c => c.IsError).Name,
         var n => $"{n} connections have errors",
     };
 
-    public bool ConnectionsBad => Connections.Any(c => c.IsError);
+    public bool ConnectionsBad => SidebarConnections.Any(c => c.IsError);
+
+    /// <summary>Something that is set up could be connected.</summary>
+    public bool ShowConnectAll => IsConnectingAll || Connections.Any(c => c.CanConnect);
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowConnectAll))]
+    [NotifyCanExecuteChangedFor(nameof(ConnectAllCommand))]
+    private bool _isConnectingAll;
+
+    /// <summary>How "Connect all" went ("" before).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ConnectAllLine))]
+    private string _connectAllResult = "";
+
+    /// <summary>Beside the button: how it went, or what it would connect.</summary>
+    public string ConnectAllLine => ConnectAllResult.Length > 0 ? ConnectAllResult
+        : "Set up, but not connected: " + string.Join(", ", Connections.Where(c => c.CanConnect).Select(c => c.Name));
+
+    [ObservableProperty] private bool _connectAllFailed;
+
+    private bool CanConnectAll() => !IsConnectingAll && Connections.Any(c => c.CanConnect);
+
+    /// <summary>Connects everything that is set up and not connected, and says what did not work.</summary>
+    [RelayCommand(CanExecute = nameof(CanConnectAll))]
+    private async Task ConnectAll()
+    {
+        IsConnectingAll = true;
+        ConnectAllResult = "Connecting…";
+        ConnectAllFailed = false;
+        try
+        {
+            var wanted = Connections.Where(c => c.CanConnect).ToList();
+            var problems = await Task.WhenAll(wanted.Select(async c => (c.Name, Problem: await c.TryConnectAsync())));
+            var failed = problems.Where(p => p.Problem is not null).ToList();
+            ConnectAllFailed = failed.Count > 0;
+            ConnectAllResult = failed.Count == 0
+                ? wanted.Count == 1 ? $"{wanted[0].Name} is connected." : $"All {wanted.Count} are connected."
+                : $"{wanted.Count - failed.Count} of {wanted.Count} connected. " + string.Join(" ", failed.Select(p => $"{p.Name}: {p.Problem!.TrimEnd('.')}."));
+        }
+        finally
+        {
+            IsConnectingAll = false;
+            RefreshState();
+        }
+    }
 
     [ObservableProperty] private int _runsToday;
     [ObservableProperty] private int _failedToday;
@@ -154,19 +344,14 @@ public sealed partial class DashboardViewModel : PageViewModel
 
     // ===== Activity =====
 
-    /// <summary>Events from the event bus, newest first (fed by the History page's trigger viewer).</summary>
-    public ObservableCollection<TriggerEventRow> Events { get; } = [];
+    /// <summary>An event from the bus (fed by the History page's trigger viewer).</summary>
+    public void AddEvent(TriggerEventRow row) => Feed.Add(row);
 
-    public bool HasEvents => Events.Count > 0;
-
-    public void AddEvent(TriggerEventRow row)
+    private void Count(Cuebot.Core.Events.BotEvent e)
     {
         RollDay();
         EventsToday++;
-        EventsDetail = "Last at " + row.Event.Time.ToLocalTime().ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
-        Events.Insert(0, row);
-        while (Events.Count > MaxEvents) Events.RemoveAt(Events.Count - 1);
-        OnPropertyChanged(nameof(HasEvents));
+        EventsDetail = "Last at " + e.Time.ToLocalTime().ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
     }
 
     private void AddLog(LogEntry entry)
@@ -183,22 +368,10 @@ public sealed partial class DashboardViewModel : PageViewModel
         if (!run.Success) FailedToday++;
         Append(Runs, run, atTop: true);
         OnPropertyChanged(nameof(HasRuns));
-        if (run.ExcludedFromHistory) return;
-        var existing = QuickActions.FirstOrDefault(q => q.Name == run.ActionName);
-        if (existing is not null) QuickActions.Remove(existing);
-        QuickActions.Insert(0, new QuickActionViewModel(run, RunAgain));
-        while (QuickActions.Count > MaxQuickActions) QuickActions.RemoveAt(QuickActions.Count - 1);
-        OnPropertyChanged(nameof(HasQuickActions));
+        Pins.Ran(run);
+        Feed.RunFinished(run.RunId);
     }
 
-    // ===== Quick actions =====
-
-    /// <summary>The actions run most recently (one row each), to run again with one click.</summary>
-    public ObservableCollection<QuickActionViewModel> QuickActions { get; } = [];
-
-    public bool HasQuickActions => QuickActions.Count > 0;
-
-    private void RunAgain(string name) => _ = _engine.RunByNameAsync(name);
     public ObservableCollection<LogEntry> Log { get; } = [];
     public ObservableCollection<ActionRunRecord> Runs { get; } = [];
     public bool HasRuns => Runs.Count > 0;
@@ -218,16 +391,4 @@ public sealed partial class DashboardViewModel : PageViewModel
         else rows.Add(row);
         while (rows.Count > MaxRows) rows.RemoveAt(atTop ? rows.Count - 1 : 0);
     }
-}
-
-/// <summary>One quick-action row on the Dashboard.</summary>
-public sealed partial class QuickActionViewModel(ActionRunRecord run, Action<string> runAgain)
-{
-    public string Name => run.ActionName;
-    public bool Succeeded => run.Success;
-    public string LastRun => "Last run " + run.CompletedAt.ToLocalTime().ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture)
-                             + (run.Success ? "" : " (failed)");
-
-    [RelayCommand]
-    private void Run() => runAgain(Name);
 }

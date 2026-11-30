@@ -16,7 +16,7 @@ without rebuilding your actions.
 ## Set it up
 
 1. Ask for an API key at [hyperate.io/api](https://www.hyperate.io/api) and wait for HypeRate to send it.
-2. In Cuebot, go to **Apps > Apps & devices**, tab **Apps & services**, and find the **HypeRate** card.
+2. In Cuebot, go to **Apps > Apps & devices**, tab **Apps & services**, and open the **HypeRate** card.
 3. Paste the key into **API key**.
 4. Type your **HypeRate ID (e.g. 12AB)** from the HypeRate app. Just trying things out? Type `internal-testing`:
    HypeRate then sends made-up heart rates.

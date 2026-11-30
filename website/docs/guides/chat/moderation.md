@@ -160,8 +160,8 @@ uses some of it: deleting a message costs 20 units; a ban, a timeout or an unban
 on YouTube.
 
 Cuebot keeps some quota back so your chat keeps arriving. Moderation stops when less than **Units moderation must
-leave for reading chat** is left (2,000 at first; change it on the **YouTube** page under **Polling and quota**). For
-more quota, use your own Google project: see **Advanced: use my own Google Cloud project** on the YouTube page.
+leave for reading chat** is left (2,000 at first; to change it, open the **Polling and quota** card on the **YouTube**
+page). For more quota, use your own Google project: open the **Your own Google Cloud project** card there.
 
 YouTube can only lift a ban when it knows the ban's id. Cuebot keeps that id in the mod log. So **Unban** works for
 bans you made from Cuebot, even after a restart. Lift other bans in YouTube Studio.
@@ -171,7 +171,7 @@ bans you made from Cuebot, even after a restart. Lift other bans in YouTube Stud
 Rumble has no official way for apps to moderate chat. At first, the buttons open your Rumble chat, where you do it
 yourself.
 
-There is an experimental way around this. On the **Rumble** page, under **Moderation (experimental)**, tick **Rumble
+There is an experimental way around this. On the **Rumble** page, open the **Moderation** card and tick **Rumble
 moderation through unofficial endpoints**. Cuebot then deletes messages and mutes viewers itself. It uses the same web
 addresses Rumble's own chat uses, with your chat sign-in.
 

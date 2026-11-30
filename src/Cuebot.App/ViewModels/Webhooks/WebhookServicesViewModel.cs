@@ -129,6 +129,7 @@ public sealed partial class WebhookCardViewModel : ObservableObject
 
     public string Name => _service.DisplayName;
     public string Route => _service.Service;
+    public string CardId => "webhooks.service." + _service.Service;
     public string SecretLabel { get; }
     public string Help { get; }
     public bool CanGenerate { get; }
@@ -142,6 +143,7 @@ public sealed partial class WebhookCardViewModel : ObservableObject
             var trimmed = value.Trim();
             if (trimmed == _settings.Secret) return;
             _settings.Secret = trimmed;
+            _settings.SecretRequired = trimmed.Length > 0;
             _service.SaveSettings();
             OnPropertyChanged();
             OnPropertyChanged(nameof(MaskedSecret));
@@ -150,7 +152,9 @@ public sealed partial class WebhookCardViewModel : ObservableObject
 
     /// <summary>"Saved: ••••••••abcd", never the secret itself (except a generated Throne token, which must go in the URL).</summary>
     public string MaskedSecret => _settings.Secret.Length > 0 ? $"Saved: {WebhookSecrets.Mask(_settings.Secret)}"
-        : _noSecretText ?? $"No {SecretLabel.ToLowerInvariant()} saved — deliveries are refused";
+        : _noSecretText is { } optional && !_settings.SecretRequired ? optional
+        : _noSecretText is not null ? "The saved URL token cannot be read — deliveries are refused. Start Cuebot again, or generate a new token"
+        : $"No {SecretLabel.ToLowerInvariant()} saved — deliveries are refused";
 
     public bool Enabled
     {

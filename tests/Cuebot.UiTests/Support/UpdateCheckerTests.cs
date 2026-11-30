@@ -107,7 +107,8 @@ public sealed class PackagingTests
         Assert.Equal("Cuebot-macos-x64.dmg", PackagingDetector.AssetName(PackageKind.MacApp, "0.2.0", Architecture.X64));
         Assert.Null(PackagingDetector.AssetName(PackageKind.Flatpak, "0.2.0", Architecture.X64));
         Assert.Null(PackagingDetector.AssetName(PackageKind.SystemPackage, "0.2.0", Architecture.X64));
-        Assert.Contains("flatpak update", PackagingDetector.Instructions(PackageKind.Flatpak));
+        Assert.Contains("flatpak install", PackagingDetector.Instructions(PackageKind.Flatpak));
+        Assert.DoesNotContain("yay", PackagingDetector.Instructions(PackageKind.SystemPackage));   // only where the package exists
         Assert.Contains("package manager", PackagingDetector.Instructions(PackageKind.SystemPackage));
     }
 }

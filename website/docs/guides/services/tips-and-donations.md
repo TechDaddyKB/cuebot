@@ -30,8 +30,8 @@ Ko-fi, Patreon, Throne, Fourthwall and Shopify work differently: they send webho
 1. Paste the key (or sign in, for TreatStream).
 2. Click **Connect**. The dot next to the service on the left turns green, and the status says **Connected**.
 3. Tick **Connect automatically on startup**, so it connects every time Cuebot starts.
-4. Pick a kind of event in the list and click **Send test event**. It shows under **Last events**, and your actions
-   run with `%isTest%` = True. Nothing is sent to the real service.
+4. Pick a kind of event in the list and click **Send test event**. Open the **Last events** card to see it. Your
+   actions run with `%isTest%` = True. Nothing is sent to the real service.
 
 **Disconnect** stops listening. Your saved settings stay.
 

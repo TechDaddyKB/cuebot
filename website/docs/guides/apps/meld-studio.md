@@ -22,7 +22,7 @@ allow remote connections on networks you trust (like your home network).
 
 **In Cuebot:**
 
-1. Open **Apps > Stream apps**, tab **Meld & PolyPop**. The **Meld Studio** card is at the top.
+1. Open **Apps > Stream apps**, tab **Meld & PolyPop**. Open the **Meld Studio** card at the top.
 2. Leave **Host** at `127.0.0.1` if Meld runs on this computer. Otherwise type the other computer's address.
 3. Leave **Port** at `13376`, unless you changed it in Meld.
 4. Tick **Connect automatically on startup** if you want Cuebot to connect when it starts. **Reconnect when the

@@ -38,6 +38,7 @@ public sealed class KickRewardsEditorTests : IAsyncDisposable
                 Background = app.FindResource("CuebotPanel") as Avalonia.Media.IBrush,
             };
             window.Show();
+            window.OpenCards();
             foreach (var (theme, name) in new[] { (ThemeVariant.Dark, "dark"), (ThemeVariant.Light, "light") })
             {
                 app.RequestedThemeVariant = theme;

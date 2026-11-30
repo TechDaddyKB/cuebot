@@ -12,10 +12,11 @@ through the other Cuebot's [REST API](rest-api.md).
 
 A link works both ways, so only **one** side has to add the other. Here, **this** computer adds the **other** one.
 
-1. On the **other** computer, go to **Apps > Servers**, tick **Allow LAN connections**, turn on the **REST API** with
-   its **Address** set to `0.0.0.0`, and click **Apply and restart servers**.
+1. On the **other** computer, go to **Apps > Servers**. Open the **Network and security** card and tick **Allow LAN
+   connections**. Open the **REST API** card, turn it on and set its **Address** to `0.0.0.0`. Click **Apply and
+   restart servers**.
 2. On the **other** computer, copy the **Token** from the **REST API** card.
-3. On **this** computer, go to **Apps > Servers**. Under **Remote instances**, click **+ Instance**. Fill in:
+3. On **this** computer, go to **Apps > Servers**. Open the **Remote instances** card and click **+ Instance**. Fill in:
     - **Name**: a name for the other Cuebot, like `Gaming PC`. Actions use it to choose where to send a signal;
     - **Host or URL**: the other computer's address on your network, like `192.168.1.20`;
     - **API port**: the port from the other Cuebot's REST API card (7475 at the start);

@@ -49,8 +49,8 @@ jobs:
         os: [windows-latest, macos-latest, ubuntu-24.04]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '10.0.x'
       - name: Install the voice engine, get one voice of each format, and speak
@@ -63,7 +63,7 @@ jobs:
           export CUEBOT_LIVE_VOICE_WAV_DIR="$PWD/wav"
           dotnet test tests/Cuebot.Speech.Tests -c Release --filter "FullyQualifiedName~LiveVoiceTests" --logger "console;verbosity=detailed"
           ls -l wav
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: voices-${{ runner.os }}
@@ -74,7 +74,7 @@ jobs:
     needs: speak
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: voices-*
           path: wav
@@ -98,7 +98,13 @@ jobs:
           expected |= {f"{os_}/after-skip-kitten-nano-en-v0_8-int8.wav" for os_ in ("voices-Windows", "voices-macOS", "voices-Linux")}
           expected |= {f"{os_}/program-en_US-lessac-low.wav" for os_ in ("voices-Windows", "voices-Linux")}
           language = lambda name: "es" if "ef_dora" in name else "fr" if "ff_siwis" in name else "en"
-          # GLaDOS is a deliberately distorted voice: Whisper often hears "kite" as "K" or "cake" (any engine).
+          # GLaDOS is a deliberately distorted voice: Whisper often hears "kite" as "K" or "cake" (any engine). It also
+          # samples its timing and tone anew for every line, so one take in a while comes out garbled on any OS. Each
+          # OS speaks it nine times and Whisper has to understand three of them: a voice that is broken gets none. (Five takes
+          # each on 2026-11-30: Linux 3 understood, macOS 4, Windows 5, so it is the voice and not the system.)
+          GLADOS = ["vits-piper-en_US-glados-high", "glados-tokens-only"]
+          TAKES, NEEDED_TAKES = 9, 3
+          expected |= {f"{os_}/take{n}-{v}.wav" for os_ in ("voices-Windows", "voices-macOS", "voices-Linux") for v in GLADOS for n in range(2, TAKES + 1)}
           def needed(name):
               if "glados" in name: return {"follow", "white"}
               return {"en": {"follow", "bright", "white", "kite"}, "es": {"gracias", "cometa", "blanca"}, "fr": {"bonjour", "merci", "soutien", "soir"}}[language(name)]
@@ -114,14 +120,21 @@ jobs:
           failed = sorted(expected - found)
           for name in failed:
               print(f"MISSING {name}")
+          clear = {}
           for name in sorted(found):
               lang = language(name)
               segments, _ = model.transcribe(f"wav/{name}", beam_size=5, language=lang)
               text = " ".join(s.text.strip() for s in segments)
               words = re.findall(r"\w+", text.lower())
               ok = needed(name) <= set(words)
-              if not ok:
+              if "glados" in name:
+                  clear.setdefault(re.sub(r"/(engine|take\d+)-", "/", name), []).append(ok)
+              elif not ok:
                   failed.append(name)
               print(f"{'ok  ' if ok else 'FAIL'} WER {wer(words, lines[lang].split()):.2f}  {name}: {text}")
+          for name, takes in sorted(clear.items()):
+              print(f"{name}: {sum(takes)} of {len(takes)} takes understood")
+              if sum(takes) < NEEDED_TAKES:
+                  failed.append(name)
           sys.exit(1 if failed else 0)
           PY

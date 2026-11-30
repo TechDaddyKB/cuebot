@@ -198,6 +198,8 @@ public sealed partial class VoiceControlViewModel : PageViewModel
 
     public bool IsWhisper => _voice.CurrentEngine.NeedsModel;
 
+    public override bool HidesCard(string id) => id == "voice.model" && !IsWhisper;
+
     public string EngineHint => _voice.CurrentEngine.UnavailableReason ?? (IsWhisper
         ? "Runs locally on your CPU (or a GPU runtime if installed); nothing is sent anywhere. Needs a model download once."
         : "Uses the speech recognition built into Windows. Exact commands get grammar matching (high confidence).");

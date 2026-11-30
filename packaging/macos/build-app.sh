@@ -23,6 +23,14 @@ rm -rf "$stage" "$root/artifacts/$name.dmg"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 dotnet publish "$root/src/Cuebot.App/Cuebot.App.csproj" -c Release -r "$rid" --self-contained true \
   -p:DebugType=none -p:Version="$version" -o "$app/Contents/MacOS"
+# Only for the update proof (update-proof.yml): a version that cannot start. The build above refuses the proof's setting
+# wherever releases are made.
+if [ -n "${CUEBOT_PROOF_REMOVE:-}" ]; then
+  [ "${CuebotUpdateProof:-}" = true ] || { echo "CUEBOT_PROOF_REMOVE is only for the update proof." >&2; exit 1; }
+  rm "$app/Contents/MacOS/$CUEBOT_PROOF_REMOVE"
+fi
+# Next to Cuebot, so the signing below covers it like every other program in the bundle.
+"$root/tools/publish-helper.sh" "$rid" "$app/Contents/MacOS" "$version"
 
 # CFBundleVersion must be numbers and dots ("0.1.0-rc.7" is not valid): both keys get the numeric part.
 short="${version%%-*}"

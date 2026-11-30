@@ -1,11 +1,13 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Cuebot.App.ViewModels.StreamApps"
+             xmlns:c="using:Cuebot.App.Controls"
              x:Class="Cuebot.App.Views.StreamApps.ObsbotView"
              x:DataType="vm:ObsbotViewModel">
   <ScrollViewer Padding="24">
     <StackPanel MaxWidth="860" HorizontalAlignment="Left">
       <TextBlock Classes="h1" Text="OBSBOT" />
+      <c:MaturityBadge Status="obsbot" Margin="0,0,0,8" />
       <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,0,0,8"
                  Text="Control OBSBOT Tiny, Meet and Tail cameras. Cuebot talks to OBSBOT Center (the camera's own app) using OSC, a simple remote-control language, or straight to a Tail 2 / Tail Air. Settings are stored in streamapps.json." />
       <Border Classes="card">
@@ -57,10 +59,10 @@
 
           <TextBlock Text="Quick controls" FontWeight="SemiBold" Margin="0,4,0,0" />
           <StackPanel Orientation="Horizontal" Spacing="8">
-            <Button Content="◀" Command="{Binding NudgeCommand}" CommandParameter="Left" IsEnabled="{Binding CanSend}" ToolTip.Tip="Turns the camera a little to the left." />
-            <Button Content="▲" Command="{Binding NudgeCommand}" CommandParameter="Up" IsEnabled="{Binding CanSend}" ToolTip.Tip="Tilts the camera a little up." />
-            <Button Content="▼" Command="{Binding NudgeCommand}" CommandParameter="Down" IsEnabled="{Binding CanSend}" ToolTip.Tip="Tilts the camera a little down." />
-            <Button Content="▶" Command="{Binding NudgeCommand}" CommandParameter="Right" IsEnabled="{Binding CanSend}" ToolTip.Tip="Turns the camera a little to the right." />
+            <Button Content="◀" AutomationProperties.Name="Move the camera left" Command="{Binding NudgeCommand}" CommandParameter="Left" IsEnabled="{Binding CanSend}" ToolTip.Tip="Turns the camera a little to the left." />
+            <Button Content="▲" AutomationProperties.Name="Move the camera up" Command="{Binding NudgeCommand}" CommandParameter="Up" IsEnabled="{Binding CanSend}" ToolTip.Tip="Tilts the camera a little up." />
+            <Button Content="▼" AutomationProperties.Name="Move the camera down" Command="{Binding NudgeCommand}" CommandParameter="Down" IsEnabled="{Binding CanSend}" ToolTip.Tip="Tilts the camera a little down." />
+            <Button Content="▶" AutomationProperties.Name="Move the camera right" Command="{Binding NudgeCommand}" CommandParameter="Right" IsEnabled="{Binding CanSend}" ToolTip.Tip="Turns the camera a little to the right." />
             <Button Content="Reset gimbal" Command="{Binding ResetGimbalCommand}" IsEnabled="{Binding CanSend}"
                     ToolTip.Tip="Points the camera back to its straight-ahead starting position (the gimbal is the motor that moves it)." />
             <Button Content="AI lock" Command="{Binding ToggleAiLockCommand}" IsEnabled="{Binding CanSend}"

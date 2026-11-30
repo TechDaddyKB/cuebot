@@ -59,6 +59,7 @@ public sealed class RumbleService : IConnectable, IAsyncDisposable, Cuebot.Core.
 
     public string Name => "Rumble";
     public ConnectionState State { get; private set; } = ConnectionState.Disconnected;
+    public bool IsSetUp => Settings.LiveStreamApiUrl.Trim().Length > 0;
     public string StatusMessage { get; private set; } = "Not connected";
     public event Action? StatusChanged;
 

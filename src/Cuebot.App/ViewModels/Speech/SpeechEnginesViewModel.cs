@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Cuebot.Core.Status;
 using Cuebot.Speech;
 
 namespace Cuebot.App.ViewModels.Speech;
@@ -100,6 +101,11 @@ public sealed partial class EngineCardViewModel : ObservableObject
 
     public string Id => _engine.Id;
     public string Name => _engine.DisplayName;
+    public string CardId => "speech.engine." + _engine.Id;
+
+    /// <summary>Its id in integrations-status.json (null: no status recorded).</summary>
+    public string? StatusId => IntegrationStatuses.ForEngine(_engine.Id)?.Id;
+
     public bool IsAvailable => _engine.IsAvailable;
     public bool IsCloud => Fields.Count > 0;
     public string Status => _engine.IsAvailable ? "Available" : _engine.UnavailableReason ?? "Unavailable";

@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Cuebot.App.ViewModels.StreamApps"
+             xmlns:c="using:Cuebot.App.Controls"
              x:Class="Cuebot.App.Views.StreamApps.VtuberAppsView"
              x:DataType="vm:VtuberAppsViewModel">
   <ScrollViewer Padding="24">
@@ -10,9 +11,9 @@
                  Text="Let chat change your avatar. Each app below can be controlled from an action (look for its name in the step list), and changes in the app can start actions. None of them needs a password. Settings are stored in streamapps.json." />
 
       <!-- veadotube -->
-      <Border Classes="card" DataContext="{Binding Veadotube}">
+      <c:CollapsibleCard CardId="apps.veadotube" Title="veadotube (mini or full)"
+                         State="{Binding State}" Detail="{Binding StatusMessage}" Problem="{Binding Error}" DataContext="{Binding Veadotube}">
         <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="veadotube (mini or full)" />
           <TextBlock Classes="muted" TextWrapping="Wrap"
                      Text="Cuebot finds veadotube by itself while it is open (it picks a new &quot;door&quot; number every time it starts); its WebSocket server must be on (it is by default). Then actions can change your avatar state and push-to-talk, and state changes can start actions. For push-to-talk, tick &quot;use websocket&quot; in veadotube mini's push-to-talk settings." />
           <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto">
@@ -50,12 +51,12 @@
           <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Info}" />
           <TextBlock Classes="error" TextWrapping="Wrap" Text="{Binding Error}" />
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
 
       <!-- PNGTuber Remix -->
-      <Border Classes="card" DataContext="{Binding PngtuberRemix}">
+      <c:CollapsibleCard CardId="apps.pngtuber-remix" Title="PNGTuber Remix"
+                         State="{Binding State}" Detail="{Binding StatusMessage}" Problem="{Binding Error}" DataContext="{Binding PngtuberRemix}">
         <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="PNGTuber Remix" />
           <TextBlock Classes="muted" TextWrapping="Wrap"
                      Text="In PNGTuber Remix, open the WebSocket tab on the right (use the arrows next to the tabs to find it), tick Auto-Start and press Start. Then actions can switch your avatar state, show or hide sprites (like a hat), shake or bounce them, press its key binds, and throw things at your avatar." />
           <Grid ColumnDefinitions="Auto,*,Auto,140" RowDefinitions="Auto">
@@ -102,12 +103,12 @@
           <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Info}" />
           <TextBlock Classes="error" TextWrapping="Wrap" Text="{Binding Error}" />
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
 
       <!-- RahiTuber -->
-      <Border Classes="card" DataContext="{Binding Rahituber}">
+      <c:CollapsibleCard CardId="apps.rahituber" Title="RahiTuber"
+                         State="{Binding State}" Detail="{Binding StatusMessage}" Problem="{Binding Error}" DataContext="{Binding Rahituber}">
         <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="RahiTuber" />
           <TextBlock Classes="muted" TextWrapping="Wrap"
                      Text="In RahiTuber open the menu (Esc), then Preferences, then Integration, and tick &quot;Control States via HTTP&quot;. Then actions can press your states like their hotkeys. Use a state's exact name, or its place in the list counted from 0 (0 is the top one). Set RahiTuber's folder to see your states and their types." />
           <Grid ColumnDefinitions="Auto,*,Auto,140" RowDefinitions="Auto">
@@ -151,12 +152,12 @@
           <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Info}" />
           <TextBlock Classes="error" TextWrapping="Wrap" Text="{Binding Error}" />
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
 
       <!-- VNyan -->
-      <Border Classes="card" DataContext="{Binding Vnyan}">
+      <c:CollapsibleCard CardId="apps.vnyan" Title="VNyan"
+                         State="{Binding State}" Detail="{Binding StatusMessage}" Problem="{Binding Error}" DataContext="{Binding Vnyan}">
         <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="VNyan" />
           <TextBlock Classes="muted" TextWrapping="Wrap"
                      Text="In VNyan's node graph, add an &quot;API Message&quot; node and type a name into it, for example Wave. Then use the &quot;Send to VNyan&quot; step with that same name, and whatever you connect after the node runs. VNyan's API needs no switch; its docs name port 8069." />
           <Grid ColumnDefinitions="Auto,*,Auto,140" RowDefinitions="Auto">
@@ -206,12 +207,13 @@
           <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Info}" />
           <TextBlock Classes="error" TextWrapping="Wrap" Text="{Binding Error}" />
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
 
       <!-- VRChat -->
-      <Border Classes="card" DataContext="{Binding Vrchat}">
+      <c:CollapsibleCard CardId="apps.vrchat" Title="VRChat (OSC)"
+                         State="{Binding State}" Detail="{Binding StatusMessage}" Problem="{Binding Error}" DataContext="{Binding Vrchat}">
+        <c:CollapsibleCard.HeaderExtra><c:MaturityBadge Status="vrchat" /></c:CollapsibleCard.HeaderExtra>
         <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="VRChat (OSC)" />
           <TextBlock Classes="muted" TextWrapping="Wrap"
                      Text="In VRChat open the Action Menu, then Options, then OSC, and make sure it is Enabled. Cuebot can then set your avatar's parameters (like toggling a hat), write in your chatbox, and start actions when you change avatar or a parameter changes." />
           <Grid ColumnDefinitions="Auto,*,Auto,110,Auto,110" RowDefinitions="Auto">
@@ -244,12 +246,12 @@
           <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Info}" />
           <TextBlock Classes="error" TextWrapping="Wrap" Text="{Binding Error}" />
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
 
       <!-- Warudo -->
-      <Border Classes="card" DataContext="{Binding Warudo}">
+      <c:CollapsibleCard CardId="apps.warudo" Title="Warudo"
+                         State="{Binding State}" Detail="{Binding StatusMessage}" Problem="{Binding Error}" DataContext="{Binding Warudo}">
         <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="Warudo" />
           <TextBlock Classes="muted" TextWrapping="Wrap"
                      Text="Cuebot uses the same door as Warudo's built-in Stream Deck support, so no mod is needed. In a Warudo blueprint, add an &quot;On Stream Deck Trigger&quot;, &quot;On Stream Deck Toggle&quot; or &quot;On Stream Deck Message&quot; node and type a Receiver Name. Warudo only opens the door once your scene has one of these nodes." />
           <Grid ColumnDefinitions="Auto,*,Auto,140" RowDefinitions="Auto">
@@ -295,12 +297,13 @@
           <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Info}" />
           <TextBlock Classes="error" TextWrapping="Wrap" Text="{Binding Error}" />
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
 
       <!-- nizima LIVE -->
-      <Border Classes="card" DataContext="{Binding Nizima}">
+      <c:CollapsibleCard CardId="apps.nizima" Title="nizima LIVE"
+                         State="{Binding State}" Detail="{Binding StatusMessage}" Problem="{Binding Error}" DataContext="{Binding Nizima}">
+        <c:CollapsibleCard.HeaderExtra><c:MaturityBadge Status="nizima-live" /></c:CollapsibleCard.HeaderExtra>
         <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="nizima LIVE" />
           <TextBlock Classes="muted" TextWrapping="Wrap"
                      Text="In nizima LIVE open the Plugin Manager and switch the plug-in function on. Press Connect here: Cuebot appears in the Plugin Manager. Switch Cuebot on there (only the first time). Then actions can turn expressions on and off, play motions, press the model's hotkeys, show items and switch effects." />
           <Grid ColumnDefinitions="Auto,140" RowDefinitions="Auto">
@@ -334,12 +337,13 @@
           <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Info}" />
           <TextBlock Classes="error" TextWrapping="Wrap" Text="{Binding Error}" />
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
 
       <!-- Animaze -->
-      <Border Classes="card" DataContext="{Binding Animaze}">
+      <c:CollapsibleCard CardId="apps.animaze" Title="Animaze"
+                         State="{Binding State}" Detail="{Binding StatusMessage}" Problem="{Binding Error}" DataContext="{Binding Animaze}">
+        <c:CollapsibleCard.HeaderExtra><c:MaturityBadge Status="animaze" /></c:CollapsibleCard.HeaderExtra>
         <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="Animaze" />
           <TextBlock Classes="muted" TextWrapping="Wrap"
                      Text="In Animaze open Settings, then Animaze API, and switch it on (it is off at first). Then actions can change your avatar or background, play emotes, special actions and poses, and start actions when you change avatar." />
           <Grid ColumnDefinitions="Auto,*,Auto,140" RowDefinitions="Auto">
@@ -377,12 +381,13 @@
           <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Info}" />
           <TextBlock Classes="error" TextWrapping="Wrap" Text="{Binding Error}" />
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
 
       <!-- VMC -->
-      <Border Classes="card" DataContext="{Binding Vmc}">
+      <c:CollapsibleCard CardId="apps.vmc" Title="VMC (VSeeFace, VMagicMirror and other 3D apps)"
+                         State="{Binding State}" Detail="{Binding StatusMessage}" Problem="{Binding Error}" DataContext="{Binding Vmc}">
+        <c:CollapsibleCard.HeaderExtra><c:MaturityBadge Status="vmc" /></c:CollapsibleCard.HeaderExtra>
         <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="VMC (VSeeFace, VMagicMirror and other 3D apps)" />
           <TextBlock Classes="muted" TextWrapping="Wrap"
                      Text="VMC is a shared language many 3D VTuber apps understand. Cuebot uses it to make your avatar smile, look angry and so on. Switch on the app's VMC receiver (in VSeeFace: Settings, General settings, VMC receiver, and untick Apply expressions so Cuebot's win). Most apps listen on port 39539." />
           <Grid ColumnDefinitions="Auto,*,Auto,140" RowDefinitions="Auto">
@@ -411,7 +416,7 @@
           <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Info}" />
           <TextBlock Classes="error" TextWrapping="Wrap" Text="{Binding Error}" />
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

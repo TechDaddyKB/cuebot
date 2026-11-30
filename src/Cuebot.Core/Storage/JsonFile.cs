@@ -15,6 +15,9 @@ public static class Json
 
     public static T Clone<T>(T value) =>
         JsonSerializer.Deserialize<T>(JsonSerializer.Serialize(value, Options), Options)!;
+
+    /// <summary>Both hold the same data.</summary>
+    public static bool Same<T>(T a, T b) => JsonSerializer.Serialize(a, Options) == JsonSerializer.Serialize(b, Options);
 }
 
 /// <summary>
@@ -36,6 +39,7 @@ public sealed class JsonFile<T> : IDisposable where T : class, new()
     private readonly object _gate = new();
     private string? _pending;
     private TimeSpan _retryDelay;   // zero while saves are succeeding
+    private Exception? _error;      // why the pending save could not be written
     private bool _disposed;
 
     public JsonFile(string path, AppLog log)
@@ -48,6 +52,9 @@ public sealed class JsonFile<T> : IDisposable where T : class, new()
     }
 
     public T Value { get; private set; }
+
+    /// <summary>This file's secrets are stored but cannot be read until Cuebot starts again (see <see cref="SecretStore.IsLocked"/>).</summary>
+    public bool SecretsLocked => SecretJson.IsLocked(_path);
 
     public void ScheduleSave()
     {
@@ -64,6 +71,16 @@ public sealed class JsonFile<T> : IDisposable where T : class, new()
     {
         ScheduleSave();
         Flush();
+    }
+
+    /// <summary>Writes the pending save now and returns why it could not be written (it stays pending), or null.</summary>
+    public Exception? TrySave()
+    {
+        lock (_gate)
+        {
+            Flush();
+            return _pending is null ? null : _error;
+        }
     }
 
     /// <summary>
@@ -86,6 +103,7 @@ public sealed class JsonFile<T> : IDisposable where T : class, new()
             }
             catch (Exception ex)
             {
+                _error = ex;
                 if (_retryDelay == TimeSpan.Zero) TryLog(LogLevel.Error, $"Failed to save {Path.GetFileName(_path)}, will retry: {ex.Message}");
                 _retryDelay = _retryDelay == TimeSpan.Zero ? FirstRetry : TimeSpan.FromTicks(Math.Min(_retryDelay.Ticks * 2, MaxRetry.Ticks));
                 if (!_disposed) _timer.Change(_retryDelay, Timeout.InfiniteTimeSpan);

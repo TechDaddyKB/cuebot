@@ -46,7 +46,7 @@ Starts a program or opens a file on your computer, like a script or another tool
 | --- | --- |
 | **Program or file** | The program or file to open, with its full location, like C:\Tools\clip.exe or /usr/bin/notify-send. |
 | **Command-line options** | Extra words to give the program, like "--fast". Empty is fine for most programs. |
-| **Working directory** | The folder the program starts in. Empty = the default. Most people can leave this alone. |
+| **Working directory** | The folder the program starts in. Empty = the folder Cuebot was started in. That can change (after an update, Cuebot starts in the folder above its own), so write full paths in your actions. A program that stays open in Cuebot's own folder can hold up an update on Windows. |
 | **Wait for exit** | Tick to wait for the program to finish before the next step. Unticked, Cuebot goes on straight away. Starts as: `false`. |
 | **Wait at most (seconds, 0 = no limit)** | With "Wait for exit": give up waiting after this many seconds. 0 = wait as long as it takes. Starts as: `0`. |
 | **Capture output (%output1%...)** | Tick to save the lines the program prints in %output1%, %output2% and so on. Only works together with "Wait for exit". Starts as: `false`. |

@@ -82,6 +82,35 @@ struct PortalFlowTests {
         #expect(read("cuebot-portal://signin?state=app.abc", pending) == .failed("The provider did not send a sign-in code. Start again."))
     }
 
+    @Test func anIdTokenSignInCarriesABoundNonceAndTakesOnlyAToken() throws {
+        let answer = try JSONDecoder().decode(PortalAnswer.self, from: Data("""
+            {"ok":true,"providers":[
+             {"id":"google","authorize":"\(google.authorize)&nonce=stolen&response_mode=form_post","pkce":false,"flow":"id_token","nonce":"n-1"},
+             {"id":"twitch","authorize":"https://id.twitch.tv/oauth2/authorize?client_id=t","nonce":"n-2"}]}
+            """.utf8))
+        let providers = PortalProvider.list(answer)
+        #expect(providers.map(\.nonce) == ["n-1", nil])
+
+        // Also in PortalIdTokenTests.cs, services/portal/test/flow.test.ts and PortalFlowTest.kt.
+        let fixedTarget = PortalTarget(relay: relay, fingerprint: String(repeating: "K", count: 43), relayOrigin: "wss://relay.example", invite: String(repeating: "i", count: 43))
+        let fixed = PendingSignIn(target: fixedTarget, provider: "google", state: "app.abc", verifier: String(repeating: "v", count: 64), nonce: "n-1")
+        #expect(PortalSignIn.signInNonce(fixed) == "8FiWqPvRtjp6Oui-QxweMQElGDk-JRYPO_7sZwvYlek")
+
+        let pending = PortalSignIn.start(fixedTarget, providers[0])
+        let url = try PortalSignIn.authorizeURL(providers[0], pending)
+        #expect(query(url, "nonce") == PortalSignIn.signInNonce(pending))
+        #expect(query(url, "response_type") == "id_token")
+        #expect(query(url, "response_mode") == nil)
+        #expect(query(url, "code_challenge") == nil)
+
+        func read(_ link: String, _ p: PendingSignIn) -> PortalSignIn.Return { PortalSignIn.readReturn(URL(string: link)!, pending: p) }
+        #expect(read("cuebot-portal://signin?id_token=a.b.c&state=app.abc", fixed) == .idToken("a.b.c"))
+        #expect(read("cuebot-portal://signin?code=c&state=app.abc", fixed) == .failed("The provider did not send a sign-in token. Start again."))
+        var code = fixed
+        code.nonce = nil
+        #expect(read("cuebot-portal://signin?id_token=a.b.c&state=app.abc", code) == .failed("The provider did not send a sign-in code. Start again."))
+    }
+
     @Test func relayCloseCodesHaveWords() {
         #expect(PortalLink.closeReason(4404) == PortalLink.closeReason(4503))
         #expect(PortalLink.closeReason(4404).contains("not online"))

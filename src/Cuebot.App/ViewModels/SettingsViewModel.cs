@@ -15,7 +15,7 @@ public sealed class BackupRowViewModel(BackupInfo info)
     public BackupInfo Info { get; } = info;
     public string Name => Info.Name;
     public string Created => Info.Created.ToString("yyyy-MM-dd HH:mm:ss");
-    public string Reason => Info.Reason.Length == 0 ? "backup" : Info.Reason.Replace('-', ' ');
+    public string Reason => Info.IsPinned ? "before update (kept)" : Info.Reason.Length == 0 ? "backup" : Info.Reason.Replace('-', ' ');
     public string Size => FormatSize(Info.Size);
 
     public static string FormatSize(long size) => size switch
@@ -253,6 +253,7 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     [ObservableProperty] private string _backupStatus = "";
     [ObservableProperty] private string? _pendingRestore;
+    [ObservableProperty] private string? _restoreFailed;
     [ObservableProperty] private bool _isConfirmingRestore;
 
     public string BackupFolder => _backups.Folder;
@@ -269,6 +270,8 @@ public sealed partial class SettingsViewModel : PageViewModel
         SelectedBackup = Backups.FirstOrDefault(b => b.Info.Path == selected);
         var pending = _backups.PendingRestore;
         PendingRestore = pending is null ? null : $"{Path.GetFileName(pending)} will be restored the next time Cuebot starts.";
+        RestoreFailed = _backups.FailedRestore is { } failed
+            ? $"{Path.GetFileName(failed.Zip)} could not be restored on {failed.When:g}. Your data is as it was before. {failed.Message}" : null;
         OnPropertyChanged(nameof(BackupsSummary));
     }
 
@@ -289,7 +292,7 @@ public sealed partial class SettingsViewModel : PageViewModel
             BackupStatus = $"Saved {info.Name}.";
             _log.Info("Backups", $"Backup created: {info.Name}");
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        catch (Exception ex) when (StagedRestore.IsFailure(ex))
         {
             BackupStatus = $"Backup failed: {ex.Message}";
             _log.Error("Backups", "Backup failed", ex);
@@ -375,6 +378,29 @@ public sealed partial class SettingsViewModel : PageViewModel
     {
         _backups.CancelRestore();
         BackupStatus = "Restore cancelled.";
+    }
+
+    /// <summary>Schedules the restore that failed once more (it may have been a full disk).</summary>
+    [RelayCommand]
+    private void RetryRestore()
+    {
+        if (_backups.FailedRestore is not { } failed) return;
+        try
+        {
+            _backups.ScheduleRestore(failed.Zip);
+            BackupStatus = "Restart Cuebot to finish the restore.";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            BackupStatus = $"Cannot restore: {ex.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private void DismissRestoreFailed()
+    {
+        try { _backups.DismissFailedRestore(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { BackupStatus = ex.Message; }
     }
 
     // ---- Google Drive ----
@@ -516,6 +542,8 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     /// <summary>The Profiles sub-page.</summary>
     public ProfilesViewModel Profiles { get; }
+
+    public override bool HidesCard(string id) => id == "settings.new-profile" && !Profiles.IsAvailable;
 
     public void ShowProfiles() => SelectedTab = 1;
 

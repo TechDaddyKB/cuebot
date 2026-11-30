@@ -4,6 +4,8 @@
              xmlns:graph="using:Cuebot.App.Graph"
              xmlns:controls="using:Cuebot.App.Controls"
              xmlns:gate="using:Cuebot.App.Views"
+             xmlns:hvm="using:Cuebot.App.ViewModels.History"
+             xmlns:hv="using:Cuebot.App.Views.History"
              x:Class="Cuebot.App.Views.ActionsView"
              x:DataType="vm:ActionsViewModel">
   <UserControl.DataTemplates>
@@ -16,7 +18,7 @@
         <StackPanel>
           <Button Classes="row" Classes.selected="{Binding IsSelected}" Click="OnItemClick">
             <Grid ColumnDefinitions="Auto,*,Auto,Auto">
-              <CheckBox IsChecked="{Binding Enabled}" MinWidth="0" Margin="0,0,8,0" ToolTip.Tip="Enabled" />
+              <ToggleSwitch Classes="onOff bare" AutomationProperties.Name="{Binding Title, StringFormat='{}{0}: on or off'}" IsChecked="{Binding Enabled}" Margin="0,0,8,0" ToolTip.Tip="Off: this sub-action is skipped." />
               <StackPanel Grid.Column="1" VerticalAlignment="Center">
                 <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
                 <TextBlock Text="{Binding Summary}" Classes="muted" TextTrimming="CharacterEllipsis" />
@@ -171,7 +173,7 @@
                                    IsVisible="{Binding Summary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                       </StackPanel>
                       <ToggleSwitch Grid.Column="1" IsChecked="{Binding Enabled}" OnContent="" OffContent="" MinWidth="0"
-                                    VerticalAlignment="Center" Margin="8,0,0,0" ToolTip.Tip="On / off" />
+                                    VerticalAlignment="Center" Margin="8,0,0,0" AutomationProperties.Name="{Binding Title, StringFormat='{}{0}: on or off'}" ToolTip.Tip="Off: this trigger does not start the action." />
                     </Grid>
                   </Button>
                 </DataTemplate>
@@ -195,7 +197,7 @@
                       <TextBlock Classes="h2" Text="{Binding Title}" />
                     </StackPanel>
                     <TextBlock Text="{Binding Description}" TextWrapping="Wrap" IsVisible="{Binding HasDescription}" />
-                    <CheckBox Content="Enabled" IsChecked="{Binding Enabled}" />
+                    <ToggleSwitch Classes="onOff" AutomationProperties.Name="Enabled" IsChecked="{Binding Enabled}" />
                     <CheckBox Content="Always run" IsChecked="{Binding AlwaysRun}" IsVisible="{Binding IsRangeTrigger}"
                               ToolTip.Tip="Run even when a narrower range trigger of the same type also matches the event" />
                     <gate:LiveGateView DataContext="{Binding LiveGate}" />
@@ -280,10 +282,16 @@
                     <TextBlock Grid.Column="2" Text="{Binding GroupCount}" Classes="muted" FontSize="11.5" />
                   </Grid>
                   <Border Classes="actionRow" Classes.selected="{Binding $parent[ListBoxItem].IsSelected}">
-                    <StackPanel Opacity="{Binding Enabled, Converter={x:Static vm:EditorConverters.EnabledOpacity}}">
-                      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                      <TextBlock Classes="muted" FontSize="12" Text="{Binding TriggerSummary}" TextTrimming="CharacterEllipsis" />
-                    </StackPanel>
+                    <DockPanel>
+                      <Border DockPanel.Dock="Right" Classes="offBadge" Margin="6,0,0,0" IsVisible="{Binding !Enabled}"
+                              ToolTip.Tip="This action is switched off: nothing starts it. Switch it on at the top of its editor, or with Ctrl+O in this list.">
+                        <TextBlock Text="Off" />
+                      </Border>
+                      <StackPanel Opacity="{Binding Enabled, Converter={x:Static vm:EditorConverters.EnabledOpacity}}">
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Classes="muted" FontSize="12" Text="{Binding TriggerSummary}" TextTrimming="CharacterEllipsis" />
+                      </StackPanel>
+                    </DockPanel>
                   </Border>
                 </StackPanel>
               </DataTemplate>
@@ -338,8 +346,8 @@
               <Grid ColumnDefinitions="*,8,180,Auto">
                 <TextBox Text="{Binding SelectedAction?.Name}" FontSize="16" FontWeight="SemiBold" PlaceholderText="Action name" />
                 <TextBox Grid.Column="2" Text="{Binding SelectedAction?.Group}" PlaceholderText="Group" />
-                <ToggleSwitch Grid.Column="3" IsChecked="{Binding SelectedAction?.Enabled}" OnContent="On" OffContent="Off"
-                              Margin="12,0,0,0" VerticalAlignment="Center" ToolTip.Tip="The action is on (Ctrl+O in the list)" />
+                <ToggleSwitch Grid.Column="3" Classes="onOff" IsChecked="{Binding SelectedAction?.Enabled}" AutomationProperties.Name="Action on or off"
+                              Margin="12,0,0,0" ToolTip.Tip="The action is on (Ctrl+O in the list)" />
               </Grid>
               <WrapPanel Orientation="Horizontal" ItemSpacing="6" LineSpacing="6">
                 <Button Classes="accent" Command="{Binding RunActionCommand}" ToolTip.Tip="Run the action now">
@@ -406,8 +414,8 @@
               <Grid RowDefinitions="Auto,*,Auto,Auto">
                 <DockPanel Margin="4,0,4,6">
                   <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
-                    <Button Content="↑" Command="{Binding MoveUpCommand}" ToolTip.Tip="Move up (Ctrl+Up)" />
-                    <Button Content="↓" Command="{Binding MoveDownCommand}" ToolTip.Tip="Move down (Ctrl+Down)" />
+                    <Button Content="↑" AutomationProperties.Name="Move up" Command="{Binding MoveUpCommand}" ToolTip.Tip="Move up (Ctrl+Up)" />
+                    <Button Content="↓" AutomationProperties.Name="Move down" Command="{Binding MoveDownCommand}" ToolTip.Tip="Move down (Ctrl+Down)" />
                     <Button Command="{Binding DeleteItemCommand}" ToolTip.Tip="Delete the selected trigger or sub-action (Delete)" Padding="8,5"
                             AutomationProperties.Name="Delete the selected trigger or sub-action">
                       <controls:Icon Kind="trash-2" Width="14" Height="14" />
@@ -466,7 +474,7 @@
                             <TextBlock Classes="h2" Text="{Binding Title}" />
                           </StackPanel>
                           <TextBlock Text="{Binding Description}" TextWrapping="Wrap" IsVisible="{Binding HasDescription}" />
-                          <CheckBox Content="Enabled" IsChecked="{Binding Enabled}" />
+                          <ToggleSwitch Classes="onOff" AutomationProperties.Name="Enabled" IsChecked="{Binding Enabled}" />
                           <StackPanel Spacing="4" IsVisible="{Binding ShowsWeight}">
                             <TextBlock Text="Weight" />
                             <StackPanel Orientation="Horizontal" Spacing="10">
@@ -548,8 +556,21 @@
 
     <!-- Test trigger overlay -->
     <Border IsVisible="{Binding Test.IsOpen}" Background="{DynamicResource CuebotOverlay}">
-      <Border Classes="card" Width="520" HorizontalAlignment="Center" VerticalAlignment="Center">
-        <StackPanel Spacing="10">
+      <Border Classes="card" Width="640" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button Content="Cancel" Command="{Binding Test.CancelCommand}" />
+            <Button x:Name="TestCheckButton" Content="Check trigger match" Command="{Binding Test.CheckCommand}"
+                    ToolTip.Tip="Says whether an event with these values would start the action, and if not, why. Nothing runs." />
+            <Button x:Name="TestPreviewButton" Content="Preview effects" Command="{Binding Test.PreviewEffectsCommand}"
+                    ToolTip.Tip="Shows what the action would do with these values, step by step. Nothing runs, is sent or is saved. Steps that cannot be previewed say so." />
+            <Button x:Name="TestRunButton" Content="Run for real with test values" Classes="accent" Command="{Binding Test.RunCommand}"
+                    ToolTip.Tip="Runs every step of the action now, with the values above." />
+          </StackPanel>
+          <TextBlock DockPanel.Dock="Bottom" Margin="0,10,0,0" x:Name="TestRunsForReal" TextWrapping="Wrap" FontWeight="SemiBold"
+                     Text="Run for real with test values really runs the action: chat messages are sent, OBS changes and every other effect happens." />
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Spacing="10">
           <TextBlock Classes="h2" Text="{Binding Test.ActionName, StringFormat='Test trigger · {0}'}" />
           <StackPanel Spacing="4">
             <TextBlock Text="Run as if this trigger fired" />
@@ -569,11 +590,24 @@
                        Text="Available as %name% in the sub-actions, plus the trigger arguments (triggerType, triggerName, triggerCategory, eventType, eventSource, __source...) and isTest=true. The trigger's filter settings are not checked; the run goes through the action's queue." />
             <TextBlock Classes="error" Text="{Binding Test.Error}" IsVisible="{Binding Test.Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           </StackPanel>
-          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-            <Button Content="Cancel" Command="{Binding Test.CancelCommand}" />
-            <Button Content="Run test" Classes="accent" Command="{Binding Test.RunCommand}" />
+          <StackPanel Spacing="4" IsVisible="{Binding Test.CheckSummary, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+            <TextBlock x:Name="TestCheckSummary" Text="{Binding Test.CheckSummary}" FontWeight="SemiBold" />
+            <ScrollViewer MaxHeight="170">
+              <ItemsControl ItemsSource="{Binding Test.Checks}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="hvm:TriggerCheckRow">
+                    <hv:TriggerCheckView />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
           </StackPanel>
-        </StackPanel>
+          <ScrollViewer MaxHeight="280" IsVisible="{Binding Test.Preview.IsOpen}">
+            <hv:EffectPreviewView DataContext="{Binding Test.Preview}" />
+          </ScrollViewer>
+          </StackPanel>
+          </ScrollViewer>
+        </DockPanel>
       </Border>
     </Border>
 
@@ -591,16 +625,22 @@
           <Border DockPanel.Dock="Bottom" Classes="card" Padding="10,8" Margin="0,8,0,0" MinHeight="64"
                   IsVisible="{Binding Picker.Selected, Converter={x:Static ObjectConverters.IsNotNull}}">
             <StackPanel Spacing="2">
-              <TextBlock FontWeight="SemiBold" Text="{Binding Picker.SelectedName}" />
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock FontWeight="SemiBold" Text="{Binding Picker.SelectedName}" />
+                <controls:MaturityBadge Status="{Binding Picker.SelectedStatusId}" />
+              </StackPanel>
               <TextBlock TextWrapping="Wrap" Text="{Binding Picker.SelectedDescription}" IsVisible="{Binding Picker.HasSelectedDescription}" />
             </StackPanel>
           </Border>
           <ListBox ItemsSource="{Binding Picker.Options}" SelectedItem="{Binding Picker.Selected}" DoubleTapped="OnPickerDoubleTapped">
             <ListBox.ItemTemplate>
               <DataTemplate DataType="vm:TypeOption">
-                <TextBlock ToolTip.Tip="{Binding Description}">
-                  <Run Text="{Binding Category}" Foreground="{DynamicResource CuebotMuted}" /><Run Text="  " /><Run Text="{Binding Name}" />
-                </TextBlock>
+                <DockPanel HorizontalSpacing="8">
+                  <controls:MaturityTag DockPanel.Dock="Right" Status="{Binding StatusId}" />
+                  <TextBlock ToolTip.Tip="{Binding Description}" TextTrimming="CharacterEllipsis">
+                    <Run Text="{Binding Category}" Foreground="{DynamicResource CuebotMuted}" /><Run Text="  " /><Run Text="{Binding Name}" />
+                  </TextBlock>
+                </DockPanel>
               </DataTemplate>
             </ListBox.ItemTemplate>
           </ListBox>

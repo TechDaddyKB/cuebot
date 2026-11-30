@@ -14,7 +14,7 @@ Everything is on **Apps > Servers**.
 ![Apps > Servers](../../assets/screens/page-servers.png)
 
 1. Go to **Apps > Servers**.
-2. Find the server's card and tick **Enabled**.
+2. Click the server's card to open it, and switch it **On**.
 3. Click **Apply and restart servers** at the top. Nothing changes until you click it.
 
 The page says "Settings changed: press Apply to restart the servers" while you have changes that are not applied yet.
@@ -55,16 +55,44 @@ The page also has [your own WebSocket servers and clients](websocket-clients.md)
 ## Keeping it safe
 
 - Every server only listens on **this computer** (the address `127.0.0.1`). Other devices cannot reach it.
-- To let your phone, tablet or a second computer reach Cuebot, tick **Allow LAN connections** under **Network and
-  security**. Then set the server's **Address** to `0.0.0.0` (every network) or to this computer's home-network
+- To let your phone, tablet or a second computer reach Cuebot, open the **Network and security** card and tick **Allow
+  LAN connections**. Then set the server's **Address** to `0.0.0.0` (every network) or to this computer's home-network
   address. Only do this on a home network you trust: anyone on it could try to use your servers.
-- Web pages from other websites are not allowed in. Pages on this computer, OBS local files and apps always are. To
-  allow one website, type its address in the box under **Network and security**, one per line, like
+- Web pages from other websites are not allowed in. Pages this computer serves (like `http://127.0.0.1`) and apps always
+  are. To allow one website, open the **Network and security** card and type its address in the box, one per line, like
   `https://my-overlays.example`. Leave it empty if you do not know you need it. A `*` lets every website in, which is
-  risky.
+  risky. On the WebSocket server, a website you allow can read things, but needs the password to run actions.
+- Overlays opened from a **file** on your computer are not allowed in either. See
+  [Overlays opened from a file](#overlays-opened-from-a-file).
+- When you turn on the **WebSocket server**, Cuebot makes a password for it. If yours was already on without one, the
+  page shows a warning and a **Require a password** button. See [Passwords](websocket-api.md#passwords).
+- The **HTTP** and **UDP** servers have no password. Any program on this computer can run your actions through them.
 - The REST API and MCP server need a **token** (a secret code), and decks on other devices need a **deck token**. See
   [REST API](rest-api.md#turning-it-on) and [HTTP server](http-server.md#deck-token).
 - Your Twitch, YouTube and other platform sign-ins are never available through any server.
+
+## Overlays opened from a file
+
+Some overlays are a file on your computer: a browser source in OBS with **Local file** ticked, or a page whose address
+starts with `file://`. A website can pretend to be such a file, so Cuebot does not let them in by themselves. Pick one
+of these:
+
+**Best: let Cuebot serve the file.** Nothing becomes less safe.
+
+1. On **Apps > Servers**, open the **HTTP server** card and turn it on. Click **+ Folder**, type `/overlays`, and pick
+   the overlay's folder. Click **Apply and restart servers**.
+2. In OBS, untick **Local file** on the browser source and type `http://127.0.0.1:7474/overlays/` plus the file's name.
+
+**Or: allow files.**
+
+1. Open the **Network and security** card and tick **Allow file:// pages and local overlay files**.
+2. If Cuebot says the WebSocket server has no password, click **Make a password**. Copy it from the WebSocket server's
+   card into the overlay's settings.
+
+With files allowed, an overlay must send the password before it can do anything on the WebSocket server. The overlay
+needs a place to type that password; if it has none, use the first way. The Speaker.bot API and your own WebSocket
+servers have no password, so a website you visit could use those while the box is ticked. The HTTP server and Decks
+never let files in.
 
 ## Inside Cuebot instead
 

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Text.Json.Nodes;
 using System.Threading.Channels;
@@ -62,7 +63,7 @@ public sealed class ServerManager : IAsyncDisposable
         ApiOperations = new Cuebot.Server.Api.ApiOperations(services, () => Statuses) { OverlayLink = OverlayUrl };
         Mcp = new Cuebot.Server.Mcp.McpServer(ApiOperations, services, () => Settings.Mcp);
         Api = new Cuebot.Server.Api.ApiServer(() => Settings, services, ApiOperations, Mcp);
-        Overlays = new OverlayServer(() => Settings, services);
+        Overlays = new OverlayServer(() => Settings, services, OverlayPresence);
         MigrateSettings();
     }
 
@@ -116,6 +117,9 @@ public sealed class ServerManager : IAsyncDisposable
     /// <summary>The overlay server (OBS browser sources).</summary>
     public OverlayServer Overlays { get; private set; }
 
+    /// <summary>When each overlay's page was last heard from (kept when the overlay server restarts).</summary>
+    public OverlayPresence OverlayPresence { get; } = new();
+
     public void SaveSettings() => _file?.ScheduleSave();
 
     /// <summary>The API/MCP bearer token, generated (and saved) when there is none yet.</summary>
@@ -139,31 +143,20 @@ public sealed class ServerManager : IAsyncDisposable
     }
 
     /// <summary>Base URL of the API/MCP listener as clients on this computer reach it (http://127.0.0.1:7475).</summary>
-    public string ApiBaseUrl
-    {
-        get
-        {
-            IPAddress? bound;
-            lock (_errors) bound = _bound.GetValueOrDefault(ServerKind.Api);
-            var host = bound is not null && !IPAddress.Any.Equals(bound) && !IPAddress.IPv6Any.Equals(bound)
-                ? (bound.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6 ? $"[{bound}]" : bound.ToString())
-                : "127.0.0.1";
-            return $"http://{host}:{(Api.IsRunning ? Api.Port : Settings.Api.Port)}";
-        }
-    }
+    public string ApiBaseUrl => BaseUrl(ServerKind.Api, Api.IsRunning ? Api.Port : Settings.Api.Port);
 
     /// <summary>Base URL of the overlay server as OBS on this computer reaches it (http://127.0.0.1:7476).</summary>
-    public string OverlayBaseUrl
+    public string OverlayBaseUrl => BaseUrl(ServerKind.Overlays, Overlays.IsRunning ? Overlays.Port : Settings.Overlays.Port);
+
+    [SuppressMessage("Security", "S5332", Justification = "The listener speaks only HTTP, and the address is for programs on this computer: 127.0.0.1 or one of its own, so the traffic stays on it.")]
+    private string BaseUrl(ServerKind kind, int port)
     {
-        get
-        {
-            IPAddress? bound;
-            lock (_errors) bound = _bound.GetValueOrDefault(ServerKind.Overlays);
-            var host = bound is not null && !IPAddress.Any.Equals(bound) && !IPAddress.IPv6Any.Equals(bound)
-                ? (bound.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6 ? $"[{bound}]" : bound.ToString())
-                : "127.0.0.1";
-            return $"http://{host}:{(Overlays.IsRunning ? Overlays.Port : Settings.Overlays.Port)}";
-        }
+        IPAddress? bound;
+        lock (_errors) bound = _bound.GetValueOrDefault(kind);
+        var host = bound is not null && !IPAddress.Any.Equals(bound) && !IPAddress.IPv6Any.Equals(bound)
+            ? (bound.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6 ? $"[{bound}]" : bound.ToString())
+            : "127.0.0.1";
+        return $"http://{host}:{port}";
     }
 
     /// <summary>The deck token (<see cref="HttpServerSettings.DeckToken"/>), generated (and saved) when there is none yet.</summary>
@@ -185,6 +178,65 @@ public sealed class ServerManager : IAsyncDisposable
         SaveSettings();
         _services.Log.Info(LogSource, "Deck token regenerated");
         return Settings.Http.DeckToken;
+    }
+
+    /// <summary>The WebSocket server can run actions and asks nobody on this computer for a password.</summary>
+    public bool WebSocketIsOpen => Settings.WebSocket.Enabled && !Settings.WebSocket.AuthenticationEnabled;
+
+    /// <summary>The WebSocket server asks for a password that cannot be read right now, so it refuses what needs it.</summary>
+    public bool WebSocketPasswordLocked => Settings.WebSocket is { AuthenticationEnabled: true, Password.Length: 0 } && SecretsLocked;
+
+    /// <summary>The WebSocket server's password was gone, so this run of Cuebot made a new one.</summary>
+    public bool WebSocketPasswordReplaced { get; private set; }
+
+    /// <summary>Stored passwords and tokens cannot be read until Cuebot starts again.</summary>
+    public bool SecretsLocked => _file?.SecretsLocked == true;
+
+    /// <summary>
+    /// A server that asks for a password needs one: when it is gone (settings from another computer come without their
+    /// secrets) a new one is made. One that only cannot be read right now is kept and comes back with its key.
+    /// </summary>
+    private void EnsureWebSocketPassword()
+    {
+        if (Settings.WebSocket is not { AuthenticationEnabled: true, Password.Length: 0 } ws) return;
+        if (SecretsLocked)
+        {
+            WarnWebSocket("the password cannot be read right now, so requests that need it are refused. Start Cuebot again once its key can be read, or type a password on the Servers page.");
+            return;
+        }
+        ws.Password = StreamerBotAuth.NewPassword();
+        WebSocketPasswordReplaced = true;
+        SaveSettings();
+        WarnWebSocket("it asks for a password but had none, so a new one was made. Copy it from the Servers page into the overlays and tools that connect.");
+    }
+
+    /// <summary>
+    /// Switches the Streamer.bot WebSocket server on. One that was off and has no password gets a random one, required
+    /// from then on. A server that is already running keeps working as it is: its clients may not know a password.
+    /// Returns whether a password was made.
+    /// </summary>
+    public bool EnableWebSocket()
+    {
+        var isNew = !Settings.WebSocket.Enabled && !WebSocket.IsRunning;
+        Settings.WebSocket.Enabled = true;
+        // A password that is only out of reach may belong to a server whose authentication is off on purpose.
+        var made = isNew && Settings.WebSocket.Password.Length == 0
+            && !(SecretsLocked && SecretJson.WasUnreadable(Settings.WebSocket, nameof(StreamerBotWebSocketSettings.Password))) && RequireWebSocketPassword();
+        SaveSettings();
+        return made;
+    }
+
+    /// <summary>
+    /// Turns WebSocket authentication on, with a random password when there is none (then true). Never logged. While
+    /// secrets are out of reach none is made: it would be gone at the next start, or stand in for the real one.
+    /// </summary>
+    public bool RequireWebSocketPassword()
+    {
+        var made = Settings.WebSocket.Password.Length == 0 && !SecretsLocked;
+        if (made) Settings.WebSocket.Password = StreamerBotAuth.NewPassword();
+        Settings.WebSocket.AuthenticationEnabled = true;
+        SaveSettings();
+        return made;
     }
 
     /// <summary>
@@ -241,7 +293,7 @@ public sealed class ServerManager : IAsyncDisposable
     public string EditorUrl(Guid overlayId, Guid layerId) =>
         $"{OverlayBaseUrl}/edit/{overlayId:D}/{layerId:D}?editor={Uri.EscapeDataString(EnsureEditorToken())}";
 
-    private IReadOnlyCollection<string> Origins() => Settings.AllowedOrigins;
+    private OriginRules Origins() => Settings.OriginRules();
 
     public IReadOnlyList<ServerStatus> Statuses
     {
@@ -265,6 +317,12 @@ public sealed class ServerManager : IAsyncDisposable
                     Overlays.IsRunning ? Overlays.Port : s.Overlays.Port, Overlays.ClientCount),
             ];
         }
+    }
+
+    /// <summary>Why a server could not start, or null.</summary>
+    public string? ErrorOf(ServerKind kind)
+    {
+        lock (_errors) return _errors.GetValueOrDefault(kind);
     }
 
     private ServerStatus Status(ServerKind kind, string name, bool enabled, bool running, int port, int clients)
@@ -363,11 +421,13 @@ public sealed class ServerManager : IAsyncDisposable
             switch (kind)
             {
                 case ServerKind.WebSocket:
+                    EnsureWebSocketPassword();
                     WebSocket = new StreamerBotWebSocketServer(s.WebSocket, Requests, Origins, WarnWebSocket);
                     WebSocket.ClientsChanged += RaiseChanged;
                     await WebSocket.StartAsync(address, ct).ConfigureAwait(false);
                     break;
                 case ServerKind.Http:
+                    if (s.AllowLan) EnsureDeckToken();
                     Http = new HttpApiServer(() => Settings, Requests, _services.Decks);
                     await Http.StartAsync(address, ct).ConfigureAwait(false);
                     break;
@@ -375,7 +435,8 @@ public sealed class ServerManager : IAsyncDisposable
                     Udp = UdpJsonListener.Start(address, s.Udp.Port, "UDP server", OnUdpDoAction, _services.Log);
                     break;
                 case ServerKind.SpeakerBotWebSocket:
-                    SpeakerBotWebSocket = new SpeakerBotWebSocketServer(s.SpeakerBot, SpeakerApi(), Origins);
+                    SpeakerBotWebSocket = new SpeakerBotWebSocketServer(s.SpeakerBot, SpeakerApi(), Origins,
+                        message => _services.Log.Warn(LogSource, $"Speaker.bot WebSocket API: {message}"));
                     SpeakerBotWebSocket.ClientsChanged += RaiseChanged;
                     await SpeakerBotWebSocket.StartAsync(address, ct).ConfigureAwait(false);
                     break;
@@ -389,7 +450,7 @@ public sealed class ServerManager : IAsyncDisposable
                     await Api.StartAsync(address, ct).ConfigureAwait(false);
                     break;
                 case ServerKind.Overlays:
-                    Overlays = new OverlayServer(() => Settings, _services);
+                    Overlays = new OverlayServer(() => Settings, _services, OverlayPresence);
                     Overlays.ClientsChanged += RaiseChanged;
                     await Overlays.StartAsync(address, ct).ConfigureAwait(false);
                     break;
@@ -405,7 +466,7 @@ public sealed class ServerManager : IAsyncDisposable
         {
             await StopCoreAsync(kind).ConfigureAwait(false);
             var message = ex is IOException or System.Net.Sockets.SocketException
-                ? $"Could not listen (is port {PortSetting(kind)} in use?): {ex.Message}"
+                ? $"Could not listen (is port {PortSetting(kind)}{(kind == ServerKind.Overlays ? $" or {s.Overlays.WidgetPort}" : "")} in use?): {ex.Message}"
                 : ex.Message;
             lock (_errors) _errors[kind] = message;
             _services.Log.Error(LogSource, $"{kind} failed to start", ex);

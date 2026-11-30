@@ -12,7 +12,7 @@ Patreon reaches Cuebot through a relay. Set one up first: see [Webhooks](webhook
 2. Open [patreon.com/portal](https://www.patreon.com/portal) and go to **My Webhooks**. Paste the address, and tick
    the `members:*` and `members:pledge:*` events (and `posts:*` if you want post triggers).
 3. Copy the webhook's **secret**.
-4. Back in Cuebot, on the **Services** tab, paste it into the **Patreon** card and tick **Enabled**.
+4. Back in Cuebot, on the **Services** tab, open the **Patreon** card, paste it there and switch the card **On**.
 5. In the portal, click **Send Test** next to an event. The card shows the last delivery.
 
 ![The Patreon card with the webhook secret box](../../assets/screens/card-patreon.png)
@@ -21,8 +21,8 @@ Patreon reaches Cuebot through a relay. Set one up first: see [Webhooks](webhook
 Patreon.
 
 !!! tip "Or let Cuebot set it up"
-    With the Patreon API connected (below), click **Create webhook** under **Patreon extras**. Cuebot creates the
-    webhook for the address on the Relay tab, with every event, and saves the secret for you.
+    With the Patreon API connected (below), open the **Patreon extras** card and click **Create webhook**. Cuebot
+    creates the webhook for the address on the Relay tab, with every event, and saves the secret for you.
 
 ## Connect the Patreon API (optional)
 

@@ -18,7 +18,7 @@ namespace Cuebot.Server.Http;
 /// <item><c>POST /deck/{id}/press</c> <c>{"item":"&lt;id&gt;"}</c> runs a button; <c>POST /deck/{id}/page</c>
 /// <c>{"delta":1}</c> or <c>{"page":2}</c> changes page for every open copy of the deck.</item>
 /// </list>
-/// POSTs follow the server's allowed origins, like the API. Decks are addressed by id, not name.
+/// POSTs follow the server's allowed origins, like the API, and need <c>Content-Type: application/json</c>. Decks are addressed by id, not name.
 /// </summary>
 internal sealed class DeckRoutes(DeckService decks, Func<string>? token = null)
 {
@@ -71,6 +71,11 @@ internal sealed class DeckRoutes(DeckService decks, Func<string>? token = null)
                     await Status(context, 403, "Origin not allowed").ConfigureAwait(false);
                     return;
                 }
+                if (!NetworkPolicy.IsJson(context.Request.ContentType))
+                {
+                    await Status(context, 415, "Content-Type: application/json required").ConfigureAwait(false);
+                    return;
+                }
                 await PostAsync(context, id, route).ConfigureAwait(false);
                 return;
             case "" or "state" or "events" or "press" or "page":
@@ -82,15 +87,18 @@ internal sealed class DeckRoutes(DeckService decks, Func<string>? token = null)
         }
     }
 
-    /// <summary>No token set, a request from this computer, or the right token in the header or <c>?token=</c>.</summary>
+    /// <summary>
+    /// A request from this computer, or the right token in the header or <c>?token=</c>. Without a token (ServerManager
+    /// makes one before other devices can connect) only this computer gets in.
+    /// </summary>
     private bool Authorized(HttpContext context) => IsAuthorized(token?.Invoke(), context.Connection.RemoteIpAddress,
         context.Request.Headers[TokenHeader].ToString(), context.Request.Query["token"].ToString());
 
     internal static bool IsAuthorized(string? expected, IPAddress? remote, string? header, string? query)
     {
-        if (string.IsNullOrEmpty(expected)) return true;
         if (remote is { IsIPv4MappedToIPv6: true }) remote = remote.MapToIPv4();
         if (remote is not null && IPAddress.IsLoopback(remote)) return true;
+        if (string.IsNullOrEmpty(expected)) return remote is null;   // not a network connection
         return Cuebot.Server.Api.ApiToken.Matches(expected, string.IsNullOrEmpty(header) ? query : header);
     }
 
@@ -196,7 +204,7 @@ internal sealed class DeckRoutes(DeckService decks, Func<string>? token = null)
     {
         context.Response.ContentType = "text/html; charset=utf-8";
         context.Response.Headers.CacheControl = "no-cache";
-        return context.Response.WriteAsync(html);
+        return context.Response.WriteAsync(html, context.RequestAborted);
     }
 
     private static Task Json(HttpContext context, int status, JsonNode body)
@@ -204,7 +212,7 @@ internal sealed class DeckRoutes(DeckService decks, Func<string>? token = null)
         context.Response.StatusCode = status;
         context.Response.ContentType = "application/json; charset=utf-8";
         context.Response.Headers.CacheControl = "no-cache";
-        return context.Response.WriteAsync(body.ToJsonString());
+        return context.Response.WriteAsync(body.ToJsonString(), context.RequestAborted);
     }
 
     private static Task Status(HttpContext context, int status, string? text = null)
@@ -212,6 +220,6 @@ internal sealed class DeckRoutes(DeckService decks, Func<string>? token = null)
         context.Response.StatusCode = status;
         if (text is null) return Task.CompletedTask;
         context.Response.ContentType = "text/plain; charset=utf-8";
-        return context.Response.WriteAsync(text);
+        return context.Response.WriteAsync(text, context.RequestAborted);
     }
 }

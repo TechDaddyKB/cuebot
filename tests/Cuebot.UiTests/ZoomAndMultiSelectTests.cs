@@ -228,7 +228,7 @@ public sealed class ZoomAndMultiSelectTests : IAsyncDisposable
         var (window, vm) = Open();
         vm.SetUiScale(1.5);
         vm.SelectedPage = Page<SettingsViewModel>(vm);
-        Pump();
+        window.OpenCards();
         var picker = Named<ComboBox>(window, "ThemePicker");
         picker.IsDropDownOpen = true;
         Pump();

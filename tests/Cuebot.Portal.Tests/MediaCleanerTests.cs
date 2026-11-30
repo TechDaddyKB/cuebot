@@ -17,6 +17,27 @@ public sealed class MediaFactAttribute : FactAttribute
     }
 }
 
+/// <summary>
+/// A test that needs libvpx-vp9, which keeps a video's transparency. Cuebot's own build always has it, so the test
+/// never skips there; a system ffmpeg may not.
+/// </summary>
+public sealed class Vp9AlphaFactAttribute : FactAttribute
+{
+    public Vp9AlphaFactAttribute()
+    {
+        var tools = MediaTools.Find();
+        if (tools is null) Skip = "No ffmpeg: set CUEBOT_FFMPEG_DIR or install ffmpeg";
+        else if (!tools.Bundled && !(Lists(tools, "-decoders") && Lists(tools, "-encoders"))) Skip = "This ffmpeg has no libvpx-vp9";
+    }
+
+    private static bool Lists(MediaTools tools, string list)
+    {
+        using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(tools.Ffmpeg, ["-hide_banner", list])
+            { RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true });
+        return process is not null && process.StandardOutput.ReadToEnd().Contains("libvpx-vp9", StringComparison.Ordinal);
+    }
+}
+
 public sealed class MediaTheoryAttribute : TheoryAttribute
 {
     public MediaTheoryAttribute()
@@ -78,7 +99,7 @@ public sealed class MediaCleanerTests : IDisposable
         if (kind == UploadKind.Image) Assert.Equal(file == "animation.gif" ? (96, 72) : (160, 120), (result.Media.Width, result.Media.Height));
     }
 
-    [MediaFact]
+    [Vp9AlphaFact]
     public async Task Transparent_video_stays_transparent()
     {
         var result = await CleanAsync(File.ReadAllBytes(Media("transparent.webm")), UploadKind.Video);

@@ -39,6 +39,22 @@ public sealed record ActionRunEntry
     /// <summary>Nesting depth: 0 for runs started by triggers/UI/requeue, &gt;0 for Run action / script calls.</summary>
     public int Depth { get; init; }
 
+    /// <summary>The run whose step started this one, for nested runs.</summary>
+    public Guid? ParentRunId { get; init; }
+
+    /// <summary>The run's steps so far (a copy), in the order they started; at most <see cref="MaxSteps"/>.</summary>
+    public IReadOnlyList<ActionStepRun> Steps => Trace?.Snapshot() ?? [];
+
+    /// <summary>Steps that ran but are no longer listed (a long loop).</summary>
+    public int OmittedSteps => Trace?.Omitted ?? 0;
+
+    public const int MaxSteps = RunTrace.MaxSteps;
+
+    internal RunTrace? Trace { get; init; }
+
+    /// <summary><see cref="ActionDefinitionHash"/> of the action as this run had it, so a later re-run can say it changed.</summary>
+    public string DefinitionHash { get; init; } = "";
+
     /// <summary>Copy of the arguments when the run was queued (what Requeue replays).</summary>
     public IReadOnlyDictionary<string, object?> ArgsWhenQueued { get; init; } = new Dictionary<string, object?>();
 

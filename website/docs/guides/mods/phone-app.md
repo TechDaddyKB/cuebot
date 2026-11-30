@@ -44,8 +44,10 @@ beside the page and the menu button goes away. Phones always use the menu button
 
 | Phone | How to get it |
 | --- | --- |
-| **Android** 10 or newer | Download `Cuebot-Companion-<version>.apk` from the [releases page](https://github.com/TechDaddyKB/cuebot/releases), next to the computer downloads. |
-| **iPhone and iPad** | Not available yet. It comes to the App Store (first through TestFlight) later. |
+| **iPhone and iPad**, iOS or iPadOS 18 or newer | Get [Cuebot Companion on the App Store](https://apps.apple.com/us/app/cuebot-companion/id6835937932). |
+| **Android** 10 or newer | Download `Cuebot-Companion-<version>.apk` from the [releases page](https://github.com/TechDaddyKB/cuebot/releases/latest), next to the computer downloads. Google Play is coming. |
+
+[Where to get Cuebot](../start/get-cuebot.md) has the full list, with the computer downloads.
 
 **Installing the APK on Android:** open the downloaded file on your phone. Android asks if your browser (or file app)
 may install apps: tap **Settings**, switch on **Allow from this source**, go back and tap **Install**. You only do
@@ -58,8 +60,9 @@ The phone and the computer must be on the **same network**: the same Wi-Fi at ho
 **On the computer:**
 
 1. Go to **Apps > Servers**.
-2. Make sure the **REST API** and the **HTTP server** are on, and **Allow LAN connections** is ticked.
-3. In the REST API card, find **Pair a phone** and tick **Show pairing code**.
+2. Make sure the **REST API** and the **HTTP server** are on, and **Allow LAN connections** is ticked: open the
+   **REST API**, **HTTP server** and **Network and security** cards to look.
+3. Open the **REST API** card, find **Pair a phone** and tick **Show pairing code**.
 4. Pick your home network under **Address** (it usually starts with `192.168`). A QR code appears.
 
 If something stops the phone from connecting, the card lists what to change first.
@@ -242,8 +245,7 @@ streamer's Cuebot can't be reached for about a minute does the app say the conne
 While the portal is open, the app also tells you when Cuebot asks for a yes that your role may give, like switching
 the stream category to the game being played. Answer on the portal's **Home** page, under **Needs a yes**.
 
-The iPhone app has the same **Mods** tab, for approving and for modding. It comes with the iPhone app (not available
-yet, see [Get the app](#get-the-app)).
+The iPhone and iPad app has the same **Mods** tab, for approving and for modding.
 
 ## It doesn't connect?
 
@@ -259,6 +261,7 @@ Open **Settings > Troubleshooting** in the app. It goes through the usual causes
   `sudo firewall-cmd --reload`.
 - On Android 17 and newer, the app needs **local network access** (**Nearby devices** in the app's settings). It
   asks for it once you have paired.
+- Is Cuebot updating? It closes and opens again in about 30 seconds. Your pairing stays, so just wait a moment.
 - Did the computer get a new address? Pair again with a fresh code.
 
 !!! note "New"

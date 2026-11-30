@@ -26,8 +26,8 @@ different connection: see [Streamlabs](../services/streamlabs.md).
 
 **In Cuebot:**
 
-1. Open **Apps > Stream apps**, tab **OBS & Streamlabs Desktop**. Scroll down to the **Streamlabs Desktop** card,
-   below the OBS cards.
+1. Open **Apps > Stream apps**, tab **OBS & Streamlabs Desktop**. Click the **Streamlabs Desktop** card,
+   below the OBS cards, to open it.
 2. Leave **Host** at `127.0.0.1` if Streamlabs Desktop runs on this computer. Otherwise type the other computer's
    address.
 3. Check that **Port** is the number you copied.

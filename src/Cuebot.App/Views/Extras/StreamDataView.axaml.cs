@@ -35,12 +35,14 @@ public partial class StreamDataView : UserControl
         if (file is null) return;
         try
         {
+            // Made first: opening the file empties it, so a failure here must not cost the file that is being replaced.
+            var text = vm.Export();
             await using var stream = await file.OpenWriteAsync();
             await using var writer = new StreamWriter(stream);
-            await writer.WriteAsync(vm.Export());
+            await writer.WriteAsync(text);
             vm.ReportExport(file.Name);
         }
-        catch (IOException ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             vm.Status = "Export failed: " + ex.Message;
         }
@@ -60,7 +62,7 @@ public partial class StreamDataView : UserControl
             using var reader = new StreamReader(stream);
             vm.Import(await reader.ReadToEndAsync(), files[0].Name);
         }
-        catch (IOException ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             vm.Status = "Import failed: " + ex.Message;
         }

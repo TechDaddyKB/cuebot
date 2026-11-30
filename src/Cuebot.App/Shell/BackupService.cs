@@ -1,14 +1,23 @@
 using System.Globalization;
 using System.IO.Compression;
+using System.Text.Json;
 using Cuebot.Core;
 using Cuebot.Core.Storage;
 using Cuebot.Speech;
 
 namespace Cuebot.App.Shell;
 
+/// <summary>A restore that did not work; the data from before it is untouched. Kept until dismissed or another is scheduled.</summary>
+public sealed record RestoreFailure(string Zip, string Message, DateTime When);
+
 public sealed record BackupInfo(string Path, DateTime Created, string Reason, long Size)
 {
     public string Name => System.IO.Path.GetFileName(Path);
+
+    /// <summary>Made before an update: kept until the updater no longer needs it, whatever "keep the newest" says.</summary>
+    public bool IsPinned => IsBeforeUpdate || Reason == BackupService.UndoneUpdateReason;
+
+    internal bool IsBeforeUpdate => Reason == BackupService.BeforeUpdateReason || Reason.StartsWith(BackupService.BeforeUpdateReason + "-", StringComparison.Ordinal);
 }
 
 /// <summary>
@@ -16,26 +25,48 @@ public sealed record BackupInfo(string Path, DateTime Created, string Reason, lo
 /// newest N. Logs, the managed Python runtime, the backups themselves and transient files are left out. Every streamer
 /// profile is in the same zip (the data folder holds them under <c>profiles/</c>).
 /// A restore never touches live files: it is scheduled (<see cref="ScheduleRestore"/>) and applied at the next
-/// start, before any store is open (<see cref="ApplyPendingRestore"/>), after a safety backup of the current data.
+/// start, before any store is open (<see cref="ApplyPendingRestore"/>), after a safety backup of the current data. The
+/// data is then all old or all new, whatever happens on the way (<see cref="StagedRestore"/>).
 /// </summary>
 public sealed class BackupService
 {
     public const string FolderName = "backups";
     public const string PendingRestoreFile = "restore.pending";
 
+    /// <summary>What a failed restore leaves instead of <see cref="PendingRestoreFile"/>, so it is told and not tried for ever.</summary>
+    public const string FailedRestoreFile = "restore.failed";
+
+    /// <summary>How often the pending restore was started; beside the marker, which older versions read as a plain path.</summary>
+    private const string AttemptFile = "restore.attempt";
+
+    /// <summary>A restore cut off this often (Cuebot or the computer stopped in the middle) is given up.</summary>
+    internal const int MaxAttempts = 2;
+
     /// <summary>Subfolder of <see cref="Folder"/> for backups downloaded from Google Drive (never listed or pruned).</summary>
     public const string DownloadsFolderName = "downloads";
+
+    /// <summary>The reason of the backup made before an update: pinned, so <see cref="Prune"/> never deletes it.</summary>
+    public const string BeforeUpdateReason = "before-update";
+
+    /// <summary>The reason of the backup of what a newer version had written, made when its update was undone: pinned as well.</summary>
+    public const string UndoneUpdateReason = "undone-update";
+
+    /// <summary>In a zip's comment: the files that were there but could not be read, so a restore leaves them alone.</summary>
+    private const string SkippedComment = "cuebot-skipped:";
+
+    /// <summary>The updater's folder in the data folder (<see cref="Cuebot.Update.UpdatePaths.UpdatesFolder"/>).</summary>
+    public const string UpdatesFolder = "updates";
     private const string Prefix = "cuebot-";
     private const string StampFormat = "yyyyMMdd-HHmmss";
 
     /// <summary>
     /// Top-level folders never included in (or replaced by) a backup: logs, the backups themselves and everything
     /// Cuebot downloads again when needed (Python, the voice engine, Piper's program, speech-recognition models,
-    /// caches). Piper voices alone made one backup 420 MB (2026-11-14). The voice library is in backups except the
+    /// caches) and the updater's own files. Piper voices alone made one backup 420 MB (2026-11-14). The voice library is in backups except the
     /// voices Cuebot can download again (<see cref="IsRedownloadableVoice"/>): imported voices may exist nowhere else.
     /// </summary>
     public static readonly IReadOnlySet<string> ExcludedFolders =
-        new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "logs", "python", "piper", "voice-engine", "models", "cache", FolderName };
+        new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "logs", "python", "piper", "voice-engine", "models", "cache", UpdatesFolder, FolderName, StagedRestore.WorkFolderName };
 
     /// <summary>The voice library's folder in the data folder.</summary>
     public const string VoicesFolder = "voices";
@@ -54,7 +85,7 @@ public sealed class BackupService
     public static readonly IReadOnlySet<string> ExcludedFiles =
         new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            PendingRestoreFile, SingleInstance.LockFileName, SingleInstance.SocketFileName, SecretStore.FileName, FileKeyProtector.FileName,
+            PendingRestoreFile, FailedRestoreFile, AttemptFile, SingleInstance.LockFileName, SingleInstance.SocketFileName, SecretStore.FileName, FileKeyProtector.FileName,
         };
 
     private readonly object _gate = new();
@@ -105,9 +136,16 @@ public sealed class BackupService
     }
 
     /// <summary>Zips the data folder now and prunes old backups. <paramref name="reason"/> becomes part of the name.</summary>
-    public BackupInfo Create(string reason) => Create(reason, prune: true);
+    public BackupInfo Create(string reason) => Create(reason, prune: true, complete: false);
 
-    private BackupInfo Create(string reason, bool prune)
+    /// <summary>
+    /// Like <see cref="Create(string)"/>, but fails (leaving no backup) when a single file cannot be read whole: for a backup
+    /// that may be put back over data nobody has looked at.
+    /// </summary>
+    /// <exception cref="IOException">A file could not be read, or changed while it was.</exception>
+    public BackupInfo CreateComplete(string reason) => Create(reason, prune: true, complete: true);
+
+    private BackupInfo Create(string reason, bool prune, bool complete = false)
     {
         BackupInfo info;
         lock (_gate)
@@ -119,27 +157,28 @@ public sealed class BackupService
             for (var n = 2; File.Exists(path); n++) path = Path.Combine(Folder, $"{baseName}-{n}.zip");
 
             var temp = path + ".tmp";
-            using (var zip = ZipFile.Open(temp, ZipArchiveMode.Create))
+            try
             {
-                foreach (var file in DataFiles())
+                using (var zip = ZipFile.Open(temp, ZipArchiveMode.Create))
                 {
-                    var entryName = Path.GetRelativePath(Root, file).Replace('\\', '/');
-                    try
+                    var skipped = new List<string>();
+                    foreach (var file in DataFiles())
+                        if (!AddFile(zip, file, complete)) skipped.Add(Relative(file));
+                    if (skipped.Count > 0)
                     {
-                        // Open with sharing so files that are being written (logs of other tools, stores) never block a backup.
-                        using var source = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                        var entry = zip.CreateEntry(entryName, CompressionLevel.Optimal);
-                        entry.LastWriteTime = File.GetLastWriteTime(file);
-                        using var target = entry.Open();
-                        source.CopyTo(target);
-                    }
-                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                    {
-                        // A file that vanished or is locked is skipped rather than failing the whole backup.
+                        var comment = SkippedComment + JsonSerializer.Serialize(skipped);
+                        if (System.Text.Encoding.UTF8.GetByteCount(comment) > ushort.MaxValue) throw new IOException($"{skipped.Count} files could not be read");
+                        zip.Comment = comment;
                     }
                 }
+                File.Move(temp, path);
             }
-            File.Move(temp, path);
+            catch
+            {
+                try { File.Delete(temp); }   // half a backup is worse than none
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+                throw;
+            }
             info = Describe(path);
             if (prune) Prune();
         }
@@ -148,21 +187,108 @@ public sealed class BackupService
         return info;
     }
 
+    /// <summary>
+    /// A file that vanished or is locked is skipped rather than failing the whole backup; one that stops being readable
+    /// half-way, or a full disk, fails it, so a backup never holds part of a file.
+    /// </summary>
+    /// <returns>False when the file is there but was skipped.</returns>
+    private bool AddFile(ZipArchive zip, string file, bool complete)
+    {
+        var buffer = new byte[81920];
+        FileStream? source = null;
+        int read;
+        try
+        {
+            // Open with sharing so files that are being written (logs of other tools, stores) never block a backup.
+            source = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            read = source.Read(buffer);
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return true;   // gone since the list was made: nothing to keep
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            source?.Dispose();
+            // SQLite rebuilds its shared-memory file, and Windows does not let it be read while the database is open.
+            if (complete && !file.EndsWith("-shm", StringComparison.OrdinalIgnoreCase)) throw new IOException($"{Relative(file)} could not be read: {ex.Message}", ex);
+            return false;
+        }
+        using (source)
+        {
+            var length = source.Length;
+            long total = read;
+            var entry = zip.CreateEntry(Path.GetRelativePath(Root, file).Replace('\\', '/'), CompressionLevel.Optimal);
+            entry.LastWriteTime = ZipTime(file);
+            using var target = entry.Open();
+            for (; read > 0; read = source.Read(buffer))
+            {
+                target.Write(buffer, 0, read);
+                total += read;
+            }
+            if (complete && total < length) throw new IOException($"{Relative(file)} changed while it was read");
+        }
+        return true;
+    }
+
+    /// <summary>The oldest and newest times a zip can hold.</summary>
+    private static readonly DateTime ZipEpoch = new(1980, 1, 1), ZipEnd = new(2107, 12, 31, 23, 59, 58);
+
+    /// <summary>When the file was last changed, as close as a zip can say. A file deleted meanwhile "is" from 1601.</summary>
+    private static DateTimeOffset ZipTime(string file)
+    {
+        DateTime time;
+        try { time = File.GetLastWriteTime(file); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { time = ZipEpoch; }   // only for show
+        time = time < ZipEpoch ? ZipEpoch : time > ZipEnd ? ZipEnd : time;
+        return new DateTimeOffset(DateTime.SpecifyKind(time, DateTimeKind.Unspecified), TimeSpan.Zero);   // a zip holds local time, without a zone
+    }
+
     /// <summary>The data folder holds something worth backing up (a fresh folder does not).</summary>
     public bool HasData => DataFiles().Any();
 
-    /// <summary>Deletes the oldest backups beyond the configured count.</summary>
+    /// <summary>Deletes the oldest backups beyond the configured count; pinned ones are neither counted nor deleted.</summary>
     public void Prune()
     {
         var keep = Math.Max(1, Keep());
         var pending = PendingRestore;
-        foreach (var old in List().Skip(keep))
+        foreach (var old in List().Where(b => !b.IsPinned).Skip(keep).Where(b => !MustKeep(b, pending)))
         {
-            if (pending is not null && string.Equals(Path.GetFullPath(old.Path), pending, StringComparison.OrdinalIgnoreCase)) continue;
             try { File.Delete(old.Path); }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
         }
+    }
+
+    /// <summary>Backups pruning leaves alone, however old (the one about to be restored).</summary>
+    private static bool MustKeep(BackupInfo backup, string? pendingRestore) =>
+        pendingRestore is not null && string.Equals(Path.GetFullPath(backup.Path), pendingRestore, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Keeps the newest <paramref name="keep"/> pinned backups (the updater calls this once an update has proved itself).</summary>
+    public void PrunePinned(int keep)
+    {
+        var pending = PendingRestore;
+        var pinned = List().Where(b => b.IsPinned).ToArray();
+        // Each kind on its own: backups of undone updates do not push out the ones to go back with.
+        foreach (var old in pinned.Where(b => b.IsBeforeUpdate).Skip(Math.Max(1, keep)).Concat(pinned.Where(b => !b.IsBeforeUpdate).Skip(Math.Max(1, keep))).Where(b => !MustKeep(b, pending)))
+        {
+            try { File.Delete(old.Path); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+        Changed?.Invoke();
+    }
+
+    /// <summary>The size of what the next backup zips, at most.</summary>
+    public long EstimateSize()
+    {
+        long total = 0;
+        foreach (var file in DataFiles())
+        {
+            try { total += new FileInfo(file).Length; }
+            catch (IOException) { }
+        }
+        return total;
     }
 
     /// <summary>Marks <paramref name="zip"/> to be restored at the next start.</summary>
@@ -170,6 +296,8 @@ public sealed class BackupService
     {
         if (!File.Exists(zip)) throw new FileNotFoundException("Backup not found", zip);
         using (ZipFile.OpenRead(zip)) { }   // fail now, not at the next start, when the file is not a zip
+        File.Delete(Path.Combine(Root, FailedRestoreFile));
+        File.Delete(Path.Combine(Root, AttemptFile));
         File.WriteAllText(Path.Combine(Root, PendingRestoreFile), Path.GetFullPath(zip));
         Changed?.Invoke();
     }
@@ -177,22 +305,84 @@ public sealed class BackupService
     public void CancelRestore()
     {
         File.Delete(Path.Combine(Root, PendingRestoreFile));
+        File.Delete(Path.Combine(Root, AttemptFile));
+        Changed?.Invoke();
+    }
+
+    /// <summary>The last restore that failed, until it is dismissed or another restore is scheduled.</summary>
+    public RestoreFailure? FailedRestore
+    {
+        get
+        {
+            var path = Path.Combine(Root, FailedRestoreFile);
+            string text;
+            try
+            {
+                if (!File.Exists(path)) return null;
+                text = File.ReadAllText(path);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return null;
+            }
+            try
+            {
+                if (JsonSerializer.Deserialize<RestoreFailure>(text, Json.Options) is { Zip: not null, Message: not null } failure) return failure;
+            }
+            catch (JsonException) { }
+            // Only the marker could be renamed (a full disk): it holds the backup's path.
+            return new RestoreFailure(text.Trim(), "The backup could not be restored.", File.GetLastWriteTime(path));
+        }
+    }
+
+    public void DismissFailedRestore()
+    {
+        File.Delete(Path.Combine(Root, FailedRestoreFile));
         Changed?.Invoke();
     }
 
     /// <summary>
-    /// Applies a scheduled restore. Call before any store is opened. Returns the safety backup made of the
-    /// replaced data, or null when nothing was pending.
+    /// Finishes or undoes a restore that was cut off, so the data folder is all old or all new. Call before any data is
+    /// read, also by a start with nothing pending. Throws <see cref="RestoreRecoveryException"/> when that is not
+    /// possible; the data folder must not be opened then.
     /// </summary>
-    public BackupInfo? ApplyPendingRestore()
+    public RestoreRecovery RecoverInterruptedRestore()
     {
+        lock (_gate) return Staged().Recover(ClearPending);
+    }
+
+    /// <summary>
+    /// Applies a scheduled restore. Call before any store is opened. Returns the safety backup made of the
+    /// replaced data, or null when nothing was pending. <paramref name="afterSwap"/> runs on the restored data before it
+    /// is final. When it fails, the data is as it was, the restore is no longer pending but told as
+    /// <see cref="FailedRestore"/>, and the reason is thrown.
+    /// </summary>
+    public BackupInfo? ApplyPendingRestore(Action? afterSwap = null)
+    {
+        RecoverInterruptedRestore();
         var zip = PendingRestore;
         if (zip is null) return null;
-        File.Delete(Path.Combine(Root, PendingRestoreFile));
-        if (!File.Exists(zip)) throw new FileNotFoundException("The backup scheduled for restore no longer exists", zip);
-        // Pruned only after the restore: the safety backup must not push the backup being restored out of the list.
-        var safety = Create("pre-restore", prune: false);
-        RestoreNow(zip);
+        BackupInfo safety;
+        try
+        {
+            CountAttempt();
+            if (!File.Exists(zip)) throw new FileNotFoundException("The backup scheduled for restore no longer exists", zip);
+            lock (_gate)
+            {
+                var staged = Staged();
+                var extracted = staged.Extract(zip, IsRestored);
+                // Pruned only after the restore: the safety backup must not push the backup being restored out of the list.
+                safety = Create(Describe(zip).IsBeforeUpdate ? UndoneUpdateReason : "pre-restore", prune: false);
+                staged.Swap(extracted, Replaced(zip, extracted), afterSwap, ClearPending);
+            }
+        }
+        catch (Exception ex) when (StagedRestore.IsFailure(ex))
+        {
+            Staged().Discard();   // also makes room again on a full disk
+            RecordFailure(zip, ex);
+            throw;
+        }
+        Changed?.Invoke();
         Prune();
         if (string.Equals(Path.GetDirectoryName(Path.GetFullPath(zip)), Path.GetFullPath(DownloadsFolder), StringComparison.OrdinalIgnoreCase))
         {
@@ -203,40 +393,96 @@ public sealed class BackupService
         return safety;
     }
 
-    /// <summary>Replaces the data folder's contents (except excluded folders) with the backup's. No safety copy.</summary>
+    /// <summary>
+    /// Replaces the data folder's contents (except excluded folders) with the backup's, all or nothing. No safety copy.
+    /// The sign-ins of every profile (secret files at any depth) stay where they are.
+    /// </summary>
     public void RestoreNow(string zip)
     {
         lock (_gate)
         {
-            using var archive = ZipFile.OpenRead(zip);
-            var rootFull = Path.GetFullPath(Root) + Path.DirectorySeparatorChar;
-            // Validate every entry before deleting anything.
-            var entries = archive.Entries.Where(e => !string.IsNullOrEmpty(e.Name)).ToArray();
-            foreach (var entry in entries)
+            var staged = Staged();
+            staged.Recover(ClearPending);
+            try
             {
-                var target = Path.GetFullPath(Path.Combine(Root, entry.FullName));
-                if (!target.StartsWith(rootFull, StringComparison.Ordinal))
-                    throw new InvalidDataException($"Backup entry {entry.FullName} points outside the data folder");
+                var extracted = staged.Extract(zip, IsRestored);
+                staged.Swap(extracted, Replaced(zip, extracted), null, () => { });
             }
-
-            // Files only: the sign-ins of every profile (secret files at any depth) stay where they are.
-            foreach (var file in DataFiles().ToArray()) File.Delete(file);
-            foreach (var dir in Directory.EnumerateDirectories(Root).Where(d => !ExcludedFolders.Contains(Path.GetFileName(d))))
-                DeleteEmptyFolders(dir);
-
-            foreach (var entry in entries)
+            catch (Exception ex) when (StagedRestore.IsFailure(ex))
             {
-                var top = entry.FullName.Split('/', 2)[0];
-                if (ExcludedFolders.Contains(top) && entry.FullName.Contains('/')) continue;
-                if (ExcludedFiles.Contains(entry.FullName) || IsSecretFile(entry.Name)) continue;
-                var target = Path.GetFullPath(Path.Combine(Root, entry.FullName));
-                if (!target.StartsWith(rootFull, StringComparison.Ordinal))
-                    throw new InvalidDataException($"Backup entry {entry.FullName} points outside the data folder");
-                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                entry.ExtractToFile(target, overwrite: true);
+                staged.Discard();
+                throw;
             }
         }
         Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// The files a restore takes away: those the backup has, and those that came after it. A file that was there when the
+    /// backup was made but is not in it was skipped (or left out by that version), so the backup says nothing about it.
+    /// </summary>
+    private IEnumerable<string> Replaced(string zip, IReadOnlyList<string> extracted)
+    {
+        var restored = extracted.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        HashSet<string> skipped = new(StringComparer.OrdinalIgnoreCase);
+        var made = Describe(zip).Created;
+        using (var archive = ZipFile.OpenRead(zip))
+        {
+            if (archive.Comment.StartsWith(SkippedComment, StringComparison.Ordinal))
+            {
+                try { skipped.UnionWith(JsonSerializer.Deserialize<string[]>(archive.Comment[SkippedComment.Length..]) ?? []); }
+                catch (JsonException) { }
+            }
+        }
+        return DataFiles().Where(file =>
+        {
+            var relative = Relative(file);
+            return restored.Contains(relative) || (!skipped.Contains(relative) && File.GetLastWriteTime(file) > made);
+        }).Select(Relative).ToArray();
+    }
+
+    /// <summary>Called with a name before every step of a restore (tests stop or fail it there).</summary>
+    internal Action<string>? RestoreStep { get; init; }
+
+    /// <summary>Free bytes for a restore (tests); null asks the disk.</summary>
+    internal Func<long?>? FreeSpace { get; init; }
+
+    private StagedRestore Staged() => new(Root) { Step = RestoreStep, FreeSpace = FreeSpace };
+
+    private string Relative(string file) => Path.GetRelativePath(Root, file).Replace('\\', '/');
+
+    /// <summary>What of a backup is put back: never an excluded folder or file, or a secret store or key at any depth.</summary>
+    private static bool IsRestored(string relative) =>
+        !ExcludedFolders.Contains(relative.Split('/', 2)[0]) && !ExcludedFiles.Contains(relative) && !IsSecretFile(Path.GetFileName(relative));
+
+    private void ClearPending()
+    {
+        File.Delete(Path.Combine(Root, PendingRestoreFile));
+        File.Delete(Path.Combine(Root, AttemptFile));
+    }
+
+    /// <summary>A restore that keeps being cut off (a crash, a power switch) is given up instead of tried at every start.</summary>
+    private void CountAttempt()
+    {
+        var path = Path.Combine(Root, AttemptFile);
+        var attempts = File.Exists(path) && int.TryParse(File.ReadAllText(path), out var n) ? n : 0;
+        if (attempts >= MaxAttempts) throw new IOException($"Cuebot was stopped in the middle of it {attempts} times.");
+        File.WriteAllText(path, (attempts + 1).ToString(CultureInfo.InvariantCulture));
+    }
+
+    private void RecordFailure(string zip, Exception ex)
+    {
+        var failed = Path.Combine(Root, FailedRestoreFile);
+        try
+        {
+            // The rename first: it needs no disk space, and the restore is not tried again after it.
+            File.Move(Path.Combine(Root, PendingRestoreFile), failed, overwrite: true);
+            File.Delete(Path.Combine(Root, AttemptFile));
+            var temp = failed + ".tmp";
+            File.WriteAllText(temp, JsonSerializer.Serialize(new RestoreFailure(zip, ex.Message, _clock()), Json.Options));
+            File.Move(temp, failed, overwrite: true);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }   // the caller still tells it
     }
 
     /// <summary>Every file that belongs in a backup.</summary>
@@ -267,13 +513,6 @@ public sealed class BackupService
         name.Equals(SecretStore.FileName, StringComparison.OrdinalIgnoreCase)
         || name.Equals(FileKeyProtector.FileName, StringComparison.OrdinalIgnoreCase)
         || name.StartsWith(SecretStore.FileName + ".", StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>Removes the folders under <paramref name="dir"/> (and it) that hold no files any more.</summary>
-    private static void DeleteEmptyFolders(string dir)
-    {
-        foreach (var child in Directory.EnumerateDirectories(dir)) DeleteEmptyFolders(child);
-        if (!Directory.EnumerateFileSystemEntries(dir).Any()) Directory.Delete(dir);
-    }
 
     private static BackupInfo Describe(string path)
     {

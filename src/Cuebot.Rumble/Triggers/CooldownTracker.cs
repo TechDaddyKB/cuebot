@@ -10,14 +10,23 @@ internal sealed class CooldownTracker(TimeProvider time)
     /// <summary>
     /// Returns false while either cooldown is running; otherwise starts both cooldowns and returns true.
     /// </summary>
-    public bool TryStart(Guid triggerId, string userId, TimeSpan globalCooldown, TimeSpan userCooldown)
+    public bool TryStart(Guid triggerId, string userId, TimeSpan globalCooldown, TimeSpan userCooldown) =>
+        TryStart(triggerId, userId, globalCooldown, userCooldown, commit: true, out _);
+
+    /// <param name="commit">False only asks: no cooldown starts.</param>
+    /// <param name="heldBack">Which cooldown is running and how long it has left; null when none is.</param>
+    public bool TryStart(Guid triggerId, string userId, TimeSpan globalCooldown, TimeSpan userCooldown, bool commit, out string? heldBack)
     {
         var globalKey = (triggerId, "");
         var userKey = (triggerId, "user:" + userId);
         lock (_gate)
         {
             var now = time.GetUtcNow();
-            if (IsCoolingDown(globalKey, now) || IsCoolingDown(userKey, now)) return false;
+            heldBack = Left(globalKey, now) is { } global ? $"The global cooldown has {global} left."
+                : Left(userKey, now) is { } user ? $"This viewer's cooldown has {user} left."
+                : null;
+            if (heldBack is not null) return false;
+            if (!commit) return true;
 
             if (globalCooldown > TimeSpan.Zero) _readyAt[globalKey] = now + globalCooldown;
             if (userCooldown > TimeSpan.Zero) _readyAt[userKey] = now + userCooldown;
@@ -26,8 +35,8 @@ internal sealed class CooldownTracker(TimeProvider time)
         }
     }
 
-    private bool IsCoolingDown((Guid, string) key, DateTimeOffset now) =>
-        _readyAt.TryGetValue(key, out var readyAt) && now < readyAt;
+    private string? Left((Guid, string) key, DateTimeOffset now) =>
+        _readyAt.TryGetValue(key, out var readyAt) && now < readyAt ? $"{Math.Ceiling((readyAt - now).TotalSeconds):0} s" : null;
 
     private void Prune(DateTimeOffset now)
     {

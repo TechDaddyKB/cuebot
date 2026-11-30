@@ -17,7 +17,7 @@ comes in through it.
 
 **In Cuebot:**
 
-1. Open **Apps > Stream apps**, tab **Meld & PolyPop**. Scroll down to the **PolyPop** card.
+1. Open **Apps > Stream apps**, tab **Meld & PolyPop**. Open the **PolyPop** card.
 2. Leave the box at the top on **Cuebot listens (plugin connects)**. That is the normal setup.
 3. Leave **Address** at `127.0.0.1` and **Endpoint** at `/`. Note the **Port**: Cuebot uses `9652` (the port
    Streamer.bot setups use, so an existing PolyPop setup keeps working). The plugin's own default is `38031`: you can

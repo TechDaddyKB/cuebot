@@ -8,13 +8,13 @@ and export. The [Stream Deck plugin](../apps/stream-deck.md) and the [phone app]
 
 It is off until you turn it on.
 
-1. Go to **Apps > Servers** and find the **REST API** card.
-2. Tick **Enabled** and click **Apply and restart servers**. (The [Stream Deck](../apps/stream-deck.md) page also has
+1. Go to **Apps > Servers** and open the **REST API** card.
+2. Switch it **On** and click **Apply and restart servers**. (The [Stream Deck](../apps/stream-deck.md) page also has
    a **Turn on the REST API** button that does this for you.)
 3. Click **Copy** next to **Token**. The token is a long secret password for programs. **Show** shows it on screen.
 
 It listens on `http://127.0.0.1:7475/api/v1`. The MCP server for AI apps uses the same door number (port), but has
-its own **Enabled** box. See [Cuebot's servers](servers.md) for letting other computers in.
+its own switch. See [Cuebot's servers](servers.md) for letting other computers in.
 
 !!! warning "Keep the token secret"
     Anyone with the token can control your Cuebot. Do not show it on stream. **Regenerate** makes a new one; the old
@@ -151,6 +151,9 @@ data: {"type":"twitch.follow","time":"2026-11-01T18:00:00+00:00","args":{"user":
 - For a chat window, ask for `chat.received`, `chat.moderated` and `chat.modLog`: a message in the same shape as `GET /chat`, a deletion, ban or timeout, and a new mod log row. Cuebot only sends these when `types` asks for them.
   Leave it out to get everything.
 - `action.runCompleted` arrives every time an action finishes.
+- `system.updating` arrives just before Cuebot closes to change to another version, with
+  `{"from":"1.1.0","to":"1.2.0","expectedSeconds":30}`. Keep trying to connect for up to 3 minutes before you show an
+  error, and read `GET /status` again afterwards.
 - A line `: ping` comes every 15 seconds so you know the line is still open.
 - At most 16 programs can listen at the same time.
 
@@ -162,7 +165,7 @@ The event names are the trigger names Cuebot uses inside, like `twitch.follow` o
 ![Pair a phone, with the code and what to change first](../../assets/screens/servers-pairing.png)
 
 The [Cuebot Companion app](../mods/phone-app.md) for Android (and later iPhone and iPad) connects through the REST API
-by scanning a code. The **Pair a phone** card is on **Apps > Servers**, with the REST API.
+by scanning a code. **Pair a phone** is on **Apps > Servers**, in the **REST API** card.
 
 1. Tick **Show pairing code**.
 2. Pick the **Address** of your home network (usually `192.168...`).

@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Cuebot.App.Controls"
              xmlns:tw="using:Cuebot.App.ViewModels.Twitch"
              x:Class="Cuebot.App.Views.Twitch.TwitchModerationView"
              x:DataType="tw:TwitchModerationViewModel">
@@ -8,9 +9,8 @@
       <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       <TextBlock Classes="info" Text="{Binding Info}" IsVisible="{Binding Info, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       <Grid ColumnDefinitions="*,12,*">
-        <Border Classes="card" VerticalAlignment="Top">
+        <c:CollapsibleCard CardId="twitch.mod-user" Title="User" Status="Time out, ban, unban and more" VerticalAlignment="Top">
           <StackPanel Spacing="10">
-            <TextBlock Classes="h2" Text="User" />
             <Grid ColumnDefinitions="*,16,140" RowDefinitions="Auto,Auto">
               <TextBlock Classes="label" Text="User name" />
               <TextBox Grid.Row="1" Text="{Binding User}" PlaceholderText="login or @name" ToolTip.Tip="The Twitch name of the viewer the buttons below act on, like @somefan." />
@@ -36,12 +36,11 @@
               <Button Content="Remove moderator" Command="{Binding RemoveModeratorCommand}" ToolTip.Tip="Takes the moderator role away from this viewer." />
             </WrapPanel>
           </StackPanel>
-        </Border>
+        </c:CollapsibleCard>
 
         <StackPanel Grid.Column="2">
-          <Border Classes="card">
+          <c:CollapsibleCard CardId="twitch.chat-modes" Title="Chat modes" Status="Emote-only, followers, slow and more">
             <StackPanel Spacing="8">
-              <TextBlock Classes="h2" Text="Chat modes" />
               <CheckBox Content="Emote-only" IsChecked="{Binding EmoteMode}" ToolTip.Tip="Viewers can only chat with emotes, no words. Press Apply to turn it on." />
               <Grid ColumnDefinitions="*,8,140">
                 <CheckBox Content="Follower-only (minutes followed)" IsChecked="{Binding FollowerMode}" ToolTip.Tip="Only people who have followed you for at least the number of minutes on the right can chat. 0 means any follower. Press Apply to turn it on." />
@@ -66,17 +65,16 @@
               <Button Content="{Binding ClearChatConfirm.Text}" Command="{Binding ClearChatCommand}" Classes.danger="{Binding ClearChatConfirm.IsArmed}"
                       ToolTip.Tip="Wipes all messages from your chat right now for everyone. Click once, then click again within 5 seconds to confirm." />
             </StackPanel>
-          </Border>
-          <Border Classes="card">
+          </c:CollapsibleCard>
+          <c:CollapsibleCard CardId="twitch.announcement" Title="Announcement" Status="A highlighted chat message">
             <StackPanel Spacing="8">
-              <TextBlock Classes="h2" Text="Announcement" />
               <TextBox Text="{Binding Announcement}" AcceptsReturn="True" MaxLength="500" PlaceholderText="Message" ToolTip.Tip="A highlighted message shown to everyone in your chat. Up to 500 characters." />
               <Grid ColumnDefinitions="160,8,Auto">
                 <ComboBox ItemsSource="{x:Static tw:TwitchModerationViewModel.Colors}" SelectedItem="{Binding AnnouncementColor}" ToolTip.Tip="The colour of the announcement bar in chat." />
                 <Button Grid.Column="2" Content="Send announcement" Command="{Binding SendAnnouncementCommand}" ToolTip.Tip="Posts the announcement in your chat now." />
               </Grid>
             </StackPanel>
-          </Border>
+          </c:CollapsibleCard>
         </StackPanel>
       </Grid>
     </StackPanel>

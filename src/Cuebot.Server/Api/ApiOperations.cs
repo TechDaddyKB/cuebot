@@ -91,13 +91,12 @@ public sealed partial class ApiOperations(ServerServices services, Func<IReadOnl
         obj["id"] = existing.Id.ToString();
         var action = FromNode<ActionDefinition>(obj, "action");
         var result = ValidateOrThrow(action);
-        var found = false;
-        await Profile.EditAsync(p =>
+        var found = await Profile.EditAsync(p =>
         {
             var index = p.Actions.FindIndex(a => a.Id == existing.Id);
-            if (index < 0) return;
+            if (index < 0) return false;
             p.Actions[index] = action;
-            found = true;
+            return true;
         }).ConfigureAwait(false);
         if (!found) throw ApiException.NotFound($"Action '{idOrName}' not found");
         services.Log.Info(LogSource, $"Action '{action.Name}' updated");
@@ -107,8 +106,7 @@ public sealed partial class ApiOperations(ServerServices services, Func<IReadOnl
     public async Task<JsonObject> DeleteActionAsync(string idOrName)
     {
         var existing = FindAction(idOrName);
-        var removed = 0;
-        await Profile.EditAsync(p => removed = p.Actions.RemoveAll(a => a.Id == existing.Id)).ConfigureAwait(false);
+        var removed = await Profile.EditAsync(p => p.Actions.RemoveAll(a => a.Id == existing.Id)).ConfigureAwait(false);
         if (removed == 0) throw ApiException.NotFound($"Action '{idOrName}' not found");
         services.Log.Info(LogSource, $"Action '{existing.Name}' deleted");
         return new JsonObject { ["deleted"] = true, ["id"] = existing.Id.ToString(), ["name"] = existing.Name };
@@ -282,8 +280,8 @@ public sealed partial class ApiOperations(ServerServices services, Func<IReadOnl
             ["command"] = ToObject(Commands.Get(command.Id) ?? command),
             ["action"] = ToObject(Profile.Snapshot.FindAction(action.Id) ?? action),
         };
-        var all = new JsonArray([.. warnings.Select(w => w?.DeepClone()), .. result.Warnings.Select(w => w?.DeepClone())]);
-        if (all.Count > 0) json["warnings"] = all;
+        var all = warnings.Concat(result.Warnings).Select(w => w?.DeepClone()).ToArray();
+        if (all.Length > 0) json["warnings"] = new JsonArray(all);
         return json;
     }
 
@@ -310,7 +308,7 @@ public sealed partial class ApiOperations(ServerServices services, Func<IReadOnl
 
     private JsonArray ValidateCommand(CommandDefinition command)
     {
-        var errors = new JsonArray();
+        var errors = new List<JsonNode>();
         var warnings = new JsonArray();
         command.Name = (command.Name ?? "").Trim();
         command.Group ??= "";
@@ -341,7 +339,7 @@ public sealed partial class ApiOperations(ServerServices services, Func<IReadOnl
             }
         }
         if (command.Commands.Count == 0) warnings.Add(Problem("commands", "No trigger text: the command never matches (e.g. [\"!hello\"])"));
-        if (errors.Count > 0) throw ApiException.BadRequest("The command is not valid", errors);
+        if (errors.Count > 0) throw ApiException.BadRequest("The command is not valid", new JsonArray([.. errors]));
         return warnings;
     }
 
@@ -400,13 +398,12 @@ public sealed partial class ApiOperations(ServerServices services, Func<IReadOnl
         obj["id"] = existing.Id.ToString();
         var timer = FromNode<TimerDefinition>(obj, "timer");
         ValidateTimer(timer);
-        var found = false;
-        await Profile.EditAsync(p =>
+        var found = await Profile.EditAsync(p =>
         {
             var index = p.Timers.FindIndex(t => t.Id == existing.Id);
-            if (index < 0) return;
+            if (index < 0) return false;
             p.Timers[index] = timer;
-            found = true;
+            return true;
         }).ConfigureAwait(false);
         if (!found) throw ApiException.NotFound($"Timer '{idOrName}' not found");
         services.Log.Info(LogSource, $"Timer '{timer.Name}' updated");
@@ -436,7 +433,7 @@ public sealed partial class ApiOperations(ServerServices services, Func<IReadOnl
 
     private static void ValidateTimer(TimerDefinition timer)
     {
-        var errors = new JsonArray();
+        var errors = new List<JsonNode>();
         timer.Name = (timer.Name ?? "").Trim();
         if (timer.Name.Length == 0) errors.Add(Problem("name", "The timer needs a name"));
         if (!string.IsNullOrWhiteSpace(timer.Cron))
@@ -453,7 +450,7 @@ public sealed partial class ApiOperations(ServerServices services, Func<IReadOnl
             errors.Add(Problem("intervalSeconds", "Must be at least 1"));
         }
         if (timer.MinChatLines < 0) errors.Add(Problem("minChatLines", "Must be 0 or more"));
-        if (errors.Count > 0) throw ApiException.BadRequest("The timer is not valid", errors);
+        if (errors.Count > 0) throw ApiException.BadRequest("The timer is not valid", new JsonArray([.. errors]));
     }
 
     // ---- Global variables ------------------------------------------------------------------------------------------
@@ -865,7 +862,11 @@ public sealed partial class ApiOperations(ServerServices services, Func<IReadOnl
 
     private TransferService Transfer => services.Transfer ?? throw ApiException.Unavailable("Import/export is not available");
 
-    public JsonObject PreviewImport(string? data) => PlanJson(Plan(data));
+    public JsonObject PreviewImport(string? data)
+    {
+        var plan = Plan(data);
+        return PlanJson(plan, Transfer.Dependencies(plan));
+    }
 
     private ImportPlan Plan(string? data)
     {
@@ -881,12 +882,20 @@ public sealed partial class ApiOperations(ServerServices services, Func<IReadOnl
     }
 
     /// <summary>
-    /// Imports <paramref name="data"/>. <paramref name="mode"/> (overwrite, addAsNew, skip) applies to every conflict;
-    /// <paramref name="items"/> overrides single items: <c>[{kind, name | sourceId, include?, mode?}]</c>.
+    /// Imports <paramref name="data"/>. <paramref name="mode"/> (overwrite, addAsNew, skip) applies to every conflict
+    /// (without one, copies are added and existing queues and globals kept); <paramref name="items"/> overrides single items:
+    /// <c>[{kind, name | sourceId, include?, mode?, enable?}]</c>. Actions with triggers, commands and timers come in
+    /// switched off; <paramref name="enable"/> keeps the state they have in the import, except for items that need a
+    /// review (code, programs, keys, files, web requests...), which only their own <c>enable</c> keeps on. All or nothing: a failed
+    /// backup (409, unless <paramref name="continueWithoutBackup"/>) or store (500) leaves everything as it was.
+    /// <paramref name="mappings"/> picks other things than the import names: <c>[{kind, value, connection?, canvas?, to}]</c>.
+    /// An action that still needs something is treated like one that needs a review.
     /// </summary>
-    public async Task<JsonObject> ApplyImportAsync(string? data, string? mode, JsonArray? items)
+    public async Task<JsonObject> ApplyImportAsync(string? data, string? mode, JsonArray? items, bool enable = false, bool continueWithoutBackup = false,
+        JsonArray? mappings = null)
     {
         var plan = Plan(data);
+        var ownWord = new HashSet<ImportItem>();
         if (!string.IsNullOrWhiteSpace(mode))
         {
             var all = ParseMode(mode, "mode");
@@ -915,10 +924,36 @@ public sealed partial class ApiOperations(ServerServices services, Func<IReadOnl
                 continue;
             }
             if (choice["include"] is JsonValue include && include.TryGetValue<bool>(out var inc)) target.Include = inc;
+            if (choice["enable"] is JsonValue enableItem && enableItem.TryGetValue<bool>(out var keepOn))
+            {
+                target.Enable = keepOn;
+                ownWord.Add(target);
+            }
             if (choice["mode"]?.GetValue<string>() is { } m) target.Mode = ParseMode(m, $"items[{i}].mode");
         }
+        if (mappings is { Count: > 0 }) ApplyMappings(plan, mappings, problems);
         if (problems.Count > 0) throw ApiException.BadRequest("The import choices are not valid", problems);
-        var changes = await Transfer.ApplyAsync(plan).ConfigureAwait(false);
+        // Only after every choice: including or mapping something can settle what an action needs.
+        var unresolved = enable ? Transfer.Unresolved(plan) : new Dictionary<Guid, IReadOnlyList<ImportDependency>>();
+        foreach (var item in plan.Items.Where(i => !ownWord.Contains(i)))
+            item.Enable = enable && !item.NeedsReview && !(item.Kind == TransferKind.Action && unresolved.ContainsKey(item.SourceId ?? Guid.Empty));
+        ImportChanges changes;
+        try
+        {
+            changes = await Transfer.ApplyAsync(plan, new ImportOptions { ContinueWithoutBackup = continueWithoutBackup }).ConfigureAwait(false);
+        }
+        catch (ImportBackupException ex)
+        {
+            throw ApiException.Conflict(ex.Message + " Ask the streamer; continueWithoutBackup imports without a backup.");
+        }
+        catch (ImportFailedException ex)
+        {
+            throw new ApiException(500, ex.Message);
+        }
+        catch (ImportProfileChangedException ex)
+        {
+            throw ApiException.Conflict(ex.Message);
+        }
         services.Log.Info(LogSource, $"Import applied: {changes.Summary}");
         return new JsonObject
         {
@@ -928,15 +963,84 @@ public sealed partial class ApiOperations(ServerServices services, Func<IReadOnl
             ["skipped"] = changes.Skipped,
             ["renamed"] = CatalogJson.Strings(changes.Renamed),
             ["actions"] = new JsonArray([.. changes.Actions.Select(a => (JsonNode)new JsonObject { ["id"] = a.Id.ToString(), ["name"] = a.Name })]),
+            ["backup"] = changes.Backup,
+            ["switchedOff"] = new JsonArray([.. changes.SwitchedOff.Select(i => (JsonNode)new JsonObject
+            {
+                ["kind"] = i.Kind.ToString(), ["id"] = i.Id.ToString(), ["name"] = i.Name, ["wasOn"] = i.WasOn,
+                ["needsReview"] = i.NeedsReview, ["reviewReason"] = i.ReviewReason,
+                ["unresolved"] = CatalogJson.Strings(i.Unresolved.Select(d => d.ToString())),
+            })]),
+            ["unresolved"] = new JsonArray([.. changes.Unresolved.Select(i => (JsonNode)new JsonObject
+            {
+                ["id"] = i.Id.ToString(), ["name"] = i.Name,
+                ["needs"] = new JsonArray([.. i.Needs.Select(d => (JsonNode)DependencyJson(d))]),
+            })]),
         };
     }
+
+    /// <summary>Reads mappings into <paramref name="plan"/>; each has to name one thing the preview says can be picked.</summary>
+    private void ApplyMappings(ImportPlan plan, JsonArray mappings, JsonArray problems)
+    {
+        var known = Transfer.Dependencies(plan);
+        for (var i = 0; i < mappings.Count; i++)
+        {
+            var path = $"mappings[{i}]";
+            string? Text(string key) => (mappings[i] as JsonObject)?[key] is JsonValue v && v.TryGetValue<string>(out var text) ? text : null;
+            if (Text("kind") is not { } kindText || Text("value") is not { } value || Text("to") is not { Length: > 0 } to)
+            {
+                problems.Add(Problem(path, "Needs kind, value and to (from dependencies in the preview)"));
+                continue;
+            }
+            if (!Enum.GetNames<DependencyKind>().Contains(kindText, StringComparer.OrdinalIgnoreCase))
+            {
+                problems.Add(Problem(path + ".kind", $"Unknown kind '{kindText}'"));
+                continue;
+            }
+            var kind = Enum.Parse<DependencyKind>(kindText, ignoreCase: true);
+            // Equal keys decide about letter case, as for the steps themselves.
+            var found = known.Where(d => d.Key.Kind == kind && d.Key.Equals(d.Key with { Value = value })
+                && (Text("connection") is not { } c || d.Key.Equals(d.Key with { Connection = c }))
+                && (Text("canvas") is not { } v || d.Key.Equals(d.Key with { Canvas = v }))).ToList();
+            if (found.Count == 0) problems.Add(Problem(path, $"The included items do not use {kind} '{value}'"));
+            else if (found.Count > 1) problems.Add(Problem(path, $"{kind} '{value}' is used on several connections: add connection or canvas"));
+            else if (!found[0].CanMap) problems.Add(Problem(path, $"{kind} '{value}' cannot be picked here"));
+            else
+            {
+                try
+                {
+                    plan.Map(found[0].Key, to);
+                }
+                catch (ArgumentException)
+                {
+                    problems.Add(Problem(path + ".to", "Use a plain name, without variables"));
+                }
+            }
+        }
+    }
+
+    private const int MaxDependencyChoices = 50;
+
+    private static JsonObject DependencyJson(ImportDependency d) => new()
+    {
+        ["kind"] = d.Key.Kind.ToString(),
+        ["value"] = d.Key.Value,
+        ["connection"] = d.Key.Connection,
+        ["canvas"] = d.Key.Canvas,
+        ["state"] = d.State.ToString(),
+        ["note"] = d.Note,
+        ["canMap"] = d.CanMap,
+        // Many things can share one long list (every scene of OBS), so only where a pick is due, and not all of it.
+        ["choices"] = CatalogJson.Strings(d.IsUnresolved ? d.Choices.Take(MaxDependencyChoices) : []),
+        ["mappedTo"] = d.MappedTo,
+        ["usedBy"] = CatalogJson.Strings(d.UsedBy.Select(u => u.Name)),
+    };
 
     private static ImportMode ParseMode(string text, string path) =>
         Enum.TryParse<ImportMode>(text.Trim(), ignoreCase: true, out var mode)
             ? mode
             : throw ApiException.BadRequest($"Unknown {path} '{text}'", [Problem(path, "Use overwrite, addAsNew or skip")]);
 
-    private static JsonObject PlanJson(ImportPlan plan) => new()
+    private static JsonObject PlanJson(ImportPlan plan, IReadOnlyList<ImportDependency> dependencies) => new()
     {
         ["source"] = plan.Source.ToString(),
         ["header"] = JsonSerializer.SerializeToNode(plan.Bundle.Header, JsonOptions),
@@ -951,6 +1055,9 @@ public sealed partial class ApiOperations(ServerServices services, Func<IReadOnl
             ["include"] = i.Include,
             ["mode"] = i.Mode.ToString(),
             ["containsCode"] = i.ContainsCode,
+            ["startsOff"] = i.StartsOff,
+            ["needsReview"] = i.NeedsReview,
+            ["reviewReason"] = i.ReviewReason,
             ["placeholderCount"] = i.PlaceholderCount,
             ["details"] = CatalogJson.Strings(i.Details),
             ["warnings"] = CatalogJson.Strings(i.Warnings),
@@ -959,6 +1066,7 @@ public sealed partial class ApiOperations(ServerServices services, Func<IReadOnl
         ["mapped"] = CatalogJson.Strings(plan.Report.Mapped),
         ["placeholders"] = plan.Report.Placeholders.Count,
         ["containsCode"] = plan.Items.Any(i => i.ContainsCode),
+        ["dependencies"] = new JsonArray([.. dependencies.Select(d => (JsonNode)DependencyJson(d))]),
     };
 
     /// <summary>A Cuebot import string (CUEBOT1:...) for the named items (ids or names); dependencies by default.</summary>

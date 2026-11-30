@@ -3,7 +3,7 @@
 // resumed quietly and push subscriptions are made again. No inline script or style: the page's CSP forbids both.
 
 import { base64Url, deviceProof, rawPublicKey, type Bytes } from "../src/crypto.js";
-import { appReturnLink, authorizeUrl, deviceName, isAppReturn, parseInvite, random, readReturn, relayOrigin, type PendingSignIn, type Provider, type Target } from "./flow.js";
+import { appReturnLink, authorizeUrl, deviceName, FLOWS, idTokenNonce, isAppReturn, parseInvite, random, readReturn, relayOrigin, type PendingSignIn, type Provider, type Target } from "./flow.js";
 import type { PortalHost, PortalUiModule } from "./host.js";
 import { Link, LinkClosed, type Answer } from "./link.js";
 import { Subscriptions } from "./push.js";
@@ -20,6 +20,10 @@ interface SavedDevice {
 
 const PENDING = "cuebot-signin";
 const INVITE = "cuebot-invite";
+// The provider's answer, when this is the return page. It is taken out of the address bar and the history before
+// anything else runs: the code or token is for this tab (or the app) only.
+const returned = location.pathname === "/auth/return" ? { search: location.search, hash: location.hash } : null;
+if (returned) history.replaceState(null, "", "/");
 const main = document.querySelector("main")!;
 const origin = relayOrigin(location);
 
@@ -96,7 +100,7 @@ async function chooseProvider(target: Target): Promise<void> {
   } catch (e) {
     return problem(e instanceof LinkClosed ? e.message : "Could not reach the streamer's Cuebot.", () => void chooseProvider(target));
   }
-  const answer = await link.request("providers");
+  const answer = await link.request("providers", { flows: FLOWS });
   link.close();
   const providers = (answer.providers as Provider[] | undefined) ?? [];
   if (!answer.ok || providers.length === 0) return problem(answer.error ?? "This Cuebot has no sign-in options set up.");
@@ -113,7 +117,7 @@ async function chooseProvider(target: Target): Promise<void> {
 }
 
 async function startSignIn(target: Target, provider: Provider): Promise<void> {
-  const pending: PendingSignIn = { ...target, provider: provider.id, state: random(), verifier: random(48) };
+  const pending: PendingSignIn = { ...target, provider: provider.id, state: random(), verifier: random(48), nonce: idTokenNonce(provider) };
   try {
     const url = await authorizeUrl(provider, pending, location);
     sessionStorage.setItem(PENDING, JSON.stringify(pending));
@@ -124,23 +128,20 @@ async function startSignIn(target: Target, provider: Provider): Promise<void> {
 }
 
 /** A sign-in the Cuebot phone app started: give the answer to the app and sign nothing in here. */
-function handToApp(): void {
-  const link = appReturnLink(location.search, navigator.userAgent);
-  history.replaceState(null, "", "/");
+function handToApp(answer: { search: string; hash: string }): void {
+  const link = appReturnLink(answer.search, answer.hash, navigator.userAgent);
   const open = () => location.assign(link);
   show("Back to the Cuebot app", "You're signed in with the provider. The Cuebot app finishes joining.", button("Open the Cuebot app", open));
   open();
 }
 
 /** Back from the provider on /auth/return. */
-async function finishSignIn(): Promise<void> {
-  if (isAppReturn(location.search)) return handToApp();
+async function finishSignIn(returned: { search: string; hash: string }): Promise<void> {
+  if (isAppReturn(returned.search, returned.hash)) return handToApp(returned);
   const raw = sessionStorage.getItem(PENDING);
   sessionStorage.removeItem(PENDING);
   const pending = raw ? (JSON.parse(raw) as PendingSignIn) : null;
-  const result = readReturn(location.search, pending);
-  // The code is single-use and now in memory; it should not stay in the address bar or history.
-  history.replaceState(null, "", "/");
+  const result = readReturn(returned.search, returned.hash, pending);
   const again = pending ? () => void chooseProvider(pending) : undefined;
   if ("error" in result) return problem(result.error, again);
 
@@ -156,7 +157,7 @@ async function finishSignIn(): Promise<void> {
   const key = !pending!.invite && existing?.fingerprint === pending!.fingerprint ? existing.key : await newDeviceKey();
   const body: Record<string, unknown> = {
     provider: pending!.provider,
-    code: result.code,
+    ...("idToken" in result ? { idToken: result.idToken, nonce: pending!.nonce } : { code: result.code }),
     verifier: pending!.verifier,
     device: await proveDevice(link, key, deviceName(navigator.userAgent)),
   };
@@ -286,7 +287,7 @@ async function start(): Promise<void> {
   if (!window.isSecureContext || !crypto.subtle || !window.indexedDB) {
     return problem("This browser cannot open the mod portal. Use a current version of Chrome, Edge, Firefox or Safari.");
   }
-  if (location.pathname === "/auth/return") return finishSignIn();
+  if (returned) return finishSignIn(returned);
 
   const invite = parseInvite(location.hash);
   if (invite) {

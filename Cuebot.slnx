@@ -22,6 +22,9 @@
     <Project Path="src/Cuebot.StreamApps/Cuebot.StreamApps.csproj" />
     <Project Path="src/Cuebot.StreamDeck/Cuebot.StreamDeck.csproj" />
     <Project Path="src/Cuebot.Twitch/Cuebot.Twitch.csproj" />
+    <Project Path="src/Cuebot.Update.Core/Cuebot.Update.Core.csproj" />
+    <Project Path="src/Cuebot.Update.Release/Cuebot.Update.Release.csproj" />
+    <Project Path="src/Cuebot.Update/Cuebot.Update.csproj" />
     <Project Path="src/Cuebot.VoiceControl/Cuebot.VoiceControl.csproj" />
     <Project Path="src/Cuebot.WaveLink/Cuebot.WaveLink.csproj" />
     <Project Path="src/Cuebot.Webhooks/Cuebot.Webhooks.csproj" />
@@ -51,6 +54,12 @@
     <Project Path="tests/Cuebot.Tests/Cuebot.Tests.csproj" />
     <Project Path="tests/Cuebot.Twitch.Tests/Cuebot.Twitch.Tests.csproj" />
     <Project Path="tests/Cuebot.UiTests/Cuebot.UiTests.csproj" />
+    <Project Path="tests/Cuebot.Update.EndToEnd.App/Cuebot.Update.EndToEnd.App.csproj" />
+    <Project Path="tests/Cuebot.Update.EndToEnd.Launcher/Cuebot.Update.EndToEnd.Launcher.csproj" />
+    <Project Path="tests/Cuebot.Update.EndToEnd/Cuebot.Update.EndToEnd.csproj" />
+    <Project Path="tests/Cuebot.Update.FakeApp/Cuebot.Update.FakeApp.csproj" />
+    <Project Path="tests/Cuebot.Update.Proof/Cuebot.Update.Proof.csproj" />
+    <Project Path="tests/Cuebot.Update.Tests/Cuebot.Update.Tests.csproj" />
     <Project Path="tests/Cuebot.VoiceControl.Tests/Cuebot.VoiceControl.Tests.csproj" />
     <Project Path="tests/Cuebot.WaveLink.Tests/Cuebot.WaveLink.Tests.csproj" />
     <Project Path="tests/Cuebot.Webhooks.Tests/Cuebot.Webhooks.Tests.csproj" />
@@ -58,5 +67,6 @@
   </Folder>
   <Folder Name="/tools/">
     <Project Path="tools/IconGen/IconGen.csproj" />
+    <Project Path="tools/update-key/update-key.csproj" />
   </Folder>
 </Solution>

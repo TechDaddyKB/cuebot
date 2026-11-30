@@ -12,6 +12,10 @@ public sealed record PortalProviderEndpoints(
     string TwitchAuthorize, string TwitchToken, string TwitchValidate, string TwitchUsers, string TwitchRevoke,
     string DiscordAuthorize, string DiscordToken, string DiscordMe, string DiscordRevoke)
 {
+    /// <summary>Where each provider publishes the keys that sign its ID tokens (<c>jwks_uri</c> of its discovery document).</summary>
+    public string GoogleKeys { get; init; } = "https://www.googleapis.com/oauth2/v3/certs";
+    public string TwitchKeys { get; init; } = "https://id.twitch.tv/oauth2/keys";
+
     public static PortalProviderEndpoints Default { get; } = new(
         GoogleAuthorize: "https://accounts.google.com/o/oauth2/v2/auth",
         GoogleToken: "https://oauth2.googleapis.com/token",
@@ -42,39 +46,78 @@ public sealed record PortalProviderApps(AppCredentials Google, AppCredentials Tw
     };
 }
 
-/// <summary>Turns a sign-in code into the account behind it. One implementation per Cuebot; fakes in tests.</summary>
+/// <summary>Turns a sign-in code or ID token into the account behind it. One implementation per Cuebot; fakes in tests.</summary>
 public interface IPortalIdentityExchange
 {
-    /// <summary>The providers a mod can sign in with, as the loader needs them to start a sign-in.</summary>
+    /// <summary>The providers a mod can sign in with, as a device without ID-token sign-in needs them.</summary>
     JsonArray Describe();
+
+    /// <summary>
+    /// The same for a device that can sign in with ID tokens (<paramref name="idToken"/>). Providers that use them have
+    /// <c>flow</c> "id_token"; the sign-in handler adds each one's nonce.
+    /// </summary>
+    JsonArray Describe(bool idToken) => Describe();
 
     /// <summary>
     /// Exchanges the code (and the device's PKCE verifier) and reads who signed in. Throws
     /// <see cref="PortalAccessException"/> with words for the mod when the provider refuses.
     /// </summary>
     Task<ProviderIdentity> ExchangeAsync(IdentityProvider provider, string code, string verifier, CancellationToken ct);
+
+    /// <summary>
+    /// Reads who signed in from an ID token, after checking it was made by the provider for this app, for exactly this
+    /// <paramref name="nonce"/> and not before <paramref name="startedAt"/>.
+    /// </summary>
+    Task<ProviderIdentity> VerifyIdTokenAsync(IdentityProvider provider, string idToken, string nonce, DateTimeOffset startedAt, CancellationToken ct) =>
+        throw new PortalAccessException($"This Cuebot cannot sign in with {provider} this way.");
 }
 
 /// <summary>
-/// The code exchange with Google, Twitch and Discord. The device starts the sign-in with PKCE where the provider
-/// supports it (Google, Discord) and returns through <see cref="RedirectUri"/>; Cuebot, which holds the client secret,
-/// exchanges the code, reads the permanent user ID and then revokes the token: the portal never keeps one.
+/// Sign-in with Google, Twitch and Discord. Every provider returns to <see cref="RedirectUri"/>.
+/// <list type="bullet">
+/// <item>Google and Twitch, in a build without the client secrets (or with <see cref="PreferIdTokensVariable"/>) and
+/// with a device that can: an OpenID Connect ID token in the return address's fragment
+/// (<c>response_type=id_token</c>), which <see cref="PortalIdTokens"/> checks. No client secret, and no access token.</item>
+/// <item>Discord, and Google and Twitch when this build has the client secret: a code (with PKCE
+/// except for Twitch). Cuebot exchanges it, reads the permanent user ID and then revokes the token: the portal never
+/// keeps one.</item>
+/// </list>
+/// Both ways give the same user ID (Google and Twitch: <c>sub</c>), so a member is the same either way.
 /// </summary>
-public sealed class PortalIdentityExchange(HttpClient http, PortalProviderApps? apps = null, PortalProviderEndpoints? endpoints = null)
-    : IPortalIdentityExchange
+public sealed class PortalIdentityExchange(HttpClient http, PortalProviderApps? apps = null, PortalProviderEndpoints? endpoints = null,
+    TimeProvider? time = null, bool? preferIdTokens = null) : IPortalIdentityExchange
 {
+    /// <summary>Set to 1 to use ID tokens in a build that has the secrets (trying them out before the secrets go).</summary>
+    public const string PreferIdTokensVariable = "CUEBOT_PORTAL_ID_TOKENS";
+
+    private readonly bool _preferIdTokens = preferIdTokens ?? Environment.GetEnvironmentVariable(PreferIdTokensVariable) == "1";
     public const string RedirectUri = PortalDirectory.PortalOrigin + "/auth/return";
 
     private readonly PortalProviderApps _apps = apps ?? PortalProviderApps.BuiltIn;
     private readonly PortalProviderEndpoints _endpoints = endpoints ?? PortalProviderEndpoints.Default;
+    private readonly PortalIdTokens _idTokens = new(http, time);
 
-    public JsonArray Describe()
+    // Google documents both forms.
+    private static readonly string[] GoogleIssuers = ["https://accounts.google.com", "accounts.google.com"];
+    private static readonly string[] TwitchIssuers = ["https://id.twitch.tv/oauth2"];
+
+    public JsonArray Describe() => Describe(idToken: false);
+
+    public JsonArray Describe(bool idToken)
     {
         var list = new JsonArray();
         foreach (var provider in Enum.GetValues<IdentityProvider>())
         {
             var app = _apps.For(provider);
             if (!app.IsSet) continue;
+            // With the secret, codes stay the way until ID tokens have been tried with real accounts.
+            if (idToken && UsesIdToken(provider) && (_preferIdTokens || app.ClientSecret.Length == 0))
+            {
+                list.Add(DescribeIdToken(provider, app));
+                continue;
+            }
+            // Without the secret a code is worth nothing: an older device is not offered what cannot work.
+            if (NeedsSecret(provider) && app.ClientSecret.Length == 0) continue;
             var (authorize, scope, pkce, extra) = provider switch
             {
                 IdentityProvider.Google => (_endpoints.GoogleAuthorize, "openid email profile", true, "&prompt=select_account"),
@@ -94,6 +137,28 @@ public sealed class PortalIdentityExchange(HttpClient http, PortalProviderApps? 
         return list;
     }
 
+    private static bool UsesIdToken(IdentityProvider provider) => provider is IdentityProvider.Google or IdentityProvider.Twitch;
+
+    private static bool NeedsSecret(IdentityProvider provider) => provider is IdentityProvider.Google or IdentityProvider.Twitch;
+
+    private JsonObject DescribeIdToken(IdentityProvider provider, AppCredentials app)
+    {
+        // Twitch puts the display name in the token only when the claim is asked for; sub is always there.
+        var (authorize, scope, extra) = provider == IdentityProvider.Google
+            ? (_endpoints.GoogleAuthorize, "openid email profile", "&prompt=select_account")
+            : (_endpoints.TwitchAuthorize, "openid", "&force_verify=true&claims=" + Uri.EscapeDataString("""{"id_token":{"preferred_username":null}}"""));
+        return new JsonObject
+        {
+            ["id"] = Id(provider),
+            ["name"] = provider.ToString(),
+            ["flow"] = "id_token",
+            // The device adds state and its nonce (PortalNonces.Bind).
+            ["authorize"] = $"{authorize}?response_type=id_token&client_id={Uri.EscapeDataString(app.ClientId)}" +
+                $"&redirect_uri={Uri.EscapeDataString(RedirectUri)}&scope={Uri.EscapeDataString(scope)}{extra}",
+            ["pkce"] = false,
+        };
+    }
+
     public static string Id(IdentityProvider provider) => provider.ToString().ToLowerInvariant();
 
     public static IdentityProvider? Parse(string? id) =>
@@ -103,6 +168,8 @@ public sealed class PortalIdentityExchange(HttpClient http, PortalProviderApps? 
     {
         var app = _apps.For(provider);
         if (!app.IsSet) throw new PortalAccessException($"This Cuebot cannot sign in with {provider}.");
+        if (NeedsSecret(provider) && app.ClientSecret.Length == 0)
+            throw new PortalAccessException($"This Cuebot needs a newer mod portal to sign in with {provider}. Reload the page, or update the Cuebot app.");
         if (code.Length is 0 or > 2048 || verifier.Length > 256) throw new PortalAccessException("The sign-in code is not valid.");
         return provider switch
         {
@@ -110,6 +177,29 @@ public sealed class PortalIdentityExchange(HttpClient http, PortalProviderApps? 
             IdentityProvider.Twitch => await TwitchAsync(app, code, ct).ConfigureAwait(false),
             _ => await DiscordAsync(app, code, verifier, ct).ConfigureAwait(false),
         };
+    }
+
+    public async Task<ProviderIdentity> VerifyIdTokenAsync(IdentityProvider provider, string idToken, string nonce, DateTimeOffset startedAt, CancellationToken ct)
+    {
+        var app = _apps.For(provider);
+        if (!app.IsSet || !UsesIdToken(provider)) throw new PortalAccessException($"This Cuebot cannot sign in with {provider}.");
+        var google = provider == IdentityProvider.Google;
+        var claims = await _idTokens.VerifyAsync(provider, idToken, google ? _endpoints.GoogleKeys : _endpoints.TwitchKeys,
+            google ? GoogleIssuers : TwitchIssuers, app.ClientId, nonce, startedAt, ct).ConfigureAwait(false);
+        var sub = PortalIdTokens.Str(claims, "sub");
+        if (sub.Length is 0 or > 255) throw Refused(provider);
+        if (google)
+        {
+            // An unverified address must not satisfy an invite locked to an email. Google's examples show both true and "true".
+            var verified = claims.TryGetProperty("email_verified", out var v) &&
+                (v.ValueKind == JsonValueKind.True || (v.ValueKind == JsonValueKind.String && v.GetString() == "true"));
+            return new ProviderIdentity(provider, sub, verified ? PortalIdTokens.Str(claims, "email") : "", PortalIdTokens.Str(claims, "name"));
+        }
+        // The token has the display name only. It is the login in other capitals, except names in other scripts, where
+        // the login is not known (an invite locked to a Twitch name then says so, PortalDirectory.RedeemInvite).
+        var display = PortalIdTokens.Str(claims, "preferred_username");
+        var login = display.Length is > 0 and <= 25 && display.All(c => char.IsAsciiLetterOrDigit(c) || c == '_') ? display.ToLowerInvariant() : "";
+        return new ProviderIdentity(provider, sub, login, display.Length is > 0 and <= 100 ? display : $"Twitch user {sub}");
     }
 
     private async Task<ProviderIdentity> GoogleAsync(AppCredentials app, string code, string verifier, CancellationToken ct)

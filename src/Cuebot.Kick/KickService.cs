@@ -156,6 +156,7 @@ public sealed class KickService : IConnectable, IAsyncDisposable, Cuebot.Core.Ch
 
     public string Name => "Kick";
     public ConnectionState State { get; private set; } = ConnectionState.Disconnected;
+    public bool IsSetUp => IsBroadcasterSignedIn;
     public string StatusMessage { get; private set; } = "Not connected";
     public event Action? StatusChanged;
 

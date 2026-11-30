@@ -48,8 +48,8 @@
               <Button Content="Add" Command="{Binding AddCommandCommand}" Name="VoiceAddCommand" ToolTip.Tip="Adds a new voice command to fill in." />
               <Button Content="Duplicate" Command="{Binding DuplicateCommandCommand}" IsEnabled="{Binding HasSelection}" ToolTip.Tip="Makes a copy of the selected command, handy as a starting point for a similar one." />
               <Button Content="Delete" Command="{Binding RemoveCommandCommand}" IsEnabled="{Binding HasSelection}" ToolTip.Tip="Deletes the selected voice command." />
-              <Button Content="↑" Command="{Binding MoveUpCommand}" IsEnabled="{Binding HasSelection}" ToolTip.Tip="Moves the command up. Commands are checked from top to bottom." />
-              <Button Content="↓" Command="{Binding MoveDownCommand}" IsEnabled="{Binding HasSelection}" ToolTip.Tip="Moves the command down. Commands are checked from top to bottom." />
+              <Button Content="↑" AutomationProperties.Name="Move up" Command="{Binding MoveUpCommand}" IsEnabled="{Binding HasSelection}" ToolTip.Tip="Moves the command up. Commands are checked from top to bottom." />
+              <Button Content="↓" AutomationProperties.Name="Move down" Command="{Binding MoveDownCommand}" IsEnabled="{Binding HasSelection}" ToolTip.Tip="Moves the command down. Commands are checked from top to bottom." />
             </StackPanel>
             <TextBlock DockPanel.Dock="Top" Classes="muted" TextWrapping="Wrap" IsVisible="{Binding HasNoCommands}"
                        Text="No voice commands yet. Add one, then pick it in a Voice Control Command trigger." />
@@ -57,7 +57,7 @@
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="vm:VoiceCommandRowViewModel">
                   <Grid ColumnDefinitions="Auto,*">
-                    <CheckBox IsChecked="{Binding Enabled}" VerticalAlignment="Center" ToolTip.Tip="Untick to switch this command off without deleting it." />
+                    <ToggleSwitch Classes="onOff bare" AutomationProperties.Name="{Binding Name, StringFormat='{}{0}: on or off'}" IsChecked="{Binding Enabled}" VerticalAlignment="Center" ToolTip.Tip="Off: saying the phrase does nothing. The command is not deleted." />
                     <StackPanel Grid.Column="1">
                       <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
                       <TextBlock Classes="muted" Text="{Binding Phrase}" TextTrimming="CharacterEllipsis" />
@@ -78,7 +78,7 @@
                   <TextBlock Classes="label" Text="Name" />
                   <TextBox Text="{Binding Name}" Name="VoiceCommandName" ToolTip.Tip="A name for you to recognise this command. You pick it by this name in a Voice Control Command trigger." />
                 </StackPanel>
-                <CheckBox Content="Enabled" IsChecked="{Binding Enabled}" ToolTip.Tip="Untick to switch this command off without deleting it." />
+                <ToggleSwitch Classes="onOff" AutomationProperties.Name="Enabled" IsChecked="{Binding Enabled}" ToolTip.Tip="Off: saying the phrase does nothing. The command is not deleted." />
                 <StackPanel>
                   <TextBlock Classes="label" Text="Command" />
                   <TextBox Text="{Binding Phrase}" PlaceholderText="What to say, e.g. start the countdown" Name="VoiceCommandPhrase"
@@ -112,9 +112,9 @@
       <TabItem Header="Settings">
         <ScrollViewer Margin="0,8,0,0">
           <StackPanel MaxWidth="760" HorizontalAlignment="Left" Spacing="8">
-            <Border Classes="card">
+            <c:CollapsibleCard CardId="voice.listening" Title="Listening"
+                               Status="{Binding AutoStart, Converter={x:Static c:CardText.If}, ConverterParameter='Starts with Cuebot|Started by hand'}">
               <StackPanel Spacing="10">
-                <TextBlock Classes="h2" Text="Listening" />
                 <CheckBox Content="Auto Start Listen (when Cuebot starts)" IsChecked="{Binding AutoStart}" ToolTip.Tip="Starts listening for voice commands as soon as Cuebot starts." />
                 <StackPanel>
                   <TextBlock Classes="label" Text="Audio Input Device" />
@@ -143,11 +143,10 @@
                 <CheckBox Content="Log Speech to Text Dictation (write recognised phrases to the log file)" IsChecked="{Binding LogDictation}"
                           ToolTip.Tip="Writes everything Cuebot hears into the log file (Cuebot's diary). Useful for finding out why a command did not work." />
               </StackPanel>
-            </Border>
+            </c:CollapsibleCard>
 
-            <Border Classes="card">
+            <c:CollapsibleCard CardId="voice.engine" Title="Recognition engine" Hint="What understands your voice" Status="{Binding Engine.Name}">
               <StackPanel Spacing="10">
-                <TextBlock Classes="h2" Text="Recognition engine" />
                 <ComboBox ItemsSource="{Binding Engines}" SelectedItem="{Binding Engine}" MinWidth="360" Name="VoiceEngine"
                           ToolTip.Tip="The program that turns your voice into words. Whisper is accurate and works offline. Windows Speech Recognition is built into Windows.">
                   <ComboBox.ItemTemplate>
@@ -165,11 +164,11 @@
                   <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0" Text="{Binding LocaleHint}" />
                 </StackPanel>
               </StackPanel>
-            </Border>
+            </c:CollapsibleCard>
 
-            <Border Classes="card" IsVisible="{Binding IsWhisper}">
+            <c:CollapsibleCard CardId="voice.model" Title="Whisper model" Hint="The brain Whisper uses"
+                               Status="{Binding Model.Name}" IsBusy="{Binding Model.IsDownloading}" BusyText="Downloading" IsVisible="{Binding IsWhisper}">
               <StackPanel Spacing="10">
-                <TextBlock Classes="h2" Text="Whisper model" />
                 <TextBlock Classes="muted" TextWrapping="Wrap"
                            Text="A model is the brain Whisper uses to understand speech. It is downloaded once from the whisper.cpp collection on Hugging Face into Cuebot's data folder, and checked to make sure the file is not damaged. Bigger models understand better but are slower. If you speak English, the English-only models are the better pick." />
                 <ComboBox ItemsSource="{Binding Models}" SelectedItem="{Binding Model}" MinWidth="360" Name="VoiceModel"
@@ -201,7 +200,7 @@
                 <CheckBox Content="Hint the command phrases to Whisper (spells them the way you wrote them)" IsChecked="{Binding PromptWithCommands}"
                           ToolTip.Tip="Tells Whisper which words to expect, so it spells your command phrases the way you wrote them." />
               </StackPanel>
-            </Border>
+            </c:CollapsibleCard>
           </StackPanel>
         </ScrollViewer>
       </TabItem>

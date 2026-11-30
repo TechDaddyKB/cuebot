@@ -28,5 +28,6 @@
     </FluentTheme>
     <StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml" />
     <StyleInclude Source="avares://Cuebot/Styles/Cuebot.axaml" />
+    <StyleInclude Source="avares://Cuebot/Styles/Cards.axaml" />
   </Application.Styles>
 </Application>

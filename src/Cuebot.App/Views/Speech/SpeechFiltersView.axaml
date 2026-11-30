@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Cuebot.App.Controls"
              xmlns:sp="using:Cuebot.App.ViewModels.Speech"
              xmlns:speech="using:Cuebot.Speech"
              x:Class="Cuebot.App.Views.Speech.SpeechFiltersView"
@@ -10,9 +11,8 @@
         <ColumnDefinition Width="*" MaxWidth="1180" />
       </Grid.ColumnDefinitions>
     <StackPanel Margin="0,12,0,24">
-      <Border Classes="card">
+      <c:CollapsibleCard CardId="speech.filter-profile" Title="Which profile applies" Hint="The cleaning rules for texts" Status="{Binding ChatProfile, StringFormat='Chat: {0}'}">
         <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="Which profile applies" />
           <Grid ColumnDefinitions="*,16,*" RowDefinitions="Auto,Auto">
             <TextBlock Classes="label" Text="Chat messages" />
             <ComboBox Grid.Row="1" ItemsSource="{Binding FilterProfileChoices}" SelectedItem="{Binding ChatProfile}"
@@ -23,7 +23,7 @@
           </Grid>
           <TextBlock Classes="hint" Text="A profile is a set of cleaning rules. The Speak action in your own actions can choose its own profile; anything that does not choose one uses the Default profile." />
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
 
       <Grid ColumnDefinitions="220,12,*">
         <Border Classes="card" VerticalAlignment="Top">
@@ -149,11 +149,10 @@
         </ContentControl>
       </Grid>
 
-      <Border Classes="card">
+      <c:CollapsibleCard CardId="speech.replacements" Title="Replacements" Status="{Binding Replacements.Count, StringFormat='Replacements: {0}'}">
         <StackPanel Spacing="8">
           <Grid ColumnDefinitions="*,Auto">
             <StackPanel>
-              <TextBlock Classes="h2" Text="Replacements" Margin="0" />
               <TextBlock Classes="hint" Text="Swaps a piece of text for another in everything that is spoken, after the profile rules. Plain text matches ignore capital letters." />
             </StackPanel>
             <Button Grid.Column="1" Content="+ Replacement" Command="{Binding AddReplacementCommand}" VerticalAlignment="Center"
@@ -181,11 +180,10 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
 
-      <Border Classes="card">
+      <c:CollapsibleCard CardId="speech.voice-ignore" Title="Voice ignore profiles" Status="Voices that are never picked at random">
         <StackPanel Spacing="8">
-          <TextBlock Classes="h2" Text="Voice ignore profiles" />
           <TextBlock Classes="hint" Text="Voices and languages that are never picked when a viewer is given a random voice." />
           <Grid ColumnDefinitions="220,12,*">
             <DockPanel>
@@ -230,7 +228,7 @@
             </ContentControl>
           </Grid>
         </StackPanel>
-      </Border>
+      </c:CollapsibleCard>
     </StackPanel>
   </Grid>
   </ScrollViewer>

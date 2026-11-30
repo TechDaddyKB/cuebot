@@ -168,8 +168,8 @@ public sealed partial class TwitchSettingsViewModel : TwitchTabViewModel
     private void SetAll(Func<TwitchScopeItem, bool> requested)
     {
         _loading = true;
-        foreach (var scope in Scopes) scope.IsRequested = scope.IsRequired || requested(scope);
-        _loading = false;
+        try { foreach (var scope in Scopes) scope.IsRequested = scope.IsRequired || requested(scope); }
+        finally { _loading = false; }
         SaveScopes();
     }
 

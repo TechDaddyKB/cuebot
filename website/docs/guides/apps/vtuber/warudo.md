@@ -14,7 +14,7 @@ Cuebot uses the same connection as Warudo's built-in Stream Deck support, so you
       for things like showing a hat.
     - **On Stream Deck Message**: sets its **Message** output to the text Cuebot sends, for example a viewer's name,
       then runs **Exit**.
-2. In Cuebot press **Connect** in the Warudo card. Your receiver names appear in a list with a test button each.
+2. In Cuebot open the Warudo card and press **Connect**. Your receiver names appear in a list with a test button each.
 3. Use the steps **Warudo > Trigger Warudo blueprint**, **Warudo toggle on/off**, **Get Warudo toggle state** or
    **Send message to Warudo**.
 
@@ -87,7 +87,8 @@ Action** node, which also works with Cuebot. It runs Cuebot actions from Warudo.
 
 1. Turn on Cuebot's Streamer.bot-compatible WebSocket server on **Apps > Servers** (see
    [WebSocket API](../../developers/websocket-api.md)).
-2. Leave **Authentication** off for that server. The plugin cannot log in, so with authentication on every **Do
+2. Untick **Require a password** for that server (Cuebot ticks it when you first turn the server on) and click **Apply
+   and restart servers**. The plugin cannot log in, so with authentication on every **Do
    StreamerBot Action** is refused, and the plugin ignores the refusal: the node silently does nothing. Cuebot writes
    a warning to the log when this happens. The server listens on 127.0.0.1 by default, so other computers cannot
    reach it anyway.

@@ -47,8 +47,9 @@ on the right of a folder is how many actions it holds. Actions without a group s
 To move an action to another folder, change its **Group** box in the editor. To rename a whole folder, change the
 group of each action in it.
 
-**Each row** shows the action's name and, under it, its trigger: `Raid`, `No triggers`, or `Follow +1` when it has
-more than one. A **faded row** is an action that is switched off, like **Cheer reaction** in the picture.
+**Each row** shows the action's name and, under it, its trigger: `Raid`, `No triggers`, or `Follow +1` when it has more
+than one. A **faded row** with an **Off** badge is an action that is switched off, like **Cheer reaction** in the
+picture.
 
 **Right-click** an action for:
 
@@ -163,7 +164,7 @@ triggers still do.
 Click a trigger to see its details under the list:
 
 - **TRIGGER · Twitch** and its name, then a plain explanation of when it fires.
-- **Enabled**: the same as the on/off switch.
+- **On/Off**: the same as the switch in the list.
 - **Always run**: only on triggers with a minimum and a maximum, like bits or viewers. See below.
 - **Only while live**: the trigger only fires while you are live, on any connected platform or on the ones you tick. A
   platform Cuebot has not heard from yet counts as offline. **Test trigger** still works while offline.
@@ -205,7 +206,7 @@ On the left it counts the steps of the main list, like `2 top-level` (steps insi
 
 Each row is one step:
 
-- A **tick box** on the left: ticked = on. Untick it to switch the step off without deleting it. A step that is off
+- A **switch** on the left. Turn it off to skip the step without deleting it. A step that is off
   is skipped when the action runs, together with everything inside it.
 - The step's **name** in bold, and under it a short **summary** of its settings, like `%viewers% · greater than · 10`.
 - The step's **group** on the right, like **Twitch**, **OBS** or **Logic**.
@@ -230,7 +231,7 @@ After adding, the new step is selected, so the next one you add goes right after
 Click a step and its details open under the list:
 
 - **SUB-ACTION · Twitch** and the step's name, then a plain explanation of what it does.
-- **Enabled**: the same as the tick box.
+- **On/Off**: the same as the switch in the list.
 - **Weight**: only when one step of the list is picked at random. *0 = never picked.*
 - Its **settings**. There are text boxes (some suggest values as you type), bigger boxes for long text, tick boxes,
   drop-down lists and, for code steps, a code editor. Each has a hint under it.
@@ -295,20 +296,57 @@ Right-click a step (it gets selected first) for:
   and a step that needs a number from them (like `$math(%bits% / 10)$`) fails. So does a deck button, unless you give it
   the values under its **Variables** (for example `bits=100`). Use **Test trigger…** to try such an action.
 - **Test trigger…** (++f5++) opens a window. Pick a trigger under **Run as if this trigger fired** (or **Custom
-  arguments only**), check the `name=value` lines under **Arguments**, and click **Run test**.
+  arguments only**), check the `name=value` lines under **Arguments**, and click **Run for real with test values**. Only
+  the values are made up: chat messages are really sent, OBS really changes and every other effect happens.
   - **Arguments** starts with a made-up value for each of the chosen trigger's variables: a cheer gets `bits=100`
     (or the trigger's **Minimum bits**, if higher), a Super Chat gets `amount=5` and `currency=USD`. Change them as
     you like; picking another trigger starts again from its own values.
   - The values become `%name%` variables. Numbers become real numbers.
   - Cuebot also adds the trigger's own values (`%triggerName%`, `%triggerCategory%`, `%eventType%`, ...) and
     `%isTest%` = `true`.
-  - The trigger's settings (filters) are not checked. The run waits in the action's queue like a real one.
+  - The trigger's settings (filters) are not checked when you run it. The run waits in the action's queue like a real one.
+  - **Check trigger match** does check them, with the same values: it says whether an event like this would start the
+    action now, and if not, why ("Minimum viewers is 10, but this event has viewers = 3"). It runs nothing and uses up no
+    cooldown.
+  - **Preview effects** shows what the action would do with the same values, step by step, without running it. See
+    [Preview effects](#preview-effects).
   - Empty lines and lines starting with `#` are skipped. A bad line shows an error, like `Line 3: expected name=value`.
 
 ![The Test trigger window](../../assets/screens/actions-test-trigger.png)
 
-Both are **real**: the steps really happen. Every run also shows up on the [History](history.md) page, unless the
+**Run** and **Run for real with test values** are **real**: the steps really happen. Every run also shows up on the [History](history.md) page, unless the
 action has **Exclude from history** ticked.
+
+### Preview effects
+
+**Preview effects** in the Test trigger window follows the action's steps and shows what they **would** do. It is marked
+**Preview, nothing ran**: no step runs, nothing is sent, opened or saved, and it does not show up in
+[History](history.md). Click a line to open its step.
+
+What it can show:
+
+- **Logic:** If, Switch, While, Group, Run at the same time, Stop, the loop steps, and **Run action** when every step of
+  the other action can be previewed. Delays are shown, not waited for.
+- **Variables:** Set variable, Split text into inputs, Pick color, and Get global variable with the value it has now.
+- **Chat messages** on Twitch, YouTube, Kick and Rumble, and to any platform, with the variables filled in.
+- **OBS:** changes to scenes, sources and filters. They are made from the step's settings only. Cuebot does not ask OBS,
+  so it cannot tell whether the scene exists.
+
+Everything else says **Not previewed**: code, programs, files, web requests, changes to global variables and user
+variables, sounds, speech, integrations, streaming and recording, queues, and so on.
+
+- **Unavailable values.** Cuebot cannot know what a step that is not previewed sets, so it does not guess. After it you
+  see, for example, `[%user%: set by a step that is not previewed]`, even for a variable that had a value before. Steps
+  known to leave variables alone, like **Write to log**, do not do this.
+- **Random is not picked.** A random step shows every possibility with its chance, and a random number shows
+  `one of 1 to 6`.
+- **Both ways.** When an If depends on something unavailable or random, both ways are shown as **Might do**.
+- **Limits.** A loop is followed for 50 rounds and a preview for 3,000 steps and 3 seconds. It lists 200 lines and says
+  when it ends early.
+
+A preview assumes that every step works, and does not follow other actions or anything that happens meanwhile. It uses
+the values as a real event would, so `%isTest%` is `false`. It does not check the trigger's settings: use **Check trigger
+match** for that.
 
 ## Copy, paste and duplicate
 

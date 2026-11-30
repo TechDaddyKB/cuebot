@@ -9,6 +9,7 @@ namespace Cuebot.App.Diagnostics;
 /// Global exception handlers (installed by <see cref="Program"/>): an unhandled exception is written to
 /// <c>crashes/crash-*.json</c> before the process ends as it would anyway. Nothing is sent anywhere; on the next
 /// start the UI offers to report it (see <c>CrashBannerViewModel</c>) and headless mode logs the file's path.
+/// Once the main window is up, most UI-thread exceptions do not end Cuebot (see <see cref="UiExceptionHandler"/>).
 /// </summary>
 public static class CrashCapture
 {
@@ -41,9 +42,18 @@ public static class CrashCapture
     /// <summary>Called once Avalonia is set up (the UI dispatcher must not be touched before that).</summary>
     public static void InstallUiThreadHandler()
     {
-        // Not marked handled: the exception still ends the app as before; we only record it first.
-        Dispatcher.UIThread.UnhandledException += (_, e) => Write(e.Exception, "UI thread", terminating: true);
+        UiErrors = new UiExceptionHandler
+        {
+            IsWindowUp = () => _ctx?.UiReady.IsCompleted == true,
+            WriteFatal = ex => Write(ex, "UI thread", terminating: true),
+            WriteSurvived = ex => WriteCrash(_ctx!.Paths, ex, "UI thread", terminating: false, Connections(_ctx), DateTimeOffset.Now, Program.BackendName),
+            Log = TryLog,
+        };
+        UiErrors.Attach(Dispatcher.UIThread);
     }
+
+    /// <summary>Handles the UI thread's exceptions; the shell sets its <see cref="UiExceptionHandler.Notify"/>.</summary>
+    public static UiExceptionHandler? UiErrors { get; private set; }
 
     /// <summary>Writes a crash file once per process (both handlers may see the same exception). Never throws.</summary>
     public static string? Write(Exception ex, string source, bool terminating)

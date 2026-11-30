@@ -18,7 +18,7 @@ public static class ServerServiceCollectionExtensions
     {
         // Shared by every streamer profile: one set of ports and one API token per computer, so OBS docks and the paired
         // phone keep working after a switch.
-        services.AddSingleton(sp => new JsonFile<ServerSettings>(sp.GetRequiredService<AppPaths>().SharedFile(ProfileCatalog.ServerSettingsFile),
+        services.AddSingleton(sp => new JsonFile<ServerSettings>(ProfileCatalog.ServerSettingsPath(sp.GetRequiredService<AppPaths>()),
             sp.GetRequiredService<Cuebot.Core.Logging.AppLog>()));
         services.AddSingleton<ISpeakerBackend>(sp => new SpeechServiceBackend(sp.GetRequiredService<SpeechService>()));
         services.AddSingleton(sp => new ServerServices(sp));

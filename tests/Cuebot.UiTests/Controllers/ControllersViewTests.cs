@@ -43,6 +43,7 @@ public sealed class ControllersViewTests : IDisposable
                 Background = app.FindResource("CuebotPanel") as Avalonia.Media.IBrush,
             };
             window.Show();   // attaching the view holds controller input open
+            window.OpenCards();
             await WaitAsync(() => service.IsRunning);
             UiPump.Pump();
             Assert.Equal(2, vm.Rows.Count);

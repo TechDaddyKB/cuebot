@@ -35,15 +35,16 @@ updates:
       gradle-minor:
         update-types: [minor, patch]
 
+  # Dependabot runs pip-compile again: it changes the versions in the .in files and the pins and hashes in the .txt ones.
   - package-ecosystem: pip
-    directory: /website
+    directories: [/website, /plugins/streamcontroller]
     schedule: { interval: weekly }
     groups:
       pip-minor:
         update-types: [minor, patch]
 
   - package-ecosystem: github-actions
-    directory: /
+    directories: [/, '/.github/actions/*']   # the workflows, and the steps they share
     schedule: { interval: weekly }
     groups:
       actions:

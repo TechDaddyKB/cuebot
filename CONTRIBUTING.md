@@ -9,6 +9,8 @@ Thanks for helping. Bug reports, feature ideas and pull requests are all welcome
 - **Help text and docs:** in-app help for triggers and sub-actions lives in `src/Cuebot.Core/Help`, the documentation
   site in `website/`. Both are written for streamers who are not programmers: see
   [docs/WRITING_HELP.md](docs/WRITING_HELP.md). A new trigger or sub-action needs its help, or the tests fail.
+- **What was tried with the real thing:** edit `src/Cuebot.Core/Status/integrations-status.json`, which feeds the app's
+  badges and the What's experimental page (how: [docs/WRITING_HELP.md](docs/WRITING_HELP.md#what-was-tried-the-badges-and-whats-experimental)).
 
 ## Clean room
 
@@ -53,6 +55,10 @@ packaging/linux/build-tarball.sh 0.1.0 linux-x64
 flatpak-builder --user --install --force-clean build-dir packaging/flatpak/io.github.cuebot.Cuebot.yml
 ```
 
+`tools/publish-helper.sh` (used by these scripts) adds the update helper. It is built with Native AOT, which needs clang
+on Linux, Xcode's command line tools on macOS and the Visual C++ build tools on Windows; without them, and when building
+for another operating system, it falls back to a larger single-file build.
+
 A build made from source has no built-in sign-in apps, so each platform page asks for your own app (Twitch client ID,
 Google Cloud project and so on). See [docs/BUILT_IN_APPS.md](docs/BUILT_IN_APPS.md) to build with your own.
 
@@ -69,6 +75,8 @@ Google Cloud project and so on). See [docs/BUILT_IN_APPS.md](docs/BUILT_IN_APPS.
 | `src/Cuebot.Server`, `Cuebot.Remote` | Local WebSocket/HTTP/UDP servers and links between Cuebot instances. |
 | `src/Cuebot.Scripting` | C# and Python script runners. |
 | `src/Cuebot.Assistant` | The Assistant page: AI providers working through Cuebot's MCP tools ([docs/ASSISTANT.md](docs/ASSISTANT.md)). |
+| `src/Cuebot.Update`, `Cuebot.Update.Core` | `cuebot-update`, the helper that swaps the program folder during an update (Native AOT), and the state file it shares with Cuebot. |
+| `src/Cuebot.Update.Release` | Signed release manifests and channel indexes (`tools/update-key` makes them). |
 | `src/Cuebot.App` | Avalonia UI and composition root. |
 | `tests/*` | xunit tests per project. `Cuebot.UiTests` renders every page headlessly and writes screenshots. |
 | `clients/` | Cuebot Companion, the phone and tablet app (`android/`, `ios/`). |
@@ -76,7 +84,7 @@ Google Cloud project and so on). See [docs/BUILT_IN_APPS.md](docs/BUILT_IN_APPS.
 | `services/relay/` | Optional self-hosted Cloudflare Worker that forwards webhooks to Cuebot. |
 | `services/report/` | The Cloudflare Worker that turns "Send report" into GitHub issues. |
 | `plugins/streamdeck/`, `plugins/streamcontroller/` | The Elgato Stream Deck plugin and the StreamController plugin (Linux). |
-| `packaging/` | AppImage, Flatpak, AUR, desktop and metainfo files, icons. |
+| `packaging/` | AppImage, Flatpak (with its repository), AUR, desktop and metainfo files, icons. |
 | `tools/` | Publish and live-test scripts, the ffmpeg build, icon generators, docs screenshot helpers. |
 | `website/` | The user guide (MkDocs), published to GitHub Pages. |
 | `docs/` | Contributor and maintainer docs; design plans and research are in `docs/design/`. |
@@ -109,6 +117,7 @@ downloads and installs the new build for real.
 Push a tag such as `v0.1.0`. The release workflow builds and tests everything, publishes a GitHub release (Windows
 zip, AppImage, Flatpak, Linux tarballs) and prepares the AUR `PKGBUILD`/`.SRCINFO` files, pushing them to the AUR when
 the repository has an `AUR_SSH_PRIVATE_KEY` secret. Windows packages are code-signed with Azure Artifact Signing when the signing environment is
-set up; see [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md). A tag with a hyphen (`v0.1.0-rc.1`) is a release candidate: a
+set up; see [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md). The tag must be the `<Version>` in `Directory.Build.props`. Releases carry a signed list of their files, and installed
+Cuebots are offered them in stages: see [docs/CODE_SIGNING.md](docs/CODE_SIGNING.md#update-signing-key). A tag with a hyphen (`v0.1.0-rc.1`) is a release candidate: a
 GitHub pre-release, and nothing goes to the AUR. CI also smoke-tests every Linux package on a headless Wayland
 compositor and on X11.

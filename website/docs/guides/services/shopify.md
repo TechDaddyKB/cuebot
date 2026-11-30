@@ -20,7 +20,8 @@ Shopify reaches Cuebot through a relay. Set one up first: see [Webhooks](webhook
     - **Order creation** is optional. It also runs for orders that are never paid (bank deposit, cash on delivery,
       cancelled), so someone could set off an alert without paying. Celebrate on **Order Paid**.
 5. Below the webhook list, Shopify shows the key your webhooks are signed with ("Your webhooks are signed with ..."). It
-   is one key for the whole store. Copy it into the **Shopify** card on the **Services** tab and tick **Enabled**.
+   is one key for the whole store. Open the **Shopify** card on the **Services** tab, copy it there and switch
+   the card **On**.
 6. Click **Send test** next to the webhook in Shopify. The card shows the last delivery with its API version, and the
    event is marked as a test.
 
@@ -57,8 +58,8 @@ actions. Cuebot's own arguments (`%user%`, `%amount%`, `%items%` and the others 
 Orders hold your buyers' personal details. Cuebot's defaults keep them off stream:
 
 - **The order note is never read out.** The checkout's note is where buyers write delivery instructions: gate codes,
-  "leave it at the back door", phone numbers. `%message%` is empty by default. Under **Shopify extras**, **Stream
-  message from** can take it from a cart attribute instead: add a "Stream message" field to your cart (a cart
+  "leave it at the back door", phone numbers. `%message%` is empty by default. Open the **Shopify extras** card:
+  **Stream message from** can take it from a cart attribute instead: add a "Stream message" field to your cart (a cart
   attribute) and buyers can leave a message meant for the stream. Pick **Order note** only if your checkout asks for a
   stream message there. `%orderNote%` always has the note, for actions that need it (never show it on stream).
 - **First names only.** `%user%` (feed, speech, alerts) is the buyer's first name. **Buyer's name on stream** can
@@ -96,8 +97,9 @@ cancellation and refund only once, even if you made two webhooks for the same ev
 Cuebot counts this stream's merch from **Order Paid**: items, orders and money, per product. A cancelled order or a
 refund (with those webhooks set up) comes back off. Test events never count.
 
-- Under **Shopify extras**, set a **Goal title**, a target and whether it counts **Items sold** or **Revenue**. The
-  **Goal** widget's **Shopify merch goal** shows it, and **Merch Goal Reached** runs once when it is reached.
+- Open the **Shopify extras** card and set a **Goal title**, a target and whether it counts **Items sold** or
+  **Revenue**. The **Goal** widget's **Shopify merch goal** shows it, and **Merch Goal Reached** runs once when it is
+  reached.
 - **Start the counter again when a stream goes live** is on by default. Like the [credits](../chat/credits.md), only a
   new stream counts, not a platform dropping and coming back mid-stream. **Reset counter** does it by hand.
 - Steps: **Get Shopify merch counter** (for a `!merch` command: `%shopifySalesItems%`, `%shopifyTopProduct%`,
@@ -125,8 +127,8 @@ Shopify products**, **Refresh Shopify products** and **Catch up on Shopify order
 
 1. In the Shopify **Dev Dashboard**, create an app for your own store (custom distribution) with the scopes
    `read_orders`, `read_products` and `read_inventory`, and install it on the store.
-2. Under **Shopify extras**, type the store's address (`your-store.myshopify.com`) and paste the app's **client id**
-   and **client secret**. Already have an older custom app with an Admin API access token (`shpat_...`)? Paste that
+2. Open the **Shopify extras** card, type the store's address (`your-store.myshopify.com`) and paste the app's **client
+   id** and **client secret**. Already have an older custom app with an Admin API access token (`shpat_...`)? Paste that
    instead.
 3. Click **Connect**. Cuebot shows your store and products.
 

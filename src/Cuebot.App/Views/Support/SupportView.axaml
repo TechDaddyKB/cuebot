@@ -1,10 +1,12 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Cuebot.App.ViewModels.Support"
+             xmlns:c="using:Cuebot.App.Controls"
              x:Class="Cuebot.App.Views.Support.SupportView"
              x:DataType="vm:SupportViewModel">
   <DockPanel Margin="24,24,24,0">
     <TextBlock DockPanel.Dock="Top" Classes="h1" Text="Support" />
+    <c:MaturityBadge DockPanel.Dock="Top" Status="cuebot-mac" Margin="0,0,0,8" />
     <TabControl x:Name="Sections" SelectedIndex="{Binding SelectedTab}">
       <TabControl.Styles>
         <Style Selector="TabItem">
@@ -17,9 +19,8 @@
         <ScrollViewer DataContext="{Binding Report}" x:DataType="vm:ReportProblemViewModel">
           <Grid ColumnDefinitions="*,16,*" Margin="0,12,0,24">
             <StackPanel>
-              <Border Classes="card">
+              <c:CollapsibleCard CardId="support.report" Title="What went wrong?" Status="Say what happened">
                 <StackPanel Spacing="8">
-                  <TextBlock Classes="h2" Text="What went wrong?" />
                   <TextBlock Classes="muted" TextWrapping="Wrap"
                              Text="Say what you were doing and what you saw, including any error message word for word: the log often can't show what was on your screen. Cuebot adds its version, details about your computer and the latest log lines (the app's diary), with secrets removed. Nothing is sent until you click a send button, and you can edit the preview first." />
                   <TextBox x:Name="ReportTitle" Text="{Binding Title}" PlaceholderText="Title (a short summary)"
@@ -29,10 +30,9 @@
                   <TextBox Text="{Binding Expected}" PlaceholderText="What did you expect?" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="50" />
                   <TextBox Text="{Binding Actual}" PlaceholderText="What did you see instead? Copy any error message word for word" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="50" />
                 </StackPanel>
-              </Border>
-              <Border Classes="card">
+              </c:CollapsibleCard>
+              <c:CollapsibleCard CardId="support.include" Title="Include" Status="What goes into the report">
                 <StackPanel Spacing="6">
-                  <TextBlock Classes="h2" Text="Include" />
                   <CheckBox Content="Connection states (Twitch, OBS, ...)" IsChecked="{Binding IncludeConnections}"
                             ToolTip.Tip="Adds whether each connection (Twitch, OBS and so on) was working. It helps the developers see what is broken." />
                   <CheckBox Content="App settings (app.json)" IsChecked="{Binding IncludeAppSettings}"
@@ -52,16 +52,16 @@
                   <Button Content="Refresh collected info" Command="{Binding RefreshCommand}"
                           ToolTip.Tip="Collects the details again, for example after something changed, and rebuilds the preview." />
                 </StackPanel>
-              </Border>
+              </c:CollapsibleCard>
             </StackPanel>
 
             <StackPanel Grid.Column="2">
-              <Border Classes="card">
+              <c:PageMessages Margin="0,0,0,8" Error="{Binding Error}" />
+              <c:CollapsibleCard CardId="support.preview" Title="Preview (exactly what will be sent)" Hint="Read it and send it" Status="{Binding Status}" Problem="{Binding Error}">
                 <StackPanel Spacing="8">
                   <DockPanel>
                     <Button DockPanel.Dock="Right" Content="Rebuild preview" Command="{Binding RebuildPreviewCommand}"
                             ToolTip.Tip="Creates the preview again from the form on the left. Any changes you typed into the preview are lost." />
-                    <TextBlock Classes="h2" Text="Preview (exactly what will be sent)" VerticalAlignment="Center" Margin="0" />
                   </DockPanel>
                   <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding PreviewEdited}"
                              Text="You edited the preview; changing the form no longer updates it. Rebuild preview discards your edits." />
@@ -103,10 +103,8 @@
                   </Border>
                   <SelectableTextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Status}"
                                        IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                  <TextBlock Classes="error" TextWrapping="Wrap" Text="{Binding Error}"
-                             IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                 </StackPanel>
-              </Border>
+              </c:CollapsibleCard>
             </StackPanel>
           </Grid>
         </ScrollViewer>
@@ -132,30 +130,95 @@
                             ToolTip.Tip="Stable only offers finished releases. Prerelease also offers early test versions that may still have bugs." />
                 </StackPanel>
                 <CheckBox Content="Check for updates when Cuebot starts (at most once a day)" IsChecked="{Binding CheckOnStart}"
-                          ToolTip.Tip="Lets Cuebot look on GitHub for a newer version when it starts. It only tells you; it never installs anything." />
+                          ToolTip.Tip="Lets Cuebot look for a newer version when it starts. It only tells you; nothing is installed without your choice." />
+                <CheckBox x:Name="AutoAfterStream" Content="Update automatically after my stream" IsChecked="{Binding AutoAfterStream}" IsVisible="{Binding CanInstall}"
+                          ToolTip.Tip="Gets a new version without asking and installs it once your stream has been over for 10 minutes. Cuebot closes and opens again by itself. Never while you are live." />
                 <StackPanel Orientation="Horizontal" Spacing="12">
                   <Button x:Name="CheckNowButton" Classes="accent" Content="Check now" Command="{Binding CheckNowCommand}" IsEnabled="{Binding !IsChecking}"
-                            ToolTip.Tip="Looks on GitHub right now for a newer version of Cuebot." />
+                            ToolTip.Tip="Looks right now for a newer version of Cuebot." />
                   <TextBlock Classes="muted" Text="{Binding LastChecked}" VerticalAlignment="Center" />
                 </StackPanel>
                 <TextBlock x:Name="UpdateStatus" TextWrapping="Wrap" Text="{Binding Status}" />
-                <TextBlock Classes="muted" TextWrapping="Wrap"
+                <StackPanel Spacing="6" IsVisible="{Binding HasFeedWarning}">
+                  <TextBlock x:Name="FeedWarning" Classes="warning" TextWrapping="Wrap" Text="{Binding FeedWarning}" />
+                  <Button Content="Open release page" Command="{Binding OpenReleasePageCommand}" ToolTip.Tip="Opens Cuebot's releases on GitHub in your web browser." />
+                </StackPanel>
+                <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding CannotInstall}"
                            Text="Cuebot only checks GitHub for a newer release; it never downloads or installs anything by itself." />
+                <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding CanInstall}"
+                           Text="Cuebot checks that every update really comes from us, makes a backup first, and never updates while you are live." />
               </StackPanel>
             </Border>
-            <Border Classes="card" IsVisible="{Binding IsUpdateAvailable}">
+            <Border x:Name="UpdateCard" Classes="card" IsVisible="{Binding IsUpdateAvailable}">
               <StackPanel Spacing="10">
                 <TextBlock Classes="h2" Text="{Binding Headline}" TextWrapping="Wrap" />
                 <TextBox Text="{Binding ReleaseNotes}" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True" MaxHeight="260" />
-                <TextBlock TextWrapping="Wrap" Text="{Binding Instructions}" />
+                <StackPanel Spacing="8" IsVisible="{Binding IsOffered}">
+                  <WrapPanel Orientation="Horizontal">
+                    <Button x:Name="UpdateNowButton" Classes="accent" Content="Update now" Command="{Binding UpdateNowCommand}" IsEnabled="{Binding CanUpdateNow}" Margin="0,0,8,8"
+                            ToolTip.Tip="Gets the new version, makes a backup, closes Cuebot and opens the new version." />
+                    <Button Content="After my stream" Command="{Binding AfterStreamCommand}" Margin="0,0,8,8"
+                            ToolTip.Tip="Gets the new version now and installs it when your stream has been over for 10 minutes. You get a minute to cancel." />
+                    <Button Content="Skip this version" Command="{Binding SkipCommand}" Margin="0,0,8,8"
+                            ToolTip.Tip="Stops asking about this version. Cuebot asks again when there is a newer one." />
+                  </WrapPanel>
+                  <TextBlock Classes="muted" Text="{Binding RestartHint}" TextWrapping="Wrap" />
+                  <TextBlock Classes="warning" Text="{Binding LiveReason}" TextWrapping="Wrap" IsVisible="{Binding !CanUpdateNow}" />
+                </StackPanel>
+                <StackPanel Spacing="8" IsVisible="{Binding CanCancel}">
+                  <TextBlock Text="{Binding BannerText}" TextWrapping="Wrap" />
+                  <ProgressBar Value="{Binding ProgressPercent}" Maximum="100" IsVisible="{Binding IsDownloading}" />
+                  <Button Content="Cancel" Command="{Binding CancelUpdateCommand}" ToolTip.Tip="Stops this update. Cuebot asks again tomorrow." />
+                </StackPanel>
+                <TextBlock Text="{Binding BannerText}" IsVisible="{Binding IsInstalling}" TextWrapping="Wrap" />
+                <StackPanel Spacing="8" IsVisible="{Binding IsManual}">
+                  <TextBlock Text="{Binding BannerText}" TextWrapping="Wrap" />
+                  <TextBlock Text="{Binding ManualReason}" TextWrapping="Wrap" />
+                  <Button Content="Open the download" Command="{Binding OpenDownloadCommand}" ToolTip.Tip="Opens the folder with the new version, already downloaded and checked." />
+                </StackPanel>
+                <TextBlock x:Name="InstallError" Classes="error" Text="{Binding InstallError}" IsVisible="{Binding HasInstallError}" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding Instructions}" TextWrapping="Wrap" IsVisible="{Binding !IsInstallable}" />
+                <WrapPanel Orientation="Horizontal" IsVisible="{Binding HasSoftwareCenter}">
+                  <Button x:Name="SoftwareCenterButton" Classes="accent" Content="Update with your software center" Command="{Binding OpenSoftwareCenterCommand}" Margin="0,0,8,0"
+                          ToolTip.Tip="Opens Cuebot's page in your software center (GNOME Software, KDE Discover and so on), where you can update it." />
+                  <Button Content="Get Cuebot with updates" Command="{Binding OpenFlatpakRefCommand}"
+                          ToolTip.Tip="Only for a Cuebot that was installed from a downloaded file: opens the file that installs it from Cuebot's own repository, which keeps it up to date." />
+                </WrapPanel>
+                <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding HasPackageCommand}">
+                  <SelectableTextBlock x:Name="PackageCommand" Text="{Binding PackageCommand}" VerticalAlignment="Center" FontFamily="Cascadia Mono,Consolas,DejaVu Sans Mono,monospace" />
+                  <Button Content="Copy" Command="{Binding CopyPackageCommandCommand}" ToolTip.Tip="Copies the command, so you can paste it into a terminal." />
+                  <TextBlock Classes="muted" Text="Copied" IsVisible="{Binding IsCommandCopied}" VerticalAlignment="Center" />
+                </StackPanel>
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                  <Button Classes="accent" Content="Open release page" Command="{Binding OpenReleasePageCommand}"
+                  <Button Content="Open release page" Command="{Binding OpenReleasePageCommand}"
                           ToolTip.Tip="Opens the new version's page on GitHub in your web browser." />
-                  <Button Command="{Binding DownloadCommand}" IsVisible="{Binding HasDownload}"
+                  <Button Command="{Binding DownloadCommand}" IsVisible="{Binding ShowDownloadLink}"
                           ToolTip.Tip="Opens the download link for your kind of install in your web browser. Cuebot does not install it for you.">
                     <TextBlock Text="{Binding DownloadLabel}" />
                   </Button>
                 </StackPanel>
+              </StackPanel>
+            </Border>
+            <Border x:Name="GoBackCard" Classes="card" IsVisible="{Binding CanGoBack}">
+              <StackPanel Spacing="10">
+                <TextBlock Classes="h2" Text="Previous version" />
+                <TextBlock TextWrapping="Wrap" Text="Is something not working since the update? You can go back to the version you had before." />
+                <Button x:Name="GoBackButton" Content="{Binding GoBackLabel}" Command="{Binding AskGoBackCommand}" IsVisible="{Binding !IsAskingGoBack}"
+                        ToolTip.Tip="Asks what to do with your data first. Not possible while you are live." />
+                <StackPanel Spacing="8" IsVisible="{Binding IsAskingGoBack}">
+                  <Button x:Name="GoBackRestoreButton" Classes="accent" Content="Go back and restore my data from before the update (recommended)"
+                          Command="{Binding GoBackAndRestoreCommand}" IsEnabled="{Binding CanRestoreOnGoBack}"
+                          ToolTip.Tip="Changes you made since the update are undone. They are kept in a backup." />
+                  <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding CanRestoreOnGoBack}"
+                             Text="Changes since the update are undone, but the older version gets data it understands. Your current data is kept as a backup." />
+                  <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding !CanRestoreOnGoBack}" Text="The backup from before the update is gone, so your data cannot be restored." />
+                  <Button x:Name="GoBackKeepButton" Content="Go back and keep my current data" Command="{Binding GoBackAndKeepCommand}"
+                          ToolTip.Tip="Only the program changes. The older version may not understand settings the newer one made." />
+                  <TextBlock Classes="muted" TextWrapping="Wrap" Text="The older version may not understand settings made by the newer one." />
+                  <Button Content="Cancel" Command="{Binding CancelGoBackCommand}" ToolTip.Tip="Stays on the version you have." />
+                </StackPanel>
+                <TextBlock Classes="error" Text="{Binding GoBackError}" TextWrapping="Wrap"
+                           IsVisible="{Binding GoBackError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
               </StackPanel>
             </Border>
           </StackPanel>

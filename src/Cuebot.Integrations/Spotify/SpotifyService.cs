@@ -56,6 +56,7 @@ public sealed class SpotifyService : IConnectable, IAsyncDisposable
 
     public string Name => "Spotify";
     public ConnectionState State { get { lock (_gate) return _state; } }
+    public bool IsSetUp => IsSignedIn;
     public string StatusMessage { get { lock (_gate) return _status; } }
     public bool IsSignedIn => Settings.IsSignedIn;
     public bool IsPolling => _poll is { IsCompleted: false };

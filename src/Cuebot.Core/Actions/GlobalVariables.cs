@@ -213,6 +213,9 @@ public sealed class GlobalVariables : IDisposable
         _modFile?.Flush();
     }
 
+    /// <summary>Writes pending changes to disk now; returns why that failed, or null.</summary>
+    public Exception? TrySave() => _file?.TrySave();
+
     private GlobalVariableChange Store(string name, object? value, bool persist)
     {
         var existed = _values.TryGetValue(name, out var old);

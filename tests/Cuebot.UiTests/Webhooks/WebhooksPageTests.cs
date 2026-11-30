@@ -64,6 +64,7 @@ public sealed class WebhooksPageTests : IDisposable
                 Background = app.FindResource("CuebotPanel") as Avalonia.Media.IBrush,
             };
             window.Show();
+            window.OpenCards();
             UiPump.Pump();
             Assert.Equal(["Kick", "Ko-fi"], vm.Routes.Select(r => r.DisplayName));
             Assert.All(vm.Routes, r => Assert.False(r.HasUrl));

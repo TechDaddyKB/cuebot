@@ -13,22 +13,27 @@ namespace Cuebot.Portal.SignIn;
 /// <c>ping</c>, <c>providers</c>, <c>signin</c> and <c>resume</c>; afterwards everything goes to the portal API as the
 /// signed-in member.
 /// <list type="bullet">
-/// <item><c>signin</c>: <c>provider</c>, <c>code</c>, <c>verifier</c>, optional <c>invite</c>, and <c>device</c>
-/// {<c>key</c>, <c>name</c>, <c>proof</c>}. Cuebot exchanges the code, then redeems the invite (or signs a member
-/// in) and records the device key.</item>
+/// <item><c>providers</c>: optional <c>flows</c>, an array a device that can sign in with ID tokens puts "id_token"
+/// in. It then gets <c>flow</c> "id_token" and a one-time <c>nonce</c> with the providers that use them.</item>
+/// <item><c>signin</c>: <c>provider</c>, <c>verifier</c>, optional <c>invite</c>, <c>device</c> {<c>key</c>,
+/// <c>name</c>, <c>proof</c>}, and either <c>code</c> or <c>idToken</c> with the <c>nonce</c> it was started with
+/// (<see cref="PortalNonces"/>). Cuebot exchanges the code or checks the token, then redeems the invite (or signs a
+/// member in) and records the device key.</item>
 /// <item><c>resume</c>: <c>device</c> {<c>key</c>, <c>proof</c>}: a known device reconnects without the provider.</item>
 /// </list>
 /// The proof is the device key's ECDSA signature over <see cref="PortalHandshake.DeviceProof"/> of this connection's
 /// binding, so it cannot be replayed on another connection.
 /// </summary>
 public sealed class PortalSignInHandler(PortalDirectory directory, IPortalIdentityExchange exchange,
-    Func<Guid, JsonObject, Task<JsonObject>>? api = null, AppLog? log = null) : IPortalLinkHandler
+    Func<Guid, JsonObject, Task<JsonObject>>? api = null, AppLog? log = null, TimeProvider? time = null) : IPortalLinkHandler
 {
     public const int MaxSignInAttempts = 5;
 
     /// <summary>Set on every request handed to the API: the id of the device signed in on this link.</summary>
     public const string DeviceKey = "$device";
     private const string LogSource = "Mod portal";
+
+    private readonly PortalNonces _nonces = new(time);
 
     public async Task<byte[]?> HandleAsync(PortalLinkContext link, byte[] message, CancellationToken ct)
     {
@@ -47,7 +52,7 @@ public sealed class PortalSignInHandler(PortalDirectory directory, IPortalIdenti
             answer = op switch
             {
                 "ping" => new JsonObject { ["ok"] = true, ["op"] = "pong", ["version"] = PortalRelayClient.ProtocolVersion },
-                "providers" => new JsonObject { ["ok"] = true, ["providers"] = exchange.Describe(), ["redirectUri"] = PortalIdentityExchange.RedirectUri },
+                "providers" => new JsonObject { ["ok"] = true, ["providers"] = Providers(request), ["redirectUri"] = PortalIdentityExchange.RedirectUri },
                 "signin" => await SignInAsync(link, request, ct).ConfigureAwait(false),
                 "resume" => await ResumeAsync(link, request).ConfigureAwait(false),
                 "signout" => SignOut(link),
@@ -75,15 +80,40 @@ public sealed class PortalSignInHandler(PortalDirectory directory, IPortalIdenti
         if (++link.SignInAttempts > MaxSignInAttempts) throw new PortalAccessException("Too many sign-in attempts. Reload the page and try again.");
         var provider = PortalIdentityExchange.Parse(Str(request, "provider")) ?? throw new PortalAccessException("Pick Google, Twitch or Discord to sign in.");
         var (key, name) = ProvenDevice(link, request);
-        var identity = await exchange.ExchangeAsync(provider, Str(request, "code"), Str(request, "verifier"), ct).ConfigureAwait(false);
-
         var invite = Str(request, "invite");
+        var identity = request.ContainsKey("idToken")
+            ? await VerifyIdTokenAsync(provider, request, invite, ct).ConfigureAwait(false)
+            : await exchange.ExchangeAsync(provider, Str(request, "code"), Str(request, "verifier"), ct).ConfigureAwait(false);
+
         var (member, device) = invite.Length > 0 && !directory.IsMember(identity)
             ? directory.RedeemInvite(invite, identity, key, name)
             : directory.SignIn(identity, key, name);
         log?.Info(LogSource, $"{member.Name} signed in with {provider} on \"{device.Name}\".");
         return await WelcomeAsync(link, member, device).ConfigureAwait(false);
     }
+
+    private JsonArray Providers(JsonObject request)
+    {
+        var idToken = request["flows"] is JsonArray flows && flows.Any(f => f is JsonValue v && v.GetValueKind() == JsonValueKind.String && v.GetValue<string>() == "id_token");
+        var providers = exchange.Describe(idToken);
+        foreach (var provider in providers.OfType<JsonObject>().Where(p => Str(p, "flow") == "id_token")) provider["nonce"] = _nonces.Issue();
+        return providers;
+    }
+
+    private async Task<ProviderIdentity> VerifyIdTokenAsync(IdentityProvider provider, JsonObject request, string invite, CancellationToken ct)
+    {
+        var verifier = Str(request, "verifier");
+        if (verifier.Length is < 43 or > 128 || !verifier.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_'))
+            throw new PortalAccessException("The sign-in is not valid.");
+        var nonce = Str(request, "nonce");
+        if (_nonces.IssuedAt(nonce) is not { } issued) throw Stale();
+        var bound = PortalNonces.Bind(directory.Identity.Fingerprint, PortalIdentityExchange.Id(provider), nonce, verifier, invite);
+        var identity = await exchange.VerifyIdTokenAsync(provider, Str(request, "idToken"), bound, issued, ct).ConfigureAwait(false);
+        // Only now: a token that does not verify cannot use up someone's sign-in.
+        return _nonces.TryUse(nonce) ? identity : throw Stale();
+    }
+
+    private static PortalAccessException Stale() => new("This sign-in took too long or was already used. Start it again.");
 
     private async Task<JsonObject> ResumeAsync(PortalLinkContext link, JsonObject request)
     {

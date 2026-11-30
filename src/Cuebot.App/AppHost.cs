@@ -81,6 +81,7 @@ public sealed class AppHost : IAsyncDisposable
         services.AddSingleton<Cuebot.Core.Desktop.Notifications.IToastPresenter, Cuebot.App.Views.Extras.Desktop.AvaloniaToastPresenter>();
         services.AddSingleton(settings);
         services.AddSettingsFile<ViewModels.Chat.ChatPageSettings>("chat-page.json");
+        services.AddSettingsFile<ViewModels.Home.DashboardSettings>("dashboard.json");
         services.AddSingleton(_ => new BackupService(paths, () => settings.Settings.Backups.Keep));
         // Its own client: uploads of big backups outlast the shared client's 30 s timeout.
         services.AddSingleton(_ => new GoogleDriveClient(new HttpClient { Timeout = TimeSpan.FromMinutes(30) },
@@ -98,6 +99,9 @@ public sealed class AppHost : IAsyncDisposable
             SampleProfile.Seed(profile.Profile);
             profile.NotifyChanged();
         }
+        // Every way to import (the page, the REST API, the Assistant's tools) backs up before it replaces anything.
+        host.Get<Cuebot.Core.Transfer.TransferService>().BackupBeforeReplace =
+            () => settings.Settings.Backups.BeforeImport && host.Backups.HasData ? host.Backups.Create("import").Name : null;
         return host;
     }
 

@@ -1,13 +1,14 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:sv="using:Cuebot.App.ViewModels.Servers"
+             xmlns:c="using:Cuebot.App.Controls"
              x:Class="Cuebot.App.Views.Servers.RemoteInstancesView"
              x:DataType="sv:RemoteInstancesViewModel">
-  <Border Classes="card">
+  <c:CollapsibleCard CardId="servers.remote" Title="Remote instances" Hint="Link other Cuebots" Status="{Binding StatusMessage}">
+    <c:CollapsibleCard.HeaderExtra><c:MaturityBadge Status="remote-instances" /></c:CollapsibleCard.HeaderExtra>
     <StackPanel Spacing="8">
       <DockPanel>
         <Button DockPanel.Dock="Right" Content="+ Instance" Command="{Binding AddInstanceCommand}" ToolTip.Tip="Adds another Cuebot to link with." />
-        <TextBlock Classes="h2" Text="Remote instances" VerticalAlignment="Center" />
       </DockPanel>
       <TextBlock Classes="muted" TextWrapping="Wrap"
                  Text="Link Cuebot on another computer (or a friend's Cuebot) so they can send each other messages (signals) that start actions. Use the sub-actions Send remote signal and Wait for remote signal, and the triggers Remote signal received and Remote instance connected / disconnected. A link works both ways, so only one side has to add the other." />
@@ -61,5 +62,5 @@
         </ItemsControl.ItemTemplate>
       </ItemsControl>
     </StackPanel>
-  </Border>
+  </c:CollapsibleCard>
 </UserControl>

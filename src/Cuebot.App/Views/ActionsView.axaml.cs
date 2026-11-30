@@ -23,18 +23,10 @@ public partial class ActionsView : UserControl
     public ActionsView()
     {
         InitializeComponent();
-        DataContextChanged += (_, _) =>
-        {
-            if (DataContext is ActionsViewModel vm)
-            {
-                vm.Picker.PropertyChanged += (_, e) =>
-                {
-                    if (e.PropertyName == nameof(TypePickerViewModel.IsOpen) && vm.Picker.IsOpen) PickerSearch.Focus();
-                };
-                ConnectClipboard(vm);
-                vm.ActionSelectionRequested += ShowActionSelection;
-            }
-        };
+        // The page's view model outlives its views (a new one each time the page is shown).
+        DataContextChanged += (_, _) => Bind(ViewModel);
+        AttachedToVisualTree += (_, _) => Bind(ViewModel);
+        DetachedFromVisualTree += (_, _) => Bind(null);
         ActionList.SelectionChanged += (_, _) =>
         {
             if (!_showingSelection) ViewModel?.SetSelectedActions(ActionList.SelectedItems?.OfType<ActionItemViewModel>() ?? []);
@@ -83,15 +75,50 @@ public partial class ActionsView : UserControl
         finally { _showingSelection = false; }
     }
 
-    private void ConnectClipboard(ActionsViewModel vm)
+    /// <summary>Brings a step another page linked to into view (the rows may not exist before the page is shown).</summary>
+    private void ShowStep(SubActionItemViewModel step)
     {
-        vm.WriteSystemClipboard = async text =>
-        {
-            if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard) await clipboard.SetTextAsync(text);
-        };
-        vm.ReadSystemClipboard = async () =>
-            TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard ? await clipboard.TryGetTextAsync() : null;
+        if (TriggersTab.IsSelected) EditorTabs.SelectedIndex = 0;
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => ListEditor.GetVisualDescendants().OfType<Button>()
+            .FirstOrDefault(b => b.DataContext == step)?.BringIntoView(), Avalonia.Threading.DispatcherPriority.Background);
     }
+
+    private ActionsViewModel? _bound;
+
+    private void Bind(ActionsViewModel? vm)
+    {
+        if (vm == _bound) return;
+        if (_bound is { } old)
+        {
+            old.Picker.PropertyChanged -= OnPickerChanged;
+            old.ActionSelectionRequested -= ShowActionSelection;
+            old.StepShown -= ShowStep;
+            // The next view may have put its own there already.
+            if (ReferenceEquals(old.WriteSystemClipboard?.Target, this)) old.WriteSystemClipboard = null;
+            if (ReferenceEquals(old.ReadSystemClipboard?.Target, this)) old.ReadSystemClipboard = null;
+        }
+        _bound = vm;
+        if (vm is null) return;
+        vm.Picker.PropertyChanged += OnPickerChanged;
+        vm.ActionSelectionRequested += ShowActionSelection;
+        vm.StepShown += ShowStep;
+        vm.WriteSystemClipboard = WriteClipboardAsync;
+        vm.ReadSystemClipboard = ReadClipboardAsync;
+    }
+
+    private void OnPickerChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(TypePickerViewModel.IsOpen) && sender is TypePickerViewModel { IsOpen: true })
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => PickerSearch.Focus());   // posted: it may not be shown yet
+    }
+
+    private async Task WriteClipboardAsync(string text)
+    {
+        if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard) await clipboard.SetTextAsync(text);
+    }
+
+    private async Task<string?> ReadClipboardAsync() =>
+        TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard ? await clipboard.TryGetTextAsync() : null;
 
     private void OnPreviewPointerPressed(object? sender, PointerPressedEventArgs e)
     {

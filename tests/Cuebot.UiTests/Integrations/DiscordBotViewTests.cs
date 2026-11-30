@@ -52,6 +52,7 @@ public sealed class DiscordBotViewTests
                 Background = app.FindResource("CuebotPanel") as Avalonia.Media.IBrush,
             };
             window.Show();
+            window.OpenCards();
             UiPump.Pump();
             Assert.True(vm.HasNoServers);
             Assert.True(vm.HasNoCommands);

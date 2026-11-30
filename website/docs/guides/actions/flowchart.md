@@ -291,7 +291,7 @@ Use whichever you like: it is the same action, and you can switch at any moment.
 | --- | --- |
 | add steps quickly, one after another | see the whole action at once |
 | change a step's settings (only here) | follow decisions, branches and lanes |
-| switch steps on and off with the tick boxes | move a step into or out of a branch by dragging, or connect and disconnect steps with the mouse |
+| switch steps on and off with the switches | move a step into or out of a branch by dragging, or connect and disconnect steps with the mouse |
 | move a step up or down with **↑** / **↓** | tidy a big action by dragging boxes |
 
 New to actions? Start with [Your first action](your-first-action.md). Every button of the list editor is on

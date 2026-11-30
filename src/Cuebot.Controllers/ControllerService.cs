@@ -284,8 +284,12 @@ public sealed class ControllerService : IConnectionStatus, IPeriodicService, IAs
                 _controllers.Clear();
             }
         }
-        if (_disposed) _backend.Stop();
-        else if (result.Ok)
+        if (_disposed)
+        {
+            _backend.Stop();
+            return result;   // shut down while starting: nobody is listening any more
+        }
+        if (result.Ok)
         {
             var mappings = result.MappingsLoaded > 0 ? $", {result.MappingsLoaded} mappings from {options.MappingsFile}" : "";
             _log.Info("Controllers", $"Watching game controllers ({result.Version}{mappings})");

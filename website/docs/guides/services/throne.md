@@ -16,13 +16,13 @@ web address, so the message goes through a **relay** first. If you have not set 
 
 ## Set it up
 
-1. In Cuebot, open **Apps > Webhooks**, tab **Relay**. Make sure a relay is on (for example, tick **Use the shared
-   relay**).
-2. Under **Webhook URLs**, click **Copy** next to **Throne**.
+1. In Cuebot, open **Apps > Webhooks**, tab **Relay**. Make sure a relay is on (for example, open the **The easy way:
+   Cuebot's shared relay** card and tick **Use the shared relay**).
+2. Open the **Webhook URLs** card and click **Copy** next to **Throne**.
 3. On throne.com, open **Settings > Integrations > Webhooks**. Add a webhook and paste the address.
-4. In Cuebot, on the **Services** tab, make sure the **Throne** card is **Enabled**.
+4. In Cuebot, on the **Services** tab, make sure the **Throne** card is **On**.
 5. On Throne's webhook page, click the test button. In Cuebot the Throne card shows "Last delivery ... Handled", and
-   the gift appears under **Last events**.
+   the gift appears in the **Last events** card.
 
 ![The Throne card on Apps > Webhooks > Services](../../assets/screens/card-throne.png)
 
@@ -42,6 +42,10 @@ check. To make sure only *your* Throne webhook gets in, add a URL token:
 
 Clicking **Generate token** again makes a new one, and the old one stops working: update the address in Throne
 straight away. Without a token the card says "No URL token — Throne's signature alone is checked".
+
+If Cuebot cannot read your token (a [locked keyring or Keychain](../help/your-data.md#your-sign-ins-are-locked)) or it is
+gone, for example after you restored a backup on another computer, messages are refused and the card says so. Start
+Cuebot again, or generate a new token.
 
 ## What Cuebot can do
 
@@ -89,7 +93,7 @@ Look at the **Last delivery** line on the Throne card, or **Recent deliveries** 
 | --- | --- |
 | "No deliveries received yet" after Throne's test | Check that a relay is on, and that the address in Throne is exactly the one from **Copy** (plus your token, if you made one). |
 | **Rejected**: "The Throne signature (or the Cuebot URL token) did not match; the delivery was dropped." | The URL token is missing or old: copy the address again and add the current token. A message much older than 10 minutes is refused too. |
-| **Ignored**: "Throne is switched off." | Switch the Throne card to **Enabled**. |
+| **Ignored**: "Throne is switched off." | Switch the Throne card **On**. |
 | **Ignored**: "Duplicate delivery (already handled)." | Throne sent the same gift twice; Cuebot ran it once. Nothing to do. |
 | Gifts made while Cuebot was closed are missing | The shared relay drops messages while Cuebot is closed. [Your own relay](webhooks.md#or-your-own-relay) keeps them for 24 hours. |
 

@@ -53,6 +53,7 @@ public sealed class ExtrasPagesTests : IAsyncDisposable
         view.DataContext = viewModel;
         var window = new Window { Content = view, Width = 1200, Height = 800 };
         window.Show();
+        window.OpenCards();
         Pump();
         return window;
     }

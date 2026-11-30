@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Its assembly is called Cuebot like the app's, so its files go into a folder of their own. -->
+    <ProjectReference Include="..\Cuebot.Update.EndToEnd.Launcher\Cuebot.Update.EndToEnd.Launcher.csproj" ReferenceOutputAssembly="false" OutputItemType="None" />
+  </ItemGroup>
+  <Target Name="CopyLauncher" AfterTargets="Build">
+    <MSBuild Projects="..\Cuebot.Update.EndToEnd.Launcher\Cuebot.Update.EndToEnd.Launcher.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration)">
+      <Output TaskParameter="TargetOutputs" PropertyName="_LauncherDll" />
+    </MSBuild>
+    <ItemGroup>
+      <_LauncherFile Include="$([System.IO.Path]::GetDirectoryName('$(_LauncherDll)'))\Cuebot*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_LauncherFile)" DestinationFolder="$(OutDir)launcher" SkipUnchangedFiles="true" />
+  </Target>
+  <ItemGroup>
+    <Compile Include="..\Cuebot.Update.Proof\LocalServer.cs" Link="LocalServer.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Cuebot.Update.EndToEnd.App\Cuebot.Update.EndToEnd.App.csproj" />
+    <ProjectReference Include="..\..\tools\update-key\update-key.csproj" />
+    <ProjectReference Include="..\Cuebot.Update.FakeApp\Cuebot.Update.FakeApp.csproj" />
+  </ItemGroup>
+</Project>

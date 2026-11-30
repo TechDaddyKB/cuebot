@@ -309,13 +309,7 @@ internal static class TemplateRenderer
         var function = node.Function;
         try
         {
-            if (values.Length < function.MinArgs || values.Length > function.MaxArgs)
-            {
-                throw new TextFunctionException(function.MinArgs == function.MaxArgs
-                    ? $"expects {function.MinArgs} argument(s), got {values.Length}"
-                    : $"expects {function.MinArgs} to {function.MaxArgs} arguments, got {values.Length}");
-            }
-            return function.Invoke(values, scope);
+            return TextFunctionRunner.Invoke(function, values, scope);
         }
         catch (TextFunctionException ex)
         {

@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Concurrent;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
@@ -18,15 +19,35 @@ public static class SecretJson
 
     private static readonly ConcurrentDictionary<Type, Member[]> Members = new();
 
+    /// <summary>
+    /// What an object's secrets are stored as. Kept with the object rather than its position: list entries move, and a
+    /// secret must never reach another entry (another OBS connection, another remote Cuebot).
+    /// </summary>
+    private static readonly ConditionalWeakTable<object, ConcurrentDictionary<(string Path, string Name), Origin>> Origins = new();
+
     public static string Serialize<T>(T value, string path)
     {
         var node = JsonSerializer.SerializeToNode(value, Json.Options);
-        var found = new Dictionary<string, (JsonObject Parent, string Name, string Value)>(StringComparer.Ordinal);
-        Collect(value, node, "", found);
-        if (found.Count > 0 || HasStore(path))
+        var found = new List<Found>();
+        Collect(value, node, "", true, found);
+        if (found.Exists(f => f.Value.Length > 0) || HasStore(path))
         {
-            var ids = Store(path).Update(Path.GetFileName(path), found.ToDictionary(f => f.Key, f => f.Value.Value, StringComparer.Ordinal));
-            foreach (var (pointer, (parent, name, _)) in found) parent[name] = Prefix + ids[pointer];
+            var full = Path.GetFullPath(path);
+            var origins = found.ConvertAll(f => OriginOf(f, full));
+            var store = Store(path);
+            var locked = store.IsLocked;
+            var ids = store.Update(Path.GetFileName(path),
+                found.Select((f, i) => new SecretSlot(f.Pointer, f.Value, origins[i]?.Id, f.Fixed)).ToArray());
+            for (var i = 0; i < found.Count; i++)
+            {
+                var (parent, name) = (found[i].Parent, found[i].Name);
+                // Written in the file by hand, and the store is out of reach: it stays there until it can be moved.
+                if (locked && origins[i] is { Id: null }) continue;
+                if (ids[i] is { } id) parent[name] = Prefix + id;
+                // Out of reach, and nothing stored to refer to: kept until Cuebot closes, never written in clear.
+                else if (found[i].Value.Length > 0) parent[name] = "";
+                if (ids[i] is not null && !locked) Remember(found[i], full, new Origin(ids[i]));
+            }
         }
         return node?.ToJsonString(Json.Options) ?? "null";
     }
@@ -37,14 +58,40 @@ public static class SecretJson
         needsSave = false;
         var node = JsonNode.Parse(json, documentOptions: new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
         var file = Path.GetFileName(path);
-        var resolved = new HashSet<string>(StringComparer.Ordinal);
+        var resolved = new Dictionary<string, string>(StringComparer.Ordinal);
         Resolve(node, "", path, file, resolved);
         var value = node.Deserialize<T>(Json.Options);
-        var found = new Dictionary<string, (JsonObject, string, string)>(StringComparer.Ordinal);
-        Collect(value, node, "", found);
-        needsSave = found.Keys.Any(p => !resolved.Contains(p));
+        var found = new List<Found>();
+        Collect(value, node, "", true, found);
+        var full = Path.GetFullPath(path);
+        foreach (var f in found)
+        {
+            if (resolved.TryGetValue(f.Pointer, out var id)) Remember(f, full, new Origin(id, f.Value.Length == 0));
+            else if (f.Value.Length == 0) continue;
+            else if (IsLocked(path)) Remember(f, full, new Origin(null));
+            else needsSave = true;
+        }
         return value;
     }
+
+    /// <summary>The secrets of this settings file are stored but cannot be read right now (see <see cref="SecretStore.IsLocked"/>).</summary>
+    public static bool IsLocked(string path) => HasStore(path) && Store(path).IsLocked;
+
+    /// <summary>
+    /// When <paramref name="owner"/> was read, this secret was set but could not be read: its key is out of reach, or the
+    /// file comes from another computer. So being empty does not mean that none was wanted.
+    /// </summary>
+    public static bool WasUnreadable(object owner, string property)
+    {
+        if (!Origins.TryGetValue(owner, out var known)) return false;
+        var name = Json.Options.PropertyNamingPolicy?.ConvertName(property) ?? property;
+        return known.Any(o => o.Key.Name == name && o.Value.Unreadable);
+    }
+
+    private static Origin? OriginOf(Found f, string path) =>
+        Origins.TryGetValue(f.Owner, out var known) && known.TryGetValue((path, f.Name), out var origin) ? origin : null;
+
+    private static void Remember(Found f, string path, Origin origin) => Origins.GetOrCreateValue(f.Owner)[(path, f.Name)] = origin;
 
     private static bool HasStore(string path) => File.Exists(Path.Combine(Folder(path), SecretStore.FileName));
 
@@ -52,7 +99,7 @@ public static class SecretJson
 
     private static string Folder(string path) => Path.GetDirectoryName(Path.GetFullPath(path))!;
 
-    private static void Resolve(JsonNode? node, string pointer, string path, string file, HashSet<string> resolved)
+    private static void Resolve(JsonNode? node, string pointer, string path, string file, Dictionary<string, string> resolved)
     {
         switch (node)
         {
@@ -62,8 +109,9 @@ public static class SecretJson
                     var childPointer = pointer + "/" + Escape(name);
                     if (child is JsonValue v && v.TryGetValue(out string? s) && s.StartsWith(Prefix, StringComparison.Ordinal))
                     {
-                        obj[name] = Store(path).Get(file, childPointer, s[Prefix.Length..]) ?? "";
-                        resolved.Add(childPointer);
+                        var id = s[Prefix.Length..];
+                        obj[name] = Store(path).Get(file, childPointer, id) ?? "";
+                        resolved[childPointer] = id;
                     }
                     else Resolve(child, childPointer, path, file, resolved);
                 }
@@ -74,8 +122,8 @@ public static class SecretJson
         }
     }
 
-    // Walks the object and its JSON together, collecting non-empty secret values by JSON pointer.
-    private static void Collect(object? value, JsonNode? node, string pointer, Dictionary<string, (JsonObject, string, string)> found)
+    // Walks the object and its JSON together, collecting every secret property (empty ones too) with the object it is in.
+    private static void Collect(object? value, JsonNode? node, string pointer, bool isFixed, List<Found> found)
     {
         if (value is null || node is null || IsLeaf(value.GetType())) return;
         switch (node)
@@ -85,7 +133,7 @@ public static class SecretJson
                 foreach (var item in items)
                 {
                     if (i >= array.Count) break;
-                    Collect(item, array[i], pointer + "/" + i, found);
+                    Collect(item, array[i], pointer + "/" + i, false, found);
                     i++;
                 }
                 break;
@@ -93,20 +141,17 @@ public static class SecretJson
                 foreach (DictionaryEntry entry in dictionary)
                 {
                     var key = Convert.ToString(entry.Key, System.Globalization.CultureInfo.InvariantCulture) ?? "";
-                    if (obj[key] is { } child) Collect(entry.Value, child, pointer + "/" + Escape(key), found);
+                    if (obj[key] is { } child) Collect(entry.Value, child, pointer + "/" + Escape(key), false, found);
                 }
                 break;
             case JsonObject obj:
                 foreach (var member in MembersOf(value.GetType()))
                 {
-                    if (obj[member.JsonName] is not { } child) continue;
+                    if (!obj.TryGetPropertyValue(member.JsonName, out var child)) continue;
                     var childPointer = pointer + "/" + Escape(member.JsonName);
                     var memberValue = member.Property.GetValue(value);
-                    if (member.IsSecret)
-                    {
-                        if (memberValue is string { Length: > 0 } secret) found[childPointer] = (obj, member.JsonName, secret);
-                    }
-                    else Collect(memberValue, child, childPointer, found);
+                    if (member.IsSecret) found.Add(new Found(value, obj, member.JsonName, childPointer, memberValue as string ?? "", isFixed));
+                    else Collect(memberValue, child, childPointer, isFixed, found);
                 }
                 break;
         }
@@ -127,6 +172,11 @@ public static class SecretJson
             .ToArray());
 
     private static string Escape(string name) => name.Replace("~", "~0").Replace("/", "~1");
+
+    /// <summary>The id a secret is stored under; null when its value is in the file itself.</summary>
+    private sealed record Origin(string? Id, bool Unreadable = false);
+
+    private sealed record Found(object Owner, JsonObject Parent, string Name, string Pointer, string Value, bool Fixed);
 
     private sealed record Member(PropertyInfo Property, string JsonName, bool IsSecret);
 }

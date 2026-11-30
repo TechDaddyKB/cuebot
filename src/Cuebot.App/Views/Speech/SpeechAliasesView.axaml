@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:sp="using:Cuebot.App.ViewModels.Speech"
+             xmlns:c="using:Cuebot.App.Controls"
              x:Class="Cuebot.App.Views.Speech.SpeechAliasesView"
              x:DataType="sp:SpeechAliasesViewModel">
   <ScrollViewer>
@@ -75,7 +76,16 @@
                           <Border Classes="inset" Margin="0,0,0,6">
                             <StackPanel Spacing="4">
                               <Grid ColumnDefinitions="240,8,*,8,Auto,8,Auto">
-                                <ComboBox ItemsSource="{Binding EngineChoices}" SelectedItem="{Binding Engine}" ToolTip.Tip="The speech engine (the program or service that makes the voice)." />
+                                <ComboBox ItemsSource="{Binding EngineChoices}" SelectedItem="{Binding Engine}" ToolTip.Tip="The speech engine (the program or service that makes the voice).">
+                                  <ComboBox.ItemTemplate>
+                                    <DataTemplate DataType="sp:Choice">
+                                      <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <TextBlock Text="{Binding Label}" />
+                                        <c:MaturityTag Status="{Binding StatusId}" />
+                                      </StackPanel>
+                                    </DataTemplate>
+                                  </ComboBox.ItemTemplate>
+                                </ComboBox>
                                 <ComboBox Grid.Column="2" ItemsSource="{Binding VoiceOptions}" SelectedItem="{Binding SelectedVoice}"
                                           PlaceholderText="Voice" ToolTip.Tip="The voice from that engine.">
                                   <ComboBox.ItemTemplate>

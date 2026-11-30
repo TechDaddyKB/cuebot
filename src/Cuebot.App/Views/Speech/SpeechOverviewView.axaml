@@ -10,29 +10,36 @@
       <Grid ColumnDefinitions="3*,12,2*">
         <Border Classes="card" Margin="0">
           <DockPanel>
-            <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
-              <TextBlock Text="Speech queue" FontWeight="SemiBold" FontSize="15" VerticalAlignment="Center" />
-              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
-                <!-- Which state the queue is in, so Play and Pause never leave you guessing. -->
-                <Border Name="SpeechQueueStatePill" CornerRadius="10" Padding="10,3" VerticalAlignment="Center" Margin="0,0,4,0"
-                        BorderThickness="1" BorderBrush="{DynamicResource CuebotGood}" Classes.paused="{Binding Paused}">
+            <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,10">
+              <WrapPanel ItemSpacing="10" LineSpacing="4">
+                <TextBlock Text="Speech queue" FontWeight="SemiBold" FontSize="15" VerticalAlignment="Center" />
+                <!-- The page's one state, so Play and Pause never leave you guessing. -->
+                <Border Name="SpeechStatePill" CornerRadius="10" Padding="10,3" VerticalAlignment="Center"
+                        BorderThickness="1" Classes.held="{Binding IsHeldUp}">
                   <Border.Styles>
-                    <Style Selector="Border.paused">
+                    <Style Selector="Border">
+                      <Setter Property="BorderBrush" Value="{DynamicResource CuebotGood}" />
+                    </Style>
+                    <Style Selector="Border.held">
                       <Setter Property="BorderBrush" Value="{DynamicResource CuebotWarn}" />
                     </Style>
                   </Border.Styles>
-                  <TextBlock Name="SpeechQueueState" Text="{Binding QueueState}" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
+                  <TextBlock Name="SpeechStateText" Text="{Binding StateText}" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center" />
                 </Border>
-                <Button Name="SpeechPlay" Content="▶ Play" Command="{Binding PlayCommand}" Classes.accent="{Binding Paused}"
+              </WrapPanel>
+              <WrapPanel ItemSpacing="6" LineSpacing="6">
+                <Button Name="SpeechPlay" Content="▶ Play" Command="{Binding PlayCommand}" Classes.accent="{Binding CanPlay}"
+                        AutomationProperties.Name="Play"
                         ToolTip.Tip="Lets the queue read waiting texts again after Pause." />
-                <Button Name="SpeechPause" Content="❚❚ Pause" Command="{Binding PauseCommand}"
+                <Button Name="SpeechPause" Content="❚❚ Pause" Command="{Binding PauseCommand}" AutomationProperties.Name="Pause"
                         ToolTip.Tip="Holds the waiting line so nothing new starts. The text being read right now finishes." />
-                <Button Content="Skip" Command="{Binding SkipCommand}" ToolTip.Tip="Stops the text being read right now and moves on to the next one." />
+                <Button Content="Skip" Command="{Binding SkipCommand}" AutomationProperties.Name="Skip the text being read"
+                        ToolTip.Tip="Stops the text being read right now and moves on to the next one." />
                 <Button Content="Speak next" Command="{Binding SpeakNextCommand}"
                         ToolTip.Tip="Moves on to the next text. It stops the one being read, and if the queue is paused it plays exactly one waiting text. Pause first, then press this to go through the queue one text at a time." />
                 <Button Content="Clear" Command="{Binding ClearQueueCommand}" ToolTip.Tip="Throws away every text that is waiting to be read. Nothing is read from them." />
-              </StackPanel>
-            </Grid>
+              </WrapPanel>
+            </StackPanel>
 
             <!-- Playing -->
             <Border DockPanel.Dock="Top" Classes="inset" Margin="0,0,0,10">
@@ -53,21 +60,27 @@
                   <ItemsControl x:Name="QueueList" ItemsSource="{Binding Queue}" IsVisible="{Binding HasQueue}">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate DataType="sp:QueueItemViewModel">
-                        <Grid ColumnDefinitions="*,Auto" Margin="0,3">
+                        <!-- The text on its own lines, its buttons below: fits the narrowest window. -->
+                        <StackPanel Margin="0,4" Spacing="4">
                           <StackPanel>
-                            <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Text}" />
                             <TextBlock Classes="hint" Text="{Binding Meta}" />
                           </StackPanel>
-                          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                            <Button Content="Remove" ToolTip.Tip="Throws away just this waiting text so it is never read."
-                                    Command="{Binding $parent[ItemsControl].((sp:SpeechOverviewViewModel)DataContext).RemoveQueuedCommand}"
+                          <WrapPanel ItemSpacing="6" LineSpacing="6">
+                            <Button Content="Skip" AutomationProperties.Name="{Binding SkipName}"
+                                    ToolTip.Tip="Throws away just this waiting text so it is never read."
+                                    Command="{Binding $parent[ItemsControl].((sp:SpeechOverviewViewModel)DataContext).SkipQueuedCommand}"
                                     CommandParameter="{Binding}" />
-                            <Button Content="Stop user" IsVisible="{Binding HasUser}"
-                                    ToolTip.Tip="Throws away every waiting text from this viewer."
+                            <Button Content="Stop user" IsVisible="{Binding HasUser}" AutomationProperties.Name="{Binding StopUserName}"
+                                    ToolTip.Tip="Throws away every waiting text from this viewer. What they write later is read again."
                                     Command="{Binding $parent[ItemsControl].((sp:SpeechOverviewViewModel)DataContext).StopUserCommand}"
                                     CommandParameter="{Binding}" />
-                          </StackPanel>
-                        </Grid>
+                            <Button Content="Mute user" IsVisible="{Binding CanMute}" AutomationProperties.Name="{Binding MuteUserName}"
+                                    ToolTip.Tip="Throws away this viewer's waiting texts and never reads their chat aloud again. To undo it, untick Ignored for them on the Users tab."
+                                    Command="{Binding $parent[ItemsControl].((sp:SpeechOverviewViewModel)DataContext).MuteUserCommand}"
+                                    CommandParameter="{Binding}" />
+                          </WrapPanel>
+                        </StackPanel>
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
@@ -131,9 +144,9 @@
 
       <!-- ===== Bottom row: behaviour · output ===== -->
       <Grid Grid.Row="1" ColumnDefinitions="*,12,*" Margin="0,12,0,0">
-        <Border Classes="card" Margin="0">
+        <c:CollapsibleCard CardId="speech.behaviour" Title="Behaviour"
+                           Status="{Binding Enabled, Converter={x:Static c:CardText.If}, ConverterParameter='Speech on|Speech off'}" Margin="0">
           <StackPanel Spacing="10">
-            <TextBlock Text="Behaviour" FontWeight="SemiBold" FontSize="15" />
             <ToggleSwitch x:Name="EnabledSwitch" Content="Speech enabled" IsChecked="{Binding Enabled}"
                           ToolTip.Tip="The main on/off switch for all text-to-speech. Turning it off stops the current text and clears the waiting line."
                           OnContent="On — texts are spoken" OffContent="Off — new texts are ignored" />
@@ -141,10 +154,9 @@
                           ToolTip.Tip="When on, stream events like follows, subs and raids are read aloud. Choose what is said under Events." />
             <TextBlock Classes="hint" Text="Turning speech off stops the current text and clears the queue. Chat, commands and per-platform settings are under Chat &amp; commands." />
           </StackPanel>
-        </Border>
-        <Border Grid.Column="2" Classes="card" Margin="0">
+        </c:CollapsibleCard>
+        <c:CollapsibleCard CardId="speech.output" Title="Output and routing" Status="{Binding MasterVolume, StringFormat='{}Volume {0:0}%'}" Grid.Column="2" Margin="0">
           <StackPanel Spacing="8">
-            <TextBlock Text="Output and routing" FontWeight="SemiBold" FontSize="15" />
             <TextBlock Classes="label" Text="{Binding MasterVolume, StringFormat='Master volume: {0:0}%'}" />
             <Slider Minimum="0" Maximum="100" Value="{Binding MasterVolume}"
                     ToolTip.Tip="How loud all speech is, from 0 (silent) to 100 (full volume)." />
@@ -156,7 +168,7 @@
             </Grid>
             <TextBlock Classes="hint" Text="A voice alias can choose its own speakers. All the others play through the device above." />
           </StackPanel>
-        </Border>
+        </c:CollapsibleCard>
       </Grid>
     </Grid>
   </ScrollViewer>

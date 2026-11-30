@@ -35,6 +35,7 @@ package() {
 
   install -d "$pkgdir/usr/lib/$_pkgname"
   cp -a lib/. "$pkgdir/usr/lib/$_pkgname/"
+  rm -f "$pkgdir/usr/lib/$_pkgname/cuebot-update"   # pacman updates Cuebot
   chmod 755 "$pkgdir/usr/lib/$_pkgname/Cuebot"
   # whisper.net's native libraries carry its CI build folder as RUNPATH; point them at their own folder instead.
   find "$pkgdir/usr/lib/$_pkgname/runtimes" -name '*whisper*.so' -exec patchelf --set-rpath '$ORIGIN' {} +

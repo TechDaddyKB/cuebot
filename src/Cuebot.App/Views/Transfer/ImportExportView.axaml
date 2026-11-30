@@ -7,7 +7,7 @@
     <StackPanel>
       <TextBlock Classes="h1" Text="Import / Export" />
       <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,0,0,8"
-                 Text="Share your actions (with their steps, triggers and queues), commands, timers and global variables with friends, or load theirs. You can import a Cuebot code (starts with CUEBOT1:), a .cuebot file or a Streamer.bot import code. Nothing is run while importing." />
+                 Text="Share your actions (with their steps, triggers and queues), commands, timers and global variables with friends, or load theirs. You can import a Cuebot code (starts with CUEBOT1:), a .cuebot file or a Streamer.bot import code. Nothing is run while importing, and everything that could start by itself comes in switched off." />
     </StackPanel>
     <TabControl Grid.Row="1" x:Name="Tabs">
       <TabItem Header="Import">
@@ -20,12 +20,22 @@
             <Button Content="Paste" Command="{Binding PasteCommand}" ToolTip.Tip="Pastes the text you last copied into the box." />
             <Button Content="Open file…" Click="OnOpenFile" ToolTip.Tip="Loads an import code from a file on your computer, like a .cuebot file." />
             <Button Content="Clear" Command="{Binding ClearImportCommand}" ToolTip.Tip="Empties the box and the preview." />
-            <Button Content="Import selected" Classes="accent" Command="{Binding ImportCommand}" ToolTip.Tip="Adds everything that is ticked in the preview to Cuebot. Imported items with the same name as yours follow the choice next to them (Overwrite, Add as new or Skip)." />
+            <Button Content="Import selected" Classes="accent" Command="{Binding ImportCommand}" ToolTip.Tip="Adds everything that is ticked in the preview to Cuebot. Imported items with the same name as yours follow the choice next to them (Add as copy, Overwrite or Skip)." />
           </StackPanel>
-          <Grid Grid.Row="2" RowDefinitions="Auto,Auto,*">
+          <Grid Grid.Row="2" RowDefinitions="Auto,Auto,Auto,*">
             <TextBlock Text="{Binding ImportStatus}" TextWrapping="Wrap" Margin="0,0,0,4" />
-            <TextBlock Grid.Row="1" Classes="h2" Text="{Binding PreviewHeader}" TextWrapping="Wrap" IsVisible="{Binding HasPlan}" />
-            <TreeView Grid.Row="2" x:Name="PreviewTree" ItemsSource="{Binding PreviewGroups}" Margin="0,8,0,0">
+            <Border Grid.Row="1" x:Name="BackupProblemCard" Classes="card" IsVisible="{Binding HasBackupProblem}">
+              <StackPanel Spacing="8">
+                <TextBlock Classes="h2" Text="Import without a backup?" />
+                <TextBlock Text="{Binding BackupProblem}" TextWrapping="Wrap" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button Content="Cancel" Classes="accent" Command="{Binding CancelImportCommand}" ToolTip.Tip="Does not import. Free some disk space or check the backups folder, then try again." />
+                  <Button Content="Import without a backup" Command="{Binding ImportWithoutBackupCommand}" ToolTip.Tip="Imports now. Things you overwrite cannot be brought back." />
+                </StackPanel>
+              </StackPanel>
+            </Border>
+            <TextBlock Grid.Row="2" Classes="h2" Text="{Binding PreviewHeader}" TextWrapping="Wrap" IsVisible="{Binding HasPlan}" />
+            <TreeView Grid.Row="3" x:Name="PreviewTree" ItemsSource="{Binding PreviewGroups}" Margin="0,8,0,0">
               <TreeView.DataTemplates>
                 <TreeDataTemplate DataType="vm:ImportGroupViewModel" ItemsSource="{Binding Items}">
                   <CheckBox IsChecked="{Binding IncludeAll}" IsThreeState="False" Content="{Binding Header}" FontWeight="SemiBold"
@@ -39,11 +49,15 @@
                             Background="#33D29922" IsVisible="{Binding HasConflict}">
                       <TextBlock Text="{Binding ConflictText}" FontSize="12" />
                     </Border>
-                    <ComboBox ItemsSource="{x:Static vm:ImportItemViewModel.ModeChoices}" SelectedItem="{Binding Mode}"
+                    <ComboBox ItemsSource="{Binding ModeChoices}" SelectedItem="{Binding Mode}"
                               IsVisible="{Binding HasConflict}" MinWidth="120"
-                              ToolTip.Tip="You already have something with this name. Overwrite replaces yours with the imported one. Add as new keeps both. Skip keeps yours and does not import this one." />
+                              ToolTip.Tip="You already have something with this name. Add as copy keeps both. Overwrite replaces yours with the imported one. Skip keeps yours and does not import this one." />
+                    <TextBlock Classes="muted" Text="comes in off" FontSize="12" VerticalAlignment="Center" IsVisible="{Binding StartsOff}"
+                               ToolTip.Tip="This could start by itself, so it is imported switched off. After the import you pick what to switch on." />
                     <TextBlock Text="C#" FontWeight="Bold" Foreground="#D29922" VerticalAlignment="Center" IsVisible="{Binding ContainsCode}"
                                ToolTip.Tip="This action contains C# code (a small program). Read it before you turn the action on, because it will run on your computer." />
+                    <TextBlock Text="{Binding NeedsText}" Foreground="#D29922" FontSize="12" VerticalAlignment="Center" IsVisible="{Binding HasNeeds}"
+                               ToolTip.Tip="{Binding NeedsTip}" />
                     <TextBlock Text="⚠" Foreground="#D29922" VerticalAlignment="Center" IsVisible="{Binding HasWarnings}"
                                ToolTip.Tip="{Binding WarningText}" />
                   </StackPanel>
@@ -57,7 +71,87 @@
           <ScrollViewer Grid.Column="2" Grid.RowSpan="3">
             <StackPanel Spacing="8">
               <TextBlock Classes="h2" Text="Import report" />
-              <TextBlock Classes="muted" Text="Nothing to report yet." IsVisible="{Binding !HasPlan}" />
+              <TextBlock Classes="muted" Text="Nothing to report yet." IsVisible="{Binding !HasReport}" />
+              <StackPanel x:Name="NeedsPanel" Spacing="8" IsVisible="{Binding HasPlan}">
+                <TextBlock Text="What it needs" FontWeight="SemiBold" />
+                <TextBlock Classes="muted" Text="{Binding NeedsSummary}" TextWrapping="Wrap" />
+                <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding HasNeeds}"
+                           Text="Pick what to use instead, or leave it and fix it later. Picking changes only what you import, never your OBS or files, and never code." />
+                <ItemsControl x:Name="NeedsList" ItemsSource="{Binding Needs}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:DependencyViewModel">
+                      <StackPanel Spacing="4" Margin="0,0,0,10">
+                        <TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding StateText}" Classes="muted" Classes.error="{Binding IsMissing}" FontSize="12" />
+                        <TextBlock Text="{Binding Note}" Classes="muted" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding HasNote}" />
+                        <TextBlock Text="{Binding UsedBy}" Classes="muted" FontSize="12" TextWrapping="Wrap" />
+                        <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Choice}" IsVisible="{Binding CanPick}"
+                                  HorizontalAlignment="Stretch" AutomationProperties.Name="{Binding PickLabel}"
+                                  ToolTip.Tip="What the imported steps should use instead. Leave as it is keeps the name from the import." />
+                        <TextBlock Text="{Binding MappedText}" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding IsMapped}" />
+                        <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding CanBrowse}">
+                          <Button Content="Choose…" Click="OnChooseDependency" AutomationProperties.Name="{Binding PickLabel}"
+                                  ToolTip.Tip="Picks a file or folder on this computer to use instead." />
+                          <Button Content="Leave as it is" Command="{Binding UndoCommand}" IsVisible="{Binding IsMapped}"
+                                  ToolTip.Tip="Goes back to the path from the import." />
+                        </StackPanel>
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button Content="Check again" Command="{Binding CheckAgainCommand}"
+                        ToolTip.Tip="Looks again, for example after you connected OBS or signed in. Nothing is changed." />
+              </StackPanel>
+              <ItemsControl ItemsSource="{Binding ResultLines}" IsVisible="{Binding HasResult}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <StackPanel x:Name="UnresolvedPanel" IsVisible="{Binding HasUnresolved}" Spacing="2">
+                <TextBlock Text="Still to settle" FontWeight="SemiBold" />
+                <ItemsControl ItemsSource="{Binding UnresolvedLines}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                      <TextBlock Text="{Binding}" TextWrapping="Wrap" Classes="error" />
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button Content="Check again" Command="{Binding CheckAgainCommand}"
+                        ToolTip.Tip="Looks again, for example after you connected OBS or signed in. Nothing is changed." />
+              </StackPanel>
+              <Border x:Name="EnableCard" Classes="card" IsVisible="{Binding HasEnableItems}">
+                <StackPanel Spacing="8">
+                  <TextBlock Classes="h2" Text="Enable imported items" />
+                  <TextBlock Classes="muted" TextWrapping="Wrap" Text="These came in switched off. Ticked ones are switched on when you press the button. Read anything with code or programs before you tick it." />
+                  <ItemsControl x:Name="EnableList" ItemsSource="{Binding EnableItems}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate DataType="vm:EnableItemViewModel">
+                        <StackPanel Margin="0,0,0,4">
+                          <CheckBox IsChecked="{Binding IsSelected}" ToolTip.Tip="{Binding DetailText}">
+                            <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                          </CheckBox>
+                          <TextBlock Text="{Binding Note}" Classes="muted" Classes.error="{Binding NeedsReview}" FontSize="12" TextWrapping="Wrap" Margin="28,0,0,0" IsVisible="{Binding HasNote}" />
+                          <TextBlock Text="{Binding NeedsText}" Classes="error" FontSize="12" TextWrapping="Wrap" Margin="28,0,0,0" IsVisible="{Binding HasNeeds}" />
+                        </StackPanel>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <StackPanel x:Name="EnableProblemPanel" Spacing="8" IsVisible="{Binding HasEnableProblem}">
+                    <TextBlock Text="{Binding EnableProblem}" Classes="error" TextWrapping="Wrap" />
+                    <Button Content="Switch on only the ready ones" Classes="accent" Command="{Binding EnableReadyCommand}" ToolTip.Tip="Leaves the ones that still need something switched off." />
+                    <Button Content="Switch on all ticked anyway" Command="{Binding EnableAnywayCommand}" ToolTip.Tip="Switches on everything you ticked, also what may not work yet." />
+                    <Button Content="Cancel" Command="{Binding CancelEnableCommand}" ToolTip.Tip="Switches nothing on for now." />
+                  </StackPanel>
+                  <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding !HasEnableProblem}">
+                    <Button Content="Switch on ticked" Classes="accent" Command="{Binding EnableCommand}" ToolTip.Tip="Switches on everything you ticked here. From then on it can start by itself." />
+                    <Button Content="Leave all off" Command="{Binding LeaveOffCommand}" ToolTip.Tip="Keeps everything here switched off. You can switch things on later on their own pages." />
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+              <Button x:Name="CloseReview" Content="Close review" Command="{Binding ClearImportCommand}" IsVisible="{Binding HasResult}"
+                      ToolTip.Tip="Closes this report. What you imported stays; what is off stays off." />
               <StackPanel IsVisible="{Binding HasMapped}" Spacing="2">
                 <TextBlock Text="Converted" FontWeight="SemiBold" />
                 <ItemsControl ItemsSource="{Binding ReportMapped}">

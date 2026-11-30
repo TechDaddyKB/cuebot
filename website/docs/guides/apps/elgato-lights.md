@@ -19,7 +19,7 @@ Linux and macOS. Control Center can stay open next to Cuebot if you like it.
 ![The Lights (Control Center) card](../../assets/screens/card-lights-control-center.png)
 
 1. Switch your lights on at the wall, so they are on your network.
-2. In Cuebot open **Apps > Apps & devices**, then **Lights & cameras** in the list on the left. The first card is
+2. In Cuebot open **Apps > Apps & devices**, then **Lights & cameras** in the list on the left. Open the first card,
    **Lights (Control Center)**.
 3. Leave **Find lights automatically (mDNS)** ticked. (**mDNS** is the way devices on a home network say "I am here"
    to each other.)

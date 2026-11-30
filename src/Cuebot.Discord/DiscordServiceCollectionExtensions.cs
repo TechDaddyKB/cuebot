@@ -22,6 +22,7 @@ public static class DiscordServiceCollectionExtensions
             // Resolved on first use: the engine needs the registry, which needs these sub-actions.
             engine: () => sp.GetService<ActionEngine>()));
         services.AddSingleton<IConnectionStatus>(sp => sp.GetRequiredService<DiscordBotService>());
+        services.AddSingleton(sp => new Cuebot.Core.Transfer.ImportAccount("Discord bot", () => sp.GetRequiredService<DiscordBotService>().Settings.BotToken.Trim().Length > 0));
         services.AddSingleton<ITriggerProvider>(sp => new DiscordTriggers(sp.GetRequiredService<DiscordBotService>()));
         services.AddSingleton(sp => new SubActionSet(DiscordSubActions.Create(sp.GetRequiredService<DiscordBotService>())));
         foreach (var typeId in DiscordSubActions.TypeIds)

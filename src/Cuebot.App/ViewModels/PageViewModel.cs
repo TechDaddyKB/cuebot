@@ -37,6 +37,12 @@ public abstract class PageViewModel(string title) : ObservableObject
     /// <summary>The name of the sub-page shown ("" for pages without sub-pages).</summary>
     public string SubPageTitle => HasSubPages ? SubPages[Math.Clamp(SubPageIndex, 0, SubPages.Count - 1)] : "";
 
+    /// <summary>Cards made from this page's own data (a list of services); the fixed ones are in <see cref="CardCatalog"/>.</summary>
+    public virtual IEnumerable<CardEntry> OwnCards => [];
+
+    /// <summary>The page does not show this card now (nothing is connected, not on this system): the jump box leaves it out.</summary>
+    public virtual bool HidesCard(string id) => false;
+
     /// <summary>
     /// For pages whose sub-pages are the tabs of a hidden tab strip: <paramref name="tabs"/> lists the sub-pages shown
     /// with their tab index (tabs hidden in this host are left out).

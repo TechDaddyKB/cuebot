@@ -7,9 +7,10 @@ countdown, with your hands still on the game. It is on **Audio > Voice Control**
 
 ## Set it up
 
-1. Under **Settings**, pick your **Audio Input Device** (microphone) and a **Recognition engine**: **Whisper** (Windows
-   and Linux) or Windows Speech Recognition.
-2. Using Whisper? Pick a **Whisper model** and click **Download** once. Bigger models understand better but are slower.
+1. On the **Settings** tab, open the **Listening** card and pick your **Audio Input Device** (microphone). Open the
+   **Recognition engine** card and pick one: **Whisper** (Windows and Linux) or Windows Speech Recognition.
+2. Using Whisper? Open the **Whisper model** card, pick a **Whisper model** and click **Download** once. Bigger models
+   understand better but are slower.
 3. Under **Commands**, click **Add** and type what to say in **Command**.
 4. Click **Start Listening**.
 5. In an action, add the **Voice Control › Command** trigger and pick your voice command.

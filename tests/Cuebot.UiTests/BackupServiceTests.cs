@@ -224,4 +224,84 @@ public sealed class BackupServiceTests : IDisposable
         Assert.Equal("SECRET", File.ReadAllText(Path.Combine(kitsune, "secrets.bin")));
         Assert.Equal("KEY", File.ReadAllText(Path.Combine(kitsune, "secrets.key")));
     }
+
+    [Theory]
+    [InlineData(1970)]
+    [InlineData(1601)]
+    [InlineData(2108)]
+    [InlineData(2400)]
+    public void A_file_with_a_time_a_zip_cannot_hold_is_still_backed_up(int year)
+    {
+        var file = Path.Combine(_root, "globals.json");
+        File.SetLastWriteTime(file, new DateTime(year, 6, 1, 0, 0, 0, DateTimeKind.Utc));
+        var zip = Service().Create("startup").Path;
+        using var archive = ZipFile.OpenRead(zip);
+        Assert.Equal(2, archive.GetEntry("globals.json")!.Length);
+        Assert.InRange(archive.GetEntry("globals.json")!.LastWriteTime.Year, 1980, 2107);
+    }
+
+    [Fact]
+    public void A_backup_that_fails_in_any_way_is_only_noted_at_start()
+    {
+        var broken = new BackupService(_paths, () => _keep, () => throw new ArgumentOutOfRangeException("time"));
+        var (level, message) = Assert.Single(Cuebot.App.Program.TryBackup(broken, "startup", "Backup created", "Start-up backup"));
+        Assert.Equal(Cuebot.Core.Logging.LogLevel.Error, level);
+        Assert.StartsWith("Start-up backup failed: ", message);
+        Assert.StartsWith("Backup created: cuebot-", Assert.Single(Cuebot.App.Program.TryBackup(Service(), "startup", "Backup created", "Start-up backup")).Item2);
+    }
+
+    // ---- The Google Drive sign-in --------------------------------------------------------------------------------
+
+    private AppSettingsStore AppSettings()
+    {
+        Cuebot.Core.Storage.SecretStore.ResetCache(_root);
+        return new AppSettingsStore(_paths);
+    }
+
+    private void SignIn(string token)
+    {
+        var settings = AppSettings();
+        settings.Settings.Backups.GoogleDrive.RefreshToken = token;
+        settings.Settings.Backups.GoogleDrive.ClientId = "client-" + token;
+        settings.Save();
+    }
+
+    [Fact]
+    public void A_restore_keeps_the_current_Google_Drive_sign_in()
+    {
+        SignIn("old");
+        var service = Service();
+        var backup = service.Create("manual").Path;
+        var settings = AppSettings();
+        settings.Settings.Backups.GoogleDrive = new GoogleDriveBackupSettings();   // signed out, and in with another account
+        settings.Save();
+        SignIn("new");
+        settings = AppSettings();
+        settings.Settings.Backups.Keep = 77;
+        settings.Save();
+
+        _now = _now.AddMinutes(1);
+        service.ScheduleRestore(backup);
+        Assert.NotNull(Cuebot.App.Program.RestorePending(Service(), AppSettings()));
+        var restored = AppSettings();
+        Assert.Equal(("new", "client-new"), (restored.Settings.Backups.GoogleDrive.RefreshToken, restored.Settings.Backups.GoogleDrive.ClientId));
+        Assert.NotEqual(77, restored.Settings.Backups.Keep);   // the rest came from the backup
+    }
+
+    [Fact]
+    public void A_restore_that_fails_at_the_last_step_leaves_the_stored_sign_in_alone()
+    {
+        // A backup from before sign-ins were kept apart: opening its app.json moves them into the store.
+        File.WriteAllText(Path.Combine(_root, "app.json"), """{"backups":{"googleDrive":{"clientId":"c","clientSecret":"IN-THE-FILE","refreshToken":"OLD"}}}""");
+        var service = Service();
+        var backup = service.Create("manual").Path;
+        SignIn("new");
+        var store = File.ReadAllBytes(Path.Combine(_root, Cuebot.Core.Storage.SecretStore.FileName));
+        service.ScheduleRestore(backup);
+
+        var failing = new BackupService(_paths, () => _keep, () => _now) { RestoreStep = s => { if (s == "commit") throw new IOException("disk full"); } };
+        Assert.Throws<IOException>(() => Cuebot.App.Program.RestorePending(failing, AppSettings()));
+        Assert.Equal(store, File.ReadAllBytes(Path.Combine(_root, Cuebot.Core.Storage.SecretStore.FileName)));
+        Assert.Equal("new", AppSettings().Settings.Backups.GoogleDrive.RefreshToken);
+    }
 }

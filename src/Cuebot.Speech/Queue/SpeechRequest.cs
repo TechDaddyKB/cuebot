@@ -115,4 +115,4 @@ internal sealed class SpeechRequest
 }
 
 /// <summary>A waiting text as the UI shows it.</summary>
-public sealed record QueuedSpeech(long Id, string Text, string Alias, string User, int Priority, string Source);
+public sealed record QueuedSpeech(long Id, string Text, string Alias, string User, int Priority, string Source, string Platform = "", string UserId = "");

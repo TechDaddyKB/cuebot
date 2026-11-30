@@ -28,6 +28,8 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Cuebot.Core\Cuebot.Core.csproj" />
+    <ProjectReference Include="..\Cuebot.Update.Core\Cuebot.Update.Core.csproj" />
+    <ProjectReference Include="..\Cuebot.Update.Release\Cuebot.Update.Release.csproj" />
     <ProjectReference Include="..\Cuebot.Twitch\Cuebot.Twitch.csproj" />
     <ProjectReference Include="..\Cuebot.Obs\Cuebot.Obs.csproj" />
     <ProjectReference Include="..\Cuebot.Speech\Cuebot.Speech.csproj" />
@@ -54,7 +56,12 @@
     <ProjectReference Include="..\Cuebot.Webhooks\Cuebot.Webhooks.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <Using Include="Cuebot.Update.Release" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="Cuebot.UiTests" />
+    <InternalsVisibleTo Include="e2ecuebot" />
+    <InternalsVisibleTo Include="Cuebot.Update.EndToEnd" />
   </ItemGroup>
   <!-- Cuebot's own ffmpeg for cleaning mod portal uploads (tools/ffmpeg/build.sh), when it was built or downloaded
        into artifacts/ffmpeg/<rid>: every publish (packages, tarballs, the AppImage) puts it in the ffmpeg folder. -->

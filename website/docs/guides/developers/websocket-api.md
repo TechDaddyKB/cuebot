@@ -6,8 +6,9 @@ two-way connection), and Cuebot has the same server, so they work with Cuebot to
 
 ## Turning it on
 
-1. Go to **Apps > Servers**, find **WebSocket server (Streamer.bot API)**, tick **Enabled**, and click **Apply and
-   restart servers**.
+1. Go to **Apps > Servers**, open the **WebSocket server (Streamer.bot API)** card, switch it **On**, and click **Apply
+   and restart servers**. Cuebot makes a password for it: click **Copy** next to **Password** and paste it into the
+   tool. A tool without a place for a password needs **Require a password** unticked.
 2. Point the tool at `ws://127.0.0.1:8080/`, the same address Streamer.bot used.
 
 Port **8080** and **Endpoint** `/` are what Streamer.bot used, so most tools work without changes. **Connected
@@ -67,13 +68,17 @@ ws.onmessage = (message) => {
 | `GetUserPronouns` | A viewer's pronouns (`platform`, `userLogin`), from alejo.io. |
 | `ClearFirstWordsCache` | Forgets who already chatted today, so "first words" can run again. |
 
+Before Cuebot closes for an update it sends `System.Updating` (`from`, `to`, `expectedSeconds`); connect again after that.
+
 Events arrive as `{ "timeStamp": "…", "event": { "source": "Twitch", "type": "Follow" }, "data": { … } }`. The
 names and the data follow Streamer.bot's own lists, so tools made for Streamer.bot find what they expect.
 
 ## Passwords
 
-Tick **Require a password (Streamer.bot authentication)** on the server's card and type a **Password**. The tool must
-then know the password. Cuebot's first message then has
+The first time you turn the server on, Cuebot makes a random password and ticks **Require a password (Streamer.bot
+authentication)** on the server's card. You can type your own **Password** instead. The tool must know the password.
+A server that was already on before Cuebot did this stays as it was; its card shows a warning and a **Require a
+password** button. After you click it, give the password to every tool that connects. Cuebot's first message then has
 `authentication: { salt, challenge }`, and the tool answers with an `Authenticate` request. Its `authentication`
 value is made like this (the same as Streamer.bot):
 
@@ -82,5 +87,16 @@ secret = base64( sha256( password + salt ) )
 answer = base64( sha256( secret + challenge ) )
 ```
 
+If Cuebot asks for a password but has none, nobody gets in. That happens when the password cannot be read (a
+[locked keyring or Keychain](../help/your-data.md#your-sign-ins-are-locked)): start Cuebot again, or type a password to
+use until then. When the password is gone, for example after you restored a backup on another computer, Cuebot makes a
+new one and says so on the server's card. Give it to the tools that connect.
+
 With **Require it for every request** unticked, only risky requests need the password: `DoAction`, `SendMessage`,
 `ExecuteCodeTrigger`, `ClearCredits` and `ClearFirstWordsCache`.
+
+Some pages need the password even when **Require a password** is unticked:
+
+- A web page that is not on this computer (a website you allowed, or a page opened on another device) needs it for those
+  risky requests. Without a password set, they are refused.
+- A page opened [from a file](servers.md#overlays-opened-from-a-file) needs it for everything.
