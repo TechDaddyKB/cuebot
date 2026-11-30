@@ -68,6 +68,171 @@ public class UpdaterTests
     }
 
     [Fact]
+    public void A_version_whose_window_is_up_is_never_ended()
+    {
+        using var box = new Sandbox();
+        box.Stage("open");
+        Assert.Equal(ExitCode.Done, box.Run("apply", Sandbox.Options with { Healthy = TimeSpan.FromSeconds(2), Stop = TimeSpan.FromMilliseconds(200) }));
+        var state = box.State;
+        Assert.Equal((UpdatePhase.Starting, "1.1.0"), (state.State, box.VersionAt(box.Target)));
+        Assert.True(UpdateProcess.IsRunning(state.WaitPid, state.WaitPidStart));
+        Assert.Equal([NewStart], box.Started(1));
+        Process.GetProcessById(state.WaitPid).Kill();   // the test's own
+    }
+
+    [Fact]
+    public void Closing_the_new_version_early_is_no_failure_and_ends_the_watch()
+    {
+        using var box = new Sandbox();
+        box.Stage("closed");
+        Assert.Equal(ExitCode.Done, box.Run("apply"));
+        Assert.Equal((UpdatePhase.Starting, 0, "1.1.0"), (box.State.State, box.State.Starts, box.VersionAt(box.Target)));
+        Assert.Equal([NewStart], box.Started(1));   // not opened again behind the streamer's back
+    }
+
+    [Fact]
+    public void Time_the_computer_sleeps_does_not_count()
+    {
+        using var box = new Sandbox();
+        box.Stage("healthy");
+        Assert.Equal(ExitCode.Done, box.Run("apply", Sandbox.Options with
+        {
+            Wait = time =>
+            {
+                Thread.Sleep(time);
+                return TimeSpan.FromHours(8);
+            },
+        }));
+        Assert.Equal((UpdatePhase.Healthy, 1), (box.State.State, box.Started(1).Length));
+    }
+
+    [Fact]
+    public void Another_Cuebot_in_the_same_folder_stops_the_swap()
+    {
+        using var box = new Sandbox();
+        box.Stage("healthy");
+        using (ProgramLock.Shared(box.Target))
+            Assert.Equal(ExitCode.NotApplied, box.Run("apply"));
+        Assert.Equal((UpdatePhase.Failed, "1.0.0", "1.1.0"), (box.State.State, box.VersionAt(box.Target), box.VersionAt(box.Staged)));
+        Assert.Contains("Another Cuebot", box.State.Error);
+    }
+
+    [Fact]
+    public void Another_Cuebot_in_the_same_folder_stops_going_back()
+    {
+        using var box = new Sandbox();
+        box.Stage("healthy");
+        Assert.Equal(ExitCode.Done, box.Run("apply"));
+        using (ProgramLock.Shared(box.Target))
+            Assert.Equal(ExitCode.NotApplied, box.Run("rollback"));
+        Assert.Equal((UpdatePhase.Healthy, "1.1.0"), (box.State.State, box.VersionAt(box.Target)));
+    }
+
+    [Fact]
+    public void The_lock_is_held_for_the_renames_and_free_for_the_new_version()
+    {
+        using var box = new Sandbox();
+        box.Stage("healthy");
+        var free = new Dictionary<string, bool>();
+        Assert.Equal(ExitCode.Done, box.Run("apply", Sandbox.Options with
+        {
+            At = at =>
+            {
+                using var mine = ProgramLock.Shared(box.Target);
+                free[at] = mine is not null;
+            },
+        }));
+        Assert.False(free["before:away"]);
+        Assert.False(free["after:in"]);
+        Assert.True(free["started"]);
+    }
+
+    [Fact]
+    public void A_leftover_that_cannot_be_deleted_does_not_block_updates()
+    {
+        if (OperatingSystem.IsWindows() || Environment.UserName == "root") return;   // Unix permissions
+        using var box = new Sandbox();
+        box.Stage("healthy");
+        box.Version(box.Previous, "0.9.0", "healthy");
+        var stuck = Path.Combine(UpdatePaths.DefaultParkedFor(box.State), "stuck");
+        Directory.CreateDirectory(stuck);
+        File.WriteAllText(Path.Combine(stuck, "file"), "");
+        File.SetUnixFileMode(stuck, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        try
+        {
+            Assert.Equal(ExitCode.Done, box.Run("apply"));
+            Assert.Equal((UpdatePhase.Healthy, "1.1.0", "1.0.0"), (box.State.State, box.VersionAt(box.Target), box.VersionAt(box.Previous)));
+            Assert.Equal(["Cuebot", "Cuebot.previous", "Cuebot.previous.old"], box.Siblings);   // the numbered one is gone again
+        }
+        finally
+        {
+            File.SetUnixFileMode(stuck, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
+
+    private sealed class RecordingLogin(List<string> log) : ILoginResume
+    {
+        public void Register(string statePath, Action<string> write) => log.Add("register");
+        public void Remove(string statePath) => log.Add("remove");
+    }
+
+    [Fact]
+    public void The_login_entry_exists_only_around_the_renames()
+    {
+        using var box = new Sandbox();
+        box.Stage("healthy");
+        var log = new List<string>();
+        Assert.Equal(ExitCode.Done, box.Run("apply", Sandbox.Options with { Login = new RecordingLogin(log), At = log.Add }));
+        Assert.Equal("remove", log[0]);
+        Assert.True(log.IndexOf("register") is > 0 and var at && at < log.IndexOf("before:away"));
+        Assert.True(log.LastIndexOf("after:in") < log.FindIndex(log.IndexOf("register"), l => l == "remove"));
+        Assert.True(log.FindIndex(log.IndexOf("register"), l => l == "remove") < log.IndexOf("started"));
+        Assert.Single(log, "register");
+    }
+
+    [Fact]
+    public void A_resume_never_registers_itself_again()
+    {
+        using var box = new Sandbox();
+        box.Stage("healthy");
+        Assert.NotEqual(0, box.RunProcess("apply", "after:away"));
+        var log = new List<string>();
+        Assert.Equal(ExitCode.Done, box.Run("resume", Sandbox.Options with { Login = new RecordingLogin(log) }));
+        Assert.Equal("remove", log[0]);
+        Assert.DoesNotContain("register", log);
+    }
+
+    [Fact]
+    public void The_login_entry_names_a_private_copy_and_is_not_written_for_odd_paths()
+    {
+        if (!OperatingSystem.IsLinux()) return;
+        using var box = new Sandbox();
+        box.Stage("healthy");
+        File.SetUnixFileMode(Path.Combine(box.Root), UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        var login = new LoginResume(box.Root, Path.Combine(box.Root, "config"));
+        var said = new List<string>();
+        login.Register(box.Store.Path, said.Add);
+        Assert.Empty(said);
+        var copy = Path.Combine(box.Root, "data", "updates", "resume", UpdatePaths.HelperFileName);
+        Assert.Contains($"Exec=\"{copy}\" resume \"{box.Store.Path}\"", File.ReadAllText(login.EntryFile(box.Store.Path)));
+        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute, File.GetUnixFileMode(Path.GetDirectoryName(copy)!));
+        login.Remove(box.Store.Path);
+        Assert.False(File.Exists(login.EntryFile(box.Store.Path)));
+        login.Remove(box.Store.Path);
+
+        // A folder others can write to could be given another program.
+        var shared = Directory.CreateDirectory(Path.Combine(box.Root, "shared")).FullName;
+        File.SetUnixFileMode(shared, (UnixFileMode)0b111_111_111);
+        login.Register(Path.Combine(shared, "updates", UpdatePaths.StateFileName), said.Add);
+        Assert.Contains("Others can change", Assert.Single(said));
+        Assert.False(Directory.Exists(Path.Combine(box.Root, "config", "autostart")) && Directory.EnumerateFiles(Path.Combine(box.Root, "config", "autostart")).Any());
+
+        foreach (var odd in new[] { "/a\"b/x", "/a$HOME/x", "/a`id`/x", "/a%f/x", "/a\nExec=x", "relative", "/a;b", "/a\\b" }) Assert.False(LoginResume.IsPlain(odd), odd);
+        Assert.True(LoginResume.IsPlain("/home/a b/Cuebot/updates"));
+        Assert.Contains("<string>/a&amp;b</string>", LoginResume.LaunchAgent("/a&b", "/c"));
+    }
+
+    [Fact]
     public void Without_a_backup_nothing_is_asked_to_be_restored()
     {
         using var box = new Sandbox();

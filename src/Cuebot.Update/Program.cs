@@ -37,6 +37,6 @@ internal static class Program
         // The inherited working folder may be the program folder, which Windows would then not rename.
         statePath = Path.GetFullPath(statePath);
         Directory.SetCurrentDirectory(Path.GetTempPath());
-        return Updater.Run(command, statePath, new UpdaterOptions());
+        return Updater.Run(command, statePath, new UpdaterOptions { Login = new LoginResume() });
     }
 }

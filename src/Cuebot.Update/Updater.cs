@@ -28,8 +28,10 @@ internal sealed class Updater
     private readonly UpdateStateStore _store;
     private readonly UpdaterOptions _options;
     private readonly UpdateLog _log;
-    private readonly string _parked;
     private UpdateState _state;
+    private ProgramLock? _lock;
+
+    private string _parked => UpdatePaths.ParkedFor(_state);
 
     private Updater(UpdateStateStore store, UpdateState state, UpdaterOptions options, UpdateLog log)
     {
@@ -37,7 +39,6 @@ internal sealed class Updater
         _state = state;
         _options = options;
         _log = log;
-        _parked = UpdatePaths.ParkedFor(state);
     }
 
     public static int Run(string command, string statePath, UpdaterOptions options)
@@ -64,9 +65,18 @@ internal sealed class Updater
                 log.Write("Refused: " + refused);
                 return ExitCode.Refused;
             }
-            var code = new Updater(store, state, options, log).Run(command);
-            log.Write($"Finished with code {code}");
-            return code;
+            var updater = new Updater(store, state, options, log);
+            try
+            {
+                var code = updater.Run(command);
+                log.Write($"Finished with code {code}");
+                return code;
+            }
+            finally
+            {
+                updater._lock?.Dispose();
+                options.Login.Remove(statePath);   // whatever happened: never run twice at a login
+            }
         }
         catch (Exception ex) when (IsExpected(ex))
         {
@@ -77,6 +87,7 @@ internal sealed class Updater
 
     private int Run(string command)
     {
+        _options.Login.Remove(_store.Path);   // one shot: even a helper that dies now is not started by the next login
         switch (command)
         {
             case "apply" when _state.State != UpdatePhase.Staged:
@@ -102,6 +113,17 @@ internal sealed class Updater
             else if (command == "rollback") Save(s => s.Error = "Cuebot did not close, so the older version was not put back.");
             return ExitCode.NotApplied;
         }
+
+        if (!TakeLock())
+        {
+            const string reason = "Another Cuebot runs from the same program folder.";
+            _log.Write(reason);
+            if (_state.State == UpdatePhase.Staged) return NotApplied(reason + " Close it and try again.");
+            Save(s => s.Error = reason);
+            return ExitCode.NotApplied;
+        }
+        // A login after a power cut finishes what follows. Not for a resume, so it can never repeat itself.
+        if (command != "resume") _options.Login.Register(_store.Path, _log.Write);
 
         if (command == "rollback") return RollBack(_state.State == UpdatePhase.Healthy ? null : $"Cuebot {_state.To} did not start properly.");
         switch (_state.State)
@@ -131,6 +153,32 @@ internal sealed class Updater
         return ExitCode.Refused;
     }
 
+    private bool TakeLock()
+    {
+        if (_lock is not null) return true;
+        var until = DateTime.UtcNow + _options.RenameRetry;
+        while (true)
+        {
+            try
+            {
+                if ((_lock = ProgramLock.Exclusive(_state.Target)) is not null) return true;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return true;   // The folder cannot be changed at all: the checks that follow say so.
+            }
+            if (DateTime.UtcNow >= until) return false;
+            Thread.Sleep(_options.Poll);
+        }
+    }
+
+    /// <summary>Before anything is started from the program: it takes its own share.</summary>
+    private void ReleaseLock()
+    {
+        _lock?.Dispose();
+        _lock = null;
+    }
+
     private bool WaitForExit()
     {
         var until = DateTime.UtcNow + _options.WaitForExit;
@@ -153,13 +201,36 @@ internal sealed class Updater
             if (problem is null && _state.Kind == UpdateKind.AppImage && !OperatingSystem.IsWindows())
                 File.SetUnixFileMode(_state.Staged, File.GetUnixFileMode(_state.Staged) | UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute);
             // Left over from an update that could not clean up.
-            if (problem is null) Delete(_parked);
+            if (problem is null) FreeParkedPath();
         }
         catch (Exception ex) when (IsExpected(ex))
         {
             problem = ex.Message;
         }
         return problem is null ? Swap(null, false) : NotApplied(problem);
+    }
+
+    /// <summary>A leftover that cannot be deleted (something holds it open) must not block every later update.</summary>
+    private void FreeParkedPath()
+    {
+        var name = UpdatePaths.DefaultParkedFor(_state);
+        for (var n = 1; n < 100; n++)
+        {
+            var path = n == 1 ? name : UpdatePaths.Numbered(name, _state.Kind, n);
+            if (UpdatePaths.IsLink(path)) continue;
+            try
+            {
+                Delete(path, retry: false);
+            }
+            catch (Exception ex) when (IsExpected(ex))
+            {
+                _log.Write("Left behind: " + ex.Message);
+                continue;
+            }
+            if (path != _parked) Save(s => s.Parked = n == 1 ? null : path);
+            return;
+        }
+        throw new IOException($"{name} cannot be freed.");
     }
 
     private string? Preflight()
@@ -232,7 +303,9 @@ internal sealed class Updater
         while (true)
         {
             if (_state.Starts >= UpdateState.MaxStarts) return RollBack(_state.Error ?? $"Cuebot {_state.To} did not start properly.");
-            Save(s => { s.State = UpdatePhase.Starting; s.Step = null; s.WaitPid = 0; s.WaitPidStart = 0; });
+            Save(s => { s.State = UpdatePhase.Starting; s.Step = null; s.WaitPid = 0; s.WaitPidStart = 0; s.UiUp = false; s.Closed = false; });
+            ReleaseLock();
+            _options.Login.Remove(_store.Path);   // Nothing is left half way: from here on Cuebot's own start decides.
             RunningApp app;
             try
             {
@@ -255,23 +328,48 @@ internal sealed class Updater
             if (_state.WaitPid != app.Pid) Save(s => { s.WaitPid = app.Pid; s.WaitPidStart = app.Start; });
             _log.Write($"Cuebot {_state.To} runs as process {app.Pid}");
             _options.At?.Invoke("started");
-            var until = DateTime.UtcNow + _options.Healthy;
-            string? failure = null;
-            while (failure is null)
+            // Counted in polls, not by the clock: time the computer sleeps, or a changed clock, is not time Cuebot had.
+            var watched = TimeSpan.Zero;
+            var failure = "";
+            while (failure.Length == 0)
             {
                 if (IsHealthy()) return Healthy();
                 if (app.HasExited) failure = $"Cuebot {_state.To} ended before it was ready.";
-                else if (DateTime.UtcNow >= until) failure = $"Cuebot {_state.To} was not ready in time.";
-                else Thread.Sleep(_options.Poll);
+                else if (watched >= _options.Healthy)
+                {
+                    if (Current().UiUp) return LeaveRunning();
+                    failure = $"Cuebot {_state.To} was not ready in time.";
+                }
+                else
+                {
+                    var slept = _options.Wait(_options.Poll);
+                    var most = _options.Poll * 4 + TimeSpan.FromSeconds(1);
+                    watched += slept < most ? slept : most;
+                }
             }
             if (IsHealthy()) return Healthy();   // Written just before it ended.
+            if (app.HasExited && Current().Closed)
+            {
+                _log.Write($"Cuebot {_state.To} was closed before it was ready; its next start decides.");
+                return ExitCode.Done;
+            }
             _log.Write(failure);
+            if (!app.HasExited && Current().UiUp) return LeaveRunning();   // It came up just now.
             app.Stop(_options.Stop, _options.Poll);
             if (IsHealthy()) return Healthy();
             CountFailure(failure, startsBefore);
         }
         return StartNew();
     }
+
+    /// <summary>It works for the streamer, perhaps on a live stream: never ended from here. The state stays <c>starting</c>.</summary>
+    private int LeaveRunning()
+    {
+        _log.Write($"Cuebot {_state.To} is open but not healthy yet; left running, its next start decides.");
+        return ExitCode.Done;
+    }
+
+    private UpdateState Current() => _store.TryRead(out var state) ? state : _state;
 
     private bool IsHealthy()
     {
@@ -304,6 +402,7 @@ internal sealed class Updater
     private int RollBack(string? reason)
     {
         var before = _state.State;
+        if (!TakeLock()) return NotRolledBack(before, "another Cuebot runs from the same program folder.");
         _log.Write("Going back to " + _state.From + (reason is null ? "" : ": " + reason));
         if (!(_state.Kind == UpdateKind.AppImage ? File.Exists(_state.Previous) : Directory.Exists(_state.Previous)))
         {
@@ -336,9 +435,7 @@ internal sealed class Updater
         {
             for (var n = 2; n < 100; n++)
             {
-                var path = _state.Kind == UpdateKind.MacApp && _state.Failed.EndsWith(".app", StringComparison.Ordinal)
-                    ? $"{_state.Failed[..^4]}-{n}.app"
-                    : $"{_state.Failed}-{n}";
+                var path = UpdatePaths.Numbered(UpdatePaths.FailedFor(_state.Target, _state.Kind, _state.To), _state.Kind, n);
                 if (!UpdatePaths.Exists(path) && UpdatePaths.Check(_state with { Failed = path }, _store.Path) is null) return path;
             }
             throw;
@@ -392,6 +489,7 @@ internal sealed class Updater
 
     private bool Start(string what, params string[] extra)
     {
+        ReleaseLock();
         try
         {
             RunningApp.Launch(_state, extra).Dispose();
