@@ -51,7 +51,9 @@ public sealed class ClientDisconnectTests
             client.LingerState = new LingerOption(true, 0);
         }
 
-        Assert.IsAssignableFrom<OperationCanceledException>(await ended.Task.WaitAsync(Soon));
+        // Kestrel ends the write quietly when it hears of the closed connection before RequestAborted is cancelled.
+        var error = await ended.Task.WaitAsync(Soon);
+        Assert.True(error is null or OperationCanceledException, $"Ended with {error}");
         using var http = new HttpClient();
         Assert.Contains("true", await http.GetStringAsync($"http://127.0.0.1:{listener.Port}/ok"));
     }
