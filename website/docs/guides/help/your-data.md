@@ -25,13 +25,18 @@ completely separate setup? Start Cuebot with `--data <folder>` to use another da
 
 ## Your sign-ins are locked
 
-Sign-ins, API keys and passwords are stored **encrypted**: scrambled so that only you can unlock them.
+Sign-ins, API keys and passwords are stored **encrypted**: scrambled with a secret key. Where the key is kept depends on
+your computer:
 
-- On **Windows**, your Windows account holds the key.
+- On **Windows**, the key is in a file called `secrets.key`, locked to your Windows account.
 - On **Linux**, your desktop's keyring (like GNOME Keyring or KWallet) holds it. Without a keyring, Cuebot uses a file
   only your user can read.
 - On **macOS**, the key is in a file called `secrets.key` that only your user can read, next to the sign-ins. (Cuebot
   doesn't use the macOS Keychain.)
+
+Other people's normal accounts on the computer cannot read your sign-ins. Programs you run yourself can: anything running
+as you can get at the key. On a Mac, and on Linux without a keyring, all it takes is reading the key file. Someone with
+administrator rights can get at it too. So only run programs you trust, and don't share your data folder with anyone.
 
 Each profile has its own locked sign-ins, in its own folder.
 

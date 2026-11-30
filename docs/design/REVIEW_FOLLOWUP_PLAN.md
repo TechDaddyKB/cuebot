@@ -45,12 +45,12 @@ the changelog. Status: `todo`, `doing`, `done (PR #)`, `dropped (why)`.
 
 | ID | Sev | Finding | Fix | Status |
 |---|---|---|---|---|
-| D1 | M | One status table for all channels is missing, so each page drifts on its own (Codex #3). | Add one versioned "Where to get Cuebot" table (desktop per OS and signing, Play, App Store, APK, AUR, Flatpak). Link it from the README, installing, phone-app and what's-new pages. | todo |
-| D2 | M | The README (`README.md:79`) and `installing.md:47-48,58-59` still say the Mac app is unsigned and describe Open Anyway. | Remove; keep the one-time permission re-grant note. | todo |
-| D3 | M | `phone-app.md:46,48,245` and `experimental.md:58` say iPhone is not available and offer Android only as an APK. iOS 1.0.6 is live on the App Store. | Add the App Store and Google Play links. Note the Play production rollout, expected around 2026-12-01, and check it before publishing. | todo |
-| D4 | M | `your-data.md:28` says sign-ins are scrambled "so that only you can unlock them". That is not true for the key file on macOS and on Linux without a keyring. | Reword to what is true (other accounts on the computer cannot read them; anything running as you can). Pair with S3. | todo |
-| D5 | L | The README hero image (`docs/images/actions.png`) shows 0.1.0-rc.2. README:79-80 says AUR packages "will be published". There is no `.mailmap` (four author spellings). | Retake the image with the screenshot test. Check the real AUR state and reword. Add `.mailmap`. | todo |
-| D6 | L | `PARITY.md:24` says deleting a whole action cannot be undone. | Say it can be undone within the session, and that a bin across restarts is not built. | todo |
+| D1 | M | One status table for all channels is missing, so each page drifts on its own (Codex #3). | Add one versioned "Where to get Cuebot" table (desktop per OS and signing, Play, App Store, APK, AUR, Flatpak). Link it from the README, installing, phone-app and what's-new pages. | done (PR pending) |
+| D2 | M | The README (`README.md:79`) and `installing.md:47-48,58-59` still say the Mac app is unsigned and describe Open Anyway. | Remove; keep the one-time permission re-grant note. | done (PR pending) |
+| D3 | M | `phone-app.md:46,48,245` and `experimental.md:58` say iPhone is not available and offer Android only as an APK. iOS 1.0.6 is live on the App Store. | Add the App Store and Google Play links. Note the Play production rollout, expected around 2026-12-01, and check it before publishing. | done (PR pending) |
+| D4 | M | `your-data.md:28` says sign-ins are scrambled "so that only you can unlock them". That is not true for the key file on macOS and on Linux without a keyring. | Reword to what is true (other accounts on the computer cannot read them; anything running as you can). Pair with S3. | done (PR pending) |
+| D5 | L | The README hero image (`docs/images/actions.png`) shows 0.1.0-rc.2. README:79-80 says AUR packages "will be published". There is no `.mailmap` (four author spellings). | Retake the image with the screenshot test. Check the real AUR state and reword. Add `.mailmap`. | done (PR pending), except `.mailmap`: dropped, because it would publish personal e-mail addresses to tidy author names |
+| D6 | L | `PARITY.md:24` says deleting a whole action cannot be undone. | Say it can be undone within the session, and that a bin across restarts is not built. | done (PR pending) |
 
 ### WP3. Security (about 5 days; S1 first)
 

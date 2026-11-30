@@ -3,6 +3,7 @@
 New to Cuebot? Start here. These pages get Cuebot onto your computer, signed in and answering your chat, and help you
 find your way around.
 
+- [Where to get Cuebot](get-cuebot.md): every download, for your computer and your phone.
 - [Installing Cuebot](installing.md): download and start Cuebot on Windows, Mac or Linux.
 - [Updating Cuebot](updating.md): get a new version, and let Cuebot tell you when one is out.
 - [What's new](whats-new.md): what changed in each new test version, in short.

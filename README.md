@@ -76,8 +76,14 @@ Get the latest build from the [releases page](https://github.com/TechDaddyKB/cue
 | Linux (x86-64 or ARM64) | `Cuebot-<version>-linux-<arch>.tar.gz` | Extract and run `Cuebot`. |
 | macOS 15+, Apple silicon or Intel (experimental) | `Cuebot-macos-<arm64\|x64>.dmg` | Drag Cuebot to Applications. |
 
-Nothing else needs to be installed: each download includes everything it needs. The Mac build is new and not yet signed by Apple: macOS asks before the first start. Arch Linux packages (`cuebot`,
-`cuebot-bin`) are built for every full release and will be published on the AUR.
+Nothing else needs to be installed: each download includes everything it needs. The Mac build is signed, and notarized
+by Apple. Cuebot is not on the AUR or Flathub yet.
+
+**Phone app:** Cuebot Companion is on the [App Store](https://apps.apple.com/us/app/cuebot-companion/id6835937932) for
+iPhone and iPad. For Android, download `Cuebot-Companion-<version>.apk` from the releases page; Google Play is coming.
+
+[Where to get Cuebot](https://techdaddykb.github.io/cuebot/guides/start/get-cuebot/) lists every place to get it, and
+what is signed.
 
 The [installation guide](https://techdaddykb.github.io/cuebot/guides/start/installing/) covers Windows SmartScreen, Linux
 desktop integration and updating.

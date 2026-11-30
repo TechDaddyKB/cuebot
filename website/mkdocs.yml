@@ -105,6 +105,7 @@ nav:
       - guides/index.md
       - Getting started:
           - guides/start/index.md
+          - Where to get Cuebot: guides/start/get-cuebot.md
           - Installing Cuebot: guides/start/installing.md
           - Updating Cuebot: guides/start/updating.md
           - What's new: guides/start/whats-new.md

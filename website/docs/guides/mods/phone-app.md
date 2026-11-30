@@ -44,8 +44,10 @@ beside the page and the menu button goes away. Phones always use the menu button
 
 | Phone | How to get it |
 | --- | --- |
-| **Android** 10 or newer | Download `Cuebot-Companion-<version>.apk` from the [releases page](https://github.com/TechDaddyKB/cuebot/releases), next to the computer downloads. |
-| **iPhone and iPad** | Not available yet. It comes to the App Store (first through TestFlight) later. |
+| **iPhone and iPad**, iOS or iPadOS 18 or newer | Get [Cuebot Companion on the App Store](https://apps.apple.com/us/app/cuebot-companion/id6835937932). |
+| **Android** 10 or newer | Download `Cuebot-Companion-<version>.apk` from the [releases page](https://github.com/TechDaddyKB/cuebot/releases/latest), next to the computer downloads. Google Play is coming. |
+
+[Where to get Cuebot](../start/get-cuebot.md) has the full list, with the computer downloads.
 
 **Installing the APK on Android:** open the downloaded file on your phone. Android asks if your browser (or file app)
 may install apps: tap **Settings**, switch on **Allow from this source**, go back and tap **Install**. You only do
@@ -242,8 +244,7 @@ streamer's Cuebot can't be reached for about a minute does the app say the conne
 While the portal is open, the app also tells you when Cuebot asks for a yes that your role may give, like switching
 the stream category to the game being played. Answer on the portal's **Home** page, under **Needs a yes**.
 
-The iPhone app has the same **Mods** tab, for approving and for modding. It comes with the iPhone app (not available
-yet, see [Get the app](#get-the-app)).
+The iPhone and iPad app has the same **Mods** tab, for approving and for modding.
 
 ## It doesn't connect?
 

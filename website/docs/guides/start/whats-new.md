@@ -2,7 +2,12 @@
 
 What changed in each version of Cuebot, newest first. Each line links to the guide that explains it.
 
-To get the newest version, see [Updating Cuebot](updating.md).
+To get the newest version, see [Updating Cuebot](updating.md). For every place to download Cuebot and the phone app, see
+[Where to get Cuebot](get-cuebot.md).
+
+!!! note "Google Play"
+    Some notes below say to update the phone app from Google Play. It is not there for everyone yet. Until it is, install
+    the newest [APK](../mods/phone-app.md#get-the-app) on Android.
 
 ## Unreleased
 

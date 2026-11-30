@@ -17,7 +17,7 @@ Your actions and settings are **not** in the program folder, so nothing is lost.
 [data folder](../help/your-data.md).
 
 !!! note "On a Mac"
-    If hotkeys or key presses stop working after an update, see "After updating on a Mac" on
+    If hotkeys or key presses stop working after updating from 1.0.4 or older, see "After updating on a Mac" on
     [Installing Cuebot](installing.md#mac).
 
 ## Being told about new versions
