@@ -89,8 +89,10 @@ public sealed class BundleTransferTests : IDisposable
         Assert.Equal(PayloadKind.Cuebot, plan.Source);
         Assert.All(plan.Items, i => Assert.False(i.HasConflict));
         Assert.Contains(plan.Items, i => i.Name == "Helper" && i.ContainsCode);
+        foreach (var item in plan.Items) item.Enable = true; // off otherwise
         var changes = await _target.Service.ApplyAsync(plan);
         Assert.Equal(7, changes.Added);
+        Assert.Empty(changes.SwitchedOff);
 
         var src = _source.Profile.Snapshot;
         var dst = _target.Profile.Snapshot;
@@ -131,8 +133,8 @@ public sealed class BundleTransferTests : IDisposable
         Assert.Equal(ConflictKind.SameName, helper.Conflict);
         Assert.Equal(existingHelper, helper.ConflictTargetId);
         Assert.Equal(ConflictKind.SameName, command.Conflict);
-        helper.Mode = ImportMode.AddAsNew;
-        command.Mode = ImportMode.AddAsNew;
+        Assert.Equal(ImportMode.AddAsNew, helper.Mode); // the default replaces nothing
+        Assert.Equal(ImportMode.AddAsNew, command.Mode);
 
         var changes = await _target.Service.ApplyAsync(plan);
         Assert.Contains("Helper → Helper (2)", changes.Renamed);
@@ -161,7 +163,7 @@ public sealed class BundleTransferTests : IDisposable
         });
         var plan = _target.Service.Preview(_source.Service.ExportString(SelectMain()));
         var helper = plan.Items.Single(i => i.Kind == TransferKind.Action && i.Name == "Helper");
-        Assert.Equal(ImportMode.Overwrite, helper.Mode);
+        helper.Mode = ImportMode.Overwrite;
 
         var changes = await _target.Service.ApplyAsync(plan);
         Assert.Equal(1, changes.Overwritten);
@@ -174,6 +176,7 @@ public sealed class BundleTransferTests : IDisposable
         // Importing the same string again: everything conflicts by id and overwrites, nothing is duplicated.
         var again = _target.Service.Preview(_source.Service.ExportString(SelectMain()));
         Assert.Contains(again.Items, i => i.Kind == TransferKind.Action && i.Name == "Main" && i.Conflict == ConflictKind.SameId);
+        foreach (var item in again.Items) item.Mode = ImportMode.Overwrite;
         await _target.Service.ApplyAsync(again);
         Assert.Equal(3, _target.Profile.Snapshot.Actions.Count);
         Assert.Single(_target.Commands.Snapshot);

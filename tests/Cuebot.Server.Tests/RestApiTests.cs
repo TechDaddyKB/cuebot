@@ -677,6 +677,45 @@ public sealed class RestApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_import_replaces_and_starts_nothing_unless_asked()
+    {
+        await _host.PostAsync("/api/v1/actions", LogAction("Exported"));
+        await _host.PostAsync("/api/v1/commands", new JsonObject { ["name"] = "Hello", ["commands"] = new JsonArray("!hello") });
+        await Bot.Profile.EditAsync(p => p.Actions.Add(new Cuebot.Core.Actions.ActionDefinition
+        {
+            Name = "Scripted", SubActions = [new Cuebot.Core.Actions.SubActionDefinition { Type = "code.csharp" }],
+        }));
+        var data = (await _host.GetAsync("/api/v1/export?actions=Exported,Scripted&commands=Hello")).Body!["data"]!.GetValue<string>();
+
+        var (_, plan) = await _host.PostAsync("/api/v1/import/preview", new { data });
+        var scripted = plan!["items"]!.AsArray().Single(i => i!["name"]!.GetValue<string>() == "Scripted")!;
+        Assert.True(scripted["needsReview"]!.GetValue<bool>());
+        Assert.Equal("AddAsNew", scripted["mode"]!.GetValue<string>());
+
+        var (_, result) = await _host.PostAsync("/api/v1/import/apply", new { data });
+        Assert.Equal(0, result!["overwritten"]!.GetValue<int>());
+        Assert.Equal(["Exported (2)", "Hello (2)", "Scripted (2)"], result["switchedOff"]!.AsArray().Select(i => i!["name"]!.GetValue<string>()).Order());
+        Assert.False(Bot.Profile.Snapshot.FindAction("Exported (2)")!.Enabled);
+        Assert.False(Bot.Commands.Find("Hello (2)")!.Enabled);
+
+        // enable keeps the state, but code needs its own word.
+        await _host.PostAsync("/api/v1/import/apply", new { data, enable = true });
+        Assert.True(Bot.Profile.Snapshot.FindAction("Exported (3)")!.Enabled);
+        Assert.False(Bot.Profile.Snapshot.FindAction("Scripted (3)")!.Enabled);
+        await _host.PostAsync("/api/v1/import/apply", new { data, items = new[] { new { kind = "action", name = "Scripted", enable = true } } });
+        Assert.True(Bot.Profile.Snapshot.FindAction("Scripted (4)")!.Enabled);
+
+        // The backup before replacing fails: nothing changes until the caller says so.
+        Bot.Transfer.BackupBeforeReplace = () => throw new IOException("disk full");
+        var (status, refused) = await _host.PostAsync("/api/v1/import/apply", new { data, mode = "overwrite" });
+        Assert.Equal(409, status);
+        Assert.Contains("disk full", refused!["error"]!.GetValue<string>());
+        Assert.True(Bot.Profile.Snapshot.FindAction("Exported")!.Enabled);
+        Assert.Equal(200, (await _host.PostAsync("/api/v1/import/apply", new { data, mode = "overwrite", continueWithoutBackup = true })).Status);
+        Assert.False(Bot.Profile.Snapshot.FindAction("Exported")!.Enabled);
+    }
+
+    [Fact]
     public async Task Events_stream_as_server_sent_events()
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, "/api/v1/events?types=custom.*,action.runCompleted");

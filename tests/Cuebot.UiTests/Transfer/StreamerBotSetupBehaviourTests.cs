@@ -340,10 +340,11 @@ public sealed class StreamerBotSetupBehaviourTests
             // A first start seeds example actions ("!hello", follow thanks) that would answer too; this Cuebot has none.
             await Profile.EditAsync(p => p.Actions.Clear());
 
-            // Import exactly as the Import page does: preview, keep every item, apply.
+            // Import as the Import page does: preview, keep every item (switched on as in the export), apply.
             var transfer = _host.Get<TransferService>();
             Plan = transfer.Preview(Fixture());
             Assert.Equal(PayloadKind.StreamerBot, Plan.Source);
+            foreach (var item in Plan.Items) item.Enable = true;
             await transfer.ApplyAsync(Plan);
 
             _host.Get<Cuebot.Core.Chat.ChatHub>();

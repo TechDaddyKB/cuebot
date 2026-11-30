@@ -358,8 +358,11 @@ public sealed class ApiServer : IAsyncDisposable
             case "import" when s.Length == 2 && method == "POST" && s[1].Equals("apply", StringComparison.OrdinalIgnoreCase):
             {
                 var body = await BodyAsync(context).ConfigureAwait(false) as JsonObject ?? [];
-                result = await ops.ApplyImportAsync(Text(body["data"]), Text(body["mode"]), body["items"] as JsonArray).ConfigureAwait(false);
+                result = await ops.ApplyImportAsync(Text(body["data"]), Text(body["mode"]), body["items"] as JsonArray,
+                    Flag(body["enable"]), Flag(body["continueWithoutBackup"])).ConfigureAwait(false);
                 break;
+
+                static bool Flag(JsonNode? node) => node is JsonValue v && v.TryGetValue<bool>(out var on) && on;
             }
             case "export" when s.Length == 1 && method == "GET":
                 result = ops.Export(Values("actions"), Values("commands"), Values("timers"), Values("globals"), QBool("includeDependencies") ?? true, Q("name"));

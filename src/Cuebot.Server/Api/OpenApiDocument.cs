@@ -322,10 +322,13 @@ public static class OpenApiDocument
             },
             ["/import/apply"] = new JsonObject
             {
-                ["post"] = Op("applyImport", "Import/export", "Import a Cuebot bundle (CUEBOT1:...) or a Streamer.bot export. Nothing in it is run",
+                ["post"] = Op("applyImport", "Import/export", "Import a Cuebot bundle (CUEBOT1:...) or a Streamer.bot export. Nothing in it is run, and what could start by itself comes in switched off",
                     body: Obj(("data", Str()), ("mode", Enum("overwrite", "addAsNew", "skip")),
-                        ("items", Arr(Obj(("kind", Enum("action", "queue", "command", "timer", "global")), ("name", Str()), ("sourceId", Str()), ("include", Bool()), ("mode", Enum("overwrite", "addAsNew", "skip")))))),
-                    responses: Responses(("200", "Imported", Obj(("summary", Str()), ("added", Int()), ("overwritten", Int()), ("skipped", Int()), ("renamed", Arr(Str())))), Bad())),
+                        ("items", Arr(Obj(("kind", Enum("action", "queue", "command", "timer", "global")), ("name", Str()), ("sourceId", Str()), ("include", Bool()), ("mode", Enum("overwrite", "addAsNew", "skip")), ("enable", Bool())))),
+                        ("enable", Bool()), ("continueWithoutBackup", Bool())),
+                    responses: Responses(("200", "Imported", Obj(("summary", Str()), ("added", Int()), ("overwritten", Int()), ("skipped", Int()), ("renamed", Arr(Str())),
+                        ("backup", Str()), ("switchedOff", Arr(Obj(("kind", Str()), ("id", Str()), ("name", Str()), ("wasOn", Bool()), ("needsReview", Bool()), ("reviewReason", Str())))))),
+                        Bad(), ("409", "The backup before the import failed; nothing was imported", Ref("Error")))),
             },
             ["/export"] = new JsonObject
             {
@@ -448,7 +451,7 @@ public static class OpenApiDocument
             ("run", Ref("Run")), ("message", Str())),
         ["ImportPlan"] = Obj(("source", Enum("Cuebot", "StreamerBot")), ("header", new JsonObject { ["type"] = "object" }),
             ("items", Arr(Obj(("kind", Str()), ("sourceId", Str()), ("name", Str()), ("group", Str()), ("conflict", Enum("None", "SameId", "SameName")),
-                ("conflictTargetName", Str()), ("include", Bool()), ("mode", Str()), ("containsCode", Bool()), ("placeholderCount", Int()),
+                ("conflictTargetName", Str()), ("include", Bool()), ("mode", Str()), ("containsCode", Bool()), ("startsOff", Bool()), ("needsReview", Bool()), ("reviewReason", Str()), ("placeholderCount", Int()),
                 ("details", Arr(Str())), ("warnings", Arr(Str()))))),
             ("warnings", Arr(Str())), ("mapped", Arr(Str())), ("placeholders", Int()), ("containsCode", Bool())),
     };

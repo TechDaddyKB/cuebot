@@ -253,6 +253,7 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     [ObservableProperty] private string _backupStatus = "";
     [ObservableProperty] private string? _pendingRestore;
+    [ObservableProperty] private string? _restoreFailed;
     [ObservableProperty] private bool _isConfirmingRestore;
 
     public string BackupFolder => _backups.Folder;
@@ -269,6 +270,8 @@ public sealed partial class SettingsViewModel : PageViewModel
         SelectedBackup = Backups.FirstOrDefault(b => b.Info.Path == selected);
         var pending = _backups.PendingRestore;
         PendingRestore = pending is null ? null : $"{Path.GetFileName(pending)} will be restored the next time Cuebot starts.";
+        RestoreFailed = _backups.FailedRestore is { } failed
+            ? $"{Path.GetFileName(failed.Zip)} could not be restored on {failed.When:g}. Your data is as it was before. {failed.Message}" : null;
         OnPropertyChanged(nameof(BackupsSummary));
     }
 
@@ -375,6 +378,29 @@ public sealed partial class SettingsViewModel : PageViewModel
     {
         _backups.CancelRestore();
         BackupStatus = "Restore cancelled.";
+    }
+
+    /// <summary>Schedules the restore that failed once more (it may have been a full disk).</summary>
+    [RelayCommand]
+    private void RetryRestore()
+    {
+        if (_backups.FailedRestore is not { } failed) return;
+        try
+        {
+            _backups.ScheduleRestore(failed.Zip);
+            BackupStatus = "Restart Cuebot to finish the restore.";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            BackupStatus = $"Cannot restore: {ex.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private void DismissRestoreFailed()
+    {
+        try { _backups.DismissFailedRestore(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { BackupStatus = ex.Message; }
     }
 
     // ---- Google Drive ----

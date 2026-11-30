@@ -881,12 +881,17 @@ public sealed partial class ApiOperations(ServerServices services, Func<IReadOnl
     }
 
     /// <summary>
-    /// Imports <paramref name="data"/>. <paramref name="mode"/> (overwrite, addAsNew, skip) applies to every conflict;
-    /// <paramref name="items"/> overrides single items: <c>[{kind, name | sourceId, include?, mode?}]</c>.
+    /// Imports <paramref name="data"/>. <paramref name="mode"/> (overwrite, addAsNew, skip) applies to every conflict
+    /// (without one, copies are added and existing globals kept); <paramref name="items"/> overrides single items:
+    /// <c>[{kind, name | sourceId, include?, mode?, enable?}]</c>. Actions with triggers, commands and timers come in
+    /// switched off; <paramref name="enable"/> keeps the state they have in the import, except for items that need a
+    /// review (code, programs, keys, files), which only their own <c>enable</c> keeps on. All or nothing: a failed
+    /// backup (409, unless <paramref name="continueWithoutBackup"/>) or store (500) leaves everything as it was.
     /// </summary>
-    public async Task<JsonObject> ApplyImportAsync(string? data, string? mode, JsonArray? items)
+    public async Task<JsonObject> ApplyImportAsync(string? data, string? mode, JsonArray? items, bool enable = false, bool continueWithoutBackup = false)
     {
         var plan = Plan(data);
+        foreach (var item in plan.Items) item.Enable = enable && !item.NeedsReview;
         if (!string.IsNullOrWhiteSpace(mode))
         {
             var all = ParseMode(mode, "mode");
@@ -915,10 +920,23 @@ public sealed partial class ApiOperations(ServerServices services, Func<IReadOnl
                 continue;
             }
             if (choice["include"] is JsonValue include && include.TryGetValue<bool>(out var inc)) target.Include = inc;
+            if (choice["enable"] is JsonValue enableItem && enableItem.TryGetValue<bool>(out var keepOn)) target.Enable = keepOn;
             if (choice["mode"]?.GetValue<string>() is { } m) target.Mode = ParseMode(m, $"items[{i}].mode");
         }
         if (problems.Count > 0) throw ApiException.BadRequest("The import choices are not valid", problems);
-        var changes = await Transfer.ApplyAsync(plan).ConfigureAwait(false);
+        ImportChanges changes;
+        try
+        {
+            changes = await Transfer.ApplyAsync(plan, new ImportOptions { ContinueWithoutBackup = continueWithoutBackup }).ConfigureAwait(false);
+        }
+        catch (ImportBackupException ex)
+        {
+            throw ApiException.Conflict(ex.Message + " Ask the streamer; continueWithoutBackup imports without a backup.");
+        }
+        catch (ImportFailedException ex)
+        {
+            throw new ApiException(500, ex.Message);
+        }
         services.Log.Info(LogSource, $"Import applied: {changes.Summary}");
         return new JsonObject
         {
@@ -928,6 +946,12 @@ public sealed partial class ApiOperations(ServerServices services, Func<IReadOnl
             ["skipped"] = changes.Skipped,
             ["renamed"] = CatalogJson.Strings(changes.Renamed),
             ["actions"] = new JsonArray([.. changes.Actions.Select(a => (JsonNode)new JsonObject { ["id"] = a.Id.ToString(), ["name"] = a.Name })]),
+            ["backup"] = changes.Backup,
+            ["switchedOff"] = new JsonArray([.. changes.SwitchedOff.Select(i => (JsonNode)new JsonObject
+            {
+                ["kind"] = i.Kind.ToString(), ["id"] = i.Id.ToString(), ["name"] = i.Name, ["wasOn"] = i.WasOn,
+                ["needsReview"] = i.NeedsReview, ["reviewReason"] = i.ReviewReason,
+            })]),
         };
     }
 
@@ -951,6 +975,9 @@ public sealed partial class ApiOperations(ServerServices services, Func<IReadOnl
             ["include"] = i.Include,
             ["mode"] = i.Mode.ToString(),
             ["containsCode"] = i.ContainsCode,
+            ["startsOff"] = i.StartsOff,
+            ["needsReview"] = i.NeedsReview,
+            ["reviewReason"] = i.ReviewReason,
             ["placeholderCount"] = i.PlaceholderCount,
             ["details"] = CatalogJson.Strings(i.Details),
             ["warnings"] = CatalogJson.Strings(i.Warnings),

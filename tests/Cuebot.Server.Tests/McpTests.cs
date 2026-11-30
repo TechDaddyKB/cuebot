@@ -364,9 +364,16 @@ public sealed class McpTests : IAsyncLifetime
         var (_, preview) = await _host.CallAsync("preview_import", Args(("data", data)));
         Assert.Equal("SameId", preview["items"]![0]!["conflict"]!.GetValue<string>());
 
+        // The streamer is asked with what will be switched on.
+        var (_, asked) = await _host.CallAsync("apply_import", Args(("data", data), ("items",
+            new JsonArray(new JsonObject { ["kind"] = "action", ["name"] = "Bundle me", ["enable"] = true }))));
+        Assert.Contains("kept on: Bundle me", asked["action"]!.GetValue<string>());
+        Assert.Contains("replace nothing", asked["action"]!.GetValue<string>());
+
         var (applyError, applied) = await ConfirmedAsync("apply_import", Args(("data", data), ("mode", "addAsNew")));
         Assert.False(applyError, applied.ToJsonString());
         Assert.Equal(2, Bot.Profile.Snapshot.Actions.Count(a => a.Name.StartsWith("Bundle me", StringComparison.Ordinal)));
+        Assert.False(Bot.Profile.Snapshot.FindAction("Bundle me (2)")!.Enabled);
     }
 
     [Fact]

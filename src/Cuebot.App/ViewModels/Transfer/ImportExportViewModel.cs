@@ -10,7 +10,8 @@ namespace Cuebot.App.ViewModels.Transfer;
 
 /// <summary>
 /// "Import / Export": paste or open a Cuebot or Streamer.bot import string, review it as a tree (include checkboxes,
-/// conflict markers, overwrite / add as new / skip), read the import report, then import. The export tab builds a
+/// conflict markers, add as copy / overwrite / skip), read the import report, import, then pick what to switch on (all
+/// automation comes in off). The export tab builds a
 /// Cuebot string or .cuebot file from selected actions, commands, timers and global variables.
 /// </summary>
 public sealed class ImportExportViewModel : PageViewModel
@@ -20,7 +21,6 @@ public sealed class ImportExportViewModel : PageViewModel
     private readonly CommandStore _commands;
     private readonly GlobalVariables _globals;
     private readonly IClipboardService? _clipboard;
-    private readonly Func<string?>? _backupBeforeReplace;
     private ImportPlan? _plan;
     private string _importText = "";
     private string _importStatus = "";
@@ -30,12 +30,9 @@ public sealed class ImportExportViewModel : PageViewModel
     private bool _includeDependencies = true;
     private bool _importing;
 
-    /// <param name="backupBeforeReplace">Called before an import that overwrites existing items; makes a backup when
-    /// the "Back up before an import replaces data" setting is on and returns its file name, else null.</param>
     public ImportExportViewModel(TransferService transfer, ProfileService profile, CommandStore commands, GlobalVariables globals,
-        IClipboardService? clipboard = null, Func<string?>? backupBeforeReplace = null) : base("Import / Export")
+        IClipboardService? clipboard = null) : base("Import / Export")
     {
-        _backupBeforeReplace = backupBeforeReplace;
         _transfer = transfer;
         _profile = profile;
         _commands = commands;
@@ -43,6 +40,10 @@ public sealed class ImportExportViewModel : PageViewModel
         _clipboard = clipboard;
         PreviewCommand = new RelayCommand(Preview);
         ImportCommand = new AsyncRelayCommand(ImportAsync, () => HasPlan && !_importing);
+        ImportWithoutBackupCommand = new AsyncRelayCommand(() => ImportAsync(withoutBackup: true), () => HasPlan && !_importing);
+        CancelImportCommand = new RelayCommand(CancelImport);
+        EnableCommand = new AsyncRelayCommand(EnableAsync, () => EnableItems.Any(i => i.IsSelected));
+        LeaveOffCommand = new RelayCommand(LeaveOff);
         ClearImportCommand = new RelayCommand(ClearImport);
         PasteCommand = new AsyncRelayCommand(PasteAsync);
         BuildExportCommand = new RelayCommand(BuildExport);
@@ -85,8 +86,36 @@ public sealed class ImportExportViewModel : PageViewModel
     public bool HasReportWarnings => ReportWarnings.Count > 0;
     public bool HasMapped => ReportMapped.Count > 0;
 
+    /// <summary>What the last import did ("Imported: ...", renames, the backup); kept until the next preview.</summary>
+    public ObservableCollection<string> ResultLines { get; } = [];
+    public bool HasResult => ResultLines.Count > 0;
+
+    /// <summary>There is a report to read: of the preview, or of the import just made.</summary>
+    public bool HasReport => HasPlan || HasResult;
+
+    /// <summary>What came in switched off, to pick from; what needs a review first starts unticked.</summary>
+    public ObservableCollection<EnableItemViewModel> EnableItems { get; } = [];
+    public bool HasEnableItems => EnableItems.Count > 0;
+
+    /// <summary>Why the backup before the import failed, while Cuebot asks whether to import anyway; else null.</summary>
+    public string? BackupProblem
+    {
+        get => _backupProblem;
+        private set
+        {
+            if (SetProperty(ref _backupProblem, value)) OnPropertyChanged(nameof(HasBackupProblem));
+        }
+    }
+
+    public bool HasBackupProblem => _backupProblem is not null;
+    private string? _backupProblem;
+
     public IRelayCommand PreviewCommand { get; }
     public IAsyncRelayCommand ImportCommand { get; }
+    public IAsyncRelayCommand ImportWithoutBackupCommand { get; }
+    public IRelayCommand CancelImportCommand { get; }
+    public IAsyncRelayCommand EnableCommand { get; }
+    public IRelayCommand LeaveOffCommand { get; }
     public IRelayCommand ClearImportCommand { get; }
     public IAsyncRelayCommand PasteCommand { get; }
 
@@ -101,6 +130,7 @@ public sealed class ImportExportViewModel : PageViewModel
     public void Preview()
     {
         ClearPreview();
+        ClearReport();
         try
         {
             _plan = _transfer.Preview(ImportText);
@@ -134,24 +164,44 @@ public sealed class ImportExportViewModel : PageViewModel
         foreach (var p in _plan.Report.Placeholders) ReportPlaceholders.Add($"{p.ActionName}: {p.ItemKind} type {p.OriginalType}");
         foreach (var w in _plan.Report.Warnings) ReportWarnings.Add(w);
         var conflicts = _plan.Items.Count(i => i.HasConflict);
-        ImportStatus = $"{_plan.Items.Count} item(s) ready to import" + (conflicts > 0 ? $", {conflicts} conflict(s) — choose overwrite, add as new or skip" : "")
+        ImportStatus = $"{_plan.Items.Count} item(s) ready to import" + (conflicts > 0 ? $", {conflicts} conflict(s): yours stay as they are unless you choose Overwrite" : "")
                        + (ReportPlaceholders.Count > 0 ? $", {ReportPlaceholders.Count} placeholder(s)" : "") + ".";
         RaisePlanChanged();
     }
 
-    public async Task ImportAsync()
+    public Task ImportAsync() => ImportAsync(withoutBackup: false);
+
+    private async Task ImportAsync(bool withoutBackup)
     {
         if (_plan is null) return;
         _importing = true;
-        ImportCommand.NotifyCanExecuteChanged();
+        BackupProblem = null;
+        NotifyImport();
         try
         {
-            var replaces = _plan.Items.Any(i => i.Include && i.HasConflict && i.Mode == ImportMode.Overwrite);
-            var backup = replaces ? await Task.Run(() => _backupBeforeReplace?.Invoke()) : null;
-            var changes = await _transfer.ApplyAsync(_plan);
-            ClearPreview();
-            ImportStatus = "Imported: " + changes.Summary + "." + (changes.Renamed.Count > 0 ? " Renamed: " + string.Join("; ", changes.Renamed) : "")
-                           + (backup is null ? "" : $" A backup of what you had before is in Settings > Backups ({backup}).");
+            var changes = await _transfer.ApplyAsync(_plan, new ImportOptions { ContinueWithoutBackup = withoutBackup });
+            ClearPreview();   // the report stays, to read what still needs a look
+            ImportStatus = "Imported: " + changes.Summary + ".";
+            ResultLines.Add(ImportStatus);
+            if (changes.Renamed.Count > 0) ResultLines.Add("Renamed: " + string.Join("; ", changes.Renamed));
+            if (changes.Backup is { } backup) ResultLines.Add($"A backup of what you had before is in Settings > Backups ({backup}).");
+            else if (withoutBackup) ResultLines.Add("No backup was made before this import.");
+            foreach (var item in changes.SwitchedOff)
+            {
+                var row = new EnableItemViewModel(item);
+                row.PropertyChanged += (_, _) => EnableCommand.NotifyCanExecuteChanged();
+                EnableItems.Add(row);
+            }
+            if (HasEnableItems) ImportStatus += " Everything that starts by itself is switched off. Pick what to switch on under Enable imported items.";
+        }
+        catch (ImportBackupException ex)
+        {
+            BackupProblem = ex.Message + " Import anyway? Things you chose to overwrite cannot be brought back without a backup.";
+            ImportStatus = "Not imported yet: the backup failed.";
+        }
+        catch (ImportFailedException ex)
+        {
+            ImportStatus = ex.Message;
         }
         finally
         {
@@ -160,11 +210,52 @@ public sealed class ImportExportViewModel : PageViewModel
         }
     }
 
+    private void CancelImport()
+    {
+        BackupProblem = null;
+        ImportStatus = "Not imported. Nothing was changed.";
+    }
+
+    private async Task EnableAsync()
+    {
+        var picked = EnableItems.Where(i => i.IsSelected).Select(i => i.Item).ToList();
+        if (picked.Count == 0) return;
+        try
+        {
+            var count = await _transfer.EnableAsync(picked);
+            ImportStatus = $"Switched on {count} imported item(s).";
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException)
+        {
+            ImportStatus = "Could not switch on the imported items: " + ex.Message;
+            return;
+        }
+        ResultLines.Add(ImportStatus);
+        foreach (var row in EnableItems.Where(i => picked.Contains(i.Item)).ToList()) EnableItems.Remove(row);
+        RaisePlanChanged();
+    }
+
+    private void LeaveOff()
+    {
+        EnableItems.Clear();
+        ImportStatus = "Left switched off. You can switch them on later on the Actions, Commands and Timers pages.";
+        ResultLines.Add(ImportStatus);
+        RaisePlanChanged();
+    }
+
+    private void NotifyImport()
+    {
+        ImportCommand.NotifyCanExecuteChanged();
+        ImportWithoutBackupCommand.NotifyCanExecuteChanged();
+        EnableCommand.NotifyCanExecuteChanged();
+    }
+
     private void ClearImport()
     {
         ImportText = "";
         ImportStatus = "";
         ClearPreview();
+        ClearReport();
         RaisePlanChanged();
     }
 
@@ -183,9 +274,16 @@ public sealed class ImportExportViewModel : PageViewModel
         _plan = null;
         PreviewHeader = "";
         PreviewGroups.Clear();
+        BackupProblem = null;
+    }
+
+    private void ClearReport()
+    {
         ReportMapped.Clear();
         ReportPlaceholders.Clear();
         ReportWarnings.Clear();
+        ResultLines.Clear();
+        EnableItems.Clear();
     }
 
     private void RaisePlanChanged()
@@ -195,7 +293,10 @@ public sealed class ImportExportViewModel : PageViewModel
         OnPropertyChanged(nameof(HasPlaceholders));
         OnPropertyChanged(nameof(HasReportWarnings));
         OnPropertyChanged(nameof(HasMapped));
-        ImportCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(HasResult));
+        OnPropertyChanged(nameof(HasReport));
+        OnPropertyChanged(nameof(HasEnableItems));
+        NotifyImport();
     }
 
     // ---------------- export ----------------
@@ -389,13 +490,21 @@ public sealed class ImportGroupViewModel : ObservableObject
 /// <summary>An item node in the import preview tree; its children are read-only detail lines.</summary>
 public sealed class ImportItemViewModel(ImportItem item) : ObservableObject
 {
-    public static IReadOnlyList<string> ModeChoices { get; } = ["Overwrite", "Add as new", "Skip"];
+    private static readonly (ImportMode Mode, string Text)[] Modes =
+        [(ImportMode.AddAsNew, "Add as copy"), (ImportMode.Overwrite, "Overwrite"), (ImportMode.Skip, "Skip")];
+
+    /// <summary>What can be done with this clash; a global variable cannot have a copy with the same name.</summary>
+    public IReadOnlyList<string> ModeChoices { get; } =
+        [.. Modes.Where(m => item.Kind != TransferKind.Global || m.Mode != ImportMode.AddAsNew).Select(m => m.Text)];
 
     public ImportItem Item { get; } = item;
     public string Name => Item.Name;
     public string GroupText => Item.Group.Length > 0 ? Item.Group : "";
     public bool HasConflict => Item.HasConflict;
     public bool ContainsCode => Item.ContainsCode;
+
+    /// <summary>"Comes in switched off", for what could start by itself.</summary>
+    public bool StartsOff => Item.StartsOff;
     public bool HasPlaceholders => Item.PlaceholderCount > 0;
     public bool HasWarnings => Item.Warnings.Count > 0;
     public string WarningText => string.Join("\n", Item.Warnings);
@@ -422,12 +531,11 @@ public sealed class ImportItemViewModel(ImportItem item) : ObservableObject
 
     public string Mode
     {
-        get => ModeChoices[(int)Item.Mode];
+        get => Modes.First(m => m.Mode == Item.Mode).Text;
         set
         {
-            var index = Math.Max(0, ModeChoices.ToList().IndexOf(value));
-            if ((int)Item.Mode == index) return;
-            Item.Mode = (ImportMode)index;
+            if (Modes.FirstOrDefault(m => m.Text == value) is not { Text: not null } mode || Item.Mode == mode.Mode) return;
+            Item.Mode = mode.Mode;
             OnPropertyChanged();
         }
     }
@@ -438,4 +546,26 @@ public sealed class ImportDetailViewModel(string text)
 {
     public string Text { get; } = text;
     public bool IsWarning => Text.StartsWith('⚠');
+}
+
+/// <summary>An imported item that came in switched off, with its tick under "Enable imported items".</summary>
+public sealed class EnableItemViewModel(ImportedOffItem item) : ObservableObject
+{
+    // Code, programs and the like need the user's own tick; so does what its author had switched off.
+    private bool _isSelected = item.WasOn && !item.NeedsReview;
+
+    public ImportedOffItem Item { get; } = item;
+    public string Text { get; } = $"{item.Name} ({item.Kind.ToString().ToLowerInvariant()})";
+    public bool NeedsReview => Item.NeedsReview;
+
+    public string Note { get; } = item.NeedsReview ? item.ReviewReason + " Tick it only after you have read it on the Actions page."
+        : item.WasOn ? "" : "Was switched off in the import.";
+    public bool HasNote => Note.Length > 0;
+    public string DetailText { get; } = item.Details.Count > 0 ? string.Join("\n", item.Details) : item.Name;
+
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set => SetProperty(ref _isSelected, value);
+    }
 }
