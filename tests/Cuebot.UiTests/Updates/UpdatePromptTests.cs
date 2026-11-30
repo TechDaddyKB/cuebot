@@ -28,6 +28,7 @@ public sealed class UpdatePromptTests : IDisposable
     private bool _idle = true;
     private int _quits;
     private int _flushes;
+    private Action? _healthy;
     private int _softwareCenter;
     private readonly List<string> _restores = [];
     private string _onPath = "";
@@ -72,6 +73,7 @@ public sealed class UpdatePromptTests : IDisposable
             AnnounceTime = TimeSpan.Zero,
             Quit = () => _quits++,
             RestoreAndRestart = _restores.Add,
+            WhenHealthy = then => _healthy = then,
             Notice = notice,
         },
     });
@@ -470,6 +472,19 @@ public sealed class UpdatePromptTests : IDisposable
         _server.PutIndex(Index("1.2.0", serial: 6) with { Issued = _install.Now.AddDays(-5) });
         await vm.CheckNow();
         Assert.False(vm.HasFeedWarning);
+    }
+
+    [AvaloniaFact]
+    public async Task Going_back_is_offered_as_soon_as_the_new_version_has_proved_itself()
+    {
+        Directory.CreateDirectory(_install.Target + ".previous");
+        _install.Write(UpdatePhase.Starting, backup: _install.MakeBackup());
+        var vm = Updates("1.2.0");
+        Assert.False(vm.CanGoBack);
+        _install.Write(UpdatePhase.Healthy, backup: _install.MakeBackup());
+        _healthy!();
+        await Until(() => vm.CanGoBack);
+        Assert.Equal("Go back to v1.1.0", vm.GoBackLabel);
     }
 
     [AvaloniaFact]

@@ -30,8 +30,7 @@ public static class Program
 
         using var instance = SingleInstance.TryAcquire(data);
         if (instance is null) { Say("already running"); return 1; }
-        var env = new InstallEnvironment(Environment.GetEnvironmentVariable("APPIMAGE") is null ? PackageKind.LinuxTarball : PackageKind.AppImage, folder, null,
-            Environment.GetEnvironmentVariable("APPIMAGE"), data);
+        var env = new InstallEnvironment(KindOf(folder, Environment.GetEnvironmentVariable("APPIMAGE") ?? ""), folder, null, Environment.GetEnvironmentVariable("APPIMAGE"), data);
         ProgramShare? share = null;
         if (InstallTarget.ProgramOf(env) is { } program && !ProgramShare.TryTake(program, TimeSpan.FromSeconds(10), out share)) { Say("being updated"); return 1; }
         using var held = share;
@@ -68,16 +67,22 @@ public static class Program
         }
     }
 
+    private static PackageKind KindOf(string folder, string appImage) => appImage.Length > 0 ? PackageKind.AppImage
+        : folder.Replace('\\', '/').Contains(".app/Contents/", StringComparison.Ordinal) ? PackageKind.MacApp
+        : OperatingSystem.IsWindows() ? PackageKind.WindowsZip : PackageKind.LinuxTarball;
+
     // ---- The Cuebot that updates ----
 
     private static UpdateInstallerOptions Options(string baseDir, string process, string appImage, string version, string data) => new()
     {
         DataRoot = data,
-        Install = new InstallEnvironment(appImage.Length > 0 ? PackageKind.AppImage : PackageKind.LinuxTarball, baseDir, process, appImage.Length > 0 ? appImage : null, data),
+        Install = new InstallEnvironment(KindOf(baseDir, appImage), baseDir, process, appImage.Length > 0 ? appImage : null, data),
         CurrentVersion = SemVersion.Parse(version),
-        Publisher = PublisherCheck.ForThisSystem(new ProcessRunner()),
+        // A Mac bundle made by a test has no developer team: the app would refuse it, and the test wants to see the helper do it.
+        Publisher = Environment.GetEnvironmentVariable("E2E_ANY_PUBLISHER") == "1" ? new AnyPublisher() : PublisherCheck.ForThisSystem(new ProcessRunner()),
         Processes = new ProcessRunner(),
         CreateBackup = () => new BackupService(new AppPaths(data), () => 10).Create(BackupService.BeforeUpdateReason).Path,
+        StartHelper = Environment.GetEnvironmentVariable("E2E_NO_HELPER") == "1" ? (_, _) => true : UpdateHelper.Start,   // the test runs its own
         Arguments = Environment.GetEnvironmentVariable("E2E_ARGS")?.Split('\n') ?? ["--kept", "a b", "--after-update", "0.9"],
     };
 
@@ -117,6 +122,11 @@ public static class Program
         {
             return Fail(ex.Message);
         }
+    }
+
+    private sealed class AnyPublisher : IPublisherCheck
+    {
+        public Task CheckAsync(string stagedPath, InstallTarget target, CancellationToken ct) => Task.CompletedTask;
     }
 
     private static int Fail(string message)

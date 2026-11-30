@@ -1,0 +1,195 @@
+name: update-proof
+
+# Real Cuebot builds update themselves on real Windows and macOS: the window, the helper, the swap, the health check, the
+# rollback and Go back (tests/Cuebot.Update.Proof). The builds accept releases signed with a key that is made for this run
+# and thrown away, from a server on the runner; Directory.Build.targets refuses such a build anywhere but here, and release.yml
+# looks for its marker. Nothing is published or uploaded.
+#
+# Run by hand from main with "signed" it does the same with builds that carry the real publisher and are notarized, which
+# only the signing environment can make. It never uses the update signing key.
+on:
+  pull_request:
+    paths:
+      - 'src/Cuebot.App/Updates/**'
+      - 'src/Cuebot.App/ViewModels/Support/Updates*'
+      - 'src/Cuebot.App/Shell/BackupService.cs'
+      - 'src/Cuebot.App/Shell/StagedRestore.cs'
+      - 'src/Cuebot.App/Program.cs'
+      - 'src/Cuebot.Update/**'
+      - 'src/Cuebot.Update.Core/**'
+      - 'src/Cuebot.Update.Release/**'
+      - 'tests/Cuebot.Update.*/**'
+      - 'tools/update-key/**'
+      - 'tools/update-proof/**'
+      - 'tools/publish*'
+      - 'tools/write-file-list.sh'
+      - 'packaging/macos/**'
+      - 'Directory.Build.props'
+      - 'Directory.Build.targets'
+      - '.github/actions/**'
+      - '.github/workflows/update-proof.yml'
+  workflow_dispatch:
+    inputs:
+      signed:
+        description: Also prove it with really signed and notarized builds (from main only)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-proof-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+
+jobs:
+  # The updater's own code and the real helper against small stand-ins for Cuebot, with every way it can go wrong.
+  end-to-end:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, macos-15-intel, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet test tests/Cuebot.Update.Tests -c Release --logger "console;verbosity=normal"
+      - run: dotnet test tests/Cuebot.Update.EndToEnd -c Release --logger "console;verbosity=normal"
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build the versions
+        shell: pwsh
+        run: ./tools/update-proof/windows.ps1 -Build
+      - name: Sign them with a certificate made for this run, and make the ones that must be refused
+        shell: pwsh
+        run: ./tools/update-proof/windows.ps1 -SelfSign
+      - name: Prove it
+        shell: pwsh
+        run: ./tools/update-proof/windows.ps1 -Run
+      - name: Take the certificates out again
+        if: ${{ always() }}
+        shell: pwsh
+        run: ./tools/update-proof/windows.ps1 -Clean
+
+  # Without Apple credentials no Mac build can update itself; that it refuses, and how, is what is proven here.
+  macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, rid: osx-arm64, arch: arm64 }
+          - { os: macos-15-intel, rid: osx-x64, arch: x64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+      - run: tools/update-proof/macos.sh build ${{ matrix.rid }} ${{ matrix.arch }}
+      - run: tools/update-proof/macos.sh adhoc
+
+  signed-windows:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.signed && github.ref == 'refs/heads/main' }}
+    runs-on: windows-latest
+    timeout-minutes: 90
+    environment: signing
+    permissions:
+      contents: read
+      id-token: write   # Azure Artifact Signing, as in build.yml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+      - shell: pwsh
+        run: ./tools/update-proof/windows.ps1 -Build
+      - uses: ./.github/actions/sign-windows
+        with:
+          folder: artifacts/proof/1.1.0
+          ffmpeg: 'false'
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          endpoint: ${{ vars.AZURE_SIGNING_ENDPOINT }}
+          account: ${{ vars.AZURE_SIGNING_ACCOUNT }}
+          profile: ${{ vars.AZURE_SIGNING_PROFILE }}
+      - uses: ./.github/actions/sign-windows
+        with:
+          folder: artifacts/proof/1.1.1
+          ffmpeg: 'false'
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          endpoint: ${{ vars.AZURE_SIGNING_ENDPOINT }}
+          account: ${{ vars.AZURE_SIGNING_ACCOUNT }}
+          profile: ${{ vars.AZURE_SIGNING_PROFILE }}
+      - name: Make the ones that must be refused
+        shell: pwsh
+        run: ./tools/update-proof/windows.ps1 -Variants
+      - name: Prove it with the real publisher
+        shell: pwsh
+        run: ./tools/update-proof/windows.ps1 -Run -Signed
+      - if: ${{ always() }}
+        shell: pwsh
+        run: ./tools/update-proof/windows.ps1 -Clean
+
+  signed-macos:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.signed && github.ref == 'refs/heads/main' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, rid: osx-arm64, arch: arm64 }
+          - { os: macos-15-intel, rid: osx-x64, arch: x64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    environment: signing
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+      - uses: ./.github/actions/macos-signing
+        with:
+          cert-p12-base64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+          cert-password: ${{ secrets.MACOS_CERT_PASSWORD }}
+          sign-id: ${{ secrets.MACOS_SIGN_ID }}
+          notary-key-p8-base64: ${{ secrets.NOTARY_KEY_P8_BASE64 }}
+          notary-key-id: ${{ secrets.NOTARY_KEY_ID }}
+          notary-issuer-id: ${{ secrets.NOTARY_ISSUER_ID }}
+      - name: Build, sign and notarize the versions
+        run: tools/update-proof/macos.sh build-signed ${{ matrix.rid }} ${{ matrix.arch }}
+      - name: Remove the signing material
+        if: ${{ always() }}
+        run: |
+          [ -z "${CUEBOT_SIGNING_KEYCHAIN:-}" ] || security delete-keychain "$CUEBOT_SIGNING_KEYCHAIN" || true
+          rm -f "$RUNNER_TEMP/devid.p12" "$RUNNER_TEMP/notary-key.p8"
+      - name: Prove it with the real developer team
+        run: tools/update-proof/macos.sh signed

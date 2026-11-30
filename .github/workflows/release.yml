@@ -144,6 +144,12 @@ jobs:
           grep -q ' Cuebot\.exe$' zip.txt
           grep -q ' cuebot-files\.txt$' zip.txt
           for tarball in release/Cuebot-*-linux-*.tar.gz; do tar -tzf "$tarball" > tar.txt; grep -q '/lib/cuebot-update$' tar.txt; grep -q '/lib/cuebot-files\.txt$' tar.txt; done
+          # Never a build made for the update proof (update-proof.yml), which trusts a throwaway key.
+          not_proof() { [ -s "$1" ] || exit 1; if grep -aq CUEBOT-UPDATE-PROOF "$1"; then echo "A build for the update proof is in the release."; exit 1; fi; }
+          unzip -p release/Cuebot-win-x64.zip Cuebot.Update.Release.dll > "$RUNNER_TEMP/release.dll"; not_proof "$RUNNER_TEMP/release.dll"
+          for tarball in release/Cuebot-*-linux-*.tar.gz; do
+            tar -xzOf "$tarball" --wildcards '*/lib/Cuebot.Update.Release.dll' > "$RUNNER_TEMP/release.dll"; not_proof "$RUNNER_TEMP/release.dll"
+          done
           dotnet "$RUNNER_TEMP/update-key/update-key.dll" manifest --version "${GITHUB_REF_NAME#v}" --dir release --min-from "$(cat packaging/min-update-from)"
       - name: Sign
         id: sign

@@ -9,9 +9,9 @@ namespace Cuebot.Update.EndToEnd.Tests;
 /// </summary>
 public sealed class UpdateEndToEndTests(PublishedHelper helper) : IClassFixture<PublishedHelper>
 {
-    private Install New(bool appImage = false) => new(helper.File, appImage);
+    private Install New(Shape shape = Shape.Folder) => new(helper.File, shape);
 
-    [LinuxFact]
+    [Fact]
     public void A_healthy_update_then_going_back_with_the_data()
     {
         using var i = New();
@@ -22,6 +22,7 @@ public sealed class UpdateEndToEndTests(PublishedHelper helper) : IClassFixture<
         // Kept arguments, the helper's own one added once, the update's old one gone.
         Assert.Equal(["1.2.0 start --kept a b --after-update 1.1.0", "1.2.0 updated from 1.1.0"], i.Started);
         Assert.Equal(0, i.State.Starts);
+        i.WaitClosed();   // it clears up after it said it is healthy
         Assert.Single(i.PinnedBackups);
         Assert.False(Directory.Exists(Path.Combine(i.Data, "updates", "staging")));
         Assert.Contains("Finished with code 0", i.HelperLog);
@@ -36,7 +37,7 @@ public sealed class UpdateEndToEndTests(PublishedHelper helper) : IClassFixture<
         Assert.Equal("1.2.0", new UpdaterMemoryStore(i.Data).Value.SkippedVersion);
     }
 
-    [LinuxFact]
+    [Fact]
     public void Going_back_and_keeping_the_data()
     {
         using var i = New();
@@ -50,7 +51,7 @@ public sealed class UpdateEndToEndTests(PublishedHelper helper) : IClassFixture<
         Assert.Equal("changed since", i.Actions);
     }
 
-    [LinuxFact]
+    [Fact]
     public void Two_crashes_bring_the_old_version_and_its_data_back()
     {
         using var i = New();
@@ -70,7 +71,7 @@ public sealed class UpdateEndToEndTests(PublishedHelper helper) : IClassFixture<
         Assert.Equal("mine", i.Actions);
     }
 
-    [LinuxFact]
+    [Fact]
     public void Crashing_before_it_can_count_is_rolled_back_too()
     {
         using var i = New();
@@ -81,7 +82,7 @@ public sealed class UpdateEndToEndTests(PublishedHelper helper) : IClassFixture<
         Assert.Equal("1.1.0", i.VersionAt(i.Target));
     }
 
-    [LinuxFact]
+    [Fact]
     public void Closing_the_new_version_normally_is_no_failure()
     {
         using var i = New();
@@ -92,7 +93,7 @@ public sealed class UpdateEndToEndTests(PublishedHelper helper) : IClassFixture<
         Assert.Equal("1.2.0", i.VersionAt(i.Target));
     }
 
-    [LinuxFact]
+    [Fact]
     public void Closing_the_new_version_while_it_starts_is_no_failure_and_opens_nothing_again()
     {
         using var i = New();
@@ -103,7 +104,7 @@ public sealed class UpdateEndToEndTests(PublishedHelper helper) : IClassFixture<
         Assert.Equal((0, "1.2.0"), (i.State.Starts, i.VersionAt(i.Target)));
     }
 
-    [LinuxFact]
+    [Fact]
     public void Another_Cuebot_in_the_same_folder_with_other_data_stops_the_update()
     {
         using var i = New();
@@ -114,12 +115,12 @@ public sealed class UpdateEndToEndTests(PublishedHelper helper) : IClassFixture<
             Assert.Equal(1, code);
             Assert.Contains("Another Cuebot runs from the same program folder", output);
         }
-        Assert.Equal(["Cuebot-1.1.0-linux-x64"], i.Siblings);
+        Assert.Equal([Path.GetFileName(i.Target)], i.Siblings);
         Assert.Equal((0, ""), i.Update());
         i.Wait(UpdatePhase.Healthy);
     }
 
-    [LinuxFact]
+    [Fact]
     public void Somebodys_file_in_the_program_folder_survives_the_update()
     {
         using var i = New();
@@ -130,18 +131,24 @@ public sealed class UpdateEndToEndTests(PublishedHelper helper) : IClassFixture<
         Assert.Equal("mine", File.ReadAllText(Path.Combine(i.Lib, "MyPlugin.dll")));
     }
 
-    [LinuxFact]
+    [Fact]
     public void No_login_entry_is_left_after_an_update_or_a_rollback()
     {
         using var i = New();
         i.Release("1.2.0", "crash");
         i.Update();
         i.Wait(UpdatePhase.RolledBack);
+        if (OperatingSystem.IsWindows())
+        {
+            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(RunOnce);
+            Assert.DoesNotContain(LoginResumeName(i), key?.GetValueNames() ?? []);
+            return;
+        }
         Assert.True(Directory.Exists(i.Autostart));   // it was written,
         Assert.Empty(Directory.GetFiles(i.Autostart));   // and is gone
     }
 
-    [LinuxTheory]
+    [Theory]
     [InlineData("before:away", false)]   // nothing moved yet: the old version is opened where it always was
     [InlineData("after:away", true)]     // no program folder: opened from the previous one
     [InlineData("before:in", true)]
@@ -163,20 +170,15 @@ public sealed class UpdateEndToEndTests(PublishedHelper helper) : IClassFixture<
     /// <summary>Stages everything for real, with a helper that does not start its work: the test's own does.</summary>
     private static void Prepare(Install i)
     {
-        // The hand-over is real but its helper is stopped by the streamer's Cuebot "still running": the state stays staged.
-        var helper = Path.Combine(i.Lib, "cuebot-update");
-        var real = File.ReadAllBytes(helper);
-        File.Delete(helper);
-        File.WriteAllText(helper, "#!/bin/sh\nexit 0\n");
-        File.SetUnixFileMode(helper, (UnixFileMode)0b111_101_101);
+        var helper = Path.Combine(i.Lib, UpdatePaths.HelperFileName);
+        i.Extra["E2E_NO_HELPER"] = "1";
         Assert.Equal((0, ""), i.Update());
-        File.Delete(helper);
-        File.WriteAllBytes(helper, real);
-        File.SetUnixFileMode(helper, (UnixFileMode)0b111_101_101);
+        i.Extra.Clear();
+        Assert.True(File.Exists(helper));
         Assert.Equal(UpdatePhase.Staged, i.State.State);
     }
 
-    [LinuxTheory]
+    [Theory]
     [InlineData("index")]
     [InlineData("manifest")]
     [InlineData("package")]
@@ -190,7 +192,7 @@ public sealed class UpdateEndToEndTests(PublishedHelper helper) : IClassFixture<
             "index" => UpdateFeed.BaseUrl + "stable.json",
             "signature" => UpdateFeed.BaseUrl + "stable.json.sig",
             "manifest" => $"{UpdateFeed.BaseUrl}v1.2.0/{ReleaseManifest.FileName}",
-            _ => UpdateFeed.AssetUri(SemVersion.Parse("1.2.0"), "Cuebot-1.2.0-linux-x64.tar.gz").AbsoluteUri,
+            _ => UpdateFeed.AssetUri(SemVersion.Parse("1.2.0"), OperatingSystem.IsWindows() ? "Cuebot-win-x64.zip" : "Cuebot-1.2.0-linux-x64.tar.gz").AbsoluteUri,
         };
         var content = i.Files[Install.Local(url)] = (byte[])i.Files[Install.Local(url)].Clone();
         content[content.Length / 2] = (byte)(content[content.Length / 2] == (byte)'A' ? 'B' : 'A');
@@ -199,11 +201,11 @@ public sealed class UpdateEndToEndTests(PublishedHelper helper) : IClassFixture<
         Assert.StartsWith("UpdateTrustException", output);
         Assert.False(File.Exists(i.Store.Path));
         Assert.Equal("", i.HelperLog);
-        Assert.Equal(["Cuebot-1.1.0-linux-x64"], i.Siblings);
+        Assert.Equal([Path.GetFileName(i.Target)], i.Siblings);
         Assert.Empty(i.PinnedBackups);
     }
 
-    [LinuxFact]
+    [Fact]
     public void Going_live_after_the_backup_never_reaches_the_helper()
     {
         using var i = New();
@@ -218,7 +220,7 @@ public sealed class UpdateEndToEndTests(PublishedHelper helper) : IClassFixture<
     [InlineData("crash")]
     public void An_AppImage_is_replaced_or_put_back(string behaviour)
     {
-        using var i = New(appImage: true);
+        using var i = New(Shape.AppImage);
         i.Release("1.2.0", behaviour);
         Assert.Equal((0, ""), i.Update());
         i.Wait(behaviour == "healthy" ? UpdatePhase.Healthy : UpdatePhase.RolledBack);
@@ -228,17 +230,187 @@ public sealed class UpdateEndToEndTests(PublishedHelper helper) : IClassFixture<
         Assert.DoesNotContain(i.Started, l => l.Contains("already running"));
     }
 
+    private const string RunOnce = @"Software\Microsoft\Windows\CurrentVersion\RunOnce";
+
+    private static string LoginResumeName(Install i) =>
+        "cuebot-update-resume-" + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(i.Store.Path)))[..12];
+
+    /// <summary>The power goes between the two renames; the next login runs what was registered, once.</summary>
+    [LoginFact]
+    public void The_next_login_finishes_a_swap_that_was_cut_off()
+    {
+        using var i = New();
+        i.Release("1.2.0", "healthy");
+        Prepare(i);
+        try
+        {
+            Assert.NotEqual(0, i.KilledHelper("after:away", login: true));
+            Assert.Equal("none", i.VersionAt(i.Target));
+            var (program, args) = TakeLoginEntry(i);
+            // The helper that was killed is the test's own build of it, which needs files beside it: the published one instead.
+            File.Copy(helper.File, program, overwrite: true);
+            i.Run(program, args);
+            i.Wait(UpdatePhase.Healthy);
+            Assert.Equal(("1.2.0", "1.1.0"), (i.VersionAt(i.Target), i.VersionAt(i.Previous)));
+            Assert.False(HasLoginEntry(i));
+        }
+        finally
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(RunOnce, writable: true);
+                key?.DeleteValue(LoginResumeName(i), throwOnMissingValue: false);
+            }
+        }
+    }
+
+    private static bool HasLoginEntry(Install i)
+    {
+        if (!OperatingSystem.IsWindows()) return Directory.Exists(i.Autostart) && Directory.GetFiles(i.Autostart).Length > 0;
+        using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(RunOnce);
+        return key?.GetValue(LoginResumeName(i)) is not null;
+    }
+
+    /// <summary>What the system would run at login. Windows takes the RunOnce value away first; the others leave the file.</summary>
+    private static (string Program, string[] Args) TakeLoginEntry(Install i)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(RunOnce, writable: true)!;
+            var command = Assert.IsType<string>(key.GetValue(LoginResumeName(i)));
+            key.DeleteValue(LoginResumeName(i));
+            var parts = command.Split('"', StringSplitOptions.RemoveEmptyEntries);   // "helper" resume "state"
+            Assert.Equal(" resume ", parts[1]);
+            return (parts[0], ["resume", parts[2]]);
+        }
+        var file = Assert.Single(Directory.GetFiles(i.Autostart));
+        if (OperatingSystem.IsMacOS())
+        {
+            Assert.Equal(0, i.Run("/usr/bin/plutil", ["-lint", file]).Code);
+            var values = System.Xml.Linq.XDocument.Parse(File.ReadAllText(file)).Descendants("array").Single().Elements("string").Select(e => e.Value).ToArray();
+            return (values[0], values[1..]);
+        }
+        var exec = File.ReadAllLines(file).Single(l => l.StartsWith("Exec=", StringComparison.Ordinal))["Exec=".Length..].Split('"', StringSplitOptions.RemoveEmptyEntries);
+        return (exec[0], [exec[1].Trim(), exec[2]]);
+    }
+
+    [WindowsFact]
+    public void A_file_another_program_holds_open_stops_the_swap_and_loses_nothing()
+    {
+        using var i = New();
+        i.Release("1.2.0", "healthy");
+        using (new FileStream(Path.Combine(i.Target, "version.txt"), FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            Assert.Equal((0, ""), i.Update());
+            i.Wait(UpdatePhase.Failed);   // after its retries
+        }
+        Assert.Equal(("1.1.0", "none"), (i.VersionAt(i.Target), i.VersionAt(i.Previous)));
+        Assert.StartsWith("1.1.0 start", i.WaitStarted(1)[0]);   // the old one is open again
+        i.WaitClosed();
+        Assert.Equal((0, ""), i.Update());   // and it works once the file is free
+        i.Wait(UpdatePhase.Healthy);
+    }
+
+    [WindowsFact]
+    public void A_file_held_open_for_a_moment_is_waited_for()
+    {
+        using var i = New();
+        i.Release("1.2.0", "healthy");
+        var held = new FileStream(Path.Combine(i.Target, "version.txt"), FileMode.Open, FileAccess.Read, FileShare.Read);
+        Assert.Equal((0, ""), i.Update());
+        Thread.Sleep(TimeSpan.FromSeconds(4));   // a virus scanner, an Explorer window
+        held.Dispose();
+        i.Wait(UpdatePhase.Healthy);
+        Assert.Equal("1.2.0", i.VersionAt(i.Target));
+    }
+
+    [WindowsFact]
+    public void A_program_that_still_runs_from_the_folder_stops_the_swap()
+    {
+        using var i = New();
+        i.Release("1.2.0", "healthy");
+        // Something Cuebot started from its folder (a script, ffmpeg) that outlives it. Here: a copy of the helper that waits
+        // a minute for a process that does not end, on a state of its own.
+        var stays = Path.Combine(i.Target, "createdump.exe");
+        File.Copy(helper.File, stays);
+        File.AppendAllLines(Path.Combine(i.Target, ProgramFiles.ListName), ["createdump.exe"]);
+        using var other = New();
+        using var self = System.Diagnostics.Process.GetCurrentProcess();
+        other.Store.Write(new UpdateState
+        {
+            State = UpdatePhase.Healthy, Kind = UpdateKind.Folder, From = "1.0.0", To = "1.1.0", Target = other.Target, Staged = other.Staged, Previous = other.Previous,
+            Failed = UpdatePaths.FailedFor(other.Target, UpdateKind.Folder, "1.1.0"), Launch = new UpdateLaunch { File = Path.Combine(other.Lib, "Cuebot.exe") },
+            WaitPid = self.Id, WaitPidStart = UpdateProcess.StartTimeOf(self),
+        });
+        var start = new System.Diagnostics.ProcessStartInfo(stays) { CreateNoWindow = true, WorkingDirectory = i.Root };
+        start.ArgumentList.Add("rollback");
+        start.ArgumentList.Add(other.Store.Path);
+        using var process = System.Diagnostics.Process.Start(start)!;
+        try
+        {
+            Assert.Equal((0, ""), i.Update());
+            i.Wait(UpdatePhase.Failed);
+            Assert.Equal("1.1.0", i.VersionAt(i.Target));
+        }
+        finally
+        {
+            process.Kill();
+            process.WaitForExit();
+        }
+    }
+
+    [Fact]
+    public void A_folder_that_cannot_be_written_gets_the_download_and_is_left_alone()
+    {
+        if (!OperatingSystem.IsWindows() && Environment.UserName == "root") return;
+        using var i = New();
+        i.Release("1.2.0", "healthy");
+        if (OperatingSystem.IsWindows()) Assert.Equal(0, i.Run("icacls", [i.Apps, "/deny", $"{Environment.UserName}:(WD,AD)"]).Code);
+        else File.SetUnixFileMode(i.Apps, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        try
+        {
+            var (code, output) = i.Update();
+            Assert.Equal(1, code);
+            Assert.StartsWith("manual: ", output);
+            Assert.Contains("may not change", output);
+        }
+        finally
+        {
+            if (OperatingSystem.IsWindows()) i.Run("icacls", [i.Apps, "/remove:d", Environment.UserName]);
+            else File.SetUnixFileMode(i.Apps, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+        Assert.Equal([Path.GetFileName(i.Target)], i.Siblings);
+        Assert.Single(Directory.GetFiles(Path.Combine(i.Data, "updates", "staging", "v1.2.0")));   // downloaded and checked
+        Assert.False(File.Exists(i.Store.Path));
+    }
+
+    [MacFact]
+    public void A_bundle_without_a_developer_team_is_refused_by_the_app()
+    {
+        using var i = New(Shape.MacApp);
+        i.Release("1.2.0", "healthy");
+        var (code, output) = i.Update();
+        Assert.Equal(1, code);
+        Assert.Contains("not signed by a developer team", output);
+        Assert.Equal(["Cuebot.app"], i.Siblings);
+    }
+
+    [MacFact]
+    public void And_by_the_helper_also_when_the_app_let_it_through()
+    {
+        using var i = New(Shape.MacApp);
+        i.Release("1.2.0", "healthy");
+        i.Extra["E2E_ANY_PUBLISHER"] = "1";
+        Assert.Equal((0, ""), i.Update());   // the disk image was opened, the bundle copied and staged for real
+        i.Wait(UpdatePhase.Failed);
+        Assert.Contains("not signed by a developer team", i.State.Error);
+        Assert.Equal(("1.1.0", "none"), (i.VersionAt(i.Target), i.VersionAt(i.Previous)));
+        Assert.StartsWith("1.1.0 start", i.WaitStarted(1)[0]);
+    }
+
     private static void WaitFor(Func<bool> condition)
     {
-        for (var n = 0; n < 200 && !condition(); n++) Thread.Sleep(50);
+        for (var n = 0; n < 600 && !condition(); n++) Thread.Sleep(50);
         Assert.True(condition());
-    }
-}
-
-public sealed class LinuxTheoryAttribute : TheoryAttribute
-{
-    public LinuxTheoryAttribute()
-    {
-        if (!OperatingSystem.IsLinux()) Skip = "Linux only";
     }
 }

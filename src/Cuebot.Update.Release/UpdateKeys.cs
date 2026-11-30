@@ -13,7 +13,16 @@ public static class UpdateKeys
     /// <summary>The key that replaces it one day, so that a rotation is accepted by every Cuebot that already shipped with it.</summary>
     public const string Next = "HmUp+1IITW5qYi1k35zSV8xIIXZmyW3PnH6g0qa3ZEU=";
 
+#if CUEBOT_UPDATE_PROOF
+    /// <summary>In every build for the update proof, and looked for in every release (release.yml): there must be none.</summary>
+    public const string ProofMarker = "CUEBOT-UPDATE-PROOF";
+
+    /// <summary>Only the proof's throwaway key: such a build accepts no real release, and no real Cuebot its releases.</summary>
+    public static IReadOnlyList<byte[]> BuiltIn { get; } = Parse(System.Reflection.CustomAttributeExtensions
+        .GetCustomAttributes<System.Reflection.AssemblyMetadataAttribute>(typeof(UpdateKeys).Assembly).First(a => a.Key == ProofMarker).Value ?? "");
+#else
     public static IReadOnlyList<byte[]> BuiltIn { get; } = Parse(Current, Next);
+#endif
 
     /// <summary>The valid keys among <paramref name="keys"/>; an empty or malformed one is left out (it can verify nothing).</summary>
     public static IReadOnlyList<byte[]> Parse(params string[] keys)

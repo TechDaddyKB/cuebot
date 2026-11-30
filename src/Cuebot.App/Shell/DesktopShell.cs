@@ -73,6 +73,9 @@ public sealed class DesktopShell : IShellHost, IDisposable
         var model = new MainWindowViewModel(_host, this);
         model.Settings.Profiles.ProfilesChanged += UpdateTrayProfiles;
         _window = new MainWindow { DataContext = model };
+#if CUEBOT_UPDATE_PROOF
+        Updates.UpdateProof.Attach(model.Support.Updates, _host);
+#endif
         model.ShowWindowRequested += ShowWindow;
         if (Diagnostics.CrashCapture.UiErrors is { } errors) errors.Notify = error => { if (!_quitting) model.ShowSurvivedError(error); };
         ApplyPlacement(_window);

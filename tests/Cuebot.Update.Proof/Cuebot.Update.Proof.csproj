@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Drives real Cuebot builds through real updates on a real computer (.github/workflows/update-proof.yml). Never shipped. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>update-proof</AssemblyName>
+    <RootNamespace>Cuebot.Update.Proof</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <UseAppHost>true</UseAppHost>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Cuebot.Update.Core\Cuebot.Update.Core.csproj" />
+    <ProjectReference Include="..\..\src\Cuebot.Update.Release\Cuebot.Update.Release.csproj" />
+    <Using Include="Cuebot.Update.Release" />
+  </ItemGroup>
+</Project>
