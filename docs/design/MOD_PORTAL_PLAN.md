@@ -133,9 +133,10 @@ Mod browser ──GET──▶ portal.techdaddydigital.com   (loader page and th
 - **Twitch names.** The ID token has the display name (`preferred_username`), not the login. They differ only in
   capitals, except names in another script; then an invite locked to a Twitch name cannot be checked, and is refused
   without being used up.
-- **Codes, for older devices.** A device says what it can do (`providers` with `flows: ["id_token"]`). One that does
-  not gets the code flow as before while the build has the client secret (`CUEBOT_PORTAL_SIGNIN_SECRETS`,
-  `docs/BUILT_IN_APPS.md`); without the secret it is offered Discord only. A new device with an older Cuebot uses a
+- **Codes, while the build has the secrets, and for older devices.** ID tokens have not been tried with real accounts, so
+  a build with the client secrets (`CUEBOT_PORTAL_SIGNIN_SECRETS`, `docs/BUILT_IN_APPS.md`) signs everyone in with codes
+  as before, unless `CUEBOT_PORTAL_ID_TOKENS=1` is set to try them. A device says what it can do (`providers` with
+  `flows: ["id_token"]`); one that does not gets codes, or Discord only in a build without the secrets. A new device with an older Cuebot uses a
   code. The user ID is the same either way (Google `sub`, Twitch user ID), so members stay members. Until the secrets
   are out of use and rotated, the code flow's weaknesses stay for the sign-ins that use it.
 - The loader and the apps open only the providers' own pages (accounts.google.com, id.twitch.tv, discord.com), with

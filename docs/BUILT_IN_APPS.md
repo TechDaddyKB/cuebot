@@ -95,12 +95,14 @@ option for the portal yet.
 
 #### Taking the Google and Twitch secrets out of the builds (owner)
 
-The secrets are still compiled in, because the ID-token flow has not been tried with real accounts. Setting
+The secrets are still compiled in, and a build that has them signs mods in with codes as before, because the ID-token
+flow has not been tried with real accounts. Setting the environment variable `CUEBOT_PORTAL_ID_TOKENS=1` before starting
+such a Cuebot uses ID tokens for devices that can. Setting
 `CUEBOT_PORTAL_SIGNIN_SECRETS=false` for a build leaves them out (unset or `true` compiles them in; anything else fails
 the build). CI reads it from the repository **variable** of that name. In this order:
 
-1. Deploy the portal Worker (`services/portal`) **before** releasing a Cuebot or phone app with this change: the return
-   page has to know fragments, and a new phone app sends its answers there.
+1. Deploy the portal Worker (`services/portal`) first: the return page has to know fragments before anyone uses ID
+   tokens.
 2. Build with `CUEBOT_PORTAL_SIGNIN_SECRETS=false` and the client IDs set, and run the live test below with a real
    Google and a real Twitch account, in a browser and in both phone apps. Also sign an existing member in again.
 3. Release Cuebot and the phone apps, and wait until mods have the new apps. A device signs in again every 30 days. An

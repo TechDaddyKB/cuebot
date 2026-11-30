@@ -75,17 +75,22 @@ public interface IPortalIdentityExchange
 /// <summary>
 /// Sign-in with Google, Twitch and Discord. Every provider returns to <see cref="RedirectUri"/>.
 /// <list type="bullet">
-/// <item>Google and Twitch, with a device that can: an OpenID Connect ID token in the return address's fragment
+/// <item>Google and Twitch, in a build without the client secrets (or with <see cref="PreferIdTokensVariable"/>) and
+/// with a device that can: an OpenID Connect ID token in the return address's fragment
 /// (<c>response_type=id_token</c>), which <see cref="PortalIdTokens"/> checks. No client secret, and no access token.</item>
-/// <item>Discord, and Google and Twitch with an older device when this build has the client secret: a code (with PKCE
+/// <item>Discord, and Google and Twitch when this build has the client secret: a code (with PKCE
 /// except for Twitch). Cuebot exchanges it, reads the permanent user ID and then revokes the token: the portal never
 /// keeps one.</item>
 /// </list>
 /// Both ways give the same user ID (Google and Twitch: <c>sub</c>), so a member is the same either way.
 /// </summary>
 public sealed class PortalIdentityExchange(HttpClient http, PortalProviderApps? apps = null, PortalProviderEndpoints? endpoints = null,
-    TimeProvider? time = null) : IPortalIdentityExchange
+    TimeProvider? time = null, bool? preferIdTokens = null) : IPortalIdentityExchange
 {
+    /// <summary>Set to 1 to use ID tokens in a build that has the secrets (trying them out before the secrets go).</summary>
+    public const string PreferIdTokensVariable = "CUEBOT_PORTAL_ID_TOKENS";
+
+    private readonly bool _preferIdTokens = preferIdTokens ?? Environment.GetEnvironmentVariable(PreferIdTokensVariable) == "1";
     public const string RedirectUri = PortalDirectory.PortalOrigin + "/auth/return";
 
     private readonly PortalProviderApps _apps = apps ?? PortalProviderApps.BuiltIn;
@@ -105,7 +110,8 @@ public sealed class PortalIdentityExchange(HttpClient http, PortalProviderApps? 
         {
             var app = _apps.For(provider);
             if (!app.IsSet) continue;
-            if (idToken && UsesIdToken(provider))
+            // With the secret, codes stay the way until ID tokens have been tried with real accounts.
+            if (idToken && UsesIdToken(provider) && (_preferIdTokens || app.ClientSecret.Length == 0))
             {
                 list.Add(DescribeIdToken(provider, app));
                 continue;

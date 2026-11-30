@@ -79,7 +79,7 @@ public sealed class PortalIdTokenTests : IDisposable
     public void Dispose() => _device.Dispose();
 
     private PortalSignInHandler Handler(PortalProviderApps apps, PortalDirectory? dir = null) =>
-        new(dir ?? _dir, new PortalIdentityExchange(new HttpClient(_keys, disposeHandler: false), apps, Endpoints, _clock), time: _clock);
+        new(dir ?? _dir, new PortalIdentityExchange(new HttpClient(_keys, disposeHandler: false), apps, Endpoints, _clock, preferIdTokens: true), time: _clock);
 
     private static PortalLinkContext NewLink() => new(7, RandomNumberGenerator.GetBytes(32));
 
@@ -457,6 +457,19 @@ public sealed class PortalIdTokenTests : IDisposable
             var discord = await Offered(handler, "discord");
             Assert.False(discord.ContainsKey("nonce") || discord.ContainsKey("flow"));
             Assert.Contains("response_type=code", (string)discord["authorize"]!);
+        }
+    }
+
+    [Fact]
+    public async Task A_build_with_the_secrets_keeps_codes_until_ID_tokens_are_switched_on()
+    {
+        var handler = new PortalSignInHandler(_dir, new PortalIdentityExchange(new HttpClient(_keys, disposeHandler: false), WithSecrets,
+            Endpoints, _clock, preferIdTokens: false), time: _clock);
+        foreach (var provider in new[] { "google", "twitch" })
+        {
+            var offer = await Offered(handler, provider);
+            Assert.False(offer.ContainsKey("flow") || offer.ContainsKey("nonce"));
+            Assert.Contains("response_type=code", (string)offer["authorize"]!);
         }
     }
 
