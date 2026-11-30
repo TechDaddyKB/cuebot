@@ -65,6 +65,8 @@ jobs:
     permissions:
       contents: write
       actions: write   # starts docs.yml, which publishes the index
+    outputs:
+      flatpak: ${{ steps.flatpak.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73   # v6.1.0
@@ -97,6 +99,16 @@ jobs:
             printf '%s' "$UPDATE_SIGNING_KEY" | dotnet "$tool" "${args[@]}"
             dotnet "$tool" verify-index --index "$index" --channel "$channel"
           done
+      - name: See whether the Flatpak repository has it
+        id: flatpak
+        env:
+          VERSION: ${{ inputs.version }}
+          UNDO: ${{ inputs.undo }}
+        run: |
+          pointer="$RUNNER_TEMP/index/updates/flatpak.json"
+          if [ "$UNDO" != true ] && [ -f "$pointer" ] && [ "$(jq -er .version "$pointer")" = "$VERSION" ]; then
+            echo "version=$(jq -er .latest.version "$RUNNER_TEMP/index/updates/stable.json")" >> "$GITHUB_OUTPUT"
+          fi
       - name: Push the index
         env:
           MESSAGE: ${{ inputs.undo && 'Offer again' || 'Withdraw' }} v${{ inputs.version }}
@@ -126,6 +138,17 @@ jobs:
             echo "- Google Play: halt the staged rollout of this version."
             echo "- App Store: pause the phased release, and ask for an expedited review of the fix."
             echo "- AUR: push the previous version's PKGBUILD with a higher pkgrel, or the fix."
-            echo "- Flatpak: publish the previous version or the fix to the repository."
             echo "- After an undo: the version is not the newest again by itself. Release a new one, or run the release's update-index job again."
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # Flatpak follows a repository, not the channel index: it gets the earlier version as a new commit.
+  flatpak:
+    needs: withdraw
+    if: ${{ needs.withdraw.outputs.flatpak != '' }}
+    uses: ./.github/workflows/flatpak.yml
+    permissions:
+      contents: write
+      actions: write
+    with:
+      version: ${{ needs.withdraw.outputs.flatpak }}
+    secrets: inherit   # the signing environment's, which the called job names

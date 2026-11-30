@@ -129,6 +129,12 @@ jobs:
             dist/Cuebot-macos-arm64.dmg dist/Cuebot-macos-x64.dmg dist/io.github.cuebot.streamdeck.streamDeckPlugin \
             dist/Cuebot-StreamController-plugin.zip release/
           if [ "$ANDROID_RESULT" = success ]; then cp dist/Cuebot-Companion-*.apk release/; fi
+          # These are the final files: the zip was made after its programs were signed, the disk images after notarization.
+          # A package without the update helper could never update itself again.
+          unzip -l release/Cuebot-win-x64.zip > zip.txt
+          grep -q ' cuebot-update\.exe$' zip.txt
+          grep -q ' Cuebot\.exe$' zip.txt
+          for tarball in release/Cuebot-*-linux-*.tar.gz; do tar -tzf "$tarball" > tar.txt; grep -q '/lib/cuebot-update$' tar.txt; done
           dotnet "$RUNNER_TEMP/update-key/update-key.dll" manifest --version "${GITHUB_REF_NAME#v}" --dir release --min-from "$(cat packaging/min-update-from)"
       - name: Sign
         id: sign

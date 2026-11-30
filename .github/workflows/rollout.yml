@@ -77,6 +77,10 @@ jobs:
           index="$RUNNER_TEMP/index/updates/$CHANNEL.json"
           tool="$RUNNER_TEMP/update-key/update-key.dll"
           printf '%s' "$UPDATE_SIGNING_KEY" | dotnet "$tool" rollout --index "$index" --version "$VERSION" --rollout "$PERCENTAGE"
+          # The AUR package is only named in Cuebot while it exists (cuebot-bin is checked, its answer is not trusted further).
+          aur="$(curl -fsS --max-time 20 'https://aur.archlinux.org/rpc/v5/info/cuebot-bin' | jq -r '.results[0].Version // "none"' | sed 's/-[0-9.]*$//')" || aur=""
+          case "$aur" in none | [0-9]*.[0-9]*.[0-9]*) ;; *) aur="" ;; esac
+          printf '%s' "$UPDATE_SIGNING_KEY" | dotnet "$tool" packages --index "$index" --aur "$aur"
           dotnet "$tool" verify-index --index "$index" --channel "$CHANNEL"
       - name: Push the index
         env:
@@ -86,3 +90,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run docs.yml --repo "$GITHUB_REPOSITORY" --ref main
+
+  # A Flatpak repository has no stages: it gets a release once everyone does.
+  flatpak:
+    needs: rollout
+    if: ${{ inputs.channel == 'stable' && inputs.percentage == '100' }}
+    uses: ./.github/workflows/flatpak.yml
+    permissions:
+      contents: write
+      actions: write
+    with:
+      version: ${{ inputs.version }}
+    secrets: inherit   # the signing environment's, which the called job names

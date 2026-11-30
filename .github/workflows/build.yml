@@ -241,6 +241,10 @@ jobs:
           retention-days: 7   # build outputs only; the account's artifact quota filled up at the 90-day default
           name: Cuebot-x86_64.flatpak
           path: artifacts/Cuebot-x86_64.flatpak
+      - name: Test the Flatpak repository script (throwaway key, made-up versions)
+        run: |
+          sudo apt-get install -y ostree
+          packaging/flatpak/test-repo.sh
       - name: Smoke test on Wayland (native backend, no X server), X11, Wayland-to-X11 fallback and hung-Wayland watchdog
         run: |
           # Ubuntu 24.04's sway 1.9 only offers xdg_wm_base v2 (Avalonia needs v3+), so native Wayland is
