@@ -126,7 +126,15 @@ jobs:
           path: artifacts/ffmpeg/win-x64
       - run: ./tools/publish.ps1 -Runtimes win-x64 -NoZip
         shell: pwsh
-      # Signs Cuebot's own files (Cuebot.exe, Cuebot*.dll) with Azure Artifact Signing when the repository variables
+        env:
+          CUEBOT_HELPER_AOT: require
+      - name: Check that the update helper runs
+        shell: pwsh
+        run: |
+          $version = (& artifacts/publish/win-x64/cuebot-update.exe --version | Out-String).Trim()
+          if ($version -notmatch '^\d+\.\d+\.\d+') { throw "cuebot-update.exe answered '$version'" }
+          $version
+      # Signs Cuebot's own files (Cuebot.exe, cuebot-update.exe, Cuebot*.dll) with Azure Artifact Signing when the repository variables
       # in docs/CODE_SIGNING.md are set. Pull requests and forks build unsigned packages.
       - name: List Cuebot's own files to sign
         id: sign-list
@@ -134,7 +142,7 @@ jobs:
         shell: pwsh
         run: |
           $files = @(Get-ChildItem artifacts/publish/win-x64 -File |
-            Where-Object { $_.Name -eq 'Cuebot.exe' -or $_.Name -like 'Cuebot*.dll' } | ForEach-Object FullName) +
+            Where-Object { $_.Name -in 'Cuebot.exe', 'cuebot-update.exe' -or $_.Name -like 'Cuebot*.dll' } | ForEach-Object FullName) +
             @(Get-ChildItem artifacts/publish/win-x64/ffmpeg -Filter *.exe | ForEach-Object FullName)
           "files=$($files -join ',')" >> $env:GITHUB_OUTPUT
       - name: Azure login
@@ -161,9 +169,11 @@ jobs:
         if: ${{ steps.sign-list.outcome == 'success' }}
         shell: pwsh
         run: |
-          $sig = Get-AuthenticodeSignature artifacts/publish/win-x64/Cuebot.exe
-          "$($sig.Status): $($sig.SignerCertificate.Subject)"
-          if ($sig.Status -ne 'Valid') { throw "Cuebot.exe is not validly signed" }
+          foreach ($name in 'Cuebot.exe', 'cuebot-update.exe') {
+            $sig = Get-AuthenticodeSignature "artifacts/publish/win-x64/$name"
+            "${name}: $($sig.Status): $($sig.SignerCertificate.Subject)"
+            if ($sig.Status -ne 'Valid') { throw "$name is not validly signed" }
+          }
       - run: ./tools/publish.ps1 -Runtimes win-x64 -ZipOnly
         shell: pwsh
       - uses: actions/upload-artifact@v7
@@ -209,6 +219,9 @@ jobs:
         run: |
           chmod +x artifacts/ffmpeg/linux-x64/ff*
           packaging/linux/build-appimage.sh linux-x64
+          artifacts/AppDir/usr/lib/cuebot/cuebot-update --version
+        env:
+          CUEBOT_HELPER_AOT: require
       - uses: actions/upload-artifact@v7
         with:
           retention-days: 7   # build outputs only; the account's artifact quota filled up at the 90-day default
@@ -221,6 +234,8 @@ jobs:
             artifacts/flatpak-build packaging/flatpak/io.github.cuebot.Cuebot.yml
           flatpak build-bundle artifacts/flatpak-repo artifacts/Cuebot-x86_64.flatpak io.github.cuebot.Cuebot
           flatpak install --user -y --noninteractive artifacts/Cuebot-x86_64.flatpak
+          # Flatpak updates Cuebot: the update helper must not be in there.
+          flatpak run --command=sh io.github.cuebot.Cuebot -c '[ -x /app/lib/cuebot/Cuebot ] && [ ! -e /app/lib/cuebot/cuebot-update ]'
       - uses: actions/upload-artifact@v7
         with:
           retention-days: 7   # build outputs only; the account's artifact quota filled up at the 90-day default
@@ -351,6 +366,10 @@ jobs:
           esac
           packaging/macos/build-app.sh "$version" osx-arm64
           packaging/macos/build-app.sh "$version" osx-x64
+          artifacts/Cuebot-macos-arm64/Cuebot.app/Contents/MacOS/cuebot-update --version
+          file artifacts/Cuebot-macos-x64/Cuebot.app/Contents/MacOS/cuebot-update | grep x86_64
+        env:
+          CUEBOT_HELPER_AOT: require
       - name: Smoke test the Apple silicon app
         run: |
           app=artifacts/Cuebot-macos-arm64/Cuebot.app

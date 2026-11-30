@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- What Cuebot and its update helper (src/Cuebot.Update) share: the state file and the rules for its paths. No
+       dependencies, trim and AOT safe. -->
+  <PropertyGroup>
+    <RootNamespace>Cuebot.Update</RootNamespace>
+    <IsAotCompatible>true</IsAotCompatible>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- A new advisory for the SDK stays visible, but does not break every build. -->
+    <WarningsNotAsErrors>NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
+  </PropertyGroup>
+</Project>

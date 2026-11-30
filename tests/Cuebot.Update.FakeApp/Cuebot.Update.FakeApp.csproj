@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Stands in for Cuebot in the update tests, and can run the helper's code in a process of its own that stops at a
+       given point. Never shipped. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>fakecuebot</AssemblyName>
+    <RootNamespace>Cuebot.Update.FakeApp</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Cuebot.Update\Cuebot.Update.csproj" />
+  </ItemGroup>
+</Project>

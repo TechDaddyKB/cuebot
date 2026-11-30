@@ -1,6 +1,6 @@
 # Code signing (maintainers)
 
-Windows release builds sign `Cuebot.exe` and Cuebot's own DLLs (`Cuebot*.dll`) with **Azure Artifact Signing**
+Windows release builds sign `Cuebot.exe`, the update helper `cuebot-update.exe` and Cuebot's own DLLs (`Cuebot*.dll`) with **Azure Artifact Signing**
 (formerly Trusted Signing), so Windows shows a verified publisher instead of "Unknown publisher". Third-party DLLs are
 left as their authors shipped them. Linux packages are not signed. macOS disk images are signed with a Developer ID certificate and notarized by Apple (see
 [macOS](#macos-developer-id-and-notarization) below).
@@ -14,9 +14,9 @@ release must be signed with the same identity to keep that reputation.
 The `windows-package` job in `.github/workflows/build.yml`:
 
 1. publishes the Windows build without zipping it (`tools/publish.ps1 -NoZip`),
-2. signs `Cuebot.exe` and `Cuebot*.dll` with `azure/artifact-signing-action`, logging in to Azure through OpenID Connect
+2. signs `Cuebot.exe`, `cuebot-update.exe` and `Cuebot*.dll` with `azure/artifact-signing-action`, logging in to Azure through OpenID Connect
    (no stored password or secret),
-3. checks that `Cuebot.exe` carries a valid signature,
+3. checks that `Cuebot.exe` and `cuebot-update.exe` carry a valid signature,
 4. zips the signed files (`tools/publish.ps1 -ZipOnly`).
 
 Signing runs only when the variable `AZURE_SIGNING_ACCOUNT` is set, and never for pull requests, so forks and pull
