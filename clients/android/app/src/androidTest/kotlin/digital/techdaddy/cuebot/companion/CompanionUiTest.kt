@@ -20,6 +20,8 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -55,6 +57,15 @@ class CompanionUiTest {
     private val requests = CopyOnWriteArrayList<RecordedRequest>()
     private val container get() = ApplicationProvider.getApplicationContext<CuebotApp>().container
     private var scenario: ActivityScenario<MainActivity>? = null
+
+    /** Closes the keyboard, which can leave the chat list no height at all on a small screen, and scrolls to a line. */
+    private fun showChatLine(tag: String) {
+        scenario!!.onActivity {
+            WindowCompat.getInsetsController(it.window, it.window.decorView).hide(WindowInsetsCompat.Type.ime())
+        }
+        compose.waitUntil(5_000) { runCatching { compose.onNodeWithTag("chat-list").performScrollToNode(hasTestTag(tag)) }.isSuccess }
+        compose.waitUntilExactlyOneExists(hasTestTag(tag), 5_000)
+    }
 
     private fun json(body: String, code: Int = 200) = MockResponse.Builder().code(code).addHeader("Content-Type", "application/json").body(body).build()
     private fun sse(body: String) = MockResponse.Builder().addHeader("Content-Type", "text/event-stream").body(body)
@@ -237,8 +248,8 @@ class CompanionUiTest {
         compose.waitUntil(5_000) { count("POST /api/v1/chat/send") == 1 }
         assertTrue(requests.last { it.url.encodedPath == "/api/v1/chat/send" }.body!!.utf8().contains("\"as\":\"bot\""))
 
-        // Moderate (scroll to it first, and use the line's click action: the keyboard from sending shrinks and moves the list): warn is greyed with its reason; a 10 minute timeout goes to Cuebot.
-        compose.onNodeWithTag("chat-list").performScrollToNode(hasTestTag("chat-line-m1"))
+        // Moderate (by the line's click action, once the keyboard from sending is gone): warn is greyed with its reason; a 10 minute timeout goes to Cuebot.
+        showChatLine("chat-line-m1")
         compose.onNodeWithTag("chat-line-m1").performSemanticsAction(SemanticsActions.OnClick)
         compose.waitUntilExactlyOneExists(hasTestTag("mod-dialog"), 5_000)
         compose.onNodeWithTag("mod-warn").assertIsNotEnabled()
@@ -248,7 +259,7 @@ class CompanionUiTest {
         compose.waitUntilExactlyOneExists(hasText("Timed out for 10 min"), 5_000)
 
         // Ban asks first.
-        compose.onNodeWithTag("chat-list").performScrollToNode(hasTestTag("chat-line-m1"))
+        showChatLine("chat-line-m1")
         compose.onNodeWithTag("chat-line-m1").performSemanticsAction(SemanticsActions.OnClick)
         compose.waitUntilExactlyOneExists(hasTestTag("mod-ban"), 5_000)
         compose.onNodeWithTag("mod-ban").performScrollTo().performClick()
