@@ -39,10 +39,10 @@ public static partial class BuiltInApps
 
     public static AppCredentials TreatStream { get; } = Make(TreatStreamClientId, TreatStreamClientSecret);
 
-    /// <summary>Mod portal sign-in with Google: a "Web application" client returning to portal.techdaddydigital.com.</summary>
+    /// <summary>Mod portal sign-in with Google: a "Web application" client returning to portal.techdaddydigital.com. The secret is only for older devices (docs/BUILT_IN_APPS.md).</summary>
     public static AppCredentials PortalGoogle { get; } = Make(PortalGoogleClientId, PortalGoogleClientSecret);
 
-    /// <summary>Mod portal sign-in with Twitch: a Confidential app (Twitch's public apps only have the device-code flow).</summary>
+    /// <summary>Mod portal sign-in with Twitch: a Confidential app (Twitch's public apps cannot use the ID-token flow). The secret is only for older devices.</summary>
     public static AppCredentials PortalTwitch { get; } = Make(PortalTwitchClientId, PortalTwitchClientSecret);
 
     /// <summary>Mod portal sign-in with Discord: a Public Client app (PKCE, no secret).</summary>

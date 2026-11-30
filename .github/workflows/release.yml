@@ -30,6 +30,7 @@ jobs:
       CUEBOT_KICK_CLIENT_SECRET: ${{ secrets.CUEBOT_KICK_CLIENT_SECRET }}
       CUEBOT_TREATSTREAM_CLIENT_ID: ${{ secrets.CUEBOT_TREATSTREAM_CLIENT_ID }}
       CUEBOT_TREATSTREAM_CLIENT_SECRET: ${{ secrets.CUEBOT_TREATSTREAM_CLIENT_SECRET }}
+      CUEBOT_PORTAL_SIGNIN_SECRETS: ${{ vars.CUEBOT_PORTAL_SIGNIN_SECRETS }}
       CUEBOT_PORTAL_GOOGLE_CLIENT_ID: ${{ secrets.CUEBOT_PORTAL_GOOGLE_CLIENT_ID }}
       CUEBOT_PORTAL_GOOGLE_CLIENT_SECRET: ${{ secrets.CUEBOT_PORTAL_GOOGLE_CLIENT_SECRET }}
       CUEBOT_PORTAL_TWITCH_CLIENT_ID: ${{ secrets.CUEBOT_PORTAL_TWITCH_CLIENT_ID }}
@@ -43,6 +44,7 @@ jobs:
                       PORTAL_GOOGLE_CLIENT_ID PORTAL_GOOGLE_CLIENT_SECRET PORTAL_TWITCH_CLIENT_ID PORTAL_TWITCH_CLIENT_SECRET \
                       PORTAL_DISCORD_CLIENT_ID; do
             var="CUEBOT_$name"
+            case "$CUEBOT_PORTAL_SIGNIN_SECRETS:$name" in false:PORTAL_GOOGLE_CLIENT_SECRET|false:PORTAL_TWITCH_CLIENT_SECRET) continue ;; esac
             [ -n "${!var}" ] || echo "::warning::Secret $var is not set: this release asks users for their own app there."
           done
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

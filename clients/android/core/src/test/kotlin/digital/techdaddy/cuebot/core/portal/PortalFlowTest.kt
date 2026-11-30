@@ -62,6 +62,43 @@ class PortalFlowTest {
         assertThrows(IllegalArgumentException::class.java) { PortalSignIn.authorizeUrl(demo.copy(authorize = "https://portal.example.net/demo-signin"), real) }
     }
 
+    @Test fun `an ID-token sign-in carries a nonce bound to this Cuebot, invite and verifier`() {
+        val answer = Json.parseToJsonElement("""{"providers":[
+            {"id":"google","authorize":"${google.authorize}&nonce=stolen&nonce=again&response_mode=form_post","pkce":false,"flow":"id_token","nonce":"n-1"},
+            {"id":"twitch","authorize":"https://id.twitch.tv/oauth2/authorize?client_id=t","nonce":"n-2"},
+            {"id":"discord","authorize":"https://discord.com/oauth2/authorize?client_id=d","flow":"id_token"}]}""").jsonObject
+        val (g, twitch, discord) = PortalProvider.list(answer)
+        assertEquals(listOf("n-1", null, null), listOf(g.nonce, twitch.nonce, discord.nonce))
+        assertEquals("""{"flows":["id_token"]}""", PortalSignIn.FLOWS.toString())
+
+        // Also in PortalIdTokenTests.cs, services/portal/test/flow.test.ts and PortalFlowTests.swift.
+        val fixed = PendingSignIn(PortalTarget(relay, "K".repeat(43), "wss://relay.example", "i".repeat(43)), "google", "app.abc", "v".repeat(64), "n-1")
+        assertEquals("8FiWqPvRtjp6Oui-QxweMQElGDk-JRYPO_7sZwvYlek", PortalSignIn.signInNonce(fixed))
+
+        val pending = PortalSignIn.start(PortalTarget(relay, key, "wss://relay.example", secret), g)
+        val url = PortalSignIn.authorizeUrl(g, pending).toHttpUrl()
+        assertEquals(listOf(PortalSignIn.signInNonce(pending)), url.queryParameterValues("nonce"))
+        assertEquals(listOf("id_token"), url.queryParameterValues("response_type"))
+        assertNull(url.queryParameter("response_mode"))
+        assertNull(url.queryParameter("code_challenge"))
+
+        // A code sign-in never carries a nonce someone else picked, nor asks for a token.
+        val code = google.copy(authorize = "https://accounts.google.com/o/oauth2/v2/auth?response_type=id_token&nonce=stolen&response_mode=fragment")
+        val codeUrl = PortalSignIn.authorizeUrl(code, PortalSignIn.start(pending.target, code)).toHttpUrl()
+        assertNull(codeUrl.queryParameter("nonce"))
+        assertNull(codeUrl.queryParameter("response_mode"))
+        assertEquals("code", codeUrl.queryParameter("response_type"))
+    }
+
+    @Test fun `a sign-in takes only the kind of answer it asked for`() {
+        val code = PendingSignIn(PortalTarget(relay, key, "wss://relay.example"), "google", "app.abc", "v")
+        val token = code.copy(nonce = "n-1")
+        assertEquals(PortalSignIn.Return.IdToken("a.b.c"), PortalSignIn.readReturn("cuebot-portal://signin?id_token=a.b.c&state=app.abc", token))
+        assertTrue(PortalSignIn.readReturn("cuebot-portal://signin?code=c&state=app.abc", token) is PortalSignIn.Return.Failed)
+        assertTrue(PortalSignIn.readReturn("cuebot-portal://signin?id_token=a.b.c&state=app.abc", code) is PortalSignIn.Return.Failed)
+        assertTrue(PortalSignIn.readReturn("cuebot-portal://signin?id_token=a.b.c&state=app.other", token) is PortalSignIn.Return.Failed)
+    }
+
     @Test fun `the return hand-over is checked against the sign-in this app started`() {
         val pending = PendingSignIn(PortalTarget(relay, key, "wss://relay.example"), "google", "app.abc", "v")
         assertEquals(PortalSignIn.Return.Code("4/0Ab_x"), PortalSignIn.readReturn("cuebot-portal://signin?code=4%2F0Ab_x&state=app.abc", pending))

@@ -35,15 +35,18 @@ public struct PortalTarget: Codable, Hashable, Sendable {
     }
 }
 
-/// A provider as Cuebot describes it (`providers`): the authorize URL lacks only state and the PKCE challenge.
+/// A provider as Cuebot describes it (`providers`): the authorize URL lacks only state and the PKCE challenge or nonce.
 public struct PortalProvider: Hashable, Sendable, Identifiable {
     public var id: String, name: String, authorize: String, pkce: Bool
+    /// Cuebot's one-time value when this provider signs in with an ID token (older Cuebots never do), else nil.
+    public var nonce: String?
 
-    public init(id: String, name: String, authorize: String, pkce: Bool) {
+    public init(id: String, name: String, authorize: String, pkce: Bool, nonce: String? = nil) {
         self.id = id
         self.name = name
         self.authorize = authorize
         self.pkce = pkce
+        self.nonce = nonce
     }
 
     public static func list(_ answer: PortalAnswer) -> [PortalProvider] {
@@ -52,7 +55,8 @@ public struct PortalProvider: Hashable, Sendable, Identifiable {
             guard let id = item["id"]?.string, let authorize = item["authorize"]?.string else { return nil }
             var pkce = false
             if case .bool(let b)? = item["pkce"] { pkce = b }
-            return PortalProvider(id: id, name: item["name"]?.string ?? id, authorize: authorize, pkce: pkce)
+            let nonce = item["flow"]?.string == "id_token" ? item["nonce"]?.string.flatMap { $0.isEmpty ? nil : $0 } : nil
+            return PortalProvider(id: id, name: item["name"]?.string ?? id, authorize: authorize, pkce: pkce, nonce: nonce)
         }
     }
 }
@@ -60,26 +64,38 @@ public struct PortalProvider: Hashable, Sendable, Identifiable {
 /// What survives the trip to the provider and back.
 public struct PendingSignIn: Codable, Hashable, Sendable {
     public var target: PortalTarget, provider: String, state: String, verifier: String
+    /// Set for an ID-token sign-in: Cuebot's one-time value. Without it the provider answers with a code.
+    public var nonce: String? = nil
 }
 
 /// The sign-in steps that need no screen or network (services/portal/web/flow.ts does the same in a browser). The provider
 /// sends the mod back to the one fixed return page on portal.<domain>; when the state starts with `appState`, that page
-/// hands the code to this app (cuebot-portal://signin?code=…&state=…) instead of signing the browser in.
+/// hands the code or token to this app (cuebot-portal://signin?code=…&state=… or id_token=…) instead of signing the browser in.
 public enum PortalSignIn {
     /// The prefix the return page looks for; "." never appears in base64url, so a browser's own state never has it.
     public static let appState = "app."
     public static let returnScheme = "cuebot-portal"
     public static let returnHost = "signin"
 
+    /// What this app tells Cuebot it can do (`providers`).
+    public static let flows: PortalAnswer = ["flows": .array([.string("id_token")])]
+
     /// Only the provider pages Cuebot may send a mod to.
     private static let providerHosts: Set<String> = ["accounts.google.com", "id.twitch.tv", "discord.com"]
 
     public static func start(_ target: PortalTarget, _ provider: PortalProvider) -> PendingSignIn {
         PendingSignIn(target: target, provider: provider.id, state: appState + PortalCrypto.base64Url(PortalCrypto.randomBytes(32)),
-                      verifier: PortalCrypto.base64Url(PortalCrypto.randomBytes(48)))
+                      verifier: PortalCrypto.base64Url(PortalCrypto.randomBytes(48)), nonce: provider.nonce)
     }
 
     public static func challenge(_ verifier: String) -> String { PortalCrypto.base64Url(PortalCrypto.sha256(Data(verifier.utf8))) }
+
+    /// The nonce the provider puts in the ID token: Cuebot's one-time value tied to the Cuebot this phone pinned, the
+    /// provider, the invite and the verifier only this app knows (PortalNonces.Bind in Cuebot).
+    public static func signInNonce(_ p: PendingSignIn) -> String {
+        let parts: [String] = ["cuebot-portal-signin-v1", p.target.fingerprint, p.provider, p.nonce ?? "", p.verifier, p.target.invite ?? ""]
+        return PortalCrypto.base64Url(PortalCrypto.sha256(Data(parts.joined(separator: "\n").utf8)))
+    }
 
     public struct NotAllowed: Error, Sendable { public let message: String }
 
@@ -99,9 +115,15 @@ public enum PortalSignIn {
         guard var url = URLComponents(string: provider.authorize), url.scheme == "https", let host = url.host,
               providerHosts.contains(host) || onOwnRelay(url, pending.target)
         else { throw NotAllowed(message: "Unexpected sign-in address for \(provider.name).") }
-        var items = (url.queryItems ?? []).filter { !["state", "code_challenge", "code_challenge_method"].contains($0.name) }
+        // What comes back, and where, is never up to the address Cuebot sent: a code in the query or an ID token in the
+        // fragment (the default for each), with a nonce only this phone made.
+        let ours: Set<String> = ["state", "code_challenge", "code_challenge_method", "response_type", "response_mode", "nonce"]
+        var items = (url.queryItems ?? []).filter { !ours.contains($0.name) }
         items.append(URLQueryItem(name: "state", value: pending.state))
-        if provider.pkce {
+        items.append(URLQueryItem(name: "response_type", value: pending.nonce != nil ? "id_token" : "code"))
+        if pending.nonce != nil {
+            items.append(URLQueryItem(name: "nonce", value: signInNonce(pending)))
+        } else if provider.pkce {
             items.append(URLQueryItem(name: "code_challenge", value: challenge(pending.verifier)))
             items.append(URLQueryItem(name: "code_challenge_method", value: "S256"))
         }
@@ -112,6 +134,7 @@ public enum PortalSignIn {
 
     public enum Return: Equatable, Sendable {
         case code(String)
+        case idToken(String)
         case failed(String)
     }
 
@@ -125,6 +148,10 @@ public enum PortalSignIn {
         guard let pending else { return .failed("This sign-in has expired. Open the invite again.") }
         guard p["state"] == pending.state else { return .failed("This sign-in did not come from this app. Start again.") }
         if let error = p["error"] { return .failed(error == "access_denied" ? "The sign-in was cancelled." : "The sign-in failed (\(error)).") }
+        if pending.nonce != nil {
+            guard let token = p["id_token"], !token.isEmpty else { return .failed("The provider did not send a sign-in token. Start again.") }
+            return .idToken(token)
+        }
         guard let code = p["code"], !code.isEmpty else { return .failed("The provider did not send a sign-in code. Start again.") }
         return .code(code)
     }

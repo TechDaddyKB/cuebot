@@ -27,7 +27,7 @@ public sealed class PortalSignInLiveTests
 
         var directory = new PortalDirectory(new PortalSettings { Enabled = true, RelayUrl = Environment.GetEnvironmentVariable("CUEBOT_PORTAL_RELAY_URL") ?? "" }, () => { });
         var exchange = new PortalIdentityExchange(http);
-        Assert.NotEmpty(exchange.Describe());
+        Assert.NotEmpty(exchange.Describe(idToken: true));
         await using var client = new PortalRelayClient(directory, log) { LinkHandler = new PortalSignInHandler(directory, exchange, log: log) };
         await client.ConnectAsync(timeout.Token);
 
