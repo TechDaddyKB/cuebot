@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "version": "1.1.0",
+  "tag": "v1.1.0",
+  "channel": "stable",
+  "published": "2026-11-30T12:51:16Z",
+  "minUpdateFrom": "1.0.6",
+  "assets": [
+    {
+      "name": "Cuebot-1.1.0-linux-arm64.tar.gz",
+      "size": 94148988,
+      "sha256": "6f052caaf84855e4e234f8ad207dfe0515a45499c6e889f2618aa8ec982a3552"
+    },
+    {
+      "name": "Cuebot-1.1.0-linux-x64.tar.gz",
+      "size": 99054535,
+      "sha256": "132a7bb8adc4cf279b106dcc3f7fd03d656ba0ff007ca0148faebfa31149b5e3"
+    },
+    {
+      "name": "Cuebot-Companion-1.1.0.apk",
+      "size": 26973084,
+      "sha256": "05f54a67e40553b58c3c93cafa10221a794b75ea00f2cc1c31dff99c541ace87"
+    },
+    {
+      "name": "Cuebot-StreamController-plugin.zip",
+      "size": 131778,
+      "sha256": "02a987ddd4d89792a8197986ff5f95a32e88c3e9ce0d4b2ccb00ee06d4c922e2"
+    },
+    {
+      "name": "Cuebot-macos-arm64.dmg",
+      "size": 106272006,
+      "sha256": "5b8eb8561a6ce694c0a0fbdeb62c2a17ee79080a964f00c5726211ef3733ef52"
+    },
+    {
+      "name": "Cuebot-macos-x64.dmg",
+      "size": 111156178,
+      "sha256": "824ad28224472208b8ca79627ac435177552412150bd602efcf7735dee6b6f39"
+    },
+    {
+      "name": "Cuebot-win-x64.zip",
+      "size": 130309409,
+      "sha256": "3cdc66ef4ccb91964ef95b6535e40a2b6204b066ce0278c1a4944b53444455be"
+    },
+    {
+      "name": "Cuebot-x86_64.AppImage",
+      "size": 90548728,
+      "sha256": "68879bb0cdd8d1aa6d3c8551a09421024636f60108af7002392161a11346e6ff"
+    },
+    {
+      "name": "Cuebot-x86_64.flatpak",
+      "size": 79608416,
+      "sha256": "866ba87013b70243e4020b6e70632272c9dfaaa175ed3ba57f0ea6f6f0a506f3"
+    },
+    {
+      "name": "io.github.cuebot.streamdeck.streamDeckPlugin",
+      "size": 233823,
+      "sha256": "58f6fc2c4c9624065c332768abf4850a6ec41e79bd924a3fe691de2eca194b2b"
+    }
+  ]
+}
