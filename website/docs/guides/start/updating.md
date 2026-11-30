@@ -59,8 +59,11 @@ more. From then on it is updated with your other apps. Your actions and settings
   [backups](../help/backups.md); Cuebot keeps the newest three.
 - Cuebot never updates while you are live on any platform, or while OBS or Meld Studio is streaming. When Cuebot cannot
   tell (nothing is connected), it only updates when you click **Update now**.
-- If the new version does not start properly twice, Cuebot goes back to the version you had, and puts your data from
-  just before the update back. It tells you, and you can send a report.
+- If the new version does not start properly twice, Cuebot goes back to the version you had. If you could not have used the
+  new one, your data from just before the update is put back; otherwise your data stays and Cuebot asks. What the new
+  version had written is kept in a backup. Cuebot tells you, and you can send a report.
+- A new version that is open is never closed or undone by the updater, whatever happens.
+- A power cut in the middle is finished the next time you sign in to your computer, or when you open Cuebot.
 - Your phone stays paired. The phone app may lose the connection for half a minute while Cuebot restarts.
 
 ## Going back
@@ -76,7 +79,8 @@ Something not working since the update? In the left rail click **Settings**, the
 You cannot go back while you are live.
 
 If we find a bad problem in a version, we **withdraw** it. Cuebot then shows a red bar that says why, with the way out.
-For a very bad problem, Cuebot leaves that version by itself after your stream, with the same 60 seconds to cancel.
+For a very bad problem, Cuebot installs the fix by itself after your stream, with the same 60 seconds to cancel. When there
+is no fix yet, it asks whether you want to go back; it never goes back or touches your data by itself.
 
 ## Settings
 
@@ -111,7 +115,8 @@ This always works, and it is the only way for Cuebot 1.0.6 and older.
 
 !!! note "Why does Cuebot say I have to do it by hand?"
     Cuebot only replaces a folder it may write to and that holds nothing but Cuebot. It does not touch a folder like
-    **Downloads** with other files in it, or **Program Files**. It still gets and checks the download, and opens the
+    **Downloads** with other files in it, or **Program Files**. Libraries (`.dll`) you added to its folder are copied into the
+    new version; for any other file it stops. It also stops while a second Cuebot runs from the same folder. It still gets and checks the download, and opens the
     folder for you. Move Cuebot to a folder of its own, like `Documents\Cuebot`, and the next update works by itself.
 
 !!! note "On a Mac"

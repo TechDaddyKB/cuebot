@@ -12,6 +12,10 @@
   normally once everything has started counts as healthy; after three starts in a row that hand over to the helper, Cuebot
   opens anyway; the index also says which version the Flatpak repository and the AUR have; a critical withdrawal with no fix goes back with the data from
   before the update. `minCompanionLevel` and `apiLevel` wait for phase 1.
+- **After the adversarial review (2026-11-30):** every running Cuebot holds a shared lock next to its program, unpacking and
+  swapping hold it exclusively; the helper never ends a Cuebot whose window is up and stops watching one that was closed;
+  its deadline does not count sleep; data is only restored by itself when nobody can have used the undone version; a backup
+  before an update is complete or fails; packages ship `cuebot-files.txt`; the signing keys have an environment of their own.
 - **Owner:** Kris.
 - **Builders:** the Linux session (DailyDriver) builds the desktop updater, the server side of the compatibility work
   and the release pipeline. The Android work runs where the Android tests run. The Mac session builds the iOS side and,
