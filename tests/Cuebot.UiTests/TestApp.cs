@@ -1,8 +1,10 @@
+using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Logging;
 using Avalonia.Media.Imaging;
+using Avalonia.Threading;
 using Cuebot.UiTests;
 
 [assembly: AvaloniaTestApplication(typeof(TestApp))]
@@ -21,12 +23,46 @@ public static class TestApp
     public static AppBuilder BuildAvaloniaApp()
     {
         Logger.Sink = BindingErrors;
-        return AppBuilder.Configure<Cuebot.App.App>()
+        var builder = AppBuilder.Configure<Cuebot.App.App>()
             .UseSkia()
             .UseHarfBuzz()
             .WithInterFont()
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
+        var platform = builder.RuntimePlatformServicesInitializer;
+        return builder.UseRuntimePlatformSubsystem(() =>
+        {
+            ClaimDispatcher();
+            BindingErrors.Clear();   // each test sees its own errors, not what an earlier test left
+            platform?.Invoke();
+        }, builder.RuntimePlatformServicesName ?? "");
     }
+
+    /// <summary>
+    /// The first step of each test's setup, right after Avalonia reset its dispatcher. Without it the session first reads
+    /// Dispatcher.UIThread only once the platform services and Skia are up, and a late callback on a background thread
+    /// (a service of the previous test that logs or reports a status as it ends) could become the owner meanwhile.
+    /// </summary>
+    /// <remarks>
+    /// Such a callback can still get in between that reset and this call. It is then reset once more, as it would have
+    /// been had it come just before, and noted as a diagnostic message. A thread that keeps taking it fails the test.
+    /// </remarks>
+    private static void ClaimDispatcher()
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            var dispatcher = Dispatcher.UIThread;
+            if (dispatcher.CheckAccess()) return;
+            var problem = $"Thread {dispatcher.Thread.ManagedThreadId} ('{dispatcher.Thread.Name}') took Dispatcher.UIThread before the test's " +
+                "own thread did: something an earlier test started is still running.";
+            if (attempt == 10) throw new InvalidOperationException(problem);
+            TestContext.Current.SendDiagnosticMessage(problem);
+            ResetBeforeUnitTests(null);
+        }
+    }
+
+    /// <summary>The reset Avalonia.Headless does before every test.</summary>
+    [UnsafeAccessor(UnsafeAccessorKind.StaticMethod, Name = "ResetBeforeUnitTests")]
+    private static extern void ResetBeforeUnitTests(Dispatcher? dispatcher);
 
     /// <summary>Saves the window's last rendered frame as a PNG (the screenshots the tests leave behind).</summary>
     /// <remarks>

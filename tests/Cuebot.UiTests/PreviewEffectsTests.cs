@@ -189,7 +189,7 @@ public sealed class PreviewEffectsTests : IAsyncDisposable
         vm.SelectedPage = history;
         history.SelectedRun = history.Runs.Single();
         Pump();
-        var log = _host.Get<Cuebot.Core.Logging.AppLog>().Recent().Count;
+        var log = LogCount();
 
         var button = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "PreviewRunButton");
         Assert.Equal("Preview with these variables", button.Content);
@@ -215,7 +215,10 @@ public sealed class PreviewEffectsTests : IAsyncDisposable
         Assert.Contains("deleted", history.Status);
 
         Assert.Single(Engine.History.Entries);
-        Assert.Equal(log, _host.Get<Cuebot.Core.Logging.AppLog>().Recent().Count);
+        Assert.Equal(log, LogCount());
+
+        // Opening the window also loads emotes in the background, which may fail (and say so) at any time.
+        int LogCount() => _host.Get<Cuebot.Core.Logging.AppLog>().Recent().Count(e => e.Source != "Emotes");
         Assert.True(TestApp.BindingErrors.Errors.Count == 0, string.Join("\n", TestApp.BindingErrors.Errors));
         window.Close();
     }
