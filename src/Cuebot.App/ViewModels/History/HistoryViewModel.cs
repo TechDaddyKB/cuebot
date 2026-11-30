@@ -200,6 +200,13 @@ public sealed partial class HistoryViewModel : PageViewModel
         else Status = "That run is no longer in the history.";
     }
 
+    /// <summary>Selects an event on the Trigger viewer tab.</summary>
+    internal void ShowEvent(BotEvent e)
+    {
+        SelectedTab = 1;
+        Triggers.Show(e);
+    }
+
     private bool Matches(ActionRunEntry e)
     {
         var state = StateFilter switch

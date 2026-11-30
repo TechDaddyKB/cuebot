@@ -7,6 +7,10 @@ be signed in to Twitch, connected to OBS, and answering `!hello` in your chat.
 
 ![The Dashboard, the first page you see](../../assets/screens/page-dashboard.png)
 
+!!! tip "The checklist does most of this page"
+    A new Cuebot starts with **Get ready for your first stream** on the Dashboard. It opens the right page for each step
+    below, and makes the first command for you. See [the setup checklist](dashboard.md#the-setup-checklist).
+
 On the far left is the **left rail**: a column of icons with short names. **Home**, **Automation**, **Chat**,
 **Audio**, **Input**, **Platforms**, **Overlays**, **Apps** and, at the bottom, **Settings**. Click one, and its pages
 are listed next to it.
@@ -20,7 +24,7 @@ Handy things:
 
 - Press ++ctrl+k++ (or click "Jump to a page or card…" at the top) and type a page name, like "timers", or the name of
   a card, like "VNyan". Cuebot goes there and opens the card.
-- The top bar shows a small chip for each thing that is connected, like Twitch or OBS. With more than four, the chips
+- The top bar shows a small chip for each thing you use, like Twitch or OBS, and whether it is connected. With more than four, the chips
   shrink to a coloured letter and a dot; hover one to see its name and status.
 
 ### Cards
@@ -75,6 +79,22 @@ Then, in **Cuebot**:
 
 ## 4. Your first chat command: `!hello`
 
+### The quick way
+
+![The checklist on the Dashboard](../../assets/screens/dashboard-setup.png)
+
+1. Go to **Home > Dashboard**. In **Get ready for your first stream**, find **Make your first command**. (No list? Click
+   **Setup checklist** below the right column.)
+2. Change the word and the answer if you like. The preview shows what Cuebot would write to a made-up viewer. Nothing
+   is sent.
+3. Click **Make it, off**. Cuebot makes the command and its action together, both switched off.
+4. Click **Turn on**. Now type `!hello` in your chat.
+
+**Edit the command** and **Edit the action** open what was made. The rest of this part shows how to make the same thing
+yourself, so you know how it works. If you already used the quick way, pick another word, like `!hi`.
+
+### By hand
+
 ![The Commands page](../../assets/screens/page-commands.png)
 
 You will make three small things:
@@ -83,10 +103,10 @@ You will make three small things:
 - an **action**: what Cuebot does, here "write a message in chat";
 - a **trigger**: the link that says "when the command is used, run the action".
 
-!!! note "Cuebot already has an example `!hello`"
-    The first time it starts, Cuebot makes a few example actions in a group called **Examples**, and one of them
-    answers `!hello` on Twitch. Turn it off first, or your chat gets two answers: go to **Automation > Actions**, click
-    the **!hello** action in the **Examples** group and flip the switch at the top so it says **Off**.
+!!! note "Did you install Cuebot before version 1.1?"
+    Then an example action in the **Examples** group also answers `!hello` on Twitch. Turn it off first, or your chat gets
+    two answers: go to **Automation > Actions**, click the **!hello** action and flip the switch at the top so it says
+    **Off**. In a new Cuebot it is off already.
 
 ### Make the command
 
@@ -142,13 +162,14 @@ You will make three small things:
 
 Check these, in order:
 
-1. Is the platform connected? Look for its chip in the top bar.
+1. Is the platform connected? **Live readiness** on **Home > Dashboard** says so, and whether chat arrives.
 2. Is the **command's** switch on, on the Commands page?
 3. Is the **action** **On**, and is the trigger's switch on?
 4. Does the trigger's **Command** say `hello`?
 5. Open **Chat > History** (see [History](../actions/history.md)). Every run is listed there. If your action is missing, the trigger did not fire. If it is
    there, click it to see what happened.
-6. Open **Home > Dashboard** and the **Log** tab. Warnings show up there, like a missing Twitch permission.
+6. On **Home > Dashboard**, click **Why?** beside the chat message: it says which actions ran, and why the others did not.
+7. Open the **Log** tab there. Warnings show up there, like a missing Twitch permission.
 
 ## What next?
 

@@ -97,7 +97,28 @@ public sealed partial class MainWindowViewModel : ObservableObject
         Settings.Profiles.ProfilesChanged += OnProfilesChanged;
         Support = new Cuebot.App.ViewModels.Support.SupportViewModel(Cuebot.App.ViewModels.Support.SupportServices.From(host, shellHost));
         var log = host.Get<AppLog>();
-        Dashboard = new DashboardViewModel(log, host.Get<ActionEngine>(), host.GetAll<IConnectionStatus>());
+        var dashboardMemory = new Home.DashboardMemory(host.Get<Cuebot.Core.Storage.JsonFile<Home.DashboardSettings>>());
+        Home.StreamChecks? checks = null;
+        Dashboard = new DashboardViewModel(log, host.Get<ActionEngine>(), host.GetAll<IConnectionStatus>(), connections =>
+        {
+            var obs = host.Get<ObsService>();
+            checks = new Home.StreamChecks(connections, host.Get<EventBus>(), async ct =>
+            {
+                var scene = await obs.RequestAsync("GetCurrentProgramScene", ct: ct).ConfigureAwait(false);
+                return scene.TryGetProperty("currentProgramSceneName", out var name) ? name.GetString() : null;
+            }, host.Get<Cuebot.Core.Overlays.OverlayStore>(), host.Get<Cuebot.Server.ServerManager>(), log: log)
+            {
+                Platform = () => dashboardMemory.Settings.Setup.Platform,
+            };
+            return new DashboardParts
+            {
+                Memory = dashboardMemory,
+                Checks = checks,
+                Setup = new Home.SetupChecklistViewModel(dashboardMemory, connections, host.Get<Cuebot.Core.Commands.CommandStarters>(),
+                    host.Get<Cuebot.Core.Commands.CommandStore>(), host.Get<ProfileService>(), host.Get<Cuebot.Core.Overlays.OverlayStore>(),
+                    host.Get<Cuebot.Server.ServerManager>(), host.Get<Cuebot.Core.Desktop.Clipboard.IClipboardService>(), Accounts(host)),
+            };
+        });
         var actions = new ActionsViewModel(host.Get<ProfileService>(), host.Get<Registry>(), host.Get<ActionEngine>(), host.Settings);
         var queues = new QueuesViewModel(host.Get<ProfileService>(), host.Get<ActionEngine>());
         var history = new History.HistoryViewModel(host.Get<ActionEngine>(), host.Get<EventBus>(), host.Get<Registry>());
@@ -107,7 +128,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
             Dashboard,
             new ChatViewModel(host.Get<Cuebot.Core.Chat.ChatHub>(), Cuebot.App.ViewModels.Chat.ChatPageServices.From(host)),
             actions,
-            new CommandsViewModel(host.Get<Cuebot.Core.Commands.CommandStore>(), host.Get<Cuebot.Core.Users.GroupStore>(), host.Get<ProfileService>()),
+            new CommandsViewModel(host.Get<Cuebot.Core.Commands.CommandStore>(), host.Get<Cuebot.Core.Users.GroupStore>(), host.Get<ProfileService>(),
+                host.Get<Cuebot.Core.Commands.CommandStarters>()),
             history,
             new Cuebot.App.ViewModels.Assistant.AssistantViewModel(host.Get<Cuebot.Assistant.AssistantService>()),
             queues,
@@ -223,6 +245,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
 
         NavGroups = BuildGroups(Pages);
         _selectedPage = Dashboard;
+        WireDashboard(host, checks!, actions, history);
         _isSectionListOpen = !host.Settings.Settings.General.CollapseSectionList;
         Status = new StatusBarViewModel(host, Dashboard);
         Status.ProblemsRequested += () => SelectedPage = Support;
@@ -615,6 +638,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
     {
         if (Cards.FirstOrDefault(c => c.Id == id) is not { } card || Pages.FirstOrDefault(p => p.Title == card.Page) is not { } page) return false;
         SelectedPage = page;
+        if (id == "dashboard.setup") Dashboard.ShowSetupCommand.Execute(null);   // asked for, so it shows again
         CardRequested?.Invoke(card);
         return true;
     }

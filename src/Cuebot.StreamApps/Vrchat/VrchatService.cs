@@ -67,6 +67,7 @@ public sealed class VrchatService : IConnectable, IAsyncDisposable
 
     public string Name => "VRChat";
     public ConnectionState State { get; private set; } = ConnectionState.Disconnected;
+    public bool IsSetUp => Settings.AutoConnect;
     public string StatusMessage { get; private set; } = "Not connected";
     public event Action? StatusChanged;
 

@@ -29,6 +29,7 @@ public abstract class StreamAppConnection : IConnectable, IAsyncDisposable
 
     public string Name { get; }
     public ConnectionState State { get; private set; } = ConnectionState.Disconnected;
+    public bool IsSetUp => AutoConnect;
     public string StatusMessage { get; private set; } = "Not connected";
     public event Action? StatusChanged;
 

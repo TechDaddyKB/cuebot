@@ -11,7 +11,7 @@ brackets.
 
 | Page | What it is for | Guide |
 | --- | --- | --- |
-| **Dashboard** | What is connected, and what just happened. Tabs: **Connections**, **Events**, **Runs** and **Log**. The **Log** tab shows warnings, like a missing Twitch permission. | [Troubleshooting](../help/troubleshooting.md) |
+| **Dashboard** | The setup checklist, live readiness, pinned actions, and what just happened. Tabs: **Events**, **Log**, **Runs** and **Connections**. The **Log** tab shows warnings, like a missing Twitch permission. | [The Dashboard](dashboard.md) |
 | **Assistant** | Ask an AI to set Cuebot up for you. | [The setup assistant](../ai/assistant.md) |
 
 <div class="grid" markdown>

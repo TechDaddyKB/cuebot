@@ -14,6 +14,33 @@ A command has up to two halves:
     `!duel`, work right away without a command or an action. See [Games and commands](games-and-commands.md). If you
     make a command here with the same word, yours runs instead.
 
+## Start from a template
+
+![The templates on the Commands page](../../assets/screens/commands-templates.png)
+
+While no command is selected, **Automation > Commands** offers ready-made ones (the button with four squares brings them
+back):
+
+| Command | What it does | Needs |
+| --- | --- | --- |
+| `!uptime` | How long you have been live | Twitch |
+| `!so name` | A shout-out with a link and the last game; mods only | Twitch |
+| `!followage` | How long the viewer has followed | Twitch |
+| `!sr song` | Puts a song in your queue | [Spotify](../sound/spotify.md) |
+| `!points` | The viewer's points, in your own words | nothing |
+| `!quote` | A random quote, or the one with that number | nothing |
+
+1. Click **Use this**. Cuebot makes the command and its action together, both **off**.
+2. Read what it would write, with a made-up viewer and made-up values. Nothing is sent. **Open the action** changes it.
+3. Click **Turn on**. If something else answers the same word, a line says so first.
+
+When something is missing, the card says what, and its button opens the place to set it up. You never get the same
+template twice: **Show** opens the one you have.
+
+!!! note "Cuebot's own commands"
+    `!points` from the template replaces [Cuebot's own](games-and-commands.md) while it is on. For `!sr`, close
+    [media requests](../sound/media-requests.md) first if they use that word, or viewers get two answers.
+
 If you have not made one yet, [Your first five minutes](../start/first-five-minutes.md#4-your-first-chat-command-hello)
 walks you through `!hello` step by step.
 
@@ -157,7 +184,7 @@ Cuebot counts how often a command was used, in total (**Used** … time(s)) and 
 
 There is a second way: the **Twitch › Chat command** trigger. You type the command word right into the trigger, with
 its own cooldowns and permission, and skip the Commands page. It only works for Twitch chat. The example **!hello**
-action in the **Examples** group uses it.
+action in the **Examples** group uses it (it is off in a new Cuebot).
 
 For most people, the Commands page is the better choice: it works on every platform and keeps all your commands in one
 list.

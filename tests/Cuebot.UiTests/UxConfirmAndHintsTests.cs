@@ -158,6 +158,9 @@ public sealed class UxConfirmAndHintsTests : IAsyncDisposable
         var store = _host.Get<CommandStore>();
         var hello = profile.Profile.Actions.Single(a => a.Name == "!hello");   // the built-in example action
         Assert.Equal("Examples", hello.Group);
+        Assert.False(hello.Enabled);   // off in a new profile: the setup checklist makes the streamer's own
+        hello.Enabled = true;   // as profiles from before have it
+        profile.NotifyChanged();
         var page = new CommandsViewModel(store, _host.Get<GroupStore>(), profile);
         var window = Show(new Cuebot.App.Views.CommandsView(), page);
 

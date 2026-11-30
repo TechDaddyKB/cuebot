@@ -57,8 +57,11 @@ public sealed class OverlayServer : IAsyncDisposable
     private Action<Cuebot.Core.Actions.GlobalVariableChange>? _globalChanged;
 
     /// <param name="settings">Read per request, so origin changes apply immediately.</param>
-    public OverlayServer(Func<ServerSettings> settings, ServerServices services)
+    /// <param name="services">Cuebot's services.</param>
+    /// <param name="presence">When each overlay's page was last heard from; kept by the caller across restarts.</param>
+    public OverlayServer(Func<ServerSettings> settings, ServerServices services, OverlayPresence? presence = null)
     {
+        Presence = presence ?? new OverlayPresence();
         _settings = settings;
         _services = services;
         _editor = new OverlayEditor(settings, services) { WidgetPort = () => WidgetPort };
@@ -70,6 +73,9 @@ public sealed class OverlayServer : IAsyncDisposable
     /// <summary>The bound widget port (another origin for widget frames).</summary>
     public int WidgetPort => _widgetListener?.Port ?? 0;
     public bool IsRunning => _listener is not null;
+
+    /// <summary>Which overlays have a page open, and when they were last heard from.</summary>
+    public OverlayPresence Presence { get; }
 
     /// <summary>Connected overlay pages.</summary>
     public int ClientCount => _clients.Count;
@@ -325,6 +331,7 @@ public sealed class OverlayServer : IAsyncDisposable
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(_stopping.Token, context.RequestAborted);
         client.Outbox.Enqueue(Hello(overlay, _services.SessionData, _services.AlertQueue, _services.Polls, _services.Giveaways, _services.Media));
         _clients[connection.Id] = client;
+        Presence.Opened(overlay.Id);
         ClientsChanged?.Invoke();
         var sending = client.SendLoopAsync(linked.Token);
         try
@@ -334,6 +341,7 @@ public sealed class OverlayServer : IAsyncDisposable
         finally
         {
             _clients.TryRemove(connection.Id, out _);
+            Presence.Closed(overlay.Id);
             ClientsChanged?.Invoke();
             await linked.CancelAsync().ConfigureAwait(false);
             try { await sending.ConfigureAwait(false); }
@@ -374,6 +382,7 @@ public sealed class OverlayServer : IAsyncDisposable
     /// </summary>
     private async Task OnMessageAsync(OverlayClient client, string message)
     {
+        Presence.Heard(client.OverlayId);
         if (message == "ping")
         {
             client.Outbox.Enqueue(new OverlayMessage("\"pong\"", client.OverlayId, Droppable: true));

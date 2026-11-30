@@ -27,6 +27,12 @@ public sealed class BotEvent
     public IReadOnlyDictionary<string, object?> Args { get; }
 
     public DateTimeOffset Time { get; } = DateTimeOffset.Now;
+
+    /// <summary>
+    /// The event this one was published for, while that was being handled: "chat.message" for a platform's chat message,
+    /// "command.triggered" for both. Null for events that came from outside, or from work started by an event.
+    /// </summary>
+    public BotEvent? Origin { get; internal set; }
 }
 
 /// <summary>In-process publish/subscribe hub. Handlers run synchronously and must not block.</summary>
@@ -44,12 +50,25 @@ public sealed class EventBus(AppLog log)
         });
     }
 
+    /// <summary>The event being handled on this thread, or the one that led to it (so origins never form chains).</summary>
+    [ThreadStatic] private static BotEvent? t_handling;
+
     public void Publish(BotEvent e)
     {
-        foreach (var handler in _handlers)
+        var outer = t_handling;
+        if (outer is not null && !ReferenceEquals(outer, e)) e.Origin ??= outer;
+        t_handling = e.Origin ?? e;
+        try
         {
-            try { handler(e); }
-            catch (Exception ex) { log.Error("Events", $"Handler failed for {e.Type}", ex); }
+            foreach (var handler in _handlers)
+            {
+                try { handler(e); }
+                catch (Exception ex) { log.Error("Events", $"Handler failed for {e.Type}", ex); }
+            }
+        }
+        finally
+        {
+            t_handling = outer;
         }
     }
 

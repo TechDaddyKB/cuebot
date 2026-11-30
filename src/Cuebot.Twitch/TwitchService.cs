@@ -72,6 +72,7 @@ public sealed class TwitchService : IConnectable, IAsyncDisposable, Cuebot.Core.
 
     public string Name => "Twitch";
     public ConnectionState State { get; private set; } = ConnectionState.Disconnected;
+    public bool IsSetUp => IsAuthorized;
     public string StatusMessage { get; private set; } = "Not connected";
 
     /// <summary>Raised when the broadcaster or bot connection state changes (from background threads).</summary>

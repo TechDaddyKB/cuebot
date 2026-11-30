@@ -6,6 +6,8 @@ namespace Cuebot.App;
 /// <summary>Starter actions created on first launch so the editor isn't empty.</summary>
 public static class SampleProfile
 {
+    public const string Group = "Examples";
+
     public static void Seed(BotProfile profile)
     {
         profile.Actions.Add(HelloCommand());
@@ -16,7 +18,8 @@ public static class SampleProfile
     private static ActionDefinition HelloCommand() => new()
     {
         Name = "!hello",
-        Group = "Examples",
+        Group = Group,
+        Enabled = false,   // the setup checklist makes a !hello command of the streamer's own; two would answer twice
         Triggers = [new TriggerDefinition { Type = "twitch.command", Settings = { ["command"] = "!hello" } }],
         SubActions =
         [
@@ -27,7 +30,7 @@ public static class SampleProfile
     private static ActionDefinition FollowThanks() => new()
     {
         Name = "Thank new followers",
-        Group = "Examples",
+        Group = Group,
         Triggers = [new TriggerDefinition { Type = "twitch.follow" }],
         SubActions =
         [
@@ -58,7 +61,7 @@ public static class SampleProfile
         return new ActionDefinition
         {
             Name = "Cheer reaction",
-            Group = "Examples",
+            Group = Group,
             Enabled = false,
             Triggers = [new TriggerDefinition { Type = "twitch.cheer" }],
             SubActions =

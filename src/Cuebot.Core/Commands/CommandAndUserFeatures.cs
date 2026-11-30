@@ -39,6 +39,9 @@ internal static class CommandAndUserFeatures
         services.AddSingleton<IPeriodicService>(sp => new CommandReplier(sp.GetRequiredService<CommandStore>(),
             sp.GetRequiredService<Chat.ChatHub>(), sp.GetRequiredService<EventBus>(), sp.GetRequiredService<AppLog>(),
             sp.GetRequiredService<GlobalVariables>().Get));
+        services.AddSingleton(sp => new CommandStarters(sp.GetRequiredService<ProfileService>(), sp.GetRequiredService<CommandStore>(),
+            sp.GetRequiredService<Registry>(), sp.GetServices<IConnectionStatus>, sp.GetRequiredService<GlobalVariables>().Get,
+            sp.GetService<Media.MediaRequests>));
         services.AddSingleton<IPeriodicService>(sp => sp.GetRequiredService<UserRegistry>());
         services.AddSingleton<IViewerDataStore>(sp => sp.GetRequiredService<UserRegistry>());
         services.AddSingleton<IViewerDataStore>(sp => sp.GetRequiredService<GroupStore>());

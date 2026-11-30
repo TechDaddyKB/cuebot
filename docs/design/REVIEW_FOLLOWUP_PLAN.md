@@ -79,7 +79,7 @@ the changelog. Status: `todo`, `doing`, `done (PR #)`, `dropped (why)`.
 | U2 | L | Overlays: the widget row (name, X/Y/W/H spinners, Edit/Share/Remove) is about 900 px and overflows at the 960 px minimum window. "Overlay server is not running" is red text with no fix. | Two-line widget rows or a wrap panel, and a **Start overlay server** button in a banner. Grok's canvas preview per overlay can come later. | done (PR pending) |
 | U3 | L | On/off controls differ: checkboxes (commands, sub-actions, timers, watchers), toggle switches (triggers), dimmed text only (actions). | ToggleSwitch everywhere, and an "Off" badge on disabled actions. | done (PR pending) |
 | U4 | L | The breadcrumb repeats ("Settings / Settings", "Overlays & Widgets / Overlays & Widgets"), built at `MainWindow.axaml:374-377`. | Hide the group part when it equals the page title. | done (PR pending) |
-| U5 | L | The Dashboard shows "0 of 48 connected" counting every registered connection (`DashboardViewModel.cs:106`). One chat message makes several feed rows of raw `key=value` (`TriggerViewerViewModel.cs:24-31`). Quick actions are the six most recent and move around (`:183-198`). | Count only connections in use ("0 of 3 you use", plus **Connect all**). One readable row per event with filter chips. Pinned quick actions stored by action ID. | todo |
+| U5 | L | The Dashboard shows "0 of 48 connected" counting every registered connection (`DashboardViewModel.cs:106`). One chat message makes several feed rows of raw `key=value` (`TriggerViewerViewModel.cs:24-31`). Quick actions are the six most recent and move around (`:183-198`). | Count only connections in use ("0 of 3 you use", plus **Connect all**). One readable row per event with filter chips. Pinned quick actions stored by action ID. | done (PR pending) |
 | U6 | L | Accessibility: `AutomationProperties` appear in 10 of 81 views. | Name every icon-only button and give status words, not only colour. | done (PR pending) |
 | U7 | M | (Kris, 2026-11-29) Pages made of many cards are long. Finding one app means scrolling through all of them, and low-resolution screens are cramped. On the Assistant page, the settings card keeps taking space from the chat history after setup. | Cards that collapse, starting collapsed on multi-card pages. Details below. | done (PR pending) |
 
@@ -100,8 +100,8 @@ settings (5), Support (5), plus the other Apps pages.
   such as "Set up OBS" open the card they point to and scroll to it.
 - **Assistant.** Collapse the settings card (model, context, approvals) to one line once a model is set up, so the chat
   history gets the space. Clicking the header opens it again.
-- **Left as they are:** single-card pages, editors (the action, command and overlay editors) and the Dashboard, which
-  F2 and F5 redesign.
+- **Left as they are:** single-card pages and editors (the action, command and overlay editors). The Dashboard's cards
+  (F2 and F5) fold too, but start open.
 - **Accessibility.** The header is a button with keyboard support and an automation name and state ("OBS, collapsed,
   connected").
 - **Tests and docs.** Headless UI tests for collapse, remember and jump-to-card. The docs screenshot test opens the
@@ -114,12 +114,12 @@ settings (5), Support (5), plus the other Apps pages.
 | ID | Feature | Scope of the first version | Status |
 |---|---|---|---|
 | F1 | **Experimental badges in the app** (Grok P1, Codex "maturity") | One machine-readable `integrations-status.json` (id, maturity, last verified, notes). A MkDocs hook builds the `experimental.md` tables from it, and the app shows a badge on each integration page and in pickers. Today only Rumble moderation is marked. | done (PR pending) |
-| F2 | **First-run checklist on the Dashboard** (both) | Per profile and dismissible: pick a platform and sign in (show who signed in), connect OBS (skippable), make a first command from a starter that creates the action and command together (created **off**, previewed, then enabled), add an overlay to OBS. Each step links to its page. Redoing a step must not duplicate anything. | todo |
+| F2 | **First-run checklist on the Dashboard** (both) | Per profile and dismissible: pick a platform and sign in (show who signed in), connect OBS (skippable), make a first command from a starter that creates the action and command together (created **off**, previewed, then enabled), add an overlay to OBS. Each step links to its page. Redoing a step must not duplicate anything. | done (PR pending) |
 | F3 | **Why did (or didn't) this run** (both) | `Explain(event, action)` reusing the `Dispatch` loop (`ActionEngine.cs:99-128`): enabled, event type, platform, live gate, filters. Record dispatch decisions per event, so the Trigger Viewer shows which actions ran and why the others did not. Add a "Check trigger match" button next to the test. | done (PR pending) |
 | F4 | **Run inspector** (Codex #7) | Record a small step list per run from `SubActionStarting` and its result: state, duration, error and branch taken. History shows the timeline with a link to the failed step. Capped and in memory; arguments redacted before any export. | done (PR pending) |
-| F5 | **Live readiness panel** (both) | The required checks for this profile (chat received, OBS answers a read-only call, overlay connected), each Passing, Blocked, Stale or Unverified with one fix button. The pinned controls from U5 go here. | todo |
+| F5 | **Live readiness panel** (both) | The required checks for this profile (chat received, OBS answers a read-only call, overlay connected), each Passing, Blocked, Stale or Unverified with one fix button. The pinned controls from U5 go here. | done (PR pending) |
 | F6 | **Import staging and dependency mapping** (Codex #8) | Building on R3: list the missing OBS scenes, files, voices and accounts, let the user map them, then **Enable** as a separate step. | done (PR pending) |
-| F7 | **Command and action templates** (Grok) | Starter templates in the empty Commands pane: !uptime, !so, !followage, !sr, !points, !quote. They reuse F2's "create off, preview, enable". | todo |
+| F7 | **Command and action templates** (Grok) | Starter templates in the empty Commands pane: !uptime, !so, !followage, !sr, !points, !quote. They reuse F2's "create off, preview, enable". | done (PR pending) |
 | F8 | **Dry run / preview effects** (Codex #6) | Only after F3 and F4: an allow-list of steps that can be previewed. Anything else (scripts, files, integrations, globals) shows as "not previewed". No external writes. | done (PR pending) |
 
 ### WP7. Parked (needs Kris's decision or demand first)

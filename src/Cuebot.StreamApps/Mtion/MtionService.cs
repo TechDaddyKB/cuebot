@@ -50,6 +50,7 @@ public sealed class MtionService : IConnectable, IAsyncDisposable
 
     public string Name => "mtion studio";
     public ConnectionState State { get; private set; } = ConnectionState.Disconnected;
+    public bool IsSetUp => Settings.AutoConnect;
     public string StatusMessage { get; private set; } = "Not watching";
     public event Action? StatusChanged;
 
