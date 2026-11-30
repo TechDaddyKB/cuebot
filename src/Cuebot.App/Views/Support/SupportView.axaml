@@ -140,6 +140,10 @@
                   <TextBlock Classes="muted" Text="{Binding LastChecked}" VerticalAlignment="Center" />
                 </StackPanel>
                 <TextBlock x:Name="UpdateStatus" TextWrapping="Wrap" Text="{Binding Status}" />
+                <StackPanel Spacing="6" IsVisible="{Binding HasFeedWarning}">
+                  <TextBlock x:Name="FeedWarning" Classes="warning" TextWrapping="Wrap" Text="{Binding FeedWarning}" />
+                  <Button Content="Open release page" Command="{Binding OpenReleasePageCommand}" ToolTip.Tip="Opens Cuebot's releases on GitHub in your web browser." />
+                </StackPanel>
                 <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding CannotInstall}"
                            Text="Cuebot only checks GitHub for a newer release; it never downloads or installs anything by itself." />
                 <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding CanInstall}"

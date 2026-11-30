@@ -55,6 +55,13 @@ switch (behaviour)
         if (store.TryRead(out state) && state.State == UpdatePhase.Starting)
             store.Write(state with { State = UpdatePhase.Healthy, Starts = 0, Error = null });
         return 0;
+    case "closed":   // opened, and closed by the streamer before it was healthy
+        if (store.TryRead(out state)) store.Write(state with { Closed = true, Starts = Math.Max(0, state.Starts - 1) });
+        return 0;
+    case "open":     // the window is up, but it never becomes healthy
+        if (store.TryRead(out state)) store.Write(state with { UiUp = true });
+        Thread.Sleep(TimeSpan.FromSeconds(20));
+        return 0;
     default:   // "hang"
         Thread.Sleep(TimeSpan.FromSeconds(60));
         return 0;

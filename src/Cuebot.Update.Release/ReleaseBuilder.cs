@@ -65,6 +65,8 @@ public static class ReleaseBuilder
         var previous = old is null ? null
             : old.Latest.Equals(version) ? old.Previous
             : old.Rollout == 100 && old.FindWithdrawn(old.Latest) is null ? old.Latest : old.Previous;
+        // The same version again (a job that was run twice): what was rolled out meanwhile stays.
+        if (old is not null && old.Latest.Equals(version)) rollout = old.Rollout;
         return new ChannelIndex((old?.Serial ?? 0) + 1, now, channel, version, rollout, previous, old?.Withdrawn ?? []) { Packages = old?.Packages ?? new() };
     }
 
@@ -85,13 +87,17 @@ public static class ReleaseBuilder
         var withdrawn = old.Withdrawn.Where(w => !w.Version.Equals(version)).Append(new WithdrawnRelease(version, reason.Trim(), critical)).ToArray();
         var next = old with { Serial = old.Serial + 1, Issued = now, Withdrawn = withdrawn };
         if (!old.Latest.Equals(version)) return next with { Previous = old.Previous?.Equals(version) == true ? null : old.Previous };
-        var good = fallback ?? old.Previous ?? throw new InvalidOperationException("There is no earlier version to go back to; name one.");
+        // The first signed release has nothing before it: it stays named, withdrawn and offered to nobody.
+        if ((fallback ?? old.Previous) is not { } good) return next with { Rollout = 0 };
         if (withdrawn.Any(w => w.Version.Equals(good))) throw new InvalidOperationException($"v{good} is withdrawn as well; name another version.");
         return next with { Latest = good, Rollout = 100, Previous = null };
     }
 
     public static ChannelIndex SetPackages(ChannelIndex old, PackageVersions packages, DateTimeOffset now) =>
         old with { Serial = old.Serial + 1, Issued = now, Packages = packages };
+
+    /// <summary>The same index with a new serial, to be signed with another key (a rotation).</summary>
+    public static ChannelIndex Renew(ChannelIndex old, DateTimeOffset now) => old with { Serial = old.Serial + 1, Issued = now };
 
     /// <summary>Takes a withdrawal back. The version is not the newest again by itself; release it with a rollout.</summary>
     public static ChannelIndex UndoWithdraw(ChannelIndex old, SemVersion version, DateTimeOffset now)

@@ -17,9 +17,12 @@ const string usage = """
     update-key undo-withdraw --index <file> --version <v>
     update-key packages --index <file> [--flatpak <v>|none] [--aur <v>|none]
                                               Change a channel index and sign it with the private key on standard input.
+    update-key resign --dir <updates> --previous-key <public key>
+                                              Signs both indexes and every release's list again after a key rotation.
     update-key verify-index --index <file> --channel <c>
     update-key verify-release --dir <files> --version <v>
                                               Check signatures with the public keys compiled into Cuebot (or --key <public key>).
+    --previous-key <public key>               Any command: also accept what that key signed before a rotation.
     """;
 
 try
@@ -115,6 +118,26 @@ static int Run(string[] args)
             }
             return Save(Option("--index"), ReleaseBuilder.SetPackages(old, packages, now));
         }
+        case "resign":
+        {
+            var dir = Option("--dir");
+            var signing = SigningKey();
+            // Everything is checked before anything is signed: only what was signed before is signed again.
+            var indexes = new[] { UpdateChannelNames.Stable, UpdateChannelNames.Prerelease }.Select(c => Path.Combine(dir, ChannelIndex.FileNameOf(c)))
+                .Where(File.Exists).Select(p => (Path: p, Index: Load(p)!)).ToArray();
+            var lists = Directory.GetDirectories(dir, "v*").Select(f => Path.Combine(f, ReleaseManifest.FileName)).Where(File.Exists).Select(p =>
+            {
+                var content = File.ReadAllBytes(p);
+                return (Path: p, Content: content, Manifest: ReleaseManifest.Verify(Readable(), content, File.ReadAllText(p + ".sig"), Exact(Path.GetFileName(Path.GetDirectoryName(p)!)[1..])));
+            }).ToArray();
+            foreach (var (path, index) in indexes) Save(path, ReleaseBuilder.Renew(index, now));
+            foreach (var (path, content, manifest) in lists)
+            {
+                File.WriteAllText(path + ".sig", UpdateSignature.Sign(signing, UpdateSignature.ReleaseContext(manifest.Channel, manifest.Version.ToString()), content) + "\n");
+                Console.WriteLine($"v{manifest.Version} signed again.");
+            }
+            return 0;
+        }
         case "verify-index":
         {
             var path = Option("--index");
@@ -158,8 +181,15 @@ static int Run(string[] args)
     IReadOnlyList<byte[]> Keys()
     {
         var keys = OptionOrNull("--key") is { } k ? UpdateKeys.Parse(k) : UpdateKeys.BuiltIn;
+        keys = [.. keys, .. PreviousKey()];
         return keys.Count > 0 ? keys : throw new InvalidOperationException("There is no valid public key to check with.");
     }
+
+    // The key before a rotation, which this Cuebot no longer embeds: good for reading, never for signing.
+    IReadOnlyList<byte[]> PreviousKey() => OptionOrNull("--previous-key") is not { Length: > 0 } k ? []
+        : UpdateKeys.Parse(k) is { Count: 1 } parsed ? parsed : throw new ArgumentException("--previous-key is not a public key.");
+
+    IReadOnlyList<byte[]> Readable() => [.. UpdateKeys.BuiltIn, UpdateSignature.PublicKeyOf(SigningKey()), .. PreviousKey()];
 
     // An index is only ever changed by whoever can verify it: a tampered one on the branch is not signed again.
     ChannelIndex? Load(string path)
@@ -167,7 +197,7 @@ static int Run(string[] args)
         if (!File.Exists(path)) return null;
         var content = File.ReadAllBytes(path);
         var index = ChannelIndex.Parse(content);
-        return ChannelIndex.Verify([.. UpdateKeys.BuiltIn, UpdateSignature.PublicKeyOf(SigningKey())], content, File.ReadAllText(path + ".sig"), index.Channel, 0);
+        return ChannelIndex.Verify(Readable(), content, File.ReadAllText(path + ".sig"), index.Channel, 0);
     }
 
     int Save(string path, ChannelIndex index)

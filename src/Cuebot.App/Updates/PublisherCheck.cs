@@ -80,38 +80,75 @@ public sealed class CodesignCheck(IProcessRunner processes) : IPublisherCheck
     }
 }
 
-/// <summary>Windows: Cuebot.exe and the update helper carry a valid Authenticode signature with the running Cuebot.exe's subject.</summary>
-[SupportedOSPlatform("windows")]
-public sealed class AuthenticodeCheck : IPublisherCheck
+/// <summary>What Windows says about a file's Authenticode signature.</summary>
+/// <param name="Code">WinVerifyTrust's result; 0 is valid.</param>
+/// <param name="Subject">The signer, of a valid signature.</param>
+public readonly record struct AuthenticodeResult(int Code, string? Subject)
 {
+    /// <summary>TRUST_E_NOSIGNATURE: there is no signature at all, which is not the same as a broken or untrusted one.</summary>
+    public const int NoSignature = unchecked((int)0x800B0100);
+
+    public bool IsValid => Code == 0 && !string.IsNullOrEmpty(Subject);
+}
+
+/// <summary>
+/// Windows: every program and library of Cuebot's own (CI signs exactly these) carries a valid Authenticode signature with the
+/// running Cuebot.exe's subject. Only a running Cuebot without any signature, one built from source, skips the check.
+/// </summary>
+/// <param name="read">How a file's signature is read (tests); null asks Windows.</param>
+public sealed class AuthenticodeCheck(Func<string, AuthenticodeResult>? read = null) : IPublisherCheck
+{
+    private readonly Func<string, AuthenticodeResult> _read = read ?? (OperatingSystem.IsWindows() ? Read : _ => new AuthenticodeResult(-1, null));
+
     public Task CheckAsync(string stagedPath, InstallTarget target, CancellationToken ct) => Task.Run(() =>
     {
-        var running = PublisherOf(target.LaunchFile);
-        foreach (var name in (string[])["Cuebot.exe", InstallTarget.HelperName])
+        var running = _read(target.LaunchFile);
+        if (running.Code == AuthenticodeResult.NoSignature) return;
+        if (!running.IsValid) throw new UpdateTrustException($"Windows could not check this Cuebot's own signature (0x{running.Code:X8}); nothing was installed.");
+        var checkedFiles = 0;
+        foreach (var file in OwnFiles(stagedPath))
         {
-            var file = Path.Combine(stagedPath, name);
-            PublisherRule.Require(running, File.Exists(file) ? PublisherOf(file) : null, name, allowUnsignedRunning: true);
+            ct.ThrowIfCancellationRequested();
+            var next = _read(file);
+            PublisherRule.Require(running.Subject, next.IsValid ? next.Subject : null, Path.GetFileName(file), allowUnsignedRunning: false);
+            checkedFiles++;
         }
+        foreach (var name in (string[])["Cuebot.exe", "cuebot-update.exe", "Cuebot.dll"])
+            if (!File.Exists(Path.Combine(stagedPath, name))) throw new UpdateTrustException($"The new version has no {name}; nothing was installed.");
     }, ct);
 
-    private static string? PublisherOf(string file)
+    /// <summary>What the release build signs (.github/workflows/build.yml).</summary>
+    internal static IEnumerable<string> OwnFiles(string folder)
     {
-        if (!IsTrusted(file)) return null;
+        bool IsOwn(string name) => name.Equals("cuebot-update.exe", StringComparison.OrdinalIgnoreCase)
+            || (name.StartsWith("Cuebot", StringComparison.OrdinalIgnoreCase)
+                && (name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)));
+        var ffmpeg = Path.Combine(folder, "ffmpeg");
+        return Directory.EnumerateFiles(folder).Where(f => IsOwn(Path.GetFileName(f)))
+            .Concat(Directory.Exists(ffmpeg) ? Directory.EnumerateFiles(ffmpeg).Where(f => f.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) : []);
+    }
+
+    [SupportedOSPlatform("windows")]
+    private static AuthenticodeResult Read(string file)
+    {
+        var code = Verify(file);
+        if (code != 0) return new AuthenticodeResult(code, null);
         try
         {
 #pragma warning disable SYSLIB0057 // X509CertificateLoader does not read a signed file's signer
             using var certificate = X509Certificate.CreateFromSignedFile(file);
 #pragma warning restore SYSLIB0057
-            return certificate.Subject;
+            return new AuthenticodeResult(0, certificate.Subject);
         }
-        catch (CryptographicException)
+        catch (CryptographicException ex)
         {
-            return null;
+            return new AuthenticodeResult(ex.HResult, null);
         }
     }
 
     // WinVerifyTrust with WINTRUST_ACTION_GENERIC_VERIFY_V2: no UI, the whole chain, no revocation download.
-    private static bool IsTrusted(string file)
+    [SupportedOSPlatform("windows")]
+    private static int Verify(string file)
     {
         var action = new Guid("00AAC56B-CD44-11d0-8CC2-00C04FC295EE");
         var path = Marshal.StringToHGlobalUni(file);
@@ -131,7 +168,7 @@ public sealed class AuthenticodeCheck : IPublisherCheck
             var result = WinVerifyTrust(new IntPtr(-1), ref action, ref data);
             data.StateAction = 2;        // close
             _ = WinVerifyTrust(new IntPtr(-1), ref action, ref data);
-            return result == 0;
+            return result;
         }
         finally
         {

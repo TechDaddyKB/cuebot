@@ -7,11 +7,13 @@ namespace Cuebot.App.Updates;
 /// <param name="UpdatedFrom">This is the first start of a new version.</param>
 /// <param name="RolledBackFrom">The version that was undone.</param>
 /// <param name="ByRequest">The streamer asked to go back.</param>
-/// <param name="DataRestored">The data from before the update was put back.</param>
+/// <param name="DataRestored">The data from before the update was put back: known once the restore has run.</param>
+/// <param name="RestoreError">Why it could not be put back; the data is as the undone version left it.</param>
+/// <param name="AskRestore">The backup from before the update, where the streamer has to say whether to put it back.</param>
 /// <param name="Error">The last update could not be installed.</param>
 /// <param name="GoBackError">The previous version could not be put back.</param>
 public sealed record UpdateStartNotice(string? UpdatedFrom = null, string? RolledBackFrom = null, bool ByRequest = false, bool DataRestored = false, string? Error = null,
-    string? GoBackError = null);
+    string? GoBackError = null, string? RestoreError = null, string? AskRestore = null);
 
 /// <summary>
 /// The first thing a start does about updates (see <see cref="UpdateState"/> for who writes what): counts the starts of a new
@@ -88,6 +90,7 @@ public static class UpdateStartup
                 if (restarted) return false;
                 if (state.Starts >= UpdateState.MaxStarts && Helper("rollback")) return true;
                 state.Starts++;
+                state.UiUp = state.Closed = false;
                 TryWrite(store, state);
                 return false;
 
@@ -122,13 +125,21 @@ public static class UpdateStartup
             case UpdatePhase.RolledBack when state.From == version
                     && (options.RolledBackFrom is not null || state.Request is not null || memory.Value.SkippedVersion != state.To):
                 var byRequest = memory.Value.WentBackFrom == state.To;
-                var restored = state.Request == UpdateState.RestoreBackup && ScheduleRestore(dataRoot, UpdateHelper.BackupOf(state, dataRoot));
-                Notice = new UpdateStartNotice(RolledBackFrom: state.To, ByRequest: byRequest, DataRestored: restored);
+                var backup = state.Request == UpdateState.RestoreBackup ? UpdateHelper.BackupOf(state, dataRoot) : null;
+                // By itself only when nobody can have worked with the undone version: its window never came up, and the
+                // backup is from the update a moment ago. Otherwise the streamer is asked.
+                var unused = memory.Value.UsedVersion != state.To && backup is not null && now - File.GetLastWriteTimeUtc(backup) < RecentUpdate;
+                string? error = null;
+                if (backup is not null && (byRequest || unused)) ScheduleRestore(dataRoot, backup, out error);
+                Notice = new UpdateStartNotice(RolledBackFrom: state.To, ByRequest: byRequest, RestoreError: error,
+                    AskRestore: backup is not null && !byRequest && !unused ? backup : null);
                 memory.Update(m =>
                 {
                     m.SkippedVersion = state.To;   // a newer version asks again
                     m.WentBackFrom = null;
                     m.AfterStreamVersion = null;
+                    m.UsedVersion = null;
+                    if (!m.LeftBehind.Contains(state.To)) m.LeftBehind.Add(state.To);
                 });
                 state.Request = null;   // acted on: never again at a later start
                 TryWrite(store, state);
@@ -139,19 +150,27 @@ public static class UpdateStartup
         return false;
     }
 
+    /// <summary>A rollback this long after the update is not about an update that never worked.</summary>
+    internal static readonly TimeSpan RecentUpdate = TimeSpan.FromHours(1);
+
     /// <summary>Lets this start's <see cref="BackupService.ApplyPendingRestore"/> put the backup back.</summary>
-    private static bool ScheduleRestore(string dataRoot, string? backup)
+    private static void ScheduleRestore(string dataRoot, string backup, out string? error)
     {
-        if (backup is null) return false;
+        error = null;
         try
         {
-            File.WriteAllText(Path.Combine(dataRoot, BackupService.PendingRestoreFile), Path.GetFullPath(backup));
-            return true;
+            new BackupService(new Cuebot.Core.AppPaths(dataRoot), () => int.MaxValue).ScheduleRestore(backup);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {
-            return false;
+            error = ex.Message;
         }
+    }
+
+    /// <summary>What became of the restore this start was asked for; the notice only says what really happened.</summary>
+    public static void RestoreFinished(bool restored, string? error)
+    {
+        if (Notice is { RolledBackFrom: not null } notice) Notice = notice with { DataRestored = restored, RestoreError = restored ? null : error ?? notice.RestoreError };
     }
 
     /// <summary>The copy that was swapped in, rather than another Cuebot on the same data folder. An AppImage runs from its mount.</summary>

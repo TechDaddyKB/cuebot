@@ -145,7 +145,7 @@ internal sealed class Sandbox : IDisposable
         }
     }
 
-    public string[] Siblings => [.. Directory.EnumerateFileSystemEntries(Path.Combine(Root, "apps")).Select(p => Path.GetFileName(p)!).Order(StringComparer.Ordinal)];
+    public string[] Siblings => [.. Directory.EnumerateFileSystemEntries(Path.Combine(Root, "apps")).Select(p => Path.GetFileName(p)!).Where(n => !n.EndsWith(".update-lock", StringComparison.Ordinal)).Order(StringComparer.Ordinal)];
 
     public void Dispose()
     {

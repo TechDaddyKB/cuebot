@@ -31,13 +31,14 @@ public sealed record ChannelIndex(
     public WithdrawnRelease? FindWithdrawn(SemVersion version) => Withdrawn.FirstOrDefault(w => w.Version.Equals(version));
 
     /// <exception cref="UpdateTrustException">The signature or the content is not right, or it is older than one already accepted.</exception>
-    public static ChannelIndex Verify(IReadOnlyList<byte[]> publicKeys, byte[] content, string signature, string expectedChannel, long lastSerial)
+    public static ChannelIndex Verify(IReadOnlyList<byte[]> publicKeys, byte[] content, string signature, string expectedChannel, long lastSerial,
+        DateTimeOffset notBefore = default)
     {
         if (!UpdateSignature.Verify(publicKeys, UpdateSignature.IndexContext(expectedChannel), content, signature))
             throw new UpdateTrustException("The update information is not signed by Cuebot.");
         var index = Parse(content);
         if (index.Channel != expectedChannel) throw new UpdateTrustException("The update information is for another channel.");
-        if (index.Serial < lastSerial) throw new UpdateTrustException("The update information is older than what Cuebot has already seen.");
+        if (index.Serial < lastSerial || index.Issued < notBefore) throw new UpdateTrustException("The update information is older than what Cuebot has already seen.");
         return index;
     }
 

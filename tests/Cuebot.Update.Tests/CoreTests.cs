@@ -77,6 +77,15 @@ public class CoreTests
             s => s with { Previous = Path.Combine(apps, "sub", "Cuebot.previous") },
             s => s with { Failed = Path.Combine(box.Target, "failed") },
             s => s with { Failed = s.Previous },
+            // Plain siblings, but not the update's own: a changed state file must not get them renamed or deleted.
+            s => s with { Staged = Path.Combine(apps, "Photos") },
+            s => s with { Previous = Path.Combine(apps, "Photos") },
+            s => s with { Failed = Path.Combine(apps, "Photos") },
+            s => s with { Failed = s.Failed + "-1" },
+            s => s with { Failed = s.Failed + "-100" },
+            s => s with { Failed = UpdatePaths.FailedFor(s.Target, s.Kind, "9.9.9") },
+            s => s with { Parked = Path.Combine(apps, "Photos") },
+            s => s with { Parked = Path.Combine(box.Root, "Cuebot.previous.old") },
             s => s with { Failed = s.Previous + ".old" },
             s => s with { Staged = s.Target },
             s => s with { Staged = s.Target.ToUpperInvariant() },
@@ -122,7 +131,7 @@ public class CoreTests
         using var box = new Sandbox();
         var state = Valid(box);
         Directory.CreateDirectory(Path.Combine(box.Root, "real"));
-        var path = which switch { "target" => box.Target, "staged" => box.Staged, "previous" => box.Previous, "failed" => box.Failed, _ => UpdatePaths.ParkedFor(state) };
+        var path = which switch { "target" => box.Target, "staged" => box.Staged, "previous" => box.Previous, "failed" => state.Failed, _ => UpdatePaths.ParkedFor(state) };
         Directory.CreateSymbolicLink(path, Path.Combine(box.Root, which == "failed" ? "missing" : "real"));   // one leads nowhere
         Assert.NotNull(UpdatePaths.Check(state, box.Store.Path));
     }
@@ -147,7 +156,7 @@ public class CoreTests
         Target = box.Target,
         Staged = box.Staged,
         Previous = box.Previous,
-        Failed = box.Failed,
+        Failed = UpdatePaths.FailedFor(box.Target, box.Kind, "1.1.0-rc.1"),
         Launch = new UpdateLaunch { File = box.Program },
     };
 }

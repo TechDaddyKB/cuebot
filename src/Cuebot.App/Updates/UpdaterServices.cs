@@ -34,6 +34,9 @@ public sealed class UpdaterServices
     /// <summary>Time for that to go out before Cuebot quits.</summary>
     public TimeSpan AnnounceTime { get; init; } = TimeSpan.FromSeconds(1);
 
+    /// <summary>Has the next start put a backup back, and starts Cuebot again.</summary>
+    public Action<string> RestoreAndRestart { get; init; } = _ => { };
+
     public Action Quit { get; init; } = () => { };
     public Action<string, string> Notify { get; init; } = (_, _) => { };
     public Action<string> Log { get; init; } = _ => { };
@@ -60,7 +63,9 @@ public sealed class UpdaterServices
                 CurrentVersion = SemVersion.Current,
                 Publisher = PublisherCheck.ForThisSystem(processes),
                 Processes = processes,
-                CreateBackup = () => host.Backups.Create(BackupService.BeforeUpdateReason).Path,
+                CreateBackup = () => host.Backups.CreateComplete(BackupService.BeforeUpdateReason).Path,
+                Exclusive = target => ProgramShare.Current is { } share ? share.TryExclusive() : Cuebot.Update.ProgramLock.Exclusive(target),
+                DataFromEnvironment = Environment.GetEnvironmentVariable("CUEBOT_DATA"),
                 BackupEstimate = host.Backups.EstimateSize,
                 Arguments = Environment.GetCommandLineArgs().Skip(1).ToArray(),
             },
@@ -73,6 +78,11 @@ public sealed class UpdaterServices
             },
             Announce = (from, to) => host.Get<EventBus>().Publish(UpdatingEventFor(from, to)),
             Quit = shell.Quit,
+            RestoreAndRestart = zip =>
+            {
+                host.Backups.ScheduleRestore(zip);
+                shell.Restart();
+            },
             Notify = (title, message) => _ = NotifyAsync(host, title, message),
             Log = message => log.Info("Updates", message),
             Notice = UpdateStartup.Notice,

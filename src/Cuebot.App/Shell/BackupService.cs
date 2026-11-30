@@ -15,7 +15,9 @@ public sealed record BackupInfo(string Path, DateTime Created, string Reason, lo
     public string Name => System.IO.Path.GetFileName(Path);
 
     /// <summary>Made before an update: kept until the updater no longer needs it, whatever "keep the newest" says.</summary>
-    public bool IsPinned => Reason == BackupService.BeforeUpdateReason || Reason.StartsWith(BackupService.BeforeUpdateReason + "-", StringComparison.Ordinal);
+    public bool IsPinned => IsBeforeUpdate || Reason == BackupService.UndoneUpdateReason;
+
+    internal bool IsBeforeUpdate => Reason == BackupService.BeforeUpdateReason || Reason.StartsWith(BackupService.BeforeUpdateReason + "-", StringComparison.Ordinal);
 }
 
 /// <summary>
@@ -45,6 +47,12 @@ public sealed class BackupService
 
     /// <summary>The reason of the backup made before an update: pinned, so <see cref="Prune"/> never deletes it.</summary>
     public const string BeforeUpdateReason = "before-update";
+
+    /// <summary>The reason of the backup of what a newer version had written, made when its update was undone: pinned as well.</summary>
+    public const string UndoneUpdateReason = "undone-update";
+
+    /// <summary>In a zip's comment: the files that were there but could not be read, so a restore leaves them alone.</summary>
+    private const string SkippedComment = "cuebot-skipped:";
 
     /// <summary>The updater's folder in the data folder (<see cref="Cuebot.Update.UpdatePaths.UpdatesFolder"/>).</summary>
     public const string UpdatesFolder = "updates";
@@ -128,9 +136,16 @@ public sealed class BackupService
     }
 
     /// <summary>Zips the data folder now and prunes old backups. <paramref name="reason"/> becomes part of the name.</summary>
-    public BackupInfo Create(string reason) => Create(reason, prune: true);
+    public BackupInfo Create(string reason) => Create(reason, prune: true, complete: false);
 
-    private BackupInfo Create(string reason, bool prune)
+    /// <summary>
+    /// Like <see cref="Create(string)"/>, but fails (leaving no backup) when a single file cannot be read whole: for a backup
+    /// that may be put back over data nobody has looked at.
+    /// </summary>
+    /// <exception cref="IOException">A file could not be read, or changed while it was.</exception>
+    public BackupInfo CreateComplete(string reason) => Create(reason, prune: true, complete: true);
+
+    private BackupInfo Create(string reason, bool prune, bool complete = false)
     {
         BackupInfo info;
         lock (_gate)
@@ -146,7 +161,15 @@ public sealed class BackupService
             {
                 using (var zip = ZipFile.Open(temp, ZipArchiveMode.Create))
                 {
-                    foreach (var file in DataFiles()) AddFile(zip, file);
+                    var skipped = new List<string>();
+                    foreach (var file in DataFiles())
+                        if (!AddFile(zip, file, complete)) skipped.Add(Relative(file));
+                    if (skipped.Count > 0)
+                    {
+                        var comment = SkippedComment + JsonSerializer.Serialize(skipped);
+                        if (System.Text.Encoding.UTF8.GetByteCount(comment) > ushort.MaxValue) throw new IOException($"{skipped.Count} files could not be read");
+                        zip.Comment = comment;
+                    }
                 }
                 File.Move(temp, path);
             }
@@ -168,7 +191,8 @@ public sealed class BackupService
     /// A file that vanished or is locked is skipped rather than failing the whole backup; one that stops being readable
     /// half-way, or a full disk, fails it, so a backup never holds part of a file.
     /// </summary>
-    private void AddFile(ZipArchive zip, string file)
+    /// <returns>False when the file is there but was skipped.</returns>
+    private bool AddFile(ZipArchive zip, string file, bool complete)
     {
         var buffer = new byte[81920];
         FileStream? source = null;
@@ -179,18 +203,32 @@ public sealed class BackupService
             source = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             read = source.Read(buffer);
         }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return true;   // gone since the list was made: nothing to keep
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             source?.Dispose();
-            return;
+            // SQLite rebuilds its shared-memory file, and Windows does not let it be read while the database is open.
+            if (complete && !file.EndsWith("-shm", StringComparison.OrdinalIgnoreCase)) throw new IOException($"{Relative(file)} could not be read: {ex.Message}", ex);
+            return false;
         }
         using (source)
         {
+            var length = source.Length;
+            long total = read;
             var entry = zip.CreateEntry(Path.GetRelativePath(Root, file).Replace('\\', '/'), CompressionLevel.Optimal);
             entry.LastWriteTime = File.GetLastWriteTime(file);
             using var target = entry.Open();
-            for (; read > 0; read = source.Read(buffer)) target.Write(buffer, 0, read);
+            for (; read > 0; read = source.Read(buffer))
+            {
+                target.Write(buffer, 0, read);
+                total += read;
+            }
+            if (complete && total < length) throw new IOException($"{Relative(file)} changed while it was read");
         }
+        return true;
     }
 
     /// <summary>The data folder holds something worth backing up (a fresh folder does not).</summary>
@@ -217,7 +255,9 @@ public sealed class BackupService
     public void PrunePinned(int keep)
     {
         var pending = PendingRestore;
-        foreach (var old in List().Where(b => b.IsPinned).Skip(Math.Max(1, keep)).Where(b => !MustKeep(b, pending)))
+        var pinned = List().Where(b => b.IsPinned).ToArray();
+        // Each kind on its own: backups of undone updates do not push out the ones to go back with.
+        foreach (var old in pinned.Where(b => b.IsBeforeUpdate).Skip(Math.Max(1, keep)).Concat(pinned.Where(b => !b.IsBeforeUpdate).Skip(Math.Max(1, keep))).Where(b => !MustKeep(b, pending)))
         {
             try { File.Delete(old.Path); }
             catch (IOException) { }
@@ -319,8 +359,8 @@ public sealed class BackupService
                 var staged = Staged();
                 var extracted = staged.Extract(zip, IsRestored);
                 // Pruned only after the restore: the safety backup must not push the backup being restored out of the list.
-                safety = Create("pre-restore", prune: false);
-                staged.Swap(extracted, DataFiles().Select(Relative), afterSwap, ClearPending);
+                safety = Create(Describe(zip).IsBeforeUpdate ? UndoneUpdateReason : "pre-restore", prune: false);
+                staged.Swap(extracted, Replaced(zip, extracted), afterSwap, ClearPending);
             }
         }
         catch (Exception ex) when (StagedRestore.IsFailure(ex))
@@ -352,7 +392,8 @@ public sealed class BackupService
             staged.Recover(ClearPending);
             try
             {
-                staged.Swap(staged.Extract(zip, IsRestored), DataFiles().Select(Relative), null, () => { });
+                var extracted = staged.Extract(zip, IsRestored);
+                staged.Swap(extracted, Replaced(zip, extracted), null, () => { });
             }
             catch (Exception ex) when (StagedRestore.IsFailure(ex))
             {
@@ -361,6 +402,30 @@ public sealed class BackupService
             }
         }
         Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// The files a restore takes away: those the backup has, and those that came after it. A file that was there when the
+    /// backup was made but is not in it was skipped (or left out by that version), so the backup says nothing about it.
+    /// </summary>
+    private IEnumerable<string> Replaced(string zip, IReadOnlyList<string> extracted)
+    {
+        var restored = extracted.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        HashSet<string> skipped = new(StringComparer.OrdinalIgnoreCase);
+        var made = Describe(zip).Created;
+        using (var archive = ZipFile.OpenRead(zip))
+        {
+            if (archive.Comment.StartsWith(SkippedComment, StringComparison.Ordinal))
+            {
+                try { skipped.UnionWith(JsonSerializer.Deserialize<string[]>(archive.Comment[SkippedComment.Length..]) ?? []); }
+                catch (JsonException) { }
+            }
+        }
+        return DataFiles().Where(file =>
+        {
+            var relative = Relative(file);
+            return restored.Contains(relative) || (!skipped.Contains(relative) && File.GetLastWriteTime(file) > made);
+        }).Select(Relative).ToArray();
     }
 
     /// <summary>Called with a name before every step of a restore (tests stop or fail it there).</summary>

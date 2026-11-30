@@ -20,10 +20,6 @@ on:
 
 permissions: {}
 
-concurrency:
-  group: update-index
-  cancel-in-progress: false
-
 jobs:
   # GitHub creates a missing environment with no protection, so a deleted or edited one would otherwise let anyone with
   # write access change what every Cuebot is offered. Fails closed.
@@ -55,7 +51,11 @@ jobs:
   rollout:
     needs: approve
     runs-on: ubuntu-latest
-    environment: signing
+    environment: update-signing
+    # Only while it writes: an approval that is still waiting must not hold back a withdrawal.
+    concurrency:
+      group: update-index
+      cancel-in-progress: false
     permissions:
       contents: write
       actions: write   # starts docs.yml, which publishes the index
@@ -69,19 +69,20 @@ jobs:
       - name: Change the rollout
         env:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+          PREVIOUS_KEY: ${{ vars.UPDATE_PREVIOUS_KEY }}
           VERSION: ${{ inputs.version }}
           PERCENTAGE: ${{ inputs.percentage }}
           CHANNEL: ${{ inputs.channel }}
         run: |
-          [ -n "$UPDATE_SIGNING_KEY" ] || { echo "::error::The secret UPDATE_SIGNING_KEY is not set on the signing environment."; exit 1; }
+          [ -n "$UPDATE_SIGNING_KEY" ] || { echo "::error::The secret UPDATE_SIGNING_KEY is not set on the update-signing environment."; exit 1; }
           index="$RUNNER_TEMP/index/updates/$CHANNEL.json"
           tool="$RUNNER_TEMP/update-key/update-key.dll"
-          printf '%s' "$UPDATE_SIGNING_KEY" | dotnet "$tool" rollout --index "$index" --version "$VERSION" --rollout "$PERCENTAGE"
+          printf '%s' "$UPDATE_SIGNING_KEY" | dotnet "$tool" rollout --index "$index" --version "$VERSION" --rollout "$PERCENTAGE" --previous-key "$PREVIOUS_KEY"
           # The AUR package is only named in Cuebot while it exists (cuebot-bin is checked, its answer is not trusted further).
           aur="$(curl -fsS --max-time 20 'https://aur.archlinux.org/rpc/v5/info/cuebot-bin' | jq -r '.results[0].Version // "none"' | sed 's/-[0-9.]*$//')" || aur=""
           case "$aur" in none | [0-9]*.[0-9]*.[0-9]*) ;; *) aur="" ;; esac
-          printf '%s' "$UPDATE_SIGNING_KEY" | dotnet "$tool" packages --index "$index" --aur "$aur"
-          dotnet "$tool" verify-index --index "$index" --channel "$CHANNEL"
+          printf '%s' "$UPDATE_SIGNING_KEY" | dotnet "$tool" packages --index "$index" --aur "$aur" --previous-key "$PREVIOUS_KEY"
+          dotnet "$tool" verify-index --index "$index" --channel "$CHANNEL" --previous-key "$PREVIOUS_KEY"
       - name: Push the index
         env:
           MESSAGE: ${{ inputs.channel }} v${{ inputs.version }} at ${{ inputs.percentage }} %
@@ -101,4 +102,4 @@ jobs:
       actions: write
     with:
       version: ${{ inputs.version }}
-    secrets: inherit   # the signing environment's, which the called job names
+    secrets: inherit   # the update-signing environment's, which the called job names

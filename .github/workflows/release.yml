@@ -6,18 +6,21 @@ on:
   push:
     tags: ['v*']
 
-permissions:
-  contents: write
-  id-token: write   # the Windows package job signs with Azure Artifact Signing through OpenID Connect (docs/CODE_SIGNING.md)
+permissions: {}   # every job asks for what it needs
 
 jobs:
   build:
     uses: ./.github/workflows/build.yml
+    permissions:
+      contents: read
+      id-token: write   # the Windows package job signs with Azure Artifact Signing through OpenID Connect (docs/CODE_SIGNING.md)
     secrets: inherit   # the built-in app credentials (docs/BUILT_IN_APPS.md)
 
   tarballs:
     needs: build   # for Cuebot's ffmpeg (the build workflow's ffmpeg job)
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     # The OAuth apps registered for Cuebot (docs/BUILT_IN_APPS.md), compiled into the packages. Empty in builds without
     # the secrets (forks, pull requests): those packages ask users for their own apps instead.
     env:
@@ -48,6 +51,10 @@ jobs:
             [ -n "${!var}" ] || echo "::warning::Secret $var is not set: this release asks users for their own app there."
           done
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # A fresh install refuses channel indexes older than the ones published when it was built.
+      - name: Note the published update indexes
+        shell: bash
+        run: echo "CUEBOT_UPDATE_FLOORS=$(tools/update-key/floors.sh)" >> "$GITHUB_ENV"
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '10.0.x'
@@ -76,6 +83,8 @@ jobs:
   # second one uploaded by hand after the app signing key change), and Play never accepts a versionCode twice.
   android:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     env:
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -101,7 +110,7 @@ jobs:
     needs: [build, tarballs, android]
     if: ${{ !cancelled() && needs.build.result == 'success' && needs.tarballs.result == 'success' }}
     runs-on: ubuntu-latest
-    environment: signing
+    environment: update-signing   # a key of its own: the build jobs that use "signing" never see it
     permissions:
       contents: read
     outputs:
@@ -120,23 +129,21 @@ jobs:
       - run: dotnet build tools/update-key -c Release -o "$RUNNER_TEMP/update-key"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333   # v8.0.2
         with:
-          path: dist
-          merge-multiple: true
+          path: dist   # a folder for every artifact: none can put a file in another's place
       - name: Collect exactly what the release gets
         env:
           ANDROID_RESULT: ${{ needs.android.result }}
         run: |
-          mkdir release
-          cp dist/Cuebot-win-x64.zip dist/Cuebot-x86_64.AppImage dist/Cuebot-x86_64.flatpak dist/Cuebot-*-linux-*.tar.gz \
-            dist/Cuebot-macos-arm64.dmg dist/Cuebot-macos-x64.dmg dist/io.github.cuebot.streamdeck.streamDeckPlugin \
-            dist/Cuebot-StreamController-plugin.zip release/
-          if [ "$ANDROID_RESULT" = success ]; then cp dist/Cuebot-Companion-*.apk release/; fi
+          android=""
+          if [ "$ANDROID_RESULT" = success ]; then android=with-android; fi
+          tools/collect-release.sh dist release "${GITHUB_REF_NAME#v}" $android
           # These are the final files: the zip was made after its programs were signed, the disk images after notarization.
           # A package without the update helper could never update itself again.
           unzip -l release/Cuebot-win-x64.zip > zip.txt
           grep -q ' cuebot-update\.exe$' zip.txt
           grep -q ' Cuebot\.exe$' zip.txt
-          for tarball in release/Cuebot-*-linux-*.tar.gz; do tar -tzf "$tarball" > tar.txt; grep -q '/lib/cuebot-update$' tar.txt; done
+          grep -q ' cuebot-files\.txt$' zip.txt
+          for tarball in release/Cuebot-*-linux-*.tar.gz; do tar -tzf "$tarball" > tar.txt; grep -q '/lib/cuebot-update$' tar.txt; grep -q '/lib/cuebot-files\.txt$' tar.txt; done
           dotnet "$RUNNER_TEMP/update-key/update-key.dll" manifest --version "${GITHUB_REF_NAME#v}" --dir release --min-from "$(cat packaging/min-update-from)"
       - name: Sign
         id: sign
@@ -151,7 +158,7 @@ jobs:
             exit 0
           }
           tool="$RUNNER_TEMP/update-key/update-key.dll"
-          [ -n "$UPDATE_SIGNING_KEY" ] || skip "The secret UPDATE_SIGNING_KEY is not set on the signing environment."
+          [ -n "$UPDATE_SIGNING_KEY" ] || skip "The secret UPDATE_SIGNING_KEY is not set on the update-signing environment."
           status=0
           printf '%s' "$UPDATE_SIGNING_KEY" | dotnet "$tool" embedded || status=$?
           [ "$status" != 3 ] || skip "UPDATE_SIGNING_KEY is not a key that this Cuebot accepts (src/Cuebot.Update.Release/UpdateKeys.cs)."
@@ -174,34 +181,33 @@ jobs:
     needs: [build, tarballs, android, manifest]
     if: ${{ !cancelled() && needs.build.result == 'success' && needs.tarballs.result == 'success' && needs.manifest.result == 'success' }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333   # v8.0.2
         with:
           path: dist
-          merge-multiple: true
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
+          ANDROID_RESULT: ${{ needs.android.result }}
+          SIGNED: ${{ needs.manifest.outputs.signed }}
         run: |
-          ls -la dist
-          companion=()
-          if [ "${{ needs.android.result }}" = success ]; then
-            companion=(dist/Cuebot-Companion-*.apk)
-          else
-            echo "::warning::The android job did not succeed (${{ needs.android.result }}): this release has no Cuebot Companion APK."
-          fi
-          info=(dist/SHA256SUMS)
-          if [ "${{ needs.manifest.outputs.signed }}" = true ]; then
-            info+=(dist/SHA256SUMS.sig dist/cuebot-release.json dist/cuebot-release.json.sig)
-          fi
+          android=""
+          if [ "$ANDROID_RESULT" = success ]; then android=with-android
+          else echo "::warning::The android job did not succeed ($ANDROID_RESULT): this release has no Cuebot Companion APK."; fi
+          tools/collect-release.sh dist release "${GITHUB_REF_NAME#v}" $android
+          # The very files that were listed (and signed), all of them and no other.
+          cp dist/release-info/SHA256SUMS release/
+          if [ "$SIGNED" = true ]; then cp dist/release-info/SHA256SUMS.sig dist/release-info/cuebot-release.json dist/release-info/cuebot-release.json.sig release/; fi
+          (cd release && sha256sum --check --strict SHA256SUMS)
+          [ "$(find release -type f ! -name 'SHA256SUMS*' ! -name '*.sig' | wc -l)" = "$(wc -l < release/SHA256SUMS)" ] || { echo "::error::Not every file is on the list."; exit 1; }
           prerelease=()
           case "$GITHUB_REF_NAME" in *-*) prerelease=(--prerelease) ;; esac
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "Cuebot $GITHUB_REF_NAME" --generate-notes "${prerelease[@]}" \
-            dist/Cuebot-win-x64.zip dist/Cuebot-x86_64.AppImage dist/Cuebot-x86_64.flatpak dist/Cuebot-*-linux-*.tar.gz \
-            dist/Cuebot-macos-arm64.dmg dist/Cuebot-macos-x64.dmg \
-            dist/io.github.cuebot.streamdeck.streamDeckPlugin \
-            dist/Cuebot-StreamController-plugin.zip \
-            "${info[@]}" "${companion[@]}"
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "Cuebot $GITHUB_REF_NAME" --generate-notes "${prerelease[@]}" release/*
 
   # Offers the release to installed Cuebots: the pre-release channel gets it at once, stable starts at 10 % (rollout.yml
   # raises it). Only after the files are up, and never without a signature.
@@ -209,7 +215,7 @@ jobs:
     needs: [manifest, publish]
     if: ${{ !cancelled() && needs.publish.result == 'success' && needs.manifest.outputs.signed == 'true' }}
     runs-on: ubuntu-latest
-    environment: signing
+    environment: update-signing   # a key of its own: the build jobs that use "signing" never see it
     permissions:
       contents: write
       actions: write   # starts docs.yml on main, which publishes the index
@@ -229,6 +235,7 @@ jobs:
       - run: tools/update-key/channel-branch.sh checkout "$RUNNER_TEMP/index"
       - name: Add the release to the channels
         env:
+          PREVIOUS_KEY: ${{ vars.UPDATE_PREVIOUS_KEY }}   # after a key rotation (docs/CODE_SIGNING.md); usually empty
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
         run: |
           version="${GITHUB_REF_NAME#v}"
@@ -237,8 +244,8 @@ jobs:
           mkdir -p "$updates/v$version"
           cp info/cuebot-release.json info/cuebot-release.json.sig "$updates/v$version/"
           add() {
-            printf '%s' "$UPDATE_SIGNING_KEY" | dotnet "$tool" release --index "$updates/$1.json" --channel "$1" --version "$version" --rollout "$2" --skip-older
-            dotnet "$tool" verify-index --index "$updates/$1.json" --channel "$1"
+            printf '%s' "$UPDATE_SIGNING_KEY" | dotnet "$tool" release --index "$updates/$1.json" --channel "$1" --version "$version" --rollout "$2" --skip-older --previous-key "$PREVIOUS_KEY"
+            dotnet "$tool" verify-index --index "$updates/$1.json" --channel "$1" --previous-key "$PREVIOUS_KEY"
           }
           add prerelease 100
           case "$version" in *-*) ;; *) add stable 10 ;; esac
@@ -252,6 +259,8 @@ jobs:
     needs: publish
     if: ${{ !contains(github.ref_name, '-') }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     container: archlinux:base-devel
     steps:
       - run: pacman -Syu --noconfirm --needed git openssh

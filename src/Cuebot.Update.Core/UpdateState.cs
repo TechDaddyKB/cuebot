@@ -88,6 +88,15 @@ public sealed record UpdateState
     public string? Error { get; set; }
     /// <summary>The helper's position between renames; only the helper reads or writes it.</summary>
     public string? Step { get; set; }
+    /// <summary>Where the version before the previous one is kept meanwhile, when the usual name was taken. Only the helper's.</summary>
+    public string? Parked { get; set; }
+    /// <summary>
+    /// The new version's window (or its headless services) is up. Cuebot sets it; from then on the helper never ends the
+    /// process, however long it takes to become healthy.
+    /// </summary>
+    public bool UiUp { get; set; }
+    /// <summary>The new version was closed normally: not a failed start, and the helper is done. Cuebot sets it.</summary>
+    public bool Closed { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 
     /// <summary>Fields this version does not know, written back unchanged.</summary>

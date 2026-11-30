@@ -14,7 +14,18 @@ internal sealed record UpdaterOptions
     public TimeSpan Lock { get; init; } = TimeSpan.FromSeconds(10);
     public TimeSpan Poll { get; init; } = TimeSpan.FromMilliseconds(250);
 
+    /// <summary>Finishing an interrupted swap at the next login; tests leave the desktop alone.</summary>
+    public ILoginResume Login { get; init; } = NoLoginResume.Instance;
+
     public IBundleVerifier Bundles { get; init; } = new CodeSignVerifier();
+
+    /// <summary>Waits and says how long that took; a computer that slept meanwhile makes it long.</summary>
+    public Func<TimeSpan, TimeSpan> Wait { get; init; } = time =>
+    {
+        var start = System.Diagnostics.Stopwatch.GetTimestamp();
+        Thread.Sleep(time);
+        return System.Diagnostics.Stopwatch.GetElapsedTime(start);
+    };
 
     /// <summary>
     /// Called at named points (<c>before:</c> and <c>after:</c> a rename, <c>try:</c> before each attempt,

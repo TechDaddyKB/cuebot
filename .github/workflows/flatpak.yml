@@ -17,13 +17,17 @@ permissions: {}
 jobs:
   repository:
     runs-on: ubuntu-24.04
-    environment: signing
+    environment: update-signing
+    concurrency:
+      group: update-index
+      cancel-in-progress: false
     permissions:
       contents: write   # the repository on the release, the pointer on the update-index branch
       actions: write    # starts docs.yml
     env:
       GH_TOKEN: ${{ github.token }}
       VERSION: ${{ inputs.version }}
+      PREVIOUS_KEY: ${{ vars.UPDATE_PREVIOUS_KEY }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
       - name: Check the signing keys
@@ -58,7 +62,7 @@ jobs:
         run: |
           gh release download "v$VERSION" --repo "$GITHUB_REPOSITORY" --dir release \
             --pattern Cuebot-x86_64.flatpak --pattern cuebot-release.json --pattern cuebot-release.json.sig
-          dotnet "$RUNNER_TEMP/update-key/update-key.dll" verify-release --dir release --version "$VERSION"
+          dotnet "$RUNNER_TEMP/update-key/update-key.dll" verify-release --dir release --version "$VERSION" --previous-key "$PREVIOUS_KEY"
           sum="$(jq -er '.assets[] | select(.name == "Cuebot-x86_64.flatpak") | .sha256' release/cuebot-release.json)"
           echo "$sum  release/Cuebot-x86_64.flatpak" | sha256sum --check
       - name: Get the repository so far
@@ -70,6 +74,7 @@ jobs:
           if [ -f "$pointer" ]; then
             gh release download "v$(jq -er .version "$pointer")" --repo "$GITHUB_REPOSITORY" --dir . --pattern "$(jq -er .asset "$pointer")"
             echo "$(jq -er .sha256 "$pointer")  $(jq -er .asset "$pointer")" | sha256sum --check
+            if tar -tvf "$(jq -er .asset "$pointer")" | grep -qv '^[-d]'; then echo "::error::The repository holds something that is not a file or folder."; exit 1; fi
             tar -xf "$(jq -er .asset "$pointer")" -C repo
             packaging/flatpak/repo.sh verify repo
           fi
@@ -105,8 +110,8 @@ jobs:
           for channel in stable prerelease; do
             index="$RUNNER_TEMP/index/updates/$channel.json"
             if [ -f "$index" ]; then
-              printf '%s' "$UPDATE_SIGNING_KEY" | dotnet "$RUNNER_TEMP/update-key/update-key.dll" packages --index "$index" --flatpak "$VERSION"
-              dotnet "$RUNNER_TEMP/update-key/update-key.dll" verify-index --index "$index" --channel "$channel"
+              printf '%s' "$UPDATE_SIGNING_KEY" | dotnet "$RUNNER_TEMP/update-key/update-key.dll" packages --index "$index" --flatpak "$VERSION" --previous-key "$PREVIOUS_KEY"
+              dotnet "$RUNNER_TEMP/update-key/update-key.dll" verify-index --index "$index" --channel "$channel" --previous-key "$PREVIOUS_KEY"
             fi
           done
           tools/update-key/channel-branch.sh push "$RUNNER_TEMP/index" "Flatpak repository: v$VERSION"

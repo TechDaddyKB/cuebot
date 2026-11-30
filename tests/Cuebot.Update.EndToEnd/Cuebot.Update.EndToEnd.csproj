@@ -12,6 +12,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Cuebot.Update.EndToEnd.App\Cuebot.Update.EndToEnd.App.csproj" />
+    <ProjectReference Include="..\..\tools\update-key\update-key.csproj" />
     <ProjectReference Include="..\Cuebot.Update.FakeApp\Cuebot.Update.FakeApp.csproj" />
   </ItemGroup>
 </Project>

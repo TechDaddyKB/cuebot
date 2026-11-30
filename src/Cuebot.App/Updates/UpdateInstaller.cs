@@ -30,11 +30,20 @@ public sealed class UpdateInstallerOptions
     /// <summary>Bytes a backup may need.</summary>
     public Func<long> BackupEstimate { get; init; } = () => 0;
 
+    /// <summary>The data folder CUEBOT_DATA names, if it does.</summary>
+    public string? DataFromEnvironment { get; init; }
+
     /// <summary>The arguments this Cuebot was started with.</summary>
     public IReadOnlyList<string> Arguments { get; init; } = [];
 
     /// <summary>Starts the helper; returns false when the system refused to run it from there.</summary>
     public Func<string, IReadOnlyList<string>, bool> StartHelper { get; init; } = UpdateHelper.Start;
+
+    /// <summary>
+    /// The program's lock for this one, or null when another Cuebot runs from the same folder. The running app swaps its own
+    /// share for it (<see cref="ProgramShare"/>).
+    /// </summary>
+    public Func<string, IDisposable?> Exclusive { get; init; } = target => ProgramLock.Exclusive(target);
 
     /// <summary>Whether a copy of the helper runs at all on this computer.</summary>
     public Func<string, bool> ProbeHelper { get; init; } = UpdateHelper.Probe;
@@ -85,10 +94,15 @@ public sealed class UpdateInstaller(UpdateDownloader downloader, UpdateInstaller
             throw new UpdateInstallException($"The download could not be saved: {ex.Message}", ex);
         }
         if (target is null) return new PreparedUpdate(offer, file, null, reason);
+        // From here on the folder next to the program is touched: not while a helper or another Cuebot uses either.
+        if (UpdateHelper.IsBusy(options.DataRoot)) throw new UpdateInstallException("An update is still being finished. Try again in a few minutes.");
+        using var exclusive = Lock(target);
         try
         {
             await UnpackAsync(file, target, ct).ConfigureAwait(false);
             await options.Publisher.CheckAsync(target.Staged, target, ct).ConfigureAwait(false);
+            // What is unpacked must be on the disk before a state file says so: a power cut may come at any time.
+            await Task.Run(() => DurableFiles.SyncTree(target.Staged), ct).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -99,6 +113,20 @@ public sealed class UpdateInstaller(UpdateDownloader downloader, UpdateInstaller
         }
         return new PreparedUpdate(offer, file, target, null);
     }
+
+    private IDisposable Lock(InstallTarget target)
+    {
+        try
+        {
+            return options.Exclusive(target.Target) ?? throw new UpdateInstallException(OtherCuebot);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            throw new UpdateInstallException($"Cuebot may not change its folder: {ex.Message}", ex);
+        }
+    }
+
+    internal const string OtherCuebot = "Another Cuebot runs from the same program folder. Close it and try again.";
 
     private async Task UnpackAsync(string file, InstallTarget target, CancellationToken ct)
     {
@@ -168,6 +196,21 @@ public sealed class UpdateInstaller(UpdateDownloader downloader, UpdateInstaller
             throw new UpdateInstallException($"The backup before the update failed, so nothing was installed: {ex.Message}", ex);
         }
         if (stillAllowed?.Invoke() == false) return false;
+        using (Lock(target))
+        {
+            // Again now: the streamer may have put something there since the update was unpacked.
+            var unknown = target.UnknownFiles(out var problem);
+            if (problem is not null) throw new UpdateInstallException(problem);
+            try
+            {
+                ProgramFiles.Carry(target.Target, target.Staged, unknown);
+                if (unknown.Count > 0) DurableFiles.SyncTree(target.Staged);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                throw new UpdateInstallException($"Files that are not part of Cuebot could not be carried over: {ex.Message}", ex);
+            }
+        }
         // The helper moves an older previous version out of the way and deletes it once this update is healthy.
         Launch(StateFor(target, prepared.Offer.Version, Path.GetFileName(backup)), "apply", target.Helper);
         return true;
@@ -183,7 +226,7 @@ public sealed class UpdateInstaller(UpdateDownloader downloader, UpdateInstaller
         Staged = target.Staged,
         Previous = target.Previous,
         Failed = target.FailedFor(version.ToString()),
-        Launch = new UpdateLaunch { File = target.LaunchFile, Args = UpdateHelper.LaunchArguments(options.Arguments) },
+        Launch = new UpdateLaunch { File = target.LaunchFile, Args = UpdateHelper.LaunchArguments(options.Arguments, options.DataFromEnvironment) },
         Backup = backup,
     };
 
@@ -204,6 +247,7 @@ public sealed class UpdateInstaller(UpdateDownloader downloader, UpdateInstaller
         var state = GoBackState() ?? throw new UpdateInstallException("The previous version is not there any more.");
         if (restoreData && !HasBackup(state)) throw new UpdateInstallException("The backup from before the update is not there any more.");
         if (!restoreData) state.Backup = null;
+        Lock(new InstallTarget(state.Kind, state.Target, state.Launch.File, "")).Dispose();   // only asks
         Launch(state, "rollback", Path.Combine(options.Install.BaseDirectory, InstallTarget.HelperName));
     }
 
@@ -265,9 +309,15 @@ public static class UpdateHelper
     public const string RolledBackSwitch = "rolled-back-from";
 
     /// <summary>The arguments to start Cuebot with after a swap: those it was started with, minus the one-shot ones.</summary>
-    public static string[] LaunchArguments(IReadOnlyList<string> args) =>
-        StartupOptions.WithoutValues(args, [AfterUpdateSwitch, RolledBackSwitch])
+    /// <param name="dataFolder">
+    /// The data folder when the environment names it (CUEBOT_DATA): a helper started by the next login does not have that.
+    /// </param>
+    public static string[] LaunchArguments(IReadOnlyList<string> args, string? dataFolder = null)
+    {
+        var kept = StartupOptions.WithoutValues(args, [AfterUpdateSwitch, RolledBackSwitch])
             .Where(a => !a.Equals("--reset-window", StringComparison.OrdinalIgnoreCase) && !a.Equals("--minimized", StringComparison.OrdinalIgnoreCase)).ToArray();
+        return string.IsNullOrWhiteSpace(dataFolder) || StartupOptions.Parse(kept).DataFolder is not null ? kept : [.. kept, "--data", Path.GetFullPath(dataFolder)];
+    }
 
     public static void WaitForThisProcess(UpdateState state)
     {
@@ -305,13 +355,15 @@ public static class UpdateHelper
     public static void Launch(string helper, string verb, string statePath, string dataRoot, Func<string, bool> probe, Func<string, IReadOnlyList<string>, bool> start)
     {
         if (!File.Exists(helper)) throw new UpdateInstallException("This Cuebot has no update helper.");
-        RemoveOldCopies();
+        var memory = new UpdaterMemoryStore(dataRoot);
+        RemoveOldCopy(memory);
         foreach (var folder in (Func<string>[])[() => Directory.CreateTempSubdirectory(TempPrefix).FullName,
                      () => Directory.CreateDirectory(Path.Combine(UpdatePaths.UpdatesFolder(dataRoot), "helper")).FullName])
         {
             var copy = Path.Combine(folder(), Path.GetFileName(helper));
             File.Copy(helper, copy, overwrite: true);
             if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(copy, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            memory.Update(m => m.HelperFolder = Path.GetDirectoryName(copy));
             if (probe(copy) && start(copy, [verb, statePath])) return;
         }
         throw new UpdateInstallException("The update helper could not be started.");
@@ -319,24 +371,18 @@ public static class UpdateHelper
 
     private const string TempPrefix = "cuebot-update-run-";
 
-    /// <summary>Copies earlier updates left in the temp folder: only folders that hold nothing but a helper.</summary>
-    private static void RemoveOldCopies()
+    /// <summary>The copy the last update ran from: exactly that folder, when it holds nothing but the helper.</summary>
+    private static void RemoveOldCopy(UpdaterMemoryStore memory)
     {
+        if (memory.Value.HelperFolder is not { Length: > 0 } dir || Path.GetFileName(dir)?.StartsWith(TempPrefix, StringComparison.Ordinal) != true
+            || new DirectoryInfo(dir).LinkTarget is not null) return;
         try
         {
-            foreach (var dir in Directory.EnumerateDirectories(Path.GetTempPath(), TempPrefix + "*"))
-            {
-                var info = new DirectoryInfo(dir);
-                if (info.LinkTarget is not null || DateTime.UtcNow - info.LastWriteTimeUtc < TimeSpan.FromHours(1)) continue;
-                try
-                {
-                    File.Delete(Path.Combine(dir, UpdatePaths.HelperFileName));
-                    Directory.Delete(dir);
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }   // in use, or not ours
-            }
+            if (!Directory.Exists(dir)) return;
+            File.Delete(Path.Combine(dir, UpdatePaths.HelperFileName));
+            Directory.Delete(dir);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }   // in use, or not ours
     }
 
     /// <summary><c>cuebot-update --version</c> works.</summary>

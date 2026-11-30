@@ -26,10 +26,6 @@ on:
 
 permissions: {}
 
-concurrency:
-  group: update-index
-  cancel-in-progress: false
-
 jobs:
   # GitHub creates a missing environment with no protection, so a deleted or edited one would otherwise let anyone with
   # write access change what every Cuebot is offered. Fails closed.
@@ -61,7 +57,11 @@ jobs:
   withdraw:
     needs: approve
     runs-on: ubuntu-latest
-    environment: signing
+    environment: update-signing
+    # Only while it writes: an approval that is still waiting must not hold back a withdrawal.
+    concurrency:
+      group: update-index
+      cancel-in-progress: false
     permissions:
       contents: write
       actions: write   # starts docs.yml, which publishes the index
@@ -77,13 +77,14 @@ jobs:
       - name: Change the channels
         env:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+          PREVIOUS_KEY: ${{ vars.UPDATE_PREVIOUS_KEY }}
           VERSION: ${{ inputs.version }}
           REASON: ${{ inputs.reason }}
           CRITICAL: ${{ inputs.critical }}
           FALLBACK: ${{ inputs.fallback }}
           UNDO: ${{ inputs.undo }}
         run: |
-          [ -n "$UPDATE_SIGNING_KEY" ] || { echo "::error::The secret UPDATE_SIGNING_KEY is not set on the signing environment."; exit 1; }
+          [ -n "$UPDATE_SIGNING_KEY" ] || { echo "::error::The secret UPDATE_SIGNING_KEY is not set on the update-signing environment."; exit 1; }
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "::error::'$VERSION' is not a version."; exit 1; }
           tool="$RUNNER_TEMP/update-key/update-key.dll"
           channels=(prerelease)
@@ -96,8 +97,8 @@ jobs:
               args=(withdraw --index "$index" --version "$VERSION" --reason "$REASON" --fallback "$FALLBACK")
               if [ "$CRITICAL" = true ]; then args+=(--critical); fi
             fi
-            printf '%s' "$UPDATE_SIGNING_KEY" | dotnet "$tool" "${args[@]}"
-            dotnet "$tool" verify-index --index "$index" --channel "$channel"
+            printf '%s' "$UPDATE_SIGNING_KEY" | dotnet "$tool" "${args[@]}" --previous-key "$PREVIOUS_KEY"
+            dotnet "$tool" verify-index --index "$index" --channel "$channel" --previous-key "$PREVIOUS_KEY"
           done
       - name: See whether the Flatpak repository has it
         id: flatpak
@@ -151,4 +152,4 @@ jobs:
       actions: write
     with:
       version: ${{ needs.withdraw.outputs.flatpak }}
-    secrets: inherit   # the signing environment's, which the called job names
+    secrets: inherit   # the update-signing environment's, which the called job names

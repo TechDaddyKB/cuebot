@@ -21,7 +21,18 @@ public static class UpdatePaths
     public static string FailedFor(string target, UpdateKind kind, string version) => Sibling(target, kind, $".failed-v{version}");
 
     /// <summary>Where the helper keeps the version before the previous one until the update is healthy.</summary>
-    public static string ParkedFor(UpdateState state) => Sibling(state.Previous, state.Kind, ".old");
+    public static string ParkedFor(UpdateState state) => state.Parked ?? DefaultParkedFor(state);
+
+    public static string DefaultParkedFor(UpdateState state) => Sibling(state.Previous, state.Kind, ".old");
+
+    /// <summary>The name with a number, for when the plain one cannot be freed.</summary>
+    public static string Numbered(string path, UpdateKind kind, int n) =>
+        kind == UpdateKind.MacApp && path.EndsWith(".app", StringComparison.OrdinalIgnoreCase) ? $"{path[..^4]}-{n}.app" : $"{path}-{n}";
+
+    private const int MaxNumber = 99;
+
+    private static bool IsNameOrNumbered(string path, string name, UpdateKind kind) =>
+        path == name || Enumerable.Range(2, MaxNumber - 1).Any(n => path == Numbered(name, kind, n));
 
     private static string Sibling(string path, UpdateKind kind, string suffix)
     {
@@ -33,7 +44,7 @@ public static class UpdatePaths
 
     /// <summary>
     /// Why the helper must not act on this state, or null. Every path is absolute and normalised, the staged, previous,
-    /// failed and parked paths are different siblings of the target, none of them is a link, the program is inside the
+    /// failed and parked paths are exactly the names derived from it, so a changed file can name no other sibling, of the target, none of them is a link, the program is inside the
     /// target, and the state file is not inside anything that moves.
     /// </summary>
     public static string? Check(UpdateState state, string stateFile)
@@ -55,7 +66,11 @@ public static class UpdatePaths
             if (!string.Equals(Path.GetDirectoryName(path), parent, PathComparison)) return $"The {what} path is not next to the target: {path}";
             if (!names.Add(Path.GetFileName(path))) return $"The {what} path is used twice: {path}";
         }
+        if (state.Staged != StagedFor(state.Target, state.Kind)) return $"The staged path is not the update's own: {state.Staged}";
+        if (state.Previous != PreviousFor(state.Target, state.Kind)) return $"The previous path is not the update's own: {state.Previous}";
+        if (!IsNameOrNumbered(state.Failed, FailedFor(state.Target, state.Kind, state.To), state.Kind)) return $"The failed path is not the update's own: {state.Failed}";
         var parked = ParkedFor(state);
+        if (!IsNameOrNumbered(parked, DefaultParkedFor(state), state.Kind)) return $"The parked path is not the update's own: {parked}";
         if (!names.Add(Path.GetFileName(parked))) return $"The path {parked} is used twice.";
         if (IsLink(parked)) return $"The path {parked} is a link.";
 

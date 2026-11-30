@@ -11,6 +11,8 @@
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
           <Button x:Name="ReportNoticeButton" Classes="accent" Content="Send a problem report" Command="{Binding ReportNoticeCommand}" IsVisible="{Binding NoticeIsProblem}"
                   ToolTip.Tip="Opens the report form. The log of the failed start is included, and you can read everything before you send it." />
+          <Button x:Name="RestoreNoticeButton" Content="Restore my data" Command="{Binding RestoreFromNoticeCommand}" IsVisible="{Binding CanRestoreFromNotice}"
+                  ToolTip.Tip="Restarts Cuebot with your data from just before the update. What you changed since is kept in a backup." />
           <Button x:Name="DismissNoticeButton" Content="OK" Command="{Binding DismissNoticeCommand}" ToolTip.Tip="Hides this bar." />
         </StackPanel>
         <TextBlock Text="{Binding Notice}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0" />

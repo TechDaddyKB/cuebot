@@ -61,6 +61,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Cuebot.UiTests" />
     <InternalsVisibleTo Include="e2ecuebot" />
+    <InternalsVisibleTo Include="Cuebot.Update.EndToEnd" />
   </ItemGroup>
   <!-- Cuebot's own ffmpeg for cleaning mod portal uploads (tools/ffmpeg/build.sh), when it was built or downloaded
        into artifacts/ffmpeg/<rid>: every publish (packages, tarballs, the AppImage) puts it in the ffmpeg folder. -->

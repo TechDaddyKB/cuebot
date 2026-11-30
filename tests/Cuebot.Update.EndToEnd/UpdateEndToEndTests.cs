@@ -92,6 +92,55 @@ public sealed class UpdateEndToEndTests(PublishedHelper helper) : IClassFixture<
         Assert.Equal("1.2.0", i.VersionAt(i.Target));
     }
 
+    [LinuxFact]
+    public void Closing_the_new_version_while_it_starts_is_no_failure_and_opens_nothing_again()
+    {
+        using var i = New();
+        i.Release("1.2.0", "close");
+        i.Update();
+        i.Wait(UpdatePhase.Starting);
+        Assert.Equal(["1.2.0 start --kept a b --after-update 1.1.0", "1.2.0 updated from 1.1.0"], i.Started);
+        Assert.Equal((0, "1.2.0"), (i.State.Starts, i.VersionAt(i.Target)));
+    }
+
+    [LinuxFact]
+    public void Another_Cuebot_in_the_same_folder_with_other_data_stops_the_update()
+    {
+        using var i = New();
+        i.Release("1.2.0", "healthy");
+        using (ProgramLock.Shared(i.Target))
+        {
+            var (code, output) = i.Update();
+            Assert.Equal(1, code);
+            Assert.Contains("Another Cuebot runs from the same program folder", output);
+        }
+        Assert.Equal(["Cuebot-1.1.0-linux-x64"], i.Siblings);
+        Assert.Equal((0, ""), i.Update());
+        i.Wait(UpdatePhase.Healthy);
+    }
+
+    [LinuxFact]
+    public void Somebodys_file_in_the_program_folder_survives_the_update()
+    {
+        using var i = New();
+        i.Release("1.2.0", "healthy");
+        File.WriteAllText(Path.Combine(i.Lib, "MyPlugin.dll"), "mine");
+        Assert.Equal((0, ""), i.Update());
+        i.Wait(UpdatePhase.Healthy);
+        Assert.Equal("mine", File.ReadAllText(Path.Combine(i.Lib, "MyPlugin.dll")));
+    }
+
+    [LinuxFact]
+    public void No_login_entry_is_left_after_an_update_or_a_rollback()
+    {
+        using var i = New();
+        i.Release("1.2.0", "crash");
+        i.Update();
+        i.Wait(UpdatePhase.RolledBack);
+        Assert.True(Directory.Exists(i.Autostart));   // it was written,
+        Assert.Empty(Directory.GetFiles(i.Autostart));   // and is gone
+    }
+
     [LinuxTheory]
     [InlineData("before:away", false)]   // nothing moved yet: the old version is opened where it always was
     [InlineData("after:away", true)]     // no program folder: opened from the previous one

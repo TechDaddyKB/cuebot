@@ -89,25 +89,48 @@ only the public key:
 
 ```sh
 dotnet run --project tools/update-key -- generate --out ~/cuebot-update.key
-gh secret set UPDATE_SIGNING_KEY --repo TechDaddyKB/cuebot --env signing < ~/cuebot-update.key
+gh secret set UPDATE_SIGNING_KEY --repo TechDaddyKB/cuebot --env update-signing < ~/cuebot-update.key
 dotnet run --project tools/update-key -- generate --out ~/cuebot-update-next.key
 ```
 
 1. Put the first public key in `Current` and the second in `Next` in `src/Cuebot.Update.Release/UpdateKeys.cs`, and merge
    that. The next release is the first one that can be signed, and the first one that can update itself.
 2. Keep offline copies of **both** private keys (the second one is not a secret anywhere yet), then delete the files.
-3. Make the environment **update-rollout** (Settings > Environments) with a **required reviewer**, limited to the `main`
-   branch. `rollout.yml` and `withdraw.yml` refuse to run without a reviewer.
-4. Allow only `main` and `v*` tags on the **signing** environment, if that is not set yet: its secret can now update every
-   Cuebot.
-5. Protect the branch **update-index** from deletion and force pushes once the first signed release has made it (the
-   workflows push to it normally).
+3. Do the steps under [Protecting it](#protecting-it) **before** setting the secret.
+
+### Protecting it
+
+Whoever can run a job with these keys can update every Cuebot, so the keys live in an environment of their own,
+**update-signing**, that no build job uses. GitHub makes a missing environment without any protection, so make both by hand
+(owner, Settings; nothing in the repository can do this):
+
+| Where | What |
+| --- | --- |
+| Environment **update-signing** | Secrets `UPDATE_SIGNING_KEY` and `FLATPAK_GPG_KEY` (here only, never as repository secrets). Deployment branches and tags: `main` and `v*`. A **required reviewer**: every release and every change of a channel then waits for a click. |
+| Environment **update-rollout** | A required reviewer, branch `main` only. `rollout.yml` and `withdraw.yml` refuse to run without one. |
+| Environment **signing** | Deployment branches and tags: `main` and `v*`, if that is not set yet. |
+| Ruleset for branch **main** | No force pushes, no deletion, pull request with an approval, the build's checks must pass, also for administrators. |
+| Ruleset for tags **v\*** | Only the owner creates them; no updates, no deletion (a moved tag would be a different release under the same name). |
+| Ruleset for branch **update-index** | No force pushes, no deletion; only GitHub Actions and the owner push. Once the first signed release has made the branch. |
+| Actions > General | Workflow permissions: read. Fork pull requests from outside collaborators need approval. |
 
 ### Rotating it
 
-Cuebot accepts both embedded keys. To move to the next one: set `UPDATE_SIGNING_KEY` to the private key of `Next`; in the
-same release make that key `Current` and put a freshly made one in `Next`. Installs that shipped before `Next` was embedded
-must update by hand once. When a key has leaked, do this at once and never sign with the old one again. Cuebots that still
+Cuebot accepts both embedded keys. To move to the next one:
+
+1. Set `UPDATE_SIGNING_KEY` to the private key of `Next`, and the variable `UPDATE_PREVIOUS_KEY` (repository or environment)
+   to the **public** key that was `Current`. With it the workflows can still read what the old key signed.
+2. In the next release make that key `Current` and put a freshly made one in `Next`.
+3. Sign what is published again, so that nothing depends on the old key: in a checkout of `update-index`,
+
+   ```sh
+   dotnet run --project ../cuebot/tools/update-key -- resign --dir updates --previous-key "$OLD_PUBLIC_KEY" < next.key
+   ```
+
+   commit and push it, and start **Docs site**. It checks everything with the old key before it signs anything.
+4. Clear `UPDATE_PREVIOUS_KEY`.
+
+Installs that shipped before `Next` was embedded must update by hand once. When a key has leaked, do this at once and never sign with the old one again. Cuebots that still
 embed the leaked key would accept it until they are updated.
 
 ### Checking a download by hand
@@ -127,13 +150,18 @@ openssl pkeyutl -verify -pubin -keyform DER -inkey cuebot.der -rawin -in SHA256S
 - **Actions > rollout** (from `main`, waits for approval) sets the percentage: 50, then 100 after a quiet day or two. 0
   pauses it. **Check now** in Cuebot ignores the percentage.
 - **Actions > withdraw** takes a version back: it is no longer offered, the version before it is, and Cuebots that run it say
-  why; the Flatpak repository goes back too. **Critical** makes them leave it after the stream without asking. The GitHub release becomes a pre-release. Run it
-  again with **undo** to take that back. The run's summary lists what is left for the stores and the AUR.
+  why; the Flatpak repository goes back too. **Critical** makes them install the fix after the stream without asking (with
+  the minute to cancel); without a fix they are asked whether to go back, because only the streamer can say what happens to
+  the data. The GitHub release becomes a pre-release. The first signed release can be withdrawn too: it is then offered to
+  nobody. Run it again with **undo** to take that back. The run's summary lists what is left for the stores and the AUR.
 - `packaging/min-update-from` is the oldest version that may update straight to this release. Raise it when a release needs
   an earlier one to have run first; Cuebot then offers that version before.
 - The indexes live on the branch **update-index** and are published by `docs.yml`, so a docs build that cannot read the
   branch fails instead of publishing a site without them. Each change raises the index's serial number; Cuebot refuses an
-  older one, so never put an old index back by hand.
+  older one, so never put an old index back by hand. A release build also embeds the serials and dates published at that
+  moment (`tools/update-key/floors.sh`), so a fresh install cannot be frozen on an older index, and Cuebot says when the
+  index is refused or more than 120 days old.
+- Running a release's `update-index` job again keeps the percentage that was rolled out meanwhile.
 
 ## Flatpak repository key
 
@@ -154,7 +182,7 @@ On your own computer, in a GnuPG folder of its own:
 export GNUPGHOME="$(mktemp -d)"
 gpg --batch --passphrase '' --quick-generate-key 'Cuebot Flatpak <flatpak@example.com>' ed25519 sign never
 gpg --export > packaging/flatpak/cuebot-flatpak.gpg            # public: commit this
-gpg --armor --export-secret-keys | gh secret set FLATPAK_GPG_KEY --repo TechDaddyKB/cuebot --env signing
+gpg --armor --export-secret-keys | gh secret set FLATPAK_GPG_KEY --repo TechDaddyKB/cuebot --env update-signing
 gpg --armor --export-secret-keys > cuebot-flatpak-private.asc  # keep offline, then delete it and $GNUPGHOME
 ```
 
