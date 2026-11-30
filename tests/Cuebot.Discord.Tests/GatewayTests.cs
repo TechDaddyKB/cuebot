@@ -56,7 +56,7 @@ public sealed class GatewayTests : IAsyncDisposable
     {
         await _env.Bot.ConnectAsync();
         var socket = await _env.Gateway.NextAsync();
-        socket.Hello(intervalMs: 100);
+        socket.Hello(intervalMs: 400);   // a slow runner must get through Ready before the second beat
         await socket.NextSentAsync(GatewayOp.Identify);
         socket.Ready();   // sequence 1
         socket.GuildCreate();   // sequence 2

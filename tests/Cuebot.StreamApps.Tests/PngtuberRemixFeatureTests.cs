@@ -265,7 +265,7 @@ public sealed class PngtuberRemixFeatureTests : IAsyncLifetime
 {
     private static readonly StreamAppsTimings Timings = new(
         ConnectTimeout: TimeSpan.FromSeconds(2),
-        RequestTimeout: TimeSpan.FromMilliseconds(700),
+        RequestTimeout: TimeSpan.FromSeconds(3),   // slow CI runners missed 700 ms
         ReconnectDelay: TimeSpan.FromMilliseconds(20),
         MaxReconnectDelay: TimeSpan.FromMilliseconds(100));
 
