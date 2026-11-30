@@ -1,8 +1,8 @@
 # Follow-up plan for the November 2026 external reviews
 
-- **Status (2026-11-29):** plan agreed with nothing built yet. The auto-updater stays on hold (see
-  [AUTO_UPDATE_PLAN.md](AUTO_UPDATE_PLAN.md)). Update the **Status** column below as work lands, and keep this file the
-  single place that tracks it.
+- **Status (2026-11-29):** plan agreed with nothing built yet. Kris added two items the same day: automatic updates on
+  every operating system (WP8) and collapsible cards (U7). Update the **Status** column below as work lands, and keep
+  this file the single place that tracks it.
 - **Owner:** Kris. **Builders:** whichever session picks up a work package; one package per branch and PR.
 - **Sources:** two read-only reviews of `main` at `a83813b` (2026-11-24, seven commits after v1.0.6), both delivered
   2026-11-29:
@@ -81,6 +81,33 @@ the changelog. Status: `todo`, `doing`, `done (PR #)`, `dropped (why)`.
 | U4 | L | The breadcrumb repeats ("Settings / Settings", "Overlays & Widgets / Overlays & Widgets"), built at `MainWindow.axaml:374-377`. | Hide the group part when it equals the page title. | todo |
 | U5 | L | The Dashboard shows "0 of 48 connected" counting every registered connection (`DashboardViewModel.cs:106`). One chat message makes several feed rows of raw `key=value` (`TriggerViewerViewModel.cs:24-31`). Quick actions are the six most recent and move around (`:183-198`). | Count only connections in use ("0 of 3 you use", plus **Connect all**). One readable row per event with filter chips. Pinned quick actions stored by action ID. | todo |
 | U6 | L | Accessibility: `AutomationProperties` appear in 10 of 81 views. | Name every icon-only button and give status words, not only colour. | todo |
+| U7 | M | (Kris, 2026-11-29) Pages made of many cards are long. Finding one app means scrolling through all of them, and low-resolution screens are cramped. On the Assistant page, the settings card keeps taking space from the chat history after setup. | Cards that collapse, starting collapsed on multi-card pages. Details below. | todo |
+
+#### U7. Collapsible cards
+
+Today every card is a `Border Classes="card"` (style in `Styles/Cuebot.axaml:272`). Nothing collapses whole cards;
+`Expander` is only used inside 11 views. Pages with the most cards: Settings (13), Servers (11), VTuber apps (9),
+Donations (8), Webhooks (7), Kick (7), Commands (7), Integrations (6), Mod portal (6), Chat (6), YouTube (5), Twitch
+settings (5), Support (5), plus the other Apps pages.
+
+- **One shared control** (`CollapsibleCard`). The header shows the title, a one-line status ("Connected as
+  TechDaddyKB", "Not set up", "Off") and a chevron. It is the same look as today's card, so the pages change little.
+- **Collapsed by default** on every page with more than one card. Expanded cards are remembered per card in the app
+  settings, not per profile, so a card you use stays open.
+- **Problems stay visible.** A card that needs attention shows it in the header (a red "Disconnected" or "Needs
+  sign-in"). It does not open by itself, so the page doesn't jump.
+- **Finding cards.** Each page gets **Expand all** and **Collapse all**. Ctrl+K page jump, search results and links
+  such as "Set up OBS" open the card they point to and scroll to it.
+- **Assistant.** Collapse the settings card (model, context, approvals) to one line once a model is set up, so the chat
+  history gets the space. Clicking the header opens it again.
+- **Left as they are:** single-card pages, editors (the action, command and overlay editors) and the Dashboard, which
+  F2 and F5 redesign.
+- **Accessibility.** The header is a button with keyboard support and an automation name and state ("OBS, collapsed,
+  connected").
+- **Tests and docs.** Headless UI tests for collapse, remember and jump-to-card. The docs screenshot test opens the
+  cards it photographs, so the screenshots keep showing the content.
+- **Effort:** about 3 days, mostly converting about 70 views. Do it before or together with U5, so new Dashboard cards
+  use the control from the start.
 
 ### WP6. Features both reviews asked for (about 15 to 20 days; in this order)
 
@@ -99,7 +126,7 @@ the changelog. Status: `todo`, `doing`, `done (PR #)`, `dropped (why)`.
 
 | ID | Item | Why parked |
 |---|---|---|
-| P1 | Auto-updater (both reviews; [AUTO_UPDATE_PLAN.md](AUTO_UPDATE_PLAN.md)) | On hold by Kris, 2026-11-29. The Windows-first version is about 6 to 8 days when it resumes. |
+| P1 | (moved to WP8) | Kris put automatic updates back in the plan on 2026-11-29. |
 | P2 | Localization (Grok Q1) | Large: every string is hard-coded and there are no resource files. Do accessibility (U6) first. |
 | P3 | TikTok LIVE (Grok) | Large, and there is no official API for live events; needs research on what is allowed. |
 | P4 | A bin for deleted actions that lasts across restarts | Undo within the session already exists. |
@@ -107,14 +134,66 @@ the changelog. Status: `todo`, `doing`, `done (PR #)`, `dropped (why)`.
 | P6 | Leaving MkDocs (Grok Q3) | Material for MkDocs reaches end of life in May 2027; plan the move before then. |
 | P7 | Release smoke matrix (Codex) | Start, Twitch and OBS, trigger to overlay, reconnect, import and restore, phone pairing; extends `docs/LIVE_TESTING.md`. Do it with the next release. |
 
+### WP8. Automatic updates on every operating system (Kris, 2026-11-29; about 20 days)
+
+**Goal:** no manual download, unzip or file replacement on any operating system. Users on 1.0.5 and 1.0.6 complain
+that on Windows they have to unzip the new version over the old install by hand. Both reviews flagged the same gap
+(Grok P2). Today `UpdateChecker.cs` only checks GitHub, and the **Download** button opens the asset in the browser.
+
+[AUTO_UPDATE_PLAN.md](AUTO_UPDATE_PLAN.md) sections 4 and 6 hold the design. In short:
+- **Ask first.** One prompt: **Update now**, **After my stream** or **Skip this version**. Never while live.
+- **Check the download.** A signed manifest with the SHA-256 of every file, plus Authenticode on Windows.
+- **Back up first.** A pinned `before-update` backup.
+- **Swap.** A small native helper, `cuebot-update`, swaps the program folder.
+- **Recover.** Automatic rollback after two failed starts, and "Go back to vX".
+
+This work package builds that design for every operating system. It does **not** include the phone-compatibility half
+of that plan (phases 1, 2, 6 and 7), which stays separate.
+
+What changed since that plan was written (2026-11-17):
+- **macOS is no longer blocked.** The app has been Developer ID signed and notarized since 1.0.5, which was its phase
+  8 precondition. Swapping `Cuebot.app` keeps the signing identity, so privacy permissions survive the update.
+- **Flatpak and AUR.** "All OS" means these must stop needing manual steps too, so they get their package manager's
+  automatic route instead of only instructions.
+
+| ID | Piece | Scope | Days | Status |
+|---|---|---|---|---|
+| A0 | Release manifest | Ed25519 signing key in the release environment, the `cuebot-release.json` + `.sig` + `SHA256SUMS` job, and the channel index (stable and pre-release) on a static host. | 2 | todo |
+| A1 | Download and prompt | In-app download into `<data>/updates/staging`, resumable and size-capped. Verify the manifest, then the SHA-256, then Authenticode on Windows and the code signature on macOS. Three-button prompt, live deferral, a `system.updating` event to the phones. | 3 | todo |
+| A2 | Helper and swap | `cuebot-update` (Native AOT, signed on Windows and macOS, run from a temp copy). Journal, rename retries, pinned backup, health check and two-start rollback. Platforms: Windows zip folder swap, Linux tarball folder swap, AppImage file swap. | 7 | todo |
+| A3 | macOS | Swap `Cuebot.app` for `Cuebot.previous.app` outside the bundle. Check the new bundle's signature and Team ID before swapping. Fall back to the download link when running from the disk image or a read-only (translocated) place. Test on the Mac host. | 3 | todo |
+| A4 | Flatpak and AUR | **Flatpak:** publish a Flatpak repository (OSTree, signed) on a static host, and have the `.flatpakref` add it, so GNOME Software, KDE Discover and `flatpak update` update Cuebot. Flathub is a later option. Inside the sandbox, Cuebot then shows "Update with your software center" with a button that opens it. **AUR:** check that `cuebot-bin` is published (the README says it is not yet) and stays current from `release.yml`. Cuebot shows the right `yay`/`paru` command. Neither replaces files itself. | 3 | todo |
+| A5 | Go back, withdraw, rollout | "Go back to vX", withdrawn-release banner, staged rollout bucket, `withdraw.yml`. | 3 | todo |
+| A6 | Moving existing users over | 1.0.6 and older cannot update themselves. Release notes and the update prompt in the first updater release explain the one last manual update in a single line, per OS. | 0.5 | todo |
+
+**Tests:** AUTO_UPDATE_PLAN section 9:
+- update, crash on start (rollback), crash before `Main`, helper killed between renames, locked folder;
+- on Windows, Linux and macOS runners, plus an AppImage test in a FUSE container;
+- the manual matrix before the first self-updating release: Windows zip in Downloads, on a second drive and in
+  Program Files.
+
+**Decisions** (from AUTO_UPDATE_PLAN section 11; still open):
+1. custom helper (recommended) or Velopack;
+2. where the channel index and Flatpak repository live: GitHub Pages or the techdaddydigital.com Worker;
+3. "Update automatically after my stream" as an opt-in setting;
+4. when the program folder is not writable on Windows (Program Files): manual fallback, or ask for elevation;
+5. how many pinned backups to keep;
+6. Flatpak repository now, or Flathub.
+
 ## 3. Order of work
 
 1. **WP1 and WP2** together: green CI and true docs. Small, and they unblock everything else.
 2. **WP3 S1**, as soon as possible: the only high-severity security finding. S4, S3 and S2 follow (S2 and S4 need Worker
    deploys, so ask Kris).
-3. **WP4**: crash handling, requeue, import and restore.
-4. **WP5**: quick UI fixes, with docs screenshots regenerated in the same PRs.
-5. **WP6** in the F1 to F8 order. F2, F3 and F5 share the Dashboard; build them on one branch at a time.
+3. **WP4**: crash handling, requeue, import and restore. R4 (restore staging) also hardens the pinned backups WP8
+   relies on.
+4. **WP8**: automatic updates (A0 to A6). This is what users complain about most, and every later fix reaches users
+   faster once it exists.
+5. **WP5**: quick UI fixes, with docs screenshots regenerated in the same PRs. U7 (collapsible cards) goes first, so
+   later Dashboard work uses the new control.
+6. **WP6** in the F1 to F8 order. F2, F3 and F5 share the Dashboard; build them on one branch at a time.
+
+WP5 and WP8 touch different files and can run in parallel sessions if Kris wants them sooner.
 
 Release whenever a package lands and Kris says to release. Nothing here changes the release process.
 
@@ -129,6 +208,8 @@ Release whenever a package lands and Kris says to release. Nothing here changes 
    built-in apps do.
 5. **R3:** import automation **off** by default (recommended), or keep the source state with a clear warning.
 6. **C2:** if the GLaDOS clips are intelligible, accept a per-voice WER baseline.
+7. **WP8:** the six updater decisions listed in WP8.
+8. **U7:** remember expanded cards for each person across all profiles (proposed), or per profile.
 
 ## 5. Where the reviews' material is
 
