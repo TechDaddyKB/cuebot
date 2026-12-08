@@ -24,6 +24,11 @@ final class DeckStore {
 
     private var client: CuebotClient?
     private var streamTask: Task<Void, Never>?
+    /// Listens for "decks.changed", so a deck made, removed or renamed in Cuebot shows up here without reopening the app.
+    private var listTask: Task<Void, Never>?
+    private var listGeneration = 0
+    /// The list's event stream dropped: load the list again once it is back.
+    private var listDropped = false
     private var notificationTask: Task<Void, Never>?
 
     init(defaults: UserDefaults = .standard) {
@@ -36,19 +41,32 @@ final class DeckStore {
         return false
     }
 
-    /// Loads the deck list from the active Cuebot and opens the chosen deck (the only one, if there is just one).
+    /// Loads the deck list from the active Cuebot, opens the chosen deck (the only one, if there is just one) and keeps
+    /// the list current while the app is open.
     func load(client: CuebotClient?) async {
         self.client = client
-        guard let client else {
+        stopListWatch()
+        guard client != nil else {
             stop()
             decks = []
             return
         }
+        startListWatch()
+        await reloadList()
+    }
+
+    /// Fetches the deck list again; a newer fetch wins over an older one that answers later.
+    private func reloadList() async {
+        guard let client else { return }
+        listGeneration += 1
+        let mine = listGeneration
         do {
-            decks = try await client.decks().filter(\.enabled)
+            let fetched = try await client.decks().filter(\.enabled)
+            guard mine == listGeneration else { return }
+            decks = fetched
             decksError = decks.isEmpty ? "Cuebot has no enabled decks. Make one in Cuebot under Input > Decks." : nil
         } catch {
-            if Task.isCancelled { return }   // a newer load is on its way
+            if Task.isCancelled || mine != listGeneration { return }   // a newer load is on its way
             decks = []
             decksError = ConnectionStore.describe(error)
         }
@@ -84,16 +102,54 @@ final class DeckStore {
         }
     }
 
-    /// Closes the live stream (when the app goes to the background or another Cuebot is chosen).
+    private func startListWatch() {
+        guard let client, listTask == nil else { return }
+        listTask = Task { [weak self] in
+            let events = client.apiEvents(types: ["decks.changed"]) { state in
+                Task { @MainActor in
+                    guard let self else { return }
+                    if case .reconnecting = state { self.listDropped = true }
+                    else if state == .connected && self.listDropped {   // catch up on what was missed
+                        self.listDropped = false
+                        await self.reloadList()
+                    }
+                }
+            }
+            do {
+                for try await _ in events {
+                    guard let self else { return }
+                    await self.reloadList()
+                }
+            } catch {
+                // An older Cuebot without the event: the list still loads each time the app comes back.
+            }
+        }
+    }
+
+    private func stopListWatch() {
+        listTask?.cancel()
+        listTask = nil
+    }
+
+    /// Closes the live deck stream (before opening another deck, or when there is no deck to show).
     func stop() {
         streamTask?.cancel()
         streamTask = nil
     }
 
-    /// Reopens the live stream after coming back to the foreground.
+    /// Closes the deck stream and stops watching the list (when the app goes to the background).
+    func pause() {
+        stop()
+        stopListWatch()
+    }
+
+    /// After coming back to the foreground: reopens the deck, then loads the list again, since decks may have been
+    /// added or removed meanwhile, and keeps watching it.
     func resume() {
-        guard streamTask == nil, let id = deckId else { return }
-        open(id)
+        guard client != nil else { return }
+        if streamTask == nil, let id = deckId { open(id) }
+        startListWatch()
+        Task { await reloadList() }
     }
 
     @discardableResult

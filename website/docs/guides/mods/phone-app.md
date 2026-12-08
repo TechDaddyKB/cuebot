@@ -21,7 +21,7 @@ the page gets the whole screen. On a tablet you can keep the menu open beside th
 
 | Section | What it is for |
 | --- | --- |
-| **Deck** | The buttons of your [decks](../apps/decks.md). Tap one and Cuebot runs it, just like a Stream Deck. **Choose deck** switches decks, and the arrows at the bottom switch pages. |
+| **Deck** | The buttons of your [decks](../apps/decks.md). Tap one and Cuebot runs it, just like a Stream Deck. **Choose deck** switches decks, and the arrows at the bottom switch pages. A deck you make, rename or turn off in Cuebot shows up here straight away. |
 | **Dashboard** | What is connected, your **Quick actions**, your [subathon timers](../services/subathon-timers.md) and [goals](../services/goals.md) with their buttons, **Top spenders** for **This stream** and more, totals, and the **Activity** list of follows, subs, tips and raids. |
 | **Chat** | Chat from every connected platform in one list, with the latest stream events next to it. Write as yourself or as your bot, and delete, time out, ban, unban or warn. See [Chat on your phone](#chat-on-your-phone). |
 | **Mods** | Your mods' changes that wait for your OK, and, if you are a mod for someone, their [mod portal](mod-portal.md). A number next to **Mods** in the menu shows how many changes wait. |

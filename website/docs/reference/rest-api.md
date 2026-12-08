@@ -1022,7 +1022,7 @@ curl -H "Authorization: Bearer YOUR_TOKEN" \
 
 ### GET /decks
 
-Lists your Cuebot Decks with their id, name, whether they are on, their grid size and how many pages they have. The decks themselves (their buttons, presses and live updates) are on the HTTP server at /deck/{id}.
+Lists your Cuebot Decks with their id, name, whether they are on, their grid size and how many pages they have. The decks themselves (their buttons, presses and live updates) are on the HTTP server at /deck/{id}. revision goes up when a deck is added, removed, renamed, turned on or off or resized; GET /events sends decks.changed with the new revision, so an app can keep its list of decks current.
 
 **Answers:** `200` OK; `401` Missing or wrong token; `403` Origin not allowed; `503` That part of Cuebot is not available (its module is not loaded or not ready).
 
@@ -1140,7 +1140,7 @@ curl -H "Authorization: Bearer YOUR_TOKEN" \
 
 ### GET /events
 
-Keeps the connection open and sends you each Cuebot event as it happens (Server-Sent Events), like twitch.chatMessage, plus action.runCompleted when a run ends and dashboard.changed (with the new revision) when something GET /dashboard shows has changed. system.updating (with from, to and expectedSeconds) says that Cuebot is about to close and come back as another version; keep trying to connect for up to 3 minutes before showing an error. Add ?types=twitch.* for only some. For a chat window, ask for chat.received (a message, shaped as in GET /chat), chat.moderated (a deletion, ban or timeout, whoever made it) and chat.modLog (a new mod log row) by name: they are only sent when types asks for them. At most 16 at once.
+Keeps the connection open and sends you each Cuebot event as it happens (Server-Sent Events), like twitch.chatMessage, plus action.runCompleted when a run ends, dashboard.changed (with the new revision) when something GET /dashboard shows has changed, and decks.changed (with the new revision) when the list GET /decks gives has changed. system.updating (with from, to and expectedSeconds) says that Cuebot is about to close and come back as another version; keep trying to connect for up to 3 minutes before showing an error. Add ?types=twitch.* for only some. For a chat window, ask for chat.received (a message, shaped as in GET /chat), chat.moderated (a deletion, ban or timeout, whoever made it) and chat.modLog (a new mod log row) by name: they are only sent when types asks for them. At most 16 at once.
 
 | In the address | What it is |
 | --- | --- |

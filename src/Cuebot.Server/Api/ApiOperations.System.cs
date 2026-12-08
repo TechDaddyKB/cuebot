@@ -386,8 +386,10 @@ public sealed partial class ApiOperations
 
     private DeckService DeckService => services.Decks ?? throw ApiException.Unavailable("Decks are not available");
 
+    /// <summary>The deck list; <c>revision</c> matches "decks.changed" events.</summary>
     public JsonObject Decks() => new()
     {
+        ["revision"] = DeckListChanges.Revision,
         ["decks"] = new JsonArray([.. DeckService.Decks.Select(d => (JsonNode)new JsonObject
         {
             ["id"] = d.Id.ToString(), ["name"] = d.Name, ["enabled"] = d.Enabled,

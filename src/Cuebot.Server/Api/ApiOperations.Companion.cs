@@ -15,6 +15,11 @@ public sealed partial class ApiOperations
     /// <summary>Counts dashboard changes; created on first use (the REST event stream or the dashboard).</summary>
     public DashboardChanges DashboardChanges => LazyInitializer.EnsureInitialized(ref _dashboardChanges, () => new DashboardChanges(services));
 
+    private DeckListChanges? _deckListChanges;
+
+    /// <summary>Counts changes to the deck list; created on first use (the REST event stream or the deck list).</summary>
+    public DeckListChanges DeckListChanges => LazyInitializer.EnsureInitialized(ref _deckListChanges, () => new DeckListChanges(services));
+
     // ---- Dashboard -------------------------------------------------------------------------------------------------
 
     /// <summary>

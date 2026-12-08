@@ -297,7 +297,7 @@ public static class OpenApiDocument
             ["/decks"] = new JsonObject
             {
                 ["get"] = Op("listDecks", "Companion", "Your Cuebot Decks with their grid size and page count (the decks themselves are on the HTTP server at /deck/{id})",
-                    responses: Ok(Obj(("decks", Arr(Obj(("id", Str()), ("name", Str()), ("enabled", Bool()), ("rows", Int()), ("columns", Int()), ("pageCount", Int()))))))),
+                    responses: Ok(Obj(("revision", Int()), ("decks", Arr(Obj(("id", Str()), ("name", Str()), ("enabled", Bool()), ("rows", Int()), ("columns", Int()), ("pageCount", Int()))))))),
             },
             ["/subathon/{timer}/{command}"] = new JsonObject
             {
