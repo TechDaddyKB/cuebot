@@ -54,7 +54,7 @@ public sealed class DashboardChanges : CoalescedChanges
 public sealed class DeckListChanges : CoalescedChanges
 {
     private readonly Cuebot.Core.Decks.DeckService? _decks;
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private string _summary;
 
     public DeckListChanges(ServerServices services)

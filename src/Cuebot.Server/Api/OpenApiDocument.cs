@@ -5,6 +5,8 @@ namespace Cuebot.Server.Api;
 /// <summary>The OpenAPI 3.1 description of <c>/api/v1</c>, built by hand to match <see cref="ApiServer"/>'s routes.</summary>
 public static class OpenApiDocument
 {
+    private const string Enabled = "enabled";
+
     public static JsonObject Build(string serverUrl, string version)
     {
         var paths = new JsonObject
@@ -105,7 +107,7 @@ public static class OpenApiDocument
             {
                 ["parameters"] = new JsonArray(IdParam("Timer id or name")),
                 ["post"] = Op("setTimerState", "Timers", "Runtime enable/disable or interval change (not saved, like the 'Set timer state' sub-action)",
-                    body: Obj(("enabled", Bool()), ("intervalSeconds", Int())), responses: Responses(("200", "OK", Ref("Timer")), Bad(), NotFound())),
+                    body: Obj((Enabled, Bool()), ("intervalSeconds", Int())), responses: Responses(("200", "OK", Ref("Timer")), Bad(), NotFound())),
             },
             ["/globals"] = new JsonObject
             {
@@ -276,7 +278,7 @@ public static class OpenApiDocument
             {
                 ["post"] = Op("moderateChat", "Chat", "Delete, time out, ban, unban or warn as the streamer; the answer says what happened",
                     body: Obj(("platform", Str()), ("action", Str()), ("messageId", Str()), ("userId", Str()), ("userName", Str()),
-                        ("durationSeconds", Int()), ("reason", Str()), ("enabled", Bool()), ("value", Int())),
+                        ("durationSeconds", Int()), ("reason", Str()), (Enabled, Bool()), ("value", Int())),
                     responses: Responses(("200", "Done, failed or skipped (see result)", Obj(("ok", Bool()), ("result", Enum("ok", "failed", "skipped")),
                         ("message", Str()), ("appliedDurationSeconds", Int()), ("websiteUrl", Str()), ("entry", new JsonObject { ["type"] = "object" }))),
                         Bad(), Err("409", "That message cannot be deleted"))),
@@ -297,7 +299,7 @@ public static class OpenApiDocument
             ["/decks"] = new JsonObject
             {
                 ["get"] = Op("listDecks", "Companion", "Your Cuebot Decks with their grid size and page count (the decks themselves are on the HTTP server at /deck/{id})",
-                    responses: Ok(Obj(("revision", Int()), ("decks", Arr(Obj(("id", Str()), ("name", Str()), ("enabled", Bool()), ("rows", Int()), ("columns", Int()), ("pageCount", Int()))))))),
+                    responses: Ok(Obj(("revision", Int()), ("decks", Arr(Obj(("id", Str()), ("name", Str()), (Enabled, Bool()), ("rows", Int()), ("columns", Int()), ("pageCount", Int()))))))),
             },
             ["/subathon/{timer}/{command}"] = new JsonObject
             {
@@ -398,22 +400,22 @@ public static class OpenApiDocument
         ["Deleted"] = Obj(("deleted", Bool()), ("id", Str()), ("name", Str())),
         ["Status"] = Obj(("app", Obj(("name", Str()), ("version", Str()), ("runtime", Str()), ("os", Str()), ("instanceId", Str()), ("apiVersion", Str()))),
             ("connections", Arr(Obj(("name", Str()), ("state", Str()), ("status", Str())))),
-            ("servers", Arr(Obj(("kind", Str()), ("name", Str()), ("enabled", Bool()), ("running", Bool()), ("port", Int()), ("status", Str())))),
+            ("servers", Arr(Obj(("kind", Str()), ("name", Str()), (Enabled, Bool()), ("running", Bool()), ("port", Int()), ("status", Str())))),
             ("counts", new JsonObject { ["type"] = "object", ["additionalProperties"] = Int() }),
             ("chat", Obj(("platforms", Arr(Str())), ("sendablePlatforms", Arr(Str()))))),
-        ["ActionSummary"] = Obj(("id", Str()), ("name", Str()), ("group", Str()), ("enabled", Bool()), ("queue", Str()),
-            ("triggers", Arr(Obj(("type", Str()), ("enabled", Bool())))), ("subActionCount", Int())),
+        ["ActionSummary"] = Obj(("id", Str()), ("name", Str()), ("group", Str()), (Enabled, Bool()), ("queue", Str()),
+            ("triggers", Arr(Obj(("type", Str()), (Enabled, Bool())))), ("subActionCount", Int())),
         ["Action"] = Obj(
-            ("id", Str("uuid; generated when missing")), ("name", Str()), ("group", Str()), ("enabled", Bool()),
+            ("id", Str("uuid; generated when missing")), ("name", Str()), ("group", Str()), (Enabled, Bool()),
             ("queue", Str("Action queue name; empty = Default")), ("concurrent", Bool()), ("randomAction", Bool()),
             ("concurrentSubActions", Bool()), ("alwaysRun", Bool()), ("excludeFromHistory", Bool()),
             ("triggers", Arr(Ref("Trigger"))), ("subActions", Arr(Ref("SubAction"))), ("layout", Ref("NodeLayout"))),
-        ["Trigger"] = Obj(("id", Str()), ("type", Str("A trigger type id from GET /triggers")), ("enabled", Bool()),
+        ["Trigger"] = Obj(("id", Str()), ("type", Str("A trigger type id from GET /triggers")), (Enabled, Bool()),
             ("settings", new JsonObject { ["type"] = "object", ["additionalProperties"] = Str() }),
             ("alwaysRun", Bool("Run even when a narrower trigger of the same type also matches (ranges such as cheer amounts)")),
             ("layout", Ref("NodeLayout"))),
         ["NodeLayout"] = Obj(("x", Num()), ("y", Num())),
-        ["SubAction"] = Obj(("id", Str()), ("type", Str("A sub-action type id from GET /subactions")), ("enabled", Bool()),
+        ["SubAction"] = Obj(("id", Str()), ("type", Str("A sub-action type id from GET /subactions")), (Enabled, Bool()),
             ("parameters", new JsonObject { ["type"] = "object", ["additionalProperties"] = Str() }),
             ("branches", new JsonObject
             {
@@ -428,7 +430,7 @@ public static class OpenApiDocument
             ("settingsSchema", new JsonObject { ["type"] = "object" })),
         ["SubActionType"] = Obj(("typeId", Str()), ("name", Str()), ("category", Str()), ("branches", Arr(Str())), ("dynamicBranches", Bool()),
             ("container", Bool()), ("parameters", Arr(Ref("Parameter"))), ("parametersSchema", new JsonObject { ["type"] = "object" })),
-        ["Command"] = Obj(("id", Str()), ("name", Str()), ("group", Str()), ("enabled", Bool()), ("mode", Enum("Basic", "Regex")),
+        ["Command"] = Obj(("id", Str()), ("name", Str()), ("group", Str()), (Enabled, Bool()), ("mode", Enum("Basic", "Regex")),
             ("location", Enum("Start", "Exact", "Anywhere")), ("commands", Arr(Str("e.g. !hello"))), ("sources", Arr(Str())), ("caseSensitive", Bool()),
             ("globalCooldownSeconds", Num()), ("userCooldownSeconds", Num()), ("minimumRole", Enum("Everyone", "Subscriber", "Vip", "Moderator", "Broadcaster")),
             ("description", Str("What the command does")), ("reply", Str("Text sent to chat when it runs; one option per line")),
@@ -440,10 +442,10 @@ public static class OpenApiDocument
             ("deniedUsers", Arr(Str("User name or id that may never run it"))), ("deniedGroups", Arr(Str("Viewer group whose members may never run it"))),
             ("persistCounter", Bool("Keep the use counter after a restart")), ("persistUserCounter", Bool("Keep each viewer's use counter after a restart")),
             ("linkedActions", Arr(Obj(("id", Str()), ("name", Str()))))),
-        ["Timer"] = Obj(("id", Str()), ("name", Str()), ("enabled", Bool()), ("intervalSeconds", Int()), ("repeat", Bool()),
+        ["Timer"] = Obj(("id", Str()), ("name", Str()), (Enabled, Bool()), ("intervalSeconds", Int()), ("repeat", Bool()),
             ("randomInterval", Bool()), ("minIntervalSeconds", Int()), ("maxIntervalSeconds", Int()), ("minChatLines", Int()),
             ("cron", Str("5-field cron, local time")),
-            ("state", Obj(("enabled", Bool()), ("intervalSeconds", Int()), ("nextFire", Str()), ("chatLines", Int())))),
+            ("state", Obj((Enabled, Bool()), ("intervalSeconds", Int()), ("nextFire", Str()), ("chatLines", Int())))),
         ["GlobalVariable"] = Obj(("name", Str()), ("value", new JsonObject()), ("type", Str()), ("persisted", Bool()), ("lastWrite", Str())),
         ["Run"] = Obj(("runId", Str()), ("actionId", Str()), ("actionName", Str()), ("queue", Str()), ("source", Str()),
             ("state", Enum("Pending", "Running", "Completed", "Cancelled", "Failed")), ("queuedAt", Str()), ("startedAt", Str()),
@@ -511,7 +513,7 @@ public static class OpenApiDocument
             ("color", Str()), ("amount", Str()), ("channelId", Str()), ("canDelete", Bool()), ("deleted", Bool()));
 
     private static JsonObject SpeechState() =>
-        Obj(("enabled", Bool()), ("paused", Bool()), ("queueLength", Int()), ("current", Str("The text playing, or null")), ("stepped", Bool()));
+        Obj((Enabled, Bool()), ("paused", Bool()), ("queueLength", Int()), ("current", Str("The text playing, or null")), ("stepped", Bool()));
 
     private static JsonObject Saved(string key, string schema) => Obj((key, Ref(schema)), ("warnings", Arr(Ref("Problem"))));
 
