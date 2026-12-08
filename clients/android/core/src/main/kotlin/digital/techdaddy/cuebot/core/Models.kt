@@ -270,6 +270,9 @@ data class Profiles(val current: ProfileInfo?, val profiles: List<ProfileInfo>, 
     }
 }
 
+/** The approval queue; [live] when Cuebot also sends `approvals.changed`, so it need not be asked so often. */
+data class PortalQueue(val changes: List<PendingChange>, val live: Boolean)
+
 /** What asking Cuebot to switch profile did. */
 sealed interface ProfileSwitch {
     /** Cuebot is restarting on the other profile; it is back in a few seconds. */

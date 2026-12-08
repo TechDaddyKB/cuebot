@@ -44,7 +44,7 @@ class ChatViewModelTest {
         assertTrue(first.line.deleted)
         assertEquals("Bob was timed out for 10 min", (rows[3] as ChatViewModel.Row.Notice).text)
         val stream = cuebot.requests.first { it.url.encodedPath == "/api/v1/events" }
-        assertEquals("chat.received,chat.moderated,chat.modLog", stream.url.queryParameter("types"))
+        assertEquals("chat.received,chat.moderated,chat.modLog,chat.capabilitiesChanged", stream.url.queryParameter("types"))
 
         vm.showPlatform("Kick")
         assertEquals(listOf("Kick", "Kick"), vm.state.value.visibleRows.map { it.platform })
@@ -74,6 +74,22 @@ class ChatViewModelTest {
 
         vm.sendTo("Kick")   // no bot there: back to the broadcaster
         assertEquals(SendAs.Broadcaster, vm.state.value.sendAs)
+    }
+
+    @Test fun aPlatformConnectingUpdatesWhereChatCanBeSentAndKeepsTheLines() {
+        val snapshots = java.util.concurrent.atomic.AtomicInteger()
+        cuebot.route("GET /api/v1/chat") {
+            if (snapshots.getAndIncrement() == 0) chat
+            else json("""{"messages":[],"moderation":[],"platforms":["Twitch","Kick","YouTube"],"sendablePlatforms":["Twitch","Kick","YouTube"],"botPlatforms":["Twitch","YouTube"]}""")
+        }
+        cuebot.route("GET /api/v1/chat/capabilities", capabilities)
+        cuebot.route("GET /api/v1/events", FakeCuebot.sseLater(FakeCuebot.event("chat.capabilitiesChanged")))
+        val vm = viewModel()
+        cuebot.pair()
+        eventually("YouTube connected") { "YouTube" in vm.state.value.sendTargets }
+        assertEquals(listOf("YouTube"), vm.state.value.botPlatforms.filter { it == "YouTube" })
+        assertEquals(2, vm.state.value.rows.size)   // the lines on screen stay
+        assertEquals("1", cuebot.requests.last { it.url.encodedPath == "/api/v1/chat" }.url.queryParameter("limit"))
     }
 
     @Test fun aRefusedSendShowsCuebotsReason() = runBlocking {

@@ -121,6 +121,17 @@ struct PortalFlowTests {
 }
 
 struct PortalApprovalsClientTests {
+    @Test func aQueueWithARevisionComesFromACuebotThatSendsApprovalsChanged() async throws {
+        func client(_ host: String, _ body: String) -> CuebotClient {
+            CuebotClient(endpoint: CuebotEndpoint(host: host, token: "secret"), session: StubProtocol.session(host: host) { _ in .init(body: body) })
+        }
+        let live = try await client("approvals-live.test", #"{"changes":[{"id":"c1","member":"Ann","target":"!hug"}],"revision":3}"#).portalQueue()
+        #expect(live.live && live.changes.map(\.id) == ["c1"])
+        let older = try await client("approvals-older.test", #"{"changes":[]}"#).portalQueue()
+        #expect(!older.live && older.changes.isEmpty)
+        #expect(CuebotClient.chatEvents.contains(CuebotClient.chatCapabilitiesChanged))
+    }
+
     @Test func listsAndDecidesChanges() async throws {
         let host = "approvals.test"
         let session = StubProtocol.session(host: host) { request in

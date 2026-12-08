@@ -19,6 +19,8 @@ final class QuickActionsStore {
     private(set) var available: [ActionSummary] = []
     private(set) var loadError: String?
     private var client: CuebotClient?
+    /// Ids of the actions Cuebot listed last since the event stream connected; nil until it has listed them.
+    private var known: Set<String>?
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -29,23 +31,49 @@ final class QuickActionsStore {
     func load(cuebotId: String?, client: CuebotClient?) {
         self.cuebotId = cuebotId
         self.client = client
+        known = nil
         pinned = cuebotId.flatMap { defaults.data(forKey: key($0)) }.flatMap { try? JSONDecoder().decode([Pinned].self, from: $0) } ?? []
         available = []
     }
 
     /// The Cuebot's actions, for choosing which to pin.
     func fetchActions() async {
-        guard let client else { return }
         do {
-            available = try await client.actions().sorted { ($0.group, $0.name) < ($1.group, $1.name) }
-            loadError = nil
-            // Keep pinned names current (an action renamed in Cuebot keeps its id).
-            for index in pinned.indices {
-                if let action = available.first(where: { $0.id == pinned[index].id }) { pinned[index].name = action.name }
-            }
-            save()
+            try await loadActions()
         } catch {
             loadError = ConnectionStore.describe(error)
+        }
+    }
+
+    /// For `actions.changed` (and with `fresh` when the event stream (re)connected): an error leaves the pins as they are.
+    func sync(fresh: Bool) async {
+        if fresh { known = nil }
+        try? await loadActions()
+    }
+
+    /// Lists the actions and keeps the pinned ones current: renamed ones (an action keeps its id) get the new name, and
+    /// one that was in the last list since the event stream connected but is gone now was deleted in Cuebot, so it is
+    /// unpinned. A pinned action missing from the first list is kept, as it may belong to another profile.
+    private func loadActions() async throws(CuebotError) {
+        guard let client else { return }
+        let actions = try await client.actions().sorted { ($0.group, $0.name) < ($1.group, $1.name) }
+        guard client === self.client else { return }
+        let ids = Set(actions.map(\.id))
+        let previous = known
+        known = ids
+        available = actions
+        loadError = nil
+        let updated: [Pinned] = pinned.compactMap { pin in
+            if let action = actions.first(where: { $0.id == pin.id }) {
+                var renamed = pin
+                renamed.name = action.name
+                return renamed
+            }
+            return previous?.contains(pin.id) == true ? nil : pin
+        }
+        if updated != pinned {
+            pinned = updated
+            save()
         }
     }
 

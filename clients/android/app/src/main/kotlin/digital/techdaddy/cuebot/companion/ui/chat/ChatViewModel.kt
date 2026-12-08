@@ -6,6 +6,7 @@ import digital.techdaddy.cuebot.companion.data.Connection
 import digital.techdaddy.cuebot.companion.data.Session
 import digital.techdaddy.cuebot.core.ChatCapabilities
 import digital.techdaddy.cuebot.core.ChatLine
+import digital.techdaddy.cuebot.core.ChatSnapshot
 import digital.techdaddy.cuebot.core.CuebotClient
 import digital.techdaddy.cuebot.core.CuebotException
 import digital.techdaddy.cuebot.core.ModAction
@@ -15,6 +16,7 @@ import digital.techdaddy.cuebot.core.SendAs
 import digital.techdaddy.cuebot.core.StreamState
 import digital.techdaddy.cuebot.core.durationLabel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -105,6 +107,9 @@ class ChatViewModel(
 
     private suspend fun live(s: Session) = coroutineScope {
         if (!load(s)) return@coroutineScope
+        // A platform connected or disconnected, or a bot account signed in or out: conflated, so a burst is one reload.
+        val capabilityReloads = Channel<Unit>(Channel.CONFLATED)
+        launch { for (unused in capabilityReloads) reloadCapabilities(s) }
         try {
             s.client.chatEvents { st ->
                 val was = _state.value.isReconnecting
@@ -115,6 +120,7 @@ class ChatViewModel(
                 when (e.type) {
                     CuebotClient.CHAT_RECEIVED -> add(ChatLine.from(e.args))
                     CuebotClient.CHAT_MODERATED -> apply(ModerationNotice.from(e.args))
+                    CuebotClient.CHAT_CAPABILITIES_CHANGED -> capabilityReloads.trySend(Unit)
                 }
             }
         } catch (e: CancellationException) {
@@ -122,6 +128,8 @@ class ChatViewModel(
         } catch (e: CuebotException) {
             connection.report(e)
             _state.update { it.copy(error = e.message) }
+        } finally {
+            capabilityReloads.close()
         }
     }
 
@@ -129,23 +137,10 @@ class ChatViewModel(
     private suspend fun load(s: Session): Boolean {
         try {
             val snapshot = s.client.chat()
-            // Best effort: without moderation (503) the chat still reads and sends, and every tool shows as not available.
-            val capabilities = try {
-                s.client.chatCapabilities()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: CuebotException) {
-                if (e is CuebotException.Unauthorized) throw e
-                ChatCapabilities()
-            }
+            val capabilities = capabilities(s)
             val rows = snapshot.messages.map { Row.Message(it) } + snapshot.moderation.mapNotNull(::noticeRow)
             _state.update { st ->
-                val sendTo = if (st.sendTo == ALL || snapshot.sendablePlatforms.any { it.equals(st.sendTo, ignoreCase = true) }) st.sendTo else ALL
-                st.copy(
-                    rows = rows.sortedBy { it.time }.takeLast(MAX_ROWS),
-                    platforms = snapshot.platforms, sendablePlatforms = snapshot.sendablePlatforms, botPlatforms = snapshot.botPlatforms,
-                    capabilities = capabilities, sendTo = sendTo, loaded = true, error = null,
-                ).fixSendAs()
+                st.copy(rows = rows.sortedBy { it.time }.takeLast(MAX_ROWS), loaded = true, error = null).withPlatforms(snapshot, capabilities)
             }
             return true
         } catch (e: CancellationException) {
@@ -157,6 +152,37 @@ class ChatViewModel(
             _state.update { it.copy(error = e.message, loaded = true) }
         }
         return false
+    }
+
+    /** Only what can be sent where and what each tool does, keeping the lines on screen. */
+    private suspend fun reloadCapabilities(s: Session) {
+        try {
+            val snapshot = s.client.chat(limit = 1)
+            val capabilities = capabilities(s)
+            _state.update { it.withPlatforms(snapshot, capabilities) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: CuebotException) {
+            connection.report(e)   // the next change, reconnect or return to the app tries again
+        }
+    }
+
+    /** Best effort: without moderation (503) the chat still reads and sends, and every tool shows as not available. */
+    private suspend fun capabilities(s: Session): ChatCapabilities = try {
+        s.client.chatCapabilities()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: CuebotException) {
+        if (e is CuebotException.Unauthorized) throw e
+        ChatCapabilities()
+    }
+
+    private fun UiState.withPlatforms(snapshot: ChatSnapshot, capabilities: ChatCapabilities): UiState {
+        val sendTo = if (sendTo == ALL || snapshot.sendablePlatforms.any { it.equals(sendTo, ignoreCase = true) }) sendTo else ALL
+        return copy(
+            platforms = snapshot.platforms, sendablePlatforms = snapshot.sendablePlatforms, botPlatforms = snapshot.botPlatforms,
+            capabilities = capabilities, sendTo = sendTo,
+        ).fixSendAs()
     }
 
     private fun add(line: ChatLine) {

@@ -14,7 +14,7 @@ public static class OpenApiDocument
             ["/actions"] = new JsonObject
             {
                 ["get"] = Op("listActions", "Actions", "Action summaries", [Query("group", "Only this group"), Query("search", "Name or group contains")],
-                    responses: Ok(Obj(("actions", Arr(Ref("ActionSummary"))), ("count", Int())))),
+                    responses: Ok(Obj(("actions", Arr(Ref("ActionSummary"))), ("count", Int()), ("revision", Int())))),
                 ["post"] = Op("createAction", "Actions", "Create an action (validated against the trigger and sub-action catalogue)",
                     body: Ref("Action"), responses: Responses(("201", "Created", Saved("action", "Action")), Bad(), Err("409", "An action with this id exists"))),
             },
@@ -176,7 +176,7 @@ public static class OpenApiDocument
             {
                 ["get"] = Op("getPortalChanges", "Mod portal", "Mods' changes waiting for the streamer's OK, the oldest first",
                     responses: Ok(Obj(("changes", Arr(Obj(("id", Str()), ("member", Str()), ("area", Str()), ("kind", Str()), ("target", Str()),
-                        ("summary", Str()), ("at", Int()), ("expires", Int()))))))),
+                        ("summary", Str()), ("at", Int()), ("expires", Int())))), ("revision", Int())))),
             },
             ["/portal/changes/{id}/{command}"] = new JsonObject
             {
@@ -184,12 +184,12 @@ public static class OpenApiDocument
                 ["post"] = Op("decidePortalChange", "Mod portal",
                     "Approve or reject a pending mod change. result: applied, rejected, conflict (it changed since the mod asked; nothing was applied, approve with force to use the mod's version) or notPending",
                     body: Obj(("force", Bool("Approve even when the thing changed since the mod asked"))),
-                    responses: Responses(("200", "OK", Obj(("result", Str()), ("changes", Arr(new JsonObject { ["type"] = "object" })))), NotFound())),
+                    responses: Responses(("200", "OK", Obj(("result", Str()), ("changes", Arr(new JsonObject { ["type"] = "object" })), ("revision", Int()))), NotFound())),
             },
             ["/profiles"] = new JsonObject
             {
                 ["get"] = Op("getProfiles", "Profiles", "The streamer profiles (personas): the open one, every profile, the platforms that are live, and whether a switch is under way",
-                    responses: Ok(Obj(("current", Ref("Profile")), ("profiles", Arr(Ref("Profile"))), ("live", Arr(Str())), ("switching", Bool())))),
+                    responses: Ok(Obj(("current", Ref("Profile")), ("profiles", Arr(Ref("Profile"))), ("live", Arr(Str())), ("switching", Bool()), ("revision", Int())))),
             },
             ["/profiles/{id}/activate"] = new JsonObject
             {
@@ -251,7 +251,7 @@ public static class OpenApiDocument
                     [Query("limit", "Maximum items (default 50)", Int()), Query("platform", "Only this platform")],
                     responses: Ok(Obj(("messages", Arr(ChatMessage())), ("feed", Arr(new JsonObject { ["type"] = "object" })),
                         ("moderation", Arr(new JsonObject { ["type"] = "object" })),
-                        ("platforms", Arr(Str())), ("sendablePlatforms", Arr(Str())), ("botPlatforms", Arr(Str()))))),
+                        ("platforms", Arr(Str())), ("sendablePlatforms", Arr(Str())), ("botPlatforms", Arr(Str())), ("capabilitiesRevision", Int())))),
                 ["post"] = Op("sendChat", "Chat", "Send a chat message (platform: Twitch, YouTube, Kick... or All)", body: Obj(("message", Str()), ("platform", Str())),
                     responses: Responses(("200", "Sent", Obj(("sent", Bool()), ("platforms", Arr(Str())))), Bad(), Err("409", "No platform could send"))),
             },
@@ -266,7 +266,7 @@ public static class OpenApiDocument
             {
                 ["get"] = Op("getChatCapabilities", "Chat", "What each moderation tool does on each chat platform, and the timeout lengths it really applies",
                     [Query("platform", "Only this platform")],
-                    responses: Ok(Obj(("platforms", Arr(Obj(("platform", Str()), ("canSend", Bool()), ("canSendAsBot", Bool()),
+                    responses: Ok(Obj(("revision", Int()), ("platforms", Arr(Obj(("platform", Str()), ("canSend", Bool()), ("canSendAsBot", Bool()),
                         ("actions", Arr(Obj(("action", Str()), ("label", Str()), ("state", Enum("works", "closest", "onWebsite", "notAvailable")),
                             ("canRun", Bool()), ("note", Str()), ("minDurationSeconds", Int()), ("maxDurationSeconds", Int()), ("durationUnitSeconds", Int()),
                             ("maxReasonLength", Int()), ("quotaCost", Int()), ("websiteUrl", Str())))),

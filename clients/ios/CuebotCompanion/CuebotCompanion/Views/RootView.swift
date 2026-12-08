@@ -72,6 +72,8 @@ struct RootView: View {
         .task(id: [paired.revision, profiles.switchCount]) {
             await connection.connect()
             quickActions.load(cuebotId: paired.activeId, client: connection.client)
+            dashboard.onActionsChanged = { [quickActions] fresh in await quickActions.sync(fresh: fresh) }
+            dashboard.onProfilesChanged = { [profiles] in await profiles.refresh() }
             async let decks: Void = deck.load(client: connection.client)
             async let board: Void = dashboard.load(client: connection.client)
             async let personas: Void = profiles.load(client: connection.client)

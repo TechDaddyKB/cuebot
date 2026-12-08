@@ -32,10 +32,13 @@ import kotlinx.serialization.json.Json
 
 /**
  * The Dashboard tab: one /api/v1/dashboard snapshot, fetched again whenever a `dashboard.changed` event says the
- * revision moved on, the subathon and goal controls, and the actions pinned for the active Cuebot.
+ * revision moved on, the subathon and goal controls, and the actions pinned for the active Cuebot (kept current by
+ * `actions.changed`). `profiles.changed` keeps the profile switcher current.
  */
 /** How long the Dashboard waits for Cuebot to come back on another profile. */
 private const val SWITCH_WAIT_SECONDS = 30
+
+private const val DASHBOARD_CHANGED = "dashboard.changed"
 
 class DashboardViewModel(
     private val connection: Connection,
@@ -96,16 +99,32 @@ class DashboardViewModel(
         fetch(s)
         if (_state.value.tooOld) return@coroutineScope
         val requests = Channel<Unit>(Channel.CONFLATED)
+        val actionSyncs = Channel<Unit>(Channel.CONFLATED)
+        val profileReloads = Channel<Unit>(Channel.CONFLATED)
         refreshRequests = requests
         launch { for (unused in requests) fetch(s) }
+        launch { for (unused in actionSyncs) syncActions(s) }
+        launch { for (unused in profileReloads) fetchProfiles(s) }
         try {
-            s.client.apiEvents(listOf("dashboard.changed")) { st ->
+            s.client.apiEvents(listOf(DASHBOARD_CHANGED, CuebotClient.ACTIONS_CHANGED, CuebotClient.PROFILES_CHANGED)) { st ->
                 val was = _state.value.isReconnecting
                 _state.update { it.copy(streamState = st) }
-                if (st == StreamState.Connected && was) requests.trySend(Unit)   // catch up on what was missed
+                if (st == StreamState.Connected) {
+                    if (was) requests.trySend(Unit)   // catch up on what was missed
+                    // A fresh start for "which pinned actions were deleted": a deletion is only seen while connected,
+                    // and after a profile switch Cuebot lists the other profile's actions.
+                    knownActions = null
+                    actionSyncs.trySend(Unit)
+                }
             }.collect { event ->
-                val revision = event.apiEvent.args["revision"].numberValue()?.toLong() ?: Long.MAX_VALUE
-                if (revision > (_state.value.dashboard?.revision ?: -1)) requests.trySend(Unit)
+                when (event.apiEvent.type) {
+                    CuebotClient.ACTIONS_CHANGED -> actionSyncs.trySend(Unit)
+                    CuebotClient.PROFILES_CHANGED -> profileReloads.trySend(Unit)
+                    else -> {
+                        val revision = event.apiEvent.args["revision"].numberValue()?.toLong() ?: Long.MAX_VALUE
+                        if (revision > (_state.value.dashboard?.revision ?: -1)) requests.trySend(Unit)
+                    }
+                }
             }
         } catch (e: CancellationException) {
             throw e
@@ -115,6 +134,8 @@ class DashboardViewModel(
         } finally {
             refreshRequests = null
             requests.close()
+            actionSyncs.close()
+            profileReloads.close()
         }
     }
 
@@ -234,14 +255,49 @@ class DashboardViewModel(
         val s = session ?: return
         viewModelScope.launch {
             try {
-                val actions = s.client.actions().sortedWith(compareBy({ it.group }, { it.name }))
-                // Keep pinned names current (an action renamed in Cuebot keeps its id).
-                updatePinned { list -> list.map { p -> actions.firstOrNull { it.id == p.id }?.let { p.copy(name = it.name) } ?: p } }
-                _state.update { it.copy(available = actions, actionsError = null) }
+                loadActions(s)
             } catch (e: CuebotException) {
                 _state.update { it.copy(actionsError = e.message) }
             }
         }
+    }
+
+    /** Ids of the actions Cuebot listed last on this connection; null until it has listed them. */
+    @Volatile private var knownActions: Set<String>? = null
+
+    /** Background version of [fetchActions] for `actions.changed`: an error leaves the pinned list as it is. */
+    private suspend fun syncActions(s: Session) {
+        try {
+            loadActions(s)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: CuebotException) {
+            connection.report(e)
+        }
+    }
+
+    /**
+     * Lists the actions and keeps the pinned ones current: renamed ones (an action keeps its id) get the new name, and
+     * one that was in the last list on this connection but is gone now was deleted in Cuebot, so it is unpinned. A
+     * pinned action missing from the first list is kept, as it may belong to another profile.
+     */
+    private suspend fun loadActions(s: Session) {
+        val actions = s.client.actions().sortedWith(compareBy({ it.group }, { it.name }))
+        if (session !== s) return
+        val ids = actions.mapTo(HashSet()) { it.id }
+        val known = knownActions
+        knownActions = ids
+        updatePinned { list ->
+            list.mapNotNull { p ->
+                val action = actions.firstOrNull { it.id == p.id }
+                when {
+                    action != null -> p.copy(name = action.name)
+                    known != null && p.id in known -> null
+                    else -> p
+                }
+            }
+        }
+        _state.update { it.copy(available = actions, actionsError = null) }
     }
 
     fun isPinned(id: String) = _state.value.pinned.any { it.id == id }
@@ -276,7 +332,9 @@ class DashboardViewModel(
 
     private fun updatePinned(change: (List<Pinned>) -> List<Pinned>) {
         val id = session?.cuebotId ?: return
+        val before = _state.value.pinned
         _state.update { it.copy(pinned = change(it.pinned)) }
+        if (_state.value.pinned == before) return
         store.put("quickActions.$id", json.encodeToString(_state.value.pinned))
     }
 }

@@ -12,6 +12,20 @@ namespace Cuebot.Portal.Changes;
 /// </remarks>
 public sealed class PortalApprovals(PortalChanges changes, StreamRequests? requests = null) : IPortalApprovals
 {
+    public event Action? Changed
+    {
+        add
+        {
+            changes.Changed += value;
+            if (requests is not null) requests.Changed += value;
+        }
+        remove
+        {
+            changes.Changed -= value;
+            if (requests is not null) requests.Changed -= value;
+        }
+    }
+
     public JsonObject Pending() => new()
     {
         ["changes"] = new JsonArray([.. (requests?.Pending ?? []).Select(r => (JsonNode)new JsonObject

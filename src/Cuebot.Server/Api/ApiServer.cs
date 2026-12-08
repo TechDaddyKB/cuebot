@@ -489,6 +489,10 @@ public sealed class ApiServer : IAsyncDisposable
 
         void OnDashboard(long revision) => Push("dashboard.changed", DateTimeOffset.Now, new JsonObject { ["revision"] = revision });
         void OnDecks(long revision) => Push("decks.changed", DateTimeOffset.Now, new JsonObject { ["revision"] = revision });
+        void OnActions(long revision) => Push(ActionsChangedEvent, DateTimeOffset.Now, new JsonObject { ["revision"] = revision });
+        void OnProfiles(long revision) => Push(ProfilesChangedEvent, DateTimeOffset.Now, new JsonObject { ["revision"] = revision });
+        void OnApprovals(long revision) => Push(ApprovalsChangedEvent, DateTimeOffset.Now, new JsonObject { ["revision"] = revision });
+        void OnChatCapabilities(long revision) => Push(ChatCapabilitiesChangedEvent, DateTimeOffset.Now, new JsonObject { ["revision"] = revision });
 
         // The companion Chat tab's events, in the shape GET /chat answers with. Only sent when the filter names them, so
         // streams without one (which already get every bus event, chat.message included) do not get chat twice.
@@ -502,6 +506,10 @@ public sealed class ApiServer : IAsyncDisposable
         _services.Engine.RunCompleted += OnRun;
         Operations.DashboardChanges.Changed += OnDashboard;
         Operations.DeckListChanges.Changed += OnDecks;
+        Operations.ActionListChanges.Changed += OnActions;
+        Operations.ProfileListChanges.Changed += OnProfiles;
+        Operations.ApprovalChanges.Changed += OnApprovals;
+        Operations.ChatCapabilityChanges.Changed += OnChatCapabilities;
         if (chat is not null)
         {
             chat.MessageReceived += OnChatMessage;
@@ -542,6 +550,10 @@ public sealed class ApiServer : IAsyncDisposable
             _services.Engine.RunCompleted -= OnRun;
             Operations.DashboardChanges.Changed -= OnDashboard;
             Operations.DeckListChanges.Changed -= OnDecks;
+            Operations.ActionListChanges.Changed -= OnActions;
+            Operations.ProfileListChanges.Changed -= OnProfiles;
+            Operations.ApprovalChanges.Changed -= OnApprovals;
+            Operations.ChatCapabilityChanges.Changed -= OnChatCapabilities;
             if (chat is not null)
             {
                 chat.MessageReceived -= OnChatMessage;
@@ -551,6 +563,18 @@ public sealed class ApiServer : IAsyncDisposable
             Interlocked.Decrement(ref _eventStreams);
         }
     }
+
+    /// <summary>The actions GET /actions lists changed (added, removed, renamed, regrouped, turned on or off).</summary>
+    public const string ActionsChangedEvent = "actions.changed";
+
+    /// <summary>The profiles GET /profiles lists changed (added, renamed, recoloured, deleted).</summary>
+    public const string ProfilesChangedEvent = "profiles.changed";
+
+    /// <summary>The approval queue GET /portal/changes returns changed.</summary>
+    public const string ApprovalsChangedEvent = "approvals.changed";
+
+    /// <summary>What GET /chat/capabilities returns, or the platforms GET /chat can send to, changed.</summary>
+    public const string ChatCapabilitiesChangedEvent = "chat.capabilitiesChanged";
 
     /// <summary>A chat message, as in GET /chat (sent only when the <c>types</c> filter asks for it).</summary>
     public const string ChatReceivedEvent = "chat.received";

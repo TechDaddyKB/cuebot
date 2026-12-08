@@ -41,6 +41,7 @@ import org.junit.Rule
 import org.junit.Test
 import java.security.interfaces.ECPublicKey
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
 
 /** The streamer's Cuebot behind the relay: the server half of the handshake, and the sign-in ops a phone uses. */
 class FakePortalCuebot {
@@ -322,6 +323,20 @@ class ApprovalsViewModelTest {
         memory.update(listOf("b"), { it }) { Alert(it, it, it) }
         memory.update(listOf("a", "b"), { it }) { Alert(it, it, it) }
         assertEquals(listOf("a", "b", "a"), shown)
+    }
+
+    @Test fun `a Cuebot that sends approvals changed is not polled every few seconds`() {
+        val lists = AtomicInteger()
+        cuebot.route("GET /api/v1/portal/changes") {
+            if (lists.getAndIncrement() == 0) json("""{"changes":[],"revision":0}""") else json("""{"changes":[$change],"revision":1}""")
+        }
+        cuebot.route("GET /api/v1/events", FakeCuebot.sseLater(FakeCuebot.event("approvals.changed")))
+        val vm = cuebot.viewModel { ApprovalsViewModel(cuebot.connection, MutableStateFlow(true), interval = 100) }
+        cuebot.pair()
+        eventually("listed after the event") { vm.state.value.pending.size == 1 }
+        Thread.sleep(400)
+        assertEquals("only the first load and the event", 2, cuebot.requested("GET /api/v1/portal/changes"))
+        assertEquals("approvals.changed", cuebot.requests.first { it.url.encodedPath == "/api/v1/events" }.url.queryParameter("types"))
     }
 
     @Test fun `an older Cuebot says so`() {

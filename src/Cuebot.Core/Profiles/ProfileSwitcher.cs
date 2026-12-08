@@ -53,6 +53,9 @@ public sealed class ProfileSwitcher(IServiceProvider services, PointsService poi
 
     public IReadOnlyList<ProfileEntry> Profiles => _catalog?.Profiles ?? [];
 
+    /// <summary>Raised when <see cref="Profiles"/> changed (a profile added, renamed, recoloured or deleted).</summary>
+    public event Action? ProfilesChanged;
+
     /// <summary>Platforms that are streaming right now (from stream online and offline events).</summary>
     public IReadOnlyList<string> LivePlatforms => points.LivePlatforms;
 
@@ -65,11 +68,16 @@ public sealed class ProfileSwitcher(IServiceProvider services, PointsService poi
     /// </summary>
     public void Attach(ProfileCatalog catalog, ProfileEntry current, ProfileEntry? previous, Action<string> switchNow)
     {
+        if (_catalog is not null) _catalog.Changed -= OnCatalogChanged;
         _catalog = catalog;
+        catalog.Changed += OnCatalogChanged;
         Current = current;
         Previous = previous;
         _switchNow = switchNow;
+        ProfilesChanged?.Invoke();
     }
+
+    private void OnCatalogChanged() => ProfilesChanged?.Invoke();
 
     /// <summary>A profile by id or name; null when there is none.</summary>
     public ProfileEntry? Find(string idOrName) => _catalog?.Find(idOrName);

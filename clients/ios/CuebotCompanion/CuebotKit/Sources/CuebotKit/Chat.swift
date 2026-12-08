@@ -255,6 +255,12 @@ extension CuebotClient {
     public static let chatReceived = "chat.received"
     public static let chatModerated = "chat.moderated"
     public static let chatModLog = "chat.modLog"
-    /// Sent only when asked for by name.
-    public static let chatEvents = [chatReceived, chatModerated, chatModLog]
+    /// What the Chat tab can do (GET /chat/capabilities, and the platforms that can send) changed.
+    public static let chatCapabilitiesChanged = "chat.capabilitiesChanged"
+    /// The first three are sent only when asked for by name.
+    public static let chatEvents = [chatReceived, chatModerated, chatModLog, chatCapabilitiesChanged]
+    /// The lists behind the Dashboard and the Mods tab changed: actions, profiles, the approval queue.
+    public static let actionsChanged = "actions.changed"
+    public static let profilesChanged = "profiles.changed"
+    public static let approvalsChanged = "approvals.changed"
 }

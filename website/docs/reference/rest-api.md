@@ -40,7 +40,7 @@ curl -H "Authorization: Bearer YOUR_TOKEN" \
 
 ### GET /actions
 
-Lists your actions in short form: id, name, group, whether they are on, their triggers and how many steps they have. Add ?group=Alerts or ?search=raid to show only some.
+Lists your actions in short form: id, name, group, whether they are on, their triggers and how many steps they have. Add ?group=Alerts or ?search=raid to show only some. revision goes up when an action is added, removed, renamed, moved to another group or turned on or off; GET /events sends actions.changed with the new revision, so an app can keep a list of actions current.
 
 | In the address | What it is |
 | --- | --- |
@@ -698,7 +698,7 @@ curl -X POST -H "Authorization: Bearer YOUR_TOKEN" \
 
 ### GET /portal/changes
 
-Lists your mods' changes that wait for your OK in the mod portal, the oldest first: who made it, what it changes (summary) and when it expires (7 days after it was made). Times are Unix milliseconds.
+Lists your mods' changes that wait for your OK in the mod portal, the oldest first: who made it, what it changes (summary) and when it expires (7 days after it was made). Times are Unix milliseconds. revision goes up whenever something joins or leaves the list; GET /events sends approvals.changed with the new revision, so an app does not need to keep asking.
 
 **Answers:** `200` OK; `401` Missing or wrong token; `403` Origin not allowed; `503` That part of Cuebot is not available (its module is not loaded or not ready).
 
@@ -732,7 +732,7 @@ curl -X POST -H "Authorization: Bearer YOUR_TOKEN" -H "Content-Type: application
 
 ### GET /profiles
 
-Tells you your profiles (personas, each with its own accounts, mods and actions): which one is open, all of them with their colour, which platforms are live right now, and whether Cuebot is switching profile.
+Tells you your profiles (personas, each with its own accounts, mods and actions): which one is open, all of them with their colour, which platforms are live right now, and whether Cuebot is switching profile. revision goes up when a profile is added, renamed, recoloured or deleted; GET /events sends profiles.changed with the new revision.
 
 **Answers:** `200` OK; `401` Missing or wrong token; `403` Origin not allowed; `503` That part of Cuebot is not available (its module is not loaded or not ready).
 
@@ -902,7 +902,7 @@ curl -X POST -H "Authorization: Bearer YOUR_TOKEN" \
 
 ### GET /chat
 
-Gives you the latest chat messages from all platforms in one list, plus the activity feed (follows, subs, raids...) and the latest deletions, bans and timeouts. Each message says if it was deleted (deleted) and if it can be (canDelete). Add ?limit=20 for fewer, or ?platform=Twitch for one platform. It also lists which platforms can send (sendablePlatforms) and which have a bot account signed in (botPlatforms).
+Gives you the latest chat messages from all platforms in one list, plus the activity feed (follows, subs, raids...) and the latest deletions, bans and timeouts. Each message says if it was deleted (deleted) and if it can be (canDelete). Add ?limit=20 for fewer, or ?platform=Twitch for one platform. It also lists which platforms can send (sendablePlatforms) and which have a bot account signed in (botPlatforms). capabilitiesRevision is the revision of GET /chat/capabilities: when chat.capabilitiesChanged on GET /events carries a newer one, the platforms that can send may have changed too.
 
 | In the address | What it is |
 | --- | --- |
@@ -953,7 +953,7 @@ curl -X POST -H "Authorization: Bearer YOUR_TOKEN" -H "Content-Type: application
 
 ### GET /chat/capabilities
 
-Tells you what each moderation tool (delete, timeout, ban, unban, warn, clear, chat modes, pin...) does on each chat platform right now: works, closest (something similar; note says how it differs), onWebsite (websiteUrl opens the platform's own page) or notAvailable (note says why). timeoutPresets shows the length each platform will really apply for 1 minute, 10 minutes, 1 hour, 1 day and 1 week. Add ?platform=Kick for one platform.
+Tells you what each moderation tool (delete, timeout, ban, unban, warn, clear, chat modes, pin...) does on each chat platform right now: works, closest (something similar; note says how it differs), onWebsite (websiteUrl opens the platform's own page) or notAvailable (note says why). timeoutPresets shows the length each platform will really apply for 1 minute, 10 minutes, 1 hour, 1 day and 1 week. Add ?platform=Kick for one platform. revision goes up when any of this changes (a platform connects or disconnects, a bot account signs in or out); GET /events sends chat.capabilitiesChanged with the new revision.
 
 | In the address | What it is |
 | --- | --- |
@@ -1140,7 +1140,7 @@ curl -H "Authorization: Bearer YOUR_TOKEN" \
 
 ### GET /events
 
-Keeps the connection open and sends you each Cuebot event as it happens (Server-Sent Events), like twitch.chatMessage, plus action.runCompleted when a run ends, dashboard.changed (with the new revision) when something GET /dashboard shows has changed, and decks.changed (with the new revision) when the list GET /decks gives has changed. system.updating (with from, to and expectedSeconds) says that Cuebot is about to close and come back as another version; keep trying to connect for up to 3 minutes before showing an error. Add ?types=twitch.* for only some. For a chat window, ask for chat.received (a message, shaped as in GET /chat), chat.moderated (a deletion, ban or timeout, whoever made it) and chat.modLog (a new mod log row) by name: they are only sent when types asks for them. At most 16 at once.
+Keeps the connection open and sends you each Cuebot event as it happens (Server-Sent Events), like twitch.chatMessage, plus action.runCompleted when a run ends, dashboard.changed (with the new revision) when something GET /dashboard shows has changed, decks.changed (with the new revision) when the list GET /decks gives has changed, and likewise actions.changed for GET /actions, profiles.changed for GET /profiles, approvals.changed for GET /portal/changes and chat.capabilitiesChanged for GET /chat/capabilities. system.updating (with from, to and expectedSeconds) says that Cuebot is about to close and come back as another version; keep trying to connect for up to 3 minutes before showing an error. Add ?types=twitch.* for only some. For a chat window, ask for chat.received (a message, shaped as in GET /chat), chat.moderated (a deletion, ban or timeout, whoever made it) and chat.modLog (a new mod log row) by name: they are only sent when types asks for them. At most 16 at once.
 
 | In the address | What it is |
 | --- | --- |

@@ -5,27 +5,35 @@ import androidx.lifecycle.viewModelScope
 import digital.techdaddy.cuebot.companion.Alert
 import digital.techdaddy.cuebot.companion.AlertMemory
 import digital.techdaddy.cuebot.companion.data.Connection
+import digital.techdaddy.cuebot.companion.data.Session
 import digital.techdaddy.cuebot.core.ChangeDecision
+import digital.techdaddy.cuebot.core.CuebotClient
 import digital.techdaddy.cuebot.core.CuebotException
 import digital.techdaddy.cuebot.core.PendingChange
+import digital.techdaddy.cuebot.core.StreamState
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * The streamer's side: mods' changes that wait for an OK on the paired Cuebot (GET /api/v1/portal/changes), checked
- * every few seconds while the app is on screen, approved or rejected from the phone (docs/design/MOD_PORTAL_PLAN.md,
- * section 5). Approving something the streamer changed since the mod asked needs a second tap, as on the desktop.
+ * The streamer's side: mods' changes that wait for an OK on the paired Cuebot (GET /api/v1/portal/changes), approved
+ * or rejected from the phone (docs/design/MOD_PORTAL_PLAN.md, section 5). While the app is on screen the queue is
+ * loaded again on each `approvals.changed` event, and every [fallbackInterval] in case one was missed; a Cuebot from
+ * before that event is asked every [interval]. Approving something the streamer changed since the mod asked needs a
+ * second tap, as on the desktop.
  */
 class ApprovalsViewModel(
     private val connection: Connection,
     visible: StateFlow<Boolean>,
     private val interval: Long = 5_000,
+    private val fallbackInterval: Long = 60_000,
     alert: (Alert) -> Unit = {},
 ) : ViewModel() {
     /** Each new item alerts once (a notification), also while the deck fills the screen. */
@@ -45,23 +53,50 @@ class ApprovalsViewModel(
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state
 
+    /** Cuebot sends `approvals.changed` (its queue has a revision), so polling can be slow. */
+    @Volatile private var live = false
+
     init {
         viewModelScope.launch {
             combine(connection.session, visible) { s, v -> s to v }.collectLatest { (s, v) ->
                 if (s == null) _state.value = UiState()
                 if (s == null || !v) return@collectLatest
-                while (true) {
-                    refresh()
-                    delay(interval)
+                coroutineScope {
+                    val wakes = Channel<Unit>(Channel.CONFLATED)
+                    launch { watch(s, wakes) }
+                    while (true) {
+                        refresh()
+                        withTimeoutOrNull(if (live) fallbackInterval else interval) { wakes.receive() }
+                    }
                 }
             }
+        }
+    }
+
+    /** Wakes the loop on each `approvals.changed`, and after the event stream reconnects (one may have been missed). */
+    private suspend fun watch(s: Session, wakes: Channel<Unit>) {
+        var dropped = false
+        try {
+            s.client.apiEvents(listOf(CuebotClient.APPROVALS_CHANGED)) { st ->
+                if (st is StreamState.Reconnecting) dropped = true
+                else if (st == StreamState.Connected && dropped) {
+                    dropped = false
+                    wakes.trySend(Unit)
+                }
+            }.collect { wakes.trySend(Unit) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: CuebotException) {
+            // No event stream: the loop keeps asking every interval.
         }
     }
 
     suspend fun refresh() {
         val client = connection.session.value?.client ?: return
         try {
-            val pending = client.portalChanges()
+            val queue = client.portalQueue()
+            val pending = queue.changes
+            live = queue.live
             alerts.update(pending, { it.id }) { c ->
                 if (c.isRequest) Alert("request-${c.id}", "Cuebot needs a yes", c.summary)
                 else Alert("change-${c.id}", "A mod's change is waiting for you", c.summary)

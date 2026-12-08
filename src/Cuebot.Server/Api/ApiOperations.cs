@@ -46,6 +46,7 @@ public sealed partial class ApiOperations(ServerServices services, Func<IReadOnl
         {
             ["actions"] = new JsonArray([.. actions.Select(a => (JsonNode)ActionSummary(a))]),
             ["count"] = actions.Count,
+            ["revision"] = ActionListChanges.Revision,
         };
     }
 
@@ -766,6 +767,7 @@ public sealed partial class ApiOperations(ServerServices services, Func<IReadOnl
             ["profiles"] = new JsonArray([.. switcher.Profiles.Select(p => (JsonNode)ProfileJson(p, p.Id == current.Id))]),
             ["live"] = new JsonArray([.. switcher.LivePlatforms.Select(p => (JsonNode)JsonValue.Create(p)!)]),
             ["switching"] = switcher.IsSwitching,
+            ["revision"] = ProfileListChanges.Revision,
         };
     }
 
@@ -792,7 +794,7 @@ public sealed partial class ApiOperations(ServerServices services, Func<IReadOnl
         new() { ["id"] = p.Id, ["name"] = p.Name, ["color"] = p.Color, ["open"] = open };
 
     /// <summary>Mods' changes waiting for the streamer's OK (the mod portal).</summary>
-    public JsonObject PortalChanges() => Approvals.Pending();
+    public JsonObject PortalChanges() => WithRevision(Approvals.Pending());
 
     /// <summary>
     /// Approves or rejects a pending mod change: <c>{result, changes}</c> with the queue as it is now. A conflict (the
@@ -809,9 +811,16 @@ public sealed partial class ApiOperations(ServerServices services, Func<IReadOnl
         if (!Guid.TryParse(id, out var changeId)) throw ApiException.NotFound($"No pending change '{id}'");
         var result = await Approvals.DecideAsync(changeId, approve, force).ConfigureAwait(false);
         if (result == "notFound") throw ApiException.NotFound($"No pending change '{id}'");
-        var answer = Approvals.Pending();
+        var answer = WithRevision(Approvals.Pending());
         answer["result"] = result;
         return answer;
+    }
+
+    /// <summary>The queue with the revision "approvals.changed" events carry.</summary>
+    private JsonObject WithRevision(JsonObject pending)
+    {
+        pending["revision"] = ApprovalChanges.Revision;
+        return pending;
     }
 
     private Cuebot.Core.Portal.IPortalApprovals Approvals => services.Approvals ?? throw ApiException.Unavailable("The mod portal is not available");

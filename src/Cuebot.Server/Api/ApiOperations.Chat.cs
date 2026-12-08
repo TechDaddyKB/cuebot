@@ -51,6 +51,7 @@ public sealed partial class ApiOperations
             ["platforms"] = CatalogJson.Strings(chat.Platforms),
             ["sendablePlatforms"] = CatalogJson.Strings(sendable),
             ["botPlatforms"] = CatalogJson.Strings(sendable.Where(chat.CanSendAsBot)),
+            ["capabilitiesRevision"] = ChatCapabilityChanges.Revision,
         };
     }
 
@@ -138,6 +139,13 @@ public sealed partial class ApiOperations
     /// </summary>
     public JsonObject ChatCapabilities(string? platform = null)
     {
+        var answer = ChatCapabilitiesJson(platform);
+        answer.Insert(0, "revision", ChatCapabilityChanges.Revision);
+        return answer;
+    }
+
+    private JsonObject ChatCapabilitiesJson(string? platform)
+    {
         var chat = ChatHub;
         var moderation = Moderation;
         var platforms = string.IsNullOrWhiteSpace(platform) ? chat.Platforms : [platform.Trim()];
@@ -161,6 +169,15 @@ public sealed partial class ApiOperations
                 })]),
             })]),
         };
+    }
+
+    /// <summary>What the Chat tab can do, as text, so <see cref="ChatCapabilityChanges"/> sees when it changed.</summary>
+    private string ChatCapabilitySummary()
+    {
+        if (services.Chat is not { } chat) return "";
+        var sendable = chat.SendablePlatforms;
+        var lists = $"{string.Join(',', chat.Platforms)}|{string.Join(',', sendable)}|{string.Join(',', sendable.Where(chat.CanSendAsBot))}";
+        return services.Moderation is null ? lists : lists + "|" + ChatCapabilitiesJson(null).ToJsonString();
     }
 
     private static JsonObject CapabilityJson(ModerationCapability c) => new()

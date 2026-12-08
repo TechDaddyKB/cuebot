@@ -104,8 +104,13 @@ public actor CuebotClient {
     // MARK: Mod portal approvals: mods' changes waiting for the streamer's OK
 
     public func portalChanges() async throws(CuebotError) -> [PendingChange] {
+        try await portalQueue().changes
+    }
+
+    /// The queue, and whether this Cuebot sends `approvals.changed` when it changes (it answers with a revision).
+    public func portalQueue() async throws(CuebotError) -> PortalQueue {
         let list: Listed<PendingChange> = try await get(api("/api/v1/portal/changes"))
-        return list.items(key: "changes")
+        return PortalQueue(changes: list.items(key: "changes"), live: list.has("revision"))
     }
 
     /// Approves (with `force`, even when it changed since the mod asked) or rejects one change; the queue as it is now.
@@ -309,6 +314,8 @@ private struct Listed<Item: Decodable>: Decodable {
         if let array = try? container.decode([Item].self) { self.array = array; return }
         object = try container.decode([String: JSONValue].self)
     }
+
+    func has(_ key: String) -> Bool { object?[key] != nil }
 
     func items(key: String) -> [Item] {
         if let array { return array }
