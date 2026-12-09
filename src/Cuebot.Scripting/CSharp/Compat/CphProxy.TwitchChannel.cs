@@ -44,7 +44,7 @@ public sealed partial class CphProxy
     {
         if (string.IsNullOrWhiteSpace(title)) return null;
         var created = TryCallForArgs("twitch.createPrediction",
-            new { title, outcomes = string.Join("\n", Ids(options)), window = Num(Math.Clamp(duration, 30, 1800)) }, warn: true);
+            new { title, outcomes = string.Join("\n", Ids(options)), window = Num(Math.Clamp(duration, 1, 1800)) }, warn: true);
         return created is null ? null : Arg(created, "predictionId");
     }
 

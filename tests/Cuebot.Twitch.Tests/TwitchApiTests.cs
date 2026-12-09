@@ -271,7 +271,21 @@ public sealed class TwitchApiTests : IDisposable
         await Assert.ThrowsAsync<ArgumentException>(() => _h.Api.CreatePollAsync("q", ["only one"], 60));
         await Assert.ThrowsAsync<ArgumentException>(() => _h.Api.CreatePollAsync("q", ["1", "2", "3", "4", "5", "6"], 60));
         await Assert.ThrowsAsync<ArgumentException>(() => _h.Api.CreatePredictionAsync("q", ["yes"], 60));
+        // Twitch's text limits: choices and outcomes 25 characters, poll question 60, prediction question 45.
+        var tooLong = new string('a', 26);
+        await Assert.ThrowsAsync<ArgumentException>(() => _h.Api.CreatePredictionAsync("q", ["yes", tooLong], 60));
+        await Assert.ThrowsAsync<ArgumentException>(() => _h.Api.CreatePollAsync("q", ["yes", tooLong], 60));
+        await Assert.ThrowsAsync<ArgumentException>(() => _h.Api.CreatePollAsync(new string('q', 61), ["a", "b"], 60));
+        await Assert.ThrowsAsync<ArgumentException>(() => _h.Api.CreatePredictionAsync(new string('q', 46), ["a", "b"], 60));
         Assert.Empty(_h.Http.Requests);
+    }
+
+    [Fact]
+    public async Task A_short_prediction_window_is_sent_as_is()
+    {
+        _h.On("POST /helix/predictions", """{"data":[{"id":"p1","title":"q","outcomes":[]}]}""");
+        await _h.Api.CreatePredictionAsync("q", ["yes", new string('n', 25)], 10);
+        Assert.Equal(10, JsonSerializer.Deserialize<JsonElement>(_h.Last.Body).GetProperty("prediction_window").GetInt32());
     }
 
     [Fact]

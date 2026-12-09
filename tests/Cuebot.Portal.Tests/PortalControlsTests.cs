@@ -119,6 +119,23 @@ public sealed class PortalControlsTests : IDisposable
     }
 
     [Fact]
+    public async Task Pausing_or_clearing_a_queue_needs_step_level_3_like_the_queue_steps()
+    {
+        _profile.Profile.Queues.Add(new QueueDefinition { Name = "Alerts" });
+        _profile.NotifyChanged();
+        var lead = Member(DefaultRoles.LeadModId);
+        var level2 = (lead.Member, new PortalRole { Name = "Stream helper", MaxRisk = StepRisk.StreamControl, Permissions = [.. lead.Role.Permissions] });
+
+        Assert.True((bool)(await Call(level2, "queues.list"))["ok"]!);   // seeing the queues is fine
+        var refused = await Call(level2, "queues.control", new JsonObject { ["queue"] = "Alerts", ["command"] = "clear" });
+        Assert.False((bool)refused["ok"]!);
+        Assert.Contains("step level 3", (string?)refused["error"]);
+        Assert.False(_queues.GetState("Alerts").Paused);
+
+        Assert.True((bool)(await Call(lead, "queues.control", new JsonObject { ["queue"] = "Alerts", ["command"] = "clear" }))["ok"]!);
+    }
+
+    [Fact]
     public async Task Sounds_are_the_streamers_own_play_sound_steps()
     {
         var step = new SubActionDefinition { Type = "audio.playSound", Parameters = { ["file"] = _sound } };

@@ -2,6 +2,7 @@ using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Cuebot.Core.Auth;
+using Cuebot.Core.Logging;
 using Cuebot.Portal.Members;
 
 namespace Cuebot.Portal.SignIn;
@@ -85,10 +86,11 @@ public interface IPortalIdentityExchange
 /// Both ways give the same user ID (Google and Twitch: <c>sub</c>), so a member is the same either way.
 /// </summary>
 public sealed class PortalIdentityExchange(HttpClient http, PortalProviderApps? apps = null, PortalProviderEndpoints? endpoints = null,
-    TimeProvider? time = null, bool? preferIdTokens = null) : IPortalIdentityExchange
+    TimeProvider? time = null, bool? preferIdTokens = null, AppLog? log = null) : IPortalIdentityExchange
 {
     /// <summary>Set to 1 to use ID tokens in a build that has the secrets (trying them out before the secrets go).</summary>
     public const string PreferIdTokensVariable = "CUEBOT_PORTAL_ID_TOKENS";
+    private const string ClientIdField = "client_id";
 
     private readonly bool _preferIdTokens = preferIdTokens ?? Environment.GetEnvironmentVariable(PreferIdTokensVariable) == "1";
     public const string RedirectUri = PortalDirectory.PortalOrigin + "/auth/return";
@@ -208,7 +210,7 @@ public sealed class PortalIdentityExchange(HttpClient http, PortalProviderApps? 
         {
             ["grant_type"] = "authorization_code",
             ["code"] = code,
-            ["client_id"] = app.ClientId,
+            [ClientIdField] = app.ClientId,
             ["client_secret"] = app.ClientSecret,
             ["redirect_uri"] = RedirectUri,
             ["code_verifier"] = verifier,
@@ -224,7 +226,7 @@ public sealed class PortalIdentityExchange(HttpClient http, PortalProviderApps? 
         }
         finally
         {
-            await RevokeAsync(_endpoints.GoogleRevoke, new() { ["token"] = token }).ConfigureAwait(false);
+            await RevokeAsync(_endpoints.GoogleRevoke, IdentityProvider.Google, new() { ["token"] = token }).ConfigureAwait(false);
         }
     }
 
@@ -234,7 +236,7 @@ public sealed class PortalIdentityExchange(HttpClient http, PortalProviderApps? 
         {
             ["grant_type"] = "authorization_code",
             ["code"] = code,
-            ["client_id"] = app.ClientId,
+            [ClientIdField] = app.ClientId,
             ["client_secret"] = app.ClientSecret,
             ["redirect_uri"] = RedirectUri,
         }, ct).ConfigureAwait(false);
@@ -242,7 +244,7 @@ public sealed class PortalIdentityExchange(HttpClient http, PortalProviderApps? 
         {
             var valid = await GetAsync(_endpoints.TwitchValidate, IdentityProvider.Twitch, new AuthenticationHeaderValue("OAuth", token), null, ct).ConfigureAwait(false);
             // The token must be for this app: a code from another app's sign-in is not proof of anything here.
-            if (Str(valid, "client_id") != app.ClientId || Str(valid, "user_id").Length == 0) throw Refused(IdentityProvider.Twitch);
+            if (Str(valid, ClientIdField) != app.ClientId || Str(valid, "user_id").Length == 0) throw Refused(IdentityProvider.Twitch);
             var id = Str(valid, "user_id");
             var login = Str(valid, "login");
             var display = login;
@@ -260,7 +262,7 @@ public sealed class PortalIdentityExchange(HttpClient http, PortalProviderApps? 
         }
         finally
         {
-            await RevokeAsync(_endpoints.TwitchRevoke, new() { ["client_id"] = app.ClientId, ["token"] = token }).ConfigureAwait(false);
+            await RevokeAsync(_endpoints.TwitchRevoke, IdentityProvider.Twitch, new() { [ClientIdField] = app.ClientId, ["token"] = token }).ConfigureAwait(false);
         }
     }
 
@@ -270,7 +272,7 @@ public sealed class PortalIdentityExchange(HttpClient http, PortalProviderApps? 
         {
             ["grant_type"] = "authorization_code",
             ["code"] = code,
-            ["client_id"] = app.ClientId,
+            [ClientIdField] = app.ClientId,
             ["redirect_uri"] = RedirectUri,
             ["code_verifier"] = verifier,
         };
@@ -286,9 +288,9 @@ public sealed class PortalIdentityExchange(HttpClient http, PortalProviderApps? 
         }
         finally
         {
-            var revoke = new Dictionary<string, string> { ["token"] = token, ["client_id"] = app.ClientId };
+            var revoke = new Dictionary<string, string> { ["token"] = token, [ClientIdField] = app.ClientId };
             if (app.ClientSecret.Length > 0) revoke["client_secret"] = app.ClientSecret;
-            await RevokeAsync(_endpoints.DiscordRevoke, revoke).ConfigureAwait(false);
+            await RevokeAsync(_endpoints.DiscordRevoke, IdentityProvider.Discord, revoke).ConfigureAwait(false);
         }
     }
 
@@ -328,17 +330,22 @@ public sealed class PortalIdentityExchange(HttpClient http, PortalProviderApps? 
         catch (JsonException) { return response.IsSuccessStatusCode ? throw Refused(provider) : []; }
     }
 
-    /// <summary>Best effort: the token was only needed to read the user ID.</summary>
-    private async Task RevokeAsync(string url, Dictionary<string, string> form)
+    /// <summary>
+    /// Best effort: the token was only needed to read the user ID. A refusal is logged (a build without a Discord
+    /// secret may get one); the token then expires by itself, and the sign-in still counts.
+    /// </summary>
+    private async Task RevokeAsync(string url, IdentityProvider provider, Dictionary<string, string> form)
     {
         try
         {
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
             using var response = await http.PostAsync(url, new FormUrlEncodedContent(form), timeout.Token).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+                log?.Warn("Portal", $"{provider} did not cancel the sign-in token ({(int)response.StatusCode}); it expires by itself.");
         }
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException)
         {
-            // It expires by itself.
+            log?.Debug("Portal", $"Could not reach {provider} to cancel the sign-in token; it expires by itself.");
         }
     }
 

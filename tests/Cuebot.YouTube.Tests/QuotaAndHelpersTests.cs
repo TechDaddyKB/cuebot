@@ -66,13 +66,14 @@ public sealed class QuotaAndHelpersTests
     }
 
     [Fact]
-    public void Streamed_chat_costs_one_call_per_assumed_reconnect_instead_of_per_poll()
+    public void Streamed_chat_costs_one_call_per_reconnect_instead_of_per_poll()
     {
         var (live, idle) = QuotaCosts.EstimatePerHour(chatSeconds: 8, broadcastSeconds: 120, liveSeconds: 60, subscriberSeconds: 300,
             monitorUpcoming: false, pollSubscribers: true, streamChat: true);
-        // 12 connections x 5 (one every 5 minutes) instead of 450 polls x 5.
+        // YouTube closes a stream after about 10 s and Cuebot waits the 8 s chat interval before reconnecting:
+        // 200 connections x 5 instead of 450 polls x 5. About half, not a small fraction.
         Assert.Equal(42, idle);
-        Assert.Equal(42 + 60 + 60, live);
+        Assert.Equal(42 + 1000 + 60, live);
     }
 
     [Fact]

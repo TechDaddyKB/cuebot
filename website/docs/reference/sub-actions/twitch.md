@@ -342,7 +342,7 @@ Starts a prediction where viewers bet channel points on what will happen.
 | --- | --- |
 | **Question** | The question, like "Will I win?". |
 | **Outcomes** | One per line (or separated by \|). The possible results viewers can bet on, 2 to 10 of them. |
-| **Submission window (seconds)** | How long viewers can place bets, in seconds (30 to 1800). Starts as: `120`. |
+| **Submission window (seconds)** | How long viewers can place bets, in seconds (1 to 1800). Starts as: `120`. |
 
 **Variables it adds**
 

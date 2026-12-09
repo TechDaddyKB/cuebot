@@ -17,7 +17,7 @@ public sealed class GameCategoryTests : IDisposable
     private readonly JsonFile<CategorySettings> _file;
     private readonly FakeTarget _twitch = new("Twitch", ["Helldivers 2", "Just Chatting"]) { Current = "Just Chatting" };
     private readonly FakeTarget _kick = new("Kick", ["HELLDIVERS 2", "Just Chatting"]);
-    private readonly FakeTarget _youtube = new("YouTube", []) { AnyIs = "Gaming" };
+    private readonly FakeTarget _youtube = new("YouTube", ["Gaming", "Entertainment"]) { AnyIs = "Gaming", HasOnlyBroadCategories = true };
     private readonly CategorySwitcher _switcher;
     private readonly List<BotEvent> _events = [];
 
@@ -43,11 +43,13 @@ public sealed class GameCategoryTests : IDisposable
         public bool CanSet { get; set; } = true;
         public string? Current { get; set; }
         public string? AnyIs { get; init; }
+        public bool HasOnlyBroadCategories { get; init; }
         public List<string> Set { get; } = [];
         public bool Fail { get; set; }
         public Task<string?> CurrentAsync(CancellationToken ct = default) => Task.FromResult(Current);
         public Task<string?> FindAsync(string game, CancellationToken ct = default) =>
-            Task.FromResult(AnyIs ?? categories.FirstOrDefault(c => CategoryNames.Similar(c, game)));
+            Task.FromResult(categories.FirstOrDefault(c => string.Equals(c, game, StringComparison.OrdinalIgnoreCase))
+                ?? AnyIs ?? categories.FirstOrDefault(c => CategoryNames.Similar(c, game)));
         public Task<string> SetAsync(string category, CancellationToken ct = default)
         {
             if (Fail) throw new InvalidOperationException("Kick said no");
@@ -157,6 +159,38 @@ public sealed class GameCategoryTests : IDisposable
         var outcome = await _requests.AnswerAsync(_requests.Pending[0].Id, RequestAnswer.Accept, "kris");
         Assert.Equal(RequestOutcome.Failed, outcome.Result);
         Assert.Contains("Kick said no", outcome.Message);
+    }
+
+    [Fact]
+    public async Task YouTube_Gaming_is_proposed_only_for_a_game_another_platform_knows()
+    {
+        _switcher.UpdateSettings(s => s.YouTube = true);
+        await Started("VNyan");   // Twitch and Kick know no such game: YouTube's catch-all "Gaming" alone asks nothing
+        Assert.Empty(_requests.Pending);
+
+        await Started("Helldivers 2");
+        Assert.Equal("Twitch: Helldivers 2 · Kick: HELLDIVERS 2 · YouTube: Gaming", Assert.Single(_requests.Pending).Detail);
+        await _requests.AnswerAsync(_requests.Pending[0].Id, RequestAnswer.Accept, "CozyCass");
+        Assert.Equal(["Gaming"], _youtube.Set);
+
+        _twitch.Current = _kick.Current = "Just Chatting";
+        await Started("Helldivers 2");   // YouTube is still on Gaming: left out
+        Assert.Equal("Twitch: Helldivers 2 · Kick: HELLDIVERS 2", Assert.Single(_requests.Pending).Detail);
+
+        await Started("Entertainment");   // one of YouTube's own categories is always proposed
+        Assert.Equal("YouTube: Entertainment", Assert.Single(_requests.Pending).Detail);
+    }
+
+    [Fact]
+    public async Task Switching_back_to_a_name_YouTube_does_not_have_leaves_YouTube_out()
+    {
+        _switcher.UpdateSettings(s => { s.YouTube = true; s.ReturnCategory = "Just Chatting"; });
+        _youtube.Current = "Entertainment";
+        await Started("Helldivers 2");
+        await _requests.AnswerAsync(_requests.Pending[0].Id, RequestAnswer.Accept, "CozyCass");
+        await Stopped("Helldivers 2");
+
+        Assert.Equal("Twitch: Just Chatting · Kick: Just Chatting", Assert.Single(_requests.Pending).Detail);
     }
 
     [Fact]

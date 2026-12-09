@@ -433,7 +433,7 @@ internal static partial class TwitchSubActions
             [
                 new("title", "Question"),
                 new("outcomes", "Outcomes", ParameterKind.Multiline) { Help = "One per line (2 to 10)" },
-                Number("window", "Submission window (seconds)", "120", "30 to 1800"),
+                Number("window", "Submission window (seconds)", "120", "1 to 1800"),
             ],
             async (api, c, p, ct) =>
             {

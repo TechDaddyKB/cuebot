@@ -34,7 +34,7 @@ public sealed class UserSettings
     /// <summary>A viewer is present when they chatted within this many minutes.</summary>
     public int PresentMinutes { get; set; } = 10;
 
-    /// <summary>How often the "Present viewers" trigger fires, in minutes (0 turns it off).</summary>
+    /// <summary>How often the "People in chat (every few minutes)" trigger fires, in minutes (0 turns it off).</summary>
     public int PresentIntervalMinutes { get; set; } = 5;
 
     /// <summary>Forget who has spoken when a platform reports the stream went live (otherwise only at app start).</summary>

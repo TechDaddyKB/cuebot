@@ -13,8 +13,8 @@ namespace Cuebot.App.ViewModels;
 
 /// <summary>
 /// "Mod portal" page (docs/design/MOD_PORTAL_PLAN.md): invite mods with a role, change or remove their access, approve their
-/// changes and undo them, set what each role may do, and open the portal on the shared relay. Signing in comes in a
-/// later version; until then invites can be made and managed but not yet used.
+/// changes and undo them, set what each role may do, and open the portal on the shared relay. Mods sign in with Google,
+/// Twitch or Discord (PortalProviders).
 /// </summary>
 public sealed partial class ModPortalViewModel : PageViewModel
 {
@@ -120,8 +120,8 @@ public sealed partial class ModPortalViewModel : PageViewModel
         OnPropertyChanged(nameof(InviteQr));
     }
 
-    /// <summary>Where a mod downloads the companion app (Android APK, with the desktop downloads).</summary>
-    public static string AppDownloadUrl => Cuebot.App.Diagnostics.SupportLinks.ReleasesUrl + "/latest";
+    /// <summary>Where a mod gets the companion app: the guide's "Get the app" part, with the App Store and the Android APK.</summary>
+    public static string AppDownloadUrl => new Uri(new Uri(Cuebot.Core.Status.IntegrationStatuses.DocsPage), "../../mods/phone-app/#get-the-app").ToString();
 
     [RelayCommand]
     private void OpenAppDownload() => Cuebot.App.Shell.UrlLauncher.Open(AppDownloadUrl);
@@ -318,7 +318,7 @@ public sealed partial class ModRoleViewModel : ObservableObject, IHasId
         PortalPermission.EditActions => "Change actions",
         PortalPermission.DeleteActions => "Delete actions",
         PortalPermission.AudioLevels => "Audio levels",
-        PortalPermission.StreamControl => "Scenes, raids, queues, TTS settings",
+        PortalPermission.StreamControl => "Scenes, raids, queues (pausing or clearing needs level 3), TTS settings",
         PortalPermission.ShowCritical => "End stream, ban, title and category",
         PortalPermission.UploadSounds => "Upload sounds",
         PortalPermission.UploadMedia => "Upload images, GIFs and video",

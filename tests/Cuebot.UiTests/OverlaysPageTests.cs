@@ -173,6 +173,16 @@ public sealed class OverlaysPageTests : IAsyncDisposable
         var window = Open(new OverlaysView(), vm);
         Assert.True(vm.HasPolls);
 
+        // The vote and bet words can be changed here, not only through the REST API.
+        panel.VoteCommand = "!pick extra words";
+        panel.BetCommand = "";   // empty keeps the old one
+        panel.NumbersVote = false;
+        Assert.Equal(("!pick", "!bet", false), (polls.VoteCommand, polls.BetCommand, polls.NumbersVote));
+        Assert.Equal("!pick", panel.VoteCommand);
+        Assert.StartsWith("Viewers vote with !pick 1", panel.Commands);
+        panel.VoteCommand = "!vote";
+        panel.NumbersVote = true;
+
         panel.PollTitle = "Next game?";
         panel.PollChoices = "Horror\nRacing";
         panel.PollSeconds = 0;
