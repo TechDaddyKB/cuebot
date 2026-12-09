@@ -27,7 +27,7 @@
 		<input id="buttonId" data-setting="buttonId" spellcheck="false" />
 		<button id="copy-id" type="button" title="Copy">⧉</button>
 	</div>
-	<p class="hint" data-kinds="all">Cuebot's Stream Deck sub-actions (Set Title, Set State, Set Background...) target keys by this id. Keys with the same id change together.</p>
+	<p class="hint" data-kinds="all">Cuebot's Stream Deck sub-actions (Set Title, Set State, Set key picture...) target keys by this id. Keys with the same id change together.</p>
 
 	<!-- Run / Toggle: pick an action -->
 	<div class="row" data-kinds="run toggle">
@@ -75,7 +75,7 @@
 		<label for="args">Arguments</label>
 		<textarea id="args" data-setting="args" rows="3" placeholder="name=value (one per line)" spellcheck="false"></textarea>
 	</div>
-	<p class="hint" data-kinds="trigger">Presses, releases, dial turns and touches fire the <b>Stream Deck Action</b> trigger in Cuebot with %buttonId%, %buttonEvent%, %ticks% and these arguments.</p>
+	<p class="hint" data-kinds="trigger">Presses, releases, dial turns and touches fire the <b>Stream Deck key or dial used</b> trigger in Cuebot with %buttonId%, %buttonEvent%, %ticks% and these arguments.</p>
 
 	<script src="pi.js"></script>
 </body>
