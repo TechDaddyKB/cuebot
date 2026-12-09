@@ -31,9 +31,11 @@ public static partial class RunningPrograms
                 var realFile = UpdatePaths.IsInside(file, real) ? file : UpdatePaths.Real(file);
                 if (UpdatePaths.IsInside(realFile, real)) found.Add(new RunningProgram(pid, realFile, StartOf(pid), IsMine(pid)));
             }
-            // Ended just now (GetProcessById throws ArgumentException; Windows still lists a program that ended while
-            // a handle to it is open, with its file), or somebody else's.
-            catch (Exception ex) when (IsExpected(ex) || ex is ArgumentException) { }
+            catch (Exception ex) when (IsExpected(ex) || ex is ArgumentException)
+            {
+                // Ended just now (GetProcessById throws ArgumentException; Windows still lists a program that ended
+                // while a handle to it is open, with its file), or somebody else's: not one to wait for.
+            }
         }
         return found;
     }
@@ -54,7 +56,10 @@ public static partial class RunningPrograms
             process.Kill();
             process.WaitForExit(grace);
         }
-        catch (Exception ex) when (IsExpected(ex) || ex is ArgumentException) { }   // gone, or not ours to end
+        catch (Exception ex) when (IsExpected(ex) || ex is ArgumentException)
+        {
+            // Gone, or not ours to end.
+        }
     }
 
     private static bool IsExpected(Exception ex) =>
