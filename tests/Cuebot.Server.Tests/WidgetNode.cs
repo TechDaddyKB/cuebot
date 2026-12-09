@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 using System.Text.Json.Nodes;
 
 namespace Cuebot.Server.Tests;
@@ -141,7 +142,12 @@ internal static class WidgetNode
             await File.WriteAllTextAsync(script, scenario);
             var setupFile = Path.Combine(dir, "setup.js");
             await File.WriteAllTextAsync(setupFile, setup);
-            var start = new ProcessStartInfo(NodeClient.Node!) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+            // node writes UTF-8; without this, Windows reads it with the console code page ("€" becomes mojibake).
+            var start = new ProcessStartInfo(NodeClient.Node!)
+            {
+                RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false,
+                StandardOutputEncoding = new UTF8Encoding(false), StandardErrorEncoding = new UTF8Encoding(false),
+            };
             foreach (var arg in new[] { harness, widget, script, setupFile }) start.ArgumentList.Add(arg);
             using var process = Process.Start(start)!;
             var output = process.StandardOutput.ReadToEndAsync();
