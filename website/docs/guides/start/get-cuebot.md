@@ -7,17 +7,17 @@ is the list to trust.
 
 ## For your computer
 
-All of these are on the [releases page](https://github.com/TechDaddyKB/cuebot/releases/latest), under **Assets**.
+All of these (except the Flatpak repository) are on the [releases page](https://github.com/TechDaddyKB/cuebot/releases/latest), under **Assets**.
 
 | Your computer | File to download | Signed? |
 | --- | --- | --- |
-| Windows 10 or 11 (64-bit) | `Cuebot-win-x64.zip` | Yes. Windows may still show a blue box: see [Windows](installing.md#windows). |
+| Windows 10 or 11 (64-bit) | `Cuebot-win-x64.zip` | Yes. Windows may still warn you while Cuebot is new: see [Windows](installing.md#windows). |
 | Mac with Apple silicon (M1 or newer), macOS 15 or newer | `Cuebot-macos-arm64.dmg` | Yes: signed, and checked (notarized) by Apple, since 1.0.5. |
 | Mac with an Intel chip, macOS 15 or newer | `Cuebot-macos-x64.dmg` | Yes, the same. |
 | Linux (most people) | `Cuebot-x86_64.AppImage` | No |
-| Linux, with Flatpak | `Cuebot-x86_64.flatpak` (a file to install; Cuebot is not on Flathub) | No |
+| Linux, with Flatpak | Cuebot's own Flatpak repository: [io.github.cuebot.Cuebot.flatpakref](https://techdaddykb.github.io/cuebot/flatpak/io.github.cuebot.Cuebot.flatpakref), which keeps it up to date. `Cuebot-x86_64.flatpak` on the releases page installs once and never updates. Cuebot is not on Flathub. See [Flatpak](installing.md#flatpak). | The repository is signed. |
 | Linux, ARM computer or if you prefer a plain folder | `Cuebot-<version>-linux-arm64.tar.gz` or `...-linux-x64.tar.gz` | No |
-| Arch Linux (AUR) | Not on the AUR yet. Use one of the Linux files above. | - |
+| Arch Linux (AUR) | The packages `cuebot` and `cuebot-bin`, if the [AUR](https://aur.archlinux.org/packages?K=cuebot) has them. If not, use one of the Linux files above. See [Arch Linux](installing.md#arch-linux). | - |
 | Elgato Stream Deck app (Windows or Mac) | `io.github.cuebot.streamdeck.streamDeckPlugin`: the [Cuebot plugin](../apps/stream-deck.md) | - |
 | StreamController (Linux) | `Cuebot-StreamController-plugin.zip`: the [StreamController plugin](../apps/streamcontroller.md) | - |
 

@@ -16,9 +16,9 @@ or did not run.
 
 - **Updates in one click.** When there is a new version, Cuebot asks: **Update now**, **After my stream** or **Skip this version**. It checks the download, makes a backup, and opens the new version. Never while you are live. See [Updating Cuebot](updating.md).
 - **One last update by hand.** Cuebot 1.0.6 and older cannot do this, so put this version in place [the old way](updating.md#by-hand) once. After that, Cuebot does it for you.
-- **A safety net.** If a new version does not start, Cuebot goes back to the one you had, with your data from before the update. A version whose window keeps failing counts as one that does not start properly. You can also [go back yourself](updating.md#going-back).
+- **A safety net.** If a new version does not start, Cuebot goes back to the one you had and, if you could not use the new one, your data from before the update. A version whose window keeps failing counts as one that does not start properly. You can also [go back yourself](updating.md#going-back).
 - **Update automatically after my stream** is a setting for people who do not want to be asked. It is off at first.
-- **Flatpak.** Cuebot now points to your software center, once Cuebot's own Flatpak repository has the new version. See [Flatpak](updating.md#flatpak).
+- **Flatpak.** The **Updates** tab now points to your software center, once Cuebot's own Flatpak repository has the new version. See [Flatpak](updating.md#flatpak).
 - **Backups made before an update** are kept on top of your usual number of [backups](../help/backups.md).
 
 The Dashboard and your actions:
@@ -49,10 +49,10 @@ Easier to find your way:
 
 Imports and restores:
 
-- **Safer imports.** An import replaces nothing you have unless you choose **Overwrite**, and everything that starts by itself comes in switched off. Pick what to switch on afterwards; code, programs, web requests, raw OBS requests, and reading files or the clipboard in an import that also sends things need your own tick. A queue you already have is used, not copied. The import report stays on the page. See [bring your actions across](../start/moving-from-streamer-bot.md#switch-on-what-you-imported).
+- **Safer imports.** An import replaces nothing you have unless you choose **Overwrite** (and while **Settings › Backups › Back up before an import replaces data** is ticked, as it is at first, overwriting makes a backup first), and everything that starts by itself comes in switched off. Pick what to switch on afterwards; code, programs, web requests, raw OBS requests, and reading files or the clipboard in an import that also sends things need your own tick. A queue you already have is used, not copied. The import report stays on the page. See [bring your actions across](../start/moving-from-streamer-bot.md#switch-on-what-you-imported).
 - **What an import needs.** Before you import, Cuebot lists the OBS scenes, files, voices, accounts and other things it names that you do not have, and you pick yours instead. After the import it says what is still to settle, and it asks before it switches such an action on. See [settle what it needs](../start/moving-from-streamer-bot.md#settle-what-it-needs).
 - **Safer restores.** Cuebot checks the whole backup first and swaps it in completely or not at all. If it fails, you keep the data you had and Cuebot tells you why. See [Backups](../help/backups.md#if-a-restore-does-not-work).
-- **For developers: imports through the REST API and the Assistant's tools** follow the same rules. `POST /import/apply` and `apply_import` without a `mode` now add copies instead of overwriting (and use the queues you have), actions with triggers, commands and timers come in off unless `enable` says otherwise, and overwriting makes a backup first. Send `mode: overwrite` and `enable: true` for the old behaviour; code, programs, web requests and the like, and actions with something missing or not checked also need `enable` on their own entry in `items`. `/import/preview` lists `dependencies`, and `mappings` picks other things ([REST API](../../reference/rest-api.md#post-importapply)).
+- **For developers: imports through the REST API and the Assistant's tools** follow the same rules. `POST /import/apply` and `apply_import` without a `mode` now add copies instead of overwriting (and use the queues you have), actions with triggers, commands and timers come in off unless `enable` says otherwise, and overwriting makes a backup first (while **Back up before an import replaces data** is ticked, as it is at first). Send `mode: overwrite` and `enable: true` for the old behaviour; code, programs, web requests and the like, and actions with something missing or not checked also need `enable` on their own entry in `items`. `/import/preview` lists `dependencies`, and `mappings` picks other things ([REST API](../../reference/rest-api.md#post-importapply)).
 
 Security (please read if you use overlays from files or other programs with Cuebot):
 

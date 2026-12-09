@@ -7,18 +7,20 @@ turn them on, which one you need, and how to keep them safe.
 Most people only need the **overlay server**, and it is on from the start. Turn the others on only when a guide or a
 tool asks for it.
 
-Everything is on **Apps > Servers**.
+!!! tip "Where to find it"
+    **Apps** (left rail) › **Servers**. Or press ++ctrl+k++ and type the server's name, like "REST API".
+
+![Apps > Servers: the list of servers with their state on the left, the Apply and restart servers button under it, and the server cards on the right](../../assets/shots/developers/apps-servers.png)
 
 ## Turning a server on
 
-![Apps > Servers](../../assets/screens/page-servers.png)
-
-1. Go to **Apps > Servers**.
+1. Go to **Apps** › **Servers**.
 2. Click the server's card to open it, and switch it **On**.
-3. Click **Apply and restart servers** at the top. Nothing changes until you click it.
+3. Click **Apply and restart servers** (under the list of servers). Nothing changes until you click it.
 
-The page says "Settings changed: press Apply to restart the servers" while you have changes that are not applied yet.
-Applying restarts the servers that are on, so connected tools drop off for a moment.
+The page says "Settings changed: press Apply to restart the servers." while you have changes that are not applied yet.
+Applying restarts the servers that are on, so connected tools drop off for a moment. The **Servers** list next to the
+cards shows each server's state, like "Off" or "Listening on 127.0.0.1:7475".
 
 ## The servers, one by one
 
@@ -30,10 +32,13 @@ Applying restarts the servers that are on, so connected tools drop off for a mom
 | **[UDP server](udp-server.md)** | Older tools that send a short "run this action" message | 4242 | No |
 | **[Speaker.bot API](speakerbot-api.md)** | Tools made for Speaker.bot, to make Cuebot speak | 7580 (WebSocket), 6669 (UDP) | No |
 | **[REST API](rest-api.md)** | The [Stream Deck plugin](../apps/stream-deck.md), the [phone app](../mods/phone-app.md), scripts, and [other Cuebots](linking-two-cuebots.md) | 7475 | No |
-| **MCP server (AI assistants)** | AI apps on your computer, like Claude Desktop. See [Using your own AI app with Cuebot](../ai/ai-apps.md). | 7475 (shared with the REST API) | Yes |
+| **MCP server (AI assistants)** | AI apps on your computer, like Claude Desktop, and the AI apps the [Assistant](../ai/assistant.md) uses. See [Using your own AI app with Cuebot](../ai/ai-apps.md). | 7475 (shared with the REST API) | Yes |
 
 **Port** is the door number other programs use. Change it only when another program already uses that number. Then
-change it in that other program too.
+change it in that other program too. The MCP server has no port box of its own: it uses the REST API card's **Port
+(shared with MCP)**.
+
+Every server card has an **Address** box (where it listens) next to its **Port**. `127.0.0.1` means only this computer.
 
 The page also has [your own WebSocket servers and clients](websocket-clients.md) and
 [Remote instances](linking-two-cuebots.md), for linking two Cuebots.
@@ -54,14 +59,27 @@ The page also has [your own WebSocket servers and clients](websocket-clients.md)
 
 ## Keeping it safe
 
+![The Network and security card: Allow LAN connections, the allowed websites box and Allow file:// pages and local overlay files](../../assets/shots/developers/card-servers-network-and-security.png)
+
+The **Network and security** card:
+
+| Setting | What it does | Default |
+| --- | --- | --- |
+| **Allow LAN connections (servers may listen on 0.0.0.0 or a LAN address)** | Lets other devices on your home network reach the servers whose **Address** you change. Unticked, every server listens on this computer only, whatever its **Address** says. | Unticked |
+| Allowed websites (the box) | Other websites whose pages may use your servers, one address per line, like `https://my-overlays.example`. `*` allows every website. | Empty |
+| **Allow file:// pages and local overlay files** | Lets overlays opened from a file on your computer connect. See [Overlays opened from a file](#overlays-opened-from-a-file). | Unticked |
+| **Make a password** | Shows only while files are allowed and the WebSocket server has no password. Makes one. | |
+
 - Every server only listens on **this computer** (the address `127.0.0.1`). Other devices cannot reach it.
 - To let your phone, tablet or a second computer reach Cuebot, open the **Network and security** card and tick **Allow
   LAN connections**. Then set the server's **Address** to `0.0.0.0` (every network) or to this computer's home-network
-  address. Only do this on a home network you trust: anyone on it could try to use your servers.
+  address. Only do this on a home network you trust: anyone on it could try to use your servers. While **Allow LAN
+  connections** is unticked, Cuebot ignores `0.0.0.0` and other addresses and listens on `127.0.0.1` only.
 - Web pages from other websites are not allowed in. Pages this computer serves (like `http://127.0.0.1`) and apps always
   are. To allow one website, open the **Network and security** card and type its address in the box, one per line, like
   `https://my-overlays.example`. Leave it empty if you do not know you need it. A `*` lets every website in, which is
-  risky. On the WebSocket server, a website you allow can read things, but needs the password to run actions.
+  risky. The list counts for every server, the REST API too. On the WebSocket server, a website you allow can read
+  things, but needs the password to run actions.
 - Overlays opened from a **file** on your computer are not allowed in either. See
   [Overlays opened from a file](#overlays-opened-from-a-file).
 - When you turn on the **WebSocket server**, Cuebot makes a password for it. If yours was already on without one, the

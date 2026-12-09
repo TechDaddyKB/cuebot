@@ -11,6 +11,10 @@ A code editor gives you:
 This page shows how to set one up for Python and for C#. It works the same in any editor: they all read the same
 project files. New to code in Cuebot? Start with [Writing code (C# and Python)](writing-code.md).
 
+!!! tip "Where to find it"
+    The code goes into a **Run C# code** or **Run Python code** step: **Automation** (left rail) › **Actions** › your
+    action › tab **Sub-actions**. The file your editor needs for Python, `cuebot.pyi`, is in Cuebot's data folder (below).
+
 ## How it works
 
 ![Paste your code into the step's Code box](../../assets/screens/actions-python-step.png)
@@ -48,15 +52,17 @@ Make a folder anywhere, like `Documents/Cuebot scripts`, and open it in your edi
 ### 2. Give your editor Cuebot's list of methods
 
 Cuebot writes a file called **`cuebot.pyi`** into the `python` folder inside its data folder. It does this every
-time it starts Python. The file describes `cb` and all its methods, so your editor knows them.
+time it starts Python. The file describes `cb` and all its methods, so your editor knows them. It is there even when
+you use your own Python interpreter instead of Cuebot's.
 
 Copy `cuebot.pyi` into your scripts folder. Copy it again after you update Cuebot, so new methods show up too.
 (You can also [download it from this site](../../reference/script-functions/cuebot.pyi), but the copy from your own
 Cuebot always matches your version.)
 
 !!! note "No Python step yet?"
-    Cuebot makes `cuebot.pyi` when Python starts for the first time. Run any Python step once, or click
-    **Install Python** on **Automation > Scripting**, and it appears.
+    Cuebot makes `cuebot.pyi` when a Python step runs, not when Python is installed. Install Python first (on
+    **Automation** › **Scripting**, card **Python runtime**), then run any Python step once, and it appears. The very
+    first Python step on a new computer is skipped while Python downloads, so run it again after that.
 
 ### 3. Start each script with these lines
 
@@ -83,6 +89,7 @@ them too, tell your editor to use that Python:
 | Windows | `%APPDATA%\Cuebot\python\env\Scripts\python.exe` |
 | macOS | `~/Library/Application Support/Cuebot/python/env/bin/python` |
 | Linux | `~/.config/Cuebot/python/env/bin/python` |
+| Linux (Flatpak) | `~/.var/app/io.github.cuebot.Cuebot/config/Cuebot/python/env/bin/python` |
 
 - **Visual Studio Code** (with the **Python** extension): press **Ctrl+Shift+P** (**Cmd+Shift+P** on a Mac), choose
   **Python: Select Interpreter**, then **Enter interpreter path…** and paste the path.
@@ -192,5 +199,5 @@ and your editor shows anything Cuebot doesn't support. See [Moving from Streamer
 | Editor: `cb` is not defined | The `if TYPE_CHECKING:` lines are missing, or `cuebot.pyi` isn't in your scripts folder. |
 | Editor: `cb` has no method you expected | Your `cuebot.pyi` is old. Copy it again from Cuebot's data folder. |
 | Editor: `CPHInlineBase` or `CPH` not found | The `CuebotFolder` line doesn't point at the folder with `Cuebot.Scripting.dll`. Check for typos, then reload the project. |
-| Cuebot: "CPHInline has no public bool Execute()" | The class needs `public bool Execute()`. |
+| Cuebot: "C# error: CPHInline has no public bool Execute() method; this code can only be called with Run C# method" | The class needs `public bool Execute()`. Code without it can only be started by a **Run C# method** step (or `CPH.ExecuteMethod`) that names another method. |
 | It works in the editor but not in Cuebot | Check the action's log on the **History** page: it shows the error and the line. |

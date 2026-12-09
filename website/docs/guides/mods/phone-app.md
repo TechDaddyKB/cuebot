@@ -2,83 +2,109 @@
 
 **Cuebot Companion** puts your Cuebot on your phone or tablet. Use it as a button board next to your keyboard,
 to keep an eye on your stream from the couch, or to approve your mods' changes. Mods can use it to help with
-someone else's stream.
+someone else's stream. It is free, for Android, iPhone and iPad.
+
+!!! tip "Where to find it"
+    Get the app first: see [Get the app](#get-the-app). In the app, the menu button (☰, top left) opens the side menu
+    with **Deck**, **Dashboard**, **Chat**, **Mods** and **Settings**. To pair it, in Cuebot on your computer:
+    **Apps** (left rail) › **Servers** › card **REST API** › **Pair a phone**.
 
 <div class="grid" markdown>
 
-![The Deck tab: your deck's buttons](../../assets/phone/android-deck.png)
+![The Deck on a phone: a deck's buttons, and the page bar at the bottom](../../assets/shots/mobile/phone/deck-stream-deck-page1.png){ width="320" }
 
-![The Dashboard tab: connections, quick actions, the subathon timer and goals](../../assets/phone/android-dashboard.png)
+![The Dashboard on a phone: profile, connections, quick actions, the subathon timer and a goal](../../assets/shots/mobile/phone/dashboard-top.png){ width="320" }
 
-![The Dashboard's Activity list: follows, subs, tips and raids from every platform](../../assets/phone/android-activity.png)
-
-![Settings, further down: Keep menu open, and About with the app's and Cuebot's versions](../../assets/phone/android-settings.png)
+![The Chat on a phone: the Events card opened above chat from every platform](../../assets/shots/mobile/phone/chat-events-card-expanded.png){ width="320" }
 
 </div>
 
-It has five sections. Tap the menu button (☰, top left) to open the side menu and pick one; the menu closes again so
-the page gets the whole screen. On a tablet you can keep the menu open beside the page: see [The menu](#the-menu).
+This page covers getting the app, pairing it, the side menu, approving, modding for someone else and what to do when
+it doesn't connect. Two more pages go into detail:
+
+- [Every screen of the phone app](phone-app-screens.md): Deck, Dashboard, Chat, Mods and Settings, on a phone and on a
+  tablet.
+- [The app on iPhone and iPad](phone-app-iphone.md): what is different from Android.
 
 | Section | What it is for |
 | --- | --- |
-| **Deck** | The buttons of your [decks](../apps/decks.md). Tap one and Cuebot runs it, just like a Stream Deck. **Choose deck** switches decks, and the arrows at the bottom switch pages. A deck you make, rename or turn off in Cuebot shows up here straight away. |
-| **Dashboard** | What is connected, your **Quick actions**, your [subathon timers](../services/subathon-timers.md) and [goals](../services/goals.md) with their buttons, **Top spenders** for **This stream** and more, totals, and the **Activity** list of follows, subs, tips and raids. An action you rename in Cuebot gets its new name in **Quick actions**, and one you delete leaves it. A profile you add or rename shows up in the profile switcher straight away. |
-| **Chat** | Chat from every connected platform in one list, with the latest stream events next to it. Write as yourself or as your bot, and delete, time out, ban, unban or warn. When a platform connects or your bot signs in, you can write there straight away. See [Chat on your phone](#chat-on-your-phone). |
-| **Mods** | Your mods' changes that wait for your OK, and, if you are a mod for someone, their [mod portal](mod-portal.md). A number next to **Mods** in the menu shows how many changes wait. A new change shows up as soon as your mod makes it. |
-| **Settings** | The Cuebots you paired, light or dark look, the events card on the Chat page, the menu, and **Troubleshooting**. |
+| **Deck** | The buttons of your [decks](../apps/decks.md). Tap one and Cuebot runs it, just like a Stream Deck. See [Deck](phone-app-screens.md#deck). |
+| **Dashboard** | What is connected, your **Quick actions**, your [subathon timers](../services/subathon-timers.md) and [goals](../services/goals.md) with their buttons, **Top spenders**, the **This stream** totals and the **Activity** list. See [Dashboard](phone-app-screens.md#dashboard). |
+| **Chat** | Chat from every connected platform in one list, with the latest stream events next to it. Write as yourself or as your bot, and moderate. See [Chat on your phone](#chat-on-your-phone). |
+| **Mods** | Your mods' changes that wait for your OK, and, if you are a mod for someone, their [mod portal](mod-portal.md). See [Approving from your phone](#approving-from-your-phone) and [For mods](#for-mods). |
+| **Settings** | The Cuebots you paired, the look (System, Dark or Light), the events card on the Chat page, the menu, and About. See [Settings](phone-app-screens.md#settings). |
 
-### The menu
-
-The menu button (☰) sits at the top left of every section. Tap it, and the menu slides in from the left. Tap a
-section, and the menu closes again. When changes from your mods are waiting, Android puts a dot on the menu button.
-
-![The side menu open: Deck, Dashboard, Chat, Mods and Settings](../../assets/phone/android-menu.png)
-
-On a tablet (or an iPad), go to **Settings** and switch on **Keep menu open** under **Menu**: the menu then stays
-beside the page and the menu button goes away. Phones always use the menu button, even with this switched on.
-**Stream mode** on the Deck hides the menu too.
-
-![A tablet with Keep menu open: the menu stays on the left, next to the Chat page](../../assets/phone/android-menu-pinned.png)
+Everything stays up to date by itself while the app is open: a deck, an action, a profile or a waiting change you add
+or rename in Cuebot shows up straight away.
 
 ## Get the app
 
 | Phone | How to get it |
 | --- | --- |
 | **iPhone and iPad**, iOS or iPadOS 18 or newer | Get [Cuebot Companion on the App Store](https://apps.apple.com/us/app/cuebot-companion/id6835937932). |
-| **Android** 10 or newer | Download `Cuebot-Companion-<version>.apk` from the [releases page](https://github.com/TechDaddyKB/cuebot/releases/latest), next to the computer downloads. Google Play is coming. |
+| **Android** 10 or newer | Download `Cuebot-Companion-<version>.apk` from the [releases page](https://github.com/TechDaddyKB/cuebot/releases/latest), next to the computer downloads. It is not on Google Play yet. |
 
 [Where to get Cuebot](../start/get-cuebot.md) has the full list, with the computer downloads.
 
-**Installing the APK on Android:** open the downloaded file on your phone. Android asks if your browser (or file app)
-may install apps: tap **Settings**, switch on **Allow from this source**, go back and tap **Install**. You only do
-this once. The app is signed by Cuebot, so later versions install over it and keep your settings.
+**Installing the APK on Android:**
+
+1. Open the downloaded file on your phone.
+2. Android asks if your browser (or file app) may install apps: tap **Settings**.
+3. Switch on **Allow from this source** (some phone makers word it a little differently).
+4. Go back and tap **Install**.
+
+You only do this once. The app is signed by Cuebot, so later versions install over it and keep your settings. See
+Google's help on [installing apps from other sources](https://support.google.com/android/answer/17588095) if your
+phone asks about a "verified developer" or offers **Install anyway**.
 
 ## Pair it with your Cuebot
 
-The phone and the computer must be on the **same network**: the same Wi-Fi at home, for example.
+Pairing lets the app control **your own** Cuebot. The phone and the computer must be on the **same network**: the
+same Wi-Fi at home, for example.
+
+!!! warning "Pair only your own phone or tablet"
+    A paired phone has full control of your Cuebot, more than any mod role. Never pair a mod's phone. Send them an
+    [invite](#for-mods) instead: they get the same app, with only what their role allows.
 
 **On the computer:**
 
-1. Go to **Apps > Servers**.
-2. Make sure the **REST API** and the **HTTP server** are on, and **Allow LAN connections** is ticked: open the
-   **REST API**, **HTTP server** and **Network and security** cards to look.
-3. Open the **REST API** card, find **Pair a phone** and tick **Show pairing code**.
-4. Pick your home network under **Address** (it usually starts with `192.168`). A QR code appears.
+1. Go to **Apps › Servers**.
+2. Open the **REST API** card and switch it on. Open the **HTTP server** card and switch it on too.
+3. In both cards, set **Address** to `0.0.0.0`. That means "let other devices on my network in"; `127.0.0.1` only lets
+   in this computer.
+4. Open the **Network and security** card and tick **Allow LAN connections**.
+5. Click **Apply and restart servers** at the top of the page.
+6. In the **REST API** card, find **Pair a phone** and tick **Show pairing code**.
+7. Pick your home network under **Address** (it usually starts with `192.168`; **Refresh** looks again). A QR code
+   appears.
 
-If something stops the phone from connecting, the card lists what to change first.
+If something still stops the phone from connecting, the card lists it in orange above the code, for example "Turn on
+the HTTP server…" or "Set the … address to 0.0.0.0…".
 
 ![Pair a phone on Apps > Servers: the code, and in orange what to change before the phone can connect](../../assets/screens/servers-pairing.png)
 
 **On the phone:**
 
-1. Open Cuebot Companion and go to **Settings**.
-2. Tap **Pair a Cuebot**.
+1. Open Cuebot Companion. The first screen says **Pair with Cuebot**: tap **Pair a Cuebot**. (Or open **Settings**
+   from the menu and tap **Pair a Cuebot**.)
+2. Allow the camera when the phone asks.
 3. Point the camera at the QR code. It connects straight away.
-    - Or tap **Enter the details instead**. There you can type the address and token yourself, use **Choose an image
-      of the code** (a screenshot or photo of it), or **Paste a pairing link**.
 
-You can also scan the code with the phone's own **Camera** app. It opens Cuebot Companion, which asks you to check
-that it is your Cuebot before it pairs.
+![The Pair a Cuebot screen: the camera, Enter the details instead, Choose an image of the code and Paste a pairing link](../../assets/shots/mobile/phone/pairing-scan-camera.png){ width="320" }
+
+No camera, or the camera is not allowed? Under the camera there are other ways:
+
+- **Choose an image of the code** (iPhone: **Choose a photo of the code**): a screenshot or photo of the QR code,
+  for example one you sent yourself from the computer.
+- **Paste a pairing link**: copy the link from Cuebot, then tap this.
+- **Enter the details instead**: type the **Computer address** (e.g. 192.168.1.20), **API port** (7475),
+  **Deck port** (7474), **API token**, **Deck token (if Cuebot shows one)** and a **Name (optional)**, then tap
+  **Pair** at the top. Cuebot shows all of these in the **REST API** card under **Pair a phone**.
+
+You can also scan the code with the phone's own **Camera** app. It opens Cuebot Companion, which asks
+**Pair with …?** and shows the computer's address. Tap **Pair** only if it is your own Cuebot.
+
+![Pairing from a link: Pair with Streaming PC? Cuebot Companion will control the Cuebot at this address. Only pair with your own computer.](../../assets/shots/mobile/phone/pairing-link-confirm-dialog.png){ width="320" }
 
 !!! warning "The code is a key"
     The pairing code holds the password (token) to your Cuebot. Untick **Show pairing code** when you're done, and
@@ -87,132 +113,88 @@ that it is your Cuebot before it pairs.
 
 You can pair more than one Cuebot, like a gaming PC and a streaming PC. Tap one in **Settings** to use it.
 
-## Using it on stream
+**Just looking?** The first screen also has **Try a demo Cuebot** (opens a demo in the browser) and **Get Cuebot**.
 
-- **Stream mode** (on the Deck) shows only the buttons, full screen, and keeps the screen from turning off. Handy
-  for a phone on a stand next to your keyboard.
-- **Subathon and goal buttons** on the Dashboard work like the ones in Cuebot: **Start**, **Pause** or **Resume** the
-  timer, add a minute or five (**+1 min**, **+5 min**), and under ⋮ add or take away any number of minutes or change
-  the multiplier. For goals: add points, or **Set points…** by hand. A timer that ran out shows **Ended**; **Start**
-  starts it over from its starting length, like in Cuebot.
-- **TEST** badges in the Activity list mark test events: a service's test button (like **Send test event**) or the
-  sample events the assistant sends. They don't count towards top spenders. The assistant's sample events *do* move
-  subathon timers and goals, so you can try those out; a service's test button doesn't.
+![The first screen before pairing: Pair with Cuebot, with Pair a Cuebot, Try a demo Cuebot and Get Cuebot](../../assets/shots/mobile/phone/onboarding-unpaired.png){ width="320" }
+
+## Finding your way around
+
+### The menu
+
+The menu button (☰) sits at the top left of every section. Tap it, and the menu slides in from the left. Tap a
+section, and the menu closes again. To close it without choosing, tap beside it (Android: also Back, or swipe it to the
+left).
+
+When changes from your mods are waiting, a number shows next to **Mods** in the menu, and on Android a dot sits on the
+menu button.
+
+![The side menu on a phone: Deck, Dashboard, Chat, Mods (2 waiting) and Settings](../../assets/shots/mobile/phone/menu-drawer-paired-badge.png){ width="320" }
+
+**Keep the menu open.** On a wide screen, go to **Settings** and switch on **Keep menu open** under **Menu**: the menu
+then stays beside the page and the menu button goes away. Wide means a tablet, an iPad when the app has the whole
+screen or most of it, or a phone turned sideways (on iPhone: the big Plus and Pro Max models). On a narrow screen you
+still use the menu button, even with this switched on. **Stream mode** on the Deck hides the menu too.
+
+![A tablet held sideways with Keep menu open: the menu stays on the left, next to the Chat page and its Events card](../../assets/shots/mobile/tablet/landscape-chat-menu-pinned.png){ width="560" }
+
+More pictures of each section on a phone and on a tablet: [Every screen of the phone app](phone-app-screens.md).
 
 ## Chat on your phone
 
 **In short:** read your chat from every platform, write in it, and moderate it, from your phone or tablet.
 
-![The Chat page on a tablet: chat from every platform, with the Events card beside it](../../assets/phone/android-chat.png)
-
-The **Chat** tab shows chat from every platform Cuebot is connected to, newest at the bottom, as plain text.
-
 - Each line starts with the platform: **TW** for Twitch, **YO** for YouTube, **KI** for Kick, **RU** for Rumble.
-- A deleted message stays in the list, crossed out and marked *(deleted)*.
-- Bans and timeouts show up as grey lines, whoever made them: you, a mod in the [mod portal](mod-portal.md), or
-  someone on the platform's own website.
+- Write as **Broadcaster** (you) or **Bot** (your bot account), to **All** platforms or one.
+- Tap a message for the moderation tools: **Delete message**, **Timeout 1 min** to **Timeout 7 days**, **Ban**,
+  **Unban** and **Warn**. Everything you do here is done as you, the streamer, and goes in Cuebot's mod log.
 
-With more than one platform connected, the buttons at the top show **All** or only one platform.
+All the details, with pictures: [Chat](phone-app-screens.md#chat).
 
-**Writing in chat:**
-
-1. Pick where it goes with the button on the left: **All** or one platform.
-2. Under **Send as**, pick **Broadcaster** (you) or **Bot** (your bot account). **Bot** only shows where a bot account
-   is signed in in Cuebot.
-3. Type the message and tap the send button.
-
-**Moderating:** tap a message (or press and hold it). A list of tools opens for that message and the person who wrote it:
-
-![Tapping a chat line: the moderation tools for that message and its writer](../../assets/phone/android-chat-moderation.png)
-
-A tool that is grey says why under it. In the picture above Kick is not connected, so every tool says
-**Connect Kick first.** Once the platform is connected (and your account may moderate there), the tools light up.
-
-| Tool | What it does |
-| --- | --- |
-| **Delete message** | Removes this message from chat. |
-| **Timeout 1 min** … **1 week** | Stops the person chatting for that long. When a platform can't do that exact length, the line under it says what it does instead (Kick, for example, rounds up to whole minutes). |
-| **Ban** | Stops the person chatting for good. The app asks first. |
-| **Unban** | Lifts a ban or a timeout. |
-| **Warn** | Sends a warning. You type it first. |
-
-A tool a platform can't do is greyed out, with the reason under it. Where a platform only does something on its own
-website, **On the website** opens that page in your browser. After each action, a line above the message box says
-what happened.
-
-Everything you do here is done as you, the streamer, and goes in Cuebot's mod log, like on the Chat page in Cuebot.
+!!! note "Mods use the mod portal"
+    The Chat section is for your own paired phone. Your mods moderate from the [mod portal](mod-portal.md) (in the
+    browser, or in this app under **Mods**), with only what their role allows.
 
 ### Events next to chat
 
-The **Events** card on the Chat tab shows the latest stream events from every platform, newest first: follows, subs
-and memberships, bits, Kicks, Super Chats, rants, tips and raids. Each line has the platform, who it was, what kind of
-event it was and the amount. It is the same list as **Activity** on the Dashboard, and it updates live.
+The **Events** card on the Chat page shows the latest stream events from every platform, newest first: follows, subs
+and memberships, bits, Kicks, Super Chats, rants, tips and raids. When the screen is wide enough for both (most
+tablets turned sideways, some big phones turned sideways), the card sits **beside** chat. Otherwise it is a strip
+**above** chat: tap it to open the list, and tap it again to close it.
 
-- When there's room for both, as on a tablet turned sideways, the card sits **beside** chat.
-- Otherwise (a phone, or a smaller tablet held upright) it is a strip **above** chat that shows the newest event. Tap the strip to open the list,
-  and tap it again to close it.
-
-In **Settings**, under **Chat page**:
-
-| Setting | What it does |
-| --- | --- |
-| **Show the events card** | Switch it off to hide the card and use the whole page for chat. |
-| **Follows**, **Subs and memberships**, **Tips, bits, Kicks, Super Chats and rants**, **Raids** | Which events the card shows. All on at the start. |
-| **Channel point redemptions**, **Everything else** | Off at the start. Switch them on to see redemptions, or going live and offline, too. |
-
-These settings are kept on each phone or tablet separately.
-
-![Settings: the Chat page options for the events card, and Keep menu open under Menu](../../assets/phone/android-settings-chat.png)
-
-!!! note "Mods use the mod portal"
-    The Chat tab is for your own paired phone. Your mods moderate from the [mod portal](mod-portal.md) (in the
-    browser, or in this app under **Mods**), with only what their role allows.
-
-The Chat tab needs an up-to-date Cuebot. An older one shows **Update Cuebot** here; the other tabs still work.
-
-## Switching persona
-
-Stream as more than one persona, with [profiles](../platforms/profiles.md)? The **Dashboard** then starts with a
-**Profile** card that shows the open one, with its colour.
-
-![The Profile card's Switch list: the open profile and the others, each with its colour](../../assets/phone/android-profiles.png){ width="320" }
-
-1. Tap **Switch** on the **Profile** card.
-2. Pick the profile.
-3. Tap **Switch** to confirm.
-
-Cuebot restarts on that profile. The card says **Switching to …** for a few seconds, and then the Dashboard shows the
-other persona's timers, goals and feed. You don't need to pair again: every profile shares the pairing.
-
-While you are live, the app asks first: tap **Switch anyway** only if you mean it. The card only shows when there are
-two or more profiles.
+Choose which events it shows in **Settings**, under **Chat page**. See [Chat](phone-app-screens.md#chat) and
+[Settings](phone-app-screens.md#settings).
 
 ## Approving from your phone
 
 Your mods can change things through the [mod portal](mod-portal.md). If their changes need your OK (see
 [Approving and undoing changes](mod-portal.md#approving-and-undoing-changes)), you can answer from the phone:
 
-![The Mods tab: changes waiting for your OK, with Approve and Reject, and the streamers you mod for](../../assets/phone/android-mods.png)
+![The Mods section: changes waiting for your OK, with Approve and Reject, and Join with an invite](../../assets/shots/mobile/phone/mods-approvals-waiting.png){ width="320" }
 
-1. Open **Mods** from the menu. A number next to **Mods** in the menu shows how many changes are waiting.
-2. Under **Waiting for your OK**, each change says what the mod wants to change and when they asked.
+1. Open **Mods** from the menu. The number next to **Mods** in the menu shows how many changes are waiting.
+2. Under **Waiting for your OK**, each change says what the mod wants to change (Android: and when they asked;
+   iPhone and iPad: and who asked).
 3. Tap **Approve** to make a change live, or **Reject** to drop it.
 
 If you changed the same thing yourself since the mod asked, the app says so: tap **Approve anyway** to use the mod's
 version. A change nobody answers expires after 7 days. The list only shows up while something is waiting. An older
-Cuebot shows nothing here: update it first.
+Cuebot shows nothing here at all, not even an error: update it first.
 
-Cuebot's own questions show up in the same list, from **Cuebot**: for example *Switch the stream category to
-Helldivers 2?* when you start a game (see [Game categories](../platforms/game-categories.md)). **Approve** does it,
-**Reject** leaves everything as it is.
+Cuebot's own questions show up in the same list: for example *Switch the stream category to Helldivers 2?* when you
+start a game (see [Game categories](../platforms/game-categories.md)). **Approve** does it, **Reject** leaves
+everything as it is.
 
-**Notifications.** Something new waiting for a yes also shows as a notification, so you see it while the Deck fills the
-screen. Tapping it opens the Mods tab. On Android 13 and newer, the app asks once whether it may show notifications.
-The app only checks while it is open (or was just put aside); it doesn't run in the background.
+**Notifications.** Something new waiting for a yes also shows as a notification, so you see it while the Deck fills
+the screen. Tapping it opens **Mods**.
 
-!!! warning "Pair only your own phone or tablet"
-    A paired phone has full control of your Cuebot, more than any mod role. Never pair a mod's phone. Send them an
-    [invite](#for-mods) instead: they get the same app, with only what their role allows.
+- **Android 13 and newer** asks once whether the app may show notifications. Said no? Turn them on in Android's
+  **Settings › Apps › Cuebot Companion › Notifications** (the channel is called **Requests and approvals**).
+- **iPhone and iPad** ask the first time there is something to show. Said no? Turn them on in the iPhone's
+  **Settings › Notifications › Cuebot Companion**.
+- The app only checks while it is open (or was just put aside); it doesn't run in the background. Each request is
+  announced once, also after the app restarts.
+
+![An Android notification: A mod's change is waiting for you](../../assets/shots/mobile/phone/notification-approval-heads-up.png){ width="320" }
 
 ## For mods
 
@@ -220,40 +202,55 @@ A streamer can make you a mod in their Cuebot with an invite (a link or a QR cod
 [mod portal](mod-portal.md) has is in the app, too: it shows the streamer's own portal pages, with only what your role
 allows. It works from anywhere, not only on the streamer's network.
 
-**Streamer:** on the **Mod portal** page, choose the role and click **Make invite link**. Cuebot shows the link and a
-QR code, with a **Get the Companion app** button for the download. Send the link privately, or let your mod scan the
-code.
+**Streamer:** on the **Mod portal** page, open **Invite a mod**, choose the role and click **Make invite link**.
+Cuebot shows the link and a QR code, with a **Get the Companion app** button that opens [Get the app](#get-the-app).
+Send the link privately, or let your mod scan the code. See [Invites](mod-portal.md#invites).
 
 **Mod**, in the app:
 
-1. Open the **Mods** tab and tap **Join with an invite**.
-2. Scan the invite's QR code, choose a picture of it, or copy the link and tap **Paste the invite link**.
+1. Open **Mods** and tap **Join with an invite**.
+2. Scan the invite's QR code, tap **Choose a picture of the QR code**, or copy the link and tap
+   **Paste the invite link** (iPhone: **Paste**). An invite works once, for one account.
 3. Tap **Sign in with** Google, Twitch or Discord. The sign-in opens in your browser and comes back to the app when
    it is done. Your account is only used to recognise you.
 4. The streamer's mod portal opens, with the same pages as in a browser.
 
-The app remembers each streamer you mod for, under **Streamers you mod for**: tap one on the **Mods** tab to open
-their portal again without signing in. **Rename** gives it the streamer's name, and **Forget on this phone** removes
-it (⋮ on Android, swipe on iPhone). **Sign out on this phone** (⋮ in the portal) removes you from this phone.
+![Join with an invite: the camera, Paste the invite link and Choose a picture of the QR code](../../assets/shots/mobile/phone/mods-join-invite-dialog.png){ width="320" }
 
-You don't need to pair the app with a Cuebot of your own for this; the portal goes through the streamer's Cuebot over the internet, encrypted end to end.
+An invite link opened outside the app (from a message or the phone's camera) opens the portal in the browser, not in
+the app. To use the app, paste the link under **Join with an invite**.
+
+The app remembers each streamer you mod for, under **Streamers you mod for**: tap one in **Mods** to open their portal
+again without signing in.
+
+- **Rename** gives it the streamer's name, and **Forget on this phone** removes it. On Android, use ⋮ on the row. On
+  iPhone and iPad, swipe the row (**Rename**, **Forget**) or press and hold it.
+- **Sign out on this phone** removes you from this phone: in the portal, under ⋮ on Android, or the **More** button
+  at the top right on iPhone and iPad.
+
+You don't need to pair the app with a Cuebot of your own for this; the portal goes through the streamer's Cuebot over
+the internet, encrypted end to end.
 
 If the connection drops (switching between Wi-Fi and mobile data, the phone waking up), the portal stays on screen
 with **Reconnecting to the streamer's Cuebot…** at the top and picks up where you were by itself. Only if the
-streamer's Cuebot can't be reached for about a minute does the app say the connection was lost, with **Try again**.
+streamer's Cuebot can't be reached for about a minute does the app give up and say why, with **Try again**.
 
-While the portal is open, the app also tells you when Cuebot asks for a yes that your role may give, like switching
-the stream category to the game being played. Answer on the portal's **Home** page, under **Needs a yes**.
-
-The iPhone and iPad app has the same **Mods** tab, for approving and for modding.
+While the portal is open, the app also tells you with a notification when Cuebot asks for a yes that your role may
+give, like switching the stream category to the game being played. Answer on the portal's **Home** page, under
+**Needs a yes**.
 
 ## It doesn't connect?
 
-Open **Settings > Troubleshooting** in the app. It goes through the usual causes one by one:
+When the app can't reach your Cuebot, the Deck, Dashboard and Chat show **Can't reach Cuebot** with the address it
+tried, a list of things to check, and **Retry**. Go through it:
 
+![Can't reach Cuebot: the address it tried, the list of things to check, Retry and App settings](../../assets/shots/mobile/phone/error-cant-reach-cuebot.png){ width="320" }
+
+- Is Cuebot running on the computer?
 - Is the phone on the same Wi-Fi as the computer? (Not on mobile data, and not on a guest network.)
-- On the computer: are the **REST API** and **HTTP server** on, with **Allow LAN connections** ticked, and listening
-  on `0.0.0.0`? See [Cuebot's servers](../developers/servers.md).
+- On the computer: are the **REST API** and **HTTP server** on, with **Allow LAN connections** ticked, and their
+  **Address** set to `0.0.0.0` (so other devices can reach them)? Did you click **Apply and restart servers**? See
+  [Cuebot's servers](../developers/servers.md).
 - Is a firewall on the computer blocking Cuebot? The phone needs the **REST API** and **HTTP server** ports (7475 and
   7474 at the start). On Windows, allow Cuebot on **private networks** when Windows asks. On Linux with ufw, allow them
   from your home network, for example `sudo ufw allow from 192.168.1.0/24 to any port 7474:7475 proto tcp` (use your
@@ -263,10 +260,22 @@ Open **Settings > Troubleshooting** in the app. It goes through the usual causes
   Codex app's sandbox service is a known cause: see
   [Troubleshooting](../help/troubleshooting.md#common-problems) for how to check and fix it.
 - On Android 17 and newer, the app needs **local network access** (**Nearby devices** in the app's settings). It
-  asks for it once you have paired.
-- Is Cuebot updating? It closes and opens again in about 30 seconds. Your pairing stays, so just wait a moment.
+  asks for it once you have paired. **App settings** on the Can't reach Cuebot screen opens the right page.
+- On iPhone and iPad, the app needs **Local Network** access. iOS asks the first time the app connects. Said no? Turn
+  it on in the iPhone's **Settings › Privacy & Security › Local Network**, or in **Settings › Cuebot Companion**.
+- Is Cuebot updating? It closes and opens again in about 30 seconds. Your pairing stays, so just wait a moment. A
+  yellow **Reconnecting…** bar shows meanwhile.
 - Did the computer get a new address? Pair again with a fresh code.
 
+Other messages:
+
+- **Pair again**: Cuebot did not accept the phone's token, for example after you clicked **Regenerate**. Pair again
+  from **Settings**.
+- **No deck**: Cuebot has no deck that is turned on. Make one in Cuebot under **Input › Decks**.
+- **Update Cuebot**: your Cuebot is older than the app. The other sections still work.
+
+**Settings › Troubleshooting** in the app opens the [Troubleshooting](../help/troubleshooting.md) page on this website.
+
 !!! note "New"
-    The phone app is new. Tell us what works and what doesn't on the
-    [issues page](https://github.com/TechDaddyKB/cuebot/issues). See also [What's experimental](../help/experimental.md).
+    The phone app is new. Tell us what works and what doesn't with **Send feedback** in the app's **Settings**, or on
+    the [issues page](https://github.com/TechDaddyKB/cuebot/issues). See also [What's experimental](../help/experimental.md).

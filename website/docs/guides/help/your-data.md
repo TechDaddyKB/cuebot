@@ -3,6 +3,13 @@
 This page explains where Cuebot keeps your settings and actions, how your sign-ins are protected, and what Cuebot
 sends where. Good to know before you move to a new computer or make a second setup.
 
+!!! tip "Where to find it"
+    **Settings** (left rail, at the bottom) › **Settings** › **About** (a sub-page, listed under the page name) › card
+    **About Cuebot**. **Data folder** shows where your data is, and **Open** opens it. Or press ++ctrl+k++ and type
+    "about".
+
+![Settings › About: the About Cuebot card with the data folder and its Open button](../../assets/shots/help/settings-settings-about.png)
+
 ## Where Cuebot keeps your things
 
 Everything Cuebot knows (settings, actions, sign-ins, logs and backups) is in one folder, the **data folder**:
@@ -17,7 +24,11 @@ The program folder holds no settings. That is why you can replace it when you up
 
 Inside the data folder, each [profile](../platforms/profiles.md) (persona) has its own folder under `profiles`, like
 `profiles/main`. It holds that persona's settings, sign-ins, actions and overlays. Things every profile shares stay at
-the top: `app.json` (the theme, the window, backups), the logs, the backups, and downloads like Python and voices.
+the top:
+
+- `app.json`: the theme, the window and the backup settings;
+- the Google Drive sign-in for [backups on Google Drive](google-drive-backups.md), so every profile uses the same one;
+- the logs, the backups, and downloads like Python and voices.
 
 **Streaming as more than one persona?** Use [profiles](../platforms/profiles.md). **Want Cuebot on a USB stick**, or a
 completely separate setup? Start Cuebot with `--data <folder>` to use another data folder (see
@@ -25,8 +36,9 @@ completely separate setup? Start Cuebot with `--data <folder>` to use another da
 
 ## Your sign-ins are locked
 
-Sign-ins, API keys and passwords are stored **encrypted**: scrambled with a secret key. Where the key is kept depends on
-your computer:
+Sign-ins, API keys and passwords are stored **encrypted**: scrambled with a secret key. Each profile keeps them in a
+file called `secrets.bin` in its own folder (the shared Google Drive sign-in is in the data folder's own `secrets.bin`).
+Where the key is kept depends on your computer:
 
 - On **Windows**, the key is in a file called `secrets.key`, locked to your Windows account.
 - On **Linux**, your desktop's keyring (like GNOME Keyring or KWallet) holds it. Without a keyring, Cuebot uses a file
@@ -38,6 +50,10 @@ Other people's normal accounts on the computer cannot read your sign-ins. Progra
 as you can get at the key. On Linux without a keyring, all it takes is reading the key file. Someone with
 administrator rights can get at it too. So only run programs you trust, and don't share your data folder with anyone.
 
+!!! note "Moving to another computer"
+    Copying the data folder to another computer brings your settings, actions and overlays, but not your sign-ins:
+    the key stays behind (in your Windows account, keyring or Keychain). Sign in again on the new computer.
+
 If your keyring or Keychain is locked, or you refuse Cuebot access to it, Cuebot starts without your sign-ins and keeps them.
 Let it in and start Cuebot again, and they are back. What you sign in to or type until then lasts until you close Cuebot.
 
@@ -48,15 +64,29 @@ moved into its first profile yet.
 !!! warning "Going back to 1.0.6 on a Mac"
     Cuebot 1.0.6 and older do not look in the Keychain, so after going back you have to sign in again.
 
-Each profile has its own locked sign-ins, in its own folder.
-
 Sign-ins and keys are **never** put in backups. If you restore a [backup](backups.md) on a **new** computer, sign in again.
 
 ## Privacy
 
-Cuebot has no tracking and sends no statistics. It only connects to a service when you set it up, and only sends what
-that job needs. The [privacy policy](https://techdaddydigital.com/privacy/) lists exactly what goes where.
+Cuebot has no tracking and sends no statistics. It connects to a service (like Twitch or OBS) only when you set it up,
+and only sends what that job needs.
 
-When a viewer asks what you hold about them, or to be forgotten, use **Export data** and **Forget viewer…** on the
-**Users & Groups** page. With [linked accounts](../chat/identity-links.md#when-a-viewer-asks-what-you-hold-or-to-be-forgotten)
-this covers every account confirmed as the same person, and the mod log.
+The one thing it does by itself: when it starts, it checks whether there is a new Cuebot version, at most once a day.
+It asks Cuebot's website (`techdaddykb.github.io`), and GitHub for the release notes of a new version or when the
+website does not answer. The only thing it says about
+itself is "Cuebot" and its version number. To turn it off, untick **Check for updates when Cuebot starts (at most once a
+day)** under **Settings** › **Support** › tab **Updates** (see [Updating Cuebot](../start/updating.md)).
+
+The [privacy policy](https://techdaddydigital.com/privacy/) lists exactly what goes where.
+
+## When a viewer asks what you hold about them
+
+When a viewer asks what you hold about them, or to be forgotten:
+
+1. Go to **Chat** (left rail) › **Users & Groups** › tab **Users**.
+2. Click the viewer in the list.
+3. Click **Export data** to save everything Cuebot holds about them, or **Forget viewer…** and then **Forget viewer**
+   to delete it. Forgetting cannot be undone.
+
+With [linked accounts](../chat/identity-links.md#when-a-viewer-asks-what-you-hold-or-to-be-forgotten) this covers every
+account confirmed as the same person, and the mod log.

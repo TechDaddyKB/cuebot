@@ -6,6 +6,10 @@ one, put it in OBS, arrange it, design your alerts, and even write your own widg
 
 ![An overlay as OBS shows it: a label, a goal bar, an alert, an event list and the chat box](../../assets/screens/overlay-live.png)
 
+!!! tip "Where to find it"
+    **Overlays** (left rail) › **Overlays & Widgets**. Everything in this part starts on that one page. Or press
+    ++ctrl+k++ and type "overlays".
+
 ## Start here
 
 1. [Overlays](overlays.md): what an overlay is, the **Overlays & Widgets** page, putting an overlay in OBS, adding
@@ -35,7 +39,8 @@ The alert box has its own page: [Alerts](alerts.md).
 ## For widget makers
 
 - [Writing your own overlay widgets](widget-code.md): make a widget with a little HTML, CSS and JavaScript. Widgets made
-  for StreamElements usually work without changes.
+  for StreamElements usually work without changes (a few that need your StreamElements account do not; see
+  [Limits](widget-code.md#limits-what-a-widget-cannot-do)).
 - [Streamlabs widgets](streamlabs-widgets.md): how Cuebot runs widget code made for Streamlabs.
 
 ## Quick answers
@@ -47,6 +52,8 @@ The alert box has its own page: [Alerts](alerts.md).
 | Move a widget into a corner | [The overlay designer](overlay-designer.md#move-layers), or the **X** and **Y** boxes on the [widget row](overlays.md#the-widget-rows) |
 | Put my logo or a title on screen | [Add things](overlay-designer.md#add-things) |
 | Change a widget's colours | [The widget editor](widget-editor.md#settings) |
-| Use a widget I bought for StreamElements | [Widgets from files](overlays.md#widgets-from-files) |
+| Use a widget I bought for StreamElements or Streamlabs | [Widgets from files](overlays.md#widgets-from-files) |
+| Copy my whole StreamElements overlay | **Import from StreamElements…**, see [Widgets from files](overlays.md#widgets-from-files) |
+| My overlay does not load in OBS | [The overlay server](overlays.md#the-overlay-server) and [Something wrong?](overlays.md#something-wrong) |
 | Give my overlay to a friend | [Sharing overlays](overlays.md#sharing-overlays) |
 | Let my mods change overlays | [Letting your mods change overlays](overlays.md#letting-your-mods-change-overlays) |

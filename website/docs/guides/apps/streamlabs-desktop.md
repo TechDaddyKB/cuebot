@@ -9,39 +9,63 @@ in a moment!" in chat.
 This page is about the **app** on your computer. Streamlabs donations, alerts and the Streamlabs website are a
 different connection: see [Streamlabs](../services/streamlabs.md).
 
+!!! tip "Where to find it"
+    **Apps** (left rail) › **Stream apps** › sub-page **OBS & Streamlabs Desktop** › card **Streamlabs Desktop** (below
+    the OBS cards). Or press ++ctrl+k++, type "Streamlabs" and pick **Stream apps › OBS & Streamlabs Desktop ›
+    Streamlabs Desktop**.
+
+![The Streamlabs Desktop card: Host, Port, API token, Connect automatically and reconnect, and the Connect and Disconnect buttons](../../assets/shots/apps/card-stream-apps-streamlabs-desktop.png)
+
 ## What you need
 
-- Streamlabs Desktop on the same computer as Cuebot, or on another computer in your home network.
+- Streamlabs Desktop, best on the same computer as Cuebot.
 - Its **API token**. A token is a long secret code that proves Cuebot may control the app. You copy it from
   Streamlabs Desktop in the steps below.
 
-## Set it up
+## On the Streamlabs Desktop side
 
-**In Streamlabs Desktop:**
+Streamlabs' own guide: [Streamlabs Desktop API: Remote Control](https://streamlabs.github.io/streamlabs-desktop-api-docs/docs/index.html).
 
-1. Open **Settings > Remote Control**.
-2. Click the QR code to show the details.
-3. Copy the **port** and the **API token**. A **port** is the door number an app listens on. Streamlabs Desktop
+1. In Streamlabs Desktop, open **Settings** and click **Remote Control**.
+2. Click the QR code.
+3. Click **Show details**.
+4. Copy the **port** and the **API token**. A **port** is the door number an app listens on. Streamlabs Desktop
    usually uses `59650`.
 
-**In Cuebot:**
+**Streamlabs Desktop on another computer?** This was not tried with Cuebot. Streamlabs Desktop's remote control may
+only accept programs on its own computer until you allow remote connections in its **Remote Control** settings.
 
-1. Open **Apps > Stream apps**, tab **OBS & Streamlabs Desktop**. Click the **Streamlabs Desktop** card,
-   below the OBS cards, to open it.
-2. Leave **Host** at `127.0.0.1` if Streamlabs Desktop runs on this computer. Otherwise type the other computer's
+## Set it up in Cuebot
+
+1. Click **Apps** in the left rail, then **Stream apps**, then **OBS & Streamlabs Desktop** in the list on the left.
+2. Scroll past the OBS cards and click the **Streamlabs Desktop** card to open it.
+3. Leave **Host** at `127.0.0.1` if Streamlabs Desktop runs on this computer. Otherwise type the other computer's
    address.
-3. Check that **Port** is the number you copied.
-4. Paste the token into **API token**. It is shown as dots.
-5. Tick **Connect automatically and reconnect** if you want Cuebot to connect when it starts, and again by itself
+4. Check that **Port** is the number you copied.
+5. Paste the token into **API token**. It is shown as dots.
+6. Tick **Connect automatically and reconnect** if you want Cuebot to connect when it starts, and again by itself
    when you restart Streamlabs Desktop.
-6. Click **Connect**.
-
-![The Streamlabs Desktop card: Host, Port, API token, Connect automatically and reconnect, and the Connect button](../../assets/screens/card-streamlabs-desktop.png)
+7. Click **Connect**.
 
 **How to know it worked:** the dot turns green and the status says **Connected to 127.0.0.1:59650** (with your host
 and port). The card then shows the **Current scene** and a button for each scene: click one to switch to it. Two more
-buttons appear: **Start / stop stream** (click it twice within 5 seconds, so you do not go live by accident) and
-**Start / stop recording**.
+buttons appear: **Start / stop stream** (click it, then click **Click again to start / stop stream** within 5
+seconds, so you do not go live by accident) and **Start / stop recording**.
+
+When the link drops, Cuebot tries again every 5 seconds while **Connect automatically and reconnect** is ticked, and
+the status ends in "Reconnecting...".
+
+## Every setting
+
+| Setting | What it does | Default |
+| --- | --- | --- |
+| **Host** | The computer where Streamlabs Desktop runs. `127.0.0.1` (or `localhost`) is this computer. | `127.0.0.1` |
+| **Port** | The door number shown in Streamlabs Desktop under **Remote Control**. | `59650` |
+| **API token** | The secret code from **Remote Control > Show details**. It stays hidden. | empty |
+| **Connect automatically and reconnect** | Ticked: Cuebot connects when it starts, and again by itself if Streamlabs Desktop is restarted. | off |
+
+Buttons: **Connect**, **Disconnect** (stops, and does not reconnect until you click **Connect**), and, while
+connected, **Start / stop stream**, **Start / stop recording** and one button per scene.
 
 ## What Cuebot can do
 
@@ -79,15 +103,16 @@ Type scene, source and filter names exactly as Streamlabs Desktop shows them.
 | **Set source mute state** | Mutes, unmutes or flips an audio source, like `Mic/Aux`. |
 | **Set text** | Changes the words of a text source. `%variables%` work here. |
 | **Set browser source URL** | Makes a browser source open another web page. |
-| **Flip source** / **Rotate source** | Mirrors a source, or turns it to an angle (90 is a quarter turn). |
-| **Set source filter state** / **Set scene filter state** | Turns a filter (an effect, like Color Correction) on or off. |
+| **Flip source** / **Rotate source** | Mirrors a source (**Axis**: Horizontal or Vertical), or turns it to an angle (90 is a quarter turn). |
+| **Set source filter state** | Turns a filter (an effect, like Color Correction) on a source or scene on or off. **State** is **Enable** or **Disable** (no Toggle). |
+| **Set scene filter state** | Turns a filter on a scene on or off. **State** is **Visible**, **Hidden** or **Toggle**. |
 | **Set state of a random filter** / **Hide source's filters** | Changes one random filter, or turns all filters on a source off. |
 | **Streaming** / **Recording** | Start, stop or toggle the stream or the recording. |
 | **Replay buffer** | Start, stop or toggle the replay buffer, or **Save** the last moments as a clip. |
-| **Studio mode** | Turn studio mode on or off, or **Transition** (send the preview scene live). |
+| **Studio mode** | **Enable**, **Disable** or **Toggle** studio mode, or **Transition** (send the preview scene live). |
 | **Set scene collection** | Switches to another scene collection. It takes a moment, because every scene reloads. |
 | **Get stream health** | Reads `%slobsCpu%`, `%slobsFps%`, `%slobsDroppedFrames%`, `%slobsDroppedPercent%` and `%slobsBandwidth%`. |
-| **Show a Streamlabs Desktop notification** | Shows a message inside Streamlabs Desktop that only you see. Pick **Info**, **Warning** or **Success**. |
+| **Show a Streamlabs Desktop notification** | Shows a message inside Streamlabs Desktop that only you see. Pick **Info**, **Warning** or **Success**. Tick **Play a sound** to hear it too. |
 | **Send Streamlabs command (advanced)** | Sends one remote-control command of your own. The answer is in `%slobsResult%`. |
 
 The full list with every setting is on the [Streamlabs Desktop sub-actions page](../../reference/sub-actions/streamlabs-desktop.md).
@@ -124,7 +149,7 @@ Scripts can use the [slobs functions](../../reference/script-functions/slobs.md)
 3. Run the action from a hotkey or a [deck](decks.md) button. The replay buffer must be running in Streamlabs
    Desktop.
 
-## Troubleshooting
+## Something wrong?
 
 These are the texts Cuebot shows on the card, and what to do.
 
@@ -134,7 +159,8 @@ These are the texts Cuebot shows on the card, and what to do.
 | **Streamlabs Desktop rejected the API token (...)** | The token is wrong or old. Copy it again from **Settings > Remote Control** and paste it. |
 | **Could not reach Streamlabs Desktop at 127.0.0.1:59650. Is it running with Remote Control enabled?** | Start Streamlabs Desktop. Check the **Host** and **Port** match **Settings > Remote Control**. |
 | **Streamlabs Desktop did not answer in time.** | Streamlabs Desktop is busy or stuck. Wait a moment and click **Connect** again. |
-| **Streamlabs Desktop has no scene named '...'.** (or source, filter, group, scene collection) | Check the spelling in your step. Capitals do not matter, but spaces do. |
+| **... has no ... named '...'.** For example "Streamlabs Desktop has no scene named 'BRB'." or "Scene 'Gaming' has no source named 'Cam'." (also for filters, groups and scene collections) | Check the spelling in your step. Capitals do not matter, but spaces do. |
+| **Streamlabs Desktop is not connected.** | A step ran while Cuebot was not connected. Click **Connect** on the card, or tick **Connect automatically and reconnect**. |
 | A **Streaming** or **Recording** step fails with a message from Streamlabs | Streamlabs Desktop could not start, for example because it has no stream key. The step shows Streamlabs' own reason. Fix it in Streamlabs Desktop. |
 
 !!! warning "Partly checked"

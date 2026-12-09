@@ -1,8 +1,20 @@
 # Donations and services
 
 This part is about tips, donations, web services and your Discord server, plus the subathon timers and goals that
-those events feed. Most of it is under **Apps** in the left rail. Keys and tokens you type in are hidden on screen,
-stored locked (encrypted) on your computer, and never written to the log.
+those events feed.
+
+!!! tip "Where to find it"
+    - Tip sites: **Apps** (left rail) › **Donations**.
+    - Webhook services, the relay and the IFTTT key: **Apps** › **Webhooks**.
+    - Heart rate (Pulsoid, HypeRate), StreamLoots and Crowd Control: **Apps** › **Apps & devices** › sub-page **Apps &
+      services**.
+    - The Discord bot: **Apps** › **Apps & devices** › sub-page **Discord bot**.
+    - Subathon timers and goals: **Chat** (left rail) › **Subathon & Goals**.
+    - IFTTT has no page: it is a step you add to an action (**+ Sub-action** › **IFTTT**).
+
+Keys and tokens you type in on these pages are hidden on screen, stored locked (encrypted) on your computer, and never
+written to the log. A key you type into a step inside an action (like the IFTTT step's own key box) is saved with the
+action as plain text, so use the page's key box instead (see [IFTTT](ifttt.md)).
 
 ## What's in here
 
@@ -34,6 +46,7 @@ stored locked (encrypted) on your computer, and never written to the log.
 
 - VTube Studio, Voicemod, Elgato lights and other apps on your computer: see
   [Stream apps and devices](../apps/index.md).
-- The song you play and Spotify song requests: see [Now playing](../sound/now-playing.md).
+- The song you play: see [Now playing](../sound/now-playing.md). Spotify song requests: see
+  [Song requests](../sound/song-requests.md).
 - **Apps > Servers** lets other programs talk to Cuebot. Most people never need it: see
   [Cuebot's servers](../developers/servers.md).

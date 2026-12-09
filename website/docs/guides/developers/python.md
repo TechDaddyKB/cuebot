@@ -6,6 +6,10 @@ This page is for when you want to write Python code inside your actions. If you 
 You don't need code for most things! Every sub-action in the action editor works without it. Code is for the few
 jobs that need a bit of maths, a loop or a decision that the normal steps can't make.
 
+!!! tip "Where to find it"
+    The step: **Automation** (left rail) › **Actions** › your action › tab **Sub-actions** › **+ Sub-action** › **Run
+    Python code**. Python itself and its packages: **Automation** › **Scripting**. Or press ++ctrl+k++ and type "Python".
+
 ![A Python step in the action editor, with its code at the bottom](../../assets/screens/actions-python-step.png)
 
 ## The short version
@@ -13,8 +17,10 @@ jobs that need a bit of maths, a loop or a decision that the normal steps can't 
 - Add a **Run Python code** step to an action and type your code into the **Code** box.
 - Your code gets a helper called `cb`. Everything Cuebot can do is a method on `cb`.
 - Every Cuebot function has its own method: `cb.twitch_send_message("Hi!")`, `cb.obs_set_scene("Gameplay")`,
-  `cb.vtubestudio_move_model(position_x=0.5)`. There are almost 500 of them.
-- `print("text")` writes into the action's log. `return False` stops the action.
+  `cb.vtubestudio_move_model(position_x=0.5)`. There are about 600 of them.
+- `print("text")` writes into Cuebot's log, with the action's name next to it (**Home** › **Dashboard**, tab **Log**).
+  `return False` stops the action.
+- The very first Python step is skipped while Cuebot downloads Python. See [Python itself](#python-itself).
 
 ## The `cb` helper
 
@@ -31,7 +37,7 @@ It has two kinds of buttons:
     | `cb.set_arg("score", 10)` | Sets a variable. Later steps can use it as `%score%`. |
     | `cb.get_global("deaths", 0)` | Reads a saved value (a [global variable](../actions/variables.md)). |
     | `cb.set_global("deaths", 7)` | Saves a value. It is still there after Cuebot restarts. |
-    | `cb.log("text")` | Writes a line in Cuebot's log. |
+    | `cb.log("text", "Warning")` | Writes a line in Cuebot's log. The second value is the level: `"Debug"`, `"Info"` (when you leave it out), `"Warning"` or `"Error"`. Anything else counts as `"Info"`. |
     | `cb.run_action("BRB scene")` | Runs another action and waits for it. Gives back `True` when it worked. |
     | `cb.send_chat("Hi!")` | Says something in your Twitch chat. |
     | `cb.speak("Hello")` | Says it out loud with text-to-speech. |
@@ -193,20 +199,33 @@ for step in range(61):
 - **Stop the action on purpose**: `return False` stops the action there, so the next steps don't run. Anything
   else, or no `return` at all, carries on.
 
+## Python itself
+
+Cuebot uses its own Python (3.13). It downloads it (about 20 to 35 MB) the first time a Python step runs. That first
+run is **skipped**, and the log says so: "Python is being installed for the first Python step (a one-time download);
+this step was skipped and runs normally once it finishes." Run the step again once the **Python runtime** card on
+**Automation** › **Scripting** says Python is ready.
+
+To skip nothing, install it first: on **Automation** › **Scripting**, open the **Python runtime** card and click
+**Install Python 3.13.18 (about … MB)**.
+
+If you already have a Python you like, type where it is in **Advanced: use an existing Python interpreter instead**, in
+the same card. Use version 3.13, like Cuebot's own: Cuebot does not check the version. Every setting of the page is
+in [Writing code](writing-code.md#python-packages-and-your-own-python).
+
 ## Python packages
 
 Python can do more with packages: small add-ons other people wrote, like `requests` for websites.
-**Automation > Scripting** installs them for you:
+**Automation** › **Scripting** installs them for you:
 
-1. Type the package name, like `requests`, into **Python packages**.
-2. Click **Install**.
-3. Use it in your code: `import requests`.
+1. Open the **Python packages** card.
+2. Type the package name, like `requests`, into the box. Add a version if you need one, like `numpy==2.1.0`.
+3. Click **Install**. The **Output** card shows how it goes.
+4. Use it in your code: `import requests`.
 
-![The Scripting page, with Python and its packages](../../assets/screens/page-scripting.png)
+![The Python packages card: a box for the package name, with Install and Refresh](../../assets/shots/developers/card-scripting-python-packages.png)
 
-Cuebot uses its own Python (3.13). It downloads it the first time a Python step runs, or when you click the
-**Install Python** button at the top of the page. If you already have a Python you like, **Advanced: use an existing Python interpreter instead**
-uses that one.
+**Remove** next to a package takes it away again. **Refresh** reads the list again.
 
 ## Steps inside Python
 

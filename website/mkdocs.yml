@@ -116,19 +116,18 @@ nav:
           - Updating Cuebot: guides/start/updating.md
           - What's new: guides/start/whats-new.md
           - Your first five minutes: guides/start/first-five-minutes.md
-          - The Dashboard: guides/start/dashboard.md
-          - Moving from Streamer.bot: guides/start/moving-from-streamer-bot.md
+          - Finding your way around: guides/start/finding-your-way.md
           - Every page in Cuebot: guides/start/every-page.md
           - Words you will see: guides/start/glossary.md
-      - Your platforms:
-          - guides/platforms/index.md
-          - Twitch: guides/platforms/twitch.md
-          - YouTube: guides/platforms/youtube.md
-          - Kick: guides/platforms/kick.md
-          - Rumble: guides/platforms/rumble.md
-          - Game categories: guides/platforms/game-categories.md
-          - More than one persona (profiles): guides/platforms/profiles.md
-      - Actions and automation:
+          - Moving from Streamer.bot: guides/start/moving-from-streamer-bot.md
+      - Home:
+          - Dashboard: guides/start/dashboard.md
+          - Assistant:
+              - guides/ai/index.md
+              - The Assistant: guides/ai/assistant.md
+              - On your own computer: guides/ai/local-models.md
+              - Your own AI app (MCP): guides/ai/ai-apps.md
+      - Automation:
           - guides/actions/index.md
           - How actions work: guides/actions/how-actions-work.md
           - Your first action: guides/actions/your-first-action.md
@@ -136,29 +135,56 @@ nav:
           - The flowchart editor: guides/actions/flowchart.md
           - Logic and branches: guides/actions/logic-and-branches.md
           - Variables, the %words%: guides/actions/variables.md
-          - Queues: guides/actions/queues.md
+          - Commands: guides/chat/commands.md
           - Timers: guides/actions/timers.md
-          - Hotkeys: guides/actions/hotkeys.md
+          - Queues: guides/actions/queues.md
           - Watchers: guides/actions/watchers.md
-          - History: guides/actions/history.md
-      - Chat and community:
+          - Hotkeys: guides/actions/hotkeys.md
+      - Chat & Events:
           - guides/chat/index.md
-          - Chat commands: guides/chat/commands.md
+          - Chat: guides/chat/chat-page.md
+          - History: guides/actions/history.md
+          - Users and groups: guides/chat/users-and-groups.md
+          - Mod portal: guides/mods/mod-portal.md
           - Points: guides/chat/points.md
           - Games and commands: guides/chat/games-and-commands.md
           - Giveaways: guides/chat/giveaways.md
           - The store: guides/chat/store.md
-          - Polls and predictions: guides/chat/polls-and-predictions.md
           - Quotes: guides/chat/quotes.md
           - Credits: guides/chat/credits.md
           - Top spenders: guides/chat/top-spenders.md
           - Stream data: guides/chat/stream-data.md
-          - Users and groups: guides/chat/users-and-groups.md
+          - Subathon timers: guides/services/subathon-timers.md
+          - Goals: guides/services/goals.md
+          - Polls and predictions: guides/chat/polls-and-predictions.md
           - Moderating your chat: guides/chat/moderation.md
           - Linked accounts and linked bans: guides/chat/identity-links.md
-      - Overlays and alerts:
+      - Audio:
+          - guides/sound/index.md
+          - Text-to-speech: guides/sound/text-to-speech.md
+          - Reading chat and events aloud: guides/sound/reading-chat-aloud.md
+          - Media requests: guides/sound/media-requests.md
+          - Music and now playing: guides/sound/now-playing.md
+          - Spotify: guides/sound/spotify.md
+          - Song requests: guides/sound/song-requests.md
+          - Voice control: guides/sound/voice-control.md
+      - Decks & Input:
+          - Decks: guides/apps/decks.md
+          - Stream Deck: guides/apps/stream-deck.md
+          - StreamController: guides/apps/streamcontroller.md
+          - Buttons and controllers: guides/apps/controllers.md
+          - MIDI: guides/apps/midi.md
+          - Game controllers: guides/apps/game-controllers.md
+      - Platforms:
+          - guides/platforms/index.md
+          - Twitch: guides/platforms/twitch.md
+          - YouTube: guides/platforms/youtube.md
+          - Kick: guides/platforms/kick.md
+          - Rumble: guides/platforms/rumble.md
+          - Game categories: guides/platforms/game-categories.md
+      - Overlays:
           - guides/overlays/index.md
-          - Overlays: guides/overlays/overlays.md
+          - Overlays & Widgets: guides/overlays/overlays.md
           - The overlay designer: guides/overlays/overlay-designer.md
           - The widget editor: guides/overlays/widget-editor.md
           - Alerts: guides/overlays/alerts.md
@@ -185,20 +211,11 @@ nav:
               - Blank custom widget: guides/overlays/widgets/custom-widget.md
           - Writing your own widgets: guides/overlays/widget-code.md
           - Streamlabs widgets: guides/overlays/streamlabs-widgets.md
-      - Speech, sound and music:
-          - guides/sound/index.md
-          - Text-to-speech: guides/sound/text-to-speech.md
-          - Reading chat and events aloud: guides/sound/reading-chat-aloud.md
-          - Voice control: guides/sound/voice-control.md
-          - Now playing: guides/sound/now-playing.md
-          - Spotify: guides/sound/spotify.md
-          - Song requests: guides/sound/song-requests.md
-          - Media requests: guides/sound/media-requests.md
-      - Stream apps and devices:
+      - Apps:
           - guides/apps/index.md
-          - OBS Studio: guides/apps/obs.md
-          - Other stream apps:
-              - guides/apps/other-stream-apps.md
+          - Stream apps:
+              - OBS Studio: guides/apps/obs.md
+              - Other stream apps: guides/apps/other-stream-apps.md
               - Streamlabs Desktop: guides/apps/streamlabs-desktop.md
               - Meld Studio: guides/apps/meld-studio.md
               - PolyPop: guides/apps/polypop.md
@@ -207,20 +224,6 @@ nav:
               - OBSBOT cameras: guides/apps/obsbot.md
               - mtion studio: guides/apps/mtion-studio.md
               - StreamFog: guides/apps/streamfog.md
-          - Stream Deck: guides/apps/stream-deck.md
-          - StreamController: guides/apps/streamcontroller.md
-          - Decks: guides/apps/decks.md
-          - Buttons and controllers:
-              - guides/apps/controllers.md
-              - MIDI: guides/apps/midi.md
-              - Game controllers: guides/apps/game-controllers.md
-          - Lights, mixers and other apps:
-              - guides/apps/lights-and-mixers.md
-              - Elgato lights: guides/apps/elgato-lights.md
-              - Elgato cameras: guides/apps/elgato-cameras.md
-              - Wave Link: guides/apps/wave-link.md
-              - GoXLR: guides/apps/goxlr.md
-              - Voicemod: guides/apps/voicemod.md
           - VTuber apps:
               - guides/apps/vtuber/index.md
               - VTube Studio: guides/apps/vtuber/vtube-studio.md
@@ -233,10 +236,21 @@ nav:
               - nizima LIVE: guides/apps/vtuber/nizima-live.md
               - Animaze: guides/apps/vtuber/animaze.md
               - VSeeFace and other 3D apps (VMC): guides/apps/vtuber/vmc.md
-      - Donations and services:
-          - guides/services/index.md
-          - Tips and donations:
-              - guides/services/tips-and-donations.md
+          - Apps & devices:
+              - guides/apps/lights-and-mixers.md
+              - Voicemod: guides/apps/voicemod.md
+              - Pulsoid: guides/services/pulsoid.md
+              - HypeRate: guides/services/hyperate.md
+              - StreamLoots: guides/services/streamloots.md
+              - Crowd Control: guides/services/crowd-control.md
+              - Elgato lights: guides/apps/elgato-lights.md
+              - Elgato cameras: guides/apps/elgato-cameras.md
+              - Wave Link: guides/apps/wave-link.md
+              - GoXLR: guides/apps/goxlr.md
+              - Discord bot: guides/services/discord-bot.md
+          - Donations:
+              - guides/services/index.md
+              - Donations: guides/services/tips-and-donations.md
               - Streamlabs: guides/services/streamlabs.md
               - StreamElements: guides/services/streamelements.md
               - TipeeeStream: guides/services/tipeeestream.md
@@ -251,48 +265,38 @@ nav:
               - Shopify: guides/services/shopify.md
               - Throne: guides/services/throne.md
               - Custom webhooks: guides/services/custom-webhooks.md
-          - IFTTT: guides/services/ifttt.md
-          - Heart rate:
-              - Pulsoid: guides/services/pulsoid.md
-              - HypeRate: guides/services/hyperate.md
-          - Viewer games:
-              - StreamLoots: guides/services/streamloots.md
-              - Crowd Control: guides/services/crowd-control.md
-          - Discord bot: guides/services/discord-bot.md
-          - Subathon timers: guides/services/subathon-timers.md
-          - Goals: guides/services/goals.md
-      - Mods and your phone:
+              - IFTTT: guides/services/ifttt.md
+          - Servers:
+              - guides/developers/servers.md
+              - REST API: guides/developers/rest-api.md
+              - WebSocket API (Streamer.bot): guides/developers/websocket-api.md
+              - HTTP server: guides/developers/http-server.md
+              - UDP server: guides/developers/udp-server.md
+              - Speaker.bot API: guides/developers/speakerbot-api.md
+              - Your own WebSocket servers and clients: guides/developers/websocket-clients.md
+              - Linking two Cuebots: guides/developers/linking-two-cuebots.md
+      - Settings:
+          - Profiles (personas): guides/platforms/profiles.md
+          - Backups: guides/help/backups.md
+          - Backups on Google Drive: guides/help/google-drive-backups.md
+          - Your data and privacy: guides/help/your-data.md
+      - Phone app and mods:
           - guides/mods/index.md
-          - The mod portal: guides/mods/mod-portal.md
-          - Chat for mods: guides/mods/chat.md
           - The phone app: guides/mods/phone-app.md
-      - The AI assistant:
-          - guides/ai/index.md
-          - The setup assistant: guides/ai/assistant.md
-          - On your own computer: guides/ai/local-models.md
-          - Your own AI app (MCP): guides/ai/ai-apps.md
-      - Code and connections:
+          - Every phone app screen: guides/mods/phone-app-screens.md
+          - On iPhone and iPad: guides/mods/phone-app-iphone.md
+          - Chat for mods: guides/mods/chat.md
+      - Code:
           - guides/developers/index.md
           - Writing code (C# and Python): guides/developers/writing-code.md
           - Turn an action into code: guides/developers/export-to-code.md
           - Python in detail: guides/developers/python.md
           - Using your own code editor: guides/developers/code-editors.md
-          - Cuebot's servers: guides/developers/servers.md
-          - REST API: guides/developers/rest-api.md
-          - WebSocket API (Streamer.bot): guides/developers/websocket-api.md
-          - HTTP server: guides/developers/http-server.md
-          - UDP server: guides/developers/udp-server.md
-          - Speaker.bot API: guides/developers/speakerbot-api.md
-          - Your own WebSocket servers and clients: guides/developers/websocket-clients.md
-          - Linking two Cuebots: guides/developers/linking-two-cuebots.md
-      - Your data and help:
+      - Help:
           - guides/help/index.md
-          - Your data and privacy: guides/help/your-data.md
-          - Backups: guides/help/backups.md
-          - Backups on Google Drive: guides/help/google-drive-backups.md
+          - Troubleshooting: guides/help/troubleshooting.md
           - Linux: guides/help/linux.md
           - Command-line options: guides/help/command-line-options.md
-          - Troubleshooting: guides/help/troubleshooting.md
           - What's experimental: guides/help/experimental.md
   - Reference:
       - reference/index.md

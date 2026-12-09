@@ -4,11 +4,16 @@ The REST API is the biggest door into Cuebot. Other programs and scripts can use
 can: actions, commands, timers, variables, chat, polls, giveaways, the store, media requests, speech, alerts, import
 and export. The [Stream Deck plugin](../apps/stream-deck.md) and the [phone app](../mods/phone-app.md) use it too.
 
+!!! tip "Where to find it"
+    **Apps** (left rail) › **Servers** › card **REST API**. Or press ++ctrl+k++ and type "REST API".
+
+![The REST API card: the On switch, Address, Port (shared with MCP), API URL, Token with Show, Copy and Regenerate, and Pair a phone](../../assets/shots/developers/card-servers-rest-api.png)
+
 ## Turning it on
 
 It is off until you turn it on.
 
-1. Go to **Apps > Servers** and open the **REST API** card.
+1. Go to **Apps** › **Servers** and open the **REST API** card.
 2. Switch it **On** and click **Apply and restart servers**. (The [Stream Deck](../apps/stream-deck.md) page also has
    a **Turn on the REST API** button that does this for you.)
 3. Click **Copy** next to **Token**. The token is a long secret password for programs. **Show** shows it on screen.
@@ -23,7 +28,19 @@ its own switch. See [Cuebot's servers](servers.md) for letting other computers i
 
 Every request needs the token in a header: `Authorization: Bearer YOUR_TOKEN`. Without it, Cuebot answers `401`.
 
-![The REST API card with Enabled, Address, Port and Token](../../assets/screens/card-rest-api.png)
+### Every setting
+
+| Setting | What it does | Default |
+| --- | --- | --- |
+| **On / Off** | Turns the REST API on after you click **Apply and restart servers**. The MCP server has its own switch. | Off |
+| **Address** | Where it listens. `127.0.0.1` is this computer only; `0.0.0.0` lets other devices in (needs **Allow LAN connections**). | `127.0.0.1` |
+| **Port (shared with MCP)** | The door number. The MCP server for AI apps uses the same one. | 7475 |
+| **API URL** + **Copy** | The address programs use. | `http://127.0.0.1:7475/api/v1` |
+| **Token**: **Show**, **Copy**, **Regenerate** | The secret code every request needs. **Show** shows it on screen, **Copy** copies it, **Regenerate** makes a new one and cancels the old one. | Made for you |
+| **Pair a phone**: **Show pairing code**, **Address**, **Refresh**, **New deck token** | See [Pair a phone](#pair-a-phone). | Unticked |
+
+The websites you allow on the **Network and security** card count for the REST API too. A web page from any other
+website gets `403` ("Origin not allowed").
 
 ## Your first request
 
@@ -91,7 +108,8 @@ This runs the action called `Hello` and gives it the variable `%user%` = `Bob`:
 - An action's name with a space goes in the address as `%20`: `actions/Thank%20followers/run`. The action's id
   works too.
 - Without `"wait": true`, Cuebot starts the action and answers at once (`202`). With it, Cuebot answers when the action
-  is done, and says whether it worked.
+  is done (`200`), and says whether it worked. It waits at most `timeoutSeconds` (30 when you leave it out, like
+  `{"wait": true, "timeoutSeconds": 60}`); after that it answers `202`, and the action keeps running.
 
 ## What else it can do
 
@@ -103,20 +121,39 @@ short version:
 | `/status`, `/openapi.json` | How Cuebot is doing; a full machine-readable description of the API |
 | `/actions`, `/actions/{id}`, `/actions/{id}/run`, `/enable`, `/disable` | List, read, create, change, delete, run, switch on and off |
 | `/triggers`, `/subactions`, `/scriptfunctions` | What triggers, sub-actions and script functions exist, with their settings |
-| `/commands`, `/timers`, `/globals` | Chat commands, timers and global variables |
+| `/commands`, `/timers`, `/timers/{id}/state`, `/globals` | Chat commands, timers (and switching a timer on or off, or changing how often it runs) and global variables |
+| `/profiles`, `/profiles/{id}/activate` | Your [profiles](../platforms/profiles.md), and switching to another one |
 | `/history` | Recent runs, newest first |
-| `/chat` | Read the combined chat, send a message (as you or your bot), see what each moderation tool does per platform, moderate as the streamer, and read the mod log |
+| `/chat`, `/chat/send`, `/chat/capabilities`, `/chat/moderate`, `/chat/modlog` | Read the combined chat, send a message (as you or your bot), see what each moderation tool does per platform, moderate as the streamer, and read the mod log |
 | `/speech`, `/alerts` | Pause, skip and mute text-to-speech and overlay alerts |
-| `/polls`, `/predictions`, `/giveaway`, `/store`, `/media` | Cuebot's chat polls, points predictions, giveaways, points store and media requests |
+| `/polls`, `/predictions`, `/giveaway`, `/store`, `/media`, `/media/requests` | Cuebot's chat polls, points predictions, giveaways, points store, and media requests (add or remove a request) |
 | `/import/preview`, `/import/apply`, `/export` | Bring actions in (also from Streamer.bot), or pack them up to share |
 | `/dashboard`, `/decks` | Everything the [phone app](../mods/phone-app.md) shows at once (connections, totals, subathon, top spenders, recent activity), and your decks |
 | `/subathon/{timer}/{command}`, `/goals/{goal}/{command}` | Start, pause, add time to a subathon timer; add or set points on a goal |
 | `/portal/changes` | Changes your mods made in the [mod portal](../mods/mod-portal.md) that wait for your OK (below) |
 | `/events` | A live stream of everything that happens (below) |
 
-When something is wrong, Cuebot answers with a number and a reason, like
-`{"error": "Invalid request", "details": [{"path": "subActions[0].type", "message": "Unknown sub-action type"}]}`.
-`400` means "check what you sent", `404` "not found", `409` "not right now" (for example, a poll is already running).
+Two more addresses are for live connections (WebSocket) only: `/streamdeck` (the [Stream Deck plugin](../apps/stream-deck.md))
+and `/remote` ([linking two Cuebots](linking-two-cuebots.md)). A normal request there gets `426`.
+
+When something is wrong, Cuebot answers with a number and a reason. Sending an action with a step type that does not
+exist gives:
+
+```json
+{"error": "The action is not valid", "details": [{"path": "subActions[0].type", "message": "Unknown sub-action type 'x' (list them with GET /api/v1/subactions or list_subaction_types)"}]}
+```
+
+| Number | Means |
+| --- | --- |
+| `400` | Check what you sent |
+| `401` | The token is missing or wrong |
+| `403` | A web page from a website you did not allow ("Origin not allowed") |
+| `404` | Not found |
+| `405` | That address does not take this kind of request (like `GET` where it needs `POST`) |
+| `409` | Not right now (for example, a poll is already running) |
+| `426` | That address is for a live (WebSocket) connection |
+| `429` | Too many open event streams (see below) |
+| `503` | The part of Cuebot you asked for is not available right now |
 
 ## Mod portal approvals
 
@@ -140,9 +177,10 @@ finished. Programmers call this **Server-Sent Events**.
 curl -N -H "Authorization: Bearer YOUR_TOKEN" "http://127.0.0.1:7475/api/v1/events?types=twitch.*"
 ```
 
-Each event looks like this:
+Each event looks like this (`id` counts up by one for every event):
 
 ```text
+id: 1
 event: twitch.follow
 data: {"type":"twitch.follow","time":"2026-11-01T18:00:00+00:00","args":{"user":"Bob", ...}}
 ```
@@ -154,8 +192,8 @@ data: {"type":"twitch.follow","time":"2026-11-01T18:00:00+00:00","args":{"user":
 - `system.updating` arrives just before Cuebot closes to change to another version, with
   `{"from":"1.1.0","to":"1.2.0","expectedSeconds":30}`. Keep trying to connect for up to 3 minutes before you show an
   error, and read `GET /status` again afterwards.
-- A line `: ping` comes every 15 seconds so you know the line is still open.
-- At most 16 programs can listen at the same time.
+- A line `: ping` comes after 15 seconds without any event, so you know the line is still open.
+- At most 16 programs can listen at the same time. The 17th gets `429` ("Too many open event streams").
 
 The event names are the trigger names Cuebot uses inside, like `twitch.follow` or `obs.sceneChanged`.
 `GET /triggers` lists them all.
@@ -164,8 +202,8 @@ The event names are the trigger names Cuebot uses inside, like `twitch.follow` o
 
 ![Pair a phone, with the code and what to change first](../../assets/screens/servers-pairing.png)
 
-The [Cuebot Companion app](../mods/phone-app.md) for Android (and later iPhone and iPad) connects through the REST API
-by scanning a code. **Pair a phone** is on **Apps > Servers**, in the **REST API** card.
+The [Cuebot Companion app](../mods/phone-app.md) for Android, iPhone and iPad connects through the REST API by scanning
+a code. **Pair a phone** is on **Apps** › **Servers**, in the **REST API** card.
 
 1. Tick **Show pairing code**.
 2. Pick the **Address** of your home network (usually `192.168...`).

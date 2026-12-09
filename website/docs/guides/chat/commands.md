@@ -1,7 +1,10 @@
 # Chat commands
 
 A **chat command** is a word your viewers type in chat, usually starting with `!`, like `!hello`, `!discord` or
-`!so bob`. Cuebot sees it and runs an action.
+`!so bob`. Cuebot sees it and runs an action, or answers with a text reply.
+
+!!! tip "Where to find it"
+    **Automation** (left rail) › **Commands**. Or press ++ctrl+k++ and type "commands".
 
 A command has up to two halves:
 
@@ -24,11 +27,14 @@ back):
 | Command | What it does | Needs |
 | --- | --- | --- |
 | `!uptime` | How long you have been live | Twitch |
-| `!so name` | A shout-out with a link and the last game; mods only | Twitch |
+| `!so name` | A shout-out with a link and the last game; **Moderator** and up, Twitch chat only | Twitch |
 | `!followage` | How long the viewer has followed | Twitch |
-| `!sr song` | Puts a song in your queue | [Spotify](../sound/spotify.md) |
+| `!sr song` | Puts a song in your queue; each viewer waits 30 seconds between requests | [Spotify](../sound/spotify.md) |
 | `!points` | The viewer's points, in your own words | nothing |
 | `!quote` | A random quote, or the one with that number | nothing |
+
+With no commands at all, the page shows **Make a chat command** with **Use this** on each template, plus **Blank
+command** and **Import from Streamer.bot…** (it opens the **Import / Export** page). `!hello` is a template too.
 
 1. Click **Use this**. Cuebot makes the command and its action together, both **off**.
 2. Read what it would write, with a made-up viewer and made-up values. Nothing is sent. **Open the action** changes it.
@@ -48,10 +54,11 @@ walks you through `!hello` step by step.
 
 ![Automation > Commands](../../assets/screens/page-commands.png)
 
-1. Go to **Automation > Commands** and click **+**.
+1. Go to **Automation** › **Commands** and click **+**.
 2. **Name**: a name just for you, like `discord`. Viewers never see it.
 3. **Commands**: what viewers type, like `!discord`. Put each one on its own line. Extra lines are other names for the
-   same command (aliases), like `!dc`. They share one cooldown and one counter.
+   same command (aliases), like `!dc`. They share one cooldown and one counter. If another command already uses a
+   word, a line under the box says so.
 4. Leave the switch **On**.
 
 **Listed by 'Get commands'** decides whether the command shows up when an action builds a list of your commands for
@@ -60,7 +67,7 @@ chat (with the **Get commands** sub-action). It does not change whether the comm
 For a command that only answers with text, fill in **Reply** (see [Text replies](#text-replies)) and you are done.
 Otherwise link an action:
 
-1. Go to **Automation > Actions** and make (or pick) an action.
+1. Go to **Automation** › **Actions** and make (or pick) an action.
 2. Click **+ Trigger**, choose **Commands › Command triggered** and click **Add**.
 3. In the trigger's **Command** box, pick your command's name.
 
@@ -77,8 +84,15 @@ Everything typed after the command is handed to your action as variables. For `!
 | `%input0%` | `bob` (the first word) |
 | `%input1%` | `is` (the second word) |
 | `%inputCount%` | `3` (how many words) |
+| `%rawInput%` | `bob is awesome` (the same as `%input%`) |
 | `%user%` | the person who typed it |
-| `%command%` | `!so` |
+| `%command%` | `!so` (the word they typed, also an alias) |
+| `%commandName%` | the command's **Name**, like `discord` |
+| `%commandId%`, `%commandGroup%`, `%commandDescription%` | the command's id, **Group** and **Description** |
+| `%commandSource%` | the platform, in small letters, like `twitch` |
+| `%commandType%` | the kind of chat message, like `message` or `whisper` |
+| `%msgId%` | the chat message's id, for example to delete or reply to it |
+| `%counter%`, `%userCounter%` | how often it was used, in total and by this viewer (see [Counters](#counters)) |
 
 **Example: a shout-out.** Command `!so`, and an action that sends:
 
@@ -92,16 +106,19 @@ More about variables: [Variables, the %words%](../actions/variables.md).
 
 ### Matching
 
-- **Mode**: **Basic** for plain words like `!hello` (pick this). **Regex** is a search pattern for advanced users.
+- **Mode**: **Basic** for plain words like `!hello` (pick this). **Regex** is a search pattern for advanced users (see
+  [Regex commands](#regex-commands)).
 - **Location**: where the command must be in the message.
     - **Start**: the message begins with it. `!so bob` works.
     - **Exact**: the whole message is the command, nothing else.
     - **Anywhere**: the command appears somewhere as its own word.
 - **Case sensitive**: ticked means `!Hello` and `!hello` are different. Most people leave it unticked.
-- **Ignore the bot account**: your bot's own messages cannot start this command.
-- **Ignore messages sent from Cuebot**: stops a command from starting itself when Cuebot writes it in chat.
-- **Sources**: limit the command to some chats, one per line, like `Twitch`, `YouTube` or `Twitch:Whisper`. Empty
-  means every chat on every platform.
+- **Ignore the bot account** (ticked at first): your bot's own messages cannot start this command.
+- **Ignore messages sent from Cuebot** (ticked at first): stops a command from starting itself when Cuebot writes it in
+  chat.
+- **Sources**: limit the command to some chats, one per line, like `Twitch`, `YouTube` or `Twitch:Whisper`. `YouTube`
+  alone means every kind of YouTube chat message. `*` is a wildcard: `*:Whisper` is whispers on every platform,
+  `Twitch:*` everything from Twitch. Empty means every chat on every platform.
 - **Only while live**: the command only works while you are live, on any connected platform or on the ones you tick.
   Offline it stays silent and does not use up its cooldown.
 
@@ -128,18 +145,29 @@ A cooldown is a wait time, so one viewer cannot spam a command.
 - **Global**: after anyone uses it, *nobody* can use it again for this many seconds.
 - **Per user**: after Bob uses it, *Bob* has to wait this many seconds. Others can still use it.
 
-`0` means no wait. Want to answer "slow down!" when someone is too quick? Make an action with the **Command cooldown**
-trigger.
+`0` means no wait. You, the broadcaster, never wait, and your own uses never start a cooldown.
+
+Want to answer "slow down!" when someone is too quick? Make an action with the **Command cooldown** trigger and a chat
+message like `Slow down %user%, wait %cooldownLeft% s`. It gives:
+
+| Variable | What it holds |
+| --- | --- |
+| `%cooldownType%` | `Global` or `User`: which wait stopped them |
+| `%remaining%`, `%remainingMs%` | Seconds (and milliseconds) left of that wait |
+| `%globalCooldownLeft%`, `%userCooldownLeft%` | Seconds left of each wait |
+| `%cooldownLeft%` | The longer of the two |
 
 ### Permissions
 
-- **Minimum role**: the lowest chat role allowed. **Everyone** means anyone. Higher roles, like Moderator, also let
-  everyone above them in.
-- **Allowed users** / **Allowed groups**: people who may use it even if their role is too low.
+- **Minimum role**: the lowest chat role allowed. The order is **Everyone**, **Subscriber**, **Vip**, **Moderator**,
+  **Broadcaster**, and every role above the one you pick is let in too. So a VIP can use a Subscriber command.
+- **Allowed users** / **Allowed groups**: people who may use it even if their role is too low. Type one person per
+  line: a name (`bob` or `@bob`), a user id, or `Platform:name` (like `Kick:bob`) for one platform only. Groups are a
+  list of tick boxes.
 - **Denied users** / **Denied groups**: people who may never use it. A deny always wins.
-- You, the broadcaster, can always use every command.
+- You, the broadcaster, can always use every command, and skip its cooldowns.
 
-Groups come from **Chat > Users & Groups** (see [Users and groups](users-and-groups.md)). Example: make a group `Regulars`, then allow it on your `!clip` command.
+Groups come from **Chat** › **Users & Groups** (see [Users and groups](users-and-groups.md)). Example: make a group `Regulars`, then allow it on your `!clip` command.
 
 !!! tip "Only some people"
     To let **only** the people on your lists use a command, set **Minimum role** to **Broadcaster** and add them under
@@ -160,10 +188,12 @@ groups**. If you already have your own group with one of these names, yours keep
 
 Follower and tier checks ask Twitch the first time and remember the answer (followers 30 minutes, subs 10), so that
 viewer's command can take a moment longer. Kick, YouTube and Rumble have no follower or tier check, so nobody counts as
-a member of those groups there. If Twitch cannot be asked, the command is denied.
+a member of those groups there. If Twitch cannot be asked, the command is denied, also when the group is under
+**Denied groups** and the viewer's role would let them in (reason `statusUnknown`).
 
 To answer people who are turned away, make an action with the **Command denied** trigger. `%deniedReason%` says why:
-`role`, `denyList`, `notFollower`, `tier` or `statusUnknown`. It runs at most once every 5 seconds per viewer and command.
+`role`, `denyList`, `notFollower`, `tier` or `statusUnknown`. `%requiredRole%` is the **Minimum role**. It runs at most
+once every 5 seconds per viewer and command.
 
 ### Counters
 
@@ -174,16 +204,42 @@ Cuebot counts how often a command was used, in total (**Used** … time(s)) and 
 - **Keep the counter after a restart** keeps the number when Cuebot closes. **Keep per-user counters after a
   restart** does the same for each viewer's own count.
 
+## Regex commands
+
+Set **Mode** to **Regex** to match a pattern instead of a word. **Example:** `!roll (?<sides>\d+)` matches `!roll 20`
+and gives `%sides%` = `20`.
+
+- **Location** **Start** puts the pattern at the start of the message, **Exact** makes it match the whole message,
+  **Anywhere** finds it anywhere.
+- A pattern that is not valid gets a red line under the box and matches nothing.
+- A pattern gets at most 1 second per message, so a slow one cannot freeze Cuebot.
+
+Your action gets:
+
+| Variable | What it holds |
+| --- | --- |
+| `%match%` (or `%match[0]%`) | The text the whole pattern matched |
+| `%match[1]%`, `%match[2]%`… | Each part in brackets, in order |
+| `%match.count%` | How many of those there are, plus 1 |
+| `%group1%`, `%group2%`… | The numbered parts again |
+| `%name%` | A named part `(?<name>…)`, by its name |
+
 ## Keeping the list tidy
 
 - Type into **Search commands** to find one.
+- The buttons above the list: **+** makes a command, the four squares show the templates, the copy button duplicates
+  the selected command, and the bin deletes it. **Copy id** in the editor copies a command's id.
 - Give commands a **Group** name to sort them into folders. The switch on a group turns all its commands on or off.
 - ++delete++ deletes the selected command, ++ctrl+o++ turns it on or off.
 
 ## The Twitch-only "Chat command" trigger
 
 There is a second way: the **Twitch › Chat command** trigger. You type the command word right into the trigger, with
-its own cooldowns and permission, and skip the Commands page. It only works for Twitch chat. The example **!hello**
+its own cooldowns and permission, and skip the Commands page. It only works for Twitch chat. Rumble has a command
+trigger of its own too.
+
+Cuebot's own [points commands](games-and-commands.md) also stay quiet for a word that a Twitch **Chat command** trigger
+uses, but only in Twitch chat. The example **!hello**
 action in the **Examples** group uses it (it is off in a new Cuebot).
 
 For most people, the Commands page is the better choice: it works on every platform and keeps all your commands in one

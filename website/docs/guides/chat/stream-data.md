@@ -8,10 +8,13 @@ from it:
 - counts and amounts for this stream, this week, this month and all time;
 - the top donation and top donator for each.
 
-**Chat & Events > Stream Data** lets you look at it and fix it. **Example:** you pressed a test button, and now a fake
-$500 tip is your "top donation". Remove that event here, and the real top tip comes back.
+The **Stream Data** page lets you look at it and fix it. **Example:** you pressed a test button, and now a fake $500
+tip is your "top donation". Remove that event here, and the real top tip comes back.
 
-![Chat & Events > Stream Data](../../assets/screens/page-stream-data.png)
+!!! tip "Where to find it"
+    **Chat** (left rail) › **Stream Data**. Or press ++ctrl+k++ and type "stream data".
+
+<!-- SHOT: Chat > Stream Data page (the current page-stream-data.png shows the bug fixed in PR 94; retake after it merges) -->
 
 ## The stored events
 
@@ -55,7 +58,8 @@ Tick **Count test events in week, month and all-time totals** if you want them t
 live after that). So a short drop does not reset them. The page shows when this stream started and, while you are
 offline, when the reset happens.
 
-Pick **Only by hand** to keep them until you click **Reset this stream's totals now**. Week and month totals follow the
+The list under **When this stream's totals reset** has two choices: **15 minutes after going offline** (the default)
+and **Only by hand**. Pick **Only by hand** to keep them until you click **Reset this stream's totals now**. Week and month totals follow the
 calendar; all-time totals never reset.
 
 ## Change a total by hand
@@ -64,7 +68,7 @@ For totals counted before Cuebot kept the event list, or to carry totals over fr
 
 1. Type the **Type** (follower, subscriber, tip, cheer, raid, superchat, kicks and so on). The values it has now show
    below the boxes.
-2. Pick the period and enter a **Count**, an **Amount** or both, then click **Set total**.
+2. Pick the period under **Total for** and enter a **Count**, an **Amount** or both, then click **Set total**.
 3. For the latest entry, enter a **Name** and **Amount** and click **Set latest**, or **Clear latest**.
 4. For the top donation, pick the **Board** (this stream, week, month or all time), then **Set top donation** or
    **Clear top donation**. **Set donator total** sets what one person gave on that board (0 takes them off); the top
@@ -83,3 +87,12 @@ latest entries and top donations, remove events (test events by default), and ch
 
 The assistant can do the same with `get_stream_totals`, `set_stream_totals`, `list_stream_events`,
 `update_stream_event` and `delete_stream_events`, and asks you before it removes or overwrites anything.
+
+## Something wrong?
+
+- **A fake tip is the top donation.** Find it in the list (tick **Test events only** to see test events), then click
+  **Remove this event**, or tick **Test event** and **Save**.
+- **This stream's totals reset during a short break.** You were offline for more than 15 minutes. Pick **Only by hand**
+  if your breaks are longer.
+- **Old totals are missing from the list.** Events from before Cuebot kept the list are only in the totals. Use
+  **Change a total by hand**.

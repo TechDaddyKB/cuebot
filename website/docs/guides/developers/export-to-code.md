@@ -4,16 +4,28 @@ Built an action with steps, and now you want to do more with it than the steps a
 over. Cuebot can **write the code for you**: **Export to code** turns the whole action into one C# or Python script
 that you can change as you like. New to code? Read [Writing code (C# and Python)](writing-code.md) first.
 
-![An action exported to C#: one code step holds the whole action](../../assets/screens/actions-exported-code.png)
+!!! tip "Where to find it"
+    **Automation** (left rail) › **Actions** › your action › **More** › **Export to code** › **C#** or **Python**. Or
+    right-click the action in the list › **Export to code** › **C#** or **Python**.
+
+![The More menu of an action, open, with Export to code: C# and Python](../../assets/shots/developers/automation-actions-more-menu.png)
 
 ## Exporting an action
 
-1. Right-click the action in the list, or open **More** in the action editor.
-2. Pick **Export to code**, then **C#** or **Python**.
-3. Cuebot makes a **copy** called, for example, "Big entrance (C#)". It has the same triggers, queue and options, but
-   only **one step**: a code step with the whole action written as code.
-4. The **original is switched off**, so a follow doesn't run both. It stays in the list as a backup. Switch it back on
+1. Go to **Automation** › **Actions** and click the action.
+2. Click **More** at the top of the action (or right-click the action in the list).
+3. Next to **Export to code**, click **C#** or **Python** (in the right-click menu: **Export to code**, then **C#** or
+   **Python**).
+4. Cuebot makes a **copy** called, for example, "Big entrance (C#)". It has the same triggers and queue, but only
+   **one step**: a code step with the whole action written as code. Its **Description** says "Exported from the
+   action 'Big entrance'."
+5. The **original is switched off**, so a follow doesn't run both. It stays in the list as a backup. Switch it back on
    (and the copy off) to go back.
+
+Cuebot then says, for example: "Exported to 'Big entrance (C#)'. 'Big entrance' is now off so it doesn't run twice.
+2 notes about it are at the top of the code."
+
+![An action exported to C#: one code step holds the whole action](../../assets/screens/actions-exported-code.png)
 
 Think of it like a recipe card. The steps were the recipe written as pictures. The export writes the same recipe out
 in words, so you can add your own notes and changes.
@@ -40,6 +52,8 @@ else Python or C# can do.
 
 ## Good to know
 
+- **Random action** and **Concurrent sub-actions** are switched off on the copy: the code does that work now (a
+  random choice becomes `cb.pick(...)`, steps that ran together become lanes, see below).
 - **The code step has no time limit** (its **Timeout (seconds)** is 0), because waits that were steps now happen inside the
   code. Set one if you like.
 - **Python does one thing at a time.** In Python, a **Run at the same time** step (and the action option

@@ -7,16 +7,20 @@ Cuebot can run **your own Discord bot** in your own Discord server. The bot can:
 - answer **slash commands** that people type in Discord, like `/socials`;
 - start your actions when someone posts a message or joins the server.
 
-![Apps > Apps & devices > Discord bot](../../assets/screens/apps-devices-discord.png)
-
 You make the bot yourself. It is free and takes about five minutes. Cuebot runs the bot from your computer, so the bot is
-online while Cuebot is open. There is no website or server to rent. The bot's settings are on **Apps > Apps & devices**,
-tab **Discord bot**.
+online while Cuebot is open. There is no website or server to rent.
 
-!!! warning "Experimental"
+!!! tip "Where to find it"
+    **Apps** (left rail) › **Apps & devices** › sub-page **Discord bot**. Its cards are **1. Create your bot**, **2. Extra
+    switches (only if you need them)**, **3. Invite the bot and connect**, **Your bot's servers** and **Slash commands**.
+    Or press ++ctrl+k++ and type "Discord".
+
+![Apps & devices, sub-page Discord bot, with its cards open](../../assets/shots/services/apps-apps-devices-discord-bot.png)
+
+!!! warning "Not checked yet"
     The Discord bot is built and checked by Cuebot's own tests, with a pretend Discord. It has not been tried with a
-    real bot token and a real Discord server yet, so parts of it may not work. The basic webhook and the IFTTT steps
-    are also only checked by Cuebot's own tests. If you try them, please tell us how it went: **Settings > Support**,
+    real bot token and a real Discord server yet, so parts of it may not work. The basic webhook is also only checked
+    by Cuebot's own tests. If you try them, please tell us how it went: **Settings > Support**,
     **Send report**. See [What's experimental](../help/experimental.md).
 
 ## Two ways to post in Discord
@@ -65,17 +69,17 @@ To send an embed without a bot:
 
 ## 1. Make the bot in the Developer Portal
 
-![Step 1 card: create your bot](../../assets/screens/card-1-create-your-bot.png)
+![Card 1. Create your bot, with the Bot token box](../../assets/shots/services/card-apps-devices-1-create-your-bot.png)
 
 1. Open [discord.com/developers/applications](https://discord.com/developers/applications) and sign in with your
-   normal Discord account. (In Cuebot, **Apps > Apps & devices**, tab **Discord bot**, the button **Open the Developer
-   Portal** opens the same page.)
+   normal Discord account. (In Cuebot, the card **1. Create your bot** has a button **Open the Developer Portal** that
+   opens the same page, and **Step-by-step guide**, which opens this page.)
 2. Click **New Application** (top right). Type a name, for example `MyStream Bot`. This is the name people will see.
    Tick the box to accept Discord's terms and click **Create**.
 3. On the left, click **Bot**.
 4. Click **Reset Token**, then **Yes, do it!**. Discord may ask for your password or a code from your phone.
 5. Click **Copy**. The **token** is now copied. It is like a password for your bot.
-6. In Cuebot, on the **Discord bot** tab, open the **1. Create your bot** card and paste the token into the **Bot
+6. In Cuebot, on the **Discord bot** sub-page, open the **1. Create your bot** card and paste the token into the **Bot
    token** box. Cuebot hides it and stores it encrypted.
 
 !!! warning "Keep the token secret"
@@ -84,14 +88,14 @@ To send an embed without a bot:
 
 ## 2. Turn on the extra switches (only if you need them)
 
-![Step 2 card: extra switches](../../assets/screens/card-2-extra-switches-only-if-you-need-them.png)
+![Card 2. Extra switches, with the two intent boxes](../../assets/shots/services/card-apps-devices-2-extra-switches-only-if-you-need-them.png)
 
 Discord keeps two things private unless you switch them on. You only need them for some triggers:
 
-| Switch | What it unlocks in Cuebot |
-| --- | --- |
-| **Message Content Intent** | The **Message posted in a channel** trigger can read what people write. |
-| **Server Members Intent** | The **Member joined the server** trigger (welcome messages, starter roles). |
+| Switch in the portal | Box in Cuebot | What it unlocks in Cuebot | Default |
+| --- | --- | --- | --- |
+| **Message Content Intent** | **Message Content Intent: read what people write** | The **Message posted in a channel** trigger can read what people write. | Off |
+| **Server Members Intent** | **Server Members Intent: know when someone joins** | The **Member joined the server** trigger (welcome messages, starter roles). | Off |
 
 Slash commands, posting messages and giving roles work **without** these switches.
 
@@ -99,22 +103,25 @@ To turn one on:
 
 1. In the Developer Portal, on the **Bot** page, scroll down to **Privileged Gateway Intents**.
 2. Turn on the switch (for example **Message Content Intent**) and click **Save Changes** at the bottom.
-3. In Cuebot, tick the box with the same name on the **Discord bot** tab.
+3. In Cuebot, in the card **2. Extra switches (only if you need them)**, tick the matching box (see the table).
 
 Both places must match. If you tick a box in Cuebot but not in the portal, Discord refuses the bot, and Cuebot tells you
-which switch to turn on. For a bot in your own server these are simple switches: Discord only reviews them for apps that
-reach 10,000 users.
+which switch to turn on. For a bot in your own server these are simple switches. Discord only asks for a review once a
+bot is in 100 or more servers
+([Discord: privileged intents](https://docs.discord.com/developers/events/gateway#privileged-intents)).
 
 ## 3. Invite the bot to your server
 
-![Step 3 card: invite the bot and connect](../../assets/screens/card-3-invite-the-bot-and-connect.png)
+![Card 3. Invite the bot and connect, with Invite, Connect and Disconnect](../../assets/shots/services/card-apps-devices-3-invite-the-bot-and-connect.png)
 
 1. In Cuebot, click **Invite the bot to your server**. Your browser opens a Discord page.
 2. Pick your server under **Add to server** and click **Continue**.
 3. The permissions are already ticked: View Channels, Send Messages, Embed Links, Manage Messages, Read Message History,
-   Manage Roles and Use Application Commands. Click **Authorize**.
+   Manage Roles and Use Application Commands. Click **Authorize**. (**Mention Everyone** is not among them: see
+   [pings](#pings-everyone-and-roles) below.)
 4. Back in Cuebot, click **Connect**. The status turns to **Connected**, and **Your bot's servers** lists your server,
-   its channels and roles. Tick **Connect automatically on startup** so the bot is always there.
+   its channels and roles (click **Refresh** there to ask Discord again). Tick **Connect automatically on startup** so
+   the bot is always there.
 
 !!! note "Giving roles: the bot's role must be higher"
     Discord only lets a bot give roles that are **below** its own role. In Discord open **Server Settings > Roles** and
@@ -122,19 +129,66 @@ reach 10,000 users.
 
 ## 4. Slash commands
 
-![The Slash commands card with Add command, Register and Default reply](../../assets/screens/card-slash-commands.png)
+![The Slash commands card with Add command, Register and Default reply](../../assets/shots/services/card-apps-devices-slash-commands.png)
 
-1. On the **Discord bot** tab, open the **Slash commands** card and click **Add command**.
-2. Type the name without the slash, like `socials`, and a short description, like `Shows my socials`.
-3. Optional: a **Text box**, for something people type after the command (for example `song`). Your action gets what
-   they typed as `%option%`.
+1. On the **Discord bot** sub-page, open the **Slash commands** card and click **Add command**.
+2. Type the name without the slash, like `socials` (lowercase letters, numbers, `-` or `_`, no spaces), and a short
+   description, like `Shows my socials` (up to 100 characters).
+3. Optional: a **Text box**, for something people type after the command (for example `song`), with a hint for it.
+   Your action gets what they typed as `%option%`. Tick **Text box must be filled in** if Discord should only send the
+   command when it is filled in.
 4. Click **Register**. The commands appear in your server straight away: type `/` in Discord to see them.
 5. Make an action with the trigger **Discord > Slash command used** and type the command name in **Command**.
 6. Add the step **Discord > Reply to slash command** to answer.
 
 Discord shows "*Bot is thinking…*" until the answer comes. If your action has no reply step, the bot answers with the
 **Default reply** (normally `Done ✅`) when the action is done, so it never keeps thinking forever. Tick **Only they see
-the answer** for answers just for the person who asked.
+the answer** for answers just for the person who asked. **Remove** deletes a command here; click **Register** afterwards
+to remove it from Discord too.
+
+## Every setting
+
+| Card | Setting | What it does | Default |
+| --- | --- | --- | --- |
+| 1. Create your bot | **Bot token** | Your bot's token. Hidden, stored locked (encrypted). | Empty ("No bot token saved") |
+| 2. Extra switches | **Message Content Intent: read what people write** | Must match the portal switch. | Off |
+| 2. Extra switches | **Server Members Intent: know when someone joins** | Must match the portal switch. | Off |
+| 3. Invite the bot and connect | **Connect automatically on startup** | Ticked: the bot comes online every time Cuebot starts. | Off |
+| Slash commands | Name, description | The command and the text Discord shows under it. | |
+| Slash commands | **Text box** (name and hint) | Optional text people type after the command. | Empty (none) |
+| Slash commands | **Text box must be filled in** | Ticked: Discord only sends the command when the text box is filled in. | Off |
+| Slash commands | **Only they see the answer** | Ticked: only the person who used the command sees the answer. | Off |
+| Slash commands | **Default reply** | What the bot says when the action finished without a **Reply to slash command** step. | `Done ✅` |
+
+## Triggers and variables
+
+| Trigger (under **Discord**) | When it runs | Settings | Variables |
+| --- | --- | --- | --- |
+| **Slash command used** | Someone uses one of your slash commands. | **Command** (empty = every command) | `%command%`, `%option%`, `%optionName%`, `%user%`, `%userName%`, `%userId%`, `%displayName%`, `%channelId%`, `%channelName%`, `%serverId%`, `%serverName%` |
+| **Message posted in a channel** | Someone (not a bot) writes in a channel the bot can see. Needs **Message Content Intent** to read the text. | **Channel** (empty = every channel), **Text contains** (empty = every message) | `%message%`, `%messageId%`, `%messageLink%`, `%user%`, `%userName%`, `%userId%`, `%channelId%`, `%channelName%`, `%serverId%`, `%serverName%` |
+| **Member joined the server** | Someone joins. Needs **Server Members Intent**. | none | `%user%`, `%userId%` and more |
+| **Bot connected** / **Bot disconnected** | The bot comes online, or goes offline. | none | |
+
+| Sub-action (under **Discord**) | What it does |
+| --- | --- |
+| **Send message (bot)** | Posts in a channel: **Channel**, **Text** (up to 2,000 characters), the embed boxes (**Embed title**, **Embed text**, **Embed link**, **Embed colour**, **Embed image URL**) and **Remember it as**. Gives `%discordMessageId%`, `%discordChannelId%`, `%discordMessageLink%`. |
+| **Edit message (bot)** | Changes a message the bot sent: **Message** (a remembered name or a message link), **New text**, the embed boxes, and **Remove the embed**. |
+| **Delete message (bot)** | Deletes a message the bot sent: **Message**. |
+| **Give a role** / **Take away a role** | **Member** (their ID or server name; `%userId%` from a Discord trigger works), **Role**, **Reason** (shown in the audit log). |
+| **Reply to slash command** | Answers the slash command that started the action: **Answer** and the embed boxes. Leave **Slash command use** as it is. |
+| **Send a direct message** | Sends a private message to a **Member**: **Text**. |
+| **Set the bot's status** | **Status**: Online, Away, Do not disturb or Invisible (default Online). **Activity**: No activity, Playing …, Streaming …, Listening to …, Watching … (default), Competing in … or Just the text. **Activity text**, like `my stream`, and **Stream link** (only for Streaming). |
+| **Basic webhook**, **Edit webhook message**, **Delete webhook message** | Post without a bot: see [above](#webhook-embeds-threads-and-edits). |
+
+Full details: the [Discord sub-actions](../../reference/sub-actions/discord.md) and the
+[Discord triggers](../../reference/triggers/discord.md).
+
+## Pings: @everyone and roles
+
+Cuebot's invite link does **not** give the bot **Mention Everyone**. So `@everyone`, `@here` and role pings from the bot
+do nothing until you allow them: in Discord open **Server Settings** › **Roles**, pick the bot's role and turn on
+**Mention @everyone, @here and All Roles** (or allow it in one channel's **Permissions**). To ping one role without that
+permission, open the role and turn on **Allow anyone to @mention this role**.
 
 ## Examples
 
@@ -143,7 +197,7 @@ the answer** for answers just for the person who asked.
 1. Make an action **Going live** with the trigger **Twitch > Stream online** (or YouTube, Kick…).
 2. Add **Discord > Send message (bot)**:
     - **Channel**: pick `#announcements` from the list.
-    - **Text**: `@everyone I'm live! Come say hi` (to ping a role instead, see *Troubleshooting*).
+    - **Text**: `@everyone I'm live! Come say hi` (to ping a role instead, see [Pings](#pings-everyone-and-roles)).
     - **Embed title**: `I'm live!`, **Embed link**: your channel link, **Embed colour**: `twitch`,
       **Embed image URL**: a picture of you or your game.
     - **Remember it as**: `live post`.
@@ -151,7 +205,8 @@ the answer** for answers just for the person who asked.
 4. Add **Discord > Edit message (bot)**: **Message** `live post`, **New text** `Stream ended. Thanks for watching!`,
    **Embed colour** `#808080`.
 
-Pinging `@everyone` only works when the bot is allowed to **Mention @everyone, @here and All Roles** in that channel.
+Pinging `@everyone` only works when the bot is allowed to **Mention @everyone, @here and All Roles** in that channel
+(see [Pings](#pings-everyone-and-roles)).
 
 ### A "Live notifications" role with /notify
 
@@ -172,7 +227,7 @@ Want an "unsubscribe" command too? Make `/unnotify` the same way with **Take awa
 2. Make an action with the trigger **Slash command used**, command `socials`, and the step **Reply to slash command**
    with the text `Twitch: twitch.tv/yourname · YouTube: youtube.com/@yourname · TikTok: tiktok.com/@yourname`.
 
-## Troubleshooting
+## Something wrong?
 
 | What you see | What to do |
 | --- | --- |
@@ -185,11 +240,6 @@ Want an "unsubscribe" command too? Make `/unnotify` the same way with **Take awa
 | "Message posted" runs but `%message%` is empty | Turn on **Message Content Intent** in the portal and tick it in Cuebot, then click **Connect**. |
 | "Member joined" never runs | Turn on **Server Members Intent** in the portal and tick it in Cuebot, then click **Connect**. |
 | The bot shows "thinking…" and then fails | Discord allows 15 minutes to answer a slash command. Keep slow steps (long waits) out of slash command actions. |
+| `@everyone` or a role ping shows as text | Give the bot **Mention Everyone**, or turn on **Allow anyone to @mention this role** (see [Pings](#pings-everyone-and-roles)). |
+| "Discord says this bot is in too many servers for one connection (sharding)..." | Cuebot supports bots in up to 2,500 servers. Use a bot made just for your own server. |
 
-The Discord steps are listed in the [sub-action reference](../../reference/sub-actions/discord.md) and the triggers in
-the [trigger reference](../../reference/triggers/discord.md).
-
-## IFTTT
-
-The **IFTTT > Notification** steps send an event to IFTTT's "Webhooks" service, so IFTTT can do something else, like
-send a phone notification. See [IFTTT](ifttt.md) and the [IFTTT sub-actions](../../reference/sub-actions/ifttt.md).

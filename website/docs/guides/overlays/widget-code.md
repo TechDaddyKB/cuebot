@@ -9,8 +9,13 @@ example you can copy.
 Cuebot widgets work like **StreamElements custom widgets**. A widget made for StreamElements usually works in Cuebot
 without changes. Cuebot also runs **Streamlabs** custom widget code (see [Streamlabs widgets](streamlabs-widgets.md)).
 
+!!! tip "Where to find it"
+    **Overlays** (left rail) › **Overlays & Widgets** › your overlay's row › **Add Cuebot widget** › **Blank custom
+    widget (write your own code)**, then **Edit…** on the new widget's row. The editor opens in your web browser.
+
 !!! tip "New to overlays?"
-    Read [Overlays](overlays.md) first. It shows how to make an overlay and put it in OBS.
+    Read [Overlays](overlays.md) first. It shows how to make an overlay and put it in OBS. Want to see a whole widget
+    first? Jump to [A complete example](#a-complete-example-latest-follower).
 
 ## What a widget is made of
 
@@ -83,12 +88,14 @@ On the left are the tabs. On the right is a **preview** of your widget.
 - The preview uses your changes even before you save. It updates half a second after you stop typing.
 - Click **Save** (or press ++ctrl+s++) to keep your changes. Every overlay that uses the widget reloads by itself,
   also in OBS.
-- **Reset** (next to the Emulate buttons) starts the preview again.
+- **Reset** (next to the Emulate buttons) starts the preview again, and forgets what the preview saved with
+  `SE_API.store`.
 
 !!! warning "Fields and Data must be correct JSON"
-    While the JSON on the Fields or Data tab is broken, **Save** is blocked and a red message says what is wrong. Fix it
-    before you switch tabs: switching away from broken JSON throws your unsaved changes there away.
-    A missing comma or quote is the usual reason.
+    While the JSON on the Fields or Data tab is broken, a red message says so ("Fields is not a JSON object; fix it
+    before leaving this tab."). It does not say where the mistake is. Until you fix it, **Save** is blocked and the
+    other tabs do not open. A missing comma or quote is the usual reason. (Comments and a comma before `}` are fine in
+    a zip you import: Cuebot cleans them up when it reads the zip.)
 
 ### My CSS: restyle a widget without touching its code
 
@@ -101,15 +108,16 @@ body { font-size: 28px; color: hotpink; }
 ```
 
 Chat messages tell you which platform they came from (`twitch`, `kick`, `rumble` or `youtube`). That is handy if the
-widget writes it into the page, for example as a class name.
+widget writes it into the page, for example as a class name. Cuebot's own chat box does: each message is
+`<div class="msg kick">`, so `.msg.kick { color: #53fc18; }` colours Kick messages.
 
 ## Settings: the Fields pane
 
 Fields turn into settings in the Settings tab. Then you (or someone you share the widget with) can change the look
 without touching the code.
 
-Fields is one JSON object. Each **key** is the setting's name (use letters, numbers and `_`). Each value says what kind
-of setting it is.
+Fields is one JSON object. Each **key** is the setting's name: start it with a letter, then use letters, numbers, `_`
+or `-`. Each value says what kind of setting it is.
 
 ```json
 {
@@ -142,7 +150,9 @@ of setting it is.
 | `button` | A button. It sends your widget a test event (see [Buttons](#buttons-in-the-settings-tab)). | Nothing |
 | `hidden` | Not shown. Your code can still read its value. | Its `value` |
 
-Any other type shows up as a plain text box.
+Any other type shows up as a plain text box. `textarea`, `audio-input` and `fontpicker` are Cuebot extras (StreamElements
+does not have them), so a widget that uses them only works fully in Cuebot. StreamElements' `widgetName` and
+`widgetAuthor` fields are ignored.
 
 - For `image-input`, `video-input`, `sound-input` and `audio-input`, add `"multiple": true` to get a list (one
   address per line). The value is then a list.
@@ -161,7 +171,7 @@ the widget starts. This works in the HTML, CSS, JS and My CSS panes.
 ```
 
 - `{{ title }}` may have spaces inside. `{title}` may not.
-- Only keys that really are settings get swapped. Other braces stay as they are.
+- Only keys that are settings, or that have a value in Data, get swapped. Other braces stay as they are.
 - Text goes in exactly as typed. Numbers and `true`/`false` go in as they are. Lists go in as JSON.
 
 !!! tip "Text from a setting: use JavaScript"
@@ -198,8 +208,9 @@ When you share a widget, every `/assets/…` file named in its panes or settings
 
 ## How your code gets events
 
-Your JavaScript listens for **window events**, the same ones StreamElements uses. jQuery 3.7.1 is already loaded, so
-`$` works too.
+Your JavaScript listens for **window events**, the same ones StreamElements uses (see StreamElements'
+[custom widget events](https://docs.streamelements.com/overlays/custom-widget-events)). Cuebot also loads jQuery 3.7.1
+for you, so `$` works too.
 
 | Event | When it comes | What `obj.detail` holds |
 | --- | --- | --- |
@@ -225,7 +236,7 @@ window.addEventListener("onEventReceived", function (obj) {
 ```js
 {
   channel: { username: "", apiToken: "", id: "", providerId: "", avatar: "" },  // always empty in Cuebot
-  currency: { code: "USD", name: "U.S. Dollar", symbol: "$" },                  // always this
+  currency: { code: "EUR", name: "Euro", symbol: "€" },                         // your currency (see below)
   fieldData: { /* your settings */ },
   recents: [ /* recent alerts, newest first (see below) */ ],
   session: { data: { /* stream totals */ }, settings: { autoReset: true, calendar: true, resetOnStart: false } },
@@ -238,15 +249,20 @@ window.addEventListener("onEventReceived", function (obj) {
 ```
 
 - `overlay.isEditorMode` is `true` in the editor's preview.
-- `overlay.muted` and `overlay.paused` tell you if alerts are muted or paused right now.
+- `overlay.muted` and `overlay.paused` tell you if alerts are muted or paused right now. The editor's preview has no
+  `paused`, and `muted` is always `false` there.
+- `currency` is the currency set on **Chat > Top Spenders** under **Currency** (US dollars if you never changed it).
+  Totals are plain sums: Cuebot does not convert tips in other currencies before adding them up.
 
-Each item in `recents` looks like this:
+Each item in `recents` looks like this (at most 25 are kept):
 
 ```js
-{ type: "follower", name: "PixelPanda", amount: 1, tier: null, message: "", currency: null,
+{ id: "…", type: "follower", name: "PixelPanda", amount: 1, tier: null, message: "", currency: null,
   gifted: null, bulkGifted: null, sender: null, redemption: null, service: "twitch",
-  createdAt: "2026-11-01T18:30:00.0000000Z" }
+  createdAt: "2026-11-01T18:30:00.0000000Z", isTest: false }
 ```
+
+`isTest` is `true` for a test event (for example one the assistant sent).
 
 ### Stream totals (session data)
 
@@ -259,12 +275,24 @@ counted from every platform together. The names are the alert names without `-la
 | `follower-latest` | The last alert of that kind: `{ name, amount, … , service }` |
 | `follower-session`, `-week`, `-month`, `-total` | `{ count, amount }` for this stream, week, month, all time |
 | `follower-count` | `{ count }`, all time |
-| `follower-goal` | `{ amount }` |
+| `follower-goal` | `{ amount }`: the goal **you set** (with the **Set a stream total's goal** sub-action), not the progress. This differs from StreamElements, where `-goal` is progress. |
 | `follower-recent` | The last 25, newest first |
 | `follower-session-users` | Everyone this stream, with their amount added up |
 | `tip-session-top-donation` (also `weekly`, `monthly`, `alltime`) | The biggest single one: `{ name, amount }`. Only for money-like kinds. |
 | `tip-session-top-donator` (also `weekly`, `monthly`, `alltime`) | Who gave the most, added up. Only for money-like kinds. |
 | `subscriber-new-session`, `subscriber-resub-session`, `subscriber-gifted-session` | `{ count }` |
+
+Other parts of Cuebot add their own keys:
+
+| Key | What it holds |
+| --- | --- |
+| `cuebot-subathon` | `{ timers, goals }`: your [subathon](widgets/subathon-timer.md) timers (name, state, seconds left, `endsAt`…) and goals |
+| `cuebot-top-spenders` | `{ currency, periods }`: the [top spenders](../chat/top-spenders.md) lists per period |
+| `kofi-goal` | `{ title, current, target, percent, currency, reached }` for your Ko-fi goal |
+| `kofi-commissions` | The open Ko-fi commissions: `[{ id, position, name, message, amount, currency, formattedAmount, createdAt }]` |
+| `patreon` | `{ campaign, currency, patronCount, paidCount, monthly, tiers, … }` |
+| `fourthwall` | `{ shop, memberCount, tiers, products, … }` |
+| `shopify` | `{ shop, sales: { revenue, orders, items, refunded, currency, since, products }, goal, … }` |
 
 A kind only shows up after Cuebot has seen at least one of it. So check before you use it:
 
@@ -304,10 +332,11 @@ These are the `listener` names that come with `onEventReceived`.
 | `event:skip` | **Skip alert** was used. End the alert you are showing. | No |
 | `alertService:toggleSound` | Alerts were muted or unmuted: `{ muted }` | No |
 | `event:test` | A [button](#buttons-in-the-settings-tab) in the editor's Settings tab was clicked. | No |
+| `widget-button` | The same click, in the form StreamElements' documentation shows: `{ field, value }`. | No |
 | `cuebot-poll` | A poll or prediction changed (Cuebot only). | No |
 | `cuebot-giveaway` | A giveaway changed (Cuebot only). | No |
 | `cuebot-media` | The media request list changed (Cuebot only). | No |
-| `cuebot-charity` | A charity campaign started, moved or ended (Cuebot only). | No |
+| `cuebot-charity` | A charity campaign started, moved or ended (Cuebot only): `{ campaignId, charity, description, logo, website, raised, target, currency, status, service }`. A raw `event` follows it. | No |
 
 #### A chat message (`message`)
 
@@ -329,7 +358,8 @@ These are the `listener` names that come with `onEventReceived`.
     badges: [ { type: "moderator", version: "1", url: "…", description: "…" } ],
     emotes: [ { type: "twitch", name: "Kappa", id: "25", gif: false, urls: { 1: "…", 2: "…", 4: "…" }, start: 18, end: 22 } ],
     avatar: "…",       // Cuebot only, when the platform gives a picture
-    pronouns: ""       // Cuebot only, Twitch chatters with pronouns set
+    pronouns: "",      // Cuebot only, Twitch chatters with pronouns set
+    source: { id: "…", name: "…", login: "…", avatar: "…" }   // Cuebot only: the channel a shared-chat message came from
   },
   renderedText: "Hello from Twitch <img src=\"…\" title=\"Kappa\" alt=\"Kappa\" class=\"emote\">",
   service: "twitch"    // twitch, kick, rumble or youtube
@@ -338,6 +368,10 @@ These are the `listener` names that come with `onEventReceived`.
 
 - The `tags` are filled for **every** platform, not only Twitch. So `tags.mod === "1"` works for Kick and YouTube too.
 - `renderedText` is the message as safe HTML, with emotes as pictures.
+- `tags.emotes` is only filled for Twitch; the `emotes` list works for every platform. Each emote's `urls` has a small
+  (`1`), medium (`2`) and big (`4`) picture where the emote site has them.
+- `isAction` is always `false`.
+- `source` is only there for Twitch shared chat.
 - A chatter without a name colour gets one of Twitch's usual colours. The same chatter always gets the same one.
 
 #### An alert (`follower-latest`, `tip-latest` and the rest)
@@ -358,7 +392,11 @@ These are the `listener` names that come with `onEventReceived`.
 Some kinds add more: subs have `tier` (`"1000"`, `"2000"`, `"3000"` or `"prime"`), `gifted`, `sender`, `bulkGifted`
 and `isCommunityGift`. Money has `currency`. Channel points have `redemption` (the reward's name). Merch has `items`.
 Ko-fi and Patreon memberships have `tierName` and `price` (per month); a Patreon upgrade has `upgrade: true`,
-`previousTier` and `previousAmount`.
+`previousTier` and `previousAmount`; a free Patreon member (a follow) has `isGifted` and `isFreeTrial`. Kick Kicks and
+YouTube Jewels have `giftName`. Channel points have `rewardId`, and `message` is what the viewer typed. Charity
+donations have `charity`. Only Twitch has real sub tiers: the others always send `"1000"`.
+
+Two StreamElements fields are not sent: `playedAsCommunityGift` and a donation's `userCurrency`.
 
 **Catch-up alerts.** `isCatchUp` is true for an event Cuebot learnt about late: donations Streamlabs or StreamElements
 had while Cuebot was disconnected, a Ko-fi payment your relay kept while Cuebot was closed, an order or donation
@@ -411,7 +449,9 @@ on your widget too:
 
 ### Buttons in the Settings tab
 
-A field with `"type": "button"` shows a button in the editor. Clicking it sends your widget an `event:test`. This only
+A field with `"type": "button"` shows a button in the editor. Clicking it sends your widget the click twice, in both
+forms StreamElements uses: an `event:test` whose `event.listener` is `"widget-button"` (Cuebot's own widgets read this
+one), and a `widget-button` event with `{ field, value }`. Handle only one of them, or your widget acts twice. This only
 happens in the editor's preview.
 
 ```json
@@ -427,6 +467,13 @@ window.addEventListener("onEventReceived", function (obj) {
 });
 ```
 
+Add `"saves": true` to a button that should change the **real** widget, not just the preview (like Cuebot's
+**Empty the cup**). For a moment after it is clicked, `SE_API.store.set` writes to Cuebot's real store:
+
+```json
+{ "reset": { "type": "button", "label": "Empty the cup", "value": "reset", "saves": true } }
+```
+
 ## SE_API: asking Cuebot for things
 
 `SE_API` is ready to use in every widget. Most of its parts give back a **promise**: an answer that comes a little
@@ -436,7 +483,7 @@ later. Use `.then(...)` to get it.
 | --- | --- |
 | `SE_API.store.set(key, value)` | Saves a value under a name. It is kept when Cuebot restarts. |
 | `SE_API.store.get(key)` | Gives back the saved value, or `null`. |
-| `SE_API.counters.get(name)` | Gives back `{ counter, value }` for a global variable. |
+| `SE_API.counters.get(name)` | Gives back `{ id, count }` (and the older `{ counter, value }`) for a global variable. |
 | `SE_API.resumeQueue()` | Lets the next alert through now (see [the alert queue](#the-alert-queue-and-widgetduration)). |
 | `SE_API.getOverlayStatus()` | Gives back `{ isEditorMode, muted }`. |
 | `SE_API.cheerFilter(text)` | Gives back the text without Twitch cheer words like `Cheer100`. |
@@ -462,9 +509,10 @@ SE_API.store.get("topScore").then(function (value) {
 - Limits: names up to 200 characters, values up to 64 KB, at most 1000 names.
 - A save that breaks a limit is refused (the promise fails).
 
-!!! warning "The preview saves for real"
-    `SE_API.store.set` in the editor's preview writes to the real store. Your live overlays get the
-    `kvstore:update` too.
+!!! note "The preview saves in the preview"
+    `SE_API.store.set` in the editor's preview stays in the preview: your live overlays never see it, and **Reset**
+    forgets it. Only a [button with `"saves": true`](#buttons-in-the-settings-tab) writes for real, for a moment after
+    you click it.
 
 ### Counters (global variables)
 
@@ -472,11 +520,13 @@ StreamElements has "bot counters". In Cuebot, these are your [global variables](
 
 ```js
 SE_API.counters.get("deaths").then(function (c) {
-  document.getElementById("deaths").textContent = c.value;
+  document.getElementById("deaths").textContent = c.count;   // c.value works too
 });
 ```
 
-- Only **numbers** work. A global that holds text (or does not exist) gives `0`.
+- Only **numbers** work. When no number global has that name and you connected StreamElements (your JWT token on
+  **Apps > Donations**), Cuebot asks StreamElements for its bot counter of that name. Otherwise a global that holds
+  text (or does not exist) gives `0`.
 - Each time a number global changes, every widget gets a `bot:counter` event: `{ counter: "deaths", value: 5 }`.
 
 ## Send your own data to a widget
@@ -491,7 +541,7 @@ can listen for it.
 ```js
 {
   alertType: "custom",   // the sub-action's Design
-  type: "custom",
+  type: "custom",        // the Design too
   name: "PixelPanda", displayName: "PixelPanda",   // its Name
   message: "Hype!",      // its Message
   amount: 1,             // its Amount
@@ -511,7 +561,8 @@ window.addEventListener("onEventReceived", function (obj) {
 ```
 
 - It waits in the alert queue like a real alert.
-- A `%variable%` that has no value is sent as empty.
+- A box that is only a `%variable%` with no value is sent as empty. `Hi %nope%` is sent as typed.
+- It does not count in stream totals, event lists or goals.
 - Cuebot's own alert box shows it too (with its **Custom (actions)** design). See
   [Alerts from your own actions](alerts.md#alerts-from-your-own-actions).
 
@@ -581,7 +632,8 @@ Your widget runs in its own little page, on a second port: the **widget port** (
 - A widget can load files from the internet, like Google Fonts or pictures.
 - A widget cannot open pop-up windows, send forms or move the overlay page to another address.
 - All panes together can be up to 5 MB.
-- `channel` in `onWidgetLoad` is always empty, and `currency` is always US dollars.
+- `channel` in `onWidgetLoad` is always empty (no StreamElements username or `apiToken`), so widgets that need your
+  StreamElements account do not work.
 - `SE_API.setField` does nothing, and `SE_API.sanitize` does not filter words yet.
 - If an overlay cannot keep up (for example OBS was frozen), Cuebot may drop old chat messages and old totals updates
   for it. Alerts are kept.
@@ -612,7 +664,7 @@ The file holds your code, your settings, your CSS and every uploaded file the wi
 - **A `.cuebot-overlay` widget file**: click **Add widget…** on an overlay's row and pick the file.
 - **A whole overlay** (`.cuebot-overlay`): use **Import package…** on the Overlays page.
 - **A StreamElements or Streamlabs `.zip`**: click **Add widget…** on an overlay's row. In the designer, use
-  **+ Add > StreamElements widget (.zip)…**.
+  **+ Add > StreamElements or Streamlabs widget (.zip)…**.
 
 You can also share in the community gallery. See [Sharing overlays](overlays.md#sharing-overlays).
 
@@ -621,7 +673,8 @@ You can also share in the community gallery. See [Sharing overlays](overlays.md#
 Mods who use the [mod portal](../mods/mod-portal.md) can change your widget's settings (the ones in the Settings tab),
 but never its HTML, CSS, JS, **My CSS** or hidden settings, and they cannot add widgets from code or a zip. Because a
 widget pastes its settings into its code, text from the portal cannot contain `< > \ { }`, and a setting your code
-uses in an unsafe place (bare in a script, or in an HTML attribute without quotes) is shown to mods but locked.
+uses in an unsafe place (bare in a script, in an HTML attribute without quotes, or inside an `on…` attribute like
+`onclick="{x}"`) is shown to mods but locked.
 
 ## A complete example: latest follower
 

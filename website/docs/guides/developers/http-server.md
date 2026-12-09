@@ -4,14 +4,27 @@ The HTTP server is the simplest door into Cuebot: plain web addresses, no token.
 link or button, to put Cuebot's chat and event docks in OBS, to show your own files, and for
 [Decks](../apps/decks.md), buttons on your phone.
 
-## Turning it on
-
-1. Go to **Apps > Servers** and open the **HTTP server** card.
-2. Switch it **On** and click **Apply and restart servers**.
-
-It listens on `http://127.0.0.1:7474`. Other devices need [Allow LAN connections](servers.md#keeping-it-safe).
+!!! tip "Where to find it"
+    **Apps** (left rail) › **Servers** › card **HTTP server**. Or press ++ctrl+k++ and type "HTTP server".
 
 ![The HTTP server card with the OBS dock addresses](../../assets/screens/card-http-server.png)
+
+## Turning it on
+
+1. Go to **Apps** › **Servers** and open the **HTTP server** card.
+2. Switch it **On** and click **Apply and restart servers**.
+
+It listens on `http://127.0.0.1:7474`, the same as Streamer.bot's
+[HTTP server](https://docs.streamer.bot/api/http/guide/configuration). Other devices need
+[Allow LAN connections](servers.md#keeping-it-safe).
+
+| Setting | What it does | Default |
+| --- | --- | --- |
+| **On / Off** | Turns the server on after you click **Apply and restart servers**. | Off |
+| **Address** | Where it listens. `127.0.0.1` is this computer only. | `127.0.0.1` |
+| **Port** | The door number. | 7474 |
+| **OBS docks** + **Copy** | Links for the chat dock and the event dock (below). | |
+| **Static files (URL path → folder or file)**: **+ Folder**, **Remove** | Your own folders or files, shown at a web address (below). | None |
 
 ## Run an action
 
@@ -31,10 +44,11 @@ Send a `POST` to `/DoAction` (or `/api/DoAction`):
       -d '{"action": {"name": "Hello"}, "args": {"user": "Bob"}}' "http://127.0.0.1:7474/DoAction"
     ```
 
-Cuebot answers `204` (done, nothing to say) or `404` when there is no such action. It must be a `POST`: a plain link
-(a `GET`) is refused, so a web page cannot run your actions by accident. The same goes for `ExecuteCodeTrigger`.
+Cuebot answers `204` (done, nothing to say), `404` when there is no such action, or `400` when the request is wrong
+(like broken JSON: "Invalid JSON"). It must be a `POST`: a plain link (a `GET`) is refused with `405` ("DoAction needs
+POST"), so a web page cannot run your actions by accident. The same goes for `ExecuteCodeTrigger`.
 A web page has to send `Content-Type: application/json`, also for `ClearCredits` and `ClearFirstWordsCache` sent as a
-`POST`; Cuebot answers `415` without it. Scripts and programs such as `curl` can leave it out. Pages opened
+`POST`; Cuebot answers `415` ("… needs Content-Type: application/json") without it. Scripts and programs such as `curl` can leave it out. Pages opened
 [from a file](servers.md#overlays-opened-from-a-file) cannot use this server.
 
 ## Read things
@@ -57,8 +71,13 @@ OBS open **Docks > Custom Browser Docks** and paste the link. You can also add o
 
 ## Your own files
 
-Click **+ Folder**. Type a web address part, like `/overlays`, and pick a folder on your computer. The files in that
-folder now open at `http://127.0.0.1:7474/overlays/...`. Handy for your own overlay pages.
+1. Click **+ Folder**.
+2. Type a web address part, like `/overlays`, in the first box.
+3. Type the folder (or a single file) on your computer in the second box.
+4. Click **Apply and restart servers**.
+
+The files in that folder now open at `http://127.0.0.1:7474/overlays/...`. A single file opens at the address itself.
+Handy for your own overlay pages. **Remove** stops sharing it.
 
 ## Decks and the deck token
 

@@ -2,22 +2,53 @@
 
 Cuebot can change your PNGTuber Remix avatar state, show or hide sprites, shake, bounce, move or stretch them, press
 your key binds, throw things at your avatar, and load another model. It can also run actions when your avatar state
-changes. Its card is on **Apps > Stream apps**, tab **VTuber apps**. New to this? See
-[VTuber apps](index.md) for what Cuebot can do with each app.
+changes. For example: a viewer cheers 500 bits, and five items fly at your avatar.
 
-[PNGTuber Remix](https://mudkipworld.itch.io/pngremix) is a free PNGTuber app for Windows, Linux and (from 1.4.x)
-macOS.
+!!! tip "Where to find it"
+    **Apps** (left rail; the list then says **Integrations**) › **Stream apps** › **VTuber apps** (in the list on the
+    left) › card **PNGTuber Remix**. Or press ++ctrl+k++ and type "pngtuber".
 
-![The PNGTuber Remix card with Connect and Throw test](../../../assets/screens/card-pngtuber-remix.png)
+![Apps > Stream apps > VTuber apps with every card folded; PNGTuber Remix is the second card](../../../assets/shots/vtuber/cards-folded.png)
+
+**What you need:** [PNGTuber Remix](https://mudkipworld.itch.io/pngremix), a free PNGTuber app for **Windows and
+Linux**. (A macOS build exists only for version 1.4.0 and the nightly builds; Cuebot was not tried with it.)
+**Throwing** and **Match sprite visibility** need PNGTuber Remix **1.4.6 or newer**; older versions refuse them with
+"PNGTuber Remix refused the request: Unknown event…". Cuebot uses PNGTuber Remix's official, documented
+[WebSocket API](https://github.com/MudkipWorld/PNGTuber-Remix/blob/1.4.x/OnlineDoc/websocket.md).
+
+## Set it up
+
+![The PNGTuber Remix card: Host, Port, Connect automatically on startup, Keep trying, Check for changes every (s), Most per throw, Connect, Disconnect, Reload and Throw test](../../../assets/shots/vtuber/card-stream-apps-pngtuber-remix.png)
 
 1. In PNGTuber Remix, look at the tabs on the right side (Properties, Movement and so on). Press the small arrow next to
    them until you see **WebSocket**, and open it.
-2. Tick **Auto-Start** (so you never have to do this again) and press **Start**.
-3. In Cuebot open **Apps > Stream apps**, tab **VTuber apps**, open the PNGTuber Remix card and press **Connect**.
-   Your states appear in a list; press **Show** next to one to test it.
-4. Use the steps under **PNGTuber Remix** in an action, for example **Change avatar state** or **Throw things at avatar**.
+2. Tick **Auto-Start** (so you never have to do this again) and press **Start**. Leave the port at 9321.
+3. In Cuebot open the **PNGTuber Remix** card and press **Connect**. Your states appear in a list.
+4. Press **Show** next to a state to test it.
+5. Tick **Connect automatically on startup**.
+6. Use the steps under **PNGTuber Remix** in an action, for example **Change avatar state** or **Throw things at
+   avatar**.
+
+## Every setting
+
+| Setting | What it does | Default |
+| --- | --- | --- |
+| **Host** | The computer where PNGTuber Remix runs. `127.0.0.1` is this computer. | `127.0.0.1` |
+| **Port** | The port in PNGTuber Remix's **WebSocket** tab. Change it only if you changed it there too. | 9321 |
+| **Connect automatically on startup** | Connects as soon as Cuebot starts. | Off |
+| **Keep trying when PNGTuber Remix closes (or is not started yet)** | Tries again by itself, so you can open PNGTuber Remix before or after Cuebot. | On |
+| **Check for changes every (s)** | How often Cuebot asks for the avatar state (see [Noticing changes](#noticing-changes)). 0 = off. | 2 |
+| **Most per throw** | A bigger amount (like `%bits%` from a big cheer) is lowered to this, so PNGTuber Remix does not freeze. | 50 |
+| **Connect** / **Disconnect** | Connects now, or closes the connection. | |
+| **Reload** | Reads your states and sprites again. Use it after you change your model. | |
+| **Throw test** | Throws some of your throwable images at your avatar now. | |
+
+The settings are kept in Cuebot's `streamapps.json` file.
 
 ## Names
+
+**States**: type the state's name, or its number. The number counts from **1**: 1 is the first state button. (RahiTuber
+counts from 0; PNGTuber Remix does not.)
 
 **Sprites** are the pieces your model is made of, like `Hat`, `Glasses` or `Head`. Type the name exactly as it is in
 PNGTuber Remix's **Sprites** list (the name box suggests them once you are connected). PNGTuber Remix cares about
@@ -51,6 +82,8 @@ what changed, like `Hat (Toggle)`; it is empty when no sprite uses that key.
 
 ## Effects: shake, bounce, move, grow, stretch
 
+- **Shake sprite:** **Strength** in pixels (empty = 10) for **Seconds** (empty = 1).
+- **Bounce sprite:** **Height** in pixels (empty = 20); one bounce takes **Seconds** (empty = 0.5).
 - **Move:** set **X and Y together**. PNGTuber Remix moves the sprite to that exact spot, so an empty Y would mean 0.
   Cuebot refuses a step with only one of them.
 - **Size and Turn** are set together: when you set one, an empty Size means 1 (normal) and an empty Turn means 0
@@ -80,7 +113,7 @@ there; otherwise the step says "throwing is not set up".
 ## Noticing changes
 
 PNGTuber Remix does not tell other programs when something changes. So while connected, Cuebot asks for the avatar
-state every **2 seconds** (the card's **Check for changes every** setting; the sprites about every 10 seconds). That
+state every **2 seconds** (the card's **Check for changes every (s)** setting; the sprites about every 10 seconds). That
 makes these triggers work:
 
 - **Avatar state changed:** when you switch state with a PNGTuber Remix hotkey or button, from a Cuebot step, or by
@@ -88,9 +121,26 @@ makes these triggers work:
   `%pngtuberRemix.changedBy%` says whether Cuebot or PNGTuber Remix changed it.
 - **Sprites changed:** when sprites are added, removed or renamed, for example after you load another model.
 
-Set **Check for changes every** to 0 to turn the checks off. Cuebot then only sends a small "ping" every 15 seconds. If
+Set **Check for changes every (s)** to 0 to turn the checks off. Cuebot then only sends a small "ping" every 15 seconds. If
 PNGTuber Remix stops answering twice in a row (it froze, or the computer slept), Cuebot drops the connection and
 connects again.
+
+## Triggers and variables
+
+| Trigger | Runs when | Gives |
+| --- | --- | --- |
+| **Connected** | Cuebot connects to PNGTuber Remix. | `%pngtuberRemix.host%`, `%pngtuberRemix.port%` |
+| **Disconnected** | The connection drops, for example because you closed PNGTuber Remix or pressed **Stop** in its WebSocket tab. | `%reason%` |
+| **Avatar state changed** | Your avatar switches state (see above). | `%pngtuberRemix.state%`, `%pngtuberRemix.stateNumber%`, `%pngtuberRemix.previousState%`, `%pngtuberRemix.changedBy%` |
+| **Sprites changed (model loaded or edited)** | Sprites are added, removed or renamed. | `%pngtuberRemix.added%`, `%pngtuberRemix.removed%`, `%pngtuberRemix.spriteCount%` |
+| **Throwing paused/resumed** | A Cuebot step pauses or resumes throwing. | `%pngtuberRemix.throwingPaused%` |
+
+**Get avatar state** puts the state showing now into `%pngtuberRemix.state%` and `%pngtuberRemix.stateNumber%`, and all
+state names into `%pngtuberRemix.states%`.
+
+Full details: [PNGTuber Remix triggers](../../../reference/triggers/pngtuber-remix.md),
+[PNGTuber Remix sub-actions](../../../reference/sub-actions/pngtuber-remix.md),
+[PNGTuber Remix script functions](../../../reference/script-functions/pngtuberremix.md).
 
 ## Loading a model
 
@@ -110,10 +160,14 @@ loading, Cuebot waits until the new model's states and sprites appear (up to 2 s
 - **Outfit redeem:** **Press PNGTuber Remix key bind** with the key your outfit sprites are bound to.
 - **AFK scene:** trigger **Avatar state changed** for the state `AFK`, then switch your OBS scene.
 
-## Troubleshooting
+## Something wrong?
 
 - **"did not answer ... in time":** PNGTuber Remix was busy (loading a model, or a very big model). Cuebot keeps later
   answers matched to the right steps, so the next steps work normally.
 - **"has no state" / "has no sprite":** check capital letters, and press **Reload** after changing your model.
 - **Throws do nothing:** turn throwables on in PNGTuber Remix and add at least one image; press **Throw test** on the
   card.
+- **"PNGTuber Remix refused the request: Unknown event…"** on a throw or **Match sprite visibility**: your PNGTuber
+  Remix is older than 1.4.6. Update it.
+- **Not connected:** open the **WebSocket** tab in PNGTuber Remix and press **Start** (tick **Auto-Start** so it starts
+  by itself next time).

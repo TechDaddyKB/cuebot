@@ -5,7 +5,7 @@ be signed in to Twitch, connected to OBS, and answering `!hello` in your chat.
 
 ## 1. Find your way around
 
-![The Dashboard, the first page you see](../../assets/screens/page-dashboard.png)
+![The Dashboard, the first page you see on a new profile](../../assets/shots/start/home-dashboard-first-run.png)
 
 !!! tip "The checklist does most of this page"
     A new Cuebot starts with **Get ready for your first stream** on the Dashboard. It opens the right page for each step
@@ -13,12 +13,17 @@ be signed in to Twitch, connected to OBS, and answering `!hello` in your chat.
 
 On the far left is the **left rail**: a column of icons with short names. **Home**, **Automation**, **Chat**,
 **Audio**, **Input**, **Platforms**, **Overlays**, **Apps** and, at the bottom, **Settings**. Click one, and its pages
-are listed next to it.
+are listed next to it. If that list is gone, click the panel button at the top of the rail to show it again.
 
 !!! tip "How to read the paths on this site"
-    When a page says **Automation > Actions**, it means: click **Automation** in the left rail, then **Actions** in
-    the list next to it. The list has a longer title than the rail icon: **Chat & Events** for **Chat**, **Decks &
-    Input** for **Input**, **Overlays & Widgets** for **Overlays** and **Integrations** for **Apps**.
+    When a page says **Automation › Actions** (or **Automation > Actions**), it means: click **Automation** in the
+    left rail, then **Actions** in the list next to it. The list has a longer title than the rail icon: **Chat &
+    Events** for **Chat**, **Decks & Input** for **Input**, **Overlays & Widgets** for **Overlays** and
+    **Integrations** for **Apps**.
+
+    Some pages have parts listed under their name in that list, like **Settings › Backups**: click the part you want.
+    Other pages have **tabs**, a row of names on the page itself, like **Accounts** on the Twitch page.
+    [Finding your way around](finding-your-way.md) explains every part of the window, with pictures.
 
 Handy things:
 
@@ -29,16 +34,16 @@ Handy things:
 
 ### Cards
 
-![The VTuber apps page: every card is one line, and VNyan is open](../../assets/screens/cards-one-open.png)
+![The VTuber apps sub-page: every card is one line, and VNyan is open](../../assets/shots/start/cards-one-open.png)
 
 Pages with several cards start with the cards folded, so you see all of them at once. Each line has the card's name and
 how it is doing, like *Connected* or *Off*. A problem shows in **red**.
 
-- **Click a card** to open it, and click it again to fold it. With the keyboard: ++tab++ to it, then ++enter++ or
-  ++space++.
-- A card you open **stays open** the next time, in every profile. A card you fold stays folded.
+- **Click a card's title** to open it, and click it again to fold it. A card you open stays open the next time.
 - **Expand all** and **Collapse all**, at the top right, open or fold every card on the page.
 - Folding only hides. What you typed stays, and a sign-in that is running goes on.
+
+More in [Finding your way around](finding-your-way.md#cards-that-fold).
 
 On **Home > Assistant**, the settings card folds by itself once an AI works, so the conversation gets the space.
 
@@ -46,22 +51,23 @@ Cuebot saves your changes by itself, a moment after you make them. ++ctrl+s++ sa
 
 ## 2. Sign in to Twitch
 
-![The Twitch page, with the sign-in buttons](../../assets/screens/page-twitch.png)
+![Platforms › Twitch › Accounts: the Broadcaster account card on the left, Sign in on the right](../../assets/shots/start/platforms-twitch-accounts.png)
 
-1. Go to **Platforms > Twitch** and open the **Accounts** tab.
-2. Click the **Sign in** card to open it, then click **Sign in with Twitch**.
+1. Go to **Platforms › Twitch** and click the **Accounts** tab.
+2. Open the **Sign in** card (on the right, next to **Broadcaster account**), then click **Sign in with Twitch**.
 3. Your browser opens Twitch, and Cuebot shows a short code. Check that you are logged in to Twitch as **your
    streaming account**, then confirm the code on Twitch.
 4. Back in Cuebot, the page now shows your account. Cuebot connects by itself.
-5. Open the **Broadcaster account** card and tick **Connect automatically on startup**, so you never have to do this
-   again.
+5. In the **Broadcaster account** card (the first one), tick **Connect automatically on startup**, so you never have
+   to do this again.
 
-On YouTube, Kick or Rumble instead? See [Connecting your platforms](../platforms/index.md). The rest of this page
+On YouTube, Kick or Rumble instead? Pick it in step 1 of the Dashboard's checklist and click its **Sign in** button,
+or see [Connecting your platforms](../platforms/index.md). The rest of this page
 works the same on every platform.
 
 ## 3. Connect OBS
 
-![Apps > Stream apps, where OBS is connected](../../assets/screens/page-stream-apps.png)
+![Apps › Stream apps › OBS & Streamlabs Desktop, with the Connection card](../../assets/shots/start/apps-stream-apps-obs-streamlabs-desktop.png)
 
 First, in **OBS**:
 
@@ -71,7 +77,7 @@ First, in **OBS**:
 
 Then, in **Cuebot**:
 
-1. Go to **Apps > Stream apps** and open **OBS & Streamlabs Desktop**.
+1. Go to **Apps › Stream apps** and click **OBS & Streamlabs Desktop** under it in the page list.
 2. Open the **Connection** card. **Host** `127.0.0.1` and **Port** `4455` are right when OBS runs on the
    same computer. Copy the **Password** from OBS into the **Password** box.
 3. Click **Connect**. Open the **Scenes and sources** card: the scenes from OBS are listed there.
@@ -81,7 +87,7 @@ Then, in **Cuebot**:
 
 ### The quick way
 
-![The checklist on the Dashboard](../../assets/screens/dashboard-setup.png)
+![The checklist on the Dashboard, with the first command and its preview](../../assets/shots/start/home-dashboard-first-run.png)
 
 1. Go to **Home > Dashboard**. In **Get ready for your first stream**, find **Make your first command**. (No list? Click
    **Setup checklist** below the right column.)
@@ -95,7 +101,7 @@ yourself, so you know how it works. If you already used the quick way, pick anot
 
 ### By hand
 
-![The Commands page](../../assets/screens/page-commands.png)
+![The Commands page](../../assets/shots/start/automation-commands.png)
 
 You will make three small things:
 
@@ -135,7 +141,7 @@ You will make three small things:
 
 ### Add what Cuebot should do
 
-1. Open the **Sub-actions** tab and click **+ Sub-action**.
+1. Open the **Sub-actions** tab and click the **+ Sub-action** button.
 2. Type `send chat message`. Pick **Chat (all platforms) › Send chat message (any platform)** and click **Add**.
 3. In **Message**, type:
 
@@ -150,9 +156,9 @@ You will make three small things:
 ### Try it
 
 - **In your chat:** type `!hello`. Cuebot answers "Hello YourName, welcome in!".
-- **Without chat:** click **Test trigger…** (or press ++f5++). The **Arguments** box already says `user=TestUser`.
-  Change it to `user=Bob` if you like, and click **Run for real with test values**. Cuebot runs the action as
-  if Bob had typed the command.
+- **Without chat:** click **Test trigger…** (or press ++f5++). The box **Arguments (one name=value per line)**
+  already has two lines, `user=TestUser` and `message=Hello from a test`. Change the first to `user=CozyCass` if you
+  like, and click **Run for real with test values**. Cuebot runs the action as if CozyCass had typed the command.
 
 !!! note "A test is real"
     **Run** and **Run for real with test values** really do what the action says. Here, that means a real message in
@@ -169,20 +175,23 @@ Check these, in order:
 5. Open **Chat > History** (see [History](../actions/history.md)). Every run is listed there. If your action is missing, the trigger did not fire. If it is
    there, click it to see what happened.
 6. On **Home > Dashboard**, click **Why?** beside the chat message: it says which actions ran, and why the others did not.
-7. Open the **Log** tab there. Warnings show up there, like a missing Twitch permission.
+7. Open the **Log** tab there (or click the warnings count at the bottom right of the window). Warnings show up
+   there, like a missing Twitch permission.
 
 ## What next?
 
 - [How actions work](../actions/how-actions-work.md): add more steps, like switching a scene or playing a sound.
-- [Chat commands](../chat/commands.md): cooldowns, who may use a command, and `!so bob`-style commands.
+- [Chat commands](../chat/commands.md): cooldowns, who may use a command, and `!so cozycass`-style commands.
 - [Overlays and alerts](../overlays/overlays.md): show alerts on your stream.
 - [Music and now playing](../sound/now-playing.md): show your song on stream, and take song requests.
 - [VTuber apps](../apps/vtuber/index.md), [Stream Deck](../apps/stream-deck.md) and [Discord bot](../services/discord-bot.md): connect the rest of
   your setup.
+- [Finding your way around](finding-your-way.md): every part of the window, the jump box and keyboard shortcuts.
 - [Every page in Cuebot](every-page.md): a map of every page, with a link to its guide.
 - [The phone app](../mods/phone-app.md): use your decks and watch your stream from your phone.
 - Stuck? The [setup assistant](../ai/assistant.md) can do the clicking for you.
 
-!!! note "Some parts are experimental"
-    A few features have not been tried with the real app or service yet. They have a yellow **Experimental** box in
-    these guides. See [What's experimental](../help/experimental.md).
+!!! note "Some parts are not tried yet"
+    A few features have not been tried with the real app or service yet, or could not be confirmed. In the app they
+    have a small **Untested**, **Partly tested** or **Experimental** badge, and these guides have a yellow box about
+    it. See [What's experimental](../help/experimental.md).

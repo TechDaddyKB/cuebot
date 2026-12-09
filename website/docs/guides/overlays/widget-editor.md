@@ -4,6 +4,11 @@ Every widget on an overlay (the chat box, a goal bar, an event list, a widget yo
 editor**. It is where you change what the widget shows and how it looks, and try it out with pretend events before
 your viewers see it. It opens in your web browser.
 
+!!! tip "Where to find it"
+    **Overlays** (left rail) › **Overlays & Widgets** › the widget's row under its overlay › **Edit…**. Or in the
+    [designer](overlay-designer.md): select the widget › **Properties** › **Edit widget…**. It opens in your web
+    browser.
+
 ![The widget editor: tabs and the settings form on the left, a live preview with Emulate buttons on the right](../../assets/screens/widget-editor-settings.png)
 
 The **alert box** is the one exception: its **Edit…** opens the [alert designer](alerts.md), which is made for
@@ -18,7 +23,12 @@ There are two ways:
 - In the [designer](overlay-designer.md), select the widget and click **Edit widget…** in **Properties**.
 
 The editor runs on the [overlay server](overlays.md#the-overlay-server), so that must be on. Like the designer, its
-address has a secret part (`editor=…`): anyone with it can change your widgets, so keep it to yourself.
+address has a secret part (`editor=…`), the same one the designer uses: anyone with it can change your widgets, so keep
+it to yourself. If it leaks, click **New designer link** in **Apps > Servers** › **Overlay server**; open editor tabs
+can then no longer save, so close them and click **Edit…** again.
+
+Only widgets have **Edit…**. Text, image, video and slideshow layers have no widget code: change them in the
+[designer](overlay-designer.md).
 
 ## The parts of the editor
 
@@ -49,7 +59,11 @@ The **Settings** tab is a form with the widget's settings. Change something and 
 later.
 
 The settings are grouped in boxes, like **Layout**, **Look** or **Filters**. Click a box's heading to open or close
-it. When a widget has more than three groups, only the first is open at the start.
+it. When a widget has more than three groups, only the first is open at the start. Settings that belong to no group go
+in a box called **Settings**. Hidden settings (made for the code only) are not shown.
+
+Number and text boxes update the preview while you type. A picture, video or sound box applies when you click
+somewhere else.
 
 ![The chat box's settings, grouped in Layout, Look, Details, Filters, Platform colours and Test](../../assets/screens/widget-chatbox.png)
 
@@ -64,9 +78,9 @@ The kinds of settings you meet:
 | A tick box | Tick to turn something on. |
 | A list | Pick one choice. |
 | A colour square with a text box | Click the square to pick a colour, or type one like `#ff4fa3` or `rgba(0, 0, 0, 0.5)` (half-see-through black). |
-| A text box with **Upload…** | A picture, video or sound. Type a web address, or click **Upload…** to pick a file from your computer. A single picture shows a small preview. Some take several files, one address per line. |
+| A text box with **Upload…** | A picture, video or sound. Type a web address, or click **Upload…** to pick a file from your computer. A single picture shows a small preview (after an upload, it shows once the form is drawn again, for example after you switch tabs). Some take several files, one address per line. |
 | A font box | Type a [Google Fonts](https://fonts.google.com) name, like `Poppins`. |
-| A button | Sends the widget a test signal. What it does depends on the widget, for example "Spin the wheel". |
+| A button | Sends the widget a test signal. What it does depends on the widget, for example "Spin the wheel". Most only change the preview; a few (like **Empty the cup**) act on the real widget, and their pages say so. |
 
 Uploaded files work like in the designer: up to 200 MB, kept once in Cuebot, and usable without the internet (see
 [Upload your own files](overlay-designer.md#upload-your-own-files)).
@@ -120,8 +134,12 @@ missing from Data uses the starting value from Fields.
 
 !!! warning "Fields and Data must stay correct JSON"
     If the text on the **Fields** or **Data** tab is not a correct JSON object (often a missing comma or quote), the
-    status says, in red, "Fields is not a JSON object; fix it before leaving this tab." Fix it before you switch tabs
-    or save.
+    status says, in red, "Fields is not a JSON object; fix it before leaving this tab." (or "Data is not…"). Until you
+    fix it, **Save** does nothing and the other tabs do not open: you stay on that tab, with your text kept, so you can
+    correct it.
+
+If the widget's saved **Data** is not correct JSON, the Settings tab says "Data is not a JSON object. Fix it in the
+Data tab before changing settings." and will not change any setting, so it cannot wipe your saved values.
 
 ### My CSS
 
@@ -137,8 +155,15 @@ body { font-size: 28px; color: hotpink; }
 
 Two handy facts:
 
-- Chat messages carry their platform (`twitch`, `kick`, `rumble` or `youtube`), so a widget can colour each platform
-  differently.
+- Chat messages carry their platform (`twitch`, `kick`, `rumble` or `youtube`), so you can colour each platform
+  differently. In Cuebot's chat box, each message is a `div` with the class `msg` and the platform as a second class:
+
+    ```css
+    /* A green line next to Kick messages */
+    .msg.kick { border-left: 4px solid #53fc18; }
+    ```
+
+    (With the YouTube popout layout, the platform is in the `data-service` attribute instead.)
 - For Cuebot's chat box, set its **Layout** setting to **YouTube popout (for YouTube chat CSS themes)** and paste a
   YouTube chat CSS theme here. Many free themes made for YouTube chat then work.
 
@@ -146,8 +171,8 @@ More in [My CSS: restyle a widget without touching its code](widget-code.md#my-c
 
 ## The preview
 
-The right side shows the widget as it will look, the same size as on the overlay. A checkered pattern marks the
-see-through parts.
+The right side shows the widget as it will look, the same shape as on the overlay (shrunk to fit when the widget is
+bigger than the space; never made bigger). A checkered pattern marks the see-through parts.
 
 - It uses your **unsaved** changes, and updates half a second after you stop typing.
 - It gets your real stream data: this stream's totals, recent alerts, the current poll, giveaway and media requests. So
@@ -156,6 +181,7 @@ see-through parts.
   includes what a widget remembers (a hype cup's balls, a boss's health): test buttons and **Emulate** change only the
   preview's copy. A few **Controls** buttons are meant for the real widget, like **Empty the cup**, **Start over with
   the first boss** and **Start the countdown again**; their pages say so.
+- The preview ignores **Pause alerts** and **Mute alerts**: sounds play in your browser while you test.
 
 ## Emulate
 
@@ -186,15 +212,17 @@ so the widget sees exactly what it would see live. It never reaches your real ov
 
 ![The event list after emulated events from several platforms](../../assets/screens/widget-eventlist-emulated.png)
 
-**Reset** loads the preview again from scratch, clearing the pretend events.
+**Reset** loads the preview again from scratch: it clears the pretend events and forgets what the widget remembered
+during your test (like the balls in a hype cup or a boss's health), so the preview shows your real values again.
 
 ## Save
 
 When you change anything, the status says **Unsaved changes** and the **Save** button lights up.
 
-1. Click **Save**, or press **Ctrl+S** (**Cmd+S** on a Mac).
+1. Click **Save**, or press **Ctrl+S** (**Cmd+S** on a Mac). Both do nothing while **Save** is greyed out (no
+   changes).
 2. The status says "Saved. Overlays using this widget reload now." Every overlay with this widget (in OBS and in the
-   designer) reloads and shows the change.
+   designer) reloads and shows the change. The widget starts again on stream, so save before you go live.
 
 If saving fails, the status says "Could not save:" and why, and **Save** stays lit so you can try again.
 
@@ -213,7 +241,7 @@ browser asks whether you really want to leave. Choose to stay, then click **Save
 The [mod portal](../mods/mod-portal.md) lets mods you trust change a widget's settings from their phone or browser.
 They only see the settings, never the code tabs: a widget's HTML, CSS and JavaScript always stay yours.
 
-## Troubleshooting
+## Something wrong?
 
 | What you see | What to do |
 | --- | --- |
@@ -223,3 +251,6 @@ They only see the settings, never the code tabs: a widget's HTML, CSS and JavaSc
 | "Upload failed: …" | The file is too big (over 200 MB) or a type overlays cannot use. |
 | The preview is empty | Some widgets only show something after an event: click an **Emulate** button. A label or goal shows real totals, which may be 0 at the start. |
 | The preview looks right but OBS does not | Did you click **Save**? Until then, only the preview has your changes. |
+| "Fields is not a JSON object…" or "Data is not a JSON object…" | The text on that tab has a mistake, often a missing comma or quote. Fix it; you cannot leave the tab or save until you do. |
+| "Data is not a JSON object. Fix it in the Data tab before changing settings." | The saved Data has a mistake. Open the **Data** tab, fix it and save. |
+| "Could not save: …" after a new designer link was made | The editor's secret changed. Close the tab and click **Edit…** again. |

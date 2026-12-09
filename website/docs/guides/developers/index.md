@@ -3,6 +3,10 @@
 This part is for people who like to tinker. You can write small programs (code) that run inside your actions, or let
 other programs, web pages and scripts control Cuebot from outside. You do not need any of it to stream.
 
+!!! tip "Where to find it"
+    Code: **Automation** (left rail) › **Actions** (the **Run C# code** and **Run Python code** steps) and
+    **Automation** › **Scripting** (Python). Connections from outside: **Apps** (left rail) › **Servers**.
+
 ## Which one do I need?
 
 - Want code to run **inside** Cuebot, as a step of an action? Start with

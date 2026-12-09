@@ -5,6 +5,12 @@ command. Cuebot can tell Lumia to set a colour, run one of your Lumia commands, 
 in chat. Lumia can also start your Cuebot actions when it sees an alert, a chat message or a command. For example:
 when someone raids you, Cuebot can turn your lights red for five seconds.
 
+!!! tip "Where to find it"
+    **Apps** (left rail) › **Stream apps** › sub-page **Lumia Stream** › cards **Connection** and **Commands**. Or
+    press ++ctrl+k++ and type "lumia".
+
+![The Lumia Stream sub-page: the Connection card with Host, Port, Token, the two connect boxes, Connect, Lights and the test colour box, and the Commands card below](../../assets/shots/apps/apps-stream-apps-lumia-stream.png)
+
 ## What you need
 
 - Lumia Stream, on this computer or another computer in your home network.
@@ -12,47 +18,65 @@ when someone raids you, Cuebot can turn your lights red for five seconds.
 
 ## Set it up
 
-**In Lumia Stream:**
+**In Lumia Stream** ([Lumia's guide to the token](https://dev.lumiastream.com/docs/get-a-token)):
 
-1. Open **Settings > API**.
-2. Switch on **Enable Developers API**.
-3. Click **Copy Token**.
+1. Click **Settings** in the sidebar.
+2. Scroll down to the **API** part at the bottom.
+3. Turn the API on.
+4. Copy the token.
 
 **In Cuebot:**
 
-1. Open **Apps > Stream apps**, tab **Lumia Stream**, and open the **Connection** card.
-2. Leave **Host** at `127.0.0.1` if Lumia runs on this computer, and **Port** at `39231`. A **port** is the door
+1. Click **Apps** in the left rail, then **Stream apps**, then **Lumia Stream** in the list on the left.
+2. Click the **Connection** card to open it.
+3. Leave **Host** at `127.0.0.1` if Lumia runs on this computer, and **Port** at `39231`. A **port** is the door
    number an app listens on.
-3. Paste the token into **Token**. It is shown as dots. Keep it private.
-4. Tick **Connect automatically on startup** if you want Cuebot to connect when it starts. **Reconnect when the
-   connection drops (or Lumia is not running yet)** is ticked already.
-5. Click **Connect**.
+4. Paste the token into **Token**. It is shown as dots. Keep it private.
+5. Tick **Connect automatically on startup** if you want Cuebot to connect every time it starts.
+6. Click **Connect**.
 
-![The Lumia Stream tab: Host, Port, Token, Connect, the test colour box and the Commands list](../../assets/screens/tab-stream-apps-lumia-stream.png)
-
-**How to know it worked:** the status says **Connected to Lumia Stream at 127.0.0.1:39231 (8 commands, 3 lights)**.
-Your **Lights** and **Commands** are listed. To test, type a colour like `#FF0000` and click **Set colour**; **Back
-to default** puts your lights back. Click **Run** next to a command to run it in Lumia.
+**How to know it worked:** the status says **Connected to Lumia Stream at 127.0.0.1:39231 (8 commands, 3 lights)**,
+and **Lights:** lists your lights. To test, type a colour like `#FF0000` in the colour box and click **Set colour**;
+**Back to default** puts your lights back. Then open the **Commands** card and click **Run** next to a command to run
+it in Lumia.
 
 Added or renamed something in Lumia? Click **Reload commands and lights**.
+
+## Every setting
+
+**Connection** card:
+
+| Setting | What it does | Default |
+| --- | --- | --- |
+| **Host** | The computer where Lumia runs. `127.0.0.1` means this computer. | `127.0.0.1` |
+| **Port** | The door number Lumia listens on. Only change it if you changed it in Lumia too. | `39231` |
+| **Token** | The secret code from Lumia's settings. Cuebot cannot connect without it, and never writes it to its log. | empty |
+| **Connect automatically on startup** | Connects to Lumia as soon as Cuebot starts. | Off |
+| **Reconnect when the connection drops (or Lumia is not running yet)** | Keeps trying by itself when Lumia closes or is not open yet. It waits a bit longer after each try. | On |
+| Colour box, **Set colour**, **Back to default** | Try a colour on your lights (written as `#` and six letters or numbers), or send them back to normal. | `#FF4076` |
+
+Buttons: **Connect**, **Disconnect**, and **Reload commands and lights**.
+
+**Commands** card: one line per Lumia chat command, each with a **Run** button that runs it in Lumia right now.
 
 ## What Cuebot can do
 
 ### Triggers (when this happens...)
 
-Add them on **Automation > Actions** with **+ Trigger**, in the **Lumia Stream** group.
+Add them on **Automation › Actions** with **+ Trigger**, in the **Lumia Stream** group. Filters take names separated
+by commas; leave them empty for any.
 
-| Trigger | Runs when... | Useful variables |
-| --- | --- | --- |
-| **Alert** | Lumia shows an alert, like a new follower. Filter by **Alerts**; **Replays** decides what to do with alerts shown again | `%lumia.alert%`, `%user%`, `%lumia.origin%` |
-| **Chat message** | Lumia sees a chat message. Filter by **Platforms** | `%user%`, `%message%` |
-| **Chat message deleted** | A chat message is deleted | `%messageId%` |
-| **Command used** | A chat command Lumia knows is used | `%command%`, `%user%` |
-| **States changed** | Lumia is turned on or off, or stream mode switches | `%lumia.on%`, `%lumia.streamMode%` |
-| **Connected** / **Disconnected** | Cuebot connects to Lumia, or loses it | `%reason%` |
-| **Other event** | Any other message from Lumia | `%lumia.type%`, `%lumia.data%` |
+| Trigger | Runs when... | Filters | Useful variables |
+| --- | --- | --- | --- |
+| **Alert** | Lumia shows an alert, like a new follower | **Alerts** (like `twitch-follower`); **Replays**: Include, Ignore or Only (alerts shown again) | `%lumia.alert%`, `%user%`, `%lumia.origin%`, `%lumia.replay%` |
+| **Chat message** | Lumia sees a chat message | **Platforms** (like `twitch, youtube`) | `%user%`, `%message%`, `%lumia.origin%` |
+| **Chat message deleted** | A chat message is deleted | **Platforms** | `%messageId%`, `%lumia.origin%` |
+| **Command used** | A chat command Lumia knows is used | **Commands**, **Platforms** | `%command%`, `%user%` |
+| **States changed** | Lumia is turned on or off, or stream mode switches | | `%lumia.on%`, `%lumia.streamMode%` |
+| **Connected** / **Disconnected** | Cuebot connects to Lumia, or loses it | | `%service%`; `%reason%` when it disconnects |
+| **Other event** | Any other message from Lumia | **Event types** | `%lumia.type%`, `%lumia.data%` |
 
-See the [Lumia Stream triggers page](../../reference/triggers/lumia-stream.md).
+Every variable is on the [Lumia Stream triggers page](../../reference/triggers/lumia-stream.md).
 
 ### Sub-actions (do this...)
 
@@ -60,22 +84,32 @@ Add them with **+ Sub-action**, in the **Lumia Stream** group.
 
 | Sub-action | What it does |
 | --- | --- |
-| **Set colour** | Changes your lights to a colour, like `#FF0000`. Optional: **Brightness**, **Duration (ms)** (1000 is one second), **Transition (ms)** and **Lights** (only some lights). |
+| **Set colour** | Changes your lights to a colour, like `#FF0000` or `255,0,0`. Optional: **Brightness (0-100)** (100 if empty), **Duration (ms)** (how long before the lights go back; 4000 if empty, 1000 is one second), **Transition (ms)** (fade time; 0 if empty) and **Lights** (only some lights; empty for all). **Reset to default instead** ignores all that and puts the lights back to normal. |
 | **Set to default** | Puts your lights back to their normal look. |
-| **Send command** | Runs one of your Lumia commands, such as a light show. **Command type** says where it comes from (a chat command, a channel point reward...). |
+| **Send command** | Runs one of your Lumia commands, such as a light show. **Command type** says what kind it is, see below. |
 | **Send alert** | Makes Lumia play one of its alerts as if it really happened, like `twitch-follower`. |
-| **Chat bot message** | Sends a chat message through Lumia's chat bot, to one platform or all. |
-| **Text to speech** | Makes Lumia read a message out loud. |
-| **Set Lumia on/off** / **Set stream mode** | Turns Lumia, or its stream mode, on, off or flips it. |
+| **Chat bot message** | Sends a chat message through Lumia's chat bot. **Platform**: twitch, youtube, facebook, kick, discord or all. Tick **Send as the streamer** to post from your own account instead of the bot. |
+| **Text to speech** | Makes Lumia read a message out loud. **Voice** (empty for Lumia's default) and **Volume (0-100)** (Windows only) are optional. |
+| **Set Lumia on/off** / **Set stream mode** | Turns Lumia, or its stream mode, On, Off or Toggle. |
 | **Get variable** / **Set variable** | Reads or changes one of Lumia's variables. A read value goes into `%lumia.variableValue%`. |
 | **Send a raw Lumia request (advanced)** | For experts: any Lumia request type with JSON details. The reply is in `%lumia.response%`. |
+
+**Command type** in **Send command**:
+
+| Choice | Means |
+| --- | --- |
+| `chat-command` | A chat command in Lumia (the default). |
+| `chatbot-command` | A chat bot command. |
+| `twitch-points` | A Twitch channel point reward. |
+| `twitch-extension` | A command from Lumia's Twitch extension. |
+| `kick-points` | A Kick reward. |
 
 **Keep this look afterwards** keeps the colour or command until you change it. **Skip queue** runs it right away
 instead of waiting behind other light changes. **Extra settings** (one per line as `name=value`) can be used in Lumia's
 own texts as `{{name}}`.
 
-See the [Lumia Stream sub-actions page](../../reference/sub-actions/lumia-stream.md). Scripts can use the
-[lumia functions](../../reference/script-functions/lumia.md).
+Every setting of every step is on the [Lumia Stream sub-actions page](../../reference/sub-actions/lumia-stream.md).
+Scripts can use the [lumia functions](../../reference/script-functions/lumia.md).
 
 ## Examples
 
@@ -94,12 +128,21 @@ See the [Lumia Stream sub-actions page](../../reference/sub-actions/lumia-stream
 1. Make an action called `Lights off`, with your "stream ended" trigger.
 2. Add **Lumia Stream › Set Lumia on/off** with **State** **Off**.
 
-## Troubleshooting
+## On the Lumia Stream side
+
+- Cuebot uses Lumia's **Developer API**: [Lumia Stream developer docs](https://dev.lumiastream.com/docs/get-a-token).
+  You need the API turned on and its token (see [Set it up](#set-it-up)).
+- Lumia listens on port `39231`. Lumia also offers a secure (`wss`) port, 39232; Cuebot uses only the plain one.
+- What a command, alert or light does is set up in Lumia itself. Cuebot only asks Lumia to run it.
+- Not checked against a real Lumia: what **Toggle** in **Set Lumia on/off** does, and how **Skip queue** behaves. Lumia's
+  docs do not describe them.
+
+## Something wrong?
 
 | Cuebot says | What to do |
 | --- | --- |
-| **A token is required before Cuebot can connect.** / **no token: copy it from Lumia's Settings → API** | Paste the token from **Settings > API > Copy Token** in Lumia. |
-| **127.0.0.1:39231 not reachable (...)**, often with **retrying in ...** | Lumia is closed, or **Enable Developers API** is off. Check **Host** and **Port**. |
+| **A token is required before Cuebot can connect.** / **no token: copy it from Lumia's Settings → API** | Copy the token from the **API** part of Lumia's settings and paste it into **Token**. |
+| **127.0.0.1:39231 not reachable (...)**, often with **retrying in ...** | Lumia is closed, or its API is off. Check **Host** and **Port**. |
 | **Lumia Stream refused the request: ...** | Lumia said no, with its own reason. Check the command, alert or light name. If every request fails, copy the token again. |
 | **Lumia Stream did not answer in time.** | Lumia is busy. Try again. |
 | **Lumia Stream is not connected.** | Click **Connect** first. |
@@ -111,5 +154,5 @@ See the [Lumia Stream sub-actions page](../../reference/sub-actions/lumia-stream
 ## How it works (for the curious)
 
 Cuebot connects to Lumia's developer API on port 39231: a WebSocket (a live two-way link between two programs) to hear
-events, and web requests to send commands. The token goes along with every request. Settings are stored in `streamapps.json`; the token
-is kept as a secret and never written to Cuebot's log.
+events, and web requests to send commands. The token goes along with every request. Settings are stored in
+`streamapps.json`; the token is kept as a secret and never written to Cuebot's log.
