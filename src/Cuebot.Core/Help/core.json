@@ -102,7 +102,7 @@
       }
     },
     "desktop.clipboardChanged": {
-      "description": "Runs when the text you copied (Ctrl+C) changes. You must switch on \"Watch clipboard\" on the Hotkeys page first, or it never runs.",
+      "description": "Runs when the text you copied (Ctrl+C) changes. You must switch on \"Watch the clipboard\" in the Desktop card on the Hotkeys page first, or it never runs.",
       "fields": {
         "contains": "Only run when the copied text has this in it, like \"https://\". Empty means any copied text."
       },
