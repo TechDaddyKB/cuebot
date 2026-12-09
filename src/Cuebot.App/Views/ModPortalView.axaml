@@ -58,7 +58,7 @@
               <TextBlock Grid.Column="4" Text="Works for (hours)" />
               <ComboBox Grid.Row="1" ItemsSource="{Binding Roles}" SelectedItem="{Binding InviteRole}" HorizontalAlignment="Stretch"
                         ToolTip.Tip="What the mod may do once they join. You can change it later." />
-              <TextBox Grid.Row="1" Grid.Column="2" Text="{Binding InviteLabel}" PlaceholderText="For Sam"
+              <TextBox Grid.Row="1" Grid.Column="2" Text="{Binding InviteLabel}" PlaceholderText="For NightOwlMod"
                        ToolTip.Tip="Only you see this, so you know who an open invite is for." />
               <NumericUpDown Grid.Row="1" Grid.Column="4" Value="{Binding InviteHours}" Minimum="1" Maximum="720" FormatString="0"
                              ToolTip.Tip="How long the link works. It works once: after the mod joins, it is used up." />

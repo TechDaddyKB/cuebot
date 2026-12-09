@@ -188,7 +188,7 @@ Builds the top list of viewers with the most points, as text for chat and as var
 
 | Variable | What it holds |
 | --- | --- |
-| `%leaderboard%` | The list as one line, like "1. CozyCass (500 Coins), 2. Sam (400 Coins)" |
+| `%leaderboard%` | The list as one line, like "1. CozyCass (500 Coins), 2. NightOwlMod (400 Coins)" |
 | `%leaderboardCount%` | How many viewers are in the list |
 | `%leaderboard1User%` | The name of first place (leaderboard2User is second, and so on) |
 | `%leaderboard1Points%` | The points of first place (leaderboard2Points is second, and so on) |

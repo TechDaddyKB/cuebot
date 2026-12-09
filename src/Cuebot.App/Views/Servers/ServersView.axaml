@@ -290,7 +290,7 @@
             <SelectableTextBlock Text="{Binding ClaudeCodeCommand}" FontFamily="monospace" FontSize="12" TextWrapping="Wrap" />
 
             <DockPanel Margin="0,4,0,0">
-              <Button DockPanel.Dock="Right" Content="Copy" Tag="stdio" Click="OnCopyText" ToolTip.Tip="Copies this setting text. Paste it into the AI app's settings file. It includes your token." />
+              <Button DockPanel.Dock="Right" Content="Copy" Tag="stdio" Click="OnCopyText" ToolTip.Tip="Copies this setting text. Paste it into the AI app's settings file. It has no token: the helper finds it by itself." />
               <TextBlock Text="Claude Desktop and other apps that start an MCP process (stdio)" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap" />
             </DockPanel>
             <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
@@ -303,7 +303,7 @@
             </DockPanel>
             <SelectableTextBlock Text="{Binding HttpConfigJson}" FontFamily="monospace" FontSize="12" TextWrapping="Wrap" />
             <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap"
-                       Text="The token is hidden in these snippets unless Show is on; Copy always copies the complete snippet including the token." />
+                       Text="The token is hidden in these snippets unless Show is on; Copy always copies the complete snippet (the Claude Code and HTTP ones include the token)." />
           </StackPanel>
         </c:CollapsibleCard>
 

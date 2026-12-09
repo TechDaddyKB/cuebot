@@ -208,7 +208,7 @@ Reads who gifted your channel the most KICKs this week, this month or of all tim
 | Variable | What it holds |
 | --- | --- |
 | `%leaderboardCount%` | How many people are on the list |
-| `%leaderboardList%` | Everyone on the list with their amount, like "Alex (500), Sam (300)" |
+| `%leaderboardList%` | Everyone on the list with their amount, like "Alex (500), NightOwlMod (300)" |
 | `%leaderboard1User%` | Name of the person in first place (leaderboard2User is second, and so on) |
 | `%leaderboard1UserId%` | Their Kick ID number |
 | `%leaderboard1Amount%` | How many KICKs they gave |
