@@ -20,6 +20,7 @@ public static class CardCatalog
     private const string VtuberApps = "VTuber apps";
     private const string ObsTab = "OBS & Streamlabs Desktop";
     private const string ConnectionTitle = "Connection";
+    private const string YouTube = "YouTube";
     private const string WebhooksPage = "Webhooks";
     private const string ServicesTab = "Services";
     private const string RelayTab = "Relay";
@@ -130,11 +131,11 @@ public static class CardCatalog
         new("kick.sign-in", "Kick", "", "Kick app and sign-in"),
         new("kick.events", "Kick", "", "Events"),
         new("kick.test", "Kick", "", "Send a test message"),
-        new("youtube.connection", "YouTube", "", ConnectionTitle),
-        new("youtube.accounts", "YouTube", "", "Accounts"),
-        new("youtube.own-app", "YouTube", "", "Your own Google Cloud project"),
-        new("youtube.quota", "YouTube", "", "Polling and quota"),
-        new("youtube.test", "YouTube", "", "Send a test message"),
+        new("youtube.connection", YouTube, "", ConnectionTitle),
+        new("youtube.accounts", YouTube, "", "Accounts"),
+        new("youtube.own-app", YouTube, "", "Your own Google Cloud project"),
+        new("youtube.quota", YouTube, "", "Polling and quota"),
+        new("youtube.test", YouTube, "", "Send a test message"),
         new("rumble.connection", "Rumble", "", ConnectionTitle),
         new("rumble.chat", "Rumble", "", "Send chat (optional)"),
         new("rumble.moderation", "Rumble", "", "Moderation"),
