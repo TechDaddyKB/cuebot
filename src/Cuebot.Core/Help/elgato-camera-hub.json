@@ -1,14 +1,14 @@
 {
   "triggers": {
     "elgato.cameraHub.connected": {
-      "description": "Runs when Cuebot starts looking after your webcams (you press Connect, or it connects on start). Webcam control only works on Linux for now.",
+      "description": "Runs when Cuebot starts looking after your webcams (you press Start, or it starts with Cuebot). Webcam control only works on Linux for now.",
       "fields": {},
       "variables": {
         "backend": "The method Cuebot uses to talk to the webcams, like V4L2"
       }
     },
     "elgato.cameraHub.disconnected": {
-      "description": "Runs when Cuebot stops looking after your webcams (you press Disconnect, or Cuebot closes the link).",
+      "description": "Runs when Cuebot stops looking after your webcams (you press Stop, or Cuebot closes the link).",
       "fields": {},
       "variables": {
         "reason": "Why it stopped"
@@ -329,7 +329,7 @@
       "description": "Changes how bright a webcam's picture is.",
       "fields": {
         "device": "Which webcam to change, by name, like \"Elgato Facecam\". Separate several with commas, or type All for every webcam. Empty means the first webcam Cuebot found.",
-        "value": "How bright, from 0 (darkest) to 100 (brightest). With Adjustment ticked, how much to add or take away.",
+        "value": "How bright, from 0 (darkest) to 100 (brightest). With Add to current value ticked, how much to add or take away.",
         "adjustment": "Tick to add your number to the current setting instead of replacing it. Use a negative number to go down, like -10."
       },
       "variables": {
@@ -340,7 +340,7 @@
       "description": "Changes the contrast of a webcam's picture (the gap between dark and light parts).",
       "fields": {
         "device": "Which webcam to change, by name, like \"Elgato Facecam\". Separate several with commas, or type All for every webcam. Empty means the first webcam Cuebot found.",
-        "value": "How much contrast, from 0 to 100. With Adjustment ticked, how much to add or take away.",
+        "value": "How much contrast, from 0 to 100. With Add to current value ticked, how much to add or take away.",
         "adjustment": "Tick to add your number to the current setting instead of replacing it. Use a negative number to go down, like -10."
       },
       "variables": {
@@ -351,7 +351,7 @@
       "description": "Changes how strong the colors are in a webcam's picture.",
       "fields": {
         "device": "Which webcam to change, by name, like \"Elgato Facecam\". Separate several with commas, or type All for every webcam. Empty means the first webcam Cuebot found.",
-        "value": "How strong, from 0 (gray) to 100 (very colorful). With Adjustment ticked, how much to add or take away.",
+        "value": "How strong, from 0 (gray) to 100 (very colorful). With Add to current value ticked, how much to add or take away.",
         "adjustment": "Tick to add your number to the current setting instead of replacing it. Use a negative number to go down, like -10."
       },
       "variables": {
@@ -362,7 +362,7 @@
       "description": "Changes how sharp the edges look in a webcam's picture.",
       "fields": {
         "device": "Which webcam to change, by name, like \"Elgato Facecam\". Separate several with commas, or type All for every webcam. Empty means the first webcam Cuebot found.",
-        "value": "Sharpness in the camera's own steps. The Elgato Facecam goes from 0 to 4. With Adjustment ticked, how many steps to add or take away.",
+        "value": "Sharpness in the camera's own steps. The Elgato Facecam goes from 0 to 4. With Add to current value ticked, how many steps to add or take away.",
         "adjustment": "Tick to add your number to the current setting instead of replacing it. Use a negative number to go down, like -10."
       },
       "variables": {
@@ -373,7 +373,7 @@
       "description": "Moves a webcam's focus, which makes things nearer or farther look sharp.",
       "fields": {
         "device": "Which webcam to change, by name, like \"Elgato Facecam\". Separate several with commas, or type All for every webcam. Empty means the first webcam Cuebot found.",
-        "value": "Focus from 0 to 100. Turn auto focus off first, or the camera may refuse. With Adjustment ticked, how much to add or take away.",
+        "value": "Focus from 0 to 100. Turn auto focus off first, or the camera may refuse. With Add to current value ticked, how much to add or take away.",
         "adjustment": "Tick to add your number to the current setting instead of replacing it. Use a negative number to go down, like -10."
       },
       "variables": {
@@ -384,7 +384,7 @@
       "description": "Moves a webcam's picture left or right.",
       "fields": {
         "device": "Which webcam to change, by name, like \"Elgato Facecam\". Separate several with commas, or type All for every webcam. Empty means the first webcam Cuebot found.",
-        "value": "Position from 0 to 100, where 50 is the middle. It only moves while zoomed in. With Adjustment ticked, how much to add or take away.",
+        "value": "Position from 0 to 100, where 50 is the middle. It only moves while zoomed in. With Add to current value ticked, how much to add or take away.",
         "adjustment": "Tick to add your number to the current setting instead of replacing it. Use a negative number to go down, like -10."
       },
       "variables": {
@@ -395,7 +395,7 @@
       "description": "Moves a webcam's picture up or down.",
       "fields": {
         "device": "Which webcam to change, by name, like \"Elgato Facecam\". Separate several with commas, or type All for every webcam. Empty means the first webcam Cuebot found.",
-        "value": "Position from 0 to 100, where 50 is the middle. It only moves while zoomed in. With Adjustment ticked, how much to add or take away.",
+        "value": "Position from 0 to 100, where 50 is the middle. It only moves while zoomed in. With Add to current value ticked, how much to add or take away.",
         "adjustment": "Tick to add your number to the current setting instead of replacing it. Use a negative number to go down, like -10."
       },
       "variables": {
@@ -406,7 +406,7 @@
       "description": "Changes how warm (orange) or cool (blue) a webcam's colors look.",
       "fields": {
         "device": "Which webcam to change, by name, like \"Elgato Facecam\". Separate several with commas, or type All for every webcam. Empty means the first webcam Cuebot found.",
-        "value": "Number in Kelvin, like 5000. The Facecam goes from 2800 to 12500. Turn auto white balance off first. With Adjustment ticked, how much to add or take away.",
+        "value": "Number in Kelvin, like 5000. The Facecam goes from 2800 to 12500. Turn auto white balance off first. With Add to current value ticked, how much to add or take away.",
         "adjustment": "Tick to add your number to the current setting instead of replacing it. Use a negative number to go down, like -10."
       },
       "variables": {
@@ -417,7 +417,7 @@
       "description": "Zooms a webcam in or out.",
       "fields": {
         "device": "Which webcam to change, by name, like \"Elgato Facecam\". Separate several with commas, or type All for every webcam. Empty means the first webcam Cuebot found.",
-        "value": "Zoom from 100 (widest) to 400 (closest). With Adjustment ticked, how much to add or take away.",
+        "value": "Zoom from 100 (widest) to 400 (closest). With Add to current value ticked, how much to add or take away.",
         "adjustment": "Tick to add your number to the current setting instead of replacing it. Use a negative number to go down, like -10."
       },
       "variables": {

@@ -77,7 +77,7 @@
         <c:CollapsibleCard.HeaderExtra><c:MaturityBadge Status="elgato-cameras" /></c:CollapsibleCard.HeaderExtra>
         <StackPanel Spacing="8">
           <TextBlock Classes="muted" TextWrapping="Wrap"
-                     Text="Elgato's Camera Hub app cannot be controlled by other programs. So on Linux, Cuebot talks to Facecam and other standard USB webcams directly: brightness, contrast, saturation, sharpness, focus, pan, tilt, zoom, white balance, anti-flicker and the automatic modes, and turns changes into Camera Hub triggers." />
+                     Text="Elgato Studio (which replaced Camera Hub in 2.0) and the older Camera Hub app cannot be controlled by other programs. So on Linux, Cuebot talks to Facecam and other standard USB webcams directly: brightness, contrast, saturation, sharpness, focus, pan, tilt, zoom, white balance, anti-flicker and the automatic modes, and turns changes into Camera Hub triggers." />
           <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding AppStatus}" />
           <StackPanel IsVisible="{Binding IsAvailable}" Spacing="8">
             <CheckBox Content="Start on startup" IsChecked="{Binding AutoConnect}" ToolTip.Tip="Ticked: Cuebot starts watching your webcams by itself when it opens." />

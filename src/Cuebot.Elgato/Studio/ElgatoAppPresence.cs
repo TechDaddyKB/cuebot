@@ -33,8 +33,8 @@ public static class ElgatoAppPresence
     }
 
     public const string StudioUnavailable =
-        "Elgato Studio has no public control API: Elgato documents only its Stream Deck plugin, and Cuebot does not reverse-engineer private interfaces. Recording, preview and snapshot triggers and sub-actions are not available yet.";
+        "Elgato Studio (which replaced Camera Hub in 2.0) has no public control API: Elgato documents only its Stream Deck plugin, and Cuebot does not reverse-engineer private interfaces. Recording, preview, snapshot and Prompter triggers and sub-actions are not available yet.";
 
     public const string CameraHubPrompterUnavailable =
-        "Camera Hub's Prompter and EpocCam settings live inside the Camera Hub app, which has no public control API, so they cannot be controlled yet.";
+        "Prompter (now in Elgato Studio) and EpocCam settings live inside Elgato's apps, which have no public control API, so they cannot be controlled yet.";
 }

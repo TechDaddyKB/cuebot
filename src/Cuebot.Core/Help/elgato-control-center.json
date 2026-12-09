@@ -172,7 +172,7 @@
       "description": "Changes how bright your Elgato light is.",
       "fields": {
         "device": "Which light to change: its name, serial number or network address (IP), like \"Key Light Left\". Separate several with commas. All (the default) means every light.",
-        "brightness": "How bright, from 0 to 100. With Adjustment ticked, how much to add or take away.",
+        "brightness": "How bright, from 0 to 100. With Add to current value ticked, how much to add or take away.",
         "adjustment": "Tick to add your number to the current setting instead of replacing it. Use a negative number to go down, like -10."
       },
       "variables": {
@@ -209,7 +209,7 @@
       "description": "Changes how warm (orange) or cool (blue) the white light is.",
       "fields": {
         "device": "Which light to change: its name, serial number or network address (IP), like \"Key Light Left\". Separate several with commas. All (the default) means every light.",
-        "temperature": "Color warmth in Kelvin, from 2900 (warm, orange) to 7000 (cool, blue). With Adjustment ticked, how many Kelvin to add or take away.",
+        "temperature": "Color warmth in Kelvin, from 2900 (warm, orange) to 7000 (cool, blue). With Add to current value ticked, how many Kelvin to add or take away.",
         "adjustment": "Tick to add your number to the current setting instead of replacing it. Use a negative number to go down, like -10."
       },
       "variables": {
