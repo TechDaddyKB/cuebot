@@ -51,6 +51,8 @@ On a tablet the buttons grow to fill the space:
 
 ![Stream mode on a tablet held sideways: the buttons fill the whole screen](../../assets/shots/mobile/tablet/landscape-deck-stream-mode.png){ width="560" }
 
+![A real setup: a streamer's tablet held sideways on its Stream Control deck: scene buttons (Starting Soon, Just Chatting, Minecraft, Be Right Back, Ending Soon), Chat TTS ON, Go Live, Twitch Raid and End Stream](../../assets/shots/mobile/tablet/real-landscape-deck-stream-control.png){ width="560" }
+
 A deck you make, rename, resize or turn off in Cuebot changes in the app straight away. With no deck turned on, the
 Deck says **No deck**: make one in Cuebot under **Input › Decks**.
 
@@ -79,6 +81,8 @@ Pull the page down to refresh it. On a phone the cards are in one column; on a t
 </div>
 
 ![The Dashboard on a tablet: the same cards in two columns](../../assets/shots/mobile/tablet/dashboard-top.png){ width="560" }
+
+![A real setup: the Dashboard on a tablet held sideways, with Twitch, OBS, Rumble, YouTube, Kick and StreamElements connected, Top spenders and Activity](../../assets/shots/mobile/tablet/real-landscape-dashboard.png){ width="560" }
 
 ![A connection chip tapped: Twitch, Disconnected: Not connected, OK](../../assets/shots/mobile/phone/dashboard-connection-dialog.png){ width="320" }
 
@@ -229,6 +233,8 @@ the amount. It is the same list as **Activity** on the Dashboard, and it updates
   again to close it. The app remembers whether it was open.
 
 ![Chat on a tablet held sideways: chat on the left, the Events card beside it](../../assets/shots/mobile/tablet/landscape-chat.png){ width="560" }
+
+![A real setup: Chat on a tablet held sideways after a stream: the platform filters, Send as Broadcaster or Bot, and the raid in the Events card](../../assets/shots/mobile/tablet/real-landscape-chat.png){ width="560" }
 
 Which events it shows is set under **Settings › Chat page** (see [Settings](#settings)).
 

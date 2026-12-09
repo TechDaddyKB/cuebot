@@ -9,7 +9,7 @@ seconds.
     **Apps** (left rail; the list then says **Integrations**) › **Apps & devices** › **GoXLR** (listed under **Apps &
     devices** on the left). Cards: **Connection** and **Device**. Or press ++ctrl+k++ and type "GoXLR".
 
-![Apps > Apps & devices > GoXLR with the Connection and Device cards, not connected yet](../../assets/shots/devices/apps-apps-devices-goxlr.png)
+![Apps > Apps & devices > GoXLR, connected to GoXLR Utility 1.2.4: the Device card shows the four faders, the profile and mic profile, and the effect buttons](../../assets/shots/devices/apps-apps-devices-goxlr.png)
 
 Cuebot talks to the GoXLR through the free **GoXLR Utility**, an open-source program that replaces TC-Helicon's own
 GoXLR app. It is made by fans, not by TC-Helicon. TC-Helicon's app has no public way for other programs to control it,

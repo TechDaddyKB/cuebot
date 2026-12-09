@@ -13,7 +13,7 @@ example: a viewer redeems "Bonk" and ten hammers fly at your model's face.
     **Apps** (left rail; the list then says **Integrations**) › **Apps & devices** › **Apps & services** (in the list
     on the left) › card **VTube Studio**. Or press ++ctrl+k++ and type "vtube".
 
-![Apps > Apps & devices > Apps & services with the VTube Studio card open at the top](../../../assets/shots/vtuber/apps-apps-devices-apps-services.png)
+![Apps > Apps & devices > Apps & services with the VTube Studio card at the top, connected to VTube Studio 1.35.10](../../../assets/shots/vtuber/apps-apps-devices-apps-services.png)
 
 **What you need:** VTube Studio for Windows or macOS (from Steam). Cuebot itself can run on Windows, macOS or Linux;
 with **Host** it can also reach VTube Studio on another computer. Cuebot uses VTube Studio's official, documented
@@ -30,6 +30,10 @@ with **Host** it can also reach VTube Studio on another computer. Cuebot uses VT
    VTube Studio's). Cuebot saves the pass it gets (a token), so you only do this once.
 5. Tick **Connect automatically on startup** so Cuebot connects by itself every time it starts.
 6. Under **Hotkeys** you now see your model's hotkeys. Press **Test** next to one to see what it does.
+
+**How you know it worked:** under **Host** it says **Authorized (plugin token ••••)** with the last few characters of
+the pass (before you click **Allow** it says "Not authorized yet"). The status line says **Connected to VTube Studio**
+with its version, and **Current model** shows your model's name.
 
 Do this before you go live: if the popup is denied or nobody clicks it, Cuebot stops asking until you press
 **Connect** again.

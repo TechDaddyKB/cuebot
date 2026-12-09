@@ -8,7 +8,7 @@ to your "Raid" scene and back again after 20 seconds.
     **Apps** (left rail) › **Stream apps** › sub-page **OBS & Streamlabs Desktop** › card **Connection**. Or press
     ++ctrl+k++ and type "OBS & Streamlabs".
 
-![The OBS & Streamlabs Desktop sub-page: the OBS (default) connection chip, + Connection, and the Connection, Scenes and sources and Streamlabs Desktop cards](../../assets/shots/apps/apps-stream-apps-obs-streamlabs-desktop.png)
+![The OBS & Streamlabs Desktop sub-page connected to OBS 33: the OBS (default) chip says Connected, and the Connection, Controls and Scenes and sources cards are filled in](../../assets/shots/apps/apps-stream-apps-obs-streamlabs-desktop.png)
 
 The sub-page names are in the list on the left, under **Stream apps**. They are not tabs along the top.
 
@@ -74,6 +74,11 @@ to that scene.
 - **Scenes and sources**: click a scene to see what is in it. The live scene is marked **live**, the studio-mode
   preview scene **preview**. Tick a source to show it, untick it to hide it. The **▶** button makes that scene live.
 - **Audio** (only while connected): one **Muted: <name>** box per sound source. Tick it to mute that sound in OBS.
+
+![The Controls card while connected: Start / stop stream, Start / stop recording, Save replay, Studio mode on / off and Refresh, then Program: Ending Soon and the stream, recording, replay buffer and virtual camera all off](../../assets/shots/apps/card-obs-controls.png)
+
+![The Audio card while connected: one Muted box per sound source, 12 sources](../../assets/shots/apps/card-obs-audio.png)
+
 - **Streamlabs Desktop**: a separate app; see [Streamlabs Desktop](streamlabs-desktop.md).
 
 ## Every setting

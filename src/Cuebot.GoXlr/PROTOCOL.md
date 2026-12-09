@@ -17,7 +17,7 @@ protocol only; no code was copied.
 ## Transport
 
 - **WebSocket** `ws://<host>:<port>/api/websocket`. Host `localhost` by default. The utility binds to `localhost`,
-  or to `0.0.0.0` when "Allow network access" is on in its settings (or `--http-bind-address`). Port `14564`
+  or to `0.0.0.0` when "Allow UI Network Access (requires restart)" is on in its settings (or `--http-bind-address`). Port `14564`
   (`--http-port`). There is no authentication. Text frames only: a binary frame makes the utility close the socket.
 - **Request:** `{"id": <u64>, "data": <DaemonRequest>}`. **Answer:** `{"id": <same id>, "data": <DaemonResponse>}`.
   If a message is JSON with an `id` but not a valid request, the answer is an `Error`. Without an id, or when the
