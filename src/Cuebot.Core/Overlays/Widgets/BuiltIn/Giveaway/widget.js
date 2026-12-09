@@ -41,7 +41,8 @@
     if (!root) return;
     var keep = num(settings.hideAfter, 30) * 1000;
     var visible = state && (state.status === "open" || state.status === "closed" || spinning
-      || (state.status === "drawn" && drawnAt && (keep === 0 || Date.now() - drawnAt < keep)));
+      // 0 keeps the winner up until the next giveaway, also after OBS reloads the page (when drawnAt is not known).
+      || (state.status === "drawn" && (keep === 0 || (drawnAt && Date.now() - drawnAt < keep))));
     root.classList.toggle("hidden", !visible);
     if (!visible) return;
     $("heading").textContent = settings.heading || "";

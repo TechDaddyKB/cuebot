@@ -19,7 +19,7 @@
   "showSharedSource": { "type": "checkbox", "label": "Show the source channel in Twitch Shared Chat", "value": true, "group": "Details" },
   "showBadges": { "type": "checkbox", "label": "Show badges", "value": true, "group": "Details" },
   "showAvatars": { "type": "checkbox", "label": "Show profile pictures (where the platform has them)", "value": false, "group": "Details" },
-  "showPronouns": { "type": "checkbox", "label": "Show pronouns (Twitch chatters who set them)", "value": true, "group": "Details" },
+  "showPronouns": { "type": "checkbox", "label": "Show pronouns (Twitch chatters who set them; needs Show pronouns on in Cuebot's Chat page options)", "value": true, "group": "Details" },
   "showAlerts": { "type": "checkbox", "label": "Show follows, subs, tips and raids in the chat", "value": true, "group": "Details" },
 
   "hideCommands": { "type": "checkbox", "label": "Hide commands (messages starting with !)", "value": true, "group": "Filters" },

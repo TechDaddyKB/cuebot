@@ -450,10 +450,25 @@ public sealed class TwitchService : IConnectable, IAsyncDisposable, Cuebot.Core.
                 _router.SeedHypeTrain((await Api.GetHypeTrainStatusAsync(ct).ConfigureAwait(false)).Current?.Level ?? 0)).ConfigureAwait(false);
         if (Settings.Scopes.Contains(TwitchScopes.ReadRedemptions) || Settings.Scopes.Contains(TwitchScopes.ManageRedemptions))
             await SeedAsync("channel point rewards", () => Api.GetRewardsAsync(ct)).ConfigureAwait(false);
+        if (Settings.Scopes.Contains(TwitchScopes.ReadCharity))
+            await SeedAsync("charity campaign", async () => Publish(CharityStateEvent(await Api.GetCharityCampaignAsync(ct).ConfigureAwait(false))))
+                .ConfigureAwait(false);
         if (Settings.Scopes.Contains(TwitchScopes.ReadBits))
             await SeedAsync("custom power-ups", async () =>
                 CustomPowerUpTitles = (await Api.GetCustomPowerUpsAsync(ct).ConfigureAwait(false)).Select(p => p.Title).ToArray()).ConfigureAwait(false);
     }
+
+    /// <summary>The running charity campaign (or none) for charity widgets, as <see cref="TwitchOverlayAdapter.CharityState"/>.</summary>
+    internal static BotEvent CharityStateEvent(TwitchCharityCampaign? campaign) => new(TwitchOverlayAdapter.CharityState, new Dictionary<string, object?>
+    {
+        ["active"] = campaign is not null,
+        ["campaignId"] = campaign?.Id ?? "",
+        ["charityName"] = campaign?.CharityName ?? "",
+        ["charityDescription"] = campaign?.CharityDescription ?? "",
+        ["currentAmount"] = campaign?.CurrentAmount ?? "",
+        ["targetAmount"] = campaign?.TargetAmount ?? "",
+        ["currency"] = campaign?.Currency ?? "",
+    });
 
     /// <summary>Titles of the channel's custom Power-ups (read when connecting), offered in the trigger editor.</summary>
     public IReadOnlyList<string> CustomPowerUpTitles { get; private set; } = [];

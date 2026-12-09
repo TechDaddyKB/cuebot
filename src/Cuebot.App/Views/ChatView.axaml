@@ -611,7 +611,7 @@
 
             <TextBlock Text="Display" FontWeight="SemiBold" />
             <CheckBox x:Name="ShowEmotesBox" Content="Show emotes as images" IsChecked="{Binding ShowEmotes}" ToolTip.Tip="Ticked: emotes appear as little pictures. Unticked: you see just their names as text." />
-            <CheckBox Content="Show pronouns (Twitch, alejo.io)" IsChecked="{Binding ShowPronouns}" ToolTip.Tip="Shows he/she/they next to a chatter when they have set it on alejo.io (a pronoun website)." />
+            <CheckBox Content="Show pronouns (Twitch, alejo.io)" IsChecked="{Binding ShowPronouns}" ToolTip.Tip="Shows he/she/they next to a chatter when they have set it on alejo.io (a pronoun website). This also lets the chat box widget in your overlays show them. Chatters' Twitch names are sent to alejo.io to look them up." />
             <CheckBox Content="Show the source channel in Twitch Shared Chat" IsChecked="{Binding ShowSharedSource}" ToolTip.Tip="Shows the channel name and picture on messages posted in another channel of a shared chat." />
 
             <StackPanel Orientation="Horizontal" Spacing="8">

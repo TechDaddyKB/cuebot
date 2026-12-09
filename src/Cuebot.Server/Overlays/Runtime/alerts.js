@@ -13,10 +13,10 @@
     superchat: "Super Chat", kicks: "Kicks", redemption: "Channel points", jewels: "YouTube Jewels",
     charityCampaignDonation: "Charity donation", merch: "Merch", custom: "Custom (actions)"
   };
-  var TOKENS = ["name", "amount", "formattedAmount", "currency", "message", "tier", "sender", "platform", "redemption", "items"];
+  var TOKENS = ["name", "amount", "formattedAmount", "currency", "message", "tier", "tierName", "sender", "platform", "redemption", "items"];
   var PARAMS = {
     amount: "Amount (months, bits, viewers, money…)", tier: "Sub tier", platform: "Platform", name: "User name",
-    gifted: "Gifted sub", bulk: "Community gift", currency: "Currency", message: "Message"
+    gifted: "Gifted sub", bulk: "Community gift", communityGift: "Part of a community gift", currency: "Currency", message: "Message"
   };
   var OPS = { atLeast: "at least", exact: "exactly", between: "between", is: "is", contains: "contains" };
   var TIERS = { "1000": "Tier 1", "2000": "Tier 2", "3000": "Tier 3", prime: "Prime" };
@@ -29,6 +29,11 @@
     "slideOutLeft", "slideOutRight", "zoomOut", "bounceOut"];
   var FONTS = ["Inter", "Roboto", "Montserrat", "Poppins", "Bebas Neue", "Bangers", "Press Start 2P", "Permanent Marker",
     "Luckiest Guy", "Oswald", "Lobster", "Arial", "Georgia", "Impact"];
+
+  // What the alert box's own code can do. Its code is a copy made when it was added, so an older alert box lacks what
+  // later versions added: those choices are left out here (see features()).
+  var FEATURES = { provider: "StreamElements as a platform", communityGift: "community gift receivers", tierName: "the {tierName} text" };
+  var missing = [];
 
   var state = null;     // the widget code from the API
   var data = {};        // its DATA, parsed
@@ -119,12 +124,22 @@
     var value = v.param === "tier" ? (TIERS[v.value] || v.value) : v.param === "platform" ? (PLATFORMS[v.value] || v.value) : v.value;
     var text = (PARAMS[v.param] || v.param).split(" (")[0].toLowerCase() + " " + (OPS[v.op] || v.op) + " " +
       (v.op === "between" ? value + "–" + v.value2 : String(value));
-    if (v.param === "gifted" || v.param === "bulk") text = (bool(v.value) ? "" : "not ") + PARAMS[v.param].toLowerCase();
+    if (v.param === "gifted" || v.param === "bulk" || v.param === "communityGift") text = (bool(v.value) ? "" : "not ") + PARAMS[v.param].toLowerCase();
     if (Number(v.chance) < 100) text += ", " + v.chance + "%";
     return text;
   }
 
   function bool(value) { return value === true || value === "true"; }
+
+  /** The features the widget's code lists in its "cuebot-alertbox-features:" line; hides the choices it cannot use. */
+  function features(js) {
+    var m = /cuebot-alertbox-features:([^\n]*)/.exec(String(js || ""));
+    var has = m ? m[1].trim().split(/\s+/) : [];
+    missing = Object.keys(FEATURES).filter(function (f) { return !has.includes(f); });
+    if (missing.includes("provider")) delete PLATFORMS.streamelements;
+    if (missing.includes("communityGift")) delete PARAMS.communityGift;
+    if (missing.includes("tierName")) TOKENS = TOKENS.filter(function (t) { return t !== "tierName"; });
+  }
 
   // ---- Lists ------------------------------------------------------------------------------------------------------
 
@@ -160,6 +175,10 @@
       el("strong", { text: TYPES[selected.type] + " designs" }),
       el("button", { type: "button", text: "+ Variation", title: "A different design when a condition matches", onclick: addVariation })
     ]));
+    if (selected.type === "subscriber" && !missing.includes("communityGift")) {
+      box.appendChild(el("p", { class: "small" }, [check(config, "skipCommunityReceivers",
+        "Skip the alert for each receiver of a community gift (the gift's own alert still plays)")]));
+    }
     box.appendChild(el("div", {
       class: "item" + (selected.variation < 0 ? " active" : ""), onclick: function () { select(selected.type, -1); }
     }, [el("span", { class: "name", text: "Default" }), el("span", { class: "rule", text: "when no variation matches" })]));
@@ -218,6 +237,16 @@
     changed(true);
   }
 
+  /** Rules answered Yes or No (their value is true or false). */
+  function isYesNo(param) { return param === "gifted" || param === "bulk" || param === "communityGift"; }
+
+  /** A new text rule's value: Tier 1, Twitch, or empty. */
+  function defaultText(param) {
+    if (param === "tier") return "1000";
+    if (param === "platform") return "twitch";
+    return "";
+  }
+
   function defaultOp(param) {
     if (param === "amount") return "atLeast";
     if (param === "message") return "contains";
@@ -253,10 +282,19 @@
     return input;
   }
 
+  /** value kept between min and max; a bound that is null or undefined is no limit. */
+  function clamp(value, min, max) {
+    if (typeof min === "number" && value < min) return min;
+    if (typeof max === "number" && value > max) return max;
+    return value;
+  }
+
   function number(obj, key, min, max, step) {
     var input = el("input", {
       type: "number", min: min, max: max, step: step || 1,
-      oninput: function () { if (input.value !== "") { obj[key] = Number(input.value); changed(); } }
+      // The box's min and max only limit its arrows; a typed value is kept inside them too.
+      oninput: function () { if (input.value !== "") { obj[key] = clamp(Number(input.value), min, max); changed(); } },
+      onchange: function () { if (input.value !== "") input.value = obj[key]; }
     });
     input.value = obj[key];
     return input;
@@ -314,7 +352,7 @@
     var parts = [el("h3", { text: "When" }), field("Name", text(v, "name"))];
     var param = choice(v, "param", PARAMS, function () {
       v.op = defaultOp(v.param);
-      v.value = v.param === "tier" ? "1000" : v.param === "platform" ? "twitch" : v.param === "gifted" || v.param === "bulk" ? true : "";
+      v.value = isYesNo(v.param) ? true : defaultText(v.param);
       renderForm();
     });
     parts.push(field("Check", param));
@@ -329,7 +367,7 @@
       value = choice(v, "value", TIERS);
     } else if (v.param === "platform") {
       value = choice(v, "value", PLATFORMS);
-    } else if (v.param === "gifted" || v.param === "bulk") {
+    } else if (v.param === "gifted" || v.param === "bulk" || v.param === "communityGift") {
       v.value = bool(v.value);
       var yesNo = el("select", { onchange: function () { v.value = yesNo.value === "true"; changed(true); } });
       value = options(yesNo, { "true": "Yes", "false": "No" }, String(v.value));
@@ -380,7 +418,7 @@
     var custom = d.sound && d.sound !== "chime" && d.sound !== "none";
     var sound = el("select", {
       onchange: function () {
-        if (sound.value === "file") { d.sound = ""; renderForm(); return; }
+        if (sound.value === "file") { d.sound = ""; changed(); renderForm(); return; }
         d.sound = sound.value;
         changed();
         renderForm();
@@ -541,6 +579,7 @@
     $("code-link").href = location.pathname + "?" + auth + "&code=1";
     fetch(api + "?" + auth, { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (code) {
       state = code;
+      features(code.js);
       fields = parseObject(code.fields) || {};
       data = parseObject(code.data) || {};
       var defaults = fields.alerts && fields.alerts.value;
@@ -555,7 +594,8 @@
       renderDesigns();
       renderForm();
       loadPreview();
-      status("");
+      status(missing.length ? "This alert box was added with an older Cuebot, so it has no " + missing.map(function (f) { return FEATURES[f]; }).join(", ") +
+        ". Add a new alert box (Add Cuebot widget → Alert box) to get them." : "");
     }).catch(function (e) { status("Could not load the alert box: " + e.message, true); });
   }
 

@@ -66,6 +66,47 @@ public sealed class OverlayEditorTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Text_image_video_and_slideshow_layers_have_no_editor_page()
+    {
+        var text = OverlayLayerTypes.NewStatic(OverlayLayerTypes.Text, _overlay);
+        _bot.Overlays.Update(_overlay.Id, o => o.Layers.Add(text));
+        using var page = await _http.GetAsync($"/edit/{_overlay.Id}/{text.Id}?{Auth}");
+        Assert.Equal(HttpStatusCode.NotFound, page.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_new_designer_link_stops_the_old_one()
+    {
+        var old = _bot.Manager.Settings.Overlays.EditorToken;
+        var oldAuth = "editor=" + Uri.EscapeDataString(old);
+        using (var before = await _http.GetAsync($"/edit/{_overlay.Id}/{_layer.Id}?{oldAuth}"))
+            Assert.Equal(HttpStatusCode.OK, before.StatusCode);
+
+        var token = _bot.Manager.RegenerateEditorToken();
+
+        Assert.NotEqual(old, token);
+        Assert.StartsWith("cb_", token);
+        using (var stale = await _http.GetAsync($"/edit/{_overlay.Id}/{_layer.Id}?{oldAuth}"))
+            Assert.Equal(HttpStatusCode.NotFound, stale.StatusCode);
+        using (var staleSave = await Post($"{Api}?{oldAuth}", "{}"))
+            Assert.Equal(HttpStatusCode.NotFound, staleSave.StatusCode);
+        using (var fresh = await _http.GetAsync($"/edit/{_overlay.Id}/{_layer.Id}?{Auth}"))
+            Assert.Equal(HttpStatusCode.OK, fresh.StatusCode);
+        Assert.Contains(Uri.EscapeDataString(token), _bot.Manager.DesignerUrl(_overlay.Id));
+    }
+
+    [Fact]
+    public async Task Fields_and_data_with_comments_or_trailing_commas_reach_the_editor_as_plain_json()
+    {
+        _bot.WidgetCode.Write(_layer.ElementId!.Value, new WidgetCode("<p>{text}</p>", "", "",
+            "{\n  // the text\n  \"text\": {\"type\": \"text\", \"value\": \"hi\"},\n}", "{\"text\": \"saved\", \"size\": 3, /* old */}"));
+        var code = JsonNode.Parse(await _http.GetStringAsync($"{Api}?{Auth}"))!;
+        var data = JsonNode.Parse(code["data"]!.GetValue<string>())!;   // strict: the editor uses JSON.parse
+        Assert.Equal(("saved", 3), (data["text"]!.GetValue<string>(), data["size"]!.GetValue<int>()));
+        Assert.Equal("hi", JsonNode.Parse(code["fields"]!.GetValue<string>())!["text"]!["value"]!.GetValue<string>());
+    }
+
+    [Fact]
     public async Task The_alert_box_opens_the_alert_designer_and_its_code_stays_reachable()
     {
         var box = _bot.Widgets.AddAlertBox(_overlay.Id)!;

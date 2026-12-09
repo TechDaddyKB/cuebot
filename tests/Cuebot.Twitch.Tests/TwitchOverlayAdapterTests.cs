@@ -97,4 +97,16 @@ public sealed class TwitchOverlayAdapterTests
             progress["target"]!.GetValue<int>(), progress["status"]!.GetValue<string>()));
         Assert.Equal("ended", Alert(Adapter(), E(TwitchEventTypes.CharityCompleted, ("charityName", "Hearts")), "cuebot-charity")["status"]!.GetValue<string>());
     }
+
+    [Fact]
+    public void Connecting_tells_charity_widgets_which_campaign_runs_if_any()
+    {
+        var running = TwitchService.CharityStateEvent(new TwitchCharityCampaign("c1", "Hearts", "Helps", "125.50", "500", "USD"));
+        var state = Alert(Adapter(), running, "cuebot-charity");
+        Assert.Equal(("Hearts", 125.5, 500.0, "USD", "active"), (state["charity"]!.GetValue<string>(), OverlayAlerts.NumberOf(state["raised"]),
+            OverlayAlerts.NumberOf(state["target"]), state["currency"]!.GetValue<string>(), state["status"]!.GetValue<string>()));
+
+        // None runs (it ended while Cuebot was off): widgets drop the stored one.
+        Assert.Equal("stopped", Alert(Adapter(), TwitchService.CharityStateEvent(null), "cuebot-charity")["status"]!.GetValue<string>());
+    }
 }

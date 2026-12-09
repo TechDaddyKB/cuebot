@@ -68,6 +68,8 @@
       amount: amount,
       formattedAmount: formatted,
       currency: e.currency || currency.code,
+      // As Streamlabs names the platforms ("twitch_account"); other services (tips, shops) keep their own name.
+      platform: /^(twitch|youtube|kick|rumble)$/.test(e.service || "") ? e.service + "_account" : (e.service || ""),
       tag: tag(type, e, formatted),
       isTest: !!e.isTest,
       createdAt: now.toISOString().replace("T", " ").slice(0, 19),
@@ -252,11 +254,14 @@
 
   function goalDetail() {
     var type = fieldData.goalType || "tip";
-    var data = session[(GOALS[type] || type) + "-goal"] || {};
-    var current = Number(data.amount) || 0;
-    var target = Number(fieldData.goalTarget) || 100;
+    var key = GOALS[type] || type;
+    // Progress is this stream's count (or money); Cuebot's "-goal" holds the goal's target, used when the widget sets none.
+    var progress = session[key + "-session"] || {};
+    var moneyGoal = type === "tip" || type === "superchat";
+    var current = Number(moneyGoal ? progress.amount : progress.count) || 0;
+    var target = Number(fieldData.goalTarget) || Number(session[key + "-goal"]?.amount) || 100;
     var start = Number(fieldData.goalStart) || 0;
-    var format = type === "tip" || type === "superchat" ? function (n) { return money(n); } : function (n) { return String(n); };
+    var format = moneyGoal ? function (n) { return money(n); } : String;
     return {
       type: type,
       title: fieldData.goalTitle || "Goal",

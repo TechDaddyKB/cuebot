@@ -124,7 +124,10 @@ public sealed class AppHost : IAsyncDisposable
         log.Info("Cuebot", $"Starting (data folder: {paths.Shared}{profile}, display backend: {Program.BackendName})");
         Get<Cuebot.Core.Chat.ChatHub>();   // created before platforms connect, so no chat is missed
         Get<Cuebot.Core.Chat.Emotes.EmoteService>();   // indexes emote args from the first message on
-        Get<Cuebot.Core.Overlays.Events.OverlayEventBridge>();   // chat and alerts for overlay widgets
+        // Chat and alerts for overlay widgets. Twitch names go to alejo.io for pronouns only when the streamer turned
+        // pronouns on (Chat page options), as the chat page itself does.
+        var chatPage = Get<Cuebot.Core.Storage.JsonFile<ViewModels.Chat.ChatPageSettings>>();
+        Get<Cuebot.Core.Overlays.Events.OverlayEventBridge>().LookUpPronouns = () => chatPage.Value.ShowPronouns;
         Get<Cuebot.Core.Overlays.Session.SessionDataStore>();   // stream totals for goals and labels
         Get<Cuebot.Core.Points.PointsChatCommands>();   // !points, leaderboards, linking and the points games
         Get<Cuebot.Core.Polls.ChatPolls>();   // polls and predictions (with the tracker) for overlays

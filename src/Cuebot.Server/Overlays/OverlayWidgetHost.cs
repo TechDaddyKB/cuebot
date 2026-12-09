@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -18,6 +19,8 @@ internal static partial class OverlayWidgetHost
     /// <summary>jQuery, which StreamElements preloads for widgets; Cuebot ships it (unmodified 3.7.1), so widgets work offline.</summary>
     public const string JQueryUrl = "/runtime/jquery-3.7.1.min.js";
 
+    private const string DurationKey = "duration";
+
     /// <summary>The page config entry for one layer (position, size and look; the document is fetched separately).</summary>
     public static JsonObject LayerConfig(OverlayLayer layer) => new()
     {
@@ -31,17 +34,44 @@ internal static partial class OverlayWidgetHost
         ["opacity"] = layer.Opacity,
         ["rotation"] = layer.Rotation,
         ["visible"] = layer.Visible,
-        ["enter"] = new JsonObject { ["name"] = layer.Enter.Name, ["duration"] = layer.Enter.Duration },
-        ["exit"] = new JsonObject { ["name"] = layer.Exit.Name, ["duration"] = layer.Exit.Duration },
+        ["enter"] = new JsonObject { ["name"] = layer.Enter.Name, [DurationKey] = layer.Enter.Duration },
+        ["exit"] = new JsonObject { ["name"] = layer.Exit.Name, [DurationKey] = layer.Exit.Duration },
         // Static layers are drawn by the page from these; widget layers get their settings from the widget itself.
         ["settings"] = OverlayLayerTypes.Static.Contains(layer.Type) ? layer.Settings?.DeepClone() : null,
     };
 
-    /// <summary><c>{fieldData, widgetDuration}</c>: the widget's settings and its queue hold in seconds.</summary>
-    public static JsonObject Settings(WidgetCode code)
+    /// <summary>
+    /// <c>{fieldData, widgetDuration}</c>: the widget's settings and its queue hold in seconds. Cuebot's alert box
+    /// (<paramref name="alertBox"/>) releases the queue itself when an alert ends, so its hold is at least its longest
+    /// "Show for" plus the exit animation: a long alert is not cut short by the next one.
+    /// </summary>
+    public static JsonObject Settings(WidgetCode code, bool alertBox = false)
     {
         var fieldData = code.FieldData();
-        return new JsonObject { ["fieldData"] = fieldData, ["widgetDuration"] = WidgetCode.WidgetDuration(fieldData) };
+        var hold = WidgetCode.WidgetDuration(fieldData);
+        if (alertBox) hold = Math.Max(hold, LongestAlert(fieldData["alerts"]) + AlertSlackSeconds);
+        return new JsonObject { ["fieldData"] = fieldData, ["widgetDuration"] = hold };
+    }
+
+    /// <summary>Time beyond "Show for" that an alert box alert needs: the enter and exit animations, with room to spare.</summary>
+    internal const double AlertSlackSeconds = 5;
+
+    /// <summary>The longest "Show for" (seconds) of the alert box's designs and their variations; 0 when there are none.</summary>
+    internal static double LongestAlert(JsonNode? alerts)
+    {
+        if (alerts is JsonValue text && text.TryGetValue<string>(out var json)) alerts = WidgetCode.ParseObject(json);
+        double longest = 0;
+        if (alerts?["types"] is not JsonObject types) return longest;
+        foreach (var (_, type) in types)
+        {
+            longest = Math.Max(longest, Seconds(type?["design"]?[DurationKey]));
+            if (type?["variations"] is JsonArray variations)
+                foreach (var variation in variations) longest = Math.Max(longest, Seconds(variation?["design"]?[DurationKey]));
+        }
+        return longest;
+
+        static double Seconds(JsonNode? node) =>
+            node is JsonValue v && double.TryParse(v.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var d) && d > 0 ? d : 0;
     }
 
     /// <summary>
@@ -125,6 +155,21 @@ internal static partial class OverlayWidgetHost
         };
     }
 
+    /// <summary>How long an alert id is remembered as spoken.</summary>
+    internal static readonly TimeSpan SpokenMemory = TimeSpan.FromMinutes(2);
+
+    private static readonly ConcurrentDictionary<string, DateTimeOffset> Spoken = new(StringComparer.Ordinal);
+
+    /// <summary>True for an empty id, or one not spoken in the last <see cref="SpokenMemory"/> (which it now is).</summary>
+    private static bool FirstTimeSpoken(string id)
+    {
+        if (id.Length == 0) return true;
+        var now = DateTimeOffset.UtcNow;
+        foreach (var (key, at) in Spoken)
+            if (now - at > SpokenMemory) Spoken.TryRemove(key, out _);
+        return Spoken.TryAdd(id, now);
+    }
+
     /// <summary>Longest alert text spoken; the rest is cut.</summary>
     public const int MaxTtsLength = 500;
 
@@ -142,7 +187,7 @@ internal static partial class OverlayWidgetHost
     }
 
     /// <summary>
-    /// SE_API.counters.get: a numeric Cuebot global of that name (Cuebot's own counters) wins; otherwise, with a
+    /// SE_API.counters.get (<c>{id, count}</c>, plus <c>{counter, value}</c>): a numeric Cuebot global of that name (Cuebot's own counters) wins; otherwise, with a
     /// StreamElements JWT set, the real StreamElements chatbot counter; else 0.
     /// </summary>
     private static async Task<JsonNode?> CounterAsync(JsonObject? data, ServerServices services)
@@ -154,13 +199,16 @@ internal static partial class OverlayWidgetHost
         else if (services.StreamElementsOverlays is { } se && await se.GetBotCounterAsync(name, CancellationToken.None).ConfigureAwait(false) is { } fromSe)
             number = fromSe;
         else number = 0;
-        return new JsonObject { ["counter"] = name, ["value"] = number };
+        // StreamElements documents {id, count}; widgets written earlier read {counter, value}. Both are sent.
+        return new JsonObject { ["counter"] = name, ["value"] = number, ["id"] = name, ["count"] = number };
     }
 
     /// <summary>
     /// Speaks an alert with Cuebot's speech (bad word, link and length filters on). Only Cuebot's alert box may: a
     /// bought widget gets no voice through Cuebot. <c>{queued}</c> says whether speech took it (false when speech is
-    /// off or the text is empty).
+    /// off or the text is empty). An alert's <c>id</c> is spoken once: every overlay page (OBS, a browser, a second
+    /// scene) with an alert box asks for the same alert, and the later ones get <c>{queued: false, duplicate: true}</c>.
+    /// Requests without an id (the designer's Test button) always speak.
     /// </summary>
     private static async Task<JsonNode?> SpeakAsync(JsonObject? data, OverlayLayer? layer, ServerServices services)
     {
@@ -170,6 +218,7 @@ internal static partial class OverlayWidgetHost
         var text = Text("text");
         if (text.Length > MaxTtsLength) text = text[..MaxTtsLength];
         if (text.Length == 0 || services.Speaker is not { } speaker) return new JsonObject { ["queued"] = false };
+        if (!FirstTimeSpoken(Text("id"))) return new JsonObject { ["queued"] = false, ["duplicate"] = true };
         var result = await speaker.SpeakAsync(text, Text("alias"), badWordFilter: true, wait: false, silent: false, CancellationToken.None)
             .ConfigureAwait(false);
         return new JsonObject { ["queued"] = result.Success };

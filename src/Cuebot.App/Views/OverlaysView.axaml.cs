@@ -10,7 +10,30 @@ public partial class OverlaysView : UserControl
 {
     public OverlaysView() => InitializeComponent();
 
-    private static readonly FilePickerFileType WidgetZip = new("StreamElements widget (.zip)") { Patterns = ["*.zip"] };
+    private OverlaysViewModel? _page;
+
+    /// <summary>The gallery and the StreamElements list open (unfolded, in view) when their button is pressed.</summary>
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        if (_page is not null) _page.PropertyChanged -= OnPageChanged;
+        _page = DataContext as OverlaysViewModel;
+        if (_page is not null) _page.PropertyChanged += OnPageChanged;
+    }
+
+    private void OnPageChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (sender is not OverlaysViewModel page) return;
+        var card = e.PropertyName switch
+        {
+            nameof(OverlaysViewModel.GalleryOpen) when page.GalleryOpen => this.FindControl<Cuebot.App.Controls.CollapsibleCard>("GalleryCard"),
+            nameof(OverlaysViewModel.StreamElementsOpen) when page.StreamElementsOpen => this.FindControl<Cuebot.App.Controls.CollapsibleCard>("StreamElementsCard"),
+            _ => null,
+        };
+        if (card is not null) Avalonia.Threading.Dispatcher.UIThread.Post(card.Reveal, Avalonia.Threading.DispatcherPriority.Background);
+    }
+
+    private static readonly FilePickerFileType WidgetZip = new("StreamElements or Streamlabs widget (.zip)") { Patterns = ["*.zip"] };
     private static readonly FilePickerFileType Package = new("Cuebot overlay package") { Patterns = ["*" + Cuebot.Core.Overlays.Sharing.OverlayPackages.FileExtension] };
 
     private async void OnImportPackage(object? sender, RoutedEventArgs e)

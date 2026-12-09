@@ -285,6 +285,18 @@ public sealed class ServerManager : IAsyncDisposable
         return Settings.Overlays.EditorToken;
     }
 
+    /// <summary>
+    /// Replaces the designer and widget editor token: links with the old one stop working, and designer or editor tabs
+    /// that are still open can no longer save. Overlay links are not changed.
+    /// </summary>
+    public string RegenerateEditorToken()
+    {
+        Settings.Overlays.EditorToken = Cuebot.Server.Api.ApiToken.Generate();
+        SaveSettings();
+        _services.Log.Info(LogSource, "Designer and widget editor token regenerated");
+        return Settings.Overlays.EditorToken;
+    }
+
     /// <summary>The web designer for an overlay (opened in the browser from the Overlays page).</summary>
     public string DesignerUrl(Guid overlayId) =>
         $"{OverlayBaseUrl}/design/{overlayId:D}?editor={Uri.EscapeDataString(EnsureEditorToken())}";

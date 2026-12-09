@@ -482,6 +482,23 @@ public sealed class OverlaysPageTests : IAsyncDisposable
     }
 
     [AvaloniaFact]
+    public void Only_widget_layers_offer_edit()
+    {
+        var library = _services.GetRequiredService<WidgetLibrary>();
+        var overlay = Store.Create("Main", 1920, 1080);
+        library.AddChatBox(overlay.Id);
+        Store.Update(overlay.Id, o => o.Layers.Add(OverlayLayerTypes.NewStatic(OverlayLayerTypes.Text, o)));
+        var vm = new OverlaysViewModel(Store, Servers, library);
+        var window = Open(new OverlaysView(), vm);
+
+        var edit = window.GetVisualDescendants().OfType<Button>().Where(b => Equals(b.Content, "Edit…")).ToList();
+        Assert.Equal([true, false], edit.Select(b => b.IsVisible));   // the chat box, then the text layer (changed in the designer)
+        Assert.Equal([true, false], vm.Overlays.Single().Layers.Select(l => l.CanEdit));
+        AssertNoBindingErrors();
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void Widgets_are_imported_moved_and_removed()
     {
         var library = _services.GetRequiredService<WidgetLibrary>();

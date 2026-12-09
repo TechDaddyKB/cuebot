@@ -323,6 +323,15 @@ public sealed class ServerServices
 
     private Cuebot.Core.Media.MediaRequests? _media;
 
+    /// <summary>The streamer's currency (Spending settings), sent to overlay pages so widgets show money in it.</summary>
+    public Cuebot.Core.Spending.SpendingLedger? Spending
+    {
+        get => _spending ??= _provider?.GetService<Cuebot.Core.Spending.SpendingLedger>();
+        init => _spending = value;
+    }
+
+    private Cuebot.Core.Spending.SpendingLedger? _spending;
+
     /// <summary>Stream totals sent to overlay pages when they connect.</summary>
     public Cuebot.Core.Overlays.Session.SessionDataStore? SessionData
     {

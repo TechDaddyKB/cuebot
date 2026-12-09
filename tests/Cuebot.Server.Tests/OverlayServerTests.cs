@@ -122,6 +122,18 @@ public sealed class OverlayServerTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NotFound, traversal.StatusCode);
     }
 
+    [Theory]
+    [InlineData("EUR", "EUR", "€")]
+    [InlineData("gbp", "GBP", "£")]
+    [InlineData("", "USD", "$")]
+    [InlineData("not a code", "USD", "$")]
+    public void The_streamers_currency_is_described_as_streamelements_does(string code, string expected, string symbol)
+    {
+        var currency = Cuebot.Server.Overlays.OverlayServer.Currency(code);
+        Assert.Equal((expected, symbol), (currency["code"]!.GetValue<string>(), currency["symbol"]!.GetValue<string>()));
+        Assert.False(string.IsNullOrEmpty(currency["name"]!.GetValue<string>()));
+    }
+
     [Fact]
     public async Task The_socket_says_hello_then_forwards_the_feed_for_its_overlay()
     {
@@ -135,6 +147,7 @@ public sealed class OverlayServerTests : IAsyncLifetime
         Assert.NotNull(hello["recents"]);
         Assert.Equal(_overlay.Id.ToString("D"), hello["overlay"]!["id"]!.GetValue<string>());
         Assert.Equal(720, hello["overlay"]!["height"]!.GetValue<int>());
+        Assert.Equal("USD", hello["currency"]!["code"]!.GetValue<string>());   // no Spending settings here: US dollars
         await otherClient.NextAsync(m => m["type"]?.GetValue<string>() == "hello");
         await WaitForClientsAsync(2);
 

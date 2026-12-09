@@ -27,6 +27,9 @@ public sealed partial class LayerRowViewModel(Guid overlayId, OverlayLayer layer
     /// <summary>Its code is not Cuebot's own, so sharing it needs the user's word that they may.</summary>
     public bool HasCustomCode => owner.CustomWidgets(overlayId, layer.Id).Count > 0;
 
+    /// <summary>A widget with code the editor can open; text, image, video and slideshow layers are changed in the designer.</summary>
+    public bool CanEdit => layer.ElementId is not null && !OverlayLayerTypes.Static.Contains(layer.Type);
+
     public decimal X { get => (decimal)layer.X; set { layer.X = (double)value; Save(); } }
     public decimal Y { get => (decimal)layer.Y; set { layer.Y = (double)value; Save(); } }
     public decimal Width { get => (decimal)layer.Width; set { layer.Width = (double)value; Save(); } }
@@ -226,6 +229,15 @@ public sealed partial class OverlaysViewModel : PageViewModel
     public ObservableCollection<OverlayRowViewModel> Overlays { get; } = [];
 
     public bool HasAlertQueue => _alerts is not null;
+
+    /// <summary>The gallery and the StreamElements list only show once asked for; the alert controls need the alert queue.</summary>
+    public override bool HidesCard(string id) => id switch
+    {
+        "overlays.gallery" => !GalleryOpen,
+        "overlays.streamelements" => !StreamElementsOpen,
+        "overlays.alertqueue" => !HasAlertQueue,
+        _ => false,
+    };
 
     /// <summary>Cuebot chat polls and predictions (null when not available).</summary>
     public ChatPollPanelViewModel? Polls { get; }
