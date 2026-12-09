@@ -278,6 +278,18 @@ public class UpdaterTests
         }
     }
 
+    /// <summary>Windows still lists a program that ended while somebody holds a handle to it; it is no longer running.</summary>
+    [Fact]
+    public void A_program_that_ended_is_not_found_while_a_handle_to_it_is_open()
+    {
+        using var box = new Sandbox();
+        box.Stage("healthy");
+        using var ended = box.Hang(box.Target);
+        ended.Kill();
+        Assert.True(ended.WaitForExit(10_000));
+        Assert.Empty(RunningPrograms.In(box.Target));   // the handle is still open here
+    }
+
     private static void End(Process? process)
     {
         if (process is null) return;
@@ -498,8 +510,7 @@ public class UpdaterTests
         box.Stage("healthy", s => s with { WaitPid = Environment.ProcessId, WaitPidStart = UpdateProcess.StartTimeOf(self) });
         using (var helper = box.StartHost("apply"))
         {
-            Thread.Sleep(500);
-            Assert.False(helper.HasExited);
+            Assert.False(helper.WaitForExit(500));   // still waiting for Cuebot after half a second
             helper.Kill();
             helper.WaitForExit();
         }
