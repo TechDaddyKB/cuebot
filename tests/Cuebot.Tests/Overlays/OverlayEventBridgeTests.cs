@@ -199,7 +199,7 @@ public sealed class OverlayEventBridgeTests : IDisposable
     public void A_charity_campaign_is_kept_in_the_widget_store_for_charity_widgets()
     {
         using var store = new Cuebot.Core.Overlays.Widgets.WidgetKeyValueStore(null, _log);
-        using var bridge = new OverlayEventBridge(_bus, _feed, [new CharityAdapter()], _log, widgetStore: store);
+        using var bridge = new OverlayEventBridge(_bus, _feed, [new CharityAdapter()], _log) { WidgetStore = store };
         _bus.Publish(new BotEvent("fake.charity", new Dictionary<string, object?> { ["status"] = "stopped" }));
         Assert.Equal("stopped", store.Get(OverlayAlerts.CharityStoreKey)!["status"]!.GetValue<string>());
     }

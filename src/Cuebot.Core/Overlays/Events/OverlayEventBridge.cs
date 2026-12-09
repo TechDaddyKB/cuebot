@@ -31,12 +31,9 @@ public sealed class OverlayEventBridge : IDisposable
 
     private readonly Chat.Pronouns.PronounService? _pronouns;
     private readonly AccountStandings? _standings;
-    private readonly Widgets.WidgetKeyValueStore? _widgetStore;
-
     public OverlayEventBridge(EventBus bus, OverlayFeed feed, IEnumerable<IOverlayEventAdapter> adapters, AppLog log, EmoteService? emotes = null,
-        Chat.Pronouns.PronounService? pronouns = null, AccountStandings? standings = null, Widgets.WidgetKeyValueStore? widgetStore = null)
+        Chat.Pronouns.PronounService? pronouns = null, AccountStandings? standings = null)
     {
-        _widgetStore = widgetStore;
         _standings = standings;
         _feed = feed;
         _emotes = emotes;
@@ -52,6 +49,9 @@ public sealed class OverlayEventBridge : IDisposable
     /// </summary>
     public Func<bool> LookUpPronouns { get; set; } = () => false;
 
+    /// <summary>Where charity widgets keep the latest campaign (<see cref="OverlayAlerts.CharityStoreKey"/>); none in tests without one.</summary>
+    public Widgets.WidgetKeyValueStore? WidgetStore { get; init; }
+
     /// <summary>Raised (on the publisher's thread) after an alert went to the feed, with the adapter's service and the event time.</summary>
     public event Action<OverlayAlert, string, DateTimeOffset>? AlertSent;
 
@@ -63,7 +63,7 @@ public sealed class OverlayEventBridge : IDisposable
             foreach (var (listener, data) in messages) _feed.Publish(OverlayMessage.Event(listener, data));
             // Charity widgets show the stored campaign when they load, so it must follow the campaign even while no
             // overlay is open (a campaign that ended while Cuebot was off is replaced when Twitch connects).
-            if (alert?.Listener == OverlayAlerts.Charity) _widgetStore?.Set(OverlayAlerts.CharityStoreKey, alert.Event);
+            if (alert?.Listener == OverlayAlerts.Charity) WidgetStore?.Set(OverlayAlerts.CharityStoreKey, alert.Event);
             if (alert is not null) AlertSent?.Invoke(alert, service!, e.Time);
         }
         catch (Exception ex)

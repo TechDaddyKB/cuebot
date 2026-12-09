@@ -18,6 +18,14 @@ internal sealed class TwitchOverlayAdapter(Func<IReadOnlyDictionary<string, (str
     /// </summary>
     internal const string CharityState = "twitch.charityState";
 
+    /// <summary>"ended" when the campaign stopped, "stopped" when none ran at connect, else "active".</summary>
+    private static string CharityStatus(BotEvent e)
+    {
+        if (e.Type == TwitchEventTypes.CharityCompleted) return "ended";
+        if (e.Type == CharityState && !Bool(e.Args, "active")) return "stopped";
+        return "active";
+    }
+
     private static readonly Dictionary<string, string> Fallbacks = new(StringComparer.Ordinal)
     {
         ["broadcaster"] = "broadcaster", ["moderator"] = "moderator", ["lead_moderator"] = "moderator", ["vip"] = "vip",
@@ -99,8 +107,7 @@ internal sealed class TwitchOverlayAdapter(Func<IReadOnlyDictionary<string, (str
                     ["raised"] = OverlayAlerts.ToNode(Number(a, "currentAmount")),
                     ["target"] = OverlayAlerts.ToNode(Number(a, "targetAmount")),
                     ["currency"] = Str(a, "currency"),
-                    ["status"] = e.Type == TwitchEventTypes.CharityCompleted ? "ended"
-                        : e.Type == CharityState && !Bool(a, "active") ? "stopped" : "active",
+                    ["status"] = CharityStatus(e),
                     ["service"] = "twitch",
                 });
             case TwitchEventTypes.RewardRedemption:

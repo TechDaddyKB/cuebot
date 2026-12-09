@@ -108,26 +108,39 @@
     var wind = effect().twinkle ? 0 : num(settings.wind, 0.3) * 40;
     ctx.clearRect(0, 0, w, h);
     for (var i = particles.length - 1; i >= 0; i--) {
-      var p = particles[i];
-      // A burst's stars never leave the screen, so they go after a while (while a burst is still there to remove).
-      if (p.until && t > p.until) {
-        p.until = 0;
-        if (extra > 0) { particles.splice(i, 1); extra--; continue; }
-      }
-      p.phase += dt;
-      p.y += p.vy * speed * dt;
-      p.x += (wind + Math.sin(p.phase * 1.5) * p.sway) * speed * dt;
-      p.angle += p.spin * dt;
-      var gone = p.vy >= 0 ? p.y - p.r > h : p.y + p.r < 0;
-      if (gone || p.x < -50 || p.x > w + 50) {
-        if (extra > 0) { particles.splice(i, 1); extra--; continue; }   // a burst's extras leave
-        particles[i] = spawn(true);
-        if (p.x < -50) particles[i].x = w + 40;
-        if (p.x > w + 50) particles[i].x = -40;
-      }
-      draw(particles[i] || p, t);
+      if (step(i, t, dt, speed, wind, { w: w, h: h })) draw(particles[i], t);
     }
     requestAnimationFrame(frame);
+  }
+
+  /** Removes one of a burst's extras (true) when there is one left to remove. */
+  function removeExtra(i) {
+    if (extra <= 0) return false;
+    particles.splice(i, 1);
+    extra--;
+    return true;
+  }
+
+  /** Moves particle i on by dt seconds; false when it was removed instead. */
+  function step(i, t, dt, speed, wind, size) {
+    var p = particles[i], w = size.w, h = size.h;
+    // A burst's stars never leave the screen, so they go after a while (while a burst is still there to remove).
+    if (p.until && t > p.until) {
+      p.until = 0;
+      if (removeExtra(i)) return false;
+    }
+    p.phase += dt;
+    p.y += p.vy * speed * dt;
+    p.x += (wind + Math.sin(p.phase * 1.5) * p.sway) * speed * dt;
+    p.angle += p.spin * dt;
+    var gone = p.vy >= 0 ? p.y - p.r > h : p.y + p.r < 0;
+    if (gone || p.x < -50 || p.x > w + 50) {
+      if (removeExtra(i)) return false;   // a burst's extras leave
+      particles[i] = spawn(true);
+      if (p.x < -50) particles[i].x = w + 40;
+      if (p.x > w + 50) particles[i].x = -40;
+    }
+    return true;
   }
 
   function resize() {

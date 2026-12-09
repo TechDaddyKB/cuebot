@@ -359,15 +359,20 @@
     muted = !!(obj.detail.overlay && obj.detail.overlay.muted);
   });
 
+  /** Cuebot's Mute alerts: sounds stop, and a video alert goes silent too (heard again on unmute, unless its design has no video sound). */
+  function setMuted(value) {
+    muted = value;
+    if (!current) return;
+    if (muted) current.audio.forEach(function (a) { a.pause(); });
+    if (current.video) current.video.muted = muted || current.video.volume === 0;
+  }
+
   window.addEventListener("onEventReceived", function (obj) {
     if (!root) return;
     var listener = obj.detail.listener;
     var event = obj.detail.event || {};
     if (listener === "alertService:toggleSound") {
-      muted = !!event.muted;
-      if (muted && current) current.audio.forEach(function (a) { a.pause(); });
-      // A video alert goes silent too (and is heard again on unmute, unless its design has no video sound).
-      if (current && current.video) current.video.muted = muted || current.video.volume === 0;
+      setMuted(!!event.muted);
     } else if (listener === "event:skip") {
       if (current) { current.release = false; finish(current); }   // the runtime already released the queue
     } else if (listener === "event:test" && event.listener === "alertbox-preview") {

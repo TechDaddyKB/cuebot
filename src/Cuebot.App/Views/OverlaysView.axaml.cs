@@ -23,10 +23,11 @@ public partial class OverlaysView : UserControl
 
     private void OnPageChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
+        if (sender is not OverlaysViewModel page) return;
         var card = e.PropertyName switch
         {
-            nameof(OverlaysViewModel.GalleryOpen) when _page!.GalleryOpen => GalleryCard,
-            nameof(OverlaysViewModel.StreamElementsOpen) when _page!.StreamElementsOpen => StreamElementsCard,
+            nameof(OverlaysViewModel.GalleryOpen) when page.GalleryOpen => GalleryCard,
+            nameof(OverlaysViewModel.StreamElementsOpen) when page.StreamElementsOpen => StreamElementsCard,
             _ => null,
         };
         if (card is not null) Avalonia.Threading.Dispatcher.UIThread.Post(card.Reveal, Avalonia.Threading.DispatcherPriority.Background);

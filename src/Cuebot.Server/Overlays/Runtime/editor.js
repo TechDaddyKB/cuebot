@@ -402,9 +402,9 @@
     fetch(api + "?" + auth, { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (code) {
       Object.keys(state).forEach(function (k) { state[k] = code[k] || (k === "fields" || k === "data" ? "{}" : ""); });
       fields = parseObject(state.fields) || {};
-      data = parseObject(state.data);
-      badData = data === null;
-      data = data || {};
+      var savedData = parseObject(state.data);
+      badData = savedData === null;
+      data = savedData || {};
       renderForm();
       refreshPreview();
       status(badData ? "Data is not a JSON object. Fix it in the Data tab before changing settings." : "", badData);

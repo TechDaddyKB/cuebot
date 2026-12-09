@@ -19,6 +19,8 @@ internal static partial class OverlayWidgetHost
     /// <summary>jQuery, which StreamElements preloads for widgets; Cuebot ships it (unmodified 3.7.1), so widgets work offline.</summary>
     public const string JQueryUrl = "/runtime/jquery-3.7.1.min.js";
 
+    private const string DurationKey = "duration";
+
     /// <summary>The page config entry for one layer (position, size and look; the document is fetched separately).</summary>
     public static JsonObject LayerConfig(OverlayLayer layer) => new()
     {
@@ -32,8 +34,8 @@ internal static partial class OverlayWidgetHost
         ["opacity"] = layer.Opacity,
         ["rotation"] = layer.Rotation,
         ["visible"] = layer.Visible,
-        ["enter"] = new JsonObject { ["name"] = layer.Enter.Name, ["duration"] = layer.Enter.Duration },
-        ["exit"] = new JsonObject { ["name"] = layer.Exit.Name, ["duration"] = layer.Exit.Duration },
+        ["enter"] = new JsonObject { ["name"] = layer.Enter.Name, [DurationKey] = layer.Enter.Duration },
+        ["exit"] = new JsonObject { ["name"] = layer.Exit.Name, [DurationKey] = layer.Exit.Duration },
         // Static layers are drawn by the page from these; widget layers get their settings from the widget itself.
         ["settings"] = OverlayLayerTypes.Static.Contains(layer.Type) ? layer.Settings?.DeepClone() : null,
     };
@@ -62,9 +64,9 @@ internal static partial class OverlayWidgetHost
         if (alerts?["types"] is not JsonObject types) return longest;
         foreach (var (_, type) in types)
         {
-            longest = Math.Max(longest, Seconds(type?["design"]?["duration"]));
+            longest = Math.Max(longest, Seconds(type?["design"]?[DurationKey]));
             if (type?["variations"] is JsonArray variations)
-                foreach (var variation in variations) longest = Math.Max(longest, Seconds(variation?["design"]?["duration"]));
+                foreach (var variation in variations) longest = Math.Max(longest, Seconds(variation?["design"]?[DurationKey]));
         }
         return longest;
 

@@ -135,10 +135,10 @@
   function features(js) {
     var m = /cuebot-alertbox-features:([^\n]*)/.exec(String(js || ""));
     var has = m ? m[1].trim().split(/\s+/) : [];
-    missing = Object.keys(FEATURES).filter(function (f) { return has.indexOf(f) === -1; });
-    if (missing.indexOf("provider") !== -1) delete PLATFORMS.streamelements;
-    if (missing.indexOf("communityGift") !== -1) delete PARAMS.communityGift;
-    if (missing.indexOf("tierName") !== -1) TOKENS = TOKENS.filter(function (t) { return t !== "tierName"; });
+    missing = Object.keys(FEATURES).filter(function (f) { return !has.includes(f); });
+    if (missing.includes("provider")) delete PLATFORMS.streamelements;
+    if (missing.includes("communityGift")) delete PARAMS.communityGift;
+    if (missing.includes("tierName")) TOKENS = TOKENS.filter(function (t) { return t !== "tierName"; });
   }
 
   // ---- Lists ------------------------------------------------------------------------------------------------------
@@ -175,7 +175,7 @@
       el("strong", { text: TYPES[selected.type] + " designs" }),
       el("button", { type: "button", text: "+ Variation", title: "A different design when a condition matches", onclick: addVariation })
     ]));
-    if (selected.type === "subscriber" && missing.indexOf("communityGift") === -1) {
+    if (selected.type === "subscriber" && !missing.includes("communityGift")) {
       box.appendChild(el("p", { class: "small" }, [check(config, "skipCommunityReceivers",
         "Skip the alert for each receiver of a community gift (the gift's own alert still plays)")]));
     }
@@ -235,6 +235,14 @@
     config.variations.push(v);
     select(selected.type, config.variations.length - 1);
     changed(true);
+  }
+
+  /** A new rule's value: Tier 1, Twitch, Yes, or empty. */
+  function defaultValue(param) {
+    if (param === "tier") return "1000";
+    if (param === "platform") return "twitch";
+    if (param === "gifted" || param === "bulk" || param === "communityGift") return true;
+    return "";
   }
 
   function defaultOp(param) {
@@ -333,7 +341,7 @@
     var parts = [el("h3", { text: "When" }), field("Name", text(v, "name"))];
     var param = choice(v, "param", PARAMS, function () {
       v.op = defaultOp(v.param);
-      v.value = v.param === "tier" ? "1000" : v.param === "platform" ? "twitch" : v.param === "gifted" || v.param === "bulk" || v.param === "communityGift" ? true : "";
+      v.value = defaultValue(v.param);
       renderForm();
     });
     parts.push(field("Check", param));

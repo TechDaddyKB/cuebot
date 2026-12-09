@@ -55,7 +55,7 @@
   function loadDetail(entry) {
     return {
       channel: { username: "", apiToken: "", id: "", providerId: "", avatar: "" },
-      currency: (hello && hello.currency) || CURRENCY,   // the streamer's currency (Cuebot's Spending settings)
+      currency: hello?.currency || CURRENCY,   // the streamer's currency (Cuebot's Spending settings)
       fieldData: entry.doc.fieldData || {},
       recents: (hello && hello.recents) || [],
       session: { data: (hello && hello.session) || {}, settings: { autoReset: true, calendar: true, resetOnStart: false } },

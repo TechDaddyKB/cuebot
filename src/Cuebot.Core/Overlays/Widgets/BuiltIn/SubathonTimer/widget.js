@@ -25,7 +25,8 @@
   function short(seconds) {
     var total = Math.max(0, Math.round(seconds));
     var h = Math.floor(total / 3600), m = Math.floor(total / 60) % 60, s = total % 60;
-    return h > 0 ? h + ":" + pad(m) + ":" + pad(s) : m > 0 ? m + ":" + pad(s) : String(s);
+    if (h > 0) return h + ":" + pad(m) + ":" + pad(s);
+    return m > 0 ? m + ":" + pad(s) : String(s);
   }
 
   function pick(data) {

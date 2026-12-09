@@ -259,9 +259,9 @@
     var progress = session[key + "-session"] || {};
     var moneyGoal = type === "tip" || type === "superchat";
     var current = Number(moneyGoal ? progress.amount : progress.count) || 0;
-    var target = Number(fieldData.goalTarget) || Number((session[key + "-goal"] || {}).amount) || 100;
+    var target = Number(fieldData.goalTarget) || Number(session[key + "-goal"]?.amount) || 100;
     var start = Number(fieldData.goalStart) || 0;
-    var format = moneyGoal ? function (n) { return money(n); } : function (n) { return String(n); };
+    var format = moneyGoal ? function (n) { return money(n); } : String;
     return {
       type: type,
       title: fieldData.goalTitle || "Goal",
