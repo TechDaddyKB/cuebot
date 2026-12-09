@@ -170,7 +170,7 @@ public sealed class GameCategoryTests : IDisposable
 
         await Started("Helldivers 2");
         Assert.Equal("Twitch: Helldivers 2 · Kick: HELLDIVERS 2 · YouTube: Gaming", Assert.Single(_requests.Pending).Detail);
-        await _requests.AnswerAsync(_requests.Pending[0].Id, RequestAnswer.Accept, "kris");
+        await _requests.AnswerAsync(_requests.Pending[0].Id, RequestAnswer.Accept, "CozyCass");
         Assert.Equal(["Gaming"], _youtube.Set);
 
         _twitch.Current = _kick.Current = "Just Chatting";
@@ -187,7 +187,7 @@ public sealed class GameCategoryTests : IDisposable
         _switcher.UpdateSettings(s => { s.YouTube = true; s.ReturnCategory = "Just Chatting"; });
         _youtube.Current = "Entertainment";
         await Started("Helldivers 2");
-        await _requests.AnswerAsync(_requests.Pending[0].Id, RequestAnswer.Accept, "kris");
+        await _requests.AnswerAsync(_requests.Pending[0].Id, RequestAnswer.Accept, "CozyCass");
         await Stopped("Helldivers 2");
 
         Assert.Equal("Twitch: Just Chatting · Kick: Just Chatting", Assert.Single(_requests.Pending).Detail);
