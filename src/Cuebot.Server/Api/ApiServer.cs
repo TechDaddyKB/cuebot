@@ -487,12 +487,13 @@ public sealed class ApiServer : IAsyncDisposable
             ["error"] = r.Error,
         });
 
-        void OnDashboard(long revision) => Push("dashboard.changed", DateTimeOffset.Now, new JsonObject { ["revision"] = revision });
-        void OnDecks(long revision) => Push("decks.changed", DateTimeOffset.Now, new JsonObject { ["revision"] = revision });
-        void OnActions(long revision) => Push(ActionsChangedEvent, DateTimeOffset.Now, new JsonObject { ["revision"] = revision });
-        void OnProfiles(long revision) => Push(ProfilesChangedEvent, DateTimeOffset.Now, new JsonObject { ["revision"] = revision });
-        void OnApprovals(long revision) => Push(ApprovalsChangedEvent, DateTimeOffset.Now, new JsonObject { ["revision"] = revision });
-        void OnChatCapabilities(long revision) => Push(ChatCapabilitiesChangedEvent, DateTimeOffset.Now, new JsonObject { ["revision"] = revision });
+        void PushRevision(string type, long revision) => Push(type, DateTimeOffset.Now, new JsonObject { ["revision"] = revision });
+        void OnDashboard(long revision) => PushRevision("dashboard.changed", revision);
+        void OnDecks(long revision) => PushRevision("decks.changed", revision);
+        void OnActions(long revision) => PushRevision(ActionsChangedEvent, revision);
+        void OnProfiles(long revision) => PushRevision(ProfilesChangedEvent, revision);
+        void OnApprovals(long revision) => PushRevision(ApprovalsChangedEvent, revision);
+        void OnChatCapabilities(long revision) => PushRevision(ChatCapabilitiesChangedEvent, revision);
 
         // The companion Chat tab's events, in the shape GET /chat answers with. Only sent when the filter names them, so
         // streams without one (which already get every bus event, chat.message included) do not get chat twice.

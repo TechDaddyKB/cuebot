@@ -22,6 +22,7 @@ namespace Cuebot.Server.Api;
 public sealed partial class ApiOperations(ServerServices services, Func<IReadOnlyList<ServerStatus>>? statuses = null)
 {
     private const string LogSource = "API";
+    private const string RevisionKey = "revision";
 
     /// <summary>actions.json shape (camelCase, enums as strings), not indented.</summary>
     public static readonly JsonSerializerOptions JsonOptions = new(Json.Options) { WriteIndented = false };
@@ -46,7 +47,7 @@ public sealed partial class ApiOperations(ServerServices services, Func<IReadOnl
         {
             ["actions"] = new JsonArray([.. actions.Select(a => (JsonNode)ActionSummary(a))]),
             ["count"] = actions.Count,
-            ["revision"] = ActionListChanges.Revision,
+            [RevisionKey] = ActionListChanges.Revision,
         };
     }
 
@@ -767,7 +768,7 @@ public sealed partial class ApiOperations(ServerServices services, Func<IReadOnl
             ["profiles"] = new JsonArray([.. switcher.Profiles.Select(p => (JsonNode)ProfileJson(p, p.Id == current.Id))]),
             ["live"] = new JsonArray([.. switcher.LivePlatforms.Select(p => (JsonNode)JsonValue.Create(p)!)]),
             ["switching"] = switcher.IsSwitching,
-            ["revision"] = ProfileListChanges.Revision,
+            [RevisionKey] = ProfileListChanges.Revision,
         };
     }
 
@@ -819,7 +820,7 @@ public sealed partial class ApiOperations(ServerServices services, Func<IReadOnl
     /// <summary>The queue with the revision "approvals.changed" events carry.</summary>
     private JsonObject WithRevision(JsonObject pending)
     {
-        pending["revision"] = ApprovalChanges.Revision;
+        pending[RevisionKey] = ApprovalChanges.Revision;
         return pending;
     }
 

@@ -140,7 +140,7 @@ public sealed partial class ApiOperations
     public JsonObject ChatCapabilities(string? platform = null)
     {
         var answer = ChatCapabilitiesJson(platform);
-        answer.Insert(0, "revision", ChatCapabilityChanges.Revision);
+        answer.Insert(0, RevisionKey, ChatCapabilityChanges.Revision);
         return answer;
     }
 

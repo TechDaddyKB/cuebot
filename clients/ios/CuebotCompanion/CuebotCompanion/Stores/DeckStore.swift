@@ -104,17 +104,10 @@ final class DeckStore {
 
     private func startListWatch() {
         guard let client, listTask == nil else { return }
+        let events = client.apiEvents(types: ["decks.changed"]) { [weak self] state in
+            Task { @MainActor in await self?.listStreamChanged(state) }
+        }
         listTask = Task { [weak self] in
-            let events = client.apiEvents(types: ["decks.changed"]) { state in
-                Task { @MainActor in
-                    guard let self else { return }
-                    if case .reconnecting = state { self.listDropped = true }
-                    else if state == .connected && self.listDropped {   // catch up on what was missed
-                        self.listDropped = false
-                        await self.reloadList()
-                    }
-                }
-            }
             do {
                 for try await _ in events {
                     guard let self else { return }
@@ -123,6 +116,15 @@ final class DeckStore {
             } catch {
                 // An older Cuebot without the event: the list still loads each time the app comes back.
             }
+        }
+    }
+
+    private func listStreamChanged(_ state: StreamState) async {
+        if case .reconnecting = state {
+            listDropped = true
+        } else if state == .connected && listDropped {   // catch up on what was missed
+            listDropped = false
+            await reloadList()
         }
     }
 
