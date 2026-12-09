@@ -146,7 +146,7 @@ public sealed class InviteLock
 {
     public IdentityProvider Provider { get; set; }
 
-    /// <summary>A Twitch login or a Google email (compared without regard to case).</summary>
+    /// <summary>A Twitch login, a Google email or a Discord username (compared without regard to case).</summary>
     public string Value { get; set; } = "";
 }
 
