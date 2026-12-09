@@ -253,6 +253,14 @@ public sealed class UpdatePlannerTests
     }
 
     [Fact]
+    public void The_fix_for_a_withdrawn_version_skips_the_rollout()
+    {
+        var index = Index("1.2.1", rollout: 0, previous: "1.1.0", withdrawn: new WithdrawnRelease(V("1.2.0"), "Data loss", true));
+        Assert.Equal(["1.2.1"], Candidates(index, "1.2.0"));   // running the withdrawn one
+        Assert.Equal(["1.1.0"], Candidates(index, "1.0.0"));   // everyone else still follows the rollout
+    }
+
+    [Fact]
     public void Withdrawn_and_older_versions_are_never_offered()
     {
         Assert.Empty(Candidates(Index("1.2.0", withdrawn: new WithdrawnRelease(V("1.2.0"), "bad", false)), "1.0.0", checkNow: true));

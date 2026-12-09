@@ -90,7 +90,7 @@ Does several things at once. Each lane is its own little list of steps, and all 
 
 ## Split text into inputs
 
-Cuts a text into pieces and gives each piece its own variable: %input0%, %input1% and so on. Handy for chat like "!give kris 50".
+Cuts a text into pieces and gives each piece its own variable: %input0%, %input1% and so on. Handy for chat like "!give cozycass 50".
 
 | Setting | What to put in |
 | --- | --- |

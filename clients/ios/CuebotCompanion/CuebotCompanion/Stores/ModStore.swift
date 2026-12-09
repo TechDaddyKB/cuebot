@@ -57,16 +57,25 @@ final class ModStore {
     /// A note on the home screen ("Signed out"), or nil.
     var notice: String?
     private var browserTask: Task<Void, Never>?
+    /// True while the app is in front: the open portal's requests are checked only then (RootView sets it).
+    var foreground = true
 
     /// The waits between tries to get a dropped portal link back, before the mod is told it is lost.
     private let reconnectDelays: [Duration]
+    /// Shows a notification for a request waiting for a yes.
+    private let alerts: RequestAlerts?
+    private let requestInterval: Duration
 
     init(memberships: ModMemberships,
          open: @escaping (PortalTarget) async throws(LinkClosed) -> PortalLink = { target throws(LinkClosed) in try await PortalLink.open(target) },
-         reconnectDelays: [Duration] = [.milliseconds(500), .seconds(1), .seconds(2), .seconds(4), .seconds(8), .seconds(15), .seconds(15)]) {
+         reconnectDelays: [Duration] = [.milliseconds(500), .seconds(1), .seconds(2), .seconds(4), .seconds(8), .seconds(15), .seconds(15)],
+         alerts: RequestAlerts? = nil,
+         requestInterval: Duration = .seconds(10)) {
         self.memberships = memberships
         self.open = open
         self.reconnectDelays = reconnectDelays
+        self.alerts = alerts
+        self.requestInterval = requestInterval
     }
 
     /// Opens an invite (or portal) link; the reason when it is not one.
@@ -200,6 +209,30 @@ final class ModStore {
         let portal = OpenPortal(membership: membership, link: link, me: me, js: ui.ok ? ui.text("js") : nil, css: ui.ok ? ui.text("css") : nil)
         watch(link, of: portal, alias: alias)
         state = .portal(portal)
+        watchRequests(portal)
+    }
+
+    /// While this portal is open and the app in front, asks Cuebot every few seconds for its requests (e.g. "Switch the
+    /// category to Helldivers 2?") and alerts new ones, so the mod sees them from any page. The mod answers on the
+    /// portal's Home page. A role without stream control gets an error answer here, and nothing is shown. Like the
+    /// Android app's ModViewModel.watchRequests.
+    private func watchRequests(_ portal: OpenPortal) {
+        guard let alerts else { return }
+        Task { [weak self] in
+            while let self, self.isOpen(portal) {
+                if self.foreground && !portal.reconnecting {
+                    let requests = PortalRequest.list(await portal.request("requests.list"))
+                    guard self.isOpen(portal) else { return }
+                    let name = portal.membership.name
+                    alerts.announce(requests, memory: "mod-requests", id: \.id) { r in
+                        RequestAlert(key: "mod-request-\(r.id)", title: "\(name): Cuebot needs a yes",
+                                     text: ([r.title, r.detail].filter { !$0.isEmpty } + ["Answer on the Home page."]).joined(separator: " "))
+                    }
+                }
+                let interval = self.requestInterval
+                try? await Task.sleep(for: interval)
+            }
+        }
     }
 
     private func isOpen(_ portal: OpenPortal) -> Bool {

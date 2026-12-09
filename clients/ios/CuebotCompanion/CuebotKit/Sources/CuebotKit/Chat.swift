@@ -257,8 +257,9 @@ extension CuebotClient {
     public static let chatModLog = "chat.modLog"
     /// What the Chat tab can do (GET /chat/capabilities, and the platforms that can send) changed.
     public static let chatCapabilitiesChanged = "chat.capabilitiesChanged"
-    /// The first three are sent only when asked for by name.
-    public static let chatEvents = [chatReceived, chatModerated, chatModLog, chatCapabilitiesChanged]
+    /// The events the Chat tab subscribes to; Cuebot sends the chat ones only when asked for by name. chat.modLog is
+    /// left out: the app has no mod-log view, so it would only cost traffic.
+    public static let chatEvents = [chatReceived, chatModerated, chatCapabilitiesChanged]
     /// The lists behind the Dashboard and the Mods tab changed: actions, profiles, the approval queue.
     public static let actionsChanged = "actions.changed"
     public static let profilesChanged = "profiles.changed"

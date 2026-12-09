@@ -91,7 +91,7 @@ public static class PortalServiceCollectionExtensions
         services.AddSingleton(sp => new PortalModeratorCheck(sp.GetRequiredService<PortalDirectory>(),
             sp.GetServices<Cuebot.Core.Chat.Moderation.IChannelRoles>(), sp.GetService<AppLog>()));
         services.AddSingleton<Cuebot.Core.Chat.Moderation.IProtectedAccounts>(sp => new PortalProtectedAccounts(sp.GetRequiredService<PortalDirectory>()));
-        services.AddSingleton<IPortalIdentityExchange>(sp => new PortalIdentityExchange(sp.GetRequiredService<HttpClient>()));
+        services.AddSingleton<IPortalIdentityExchange>(sp => new PortalIdentityExchange(sp.GetRequiredService<HttpClient>(), log: sp.GetService<AppLog>()));
         services.AddSingleton(sp =>
         {
             var api = sp.GetRequiredService<PortalApi>();

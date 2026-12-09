@@ -38,7 +38,7 @@ Deletes a variable that belongs to one viewer, or to every viewer. Good to reset
 | **Variable name** | The variable's name, like "score". |
 | **Platform** | The site the viewer is on, like twitch. Empty = the site of whoever started the action. |
 | **User id** | The viewer's id on their site. Empty = the viewer who started the action, or the one found by user name. |
-| **User name** | The viewer's chat name, like "kris". Used to find the viewer when you give no id. |
+| **User name** | The viewer's chat name, like "cozycass". Used to find the viewer when you give no id. |
 | **For all users** | Tick to delete it from every viewer of that site (all sites if Platform is empty), not just one. Starts as: `false`. |
 
 <small>Type id: `core.deleteUserVariable`</small>
@@ -65,7 +65,7 @@ Reads a variable that belongs to one viewer, like their score, and puts the valu
 | **Variable name** | The viewer variable's name, like "score". |
 | **Platform** | The site the viewer is on, like twitch. Empty = the site of whoever started the action. |
 | **User id** | The viewer's id on their site. Empty = the viewer who started the action, or the one found by user name. |
-| **User name** | The viewer's chat name, like "kris". Used to find the viewer when you give no id. |
+| **User name** | The viewer's chat name, like "cozycass". Used to find the viewer when you give no id. |
 | **Save in variable** | The variable that receives the value, without % signs. Empty = same name as the viewer variable. |
 | **Default value** | The value to use if the viewer or variable does not exist. Empty = leave the variable unset. |
 | **Auto type** | Tick so numbers stay real numbers (needed for greater/less than checks). Normally leave it ticked. Starts as: `true`. |
@@ -137,7 +137,7 @@ Saves a value that belongs to one viewer, like their score or favorite color. It
 | **Variable name** | The variable's name, like "score". |
 | **Platform** | The site the viewer is on, like twitch. Empty = the site of whoever started the action. |
 | **User id** | The viewer's id on their site. Empty = the viewer who started the action, or the one found by user name. |
-| **User name** | The viewer's chat name, like "kris". Used to find the viewer when you give no id. |
+| **User name** | The viewer's chat name, like "cozycass". Used to find the viewer when you give no id. |
 | **Mode** | Value = save exactly what you type. Increment = add to the current number. Decrement = subtract from it. Options: Value, Increment, Decrement. Starts as: `Value`. |
 | **Value** | With Value: what to save. With Increment/Decrement: how much to add or subtract (empty = 1). |
 | **Keep after restart** | Tick to keep it after Cuebot restarts. Untick for a temporary value that vanishes when Cuebot closes. Starts as: `true`. |

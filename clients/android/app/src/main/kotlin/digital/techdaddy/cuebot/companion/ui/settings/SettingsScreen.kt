@@ -148,7 +148,7 @@ fun SettingsScreen(vm: SettingsViewModel) {
 
             item { Header("Menu") }
             item { SwitchRow("Keep menu open", vm.menuPinned(settings), "menu-pinned", rowColors) { vm.setMenuPinned(it) } }
-            item { Footer("On tablets and wide screens the side menu stays beside the page. Phones always open it with the menu button.") }
+            item { Footer("On wide screens, such as tablets or a phone turned sideways, the side menu stays beside the page. Otherwise the menu button opens it.") }
 
             item { Header("About") }
             item { ListItem(headlineContent = { Text("App") }, trailingContent = { Text(BuildConfig.VERSION_NAME) }, colors = rowColors) }
@@ -165,7 +165,8 @@ fun SettingsScreen(vm: SettingsViewModel) {
                 )
             }
             item { ActionRow("Send feedback", Icons.Filled.Feedback, "settings-feedback", rowColors) { feedback = true } }
-            item { ActionRow("Rate the app", Icons.Filled.StarRate, "settings-rate", rowColors) { rateApp(context) } }
+            // Only once the app is on Google Play: until then the store page does not exist.
+            if (BuildConfig.ON_PLAY_STORE) item { ActionRow("Rate the app", Icons.Filled.StarRate, "settings-rate", rowColors) { rateApp(context) } }
             item { ActionRow("Share the app", Icons.Filled.Share, "settings-share", rowColors) { shareApp(context) } }
         }
     }

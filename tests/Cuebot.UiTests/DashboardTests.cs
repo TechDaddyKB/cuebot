@@ -203,6 +203,21 @@ public sealed class DashboardTests : IAsyncDisposable
     }
 
     [AvaloniaFact]
+    public void The_problems_count_opens_the_log_on_the_Dashboard()
+    {
+        var (window, vm) = Open(Host());
+        vm.SelectedPage = vm.Support;
+        vm.Status.OpenProblemsCommand.Execute(null);
+        CardPump.Pump();
+        Assert.Same(vm.Dashboard, vm.SelectedPage);
+        Assert.Equal(DashboardViewModel.LogTab, vm.Dashboard.ActivityTab);
+        var tabs = Named<TabControl>(window, "Activity");
+        Assert.Equal("Log", ((TabItem)tabs.SelectedItem!).Header);
+        window.Close();
+        Assert.Empty(TestApp.BindingErrors.Errors);
+    }
+
+    [AvaloniaFact]
     public async Task Steps_open_their_own_pages_and_cards_and_show_who_signed_in()
     {
         var twitch = new Fake("Twitch", false);

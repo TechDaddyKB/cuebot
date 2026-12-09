@@ -11,10 +11,13 @@ public enum StepRisk
     /// <summary>Chat messages, sounds, delays, TTS, overlay alerts, logic.</summary>
     Basic = 1,
 
-    /// <summary>Scenes and sources, audio levels, raids, ads, shoutouts, polls, queues, timeouts.</summary>
+    /// <summary>Scenes and sources, audio levels, raids, ads, shoutouts, polls, the alert queue, timeouts.</summary>
     StreamControl = 2,
 
-    /// <summary>Start or end the stream, bans, title and category, turning actions and triggers on and off.</summary>
+    /// <summary>
+    /// Start or end the stream, bans, title and category, turning actions and triggers on and off, pausing and
+    /// clearing action queues (the portal's Queues page asks for this level too).
+    /// </summary>
     ShowCritical = 3,
 
     /// <summary>Variables, web requests, decks, MIDI, smart devices, integration-specific steps, running other actions.</summary>

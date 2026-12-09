@@ -30,7 +30,7 @@ public sealed class PortalDirectory
     private readonly PortalSettings _settings;
     private readonly Action _save;
     private readonly TimeProvider _time;
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private IdentityKey? _identity;
 
     public PortalDirectory(PortalSettings settings, Action save, TimeProvider? time = null)
@@ -352,6 +352,30 @@ public sealed class PortalDirectory
         }
         Saved();
         return true;
+    }
+
+    /// <summary>Assistant messages <paramref name="memberId"/> sent on <paramref name="day"/> (UTC).</summary>
+    public int AssistantMessagesOn(Guid memberId, DateOnly day)
+    {
+        lock (_gate) return _settings.AssistantUse.TryGetValue(memberId, out var u) && u.Day == day ? u.Count : 0;
+    }
+
+    /// <summary>
+    /// Counts one Assistant message for the member on <paramref name="day"/> when they are under
+    /// <paramref name="limit"/>, and saves it; false when the limit is used up. Other days' counts are dropped.
+    /// </summary>
+    public bool TryCountAssistantMessage(Guid memberId, DateOnly day, int limit)
+    {
+        lock (_gate)
+        {
+            var used = _settings.AssistantUse.TryGetValue(memberId, out var u) && u.Day == day ? u.Count : 0;
+            if (used >= limit) return false;
+            foreach (var old in _settings.AssistantUse.Where(p => p.Value.Day != day).Select(p => p.Key).ToList())
+                _settings.AssistantUse.Remove(old);
+            _settings.AssistantUse[memberId] = new PortalAssistantUse { Day = day, Count = used + 1 };
+            _save();
+            return true;
+        }
     }
 
     public bool RemoveMember(Guid memberId)

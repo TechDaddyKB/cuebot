@@ -31,6 +31,19 @@ public class EventSpeechTests
     }
 
     [Fact]
+    public async Task A_raid_the_streamer_sends_out_is_not_spoken_as_an_incoming_raid()
+    {
+        await using var h = await StartAsync();
+
+        h.Bus.Publish(Activity("Raid", "Friend", "Raided Friend with 12 viewers",
+            extra: new Dictionary<string, object?> { ["isOutgoing"] = true }));
+        h.Bus.Publish(Activity("Raid", "Alice", "Alice raided with 42 viewers"));
+        await h.DrainAsync();
+
+        Assert.Equal(["Alice is raiding with 42 viewers!"], h.Spoken);
+    }
+
+    [Fact]
     public async Task Stream_online_and_offline_are_off_by_default()
     {
         await using var h = await StartAsync();

@@ -110,6 +110,18 @@ public sealed class YouTubeServiceTests : IAsyncLifetime
         await Wait.UntilAsync(() => _http.To("/liveChat/messages").Count >= 2, "chat to be seeded");
     }
 
+    [Theory]
+    [InlineData(YouTubeClientType.Unknown, true, true)]   // older settings: both, as before
+    [InlineData(YouTubeClientType.Desktop, true, false)]   // Google refuses a Desktop client in the code flow
+    [InlineData(YouTubeClientType.Tv, false, true)]        // and a TV client is for the code flow
+    public void Own_client_offers_only_the_sign_in_its_type_supports(YouTubeClientType type, bool browser, bool code)
+    {
+        _settings.Value.ClientType = type;
+
+        Assert.Equal((browser, code), (_service.CanSignInWithBrowser, _service.CanSignInWithCode));
+        Assert.True(_service.IsConfigured);
+    }
+
     [Fact]
     public async Task Connect_monitors_the_active_broadcast_and_publishes_new_chat_without_history()
     {
@@ -376,6 +388,21 @@ public sealed class YouTubeServiceTests : IAsyncLifetime
         Assert.Equal("20", snippet.GetProperty("categoryId").GetString());
         Assert.Equal("b1", put.Json.GetProperty("id").GetString());
         Assert.Equal("New title", _service.LatestBroadcast!.Title);
+    }
+
+    [Fact]
+    public async Task The_category_target_only_matches_games_broadly_and_remembers_what_it_set()
+    {
+        await ConnectLiveAsync();
+        var target = new YouTubeCategoryTarget(_service);
+
+        Assert.True(target.HasOnlyBroadCategories);
+        Assert.Equal("Gaming", await target.FindAsync("Helldivers 2"));
+        Assert.Equal("Entertainment", await target.FindAsync("entertainment"));
+        Assert.Null(await target.CurrentAsync());   // unknown until Cuebot sets it: reading it costs quota
+
+        Assert.Equal("Gaming", await target.SetAsync("Gaming"));
+        Assert.Equal("Gaming", await target.CurrentAsync());   // the same game again is not proposed again
     }
 
     [Fact]

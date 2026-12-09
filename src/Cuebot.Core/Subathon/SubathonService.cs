@@ -359,6 +359,7 @@ public sealed class SubathonService : IPeriodicService, IDisposable
                 Apply(new Cause(item.User, item.Platform, "Follow", "Follow", 1, IsTest: item.IsTest), v => v.Follow);
                 return;
             case FeedKind.Raid:
+                if (item.IsOutgoing) return;   // a raid the streamer sent out adds no time
                 var viewers = ExtrasText.FirstNumber(item.Title) ?? 0;
                 Apply(new Cause(item.User, item.Platform, "Raid", "Raid", viewers, IsTest: item.IsTest), v => v.RaidEach + viewers * v.RaidPerViewer);
                 return;

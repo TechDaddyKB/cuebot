@@ -59,9 +59,9 @@
                   <TextBox Grid.Column="2" Text="{Binding Cron}" PlaceholderText="e.g. */15 * * * * (optional)" FontFamily="monospace"
                            ToolTip.Tip="Optional. A schedule written as five parts (minute hour day month weekday). For example */15 * * * * means every 15 minutes. When filled in, it is used instead of the seconds above. Leave empty if you do not need it." />
                   <StackPanel Grid.Column="4" VerticalAlignment="Center">
-                    <TextBlock Classes="error" Text="{Binding CronError}" IsVisible="{Binding HasCronError}" />
-                    <TextBlock Classes="muted" Text="{Binding CronNext}" />
-                    <TextBlock Classes="muted" IsVisible="{Binding !HasCron}"
+                    <TextBlock Classes="error" Text="{Binding CronError}" IsVisible="{Binding HasCronError}" TextWrapping="Wrap" />
+                    <TextBlock Classes="muted" Text="{Binding CronNext}" TextWrapping="Wrap" />
+                    <TextBlock Classes="muted" IsVisible="{Binding !HasCron}" TextWrapping="Wrap"
                                Text="Five parts: minute hour day month weekday, in your computer's time. When filled in, it is used instead of the seconds." />
                   </StackPanel>
                 </Grid>

@@ -101,7 +101,7 @@
             <TextBox Text="{Binding TestAlert}" PlaceholderText="Alert name"
                      ToolTip.Tip="The name of a PolyPop alert to set off as a test. It must match the alert name in PolyPop." />
             <TextBox Grid.Column="1" Margin="8,0" Text="{Binding TestVariables}" PlaceholderText="name=value"
-                     ToolTip.Tip="Optional values sent with the alert, written as name=value, like user=Sam. Check the alert's variable names in PolyPop." />
+                     ToolTip.Tip="Optional values sent with the alert, written as name=value, like user=NightOwlMod. Check the alert's variable names in PolyPop." />
             <Button Grid.Column="2" Content="Send" Command="{Binding SendTestCommand}" IsEnabled="{Binding IsConnected}"
                     ToolTip.Tip="Sends the test alert to PolyPop now." />
           </Grid>

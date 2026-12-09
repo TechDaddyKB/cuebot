@@ -56,7 +56,7 @@ CPH.TwitchPollArchive("");
 
 ## TwitchPredictionCreate
 
-Starts a Twitch prediction with 2 to 10 outcomes, open for the given seconds (30 to 1800). One version takes a list of outcomes; the other takes just two outcomes.
+Starts a Twitch prediction with 2 to 10 outcomes, open for the given seconds (1 to 1800). One version takes a list of outcomes; the other takes just two outcomes.
 
 ```csharp
 string? TwitchPredictionCreate(string title, List<string> options, int duration)

@@ -378,6 +378,11 @@ public sealed partial class DashboardViewModel : PageViewModel
 
     [ObservableProperty] private bool _showDebug;
 
+    /// <summary>The Activity card's tab: 0 is Events, <see cref="LogTab"/> the log.</summary>
+    [ObservableProperty] private int _activityTab;
+
+    public const int LogTab = 1;
+
     [RelayCommand]
     private void ClearLog()
     {

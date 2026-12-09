@@ -16,7 +16,7 @@
       "example": "CPH.TwitchPollArchive(\"\");"
     },
     "TwitchPredictionCreate": {
-      "description": "Starts a Twitch prediction with 2 to 10 outcomes, open for the given seconds (30 to 1800). One version takes a list of outcomes; the other takes just two outcomes.",
+      "description": "Starts a Twitch prediction with 2 to 10 outcomes, open for the given seconds (1 to 1800). One version takes a list of outcomes; the other takes just two outcomes.",
       "returns": "The new prediction's id as text, or null when the title is empty or Twitch said no.",
       "example": "var id = CPH.TwitchPredictionCreate(\"Will I beat the boss?\", \"Yes\", \"No\", 120);\nCPH.LogInfo($\"Prediction id: {id}\");"
     },

@@ -456,7 +456,7 @@ Starts a Twitch prediction: viewers bet channel points on 2 to 10 outcomes. Fail
 | --- | --- | --- |
 | `title` | `title` | The question, like "Will I beat the boss?" |
 | `outcomes` | `outcomes` | The outcomes as text, one per line or separated by \|, like "Yes\|No". |
-| `window` | `window` | Optional. How long viewers can bet, in seconds (30 to 1800). Leave it out for 120. |
+| `window` | `window` | Optional. How long viewers can bet, in seconds (1 to 1800). Leave it out for 120. |
 
 **Gives back:** An object with predictionId, prediction.Id and success (true).
 
