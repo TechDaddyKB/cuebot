@@ -85,15 +85,29 @@ public sealed class RunActionSubAction(ProfileService profile) : ISubActionHandl
         // The child receives a copy of the current arguments.
         var run = context.Engine.RunNestedAsync(context, target, $"Run from '{context.Action.Name}'", ct);
         if (p.GetBool("wait", true)) await run.ConfigureAwait(false);
-        else
-        {
-            // Nobody waits for it, and a nested run does not log its own failure: say here which action failed, and who
-            // started it. A cancelled run is not a failure.
-            var parent = context.Action.Name;
-            _ = run.ContinueWith(t => context.Log.Error("Actions", $"'{target.Name}' (started by '{parent}') failed", t.Exception!.InnerException),
-                CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
-        }
+        else _ = LogFailureAsync(run, target.Name, context);
         return SubActionResult.Next;
+    }
+
+    /// <summary>
+    /// Nobody waits for the run, and a nested run does not log its own failure: say here which action failed, and who started
+    /// it. A cancelled run is not a failure. Never throws.
+    /// </summary>
+    private static async Task LogFailureAsync(Task run, string child, ActionRunContext context)
+    {
+        var parent = context.Action.Name;
+        try
+        {
+            await run.ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // cancelled, not failed
+        }
+        catch (Exception ex)
+        {
+            context.Log.Error("Actions", $"'{child}' (started by '{parent}') failed", ex);
+        }
     }
 }
 

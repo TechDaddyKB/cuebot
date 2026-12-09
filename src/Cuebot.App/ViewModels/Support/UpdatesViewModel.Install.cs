@@ -104,7 +104,7 @@ public sealed partial class UpdatesViewModel
     /// A newer version is out that Cuebot does not install itself (a package manager's, or one only GitHub told about):
     /// the bar says so and points to the Updates page.
     /// </summary>
-    public bool ShowInfoButtons => Step == UpdateStep.None && Available is not null;
+    public bool ShowInfoButtons => _offer is null && Step == UpdateStep.None && Available is not null;
 
     /// <summary>"Skip this version", "What's new" and "Ask me tomorrow": for an offer and for a version Cuebot only tells about.</summary>
     public bool ShowPromptButtons => ShowThreeButtons || ShowInfoButtons;
@@ -268,8 +268,7 @@ public sealed partial class UpdatesViewModel
         OnPropertyChanged(nameof(BannerText));
         if (PromptVersion is not { } version) return;
         var memory = _memory?.Value;
-        PromptDismissed = memory is not null && (memory.SkippedVersion == version
-            || (memory.PostponedVersion == version && memory.AskAgainAfter is { } after && _services.Clock() < after));
+        PromptDismissed = memory is not null && IsDismissed(memory, version);
         if (_offer is null || memory is null)
         {
             if (memory is not null) StartTimer();   // "Ask me tomorrow" comes back in a Cuebot that stays open
@@ -279,6 +278,11 @@ public sealed partial class UpdatesViewModel
         StartTimer();
         if (memory.SkippedVersion != version && (AutoAfterStream || memory.AfterStreamVersion == version)) _ = AfterStream(critical);
     }
+
+    /// <summary>Skipped, or put off until a time that has not come yet.</summary>
+    private bool IsDismissed(UpdaterMemory memory, string version) =>
+        memory.SkippedVersion == version
+        || (memory.PostponedVersion == version && memory.AskAgainAfter is { } after && _services.Clock() < after);
 
     private void ApplyWithdrawal(ChannelIndex index, UpdateOffer? offer)
     {

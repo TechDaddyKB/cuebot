@@ -154,32 +154,50 @@ internal static partial class DependencyBindings
         if (TransferReferences.SubActionRefs.TryGetValue(type, out var r) && Reference(p, r.Key, KindOf(r.Kind), false) is { } reference) yield return reference;
         if (References.TryGetValue(type, out var more) && Reference(p, more.Key, more.Kind, false) is { } other) yield return other;
 
-        if (Files.TryGetValue(type, out var files))
-            foreach (var (key, kind) in files)
-                if (Literal(p, key, false, v => new DependencyKey(kind, v, kind == DependencyKind.ObsFile ? ConnectionOf(p) : "")) is { } file
-                    && !IsWebAddress(file.Key.Value))
-                    yield return file;
+        foreach (var file in OfFiles(type, p)) yield return file;
 
         if (Voices.Contains(type) && Literal(p, "alias", false, v => new DependencyKey(DependencyKind.Voice, v.Trim())) is { } voice) yield return voice;
 
+        foreach (var global in OfGlobals(type, p)) yield return global;
+        foreach (var overlay in OfOverlays(type, p)) yield return overlay;
+        foreach (var obs in OfObs(type, p, false)) yield return obs;
+        foreach (var slobs in OfStreamlabs(type, p)) yield return slobs;
+
+        foreach (var service in OfService(type, false)) yield return service;
+        foreach (var account in OfSender(type, p)) yield return account;
+    }
+
+    private static IEnumerable<DependencyUse> OfFiles(string type, Dictionary<string, string> p)
+    {
+        if (!Files.TryGetValue(type, out var files)) yield break;
+        foreach (var (key, kind) in files)
+            if (Literal(p, key, false, v => new DependencyKey(kind, v, kind == DependencyKind.ObsFile ? ConnectionOf(p) : "")) is { } file
+                && !IsWebAddress(file.Key.Value))
+                yield return file;
+    }
+
+    private static IEnumerable<DependencyUse> OfGlobals(string type, Dictionary<string, string> p)
+    {
         if (Is(type, "core.getGlobal") && string.IsNullOrEmpty(p.GetValueOrDefault("defaultValue"))
             && Literal(p, "name", false, v => new DependencyKey(DependencyKind.Global, v.Trim())) is { } read)
             yield return read with { Rewrite = null };
         foreach (var name in p.Values.SelectMany(GlobalsIn).Distinct(StringComparer.OrdinalIgnoreCase))
             yield return new DependencyUse(new DependencyKey(DependencyKind.Global, name), false, null);
+    }
 
+    private static IEnumerable<DependencyUse> OfOverlays(string type, Dictionary<string, string> p)
+    {
         if (Is(type, "overlays.showAlert")) yield return new DependencyUse(new DependencyKey(DependencyKind.Overlay, CoreDependencySource.AlertBox), false, null);
         if (p.TryGetValue("url", out var url) && OverlayUrl().Match(url.Trim()) is { Success: true } match)
             yield return new DependencyUse(new DependencyKey(DependencyKind.Overlay, match.Groups["id"].Value), false, null);
+    }
 
-        foreach (var obs in OfObs(type, p, false)) yield return obs;
-        if (Starts(type, "slobs."))
-            foreach (var (key, kind) in new[] { ("scene", DependencyKind.StreamlabsScene), ("source", DependencyKind.StreamlabsSource), ("group", DependencyKind.StreamlabsSource) })
-                if (Literal(p, key, false, v => new DependencyKey(kind, v)) is { } slobs)
-                    yield return slobs;
-
-        foreach (var service in OfService(type, false)) yield return service;
-        foreach (var account in OfSender(type, p)) yield return account;
+    private static IEnumerable<DependencyUse> OfStreamlabs(string type, Dictionary<string, string> p)
+    {
+        if (!Starts(type, "slobs.")) yield break;
+        foreach (var (key, kind) in new[] { ("scene", DependencyKind.StreamlabsScene), ("source", DependencyKind.StreamlabsSource), ("group", DependencyKind.StreamlabsSource) })
+            if (Literal(p, key, false, v => new DependencyKey(kind, v)) is { } slobs)
+                yield return slobs;
     }
 
     private static IEnumerable<DependencyUse> OfObs(string type, Dictionary<string, string> p, bool trigger)

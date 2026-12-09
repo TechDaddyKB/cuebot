@@ -60,57 +60,75 @@ public sealed class StreamerBotImporter(StreamerBotMappingTable? table = null)
         {
             var data = Obj(root, "data") ?? root;
             FormatVersion = int.TryParse(Str(root, "version"), out var format) ? format : 0;
-            var meta = Obj(root, "meta");
-            var bundle = new TransferBundle
-            {
-                Header = new TransferHeader
-                {
-                    Name = Str(meta, "name") ?? "", Author = Str(meta, "author") ?? "", Description = Str(meta, "description") ?? "",
-                    BundleVersion = Str(meta, "version") ?? "",
-                    Generator = "Streamer.bot import" + (Str(root, "version") is { } v ? $" (export version {v}" +
-                        (Str(root, "exportedFrom") is { } from ? $", from {from})" : ")") : ""),
-                },
-            };
+            var bundle = new TransferBundle { Header = HeaderOf(root) };
 
-            var actionNodes = Objects(Arr(data, "actions")).ToList();
+            var actionNodes = Objects(Arr(data, ActionsList)).ToList();
             // A copied single action (no "data" wrapper, its own triggers/sub-actions at the top level).
             if (actionNodes.Count == 0 && Has(data, "triggers") && Str(data, "name") is not null) actionNodes.Add(data);
             else ReportUnread(data);
 
+            MapQueues(data, bundle);
+            var commandNodes = Objects(Arr(data, "commands")).ToList();
+            var timerNodes = Objects(Arr(data, "timers", "timedActions")).ToList();
+            IndexIds(actionNodes, commandNodes, timerNodes);
+
+            foreach (var a in actionNodes) bundle.Actions.Add(MapAction(a));
+            foreach (var c in commandNodes) bundle.Commands.Add(MapCommand(c));
+            foreach (var t in timerNodes) bundle.Timers.Add(MapTimer(t));
+
+            ReportTotals(bundle);
+            return bundle;
+        }
+
+        private static TransferHeader HeaderOf(JsonObject root)
+        {
+            var meta = Obj(root, "meta");
+            return new TransferHeader
+            {
+                Name = Str(meta, "name") ?? "", Author = Str(meta, "author") ?? "", Description = Str(meta, "description") ?? "",
+                BundleVersion = Str(meta, "version") ?? "",
+                Generator = "Streamer.bot import" + (Str(root, "version") is { } v ? $" (export version {v}" +
+                    (Str(root, "exportedFrom") is { } from ? $", from {from})" : ")") : ""),
+            };
+        }
+
+        private void MapQueues(JsonObject data, TransferBundle bundle)
+        {
             foreach (var q in Objects(Arr(data, "queues", "actionQueues")))
             {
                 var queue = new QueueDefinition { Id = IdOf(q), Name = Str(q, "name") ?? "Queue", Blocking = Bool(q, "blocking") ?? false };
                 if (Str(q, "id") is { } raw) _queues[raw] = queue.Name;
                 bundle.Queues.Add(queue);
             }
+        }
 
-            // Ids first, so references resolve whatever the order.
+        /// <summary>Ids first, so references resolve whatever the order.</summary>
+        private void IndexIds(List<JsonObject> actionNodes, List<JsonObject> commandNodes, List<JsonObject> timerNodes)
+        {
             foreach (var a in actionNodes)
             {
                 if (Str(a, "id") is { } raw) _actions[raw] = (IdOf(a), Str(a, "name") ?? "Imported action");
-                IndexCode(Arr(a, "subActions", "actions"), Str(a, "name") ?? "Imported action");
+                IndexCode(Arr(a, "subActions", ActionsList), Str(a, "name") ?? "Imported action");
             }
-            var commandNodes = Objects(Arr(data, "commands")).ToList();
             foreach (var c in commandNodes)
                 if (Str(c, "id") is { } raw) _commands[raw] = IdOf(c);
-            var timerNodes = Objects(Arr(data, "timers", "timedActions")).ToList();
             foreach (var t in timerNodes)
                 if (Str(t, "id") is { } raw) _timers[raw] = Str(t, "name") ?? "Timer";
+        }
 
-            foreach (var a in actionNodes) bundle.Actions.Add(MapAction(a));
-            foreach (var c in commandNodes) bundle.Commands.Add(MapCommand(c));
-            foreach (var t in timerNodes) bundle.Timers.Add(MapTimer(t));
-
+        private void ReportTotals(TransferBundle bundle)
+        {
             foreach (var (line, count) in _mapped.OrderBy(kv => kv.Key, StringComparer.Ordinal))
                 Report.Mapped.Add(count > 1 ? $"{line} ×{count}" : line);
             if (bundle.Commands.Count > 0) Report.Mapped.Add($"Commands: {bundle.Commands.Count}");
             if (bundle.Timers.Count > 0) Report.Mapped.Add($"Timers: {bundle.Timers.Count}");
             if (bundle.Queues.Count > 0) Report.Mapped.Add($"Queues: {bundle.Queues.Count}");
-            return bundle;
         }
 
         /// <summary>The export's lists this importer reads (normalized names); see <see cref="Convert(JsonObject)"/>.</summary>
-        private static readonly HashSet<string> ReadLists = ["actions", "queues", "actionqueues", "commands", "timers", "timedactions"];
+        private const string ActionsList = "actions";
+
+        private static readonly HashSet<string> ReadLists = [ActionsList, "queues", "actionqueues", "commands", "timers", "timedactions"];
 
         /// <summary>
         /// Every other non-empty list in the export (WebSocket servers and clients, for example) gets a line under "Please check",
