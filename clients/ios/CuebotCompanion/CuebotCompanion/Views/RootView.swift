@@ -87,7 +87,7 @@ struct RootView: View {
                 Task { await profiles.refresh() }
                 Task { await connection.check() }
             case .background:
-                deck.stop()   // no background networking in v1
+                deck.pause()   // no background networking in v1
                 dashboard.stop()
                 chat.stop()
             default:

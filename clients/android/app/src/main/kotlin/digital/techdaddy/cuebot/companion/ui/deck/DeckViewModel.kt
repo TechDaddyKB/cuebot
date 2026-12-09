@@ -14,6 +14,8 @@ import digital.techdaddy.cuebot.core.DeckView
 import digital.techdaddy.cuebot.core.StreamState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -64,13 +66,16 @@ class DeckViewModel(
                     _state.update { UiState(deckId = chosen.value) }
                 }
                 if (s == null || !fg) return@collectLatest
-                // Without a deck to show (Cuebot was unreachable, or has no decks yet), try again as soon as the
-                // connection check passes again (Retry, or coming back online) and every RETRY_MS meanwhile; the
-                // session stays the same through all of that, so nothing else would reload the list.
-                while (!loadDecks(s)) {
-                    withTimeoutOrNull(RETRY_MS) { connection.status.drop(1).first { it is ConnectionStatus.Online } }
+                coroutineScope {
+                    launch { watchDeckList(s) }
+                    // Without a deck to show (Cuebot was unreachable, or has no decks yet), try again as soon as the
+                    // connection check passes again (Retry, or coming back online) and every RETRY_MS meanwhile; the
+                    // session stays the same through all of that, so nothing else would reload the list.
+                    while (!loadDecks(s)) {
+                        withTimeoutOrNull(RETRY_MS) { connection.status.drop(1).first { it is ConnectionStatus.Online } }
+                    }
+                    chosen.collectLatest { id -> if (id != null) stream(s, id) }
                 }
-                chosen.collectLatest { id -> if (id != null) stream(s, id) }
             }
         }
     }
@@ -95,6 +100,30 @@ class DeckViewModel(
             _state.update { it.copy(decks = emptyList(), loaded = true, decksError = e.message) }
             false
         }
+    }
+
+    /**
+     * Loads the deck list again whenever Cuebot says it changed (a deck added, removed, renamed or turned on or off in
+     * Cuebot), and after the event stream reconnects, since a change may have been missed meanwhile.
+     */
+    private suspend fun watchDeckList(s: Session) = coroutineScope {
+        val reloads = Channel<Unit>(Channel.CONFLATED)
+        launch { for (unused in reloads) loadDecks(s) }
+        var dropped = false
+        try {
+            s.client.apiEvents(listOf(DECKS_CHANGED)) { st ->
+                if (st is StreamState.Reconnecting) dropped = true
+                else if (st == StreamState.Connected && dropped) {
+                    dropped = false
+                    reloads.trySend(Unit)
+                }
+            }.collect { reloads.trySend(Unit) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: CuebotException) {
+            // An older Cuebot without the event stream: the list still loads each time the app comes back.
+        }
+        reloads.close()
     }
 
     private suspend fun stream(s: Session, id: String) {
@@ -163,6 +192,7 @@ class DeckViewModel(
 
     private companion object {
         const val DECK_KEY = "deckId"
+        const val DECKS_CHANGED = "decks.changed"
         const val RETRY_MS = 15_000L
     }
 }

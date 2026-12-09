@@ -6,6 +6,8 @@ import digital.techdaddy.cuebot.companion.data.ConnectionStatus
 import digital.techdaddy.cuebot.companion.ui.deck.DeckLayout
 import digital.techdaddy.cuebot.companion.ui.deck.DeckViewModel
 import kotlinx.coroutines.runBlocking
+import mockwebserver3.MockResponse
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -65,6 +67,26 @@ class DeckViewModelTest {
         assertTrue(vm.state.value.needsChoice)
         vm.open("d2")
         eventually("deck two") { vm.state.value.view?.name == "Two" }
+    }
+
+    @Test fun aDeckMadeInCuebotShowsUpWithoutReopeningTheApp() {
+        oneDeck()
+        val lists = java.util.concurrent.atomic.AtomicInteger()
+        cuebot.route("GET /api/v1/decks") {
+            if (lists.getAndIncrement() == 0) json("""{"decks":[{"id":"d1","name":"Main deck","enabled":true}]}""")
+            else json("""{"decks":[{"id":"d1","name":"Main deck","enabled":true},{"id":"d2","name":"Second","enabled":true}]}""")
+        }
+        // The notice comes half a second after the stream opens, once the first list has loaded.
+        val notice = "event: decks.changed\ndata: {\"type\":\"decks.changed\",\"args\":{\"revision\":1}}\n\n"
+        val opening = ":" + "x".repeat(notice.length) + "\n\n"
+        cuebot.route("GET /api/v1/events", MockResponse.Builder().addHeader("Content-Type", "text/event-stream").body(opening + notice)
+            .throttleBody(opening.length.toLong(), 500, TimeUnit.MILLISECONDS).build())
+        val vm = viewModel()
+        cuebot.pair()
+        eventually("deck view") { vm.state.value.view != null }
+        eventually("second deck") { vm.state.value.decks.size == 2 }
+        assertEquals("d1", vm.state.value.deckId)   // still on the deck that was open
+        assertEquals("decks.changed", cuebot.requests.last { it.url.encodedPath == "/api/v1/events" }.url.queryParameter("types"))
     }
 
     @Test fun noDecksSaysHowToMakeOne() {

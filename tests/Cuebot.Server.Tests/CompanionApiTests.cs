@@ -164,6 +164,47 @@ public sealed class CompanionApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Events_stream_tells_when_the_deck_list_changed()
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/v1/events?types=decks.changed");
+        using var response = await _host.Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
+        using var reader = new StreamReader(await response.Content.ReadAsStreamAsync());
+        Assert.Equal(": connected", await reader.ReadLineAsync());
+
+        var before = (await _host.GetAsync("/api/v1/decks")).Body!["revision"]!.GetValue<long>();
+        Bot.Decks.Save(new Cuebot.Core.Decks.DeckDefinition { Name = "Second deck" });
+        var after = (await _host.GetAsync("/api/v1/decks")).Body!["revision"]!.GetValue<long>();
+        Assert.True(after > before, $"revision {after} should be past {before}");
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        string? line;
+        do line = await reader.ReadLineAsync(timeout.Token); while (line is not null && !line.StartsWith("data: ", StringComparison.Ordinal));
+        var data = JsonNode.Parse(line![6..])!;
+        Assert.Equal("decks.changed", data["type"]!.GetValue<string>());
+        Assert.Equal(after, data["args"]!["revision"]!.GetValue<long>());
+    }
+
+    [Fact]
+    public void Only_changes_to_the_deck_list_count()
+    {
+        var deck = new Cuebot.Core.Decks.DeckDefinition { Name = "Stream" };
+        Bot.Decks.Save(deck);
+        var changes = new DeckListChanges(Bot.Services);
+
+        deck.Pages[0].Items.Add(new Cuebot.Core.Decks.DeckItem { Name = "Hello" });   // a button: only the deck's own stream shows it
+        Bot.Decks.Save(deck);
+        Assert.Equal(0, changes.Revision);
+
+        foreach (var edit in new Action[] { () => deck.Name = "Main", () => deck.Enabled = false, () => deck.Columns += 1 })
+        {
+            edit();
+            Bot.Decks.Save(deck);
+        }
+        Bot.Decks.Remove(deck.Id);
+        Assert.Equal(4, changes.Revision);
+    }
+
+    [Fact]
     public async Task A_burst_of_changes_sends_one_notice_with_the_last_revision()
     {
         var timer = Bot.Subathon.AddTimer("Main");

@@ -488,6 +488,7 @@ public sealed class ApiServer : IAsyncDisposable
         });
 
         void OnDashboard(long revision) => Push("dashboard.changed", DateTimeOffset.Now, new JsonObject { ["revision"] = revision });
+        void OnDecks(long revision) => Push("decks.changed", DateTimeOffset.Now, new JsonObject { ["revision"] = revision });
 
         // The companion Chat tab's events, in the shape GET /chat answers with. Only sent when the filter names them, so
         // streams without one (which already get every bus event, chat.message included) do not get chat twice.
@@ -500,6 +501,7 @@ public sealed class ApiServer : IAsyncDisposable
         var subscription = _services.Bus.Subscribe(OnEvent);
         _services.Engine.RunCompleted += OnRun;
         Operations.DashboardChanges.Changed += OnDashboard;
+        Operations.DeckListChanges.Changed += OnDecks;
         if (chat is not null)
         {
             chat.MessageReceived += OnChatMessage;
@@ -539,6 +541,7 @@ public sealed class ApiServer : IAsyncDisposable
             subscription.Dispose();
             _services.Engine.RunCompleted -= OnRun;
             Operations.DashboardChanges.Changed -= OnDashboard;
+            Operations.DeckListChanges.Changed -= OnDecks;
             if (chat is not null)
             {
                 chat.MessageReceived -= OnChatMessage;
