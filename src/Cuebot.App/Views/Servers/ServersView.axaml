@@ -123,6 +123,8 @@
               <NumericUpDown Grid.Row="1" Grid.Column="4" Value="{Binding OverlaysWidgetPort}" Minimum="1" Maximum="65535" FormatString="0"
                              ToolTip.Tip="A second door number just for widgets. Keeping widgets on their own door means a widget cannot reach the overlay page or Cuebot itself, which is safer." />
             </Grid>
+            <Button Content="New designer link" Command="{Binding RegenerateEditorTokenCommand}" HorizontalAlignment="Left"
+                    ToolTip.Tip="Makes a new key for the designer and widget editor and stops the old one working, for example if someone saw a Design… or Edit… link. Open designer and editor tabs can no longer save. Your overlay links in OBS stay the same." />
           </StackPanel>
         </c:CollapsibleCard>
 

@@ -75,6 +75,23 @@ public sealed class PairingPageTests : IDisposable
         Assert.Contains("Pair your phone again", vm.Message);
     }
 
+    [AvaloniaFact]
+    public void New_designer_link_replaces_the_editor_token()
+    {
+        var vm = new ServersViewModel(_servers);
+        var window = new Window { Content = new ServersView { DataContext = vm }, Width = 1000, Height = 3600 };
+        window.Show();
+        var before = _servers.EnsureEditorToken();
+        window.OpenCards();   // the button is on the Overlay server card
+        var button = window.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, "New designer link"));
+
+        button.Command!.Execute(null);
+
+        Assert.NotEqual(before, _servers.Settings.Overlays.EditorToken);
+        Assert.Contains("can no longer save", vm.Message);
+        window.Close();
+    }
+
     [Fact]
     public void Pairing_code_is_a_png()
     {
