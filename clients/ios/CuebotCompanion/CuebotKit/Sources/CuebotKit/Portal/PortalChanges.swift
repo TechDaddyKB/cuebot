@@ -60,7 +60,9 @@ public struct ChangeDecision: Decodable, Sendable {
 /// One of Cuebot's own requests a mod can answer on the portal's Home page (e.g. "Switch the category to Helldivers 2?"),
 /// from the portal's `requests.list`. A role without stream control gets an error answer, so no requests.
 public struct PortalRequest: Hashable, Sendable {
-    public var id: String, title: String, detail: String
+    public var id: String
+    public var title: String
+    public var detail: String
 
     public init(id: String, title: String, detail: String = "") {
         (self.id, self.title, self.detail) = (id, title, detail)

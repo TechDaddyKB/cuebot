@@ -68,6 +68,8 @@ final class ProfileSwitchTests: XCTestCase {
 /// Just enough of Cuebot's REST API for the Dashboard and profiles, on one port for the API and the deck server.
 /// A switch drops every request for a moment, like Cuebot restarting, then answers on the other profile.
 final class FakeProfilesCuebot: @unchecked Sendable {
+    /// The approval queue's path on Cuebot's REST API.
+    private static let portalChangesPath = "/api/v1/portal/changes"
     private let listener: NWListener
     private let queue = DispatchQueue(label: "fake-profiles-cuebot")
     private var streams: [NWConnection] = []
@@ -171,7 +173,7 @@ final class FakeProfilesCuebot: @unchecked Sendable {
             downUntil = Date().addingTimeInterval(5)   // long enough for a slow simulator to see the "Switching…" banner
             streams.forEach { $0.cancel() }
             streams = []
-        case ("GET", "/api/v1/portal/changes"):
+        case ("GET", Self.portalChangesPath):
             reply(connection, 200, #"{"changes":\#(changes),"revision":1}"#)
         case ("GET", "/api/v1/decks"), ("GET", "/api/v1/actions"):
             reply(connection, 200, "[]")

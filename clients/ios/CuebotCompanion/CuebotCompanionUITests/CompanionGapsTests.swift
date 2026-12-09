@@ -6,6 +6,11 @@ final class CompanionGapsTests: XCTestCase {
 
     private let wait: TimeInterval = 30
 
+    /// A pairing link, as Cuebot's QR code holds it.
+    private static func pairingLink(name: String, host: String, port: UInt16, token: String) -> String {
+        "cuebot://pair?v=1&name=\(name)&host=\(host)&api=\(port)&http=\(port)&token=\(token)"
+    }
+
     @MainActor
     private func row(_ app: XCUIApplication, _ text: String) -> XCUIElement {
         app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
@@ -15,7 +20,7 @@ final class CompanionGapsTests: XCTestCase {
     /// through `-openURL` (the same handler as onOpenURL): XCUIApplication.open is flaky on CI simulators.
     @MainActor
     func testAPairingLinkAsksFirst() {
-        let link = "cuebot://pair?v=1&name=Stranger&host=10.9.8.7&api=7475&http=7474&token=t"
+        let link = Self.pairingLink(name: "Stranger", host: "10.9.8.7", port: 7475, token: "t")
         let app = XCUIApplication()
         app.launchArguments = ["-resetPairing", "-tab", "settings", "-noNotifications", "-openURL", link]
         app.launch()
@@ -54,7 +59,7 @@ final class CompanionGapsTests: XCTestCase {
         let server = try FakeProfilesCuebot(changes: "[\(change)]")
         defer { server.stop() }
         let app = XCUIApplication()
-        let link = "cuebot://pair?v=1&name=Fake&host=127.0.0.1&api=\(server.port)&http=\(server.port)&token=test-token"
+        let link = Self.pairingLink(name: "Fake", host: "127.0.0.1", port: server.port, token: "test-token")
         app.launchArguments = ["-resetPairing", "-pair", link, "-tab", "deck", "-noNotifications"]
         app.launch()
         let mods = SideMenuHelper.section(app, "Mods", wait: wait)

@@ -112,7 +112,10 @@ struct RootView: View {
 }
 
 extension RootView {
-    fileprivate struct ApprovalsKey: Equatable { let client: ObjectIdentifier?, active: Bool }
+    fileprivate struct ApprovalsKey: Equatable {
+        let client: ObjectIdentifier?
+        let active: Bool
+    }
 
     /// The section on screen. Only that one is built: the stores keep each section's data while it is away.
     @ViewBuilder fileprivate var section: some View {
@@ -128,6 +131,9 @@ extension RootView {
 
 /// Shown instead of a tab's content when there is nothing to talk to yet, or Cuebot cannot be reached.
 struct ConnectionGate<Content: View>: View {
+    private static var demoURL: URL { URL(string: "https://cuebot-test.techdaddydigital.com/")! }
+    private static var getCuebotURL: URL { URL(string: "https://techdaddydigital.com/cuebot/")! }
+
     @Environment(ConnectionStore.self) private var connection
     @ViewBuilder var content: () -> Content
     @State private var pairing = false
@@ -150,10 +156,10 @@ struct ConnectionGate<Content: View>: View {
                 Button("Pair a Cuebot") { pairing = true }
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("gate-pair")
-                Link("Try a demo Cuebot", destination: URL(string: "https://cuebot-test.techdaddydigital.com/")!)
+                Link("Try a demo Cuebot", destination: Self.demoURL)
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("gate-demo")
-                Link("Get Cuebot", destination: URL(string: "https://techdaddydigital.com/cuebot/")!)
+                Link("Get Cuebot", destination: Self.getCuebotURL)
                     .accessibilityIdentifier("gate-get-cuebot")
             }
         case .unauthorized:

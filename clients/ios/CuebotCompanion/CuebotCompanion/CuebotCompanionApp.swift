@@ -51,13 +51,17 @@ struct CuebotCompanionApp: App {
                        presenting: pendingPairing) { endpoint in
                     Button("Pair") { paired.pair(endpoint) }
                         .accessibilityIdentifier("link-pair")
-                    Button("Cancel", role: .cancel) {}
+                    Button("Cancel", role: .cancel) {
+                        // Nothing to do: closing the alert clears pendingPairing, so nothing is paired.
+                    }
                         .accessibilityIdentifier("link-cancel")
                 } message: { endpoint in
                     Text(verbatim: "Cuebot Companion will control the Cuebot at \(endpoint.host):\(endpoint.apiPort). Only pair with your own computer.")
                 }
                 .alert("Could not pair", isPresented: Binding(get: { pairingError != nil }, set: { if !$0 { pairingError = nil } })) {
-                    Button("OK", role: .cancel) {}
+                    Button("OK", role: .cancel) {
+                        // Nothing to do: closing the alert clears the message.
+                    }
                 } message: {
                     Text(pairingError ?? "")
                 }

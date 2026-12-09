@@ -70,11 +70,12 @@ private final class NotificationDelegate: NSObject, UNUserNotificationCenterDele
         self.onTap = onTap
     }
 
-    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+    // Unnamed parameters: every notification shows the same way, and a tap always opens Mods.
+    func userNotificationCenter(_: UNUserNotificationCenter, willPresent _: UNNotification) async -> UNNotificationPresentationOptions {
         [.banner, .list, .sound]
     }
 
-    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+    func userNotificationCenter(_: UNUserNotificationCenter, didReceive _: UNNotificationResponse) async {
         await onTap()
     }
 }
