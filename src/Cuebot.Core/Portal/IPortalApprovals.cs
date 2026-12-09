@@ -17,4 +17,7 @@ public interface IPortalApprovals
     /// (already decided or expired) or <c>notFound</c>.
     /// </summary>
     Task<string> DecideAsync(Guid id, bool approve, bool force);
+
+    /// <summary>Raised when something may have joined or left <see cref="Pending"/> (any thread; it may not have).</summary>
+    event Action? Changed;
 }

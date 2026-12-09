@@ -1,5 +1,15 @@
 import Foundation
 
+/// The approval queue; `live` when Cuebot also sends `approvals.changed`, so it need not be asked so often.
+public struct PortalQueue: Hashable, Sendable {
+    public var changes: [PendingChange]
+    public var live: Bool
+
+    public init(changes: [PendingChange], live: Bool) {
+        (self.changes, self.live) = (changes, live)
+    }
+}
+
 /// One entry of `GET /api/v1/portal/changes`: a mod's change waiting for the streamer. Times are Unix milliseconds.
 public struct PendingChange: Codable, Hashable, Sendable, Identifiable {
     public var id = "", member = "", area = "", kind = "", target = "", summary = ""

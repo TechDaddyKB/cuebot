@@ -1,7 +1,9 @@
 package digital.techdaddy.cuebot.companion
 
 import digital.techdaddy.cuebot.companion.FakeCuebot.Companion.json
+import digital.techdaddy.cuebot.companion.FakeCuebot.Companion.event
 import digital.techdaddy.cuebot.companion.FakeCuebot.Companion.sse
+import digital.techdaddy.cuebot.companion.FakeCuebot.Companion.sseLater
 import digital.techdaddy.cuebot.companion.ui.dashboard.DashboardViewModel
 import digital.techdaddy.cuebot.companion.ui.settings.SettingsViewModel
 import digital.techdaddy.cuebot.companion.ui.theme.Appearance
@@ -38,7 +40,7 @@ class DashboardViewModelTest {
         assertEquals(17.0, vm.state.value.dashboard!!.subathon.goals.single().points, 0.0)
         assertTrue(vm.state.value.dashboard!!.feed.single().isTest)
         val stream = cuebot.requests.first { it.url.encodedPath == "/api/v1/events" }
-        assertEquals("dashboard.changed", stream.url.queryParameter("types"))
+        assertEquals("dashboard.changed,actions.changed,profiles.changed", stream.url.queryParameter("types"))
     }
 
     private fun profilesJson(open: String) = json("""{"current":{"id":"$open","name":"${if (open == "main") "Kitsune" else "Night Owl"}","color":"#8B5CF6","open":true},
@@ -124,6 +126,29 @@ class DashboardViewModelTest {
         assertEquals(DashboardViewModel.RunResult.Started, vm.run(vm.state.value.pinned.single()))
         cuebot.route("POST /api/v1/actions/a1/run", json("", 404))
         assertEquals(DashboardViewModel.RunResult.Failed("Phone test no longer exists in Cuebot."), vm.run(vm.state.value.pinned.single()))
+    }
+
+    @Test fun pinnedActionsFollowRenamesAndDeletionsAndNewProfilesShowWhileOpen() {
+        cuebot.route("GET /api/v1/dashboard", board(1))
+        val lists = AtomicInteger()
+        cuebot.route("GET /api/v1/actions") {
+            if (lists.getAndIncrement() == 0) json("""{"actions":[{"id":"a1","name":"Hype"},{"id":"a2","name":"Raid"}],"revision":0}""")
+            else json("""{"actions":[{"id":"a1","name":"Big hype"}],"revision":2}""")   // a1 renamed, a2 deleted
+        }
+        val profileLists = AtomicInteger()
+        cuebot.route("GET /api/v1/profiles") {
+            val third = if (profileLists.getAndIncrement() == 0) "" else """,{"id":"early-bird","name":"Early Bird","color":"#06B6D4","open":false}"""
+            json("""{"current":{"id":"main","name":"Kitsune","open":true},"profiles":[{"id":"main","name":"Kitsune","open":true},
+                {"id":"night-owl","name":"Night Owl","open":false}$third],"live":[],"switching":false,"revision":1}""")
+        }
+        cuebot.route("GET /api/v1/events", sseLater(event("actions.changed") + event("profiles.changed")))
+        val entry = cuebot.pair()
+        // a3 is pinned but not listed: it may be another profile's, so it stays.
+        cuebot.store.put("quickActions.${entry.id}", """[{"id":"a1","name":"Hype"},{"id":"a2","name":"Raid"},{"id":"a3","name":"Other profile"}]""")
+        val vm = viewModel()
+        eventually("renamed and deleted") { vm.state.value.pinned.map { it.name } == listOf("Big hype", "Other profile") }
+        assertTrue(cuebot.store["quickActions.${entry.id}"]!!.contains("Big hype"))
+        eventually("new profile") { vm.state.value.profiles?.profiles?.size == 3 }
     }
 
     private companion object {

@@ -67,6 +67,8 @@ final class ChatStore {
     private var streamTask: Task<Void, Never>?
     private var generation = 0
     private var noticeCount = 0
+    private var reloadingCapabilities = false
+    private var reloadCapabilitiesAgain = false
 
     var isReconnecting: Bool {
         if case .reconnecting = streamState { return true }
@@ -93,6 +95,7 @@ final class ChatStore {
         stop()
         generation += 1
         self.client = client
+        reloadingCapabilities = false
         rows = []
         loaded = false
         tooOld = false
@@ -109,19 +112,12 @@ final class ChatStore {
         let mine = generation
         do {
             let snapshot = try await client.chat()
-            // Best effort: without moderation (503) chat still reads and sends, and every tool shows as not available.
-            var capabilities = ChatCapabilities()
-            do { capabilities = try await client.chatCapabilities() } catch CuebotError.unauthorized { throw CuebotError.unauthorized } catch {}
+            let capabilities = try await Self.capabilities(client)
             guard generation == mine else { return false }
             let messages = snapshot.messages.map(Row.message)
             let notices = snapshot.moderation.compactMap(noticeRow)
             rows = Array((messages + notices).sorted { $0.time < $1.time }.suffix(Self.maxRows))
-            platforms = snapshot.platforms
-            sendablePlatforms = snapshot.sendablePlatforms
-            botPlatforms = snapshot.botPlatforms
-            self.capabilities = capabilities
-            if sendTo != Self.all && !sendablePlatforms.contains(where: { $0.caseInsensitiveCompare(sendTo) == .orderedSame }) { sendTo = Self.all }
-            fixSendAs()
+            applyPlatforms(snapshot, capabilities)
             loaded = true
             error = nil
             return true
@@ -133,6 +129,44 @@ final class ChatStore {
             loaded = true
         }
         return false
+    }
+
+    /// Best effort: without moderation (503) chat still reads and sends, and every tool shows as not available.
+    private static func capabilities(_ client: CuebotClient) async throws(CuebotError) -> ChatCapabilities {
+        do { return try await client.chatCapabilities() } catch .unauthorized { throw .unauthorized } catch { return ChatCapabilities() }
+    }
+
+    private func applyPlatforms(_ snapshot: ChatSnapshot, _ capabilities: ChatCapabilities) {
+        platforms = snapshot.platforms
+        sendablePlatforms = snapshot.sendablePlatforms
+        botPlatforms = snapshot.botPlatforms
+        self.capabilities = capabilities
+        if sendTo != Self.all && !sendablePlatforms.contains(where: { $0.caseInsensitiveCompare(sendTo) == .orderedSame }) { sendTo = Self.all }
+        fixSendAs()
+    }
+
+    /// Only what can be sent where and what each tool does (a platform connected or disconnected, a bot account signed
+    /// in or out), keeping the lines on screen. Calls that arrive meanwhile are folded into one more reload afterwards.
+    func reloadCapabilities() async {
+        guard let client else { return }
+        if reloadingCapabilities {
+            reloadCapabilitiesAgain = true
+            return
+        }
+        let mine = generation
+        reloadingCapabilities = true
+        defer { if generation == mine { reloadingCapabilities = false } }
+        repeat {
+            reloadCapabilitiesAgain = false
+            do {
+                let snapshot = try await client.chat(limit: 1)
+                let capabilities = try await Self.capabilities(client)
+                guard generation == mine else { return }
+                applyPlatforms(snapshot, capabilities)
+            } catch {
+                return   // the next change, reconnect or return to the app tries again
+            }
+        } while reloadCapabilitiesAgain && generation == mine
     }
 
     private func startStream() {
@@ -156,6 +190,8 @@ final class ChatStore {
                         if let line = try? JSONDecoder().decode(ChatLine.self, from: data) { self.add(line) }
                     case CuebotClient.chatModerated:
                         if let notice = try? JSONDecoder().decode(ModerationNotice.self, from: data) { self.apply(notice) }
+                    case CuebotClient.chatCapabilitiesChanged:
+                        Task { await self.reloadCapabilities() }
                     default:
                         break
                     }

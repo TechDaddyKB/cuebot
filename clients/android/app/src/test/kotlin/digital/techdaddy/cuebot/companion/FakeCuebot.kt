@@ -115,6 +115,16 @@ class FakeCuebot : ExternalResource() {
         /** An event stream that sends [body] and then stays open (an idle stream) for a while. */
         fun sse(body: String) = MockResponse.Builder().addHeader("Content-Type", "text/event-stream").body(body)
             .throttleBody(body.length.toLong(), 30, TimeUnit.SECONDS).build()
+
+        /** An event stream that opens at once and sends [events] half a second later (once the first loads are done). */
+        fun sseLater(events: String): MockResponse {
+            val opening = ":" + "x".repeat(events.length) + "\n\n"
+            return MockResponse.Builder().addHeader("Content-Type", "text/event-stream").body(opening + events)
+                .throttleBody(opening.length.toLong(), 500, TimeUnit.MILLISECONDS).build()
+        }
+
+        /** One event as Cuebot sends it on /api/v1/events. */
+        fun event(type: String, args: String = "{\"revision\":1}") = "event: $type\ndata: {\"type\":\"$type\",\"args\":$args}\n\n"
     }
 }
 

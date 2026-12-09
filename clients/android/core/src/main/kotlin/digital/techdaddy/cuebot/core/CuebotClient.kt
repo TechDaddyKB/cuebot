@@ -87,7 +87,13 @@ class CuebotClient(val endpoint: CuebotEndpoint, client: OkHttpClient = defaultH
 
     // Mod portal approvals: mods' changes waiting for the streamer's OK
 
-    suspend fun portalChanges(): List<PendingChange> = listed(getJson(api("/api/v1/portal/changes")), "changes").map(PendingChange::from)
+    suspend fun portalChanges(): List<PendingChange> = portalQueue().changes
+
+    /** The queue, and whether this Cuebot sends `approvals.changed` when it changes (it answers with a revision). */
+    suspend fun portalQueue(): PortalQueue {
+        val answer = getJson(api("/api/v1/portal/changes"))
+        return PortalQueue(listed(answer, "changes").map(PendingChange::from), answer.obj()?.containsKey("revision") == true)
+    }
 
     /** Approves (with [force], even when it changed since the mod asked) or rejects one change; the queue as it is now. */
     suspend fun decideChange(id: String, approve: Boolean, force: Boolean = false): ChangeDecision {
@@ -229,7 +235,14 @@ class CuebotClient(val endpoint: CuebotEndpoint, client: OkHttpClient = defaultH
         const val CHAT_RECEIVED = "chat.received"
         const val CHAT_MODERATED = "chat.moderated"
         const val CHAT_MOD_LOG = "chat.modLog"
-        val CHAT_EVENTS = listOf(CHAT_RECEIVED, CHAT_MODERATED, CHAT_MOD_LOG)
+        /** What the Chat tab can do (GET /chat/capabilities, and the platforms that can send) changed. */
+        const val CHAT_CAPABILITIES_CHANGED = "chat.capabilitiesChanged"
+        val CHAT_EVENTS = listOf(CHAT_RECEIVED, CHAT_MODERATED, CHAT_MOD_LOG, CHAT_CAPABILITIES_CHANGED)
+
+        /** The lists behind the Dashboard and the Mods tab changed: actions, profiles, the approval queue. */
+        const val ACTIONS_CHANGED = "actions.changed"
+        const val PROFILES_CHANGED = "profiles.changed"
+        const val APPROVALS_CHANGED = "approvals.changed"
 
         val defaultHttp: OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(10, TimeUnit.SECONDS).readTimeout(10, TimeUnit.SECONDS).writeTimeout(10, TimeUnit.SECONDS)

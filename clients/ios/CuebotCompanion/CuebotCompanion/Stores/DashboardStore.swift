@@ -3,7 +3,8 @@ import Foundation
 import Observation
 
 /// The Dashboard tab's data: one /api/v1/dashboard snapshot, fetched again whenever a `dashboard.changed` event says
-/// the revision moved on, plus the subathon and goal controls.
+/// the revision moved on, plus the subathon and goal controls. The same event stream carries `actions.changed` and
+/// `profiles.changed` for the pinned actions and the profile switcher (see `onActionsChanged`, `onProfilesChanged`).
 @MainActor @Observable
 final class DashboardStore {
     private(set) var dashboard: Dashboard?
@@ -13,6 +14,12 @@ final class DashboardStore {
     private(set) var streamState: StreamState = .connecting
     /// The last control that failed, shown under the cards for a few seconds.
     private(set) var controlError: String?
+
+    /// Called on `actions.changed`, and with `fresh` true each time the event stream (re)connects, when an action
+    /// deleted meanwhile cannot be told from one of another profile.
+    var onActionsChanged: (@MainActor (_ fresh: Bool) async -> Void)?
+    /// Called on `profiles.changed` and after the event stream reconnects.
+    var onProfilesChanged: (@MainActor () async -> Void)?
 
     private var client: CuebotClient?
     private var streamTask: Task<Void, Never>?
@@ -68,19 +75,32 @@ final class DashboardStore {
     private func startStream() {
         guard let client else { return }
         streamTask = Task { [weak self] in
-            let events = client.apiEvents(types: ["dashboard.changed"]) { state in
+            let types = ["dashboard.changed", CuebotClient.actionsChanged, CuebotClient.profilesChanged]
+            let events = client.apiEvents(types: types) { state in
                 Task { @MainActor in
                     guard let self else { return }
                     let wasReconnecting = self.isReconnecting
                     self.streamState = state
-                    if state == .connected && wasReconnecting { await self.refresh() }   // catch up on what was missed
+                    guard state == .connected else { return }
+                    if wasReconnecting {   // catch up on what was missed
+                        await self.refresh()
+                        await self.onProfilesChanged?()
+                    }
+                    await self.onActionsChanged?(true)
                 }
             }
             do {
                 for try await event in events {
                     guard let self else { return }
-                    let revision = event.apiEvent.args["revision"]?.double.map(Int.init) ?? Int.max
-                    if revision > (self.dashboard?.revision ?? -1) { await self.refresh() }
+                    switch event.apiEvent.type {
+                    case CuebotClient.actionsChanged:
+                        await self.onActionsChanged?(false)
+                    case CuebotClient.profilesChanged:
+                        await self.onProfilesChanged?()
+                    default:
+                        let revision = event.apiEvent.args["revision"]?.double.map(Int.init) ?? Int.max
+                        if revision > (self.dashboard?.revision ?? -1) { await self.refresh() }
+                    }
                 }
             } catch {
                 self?.error = ConnectionStore.describe(error as? CuebotError ?? .unreachable("\(error)"))

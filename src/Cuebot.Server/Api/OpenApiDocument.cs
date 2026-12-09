@@ -18,6 +18,7 @@ public static class OpenApiDocument
     private const string KeyChoices = "choices";
     private const string KeyTimer = "timer";
     private const string KeyQueue = "queue";
+    private const string KeyRevision = "revision";
 
     public static JsonObject Build(string serverUrl, string version)
     {
@@ -28,7 +29,7 @@ public static class OpenApiDocument
             ["/actions"] = new JsonObject
             {
                 ["get"] = Op("listActions", "Actions", "Action summaries", [Query("group", "Only this group"), Query("search", "Name or group contains")],
-                    responses: Ok(Obj(("actions", Arr(Ref("ActionSummary"))), ("count", Int())))),
+                    responses: Ok(Obj(("actions", Arr(Ref("ActionSummary"))), ("count", Int()), (KeyRevision, Int())))),
                 ["post"] = Op("createAction", "Actions", "Create an action (validated against the trigger and sub-action catalogue)",
                     body: Ref("Action"), responses: Responses(("201", "Created", Saved(KeyAction, "Action")), Bad(), Err("409", "An action with this id exists"))),
             },
@@ -190,7 +191,7 @@ public static class OpenApiDocument
             {
                 ["get"] = Op("getPortalChanges", "Mod portal", "Mods' changes waiting for the streamer's OK, the oldest first",
                     responses: Ok(Obj(("changes", Arr(Obj(("id", Str()), ("member", Str()), ("area", Str()), ("kind", Str()), ("target", Str()),
-                        ("summary", Str()), ("at", Int()), ("expires", Int()))))))),
+                        ("summary", Str()), ("at", Int()), ("expires", Int())))), (KeyRevision, Int())))),
             },
             ["/portal/changes/{id}/{command}"] = new JsonObject
             {
@@ -198,12 +199,12 @@ public static class OpenApiDocument
                 ["post"] = Op("decidePortalChange", "Mod portal",
                     "Approve or reject a pending mod change. result: applied, rejected, conflict (it changed since the mod asked; nothing was applied, approve with force to use the mod's version) or notPending",
                     body: Obj(("force", Bool("Approve even when the thing changed since the mod asked"))),
-                    responses: Responses(("200", "OK", Obj(("result", Str()), ("changes", Arr(new JsonObject { ["type"] = TypeObject })))), NotFound())),
+                    responses: Responses(("200", "OK", Obj(("result", Str()), ("changes", Arr(new JsonObject { ["type"] = TypeObject })), (KeyRevision, Int()))), NotFound())),
             },
             ["/profiles"] = new JsonObject
             {
                 ["get"] = Op("getProfiles", "Profiles", "The streamer profiles (personas): the open one, every profile, the platforms that are live, and whether a switch is under way",
-                    responses: Ok(Obj(("current", Ref("Profile")), ("profiles", Arr(Ref("Profile"))), ("live", Arr(Str())), ("switching", Bool())))),
+                    responses: Ok(Obj(("current", Ref("Profile")), ("profiles", Arr(Ref("Profile"))), ("live", Arr(Str())), ("switching", Bool()), (KeyRevision, Int())))),
             },
             ["/profiles/{id}/activate"] = new JsonObject
             {
@@ -265,7 +266,7 @@ public static class OpenApiDocument
                     [Query("limit", "Maximum items (default 50)", Int()), Query("platform", "Only this platform")],
                     responses: Ok(Obj(("messages", Arr(ChatMessage())), ("feed", Arr(new JsonObject { ["type"] = TypeObject })),
                         ("moderation", Arr(new JsonObject { ["type"] = TypeObject })),
-                        ("platforms", Arr(Str())), ("sendablePlatforms", Arr(Str())), ("botPlatforms", Arr(Str()))))),
+                        ("platforms", Arr(Str())), ("sendablePlatforms", Arr(Str())), ("botPlatforms", Arr(Str())), ("capabilitiesRevision", Int())))),
                 ["post"] = Op("sendChat", "Chat", "Send a chat message (platform: Twitch, YouTube, Kick... or All)", body: Obj(("message", Str()), ("platform", Str())),
                     responses: Responses(("200", "Sent", Obj(("sent", Bool()), ("platforms", Arr(Str())))), Bad(), Err("409", "No platform could send"))),
             },
@@ -280,7 +281,7 @@ public static class OpenApiDocument
             {
                 ["get"] = Op("getChatCapabilities", "Chat", "What each moderation tool does on each chat platform, and the timeout lengths it really applies",
                     [Query("platform", "Only this platform")],
-                    responses: Ok(Obj(("platforms", Arr(Obj(("platform", Str()), ("canSend", Bool()), ("canSendAsBot", Bool()),
+                    responses: Ok(Obj((KeyRevision, Int()), ("platforms", Arr(Obj(("platform", Str()), ("canSend", Bool()), ("canSendAsBot", Bool()),
                         ("actions", Arr(Obj((KeyAction, Str()), ("label", Str()), (KeyState, Enum("works", "closest", "onWebsite", "notAvailable")),
                             ("canRun", Bool()), ("note", Str()), ("minDurationSeconds", Int()), ("maxDurationSeconds", Int()), ("durationUnitSeconds", Int()),
                             ("maxReasonLength", Int()), ("quotaCost", Int()), ("websiteUrl", Str())))),
@@ -304,14 +305,14 @@ public static class OpenApiDocument
             ["/dashboard"] = new JsonObject
             {
                 ["get"] = Op("getDashboard", "Companion", "One snapshot for companion apps: connections, stream totals, subathon timers and goals, top spenders and the latest activity",
-                    responses: Ok(Obj(("instanceId", Str()), ("version", Str()), ("revision", Int()), ("connections", Arr(new JsonObject { ["type"] = TypeObject })),
+                    responses: Ok(Obj(("instanceId", Str()), ("version", Str()), (KeyRevision, Int()), ("connections", Arr(new JsonObject { ["type"] = TypeObject })),
                         ("totals", new JsonObject { ["type"] = TypeObject }), ("subathon", Obj(("timers", Arr(new JsonObject { ["type"] = TypeObject })), ("goals", Arr(new JsonObject { ["type"] = TypeObject })))),
                         ("topSpenders", new JsonObject { ["type"] = TypeObject }), ("feed", Arr(new JsonObject { ["type"] = TypeObject }))))),
             },
             ["/decks"] = new JsonObject
             {
                 ["get"] = Op("listDecks", "Companion", "Your Cuebot Decks with their grid size and page count (the decks themselves are on the HTTP server at /deck/{id})",
-                    responses: Ok(Obj(("revision", Int()), ("decks", Arr(Obj(("id", Str()), ("name", Str()), (Enabled, Bool()), ("rows", Int()), ("columns", Int()), ("pageCount", Int()))))))),
+                    responses: Ok(Obj((KeyRevision, Int()), ("decks", Arr(Obj(("id", Str()), ("name", Str()), (Enabled, Bool()), ("rows", Int()), ("columns", Int()), ("pageCount", Int()))))))),
             },
             ["/subathon/{timer}/{command}"] = new JsonObject
             {

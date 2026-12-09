@@ -20,6 +20,24 @@ public sealed partial class ApiOperations
     /// <summary>Counts changes to the deck list; created on first use (the REST event stream or the deck list).</summary>
     public DeckListChanges DeckListChanges => LazyInitializer.EnsureInitialized(ref _deckListChanges, () => new DeckListChanges(services));
 
+    private ActionListChanges? _actionListChanges;
+    private ProfileListChanges? _profileListChanges;
+    private ApprovalChanges? _approvalChanges;
+    private ChatCapabilityChanges? _chatCapabilityChanges;
+
+    /// <summary>Counts changes to the action list ("actions.changed"); created on first use.</summary>
+    public ActionListChanges ActionListChanges => LazyInitializer.EnsureInitialized(ref _actionListChanges, () => new ActionListChanges(services));
+
+    /// <summary>Counts changes to the profile list ("profiles.changed"); created on first use.</summary>
+    public ProfileListChanges ProfileListChanges => LazyInitializer.EnsureInitialized(ref _profileListChanges, () => new ProfileListChanges(services));
+
+    /// <summary>Counts changes to the approval queue ("approvals.changed"); created on first use.</summary>
+    public ApprovalChanges ApprovalChanges => LazyInitializer.EnsureInitialized(ref _approvalChanges, () => new ApprovalChanges(services));
+
+    /// <summary>Counts changes to what the Chat tab can do ("chat.capabilitiesChanged"); created on first use.</summary>
+    public ChatCapabilityChanges ChatCapabilityChanges =>
+        LazyInitializer.EnsureInitialized(ref _chatCapabilityChanges, () => new ChatCapabilityChanges(services, ChatCapabilitySummary));
+
     // ---- Dashboard -------------------------------------------------------------------------------------------------
 
     /// <summary>

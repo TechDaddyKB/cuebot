@@ -49,7 +49,7 @@ internal sealed class TestBot : IAsyncDisposable
             Engine = Engine, Profile = Profile, Globals = Globals, Bus = Bus, Log = Log, UserVariables = UserVariables,
             Users = Users, Commands = Commands, Chat = Chat, CodeTriggers = CodeTriggers, Speaker = Speaker,
             Credits = Credits, Registry = Registry, Timers = Timers, Transfer = Transfer, Scripts = Api,
-            Connections = [new FakeConnection("Twitch", ConnectionState.Connected), new FakeConnection("YouTube", ConnectionState.Disconnected), Obs],
+            Connections = [Twitch, new FakeConnection("YouTube", ConnectionState.Disconnected), Obs],
             Pronouns = options.Pronouns, Emotes = options.Emotes?.Invoke(Bus, Log),
             Overlays = Overlays, OverlayAssets = OverlayAssets, OverlayFeed = OverlayFeed, SessionData = SessionData,
             Widgets = Widgets, WidgetCode = WidgetCode, WidgetStore = WidgetStore, OverlayBridge = OverlayBridge, Elements = Elements,
@@ -108,6 +108,7 @@ internal sealed class TestBot : IAsyncDisposable
 
     /// <summary>A connection that connect_service can start and stop.</summary>
     public FakeConnectable Obs { get; } = new("OBS");
+    public FakeConnection Twitch { get; } = new("Twitch", ConnectionState.Connected);
 
     /// <summary>Speech with one fake engine ("fake": voices Ann and Bob) and no audio output; settings in a temp file.</summary>
     public Cuebot.Speech.SpeechService Speech => _speech ??= new(
@@ -345,7 +346,10 @@ internal sealed class FakeConnection(string name, ConnectionState state) : IConn
     public string Name => name;
     public ConnectionState State => state;
     public string StatusMessage => state.ToString();
-    public event Action? StatusChanged { add { } remove { } }
+    public event Action? StatusChanged;
+
+    /// <summary>Says the status changed (as a sign-in or a reconnect would), without changing <see cref="State"/>.</summary>
+    public void RaiseStatusChanged() => StatusChanged?.Invoke();
 }
 
 /// <summary>Script functions standing in for platform modules (obs.request, speech.speak).</summary>

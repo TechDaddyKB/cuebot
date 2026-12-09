@@ -389,9 +389,17 @@ public sealed class ProfileCatalog
         }
     }
 
+    /// <summary>Raised after a profile is added, renamed, recoloured or deleted, or another one is made active.</summary>
+    public event Action? Changed;
+
     private void Save()
     {
-        if (MovePostponed) return;   // profiles.json says that the move is done
+        if (!MovePostponed) Write();   // when postponed, profiles.json says that the move is done
+        Changed?.Invoke();
+    }
+
+    private void Write()
+    {
         var path = Path.Combine(_dataFolder, FileName);
         var temp = path + ".tmp";
         File.WriteAllText(temp, JsonSerializer.Serialize(_list, Json.Options));

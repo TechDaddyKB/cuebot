@@ -2,9 +2,11 @@ import CuebotKit
 import Foundation
 import Observation
 
-/// The streamer's side: mods' changes that wait for an OK on the paired Cuebot (GET /api/v1/portal/changes), checked
-/// every few seconds while the Mods tab is on screen, approved or rejected from the phone (docs/design/MOD_PORTAL_PLAN.md,
-/// section 5). Approving something the streamer changed since the mod asked needs a second tap, as on the desktop.
+/// The streamer's side: mods' changes that wait for an OK on the paired Cuebot (GET /api/v1/portal/changes), approved or
+/// rejected from the phone (docs/design/MOD_PORTAL_PLAN.md, section 5). While the Mods tab is on screen the queue is
+/// loaded again on each `approvals.changed` event, and now and then in case one was missed; a Cuebot from before that
+/// event is asked every few seconds. Approving something the streamer changed since the mod asked needs a second tap,
+/// as on the desktop.
 @MainActor @Observable
 final class ApprovalsStore {
     private(set) var pending: [PendingChange] = []
@@ -16,11 +18,39 @@ final class ApprovalsStore {
     private(set) var conflicts: Set<String> = []
     var message: String?
 
-    /// Checks the queue every `interval` until the task is cancelled (the tab goes off screen).
-    func poll(_ connection: ConnectionStore, interval: Duration = .seconds(5)) async {
+    /// Cuebot sends `approvals.changed` (its queue has a revision), so polling can be slow.
+    private var live = false
+    /// The event stream dropped: load the queue again once it is back.
+    private var dropped = false
+
+    /// Keeps the queue current until the task is cancelled (the tab goes off screen): on each `approvals.changed`, and
+    /// every `fallbackInterval` in case one was missed, or every `interval` from a Cuebot without that event.
+    func poll(_ connection: ConnectionStore, interval: Duration = .seconds(5), fallbackInterval: Duration = .seconds(60)) async {
+        let watcher = Task { await watch(connection) }
+        defer { watcher.cancel() }
         while !Task.isCancelled {
             await refresh(connection)
-            try? await Task.sleep(for: interval)
+            try? await Task.sleep(for: live ? fallbackInterval : interval)
+        }
+    }
+
+    private func watch(_ connection: ConnectionStore) async {
+        guard let client = connection.client else { return }
+        dropped = false
+        let events = client.apiEvents(types: [CuebotClient.approvalsChanged]) { state in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                if case .reconnecting = state { self.dropped = true }
+                else if state == .connected && self.dropped {   // catch up on what was missed
+                    self.dropped = false
+                    await self.refresh(connection)
+                }
+            }
+        }
+        do {
+            for try await _ in events { await refresh(connection) }
+        } catch {
+            // No event stream: the poll keeps asking every interval.
         }
     }
 
@@ -30,7 +60,9 @@ final class ApprovalsStore {
             return
         }
         do {
-            pending = try await client.portalChanges()
+            let queue = try await client.portalQueue()
+            pending = queue.changes
+            live = queue.live
             conflicts = conflicts.filter { id in pending.contains { $0.id == id } }
             (loaded, tooOld) = (true, false)
         } catch .notFound {
