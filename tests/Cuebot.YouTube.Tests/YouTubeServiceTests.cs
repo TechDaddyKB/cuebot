@@ -110,6 +110,18 @@ public sealed class YouTubeServiceTests : IAsyncLifetime
         await Wait.UntilAsync(() => _http.To("/liveChat/messages").Count >= 2, "chat to be seeded");
     }
 
+    [Theory]
+    [InlineData(YouTubeClientType.Unknown, true, true)]   // older settings: both, as before
+    [InlineData(YouTubeClientType.Desktop, true, false)]   // Google refuses a Desktop client in the code flow
+    [InlineData(YouTubeClientType.Tv, false, true)]        // and a TV client is for the code flow
+    public void Own_client_offers_only_the_sign_in_its_type_supports(YouTubeClientType type, bool browser, bool code)
+    {
+        _settings.Value.ClientType = type;
+
+        Assert.Equal((browser, code), (_service.CanSignInWithBrowser, _service.CanSignInWithCode));
+        Assert.True(_service.IsConfigured);
+    }
+
     [Fact]
     public async Task Connect_monitors_the_active_broadcast_and_publishes_new_chat_without_history()
     {
