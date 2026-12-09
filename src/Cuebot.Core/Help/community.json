@@ -120,7 +120,7 @@
     "quotes.added": {
       "description": "Runs when a new quote is saved. Good for a chat reply like \"Quote #12 added!\".",
       "fields": {
-        "user": "Only react to quotes by this person, like \"kris\". Empty means every quote."
+        "user": "Only react to quotes by this person, like \"cozycass\". Empty means every quote."
       },
       "variables": {
         "quoteId": "The quote's number",
@@ -133,7 +133,7 @@
     "quotes.updated": {
       "description": "Runs when a saved quote is edited, for example its text or who said it.",
       "fields": {
-        "user": "Only react to quotes by this person, like \"kris\". Empty means every quote."
+        "user": "Only react to quotes by this person, like \"cozycass\". Empty means every quote."
       },
       "variables": {
         "quoteId": "The quote's number",
@@ -145,7 +145,7 @@
     "quotes.removed": {
       "description": "Runs when a quote is deleted.",
       "fields": {
-        "user": "Only react to quotes by this person, like \"kris\". Empty means every quote."
+        "user": "Only react to quotes by this person, like \"cozycass\". Empty means every quote."
       },
       "variables": {
         "quoteId": "The deleted quote's number",
@@ -156,7 +156,7 @@
     "quotes.shown": {
       "description": "Runs when a quote is shown to chat, for example by a !quote command. Good for also showing the quote on screen.",
       "fields": {
-        "user": "Only react to quotes by this person, like \"kris\". Empty means every quote."
+        "user": "Only react to quotes by this person, like \"cozycass\". Empty means every quote."
       },
       "variables": {
         "quoteId": "The quote's number",
@@ -614,7 +614,7 @@
         "currency": "The name of the points, like \"Coins\". Empty = your normal points."
       },
       "variables": {
-        "leaderboard": "The list as one line, like \"1. Kris (500 Coins), 2. Sam (400 Coins)\"",
+        "leaderboard": "The list as one line, like \"1. CozyCass (500 Coins), 2. Sam (400 Coins)\"",
         "leaderboardCount": "How many viewers are in the list",
         "leaderboard1User": "The name of first place (leaderboard2User is second, and so on)",
         "leaderboard1Points": "The points of first place (leaderboard2Points is second, and so on)"
@@ -728,7 +728,7 @@
         "platform": "The site the giver is on, like twitch. Empty = the site of whoever started the action.",
         "userName": "The giver's chat name. Empty = whoever started the action.",
         "userId": "Optional. The giver's id on their site. If given, it is used instead of the name.",
-        "toUserName": "Who gets the points. The default %input0% is the first word after the command, like !give kris 50.",
+        "toUserName": "Who gets the points. The default %input0% is the first word after the command, like !give cozycass 50.",
         "toUserId": "Optional. The receiver's id on their site. If given, it is used instead of the name.",
         "toPlatform": "The site the receiver is on. Empty = the same site as the giver.",
         "amount": "How many points to give. The default %input1% is the second word after the command. A whole number, or the word all.",

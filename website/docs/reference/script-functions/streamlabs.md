@@ -68,13 +68,13 @@ Shows your own alert in the Streamlabs alert box. At most 2 a minute (Cuebot wai
 === "C#"
 
     ```csharp
-    var answer = await Cb.Call("streamlabs.createAlert", new { type = "follow", message = "*Kris* just hit 100 subs!" });
+    var answer = await Cb.Call("streamlabs.createAlert", new { type = "follow", message = "*CozyCass* just hit 100 subs!" });
     ```
 
 === "Python"
 
     ```python
-    answer = cb.streamlabs_create_alert(type="follow", message="*Kris* just hit 100 subs!")
+    answer = cb.streamlabs_create_alert(type="follow", message="*CozyCass* just hit 100 subs!")
     ```
 
 ## streamlabs.getDonations

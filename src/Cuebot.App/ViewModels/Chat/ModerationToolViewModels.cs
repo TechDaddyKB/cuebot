@@ -105,7 +105,7 @@ public sealed class ModLogLineViewModel(ModLogEntry entry, Func<ModLogLineViewMo
     public IBrush PlatformBrush { get; } = PlatformColors.For(entry.Platform);
     public string Time => Entry.At.ToLocalTime().ToString("MMM d HH:mm", CultureInfo.CurrentCulture);
 
-    /// <summary>"Kris (streamer)", "Sam (mod)", "Shoutout action", "Sam on Twitch's website".</summary>
+    /// <summary>"CozyCass (streamer)", "Sam (mod)", "Shoutout action", "Sam on Twitch's website".</summary>
     public string Actor => Entry.ActorKind switch
     {
         ModActorKind.Streamer => "You",

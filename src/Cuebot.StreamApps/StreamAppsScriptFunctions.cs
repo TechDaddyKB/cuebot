@@ -76,7 +76,7 @@ internal sealed class StreamAppsScriptFunctions(MeldStudioService meld, PolyPopS
         }),
 
         new("polypop.isConnected", "True while at least one PolyPop plugin is connected", [], (_, _, _) => Task.FromResult<object?>(polyPop.IsConnected)),
-        new("polypop.triggerAlert", "Trigger a PolyPop WebSocket Alert with text variables, e.g. {alertName:'Follow', variables:{user:'Kris'}}",
+        new("polypop.triggerAlert", "Trigger a PolyPop WebSocket Alert with text variables, e.g. {alertName:'Follow', variables:{user:'CozyCass'}}",
             ["alertName", "variables"], async (_, a, ct) =>
             {
                 var variables = new Dictionary<string, string>(StringComparer.Ordinal);
