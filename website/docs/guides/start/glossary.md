@@ -2,7 +2,7 @@
 
 A small dictionary of the words these guides use. If a word on another page is new to you, look here.
 
-![An action with its trigger and sub-actions](../../assets/screens/actions-sub-actions.png)
+![An action in the editor: its trigger, and its sub-actions with an If and its two branches](../../assets/shots/start/automation-actions-editor-list.png)
 
 **Action**: A job for Cuebot, with a name, like "Thank new followers". It is a list of steps (sub-actions). See [How
 actions work](../actions/how-actions-work.md).
@@ -30,6 +30,9 @@ it.
 
 **cb**: The helper Python code uses, like `cb.send_chat("Hi")`. Every script function has its own `cb` method
 too, like `cb.obs_set_scene("Gameplay")`. See [Python in detail](../developers/python.md).
+
+**Card**: A box on a page about one thing, like **Sign in** or **VNyan**. It folds to one line with its status; click
+its title to open it. See [Finding your way around](finding-your-way.md#cards-that-fold).
 
 **Code step**: A **Run C# code** or **Run Python code** sub-action: a small program inside an action. See [Writing
 code (C# and Python)](../developers/writing-code.md).
@@ -59,8 +62,9 @@ Deck](../apps/stream-deck.md). See [Decks](../apps/decks.md).
 **Export to code**: Turns a whole action into one C# or Python script, so you can read or change it as code. See
 [Export to code](../developers/export-to-code.md).
 
-**Experimental**: Built and checked by Cuebot's own tests, but not yet tried with the real app or service, so it may
-not work. See [What's experimental](../help/experimental.md).
+**Experimental**: A feature that uses something unofficial or undocumented, or one that a real try could not
+confirm. It may stop working when the other app or service changes. See [What's experimental](../help/experimental.md).
+Compare **Untested** and **Partly tested**.
 
 **Flowchart**: A drawing of an action, with boxes and lines, instead of a list.
 
@@ -73,6 +77,9 @@ See [Variables](../actions/variables.md#global-variables).
 **Invite**: A one-time link (or QR code) that lets a mod join your [mod portal](../mods/mod-portal.md) with the role
 you picked.
 
+**Jump box**: The box at the top of the window, "Jump to a page or card… Ctrl+K". Type part of a name and press
+++enter++ to go straight there. See [Finding your way around](finding-your-way.md#the-jump-box-ctrlk).
+
 **Lane**: One of the lists inside a **Run at the same time** step. All lanes run at once, and the action carries on
 when every lane is done. See [How actions work](../actions/how-actions-work.md).
 
@@ -82,7 +89,10 @@ those devices reach Cuebot.
 **MCP**: A common way for AI apps to use another program's tools. Lets an AI app work on Cuebot. See [AI
 apps](../ai/ai-apps.md).
 
-**Mod portal**: A web page (and a tab in the phone app) where your mods help from anywhere, with only the things
+**Live readiness**: The card on the [Dashboard](dashboard.md#live-readiness) that checks whether chat arrives, OBS
+answers and your overlays are connected, before you go live. It only looks; it never runs anything.
+
+**Mod portal**: A web page (and the **Mods** section in the phone app's menu) where your mods help from anywhere, with only the things
 their **role** allows. See [The mod portal](../mods/mod-portal.md).
 
 **Now playing**: The song your music player is playing right now. See [Now
@@ -93,11 +103,17 @@ by 3D VTuber apps, is built on it.
 
 **Overlay**: A see-through layer on top of your stream, like a chat box or alerts. See [Overlays](../overlays/overlays.md).
 
-**Pairing**: Linking the phone app to your Cuebot once, by scanning the code on **Apps > Servers**, **Pair a
-phone**. See [The phone app](../mods/phone-app.md).
+**Pairing**: Linking the phone app to your Cuebot once, by scanning the code on **Apps › Servers**: open the
+**REST API** card and click **Show pairing code**. See [The phone app](../mods/phone-app.md).
 
-**Phone app** (**Cuebot Companion**): Cuebot's app for Android phones and tablets. It shows your decks, a dashboard
+**Phone app** (**Cuebot Companion**): Cuebot's app for phones and tablets (Android, iPhone and iPad). It shows your decks, a dashboard
 and your mods' changes. See [The phone app](../mods/phone-app.md).
+
+**Partly tested**: Some of the feature was tried with the real app or service, some not yet. See [What's
+experimental](../help/experimental.md).
+
+**Pin**: An action you put on the Dashboard's **Pinned actions** card, so you can run it with one click while you
+stream. See [The Dashboard](dashboard.md).
 
 **Platform**: A site you stream on: Twitch, YouTube, Kick or Rumble.
 
@@ -115,7 +131,8 @@ the top bar. See [More than one persona (profiles)](../platforms/profiles.md).
 **REST API**: Cuebot's main door for other programs: web addresses that run actions and change things, with a
 **token**. See [REST API](../developers/rest-api.md).
 
-**Relay**: A small helper on your own free Cloudflare account that passes webhooks on to Cuebot. See
+**Relay**: A web service that passes webhooks on to Cuebot, because web services cannot reach your computer
+directly. Most people use **Cuebot's shared relay** (nothing to set up); you can also run your own on Cloudflare. See
 [Webhooks](../services/webhooks.md). The [mod portal](../mods/mod-portal.md) uses another relay: a shared portal
 service, so you do not set that one up.
 
@@ -127,14 +144,19 @@ one for every invite.
 **Script function**: One of Cuebot's tools for code, with a name like `speech.speak`. C# and Python can both use
 them. In Python each one also has its own `cb` method, like `cb.speech_speak(...)`. See [Script functions](../../reference/script-functions/index.md).
 
-**Scope**, **permission**: What you allow Cuebot to do on a platform, like "read chat" or "change the title". You pick
-them when you sign in.
+**Scope**, **permission**: What you allow Cuebot to do on a platform, like "read chat" or "change the title". On
+Twitch you pick them before you sign in: **Platforms › Twitch › Settings › Permissions (scopes)**.
+
+**Section list**, **page list**: The list next to the left rail, with the pages of the section you picked. See
+[Finding your way around](finding-your-way.md#the-page-list).
 
 **Server**: Here: a part of Cuebot that other programs can connect to, like the overlay server that OBS uses. See
 **Apps > Servers**.
 
 **Server-Sent Events**: A web address that stays open and sends a message every time something happens. Cuebot's
-REST API has one at `/events` (see [REST API](../developers/rest-api.md)).
+REST API has one at `/api/v1/events` (see [REST API](../developers/rest-api.md)).
+
+**Shared relay**: Cuebot's own [relay](../services/webhooks.md) for webhooks, used unless you set up your own.
 
 **Signal**: A short named message one Cuebot sends to another, like `go-live`. See [Linking two
 Cuebots](../developers/linking-two-cuebots.md).
@@ -151,6 +173,10 @@ requests](../sound/song-requests.md).
 **Subathon timer**: A countdown on your stream that subs, bits, tips and other events add time to. See [Subathon
 timers](../services/subathon-timers.md).
 
+**Sub-page**: A part of a big page, listed under the page's name in the page list, like **Backups** under
+**Settings**. Not the same as a tab, which is a row of names on the page itself. See [Finding your way
+around](finding-your-way.md#sub-pages-parts-listed-under-the-page-name).
+
 **Sub-action**: One step inside an action, like "send chat message" or "switch scene". Every sub-action is listed in
 the [sub-action reference](../../reference/sub-actions/index.md).
 
@@ -163,6 +189,9 @@ month, year or all time. See [Top spenders](../chat/top-spenders.md).
 
 **Trigger**: What starts an action, like "someone followed" or "someone typed `!hello`". Every trigger is listed in
 the [trigger reference](../../reference/triggers/index.md).
+
+**Untested**: Built and checked by Cuebot's own tests, but not yet tried with the real app or service, so it may not
+work. See [What's experimental](../help/experimental.md).
 
 **Variable**: A word with a value behind it, written in `%` signs, like `%user%`. Cuebot swaps it for the real value
 when the action runs. See [Variables](../actions/variables.md).

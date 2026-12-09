@@ -7,19 +7,26 @@ by lines. Change one view and the other changes too: there is only one action.
 The flowchart shines when an action makes decisions. You can *see* which steps run when the answer is yes, which run
 when it is no, and what happens at the same time.
 
-![An action as a flowchart: the trigger at the top, then the action, then its steps. The If splits into True and False](../../assets/screens/actions-flowchart.png)
+!!! tip "Where to find it"
+    **Automation** (left rail) › **Actions** › click an action › tab **Flowchart** (next to **Sub-actions**).
+
+![An action as a flowchart: the Raid trigger at the top, then the Welcome raiders action box, then its steps. The If splits into True and False, and a purple Celebrate group sits at the bottom](../../assets/shots/actions/automation-actions-flowchart.png)
 
 ## Open it
 
-1. Go to **Automation > Actions**.
+1. Click **Automation** in the left rail, then **Actions**.
 2. Click an action in the list.
-3. Click the **Flowchart** tab, next to **Sub-actions**.
+3. Click the **Flowchart** tab, next to **Sub-actions**. The tab stays open when you click another action, until you
+   switch back to **Sub-actions** or close Cuebot.
 
-The whole action is fitted to the screen when you open it. The flowchart likes room: make the Cuebot window wide, or
-full screen with ++f11++.
+When you open it, the whole action is fitted to the screen, but Cuebot never zooms out below 65% then, so the text stays
+readable. A very long action may start partly off-screen: press ++home++ to zoom out until it all fits (see
+[Moving around](#moving-around)). The flowchart likes room: make the Cuebot window wide, or full screen with ++f11++.
 
-Above the canvas is a short reminder of the mouse controls. On the right are the **Snap to grid** tick box (see
-[Move a box on the screen](#move-a-box-on-the-screen)) and the **Auto-arrange** button.
+Above the canvas is a short reminder of the mouse controls: *+ adds a step · drag from + onto a step to connect it ·
+right-click a line to disconnect it, or the background to add a step there · drag the background to pan · wheel
+zooms*. On the right are the **Snap to grid** tick box (see [Move a box on the screen](#move-a-box-on-the-screen)) and
+the **Auto-arrange** button.
 
 ## The words: nodes, ports and wires
 
@@ -64,23 +71,18 @@ Point at a **+** port and it lights up blue, and the mouse pointer turns into a 
 
 ### Decisions: steps that split
 
-| Step | Its branch ports |
-| --- | --- |
-| **If** | **True** and **False**: yes and no. |
-| **Switch** | One port per case you type, plus **Default** for "none of them". |
-| **While** | **Body**: the steps it repeats. |
-| **Group** | **Steps**: the steps inside the frame. |
-| **Run at the same time** | **Lane 1**, **Lane 2**, ...: all of them run at once (see below). |
-| **File exists**, **User in group** | **True** and **False**. |
-| **Check points** / **Spend points** | **Enough** / **Paid**, and **Not enough**. |
+A step that decides has one **+** port per way it can go: **True** and **False** on an **If**, one port per case plus
+**Default** on a **Switch**, **Body** on a **While**, **Steps** on a **Group**, **Lane 1**, **Lane 2**, ... on **Run at
+the same time**. Steps from other groups can split too, like **File exists** or **Spend points**. The full list is in
+[Logic and branches](logic-and-branches.md#other-steps-that-branch).
 
-![A Switch with one port per case (red, blue|navy, green, Default), a While with its Body, and a GROUP · ONE AT RANDOM frame whose steps show their weight and chance](../../assets/screens/actions-flowchart-switch.png)
+![A Switch with one port per case (red, blue|navy, green, Default), a While with its Body, and a GROUP · ONE AT RANDOM frame whose steps show their weight and chance](../../assets/shots/actions/automation-actions-flowchart-switch.png)
 
 When the branch that was chosen is done, the action carries on with the box *under* the decision (follow the long
 wire on the left).
 
-In the picture above, the raid action asks **If %viewers% greater than 10**. On **True** it switches the OBS scene
-and writes a big welcome. On **False** it only says thanks. Then both carry on with the **Celebrate** group.
+In the first picture on this page, the raid action asks **If %viewers% greater than 10**. On **True** it switches the
+OBS scene and writes a big welcome. On **False** it only says thanks. Then both carry on with the **Celebrate** group.
 
 ### Groups: a frame around steps
 
@@ -90,7 +92,7 @@ A **Group** step draws a dashed, tinted frame around itself and the steps inside
 
 ### Doing several things at once: Run at the same time
 
-![Run at the same time with three lanes, joined by dashed wires before the chat message](../../assets/screens/actions-flowchart-parallel.png)
+![Run at the same time with three lanes (a sound, the VTube Studio model, a confetti source), joined by dashed wires before the chat message](../../assets/shots/actions/automation-actions-flowchart-parallel.png)
 
 Normally one step waits for the one before it. **Run at the same time** (in the **Logic** group) starts several
 little lists at the same moment. Think of a relay race where every runner starts at once.
@@ -116,11 +118,14 @@ also shows its weight.
 
 ### Add a step or a trigger at a port
 
-1. Click a **+** port.
-2. The search window opens (**Add sub-action** or **Add trigger**). Type a few words, like `obs scene`.
-3. Pick a line with the mouse or the arrow keys, and click **Add** (or press ++enter++).
+1. Point at a **+** port. It lights up blue.
+2. Click it. The search window opens (**Add sub-action** or **Add trigger**).
+3. Type a few words, like `obs scene`.
 
-![The search window that opens from a + port](../../assets/screens/actions-sub-action-picker.png)
+    ![The Add sub-action window that opens from a + port, searching for "obs scene"](../../assets/shots/actions/automation-actions-sub-action-picker.png)
+
+4. Pick a line with the mouse or the arrow keys, and click **Add** (or press ++enter++). ++esc++ closes the window
+   without adding anything.
 
 | Click the + … | Adds … |
 | --- | --- |
@@ -129,12 +134,15 @@ also shows its weight.
 | on a branch port (like **True**) | a step at the start of that branch |
 | under a trigger, or the **trigger** port next to the ACTION box | another trigger |
 
-The new step is selected. Its settings are on the **Sub-actions** tab (see [Edit a box](#select-and-edit-a-box)).
+The new step is selected. Its settings are on the **Sub-actions** tab (see [Select and edit a box](#select-and-edit-a-box)).
 
 ### Add a step anywhere on the canvas
 
-Right-click an empty spot of the background and choose **Add step here…**. Pick the step in the search window as
-above. The new box appears where you right-clicked (on the nearest grid dot when **Snap to grid** is on).
+1. Right-click an empty spot of the background.
+2. Choose **Add step here…**.
+3. Pick the step in the search window as above, and click **Add**.
+
+The new box appears where you right-clicked (on the nearest grid dot when **Snap to grid** is on).
 
 A step always has to be part of the running order, or it would never run. So the new step is added at the **end of
 the action**, and a wire joins it to the step that was last. To put it somewhere else, drag it onto a **+** port, or
@@ -154,9 +162,10 @@ Drag a box to move it. Nothing changes in what the action does: this only tidies
 
 ### Move a step to another place (rewire)
 
-Drag a step and drop it on a **+** port somewhere else. While you drag, the port under the pointer turns **green**
-when you can drop there. Let go, and the step moves to that place in the action, together with everything inside it.
-It is then placed neatly at its new spot.
+1. Press the mouse button on a step box and hold it.
+2. Drag the box onto a **+** port somewhere else. The port under the pointer turns **green** when you can drop there.
+3. Let go. The step moves to that place in the action, together with everything inside it, and is placed neatly at
+   its new spot.
 
 Examples:
 
@@ -191,8 +200,11 @@ You can also do it the other way round, from the port to the step:
 
 ### Disconnect two boxes
 
-Right-click a wire between two steps (or from the ACTION box or a branch port to a step) and choose **Disconnect**.
-The wire turns blue while the menu is open.
+1. Right-click a wire between two steps (or from the ACTION box or a branch port to a step). The wire turns blue while
+   the menu is open.
+2. Choose **Disconnect**.
+
+<!-- SHOT: the wire right-click menu ("Disconnect", wire blue) and the faded Disconnected steps group afterwards; no such screenshot exists yet -->
 
 A step that is not in the running order would never run. But Cuebot does not throw anything away. Instead:
 
@@ -212,16 +224,16 @@ disconnected.
 
 ### Select and edit a box
 
-Click a box to select it (thick blue border).
+1. Click a box. It gets a thick blue border.
 
-- **A trigger**: its settings show in the **Triggers** column, as in the list editor. (On a narrow window, open the
-  **Triggers** tab.)
-- **A step**: the flowchart has no settings panel. Click the **Sub-actions** tab: the same step is already
-  selected, with its settings under the list. Change them, then come back to **Flowchart**.
+    ![The second chat step selected on the flowchart: it has a thick blue border](../../assets/shots/actions/automation-actions-flowchart-selected.png)
 
-![The selected step has a thick blue border](../../assets/screens/actions-flowchart-selected.png)
+2. For **a trigger**: its settings show in the **Triggers** column, as in the list editor. (On a narrow window, open
+   the **Triggers** tab.)
+3. For **a step**: the flowchart has no settings panel. Click the **Sub-actions** tab: the same step is already
+   selected, with its settings under the list. Change them, then come back to **Flowchart**.
 
-![The same step selected on the Sub-actions tab, with its settings below](../../assets/screens/actions-step-in-branch.png)
+![The same step selected on the Sub-actions tab, with its Message setting below the list](../../assets/shots/actions/automation-actions-step-in-branch.png)
 
 ### Auto-arrange
 
@@ -233,8 +245,8 @@ in a row at the top, steps going down, branches to the right. ++ctrl+z++ brings 
 | To … | Do this |
 | --- | --- |
 | Look at another part (pan) | Drag the empty background. This also unselects the selected box. |
-| Zoom in or out | Turn the mouse wheel. It zooms around the mouse pointer, from 30% up to 250%. |
-| See the whole action again | Click the background, then press ++home++. It zooms to fit (never above 100%). |
+| Zoom in or out | Turn the mouse wheel. It zooms around the mouse pointer, from about a third of the normal size up to about two and a half times. |
+| See the whole action again | Click the background, then press ++home++. It zooms out until the whole action fits (down to about a third of the normal size), and never zooms in above 100%. |
 
 ## Right-click menu
 
@@ -256,18 +268,11 @@ What the menu offers depends on what you right-click:
 
 ## Keys
 
-Click inside the flowchart first, so it has the focus.
+Click inside the flowchart first, so it has the focus. The keys are the same as in the list editor (see
+[Keyboard shortcuts](action-editor.md#keyboard-shortcuts)), with two extras:
 
-| Key | What it does |
-| --- | --- |
-| ++delete++ or ++backspace++ | Delete the selected step or trigger, without asking. ++ctrl+z++ brings it back. |
-| ++ctrl+c++, ++ctrl+v++, ++ctrl+d++ | Copy, paste (after the selected step) and duplicate. |
-| ++ctrl+z++, ++ctrl+y++ | Undo and redo. Moving boxes and **Auto-arrange** can be undone too. |
-| ++ctrl+o++ | Switch the selected step or trigger on or off (with nothing selected: the whole action). |
-| ++ctrl+up++, ++ctrl+down++ | Move the selected step up or down in its list. |
-| ++ctrl+home++, ++ctrl+end++ | Move the selected step to the top or the bottom of its list. |
-| ++home++ | Fit the whole action on the screen. |
-| ++f5++ | **Test trigger…**: try the action with pretend values. |
+- ++delete++ or ++backspace++ deletes the selected step **or trigger**, without asking. ++ctrl+z++ brings it back.
+- ++home++ shows the whole action (see [Moving around](#moving-around)).
 
 ## How the layout is saved
 
@@ -293,6 +298,16 @@ Use whichever you like: it is the same action, and you can switch at any moment.
 | change a step's settings (only here) | follow decisions, branches and lanes |
 | switch steps on and off with the switches | move a step into or out of a branch by dragging, or connect and disconnect steps with the mouse |
 | move a step up or down with **↑** / **↓** | tidy a big action by dragging boxes |
+
+## Something wrong?
+
+| Problem | Fix |
+| --- | --- |
+| Part of a big action is off-screen | Click the background and press ++home++, or turn the mouse wheel to zoom out. Drag the background to look around. |
+| A port stays grey when I drop a step on it | That drop is not allowed: a step can't go into its own branches, and triggers and the ACTION box can't be rewired. |
+| Some steps are faded and never run | They are switched off, maybe in a **Disconnected steps** group. Drag them back onto a **+** port, or select the group and press ++ctrl+o++. |
+| I can't find a step's settings | The flowchart has none. Select the box, then click the **Sub-actions** tab. |
+| My layout is gone | **Auto-arrange** resets it. Press ++ctrl+z++ to get your own layout back. |
 
 New to actions? Start with [Your first action](your-first-action.md). Every button of the list editor is on
 [The action editor](action-editor.md).

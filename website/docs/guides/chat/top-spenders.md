@@ -1,11 +1,16 @@
 # Top spenders
 
 **Top spenders** is a list of the viewers who supported you the most with money, on every platform, in your own
-currency. Show it on stream to say thank you, or use it in chat.
+currency. Show it on stream to say thank you, or use it in chat. **Example:** Kitsune cheered 500 bits and gifted
+2 subs this stream; Cuebot counts that as $14.98 and puts Kitsune at the top.
+
+!!! tip "Where to find it"
+    **Chat** (left rail) › **Top Spenders**. The settings are the **Currency**, **What things are worth (US dollars)**
+    and **Counting** parts next to the list. Or press ++ctrl+k++ and type "top spenders".
 
 ![Chat > Top Spenders](../../assets/screens/page-top-spenders.png)
 
-**Chat > Top Spenders** shows who spent the most money on your stream. It adds up everything a viewer paid for, on
+The page shows who spent the most money on your stream. It adds up everything a viewer paid for, on
 every platform you connected:
 
 - Twitch: bits (cheers and power-ups), subs, resubs and gift subs
@@ -41,10 +46,20 @@ If you change your currency later, older streams are shown in the new currency u
 ## What bits, Kicks and subs are worth
 
 Bits, Kicks, Jewels and subs are not money, so Cuebot gives them a price in US dollars. Change the prices under **What
-things are worth** if your prices are different. For example, a Twitch tier 1 sub is $4.99 and a bit is $0.01. A gift
-of 5 subs counts as 5 subs. A new price only counts for new purchases.
+things are worth (US dollars)** if your prices are different. A gift of 5 subs counts as 5 subs. A new price only
+counts for new purchases.
 
-![The Currency card with what a bit, a Kick and each sub are worth](../../assets/screens/card-currency.png)
+| Thing | Starts at |
+| --- | --- |
+| One bit (Twitch) | $0.01 |
+| One Kick (Kick) | $0.01 |
+| One Jewel (YouTube) | $0.01 |
+| Twitch sub, tier 1 / 2 / 3 | $4.99 / $9.99 / $24.99 |
+| Kick sub | $4.99 |
+| YouTube membership | $4.99 |
+| A sub on any other platform | $4.99 |
+
+![The Currency part with what a bit, a Kick and each sub are worth](../../assets/screens/card-currency.png)
 
 ## What is left out
 
@@ -53,7 +68,7 @@ of 5 subs counts as 5 subs. A new price only counts for new purchases.
   Cuebot (emulate event), are never counted. Cuebot's sample events still run the **Money spent** trigger and still
   move [subathon timers](../services/subathon-timers.md) and [goals](../services/goals.md), so you can try those out
   before a stream. A service's own test button does neither.
-- Names in **Never list**, like `Anonymous`. Add your own test account here. Their purchases still count for
+- Names in **Never list**. It starts with `Anonymous, AnAnonymousGifter, Someone`. Add your own test account here. Their purchases still count for
   [subathon timers](../services/subathon-timers.md) and [goals](../services/goals.md) and still run the **Money
   spent** trigger. They are only left off the list.
 - Bits, subs and Super Chats that tip services like Streamlabs pass on from Twitch or YouTube. Connect Twitch or YouTube
@@ -66,8 +81,15 @@ settings stay.
 ## When a stream starts and ends
 
 A new stream starts when a platform goes live. If you go offline and come back within 15 minutes, it is still the same
-stream. If no platform tells Cuebot you went live, the first purchase after you were offline starts the new stream.
+stream. A purchase also starts a new stream when:
+
+- your last stream ended at least 15 minutes ago, or
+- no platform is live and the last purchase was 6 hours ago or more (for example when only tip services are connected).
+
 You can also click **Start a new stream now**, or use the **Start a new stream for top spenders** sub-action.
+
+Cuebot's sample events (emulate event) are never counted, but one can still start a new, empty stream in the list.
+Ignore those, or click **Start a new stream now** before you go live.
 
 ## Show it on stream
 
@@ -81,16 +103,28 @@ shows one person per line, or everyone on one line.
 2. Add the **Get top spenders** sub-action. Pick **This stream** and leave **Platform** empty.
 3. Add **Send chat message (any platform)** with `Top spender: %topSpender% (%topSpenderFormatted%)`.
 
+Money that does not come through a platform or service, like cash at a meet-up or a sale you made yourself, can be
+added with the **Add a purchase** sub-action. See [Top spenders sub-actions](../../reference/sub-actions/spending.md).
+
 The trigger **New top spender this stream** runs when someone takes first place. Use it for a "new top spender!"
 alert. The trigger **Money spent** runs for every purchase, with the amount already in your currency.
 
 ## In chat
 
 Two of Cuebot's [built-in commands](games-and-commands.md) use this list. Both are off until you turn them on in
-**Chat > Games & Commands**, because they show how much money people gave:
+**Chat** › **Games & Commands**, because they show how much money people gave:
 
 - `!support` (or `!support bob`): what one viewer gave, all their linked accounts together, like
   `alice has supported the stream with $52.30: 1,200 bits, 3 gifted subs, $25.33 in Super Chat. Thank you!`
 - `!topsupporters`: the top supporters, like `Top supporters: 1. alice $52.30 · 2. bob $20.00`.
 
 They count the period you pick under **Support counts** (all time at first).
+
+## Something wrong?
+
+- **A person shows twice.** They spent on two platforms. If they [linked their accounts for points](games-and-commands.md#linking-accounts),
+  tick **Count linked accounts as one**.
+- **Amounts in another currency are missing.** No exchange rate service answered yet. They are counted as soon as the
+  rates arrive.
+- **Someone was refunded.** Click their name and **Remove this person's purchases**.
+- **An empty stream is in the list.** A sample event started it. It does no harm.

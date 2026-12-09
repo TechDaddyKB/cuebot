@@ -1,5 +1,11 @@
 # Linked accounts and linked bans
 
+!!! note "Two kinds of linked accounts"
+    This page is about **identity links for moderation**: you, your mods or the viewer (`!link CODE`) record that
+    accounts are one person, so one ban can cover all of them. They do nothing for points. Viewers sharing **one points
+    wallet** (`!linktwitch`, `!linkkick`…) is a different feature with the same name in the app: see
+    [Linking accounts for points](games-and-commands.md#linking-accounts).
+
 Some viewers chat on more than one platform: `rowdy_guy` on Twitch, `Rowdy Guy` on YouTube, `rowdyguy` on Kick.
 **Identity links** let you and your mods write down that these accounts are one person.
 
@@ -11,6 +17,10 @@ Some viewers chat on more than one platform: `rowdy_guy` on Twitch, `Rowdy Guy` 
 
 **Example:** `rowdy_guy` is banned on Twitch for spam. He comes back as `rowdyguy` on Kick. If the two accounts are
 linked, one **Ban** covers both.
+
+!!! tip "Where to find it"
+    Turn it on: **Chat** (left rail) › **Chat** › **Options** › **Moderation** › **Identity links (off by default)**.
+    Use it: **Chat** › **Chat**, click a message, tab **Chatter**, part **LINKED ACCOUNTS**.
 
 !!! warning "Pending review: off by default"
     Identity links are **off** until you turn them on. The wording to show viewers, the privacy (GDPR) position and how
@@ -63,9 +73,10 @@ Click a message. With identity links on, the **Chatter** tab has a **Linked acco
 What you see and can do there:
 
 - The accounts linked to this person, and how sure each link is ("verified 2026-10-02", "suggested by Sam, not
-  confirmed", "confirmed by Kris and Sam").
+  confirmed", "confirmed by CozyCass and Sam").
 - Their platform user id: hold the mouse over the line. Names can be copied by anyone; ids cannot.
-- **Confirm** and **Wrong** on a suggestion. **Wrong** removes it and remembers it, so it is not suggested again.
+- **Confirm** and **Wrong** on a suggestion. **Wrong** removes it and remembers it, so it is not suggested again. Only
+  you (the streamer) can suggest that pair again.
 - **Unlink…** takes one account out, or **all** of them (see [Unlinking](#unlinking)).
 - **Same person as…** makes a **suggestion**. Pick the platform and type their name as it shows in that chat (they
   must have chatted recently). Then say what shows it, like the message where they said so.
@@ -91,9 +102,13 @@ What you see and can do there:
 
 Cuebot answers "@name thanks, that's confirmed." and the link is **verified**.
 
+- The viewer must type exactly `!link` and the 6-character code. Anything else is ignored.
+- Codes use letters and digits that do not look alike (no 0, O, 1, I or L).
 - A code works once.
 - Wrong codes get no answer.
-- After five wrong codes in ten minutes, that account is ignored for a while. So nobody can guess a code.
+- After five wrong codes in ten minutes, that account is ignored for a while, and after 30 wrong codes from all
+  accounts together, every code is. So nobody can guess a code.
+- A mod can start at most 10 verifications an hour.
 
 ## Notes
 
@@ -117,7 +132,7 @@ A bigger example, for `rowdy_guy`:
 | ☑ | Twitch: `rowdy_guy` | (the one clicked) | Ban | |
 | ☑ | Kick: `rowdyguy` | verified 2026-10-02 | Ban | |
 | ☐ | YouTube: `Rowdy Guy` | suggested by Sam, not confirmed | Ban, 200 quota units (7,400 left today) | Unticked: not confirmed |
-| — | Rumble: `RowdyG` | confirmed by Kris and Sam | By hand: open Rumble | No API |
+| — | Rumble: `RowdyG` | confirmed by CozyCass and Sam | By hand: open Rumble | No API, unless the unofficial Rumble option is on (see [Rumble](moderation.md#rumble)) |
 
 - **Suggested** links start unticked. You can tick one yourself if you are sure; a mod cannot tick one for a ban.
 - For timeouts, each row shows the time the platform will really use ("Kick: 10 min, rounded up from 9 min 30 s").

@@ -17,19 +17,42 @@ code for you.
 !!! warning "Only run code you trust"
     Code runs with full access to your computer, like any program you start. It can read your files and use the
     internet. Only paste code from people you trust, and read it first.
-## Where the code goes
+
+!!! tip "Where to find it"
+    The code step: **Automation** (left rail) › **Actions** › your action › tab **Sub-actions** › **+ Sub-action** ›
+    **Run C# code** or **Run Python code**. Python and its packages: **Automation** › **Scripting**. Or press
+    ++ctrl+k++ and type "scripting".
 
 ![A code step in the action editor](../../assets/screens/actions-python-step.png)
 
-1. Open an action (see [How actions work](../actions/how-actions-work.md)).
-2. On the **Sub-actions** tab click **+ Sub-action**, type `code`, and pick **Run C# code** or **Run Python code**.
-3. Type or paste your code into the **Code** box.
-4. Click **Run** to try it now, or **Test trigger…** to try it with pretend variables like `user=Bob`.
+## Where the code goes
+
+1. Go to **Automation** › **Actions** and click your action (see [How actions work](../actions/how-actions-work.md)).
+2. On the **Sub-actions** tab click **+ Sub-action**.
+3. Type `code` in the search box, and pick **Run C# code** or **Run Python code**.
+4. Type or paste your code into the **Code** box.
+5. Click **Run** at the top of the action to try it now, or **Test trigger…** to try it with pretend variables like
+   `user=Bob`.
 
 Problems show up in the action's history and in the log. For C#, the message names the line and column, like
 `line 6, column 5`.
 
-Every setting of the code steps is explained on the [Code sub-actions](../../reference/sub-actions/code.md) page.
+### Every setting of a code step
+
+| Setting | What it does | Default |
+| --- | --- | --- |
+| **Code** | Your code. | A small example |
+| **Timeout (seconds)** | Stops the code after this many seconds. 0 means no limit. | 30 |
+| **Code name** (C# only) | A name so other code can call a method of this code's `CPHInline` class, with `CPH.ExecuteMethod(name, method)` or the **Run C# method** step. | Empty |
+| **Description** (C# only) | Your own notes about what the code does. | Empty |
+| **Precompile on application start** (C# only) | Gets the code ready when Cuebot starts instead of on the first run, and runs `Init()` then. Only for actions that are switched on. | Off |
+| **Delayed start** (C# only) | With **Precompile**: gets the code ready after Cuebot has finished starting (platforms connected) instead of while it starts. | Off |
+| **Save result to variable** (C# only) | Puts the true/false your code gives back into a variable, and always carries on with the next step. Unticked, `false` stops the action. | Off |
+| **Variable name** (C# only) | The variable that gets the result when **Save result to variable** is ticked. | Empty |
+| **References** (C# only) | Extra `.dll` files your code uses, one full path per line. | Empty |
+
+A **Run Python code** step has only **Code** and **Timeout (seconds)**. The
+[Code sub-actions](../../reference/sub-actions/code.md) page lists every setting too, with **Run C# method**.
 
 ## Your first C# code
 
@@ -132,7 +155,7 @@ public class CPHInline
 ```
 
 `Init()` and `Dispose()` are optional. Tick **Precompile on application start** on the step to run `Init()` when
-Cuebot starts instead of before the first run.
+Cuebot starts instead of before the first run (only for actions that are switched on).
 
 ### Short C# code
 
@@ -152,7 +175,7 @@ await Cb.Log($"OBS shows {scene.GetProperty("currentProgramSceneName").GetString
 
 Here `return false;` stops the action too. Leaving out `return` carries on.
 
-**`Cb` helpers in C#** (each one needs `await`):
+**`Cb` helpers in C#** (each one needs `await`, except `Cb.Arg` and `Cb.SetArg`):
 
 | Helper | What it does |
 | --- | --- |
@@ -194,11 +217,16 @@ user = cb.get_arg("user", "friend")
 cb.send_chat(f"Hello {user}, this is Python!")
 ```
 
-The first time, Cuebot downloads its own Python (version 3.13) and sets it up. That takes a minute; after that it is
-quick.
+!!! note "The very first Python step is skipped"
+    The first time a Python step runs, Cuebot starts downloading its own Python (version 3.13, about 20 to 35 MB) and
+    **skips that one run**. The log says "Python is being installed for the first Python step (a one-time download);
+    this step was skipped and runs normally once it finishes." Watch **Automation** › **Scripting**, card **Python
+    runtime**: when it says Python is ready, run the step again. To avoid the skipped run, click **Install Python …**
+    there before you start.
 
 - `cb` is your toolbox in Python.
-- `print("text")` writes the text in the action's log. Handy for checking what your code does.
+- `print("text")` writes the text in Cuebot's log, with the action's name next to it. Handy for checking what your
+  code does. You see it on **Home** › **Dashboard**, tab **Log**.
 - `return False` stops the action. Anything else (or no `return`) carries on.
 - When a Cuebot function fails, Python raises `CuebotError`. You can catch it:
 
@@ -250,19 +278,25 @@ cb.send_chat(f"Deaths so far: {deaths}")
 
 ### Python packages and your own Python
 
-![Automation > Scripting](../../assets/screens/page-scripting.png)
+!!! tip "Where to find it"
+    **Automation** (left rail) › **Scripting**. Or press ++ctrl+k++ and type "Python".
 
-**Automation > Scripting** sets Python up:
+![The Python runtime card on Automation > Scripting, before Python is installed, with the Install Python 3.13.18 button](../../assets/shots/developers/card-scripting-python-runtime.png)
 
-- **Install Python automatically the first time a Python step runs**: leave it ticked.
-- **Advanced: use an existing Python interpreter instead**: type where your own Python is, if you want to use it.
-- **Python packages**: type a package name, like `requests`, and click **Install**. Then `import requests` works in
-  your code. **Remove** takes it away again.
-- **Script API** lists every script function, the same list as the [script functions](../../reference/script-functions/index.md)
-  pages.
+**Automation** › **Scripting** has four cards:
 
-Cuebot's own Python is version 3.13. It downloads it the first time a Python step runs, or when you click the
-**Install Python** button at the top of the page.
+| Card | Setting | What it does | Default |
+| --- | --- | --- | --- |
+| **Python runtime** | **Install Python 3.13.18 (about … MB)** | Downloads Cuebot's own Python and sets it up now. (It says **Install built-in Python** when Cuebot has no download for your computer.) | |
+| **Python runtime** | **Install Python automatically the first time a Python step runs** | Ticked: Cuebot downloads Python by itself the first time an action needs it (and skips that run). Unticked: you click the button above yourself. | Ticked |
+| **Python runtime** | **Advanced: use an existing Python interpreter instead** | Where a Python you installed yourself is, like `/usr/bin/python3` or `C:\Python313\python.exe`. Leave it empty to use Cuebot's own. | Empty |
+| **Python packages** | Package box + **Install** | Type a package name, like `requests`, or with a version, like `numpy==2.1.0`, and click **Install**. Then `import requests` works in your code. | |
+| **Python packages** | **Refresh** / **Remove** | Reads the list of installed packages again / takes one away again. | |
+| **Output** | | What installing Python or a package prints, so you can see how it goes. Its title line says **Working** or **Nothing running**. | |
+| **Script API** | | Every script function, the same list as the [script functions](../../reference/script-functions/index.md) pages. | |
+
+Using your own Python? Cuebot does not check its version, so use 3.13, the same as Cuebot's own. If the path is wrong,
+the card says "Custom Python interpreter not found: …".
 
 The `cb` helpers above are the everyday ones. [Python in detail](python.md) lists every one, like `cb.run_step` and
 `cb.check`, and explains the named methods.

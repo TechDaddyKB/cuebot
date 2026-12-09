@@ -4,6 +4,12 @@ The [setup assistant](assistant.md) normally borrows a big AI from a company (Ch
 also use a **local model**: a small AI that runs on your own computer, through a free program called **Ollama** (or
 **LM Studio**). It is free and private, but slower and makes more mistakes. This page helps you decide, and sets it up.
 
+!!! tip "Where to find it"
+    **Home** (left rail) › **Assistant**, card **AI, model and approvals** › **AI** = **Local model (Ollama, LM Studio)**.
+    Or press ++ctrl+k++ and type "assistant".
+
+![Home > Assistant: the AI, model and approvals card, where you pick Local model in the AI list](../../assets/shots/ai/home-assistant.png)
+
 | | Big AI (AI app or API key) | Local model |
 | --- | --- | --- |
 | Cost | A subscription or pay per use | Free |
@@ -24,18 +30,18 @@ Cuebot was tested with these. "Memory" is the graphics card memory (VRAM) the mo
 
 | Your computer | Model | Download | Memory | How it did in Cuebot's tests |
 | --- | --- | --- | --- | --- |
-| Graphics card with **8 GB or more** | **Qwen3.5 9B** (`qwen3.5:9b`) | 6.6 GB | about 6.2 GB | Right 14 times out of 15 |
-| Graphics card with **4 to 6 GB**, or **no graphics card** | **Qwen3.5 4B** (`qwen3.5:4b`) | 3.3 GB | about 3.8 GB | Right 8 times out of 15: fine for questions and simple builds, often wrong on bigger ones |
+| Graphics card with **8 GB or more** | **Qwen3.5 9B** (`qwen3.5:9b`) | 6.6 GB or more | about 6.2 GB | Right 14 times out of 15 |
+| Graphics card with **4 to 6 GB**, or **no graphics card** | **Qwen3.5 4B** (`qwen3.5:4b`) | 3.3 GB or more | about 3.8 GB | Right 8 times out of 15: fine for questions and simple builds, often wrong on bigger ones |
 
-Other models also work if they can "call tools" (Ollama marks them with **tools**). Gemma 4 E4B came third in the
-tests. Very small models (3B and below) were not reliable enough to recommend.
+Other models also work if they can "call tools" (Ollama marks them with **tools**). Gemma 4 E4B (`ollama pull
+gemma4:e4b`, 6.6 GB or more) came third in the tests. Very small models (3B and below) were not reliable enough to
+recommend. Download sizes are from the [Qwen3.5](https://ollama.com/library/qwen3.5) and
+[Gemma 4](https://ollama.com/library/gemma4) pages on ollama.com.
 
 **No graphics card?** It works, but slowly: a simple build took about half a minute to several minutes on a fast
 desktop processor, and longer on a laptop. Use the 4B model, and be patient.
 
-## Setting it up
-
-![Home > Assistant](../../assets/screens/page-assistant.png)
+## Set it up
 
 1. **Install Ollama** from [ollama.com](https://ollama.com) (Windows, Linux and Mac). It starts by itself and runs in
    the background.
@@ -49,18 +55,37 @@ desktop processor, and longer on a laptop. Use the 4B model, and be patient.
     ollama pull qwen3.5:4b
     ```
 
-3. In Cuebot, go to **Home > Assistant** and pick **Local model (Ollama, LM Studio)** in **AI**. The dot turns green
-   when Cuebot finds Ollama and a model.
-4. Leave **Model** empty to let Cuebot pick (it prefers Qwen3.5), or pick one from the list.
+3. In Cuebot, go to **Home** › **Assistant** and pick **Local model (Ollama, LM Studio)** in **AI**. The dot turns
+   green when Cuebot finds Ollama and a model, and the line says, for example, "Ollama ready (2 models). Small models
+   make more mistakes: check what it builds."
+4. Leave **Model** empty to let Cuebot pick, or pick one from the list. Empty picks the first of these you have:
+   `qwen3.5:9b`, `qwen3.5:4b`, any other Qwen3.5, any Qwen3, any Gemma 4; otherwise the first model in the list.
 
-**Using LM Studio instead?** Start its server (Developer tab, or `lms server start`), load a model, set its context
-length to at least 16384, and type `http://127.0.0.1:1234` in **Server**.
+### LM Studio or another model server
+
+Cuebot also works with **LM Studio**, llama.cpp's `llama-server` and other servers that speak the OpenAI way of
+chatting (`/v1/chat/completions`).
+
+1. In LM Studio, start its server: the **Developer** tab, or `lms server start` in a terminal. See
+   [LM Studio's server docs](https://lmstudio.ai/docs/developer/core/server).
+2. Load a model there, and set its context length (how much it can keep in mind) to at least **16384**.
+3. In Cuebot, type the server's address in **Server**: `http://127.0.0.1:1234` for LM Studio.
+
+**Memory (tokens)** in Cuebot only works with Ollama. With LM Studio and other servers, set the context length in the
+server itself; Cuebot's box does nothing there.
 
 ## The options
 
-- **Server**: where Ollama or LM Studio listens. Leave it empty for Ollama on this computer.
+| Setting | What it does | Default |
+| --- | --- | --- |
+| **Server** | Where Ollama or LM Studio listens. Leave it empty for Ollama on this computer. You can leave out `http://`, and a `/v1` at the end is fine too. | Empty (`http://127.0.0.1:11434`, Ollama) |
+| **Memory (tokens)** | How much of the conversation the model can keep in mind (Ollama only). 4096 to 262144, in steps of 4096. | 32768 |
+| **Let it think first** | The model thinks before it answers. | Off |
+| **Give it every tool** | The model gets all of Cuebot's tools at once. | Off |
+
 - **Memory (tokens)**: how much of the conversation the model can keep in mind (its "context"). **32768** is right for
   most people. Lower it only if your graphics card runs out of memory; below 16384, Cuebot's tools no longer fit.
+  Cuebot never sends less than 4096. It only works with Ollama (see [LM Studio](#lm-studio-or-another-model-server)).
 - **Let it think first**: off by default. Thinking made the models much slower (a simple build went from about half a
   minute to five minutes without a graphics card) and did not make them more accurate in Cuebot's tests.
 - **Give it every tool**: off by default. Small models get Cuebot's tools for actions, commands and timers, plus a way
@@ -68,6 +93,9 @@ length to at least 16384, and type `http://127.0.0.1:1234` in **Server**.
   got confused and failed about twice as often. Tick it only for big models (30B and up).
 
 Changes apply from the next **New chat**.
+
+Good to know: models made only for search ("embedding" models) are left out of the list, because they cannot chat.
+What a tool gives back to the model is cut to 12,000 characters, so a small model's memory does not fill up at once.
 
 ## Problems you may see
 
@@ -79,8 +107,11 @@ Changes apply from the next **New chat**.
 | An empty answer, or a message starting with "Local model:" | Small models sometimes stop or write a broken request. Cuebot already retries once and nudges once | Send the message again, or press **New chat** |
 | "The conversation has filled this model's memory" | Long conversations do not fit | Press **New chat**, or raise **Memory** if your graphics card has room |
 | Very slow answers | No graphics card, or the model does not fit in its memory | Use the 4B model, close games and other heavy programs, keep **Let it think first** off |
-| "Ollama is not running" | Ollama is closed | Start Ollama (on Windows, from the Start menu) and press **Refresh** |
-| "Ollama is running but has no models yet" | No model downloaded | Run `ollama pull qwen3.5:4b` and press **Refresh** |
+| "Ollama is not running on this computer…" | Ollama is closed | Start Ollama (on Windows, from the Start menu) and press **Refresh** |
+| "Ollama is running but has no models yet…" | No model downloaded | Run `ollama pull qwen3.5:4b` and press **Refresh** |
+| "The model server is running but has no model loaded…" | LM Studio (or your server) has no model loaded | Load a model in LM Studio and press **Refresh** |
+| "Cannot reach the model server at …" | The address in **Server** is wrong, or the server is not started | Start the server, check the address, press **Refresh** |
+| "'…' is not a server address…" | **Server** has something that is not a web address | Type something like `http://127.0.0.1:11434` |
 
 **Tips for better results**
 

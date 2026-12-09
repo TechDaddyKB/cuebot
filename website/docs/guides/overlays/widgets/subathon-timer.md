@@ -1,7 +1,13 @@
 # Subathon timer
 
-The **Subathon timer** shows a big clock that counts down. Every sub, bit, tip or other event adds time, and a little
-`+5:00` floats up when it does. When the clock reaches zero, the subathon is over.
+The **Subathon timer** shows a big clock that counts down. Every sub, bit, tip or other event adds time, and the added
+time floats up over the clock when it does (`+5:00` for five minutes). When the clock reaches zero, the subathon is
+over.
+
+!!! tip "Where to find it"
+    **Overlays** (left rail) › **Overlays & Widgets** › your overlay's row › **Add Cuebot widget** › **Subathon
+    timer**. In the [designer](../overlay-designer.md): **+ Add** › **Subathon timer**. The timer itself is on
+    **Chat** (left rail) › **Subathon & Goals**, tab **Timers**. Or press ++ctrl+k++ and type "subathon".
 
 ![The subathon timer in the widget editor](../../../assets/screens/widget-subathon.png)
 
@@ -10,19 +16,25 @@ The **Subathon timer** shows a big clock that counts down. Every sub, bit, tip o
 The widget shows a timer you made on **Chat > Subathon & Goals**, tab **Timers**. That is where you set how much time
 each event adds, and where you start, pause and reset it. See [Subathon timers](../../services/subathon-timers.md).
 
+![Chat › Subathon & Goals, tab Timers, with one timer and its buttons](../../../assets/shots/overlays/chat-subathon-goals.png)
+
 The widget only shows the timer; it does not count anything itself. So you can show the same timer on several
 overlays, and reloading OBS never loses time.
 
-## Add it and size it
+## Set it up
 
-1. Make a timer first, on **Chat > Subathon & Goals**, tab **Timers**.
-2. Click **Add Cuebot widget > Subathon timer** on your overlay's row (or **+ Add > Subathon timer** in the
-   [designer](../overlay-designer.md)).
+1. Go to **Chat > Subathon & Goals**, tab **Timers**, and click **Add a timer**.
+2. Type a name in the timer's **Name** box, like `Subathon`.
+3. Open its **Settings** and set **Starting length (minutes)**.
+4. Open **What events add (seconds)** and set how many seconds each event adds.
+5. Go to **Overlays > Overlays & Widgets**. On your overlay's row, click **Add Cuebot widget** › **Subathon timer**.
+   It goes at the top in the middle, 640 × 200 pixels on a 1920 × 1080 canvas. With **Time size** above 96, make it
+   bigger.
+6. Click **Edit…** on the widget's row and type the timer's name in **Timer name** (or leave it empty for the first
+   timer). Click **Save**.
+7. When you go live, click **Start** on the timer (or tick **Start or carry on when I go live** in its **Settings**).
 
-It goes at the top in the middle, 640 × 200 pixels on a 1920 × 1080 canvas. With **Time size** above 96, make it
-bigger.
-
-## Settings
+## Every setting
 
 Click **Edit…** on the widget's row.
 
@@ -30,37 +42,40 @@ Click **Edit…** on the widget's row.
 
 ### What it shows
 
-| Setting | What it does |
-| --- | --- |
-| **Timer name (empty: the first timer)** | Which timer to show, by its name on **Chat > Subathon & Goals**. Capitals do not matter. Empty: the first timer in the list. |
-| **Title (empty: none)** | The words above the clock, like `Subathon`. |
-| **When paused** | The line under the clock while the timer is paused, like `Paused`. |
-| **Before it starts** | The line under the clock before you start it, like `Starting soon`. |
-| **When time is up** | What replaces the clock when it reaches zero, like `Time's up!`. |
-| **Show added time (+5:00)** | A `+5:00` that floats up each time time is added. |
-| **Show days when over 24 hours (1d 02:03:04)** | Over a day left, show `1d 02:03:04` instead of `26:03:04`. |
+| Setting | What it does | Default |
+| --- | --- | --- |
+| **Timer name (empty: the first timer)** | Which timer to show, by its name on **Chat > Subathon & Goals**. Capitals do not matter. Empty: the first timer in the list. | empty |
+| **Title (empty: none)** | The words above the clock. | `Subathon` |
+| **When paused** | The line under the clock while the timer is paused. | `Paused` |
+| **Before it starts** | The line under the clock before you start it (and when no timer is found). | `Starting soon` |
+| **When time is up** | What replaces the clock when it reaches zero. Empty: the clock shows `0:00:00`. | `Time's up!` |
+| **Show added time (+5:00)** | The added time floats up over the clock each time time is added, as short as it can be: `+45`, `+5:00`, `+1:00:00`. | on |
+| **Show days when over 24 hours (1d 02:03:04)** | Over a day left, show `1d 02:03:04` instead of `26:03:04`. | off |
 
 ### Look
 
-| Setting | What it does |
-| --- | --- |
-| **Font** | A [Google Font](https://fonts.google.com) name. |
-| **Title size** | 10 to 120 pixels. |
-| **Time size** | 16 to 300 pixels. |
-| **Title colour** | Colour of the title and the line under the clock. |
-| **Time colour** | Colour of the clock. |
-| **Added time colour** | Colour of the floating `+5:00`. |
-| **Align** | **Left**, **Centre** or **Right**. |
-| **Text shadow** | A soft shadow for busy backgrounds. |
+| Setting | What it does | Default |
+| --- | --- | --- |
+| **Font** | A [Google Font](https://fonts.google.com) name. | Inter |
+| **Title size** | 10 to 120 pixels. | 32 |
+| **Time size** | 16 to 300 pixels. | 96 |
+| **Title colour** | Colour of the title and the line under the clock. | white (`#ffffff`) |
+| **Time colour** | Colour of the clock. | yellow (`#ffcc33`) |
+| **Added time colour** | Colour of the floating added time. | green (`#5cff8a`) |
+| **Align** | **Left**, **Centre** or **Right**. | Centre |
+| **Text shadow** | A soft shadow for busy backgrounds. | on |
 
-## Try it
+## What it reacts to
 
-The preview shows your real timer as it was when the preview loaded. The Emulate buttons do not add time (they only go
-to the preview). To check the look with a different time, change the timer on **Chat > Subathon & Goals** (**Add**,
-**Set time left**, **Start**, **Pause**), then click **Reset** in the editor to reload the preview.
+The widget follows the timer's data from **Chat > Subathon & Goals**. It does not react to alerts itself, so the
+**Emulate** buttons in the editor do not add time.
 
-To see the `+5:00` pop up, open the overlay itself: on its row, click **Copy link** and paste the link in your browser.
-Then click **Add** on **Chat > Subathon & Goals**.
+- While the timer runs, the page counts down by itself from the end time, so it stays smooth and survives a reload.
+- The clock always shows hours, without a leading zero: `0:09:59`, `4:30:00`, `26:03:04`. Unlike the
+  [Countdown](countdown.md), it never hides the hours.
+- The added time pops up for any time added: by an event, by the **Add** button, or by the **Add time to a subathon
+  timer** sub-action. It does not pop up for **Take away** or **Set time left**.
+- **Paused**: the clock stops and the **When paused** line shows. **Not started**: the **Before it starts** line shows.
 
 ## Control it from actions
 
@@ -72,7 +87,25 @@ Then click **Add** on **Chat > Subathon & Goals**.
 | **Set a subathon timer's multiplier** | Double time for an hour, for example. |
 | **Get a subathon timer** | Read the time left, for a `!timer` chat command. |
 
-Details are in the [subathon timer sub-actions](../../../reference/sub-actions/subathon-timer.md).
+Details are in the [subathon timer sub-actions](../../../reference/sub-actions/subathon-timer.md). The timer also has
+triggers (**Time added**, **Timer started**, **Timer paused**, **Timer resumed**, **Timer ended**): see the
+[subathon timer triggers](../../../reference/triggers/subathon-timer.md).
+
+## Limits
+
+- One widget shows one timer. For two timers, add the widget twice.
+- A subathon timer widget added before Cuebot's update with the short pop-up keeps its old code and shows the long
+  format (`+0:05:00`). To get `+5:00`, add the widget again and copy your settings over.
+- The editor preview gets the timer once, when the preview loads. It does not show pop-ups.
+
+## Try it
+
+The preview shows your real timer as it was when the preview loaded. To check the look with a different time, change
+the timer on **Chat > Subathon & Goals** (**Add**, **Set time left**, **Start**, **Pause**), then click **Reset** in the
+editor to reload the preview.
+
+To see the added time pop up, open the overlay itself: on its row, click **Copy link** and paste the link in your
+browser. Then click **Add** on **Chat > Subathon & Goals**.
 
 ## Ideas
 
@@ -82,11 +115,13 @@ Details are in the [subathon timer sub-actions](../../../reference/sub-actions/s
 - **A chat countdown:** a `!timer` command with **Get a subathon timer**, then **Send chat message** with
   `%subathonFormatted% left!`.
 
-## Troubleshooting
+## Something wrong?
 
-- **It shows a dash (—).** No timer has that name, or you have no timer yet. Check **Timer name** against **Chat >
-  Subathon & Goals**, or leave it empty.
-- **It says "Starting soon" and does not move.** The timer is not started. Start it on **Chat > Subathon & Goals** or
-  with the **Start, pause or reset a subathon timer** sub-action.
-- **Events do not add time.** That is set on the timer, not the widget. See
-  [Subathon timers](../../services/subathon-timers.md).
+- **It shows a dash (—) and "Starting soon".** No timer has that name, or you have no timer yet. Check **Timer name**
+  against **Chat > Subathon & Goals**, or leave it empty.
+- **It says "Starting soon" and does not move.** The timer is not started. Click **Start** on **Chat > Subathon &
+  Goals**, or use the **Start, pause or reset a subathon timer** sub-action.
+- **Events do not add time.** That is set on the timer, not the widget: check **What events add (seconds)** and, if
+  the timer is paused, **Events add time while it is paused**. See [Subathon timers](../../services/subathon-timers.md).
+- **The pop-up says `+0:05:00`, not `+5:00`.** The widget was added before the update that shortened it, and it
+  keeps its old code. Add the widget again (and copy your settings over).

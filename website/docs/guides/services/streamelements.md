@@ -2,35 +2,59 @@
 
 Cuebot connects to StreamElements for tips, merch and loyalty store redemptions, and for much more: tip moderation,
 going live, session data (goals, latest follower...), the StreamElements chatbot, contests, giveaways, song requests
-and your StreamElements overlays. It does all of this on top of whatever else you use; your StreamElements overlays
-and settings keep working.
+and your StreamElements overlays. Example: CozyCass tips $5, a moderator approves it, and Cuebot thanks her in chat.
+It does all of this on top of whatever else you use; your StreamElements overlays and settings keep working.
 
-## Connect
+!!! tip "Where to find it"
+    **Apps** (left rail) › **Donations** › **StreamElements** in the **Services** list. Or press ++ctrl+k++ and type
+    "donations".
 
-1. On streamelements.com click your **avatar** (top right), choose your **channel name**, pick the channel whose
-   events you want, and copy the **JWT token**.
-2. In Cuebot go to **Apps > Donations**, pick **StreamElements**, paste the token and click **Connect**.
-3. The card shows the channel and its platform, like *TechDaddy (Twitch)*.
+![Apps > Donations with StreamElements picked: the JWT token and Overlay Token boxes, the tick boxes, Connect, Send test event and Replay last tip](../../assets/shots/donations/apps-donations-streamelements.png)
+
+## Set it up
+
+1. Copy your **JWT token** from StreamElements (see [On the StreamElements side](#on-the-streamelements-side)).
+2. In Cuebot, click **Apps** in the left rail, then **Donations**.
+3. Click **StreamElements** in the **Services** list.
+4. Paste the token into the **JWT token** box. The line below it shows the saved token as dots.
+5. Click **Connect**. The status line says "Connected to StreamElements as *YourName* (Twitch) (Astro)".
+6. The **Channel:** line shows the channel and its platform, like *Channel: CozyCass (Twitch)*.
+7. Pick **tip** in the list and click **Send test event** to try your actions. Nothing is sent to StreamElements.
 
 !!! tip "One token per platform account"
     A StreamElements token belongs to one platform account. If Twitch, YouTube and Kick are linked to your
-    StreamElements account, copy the token while switched to the account whose events you want. If the card shows the
-    wrong platform, copy the token again from the right account.
+    StreamElements account, copy the token while switched to the account whose events you want. If the **Channel:**
+    line shows the wrong platform, copy the token again from the right account.
 
-**No JWT?** You can paste the **Overlay Token** instead (same page). It only receives events: points, store, bot and
-the other steps need the JWT. Which events the Overlay Token may read is not documented by StreamElements.
+**No JWT?** You can paste the **Overlay Token** instead. It only receives events: points, store, bot and the other
+steps need the JWT. With only the Overlay Token, the status ends in "(Astro, Overlay Token)". StreamElements does not
+document which events the Overlay Token may read.
 
-![Apps > Donations with StreamElements selected, showing the JWT token box and Connect](../../assets/screens/donations-streamelements.png)
+## Every setting
+
+| Setting | What it does | Default |
+| --- | --- | --- |
+| **JWT token** | The secret code that lets Cuebot hear your tips and use the steps. Hidden as dots. | empty |
+| **Overlay Token (optional, only if you do not want to use the JWT)** | Used only when no JWT is saved. Events only. Hidden as dots. | empty |
+| **Channel:** | Shows the channel the token belongs to (not a setting). | |
+| **Connect automatically on startup** | Ticked: Cuebot connects by itself every time it starts. | ticked |
+| **Wait for tip approval (tips a moderator rejects never run your tip actions)** | A tip runs your **Tip** actions only once StreamElements' tip moderation allows it. See [Tip moderation](#tip-moderation). | ticked |
+| **Also publish relayed platform activities (follows, subs, cheers, raids, Super Chats)** | Also runs the "Relayed …" triggers. Leave it off if Twitch or YouTube is connected to Cuebot directly, or they run twice. | off |
+| **Also receive chat through StreamElements (for X chat)** | Gets the four StreamElements chat triggers. Reconnect after changing it. | off |
+| **Use the legacy realtime socket (deprecated, may stop working)** | An older way to connect that StreamElements no longer documents. Leave it off. If it fails 3 times in a row, Cuebot switches back to the normal one. | off |
+| **Connect** / **Disconnect** | Starts or stops listening. Your settings stay. | |
+| **Send test event** | A pretend **tip**, **merch** or **redemption** inside Cuebot. | |
+| **Replay last tip** | Asks StreamElements to send your newest real tip again, so the whole way from StreamElements to your actions is tested. | |
 
 ### Nothing arrives?
 
-- YouTube activities only arrive while your stream is **public**.
-- StreamElements tips (PayPal, or SE.Pay) only work **while you are live**. SE.Pay Legacy ends on 31 December 2026;
-  its replacement is in closed beta.
-- Click **Replay last tip**: StreamElements sends your newest real tip again, so the whole way from StreamElements
-  to your actions is tested (not only Cuebot's local **Send test event**).
-- The legacy realtime socket (the *Use the legacy realtime socket* box) is deprecated: StreamElements no longer
-  documents it. Leave it off. If it fails three times in a row, Cuebot switches back to the normal connection.
+- YouTube events only arrive when **your** YouTube account and the **viewer's** are public, and YouTube can take a few
+  hours to report some of them.
+- SE.Pay card tips only work while you are live. (PayPal tips are not limited this way.) SE.Pay Legacy ends on
+  31 December 2026; StreamElements moves card tips to Stripe.
+- Click **Replay last tip**: StreamElements sends your newest real tip again (not only Cuebot's local **Send test
+  event**).
+- Leave **Use the legacy realtime socket** off.
 
 ## Tip moderation
 
@@ -43,9 +67,80 @@ moderation allows it:
 | The tip waits for a moderator | **Tip waiting for approval**, then **Tip** once allowed |
 | A moderator rejects the tip | **Tip rejected**; **Tip** never runs |
 
-If StreamElements says nothing about a tip's moderation within a few seconds, the tip runs anyway with
-`%tipApproved%` = unknown. Untick the box to run tips at once (a tip already known to be rejected still does not run).
-Cuebot never copies the donor's e-mail or location into variables.
+If StreamElements says nothing about a tip's moderation within 5 seconds, the tip runs anyway with `%tipApproved%` =
+unknown. Cuebot holds at most 200 tips that wait for a moderator. Untick the box to run tips at once (a tip already
+known to be rejected still does not run). Cuebot never copies the donor's e-mail or location into variables.
+
+## Triggers
+
+All are under **StreamElements** when you add a trigger. Every variable is in the
+[StreamElements trigger reference](../../reference/triggers/streamelements.md).
+
+**Tips, merch and the store**
+
+| Trigger | Runs when | Main variables |
+| --- | --- | --- |
+| **Tip** | A tip arrives (and is allowed, with tip moderation). | `%user%`, `%amount%`, `%currency%`, `%formattedAmount%`, `%message%`, `%tipId%`, `%tipApproved%`, `%approvedBy%`, `%isBackfill%` |
+| **Tip waiting for approval** | A tip waits for a moderator. | `%user%`, `%amount%`, `%formattedAmount%`, `%message%`, `%tipId%`, `%tipApproved%` |
+| **Tip rejected** | A moderator rejects a tip. | `%user%`, `%amount%`, `%formattedAmount%`, `%message%`, `%tipId%`, `%approvedBy%` |
+| **Merch** | Someone buys from your StreamElements merch store. | `%user%`, `%product%`, `%amount%`, `%formattedAmount%`, `%merchQuantity%`, `%message%`, `%isBackfill%` |
+| **Store redemption** | A viewer spends loyalty points in your store. Setting **Item name** (empty: any item). | `%user%`, `%item%`, `%cost%`, `%message%`, `%redemptionId%`, `%userInput%`, `%isBackfill%` |
+
+**Tip**, **Tip waiting for approval**, **Tip rejected** and **Merch** have **Minimum amount**, **Maximum amount (0 = no
+limit)**, **Currencies** and **Include test events**. **Store redemption** has **Include test events**. **Tip**,
+**Merch** and **Store redemption** also have an **Include … fetched after a reconnect** box (see
+[Missed tips](#missed-tips-after-a-reconnect)).
+
+**Your stream and StreamElements**
+
+| Trigger | Runs when | Setting (empty: any) |
+| --- | --- | --- |
+| **Stream went live** / **Stream went offline** | StreamElements sees your stream start or end. `%isLive%` is True or False. | |
+| **Session value changed** | A session value changes, like the tip goal. | **Session key**, like `tip-goal, follower-session` |
+| **Session reset** | The session is reset. | |
+| **Overlay control used** | Someone paused, skipped or muted alerts. | **Action**: `pause`, `unpause`, `mute`, `unmute`, `skip`, `playNext`, `emptyHypeCup`, `reload` |
+| **Overlay changed** | One of your StreamElements overlays was saved. Cuebot also offers to import it again on the **Overlays** page. | |
+| **Overlay broadcast** | An overlay event like `!kappagen` fires. | **Event name**, like `emotesplosion-kappagen` |
+| **Chatbot counter changed** | A chatbot counter changes. | **Counter**, like `deaths` |
+| **Chatbot modded or banned** | The StreamElements bot was modded or banned. | |
+| **Contest bet placed** / **Contest winner picked** | Contest events. | |
+| **Contest state changed** | A contest changes state. | **State**: `created`, `running`, `closed`, `completed`, `refunded` |
+| **Giveaway entry** / **Giveaway winner** | Giveaway events. | |
+| **Giveaway state changed** | A giveaway changes state. | **Event**: `start`, `complete`, `close`, `refund`, `refund-entry` |
+| **Song request event** | Something happens in song requests. | **Event**, like `queue.add, play, pause, song.next, volume` |
+| **Viewer queue event** | Something happens in the viewer queue. | **Event**: `queue.created`, `queue.updated`, `queue.deleted`, `member.enqueued`, `member.selected`, `member.removed` |
+| **Emote combo broken** | An emote combo ends. | **Minimum combo** (a number) |
+| **Pyramid completed** | Someone finishes an emote pyramid. | **Minimum width** (a number) |
+| **Connected** / **Disconnected** | Cuebot connects to or loses StreamElements. | |
+
+Settings with a list take several values with commas. Capital letters do not matter.
+
+**Chat through StreamElements** (only with **Also receive chat through StreamElements** ticked): **Chat message
+(through StreamElements)** (setting **Platforms**, like `X, Twitch`), **Chat message deleted**, **Chat timeout or ban**
+and **Chat cleared**. Your platforms' own chat already comes in through Cuebot's Twitch, YouTube and Kick connections,
+so this is mostly useful for **X** chat.
+
+**Relayed activities** (only with **Also publish relayed platform activities** ticked):
+
+| Trigger | Setting |
+| --- | --- |
+| **Relayed follow**, **Relayed subscriber**, **Relayed YouTube membership**, **Relayed community gift** | |
+| **Relayed cheer** | **Minimum bits** |
+| **Relayed raid** | **Minimum viewers** |
+| **Relayed Super Chat**, **Relayed charity donation** | amount settings |
+| **Relayed host (legacy, never sent)** | Never runs: Twitch removed hosting in 2022. Kept so older actions load. |
+| **Other relayed activity** | **Activity type**, like `hypetrainStart` |
+
+Every other activity type runs **Other relayed activity** with `%activityType%`, and every detail StreamElements sends
+is a variable `%data.<name>%`:
+
+| Activity type | Typical details |
+| --- | --- |
+| `cheerPurchase`, `channelPointsRedemption` | `%data.amount%`, `%data.message%` |
+| `hypetrainStart`, `hypetrainProgress`, `hypetrainEnd` | `%data.amount%`, `%data.level%` (when sent) |
+| `giveaway`, `purchase`, `event` | `%data.amount%`, `%data.message%` |
+| `elixir` (Kick), `stars` (Facebook), `fan`, `supporter`, `share`, `videolike` | `%data.amount%` |
+| `sponsorship`, `sponsorshipPassive` | `%data.amount%`, `%data.tier%` |
 
 ## Missed tips after a reconnect
 
@@ -59,18 +154,22 @@ does not pop them up (see [Missed alerts](../overlays/alerts.md#missed-alerts-ca
 
 - `~seIsLive~` is true while StreamElements sees your stream live (any platform). **Stream went live** and
   **Stream went offline** run when it changes.
-- Session data becomes globals named `se.<key>.<field>`, with the key's dashes removed: `~se.tipSession.amount~`,
+- Session data becomes globals named `se.<key>.<field>`. The key is written as one word: each dash is removed and the
+  next letter becomes a capital, so `tip-session` becomes `tipSession`. Examples: `~se.tipSession.amount~`,
   `~se.followerLatest.name~`, `~se.tipGoal.amount~`. They are filled when Cuebot connects and kept up to date;
   **Session value changed** and **Session reset** run when they change. The keys are those of StreamElements'
   session data reference (`tip-session`, `follower-latest`, `cheer-month`, `subscriber-goal`...).
 
 ## Steps you can use in actions
 
-All of them are under **StreamElements** in the step list and need the JWT.
+All of them are under **StreamElements** in the step list and need the JWT. See the
+[StreamElements step reference](../../reference/sub-actions/streamelements.md).
 
 - **Chatbot:** send a chat message as the StreamElements bot, mute or unmute it, check its status, read a counter
   (like `deaths`), turn a timer or command on or off.
 - **Overlays:** pause or play the alert queue, mute or unmute, reload every StreamElements overlay.
+- **Replay the latest activity:** asks StreamElements to send your newest tip, merch, redemption, cheer, subscriber,
+  follow or raid again (like the **Replay last tip** button). Sets `%seReplayedId%`.
 - **Session:** set a session value (for example the tip goal's amount), reset the session.
 - **Points:** get, add, rank, reset one viewer, give points to many viewers at once, reset everyone's points, the
   current, all-time and watch-time leaderboards. Loyalty is not available on YouTube channels.
@@ -83,32 +182,38 @@ All of them are under **StreamElements** in the step list and need the JWT.
   complete, reopen or refund a giveaway.
 - **Song requests:** play or pause, what is playing or next, the queue, add or remove a song.
 
-## Other triggers
+Script functions: [streamelements.*](../../reference/script-functions/streamelements.md).
 
-Overlay control used (a mod paused or skipped alerts), overlay changed (Cuebot also offers to import it again on the
-**Overlays** page), overlay broadcast (like `!kappagen`), chatbot counter changed, contest bet / state / winner,
-giveaway entry / winner / state, song request events, viewer queue events, emote combo broken, pyramid completed,
-and chatbot modded or banned.
+## On the StreamElements side
 
-Tick **Also receive chat through StreamElements** for the four chat triggers (message, deleted, timeout or ban,
-chat cleared). Your platforms' own chat already comes in through Cuebot's Twitch, YouTube and Kick connections, so
-this is mostly useful for **X** chat.
+You need a free StreamElements account with your Twitch, YouTube or Kick account linked. As StreamElements'
+[WebSocket docs](https://docs.streamelements.com/websockets) describe:
 
-## Relayed activities
+1. Log in to [streamelements.com](https://streamelements.com) and open your dashboard.
+2. If several platforms are linked, switch to the account whose events you want.
+3. Click your **avatar** (top right) and choose your **channel name**.
+4. Pick the channel, and copy the **JWT token**. You may have to click **Show secrets** to see it.
 
-With **Also publish relayed platform activities** ticked, StreamElements' copies of follows, subs, cheers, raids and
-so on run the "Relayed ..." triggers. Every other activity type runs **Other relayed activity** with
-`%activityType%`, and every detail StreamElements sends is a variable `%data.<name>%`:
+The page is usually at [streamelements.com/dashboard/account/channels](https://streamelements.com/dashboard/account/channels)
+(this address comes from StreamElements users; StreamElements' docs only give the clicks above). The **Overlay Token**
+is usually on the same page, but StreamElements does not document that. Keep both private: anyone with the JWT can act
+as your channel.
 
-| Activity type | Typical details |
+Loyalty (points and the store) is not available on YouTube channels.
+
+## Something wrong?
+
+| Problem | What to do |
 | --- | --- |
-| `cheerPurchase`, `channelPointsRedemption` | `%data.amount%`, `%data.message%` |
-| `hypetrainStart`, `hypetrainProgress`, `hypetrainEnd` | `%data.amount%`, `%data.level%` (when sent) |
-| `giveaway`, `purchase`, `event` | `%data.amount%`, `%data.message%` |
-| `elixir` (Kick), `stars` (Facebook), `fan`, `supporter`, `share`, `videolike` | `%data.amount%` |
-| `sponsorship`, `sponsorshipPassive` | `%data.amount%`, `%data.tier%` |
-
-`host` still exists for old Twitch hosts, which Twitch ended; treat it as legacy.
+| "Enter your StreamElements JWT token (or Overlay Token) first." | Paste the JWT into **JWT token**, then click **Connect**. |
+| "StreamElements rejected the JWT token…" | Copy it again from StreamElements (it changes when you reset it), and click **Connect**. |
+| The **Channel:** line shows the wrong platform | Copy the token again while switched to the right account on StreamElements. |
+| No YouTube events | Your YouTube account and the viewer's must be public. YouTube can also be hours late. |
+| Card tips do not arrive while you are offline | SE.Pay tips only work while you are live. |
+| Points, store or bot steps fail | They need the JWT; the Overlay Token is not enough. |
+| A tip runs late or with `%tipApproved%` = unknown | StreamElements did not say within 5 seconds whether the tip was allowed. |
+| Follows or subs run twice | Untick **Also publish relayed platform activities**. |
+| A step that sets a session value, completes a redemption or creates a contest fails | StreamElements does not document these requests fully. Please report it. |
 
 !!! warning "Partly checked"
     The connection was checked against a real account earlier. The new topics, the tip

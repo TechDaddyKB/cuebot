@@ -2,7 +2,11 @@
 
 Most actions are a simple list: do this, then this, then this. But sometimes a step should only happen *sometimes*,
 happen *again and again*, happen *at the same time* as another, or be *picked at random*. This page explains the
-steps that do that. You find most of them in the **Logic** and **Core** groups of the **Add sub-action** window.
+steps that do that. For example: "if the raid brought more than 10 viewers, play the big alert, otherwise say thanks".
+
+!!! tip "Where to find it"
+    **Automation** (left rail) › **Actions** › click an action › **+ Sub-action**, then type `logic` (or `core`). Most
+    of these steps are in the **Logic** and **Core** groups of the **Add sub-action** window.
 
 A **branch** is a little list of steps that belongs to one step, like the **True** list of an **If**. In the list
 editor a branch shows as a **↳** line with its steps indented under it; on the flowchart as a labelled **+** port with
@@ -22,22 +26,31 @@ How to put steps into a branch: [The action editor](action-editor.md#branch-step
 | **Run at the same time** | Logic | Runs 2 to 10 lanes at once, then carries on. | Play a sound *and* wave the avatar, then chat. |
 | **Delay** | Core | Waits, in milliseconds. | Show an alert, wait 5000, hide it. |
 | **Run action** | Logic | Starts another action. | One "play alert sound" action, used everywhere. |
+| **Split text into inputs** | Logic | Cuts a text into words: `%input0%`, `%input1%`, ... | Read the colour out of "set the light to blue". |
+| **Ask me for input (popup)** | Logic | Shows you a small window on your computer and waits for your answer. | Ask for the name of tonight's game. |
 | **Comment** | Core | A note for you. Does nothing. | "This part greets new followers." |
 
 On top of these, the action itself has two switches under **More**: **Random action** and **Concurrent sub-actions**.
 
 ## If: yes or no
 
-![The If step's settings: Value, Operator and Compare to](../../assets/screens/actions-step-details.png)
-
 **If** asks one question. When the answer is yes, it runs its **True** steps; otherwise its **False** steps. Either
 list may stay empty.
 
-| Setting | What to put in |
-| --- | --- |
-| **Value** | What to look at, usually a variable like `%viewers%`, `%message%` or `%user%`. |
-| **Operator** | How to compare (see below). |
-| **Compare to** | What to compare with, like `10` or `hello`. You can use variables here too. |
+1. Click **+ Sub-action**, type `logic if`, pick **Logic › If** and click **Add**.
+2. Click the new **If** step. Its settings open under the list.
+3. Fill in **Value**, **Operator** and **Compare to** (see the tables below).
+4. Click **↳ True** and add the steps for "yes". Click **↳ False** and add the steps for "no".
+
+![The If step selected: under the list its settings Value (%viewers%) and Operator (greater than)](../../assets/shots/actions/automation-actions-step-details.png)
+
+| Setting | What to put in | Default |
+| --- | --- | --- |
+| **Value** | What to look at, usually a variable like `%viewers%`, `%message%` or `%user%`. | `%message%` |
+| **Operator** | How to compare (see below). | `equals` |
+| **Compare to** | What to compare with, like `10` or `hello`. You can use variables here too. | empty |
+| **Combine with** | Check more than one thing (see [Check several things at once](#check-several-things-at-once)). | **Only this condition** |
+| **Value 2** … **Compare to 4** | The extra conditions, only used with **Combine with**. | **Operator 2** to **4**: `not used` |
 
 | Operator | True when … |
 | --- | --- |
@@ -54,22 +67,27 @@ Good to know:
 
 - Capital letters never matter: `Hello` equals `hello`.
 - When **both** sides are numbers, Cuebot compares them as numbers, so `9` is less than `10`. Otherwise it compares
-  them as text, letter by letter.
+  them as text, letter by letter. Write decimals with a dot: `2.5` is a number, `2,5` is text.
 - A variable that doesn't exist stays as its own text, like `%viewers%`. So when you test an If, give it the values
   it needs (see [Testing](action-editor.md#testing-run-and-test-trigger)).
 - **matches regex** adds `%match.count%` and `%match[0]%` (the matched text; `%match[1]%` is the first captured
-  piece) for the steps after it.
+  piece) for the steps after it. A **named** piece, like `(?<word>\w+)`, also becomes its own variable: `%word%`.
+  Only the If does this; a Switch or While with **matches regex** only checks. A pattern that takes longer than one
+  second to check counts as an error.
 
 ### Check several things at once
 
-Set **Combine with** to check up to four conditions in one If:
+Set **Combine with** to check up to four conditions in one If. It starts at **Only this condition**.
 
-- **All must be true (AND)**: the True steps run only when every condition holds.
-- **Any can be true (OR)**: one condition that holds is enough.
+1. Fill in **Value**, **Operator** and **Compare to** for the first condition.
+2. Set **Combine with** to:
+    - **All must be true (AND)**: the True steps run only when every condition holds.
+    - **Any can be true (OR)**: one condition that holds is enough.
+3. Fill in **Value 2**, **Operator 2** and **Compare to 2**, then **Value 3** … and **Value 4** … if you need them.
+   Leave an operator on **not used** to skip that row.
 
-Fill in **Value**, **Operator** and **Compare to** for conditions 2 to 4. Leave an operator on **not used** to skip that
-row. Cuebot checks them from top to bottom and stops as soon as the answer is known. For example, "at least 100 points
-AND is a subscriber" needs two rows with **All must be true**.
+Cuebot checks them from top to bottom and stops as soon as the answer is known. For example, "at least 100 points
+AND is a subscriber" needs two rows with **All must be true (AND)**.
 
 Need more than four, or a mix of AND and OR? Put an If inside the True branch of another If.
 
@@ -86,16 +104,21 @@ matches**. If none matches, it runs **Default**.
 3. Put the steps for each case into its branch.
 
 - Several words for the same steps go on one line with `|` between them: `red|crimson|scarlet`.
+- Cases may contain `%variables%`. They are filled in when the Switch runs.
+- A line that says `Default` is ignored: the **Default** branch is always there.
 - **Match with** sets how a case is compared, like the If's operators (**equals**, **contains**, ...).
-- `%switchCase%` tells the next steps which case matched (or `Default`).
+- `%switchCase%` tells the next steps which case line matched, like `blue|navy`, or `Default`.
 - Remove a case and its steps are hidden, not deleted. Type the case again and they come back.
 
-The example action **Light colour (!color)** (folder **Examples**) shows it in use. A viewer types `!color blue`;
-the Switch looks at `%input0%` (the first word after the command) and sets an Elgato light to red, blue or green.
-Anything else lands in **Default**, which replies with the colours you can pick. On the flowchart each case is its own
-port on the right of the Switch:
+Where does `%input0%` come from? A chat command trigger gives `%input0%` (the first word after the command),
+`%input1%` and so on. In any other action, add **Logic › Split text into inputs** before the Switch to cut a text into
+words.
 
-![The same action as a flowchart: the Switch with ports red, blue|navy, green and Default, a While with its Body, and a random group with weights](../../assets/screens/actions-flowchart-switch.png)
+The example action **Light colour (!color)** (folder **Examples**) shows it in use. A viewer types `!color blue`;
+the Switch looks at `%input0%` and sets an Elgato light to red, blue or green. Anything else lands in **Default**,
+which replies with the colours you can pick. On the flowchart each case is its own port on the right of the Switch:
+
+![The same action as a flowchart: the Switch with ports red, blue|navy, green and Default, a While with its Body, and a random group with weights](../../assets/shots/actions/automation-actions-flowchart-switch.png)
 
 ## While, Loop break and Loop continue: repeat
 
@@ -104,7 +127,7 @@ port on the right of the Switch:
 
 ![A While selected: Value %loopIteration%, Operator less than, and the rest of its settings below](../../assets/screens/actions-while.png)
 
-| Setting | Starts as | What it means |
+| Setting | Default | What it means |
 | --- | --- | --- |
 | **Value** | `%loopIteration%` | What to check each round. |
 | **Operator** | `less than` | How to compare. |
@@ -118,8 +141,11 @@ in its **Body**. Chat shows *Hype 0!*, *Hype 1!*, *Hype 2!*. The **Light colour 
 - When the safety limit is reached, the loop stops, a warning goes to the log, and the action carries on.
 - **Loop break** (inside the Body) leaves the loop at once; the action carries on after the While.
 - **Loop continue** skips the rest of this round and starts the next one.
+- A **Loop break** or **Loop continue** inside a lane of **Run at the same time** reaches the loop around it once all
+  lanes have finished.
 - Outside a loop, both of them simply stop the whole action.
-- Loops inside loops work: each While keeps its own `%loopIteration%`.
+- Loops inside loops work: each While keeps its own `%loopIteration%`. After a loop ends, `%loopIteration%` keeps its
+  last value; inside an outer loop, the outer loop's count comes back.
 
 ## Stop action
 
@@ -130,16 +156,17 @@ Inside **Run at the same time**, a Stop in one lane stops the other lanes too.
 
 ## Group: a folder for steps
 
-![A purple Celebrate group in the list, with its two steps inside](../../assets/screens/actions-sub-actions.png)
-
 A **Group** (group **Core**) holds steps in its **Steps** branch and runs them in order. It keeps a long action tidy,
 and lets you switch a whole part on or off with one switch.
 
-| Setting | What it does |
-| --- | --- |
-| **Name** | Shown instead of "Group", like `Celebrate`. Only for you. ++ctrl+r++ jumps to this box. |
-| **Run one random step** | Run only **one** step inside, picked at random. |
-| **Colour** | The tint of its box in the list and its frame on the flowchart, like `#3A7BD5`. Empty = grey. |
+To make one quickly: select a few steps (++ctrl++ + click) and press ++ctrl+g++, or right-click and choose **Put in a
+new group**.
+
+| Setting | What it does | Default |
+| --- | --- | --- |
+| **Name** | Shown instead of "Group", like `Celebrate`. Only for you. ++ctrl+r++ jumps to this box. | empty |
+| **Run one random step** | Run only **one** step inside, picked at random. | Off |
+| **Colour** | The tint of its box in the list and its frame on the flowchart, like `#3A7BD5`. Empty = grey. | empty |
 
 ### Pick one at random
 
@@ -175,6 +202,7 @@ The rules, so nothing surprises you:
 
 - Each lane gets its own copy of the action's variables. When all lanes are done, their changes come back together,
   lane by lane, in order. If two lanes set the same variable, the **higher lane number wins**.
+- A lane that **removes** a variable removes it for the whole action.
 - A **Stop action** in one lane stops the other lanes too, and the action ends there.
 - If a step in one lane fails, the other lanes stop and the action fails.
 - A lane with no switched-on steps is skipped.
@@ -191,29 +219,33 @@ second, `5000` is 5 seconds.
 Tick **Random delay** to wait a random time between **Milliseconds** and **To (milliseconds)**: with 1000 and 3000 it
 waits 1 to 3 seconds. `%delayMs%` tells the next steps how long it really waited.
 
-A delay holds up only its own action (and, if the action uses a queue, the runs waiting behind it).
+A delay holds up its own action. Runs that wait behind it wait longer too: later runs of the same action (in the
+**Default** queue), or every other action of a **Blocking** queue. See [Queues](queues.md).
 
 ## Run action: reuse an action
 
 **Run action** starts another action, like calling a helper. Make one "Play alert sound" action and run it from all
 your alerts; change it once and every alert changes.
 
-| Setting | What it does |
-| --- | --- |
-| **Action** | The other action's name, exactly as in your list. A wrong name makes the step fail with `No action named '...'`. |
-| **Wait for it to finish** | Ticked (the default): this action waits until the other one is done. Unticked: both carry on at the same time. |
+| Setting | What it does | Default |
+| --- | --- | --- |
+| **Action** | The other action's name, exactly as in your list. A wrong name makes the step fail with `No action named '...'`. | empty |
+| **Wait for it to finish** | Ticked: this action waits until the other one is done. Unticked: both carry on at the same time. | Ticked |
 
 - The other action gets a **copy** of this action's variables, so `%user%` works there too.
 - It starts at once: it doesn't wait in its queue.
 - It runs even if that action is switched **Off**. So a helper action can stay off and have no trigger.
-- If the other action fails (and you wait for it), this action fails too.
+- If the other action fails and you wait for it, this action fails too. If you don't wait, this action carries on,
+  and the log says which action failed and which one started it, like `'Play alert sound' (started by 'Welcome
+  raiders') failed`.
 - An action that runs itself, again and again, is stopped after 16 levels with an error.
 
 ## When a step fails
 
 If a step can't do its job (OBS is not connected, a file is missing, an action name is wrong), the action **stops at
-that step** and the run is marked failed. The **Run** or **Test** line says `... failed — see Dashboard log`, and the
-log says which step failed and why. The [History](history.md) page lists the run as failed, with the error.
+that step** and the run is marked failed. The line under the **Run** button says `'Name' failed — see Dashboard log`
+(after a test: `Test of 'Name' failed or was cancelled — see Dashboard log`), and the log on **Home** › **Dashboard**
+says which step failed and why. The [History](history.md) page lists the run as failed, with the error.
 
 Some steps report a problem without failing: they set a variable like `%success%` to `false` instead (look under
 **Variables this adds for the next steps**). Check it with an **If** to react to it.
@@ -234,23 +266,41 @@ Some steps from other groups also have branches. They do a job and then take one
 
 ## Steps that control other actions
 
-These live in the **Core** group. They change actions while the stream runs:
+These live in the **Core** group (the timer steps in **Timers**). They change actions, queues and timers while the
+stream runs:
 
 | Sub-action | What it does |
 | --- | --- |
-| **Turn action on/off** | Switches an action on or off, like the **On** / **Off** switch. |
+| **Turn action on/off** | Switches an action on or off, like the **On** / **Off** switch. The change is saved. |
 | **Turn trigger on/off** / **Turn sub-action on/off** | Switches one trigger or step of an action. |
 | **Set action group state** / **Get action group state** | Switches (or checks) every action in a group folder. |
 | **Get action state** | Tells you whether an action is on. |
-| **Clear action queue** / **Set action queue pause state** / **Set queue to one at a time** | Control a [queue](queues.md). |
+| **Set sub-action weight** | Changes the chance of a step that is picked at random (and saves it). |
+| **Clear action queue** | Cancels the runs waiting in a [queue](queues.md), or in **All** queues. Running ones go on. |
+| **Set action queue pause state** | **Pause**, **Resume** or **Toggle** a queue, or **All** queues. Tick **Also remove pending runs** to empty it too. Not saved: queues start resumed after a restart. |
+| **Set queue to one at a time** | Switches a queue's **Blocking** on or off. The change is saved. It fails on the **Default** queue, which can never block. |
 | **Cancel running actions** | Stops the runs of this action or a chosen one, including those waiting in a queue. See below. |
 | **Send local signal** / **Wait for local signal** | One action waits until another one says "go". |
+| **Trigger custom event** | Fires an event with a name of your own. Actions with a **Custom code event** trigger for that name start (see [Custom triggers](../../reference/triggers/custom.md)). |
+| **Set timer state** / **Get timer state** (group **Timers**) | Switches a [timer](timers.md) on or off or changes how often it goes off, or reads how long until it goes off. Changes are not saved. |
 
 **Cancel running actions** is useful for "stop the effect" commands, or to let only the newest run of an action
-continue. Choose **This action** or **Chosen action**. **Also cancel queued runs** includes runs still waiting, and
-**Leave this run alone** keeps the run doing the cancelling (and whatever started it) going. `%runsCancelled%` says how
-many were stopped. A run stops at its next step or wait, so the step it is on finishes first, and an action that is
-waiting for a cancelled run stops too.
+continue. Choose **This action** or **Chosen action** under **Cancel runs of**. **Also cancel queued runs** (ticked at
+first) includes runs still waiting, and **Leave this run alone** (ticked at first) keeps the run doing the cancelling
+(and whatever started it) going. `%runsCancelled%` says how many were stopped. A run stops at its next step or wait, so
+the step it is on finishes first, and an action that is waiting for a cancelled run stops too.
 
-Every setting of every logic step is in the reference: [Logic sub-actions](../../reference/sub-actions/logic.md) and
-[Core sub-actions](../../reference/sub-actions/core.md).
+Every setting of every logic step is in the reference: [Logic sub-actions](../../reference/sub-actions/logic.md),
+[Core sub-actions](../../reference/sub-actions/core.md) and [Timers sub-actions](../../reference/sub-actions/timers.md).
+
+## Something wrong?
+
+| Problem | Fix |
+| --- | --- |
+| The If always takes False | Test with the values it needs (**Test trigger…**). A missing variable stays as text, like `%viewers%`, and text is never greater than a number. |
+| `9` counts as bigger than `10` | One side is not a number (maybe `10 viewers` or `2,5`). Use plain numbers with a dot for decimals. |
+| The Switch always runs Default | Check that **Value** really holds the word (`%input0%` only exists for commands or after **Split text into inputs**), and **Match with**. |
+| A loop stops after 10000 rounds | That is the **Safety limit**. Raise it, or set `0` for no limit if you are sure the loop ends. |
+| `No action named '...'` | **Run action** needs the exact name of the other action. |
+| `... exceeded the maximum nesting depth of 16` | An action keeps starting itself (or two actions start each other). Remove the loop. |
+| `The Default queue never blocks; create a named queue instead.` | **Set queue to one at a time** only works on a queue you made on the Queues page. |

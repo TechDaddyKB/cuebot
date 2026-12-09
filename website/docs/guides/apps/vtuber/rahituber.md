@@ -1,26 +1,55 @@
 # RahiTuber
 
-Cuebot can press your RahiTuber states, like their hotkeys: tap them, let go, or hold them for some seconds. Its card is on **Apps > Stream apps**, tab **VTuber apps**. New to this? See
-[VTuber apps](index.md) for what Cuebot can do with each app.
+Cuebot can press your RahiTuber states, like their hotkeys: tap them, let go, or hold them for some seconds. For
+example: a viewer redeems "Hat" and your avatar wears a hat for 30 seconds.
 
-[RahiTuber](https://rahisaurus.itch.io/rahituber) is a free PNGTuber app for Windows and Linux.
+!!! tip "Where to find it"
+    **Apps** (left rail; the list then says **Integrations**) › **Stream apps** › **VTuber apps** (in the list on the
+    left) › card **RahiTuber**. Or press ++ctrl+k++ and type "rahituber".
 
-![The RahiTuber card](../../../assets/screens/card-rahituber.png)
+![Apps > Stream apps > VTuber apps with every card folded; RahiTuber is the third card](../../../assets/shots/vtuber/cards-folded.png)
+
+**What you need:** [RahiTuber](https://rahisaurus.itch.io/rahituber), a free PNGTuber app for **Windows and Linux**
+(the Linux download is marked beta). Cuebot uses RahiTuber's own HTTP control ("Control States via HTTP"), which
+RahiTuber describes in its settings and its
+[v12.0 update notes](https://rahisaurus.itch.io/rahituber/devlog/861702/update-2025-01-03-v120-http-state-triggers).
+Pressing a state by its number works since v12.0; pressing it by **name** needs a newer RahiTuber.
+
+## Set it up
+
+![The RahiTuber card: Host, Port, Folder with Reload states, Test state with Press it and Check connection](../../../assets/shots/vtuber/card-stream-apps-rahituber.png)
 
 1. In RahiTuber press ++esc++ to open the menu, then **Preferences > Integration**, and tick **Control States via
    HTTP**. Leave the port at 8000.
 2. Optional, but it helps a lot: on the RahiTuber card in Cuebot, set **Folder** to the folder where RahiTuber's program
    is (the one with `config.xml` and `RahiTuber_Log.txt` in it). Cuebot then lists your avatar's states with their type,
    suggests their names in steps, and confirms each request from RahiTuber's log. Cuebot only reads these files.
-3. Press **Check connection**. It says "RahiTuber answers at 127.0.0.1:8000" without changing your avatar.
+3. On the **RahiTuber** card press **Check connection**. It says "RahiTuber answers at 127.0.0.1:8000" without changing your avatar.
 4. To try a state, type its name in **Test state** (or use **Press** next to it in the list) and watch your avatar.
    Pick a Toggle or "while held" state, not a Permanent one: a Permanent state rewrites your avatar's defaults. A Toggle
    state that is already on switches off when pressed.
 5. In an action, add **RahiTuber > RahiTuber state** and type the state.
 
-**Which state?** Type its name exactly as in RahiTuber (capital letters and spaces matter), or its place in RahiTuber's
+## Every setting
+
+| Setting | What it does | Default |
+| --- | --- | --- |
+| **Host** | The computer where RahiTuber runs. `127.0.0.1` is this computer. | `127.0.0.1` |
+| **Port** | The **HTTP Port** next to "Control States via HTTP" in RahiTuber. Change it only if you changed it there too. | 8000 |
+| **Folder** | Optional. RahiTuber's folder (with `config.xml` and `RahiTuber_Log.txt`). Cuebot only reads it. | Empty |
+| **Reload states** | Reads the states again, after you saved your avatar in RahiTuber. | |
+| **Test state** + **Press it** | Presses that state now, as a test. | |
+| **Check connection** | Checks that RahiTuber answers, without changing your avatar. | |
+| State list › **Press** | Presses that state now (shown when **Folder** is set). | |
+
+The settings are kept in Cuebot's `streamapps.json` file.
+
+## Which state?
+
+Type its name exactly as in RahiTuber (capital letters and spaces matter), or its place in RahiTuber's
 states list counted from **0**: the top state is 0, the next one 1, and so on. Names are safer, because the numbers shift
-when you add or move states. To give a state a name, type it in the state's settings in RahiTuber.
+when you add or move states. To give a state a name, type it in the state's settings in RahiTuber. Newer RahiTuber versions have a **Copy request** button
+on each state, which is the easiest way to see its exact name or number.
 
 - Give every state its own name. RahiTuber uses the first state in its list that matches.
 - Avoid names that are plain numbers. RahiTuber reads `2` both as the state named "2" and as the state in place 2, and
@@ -29,6 +58,12 @@ when you add or move states. To give a state a name, type it in the state's sett
   sends the name without those spaces and RahiTuber does not find it.
 
 ## Press, let go or hold
+
+The step **RahiTuber** › **RahiTuber state** has a **How** list:
+
+- **Press it (like its hotkey; a Toggle state switches)**: the default.
+- **Let go (only for "while held" states)**.
+- **Hold it for some seconds, then let go ("while held" states)**: **Seconds** says how long; empty means 3 seconds.
 
 What a press does depends on the state's type in RahiTuber (the card shows it when the folder is set):
 
@@ -48,8 +83,8 @@ What a press does depends on the state's type in RahiTuber (the card shows it wh
 
 ## Ready-made: redeems, subs and outfit changes
 
-1. Download [rahituber-examples.cuebot](rahituber-examples.cuebot) and open it on **Settings > Import / Export**, tab
-   **Import**. It adds three actions in the group **RahiTuber**:
+1. Download [rahituber-examples.cuebot](rahituber-examples.cuebot) and open it on **Settings** › **Import / Export**,
+   tab **Import**. It adds three actions in the group **RahiTuber**:
     - **RahiTuber: surprised face on redeem**: the Twitch reward **Surprise** presses the state `Surprised`. Make that a
       Toggle state with a timeout, so it goes away by itself.
     - **RahiTuber: hat for 30 seconds on a sub**: a new sub holds the state `Hat` for 30 seconds. Set `Hat` to "while
@@ -61,13 +96,19 @@ What a press does depends on the state's type in RahiTuber (the card shows it wh
 To change several states at once, add one **RahiTuber state** step per state, as in the outfit example. A short
 **Delay** between them is optional; Cuebot already sends them one after the other.
 
+## Variables and more
+
+This step gives no variables, and there are no RahiTuber triggers. Full
+details: [RahiTuber sub-actions](../../../reference/sub-actions/rahituber.md),
+[RahiTuber script functions](../../../reference/script-functions/rahituber.md).
+
 ## Show RahiTuber in OBS
 
 Cuebot cannot change how RahiTuber is captured. In RahiTuber's **Preferences > Appearance**, tick **Transparent** and
 add a **Window Capture** of RahiTuber in OBS. On Windows, RahiTuber can also send its picture over Spout2
 (**Preferences > Integration > Use Spout2**); OBS needs the Spout2 plugin to receive it.
 
-## Troubleshooting
+## Something wrong?
 
 !!! note "RahiTuber always says OK"
     RahiTuber answers every request, even for a state it does not have. If nothing happens, check the state's name

@@ -6,21 +6,46 @@ can bring your Streamer.bot actions across. Text-to-speech is built in, so you d
 !!! note
     Cuebot is its own project, written from scratch. It is not made by the Streamer.bot team.
 
+!!! tip "Where to find it"
+    **Settings** (left rail, at the bottom) › **Import / Export** › tab **Import**. ++ctrl+alt+i++ opens the page too. Or press
+    ++ctrl+k++ and type "import". **Automation › Commands** › **Import from Streamer.bot…** and **Home › Dashboard** ›
+    **Import your actions** lead there too. New to these paths? See [Finding your way around](finding-your-way.md).
+
+![Settings › Import / Export › Import: the big box, and the buttons Preview, Paste, Open file…, Clear and Import selected](../../assets/shots/start/settings-import-export.png)
+
 ## Bring your actions across
 
-![Settings > Import / Export](../../assets/screens/page-import-export.png)
+### In Streamer.bot: make the export
 
-1. In **Streamer.bot**, right-click the actions you want, choose **Export**, and copy the export text.
-2. In **Cuebot**, go to **Settings > Import / Export**, tab **Import**.
-3. Paste the text into the big box (or click **Paste**). You can also load a file with **Open file…**.
-4. Click **Preview**. Nothing runs while you import.
-5. Look at **What it needs** on the right and pick what to use instead of things you do not have
-   ([more below](#settle-what-it-needs)).
-6. Tick what you want and click **Import selected**.
-7. Under **Enable imported items**, tick what should be on and click **Switch on ticked**.
+Streamer.bot's own steps ([Streamer.bot: Import/Export](https://docs.streamer.bot/guide/import-export)):
 
-Imports bring actions (with their sub-actions, triggers and queues), commands, timers and global variables. The same
-box also takes a Cuebot code (it starts with `CUEBOT1:`) or a `.cuebot` file from a friend.
+1. Click **Export** in the top toolbar.
+2. Right-click each action, command or timer you want and choose **Add to Export**.
+3. Fill in **Name** (Streamer.bot needs one).
+4. Click **Export to Clipboard**, or **Export to File** for a file.
+
+### In Cuebot: import it
+
+1. In the left rail click **Settings**, then **Import / Export**, then the **Import** tab.
+2. Click **Paste** to paste the export from your clipboard, or **Open file…** to load the file. Both show the preview
+   straight away. (Typed or pasted the text into the big box yourself? Then click **Preview**.) Nothing runs while you
+   import.
+3. Look at **What it needs** at the top of the **Import report** on the right, and pick what to use instead of the
+   things you do not have ([more below](#settle-what-it-needs)).
+4. Tick what you want and click **Import selected**.
+5. Under **Enable imported items**, tick what should be on and click **Switch on ticked**
+   ([more below](#switch-on-what-you-imported)).
+
+From Streamer.bot, Cuebot brings across actions (with their sub-actions, triggers and queues), commands and timers.
+The box takes Streamer.bot's export text, plain JSON, and `.sb` or `.txt` files. The same box also takes a Cuebot code
+(it starts with `CUEBOT1:`) or a `.cuebot` file from a friend; a Cuebot code can also carry global variables.
+
+Other things in a Streamer.bot export, like WebSocket servers and clients, are not brought across. **Please check**
+names each of them, so you can set them up again in Cuebot (WebSocket servers and clients are on the
+[Servers page](../developers/servers.md)).
+
+Speaker.bot steps (**Speak**, **Set Enabled State**, **Set Paused State**, **Stop Speaking**) become Cuebot's own
+speech steps. Speaker.bot's Connected and Disconnected triggers have nothing like them in Cuebot.
 
 ### Settle what it needs
 
@@ -31,7 +56,10 @@ to look at, and which actions use them:
   **Leave as it is** to fix it later.
 - **not checked**: Cuebot cannot tell right now. OBS is not connected, for example, or the file is on a network drive.
   Connect OBS yourself and click **Check again**. Cuebot never connects anything to find out.
-- **read it yourself**: code, or a raw OBS request. Cuebot does not look inside and never changes it.
+- **read it yourself**: code, or a raw request to OBS, Streamlabs Desktop, VTube Studio, Meld Studio or GoXLR. Cuebot
+  does not look inside and never changes it.
+
+<!-- SHOT-NEEDED: Import tab after Preview, with What it needs showing a missing scene and the Choose… list -->
 
 It looks for:
 
@@ -52,33 +80,41 @@ import, close Cuebot or switch profile. An import never goes into another profil
 
 ### When you already have something with that name
 
-Each such item has a list with three choices:
+Each such item has a list with the choices:
 
 - **Add as copy** (already chosen for most): keeps yours and adds the imported one next to it, like "Raid alert (2)".
 - **Overwrite**: replaces yours with the imported one.
-- **Skip**: keeps yours and leaves the imported one out. A **queue** or global variable you already have starts with
-  this choice, and the imported actions use your queue.
+- **Skip**: keeps yours and leaves the imported one out. A **queue** you already have starts with this choice, and the
+  imported actions use your queue.
 
-Before an import overwrites anything, Cuebot makes a [backup](../help/backups.md) of your data folder, so you can go
-back. If that backup fails, nothing is imported and Cuebot asks first.
+A **global variable** you already have gets only **Overwrite** and **Skip**, and starts on **Skip**.
+
+While **Settings › Settings › Backups** › **Back up before an import replaces data** is ticked (it is at first), Cuebot
+makes a [backup](../help/backups.md) of your data folder before an import overwrites anything, so you can go back. If
+that backup fails, nothing is imported yet: the card **Import without a backup?** asks first, with **Cancel** and
+**Import without a backup**.
 
 An import is all or nothing. If something cannot be saved, for example because the disk is full, Cuebot puts everything
 back as it was and tells you what went wrong.
 
 ### Switch on what you imported
 
-Nothing you import can start by itself. Actions with triggers, commands and timers come in switched **off**. After the
-import, **Enable imported items** lists them:
+Nothing you import can start by itself. Actions with triggers, commands and timers come in switched **off**. Actions
+without triggers keep the on or off they had. After the import, **Enable imported items** lists them:
 
 - Normal items are already ticked. Untick what you do not want yet.
-- Items that run **code** or **programs**, press keys, change files, make **web requests**, control another Cuebot or
-  send raw requests to OBS and other apps are not ticked. Neither are items that read files or the clipboard when the
-  import can also send things, like chat messages. The same goes for an action that runs one of them. Open them on the Actions page, read what they do, and tick them only if you trust them.
+- These are not ticked: items that run **code** or **programs**, press keys, change files, make **web requests**,
+  control another Cuebot, send a file from your computer (Fourthwall "send thank you"), or send raw requests to OBS,
+  Streamlabs Desktop, VTube Studio, Meld Studio or GoXLR. Neither are items that read files, the clipboard or your stream
+  key when the import can also send things, like chat messages. The same goes for an action that runs or switches on
+  one of them. Open them on the Actions page, read what they do, and tick them only if you trust them.
 - Items that were off in the import, and items that **still need** something, are not ticked either.
 
 If you tick something that still needs a scene, file, voice or account, **Switch on ticked** asks first: **Switch on only
 the ready ones**, **Switch on all ticked anyway** or **Cancel**. An action counts as needing what the imported actions it
 runs need.
+
+<!-- SHOT-NEEDED: Enable imported items list, and the "Switch on only the ready ones" question -->
 
 Click **Switch on ticked**, or **Leave all off** to do it later on the Actions, Commands and Timers pages.
 
@@ -90,26 +126,29 @@ needs; **Check again** looks again. It can have three more lists:
 - **Converted**: brought across and ready.
 - **Kept as disabled placeholders**: things Cuebot does not have yet. They are kept, switched off, with all their
   settings, so nothing is lost.
-- **Please check**: things that may not fit your new setup, like a file path that only exists on your old computer.
+- **Please check**: things that may not fit your new setup, like a file path that only exists on your old computer, or
+  parts of the export Cuebot did not bring across.
 
 ## After the import
 
 1. **Sign in again.** Streamer.bot sign-ins do not come across. Sign in on each page under **Platforms** (see
    [Your platforms](../platforms/index.md)).
-2. **Connect OBS** on **Apps > Stream apps** (see [OBS Studio](../apps/obs.md)).
-3. Test your most important actions with **Test trigger…**.
+2. **Connect OBS** on **Apps › Stream apps** › **OBS & Streamlabs Desktop** (see [OBS Studio](../apps/obs.md)).
+3. Test your most important actions with **Test trigger…** on the Actions page.
 
 ## What stays the same
 
 - The same variable signs: `%user%`, `%input0%`, `~myGlobal~` and functions like `$math()$`. See
   [Variables](../actions/variables.md).
-- **Run C# code** (Streamer.bot's "Execute C# Code") runs your C# code, with Streamer.bot's `CPH` methods. Almost all of them work. See
-  [Writing code](../developers/writing-code.md).
-- Cuebot's **WebSocket server (Streamer.bot API)** on **Apps > Servers** speaks Streamer.bot's language, so overlays
-  and tools made for Streamer.bot keep working. Turn it on there first and give
-  the tools its password (see [WebSocket API](../developers/websocket-api.md)). Overlays opened from a file need
+- **Run C# code** (Streamer.bot's "Execute C# Code") runs your C# code, with Streamer.bot's `CPH` methods. Almost all
+  of them work. See [Writing code](../developers/writing-code.md).
+- Cuebot's **WebSocket server (Streamer.bot API)** speaks Streamer.bot's language, so overlays and tools made for
+  Streamer.bot keep working. Turn it on first: **Apps › Servers** › card **WebSocket server (Streamer.bot API)**, switch
+  it on, then click **Apply and restart servers**. Give the tools its password, if you set one (see
+  [WebSocket API](../developers/websocket-api.md)). Overlays opened from a file need
   [one more step](../developers/servers.md#overlays-opened-from-a-file).
-- The start options `/headless` and `/resetwindow` work (see [Command-line options](../help/command-line-options.md)).
+- The start options `/headless`, `/resetwindow` and `/shutdown` work (see
+  [Command-line options](../help/command-line-options.md)).
 
 ## What is different
 
@@ -117,14 +156,24 @@ needs; **Check again** looks again. It can have three more lists:
 - Code steps can also be **Python**, with the **Run Python code** sub-action (see [Python](../developers/python.md)).
 - Any action can be turned into one C# or Python script (see [Export to code](../developers/export-to-code.md)).
 - Every action can also be seen and edited as a [flowchart](../actions/flowchart.md).
-- Commands are made on **Automation > Commands** and linked with the **Command triggered** trigger (see
+- Commands are made on **Automation › Commands** and linked with the **Command triggered** trigger (see
   [Chat commands](../chat/commands.md)).
-- Cloud backups go to **your own Google Drive** (see [Backups on Google Drive](../help/google-drive-backups.md)).
+- Cuebot's cloud backups go to **your own Google Drive** and are free (see
+  [Backups on Google Drive](../help/google-drive-backups.md)). Streamer.bot's cloud backups are for its Patreon
+  supporters ([Streamer.bot: Backup](https://docs.streamer.bot/guide/core/backup)).
 
 ## Sharing your own actions
 
-![Settings > Import / Export > Export](../../assets/screens/import-export-export.png)
+!!! tip "Where to find it"
+    **Settings** › **Import / Export** › tab **Export**. ++ctrl+alt+e++ opens the **Import / Export** page; then click the **Export** tab.
 
-**Settings > Import / Export**, tab **Export**: tick the actions, commands, timers and global variables you want, and
-click **Build string**. You can add an **Author**, a **Description** and a **Version** first, if you like. You get a code that starts with `CUEBOT1:`. Click **Copy** to share it, or **Save file…** for a
-`.cuebot` file. Tick **Include what the selected actions use** so your friend gets everything they need.
+![Settings › Import / Export › Export: the lists of actions, commands and timers, and the Details box with Name, Author, Version and Description](../../assets/shots/start/settings-import-export-export.png)
+
+1. Tick the actions, commands, timers and global variables you want to share.
+2. **Include what the selected actions use (run actions, queues, commands, timers)** is ticked already, so your friend
+   gets the other actions, queues, commands and timers those actions need. Global variables are not added this way:
+   tick the ones you want yourself.
+3. Under **Details**, fill in a **Name** if you like: it becomes the suggested file name. You can add an **Author**,
+   a **Version (optional)** and a **Description** too.
+4. Click **Build string**. You get a code that starts with `CUEBOT1:`.
+5. Click **Copy** to share it, or **Save file…** for a `.cuebot` file.

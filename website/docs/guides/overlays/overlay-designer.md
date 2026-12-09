@@ -6,7 +6,12 @@ overlay, live, exactly as OBS shows it. Every change saves on its own, and OBS u
 
 ![The overlay designer with five widgets: the layer list on the left, the canvas in the middle, properties on the right](../../assets/screens/designer-overview.png)
 
-New to overlays? Read [Overlays](overlays.md) first: it shows how to make an overlay and put it in OBS.
+!!! tip "Where to find it"
+    **Overlays** (left rail) › **Overlays & Widgets** › your overlay's row › **Design…**. It opens in your web
+    browser, not in the Cuebot window.
+
+New to overlays? Read [Overlays](overlays.md) first: it shows how to make an overlay and put it in OBS. Want to dive
+in? Jump to the [worked example](#worked-example-a-starting-soon-scene).
 
 ## Open the designer
 
@@ -22,7 +27,15 @@ designer runs on the overlay server, which is not running" instead: turn it on a
 !!! warning "The designer link is a key"
     The designer's address has its own secret at the end (`editor=…`). Anyone with it can change all your overlays and
     widgets. It is a different secret from your OBS links, so someone who sees an OBS link cannot open the designer.
-    Do not share the designer's address or show it on stream.
+    The [widget editor](widget-editor.md) uses the same secret. Cuebot makes it the first time you open either one and
+    keeps it; **New link** on the Overlays page does not change it. Never share the designer's address or show your
+    browser's address bar on stream. If it leaks, go to **Apps > Servers**, open the card **Overlay server** and click
+    **New designer link**. The old link stops working, and designer tabs that are still open can no longer save:
+    close them and click **Design…** again. Your OBS links stay the same.
+
+!!! tip "Close the designer during a stream"
+    The canvas is a real copy of your overlay. Alerts that come in play in your browser tab too, **with sound**, and a
+    spoken alert may be read out once more for that copy. Close the designer tab before you go live.
 
 ## The parts of the designer
 
@@ -48,7 +61,7 @@ From left to right:
 | --- | --- |
 | Name box | The overlay's name, as on the Overlays page. Type a new name and press Enter (or click somewhere else). |
 | **Canvas** list | The canvas size: **1080p (1920 × 1080)**, **1440p (2560 × 1440)**, **4K (3840 × 2160)**, **Vertical (1080 × 1920)** or **Custom size**. |
-| Width × height | The canvas size in pixels, from 16 to 7680. Type a number to make a custom size. |
+| Width × height | The canvas size in pixels, from 16 to 7680. For a custom size, pick **Custom size** in the list, then type the width and height here (picking **Custom size** alone changes nothing). A number below 16 is ignored. |
 | **+ Add** | A menu to add layers and widgets (see [Add things](#add-things)). |
 | **Undo** | Takes back your last change (**Ctrl+Z**). |
 | **Redo** | Puts back what you undid (**Ctrl+Y** or **Ctrl+Shift+Z**). |
@@ -67,7 +80,7 @@ From left to right:
 
 Click **+ Add** to open the menu. Click outside it to close it again.
 
-![The + Add menu: text, image, video, slideshow, every Cuebot widget, a StreamElements zip and the library](../../assets/screens/designer-add-menu.png)
+![The + Add menu: text, image, video, slideshow, every Cuebot widget, a widget zip and the library](../../assets/screens/designer-add-menu.png)
 
 The menu has five parts.
 
@@ -98,7 +111,7 @@ scaled to the canvas.
 
 | Item | What it does |
 | --- | --- |
-| **StreamElements widget (.zip)…** | Pick a StreamElements (or Streamlabs) custom widget `.zip` from your computer. It becomes a new widget covering the whole canvas. |
+| **StreamElements or Streamlabs widget (.zip)…** | Pick a StreamElements or Streamlabs custom widget `.zip` from your computer. It becomes a new widget covering the whole canvas. Only `.zip` files: for a `.cuebot-overlay` file, use **Add widget…** on the [Overlays page](overlays.md#widgets-from-files). |
 | **Library…** | Opens the [library](#the-library): widgets you already have and templates you saved. |
 
 Whatever you add is selected straight away, so you can move it or change it in **Properties**.
@@ -128,7 +141,8 @@ effects**, which covers the whole canvas) lies on top of a small one.
 ### Move layers
 
 - **Drag** a selected layer to move it. With several layers selected, they all move together.
-- Use the **arrow keys** to move the selection by 1 pixel, or **Shift + arrow keys** for 10 pixels.
+- Use the **arrow keys** to move the selection by 1 pixel, or **Shift + arrow keys** for 10 pixels. Locked layers in
+  the selection stay put. Like every change, this saves and reloads the overlay in OBS.
 - To type an exact spot, use **Position** in [Properties](#common-properties).
 
 A layer can go partly off the canvas; the part outside does not show on stream.
@@ -170,7 +184,7 @@ a title a little to the left. The layer's box on the canvas turns with it.
 - A **locked** layer cannot be dragged, resized or moved with the arrow keys, and shows no handles. You can still
   select it and change it in Properties. Lock your background or frame so you do not move it by accident.
 - A **hidden** layer is **not shown on stream at all**. In the designer its box is dotted and faded, so you can still
-  find it. Hide things you only need sometimes, like a "Starting soon" title.
+  find it, but what is in it is not drawn there either (the canvas is the live overlay). Hide things you only need sometimes, like a "Starting soon" title.
 
 ![The Logo hidden (faded, dotted box) and the Countdown locked](../../assets/screens/designer-hidden-locked.png)
 
@@ -199,7 +213,7 @@ The buttons under the list work on the selected layers:
 | --- | --- |
 | **▲** | **Bring forward**: one step towards the front (up the list). |
 | **▼** | **Send backward**: one step towards the back (down the list). |
-| **Duplicate** | Makes a copy of the selected layers, 20 pixels to the right and down, named "… copy" (**Ctrl+D**). |
+| **Duplicate** | Makes a copy of the selected layers, 20 pixels to the right and down, named "… copy" (**Ctrl+D**). The copies are not in a group, even when you duplicate a group. |
 | **Group** | Joins two or more selected layers into a group (**Ctrl+G**). |
 | **Ungroup** | Splits the selected layers out of their group (**Ctrl+Shift+G**). |
 | **Delete** | Takes the selected layers off this overlay (**Delete** or **Backspace**). **Undo** brings them back. |
@@ -214,7 +228,8 @@ Buttons that cannot do anything right now are greyed out, for example **Group** 
 
 !!! note "Deleting a widget"
     Deleting a widget layer only takes it off this overlay. The widget itself (its settings and code) stays in the
-    [library](#the-library), so you can add it again.
+    [library](#the-library), so you can add it again. A text, image, video or slideshow layer is only in the library
+    if you saved it there with **Save to library**; otherwise **Undo** is the only way back.
 
 ### Group and ungroup
 
@@ -245,12 +260,12 @@ Every layer has these:
 
 | Property | What it means |
 | --- | --- |
-| **Name** | The layer's name in the list and on the canvas. For a widget it is also the name on the Overlays page. |
+| **Name** | The layer's name in the list and on the canvas. For a widget it is also the name on the Overlays page. It does not rename the widget in the library: to rename a widget everywhere (every overlay and the library), use **Rename** in the [library](#the-library). |
 | **Position** | X (pixels from the left edge of the canvas) and Y (pixels from the top edge) of the layer's top-left corner. |
 | **Size** | Width and height in pixels. |
 | **Opacity** | How see-through the layer is. All the way right: solid. All the way left: invisible. |
-| **Rotation** | How far the layer is turned, in degrees, from -360 to 360. Positive turns clockwise. |
-| **Enter** | An animation the layer comes in with, and how long it takes in seconds (0.1 to 10). |
+| **Rotation** | How far the layer is turned, in degrees, from -360 to 360. Positive turns clockwise. A bigger number becomes 360 when it saves. |
+| **Enter** | An animation the layer comes in with, and how long it takes in seconds (0.1 to 10; other numbers become the nearest of those when it saves). |
 | **Exit** | An animation for the layer going out, and its seconds. |
 | **Centre on the canvas** | Moves the layer to the exact middle of the canvas. |
 | **Fill the canvas** | Moves the layer to the top-left corner and makes it as big as the canvas. Good for backgrounds and frames. |
@@ -272,7 +287,7 @@ on the overlay do not play their exit animation; they simply reload and play the
 | Setting | What it does |
 | --- | --- |
 | **Text** | What it says. Press Enter for a new line. |
-| **Font** | A font name from [Google Fonts](https://fonts.google.com), like `Poppins` or `Bebas Neue`, or a font on your computer. Starts as `Inter`. Google Fonts load from the internet. |
+| **Font** | A font name from [Google Fonts](https://fonts.google.com), like `Poppins` or `Bebas Neue`. Starts as `Inter`. Cuebot first asks Google Fonts for that name (this needs the internet); when Google has none, the font installed on **the computer running OBS** is used. A font only on the computer where you open the designer does not count. If the font has no letters in the weight you pick, the nearest weight is used. |
 | **Size** | The letter size in pixels, from 6 to 400. Starts at 48. |
 | **Colour** | The text colour. Click the colour square to pick one, or type a colour like `#ff4fa3`. |
 | **Weight** | How thick the letters are: **Regular**, **Semibold**, **Bold** or **Black**. |
@@ -288,7 +303,7 @@ The text sits in the middle of the layer, top to bottom. Make the layer big enou
 
 | Setting | What it does |
 | --- | --- |
-| **Image** | The picture's web address (starting with `https://`), or click **Upload…** to pick a file from your computer. |
+| **Image** | The picture's web address (starting with `https://` or `http://`), or click **Upload…** to pick a picture from your computer. |
 | **Fit** | How the picture fills the layer: **Fit inside** (all of it shows, maybe with empty edges), **Fill (crop)** (fills the box, cutting off what sticks out) or **Stretch** (fills the box exactly, maybe squashed). |
 | **Save to library** | Keeps this image as a template. |
 
@@ -309,7 +324,7 @@ The text sits in the middle of the layer, top to bottom. Make the layer big enou
 
 | Setting | What it does |
 | --- | --- |
-| **Slides** | The web addresses of the pictures or videos, one per line. They show in this order, then start again. |
+| **Slides** | The web addresses of the pictures or videos, one per line. They show in this order, then start again. A video slide's address must end in `.mp4`, `.webm` or `.mov` (uploaded files always do); otherwise it shows as a broken picture. |
 | **Upload a slide…** | Picks a picture or video from your computer and adds it to the end of the list. |
 | **Seconds each** | How long each slide shows, from 1 to 600. Starts at 8. |
 | **Fit** | **Fit inside**, **Fill (crop)** (the default) or **Stretch**. |
@@ -335,7 +350,7 @@ overlay works without the internet and the file does not need to be anywhere els
 
 - Files can be up to 200 MB.
 - Pictures: PNG, JPG, GIF, WebP, AVIF, SVG and APNG. Videos: MP4, WebM and MOV. (Widgets can also use sounds and font
-  files.)
+  files.) The **Upload…** next to **Image** offers pictures, the one next to **Video** offers videos.
 - The status says "Uploading …" and then "Uploaded …". If something is wrong, it says "Upload failed:" and why, for
   example a file type overlays cannot use.
 - Cuebot keeps one copy of each file, even if you upload it twice, in your Cuebot data folder under
@@ -367,9 +382,9 @@ Each entry has four buttons:
 | Button | What it does |
 | --- | --- |
 | **Add** | Puts it on this overlay and closes the library. |
-| **Rename** | Gives it a new name. |
+| **Rename** | Gives it a new name (your browser asks for it in a small box). For a widget, this also renames it on every overlay that uses it. |
 | **Duplicate** | Makes a separate copy. For a widget, the copy has its own settings and code, so you can change one without the other. |
-| **Delete** | Deletes it from the library, after asking. Greyed out while an overlay still uses it: remove it from those overlays first (hover over the button to see which). |
+| **Delete** | Deletes it from the library, after your browser asks you to confirm. Greyed out while an overlay still uses it: remove it from those overlays first (hover over the button: it says "Remove it from Main first", with the overlays' names). |
 
 Click **Close** to close the library. If the library is empty, it says so: widgets you add are kept there, and text,
 image, video and slideshow layers can be saved to it from their properties.
@@ -452,7 +467,7 @@ tick **Refresh browser when scene becomes active** in the browser source's prope
 Want the same title on other overlays? Select it and click **Save to library**. On another overlay, open
 **+ Add > Library…** and click **Add** next to it.
 
-## Troubleshooting
+## Something wrong?
 
 | What you see | What to do |
 | --- | --- |
@@ -464,4 +479,7 @@ Want the same title on other overlays? Select it and click **Save to library**. 
 | A layer is on the canvas but not in OBS | It is hidden (struck-through name in the list). Click its eye. |
 | A layer is behind another one | Select it and click **▲** until it is in front. |
 | The text font looks plain | The font name is not a Google Font or a font on the computer running OBS. Check the spelling on Google Fonts. |
+| A typed rotation or animation time changed by itself | It was outside the allowed range, so it was set to the nearest allowed value when it saved. |
+| A video slide shows as a broken picture | Its address does not end in `.mp4`, `.webm` or `.mov`. Upload the file instead. |
+| Alerts play with sound in the browser | The designer canvas is a live copy of the overlay. Close the tab during your stream. |
 | A picture address does not work | It must start with `https://` (or `http://`). Upload the file instead. |

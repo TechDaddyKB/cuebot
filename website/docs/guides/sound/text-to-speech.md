@@ -1,45 +1,73 @@
 # Text-to-speech
 
 **Text-to-speech** (TTS) means the computer reads text out loud. Cuebot can read chat, thank people for follows, and
-say anything your actions tell it to. It is built in: you do not need Speaker.bot or any other app.
+say anything your actions tell it to, like "CozyCass just followed! Welcome!". It is built in: you do not need
+Speaker.bot or any other app.
 
-Everything is on **Audio > Speech**. It has these tabs: **Overview**, **Engines**, **Voice aliases**, **Users**,
-**Chat & commands**, **Filters**, **Events** and **VoiceGate & queue**.
+!!! tip "Where to find it"
+    **Audio** (left rail) › **Speech**. Under **Speech** in the page list are its sub-pages: **Overview**, **Engines**,
+    **Voice aliases**, **Users**, **Chat & commands**, **Filters**, **Events** and **VoiceGate & queue**. Or press
+    ++ctrl+k++ and type "speech".
 
-![The Speech page](../../assets/speech.png)
+![Audio > Speech > Overview: the speech queue, the Voices list, and the Behaviour and Output and routing cards](../../assets/shots/sound/audio-speech-overview.png)
 
 This page sets up a voice and makes an action talk. To read chat or events out loud, see
 [Reading chat and events aloud](reading-chat-aloud.md).
 
 ## 1. Pick an engine
 
-![Audio > Speech](../../assets/screens/page-speech.png)
+An **engine** is the thing that makes the voice. Open the **Engines** sub-page. It has two groups of cards: **On this
+computer** and **Cloud engines**.
 
-An **engine** is the thing that makes the voice. Open the **Engines** tab.
+![Audio > Speech > Engines: Windows voices, eSpeak NG and the Voice library on this computer, then the cloud engines](../../assets/shots/sound/audio-speech-engines.png)
 
-| Engine | Where it runs | What you need |
+### Engines on this computer
+
+These are free and keep working without internet.
+
+| Engine (card name) | Works on | What you need |
 | --- | --- | --- |
-| **Windows voices** | Windows | Nothing. These are the voices already in Windows. |
-| **eSpeak NG** | Windows and Linux | Free, works without internet. On Linux, install `espeak-ng` (the Flatpak has it). |
-| **Voice library** (Piper, Kokoro, Kitten, Matcha and other sherpa-onnx voices) | Windows, macOS and Linux | Free, works without internet, and sounds much more natural than eSpeak. Download voices in Cuebot or import ones you have: see [the voice library](#the-voice-library-free-voices-on-your-computer) below. |
-| **OpenAI**, **ElevenLabs**, **Microsoft Azure**, **Google Cloud**, **Amazon Polly**, **IBM Watson** | The internet | Your own account and key with that company |
-| **Acapela Cloud**, **CereProc (CereVoice Cloud)**, **TTS Monster**, **UberDuck** | The internet | Your own account and key |
+| **Windows voices** | Windows only | Nothing. These are the voices already in Windows (the old SAPI ones and the newer OneCore ones). |
+| **eSpeak NG** | Windows, macOS and Linux | Install eSpeak NG first. Windows: the installer from [eSpeak NG's GitHub page](https://github.com/espeak-ng/espeak-ng/releases) (Cuebot looks in `Program Files\eSpeak NG`). macOS: `brew install espeak-ng`. Linux: the `espeak-ng` package (for example `sudo apt install espeak-ng`; the Flatpak already has it). It sounds robotic, but it is tiny and fast. |
+| **Voice library (Piper, Kokoro and more, free and offline)** | Windows, macOS and Linux | Click **Get voice engine** once (a download of about 50 to 65 MB; the card shows the size for your computer), then download or import voices. See [the voice library](#the-voice-library-free-voices-on-your-computer) below. |
 
-Internet ("cloud") engines often sound nicer, but the company may charge you for each letter spoken. Cuebot only sends
-them the text to say. Your keys are hidden on screen and never written to the log.
+### Cloud engines
+
+These run on the internet. They often sound nicer, but you need an account with the company, and many charge for
+each letter spoken. Cuebot only sends them the text to say. They work on Windows, macOS and Linux. Your keys and
+passwords are saved in Cuebot's data folder, hidden on screen (click **Show** to see one) and never written to the
+log.
+
+| Engine (card name) | What the card asks for | Where to get it |
+| --- | --- | --- |
+| **ElevenLabs** | **API key** | Your [ElevenLabs](https://elevenlabs.io) profile. Free accounts get a monthly number of letters. |
+| **Microsoft Azure** | **Speech resource key** (`KEY 1`) and **Region** (like `eastus`) | [Azure portal](https://portal.azure.com) › your Speech service › **Keys and Endpoint**. |
+| **Amazon Polly** | **Access key ID**, **Secret access key**, **Region** (default `us-east-1`) and **Default engine** (`standard`, `neural` (default), `long-form` or `generative`) | An AWS IAM user with the `AmazonPollyReadOnlyAccess` policy ([Amazon Polly](https://aws.amazon.com/polly/)). |
+| **Google Cloud** | **API key**, or a **Service account JSON file** (used when no API key is set) | [Google Cloud Text-to-Speech](https://cloud.google.com/text-to-speech). Limit the API key to the Cloud Text-to-Speech API. |
+| **IBM Watson** | **API key** and **Service URL** (`https://api.….text-to-speech.watson.cloud.ibm.com/instances/…`), or the **ibm-credentials.env file** IBM lets you download | [IBM Cloud](https://cloud.ibm.com) › **Text to Speech** › **Manage** › **Credentials**. |
+| **Acapela Cloud** | **Account email** and **Password** | Your [Acapela Cloud](https://www.acapela-cloud.com) login. |
+| **CereProc (CereVoice Cloud)** | **CereVoice Cloud email** and **Password** | Your CereVoice Cloud login. |
+| **OpenAI** | **API key** (starts with `sk-`), **Model**, and optionally **How the voices should sound (optional)** | [platform.openai.com](https://platform.openai.com) › **API keys**. See [OpenAI](#openai-voices-you-can-describe) below. |
+| **TTS Monster** | **API key or overlay URL** | The [TTS Monster](https://tts.monster) console: copy the API key, or paste the overlay link that contains it. |
+| **UberDuck** | **API key** and **API secret** (paid plan) | [UberDuck](https://uberduck.ai) › **Account** › **API keys**. |
+
+Paste what the card asks for, then click **Test**. Cuebot checks the engine works and lists its voices. When something
+is missing, the card says what, for example "Enter the Azure Speech region (e.g. eastus)."
 
 Acapela's own voice tags and sound codes, such as `\pau=500\` or `#LAUGH01#`, are not applied. Cuebot removes their
 markers so chat can't change the voice or play sounds.
 
-Click **Test** next to an engine to hear it.
+!!! note "UberDuck"
+    Cuebot signs in to UberDuck with an API key **and** an API secret. UberDuck's current
+    [API documentation](https://docs.uberduck.ai) only mentions a single API key, so a new UberDuck account may not
+    give you a secret to paste.
 
 !!! warning "Experimental"
-    Of the internet engines, only **OpenAI** has been tried with a real account so far. **ElevenLabs**, **Microsoft
-    Azure**, **Google Cloud**, **Amazon Polly**, **IBM Watson**, **Acapela Cloud**, **CereProc**, **TTS Monster** and
-    **UberDuck** are built and tested with pretend services, but not yet with the real ones. Piper, eSpeak NG and
-    OpenAI were tried for real. See [What's experimental](../help/experimental.md).
-
-![Audio > Speech > Engines: the voices on this computer and the cloud engines](../../assets/screens/tab-speech-engines.png)
+    Of the engines, the voice library (Piper) and eSpeak NG have been tried for real. **OpenAI**, **ElevenLabs**,
+    **Microsoft Azure**, **Google Cloud**, **Amazon Polly**, **IBM Watson**, **Acapela Cloud**, **CereProc**, **TTS
+    Monster** and **UberDuck** are built and tested with pretend services, but not yet with a real account. OpenAI's
+    old voices were tried for real before OpenAI replaced them; the new model was not tried with a real key yet. See
+    [What's experimental](../help/experimental.md).
 
 ### The voice library: free voices on your computer
 
@@ -51,19 +79,21 @@ working without internet. It speaks these kinds of voices:
   such as GLaDOS (`vits-piper-...`), **Kokoro**, **Kitten** and **Matcha** voices that use espeak-ng.
 
 Kokoro's multi-language packages speak English, Spanish, French, Hindi, Italian and Brazilian Portuguese; each speaker
-uses its own language. Their Japanese and Mandarin speakers are left out, and so are Matcha voices that read from a
-word list (the Chinese ones), because Cuebot cannot turn text into their sounds.
+uses its own language. For the languages other than English, Cuebot turns the text into sounds with espeak-ng itself,
+so how good they sound varies. Their Japanese and Mandarin speakers are left out, and so are Matcha voices that read
+from a word list (the Chinese ones), because Cuebot cannot turn text into their sounds.
 
-All of them are on the **Engines** tab, on the **Voice library** card.
+All of them are on the **Engines** sub-page, on the **Voice library** card.
 
-1. Press **Get voice engine**. It downloads Cuebot's voice engine (about 50 to 65 MB) once, on Windows, macOS and Linux.
-2. Press **Show voices**. Type your language in the small box (for example `English` or `Spanish`) to make the list
+1. Click **Get voice engine**. It downloads Cuebot's voice engine once, on Windows, macOS and Linux. Once it is
+   there, the button says **Repair voice engine** (click it if the engine ever breaks).
+2. Click **Show voices**. Type your language in the small box (for example `English` or `Spanish`) to make the list
    shorter.
-3. Pick a voice and press **Download**. **Medium** voices sound good and are quick; **high** ones sound a little better
+3. Pick a voice and click **Download**. **Medium** voices sound good and are quick; **high** ones sound a little better
    but are bigger. Most voices are 20 to 120 MB.
-4. Press **Test** on the card. Your voice is now in every voice picker, so you can use it in a voice alias.
+4. Click **Test** on the card. Your voice is now in every voice picker, so you can use it in a voice alias.
 
-**Voices you already have.** Press **Import voice...** and pick either:
+**Voices you already have.** Click **Import voice...** and pick either:
 
 - a Piper voice: its `.onnx` file together with its `.onnx.json` file (picking the `.onnx` is enough when the
   `.json` is next to it), or
@@ -77,24 +107,24 @@ instead of copying them** to delete the originals afterwards; they are only dele
 folder, so a refused import never loses them. Cuebot refuses packages that hold no voice, or that try
 to write outside their folder.
 
-**The voices folder.** Press **Open voices folder** to see it: one folder per voice. You can also copy a voice folder
+**The voices folder.** Click **Open voices folder** to see it: one folder per voice. You can also copy a voice folder
 in, or delete one, by hand. Cuebot notices within a second or two, without a restart.
 
-Each voice shows what it is and what speaks it. If a voice can't speak, a red line under it says why, for example
-**needs Cuebot's voice engine** or **uses a phonemizer Cuebot does not have**. Some voices contain many speakers, such
-as `en_GB-vctk-medium` or Kokoro's; each speaker shows up as its own voice. To remove a voice, press **Delete** next to
-it.
+Each voice under **Your voices** shows what it is and what speaks it. If a voice can't speak, a red line under it says
+why, for example **needs Cuebot's voice engine** or **uses a phonemizer Cuebot does not have**. Some voices contain
+many speakers, such as `en_GB-vctk-medium` or Kokoro's; each speaker shows up as its own voice. To remove a voice,
+click **Delete** next to it.
 
 !!! note "Where the voice engine and the voices come from"
     The voice engine is [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), running in its own copy of Python inside
     your Cuebot data folder. It turns text into sounds with espeak-ng, through
-    [piper-phonemize](https://github.com/csukuangfj/piper-phonemize). Cuebot checks every file after downloading it
-    and throws away anything that doesn't match. Each voice has its own licence, listed in its model card; most
-    allow streaming.
+    [piper-phonemize](https://github.com/csukuangfj/piper-phonemize), so you do not need to install eSpeak NG for it.
+    Cuebot checks every file after downloading it and throws away anything that doesn't match. Each voice has its own
+    licence, listed in its model card; most allow streaming.
 
 !!! tip "Coming from Cuebot 1.0.6 or earlier"
     Your Piper voices move into the voice library by themselves, so you don't download them again. The Piper program
-    you got then keeps speaking them until you press **Get voice engine**. Voices rebuilt in November 2026 for a newer
+    you got then keeps speaking them until you click **Get voice engine**. Voices rebuilt in November 2026 for a newer
     Piper (most medium English voices, for example `en_US-amy-medium`) need the voice engine: without it, they say so
     instead of crashing Piper.
 
@@ -108,57 +138,106 @@ secret". It costs a little money: reading a normal chat message out loud costs a
 1. Go to [platform.openai.com](https://platform.openai.com), sign in, open **API keys** and make a new key. You need
    to add a little credit (billing) to your OpenAI account first.
 2. In Cuebot, on the **OpenAI** card, paste the key into **API key**.
-3. Optional: type how the voices should sound into **How the voices should sound**. In a voice alias, pick a
-   **Speaking style** (Cheerful, Calm, Excited, Spooky, Like a pirate and more) to change it for just that alias.
-4. Press **Test** to see the 13 voices (Alloy, Coral, Marin and more).
+3. Leave **Model** on `gpt-realtime-2.1-mini`. It is the only choice.
+4. Optional: type how the voices should sound into **How the voices should sound (optional)**. In a voice alias, pick
+   a **Speaking style** to change it for just that alias: Cheerful, Calm, Excited, Sad, Serious, Whispering, Spooky,
+   Like a sports announcer or Like a pirate.
+5. Click **Test** to see the 10 voices: Alloy, Ash, Ballad, Cedar, Coral, Echo, Marin, Sage, Shimmer and Verse.
 
-**Model:** leave it on `gpt-4o-mini-tts`. The older `tts-1` models ignore the "how it should sound" text.
+!!! note "Why the model changed"
+    OpenAI retired its old voice models (`gpt-4o-mini-tts`, `tts-1` and `tts-1-hd`) on 6 January 2027, so Cuebot now
+    uses `gpt-realtime-2.1-mini`, the model OpenAI names as the replacement. You don't need to change anything: a
+    saved old model is read as the new one. The old voices Fable, Nova and Onyx don't exist in the new model, so an
+    alias that used one of them speaks with Alloy. Pick another voice for it if you like. The fastest **Rate** is now
+    1.5 times normal speed.
+
+If OpenAI says no, Cuebot tells you why: "the API key is wrong or was revoked" (a 401 answer), "this key's project may
+not use the Realtime API" (403), or "too many requests or no credit left" (429).
 
 ## 2. Make a voice alias
 
 A **voice alias** is a nickname for a voice and its settings, like "Narrator" or "Robot". Your actions use the alias,
 not the voice itself. Later you can change the voice behind "Narrator", and every action that uses it changes too.
 
-![Audio > Speech > Voice aliases, with the + Alias button](../../assets/screens/tab-speech-voice-aliases.png)
+![Audio > Speech > Voice aliases, with Default alias, Highlighted messages alias and the + Alias button](../../assets/shots/sound/audio-speech-voice-aliases.png)
 
-1. Open **Voice aliases** and click **+ Alias**.
+1. Open the **Voice aliases** sub-page and click **+ Alias**.
 2. Give it a **Name**, like `Narrator`.
 3. Under **Voices**, click **+ Voice** and pick a voice. (Add more than one and Cuebot picks between them by
    **Weight**.)
 4. Choose an **Output device** (speaker) if you do not want your normal one.
 5. Click **Test voice**.
 
-Set **Default alias** at the top. It is used whenever an action does not name an alias.
+At the top, **Default alias** is used whenever an action does not name an alias (or names one that does not exist).
+**Highlighted messages alias** speaks Twitch channel-point "highlight my message" messages.
 
-**Volume**, **Rate** and **Pitch** set how the alias sounds. **Pitch** makes the voice higher or lower, like a
-chipmunk or a giant.
+| Setting | What it does | Default |
+| --- | --- | --- |
+| **Volume** | How loud the voice is, 0 to 100 percent. | 100 |
+| **Rate** | How fast it talks. 0 is normal, below 0 is slower, above 0 is faster. | 0 |
+| **Pitch** | How high or deep it sounds, like a chipmunk or a giant. | 0 |
+| **Speaking style** | The mood, like cheerful or sad. Only some voices offer this (OpenAI, and some Azure voices). | none |
 
-- For Windows voices, Piper and OpenAI, Cuebot changes the pitch itself. So it works with every one of them, including
-  the newer Windows voices such as "Microsoft Ana Online".
+Who changes the pitch:
+
+- For Windows voices, the voice library and OpenAI, Cuebot changes the pitch itself. So it works with every one of
+  them, including the newer Windows voices such as "Microsoft Ana Online".
+- eSpeak NG, Azure, Google, Watson and CereProc change it themselves. Amazon Polly only does it for `standard` voices.
+  ElevenLabs has no pitch: the slider changes its *stability* instead.
 - UberDuck and TTS Monster can't change pitch. For those voices the slider is switched off, and a note says so.
 
 ## 3. Make an action talk
 
-Add the **Speak** sub-action to any action:
+Add the **Speak** sub-action to any action (**+ Sub-action** › **Speech** › **Speak**).
 
-- **Voice alias**: which alias to use. Empty means the default.
-- **Text**: what to say, like `%user% just followed! Welcome!`
-- **Wait until spoken**: tick it if the next step should wait until the voice is done.
+| Setting | What it does | Default |
+| --- | --- | --- |
+| **Voice alias** | Which alias to use. | empty (the default alias) |
+| **Text** | What to say, like `%user% just followed! Welcome!` It can have several lines. | empty |
+| **Wait until spoken** | Ticked: the next step waits until the voice is done. | unticked |
+| **Silent (render to a file only)** | Ticked: nothing is played; the speech is only made into a sound file. The step then gives `%speechFile%` (where the file is) and `%duration%` (how long it is, in milliseconds), for example to play it later or send it elsewhere. | unticked |
+| **Apply filters (bad words, links, length)** | Ticked: the text goes through a [filter profile](#filters) first. | unticked |
+| **Filter profile** | Which filter profile to use when filters are on. | empty (the Default profile) |
+| **Priority** | Higher numbers are spoken before lower ones in the queue. | 0 |
+
+!!! warning "Viewers' text in a Speak step is not filtered unless you tick it"
+    If your **Text** has something a viewer wrote (like `%message%` or `%rawInput%`), tick **Apply filters (bad words,
+    links, length)**. Otherwise bad words and links are read out as written.
 
 The **Thank new followers** example action already uses **Speak**.
 
+### More speech steps
+
+| Sub-action | What it does |
+| --- | --- |
+| **Stop current speech** | Stops the text being read now. |
+| **Speak next in queue** | Reads the next waiting text (handy while speech is paused). |
+| **Clear speech queue** | Throws away every waiting text. |
+| **Pause or resume text-to-speech** | **Mode**: Pause, Resume or Toggle. |
+| **Set speech enabled** | Turns all speech on or off. |
+| **Set event speech** | Turns reading events (follows, subs, raids...) on or off. |
+| **Set voice alias** | Changes which alias is used for chat, events, the default or highlighted messages. |
+| **Set user voice** | Gives one viewer their own alias (empty resets it). |
+| **Stop user's speech** | Throws away one viewer's waiting texts. |
+| **Activate VoiceGate profile** | Switches to another VoiceGate profile. |
+
+All of them, with their settings: [Speech sub-actions](../../reference/sub-actions/speech.md). The triggers **Speech
+started**, **Speech finished** and **Speech state changed** are in [Speech triggers](../../reference/triggers/speech.md).
+
 ## Filters
 
-![Audio > Speech > Filters: filter profiles with bad words, links and emotes](../../assets/screens/tab-speech-filters.png)
+![Audio > Speech > Filters: which profile applies, and a filter profile with bad words, links, emotes and ignore rules](../../assets/shots/sound/audio-speech-filters.png)
 
 **Filters** clean up what viewers write before it is spoken: swap or skip bad words, links and emotes, and limit very
-long messages and "loooooool". You can make different filter profiles and pick one for reading chat, one for reading
-events, and one for a single **Speak** step.
+long messages and "loooooool". Open the **Filters** sub-page. You can make different filter profiles (**+ Profile**)
+and, on the **Which profile applies** card, pick one for **Chat messages** and one for **Events (viewer-written
+parts)**. A **Speak** step can pick its own. The **Replacements** card swaps a piece of text for another in everything
+that is spoken. **Voice ignore profiles** lists voices and languages that are never picked as a random voice.
 
 ## The queue and VoiceGate
 
-Texts are spoken one after another, like a line at a shop. The **Overview** tab shows what is speaking now, what is
-waiting and what was spoken.
+Texts are spoken one after another, like a line at a shop. The **Overview** sub-page shows what is speaking now
+(**NOW SPEAKING**), and below it two tabs: **Queue** (what is waiting) and **Spoken** (what was read this session).
 
 | You want | Do this |
 | --- | --- |
@@ -171,18 +250,36 @@ waiting and what was spoken.
 | To throw away all of one viewer's waiting texts | Click **Stop user** under one of them. What they write later is read again. |
 | To never hear a viewer's chat again | Click **Mute user** under one of their chat texts. It also throws away what they have waiting. |
 
-**Mute user** ticks **Ignored** for that viewer on the **Users** tab. Untick it there to hear them again. Events, like
-their follow or raid, are still announced.
+**Mute user** ticks **Ignored** for that viewer on the **Users** sub-page. Untick it there to hear them again. Events,
+like their follow or raid, are still announced.
 
-The label above **Play** and **Pause** says what speech is doing: **Idle** (nothing to read), **Speaking**,
-**Paused**, **Held while you talk** (VoiceGate waits for you), or **Speech is off**.
+The label beside **Speech queue** says what speech is doing: **Idle** (nothing to read), **Speaking**, **Paused**,
+**Held while you talk** (VoiceGate waits for you), or **Speech is off**.
 
-![Audio > Speech > VoiceGate & queue](../../assets/screens/tab-speech-voicegate-queue.png)
+On the same sub-page, the **Behaviour** card has **Speech enabled** (turning it off stops the current text and clears
+the queue) and **Speak events (follows, subs, raids...)**. The **Output and routing** card sets the master volume and
+the **Output device** every alias without its own device plays through.
 
-**VoiceGate** (on **VoiceGate & queue**, open the **VoiceGate** card) waits while *you* are talking into your
-microphone, so the computer voice does not talk over you. Pick your **Microphone** in a profile. The same tab sets how
-long the waiting line may get.
+![Audio > Speech > VoiceGate & queue: the VoiceGate and Queue cards](../../assets/shots/sound/audio-speech-voicegate-queue.png)
 
-## Silent on Linux?
+**VoiceGate** (on the **VoiceGate & queue** sub-page, card **VoiceGate**) waits while *you* are talking into your
+microphone, so the computer voice does not talk over you. Click **+ Profile**, pick your **Microphone**, then choose
+the profile under **Active profile** (**Off** turns VoiceGate off). The **Queue** card sets **Most texts waiting (0:
+unlimited)**, what happens **When the queue is full** (drop the newest or the oldest message), and an optional folder
+where every spoken text is saved as a sound file.
+
+## Something wrong?
+
+| What you see | What to do |
+| --- | --- |
+| **eSpeak NG** says "espeak-ng is not installed or not on PATH." | Install eSpeak NG (see the table above) and restart Cuebot. |
+| **Windows voices** says "Windows voices are only available on Windows." | Use the voice library or eSpeak NG on macOS and Linux. |
+| A cloud card says "Enter … in the speech settings." | Fill in every box the card asks for, then click **Test**. |
+| A library voice has a red line, like **needs Cuebot's voice engine** | Click **Get voice engine** (or **Repair voice engine**). |
+| The **Pitch** slider is greyed out | The alias uses UberDuck or TTS Monster, which can't change pitch. |
+| Viewers' bad words are read out by a **Speak** step | Tick **Apply filters (bad words, links, length)** in that step. |
+| An old OpenAI alias sounds different | OpenAI replaced its voices; Fable, Nova and Onyx became Alloy. Pick another voice in the alias. |
+
+### Silent on Linux?
 
 Install `espeak-ng` for the free voice. If there is still no sound, see [Linux](../help/linux.md#sound-and-speech).
