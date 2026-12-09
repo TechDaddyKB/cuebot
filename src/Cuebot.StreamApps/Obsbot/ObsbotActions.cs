@@ -51,7 +51,7 @@ internal static class ObsbotSubActions
         "obsbot.setGimbalPosition", "obsbot.setView", "obsbot.setMirror", "obsbot.recording", "obsbot.snapshot", "obsbot.setImage",
         "obsbot.aiLock", "obsbot.triggerPreset", "obsbot.setAiMode", "obsbot.setTrackingMode", "obsbot.setTrackingSpeed",
         "obsbot.setAxisLock", "obsbot.setVirtualBackground", "obsbot.setAutoFraming", "obsbot.standardMode", "obsbot.getState",
-        "obsbot.sendOsc",
+        "obsbot.sendOsc", "obsbot.setAiEnable",
     ];
 
     private static readonly string[] Directions = ["Up", "Down", "Left", "Right", "Stop"];
@@ -73,6 +73,12 @@ internal static class ObsbotSubActions
         Task Send(string address, ParameterValues v, CancellationToken ct, params object[] values) =>
             SendChecked(obsbot, address, obsbot.IsDirect ? null : DeviceIndex(v["device"]), ct, values);
         Task SendPlain(string address, CancellationToken ct, params object[] values) => SendChecked(obsbot, address, null, ct, values);
+        // The camera's name as Center reports it (DeviceInfo), for the per-model limits of its sheet; "" when unknown.
+        string ModelOf(ParameterValues v)
+        {
+            var index = DeviceIndex(v["device"]) ?? obsbot.Current.SelectedDevice;
+            return obsbot.Current.Devices.FirstOrDefault(d => d.Index == index)?.Name ?? "";
+        }
         ObsbotSeries SeriesOf(ParameterValues v) => obsbot.IsDirect ? obsbot.Series : v["series"] switch
         {
             "Tiny" => ObsbotSeries.Tiny,
@@ -219,7 +225,7 @@ internal static class ObsbotSubActions
                 {
                     var series = SeriesOf(v);
                     var mode = Range(v["mode"], "AI mode", 0, 9);
-                    var valid = P.AiModes(P.IsTail(series) ? series : ObsbotSeries.Tiny);
+                    var valid = P.AiModes(P.IsTail(series) ? series : ObsbotSeries.Tiny, ModelOf(v));
                     if (!valid.Contains(mode)) throw new ArgumentException($"AI mode {mode} does not exist for this camera series (valid: {string.Join(", ", valid)}).");
                     return Send((P.IsTail(series) ? P.Tail : P.Tiny) + "SetAiMode", v, ct, mode);
                 }),
@@ -250,7 +256,7 @@ internal static class ObsbotSubActions
                         "Pan" => Send(P.Tail + "SetPanTrackingSpeed", v, ct, Range(v["speed"], "Speed", 1, 10)),
                         "Tilt" => Send(P.Tail + "SetTiltTrackingSpeed", v, ct, Range(v["speed"], "Speed", 1, 10)),
                         _ => Send((P.IsTail(series) ? P.Tail : P.Tiny) + "SetTrackingSpeed", v, ct,
-                            Range(v["speed"], "Speed", 0, P.MaxTrackingSpeed(P.IsTail(series) ? series : ObsbotSeries.Tiny))),
+                            Range(v["speed"], "Speed", 0, P.MaxTrackingSpeed(P.IsTail(series) ? series : ObsbotSeries.Tiny, ModelOf(v)))),
                     };
                 }),
             Make("obsbot.setAxisLock", "Lock pan / tilt axis (Tail 2)",
@@ -260,6 +266,12 @@ internal static class ObsbotSubActions
                     Device(),
                 ],
                 (_, v, ct) => Send(P.Tail + (v["axis"] == "Tilt" ? "SetTiltAxisLock" : "SetPanAxisLock"), v, ct, ParseLock(v["state"]) == SwitchMode.Off ? 0 : 1)),
+            // Only the Tail 2's own OSC sheet has SetAiEnable; its SetAiMode there is just single/multi-person (0/1).
+            Make("obsbot.setAiEnable", "AI tracking on/off (Tail 2 reached directly)",
+                [new("state", "AI tracking", ParameterKind.Choice) { DefaultValue = "On", Choices = ["On", "Off"] }],
+                (_, v, ct) => obsbot.Series == ObsbotSeries.Tail2Direct
+                    ? SendPlain(P.Tail2 + "SetAiEnable", ct, ParseSwitch(v["state"]) == SwitchMode.Off ? 0 : 1)
+                    : throw new ArgumentException("Only a Tail 2 reached directly can switch AI tracking on or off. Through OBSBOT Center, use Set AI mode.")),
             Make("obsbot.setVirtualBackground", "Set virtual background (Meet)",
                 [new("mode", "Background", ParameterKind.Choice) { DefaultValue = "Blur", Choices = P.VirtualBackgrounds }, Device()],
                 (_, v, ct) => Send(P.Meet + "SetVirtualBackground", v, ct, Index(P.VirtualBackgrounds, v["mode"], "Background"))),

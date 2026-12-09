@@ -71,6 +71,15 @@ public sealed class ObsbotProtocolTests
         Assert.False(P.Supports(ObsbotSeries.TailAirDirect, P.TailAir + "SetOnlyMe"));
         Assert.False(P.Supports(ObsbotSeries.TailAirDirect, P.Tail2 + "TriggerPreset"));
         Assert.Equal(P.Tail2, P.TailPrefix(ObsbotSeries.Tail2Direct));
+        // Center's sheet narrows AI modes and tracking speed per model; an unknown name keeps the family's range.
+        Assert.Equal([0, 1, 2, 3], P.AiModes(ObsbotSeries.Tail, "OBSBOT Tail 2s"));
+        Assert.Equal([0, 1, 2, 3, 4, 5, 6, 7], P.AiModes(ObsbotSeries.Tail, "OBSBOT Tail Air"));
+        Assert.Equal([0, 1, 2, 3, 4, 5], P.AiModes(ObsbotSeries.Tiny, "OBSBOT Tiny 3 Lite"));
+        Assert.Equal([0, 1, 2, 3, 9], P.AiModes(ObsbotSeries.Tiny, "OBSBOT Tiny SE"));
+        Assert.Equal(10, P.AiModes(ObsbotSeries.Tiny, "").Length);
+        Assert.Equal(2, P.MaxTrackingSpeed(ObsbotSeries.Tail, "OBSBOT Tail Air"));
+        Assert.Equal(5, P.MaxTrackingSpeed(ObsbotSeries.Tail, "OBSBOT Tail 2"));
+        Assert.Equal(5, P.MaxTrackingSpeed(ObsbotSeries.Tail));
         Assert.Equal(P.Tail, P.TailPrefix(ObsbotSeries.Tail));
         Assert.Equal((159, 62, 10), P.Limits(ObsbotSeries.Tail2Direct));
         Assert.Equal((129, 59, 11), P.Limits(ObsbotSeries.TailAirDirect));
@@ -267,6 +276,12 @@ public sealed class ObsbotServiceTests : IAsyncLifetime
             Assert.False((await fresh.RunAsync(("obsbot.setAiMode", new() { ["mode"] = "8", ["series"] = "Tail" }))).Ok);
             Assert.Contains("valid: 0, 1, 2, 3, 4, 5, 6, 7", fresh.LastError);
         }
+        await using (var fresh = new ActionRunner(ObsbotSubActions.Create(_obsbot)))
+        {
+            // Only the Tail 2's own sheet has SetAiEnable; Center has none.
+            Assert.False((await fresh.RunAsync(("obsbot.setAiEnable", new() { ["state"] = "Off" }))).Ok);
+            Assert.Contains("Tail 2 reached directly", fresh.LastError);
+        }
 
         // Stop sends 0 to every direction address.
         _center.Clear();
@@ -302,6 +317,8 @@ public sealed class ObsbotServiceTests : IAsyncLifetime
         Assert.Equal([1], (await Run("obsbot.setAiMode", new() { ["mode"] = "1" }, P.Tail2 + "SetAiMode")).Args);
         Assert.Equal([3, 1, 5, 1, 5], (await Run("obsbot.setTrackingSpeed", new() { ["speed"] = "3" }, P.Tail2 + "SetTrackingSpeed")).Args);
         Assert.Equal([5, 0, 8, 1, 5], (await Run("obsbot.setTrackingSpeed", new() { ["speed"] = "8", ["axis"] = "Pan" }, P.Tail2 + "SetTrackingSpeed")).Args);
+        Assert.Equal([0], (await Run("obsbot.setAiEnable", new() { ["state"] = "Off" }, P.Tail2 + "SetAiEnable")).Args);
+        Assert.Equal([1], (await Run("obsbot.setAiEnable", [], P.Tail2 + "SetAiEnable")).Args);
 
         foreach (var (type, parameters) in new (string, Dictionary<string, string>)[]
                  {

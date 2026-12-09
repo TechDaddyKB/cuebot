@@ -235,17 +235,31 @@ public static class ObsbotProtocol
         "Tiny 3 / Tiny 3 Lite and Tail Air: 0 slow, 1 standard, 2 fast. Tail 2 / Tail 2s: 0 super lazy, 1 lazy, 2 slow, 3 fast, 4 crazy, 5 auto " +
         "(direct to a Tail 2: 5 = custom).";
 
-    /// <summary>The valid AI mode numbers per command address (Center's Tiny and Tail tables, the Tail sheets direct).</summary>
-    public static int[] AiModes(ObsbotSeries series) => series switch
+    /// <summary>
+    /// The valid AI mode numbers per command address (Center's Tiny and Tail tables, the Tail sheets direct). Through
+    /// Center the sheet narrows them per model, so a known camera name (Center's DeviceInfo) narrows them too.
+    /// </summary>
+    public static int[] AiModes(ObsbotSeries series, string? model = null) => series switch
     {
         ObsbotSeries.Tail2Direct => [0, 1],
         ObsbotSeries.TailAirDirect => [0, 1, 2, 3, 6, 7],
+        ObsbotSeries.Tail when IsModel(model, "Tail 2") => [0, 1, 2, 3],
         ObsbotSeries.Tail => [0, 1, 2, 3, 4, 5, 6, 7],
+        _ when IsModel(model, "Tiny 3") => [0, 1, 2, 3, 4, 5],
+        _ when IsModel(model, "Tiny 2 Lite") || IsModel(model, "Tiny SE") => [0, 1, 2, 3, 9],
         _ => [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
     };
 
-    /// <summary>The highest preset tracking speed: Center's Tiny command 0-2, Center's Tail command 0-5, Tail Air 0-2, Tail 2 0-5.</summary>
-    public static int MaxTrackingSpeed(ObsbotSeries series) => series is ObsbotSeries.Tail or ObsbotSeries.Tail2Direct ? 5 : 2;
+    /// <summary>
+    /// The highest preset tracking speed: Center's Tiny command 0-2, Center's Tail command 0-5 (a Tail Air there: 0-2),
+    /// Tail Air direct 0-2, Tail 2 direct 0-5.
+    /// </summary>
+    public static int MaxTrackingSpeed(ObsbotSeries series, string? model = null) =>
+        series is ObsbotSeries.Tail2Direct || (series is ObsbotSeries.Tail && !IsModel(model, "Tail Air")) ? 5 : 2;
+
+    // "OBSBOT Tiny 3 Lite" is a Tiny 3 model; "Tail 2" also covers the Tail 2s.
+    private static bool IsModel(string? name, string model) =>
+        !string.IsNullOrEmpty(name) && name.Contains(model, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Image settings sub-action: label → (address, value count, floats?).</summary>
     public static readonly IReadOnlyDictionary<string, (string Address, int Values, bool Floats, string Help)> ImageSettings =
