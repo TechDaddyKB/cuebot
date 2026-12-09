@@ -30,6 +30,8 @@ public sealed record AnimazeEmote(string FriendlyName, string ItemName);
 /// </summary>
 public sealed class AnimazeService : StreamAppConnection
 {
+    private const string IndexKey = "index";
+
     private readonly JsonFile<StreamAppsSettings> _settings;
     private readonly ConcurrentDictionary<string, TaskCompletionSource<JsonElement>> _pending = new(StringComparer.Ordinal);
     private volatile IReadOnlyList<string> _avatars = [];
@@ -262,7 +264,7 @@ public sealed class AnimazeService : StreamAppConnection
         var list = answer.EnumerateObject().Select(p => p.Value).FirstOrDefault(v => v.ValueKind == JsonValueKind.Array);
         if (list.ValueKind != JsonValueKind.Array) return [];
         return [.. list.EnumerateArray().Select((item, position) => new AnimazeItem(
-            item.ValueKind == JsonValueKind.Object && item.Num("index") is { } i ? (int)i : position, ItemName(item)))];
+            item.ValueKind == JsonValueKind.Object && item.Num(IndexKey) is { } i ? (int)i : position, ItemName(item)))];
     }
 
     private static string ItemName(JsonElement item) => item.ValueKind switch
@@ -285,11 +287,9 @@ public sealed class AnimazeService : StreamAppConnection
         var text = Steps.Require(wanted, label);
         var byName = items.FirstOrDefault(i => string.Equals(i.Name, text, StringComparison.OrdinalIgnoreCase));
         if (byName is not null) return byName.Index;
-        return int.TryParse(text, out var n) && n >= 0
-            ? n
-            : throw new StreamAppRequestException(perAvatar
-                ? $"Animaze has no {label.ToLowerInvariant()} called '{text}' for this avatar."
-                : $"'{text}' is not a {label.ToLowerInvariant()} number. Use its number (0 = the first).");
+        if (int.TryParse(text, out var n) && n >= 0) return n;
+        if (perAvatar) throw new StreamAppRequestException($"Animaze has no {label.ToLowerInvariant()} called '{text}' for this avatar.");
+        throw new StreamAppRequestException($"'{text}' is not a {label.ToLowerInvariant()} number. Use its number (0 = the first).");
     }
 
     public Task LoadAvatarAsync(string name, CancellationToken ct = default) =>
@@ -308,16 +308,16 @@ public sealed class AnimazeService : StreamAppConnection
     }
 
     public Task TriggerSpecialActionAsync(string action, CancellationToken ct = default) =>
-        RequestAsync("TriggerSpecialAction", new() { ["index"] = Pick(_specialActions, action, "Special action") }, ct);
+        RequestAsync("TriggerSpecialAction", new() { [IndexKey] = Pick(_specialActions, action, "Special action") }, ct);
 
     public Task TriggerPoseAsync(string pose, CancellationToken ct = default) =>
-        RequestAsync("TriggerPose", new() { ["index"] = Pick(_poses, pose, "Pose") }, ct);
+        RequestAsync("TriggerPose", new() { [IndexKey] = Pick(_poses, pose, "Pose") }, ct);
 
     public Task TriggerIdleAsync(string idle, CancellationToken ct = default) =>
-        RequestAsync("TriggerIdle", new() { ["index"] = Pick(_idles, idle, "Idle animation") }, ct);
+        RequestAsync("TriggerIdle", new() { [IndexKey] = Pick(_idles, idle, "Idle animation") }, ct);
 
     public Task LoadQuicksceneAsync(string quickscene, CancellationToken ct = default) =>
-        RequestAsync("LoadQuickscene", new() { ["index"] = Pick(_quickscenes, quickscene, "Quickscene", perAvatar: false) }, ct);
+        RequestAsync("LoadQuickscene", new() { [IndexKey] = Pick(_quickscenes, quickscene, "Quickscene", perAvatar: false) }, ct);
 
     /// <summary>Turns Animaze's virtual camera on or off.</summary>
     public Task SetBroadcastAsync(bool on, CancellationToken ct = default) =>

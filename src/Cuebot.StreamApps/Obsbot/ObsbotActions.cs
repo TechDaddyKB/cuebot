@@ -54,12 +54,17 @@ internal static class ObsbotSubActions
         "obsbot.sendOsc", "obsbot.setAiEnable",
     ];
 
+    internal const string DeviceKey = "device";
+    internal const string StateKey = "state";
+    internal const string SpeedKey = "speed";
+    internal const string SpeedLabel = "Speed";
+
     private static readonly string[] Directions = ["Up", "Down", "Left", "Right", "Stop"];
     private static readonly string[] SeriesChoices = ["Auto", "Tiny", "Tail"];
 
     public static IReadOnlyList<ISubActionHandler> Create(ObsbotService obsbot)
     {
-        ParameterDescriptor Device() => new("device", "Camera")
+        ParameterDescriptor Device() => new(DeviceKey, "Camera")
         {
             Help = "1-4 (OBSBOT Center's device order); empty = the camera selected in OBSBOT Center",
             Suggestions = () => obsbot.Current.Devices.Where(d => d.Connected).Select(d => (d.Index + 1).ToString(CultureInfo.InvariantCulture)),
@@ -71,14 +76,8 @@ internal static class ObsbotSubActions
         // Device commands: through Center with the optional device index; to a Tail reached directly with its own Tail
         // prefix, no index, and only what its OSC definition lists.
         Task Send(string address, ParameterValues v, CancellationToken ct, params object[] values) =>
-            SendChecked(obsbot, address, obsbot.IsDirect ? null : DeviceIndex(v["device"]), ct, values);
+            SendChecked(obsbot, address, obsbot.IsDirect ? null : DeviceIndex(v[DeviceKey]), ct, values);
         Task SendPlain(string address, CancellationToken ct, params object[] values) => SendChecked(obsbot, address, null, ct, values);
-        // The camera's name as Center reports it (DeviceInfo), for the per-model limits of its sheet; "" when unknown.
-        string ModelOf(ParameterValues v)
-        {
-            var index = DeviceIndex(v["device"]) ?? obsbot.Current.SelectedDevice;
-            return obsbot.Current.Devices.FirstOrDefault(d => d.Index == index)?.Name ?? "";
-        }
         ObsbotSeries SeriesOf(ParameterValues v) => obsbot.IsDirect ? obsbot.Series : v["series"] switch
         {
             "Tiny" => ObsbotSeries.Tiny,
@@ -90,11 +89,11 @@ internal static class ObsbotSubActions
         return
         [
             Make("obsbot.selectDevice", "Select camera",
-                [new("device", "Camera") { DefaultValue = "1", Help = "1-4 in OBSBOT Center's device list" }],
-                (_, v, ct) => SendPlain(P.General + "SelectDevice", ct, DeviceIndex(v["device"]) ?? 0)),
+                [new(DeviceKey, "Camera") { DefaultValue = "1", Help = "1-4 in OBSBOT Center's device list" }],
+                (_, v, ct) => SendPlain(P.General + "SelectDevice", ct, DeviceIndex(v[DeviceKey]) ?? 0)),
             Make("obsbot.wakeSleep", "Wake / sleep camera", [Switch("Wake", "Sleep"), Device()], async (ctx, v, ct) =>
             {
-                var mode = ParseWake(v["state"]);
+                var mode = ParseWake(v[StateKey]);
                 var awake = mode == SwitchMode.Toggle
                     ? !((obsbot.Current.Awake ?? (await obsbot.RefreshAsync(ct).ConfigureAwait(false)).Awake) ?? true)
                     : mode == SwitchMode.On;
@@ -105,13 +104,13 @@ internal static class ObsbotSubActions
             Make("obsbot.setZoom", "Set zoom",
                 [
                     new("zoom", "Zoom (0-100)", ParameterKind.Number) { DefaultValue = "0", Help = "Percent of the zoom range" },
-                    new("speed", "Speed (optional, 0-11)") { Help = "Empty = instant; 0 default speed, 1-11 faster (newer models only; a Tail 2 reached directly: 1-10)" },
+                    new(SpeedKey, "Speed (optional, 0-11)") { Help = "Empty = instant; 0 default speed, 1-11 faster (newer models only; a Tail 2 reached directly: 1-10)" },
                     Device(),
                 ],
                 (_, v, ct) =>
                 {
                     var zoom = Range(v["zoom"], "Zoom", 0, 100);
-                    return OptionalNumber(v["speed"], "Speed") is { } speed
+                    return OptionalNumber(v[SpeedKey], SpeedLabel) is { } speed
                         ? Send(P.General + "SetZoomSpeed", v, ct, zoom, (int)Math.Clamp(Math.Round(speed), 0, P.Limits(obsbot.Series).ZoomSpeed))
                         : Send(P.General + "SetZoom", v, ct, zoom);
                 }),
@@ -121,7 +120,7 @@ internal static class ObsbotSubActions
             Make("obsbot.moveGimbal", "Move gimbal",
                 [
                     new("direction", "Direction", ParameterKind.Choice) { DefaultValue = "Up", Choices = Directions },
-                    new("speed", "Speed (1-100)", ParameterKind.Number) { DefaultValue = "50" },
+                    new(SpeedKey, "Speed (1-100)", ParameterKind.Number) { DefaultValue = "50" },
                     new("duration", "Duration (ms, optional)") { Help = "Stop after this long; empty = keep moving until a Stop" },
                     Device(),
                 ],
@@ -134,7 +133,7 @@ internal static class ObsbotSubActions
                         return;
                     }
                     var address = P.General + "SetGimbal" + (Directions.Contains(direction) ? direction : throw new ArgumentException($"Unknown direction '{direction}'."));
-                    await Send(address, v, ct, Range(v["speed"], "Speed", 1, 100)).ConfigureAwait(false);
+                    await Send(address, v, ct, Range(v[SpeedKey], SpeedLabel, 1, 100)).ConfigureAwait(false);
                     if (OptionalNumber(v["duration"], "Duration") is { } ms and > 0)
                     {
                         await Task.Delay(TimeSpan.FromMilliseconds(Math.Min(ms, 60_000)), ct).ConfigureAwait(false);
@@ -151,14 +150,14 @@ internal static class ObsbotSubActions
                 [
                     new("pan", "Pan (°, -129..129)", ParameterKind.Number) { DefaultValue = "0", Help = "A Tail 2 reached directly: -159..159" },
                     new("pitch", "Pitch (°, -59..59)", ParameterKind.Number) { DefaultValue = "0", Help = "A Tail 2 reached directly: -62..62" },
-                    new("speed", "Speed (0-90)", ParameterKind.Number) { DefaultValue = "50" },
+                    new(SpeedKey, "Speed (0-90)", ParameterKind.Number) { DefaultValue = "50" },
                     new("precise", "Send decimals", ParameterKind.Boolean) { DefaultValue = "False", Help = "Use SetGimMotorDegreeEx (floats) instead of whole degrees (OBSBOT Center only)" },
                     Device(),
                 ],
                 (_, v, ct) =>
                 {
                     var limits = P.Limits(obsbot.Series);
-                    var speed = Math.Clamp(Number(v["speed"], "Speed"), 0, 90);
+                    var speed = Math.Clamp(Number(v[SpeedKey], SpeedLabel), 0, 90);
                     var pan = Math.Clamp(Number(v["pan"], "Pan"), -limits.Pan, limits.Pan);
                     var pitch = Math.Clamp(Number(v["pitch"], "Pitch"), -limits.Pitch, limits.Pitch);
                     return v.GetBool("precise")
@@ -169,17 +168,17 @@ internal static class ObsbotSubActions
                 [new("view", "Field of view", ParameterKind.Choice) { DefaultValue = P.Views[0], Choices = P.Views }, Device()],
                 (_, v, ct) => Send(P.General + "SetView", v, ct, Index(P.Views, v["view"], "Field of view"))),
             Make("obsbot.setMirror", "Set mirror",
-                [new("state", "Mirror", ParameterKind.Choice) { DefaultValue = "On", Choices = ["On", "Off"] }, Device()],
-                (_, v, ct) => Send(P.General + "SetMirror", v, ct, ParseSwitch(v["state"]) == SwitchMode.Off ? 0 : 1)),
+                [new(StateKey, "Mirror", ParameterKind.Choice) { DefaultValue = "On", Choices = ["On", "Off"] }, Device()],
+                (_, v, ct) => Send(P.General + "SetMirror", v, ct, ParseSwitch(v[StateKey]) == SwitchMode.Off ? 0 : 1)),
             Make("obsbot.recording", "Recording",
                 [
                     new("target", "Recording", ParameterKind.Choice) { DefaultValue = "PC recording", Choices = ["PC recording", "High-fps recording", "Camera recording (Tail)"] },
-                    new("state", "State", ParameterKind.Choice) { DefaultValue = "Start", Choices = ["Start", "Stop"] },
+                    new(StateKey, "State", ParameterKind.Choice) { DefaultValue = "Start", Choices = ["Start", "Stop"] },
                     Device(),
                 ],
                 (_, v, ct) =>
                 {
-                    var on = ParseSwitch(v["state"]) == SwitchMode.Off ? 0 : 1;
+                    var on = ParseSwitch(v[StateKey]) == SwitchMode.Off ? 0 : 1;
                     return v["target"] switch
                     {
                         "High-fps recording" => SendPlain(P.General + "SetHighfpsRecording", ct, on),
@@ -209,7 +208,7 @@ internal static class ObsbotSubActions
                 }),
             Make("obsbot.aiLock", "AI tracking lock (Tiny)", [Switch("Lock", "Unlock"), Device()], async (ctx, v, ct) =>
             {
-                var mode = ParseLock(v["state"]);
+                var mode = ParseLock(v[StateKey]);
                 var locked = mode == SwitchMode.Toggle
                     ? !((obsbot.Current.AiLocked ?? (await obsbot.RefreshAsync(ct).ConfigureAwait(false)).AiLocked) ?? false)
                     : mode == SwitchMode.On;
@@ -225,7 +224,7 @@ internal static class ObsbotSubActions
                 {
                     var series = SeriesOf(v);
                     var mode = Range(v["mode"], "AI mode", 0, 9);
-                    var valid = P.AiModes(P.IsTail(series) ? series : ObsbotSeries.Tiny, ModelOf(v));
+                    var valid = P.AiModes(P.IsTail(series) ? series : ObsbotSeries.Tiny, ModelOf(obsbot, v));
                     if (!valid.Contains(mode)) throw new ArgumentException($"AI mode {mode} does not exist for this camera series (valid: {string.Join(", ", valid)}).");
                     return Send((P.IsTail(series) ? P.Tail : P.Tiny) + "SetAiMode", v, ct, mode);
                 }),
@@ -234,7 +233,7 @@ internal static class ObsbotSubActions
                 (_, v, ct) => Send(P.Tiny + "SetTrackingMode", v, ct, Index(P.TinyTrackingModes, v["mode"], "Tracking mode"))),
             Make("obsbot.setTrackingSpeed", "Set tracking speed",
                 [
-                    new("speed", "Speed", ParameterKind.Number) { DefaultValue = "1", Help = P.TrackingSpeedHelp + " Pan/tilt axes (Tail 2 only): 1-10." },
+                    new(SpeedKey, SpeedLabel, ParameterKind.Number) { DefaultValue = "1", Help = P.TrackingSpeedHelp + " Pan/tilt axes (Tail 2 only): 1-10." },
                     new("axis", "Axis", ParameterKind.Choice) { DefaultValue = "Both", Choices = ["Both", "Pan", "Tilt"] },
                     Series(),
                     Device(),
@@ -247,31 +246,29 @@ internal static class ObsbotSubActions
                     if (series == ObsbotSeries.Tail2Direct)
                         return v["axis"] switch
                         {
-                            "Pan" => Send(P.Tail + "SetTrackingSpeed", v, ct, 5, 0, Range(v["speed"], "Speed", 1, 10), 1, 5),
-                            "Tilt" => Send(P.Tail + "SetTrackingSpeed", v, ct, 5, 1, 5, 0, Range(v["speed"], "Speed", 1, 10)),
-                            _ => Send(P.Tail + "SetTrackingSpeed", v, ct, Range(v["speed"], "Speed", 0, 5), 1, 5, 1, 5),
+                            "Pan" => Send(P.Tail + "SetTrackingSpeed", v, ct, 5, 0, Range(v[SpeedKey], SpeedLabel, 1, 10), 1, 5),
+                            "Tilt" => Send(P.Tail + "SetTrackingSpeed", v, ct, 5, 1, 5, 0, Range(v[SpeedKey], SpeedLabel, 1, 10)),
+                            _ => Send(P.Tail + "SetTrackingSpeed", v, ct, Range(v[SpeedKey], SpeedLabel, 0, 5), 1, 5, 1, 5),
                         };
                     return v["axis"] switch
                     {
-                        "Pan" => Send(P.Tail + "SetPanTrackingSpeed", v, ct, Range(v["speed"], "Speed", 1, 10)),
-                        "Tilt" => Send(P.Tail + "SetTiltTrackingSpeed", v, ct, Range(v["speed"], "Speed", 1, 10)),
+                        "Pan" => Send(P.Tail + "SetPanTrackingSpeed", v, ct, Range(v[SpeedKey], SpeedLabel, 1, 10)),
+                        "Tilt" => Send(P.Tail + "SetTiltTrackingSpeed", v, ct, Range(v[SpeedKey], SpeedLabel, 1, 10)),
                         _ => Send((P.IsTail(series) ? P.Tail : P.Tiny) + "SetTrackingSpeed", v, ct,
-                            Range(v["speed"], "Speed", 0, P.MaxTrackingSpeed(P.IsTail(series) ? series : ObsbotSeries.Tiny, ModelOf(v)))),
+                            Range(v[SpeedKey], SpeedLabel, 0, P.MaxTrackingSpeed(P.IsTail(series) ? series : ObsbotSeries.Tiny, ModelOf(obsbot, v)))),
                     };
                 }),
             Make("obsbot.setAxisLock", "Lock pan / tilt axis (Tail 2)",
                 [
                     new("axis", "Axis", ParameterKind.Choice) { DefaultValue = "Pan", Choices = ["Pan", "Tilt"] },
-                    new("state", "State", ParameterKind.Choice) { DefaultValue = "Lock", Choices = ["Lock", "Unlock"] },
+                    new(StateKey, "State", ParameterKind.Choice) { DefaultValue = "Lock", Choices = ["Lock", "Unlock"] },
                     Device(),
                 ],
-                (_, v, ct) => Send(P.Tail + (v["axis"] == "Tilt" ? "SetTiltAxisLock" : "SetPanAxisLock"), v, ct, ParseLock(v["state"]) == SwitchMode.Off ? 0 : 1)),
+                (_, v, ct) => Send(P.Tail + (v["axis"] == "Tilt" ? "SetTiltAxisLock" : "SetPanAxisLock"), v, ct, ParseLock(v[StateKey]) == SwitchMode.Off ? 0 : 1)),
             // Only the Tail 2's own OSC sheet has SetAiEnable; its SetAiMode there is just single/multi-person (0/1).
             Make("obsbot.setAiEnable", "AI tracking on/off (Tail 2 reached directly)",
-                [new("state", "AI tracking", ParameterKind.Choice) { DefaultValue = "On", Choices = ["On", "Off"] }],
-                (_, v, ct) => obsbot.Series == ObsbotSeries.Tail2Direct
-                    ? SendPlain(P.Tail2 + "SetAiEnable", ct, ParseSwitch(v["state"]) == SwitchMode.Off ? 0 : 1)
-                    : throw new ArgumentException("Only a Tail 2 reached directly can switch AI tracking on or off. Through OBSBOT Center, use Set AI mode.")),
+                [new(StateKey, "AI tracking", ParameterKind.Choice) { DefaultValue = "On", Choices = ["On", "Off"] }],
+                (_, v, ct) => SetAiEnableAsync(obsbot, v, ct)),
             Make("obsbot.setVirtualBackground", "Set virtual background (Meet)",
                 [new("mode", "Background", ParameterKind.Choice) { DefaultValue = "Blur", Choices = P.VirtualBackgrounds }, Device()],
                 (_, v, ct) => Send(P.Meet + "SetVirtualBackground", v, ct, Index(P.VirtualBackgrounds, v["mode"], "Background"))),
@@ -292,6 +289,21 @@ internal static class ObsbotSubActions
                 ],
                 (_, v, ct) => obsbot.SendAsync(new OscMessage(Require(v["address"], "Address"), ParseArgs(v["args"])), ct)),
         ];
+    }
+
+    // The camera's name as Center reports it (DeviceInfo), for the per-model limits of its sheet; "" when unknown.
+    private static string ModelOf(ObsbotService obsbot, ParameterValues v)
+    {
+        var index = DeviceIndex(v[DeviceKey]) ?? obsbot.Current.SelectedDevice;
+        return obsbot.Current.Devices.FirstOrDefault(d => d.Index == index)?.Name ?? "";
+    }
+
+    private static Task SetAiEnableAsync(ObsbotService obsbot, ParameterValues v, CancellationToken ct)
+    {
+        if (obsbot.Series != ObsbotSeries.Tail2Direct)
+            throw new ArgumentException("Only a Tail 2 reached directly can switch AI tracking on or off. Through OBSBOT Center, use Set AI mode.");
+        var on = ParseSwitch(v[StateKey]) == SwitchMode.Off ? 0 : 1;
+        return SendChecked(obsbot, P.Tail2 + "SetAiEnable", null, ct, on);
     }
 
     /// <summary>"1"-"4" → 0-3 (DeviceInfo and SelectDevice cover four cameras); empty → null (the camera selected in Center).</summary>
@@ -410,25 +422,25 @@ internal sealed class ObsbotScriptFunctions(ObsbotService obsbot) : IScriptFunct
             await obsbot.SendAsync(new OscMessage(Require(a.GetString("address"), "address"), args), ct).ConfigureAwait(false);
             return true;
         }),
-        new("obsbot.setZoom", "Zoom 0-100 (device 1-4 optional)", ["zoom", "device"], async (_, a, ct) =>
+        new("obsbot.setZoom", "Zoom 0-100 (device 1-4 optional)", ["zoom", ObsbotSubActions.DeviceKey], async (_, a, ct) =>
         {
-            await ObsbotSubActions.SendChecked(obsbot, P.General + "SetZoom", ObsbotSubActions.DeviceIndex(a.GetString("device")), ct,
+            await ObsbotSubActions.SendChecked(obsbot, P.General + "SetZoom", ObsbotSubActions.DeviceIndex(a.GetString(ObsbotSubActions.DeviceKey)), ct,
                 (int)Math.Clamp(Math.Round(Num(a, "zoom")), 0, 100)).ConfigureAwait(false);
             return true;
         }),
         new("obsbot.setGimbal", "Point the gimbal: pan (-129..129), pitch (-59..59), speed (0-90); a Tail 2 reached directly: pan -159..159, pitch -62..62",
-            ["pan", "pitch", "speed", "device"], async (_, a, ct) =>
+            ["pan", "pitch", ObsbotSubActions.SpeedKey, ObsbotSubActions.DeviceKey], async (_, a, ct) =>
         {
             var limits = P.Limits(obsbot.Series);
-            await ObsbotSubActions.SendChecked(obsbot, P.General + "SetGimMotorDegree", ObsbotSubActions.DeviceIndex(a.GetString("device")), ct,
-                (int)Math.Clamp(Math.Round(Num(a, "speed", 50)), 0, 90), (int)Math.Clamp(Math.Round(Num(a, "pan")), -limits.Pan, limits.Pan),
+            await ObsbotSubActions.SendChecked(obsbot, P.General + "SetGimMotorDegree", ObsbotSubActions.DeviceIndex(a.GetString(ObsbotSubActions.DeviceKey)), ct,
+                (int)Math.Clamp(Math.Round(Num(a, ObsbotSubActions.SpeedKey, 50)), 0, 90), (int)Math.Clamp(Math.Round(Num(a, "pan")), -limits.Pan, limits.Pan),
                 (int)Math.Clamp(Math.Round(Num(a, "pitch")), -limits.Pitch, limits.Pitch)).ConfigureAwait(false);
             return true;
         }),
-        new("obsbot.triggerPreset", "Go to preset 1-3", ["preset", "device"], async (_, a, ct) =>
+        new("obsbot.triggerPreset", "Go to preset 1-3", ["preset", ObsbotSubActions.DeviceKey], async (_, a, ct) =>
         {
             await ObsbotSubActions.SendChecked(obsbot, (P.IsTail(obsbot.Series) ? P.Tail : P.Tiny) + "TriggerPreset",
-                ObsbotSubActions.DeviceIndex(a.GetString("device")), ct, (int)Math.Clamp(Math.Round(Num(a, "preset", 1)), 1, 3) - 1).ConfigureAwait(false);
+                ObsbotSubActions.DeviceIndex(a.GetString(ObsbotSubActions.DeviceKey)), ct, (int)Math.Clamp(Math.Round(Num(a, "preset", 1)), 1, 3) - 1).ConfigureAwait(false);
             return true;
         }),
     ];

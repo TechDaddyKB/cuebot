@@ -190,10 +190,16 @@ internal static class SdlNative
         InstallResolver();
         var handle = Resolve(Library, typeof(SdlNative).Assembly, null);
         if (handle == IntPtr.Zero)
-            return NotFoundReason(OperatingSystem.IsLinux() ? "linux" : OperatingSystem.IsMacOS() ? "macos" : "windows");
+            return NotFoundReason(CurrentOs());
         return NativeLibrary.TryGetExport(handle, "SDL_AddGamepadMappingsFromFile", out _)
             ? null
             : "the SDL3 library found is too old (SDL 3.2 or newer is needed)";
+    }
+
+    private static string CurrentOs()
+    {
+        if (OperatingSystem.IsLinux()) return "linux";
+        return OperatingSystem.IsMacOS() ? "macos" : "windows";
     }
 
     /// <summary>Why SDL3 did not load, in words for the given system ("linux", "macos" or "windows").</summary>

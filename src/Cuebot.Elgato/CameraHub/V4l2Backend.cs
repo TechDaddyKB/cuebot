@@ -84,28 +84,32 @@ internal sealed class V4l2Backend : IWebcamBackend
         var denied = 0;
         foreach (var path in nodes.OrderBy(NodeNumber))
         {
-            var fd = Open(path);
-            if (fd < 0)
-            {
-                if (Marshal.GetLastPInvokeError() is Eacces or Eperm) denied++;
-                continue;
-            }
-            try
-            {
-                var cap = new byte[CapabilitySize];
-                if (Ioctl(fd, VidiocQuerycap, cap) < 0) continue;
-                var (card, bus, caps) = ParseCapability(cap);
-                if ((caps & CapVideoCapture) == 0) continue;     // metadata nodes of the same camera
-                if (!seenBus.Add(bus)) continue;
+            var node = ReadCaptureNode(path, out var wasDenied);
+            if (wasDenied) denied++;
+            if (node is var (card, bus) && seenBus.Add(bus))
                 devices.Add(new WebcamDeviceInfo(bus.Length > 0 ? bus : path, CleanName(card), path));
-            }
-            finally
-            {
-                Close(fd);
-            }
         }
         NothingFoundReason = DeniedReason(nodes.Length, denied, devices.Count);
         return devices;
+    }
+
+    /// <summary>The card name and bus of a video capture node; null for other nodes or when it cannot be opened.</summary>
+    private static (string Card, string Bus)? ReadCaptureNode(string path, out bool denied)
+    {
+        var fd = Open(path);
+        denied = fd < 0 && Marshal.GetLastPInvokeError() is Eacces or Eperm;
+        if (fd < 0) return null;
+        try
+        {
+            var cap = new byte[CapabilitySize];
+            if (Ioctl(fd, VidiocQuerycap, cap) < 0) return null;
+            var (card, bus, caps) = ParseCapability(cap);
+            return (caps & CapVideoCapture) == 0 ? null : (card, bus);     // null: metadata nodes of the same camera
+        }
+        finally
+        {
+            Close(fd);
+        }
     }
 
     public WebcamRange? Query(WebcamDeviceInfo device, WebcamControl control)
