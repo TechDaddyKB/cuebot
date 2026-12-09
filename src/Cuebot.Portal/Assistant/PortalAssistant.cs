@@ -32,7 +32,6 @@ public sealed class PortalAssistant(PortalDirectory directory, ScopedAssistant? 
 {
     private const string LogSource = "Mod portal";
     private readonly TimeProvider _time = time ?? TimeProvider.System;
-    private readonly Dictionary<Guid, (DateOnly Day, int Count)> _used = [];
     private readonly object _gate = new();
 
     public static bool Handles(string op) => op.StartsWith("assistant.", StringComparison.Ordinal);
@@ -68,11 +67,12 @@ public sealed class PortalAssistant(PortalDirectory directory, ScopedAssistant? 
                     () => AssistantPrompt.BuildForMod(member.Name));
                 lock (_gate)
                 {
-                    var used = UsedToday(member.Id);
-                    if (used >= directory.AssistantMessagesPerDay)
-                        return Error($"You have used today's {directory.AssistantMessagesPerDay} messages. The count starts again tomorrow (UTC).");
+                    // The count is saved with the portal's members, so restarting Cuebot does not reset it.
+                    var limit = directory.AssistantMessagesPerDay;
+                    if (UsedToday(member.Id) >= limit)
+                        return Error($"You have used today's {limit} messages. The count starts again tomorrow (UTC).");
                     if (conversation.Send(text, shown) is { } problem) return Error(problem);
-                    _used[member.Id] = (Today, used + 1);
+                    directory.TryCountAssistantMessage(member.Id, Today, limit);
                 }
                 log?.Info(LogSource, $"{member.Name} asked the assistant something.");
                 return Ok(new JsonObject { ["used"] = UsedToday(member.Id), ["limit"] = directory.AssistantMessagesPerDay });
@@ -107,10 +107,7 @@ public sealed class PortalAssistant(PortalDirectory directory, ScopedAssistant? 
 
     private DateOnly Today => DateOnly.FromDateTime(_time.GetUtcNow().UtcDateTime);
 
-    private int UsedToday(Guid member)
-    {
-        lock (_gate) return _used.TryGetValue(member, out var u) && u.Day == Today ? u.Count : 0;
-    }
+    private int UsedToday(Guid member) => directory.AssistantMessagesOn(member, Today);
 
     /// <summary>A note for the AI about the uploads the member attached: ones in the library, or their own waiting for approval.</summary>
     private (string Note, List<string> Names) Attachments(PortalMember member, JsonArray? ids)

@@ -199,4 +199,17 @@ public sealed class PortalSettings
     public List<PortalRole> Roles { get; set; } = [];
     public List<PortalMember> Members { get; set; } = [];
     public List<PortalInvite> Invites { get; set; } = [];
+
+    /// <summary>
+    /// Assistant messages each member sent on their latest day (UTC), so the daily limit holds when Cuebot restarts.
+    /// Keyed by member id.
+    /// </summary>
+    public Dictionary<Guid, PortalAssistantUse> AssistantUse { get; set; } = [];
+}
+
+/// <summary>How many Assistant messages a member sent on <see cref="Day"/> (UTC).</summary>
+public sealed class PortalAssistantUse
+{
+    public DateOnly Day { get; set; }
+    public int Count { get; set; }
 }
