@@ -144,6 +144,17 @@ public sealed class PointsChatCommandsTests : IDisposable
     }
 
     [Fact]
+    public void The_jackpot_is_never_more_likely_than_a_win()
+    {
+        _commands.UpdateSettings(s => { s.GambleWinPercent = 10; s.GambleJackpotPercent = 50; });
+        _points.Add("Twitch", "1", "alice", 1000);
+        _random.Rolls.Enqueue(60);   // a jackpot roll for 50%, but not a win for 10%: a loss
+        Assert.Equal("alice rolled 60 and lost 10 points. Now 990 points.", Say("!gamble 10"));
+        _random.Rolls.Enqueue(95);   // a win, and within the (capped) 10% jackpot
+        Assert.StartsWith("alice rolled 95, JACKPOT!", Say("!gamble 10"));
+    }
+
+    [Fact]
     public void Slots_pay_for_three_and_two_of_a_kind()
     {
         _points.UpdateSettings(s => { });
