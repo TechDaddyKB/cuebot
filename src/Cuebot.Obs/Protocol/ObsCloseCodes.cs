@@ -7,7 +7,8 @@ internal static class ObsCloseCodes
 {
     public const int AuthenticationFailed = 4009;
     public const int UnsupportedRpcVersion = 4010;
-    private const int SessionInvalidated = 4011;
+    /// <summary>Sent by the Kick button in OBS's session list; obs-websocket says a client must not reconnect on its own.</summary>
+    public const int SessionInvalidated = 4011;
 
     public static string Describe(WebSocketCloseStatus? status, string? description) => (int?)status switch
     {

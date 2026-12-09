@@ -51,7 +51,7 @@ public sealed class CameraHubService : IConnectionStatus, IAsyncDisposable
     /// <summary>Why nothing can run on this OS (null when a backend exists).</summary>
     public static readonly string? UnavailableReason = OperatingSystem.IsLinux()
         ? null
-        : "Not available on this system: Elgato Camera Hub has no public control API, and direct webcam control is only implemented for Linux (V4L2). See src/Cuebot.Elgato/PROTOCOL.md.";
+        : "Not available on this system: Elgato Camera Hub has no public control API, and direct webcam control is only implemented for Linux (V4L2).";
 
     private readonly JsonFile<ElgatoSettings> _settings;
     private readonly EventBus _bus;
@@ -365,7 +365,10 @@ public sealed class CameraHubService : IConnectionStatus, IAsyncDisposable
     {
         var webcams = Webcams;
         var description = _backend?.Description ?? "";
-        if (webcams.Count == 0) SetStatus(ConnectionState.Connecting, $"No webcam found ({description}); checking again");
+        if (webcams.Count == 0)
+            SetStatus(ConnectionState.Connecting, _backend?.NothingFoundReason is { } why
+                ? $"{why} ({description}); checking again"
+                : $"No webcam found ({description}); checking again");
         else SetStatus(ConnectionState.Connected, $"{string.Join(", ", webcams.Select(w => w.Name))} ({description})");
     }
 

@@ -68,7 +68,7 @@ public sealed class StreamerBotEventCatalogTests : IAsyncDisposable
         "VTubeStudio.CubismEditorConnection", "VTubeStudio.HandFound", "VTubeStudio.HandLost",
         "VTubeStudio.PostProcessingChanged", "VTubeStudio.TrackingFound", "VTubeStudio.TrackingLost",
         "VoiceMod.BackgroundEffectsToggled", "VoiceMod.HearMyselfToggled", "VoiceMod.MuteToggled",
-        "VoiceMod.VoiceChangerToggled",
+        "VoiceMod.VoiceChangerToggled", "VoiceMod.MemesMutedForMeToggled", "VoiceMod.LicenseChanged",
         "YouTube.QuotaExceeded",
     };
 

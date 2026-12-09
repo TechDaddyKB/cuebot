@@ -89,6 +89,19 @@ public sealed class TriggerFilterTests
         Assert.False(Matches(toggled, VoicemodEvents.VoiceChangerToggled, off, new() { ["stateFilter"] = "On" }));
         var mute = Trigger(Voicemod(), VoicemodEvents.MuteToggled);
         Assert.True(Matches(mute, VoicemodEvents.MuteToggled, new() { ["muted"] = true, ["enabled"] = true }, new() { ["stateFilter"] = "On" }));
+
+        // Published by the service; these triggers make them usable in actions.
+        var memes = Trigger(Voicemod(), VoicemodEvents.MemesMutedForMeToggled);
+        Assert.True(Matches(memes, VoicemodEvents.MemesMutedForMeToggled, new() { ["enabled"] = true }, new() { ["stateFilter"] = "On" }));
+        Assert.False(Matches(memes, VoicemodEvents.MemesMutedForMeToggled, new() { ["enabled"] = false }, new() { ["stateFilter"] = "On" }));
+        Assert.True(Matches(Trigger(Voicemod(), VoicemodEvents.LicenseChanged), VoicemodEvents.LicenseChanged, new() { ["licenseType"] = "pro" }));
+    }
+
+    [Fact]
+    public void Voicemod_random_voice_says_all_voices_need_pro()
+    {
+        var random = VoicemodSubActions.Create(new VoicemodService(Env.Settings, Env.Bus, Env.Log)).Single(h => h.TypeId == "voicemod.selectRandomVoice");
+        Assert.Equal("All voices (Voicemod Pro)", random.Parameters.Single(p => p.Key == "mode").ChoiceLabels!["AllVoices"]);
     }
 }
 

@@ -19,7 +19,7 @@ Makes your 3D avatar show an expression, like a smile, using VMC. Works with VSe
 
 | Setting | What to put in |
 | --- | --- |
-| **Expression** | The expression's name on your avatar. Every VRM avatar has Joy, Angry, Sorrow, Fun and Surprised; yours may have more. |
+| **Expression** | The expression's name on your avatar. Every VRM avatar has Joy, Angry, Sorrow and Fun; most VRoid avatars also have Surprised, and yours may have more. |
 | **Strength** | How strong, from 0 (none) to 1 (full), or a percentage like 50%. Empty means full. |
 | **For (seconds)** | How long to show it before it goes away. Empty means it stays until another step changes it. |
 

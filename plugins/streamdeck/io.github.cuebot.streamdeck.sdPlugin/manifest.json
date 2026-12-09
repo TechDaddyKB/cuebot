@@ -3,7 +3,7 @@
 	"Name": "Cuebot",
 	"Version": "0.1.0.0",
 	"Author": "Cuebot contributors",
-	"Description": "Run Cuebot actions, toggle them, set global variables and fire Cuebot's Stream Deck Action trigger from keys and dials. Cuebot can change each key's title, state, image and value.",
+	"Description": "Run Cuebot actions, toggle them, set global variables and fire Cuebot's \"Stream Deck key or dial used\" trigger from keys and dials. Cuebot can change each key's title, state, image and value.",
 	"UUID": "io.github.cuebot.streamdeck",
 	"Icon": "imgs/plugin/icon",
 	"Category": "Cuebot",
@@ -92,7 +92,7 @@
 		{
 			"UUID": "io.github.cuebot.streamdeck.trigger",
 			"Name": "Cuebot trigger",
-			"Tooltip": "Fires Cuebot's Stream Deck Action trigger with this key's button id; Cuebot can change its look",
+			"Tooltip": "Fires Cuebot's \"Stream Deck key or dial used\" trigger with this key's button id; Cuebot can change its look",
 			"Icon": "imgs/actions/trigger",
 			"Controllers": [
 				"Keypad",

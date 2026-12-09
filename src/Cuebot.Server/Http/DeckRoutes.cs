@@ -45,7 +45,7 @@ internal sealed class DeckRoutes(DeckService decks, Func<string>? token = null)
         if (parts.Length == 1)
         {
             if (!isGet) await Status(context, 405).ConfigureAwait(false);
-            else await Html(context, IndexPage()).ConfigureAwait(false);
+            else await Html(context, IndexPage(decks.EnabledDecks(), context.Request.Query["token"].ToString())).ConfigureAwait(false);
             return;
         }
         if (!Guid.TryParse(parts[1], out var id) || decks.View(id) is null)
@@ -66,17 +66,7 @@ internal sealed class DeckRoutes(DeckService decks, Func<string>? token = null)
                 await StreamAsync(context, id).ConfigureAwait(false);
                 return;
             case "press" or "page" when isPost:
-                if (!originAllowed)
-                {
-                    await Status(context, 403, "Origin not allowed").ConfigureAwait(false);
-                    return;
-                }
-                if (!NetworkPolicy.IsJson(context.Request.ContentType))
-                {
-                    await Status(context, 415, "Content-Type: application/json required").ConfigureAwait(false);
-                    return;
-                }
-                await PostAsync(context, id, route).ConfigureAwait(false);
+                await CheckedPostAsync(context, id, route, originAllowed).ConfigureAwait(false);
                 return;
             case "" or "state" or "events" or "press" or "page":
                 await Status(context, 405).ConfigureAwait(false);
@@ -100,6 +90,16 @@ internal sealed class DeckRoutes(DeckService decks, Func<string>? token = null)
         if (remote is not null && IPAddress.IsLoopback(remote)) return true;
         if (string.IsNullOrEmpty(expected)) return remote is null;   // not a network connection
         return Cuebot.Server.Api.ApiToken.Matches(expected, string.IsNullOrEmpty(header) ? query : header);
+    }
+
+    private async Task CheckedPostAsync(HttpContext context, Guid id, string route, bool originAllowed)
+    {
+        if (!originAllowed)
+            await Status(context, 403, "Origin not allowed").ConfigureAwait(false);
+        else if (!NetworkPolicy.IsJson(context.Request.ContentType))
+            await Status(context, 415, "Content-Type: application/json required").ConfigureAwait(false);
+        else
+            await PostAsync(context, id, route).ConfigureAwait(false);
     }
 
     private async Task PostAsync(HttpContext context, Guid id, string route)
@@ -180,10 +180,15 @@ internal sealed class DeckRoutes(DeckService decks, Func<string>? token = null)
         await context.Response.Body.FlushAsync(ct).ConfigureAwait(false);
     }
 
-    private string IndexPage()
+    /// <summary>
+    /// The deck list. A device that came with <c>?token=</c> keeps it on every link, or each deck would answer 401;
+    /// only the token the request brought is repeated, never the server's own.
+    /// </summary>
+    internal static string IndexPage(IReadOnlyList<(Guid Id, string Name)> enabled, string? queryToken)
     {
-        var items = string.Concat(decks.EnabledDecks().Select(d =>
-            $"<li><a href=\"/deck/{d.Id}\">{WebUtility.HtmlEncode(d.Name)}</a></li>"));
+        var suffix = string.IsNullOrEmpty(queryToken) ? "" : "?token=" + Uri.EscapeDataString(queryToken);
+        var items = string.Concat(enabled.Select(d =>
+            $"<li><a href=\"/deck/{d.Id}{WebUtility.HtmlEncode(suffix)}\">{WebUtility.HtmlEncode(d.Name)}</a></li>"));
         return $$"""
             <!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
             <title>Cuebot Decks</title><style>body{font-family:system-ui,sans-serif;background:#16161c;color:#eee;padding:24px}a{color:#8ab4ff}</style></head>

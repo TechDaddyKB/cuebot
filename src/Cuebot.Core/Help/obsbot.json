@@ -235,6 +235,13 @@
       },
       "variables": {}
     },
+    "obsbot.setAiEnable": {
+      "description": "Turns the Tail 2's AI tracking on or off, so it follows you or stays still. Only for a Tail 2 that Cuebot talks to directly, not through OBSBOT Center.",
+      "fields": {
+        "state": "On makes the camera follow you. Off stops it following."
+      },
+      "variables": {}
+    },
     "obsbot.setVirtualBackground": {
       "description": "Changes the background behind you without a green screen. For OBSBOT Meet cameras.",
       "fields": {

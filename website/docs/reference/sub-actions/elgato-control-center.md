@@ -48,7 +48,7 @@ Changes how bright your Elgato light is.
 | Setting | What to put in |
 | --- | --- |
 | **Device** | Which light to change: its name, serial number or network address (IP), like "Key Light Left". Separate several with commas. All (the default) means every light. Starts as: `All`. |
-| **Brightness (0-100 %)** | How bright, from 0 to 100. With Adjustment ticked, how much to add or take away. Starts as: `50`. |
+| **Brightness (0-100 %)** | How bright, from 0 to 100. With Add to current value ticked, how much to add or take away. Starts as: `50`. |
 | **Add to current value** | Tick to add your number to the current setting instead of replacing it. Use a negative number to go down, like -10. Starts as: `false`. |
 
 **Variables it adds**
@@ -100,7 +100,7 @@ Changes how warm (orange) or cool (blue) the white light is.
 | Setting | What to put in |
 | --- | --- |
 | **Device** | Which light to change: its name, serial number or network address (IP), like "Key Light Left". Separate several with commas. All (the default) means every light. Starts as: `All`. |
-| **Temperature (K)** | Color warmth in Kelvin, from 2900 (warm, orange) to 7000 (cool, blue). With Adjustment ticked, how many Kelvin to add or take away. Starts as: `4500`. |
+| **Temperature (K)** | Color warmth in Kelvin, from 2900 (warm, orange) to 7000 (cool, blue). With Add to current value ticked, how many Kelvin to add or take away. Starts as: `4500`. |
 | **Add to current value** | Tick to add your number to the current setting instead of replacing it. Use a negative number to go down, like -10. Starts as: `false`. |
 
 **Variables it adds**

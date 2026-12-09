@@ -1,9 +1,9 @@
 """
 Cuebot for StreamController: keys and dials that run Cuebot actions, toggle them, set global variables and fire
-Cuebot's Stream Deck Action trigger, and show what Cuebot's Stream Deck sub-actions send them.
+Cuebot's "Stream Deck key or dial used" trigger, and show what Cuebot's Stream Deck sub-actions send them.
 
 It speaks the same protocol as Cuebot's Elgato plugin (src/Cuebot.StreamDeck/PROTOCOL.md), so Cuebot treats it like a
-Stream Deck app: it is listed on Cuebot's Stream Deck page and the Set Title / Set State / Set Background / Set Value /
+Stream Deck app: it is listed on Cuebot's Stream Deck page and the Set Title / Set State / Set key picture / Set key value /
 Show Alert / Show Ok / Toggle State sub-actions reach its keys by button id.
 """
 
@@ -698,7 +698,7 @@ class SetGlobalKey(CuebotKey):
 
 
 class TriggerKey(CuebotKey):
-    """Fires Cuebot's Stream Deck Action trigger with the key's button id, the event and its arguments."""
+    """Fires Cuebot's "Stream Deck key or dial used" trigger with the key's button id, the event and its arguments."""
 
     kind = "trigger"
 

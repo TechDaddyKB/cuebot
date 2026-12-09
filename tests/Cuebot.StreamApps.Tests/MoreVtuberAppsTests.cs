@@ -230,6 +230,20 @@ public sealed class AnimazeServiceTests : IAsyncLifetime
         await AnswerAsync("GetIdleAnims", """ "idleAnims":[] """);
         await Wait.UntilAsync(() => _animaze.Emotes.Count == 0, "re-read");
     }
+
+    [Fact]
+    public void Quickscenes_have_no_names_so_steps_suggest_their_numbers()
+    {
+        // GetQuickscenes as Holotech's Animaze API page documents it.
+        using var answer = JsonDocument.Parse("""{"quickslots":[{"index":0,"image":"a.png"},{"index":1,"image":"b.png"}]}""");
+        var items = AnimazeService.Items(answer.RootElement);
+        Assert.Equal([0, 1], items.Select(i => i.Index));
+        Assert.All(items, i => Assert.Equal("", i.Name));
+        Assert.Equal(["0", "1"], AnimazeService.Suggestions(items));
+        Assert.Equal(1, AnimazeService.Pick(items, "1", "Quickscene", perAvatar: false));
+        var error = Assert.Throws<StreamAppRequestException>(() => AnimazeService.Pick(items, "Intro", "Quickscene", perAvatar: false));
+        Assert.DoesNotContain("avatar", error.Message);
+    }
 }
 
 public sealed class VmcServiceTests : IAsyncLifetime

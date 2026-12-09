@@ -311,7 +311,7 @@ Puts an item (a prop or picture) into your VTube Studio scene.
 | **Fade time (seconds)** | How long it takes to fade in, in seconds. Starts as: `0.5`. |
 | **Order** | Which layer it sits on, from -30 to 30. Leave empty to let VTube Studio pick a free one. |
 | **Unload when Cuebot disconnects** | Tick to remove the item automatically if Cuebot disconnects from VTube Studio (recommended, so items never get stuck). Starts as: `true`. |
-| **Image instead of an item file** | A picture to load instead of an item file: a web address, a file on this computer, or base64 data, like %userProfileImageUrl%. The first time, VTube Studio asks you to allow Cuebot to load pictures. |
+| **Image instead of an item file** | A picture to load instead of an item file: a web address, a file on this computer, or base64 data, like %targetUserProfileImageUrl% after a Get user info step. The first time, VTube Studio asks you to allow Cuebot to load pictures. |
 | **Ask in VTube Studio before showing a new image** | Tick to have VTube Studio ask you before showing a picture it hasn't seen yet. Starts as: `false`. |
 | **Pin to the model** | Pin the item to your model so it moves with it, and where. Options: Don't pin, Somewhere random on the model, The middle of an ArtMesh, Somewhere random on an ArtMesh, Where the model was last clicked. Starts as: `Don't pin`. |
 | **Pin to ArtMesh** | The part of the model (ArtMesh id) to pin to, for the ArtMesh choices. |
@@ -647,7 +647,7 @@ Throws items or pictures at your model: they fly in from a side, a corner or the
 | Setting | What to put in |
 | --- | --- |
 | **Item files** | Item files to throw. Separate several with commas; one is picked at random for each throw. |
-| **Or images** | Or pictures to throw instead, like %userProfileImageUrl% (web addresses, files or base64). The first time, VTube Studio asks you to allow Cuebot to load pictures. |
+| **Or images** | Or pictures to throw instead, like %targetUserProfileImageUrl% after a Get user info step (web addresses, files or base64). The first time, VTube Studio asks you to allow Cuebot to load pictures. |
 | **How many** | How many to throw. Starts as: `1`. |
 | **Size (0-1)** | How big each one is, from 0 to 1. Starts as: `0.15`. |
 | **Seconds between throws** | Seconds between throws. Starts as: `0.15`. |

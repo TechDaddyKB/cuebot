@@ -250,6 +250,27 @@ public sealed class LightsServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task A_removed_hand_added_light_is_not_brought_back_by_discovery()
+    {
+        await using var server = new FakeLightServer(serial: "BW33J1A05678");
+        _env.Mdns.Answers.Add(new MdnsPacket(ElgatoAnswer("Elgato Key Light 5678", "elgato-key-light-5678.local", server.Port, "127.0.0.1"),
+            System.Net.IPAddress.Loopback));
+        await using var lights = _env.Lights();
+        var light = await lights.AddLightAsync($"127.0.0.1:{server.Port}");
+        Assert.True(light.IsManual);
+
+        lights.RemoveLights(light.Id);
+        Assert.Contains("BW33J1A05678", _env.Settings.Value.Lights.Ignored);
+        Assert.Empty(await lights.DiscoverAsync());
+        Assert.Empty(lights.Lights);
+        Assert.Single(_env.Of(LightEvents.DeviceAdded));
+
+        await lights.AddLightAsync($"127.0.0.1:{server.Port}");   // by hand again: un-ignored
+        Assert.Empty(_env.Settings.Value.Lights.Ignored);
+        Assert.Single(lights.Lights);
+    }
+
+    [Fact]
     public async Task Discovery_follows_a_known_light_to_its_new_address()
     {
         await using var server = new FakeLightServer();

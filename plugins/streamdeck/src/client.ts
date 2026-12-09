@@ -275,7 +275,7 @@ export function friendlyError(error: Error): string {
 	const text = error.message ?? String(error);
 	if (/\b401\b/.test(text)) return "Cuebot refused the token (copy it again from Cuebot's Stream Deck page)";
 	if (/\b403\b/.test(text)) return "Cuebot refused the connection (origin not allowed)";
-	if (/\b404\b/.test(text)) return "Cuebot's REST API is off or too old (turn on the REST API on the Servers page)";
+	if (/\b404\b/.test(text)) return "Cuebot's REST API is off or too old (turn on the REST API on Cuebot's Stream Deck page, or Servers → REST API)";
 	if (/ECONNREFUSED/.test(text)) return "Cuebot is not running or its REST API is off";
 	if (/ENOTFOUND|EAI_AGAIN/.test(text)) return "Host not found";
 	return text;

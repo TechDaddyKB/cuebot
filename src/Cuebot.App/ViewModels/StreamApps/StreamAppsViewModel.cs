@@ -179,7 +179,7 @@ public sealed partial class PolyPopCardViewModel : StreamAppCardViewModel
 
     private PolyPopSettings S => _polyPop.Settings;
 
-    public IReadOnlyList<string> Modes { get; } = ["Cuebot listens (plugin connects)", "Cuebot connects to the plugin"];
+    public IReadOnlyList<string> Modes { get; } = ["Cuebot listens (plugin connects)", "Cuebot connects (custom plugin builds only)"];
 
     public int ModeIndex
     {

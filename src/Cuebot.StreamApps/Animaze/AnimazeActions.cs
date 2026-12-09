@@ -55,7 +55,6 @@ internal static class AnimazeSubActions
     {
         ParameterDescriptor Named(string key, string label, string help, Func<IReadOnlyList<string>> suggestions) =>
             new(key, label) { Help = help + "; may use %arguments%", Suggestions = suggestions };
-        IReadOnlyList<string> NamesOf(IReadOnlyList<AnimazeItem> items) => [.. items.Select(i => i.Name).Where(n => n.Length > 0)];
         return
         [
             new StreamAppSubAction("animaze.loadAvatar", AnimazeTriggers.Category, "Load Animaze avatar",
@@ -68,16 +67,16 @@ internal static class AnimazeSubActions
                 [Named("emote", "Emote", "The emote's name (e.g. Angry)", () => [.. animaze.Emotes.Select(e => e.FriendlyName)])],
                 async (ctx, v, ct) => Store(ctx, "animaze.emote", await animaze.TriggerEmoteAsync(v["emote"], ct).ConfigureAwait(false))),
             new StreamAppSubAction("animaze.specialAction", AnimazeTriggers.Category, "Play Animaze special action",
-                [Named("action", "Special action", "The special action's name (e.g. Hello) or its number, for the current avatar", () => NamesOf(animaze.SpecialActions))],
+                [Named("action", "Special action", "The special action's name (e.g. Hello) or its number, for the current avatar", () => AnimazeService.Suggestions(animaze.SpecialActions))],
                 (_, v, ct) => animaze.TriggerSpecialActionAsync(v["action"], ct)),
             new StreamAppSubAction("animaze.pose", AnimazeTriggers.Category, "Animaze pose",
-                [Named("pose", "Pose", "The pose's name or its number, for the current avatar", () => NamesOf(animaze.Poses))],
+                [Named("pose", "Pose", "The pose's name or its number, for the current avatar", () => AnimazeService.Suggestions(animaze.Poses))],
                 (_, v, ct) => animaze.TriggerPoseAsync(v["pose"], ct)),
             new StreamAppSubAction("animaze.idle", AnimazeTriggers.Category, "Animaze idle animation",
-                [Named("idle", "Idle animation", "The idle animation's name or its number, for the current avatar", () => NamesOf(animaze.Idles))],
+                [Named("idle", "Idle animation", "The idle animation's name or its number, for the current avatar", () => AnimazeService.Suggestions(animaze.Idles))],
                 (_, v, ct) => animaze.TriggerIdleAsync(v["idle"], ct)),
             new StreamAppSubAction("animaze.quickscene", AnimazeTriggers.Category, "Load Animaze quickscene",
-                [Named("quickscene", "Quickscene", "A saved quickscene's name or its number", () => NamesOf(animaze.Quickscenes))],
+                [Named("quickscene", "Quickscene", "The quickscene's number (0 = the first slot); Animaze gives quickscenes no names", () => AnimazeService.Suggestions(animaze.Quickscenes))],
                 (_, v, ct) => animaze.LoadQuicksceneAsync(v["quickscene"], ct)),
             new StreamAppSubAction("animaze.virtualCamera", AnimazeTriggers.Category, "Animaze virtual camera on/off",
                 [new("state", "Virtual camera", ParameterKind.Choice) { DefaultValue = "On", Choices = ["On", "Off"] }],

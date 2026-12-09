@@ -149,4 +149,15 @@ public sealed class AxisMathTests
 
     [Fact]
     public void Bad_colours_are_rejected() => Assert.Throws<ArgumentException>(() => ControllerService.ParseColor("blue-ish"));
+
+    [Theory]
+    [InlineData("windows", "SDL3.dll")]
+    [InlineData("macos", "libSDL3.dylib")]
+    [InlineData("linux", "libSDL3.so")]
+    public void Sdl_not_found_names_the_file_of_that_system(string os, string file)
+    {
+        var reason = Cuebot.Controllers.Device.Sdl.SdlNative.NotFoundReason(os);
+        Assert.Contains(file, reason);
+        if (os != "windows") Assert.DoesNotContain("SDL3.dll", reason);
+    }
 }

@@ -54,7 +54,7 @@ Turns 'hear my voice' on or off, so you can listen to yourself in your headphone
 
 | Setting | What to put in |
 | --- | --- |
-| **State** | Toggle flips the current setting, On turns it on and Off turns it off. Options: Switch (on if off, off if on), Turn on, Turn off. Starts as: `Switch (on if off, off if on)`. |
+| **State** | Switch (on if off, off if on) flips the current setting, Turn on turns it on and Turn off turns it off. Options: Switch (on if off, off if on), Turn on, Turn off. Starts as: `Switch (on if off, off if on)`. |
 
 **Variables it adds**
 
@@ -86,7 +86,7 @@ Switches Voicemod to a random voice. Fun for a surprise reward.
 
 | Setting | What to put in |
 | --- | --- |
-| **From** | Which voices to pick from: all voices, Voicemod's free voices, your favourites (the ones you starred in Voicemod) or your custom voices (the ones you made). Options: All voices, Free voices, Favourite voices, My custom voices. Starts as: `All voices`. |
+| **From** | Which voices to pick from: all voices (needs Voicemod Pro), Voicemod's free voices, your favourites (the ones you starred in Voicemod) or your custom voices (the ones you made). Options: All voices (Voicemod Pro), Free voices, Favourite voices, My custom voices. Starts as: `All voices (Voicemod Pro)`. |
 
 <small>Type id: `voicemod.selectRandomVoice`</small>
 
@@ -113,7 +113,7 @@ Turns Voicemod's background sound effects on or off.
 
 | Setting | What to put in |
 | --- | --- |
-| **State** | Toggle flips the current setting, On turns it on and Off turns it off. Options: Switch (on if off, off if on), Turn on, Turn off. Starts as: `Switch (on if off, off if on)`. |
+| **State** | Switch (on if off, off if on) flips the current setting, Turn on turns it on and Turn off turns it off. Options: Switch (on if off, off if on), Turn on, Turn off. Starts as: `Switch (on if off, off if on)`. |
 
 **Variables it adds**
 
@@ -125,11 +125,11 @@ Turns Voicemod's background sound effects on or off.
 
 ## Set censor beep
 
-Turns Voicemod's censor beep, which bleeps out bad language, on or off.
+Starts (On) or stops (Off) Voicemod's bleep sound, like holding its censor key. It beeps until you turn it off.
 
 | Setting | What to put in |
 | --- | --- |
-| **Beep** | On turns the censor beep on. Off turns it off. Options: On, Off. Starts as: `On`. |
+| **Beep** | On starts the bleep. Off stops it. Options: On, Off. Starts as: `On`. |
 
 <small>Type id: `voicemod.setCensorBeep`</small>
 
@@ -139,7 +139,7 @@ Mutes or unmutes your microphone in Voicemod.
 
 | Setting | What to put in |
 | --- | --- |
-| **Microphone** | Toggle flips the current setting, On mutes the microphone and Off unmutes it. Options: Switch (on if off, off if on), Mute, Unmute. Starts as: `Switch (on if off, off if on)`. |
+| **Microphone** | Switch (on if off, off if on) flips the current setting, Mute mutes the microphone and Unmute unmutes it. Options: Switch (on if off, off if on), Mute, Unmute. Starts as: `Switch (on if off, off if on)`. |
 
 **Variables it adds**
 
@@ -155,7 +155,7 @@ Turns the Voicemod voice changer on or off.
 
 | Setting | What to put in |
 | --- | --- |
-| **State** | Toggle flips the current setting, On turns it on and Off turns it off. Options: Switch (on if off, off if on), Turn on, Turn off. Starts as: `Switch (on if off, off if on)`. |
+| **State** | Switch (on if off, off if on) flips the current setting, Turn on turns it on and Turn off turns it off. Options: Switch (on if off, off if on), Turn on, Turn off. Starts as: `Switch (on if off, off if on)`. |
 
 **Variables it adds**
 
