@@ -55,7 +55,7 @@ internal static class AnimazeSubActions
     {
         ParameterDescriptor Named(string key, string label, string help, Func<IReadOnlyList<string>> suggestions) =>
             new(key, label) { Help = help + "; may use %arguments%", Suggestions = suggestions };
-        IReadOnlyList<string> NamesOf(IReadOnlyList<AnimazeItem> items) => [.. items.Select(i => i.Name).Where(n => n.Length > 0)];
+        IReadOnlyList<string> NamesOf(IReadOnlyList<AnimazeItem> items) => AnimazeService.Suggestions(items);
         return
         [
             new StreamAppSubAction("animaze.loadAvatar", AnimazeTriggers.Category, "Load Animaze avatar",
@@ -77,7 +77,7 @@ internal static class AnimazeSubActions
                 [Named("idle", "Idle animation", "The idle animation's name or its number, for the current avatar", () => NamesOf(animaze.Idles))],
                 (_, v, ct) => animaze.TriggerIdleAsync(v["idle"], ct)),
             new StreamAppSubAction("animaze.quickscene", AnimazeTriggers.Category, "Load Animaze quickscene",
-                [Named("quickscene", "Quickscene", "A saved quickscene's name or its number", () => NamesOf(animaze.Quickscenes))],
+                [Named("quickscene", "Quickscene", "The quickscene's number (0 = the first slot); Animaze gives quickscenes no names", () => NamesOf(animaze.Quickscenes))],
                 (_, v, ct) => animaze.LoadQuicksceneAsync(v["quickscene"], ct)),
             new StreamAppSubAction("animaze.virtualCamera", AnimazeTriggers.Category, "Animaze virtual camera on/off",
                 [new("state", "Virtual camera", ParameterKind.Choice) { DefaultValue = "On", Choices = ["On", "Off"] }],

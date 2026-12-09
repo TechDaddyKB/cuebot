@@ -4,7 +4,7 @@
     "vmc.expression": {
       "description": "Makes your 3D avatar show an expression, like a smile, using VMC. Works with VSeeFace, VMagicMirror, VNyan, Warudo and other apps with a VMC receiver.",
       "fields": {
-        "expression": "The expression's name on your avatar. Every VRM avatar has Joy, Angry, Sorrow, Fun and Surprised; yours may have more.",
+        "expression": "The expression's name on your avatar. Every VRM avatar has Joy, Angry, Sorrow and Fun; most VRoid avatars also have Surprised, and yours may have more.",
         "strength": "How strong, from 0 (none) to 1 (full), or a percentage like 50%. Empty means full.",
         "seconds": "How long to show it before it goes away. Empty means it stays until another step changes it."
       },

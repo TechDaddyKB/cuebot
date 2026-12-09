@@ -120,7 +120,7 @@ internal static partial class VTubeStudioSubActions
                     new("unloadOnDisconnect", "Unload when Cuebot disconnects", ParameterKind.Boolean) { DefaultValue = "true" },
                     new("image", "Image instead of an item file")
                     {
-                        Help = "A picture URL, file or base64 PNG/JPG/GIF, e.g. %userProfileImageUrl%; VTube Studio asks once for permission",
+                        Help = "A picture URL, file or base64 PNG/JPG/GIF, e.g. %targetUserProfileImageUrl% after Get user info; VTube Studio asks once for permission",
                     },
                     new("askFirst", "Ask in VTube Studio before showing a new image", ParameterKind.Boolean) { DefaultValue = "false" },
                     PinPlace(),

@@ -59,7 +59,7 @@ Loads one of your saved Animaze quickscenes (avatar, background and settings tog
 
 | Setting | What to put in |
 | --- | --- |
-| **Quickscene** | The quickscene's name, or its number. |
+| **Quickscene** | The quickscene's number. 0 is the first slot, 1 the second, and so on (Animaze gives quickscenes no names). |
 
 <small>Type id: `animaze.quickscene`</small>
 

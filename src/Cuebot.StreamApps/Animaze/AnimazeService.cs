@@ -272,15 +272,24 @@ public sealed class AnimazeService : StreamAppConnection
         _ => "",
     };
 
+    /// <summary>What a step suggests: the items' names, or their numbers when Animaze gives no names (quickscenes).</summary>
+    internal static IReadOnlyList<string> Suggestions(IReadOnlyList<AnimazeItem> items)
+    {
+        var names = items.Select(i => i.Name).Where(n => n.Length > 0).ToArray();
+        return names.Length > 0 ? names : [.. items.Select(i => i.Index.ToString(System.Globalization.CultureInfo.InvariantCulture))];
+    }
+
     /// <summary>Picks an item by its name or its number (as shown in the step's suggestions).</summary>
-    internal static int Pick(IReadOnlyList<AnimazeItem> items, string wanted, string label)
+    internal static int Pick(IReadOnlyList<AnimazeItem> items, string wanted, string label, bool perAvatar = true)
     {
         var text = Steps.Require(wanted, label);
         var byName = items.FirstOrDefault(i => string.Equals(i.Name, text, StringComparison.OrdinalIgnoreCase));
         if (byName is not null) return byName.Index;
         return int.TryParse(text, out var n) && n >= 0
             ? n
-            : throw new StreamAppRequestException($"Animaze has no {label.ToLowerInvariant()} called '{text}' for this avatar.");
+            : throw new StreamAppRequestException(perAvatar
+                ? $"Animaze has no {label.ToLowerInvariant()} called '{text}' for this avatar."
+                : $"'{text}' is not a {label.ToLowerInvariant()} number. Use its number (0 = the first).");
     }
 
     public Task LoadAvatarAsync(string name, CancellationToken ct = default) =>
@@ -308,7 +317,7 @@ public sealed class AnimazeService : StreamAppConnection
         RequestAsync("TriggerIdle", new() { ["index"] = Pick(_idles, idle, "Idle animation") }, ct);
 
     public Task LoadQuicksceneAsync(string quickscene, CancellationToken ct = default) =>
-        RequestAsync("LoadQuickscene", new() { ["index"] = Pick(_quickscenes, quickscene, "Quickscene") }, ct);
+        RequestAsync("LoadQuickscene", new() { ["index"] = Pick(_quickscenes, quickscene, "Quickscene", perAvatar: false) }, ct);
 
     /// <summary>Turns Animaze's virtual camera on or off.</summary>
     public Task SetBroadcastAsync(bool on, CancellationToken ct = default) =>

@@ -350,7 +350,7 @@
         "order": "Which layer it sits on, from -30 to 30. Leave empty to let VTube Studio pick a free one.",
         "unloadOnDisconnect": "Tick to remove the item automatically if Cuebot disconnects from VTube Studio (recommended, so items never get stuck).",
         "resultArgument": "The name of the variable that will hold the item's id, so you can move or remove it later. The default is vtsItemInstanceId.",
-        "image": "A picture to load instead of an item file: a web address, a file on this computer, or base64 data, like %userProfileImageUrl%. The first time, VTube Studio asks you to allow Cuebot to load pictures.",
+        "image": "A picture to load instead of an item file: a web address, a file on this computer, or base64 data, like %targetUserProfileImageUrl% after a Get user info step. The first time, VTube Studio asks you to allow Cuebot to load pictures.",
         "askFirst": "Tick to have VTube Studio ask you before showing a picture it hasn't seen yet.",
         "pin": "Pin the item to your model so it moves with it, and where.",
         "pinArtMesh": "The part of the model (ArtMesh id) to pin to, for the ArtMesh choices.",
@@ -523,7 +523,7 @@
       "description": "Throws items or pictures at your model: they fly in from a side, a corner or the camera, your model flinches, and they fall away and disappear.",
       "fields": {
         "files": "Item files to throw. Separate several with commas; one is picked at random for each throw.",
-        "images": "Or pictures to throw instead, like %userProfileImageUrl% (web addresses, files or base64). The first time, VTube Studio asks you to allow Cuebot to load pictures.",
+        "images": "Or pictures to throw instead, like %targetUserProfileImageUrl% after a Get user info step (web addresses, files or base64). The first time, VTube Studio asks you to allow Cuebot to load pictures.",
         "count": "How many to throw.",
         "size": "How big each one is, from 0 to 1.",
         "interval": "Seconds between throws.",
