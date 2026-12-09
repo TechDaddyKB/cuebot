@@ -190,13 +190,19 @@ internal static class SdlNative
         InstallResolver();
         var handle = Resolve(Library, typeof(SdlNative).Assembly, null);
         if (handle == IntPtr.Zero)
-            return OperatingSystem.IsLinux()
-                ? "the SDL3 library was not found (libSDL3.so next to Cuebot, or the system package sdl3 / libsdl3-0)"
-                : "the SDL3 library (SDL3.dll) was not found next to Cuebot";
+            return NotFoundReason(OperatingSystem.IsLinux() ? "linux" : OperatingSystem.IsMacOS() ? "macos" : "windows");
         return NativeLibrary.TryGetExport(handle, "SDL_AddGamepadMappingsFromFile", out _)
             ? null
             : "the SDL3 library found is too old (SDL 3.2 or newer is needed)";
     }
+
+    /// <summary>Why SDL3 did not load, in words for the given system ("linux", "macos" or "windows").</summary>
+    internal static string NotFoundReason(string os) => os switch
+    {
+        "linux" => "the SDL3 library was not found (libSDL3.so next to Cuebot, or the system package sdl3 / libsdl3-0)",
+        "macos" => "the SDL3 library (libSDL3.dylib) was not found next to Cuebot",
+        _ => "the SDL3 library (SDL3.dll) was not found next to Cuebot",
+    };
 
     private static string[] SystemNames() =>
         OperatingSystem.IsWindows() ? ["SDL3.dll"]
