@@ -256,7 +256,7 @@ internal sealed partial class CphInlineHost : IDisposable
             // Shared code that is only called through Execute C# Method may have no Execute(); running it directly fails.
             var execute = FindMethod(type, "Execute");
             _execute = execute is null
-                ? () => throw new ScriptException("C# error: CPHInline has no public bool Execute() method; this code can only be called with Execute C# Method")
+                ? () => throw new ScriptException("C# error: CPHInline has no public bool Execute() method; this code can only be called with Run C# method")
                 : execute.ReturnType == typeof(bool)
                     ? execute.CreateDelegate<Func<bool>>(_instance)
                     : WrapVoid(execute.CreateDelegate<Action>(_instance));

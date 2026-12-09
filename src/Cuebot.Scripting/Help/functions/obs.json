@@ -36,7 +36,7 @@
         "connection": "Optional. The name of the OBS connection to use. Leave it out for your main OBS."
       },
       "returns": "Nothing.",
-      "example": { "eventData": { "type": "alert", "user": "Kris" } }
+      "example": { "eventData": { "type": "alert", "user": "CozyCass" } }
     },
     "obs.callVendorRequest": {
       "description": "Asks an OBS plugin to do something, for plugins that offer requests through OBS's WebSocket server. Check the plugin's help for its name and requests. Fails with an error when OBS is not connected or the plugin refuses.",

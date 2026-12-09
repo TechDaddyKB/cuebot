@@ -184,6 +184,23 @@ public class ActionEngineTests : IDisposable
     }
 
     [Fact]
+    public async Task A_child_that_is_not_waited_for_logs_its_failure_with_its_name()
+    {
+        _profile.Profile.Actions.Add(new ActionDefinition { Name = "Child", SubActions = [new SubActionDefinition { Type = ThrowingSubAction.Id }] });
+        var parent = AddAction("Parent", new SubActionDefinition { Type = "core.runAction", Parameters = { ["action"] = "Child", ["wait"] = "false" } });
+
+        Assert.True(await _engine.RunAsync(parent));   // the parent does not wait, so it does not fail
+        LogEntry? entry = null;
+        for (var i = 0; i < 200 && entry is null; i++)
+        {
+            entry = _log.Recent().FirstOrDefault(e => e.Level == LogLevel.Error && e.Message.Contains("'Child' (started by 'Parent') failed"));
+            if (entry is null) await Task.Delay(10);
+        }
+        Assert.NotNull(entry);
+        Assert.Equal("Actions", entry.Source);
+    }
+
+    [Fact]
     public async Task Non_concurrent_runs_are_queued()
     {
         var gate = new TaskCompletionSource();

@@ -30,6 +30,17 @@ public sealed class ImportExportViewModel : PageViewModel
     private string _exportString = "";
     private bool _includeDependencies = true;
     private bool _importing;
+    private int _selectedTab;
+
+    public const int ImportTab = 0;
+    public const int ExportTab = 1;
+
+    /// <summary>The Import or the Export tab, so the Import and Export shortcuts open the right one.</summary>
+    public int SelectedTab
+    {
+        get => _selectedTab;
+        set => SetProperty(ref _selectedTab, value);
+    }
 
     public ImportExportViewModel(TransferService transfer, ProfileService profile, CommandStore commands, GlobalVariables globals,
         IClipboardService? clipboard = null) : base("Import / Export")

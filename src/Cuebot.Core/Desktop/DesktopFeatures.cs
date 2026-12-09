@@ -77,7 +77,7 @@ public sealed class DesktopTriggers(HotkeyService hotkeys) : ITriggerProvider
             (e, s, _) => s["toastId"].Trim().Length == 0
                          || string.Equals(e.Args.GetString("toastId"), s["toastId"].Trim(), StringComparison.OrdinalIgnoreCase)),
         new EventTriggerType("desktop.clipboardChanged", ExtrasCategories.System, "Clipboard changed", DesktopEvents.ClipboardChanged,
-            [new ParameterDescriptor("contains", "Text contains") { Help = "Needs 'Watch clipboard' on the Hotkeys page; empty = any text" }],
+            [new ParameterDescriptor("contains", "Text contains") { Help = "Needs 'Watch the clipboard' in the Desktop card on the Hotkeys page; empty = any text" }],
             (e, s, _) => s["contains"].Length == 0 || e.Args.GetString("clipboardText").Contains(s["contains"], StringComparison.OrdinalIgnoreCase)),
     ];
 }

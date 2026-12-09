@@ -43,12 +43,16 @@
           <Button x:Name="BannerUpdateNow" Classes="accent" Content="Update now" Command="{Binding UpdateNowCommand}" Margin="0,4,8,0" IsVisible="{Binding ShowThreeButtons}" IsEnabled="{Binding CanUpdateNow}"
                   ToolTip.Tip="Gets the new version, makes a backup, closes Cuebot and opens the new version." />
           <Button x:Name="BannerAfterStream" Content="After my stream" Command="{Binding AfterStreamCommand}" Margin="0,4,8,0" IsVisible="{Binding ShowThreeButtons}"
-                  ToolTip.Tip="Gets the new version now and installs it when your stream has been over for 10 minutes. You get a minute to cancel." />
-          <Button x:Name="BannerSkip" Content="Skip this version" Command="{Binding SkipCommand}" Margin="0,4,8,0" IsVisible="{Binding ShowThreeButtons}"
+                  ToolTip.Tip="Gets the new version now and installs it when your stream has been over for 10 minutes. You get a minute to cancel, unless 'Update automatically after my stream' is on." />
+          <Button x:Name="BannerSoftwareCenter" Classes="accent" Content="Update with your software center" Command="{Binding OpenSoftwareCenterCommand}" Margin="0,4,8,0" IsVisible="{Binding HasSoftwareCenter}"
+                  ToolTip.Tip="Opens Cuebot's page in your software center (GNOME Software, KDE Discover and so on), where you can update it." />
+          <Button x:Name="BannerCopyCommand" Classes="accent" Content="Copy the update command" Command="{Binding CopyPackageCommandCommand}" Margin="0,4,8,0" IsVisible="{Binding HasPackageCommand}"
+                  ToolTip.Tip="Copies the command that updates Cuebot, so you can paste it into a terminal." />
+          <Button x:Name="BannerSkip" Content="Skip this version" Command="{Binding SkipCommand}" Margin="0,4,8,0" IsVisible="{Binding ShowPromptButtons}"
                   ToolTip.Tip="Stops asking about this version. Cuebot asks again when there is a newer one." />
-          <Button Content="What's new" Command="{Binding ShowUpdatesCommand}" Margin="0,4,8,0" IsVisible="{Binding ShowThreeButtons}"
-                  ToolTip.Tip="Opens the Updates page with the release notes." />
-          <Button x:Name="BannerLater" Classes="flat" Content="Ask me tomorrow" Command="{Binding LaterCommand}" Margin="0,4,8,0" IsVisible="{Binding ShowThreeButtons}"
+          <Button x:Name="BannerWhatsNew" Content="What's new" Command="{Binding ShowUpdatesCommand}" Margin="0,4,8,0" IsVisible="{Binding ShowPromptButtons}"
+                  ToolTip.Tip="Opens the Updates page with the release notes and how to get the new version." />
+          <Button x:Name="BannerLater" Classes="flat" Content="Ask me tomorrow" Command="{Binding LaterCommand}" Margin="0,4,8,0" IsVisible="{Binding ShowPromptButtons}"
                   ToolTip.Tip="Hides this bar until tomorrow." />
           <Button x:Name="BannerCancel" Content="Cancel" Command="{Binding CancelUpdateCommand}" Margin="0,4,8,0" IsVisible="{Binding CanCancel}"
                   ToolTip.Tip="Stops this update. Cuebot asks again tomorrow." />

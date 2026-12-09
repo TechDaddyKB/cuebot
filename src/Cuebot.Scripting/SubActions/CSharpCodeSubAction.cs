@@ -44,7 +44,7 @@ public sealed class CSharpCodeSubAction(CSharpScriptEngine engine) : ISubActionH
         new(NameParameter, "Code name")
         {
             DefaultValue = "",
-            Help = "Optional. Lets other code call a public method of this code's CPHInline class with CPH.ExecuteMethod(name, method) or the \"Execute C# method\" sub-action.",
+            Help = "Optional. Lets other code call a public method of this code's CPHInline class with CPH.ExecuteMethod(name, method) or the \"Run C# method\" sub-action.",
         },
         new("description", "Description", ParameterKind.Multiline) { DefaultValue = "", Help = "Optional notes about what this code does" },
         new(PrecompileParameter, "Precompile on application start", ParameterKind.Boolean)

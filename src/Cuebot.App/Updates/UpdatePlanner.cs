@@ -24,11 +24,13 @@ public static class UpdatePlanner
     }
 
     /// <summary>
-    /// The versions to try, best first. <paramref name="checkNow"/> (the streamer pressed the button) ignores the rollout.
+    /// The versions to try, best first. <paramref name="checkNow"/> (the streamer pressed the button) ignores the rollout, and
+    /// so does running a withdrawn version: the fix for it reaches every install on it at once, not little by little.
     /// </summary>
     public static IEnumerable<SemVersion> Candidates(ChannelIndex index, SemVersion current, string installId, bool checkNow)
     {
-        if (Usable(index.Latest) && (checkNow || Bucket(installId, index.Latest) < index.Rollout)) yield return index.Latest;
+        var skipRollout = checkNow || index.FindWithdrawn(current) is not null;
+        if (Usable(index.Latest) && (skipRollout || Bucket(installId, index.Latest) < index.Rollout)) yield return index.Latest;
         if (index.Previous is { } previous && !previous.Equals(index.Latest) && Usable(previous)) yield return previous;
 
         bool Usable(SemVersion v) => v > current && index.FindWithdrawn(v) is null;

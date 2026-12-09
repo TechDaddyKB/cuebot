@@ -82,7 +82,7 @@ public sealed class CphStreamerBotScriptTests : IDisposable
         // Streamer.bot's starter pack keeps shared methods in a CPHInline with no Execute(), called by Execute C# Method.
         var run = await RunAsync("public class CPHInline\n{\n    public bool Increase() { return true; }\n}");
         Assert.False(run.Success);
-        Assert.Contains("can only be called with Execute C# Method", run.Error);
+        Assert.Contains("can only be called with Run C# method", run.Error);
         Assert.DoesNotContain("compile error", run.Error);
     }
 

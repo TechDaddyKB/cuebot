@@ -28,6 +28,7 @@ public sealed class UpdatePromptTests : IDisposable
     private bool _idle = true;
     private int _quits;
     private int _flushes;
+    private Action? _onFlush;
     private Action? _healthy;
     private int _softwareCenter;
     private readonly List<string> _restores = [];
@@ -68,7 +69,11 @@ public sealed class UpdatePromptTests : IDisposable
             OnPath = p => p == _onPath,
             Live = () => _live,
             Idle = () => _idle,
-            Flush = () => _flushes++,
+            Flush = () =>
+            {
+                _flushes++;
+                _onFlush?.Invoke();
+            },
             Announce = (from, to) => _announced.Add((from, to)),
             AnnounceTime = TimeSpan.Zero,
             Quit = () => _quits++,
@@ -273,7 +278,8 @@ public sealed class UpdatePromptTests : IDisposable
         await vm.CheckNow();
         Assert.True(vm.IsUpdateAvailable);
         // GitHub's answer has not been checked: the release page is linked, no file is.
-        Assert.False(vm.IsInstallable || vm.IsBannerVisible || vm.ShowDownloadLink);
+        Assert.False(vm.IsInstallable || vm.ShowThreeButtons || vm.ShowDownloadLink);
+        Assert.True(vm.IsBannerVisible && vm.ShowInfoButtons);   // the bar still tells about it
     }
 
     [AvaloniaFact]
@@ -285,7 +291,9 @@ public sealed class UpdatePromptTests : IDisposable
         Assert.False(vm.CanInstall);
         await vm.CheckNow();
         Assert.True(vm.IsUpdateAvailable);
-        Assert.False(vm.IsInstallable || vm.IsBannerVisible);
+        Assert.False(vm.IsInstallable || vm.ShowThreeButtons);
+        Assert.True(vm.IsBannerVisible && vm.ShowInfoButtons);   // the bar tells, and leads to the Updates page
+        Assert.Equal("Cuebot v1.2.0 is out.", vm.BannerText);
         Assert.Equal("https://api.github.com/repos/TechDaddyKB/cuebot/releases/latest", Assert.Single(_server.Requests).RequestUri!.AbsoluteUri);
         Assert.False(File.Exists(Path.Combine(_install.Data, "updates", "updater.json")));
     }
@@ -312,7 +320,8 @@ public sealed class UpdatePromptTests : IDisposable
         var vm = Support(packaging: Flatpak).Updates;
         await vm.CheckNow();
         Assert.True(vm.IsUpdateAvailable);
-        Assert.False(vm.IsInstallable || vm.IsBannerVisible || vm.HasDownload || vm.HasSoftwareCenter);
+        Assert.False(vm.IsInstallable || vm.ShowThreeButtons || vm.HasDownload || vm.HasSoftwareCenter);
+        Assert.True(vm.IsBannerVisible && vm.ShowInfoButtons);
         Assert.Contains("flatpak install", vm.Instructions);
         Assert.DoesNotContain("software center", vm.Instructions);
     }
@@ -348,6 +357,41 @@ public sealed class UpdatePromptTests : IDisposable
         Assert.False(current.IsUpdateAvailable);
     }
 
+    [AvaloniaFact]
+    public async Task A_Flatpak_update_shows_in_the_bar_without_Update_now_and_can_be_put_off()
+    {
+        _server.PutIndex(Index("1.2.0") with { Packages = new PackageVersions(Flatpak: V("1.2.0")) });
+        TestApp.BindingErrors.Clear();
+        var vm = Support(packaging: Flatpak).Updates;
+        await vm.CheckNow();
+        Assert.True(vm.IsUpdateAvailable && vm.HasSoftwareCenter);
+        Assert.True(vm.IsBannerVisible && vm.ShowInfoButtons && vm.ShowPromptButtons);
+        Assert.False(vm.ShowThreeButtons || vm.IsInstallable);
+        Assert.Equal("Cuebot v1.2.0 is out.", vm.BannerText);
+
+        var window = new Window { Content = new UpdateBannerView { DataContext = vm }, Width = 900, Height = 200 };
+        window.Show();
+        UiPump.Pump();
+        var visible = window.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible).Select(b => b.Name).ToArray();
+        Assert.Contains("BannerSoftwareCenter", visible);
+        Assert.Contains("BannerWhatsNew", visible);
+        Assert.DoesNotContain("BannerUpdateNow", visible);
+        Assert.DoesNotContain("BannerAfterStream", visible);
+        window.Close();
+        Assert.Empty(TestApp.BindingErrors.Errors);
+
+        vm.LaterCommand.Execute(null);
+        Assert.False(vm.IsBannerVisible);
+        await vm.CheckNow();
+        Assert.False(vm.IsBannerVisible);
+        _install.Now = _install.Now.AddDays(1).AddMinutes(1);
+        vm.Tick();
+        Assert.True(vm.IsBannerVisible);
+        vm.SkipCommand.Execute(null);
+        await vm.CheckNow();
+        Assert.False(vm.IsBannerVisible);
+    }
+
     [AvaloniaTheory]
     [InlineData(null, "cuebot-bin", true, "yay", "")]                                  // the AUR does not have it
     [InlineData("1.2.0", "cuebot-bin", true, "yay", "yay -Syu cuebot-bin")]
@@ -364,7 +408,8 @@ public sealed class UpdatePromptTests : IDisposable
         var vm = Support(packaging: Arch).Updates;
         await vm.CheckNow();
         Assert.True(vm.IsUpdateAvailable);
-        Assert.False(vm.IsInstallable || vm.IsBannerVisible || vm.HasDownload || vm.HasSoftwareCenter);
+        Assert.False(vm.IsInstallable || vm.ShowThreeButtons || vm.HasDownload || vm.HasSoftwareCenter);
+        Assert.True(vm.IsBannerVisible && vm.ShowInfoButtons);
         Assert.Equal(command, vm.PackageCommand);
         Assert.Contains("package manager", vm.Instructions);
         Assert.DoesNotContain("AUR", vm.Instructions);
@@ -441,6 +486,26 @@ public sealed class UpdatePromptTests : IDisposable
         Pass(fix, TimeSpan.FromSeconds(605));
         Assert.Equal(UpdateStep.Countdown, fix.Step);
         Assert.Contains("updates to v1.2.1", fix.BannerText);
+    }
+
+    [AvaloniaFact]
+    public async Task A_critical_fix_blocked_by_going_live_still_gets_the_countdown()
+    {
+        _server.PutRelease("1.2.1", [("Cuebot-1.2.1-linux-x64.tar.gz", Tarball("1.2.1"))]);
+        _server.PutIndex(Index("1.2.1", serial: 7, withdrawn: new WithdrawnRelease(V("1.2.0"), "Data loss", true)));
+        _install.Write(UpdatePhase.Healthy);
+        var fix = Updates("1.2.0");
+        fix.AutoAfterStream = true;
+        await fix.CheckNow();
+        await Until(() => fix.Step == UpdateStep.Waiting);
+        _onFlush = () => _live = new LiveReading(LiveState.Live, "Twitch");   // goes live just as it begins
+        Pass(fix, TimeSpan.FromSeconds(605 + 61));
+        await Until(() => fix.Step == UpdateStep.Waiting);
+        Assert.Equal(0, _quits);
+        _onFlush = null;
+        _live = LiveReading.NotLive;
+        Pass(fix, TimeSpan.FromSeconds(605));
+        Assert.Equal(UpdateStep.Countdown, fix.Step);   // not straight to the install
     }
 
     [AvaloniaFact]

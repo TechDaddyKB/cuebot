@@ -89,7 +89,7 @@
       "fields": {
         "variable": "The variable's name, like \"score\". Empty means any variable.",
         "persisted": "Either = both kinds. Yes = only variables that are kept after a restart. No = only temporary ones.",
-        "userLogin": "Only react to this viewer, typed like their chat name, for example \"kris\". Empty means any viewer.",
+        "userLogin": "Only react to this viewer, typed like their chat name, for example \"cozycass\". Empty means any viewer.",
         "platform": "Only react to viewers on this site, like twitch, youtube, kick or rumble. Empty means any."
       },
       "variables": {
@@ -102,7 +102,7 @@
       }
     },
     "desktop.clipboardChanged": {
-      "description": "Runs when the text you copied (Ctrl+C) changes. You must switch on \"Watch clipboard\" on the Hotkeys page first, or it never runs.",
+      "description": "Runs when the text you copied (Ctrl+C) changes. You must switch on \"Watch the clipboard\" in the Desktop card on the Hotkeys page first, or it never runs.",
       "fields": {
         "contains": "Only run when the copied text has this in it, like \"https://\". Empty means any copied text."
       },
@@ -322,7 +322,7 @@
       "variables": {
         "user": "The viewer who used the command",
         "message": "The whole chat message",
-        "rawInput": "Only the text after the command, like \"kris 50\" in \"!give kris 50\"",
+        "rawInput": "Only the text after the command, like \"cozycass 50\" in \"!give cozycass 50\"",
         "input0": "The first word after the command (input1 is the second, and so on)",
         "inputCount": "How many words came after the command",
         "commandName": "The command's name",
@@ -597,7 +597,7 @@
       "variables": {}
     },
     "core.getInput": {
-      "description": "Cuts a text into pieces and gives each piece its own variable: %input0%, %input1% and so on. Handy for chat like \"!give kris 50\".",
+      "description": "Cuts a text into pieces and gives each piece its own variable: %input0%, %input1% and so on. Handy for chat like \"!give cozycass 50\".",
       "fields": {
         "input": "The text to cut up. The default %rawInput% is what a viewer typed after a command.",
         "separator": "What to cut at, like a comma. Empty cuts at spaces."
@@ -667,7 +667,7 @@
         "name": "The variable's name, like \"score\".",
         "platform": "The site the viewer is on, like twitch. Empty = the site of whoever started the action.",
         "userId": "The viewer's id on their site. Empty = the viewer who started the action, or the one found by user name.",
-        "userName": "The viewer's chat name, like \"kris\". Used to find the viewer when you give no id.",
+        "userName": "The viewer's chat name, like \"cozycass\". Used to find the viewer when you give no id.",
         "allUsers": "Tick to delete it from every viewer of that site (all sites if Platform is empty), not just one."
       },
       "variables": {}
@@ -688,7 +688,7 @@
         "name": "The viewer variable's name, like \"score\".",
         "platform": "The site the viewer is on, like twitch. Empty = the site of whoever started the action.",
         "userId": "The viewer's id on their site. Empty = the viewer who started the action, or the one found by user name.",
-        "userName": "The viewer's chat name, like \"kris\". Used to find the viewer when you give no id.",
+        "userName": "The viewer's chat name, like \"cozycass\". Used to find the viewer when you give no id.",
         "destination": "The variable that receives the value, without % signs. Empty = same name as the viewer variable.",
         "defaultValue": "The value to use if the viewer or variable does not exist. Empty = leave the variable unset.",
         "autoType": "Tick so numbers stay real numbers (needed for greater/less than checks). Normally leave it ticked."
@@ -749,7 +749,7 @@
         "name": "The variable's name, like \"score\".",
         "platform": "The site the viewer is on, like twitch. Empty = the site of whoever started the action.",
         "userId": "The viewer's id on their site. Empty = the viewer who started the action, or the one found by user name.",
-        "userName": "The viewer's chat name, like \"kris\". Used to find the viewer when you give no id.",
+        "userName": "The viewer's chat name, like \"cozycass\". Used to find the viewer when you give no id.",
         "mode": "Value = save exactly what you type. Increment = add to the current number. Decrement = subtract from it.",
         "value": "With Value: what to save. With Increment/Decrement: how much to add or subtract (empty = 1).",
         "persisted": "Tick to keep it after Cuebot restarts. Untick for a temporary value that vanishes when Cuebot closes.",
@@ -964,7 +964,7 @@
       "description": "Picks one value out of JSON, a common way web services send data, and saves it in a variable. Mostly used after a \"Call a web address\" step. Beginners rarely need it.",
       "fields": {
         "argument": "The variable that holds the data, like httpResponse. Empty = use the text in the JSON box instead.",
-        "json": "The JSON text itself, like {\"name\":\"Kris\"}. Ignored when the first box (Read from variable) is filled in.",
+        "json": "The JSON text itself, like {\"name\":\"CozyCass\"}. Ignored when the first box (Read from variable) is filled in.",
         "path": "Where the value is inside the data. $.name = the item called name. $.data[0].name = the name of the first entry in data.",
         "variable": "The variable that receives the value, without % signs. The default jsonValue means you use %jsonValue%."
       },

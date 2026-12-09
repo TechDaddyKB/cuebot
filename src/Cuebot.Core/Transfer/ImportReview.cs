@@ -40,7 +40,8 @@ internal static class ImportReview
         return reasons;
     }
 
-    private static readonly HashSet<string> RawRequests = new(StringComparer.OrdinalIgnoreCase)
+    /// <summary>Steps that send another app whatever request they hold; also listed under "What it needs" (<see cref="DependencyBindings"/>).</summary>
+    internal static readonly IReadOnlySet<string> RawRequests = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
         "obs.rawRequest", "obs.rawBatch", "obs.callVendorRequest", "slobs.raw", "vtubestudio.rawRequest", "meldstudio.sendCommand", "goxlr.sendCommand",
     };
