@@ -37,6 +37,9 @@ public sealed partial class UpdatesViewModel
     private PreparedUpdate? _prepared;
     private CancellationTokenSource? _work;
 
+    /// <summary>The wait is for the fix of a critically withdrawn version: it always gets the minute to cancel.</summary>
+    private bool _armedCritical;
+
     /// <summary>This build can install updates. Without an update key it only checks and links to the download.</summary>
     public bool CanInstall => _updater is not null;
 
@@ -44,7 +47,8 @@ public sealed partial class UpdatesViewModel
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsOffered), nameof(IsDownloading), nameof(IsWaiting), nameof(IsCountdown), nameof(IsInstalling), nameof(IsManual),
-        nameof(CanCancel), nameof(IsBannerVisible), nameof(BannerText), nameof(ShowThreeButtons), nameof(ShowDownloadLink))]
+        nameof(CanCancel), nameof(IsBannerVisible), nameof(BannerText), nameof(ShowThreeButtons), nameof(ShowDownloadLink), nameof(ShowInfoButtons),
+        nameof(ShowPromptButtons))]
     private UpdateStep _step;
 
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(BannerText))] private string _progress = "";
@@ -96,6 +100,18 @@ public sealed partial class UpdatesViewModel
     public string GoBackLabel => CanGoBack ? $"Go back to v{GoBackVersion}" : "";
     public bool ShowThreeButtons => Step == UpdateStep.Offered;
 
+    /// <summary>
+    /// A newer version is out that Cuebot does not install itself (a package manager's, or one only GitHub told about):
+    /// the bar says so and points to the Updates page.
+    /// </summary>
+    public bool ShowInfoButtons => Step == UpdateStep.None && Available is not null;
+
+    /// <summary>"Skip this version", "What's new" and "Ask me tomorrow": for an offer and for a version Cuebot only tells about.</summary>
+    public bool ShowPromptButtons => ShowThreeButtons || ShowInfoButtons;
+
+    /// <summary>The version the bar is about, which Skip and Later remember.</summary>
+    private string? PromptVersion => (_offer?.Version.ToString()) ?? Available?.Version.ToString();
+
     /// <summary>The browser download, where Cuebot does not install the update.</summary>
     /// <remarks>
     /// Not in a build that checks signatures: what GitHub's answer alone names has not been checked, so only the release
@@ -111,7 +127,7 @@ public sealed partial class UpdatesViewModel
     /// <summary>The strip above every page.</summary>
     public bool IsBannerVisible => Step switch
     {
-        UpdateStep.None => false,
+        UpdateStep.None => Available is not null && !PromptDismissed,
         UpdateStep.Offered => !PromptDismissed,
         _ => true,
     };
@@ -124,6 +140,7 @@ public sealed partial class UpdatesViewModel
         UpdateStep.Countdown => $"Cuebot updates to v{_offer?.Version} in {SecondsLeft} seconds.",
         UpdateStep.Installing => "Making a backup. Cuebot restarts in a moment.",
         UpdateStep.Manual => $"Cuebot v{_offer?.Version} is downloaded and checked. Put it in place by hand.",
+        UpdateStep.None when Available is { } r => $"Cuebot v{r.Version} is out.",
         _ => "",
     };
 
@@ -249,11 +266,15 @@ public sealed partial class UpdatesViewModel
         OnPropertyChanged(nameof(ShowDownloadLink));
         OnPropertyChanged(nameof(IsInstallable));
         OnPropertyChanged(nameof(BannerText));
-        if (_offer is null || _memory is null) return;
-        var memory = _memory.Value;
-        var version = _offer.Version.ToString();
-        PromptDismissed = memory.SkippedVersion == version
-            || (memory.PostponedVersion == version && memory.AskAgainAfter is { } after && _services.Clock() < after);
+        if (PromptVersion is not { } version) return;
+        var memory = _memory?.Value;
+        PromptDismissed = memory is not null && (memory.SkippedVersion == version
+            || (memory.PostponedVersion == version && memory.AskAgainAfter is { } after && _services.Clock() < after));
+        if (_offer is null || memory is null)
+        {
+            if (memory is not null) StartTimer();   // "Ask me tomorrow" comes back in a Cuebot that stays open
+            return;
+        }
         RefreshLive();
         StartTimer();
         if (memory.SkippedVersion != version && (AutoAfterStream || memory.AfterStreamVersion == version)) _ = AfterStream(critical);
@@ -304,6 +325,7 @@ public sealed partial class UpdatesViewModel
         var version = _offer.Version.ToString();
         _memory.Update(m => m.AfterStreamVersion = version);
         if (!await PrepareAsync() || Step == UpdateStep.Manual) return;
+        _armedCritical = critical;
         Arm(skipCountdown: AutoAfterStream && !critical);
     }
 
@@ -327,12 +349,9 @@ public sealed partial class UpdatesViewModel
     /// <summary>Once a second: the live state while asking, the clock while waiting.</summary>
     public void Tick()
     {
-        if (Step == UpdateStep.Offered)
-        {
-            RefreshLive();
-            if (PromptDismissed && _memory?.Value is { } m && m.PostponedVersion == _offer?.Version.ToString() && m.SkippedVersion != m.PostponedVersion
-                && m.AskAgainAfter <= _services.Clock()) PromptDismissed = false;   // it is tomorrow
-        }
+        if (Step == UpdateStep.Offered) RefreshLive();
+        if (ShowPromptButtons && PromptDismissed && _memory?.Value is { } m && m.PostponedVersion == PromptVersion && m.SkippedVersion != m.PostponedVersion
+            && m.AskAgainAfter <= _services.Clock()) PromptDismissed = false;   // it is tomorrow
         if (_updater is null || Step is not (UpdateStep.Waiting or UpdateStep.Countdown)) return;
         var before = Step;
         switch (_afterStream.Tick(_updater.Live().State, _updater.Idle()))
@@ -355,25 +374,25 @@ public sealed partial class UpdatesViewModel
     [RelayCommand]
     private void Skip()
     {
-        if (_offer is not { } offer || _memory is null) return;
-        _memory.Update(m =>
+        if (PromptVersion is not { } version) return;
+        _memory?.Update(m =>
         {
-            m.SkippedVersion = offer.Version.ToString();
+            m.SkippedVersion = version;
             m.AfterStreamVersion = null;
         });
         PromptDismissed = true;
-        Status = $"v{offer.Version} is skipped. Cuebot asks again when there is a newer one.";
+        Status = $"v{version} is skipped. Cuebot asks again when there is a newer one.";
     }
 
     /// <summary>Closing the prompt: ask me tomorrow.</summary>
     [RelayCommand]
     private void Later()
     {
-        if (_offer is not { } offer || _memory is null) return;
+        if (PromptVersion is not { } version) return;
         var after = _services.Clock().AddDays(1);
-        _memory.Update(m =>
+        _memory?.Update(m =>
         {
-            m.PostponedVersion = offer.Version.ToString();
+            m.PostponedVersion = version;
             m.AskAgainAfter = after;
         });
         PromptDismissed = true;
@@ -609,7 +628,7 @@ public sealed partial class UpdatesViewModel
                 RefreshLive();
                 Step = UpdateStep.Offered;
             }
-            else Arm(skipCountdown: AutoAfterStream);   // the ten minutes start over
+            else Arm(skipCountdown: AutoAfterStream && !_armedCritical);   // the ten minutes start over
         }
     }
 

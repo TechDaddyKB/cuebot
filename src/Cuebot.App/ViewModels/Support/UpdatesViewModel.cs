@@ -57,7 +57,8 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
     [ObservableProperty] private bool _isChecking;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasDownload), nameof(DownloadLabel), nameof(Headline), nameof(ReleaseNotes), nameof(Instructions), nameof(ShowDownloadLink))]
+    [NotifyPropertyChangedFor(nameof(HasDownload), nameof(DownloadLabel), nameof(Headline), nameof(ReleaseNotes), nameof(Instructions), nameof(ShowDownloadLink),
+        nameof(IsBannerVisible), nameof(BannerText), nameof(ShowInfoButtons), nameof(ShowPromptButtons))]
     private ReleaseInfo? _available;
 
     public bool IsUpdateAvailable => Available is not null;
