@@ -33,7 +33,7 @@
         </c:StatusHeader.Actions>
       </c:StatusHeader>
       <TextBlock Classes="muted" TextWrapping="Wrap"
-                 Text="Control your actions with your voice. When you say a command phrase, the Voice Control Command trigger runs. Everything Cuebot understands also runs the Dictation trigger. Listening happens on this PC (with Whisper on Windows and Linux, or Windows Speech Recognition). Settings are stored in voicecontrol.json." />
+                 Text="Control your actions with your voice. When you say a command phrase, the Voice Control Command trigger runs. Everything Cuebot understands also runs the Dictation trigger. Listening happens on this PC (with Whisper on Windows, macOS 15+ and Linux, or Windows Speech Recognition). Settings are stored in voicecontrol.json." />
       <TextBlock Classes="muted" FontStyle="Italic" Text="{Binding Hearing}" IsVisible="{Binding IsListening}" TextWrapping="Wrap" />
       <TextBlock Classes="error" TextWrapping="Wrap" Text="{Binding Error}"
                  IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />

@@ -187,7 +187,7 @@ public static class SpotifyJson
 public static class SpotifyErrors
 {
     public const string SignInAgain = "Spotify needs you to sign in again: open Cuebot's Music page and click Sign in.";
-    public const string NeedsPremium = "Spotify needs Premium to change songs. Showing what plays works without it.";
+    public const string NeedsPremium = "Your Spotify app only works if your own account has Premium. Without Premium, set Show songs from to Automatic on the Music page to show the song from the Spotify app on this computer.";
     public const string NoDevice = "Open Spotify on a device first and play a song, then try again.";
 
     /// <param name="player">The request was a player command (a 404 then means "no device").</param>

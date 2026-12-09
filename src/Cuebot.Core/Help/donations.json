@@ -677,7 +677,7 @@
       }
     },
     "tipeeestream.host": {
-      "description": "Runs when TipeeeStream passes on another streamer hosting you. Only runs if you tick the \"Also publish...\" box for TipeeeStream on the Donations page (off by default, because your streaming site already reports it).",
+      "description": "Legacy: never runs today. Twitch removed hosting in 2022, so TipeeeStream no longer passes on hosts. Kept only so older actions still load.",
       "fields": {},
       "variables": {
         "user": "Who is hosting you",

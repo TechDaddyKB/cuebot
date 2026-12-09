@@ -107,7 +107,7 @@
           <CheckBox Content="Also publish relayed platform activities (follows, subs, cheers, raids, Super Chats)" IsChecked="{Binding RelayPlatformEvents}" ToolTip.Tip="StreamElements also passes on follows, subs and so on. Tick only if you do not already get them from Twitch or YouTube directly, or they may run twice." />
           <CheckBox Content="Also receive chat through StreamElements (for X chat)" IsChecked="{Binding ReceiveChat}" ToolTip.Tip="StreamElements can pass on chat from Twitch, YouTube, Kick and X. Tick to get the StreamElements chat triggers. Reconnect after changing it." />
           <CheckBox Content="Use the legacy realtime socket (deprecated, may stop working)" IsChecked="{Binding UseLegacyRealtime}" ToolTip.Tip="Only tick this if the normal connection does not work. StreamElements no longer documents this older way; Cuebot switches back to the normal one if it keeps failing." />
-          <TextBlock Classes="muted" TextWrapping="Wrap" Text="No events? YouTube activities only arrive while your stream is public, and tips only while you are live." />
+          <TextBlock Classes="muted" TextWrapping="Wrap" Text="No events? YouTube events only arrive when your and the viewer's YouTube accounts are public, and can take hours. SE.Pay tips only work while you are live." />
           <StackPanel Orientation="Horizontal" Spacing="8">
             <Button Content="Connect" Classes="accent" Command="{Binding ConnectCommand}" ToolTip.Tip="Connects to this service now, so donations can arrive." />
             <Button Content="Disconnect" Command="{Binding DisconnectCommand}" ToolTip.Tip="Stops listening to this service. Your saved settings stay." />

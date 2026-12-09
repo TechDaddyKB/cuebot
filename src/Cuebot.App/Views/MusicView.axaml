@@ -109,7 +109,7 @@
               <Run Text="{Binding SpotifyState}" FontWeight="SemiBold" /><Run Text="  " /><Run Text="{Binding SpotifyStatus}" Foreground="{StaticResource CuebotMuted}" />
             </TextBlock>
             <TextBlock Classes="muted" TextWrapping="Wrap"
-                       Text="Adding songs, skipping and pausing need Spotify Premium and Spotify open on a device. Showing the song works on free accounts too." />
+                       Text="Your Spotify app only works if your own account has Premium. Adding songs, skipping and pausing also need Spotify open on a device. Without Premium, set Show songs from to Automatic to show the song from the Spotify app on this computer." />
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
               <TextBlock Text="Try it" VerticalAlignment="Center" />
               <TextBox Grid.Column="1" Name="TestSong" Text="{Binding TestSong}" PlaceholderText="A song name, or a Spotify song link"
