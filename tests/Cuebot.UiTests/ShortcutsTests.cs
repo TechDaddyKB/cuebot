@@ -114,6 +114,12 @@ public sealed class ShortcutsTests : IAsyncDisposable
         window.KeyPress(Key.E, RawInputModifiers.Control | RawInputModifiers.Alt, PhysicalKey.E, null);
         Pump();
         Assert.Equal("Import / Export", vm.SelectedPage.Title);
+        var transfer = Assert.IsType<Cuebot.App.ViewModels.Transfer.ImportExportViewModel>(vm.SelectedPage);
+        Assert.Equal(Cuebot.App.ViewModels.Transfer.ImportExportViewModel.ExportTab, transfer.SelectedTab);   // Export opens the Export tab
+        Assert.Equal("Export", ((TabItem)window.GetVisualDescendants().OfType<TabControl>().Single(t => t.Name == "Tabs").SelectedItem!).Header);
+        window.KeyPress(Key.I, RawInputModifiers.Control | RawInputModifiers.Alt, PhysicalKey.I, null);
+        Pump();
+        Assert.Equal(Cuebot.App.ViewModels.Transfer.ImportExportViewModel.ImportTab, transfer.SelectedTab);
         window.KeyPress(Key.F1, RawInputModifiers.None, PhysicalKey.F1, null);
         Pump();
         Assert.Equal("Support", vm.SelectedPage.Title);

@@ -268,14 +268,20 @@ public sealed partial class MainWindowViewModel : ObservableObject
         WatchRequests(host);
 
         PageViewModel Page(string title) => Pages.First(p => p.Title == title);
+        void OpenTransfer(int tab)
+        {
+            var transfer = (Transfer.ImportExportViewModel)Page("Import / Export");
+            transfer.SelectedTab = tab;
+            SelectedPage = transfer;
+        }
         ShortcutCommands = new Dictionary<string, System.Windows.Input.ICommand>
         {
             ["save"] = new RelayCommand(SaveAll),
             ["help"] = new RelayCommand(() => SelectedPage = Support),
             ["testTrigger"] = new RelayCommand(() => actions.TestTriggerCommand.Execute(null),
                 () => SelectedPage == actions && actions.HasSelection && !actions.Test.IsOpen),
-            ["import"] = new RelayCommand(() => SelectedPage = Page("Import / Export"), NotTyping),
-            ["export"] = new RelayCommand(() => SelectedPage = Page("Import / Export"), NotTyping),
+            ["import"] = new RelayCommand(() => OpenTransfer(Transfer.ImportExportViewModel.ImportTab), NotTyping),
+            ["export"] = new RelayCommand(() => OpenTransfer(Transfer.ImportExportViewModel.ExportTab), NotTyping),
             ["chat"] = new RelayCommand(() => SelectedPage = Page("Chat"), NotTyping),
             ["variables"] = new RelayCommand(() => SelectedPage = Page("Variables"), NotTyping),
             ["logs"] = new RelayCommand(() => _shell.OpenFolder(_host.Get<AppPaths>().Logs), NotTyping),
