@@ -35,6 +35,9 @@ public interface IWebcamBackend
 
     IReadOnlyList<WebcamDeviceInfo> Enumerate();
 
+    /// <summary>Why the last <see cref="Enumerate"/> found no webcam, when the backend knows (e.g. no permission).</summary>
+    string? NothingFoundReason => null;
+
     /// <summary>The control's range, or null when the device does not have it (or it is disabled).</summary>
     WebcamRange? Query(WebcamDeviceInfo device, WebcamControl control);
 

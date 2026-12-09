@@ -174,7 +174,7 @@ public sealed class ElgatoLightsService : IConnectionStatus, IAsyncDisposable
         return light;
     }
 
-    /// <summary>Forgets lights (by id, name or address). Discovered lights are not added back by discovery.</summary>
+    /// <summary>Forgets lights (by id, name or address). Discovery does not add them back; adding one by hand does.</summary>
     public IReadOnlyList<ElgatoLight> RemoveLights(string device)
     {
         var removed = Resolve(device);
@@ -184,7 +184,7 @@ public sealed class ElgatoLightsService : IConnectionStatus, IAsyncDisposable
             {
                 _lights.Remove(light);
                 Settings.Devices.Remove(light.Known);
-                if (!light.IsManual && !Settings.Ignored.Contains(light.Id, StringComparer.OrdinalIgnoreCase)) Settings.Ignored.Add(light.Id);
+                if (!Settings.Ignored.Contains(light.Id, StringComparer.OrdinalIgnoreCase)) Settings.Ignored.Add(light.Id);
             }
         }
         SaveSettings();

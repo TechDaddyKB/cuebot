@@ -51,7 +51,18 @@ internal sealed class V4l2Backend : IWebcamBackend
         _ => throw new ArgumentOutOfRangeException(nameof(control)),
     };
 
+    private const int Eperm = 1;
+    private const int Eacces = 13;
+
     public string Description => "V4L2";
+
+    public string? NothingFoundReason { get; private set; }
+
+    /// <summary>The reason to show when video nodes exist but none could be opened for lack of permission.</summary>
+    internal static string? DeniedReason(int nodes, int denied, int found) =>
+        found == 0 && nodes > 0 && denied == nodes
+            ? "Found /dev/video* but may not open them: add your user to the 'video' group and log in again."
+            : null;
 
     public IReadOnlyList<WebcamDeviceInfo> Enumerate()
     {
@@ -70,10 +81,15 @@ internal sealed class V4l2Backend : IWebcamBackend
         }
         var devices = new List<WebcamDeviceInfo>();
         var seenBus = new HashSet<string>(StringComparer.Ordinal);
+        var denied = 0;
         foreach (var path in nodes.OrderBy(NodeNumber))
         {
             var fd = Open(path);
-            if (fd < 0) continue;
+            if (fd < 0)
+            {
+                if (Marshal.GetLastPInvokeError() is Eacces or Eperm) denied++;
+                continue;
+            }
             try
             {
                 var cap = new byte[CapabilitySize];
@@ -88,6 +104,7 @@ internal sealed class V4l2Backend : IWebcamBackend
                 Close(fd);
             }
         }
+        NothingFoundReason = DeniedReason(nodes.Length, denied, devices.Count);
         return devices;
     }
 
