@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:Cuebot.App.Controls"
              xmlns:vm="using:Cuebot.App.ViewModels.Extras"
+             xmlns:cmd="using:Cuebot.Core.Commands"
              x:Class="Cuebot.App.Views.Extras.PointsCommandsView"
              x:DataType="vm:PointsCommandsViewModel">
   <UserControl.DataTemplates>
@@ -16,7 +17,13 @@
             <TextBox Text="{Binding Words, UpdateSourceTrigger=LostFocus}" FontFamily="monospace"
                      ToolTip.Tip="The words that run it. Separate several with commas, like !top, !leaderboard." />
             <ComboBox Grid.Column="2" ItemsSource="{x:Static vm:PointsCommandRowViewModel.Roles}" SelectedItem="{Binding MinimumRole}"
-                      HorizontalAlignment="Stretch" ToolTip.Tip="Who may use it: everyone, or only subscribers, VIPs, moderators or you." />
+                      HorizontalAlignment="Stretch" ToolTip.Tip="Who may use it: everyone, or only subscribers, VIPs, moderators or you.">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="cmd:ChatPermission">
+                  <TextBlock Text="{Binding Converter={x:Static c:RoleText.Converter}}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
             <TextBlock Grid.Column="4" Text="Wait" Classes="muted" VerticalAlignment="Center" />
             <NumericUpDown Grid.Column="6" Value="{Binding CooldownSeconds}" Minimum="0" Increment="5" FormatString="0"
                            ToolTip.Tip="Seconds before anyone can use it again. 0 means no wait." />
