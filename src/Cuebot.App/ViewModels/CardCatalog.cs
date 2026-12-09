@@ -18,6 +18,7 @@ public static class CardCatalog
 {
     private const string WebhooksPage = "Webhooks";
     private const string ServicesTab = "Services";
+    private const string RelayTab = "Relay";
 
     public static readonly IReadOnlyList<CardEntry> All =
     [
@@ -92,10 +93,10 @@ public static class CardCatalog
         new("webhooks.ifttt", WebhooksPage, ServicesTab, "IFTTT key"),
         new("webhooks.custom", WebhooksPage, ServicesTab, "Custom webhooks"),
         new("webhooks.events", WebhooksPage, ServicesTab, "Last events"),
-        new("relay.shared", WebhooksPage, "Relay", "The easy way: Cuebot's shared relay"),
-        new("relay.own", WebhooksPage, "Relay", "Or your own relay"),
-        new("relay.urls", WebhooksPage, "Relay", "Webhook URLs"),
-        new("relay.deliveries", WebhooksPage, "Relay", "Recent deliveries"),
+        new("relay.shared", WebhooksPage, RelayTab, "The easy way: Cuebot's shared relay"),
+        new("relay.own", WebhooksPage, RelayTab, "Or your own relay"),
+        new("relay.urls", WebhooksPage, RelayTab, "Webhook URLs"),
+        new("relay.deliveries", WebhooksPage, RelayTab, "Recent deliveries"),
         new("twitch.broadcaster", "Twitch", "Accounts", "Broadcaster account"),
         new("twitch.sign-in", "Twitch", "Accounts", "Sign in"),
         new("twitch.bot", "Twitch", "Accounts", "Bot account (optional)"),
