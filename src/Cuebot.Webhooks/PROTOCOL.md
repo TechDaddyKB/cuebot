@@ -39,10 +39,10 @@ Ko-fi's placeholder transaction id); Patreon and Throne test sends carry no test
 **How to send a real test** (through the relay, verified like a real delivery):
 
 - Ko-fi: ko-fi.com/manage/webhooks → the test buttons (donation, subscription, commission, shop order); all reuse one transaction id.
-- Patreon: patreon.com/portal → My Webhooks → *Send Test* next to each trigger (no test flag; `posts:publish` cannot be test-sent).
+- Patreon: patreon.com/portal/registration/register-webhooks → *Send Test* next to each trigger (no test flag; `posts:publish` cannot be test-sent). (Patreon does not document this path; check in the dashboard.)
 - Shopify: Settings → Notifications → Webhooks → ⋯ next to the webhook → *Send test* (whether it sets `"test": true`, the header, or both is not documented).
 - Fourthwall: Settings → For developers → Webhooks → *Send test notification* (arrives with `testMode: true`).
-- Throne: Settings → Integrations → Webhooks → the test button.
+- Throne: Settings → Integrations → Webhooks → the test button. (Throne does not document this path; check in the dashboard.)
 
 ## Ko-fi
 

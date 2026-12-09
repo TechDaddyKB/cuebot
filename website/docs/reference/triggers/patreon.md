@@ -10,7 +10,6 @@ Runs when someone joins your Patreon as a free member, or gets a gifted membersh
 | Setting | What to put in |
 | --- | --- |
 | **Include test events** | Tick to also run for test events (made with a "send test" button). Untick to run only for real ones. Starts as: `true`. |
-| **Skip stale deliveries** | Leave ticked to skip a backlog of old deliveries Patreon sends after a paused webhook is resumed (see the stale setting on the Webhooks page). Untick to run for them too. Starts as: `true`. |
 
 **Variables you get**
 
@@ -51,7 +50,6 @@ Runs when someone leaves your Patreon completely, free or paying. Needs your Pat
 | Setting | What to put in |
 | --- | --- |
 | **Include test events** | Tick to also run for test events (made with a "send test" button). Untick to run only for real ones. Starts as: `true`. |
-| **Skip stale deliveries** | Leave ticked to skip a backlog of old deliveries Patreon sends after a paused webhook is resumed (see the stale setting on the Webhooks page). Untick to run for them too. Starts as: `true`. |
 
 **Variables you get**
 
@@ -92,7 +90,6 @@ Runs when anything changes about one of your Patreon members. Needs your Patreon
 | Setting | What to put in |
 | --- | --- |
 | **Include test events** | Tick to also run for test events (made with a "send test" button). Untick to run only for real ones. Starts as: `true`. |
-| **Skip stale deliveries** | Leave ticked to skip a backlog of old deliveries Patreon sends after a paused webhook is resumed (see the stale setting on the Webhooks page). Untick to run for them too. Starts as: `true`. |
 
 **Variables you get**
 
@@ -178,7 +175,6 @@ Runs when a patron stops paying on Patreon. amount is the pledge that ended. Nee
 | Setting | What to put in |
 | --- | --- |
 | **Include test events** | Tick to also run for test events (made with a "send test" button). Untick to run only for real ones. Starts as: `true`. |
-| **Skip stale deliveries** | Leave ticked to skip a backlog of old deliveries Patreon sends after a paused webhook is resumed (see the stale setting on the Webhooks page). Untick to run for them too. Starts as: `true`. |
 
 **Variables you get**
 
@@ -224,7 +220,6 @@ Runs when a patron changes their Patreon pledge, such as moving to another tier.
 | **Maximum amount (0 = no limit)** | The biggest monthly pledge that runs this. Leave 0 for no upper limit. Starts as: `0`. |
 | **Currencies** | Only run for these currencies, like "USD". Patreon pledges are in your campaign's currency; while Cuebot does not know it yet, every pledge passes. Most people leave it empty. |
 | **Include test events** | Tick to also run for test events (made with a "send test" button). Untick to run only for real ones. Starts as: `true`. |
-| **Skip stale deliveries** | Leave ticked to skip a backlog of old deliveries Patreon sends after a paused webhook is resumed (see the stale setting on the Webhooks page). Untick to run for them too. Starts as: `true`. |
 
 **Variables you get**
 
@@ -269,7 +264,6 @@ Runs when you delete a Patreon post. Needs your Patreon webhook set up with post
 | Setting | What to put in |
 | --- | --- |
 | **Include test events** | Tick to also run for test events (made with a "send test" button). Untick to run only for real ones. Starts as: `true`. |
-| **Skip stale deliveries** | Leave ticked to skip a backlog of old deliveries Patreon sends after a paused webhook is resumed (see the stale setting on the Webhooks page). Untick to run for them too. Starts as: `true`. |
 
 **Variables you get**
 
@@ -292,7 +286,6 @@ Runs when you publish a new post on Patreon. Handy to tell your chat, like "new 
 | Setting | What to put in |
 | --- | --- |
 | **Include test events** | Tick to also run for test events (made with a "send test" button). Untick to run only for real ones. Starts as: `true`. |
-| **Skip stale deliveries** | Leave ticked to skip a backlog of old deliveries Patreon sends after a paused webhook is resumed (see the stale setting on the Webhooks page). Untick to run for them too. Starts as: `true`. |
 
 **Variables you get**
 
@@ -315,7 +308,6 @@ Runs when you edit a Patreon post. Needs your Patreon webhook set up with posts:
 | Setting | What to put in |
 | --- | --- |
 | **Include test events** | Tick to also run for test events (made with a "send test" button). Untick to run only for real ones. Starts as: `true`. |
-| **Skip stale deliveries** | Leave ticked to skip a backlog of old deliveries Patreon sends after a paused webhook is resumed (see the stale setting on the Webhooks page). Untick to run for them too. Starts as: `true`. |
 
 **Variables you get**
 

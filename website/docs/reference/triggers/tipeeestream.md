@@ -49,7 +49,7 @@ Runs when someone donates through TipeeeStream. Great for a thank-you message or
 | `%formattedAmount%` | The amount written nicely, like "$5.00" |
 | `%message%` | The message they wrote |
 | `%fees%` | The fee TipeeeStream took |
-| `%avatar%` | Their picture (web link) |
+| `%avatar%` | Your TipeeeStream account's picture (web link), not the donor's |
 | `%isTest%` | True when this is a test event, not a real one |
 
 <small>Type id: `tipeeestream.donation`</small>
