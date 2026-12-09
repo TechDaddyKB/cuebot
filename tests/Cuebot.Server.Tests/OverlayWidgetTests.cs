@@ -140,13 +140,31 @@ public sealed class OverlayWidgetTests : IAsyncLifetime
         Assert.Equal("customWidget.votes", update["event"]!["data"]!["key"]!.GetValue<string>());
         Assert.Equal(2, (await Ask("2", "store_get", new JsonObject { ["key"] = "votes" }))["result"]!["yes"]!.GetValue<int>());
 
-        Assert.Equal(7, (await Ask("3", "counter_get", new JsonObject { ["name"] = "deaths" }))["result"]!["value"]!.GetValue<double>());
+        var deaths = (await Ask("3", "counter_get", new JsonObject { ["name"] = "deaths" }))["result"]!;
+        Assert.Equal(7, deaths["value"]!.GetValue<double>());
+        Assert.Equal((7, "deaths", "deaths"), (deaths["count"]!.GetValue<double>(), deaths["id"]!.GetValue<string>(), deaths["counter"]!.GetValue<string>()));   // as StreamElements documents it, and the older shape
         Assert.Equal(0, (await Ask("4", "counter_get", new JsonObject { ["name"] = "secret" }))["result"]!["value"]!.GetValue<double>());
         Assert.Equal(12, (await Ask("4b", "counter_get", new JsonObject { ["name"] = "wins" }))["result"]!["value"]!.GetValue<double>());
         Assert.Equal("great stream", (await Ask("5", "cheer_filter", new JsonObject { ["message"] = "Cheer100 great  stream Kappa50" }))["result"]!.GetValue<string>());
         Assert.Equal("hi", (await Ask("6", "sanitize", new JsonObject { ["message"] = "hi" }))["result"]!["result"]!["message"]!.GetValue<string>());
         Assert.Contains("Unknown", (await Ask("7", "delete_everything", new JsonObject()))["error"]!.GetValue<string>());
         Assert.Equal(_layer.Id.ToString(), (await Ask("8", "store_get", new JsonObject { ["key"] = "x" }))["layer"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task The_alert_box_holds_the_queue_for_its_longest_alert()
+    {
+        // An existing alert box keeps its copied widgetDuration of 90 s; a design shown for 110 s must not be cut short.
+        var alerts = JsonNode.Parse(BuiltInWidgets.AlertBox().Fields)!["alerts"]!["value"]!.DeepClone().AsObject();
+        alerts["types"]!["tip"]!["variations"] = new JsonArray(new JsonObject { ["design"] = new JsonObject { ["duration"] = 110 } });
+        var box = _bot.Widgets.AddAlertBox(_overlay.Id, new JsonObject { ["alerts"] = alerts })!;
+        var layer = JsonNode.Parse(await _page.GetStringAsync($"/o/{_overlay.Id}/l/{box.Id}?token={Token}"))!;
+        Assert.Equal(110 + OverlayWidgetHost.AlertSlackSeconds, layer["widgetDuration"]!.GetValue<double>());
+
+        // Short designs keep the field's hold; other widgets keep theirs exactly.
+        var plain = _bot.Widgets.AddAlertBox(_overlay.Id)!;
+        Assert.Equal(90, JsonNode.Parse(await _page.GetStringAsync($"/o/{_overlay.Id}/l/{plain.Id}?token={Token}"))!["widgetDuration"]!.GetValue<double>());
+        Assert.Equal(3, JsonNode.Parse(await _page.GetStringAsync($"/o/{_overlay.Id}/l/{_layer.Id}?token={Token}"))!["widgetDuration"]!.GetValue<double>());
     }
 
     [Fact]
@@ -175,11 +193,29 @@ public sealed class OverlayWidgetTests : IAsyncLifetime
         }
 
         Assert.True((await Ask("1", box, "Kris tipped $5"))["result"]!["queued"]!.GetValue<bool>());
+        Assert.True((await Ask("1b", box, "Kris tipped $5"))["result"]!["queued"]!.GetValue<bool>());   // no alert id (a Test button): always spoken
         Assert.Contains("speak:Narrator:Kris tipped $5:True:False:False", _bot.Speaker.Log);   // filters on, not waiting
         Assert.Contains("alert box", (await Ask("2", _layer, "I am a bought widget"))["error"]!.GetValue<string>());
         Assert.False((await Ask("3", box, "   "))["result"]!["queued"]!.GetValue<bool>());
         await Ask("4", box, new string('a', 600));
         Assert.Contains(_bot.Speaker.Log, l => l == $"speak:Narrator:{new string('a', OverlayWidgetHost.MaxTtsLength)}:True:False:False");
+
+        // The same alert from two overlay pages (OBS and a browser) is spoken once.
+        async Task<JsonObject> AskFor(string id, string alertId)
+        {
+            await client.SendRawAsync(new JsonObject
+            {
+                ["type"] = "request", ["id"] = id, ["layer"] = box.Id.ToString(), ["request"] = "cuebot_tts",
+                ["data"] = new JsonObject { ["text"] = "Ann followed", ["alias"] = "Narrator", ["id"] = alertId },
+            }.ToJsonString());
+            return await client.NextAsync(m => m["type"]?.GetValue<string>() == "response" && m["id"]?.GetValue<string>() == id);
+        }
+        var alertId = Guid.NewGuid().ToString("N");
+        Assert.True((await AskFor("5", alertId))["result"]!["queued"]!.GetValue<bool>());
+        var again = (await AskFor("6", alertId))["result"]!;
+        Assert.Equal((false, true), (again["queued"]!.GetValue<bool>(), again["duplicate"]!.GetValue<bool>()));
+        Assert.True((await AskFor("7", Guid.NewGuid().ToString("N")))["result"]!["queued"]!.GetValue<bool>());
+        Assert.Equal(2, _bot.Speaker.Log.Count(l => l == "speak:Narrator:Ann followed:True:False:False"));
 
         _bot.AlertQueue.Paused = true;
         Assert.Equal("pause", (await client.NextAsync(m => m["type"]?.GetValue<string>() == "command"))["command"]!.GetValue<string>());

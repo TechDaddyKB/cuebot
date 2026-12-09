@@ -27,6 +27,8 @@
     stars: { size: [2, 5], fall: [0, 0], sway: 0, twinkle: true, palette: ["#ffffff", "#fff6c2", "#cfe8ff"] }
   };
 
+  var BURST_STAR_MS = 6000;   // how long a burst's stars stay
+
   function effect() { return EFFECTS[settings.effect] || EFFECTS.snow; }
 
   function spawn(top) {
@@ -101,10 +103,17 @@
   function frame(t) {
     var dt = Math.min(0.05, (t - last) / 1000 || 0);
     last = t;
-    var w = canvas.width, h = canvas.height, speed = num(settings.speed, 1), wind = num(settings.wind, 0.3) * 40;
+    var w = canvas.width, h = canvas.height, speed = num(settings.speed, 1);
+    // Stars stay in place: no wind for them.
+    var wind = effect().twinkle ? 0 : num(settings.wind, 0.3) * 40;
     ctx.clearRect(0, 0, w, h);
     for (var i = particles.length - 1; i >= 0; i--) {
       var p = particles[i];
+      // A burst's stars never leave the screen, so they go after a while (while a burst is still there to remove).
+      if (p.until && t > p.until) {
+        p.until = 0;
+        if (extra > 0) { particles.splice(i, 1); extra--; continue; }
+      }
       p.phase += dt;
       p.y += p.vy * speed * dt;
       p.x += (wind + Math.sin(p.phase * 1.5) * p.sway) * speed * dt;
@@ -148,7 +157,12 @@
   window.addEventListener("onEventReceived", function (obj) {
     if (!canvas || !bool(settings.burst) || !/-latest$/.test(obj.detail.listener || "")) return;
     var n = Math.max(0, Math.round(num(settings.burstSize, 60)));
-    for (var i = 0; i < n; i++) particles.push(spawn(true));
+    var until = effect().twinkle ? performance.now() + BURST_STAR_MS : 0;
+    for (var i = 0; i < n; i++) {
+      var p = spawn(true);
+      p.until = until;
+      particles.push(p);
+    }
     extra += n;
   });
 })();

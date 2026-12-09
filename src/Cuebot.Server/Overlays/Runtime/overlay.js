@@ -16,7 +16,7 @@
   var muted = false;
   var paused = false;   // the alert queue (Cuebot's Alert queue controls)
 
-  var CURRENCY = { code: "USD", name: "U.S. Dollar", symbol: "$" };
+  var CURRENCY = { code: "USD", name: "U.S. Dollar", symbol: "$" };   // until Cuebot's hello says otherwise
 
   function emit(type, detail) {
     (listeners[type] || []).slice().forEach(function (fn) {
@@ -55,7 +55,7 @@
   function loadDetail(entry) {
     return {
       channel: { username: "", apiToken: "", id: "", providerId: "", avatar: "" },
-      currency: CURRENCY,
+      currency: (hello && hello.currency) || CURRENCY,   // the streamer's currency (Cuebot's Spending settings)
       fieldData: entry.doc.fieldData || {},
       recents: (hello && hello.recents) || [],
       session: { data: (hello && hello.session) || {}, settings: { autoReset: true, calendar: true, resetOnStart: false } },

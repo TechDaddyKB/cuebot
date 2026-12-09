@@ -61,7 +61,8 @@ internal sealed class OverlayEditor(Func<ServerSettings> settings, ServerService
 
         switch (segments)
         {
-            case ["edit", var o, var l] when !isPost && Find(o, l) is (var overlay, var layer):
+            // Only widget layers have code to edit; text, image, video and slideshow layers are changed in the designer.
+            case ["edit", var o, var l] when !isPost && Find(o, l) is (var overlay, { ElementId: not null } layer):
                 await WritePageAsync(context, overlay, layer).ConfigureAwait(false);
                 return true;
             case ["edit", "api", "emulate"] when isPost:
@@ -74,8 +75,8 @@ internal sealed class OverlayEditor(Func<ServerSettings> settings, ServerService
                 if (isPost) await SaveAsync(context, layer).ConfigureAwait(false);
                 else await JsonAsync(context, CodeJson(layer)).ConfigureAwait(false);
                 return true;
-            case ["edit", "api", var o, var l, "preview"] when isPost && Find(o, l) is (_, _):
-                await JsonAsync(context, Preview(ReadCode(await ReadJsonAsync(context).ConfigureAwait(false)))).ConfigureAwait(false);
+            case ["edit", "api", var o, var l, "preview"] when isPost && Find(o, l) is (_, var layer):
+                await JsonAsync(context, Preview(ReadCode(await ReadJsonAsync(context).ConfigureAwait(false)), layer)).ConfigureAwait(false);
                 return true;
             case ["edit", "api", var o, var l, "request"] when isPost && Find(o, l) is (_, var layer):
                 await AnswerAsync(context, layer).ConfigureAwait(false);
@@ -142,8 +143,9 @@ internal sealed class OverlayEditor(Func<ServerSettings> settings, ServerService
             ["html"] = code.Html,
             ["css"] = code.Css,
             ["js"] = code.Js,
-            ["fields"] = code.Fields,
-            ["data"] = code.Data,
+            // Older imports may have comments or trailing commas; the editor reads these with JSON.parse.
+            ["fields"] = WidgetCode.Strict(code.Fields),
+            ["data"] = WidgetCode.Strict(code.Data),
             ["cssOverride"] = code.CssOverride,
         };
     }
@@ -179,7 +181,7 @@ internal sealed class OverlayEditor(Func<ServerSettings> settings, ServerService
     /// <c>{src, fieldData, widgetDuration, session, recents}</c> for a draft (with the real stream totals and recent
     /// alerts, so labels, goals and lists preview with them); the draft id is the only key to it.
     /// </summary>
-    private JsonObject Preview(WidgetCode code)
+    private JsonObject Preview(WidgetCode code, OverlayLayer layer)
     {
         var now = DateTimeOffset.UtcNow;
         foreach (var (key, draft) in _drafts)
@@ -188,13 +190,14 @@ internal sealed class OverlayEditor(Func<ServerSettings> settings, ServerService
 
         var id = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(24));
         _drafts[id] = (OverlayWidgetHost.Document(code), now + DraftLifetime);
-        var json = OverlayWidgetHost.Settings(code);
+        var json = OverlayWidgetHost.Settings(code, BuiltInWidgets.IsAlertBox(layer.ElementId is { } element ? services.Elements?.Get(element) : null));
         json["src"] = "/p/" + id;
         json["session"] = services.SessionData?.Snapshot() ?? new JsonObject();
         json["recents"] = services.SessionData?.Recents() ?? new JsonArray();
         json["polls"] = services.Polls?.Snapshot() ?? new JsonArray();
         json["giveaway"] = services.Giveaways?.Snapshot();
         json["media"] = services.Media?.Snapshot();
+        json["currency"] = OverlayServer.Currency(services.Spending?.Settings.Currency);
         return json;
     }
 

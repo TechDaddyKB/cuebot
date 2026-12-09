@@ -3,6 +3,8 @@
 // releases it with SE_API.resumeQueue() once its exit animation has played. A design can have the alert read out by
 // Cuebot's speech (it goes into Cuebot's speech queue). Designs live in the hidden "alerts" field and are edited in
 // Cuebot's alert designer. Catch-up alerts (isCatchUp) are skipped unless alerts.showCatchUp is on.
+// The alert designer reads the next line to know what this copy of the alert box can do:
+// cuebot-alertbox-features: provider communityGift tierName
 (function () {
   "use strict";
 
@@ -55,6 +57,7 @@
       case "name": return String(event.name || event.displayName || "").toLowerCase();
       case "gifted": return bool(event.gifted);
       case "bulk": return bool(event.bulkGifted);
+      case "communityGift": return bool(event.isCommunityGift);
       case "currency": return String(event.currency || "").toLowerCase();
       case "message": return String(event.message || "").toLowerCase();
       default: return event[param];
@@ -62,7 +65,9 @@
   }
 
   function matches(variation, event) {
-    var actual = paramValue(variation.param, event);
+    // A tip's platform is "donations"; the service it came through (StreamElements, Streamlabs...) matches too.
+    if (variation.param === "platform" && event.provider && matches(merge(variation, { param: "provider" }), event)) return true;
+    var actual = variation.param === "provider" ? String(event.provider).toLowerCase() : paramValue(variation.param, event);
     var value = variation.value;
     switch (variation.op) {
       case "atLeast": return Number(actual) >= Number(value);
@@ -116,6 +121,7 @@
       formattedAmount: event.formattedAmount || (event.currency ? money(Number(amount) || 0, event.currency) : amount),
       message: event.message || "",
       tier: tierName(event.tier),
+      tierName: event.tierName || "",   // a Patreon or Ko-fi tier's own name
       sender: event.sender || "",
       platform: PLATFORM_NAMES[event.service] || event.service || "",
       redemption: event.redemption || "",
@@ -232,7 +238,8 @@
       return Object.prototype.hasOwnProperty.call(values, key) ? String(values[key]) : all;
     }).trim();
     if (!text) return;
-    var sent = SE_API.sendMessage("cuebot_tts", { text: text, alias: String(design.ttsAlias || "") });
+    // The alert's id: every overlay page with an alert box gets the same alert, and Cuebot speaks it once.
+    var sent = SE_API.sendMessage("cuebot_tts", { text: text, alias: String(design.ttsAlias || ""), id: String(event._id || "") });
     if (sent && sent.catch) sent.catch(function () { });
   }
 
@@ -260,7 +267,7 @@
   function show(design, event, release, talk) {
     if (current) finish(current);
     var built = build(design, event);
-    var alert = { node: built.node, timers: [], audio: [], release: release };
+    var alert = { node: built.node, timers: [], audio: [], video: built.video, release: release };
     current = alert;
     root.appendChild(built.node);
     animate(built.node, design.enter || "fadeIn", ENTER_SECONDS);
@@ -284,7 +291,10 @@
       if (window.SE_API) SE_API.resumeQueue();
       return;
     }
-    var design = choose(typeFor(listener, event), event);
+    var type = typeFor(listener, event);
+    // A community gift has its own alert; its receivers' alerts can be left out.
+    var skipReceiver = bool(event.isCommunityGift) && alerts.types[type] && bool(alerts.types[type].skipCommunityReceivers);
+    var design = skipReceiver ? null : choose(type, event);
     if (!design) {
       if (window.SE_API) SE_API.resumeQueue();
       return;
@@ -320,6 +330,7 @@
       case "name": event.name = String(value || "").split(",")[0].trim() || event.name; break;
       case "gifted": event.gifted = bool(value); if (event.gifted) { event.sender = "Cuebot"; event.name = "A viewer"; } break;
       case "bulk": event.bulkGifted = bool(value); event.amount = 5; break;
+      case "communityGift": event.isCommunityGift = bool(value); if (event.isCommunityGift) { event.gifted = true; event.sender = "Cuebot"; event.name = "A viewer"; } break;
       case "currency": event.currency = String(value).toUpperCase(); break;
       case "message": event.message = String(value || event.message); break;
     }
@@ -355,6 +366,8 @@
     if (listener === "alertService:toggleSound") {
       muted = !!event.muted;
       if (muted && current) current.audio.forEach(function (a) { a.pause(); });
+      // A video alert goes silent too (and is heard again on unmute, unless its design has no video sound).
+      if (current && current.video) current.video.muted = muted || current.video.volume === 0;
     } else if (listener === "event:skip") {
       if (current) { current.release = false; finish(current); }   // the runtime already released the queue
     } else if (listener === "event:test" && event.listener === "alertbox-preview") {

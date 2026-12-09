@@ -106,6 +106,20 @@ public sealed class WidgetCodeTests : IDisposable
     }
 
     [Fact]
+    public void Fields_and_data_with_comments_or_trailing_commas_are_imported_as_plain_json()
+    {
+        var code = WidgetImport.FromZip(Zip(("widget.html", "<p>hi</p>"),
+            ("fields.json", "{\n  // the size\n  \"size\": {\"type\": \"number\", \"value\": 18},\n}"),
+            ("data.json", "{\"size\": 30, /* saved */ \"extra\": \"kept\",}")));
+        // Strict JSON (what the editor's JSON.parse reads), with the same values.
+        Assert.Equal(18, JsonNode.Parse(code.Fields)!["size"]!["value"]!.GetValue<int>());
+        var data = JsonNode.Parse(code.Data)!;
+        Assert.Equal((30, "kept"), (data["size"]!.GetValue<int>(), data["extra"]!.GetValue<string>()));
+        // Plain JSON stays exactly as written.
+        Assert.Equal("{\"size\":30}", WidgetImport.FromPanes("<p></p>", "", "", "{}", "{\"size\":30}").Data);
+    }
+
+    [Fact]
     public void Zips_without_a_widget_or_too_big_are_refused()
     {
         Assert.Throws<InvalidDataException>(() => WidgetImport.FromZip(Zip(("readme.txt", "hello"))));

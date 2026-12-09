@@ -21,6 +21,13 @@
     return h + ":" + pad(m) + ":" + pad(s);
   }
 
+  /** Added time, as short as it can be: "+5:00", "+45", "+1:30:00". */
+  function short(seconds) {
+    var total = Math.max(0, Math.round(seconds));
+    var h = Math.floor(total / 3600), m = Math.floor(total / 60) % 60, s = total % 60;
+    return h > 0 ? h + ":" + pad(m) + ":" + pad(s) : m > 0 ? m + ":" + pad(s) : String(s);
+  }
+
   function pick(data) {
     var all = (data["cuebot-subathon"] && data["cuebot-subathon"].timers) || [];
     var wanted = String(settings.timer || "").trim().toLowerCase();
@@ -39,7 +46,7 @@
     if (!bool(settings.showAdded) || seconds <= 0) return;
     var el = document.createElement("div");
     el.className = "popup";
-    el.textContent = "+" + format(seconds);
+    el.textContent = "+" + short(seconds);
     root.querySelector(".popups").appendChild(el);
     setTimeout(function () { el.remove(); }, 2300);
   }

@@ -23,6 +23,7 @@
   var data = {};
   var tab = "settings";
   var dirty = false;
+  var badData = false;   // the saved Data is not a JSON object: the Settings form must not overwrite it with {}
   var previewTimer = null;
   var previewDoc = null;
   var frameLoaded = false;
@@ -66,6 +67,10 @@
   }
 
   function setValue(key, value) {
+    if (badData) {
+      status("Data is not a JSON object, so settings cannot be changed here. Fix it in the Data tab first.", true);
+      return;
+    }
     data[key] = value;
     state.data = JSON.stringify(data, null, 2);
     if (tab === "data") $("code").value = state.data;
@@ -158,8 +163,11 @@
           // "saves": a control that changes the real widget (Empty the cup, Start over): what the widget stores
           // while handling the click goes to Cuebot, not only to the preview (see previewStore).
           if (f.saves) savesUntil = Date.now() + 3000;
-          // As StreamElements' editor sends them: an emulated event whose listener is "widget-button".
-          sendToPreview({ type: "event", listener: "event:test", event: { listener: "widget-button", field: key, value: f.value === undefined ? "" : f.value } });
+          // Both ways StreamElements sends a click: an emulated event whose listener is "widget-button" (Cuebot's own
+          // widgets read this one), and the "widget-button" listener its documentation describes.
+          var click = { field: key, value: f.value === undefined ? "" : f.value };
+          sendToPreview({ type: "event", listener: "event:test", event: { listener: "widget-button", field: click.field, value: click.value } });
+          sendToPreview({ type: "event", listener: "widget-button", event: click });
         });
         return button;
       case "image-input":
@@ -230,7 +238,7 @@
   // ---- Tabs and code panes ----------------------------------------------------------------------------------------
 
   function showTab(name) {
-    commitCode();
+    if (!commitCode()) return;   // invalid Fields or Data: stay, so the typed text is not lost
     tab = name;
     document.querySelectorAll(".tabs button").forEach(function (b) { b.classList.toggle("active", b.dataset.tab === name); });
     $("panel-settings").classList.toggle("active", name === "settings");
@@ -255,7 +263,7 @@
         return false;
       }
       if (tab === "fields") fields = parsed;
-      else data = parsed;
+      else { data = parsed; badData = false; }
     }
     state[tab] = text;
     return true;
@@ -300,7 +308,7 @@
       widgetDuration: previewDoc.widgetDuration || 0,
       detail: {
         channel: { username: "", apiToken: "", id: "", providerId: "", avatar: "" },
-        currency: { code: "USD", name: "U.S. Dollar", symbol: "$" },
+        currency: previewDoc.currency || { code: "USD", name: "U.S. Dollar", symbol: "$" },
         fieldData: previewDoc.fieldData || {},
         recents: previewDoc.recents || [],
         session: { data: previewDoc.session || {}, settings: { autoReset: true, calendar: true, resetOnStart: false } },
@@ -394,10 +402,12 @@
     fetch(api + "?" + auth, { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (code) {
       Object.keys(state).forEach(function (k) { state[k] = code[k] || (k === "fields" || k === "data" ? "{}" : ""); });
       fields = parseObject(state.fields) || {};
-      data = parseObject(state.data) || {};
+      data = parseObject(state.data);
+      badData = data === null;
+      data = data || {};
       renderForm();
       refreshPreview();
-      status("");
+      status(badData ? "Data is not a JSON object. Fix it in the Data tab before changing settings." : "", badData);
     }).catch(function (e) { status("Could not load the widget: " + e.message, true); });
   }
 
@@ -417,7 +427,8 @@
     t.dispatchEvent(new Event("input"));
   });
   $("save").addEventListener("click", save);
-  $("emulate-clear").addEventListener("click", refreshPreview);
+  // Reset: the preview starts over without what pretend events and test buttons stored (hype cup balls, boss HP).
+  $("emulate-clear").addEventListener("click", function () { previewStore = {}; refreshPreview(); });
   document.addEventListener("keydown", function (e) {
     if ((e.ctrlKey || e.metaKey) && e.key === "s") {
       e.preventDefault();
