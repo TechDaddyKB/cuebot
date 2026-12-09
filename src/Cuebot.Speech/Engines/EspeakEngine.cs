@@ -71,15 +71,20 @@ internal sealed class EspeakEngine : ITtsEngine
         return result.EnsureSuccess("espeak-ng");
     }
 
-    private static string? FindExecutable()
+    private static string? FindExecutable() => ExecutableLocator.Find(["espeak-ng", "espeak"], InstalledPaths());
+
+    /// <summary>
+    /// Where installers put espeak-ng outside PATH: the Windows installer, and Homebrew on macOS (an app started from
+    /// Finder does not have /opt/homebrew/bin or /usr/local/bin on its PATH).
+    /// </summary>
+    internal static string[] InstalledPaths()
     {
-        var installed = OperatingSystem.IsWindows()
-            ? new[]
-            {
+        if (OperatingSystem.IsWindows())
+            return
+            [
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "eSpeak NG", "espeak-ng.exe"),
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "eSpeak NG", "espeak-ng.exe"),
-            }
-            : [];
-        return ExecutableLocator.Find(["espeak-ng", "espeak"], installed);
+            ];
+        return OperatingSystem.IsMacOS() ? ["/opt/homebrew/bin/espeak-ng", "/usr/local/bin/espeak-ng"] : [];
     }
 }

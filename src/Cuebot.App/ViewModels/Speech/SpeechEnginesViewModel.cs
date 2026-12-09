@@ -257,7 +257,7 @@ public sealed partial class EngineCardViewModel : ObservableObject
     private static string HintFor(string id) => id switch
     {
         "windows" => "Built-in Windows voices (SAPI and OneCore). Windows only.",
-        "espeak" => "Offline voices on Linux and Windows. Install espeak-ng (e.g. sudo apt install espeak-ng).",
+        "espeak" => "Offline voices on Windows, macOS and Linux. Install espeak-ng first (Linux: your package manager; macOS: brew install espeak-ng; Windows: the eSpeak NG installer).",
         "elevenlabs" => "Create a key in your ElevenLabs profile. Free accounts include a monthly character quota.",
         "azure" => "Azure portal → Speech service → Keys and Endpoint.",
         "polly" => "Use an IAM user with the AmazonPollyReadOnlyAccess policy.",
