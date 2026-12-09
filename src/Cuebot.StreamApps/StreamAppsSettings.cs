@@ -28,7 +28,8 @@ public sealed class MeldStudioSettings
     /// <summary>Stable id of this connection (<c>meldStudio.id</c>); created on first use.</summary>
     public string ConnectionId { get; set; } = "";
 
-    /// <summary>The PC running Meld Studio. Meld listens on all interfaces once "Allow remote connections" is on.</summary>
+    /// <summary>The PC running Meld Studio. Meld always listens on 127.0.0.1; it listens on all interfaces once Settings →
+    /// Advanced → WebChannel Server → "Allow remote connections" is on.</summary>
     public string Host { get; set; } = "127.0.0.1";
 
     /// <summary>Meld Studio's WebChannel port: fixed at 13376 today ("may be configurable in the future").</summary>

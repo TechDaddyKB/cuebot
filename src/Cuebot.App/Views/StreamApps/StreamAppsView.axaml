@@ -16,7 +16,7 @@
         <c:CollapsibleCard.HeaderExtra><c:MaturityBadge Status="meld" /></c:CollapsibleCard.HeaderExtra>
         <StackPanel Spacing="8">
           <TextBlock Classes="muted" TextWrapping="Wrap"
-                     Text="In Meld Studio open File → Preferences → Advanced and switch on &quot;Allow remote connections&quot;. Meld listens on port 13376 and has no password, so only allow it on networks you trust." />
+                     Text="Meld on this PC: nothing to switch on, Meld always listens on 127.0.0.1 port 13376. Meld on another PC: in Meld open Settings → Advanced and, under WebChannel Server, switch on &quot;Allow remote connections&quot;. Meld has no password, so only do that on networks you trust." />
           <Grid ColumnDefinitions="Auto,*,Auto,140" RowDefinitions="Auto">
             <TextBlock Text="Host" VerticalAlignment="Center" Margin="0,0,8,0" />
             <TextBox Grid.Column="1" Name="MeldHost" Text="{Binding Host}" PlaceholderText="127.0.0.1"
@@ -73,11 +73,11 @@
           <TextBlock Classes="muted" TextWrapping="Wrap"
                      Text="Install the community WebSocket plugin in PolyPop (a WebSocket is a live two-way link between two programs), add a WebSocket source and set its Port to the port below (the plugin's default is 38031; Streamer.bot setups use 9652). Add a WebSocket Alert for each alert name and connect its variables as &lt;name&gt;." />
           <ComboBox ItemsSource="{Binding Modes}" SelectedIndex="{Binding ModeIndex}" MinWidth="320"
-                    ToolTip.Tip="Who opens the link. &quot;Cuebot listens&quot; waits for the PolyPop plugin to connect to Cuebot. &quot;Cuebot connects&quot; reaches out to the plugin itself. Match what you set up in PolyPop." />
+                    ToolTip.Tip="Who opens the link. &quot;Cuebot listens&quot; waits for the PolyPop plugin to connect to Cuebot. &quot;Cuebot connects&quot; reaches out to the plugin itself; the published plugin cannot do that, only custom plugin builds can. Match what you set up in PolyPop." />
           <Grid ColumnDefinitions="Auto,*,Auto,140,Auto,120" RowDefinitions="Auto">
             <TextBlock Text="Address" VerticalAlignment="Center" Margin="0,0,8,0" />
             <TextBox Grid.Column="1" Text="{Binding Address}" PlaceholderText="127.0.0.1"
-                     ToolTip.Tip="The computer address to listen on or connect to. 127.0.0.1 means this same computer, so most people can leave it." />
+                     ToolTip.Tip="The computer address to listen on or connect to. 127.0.0.1 means this same computer. The published plugin only connects to 127.0.0.1, so PolyPop must run on this PC." />
             <TextBlock Grid.Column="2" Text="Port" VerticalAlignment="Center" Margin="12,0,8,0" />
             <NumericUpDown Grid.Column="3" Name="PolyPopPort" Value="{Binding Port}" Minimum="1" Maximum="65535" FormatString="0"
                              ToolTip.Tip="The port number the link uses. It must be the same number you typed into the PolyPop WebSocket source." />
