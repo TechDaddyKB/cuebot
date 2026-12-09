@@ -411,7 +411,7 @@ Runs when StreamElements passes on a new follower. Only runs if you tick the "Al
 
 <small>Type id: `streamelements.follow`</small>
 
-## Relayed host
+## Relayed host (legacy, never sent)
 
 Runs when StreamElements passes on a host. Twitch has ended hosting, so this is legacy. Only runs if you tick the "Also publish..." box for StreamElements on the Donations page.
 

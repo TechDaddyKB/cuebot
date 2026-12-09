@@ -85,9 +85,9 @@ Runs when TipeeeStream passes on a new follower. Only runs if you tick the "Also
 
 <small>Type id: `tipeeestream.follow`</small>
 
-## Relayed host
+## Relayed host (legacy, never sent)
 
-Runs when TipeeeStream passes on another streamer hosting you. Only runs if you tick the "Also publish..." box for TipeeeStream on the Donations page (off by default, because your streaming site already reports it).
+Legacy: never runs today. Twitch removed hosting in 2022, so TipeeeStream no longer passes on hosts. Kept only so older actions still load.
 
 **Variables you get**
 
