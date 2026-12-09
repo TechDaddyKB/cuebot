@@ -183,6 +183,25 @@ public sealed class TreatStreamServiceTests : IAsyncLifetime
         Assert.Equal(true, Assert.Single(Events(TreatStreamEventTypes.Treat)).Args["isTest"]);
     }
 
+    [Fact]
+    public async Task With_cuebots_app_the_port_setting_is_ignored_and_a_busy_port_says_what_to_do()
+    {
+        _settings.Value.TreatStream.ClientId = "";
+        _settings.Value.TreatStream.ClientSecret = "";
+        _settings.Value.TreatStream.RedirectPort = 9000;
+        var ports = new List<int>();
+        var bus = new EventBus(_log);
+        await using var service = new TreatStreamService(_settings, bus, _log, _server.Create, new Uri("https://nodeapi.treat.test/"), TestTimings.Fast,
+            new TreatStreamApi(new HttpClient(_http), new Uri("https://treat.test/")),
+            port => { ports.Add(port); throw new InvalidOperationException("busy"); }, TimeProvider.System,
+            new Cuebot.Core.Auth.AppCredentials("cuebot-app", "cuebot-secret", IsBuiltIn: true));
+
+        Assert.Equal("http://localhost:8913/callback", service.RedirectUri);
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => service.SignInAsync(_ => { }));
+        Assert.Equal([8913], ports);
+        Assert.Equal("Port 8913 is in use, so the TreatStream sign-in cannot start. Close the program using it, or use your own TreatStream app (Advanced).", ex.Message);
+    }
+
     private sealed class FakeReceiver : IOAuthRedirectReceiver
     {
         public OAuthRedirect Result { get; set; } = new(null, "not set");
