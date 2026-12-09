@@ -141,8 +141,7 @@ public sealed class CreditsCollector : ICreditsSource, IPeriodicService, IDispos
         var kind = Enum.TryParse<FeedKind>(args.GetString("kind"), ignoreCase: true, out var k) ? k : FeedKind.Other;
         var platform = args.GetString("platform");
         var user = args.GetString("user").Trim();
-        if (kind is not (FeedKind.StreamOnline or FeedKind.StreamOffline) && user.Length > 0
-            && _standings?.HidesFromCredits(platform, args.GetString("userId"), user) == true)
+        if (HiddenFromCredits(kind, platform, args.GetString("userId"), user))
         {
             _streams.IsNewStream(kind.ToString(), platform);
             return false;
@@ -151,35 +150,46 @@ public sealed class CreditsCollector : ICreditsSource, IPeriodicService, IDispos
         var amountText = args.GetString("amount").Trim();
         // Every platform's live/offline goes through the detector, so only a real stream start resets the credits.
         var newStream = _streams.IsNewStream(kind.ToString(), platform);
-        switch (kind)
+        return kind switch
         {
-            case FeedKind.StreamOnline:
-                bool reset;
-                lock (_gate) reset = newStream && _data.Settings.ResetOnStreamOnline && _data.Current.Sections.Count > 0;
-                if (reset) Reset();
-                return false;
-            case FeedKind.Follow:
-                return Record(CreditsSections.Follows, platform, user, 0, "");
-            case FeedKind.Subscription:
-                return Record(CreditsSections.Subscriptions, platform, user, 0, amountText);
-            case FeedKind.GiftSubscription:
-                var gifted = ExtrasText.FirstNumber(title) ?? 1;
-                if (user.Length == 0) user = "Anonymous";
-                return Record(CreditsSections.GiftSubscriptions, platform, user, gifted, "");
-            case FeedKind.Tip:
-                var isBits = amountText.EndsWith("bits", StringComparison.OrdinalIgnoreCase) || amountText.EndsWith("bit", StringComparison.OrdinalIgnoreCase);
-                var amount = ExtrasText.FirstNumber(amountText.Length > 0 ? amountText : title) ?? 0;
-                return Record(isBits ? CreditsSections.Cheers : CreditsSections.Tips, platform, user, amount, amountText);
-            case FeedKind.Raid:
-                if (args.GetBool("isOutgoing")) return false;   // a raid the streamer sent out, not a raider to thank
-                return Record(CreditsSections.Raids, platform, user, ExtrasText.FirstNumber(title) ?? 0, "");
-            case FeedKind.Redemption:
-                var marker = title.IndexOf(" redeemed ", StringComparison.OrdinalIgnoreCase);
-                var reward = marker >= 0 ? title[(marker + " redeemed ".Length)..].Trim() : title;
-                return Record(CreditsSections.Redemptions, platform, user, 0, reward);
-            default:
-                return false;
-        }
+            FeedKind.StreamOnline => ResetOnNewStream(newStream),
+            FeedKind.Follow => Record(CreditsSections.Follows, platform, user, 0, ""),
+            FeedKind.Subscription => Record(CreditsSections.Subscriptions, platform, user, 0, amountText),
+            FeedKind.GiftSubscription => Record(CreditsSections.GiftSubscriptions, platform, user.Length == 0 ? "Anonymous" : user,
+                ExtrasText.FirstNumber(title) ?? 1, ""),
+            FeedKind.Tip => RecordTip(platform, user, title, amountText),
+            // A raid the streamer sent out is not a raider to thank.
+            FeedKind.Raid => !args.GetBool("isOutgoing") && Record(CreditsSections.Raids, platform, user, ExtrasText.FirstNumber(title) ?? 0, ""),
+            FeedKind.Redemption => RecordRedemption(platform, user, title),
+            _ => false,
+        };
+    }
+
+    private bool HiddenFromCredits(FeedKind kind, string platform, string userId, string user) =>
+        kind is not (FeedKind.StreamOnline or FeedKind.StreamOffline) && user.Length > 0
+        && _standings?.HidesFromCredits(platform, userId, user) == true;
+
+    /// <summary>Resets the credits at a real stream start when the settings say so; never a change to report.</summary>
+    private bool ResetOnNewStream(bool newStream)
+    {
+        bool reset;
+        lock (_gate) reset = newStream && _data.Settings.ResetOnStreamOnline && _data.Current.Sections.Count > 0;
+        if (reset) Reset();
+        return false;
+    }
+
+    private bool RecordTip(string platform, string user, string title, string amountText)
+    {
+        var isBits = amountText.EndsWith("bits", StringComparison.OrdinalIgnoreCase) || amountText.EndsWith("bit", StringComparison.OrdinalIgnoreCase);
+        var amount = ExtrasText.FirstNumber(amountText.Length > 0 ? amountText : title) ?? 0;
+        return Record(isBits ? CreditsSections.Cheers : CreditsSections.Tips, platform, user, amount, amountText);
+    }
+
+    private bool RecordRedemption(string platform, string user, string title)
+    {
+        var marker = title.IndexOf(" redeemed ", StringComparison.OrdinalIgnoreCase);
+        var reward = marker >= 0 ? title[(marker + " redeemed ".Length)..].Trim() : title;
+        return Record(CreditsSections.Redemptions, platform, user, 0, reward);
     }
 
     private bool OnMessage(IReadOnlyDictionary<string, object?> args)

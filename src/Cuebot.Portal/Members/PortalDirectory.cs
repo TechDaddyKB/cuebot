@@ -30,7 +30,7 @@ public sealed class PortalDirectory
     private readonly PortalSettings _settings;
     private readonly Action _save;
     private readonly TimeProvider _time;
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private IdentityKey? _identity;
 
     public PortalDirectory(PortalSettings settings, Action save, TimeProvider? time = null)

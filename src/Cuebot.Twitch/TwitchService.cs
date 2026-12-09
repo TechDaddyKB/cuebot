@@ -19,6 +19,7 @@ public sealed class TwitchService : IConnectable, IAsyncDisposable, Cuebot.Core.
 {
     private static readonly TimeSpan ValidationInterval = TimeSpan.FromHours(1);
     private static readonly TimeSpan SignOutGrace = TimeSpan.FromSeconds(5);
+    private const string PlatformName = "Twitch";
 
     private readonly JsonFile<TwitchSettings> _settings;
     private readonly AppCredentials _builtInApp;
@@ -58,7 +59,7 @@ public sealed class TwitchService : IConnectable, IAsyncDisposable, Cuebot.Core.
         _endpoints = endpoints;
         _time = time;
         _eventSubTimeouts = eventSubTimeouts;
-        _autoConnect = new AutoConnectRetry("Twitch", log, time, eventSubTimeouts.AutoConnectDelays);
+        _autoConnect = new AutoConnectRetry(PlatformName, log, time, eventSubTimeouts.AutoConnectDelays);
         _auth = new TwitchAuthClient(http, endpoints.Auth, time);
         _tokens = new TwitchTokenManager(settings, _auth, log, () => App.ClientId);
         _botTokens = new TwitchTokenManager(settings, _auth, log, () => App.ClientId, s => new BotAccount(s), "Twitch bot");
@@ -69,10 +70,10 @@ public sealed class TwitchService : IConnectable, IAsyncDisposable, Cuebot.Core.
         _router = new TwitchEventRouter(time, () => Settings.UserId, () => Settings.Bot.UserId, sent, counters: counters,
             broadcasterLogin: () => Settings.Login, moderationFeed: () => HasModerationFeed);
         Api = new TwitchApi(_helix, _tokens, _botHelix, _botTokens, () => Settings, () => _connection is not null, Publish, sent, counters,
-            message => _log.Warn("Twitch", message));
+            message => _log.Warn(PlatformName, message));
     }
 
-    public string Name => "Twitch";
+    public string Name => PlatformName;
     public ConnectionState State { get; private set; } = ConnectionState.Disconnected;
     public bool IsSetUp => IsAuthorized;
     public string StatusMessage { get; private set; } = "Not connected";
@@ -130,7 +131,7 @@ public sealed class TwitchService : IConnectable, IAsyncDisposable, Cuebot.Core.
     {
         _tokens.Store(await _auth.PollDeviceTokenAsync(auth, ct).ConfigureAwait(false));
         var account = await _tokens.ValidateAsync(ct).ConfigureAwait(false);
-        _log.Info("Twitch", $"Signed in as {account.Login}");
+        _log.Info(PlatformName, $"Signed in as {account.Login}");
         Publish(new BotEvent(TwitchEventTypes.BroadcasterAuthenticated, AccountArgs(account.Login, account.UserId)));
         await ConnectAsync(ct).ConfigureAwait(false);
     }
@@ -154,7 +155,7 @@ public sealed class TwitchService : IConnectable, IAsyncDisposable, Cuebot.Core.
             throw new InvalidOperationException(
                 "That is the broadcaster account. Log out of Twitch in the browser (or use a private window), log in as the bot and try again.");
         }
-        _log.Info("Twitch", $"Bot account signed in as {account.Login}");
+        _log.Info(PlatformName, $"Bot account signed in as {account.Login}");
         SetBotStatus(ConnectionState.Disconnected, $"Signed in as {account.Login}");
         if (_connection is not null) await ConnectBotAsync(ct).ConfigureAwait(false);
     }
@@ -165,7 +166,7 @@ public sealed class TwitchService : IConnectable, IAsyncDisposable, Cuebot.Core.
         var clientId = App.ClientId;
         var token = Settings.Bot.AccessToken;
         _botTokens.Clear();
-        _log.Info("Twitch", "Bot account signed out");
+        _log.Info(PlatformName, "Bot account signed out");
         return _pendingSignOut = Task.WhenAll(_pendingSignOut, SignOutBotInBackgroundAsync(clientId, token));
     }
 
@@ -253,7 +254,7 @@ public sealed class TwitchService : IConnectable, IAsyncDisposable, Cuebot.Core.
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
-            _log.Warn("Twitch", $"Bot account could not connect: {ex.Message}");
+            _log.Warn(PlatformName, $"Bot account could not connect: {ex.Message}");
         }
     }
 
@@ -269,7 +270,7 @@ public sealed class TwitchService : IConnectable, IAsyncDisposable, Cuebot.Core.
         var clientId = App.ClientId;
         var token = Settings.AccessToken;
         _tokens.Clear();
-        _log.Info("Twitch", "Signed out");
+        _log.Info(PlatformName, "Signed out");
         return _pendingSignOut = SignOutInBackgroundAsync(clientId, token);
     }
 
@@ -327,12 +328,12 @@ public sealed class TwitchService : IConnectable, IAsyncDisposable, Cuebot.Core.
         }
         catch (TwitchApiException ex) when (ex.StatusCode == 401)
         {
-            _log.Warn("Twitch", ex.Message);
+            _log.Warn(PlatformName, ex.Message);
             report(ConnectionState.Error, ex.Message);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _log.Debug("Twitch", $"Token validation failed: {ex.Message}");
+            _log.Debug(PlatformName, $"Token validation failed: {ex.Message}");
         }
     }
 
@@ -351,7 +352,7 @@ public sealed class TwitchService : IConnectable, IAsyncDisposable, Cuebot.Core.
         }
         catch (TimeoutException)
         {
-            _log.Warn("Twitch", "Shutting down before the Twitch token could be revoked");
+            _log.Warn(PlatformName, "Shutting down before the Twitch token could be revoked");
         }
         await DisconnectAsync().ConfigureAwait(false);
     }
@@ -359,7 +360,7 @@ public sealed class TwitchService : IConnectable, IAsyncDisposable, Cuebot.Core.
     private ActiveConnection StartConnection()
     {
         var cts = new CancellationTokenSource();
-        var account = new EventSubAccount("Twitch", () => Settings.UserId, () => Settings.Login, () => Settings.Scopes,
+        var account = new EventSubAccount(PlatformName, () => Settings.UserId, () => Settings.Login, () => Settings.Scopes,
             EventSubSubscriptions.All, MoreSubscriptions: WatchedChannelSubscriptionsAsync);
         TwitchEventSubListener? listener = null;
         listener = new TwitchEventSubListener(_helix, account, _router, _bus, _log, (state, message) =>
@@ -400,14 +401,14 @@ public sealed class TwitchService : IConnectable, IAsyncDisposable, Cuebot.Core.
         var perChannel = Settings.WatchedChannelUpdates ? 3 : 2;
         var fits = EventSubSubscriptions.MaxWatchedCost / perChannel;
         if (logins.Count > fits)
-            _log.Warn("Twitch", $"Twitch allows {fits} watched channels{(Settings.WatchedChannelUpdates ? " with title and category changes" : "")}; "
+            _log.Warn(PlatformName, $"Twitch allows {fits} watched channels{(Settings.WatchedChannelUpdates ? " with title and category changes" : "")}; "
                                 + $"not watching {string.Join(", ", logins.Skip(fits))}");
         var specs = new List<EventSubSubscriptionSpec>();
         foreach (var login in logins.Take(fits))
         {
             if (await Api.GetUserAsync(login, ct).ConfigureAwait(false) is not { } user)
             {
-                _log.Warn("Twitch", $"Watched channel \"{login}\" was not found on Twitch");
+                _log.Warn(PlatformName, $"Watched channel \"{login}\" was not found on Twitch");
                 continue;
             }
             specs.AddRange(EventSubSubscriptions.ForWatchedChannel(user.Id, user.Login, Settings.WatchedChannelUpdates));
@@ -476,7 +477,7 @@ public sealed class TwitchService : IConnectable, IAsyncDisposable, Cuebot.Core.
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _log.Debug("Twitch", $"Could not read the {what}: {ex.Message}");
+            _log.Debug(PlatformName, $"Could not read the {what}: {ex.Message}");
         }
     }
 
@@ -524,7 +525,7 @@ public sealed class TwitchService : IConnectable, IAsyncDisposable, Cuebot.Core.
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _log.Warn("Twitch", $"Could not look up the shared chat channels: {ex.Message}");
+            _log.Warn(PlatformName, $"Could not look up the shared chat channels: {ex.Message}");
         }
     }
 
@@ -551,7 +552,7 @@ public sealed class TwitchService : IConnectable, IAsyncDisposable, Cuebot.Core.
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     // Transient (network) failure: the next check, or a 401 on use, catches a real expiry.
-                    _log.Warn("Twitch", $"Token validation failed: {ex.Message}");
+                    _log.Warn(PlatformName, $"Token validation failed: {ex.Message}");
                 }
             }
         }
@@ -590,7 +591,7 @@ public sealed class TwitchService : IConnectable, IAsyncDisposable, Cuebot.Core.
         }
         catch (Exception ex)
         {
-            _log.Error("Twitch", "Error while disconnecting", ex);
+            _log.Error(PlatformName, "Error while disconnecting", ex);
         }
         connection.Cancellation.Dispose();
     }
@@ -618,7 +619,7 @@ public sealed class TwitchService : IConnectable, IAsyncDisposable, Cuebot.Core.
         }
         catch (Exception ex)
         {
-            _log.Warn("Twitch", $"Could not revoke the Twitch token: {ex.Message}");
+            _log.Warn(PlatformName, $"Could not revoke the Twitch token: {ex.Message}");
         }
     }
 

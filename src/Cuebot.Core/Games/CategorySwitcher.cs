@@ -103,6 +103,7 @@ public sealed class CategorySettings
 public sealed class CategorySwitcher : IDisposable
 {
     public const string RequestKind = "category";
+    private const string LogSource = "Games";
 
     private readonly JsonFile<CategorySettings> _file;
     private readonly StreamRequests _requests;
@@ -157,7 +158,7 @@ public sealed class CategorySwitcher : IDisposable
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            _log.Warn("Games", "Could not look up the stream category: " + ex.Message);
+            _log.Warn(LogSource, "Could not look up the stream category: " + ex.Message);
         }
     }
 
@@ -189,7 +190,7 @@ public sealed class CategorySwitcher : IDisposable
         var plan = await PlanAsync(Enabled(s), wanted, switchingBack: false).ConfigureAwait(false);
         if (plan.Count == 0)
         {
-            _log.Info("Games", $"{game}: no category to switch to (no match, or already set)");
+            _log.Info(LogSource, $"{game}: no category to switch to (no match, or already set)");
             return;
         }
         lock (_gate)
@@ -197,7 +198,7 @@ public sealed class CategorySwitcher : IDisposable
         var detail = string.Join(" · ", plan.Select(p => $"{p.Target.Platform}: {p.Category}"));
         if (Listed(s.AlwaysSwitch, game))
         {
-            _log.Info("Games", $"{game} is set to always switch: {await SetAsync(game, plan, CancellationToken.None).ConfigureAwait(false)}");
+            _log.Info(LogSource, $"{game} is set to always switch: {await SetAsync(game, plan, CancellationToken.None).ConfigureAwait(false)}");
             return;
         }
         _requests.Add(RequestKind, $"Switch the stream category to {game}?", detail, TimeSpan.FromMinutes(Math.Max(1, s.RequestMinutes)),
@@ -243,45 +244,53 @@ public sealed class CategorySwitcher : IDisposable
         var known = false;
         foreach (var target in targets)
         {
-            try
+            var found = await FindLoggedAsync(target, name).ConfigureAwait(false);
+            if (found is null) continue;
+            if (target.HasOnlyBroadCategories && !string.Equals(found, name, StringComparison.OrdinalIgnoreCase))
             {
-                var found = await target.FindAsync(name).ConfigureAwait(false);
-                if (found is null) continue;
-                if (target.HasOnlyBroadCategories && !string.Equals(found, name, StringComparison.OrdinalIgnoreCase))
-                {
-                    catchAll.Add((target, found));
-                    continue;
-                }
-                if (!target.HasOnlyBroadCategories) known = true;
-                await AddUnlessCurrentAsync(target, found).ConfigureAwait(false);
+                catchAll.Add((target, found));
+                continue;
             }
-            catch (Exception e) when (e is not OutOfMemoryException)
-            {
-                _log.Warn("Games", $"{target.Platform}: could not look up the category for {name}: {e.Message}");
-            }
+            known |= !target.HasOnlyBroadCategories;
+            if (await IsNotCurrentLoggedAsync(target, found, name).ConfigureAwait(false)) plan.Add((target, found));
         }
-        if (!switchingBack && (known || targets.All(t => t.HasOnlyBroadCategories)))
-        {
-            foreach (var (target, found) in catchAll)
-            {
-                try
-                {
-                    await AddUnlessCurrentAsync(target, found).ConfigureAwait(false);
-                }
-                catch (Exception e) when (e is not OutOfMemoryException)
-                {
-                    _log.Warn("Games", $"{target.Platform}: could not look up the category for {name}: {e.Message}");
-                }
-            }
-        }
+        if (switchingBack || !(known || targets.All(t => t.HasOnlyBroadCategories))) return plan;
+        foreach (var (target, found) in catchAll)
+            if (await IsNotCurrentLoggedAsync(target, found, name).ConfigureAwait(false)) plan.Add((target, found));
         return plan;
+    }
 
-        async Task AddUnlessCurrentAsync(IStreamCategoryTarget target, string found)
+    /// <summary>The target's category for the name; null when it has none or the lookup failed (logged).</summary>
+    private async Task<string?> FindLoggedAsync(IStreamCategoryTarget target, string name)
+    {
+        try
         {
-            var current = await target.CurrentAsync().ConfigureAwait(false);
-            if (!string.Equals(current, found, StringComparison.OrdinalIgnoreCase)) plan.Add((target, found));
+            return await target.FindAsync(name).ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            LookupFailed(target, name, e);
+            return null;
         }
     }
+
+    /// <summary>True when the target is not already on <paramref name="found"/>; false when it is, or the check failed (logged).</summary>
+    private async Task<bool> IsNotCurrentLoggedAsync(IStreamCategoryTarget target, string found, string name)
+    {
+        try
+        {
+            var current = await target.CurrentAsync().ConfigureAwait(false);
+            return !string.Equals(current, found, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            LookupFailed(target, name, e);
+            return false;
+        }
+    }
+
+    private void LookupFailed(IStreamCategoryTarget target, string name, Exception e) =>
+        _log.Warn(LogSource, $"{target.Platform}: could not look up the category for {name}: {e.Message}");
 
     private async Task<string> SetAsync(string game, IReadOnlyList<(IStreamCategoryTarget Target, string Category)> plan, CancellationToken ct)
     {
@@ -304,7 +313,7 @@ public sealed class CategorySwitcher : IDisposable
         if (done.Count == 0) throw new InvalidOperationException(string.Join("; ", failed));
         var message = "Category switched on " + string.Join(", ", done) + ".";
         if (failed.Count > 0) message += " Not on " + string.Join("; ", failed) + ".";
-        _log.Info("Games", message);
+        _log.Info(LogSource, message);
         return message;
     }
 

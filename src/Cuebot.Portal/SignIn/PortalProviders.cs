@@ -90,6 +90,7 @@ public sealed class PortalIdentityExchange(HttpClient http, PortalProviderApps? 
 {
     /// <summary>Set to 1 to use ID tokens in a build that has the secrets (trying them out before the secrets go).</summary>
     public const string PreferIdTokensVariable = "CUEBOT_PORTAL_ID_TOKENS";
+    private const string ClientIdField = "client_id";
 
     private readonly bool _preferIdTokens = preferIdTokens ?? Environment.GetEnvironmentVariable(PreferIdTokensVariable) == "1";
     public const string RedirectUri = PortalDirectory.PortalOrigin + "/auth/return";
@@ -209,7 +210,7 @@ public sealed class PortalIdentityExchange(HttpClient http, PortalProviderApps? 
         {
             ["grant_type"] = "authorization_code",
             ["code"] = code,
-            ["client_id"] = app.ClientId,
+            [ClientIdField] = app.ClientId,
             ["client_secret"] = app.ClientSecret,
             ["redirect_uri"] = RedirectUri,
             ["code_verifier"] = verifier,
@@ -235,7 +236,7 @@ public sealed class PortalIdentityExchange(HttpClient http, PortalProviderApps? 
         {
             ["grant_type"] = "authorization_code",
             ["code"] = code,
-            ["client_id"] = app.ClientId,
+            [ClientIdField] = app.ClientId,
             ["client_secret"] = app.ClientSecret,
             ["redirect_uri"] = RedirectUri,
         }, ct).ConfigureAwait(false);
@@ -243,7 +244,7 @@ public sealed class PortalIdentityExchange(HttpClient http, PortalProviderApps? 
         {
             var valid = await GetAsync(_endpoints.TwitchValidate, IdentityProvider.Twitch, new AuthenticationHeaderValue("OAuth", token), null, ct).ConfigureAwait(false);
             // The token must be for this app: a code from another app's sign-in is not proof of anything here.
-            if (Str(valid, "client_id") != app.ClientId || Str(valid, "user_id").Length == 0) throw Refused(IdentityProvider.Twitch);
+            if (Str(valid, ClientIdField) != app.ClientId || Str(valid, "user_id").Length == 0) throw Refused(IdentityProvider.Twitch);
             var id = Str(valid, "user_id");
             var login = Str(valid, "login");
             var display = login;
@@ -261,7 +262,7 @@ public sealed class PortalIdentityExchange(HttpClient http, PortalProviderApps? 
         }
         finally
         {
-            await RevokeAsync(_endpoints.TwitchRevoke, IdentityProvider.Twitch, new() { ["client_id"] = app.ClientId, ["token"] = token }).ConfigureAwait(false);
+            await RevokeAsync(_endpoints.TwitchRevoke, IdentityProvider.Twitch, new() { [ClientIdField] = app.ClientId, ["token"] = token }).ConfigureAwait(false);
         }
     }
 
@@ -271,7 +272,7 @@ public sealed class PortalIdentityExchange(HttpClient http, PortalProviderApps? 
         {
             ["grant_type"] = "authorization_code",
             ["code"] = code,
-            ["client_id"] = app.ClientId,
+            [ClientIdField] = app.ClientId,
             ["redirect_uri"] = RedirectUri,
             ["code_verifier"] = verifier,
         };
@@ -287,7 +288,7 @@ public sealed class PortalIdentityExchange(HttpClient http, PortalProviderApps? 
         }
         finally
         {
-            var revoke = new Dictionary<string, string> { ["token"] = token, ["client_id"] = app.ClientId };
+            var revoke = new Dictionary<string, string> { ["token"] = token, [ClientIdField] = app.ClientId };
             if (app.ClientSecret.Length > 0) revoke["client_secret"] = app.ClientSecret;
             await RevokeAsync(_endpoints.DiscordRevoke, IdentityProvider.Discord, revoke).ConfigureAwait(false);
         }
