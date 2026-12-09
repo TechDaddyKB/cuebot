@@ -3,6 +3,7 @@ import { useContext, useEffect, useState } from "preact/hooks";
 import { changeMessage, confirmRun, LEVELS, useLoad, usePortal, type Answer } from "../api.js";
 import { Check, Field, Select, LoadError } from "../widgets.js";
 import { describe, type UploadItem, type UploadKind, type Uploads } from "./uploads.js";
+import { sortedNames } from "./names.js";
 
 interface Summary { id: string; name: string; group: string; enabled: boolean; steps: number; locked: boolean; risk?: number }
 interface Param {
@@ -47,7 +48,7 @@ export function ActionsPage() {
   if (editing) return <ActionEditor {...editing} done={() => { setEditing(null); reload(); }} />;
 
   const shown = (list?.actions ?? []).filter((a) => `${a.name} ${a.group}`.toLowerCase().includes(filter.toLowerCase()));
-  const groups = [...new Set(shown.map((a) => a.group))].sort();
+  const groups = sortedNames(shown.map((a) => a.group));
   return (
     <>
       <div class="page-head">
@@ -187,7 +188,7 @@ function Params({ params, values, onChange }: { params: Param[]; values: Record<
 /** A type picker grouped by category, with an Add button. */
 function AddPicker({ label, types, onAdd }: { label: string; types: { type: string; name: string; category: string }[]; onAdd: (type: string) => void }) {
   const [type, setType] = useState("");
-  const categories = [...new Set(types.map((t) => t.category))].sort();
+  const categories = sortedNames(types.map((t) => t.category));
   return (
     <div class="add-picker">
       <select aria-label={label} value={type} onChange={(e) => setType((e.target as HTMLSelectElement).value)}>
