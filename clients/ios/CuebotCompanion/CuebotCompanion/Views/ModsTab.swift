@@ -26,7 +26,6 @@ private struct ModsHome: View {
     @Environment(ModStore.self) private var store
     @Environment(ConnectionStore.self) private var connection
     @Environment(ApprovalsStore.self) private var approvals
-    @Environment(\.scenePhase) private var scenePhase
     @State private var joining = false
     @State private var renaming: Membership?
     @State private var newName = ""
@@ -100,14 +99,8 @@ private struct ModsHome: View {
         } message: {
             Text("What to call this streamer's portal on this phone, for example their channel name.")
         }
-        // Checked every 5 seconds only while this screen is on screen and the app is in front.
-        .task(id: TaskKey(client: connection.client.map(ObjectIdentifier.init), active: scenePhase == .active)) {
-            guard scenePhase == .active else { return }
-            await approvals.poll(connection)
-        }
+        // The queue is checked by RootView while the app is in front, so the menu's badge is current on every page.
     }
-
-    private struct TaskKey: Equatable { let client: ObjectIdentifier?, active: Bool }
 }
 
 private struct ChangeRow: View {

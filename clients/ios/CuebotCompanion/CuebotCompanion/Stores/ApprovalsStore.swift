@@ -3,9 +3,9 @@ import Foundation
 import Observation
 
 /// The streamer's side: mods' changes that wait for an OK on the paired Cuebot (GET /api/v1/portal/changes), approved or
-/// rejected from the phone (docs/design/MOD_PORTAL_PLAN.md, section 5). While the Mods tab is on screen the queue is
-/// loaded again on each `approvals.changed` event, and now and then in case one was missed; a Cuebot from before that
-/// event is asked every few seconds. Approving something the streamer changed since the mod asked needs a second tap,
+/// rejected from the phone (docs/design/MOD_PORTAL_PLAN.md, section 5). While the app is in front (so the menu's Mods
+/// badge stays current from any page) the queue is loaded again on each `approvals.changed` event, and now and then in
+/// case one was missed; a Cuebot from before that event is asked every few seconds. New ones show as notifications. Approving something the streamer changed since the mod asked needs a second tap,
 /// as on the desktop.
 @MainActor @Observable
 final class ApprovalsStore {
@@ -22,8 +22,14 @@ final class ApprovalsStore {
     private var live = false
     /// The event stream dropped: load the queue again once it is back.
     private var dropped = false
+    /// Each new item alerts once (a notification), also while another page is on screen.
+    private let alerts: RequestAlerts?
 
-    /// Keeps the queue current until the task is cancelled (the tab goes off screen): on each `approvals.changed`, and
+    init(alerts: RequestAlerts? = nil) {
+        self.alerts = alerts
+    }
+
+    /// Keeps the queue current until the task is cancelled (the app goes to the background): on each `approvals.changed`, and
     /// every `fallbackInterval` in case one was missed, or every `interval` from a Cuebot without that event.
     func poll(_ connection: ConnectionStore, interval: Duration = .seconds(5), fallbackInterval: Duration = .seconds(60)) async {
         let watcher = Task { await watch(connection) }
@@ -63,6 +69,10 @@ final class ApprovalsStore {
             let queue = try await client.portalQueue()
             pending = queue.changes
             live = queue.live
+            alerts?.announce(pending, memory: "approvals", id: \.id) { change in
+                change.isRequest ? RequestAlert(key: "request-\(change.id)", title: "Cuebot needs a yes", text: change.summary)
+                    : RequestAlert(key: "change-\(change.id)", title: "A mod's change is waiting for you", text: change.summary)
+            }
             conflicts = conflicts.filter { id in pending.contains { $0.id == id } }
             (loaded, tooOld) = (true, false)
         } catch .notFound {

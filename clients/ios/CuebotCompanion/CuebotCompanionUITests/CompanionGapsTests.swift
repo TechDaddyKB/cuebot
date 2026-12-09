@@ -1,0 +1,63 @@
+import XCTest
+
+/// Pairing links ask first, the not-paired screen pairs, and the Mods badge is current from any page.
+final class CompanionGapsTests: XCTestCase {
+    override func setUp() { continueAfterFailure = false }
+
+    private let wait: TimeInterval = 30
+
+    @MainActor
+    private func row(_ app: XCUIApplication, _ text: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+    }
+
+    /// A cuebot://pair link from anywhere must not pair (or replace a token) until the user says yes.
+    @MainActor
+    func testAPairingLinkAsksFirst() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-resetPairing", "-tab", "settings", "-noNotifications"]
+        app.launch()
+        XCTAssertTrue(app.buttons["pair-button"].waitForExistence(timeout: wait))
+        let link = URL(string: "cuebot://pair?v=1&name=Stranger&host=10.9.8.7&api=7475&http=7474&token=t")!
+
+        app.open(link)
+        let ask = app.alerts["Pair with Stranger?"]
+        XCTAssertTrue(ask.waitForExistence(timeout: wait))
+        XCTAssertTrue(ask.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "10.9.8.7:7475")).firstMatch.exists)
+        ask.buttons["Cancel"].tap()
+        XCTAssertTrue(SideMenuHelper.waitUntilGone(ask, timeout: wait))
+        XCTAssertFalse(row(app, "10.9.8.7:7475").exists, "Cancel must not pair")
+
+        app.open(link)
+        XCTAssertTrue(app.alerts["Pair with Stranger?"].waitForExistence(timeout: wait))
+        app.alerts["Pair with Stranger?"].buttons["Pair"].tap()
+        XCTAssertTrue(row(app, "10.9.8.7:7475").waitForExistence(timeout: wait))
+    }
+
+    @MainActor
+    func testTheNotPairedScreenOpensPairing() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-resetPairing", "-tab", "deck", "-noNotifications"]
+        app.launch()
+        let pair = app.buttons["gate-pair"]
+        XCTAssertTrue(pair.waitForExistence(timeout: wait))
+        pair.tap()
+        XCTAssertTrue(app.navigationBars["Pair a Cuebot"].waitForExistence(timeout: wait))
+    }
+
+    /// The approval queue is checked from every page, not only Mods, so the menu shows how many wait.
+    @MainActor
+    func testTheModsBadgeShowsOnTheDeck() throws {
+        let change = #"{"id":"c1","member":"Ann","area":"commands","kind":"command","target":"!hug","summary":"Ann changed '!hug'","at":1,"expires":2}"#
+        let server = try FakeProfilesCuebot(changes: "[\(change)]")
+        defer { server.stop() }
+        let app = XCUIApplication()
+        let link = "cuebot://pair?v=1&name=Fake&host=127.0.0.1&api=\(server.port)&http=\(server.port)&token=test-token"
+        app.launchArguments = ["-resetPairing", "-pair", link, "-tab", "deck", "-noNotifications"]
+        app.launch()
+        let mods = SideMenuHelper.section(app, "Mods", wait: wait)
+        XCTAssertTrue(mods.waitForExistence(timeout: wait))
+        expectation(for: NSPredicate(format: "label CONTAINS %@", "1"), evaluatedWith: mods)
+        waitForExpectations(timeout: wait)
+    }
+}

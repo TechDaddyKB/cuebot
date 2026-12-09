@@ -77,6 +77,7 @@ final class FakeProfilesCuebot: @unchecked Sendable {
     private let profiles: [(id: String, name: String, color: String)]
     private let unavailable: Bool
     private let feed: String
+    private let changes: String
     private var _activations: [String] = []
     private var _profileFetches = 0
     private var _dashboardFetches: [String: Int] = [:]
@@ -86,9 +87,11 @@ final class FakeProfilesCuebot: @unchecked Sendable {
     var profileFetches: Int { queue.sync { _profileFetches } }
     func dashboardFetches(for profile: String) -> Int { queue.sync { _dashboardFetches[profile] ?? 0 } }
 
-    init(live: [String] = [], profileCount: Int = 2, unavailable: Bool = false, feed: String = "[]") throws {
+    /// `changes`: the approval queue (GET /api/v1/portal/changes) as a JSON array.
+    init(live: [String] = [], profileCount: Int = 2, unavailable: Bool = false, feed: String = "[]", changes: String = "[]") throws {
         self.live = live
         self.feed = feed
+        self.changes = changes
         self.unavailable = unavailable
         profiles = Array([("main", "Main", "#22C55E"), ("night", "Night Owl", "#8B5CF6")].prefix(profileCount))
         let parameters = NWParameters.tcp
@@ -168,6 +171,8 @@ final class FakeProfilesCuebot: @unchecked Sendable {
             downUntil = Date().addingTimeInterval(5)   // long enough for a slow simulator to see the "Switching…" banner
             streams.forEach { $0.cancel() }
             streams = []
+        case ("GET", "/api/v1/portal/changes"):
+            reply(connection, 200, #"{"changes":\#(changes),"revision":1}"#)
         case ("GET", "/api/v1/decks"), ("GET", "/api/v1/actions"):
             reply(connection, 200, "[]")
         default:
