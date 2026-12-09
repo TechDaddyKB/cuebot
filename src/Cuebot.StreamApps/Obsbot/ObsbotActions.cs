@@ -73,18 +73,9 @@ internal static class ObsbotSubActions
         {
             DefaultValue = "Auto", Choices = SeriesChoices, Help = "Auto uses the setting on the OBSBOT card (or guesses from the camera name)",
         };
-        // Device commands: through Center with the optional device index; to a Tail reached directly with its own Tail
-        // prefix, no index, and only what its OSC definition lists.
-        Task Send(string address, ParameterValues v, CancellationToken ct, params object[] values) =>
-            SendChecked(obsbot, address, obsbot.IsDirect ? null : DeviceIndex(v[DeviceKey]), ct, values);
+        Task Send(string address, ParameterValues v, CancellationToken ct, params object[] values) => SendToDevice(obsbot, address, v, ct, values);
         Task SendPlain(string address, CancellationToken ct, params object[] values) => SendChecked(obsbot, address, null, ct, values);
-        ObsbotSeries SeriesOf(ParameterValues v) => obsbot.IsDirect ? obsbot.Series : v["series"] switch
-        {
-            "Tiny" => ObsbotSeries.Tiny,
-            "Tail" => ObsbotSeries.Tail,
-            "Meet" => ObsbotSeries.Meet,
-            _ => obsbot.Series,
-        };
+        ObsbotSeries SeriesOf(ParameterValues v) => SeriesFor(obsbot, v);
 
         return
         [
@@ -124,28 +115,7 @@ internal static class ObsbotSubActions
                     new("duration", "Duration (ms, optional)") { Help = "Stop after this long; empty = keep moving until a Stop" },
                     Device(),
                 ],
-                async (_, v, ct) =>
-                {
-                    var direction = v["direction"];
-                    if (direction == "Stop")
-                    {
-                        await StopGimbalAsync().ConfigureAwait(false);
-                        return;
-                    }
-                    var address = P.General + "SetGimbal" + (Directions.Contains(direction) ? direction : throw new ArgumentException($"Unknown direction '{direction}'."));
-                    await Send(address, v, ct, Range(v[SpeedKey], SpeedLabel, 1, 100)).ConfigureAwait(false);
-                    if (OptionalNumber(v["duration"], "Duration") is { } ms and > 0)
-                    {
-                        await Task.Delay(TimeSpan.FromMilliseconds(Math.Min(ms, 60_000)), ct).ConfigureAwait(false);
-                        await Send(address, v, CancellationToken.None, 0).ConfigureAwait(false);
-                    }
-
-                    // 0 stops each direction address; whether Up 0 also stops a downward move is not documented.
-                    async Task StopGimbalAsync()
-                    {
-                        foreach (var d in Directions[..4]) await Send(P.General + "SetGimbal" + d, v, ct, 0).ConfigureAwait(false);
-                    }
-                }),
+                (_, v, ct) => MoveGimbalAsync(obsbot, v, ct)),
             Make("obsbot.setGimbalPosition", "Set gimbal position",
                 [
                     new("pan", "Pan (°, -129..129)", ParameterKind.Number) { DefaultValue = "0", Help = "A Tail 2 reached directly: -159..159" },
@@ -198,14 +168,7 @@ internal static class ObsbotSubActions
                     new("value2", "Second value") { Help = "Only for Tail focus mode, White balance shift and Red/blue gain" },
                     Device(),
                 ],
-                (_, v, ct) =>
-                {
-                    if (!P.ImageSettings.TryGetValue(v["setting"], out var setting)) throw new ArgumentException($"Unknown image setting '{v["setting"]}'.");
-                    var values = new List<object> { ImageValue(v["value"], "Value", setting.Floats) };
-                    if (setting.Values == 2) values.Add(v["value2"].Trim().Length == 0 && setting.Address.EndsWith("SetFocusMode", StringComparison.Ordinal)
-                        ? 0 : ImageValue(v["value2"], "Second value", setting.Floats));
-                    return Send(setting.Address, v, ct, [.. values]);
-                }),
+                (_, v, ct) => SetImageAsync(obsbot, v, ct)),
             Make("obsbot.aiLock", "AI tracking lock (Tiny)", [Switch("Lock", "Unlock"), Device()], async (ctx, v, ct) =>
             {
                 var mode = ParseLock(v[StateKey]);
@@ -220,14 +183,7 @@ internal static class ObsbotSubActions
                 (_, v, ct) => Send((P.IsTail(SeriesOf(v)) ? P.Tail : P.Tiny) + "TriggerPreset", v, ct, Range(v["preset"], "Preset", 1, 3) - 1)),
             Make("obsbot.setAiMode", "Set AI mode",
                 [new("mode", "AI mode", ParameterKind.Number) { DefaultValue = "1", Help = P.TinyAiModesHelp + " " + P.TailAiModesHelp }, Series(), Device()],
-                (_, v, ct) =>
-                {
-                    var series = SeriesOf(v);
-                    var mode = Range(v["mode"], "AI mode", 0, 9);
-                    var valid = P.AiModes(P.IsTail(series) ? series : ObsbotSeries.Tiny, ModelOf(obsbot, v));
-                    if (!valid.Contains(mode)) throw new ArgumentException($"AI mode {mode} does not exist for this camera series (valid: {string.Join(", ", valid)}).");
-                    return Send((P.IsTail(series) ? P.Tail : P.Tiny) + "SetAiMode", v, ct, mode);
-                }),
+                (_, v, ct) => SetAiModeAsync(obsbot, v, ct)),
             Make("obsbot.setTrackingMode", "Set tracking mode (Tiny)",
                 [new("mode", "Tracking mode", ParameterKind.Choice) { DefaultValue = "Standard", Choices = P.TinyTrackingModes, Help = P.TrackingModesHelp }, Device()],
                 (_, v, ct) => Send(P.Tiny + "SetTrackingMode", v, ct, Index(P.TinyTrackingModes, v["mode"], "Tracking mode"))),
@@ -238,26 +194,7 @@ internal static class ObsbotSubActions
                     Series(),
                     Device(),
                 ],
-                (_, v, ct) =>
-                {
-                    var series = SeriesOf(v);
-                    // A Tail 2 reached directly has one five-value command (,iiiii): preset speed 0-5 (5 = custom), then
-                    // pan auto (0/1), pan speed 1-10, pitch auto (0/1), pitch speed 1-10 for the custom setting.
-                    if (series == ObsbotSeries.Tail2Direct)
-                        return v["axis"] switch
-                        {
-                            "Pan" => Send(P.Tail + "SetTrackingSpeed", v, ct, 5, 0, Range(v[SpeedKey], SpeedLabel, 1, 10), 1, 5),
-                            "Tilt" => Send(P.Tail + "SetTrackingSpeed", v, ct, 5, 1, 5, 0, Range(v[SpeedKey], SpeedLabel, 1, 10)),
-                            _ => Send(P.Tail + "SetTrackingSpeed", v, ct, Range(v[SpeedKey], SpeedLabel, 0, 5), 1, 5, 1, 5),
-                        };
-                    return v["axis"] switch
-                    {
-                        "Pan" => Send(P.Tail + "SetPanTrackingSpeed", v, ct, Range(v[SpeedKey], SpeedLabel, 1, 10)),
-                        "Tilt" => Send(P.Tail + "SetTiltTrackingSpeed", v, ct, Range(v[SpeedKey], SpeedLabel, 1, 10)),
-                        _ => Send((P.IsTail(series) ? P.Tail : P.Tiny) + "SetTrackingSpeed", v, ct,
-                            Range(v[SpeedKey], SpeedLabel, 0, P.MaxTrackingSpeed(P.IsTail(series) ? series : ObsbotSeries.Tiny, ModelOf(obsbot, v)))),
-                    };
-                }),
+                (_, v, ct) => SetTrackingSpeedAsync(obsbot, v, ct)),
             Make("obsbot.setAxisLock", "Lock pan / tilt axis (Tail 2)",
                 [
                     new("axis", "Axis", ParameterKind.Choice) { DefaultValue = "Pan", Choices = ["Pan", "Tilt"] },
@@ -289,6 +226,78 @@ internal static class ObsbotSubActions
                 ],
                 (_, v, ct) => obsbot.SendAsync(new OscMessage(Require(v["address"], "Address"), ParseArgs(v["args"])), ct)),
         ];
+    }
+
+    private const string TrackingSpeedCommand = "SetTrackingSpeed";
+
+    // Device commands: through Center with the optional device index; to a Tail reached directly with its own Tail
+    // prefix, no index, and only what its OSC definition lists.
+    private static Task SendToDevice(ObsbotService obsbot, string address, ParameterValues v, CancellationToken ct, params object[] values) =>
+        SendChecked(obsbot, address, obsbot.IsDirect ? null : DeviceIndex(v[DeviceKey]), ct, values);
+
+    private static ObsbotSeries SeriesFor(ObsbotService obsbot, ParameterValues v) => obsbot.IsDirect ? obsbot.Series : v["series"] switch
+    {
+        "Tiny" => ObsbotSeries.Tiny,
+        "Tail" => ObsbotSeries.Tail,
+        "Meet" => ObsbotSeries.Meet,
+        _ => obsbot.Series,
+    };
+
+    private static async Task MoveGimbalAsync(ObsbotService obsbot, ParameterValues v, CancellationToken ct)
+    {
+        var direction = v["direction"];
+        if (direction == "Stop")
+        {
+            // 0 stops each direction address; whether Up 0 also stops a downward move is not documented.
+            foreach (var d in Directions[..4]) await SendToDevice(obsbot, P.General + "SetGimbal" + d, v, ct, 0).ConfigureAwait(false);
+            return;
+        }
+        var address = P.General + "SetGimbal" + (Directions.Contains(direction) ? direction : throw new ArgumentException($"Unknown direction '{direction}'."));
+        await SendToDevice(obsbot, address, v, ct, Range(v[SpeedKey], SpeedLabel, 1, 100)).ConfigureAwait(false);
+        if (OptionalNumber(v["duration"], "Duration") is { } ms and > 0)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(Math.Min(ms, 60_000)), ct).ConfigureAwait(false);
+            await SendToDevice(obsbot, address, v, CancellationToken.None, 0).ConfigureAwait(false);
+        }
+    }
+
+    private static Task SetImageAsync(ObsbotService obsbot, ParameterValues v, CancellationToken ct)
+    {
+        if (!P.ImageSettings.TryGetValue(v["setting"], out var setting)) throw new ArgumentException($"Unknown image setting '{v["setting"]}'.");
+        var values = new List<object> { ImageValue(v["value"], "Value", setting.Floats) };
+        if (setting.Values == 2) values.Add(v["value2"].Trim().Length == 0 && setting.Address.EndsWith("SetFocusMode", StringComparison.Ordinal)
+            ? 0 : ImageValue(v["value2"], "Second value", setting.Floats));
+        return SendToDevice(obsbot, setting.Address, v, ct, [.. values]);
+    }
+
+    private static Task SetAiModeAsync(ObsbotService obsbot, ParameterValues v, CancellationToken ct)
+    {
+        var series = SeriesFor(obsbot, v);
+        var mode = Range(v["mode"], "AI mode", 0, 9);
+        var valid = P.AiModes(P.IsTail(series) ? series : ObsbotSeries.Tiny, ModelOf(obsbot, v));
+        if (!valid.Contains(mode)) throw new ArgumentException($"AI mode {mode} does not exist for this camera series (valid: {string.Join(", ", valid)}).");
+        return SendToDevice(obsbot, (P.IsTail(series) ? P.Tail : P.Tiny) + "SetAiMode", v, ct, mode);
+    }
+
+    private static Task SetTrackingSpeedAsync(ObsbotService obsbot, ParameterValues v, CancellationToken ct)
+    {
+        var series = SeriesFor(obsbot, v);
+        // A Tail 2 reached directly has one five-value command (,iiiii): preset speed 0-5 (5 = custom), then
+        // pan auto (0/1), pan speed 1-10, pitch auto (0/1), pitch speed 1-10 for the custom setting.
+        if (series == ObsbotSeries.Tail2Direct)
+            return v["axis"] switch
+            {
+                "Pan" => SendToDevice(obsbot, P.Tail + TrackingSpeedCommand, v, ct, 5, 0, Range(v[SpeedKey], SpeedLabel, 1, 10), 1, 5),
+                "Tilt" => SendToDevice(obsbot, P.Tail + TrackingSpeedCommand, v, ct, 5, 1, 5, 0, Range(v[SpeedKey], SpeedLabel, 1, 10)),
+                _ => SendToDevice(obsbot, P.Tail + TrackingSpeedCommand, v, ct, Range(v[SpeedKey], SpeedLabel, 0, 5), 1, 5, 1, 5),
+            };
+        return v["axis"] switch
+        {
+            "Pan" => SendToDevice(obsbot, P.Tail + "SetPanTrackingSpeed", v, ct, Range(v[SpeedKey], SpeedLabel, 1, 10)),
+            "Tilt" => SendToDevice(obsbot, P.Tail + "SetTiltTrackingSpeed", v, ct, Range(v[SpeedKey], SpeedLabel, 1, 10)),
+            _ => SendToDevice(obsbot, (P.IsTail(series) ? P.Tail : P.Tiny) + TrackingSpeedCommand, v, ct,
+                Range(v[SpeedKey], SpeedLabel, 0, P.MaxTrackingSpeed(P.IsTail(series) ? series : ObsbotSeries.Tiny, ModelOf(obsbot, v)))),
+        };
     }
 
     // The camera's name as Center reports it (DeviceInfo), for the per-model limits of its sheet; "" when unknown.
