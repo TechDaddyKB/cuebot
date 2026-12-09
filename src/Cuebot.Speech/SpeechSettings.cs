@@ -217,8 +217,21 @@ public sealed class OpenAiSpeechSettings
     [Secret]
     public string ApiKey { get; set; } = "";
 
-    /// <summary>gpt-4o-mini-tts (default, follows instructions), tts-1 or tts-1-hd.</summary>
-    public string Model { get; set; } = "gpt-4o-mini-tts";
+    /// <summary>OpenAI's replacement for the speech models it shuts down on 2027-01-06.</summary>
+    public const string DefaultModel = "gpt-realtime-2.1-mini";
+
+    /// <summary>
+    /// The Realtime model that speaks. Settings saved before 2026-12 hold gpt-4o-mini-tts, tts-1 or tts-1-hd; those
+    /// (and anything else that is not a gpt-realtime model) are read as <see cref="DefaultModel"/>.
+    /// </summary>
+    public string Model { get; set; } = DefaultModel;
+
+    /// <summary>The model actually used for a saved value: old speech-endpoint models map to the replacement.</summary>
+    public static string CurrentModel(string? saved)
+    {
+        var model = saved?.Trim() ?? "";
+        return model.StartsWith("gpt-realtime", StringComparison.Ordinal) ? model : DefaultModel;
+    }
 
     /// <summary>How every OpenAI voice should sound, e.g. "Cheerful and quick"; a voice alias's style overrides it.</summary>
     public string Instructions { get; set; } = "";

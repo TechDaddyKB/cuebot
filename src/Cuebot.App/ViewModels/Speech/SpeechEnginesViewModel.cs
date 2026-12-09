@@ -245,7 +245,8 @@ public sealed partial class EngineCardViewModel : ObservableObject
             "openai" =>
             [
                 F("API key", () => e.OpenAi.ApiKey, v => e.OpenAi.ApiKey = v, secret: true, placeholder: "sk-..."),
-                F("Model", () => e.OpenAi.Model, v => e.OpenAi.Model = v, choices: ["gpt-4o-mini-tts", "tts-1", "tts-1-hd"]),
+                F("Model", () => OpenAiSpeechSettings.CurrentModel(e.OpenAi.Model), v => e.OpenAi.Model = v,
+                    choices: [OpenAiSpeechSettings.DefaultModel]),
                 F("How the voices should sound (optional)", () => e.OpenAi.Instructions, v => e.OpenAi.Instructions = v,
                     placeholder: "e.g. Cheerful and a bit fast"),
             ],
