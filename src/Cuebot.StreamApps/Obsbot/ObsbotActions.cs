@@ -83,14 +83,7 @@ internal static class ObsbotSubActions
                 [new(DeviceKey, "Camera") { DefaultValue = "1", Help = "1-4 in OBSBOT Center's device list" }],
                 (_, v, ct) => SendPlain(P.General + "SelectDevice", ct, DeviceIndex(v[DeviceKey]) ?? 0)),
             Make("obsbot.wakeSleep", "Wake / sleep camera", [Switch("Wake", "Sleep"), Device()], async (ctx, v, ct) =>
-            {
-                var mode = ParseWake(v[StateKey]);
-                var awake = mode == SwitchMode.Toggle
-                    ? !((obsbot.Current.Awake ?? (await obsbot.RefreshAsync(ct).ConfigureAwait(false)).Awake) ?? true)
-                    : mode == SwitchMode.On;
-                await Send(P.General + "WakeSleep", v, ct, awake ? 1 : 0).ConfigureAwait(false);
-                ctx.Args["obsbot.awake"] = awake;
-            }),
+                ctx.Args["obsbot.awake"] = await WakeSleepAsync(obsbot, v, ct).ConfigureAwait(false)),
             Make("obsbot.resetGimbal", "Reset gimbal", [Device()], (_, v, ct) => Send(P.General + "ResetGimbal", v, ct, 0)),
             Make("obsbot.setZoom", "Set zoom",
                 [
@@ -98,13 +91,7 @@ internal static class ObsbotSubActions
                     new(SpeedKey, "Speed (optional, 0-11)") { Help = "Empty = instant; 0 default speed, 1-11 faster (newer models only; a Tail 2 reached directly: 1-10)" },
                     Device(),
                 ],
-                (_, v, ct) =>
-                {
-                    var zoom = Range(v["zoom"], "Zoom", 0, 100);
-                    return OptionalNumber(v[SpeedKey], SpeedLabel) is { } speed
-                        ? Send(P.General + "SetZoomSpeed", v, ct, zoom, (int)Math.Clamp(Math.Round(speed), 0, P.Limits(obsbot.Series).ZoomSpeed))
-                        : Send(P.General + "SetZoom", v, ct, zoom);
-                }),
+                (_, v, ct) => SetZoomAsync(obsbot, v, ct)),
             Make("obsbot.zoomLimit", "Zoom to maximum / minimum",
                 [new("limit", "Zoom", ParameterKind.Choice) { DefaultValue = "Max", Choices = ["Max", "Min"] }, Device()],
                 (_, v, ct) => Send(P.General + (v["limit"] == "Min" ? "SetZoomMin" : "SetZoomMax"), v, ct, 0)),
@@ -124,16 +111,7 @@ internal static class ObsbotSubActions
                     new("precise", "Send decimals", ParameterKind.Boolean) { DefaultValue = "False", Help = "Use SetGimMotorDegreeEx (floats) instead of whole degrees (OBSBOT Center only)" },
                     Device(),
                 ],
-                (_, v, ct) =>
-                {
-                    var limits = P.Limits(obsbot.Series);
-                    var speed = Math.Clamp(Number(v[SpeedKey], SpeedLabel), 0, 90);
-                    var pan = Math.Clamp(Number(v["pan"], "Pan"), -limits.Pan, limits.Pan);
-                    var pitch = Math.Clamp(Number(v["pitch"], "Pitch"), -limits.Pitch, limits.Pitch);
-                    return v.GetBool("precise")
-                        ? Send(P.General + "SetGimMotorDegreeEx", v, ct, (float)speed, (float)pan, (float)pitch)
-                        : Send(P.General + "SetGimMotorDegree", v, ct, (int)Math.Round(speed), (int)Math.Round(pan), (int)Math.Round(pitch));
-                }),
+                (_, v, ct) => SetGimbalPositionAsync(obsbot, v, ct)),
             Make("obsbot.setView", "Set field of view",
                 [new("view", "Field of view", ParameterKind.Choice) { DefaultValue = P.Views[0], Choices = P.Views }, Device()],
                 (_, v, ct) => Send(P.General + "SetView", v, ct, Index(P.Views, v["view"], "Field of view"))),
@@ -146,21 +124,10 @@ internal static class ObsbotSubActions
                     new(StateKey, "State", ParameterKind.Choice) { DefaultValue = "Start", Choices = ["Start", "Stop"] },
                     Device(),
                 ],
-                (_, v, ct) =>
-                {
-                    var on = ParseSwitch(v[StateKey]) == SwitchMode.Off ? 0 : 1;
-                    return v["target"] switch
-                    {
-                        "High-fps recording" => SendPlain(P.General + "SetHighfpsRecording", ct, on),
-                        "Camera recording (Tail)" => Send(P.Tail + "SetRecording", v, ct, on),
-                        _ => SendPlain(P.General + "SetPCRecording", ct, on),
-                    };
-                }),
+                (_, v, ct) => RecordingAsync(obsbot, v, ct)),
             Make("obsbot.snapshot", "Take snapshot",
                 [new("target", "Snapshot", ParameterKind.Choice) { DefaultValue = "PC snapshot", Choices = ["PC snapshot", "Camera snapshot (Tail)"] }, Device()],
-                (_, v, ct) => v["target"] == "Camera snapshot (Tail)"
-                    ? Send(P.Tail + "Snapshot", v, ct, 1)
-                    : SendPlain(P.General + "PCSnapshot", ct, 1)),
+                (_, v, ct) => SnapshotAsync(obsbot, v, ct)),
             Make("obsbot.setImage", "Set image setting",
                 [
                     new("setting", "Setting", ParameterKind.Choice) { DefaultValue = "Auto exposure", Choices = [.. P.ImageSettings.Keys] },
@@ -170,14 +137,7 @@ internal static class ObsbotSubActions
                 ],
                 (_, v, ct) => SetImageAsync(obsbot, v, ct)),
             Make("obsbot.aiLock", "AI tracking lock (Tiny)", [Switch("Lock", "Unlock"), Device()], async (ctx, v, ct) =>
-            {
-                var mode = ParseLock(v[StateKey]);
-                var locked = mode == SwitchMode.Toggle
-                    ? !((obsbot.Current.AiLocked ?? (await obsbot.RefreshAsync(ct).ConfigureAwait(false)).AiLocked) ?? false)
-                    : mode == SwitchMode.On;
-                await Send(P.Tiny + "ToggleAILock", v, ct, locked ? 1 : 0).ConfigureAwait(false);
-                ctx.Args["obsbot.aiLocked"] = locked;
-            }),
+                ctx.Args["obsbot.aiLocked"] = await AiLockAsync(obsbot, v, ct).ConfigureAwait(false)),
             Make("obsbot.triggerPreset", "Go to preset position",
                 [new("preset", "Preset", ParameterKind.Choice) { DefaultValue = "1", Choices = ["1", "2", "3"] }, Series(), Device()],
                 (_, v, ct) => Send((P.IsTail(SeriesOf(v)) ? P.Tail : P.Tiny) + "TriggerPreset", v, ct, Range(v["preset"], "Preset", 1, 3) - 1)),
@@ -242,6 +202,61 @@ internal static class ObsbotSubActions
         "Meet" => ObsbotSeries.Meet,
         _ => obsbot.Series,
     };
+
+    private static async Task<bool> WakeSleepAsync(ObsbotService obsbot, ParameterValues v, CancellationToken ct)
+    {
+        var mode = ParseWake(v[StateKey]);
+        var awake = mode == SwitchMode.Toggle
+            ? !((obsbot.Current.Awake ?? (await obsbot.RefreshAsync(ct).ConfigureAwait(false)).Awake) ?? true)
+            : mode == SwitchMode.On;
+        await SendToDevice(obsbot, P.General + "WakeSleep", v, ct, awake ? 1 : 0).ConfigureAwait(false);
+        return awake;
+    }
+
+    private static async Task<bool> AiLockAsync(ObsbotService obsbot, ParameterValues v, CancellationToken ct)
+    {
+        var mode = ParseLock(v[StateKey]);
+        var locked = mode == SwitchMode.Toggle
+            ? !((obsbot.Current.AiLocked ?? (await obsbot.RefreshAsync(ct).ConfigureAwait(false)).AiLocked) ?? false)
+            : mode == SwitchMode.On;
+        await SendToDevice(obsbot, P.Tiny + "ToggleAILock", v, ct, locked ? 1 : 0).ConfigureAwait(false);
+        return locked;
+    }
+
+    private static Task SetZoomAsync(ObsbotService obsbot, ParameterValues v, CancellationToken ct)
+    {
+        var zoom = Range(v["zoom"], "Zoom", 0, 100);
+        return OptionalNumber(v[SpeedKey], SpeedLabel) is { } speed
+            ? SendToDevice(obsbot, P.General + "SetZoomSpeed", v, ct, zoom, (int)Math.Clamp(Math.Round(speed), 0, P.Limits(obsbot.Series).ZoomSpeed))
+            : SendToDevice(obsbot, P.General + "SetZoom", v, ct, zoom);
+    }
+
+    private static Task SetGimbalPositionAsync(ObsbotService obsbot, ParameterValues v, CancellationToken ct)
+    {
+        var limits = P.Limits(obsbot.Series);
+        var speed = Math.Clamp(Number(v[SpeedKey], SpeedLabel), 0, 90);
+        var pan = Math.Clamp(Number(v["pan"], "Pan"), -limits.Pan, limits.Pan);
+        var pitch = Math.Clamp(Number(v["pitch"], "Pitch"), -limits.Pitch, limits.Pitch);
+        return v.GetBool("precise")
+            ? SendToDevice(obsbot, P.General + "SetGimMotorDegreeEx", v, ct, (float)speed, (float)pan, (float)pitch)
+            : SendToDevice(obsbot, P.General + "SetGimMotorDegree", v, ct, (int)Math.Round(speed), (int)Math.Round(pan), (int)Math.Round(pitch));
+    }
+
+    private static Task RecordingAsync(ObsbotService obsbot, ParameterValues v, CancellationToken ct)
+    {
+        var on = ParseSwitch(v[StateKey]) == SwitchMode.Off ? 0 : 1;
+        return v["target"] switch
+        {
+            "High-fps recording" => SendChecked(obsbot, P.General + "SetHighfpsRecording", null, ct, on),
+            "Camera recording (Tail)" => SendToDevice(obsbot, P.Tail + "SetRecording", v, ct, on),
+            _ => SendChecked(obsbot, P.General + "SetPCRecording", null, ct, on),
+        };
+    }
+
+    private static Task SnapshotAsync(ObsbotService obsbot, ParameterValues v, CancellationToken ct) =>
+        v["target"] == "Camera snapshot (Tail)"
+            ? SendToDevice(obsbot, P.Tail + "Snapshot", v, ct, 1)
+            : SendChecked(obsbot, P.General + "PCSnapshot", null, ct, 1);
 
     private static async Task MoveGimbalAsync(ObsbotService obsbot, ParameterValues v, CancellationToken ct)
     {
