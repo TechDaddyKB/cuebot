@@ -9,7 +9,7 @@ namespace Cuebot.Webhooks;
 /// Shop orders, donations and memberships that arrive by webhook as overlay alerts: orders as <c>merch-latest</c>
 /// (Fourthwall purchases and stream gift purchases with <c>gift: true</c>, Shopify once paid, Ko-fi shop orders and
 /// commissions), donations as <c>tip-latest</c> (Ko-fi, Fourthwall once COMPLETED), Ko-fi memberships as <c>subscriber-latest</c> (amount = payments Cuebot has seen, so a renewal counts as
-/// a resub). Patreon: a new paying pledge is <c>subscriber-latest</c> (tier name, monthly price, currency), an upgrade
+/// a resub), a new Fourthwall membership too (tier name when the Open API is connected, price per interval). Patreon: a new paying pledge is <c>subscriber-latest</c> (tier name, monthly price, currency), an upgrade
 /// too (with <c>upgrade: true</c> and the previous tier and amount; a downgrade or an unknown direction is no alert),
 /// and a free member joining (or a gifted / free-trial membership, which gets no pledge event) is <c>follower-latest</c>.
 /// A paying patron's members:create is already ignored by PatreonWebhookHandler, so a join alerts once.
@@ -25,7 +25,7 @@ internal sealed class WebhookOverlayAdapter(string platform, string service, IRe
     public static IEnumerable<WebhookOverlayAdapter> All() =>
     [
         new("Fourthwall", "fourthwall", new HashSet<string> { FourthwallEventTypes.OrderPlaced, FourthwallEventTypes.GiftPurchase },
-            new HashSet<string> { FourthwallEventTypes.Donation }),
+            new HashSet<string> { FourthwallEventTypes.Donation }, new HashSet<string> { FourthwallEventTypes.SubscriptionPurchased }),
         new("Shopify", "shopify", new HashSet<string> { ShopifyEventTypes.OrderPaid }, new HashSet<string>()),
         new("Ko-fi", "kofi", new HashSet<string> { KofiEventTypes.ShopOrder, KofiEventTypes.Commission }, new HashSet<string> { KofiEventTypes.Donation },
             new HashSet<string> { KofiEventTypes.Subscription, KofiEventTypes.Resubscription }),

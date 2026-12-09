@@ -188,6 +188,24 @@ public sealed class WebhookServicesPageTests : IAsyncDisposable
         }
     }
 
+    [AvaloniaFact]
+    public void Ifttt_key_card_saves_the_key_as_a_secret_for_ifttt_steps()
+    {
+        const string key = "ifttt-key-ABCDEFGH-5678";
+        var services = Get<WebhookServices>();
+        var vm = new WebhookServicesViewModel(services);
+        Assert.Equal("No key saved. IFTTT steps then need their own key.", vm.Ifttt.MaskedKey);
+
+        vm.Ifttt.Key = "  " + key + " ";
+
+        // The IFTTT steps read this setting when their own key box is empty.
+        Assert.Equal(key, Get<Cuebot.Core.Storage.JsonFile<WebhooksSettings>>().Value.IftttKey);
+        Assert.Equal("Saved: ••••••••5678", vm.Ifttt.MaskedKey);
+        Get<Cuebot.Core.Storage.JsonFile<WebhooksSettings>>().SaveNow();
+        var json = File.ReadAllText(Path.Combine(_dataDir, "webhooks.json"));
+        Assert.DoesNotContain(key, json, StringComparison.Ordinal);
+    }
+
     public async ValueTask DisposeAsync()
     {
         await _services.DisposeAsync();

@@ -49,7 +49,7 @@ Runs when someone donates through TipeeeStream. Great for a thank-you message or
 | `%formattedAmount%` | The amount written nicely, like "$5.00" |
 | `%message%` | The message they wrote |
 | `%fees%` | The fee TipeeeStream took |
-| `%avatar%` | Their picture (web link) |
+| `%avatar%` | Your TipeeeStream account's picture (web link), not the donor's |
 | `%isTest%` | True when this is a test event, not a real one |
 
 <small>Type id: `tipeeestream.donation`</small>
@@ -85,9 +85,9 @@ Runs when TipeeeStream passes on a new follower. Only runs if you tick the "Also
 
 <small>Type id: `tipeeestream.follow`</small>
 
-## Relayed host
+## Relayed host (legacy, never sent)
 
-Runs when TipeeeStream passes on another streamer hosting you. Only runs if you tick the "Also publish..." box for TipeeeStream on the Donations page (off by default, because your streaming site already reports it).
+Legacy: never runs today. Twitch removed hosting in 2022, so TipeeeStream no longer passes on hosts. Kept only so older actions still load.
 
 **Variables you get**
 

@@ -57,6 +57,14 @@ public sealed partial class MusicViewModel : PageViewModel
         }
     }
 
+    /// <summary>The Premium note on the Spotify card; on macOS there is no other way to show the song yet.</summary>
+    public string SpotifyPremiumHint { get; } = PremiumHint(OperatingSystem.IsMacOS());
+
+    internal static string PremiumHint(bool macOS) =>
+        "Your Spotify app only works if your own account has Premium. Adding songs, skipping and pausing also need Spotify open on a device. "
+        + (macOS ? "On a Mac, Cuebot has no other way to show the song yet."
+            : "Without Premium, set Show songs from to Automatic to show the song from the Spotify app on this computer.");
+
     public IReadOnlyList<string> Sources { get; } =
         ["Automatic (whatever plays)", "One player on this computer", "Spotify (signed-in account)"];
 

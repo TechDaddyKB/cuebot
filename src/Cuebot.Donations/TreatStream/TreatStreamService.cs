@@ -95,6 +95,23 @@ public sealed class TreatStreamService : DonationServiceBase
     internal bool HandleTreat(JsonElement payload) => TreatStreamEventMapper.Map(payload) is { } e && Publish(e);
 
     /// <summary>
+    /// Listens on <see cref="RedirectPort"/>. With Cuebot's app the port cannot be changed (8913 is registered), so a
+    /// busy port gets advice that works: close the other program or use an own app.
+    /// </summary>
+    private IOAuthRedirectReceiver OpenReceiver()
+    {
+        try
+        {
+            return _receivers(RedirectPort);
+        }
+        catch (InvalidOperationException) when (App.IsBuiltIn)
+        {
+            throw new InvalidOperationException($"Port {RedirectPort} is in use, so the TreatStream sign-in cannot start. " +
+                "Close the program using it, or use your own TreatStream app (Advanced).");
+        }
+    }
+
+    /// <summary>
     /// Signs in through the browser: listens on <see cref="RedirectUri"/>, opens TreatStream's authorize page with
     /// <paramref name="openBrowser"/>, exchanges the code and saves the tokens. Throws with a readable message on failure.
     /// </summary>
@@ -107,7 +124,7 @@ public sealed class TreatStreamService : DonationServiceBase
                 : "This build has no TreatStream app of its own; enter the Client ID and Client Secret of your TreatStream API app under Advanced.");
         var state = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
         var redirect = RedirectUri;
-        using var receiver = _receivers(RedirectPort);
+        using var receiver = OpenReceiver();
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(SignInTimeout);
         openBrowser(_api.AuthorizeUrl(clientId, redirect, state).AbsoluteUri);

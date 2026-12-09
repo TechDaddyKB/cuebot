@@ -518,10 +518,13 @@ public sealed partial class TreatStreamCardViewModel : DonationCardViewModel
     public string ClientId
     {
         get => S.ClientId;
-        set { S.ClientId = value.Trim(); Save(); OnPropertyChanged(); OnPropertyChanged(nameof(RedirectUri)); }
+        set { S.ClientId = value.Trim(); Save(); OnPropertyChanged(); OnPropertyChanged(nameof(RedirectUri)); OnPropertyChanged(nameof(UsesOwnApp)); }
     }
 
     public bool HasBuiltInApp => _service.HasBuiltInApp;
+
+    /// <summary>The redirect port only matters for the user's own app; Cuebot's app has port 8913 registered.</summary>
+    public bool UsesOwnApp => !_service.App.IsBuiltIn;
 
     /// <summary>Advanced starts open when the user's own app is needed or already in use.</summary>
     public bool ShowOwnApp => _showOwnApp ??= !_service.HasBuiltInApp || S.ClientId.Trim().Length > 0;

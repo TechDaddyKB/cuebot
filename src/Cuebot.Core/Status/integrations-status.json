@@ -588,7 +588,8 @@
     {
       "id": "openai-tts",
       "name": "OpenAI voices",
-      "maturity": "tested",
+      "maturity": "untested",
+      "note": "OpenAI shuts down its old voice models on 6 January 2027, so Cuebot now uses gpt-realtime-2.1-mini. That new way was only checked with a pretend OpenAI.",
       "pages": ["Speech > Engines"],
       "engines": ["openai"]
     },
@@ -904,6 +905,14 @@
       "try": "Paste your key, click **Test**, and speak a chat message"
     },
     {
+      "covers": ["openai-tts"],
+      "feature": "[OpenAI voices](../sound/text-to-speech.md#1-pick-an-engine)",
+      "where": "**Audio > Speech**, sub-page **Engines**",
+      "checked": "Cuebot's tests, with a pretend OpenAI. The old OpenAI voices were tried for real before OpenAI replaced them.",
+      "notChecked": "Speaking with the new model gpt-realtime-2.1-mini and a real key",
+      "try": "Paste your key, click **Test**, and check it reads the text word for word"
+    },
+    {
       "covers": ["meld"],
       "feature": "[Meld Studio](../apps/meld-studio.md)",
       "where": "**Apps > Stream apps**, sub-page **Meld & PolyPop**",
@@ -1161,8 +1170,8 @@
       "feature": "Now playing on Linux (mpv and VLC)."
     },
     {
-      "covers": ["piper", "openai-tts", "espeak", "voice-control"],
-      "feature": "Piper and OpenAI voices, eSpeak NG, and voice control with Whisper."
+      "covers": ["piper", "espeak", "voice-control"],
+      "feature": "Piper voices, eSpeak NG, and voice control with Whisper."
     },
     {
       "covers": ["streamerbot-import", "streamerbot-websocket"],

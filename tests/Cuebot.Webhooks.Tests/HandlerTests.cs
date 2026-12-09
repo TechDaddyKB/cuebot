@@ -202,6 +202,20 @@ public sealed class HandlerTests : IDisposable
     }
 
     [Fact]
+    public void Custom_hooks_say_which_name_is_unknown_and_which_hook_is_off()
+    {
+        var custom = new CustomWebhookHandler(_h.Settings, _h.Bus, _h.Log);
+        custom.Hooks.Add(new CustomWebhookSettings { Name = "door", Token = "tok", Enabled = false });
+
+        Assert.Equal(WebhookOutcome.NotConfigured, custom.Handle(Harness.Delivery("custom", "{}", path: "dor", query: "token=tok", id: "a")));
+        Assert.Equal("No hook named 'dor'; check the name after /custom/.", custom.LastDelivery!.Detail);
+
+        Assert.Equal(WebhookOutcome.Ignored, custom.Handle(Harness.Delivery("custom", "{}", path: "door", query: "token=tok", id: "b")));
+        Assert.Equal("Hook 'door' is switched off.", custom.LastDelivery!.Detail);
+        Assert.Empty(_h.Published);
+    }
+
+    [Fact]
     public void Custom_hooks_dedupe_only_on_the_relay_delivery_id()
     {
         var custom = new CustomWebhookHandler(_h.Settings, _h.Bus, _h.Log);

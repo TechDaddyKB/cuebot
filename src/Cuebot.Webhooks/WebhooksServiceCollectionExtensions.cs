@@ -137,7 +137,7 @@ internal sealed class KofiSubActionSet(IReadOnlyList<ISubActionHandler> steps)
 /// <summary>All webhook services, in page order (for the Webhooks page and script functions).</summary>
 public sealed class WebhookServices(
     KofiWebhookHandler kofi, PatreonWebhookHandler patreon, FourthwallWebhookHandler fourthwall,
-    ShopifyWebhookHandler shopify, ThroneWebhookHandler throne, CustomWebhookHandler custom)
+    ShopifyWebhookHandler shopify, ThroneWebhookHandler throne, CustomWebhookHandler custom, JsonFile<WebhooksSettings> settings)
 {
     public KofiWebhookHandler Kofi { get; } = kofi;
     public PatreonWebhookHandler Patreon { get; } = patreon;
@@ -147,6 +147,22 @@ public sealed class WebhookServices(
     public CustomWebhookHandler Custom { get; } = custom;
 
     public IReadOnlyList<WebhookServiceBase> All => [Kofi, Patreon, Fourthwall, Shopify, Throne, Custom];
+
+    /// <summary>
+    /// Outgoing: the IFTTT Webhooks key the IFTTT Notification steps use when they give none. Saved as a secret
+    /// (encrypted, never in webhooks.json itself); setting it trims and saves.
+    /// </summary>
+    public string IftttKey
+    {
+        get => settings.Value.IftttKey;
+        set
+        {
+            var trimmed = value.Trim();
+            if (trimmed == settings.Value.IftttKey) return;
+            settings.Value.IftttKey = trimmed;
+            settings.ScheduleSave();
+        }
+    }
 
     public WebhookServiceBase? Find(string service) =>
         All.FirstOrDefault(s => string.Equals(s.Service, service.Trim(), StringComparison.OrdinalIgnoreCase));
