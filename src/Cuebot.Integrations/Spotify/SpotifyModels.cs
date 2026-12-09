@@ -187,7 +187,13 @@ public static class SpotifyJson
 public static class SpotifyErrors
 {
     public const string SignInAgain = "Spotify needs you to sign in again: open Cuebot's Music page and click Sign in.";
-    public const string NeedsPremium = "Your Spotify app only works if your own account has Premium. Without Premium, set Show songs from to Automatic on the Music page to show the song from the Spotify app on this computer.";
+    /// <summary>What to say when Spotify wants Premium, for the system Cuebot runs on.</summary>
+    public static string NeedsPremium => NeedsPremiumOn(OperatingSystem.IsMacOS());
+
+    /// <summary>Cuebot cannot see music players on macOS yet, so there is no fallback to offer there.</summary>
+    public static string NeedsPremiumOn(bool macOS) => macOS
+        ? "Your Spotify app only works if your own account has Premium. On a Mac, Cuebot has no other way to show the song yet."
+        : "Your Spotify app only works if your own account has Premium. Without Premium, set Show songs from to Automatic on the Music page to show the song from the Spotify app on this computer.";
     public const string NoDevice = "Open Spotify on a device first and play a song, then try again.";
 
     /// <param name="player">The request was a player command (a 404 then means "no device").</param>
