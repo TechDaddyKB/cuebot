@@ -69,7 +69,7 @@ public abstract class DeckSubActionBase(DeckService decks) : ISubActionHandler
     protected ParameterDescriptor DeckParameter() => new("deck", "Deck") { Suggestions = () => decks.DeckNames, Help = "Deck name or id" };
 
     protected ParameterDescriptor ItemParameter() =>
-        new("item", "Item") { DefaultValue = "%deckItemName%", Suggestions = () => decks.ItemNames, Help = "Item name or id" };
+        new("item", "Item") { DefaultValue = "%deckItemId%", Suggestions = () => decks.ItemNames, Help = "Item name or id" };
 
     protected static ParameterDescriptor StateParameter() =>
         new("state", "State", ParameterKind.Number) { DefaultValue = "0", Help = "0 = default, 1 = active, ..." };

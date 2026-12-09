@@ -1,7 +1,7 @@
 # Cuebot for Elgato Stream Deck
 
 A Stream Deck plugin for Cuebot, and the Cuebot side that goes with it (`src/Cuebot.StreamDeck`). Keys and dials run
-Cuebot actions, toggle them, set global variables and fire Cuebot's **Stream Deck Action** trigger; Cuebot's Stream Deck
+Cuebot actions, toggle them, set global variables and fire Cuebot's **Stream Deck key or dial used** trigger; Cuebot's Stream Deck
 sub-actions change a key's title, state, image and value and flash alert/OK.
 
 - Plugin: TypeScript on Elgato's official Node.js SDK (`@elgato/streamdeck` 2.1, manifest SDKVersion 2, Node 20 runtime
@@ -54,9 +54,9 @@ tab). Cuebot's sub-actions target keys by it; keys sharing an id change together
 | **Run Cuebot action** | Runs the action on key down (or up); OK on success, alert on error (unknown or disabled action, not connected) | — | Action (picked from Cuebot's list), arguments (`name=value` lines; `%buttonId%` is added) |
 | **Toggle action enabled** | Toggles, enables or disables the action; shows state 0 (green, enabled) or 1 (grey, disabled) and follows changes made in Cuebot | — | Action, press = toggle / enable / disable |
 | **Set global variable** | Sets the value, adds a number or toggles true/false; optionally shows the current value | Push does the same; turning adds *step × ticks* | Variable (suggestions from Cuebot), operation, value, persisted, step, show value |
-| **Cuebot trigger** | Key down and up fire **Stream Deck Action** | Turn, push, release and touch fire it (`ticks`, `pressed`, `tapX/Y`, `hold`); shows values pushed by Set Value | Arguments |
+| **Cuebot trigger** | Key down and up fire **Stream Deck key or dial used** | Turn, push, release and touch fire it (`ticks`, `pressed`, `tapX/Y`, `hold`); shows values pushed by Set key value | Arguments |
 
-The **Set Title / Set State / Set Background / Set Value / Show Alert / Show Ok / Toggle State** sub-actions work on any
+The **Set Title / Set State / Set key picture / Set key value / Show Alert / Show Ok / Toggle State** sub-actions work on any
 of these. Stream Deck only lets a plugin change a title or image the user has not customised in the key's own settings.
 
 ## In Cuebot
@@ -65,12 +65,12 @@ Triggers (category **Stream Deck**):
 
 | Trigger | Variables |
 | --- | --- |
-| Stream Deck Action (filter: button ids, event) | `buttonId`, `buttonEvent` (keyDown, keyUp, dialRotate, dialDown, dialUp, touchTap), `controller`, `isDial`, `state`, `ticks`, `pressed`, `tapX`, `tapY`, `hold`, `row`, `column`, `deviceId`, `deviceName`, `deviceType`, `context`, `instanceId`, plus the key's own arguments |
+| Stream Deck key or dial used (filter: button ids, event) | `buttonId`, `buttonEvent` (keyDown, keyUp, dialRotate, dialDown, dialUp, touchTap), `controller`, `isDial`, `state`, `ticks`, `pressed`, `tapX`, `tapY`, `hold`, `row`, `column`, `deviceId`, `deviceName`, `deviceType`, `context`, `instanceId`, plus the key's own arguments |
 | Stream Deck Connected / Disconnected | `instanceId`, `remote`, `pluginVersion`, `streamDeckVersion`, `platform`, `deviceCount` |
-| Stream Deck Info (on connect and when devices change) | the above plus `deviceNames`, `devices` (JSON), `device0.id` / `.name` / `.type`, ... |
+| Stream Deck devices changed (on connect and when devices change) | the above plus `deviceNames`, `devices` (JSON), `device0.id` / `.name` / `.type`, ... |
 
-Sub-actions: **Set Background** (file, URL or data URI; state), **Set State** (0/1), **Set Title** (title; state),
-**Set Value** (value; dial indicator 0-100), **Show Alert**, **Show Ok**, **Toggle State**. Each takes a Button ID
+Sub-actions: **Set key picture** (file, URL or data URI; state), **Set State** (0/1), **Set Title** (title; state),
+**Set key value** (value; dial indicator 0-100), **Show Alert**, **Show Ok**, **Toggle State**. Each takes a Button ID
 (`%variables%` allowed, suggestions from the visible keys) and stores how many visible keys it reached in
 `%streamDeckButtons%`.
 

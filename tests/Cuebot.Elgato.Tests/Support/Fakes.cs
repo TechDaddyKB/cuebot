@@ -302,6 +302,8 @@ internal sealed class FakeWebcamBackend : IWebcamBackend
 
     public IReadOnlyList<WebcamDeviceInfo> Enumerate() => [.. Devices];
 
+    public string? NothingFoundReason { get; set; }
+
     public WebcamRange? Query(WebcamDeviceInfo device, WebcamControl control) => Ranges.GetValueOrDefault(control);
 
     public int Get(WebcamDeviceInfo device, WebcamControl control) => Values[control];

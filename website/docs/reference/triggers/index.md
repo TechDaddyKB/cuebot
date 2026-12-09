@@ -69,7 +69,7 @@ A **trigger** is the "when" of an action: *when* someone follows, *when* a scene
 | [veadotube](veadotube.md) | 5 |
 | [VNyan](vnyan.md) | 1 |
 | [Voice Control](voice-control.md) | 2 |
-| [Voicemod](voicemod.md) | 8 |
+| [Voicemod](voicemod.md) | 10 |
 | [VRChat](vrchat.md) | 2 |
 | [VTube Studio](vtube-studio.md) | 22 |
 | [Warudo](warudo.md) | 3 |

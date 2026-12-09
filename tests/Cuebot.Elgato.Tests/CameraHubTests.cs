@@ -34,6 +34,20 @@ public sealed class CameraHubServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Cameras_that_may_not_be_opened_are_reported_as_a_permission_problem()
+    {
+        _backend.Devices.Clear();
+        _backend.NothingFoundReason = V4l2Backend.DeniedReason(nodes: 2, denied: 2, found: 0);
+        await using var hub = Create();
+        await hub.ConnectAsync();
+        Assert.Contains("'video' group", hub.StatusMessage);
+
+        Assert.Null(V4l2Backend.DeniedReason(nodes: 0, denied: 0, found: 0));   // no camera at all
+        Assert.Null(V4l2Backend.DeniedReason(nodes: 2, denied: 1, found: 0));   // one opened, just not a camera
+        Assert.Null(V4l2Backend.DeniedReason(nodes: 2, denied: 2, found: 1));
+    }
+
+    [Fact]
     public async Task Changes_made_elsewhere_become_camera_hub_triggers()
     {
         await using var hub = Create();

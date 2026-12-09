@@ -9,7 +9,7 @@ Runs when the background sound effects in Voicemod are turned on or off.
 
 | Setting | What to put in |
 | --- | --- |
-| **State** | Choose On to react only when it is turned on, Off only when it is turned off, or Any for both. Options: Either way, Turned on, Turned off. Starts as: `Either way`. |
+| **State** | Choose Turned on to react only when it is turned on, Turned off only when it is turned off, or Either way for both. Options: Either way, Turned on, Turned off. Starts as: `Either way`. |
 
 **Variables you get**
 
@@ -43,7 +43,7 @@ Runs when 'hear my voice' (listening to yourself through your headphones) is tur
 
 | Setting | What to put in |
 | --- | --- |
-| **State** | Choose On to react only when it is turned on, Off only when it is turned off, or Any for both. Options: Either way, Turned on, Turned off. Starts as: `Either way`. |
+| **State** | Choose Turned on to react only when it is turned on, Turned off only when it is turned off, or Either way for both. Options: Either way, Turned on, Turned off. Starts as: `Either way`. |
 
 **Variables you get**
 
@@ -53,13 +53,25 @@ Runs when 'hear my voice' (listening to yourself through your headphones) is tur
 
 <small>Type id: `voicemod.hearMyselfToggled`</small>
 
+## License changed
+
+Runs when Voicemod tells Cuebot your license changed, for example from free to Pro.
+
+**Variables you get**
+
+| Variable | What it holds |
+| --- | --- |
+| `%licenseType%` | The license Voicemod reports now |
+
+<small>Type id: `voicemod.licenseChanged`</small>
+
 ## Microphone mute toggled
 
 Runs when your microphone is muted or unmuted in Voicemod.
 
 | Setting | What to put in |
 | --- | --- |
-| **Muted** | Choose On to react only when the mic gets muted, Off only when it gets unmuted, or Any for both. Options: Either way, Muted, Unmuted. Starts as: `Either way`. |
+| **Muted** | Choose Muted to react only when the mic gets muted, Unmuted only when it gets unmuted, or Either way for both. Options: Either way, Muted, Unmuted. Starts as: `Either way`. |
 
 **Variables you get**
 
@@ -82,6 +94,22 @@ Runs when Voicemod's soundboard changes, for example when you pick another sound
 | `%soundCount%` | How many sounds were loaded (only sometimes given) |
 
 <small>Type id: `voicemod.soundboardChanged`</small>
+
+## Soundboard muted for me toggled
+
+Runs when 'mute soundboard for me' is turned on or off in Voicemod (you stop or start hearing soundboard sounds yourself).
+
+| Setting | What to put in |
+| --- | --- |
+| **State** | Choose Turned on to react only when it is turned on, Turned off only when it is turned off, or Either way for both. Options: Either way, Turned on, Turned off. Starts as: `Either way`. |
+
+**Variables you get**
+
+| Variable | What it holds |
+| --- | --- |
+| `%enabled%` | True when the soundboard is muted for you now |
+
+<small>Type id: `voicemod.memesMutedForMeToggled`</small>
 
 ## Voice changed
 
@@ -108,7 +136,7 @@ Runs when the voice changer is turned on or off in Voicemod.
 
 | Setting | What to put in |
 | --- | --- |
-| **State** | Choose On to react only when it is turned on, Off only when it is turned off, or Any for both. Options: Either way, Turned on, Turned off. Starts as: `Either way`. |
+| **State** | Choose Turned on to react only when it is turned on, Turned off only when it is turned off, or Either way for both. Options: Either way, Turned on, Turned off. Starts as: `Either way`. |
 
 **Variables you get**
 

@@ -41,7 +41,7 @@ A **sub-action** is one step of an action: the "then do this" part. An action ru
 | [nizima LIVE](nizima-live.md) | 9 |
 | [Now playing](now-playing.md) | 2 |
 | [OBS](obs.md) | 99 |
-| [OBSBOT](obsbot.md) | 23 |
+| [OBSBOT](obsbot.md) | 24 |
 | [Overlays](overlays.md) | 2 |
 | [Patreon](patreon.md) | 3 |
 | [PNGTuber Remix](pngtuber-remix.md) | 12 |

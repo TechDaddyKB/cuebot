@@ -137,7 +137,7 @@
       "maturity": "untested",
       "pages": ["Stream apps > mtion"],
       "types": ["mtion."],
-      "note": "Not tried with a real mtion yet. mtion has since been renamed, so its connection may have changed."
+      "note": "Not tried with a real mtion yet. mtion (later mtion worlds) shut down its servers in August 2025; an offline edition was announced."
     },
     {
       "id": "veadotube",
@@ -146,7 +146,16 @@
       "pages": ["Stream apps > VTuber apps"],
       "types": ["veadotube."],
       "lastVerified": "2026-11-11",
-      "evidence": "src/Cuebot.StreamApps/PROTOCOL.md"
+      "evidence": "src/Cuebot.StreamApps/PROTOCOL.md",
+      "capabilities": [
+        {
+          "id": "veadotube.full",
+          "name": "veadotube: number nodes and the full version's own nodes",
+          "maturity": "untested",
+          "types": ["veadotube.setNumber", "veadotube.getNumber", "veadotube.numberChanged"],
+          "note": "Only veadotube mini was tried, and mini has no number nodes or nodes of your own. The full veadotube was not tried yet."
+        }
+      ]
     },
     {
       "id": "pngtuber-remix",
@@ -169,7 +178,23 @@
       "pages": ["Stream apps > VTuber apps"],
       "types": ["vnyan."],
       "lastVerified": "2026-10-31",
-      "evidence": "src/Cuebot.StreamApps/PROTOCOL.md"
+      "evidence": "src/Cuebot.StreamApps/PROTOCOL.md",
+      "capabilities": [
+        {
+          "id": "vnyan.listen",
+          "name": "VNyan: messages from VNyan to Cuebot",
+          "maturity": "untested",
+          "types": ["vnyan.message"],
+          "note": "Not tried with a real VNyan yet: Cuebot listening for VNyan's Websocket Message node."
+        },
+        {
+          "id": "vnyan.osc",
+          "name": "VNyan: setting parameters over OSC",
+          "maturity": "untested",
+          "types": ["vnyan.setParameter", "vnyan.setParameters", "vnyan.setAvatarParameter"],
+          "note": "Not tried with a real VNyan yet: setting VNyan parameters over OSC."
+        }
+      ]
     },
     {
       "id": "warudo",
@@ -265,10 +290,10 @@
     {
       "id": "elgato-lights",
       "name": "Elgato lights",
-      "maturity": "untested",
+      "maturity": "experimental",
       "pages": ["Apps & devices > Lights & cameras"],
       "types": ["elgato.controlCenter"],
-      "note": "Not tried with a real Elgato light yet."
+      "note": "Elgato does not publish this way in to its lights, so a firmware update could change it. Not tried with a real Elgato light yet."
     },
     {
       "id": "elgato-cameras",
@@ -708,7 +733,7 @@
       "types": ["midi."],
       "lastVerified": "2026-10-28",
       "evidence": "docs/design/PARITY.md",
-      "note": "Sending MIDI works on Windows and Linux. Pressing keys on a real MIDI controller was not tried yet."
+      "note": "Sending MIDI works on Windows and Linux; on a Mac only an automated loop test ran. Pressing keys on a real MIDI controller was not tried yet."
     },
     {
       "id": "game-controllers",
@@ -856,6 +881,22 @@
       "try": "Show `Joy` for 3 seconds and watch your avatar's face"
     },
     {
+      "covers": ["vnyan.listen", "vnyan.osc"],
+      "feature": "[VNyan](../apps/vtuber/vnyan.md): messages from VNyan, and setting parameters over OSC",
+      "where": "**Apps > Stream apps**, sub-page **VTuber apps**",
+      "checked": "Cuebot's tests only. Sending to VNyan's API was tried with a real VNyan.",
+      "notChecked": "VNyan's Websocket Message node reaching Cuebot; VNyan's OSC receiver and its port",
+      "try": "Point a Websocket Message node at Cuebot and check the trigger runs; set a parameter over OSC"
+    },
+    {
+      "covers": ["veadotube.full"],
+      "feature": "[veadotube](../apps/vtuber/veadotube.md): number nodes and the full version's own nodes",
+      "where": "**Apps > Stream apps**, sub-page **VTuber apps**",
+      "checked": "Cuebot's tests only. veadotube mini was tried, but it has no number nodes.",
+      "notChecked": "A real full veadotube",
+      "try": "In the full veadotube, set and read a number node and switch a state node of your own"
+    },
+    {
       "covers": ["elevenlabs", "azure-tts", "google-tts", "polly", "watson-tts", "acapela", "cereproc", "ttsmonster", "uberduck"],
       "feature": "[Cloud voices except OpenAI](../sound/text-to-speech.md#1-pick-an-engine): ElevenLabs, Microsoft Azure, Google Cloud, Amazon Polly, IBM Watson, Acapela Cloud, CereProc, TTS Monster, UberDuck",
       "where": "**Audio > Speech**, sub-page **Engines**",
@@ -907,7 +948,7 @@
       "covers": ["mtion"],
       "feature": "[mtion studio](../apps/mtion-studio.md)",
       "where": "**Apps > Stream apps**, sub-page **mtion**",
-      "checked": "Cuebot's tests only. mtion has since been renamed, so its connection may have changed.",
+      "checked": "Cuebot's tests only. mtion (later mtion worlds) shut down its servers in August 2025; an offline edition was announced.",
       "notChecked": "A real mtion",
       "try": "Connect and run a **Send trigger** step"
     },

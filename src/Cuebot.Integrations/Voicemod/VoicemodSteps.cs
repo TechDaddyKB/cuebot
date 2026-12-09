@@ -22,6 +22,8 @@ internal sealed class VoicemodTriggers(VoicemodService voicemod) : ITriggerProvi
         Trigger(Category, E.BackgroundEffectsToggled, "Background effects toggled", [StateFilter()], (e, s) => MatchesState(e, s)),
         Trigger(Category, E.MuteToggled, "Microphone mute toggled", [StateFilter("Muted", "Muted", "Unmuted")], (e, s) => MatchesState(e, s, "muted")),
         Trigger(Category, E.SoundboardChanged, "Soundboard changed"),
+        Trigger(Category, E.MemesMutedForMeToggled, "Soundboard muted for me toggled", [StateFilter()], (e, s) => MatchesState(e, s)),
+        Trigger(Category, E.LicenseChanged, "License changed"),
     ];
 }
 
@@ -48,7 +50,7 @@ internal static class VoicemodSubActions
                     DefaultValue = "AllVoices", Choices = ["AllVoices", "FreeVoices", "FavoriteVoices", "CustomVoices"],
                     ChoiceLabels = new Dictionary<string, string>
                     {
-                        ["AllVoices"] = "All voices", ["FreeVoices"] = "Free voices", ["FavoriteVoices"] = "Favourite voices", ["CustomVoices"] = "My custom voices",
+                        ["AllVoices"] = "All voices (Voicemod Pro)", ["FreeVoices"] = "Free voices", ["FavoriteVoices"] = "Favourite voices", ["CustomVoices"] = "My custom voices",
                     },
                 }],
                 (_, v, ct) => voicemod.SelectRandomVoiceAsync(v["mode"], ct)),

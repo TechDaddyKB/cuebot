@@ -1,3 +1,4 @@
+using System.Net.WebSockets;
 using System.Text.Json;
 using Cuebot.Core;
 using Cuebot.Core.Events;
@@ -176,6 +177,27 @@ public sealed class ObsServiceTests : IAsyncLifetime
         await _server.CloseSessionAsync();
 
         await _recorder.WaitForAsync(ObsEvents.Disconnected);
+        await _recorder.WaitForAsync(ObsEvents.Connected, occurrence: 2);
+        Assert.Equal(ConnectionState.Connected, _obs.State);
+    }
+
+    [Fact]
+    public async Task Kicked_by_obs_4011_stops_auto_reconnect_until_connect_is_clicked()
+    {
+        _obs.Settings.AutoConnect = true;
+        await _obs.StartAsync();
+        await _recorder.WaitForAsync(ObsEvents.Connected);
+        Assert.Equal(1, _server.HandshakeCount);
+
+        await _server.CloseSessionAsync((WebSocketCloseStatus)4011, "Session invalidated");
+
+        await _recorder.WaitForAsync(ObsEvents.Disconnected);
+        await Task.Delay(1500);   // without the stop: retries after ~0.1, 0.3, 0.7 s...
+        Assert.Equal(1, _server.HandshakeCount);
+        Assert.Equal(ConnectionState.Disconnected, _obs.State);
+        Assert.Contains("Click Connect", _obs.StatusMessage);
+
+        await _obs.ConnectAsync();
         await _recorder.WaitForAsync(ObsEvents.Connected, occurrence: 2);
         Assert.Equal(ConnectionState.Connected, _obs.State);
     }

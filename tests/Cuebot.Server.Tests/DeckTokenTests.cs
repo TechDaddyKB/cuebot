@@ -38,6 +38,18 @@ public sealed class DeckTokenTests
     }
 
     [Fact]
+    public void The_deck_list_keeps_the_token_the_device_came_with()
+    {
+        var id = Guid.NewGuid();
+        var withToken = DeckRoutes.IndexPage([(id, "Main")], "cb_a+b");
+        Assert.Contains($"href=\"/deck/{id}?token=cb_a%2Bb\"", withToken);
+
+        var withoutToken = DeckRoutes.IndexPage([(id, "Main")], "");
+        Assert.Contains($"href=\"/deck/{id}\"", withoutToken);
+        Assert.DoesNotContain("token=", withoutToken);
+    }
+
+    [Fact]
     public async Task Allowing_the_lan_makes_a_deck_token_once()
     {
         await using var bot = new TestBot(new ServerSettings { AllowLan = true });

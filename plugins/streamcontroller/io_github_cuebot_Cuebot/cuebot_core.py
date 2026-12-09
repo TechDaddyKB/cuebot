@@ -157,7 +157,7 @@ def friendly_error(text: str) -> str:
     if "403" in text:
         return "Cuebot refused the connection (origin not allowed)"
     if "404" in text:
-        return "Cuebot's REST API is off or too old (turn on the REST API on Cuebot's Stream Deck page)"
+        return "Cuebot's REST API is off or too old (turn on the REST API on Cuebot's Stream Deck page, or Servers → REST API)"
     if "Connection reset" in text or "Errno 104" in text or "Connection to remote host was lost" in text:
         return "Cuebot closed the connection (did it quit?)"
     if "Connection refused" in text or "Errno 111" in text:

@@ -354,10 +354,15 @@ public sealed partial class ObsConnection : IConnectable, IAsyncDisposable
     // Runs on the session's receive thread after the session ended, so no request can be pending on it.
     private void OnSessionEnded(ObsClient client, string reason)
     {
+        bool kicked;
         _connectionGate.Wait();
         try
         {
             if (_client != client) return;
+            // obs-websocket: after 4011 (the Kick button in OBS) a client must not reconnect on its own. Set the stop
+            // before _client is cleared so the reconnect loop never sees a gap; ConnectAsync clears it again.
+            kicked = client.CloseCode == ObsCloseCodes.SessionInvalidated && !_manuallyDisconnected;
+            if (kicked) _manuallyDisconnected = true;
             _client = null;
         }
         finally
@@ -372,7 +377,13 @@ public sealed partial class ObsConnection : IConnectable, IAsyncDisposable
         OnSessionEndedExtras();
         ScenesChanged?.Invoke();
         var exiting = _exiting;
-        if (_manuallyDisconnected)
+        if (kicked)
+        {
+            reason = $"{reason} Click Connect to reconnect.";
+            SetStatus(ConnectionState.Disconnected, reason);
+            _log.Warn(LogSource, reason);
+        }
+        else if (_manuallyDisconnected)
         {
             SetStatus(ConnectionState.Disconnected, "Disconnected");
             _log.Info(LogSource, "Disconnected");

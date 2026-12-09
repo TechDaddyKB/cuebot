@@ -5,7 +5,7 @@
 
 ## Connected
 
-Runs when Cuebot starts looking after your webcams (you press Connect, or it connects on start). Webcam control only works on Linux for now.
+Runs when Cuebot starts looking after your webcams (you press Start, or it starts with Cuebot). Webcam control only works on Linux for now.
 
 **Variables you get**
 
@@ -17,7 +17,7 @@ Runs when Cuebot starts looking after your webcams (you press Connect, or it con
 
 ## Disconnected
 
-Runs when Cuebot stops looking after your webcams (you press Disconnect, or Cuebot closes the link).
+Runs when Cuebot stops looking after your webcams (you press Stop, or Cuebot closes the link).
 
 **Variables you get**
 

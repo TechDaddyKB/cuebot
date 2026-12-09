@@ -20,6 +20,16 @@ Locks AI tracking onto the subject now in view, or lets go again. For Tiny camer
 
 <small>Type id: `obsbot.aiLock`</small>
 
+## AI tracking on/off (Tail 2 reached directly)
+
+Turns the Tail 2's AI tracking on or off, so it follows you or stays still. Only for a Tail 2 that Cuebot talks to directly, not through OBSBOT Center.
+
+| Setting | What to put in |
+| --- | --- |
+| **AI tracking** | On makes the camera follow you. Off stops it following. Options: On, Off. Starts as: `On`. |
+
+<small>Type id: `obsbot.setAiEnable`</small>
+
 ## Get camera state
 
 Reads the camera's current zoom, angle, AI lock and more into variables you can use in later steps.

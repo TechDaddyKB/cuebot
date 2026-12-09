@@ -214,7 +214,7 @@ public sealed class ControllerService : IConnectionStatus, IPeriodicService, IAs
     public async Task EnsureRunningAsync(CancellationToken ct = default)
     {
         if (Settings.Mode == ControllerWatchMode.Off)
-            throw new InvalidOperationException("Controller input is turned off (Controllers page → Watch controllers).");
+            throw new InvalidOperationException("Controller input is turned off (Input > Input > Game controllers → Watch controllers).");
         Task<ControllerBackendStart>? starting;
         lock (_gate)
         {
@@ -353,7 +353,7 @@ public sealed class ControllerService : IConnectionStatus, IPeriodicService, IAs
     public async Task<int> ReloadMappingsAsync(CancellationToken ct = default)
     {
         var file = ResolveMappingsFile() ?? throw new InvalidOperationException(
-            "No mappings file: set one on the Controllers page or put gamecontrollerdb.txt in the data folder.");
+            "No mappings file: set one under Input > Input > Game controllers or put gamecontrollerdb.txt in the data folder.");
         if (!IsRunning) return 0;   // read when controller input starts
         var added = await _backend.AddMappingsAsync(file).WaitAsync(ct).ConfigureAwait(false);
         if (added < 0) throw new InvalidOperationException($"Could not read controller mappings from {file}.");

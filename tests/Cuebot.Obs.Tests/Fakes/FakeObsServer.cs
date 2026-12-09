@@ -98,11 +98,14 @@ internal sealed class FakeObsServer : IAsyncDisposable
     }
 
     /// <summary>Closes the current session from the server side, as OBS does when it shuts down.</summary>
-    public async Task CloseSessionAsync()
+    public Task CloseSessionAsync() => CloseSessionAsync(WebSocketCloseStatus.NormalClosure, "Server stopping");
+
+    /// <summary>Closes the current session from the server side with the given close code (4011 = the Kick button).</summary>
+    public async Task CloseSessionAsync(WebSocketCloseStatus status, string description)
     {
         var session = await _identified.Task.WaitAsync(TimeSpan.FromSeconds(10));
         _identified = NewSessionSource();
-        await TryCloseAsync(session, WebSocketCloseStatus.NormalClosure, "Server stopping");
+        await TryCloseAsync(session, status, description);
     }
 
     public async ValueTask DisposeAsync()

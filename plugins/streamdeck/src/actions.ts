@@ -250,7 +250,7 @@ export class SetGlobalKey extends CuebotAction {
 	}
 }
 
-/** Fires Cuebot's Stream Deck Action trigger with the key's button id, the event and its arguments. */
+/** Fires Cuebot's "Stream Deck key or dial used" trigger with the key's button id, the event and its arguments. */
 @action({ UUID: ACTION_UUIDS.trigger })
 export class TriggerKey extends CuebotAction {
 	readonly kind = "trigger" as const;

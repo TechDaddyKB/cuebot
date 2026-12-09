@@ -92,7 +92,7 @@ internal static partial class VTubeStudioSubActions
             Make("vtubestudio.throwItems", "Throw items at the model",
                 [
                     new("files", "Item files") { Help = "Comma-separated; one is picked at random for each throw", Suggestions = () => vts.ItemFiles.Select(f => f.FileName) },
-                    new("images", "Or images") { Help = "Picture URLs, files or base64 (e.g. %userProfileImageUrl%), comma-separated; used instead of the item files" },
+                    new("images", "Or images") { Help = "Picture URLs, files or base64 (e.g. %targetUserProfileImageUrl% after Get user info), comma-separated; used instead of the item files" },
                     new("count", "How many", ParameterKind.Number) { DefaultValue = "1" },
                     new("size", "Size (0-1)", ParameterKind.Number) { DefaultValue = "0.15" },
                     new("interval", "Seconds between throws", ParameterKind.Number) { DefaultValue = "0.15" },

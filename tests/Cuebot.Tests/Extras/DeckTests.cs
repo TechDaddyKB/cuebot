@@ -184,6 +184,25 @@ public sealed class DeckTests : IDisposable
     }
 
     [Fact]
+    public async Task Item_steps_change_the_pressed_button_even_when_two_share_a_name()
+    {
+        var first = new DeckItem { Name = "Button", Row = 0, Column = 0 };
+        var second = new DeckItem { Name = "Button", Row = 0, Column = 1 };
+        var twins = new DeckDefinition { Name = "Twins", Rows = 1, Columns = 2, Pages = [new DeckPage { Name = "One", Items = [first, second] }] };
+        _decks.Save(twins);
+
+        // A step left at its default item, run by a press of the second button.
+        var result = await SubActionHarness.RunAsync(new DeckItemSetStateSubAction(_decks),
+            new() { ["deck"] = "Twins", ["state"] = "1" },
+            new() { ["deckItemId"] = second.Id.ToString(), ["deckItemName"] = second.Name });
+
+        Assert.True(result.Success);
+        var items = _decks.View(twins.Id)!["items"]!.AsArray().Cast<JsonObject>().ToArray();
+        Assert.Equal(1, (int)items.Single(i => (string)i["id"]! == second.Id.ToString())["state"]!);
+        Assert.Equal(0, (int)items.Single(i => (string)i["id"]! == first.Id.ToString())["state"]!);
+    }
+
+    [Fact]
     public void Pressed_trigger_filters_by_deck_and_item()
     {
         var trigger = new DeckTriggers(_decks).GetTriggers().Single();

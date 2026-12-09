@@ -78,7 +78,7 @@
     "animaze.quickscene": {
       "description": "Loads one of your saved Animaze quickscenes (avatar, background and settings together).",
       "fields": {
-        "quickscene": "The quickscene's name, or its number."
+        "quickscene": "The quickscene's number. 0 is the first slot, 1 the second, and so on (Animaze gives quickscenes no names)."
       },
       "variables": {}
     },

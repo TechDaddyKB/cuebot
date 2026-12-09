@@ -18,7 +18,8 @@ public sealed class VmcService : IConnectable, IAsyncDisposable
     public const string BlendValueAddress = "/VMC/Ext/Blend/Val";
     public const string BlendApplyAddress = "/VMC/Ext/Blend/Apply";
 
-    /// <summary>The expressions every VRM 0.x avatar has (VRM 1.0 apps map these too).</summary>
+    /// <summary>The VRM 0.x preset expressions (VRM 1.0 apps map these too), plus Surprised: not a VRM preset, but most
+    /// VRoid avatars have it.</summary>
     public static readonly IReadOnlyList<string> PresetExpressions =
         ["Joy", "Angry", "Sorrow", "Fun", "Surprised", "Neutral", "A", "I", "U", "E", "O", "Blink", "Blink_L", "Blink_R", "LookUp", "LookDown", "LookLeft", "LookRight"];
 
