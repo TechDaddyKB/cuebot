@@ -436,7 +436,8 @@ are test fixtures, copied verbatim, in `tests/Cuebot.Donations.Tests/DocumentedP
   `donorIsAnonymous`, `recipientName`, `incentiveId`, `createdAt` each); the count moved to `numDonations`. Profile
   Updated is published after the donation list is read, so its list includes the new donation.
 - **Not settled by the docs:** the API version: the overview lists 1.0 as default and 1.4 as default from "Q1 '26";
-  Cuebot sends no `version` and needs only fields present since 1.0 (`isActive`, from 1.2, is optional); a numeric
+  Cuebot pins `version=1.0` on every request (the version the live read above answered) and needs only fields
+  present since 1.0 (`isActive`, from 1.2, is optional); a numeric
   rate limit (only "one every 15 seconds"); Retry-After on 429.
 
 ### TreatStream
