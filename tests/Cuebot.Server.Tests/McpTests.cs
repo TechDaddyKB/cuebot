@@ -679,7 +679,7 @@ public sealed class McpTests : IAsyncLifetime
     {
         var url = McpClientConfig.Url(7475);
         Assert.Equal("http://127.0.0.1:7475/mcp", url);
-        Assert.Equal("claude mcp add --transport http cuebot http://127.0.0.1:7475/mcp --header \"Authorization: Bearer TOKEN\"",
+        Assert.Equal("claude mcp add --transport http --scope user cuebot http://127.0.0.1:7475/mcp --header \"Authorization: Bearer TOKEN\"",
             McpClientConfig.ClaudeCodeCommand(url, "TOKEN"));
         var http = JsonNode.Parse(McpClientConfig.HttpJson(url, "TOKEN"))!;
         Assert.Equal("Bearer TOKEN", http["mcpServers"]!["cuebot"]!["headers"]!["Authorization"]!.GetValue<string>());
@@ -688,6 +688,12 @@ public sealed class McpTests : IAsyncLifetime
         var (command, args) = McpClientConfig.StdioLaunch("/usr/bin/dotnet", "/app/Cuebot.dll", "/data");
         Assert.Equal("/usr/bin/dotnet", command);
         Assert.Equal(new[] { "/app/Cuebot.dll", "--mcp-stdio", "--data", "/data" }, args);
+        // A Flatpak's program is inside the sandbox: the AI app starts it through flatpak run.
+        (command, args) = McpClientConfig.StdioLaunch("/app/lib/cuebot/Cuebot", null, null, name => name == "FLATPAK_ID" ? "io.github.cuebot.Cuebot" : null);
+        Assert.Equal("flatpak", command);
+        Assert.Equal(new[] { "run", "--command=cuebot", "io.github.cuebot.Cuebot", "--mcp-stdio" }, args);
+        (command, _) = McpClientConfig.StdioLaunch("/opt/Cuebot", null, null, name => name == "APPIMAGE" ? "/home/me/Cuebot.AppImage" : null);
+        Assert.Equal("/home/me/Cuebot.AppImage", command);
         var stdio = JsonNode.Parse(McpClientConfig.StdioJson("C:\\Cuebot\\Cuebot.exe", ["--mcp-stdio"]))!;
         Assert.Equal("C:\\Cuebot\\Cuebot.exe", stdio["mcpServers"]!["cuebot"]!["command"]!.GetValue<string>());
     }
