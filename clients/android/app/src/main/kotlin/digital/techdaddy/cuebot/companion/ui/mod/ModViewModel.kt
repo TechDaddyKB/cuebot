@@ -2,6 +2,7 @@ package digital.techdaddy.cuebot.companion.ui.mod
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import digital.techdaddy.cuebot.companion.data.KeyValueStore
 import digital.techdaddy.cuebot.companion.data.Membership
 import digital.techdaddy.cuebot.companion.data.ModMemberships
 import digital.techdaddy.cuebot.core.portal.LinkClosed
@@ -79,8 +80,10 @@ class ModViewModel(
     private val requestInterval: Long = 10_000,
     /** The waits between tries to get a dropped portal link back, before the mod is told it is lost. */
     private val reconnectDelays: List<Long> = listOf(500, 1_000, 2_000, 4_000, 8_000, 15_000, 15_000),
+    /** Where the announced request ids are kept, so a restart does not announce them again (none in tests). */
+    seen: KeyValueStore? = null,
 ) : ViewModel() {
-    private val alerts = AlertMemory(alert)
+    private val alerts = AlertMemory(seen, "alerts.seen.mod-requests", alert = alert)
     private val _state = MutableStateFlow<ModState>(ModState.Home)
     val state: StateFlow<ModState> = _state
     val all: StateFlow<List<Membership>> = memberships.all
