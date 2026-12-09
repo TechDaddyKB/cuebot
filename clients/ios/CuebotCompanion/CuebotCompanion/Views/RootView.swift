@@ -160,7 +160,11 @@ struct ConnectionGate<Content: View>: View {
             ContentUnavailableView {
                 Label("Pair again", systemImage: "key.slash")
             } description: {
-                Text("Cuebot did not accept this phone's token (it may have been changed). Scan the pairing code again in Settings.")
+                Text("Cuebot did not accept this phone's token (it may have been changed). Tap Pair again and scan Cuebot's pairing code.")
+            } actions: {
+                Button("Pair again") { pairing = true }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("gate-pair-again")
             }
         case .unreachable(let message):
             UnreachableCard(message: message)
