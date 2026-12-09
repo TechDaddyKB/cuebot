@@ -63,6 +63,9 @@ public sealed class PortalControls(
             _ => ((PortalPermission?)null, false),
         };
         if (permission is { } p && !PortalPolicy.Has(role, p)) return Error("Your role does not include this.");
+        // The queue steps are level 3 (StepRisk): pausing or clearing a queue here asks for the same level.
+        if (op == "queues.control" && (role?.MaxRisk ?? StepRisk.Basic) < StepRisk.ShowCritical)
+            return Error("Pausing or clearing a queue needs a role with step level 3 (Show-critical) or higher.");
         if (isControl && !TakeUse(member.Id)) return Error("That is a lot of button presses. Wait a moment and try again.");
         try
         {

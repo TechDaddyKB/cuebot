@@ -318,7 +318,7 @@ public sealed partial class ModRoleViewModel : ObservableObject, IHasId
         PortalPermission.EditActions => "Change actions",
         PortalPermission.DeleteActions => "Delete actions",
         PortalPermission.AudioLevels => "Audio levels",
-        PortalPermission.StreamControl => "Scenes, raids, queues, TTS settings",
+        PortalPermission.StreamControl => "Scenes, raids, queues (pausing or clearing needs level 3), TTS settings",
         PortalPermission.ShowCritical => "End stream, ban, title and category",
         PortalPermission.UploadSounds => "Upload sounds",
         PortalPermission.UploadMedia => "Upload images, GIFs and video",

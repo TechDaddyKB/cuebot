@@ -16,7 +16,7 @@ public enum PortalPermission
     DeleteActions,
     /// <summary>Volume and mute controls.</summary>
     AudioLevels,
-    /// <summary>Scenes, raids, queues and TTS settings from the portal's own controls.</summary>
+    /// <summary>Scenes, raids, queues and TTS settings from the portal's own controls (pausing or clearing a queue also needs step level 3).</summary>
     StreamControl,
     /// <summary>End the stream, ban, change title and category (with a second confirm).</summary>
     ShowCritical,
