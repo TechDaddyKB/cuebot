@@ -37,6 +37,13 @@ public interface IStreamCategoryTarget
 
     /// <summary>Sets the category; returns the name that was set.</summary>
     Task<string> SetAsync(string category, CancellationToken ct = default);
+
+    /// <summary>
+    /// True for a platform with only a few broad categories, whose <see cref="FindAsync"/> answers any game with one of
+    /// them (YouTube's "Gaming"). Such a match is only proposed for a game another platform knows (or when no other
+    /// platform is on to ask), and never to switch back; a name that is exactly one of its categories always is.
+    /// </summary>
+    bool HasOnlyBroadCategories => false;
 }
 
 /// <summary>Comparing a game's name with a platform's category name.</summary>
@@ -179,7 +186,7 @@ public sealed class CategorySwitcher : IDisposable
         if (s.OnlyWhileLive && !_live().Any(l => l.IsLive == true)) return;
 
         var wanted = s.Overrides.TryGetValue(game, out var o) && o.Trim().Length > 0 ? o.Trim() : game;
-        var plan = await PlanAsync(Enabled(s), wanted).ConfigureAwait(false);
+        var plan = await PlanAsync(Enabled(s), wanted, switchingBack: false).ConfigureAwait(false);
         if (plan.Count == 0)
         {
             _log.Info("Games", $"{game}: no category to switch to (no match, or already set)");
@@ -216,33 +223,64 @@ public sealed class CategorySwitcher : IDisposable
         var s = Settings;
         if (!s.Enabled || !switched || s.ReturnCategory.Trim().Length == 0) return;
         var back = s.ReturnCategory.Trim();
-        var plan = await PlanAsync(Enabled(s), back).ConfigureAwait(false);
+        var plan = await PlanAsync(Enabled(s), back, switchingBack: true).ConfigureAwait(false);
         if (plan.Count == 0) return;
         _requests.Add(RequestKind, $"{game} closed. Switch the stream category back to {back}?",
             string.Join(" · ", plan.Select(p => $"{p.Target.Platform}: {p.Category}")), TimeSpan.FromMinutes(Math.Max(1, s.RequestMinutes)),
             (_, ct) => SetAsync(back, plan, ct), acceptLabel: "Switch back");
     }
 
-    /// <summary>Each platform's category for the name, leaving out platforms with no match or already on it.</summary>
-    private async Task<List<(IStreamCategoryTarget Target, string Category)>> PlanAsync(IReadOnlyList<IStreamCategoryTarget> targets, string name)
+    /// <summary>
+    /// Each platform's category for the name, leaving out platforms with no match or already on it. A broad-category
+    /// platform's catch-all match (YouTube's "Gaming") counts only for a game another platform knows, or when no other
+    /// platform is on; never when switching back (see <see cref="IStreamCategoryTarget.HasOnlyBroadCategories"/>).
+    /// </summary>
+    private async Task<List<(IStreamCategoryTarget Target, string Category)>> PlanAsync(IReadOnlyList<IStreamCategoryTarget> targets,
+        string name, bool switchingBack)
     {
         var plan = new List<(IStreamCategoryTarget, string)>();
+        var catchAll = new List<(IStreamCategoryTarget Target, string Category)>();
+        var known = false;
         foreach (var target in targets)
         {
             try
             {
                 var found = await target.FindAsync(name).ConfigureAwait(false);
                 if (found is null) continue;
-                var current = await target.CurrentAsync().ConfigureAwait(false);
-                if (string.Equals(current, found, StringComparison.OrdinalIgnoreCase)) continue;
-                plan.Add((target, found));
+                if (target.HasOnlyBroadCategories && !string.Equals(found, name, StringComparison.OrdinalIgnoreCase))
+                {
+                    catchAll.Add((target, found));
+                    continue;
+                }
+                if (!target.HasOnlyBroadCategories) known = true;
+                await AddUnlessCurrentAsync(target, found).ConfigureAwait(false);
             }
             catch (Exception e) when (e is not OutOfMemoryException)
             {
                 _log.Warn("Games", $"{target.Platform}: could not look up the category for {name}: {e.Message}");
             }
         }
+        if (!switchingBack && (known || targets.All(t => t.HasOnlyBroadCategories)))
+        {
+            foreach (var (target, found) in catchAll)
+            {
+                try
+                {
+                    await AddUnlessCurrentAsync(target, found).ConfigureAwait(false);
+                }
+                catch (Exception e) when (e is not OutOfMemoryException)
+                {
+                    _log.Warn("Games", $"{target.Platform}: could not look up the category for {name}: {e.Message}");
+                }
+            }
+        }
         return plan;
+
+        async Task AddUnlessCurrentAsync(IStreamCategoryTarget target, string found)
+        {
+            var current = await target.CurrentAsync().ConfigureAwait(false);
+            if (!string.Equals(current, found, StringComparison.OrdinalIgnoreCase)) plan.Add((target, found));
+        }
     }
 
     private async Task<string> SetAsync(string game, IReadOnlyList<(IStreamCategoryTarget Target, string Category)> plan, CancellationToken ct)

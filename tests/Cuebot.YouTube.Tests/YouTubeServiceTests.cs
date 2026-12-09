@@ -391,6 +391,21 @@ public sealed class YouTubeServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task The_category_target_only_matches_games_broadly_and_remembers_what_it_set()
+    {
+        await ConnectLiveAsync();
+        var target = new YouTubeCategoryTarget(_service);
+
+        Assert.True(target.HasOnlyBroadCategories);
+        Assert.Equal("Gaming", await target.FindAsync("Helldivers 2"));
+        Assert.Equal("Entertainment", await target.FindAsync("entertainment"));
+        Assert.Null(await target.CurrentAsync());   // unknown until Cuebot sets it: reading it costs quota
+
+        Assert.Equal("Gaming", await target.SetAsync("Gaming"));
+        Assert.Equal("Gaming", await target.CurrentAsync());   // the same game again is not proposed again
+    }
+
+    [Fact]
     public async Task Quota_exhaustion_publishes_an_event_and_shows_in_the_status()
     {
         _quotaExhausted = true;
