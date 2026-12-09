@@ -285,6 +285,20 @@ public sealed class RumbleServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Only_the_streamer_may_act_against_the_channel_and_the_account_Cuebot_chats_as()
+    {
+        var accounts = new RumbleProtectedAccounts(_service);
+        _settings.Value.SessionCookie = "tok";
+        _settings.Value.SignedInUser = "CuebotBot";
+        await _service.ConnectAsync();
+
+        Assert.Equal("This is the Rumble account Cuebot chats as.", accounts.WhyProtected("Rumble", "", "cuebotbot"));
+        Assert.Equal("This is your own Rumble channel.", accounts.WhyProtected("Rumble", "1", "CuebotDev"));
+        Assert.Null(accounts.WhyProtected("Rumble", "9", "Viewer"));
+        Assert.Null(accounts.WhyProtected("Twitch", "9", "CuebotBot"));
+    }
+
+    [Fact]
     public async Task Sending_needs_a_sign_in_and_a_live_stream()
     {
         var notSignedIn = await Assert.ThrowsAsync<InvalidOperationException>(() => _service.SendChatMessageAsync("hi"));
