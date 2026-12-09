@@ -1,0 +1,184 @@
+using System.Text.Json.Nodes;
+
+namespace Cuebot.Server.Tests;
+
+/// <summary>
+/// The overlay runtime's browser code (editor.js and sl-widget.js, as Cuebot serves them) in node with a stand-in page
+/// (<see cref="WidgetNode"/>): the widget editor keeps invalid Fields/Data text, Reset clears what the preview stored,
+/// unreadable Data is not overwritten, buttons also send "widget-button"; Streamlabs goals show progress, not the target,
+/// and Streamlabs alerts carry their platform.
+/// </summary>
+public sealed class OverlayRuntimeNodeTests
+{
+    /// <summary>The editor page: its tabs, the preview frame, and an API that serves <c>code</c> and answers requests.</summary>
+    private static string EditorPage(JsonObject code) => $$"""
+        window.CUEBOT_EDITOR = { editor: "key", overlayId: "o", layerId: "l", widgetPort: 1, name: "W" };
+        globalThis.location = { protocol: "http:", hostname: "h", pathname: "/edit/o/l" };
+        const tabs = ["settings", "html", "css", "js", "fields", "data", "cssOverride"].map((t) => { const b = H.element("button"); b.dataset.tab = t; return b; });
+        globalThis.TABS = tabs;
+        document.querySelectorAll = (sel) => sel === ".tabs button" ? tabs : [];
+        globalThis.POSTED = [];
+        globalThis.SAVED = [];
+        const frame = document.getElementById("preview");
+        frame.contentWindow = { postMessage(m) { POSTED.push(m); } };
+        const reply = (json) => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(json) });
+        globalThis.fetch = (url, options) => {
+          if (!options || options.method !== "POST") return reply({{code.ToJsonString()}});
+          const body = JSON.parse(options.body);
+          if (/\/preview\?/.test(url)) return reply({ src: "/p/1", fieldData: {} });
+          if (/\/request\?/.test(url)) return reply({ result: "saved in Cuebot" });
+          SAVED.push(body);
+          return reply({ saved: true });
+        };
+        """;
+
+    private static JsonObject Code(string fields = "{}", string data = "{}") => new()
+    {
+        ["html"] = "", ["css"] = "", ["js"] = "", ["fields"] = fields, ["data"] = data, ["cssOverride"] = "",
+    };
+
+    /// <summary>Loads the editor and its preview (the frame's load), ready for clicks.</summary>
+    private const string Ready = """
+        const $ = (id) => document.getElementById(id);
+        for (let i = 0; i < 5; i++) await H.settle();
+        $("preview").src = "x";
+        $("preview").dispatch("load");
+        const tab = (name) => TABS.find((b) => b.dataset.tab === name).click();
+        const ask = async (id, request, data) => {
+          H.raw("message", { source: $("preview").contentWindow, data: { cuebot: "request", id, request, data } });
+          for (let i = 0; i < 5; i++) await H.settle();
+          return POSTED.filter((m) => m.type === "response" && m.id === id).pop();
+        };
+        """;
+
+    [NodeFact]
+    public async Task Invalid_fields_or_data_keep_their_tab_and_text()
+    {
+        var result = await WidgetNode.RunAsync(WidgetNode.Runtime("editor.js"), Ready + """
+            tab("data");
+            $("code").value = "{\"size\": 3,";   // half typed
+            $("code").dispatch("input");
+            tab("settings");
+            return { text: $("code").value, data: TABS[5].classes.has("active"), settings: $("panel-settings").classes.has("active"),
+              status: $("status").textContent };
+            """, EditorPage(Code()));
+        Assert.Equal("{\"size\": 3,", result["text"]!.GetValue<string>());
+        Assert.True(result["data"]!.GetValue<bool>());
+        Assert.False(result["settings"]!.GetValue<bool>());
+        Assert.Contains("not a JSON object", result["status"]!.GetValue<string>());
+    }
+
+    [NodeFact]
+    public async Task Reset_forgets_what_the_preview_stored()
+    {
+        var result = await WidgetNode.RunAsync(WidgetNode.Runtime("editor.js"), Ready + """
+            await ask("1", "store_set", { key: "cup", value: 7 });
+            const before = (await ask("2", "store_get", { key: "cup" })).result;
+            $("emulate-clear").click();   // the preview reloads
+            for (let i = 0; i < 5; i++) await H.settle();
+            $("preview").dispatch("load");
+            const after = (await ask("3", "store_get", { key: "cup" })).result;
+            return { before, after };
+            """, EditorPage(Code()));
+        Assert.Equal(7, result["before"]!.GetValue<int>());
+        Assert.Equal("saved in Cuebot", result["after"]!.GetValue<string>());
+    }
+
+    [NodeFact]
+    public async Task Unreadable_data_is_not_replaced_by_the_settings_form()
+    {
+        var result = await WidgetNode.RunAsync(WidgetNode.Runtime("editor.js"), Ready + """
+            const status = $("status").textContent;
+            const box = H.created.find((e) => e.tagName === "INPUT" && e.id === "f-show");
+            box.checked = false;
+            box.dispatch("change");
+            $("save").click();
+            for (let i = 0; i < 5; i++) await H.settle();
+            return { status, saved: SAVED.map((s) => s.data) };
+            """, EditorPage(Code("""{"show":{"type":"checkbox","label":"Show","value":true}}""", "{\"show\": true, oops}")));
+        Assert.Contains("not a JSON object", result["status"]!.GetValue<string>());
+        Assert.Equal("{\"show\": true, oops}", Assert.Single(result["saved"]!.AsArray())!.GetValue<string>());   // kept as it was
+    }
+
+    [NodeFact]
+    public async Task Buttons_send_the_click_both_ways_streamelements_does()
+    {
+        var result = await WidgetNode.RunAsync(WidgetNode.Runtime("editor.js"), Ready + """
+            H.created.find((e) => e.tagName === "BUTTON" && e.textContent === "Go").click();
+            return POSTED.filter((m) => m.type === "event");
+            """, EditorPage(Code("""{"go":{"type":"button","label":"Go","value":"now"}}""")));
+        var events = result.AsArray();
+        Assert.Contains(events, e => e!["listener"]!.GetValue<string>() == "event:test" && e["event"]!["listener"]!.GetValue<string>() == "widget-button");
+        var documented = Assert.Single(events, e => e!["listener"]!.GetValue<string>() == "widget-button")!;
+        Assert.Equal(("go", "now"), (documented["event"]!["field"]!.GetValue<string>(), documented["event"]!["value"]!.GetValue<string>()));
+    }
+
+    [NodeFact]
+    public async Task The_editor_preview_is_muted_and_paused_like_the_overlays()
+    {
+        const string preview = """
+            const pageFetch = globalThis.fetch;
+            globalThis.fetch = (url, options) => /\/preview\?/.test(url)
+              ? Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ src: "/p/1", fieldData: {}, alerts: { muted: true, paused: true } }) })
+              : pageFetch(url, options);
+            """;
+        var result = await WidgetNode.RunAsync(WidgetNode.Runtime("editor.js"), Ready + """
+            return POSTED.filter((m) => m.type === "load").pop().detail.overlay;
+            """, EditorPage(Code()) + preview);
+        Assert.Equal((true, true), (result["muted"]!.GetValue<bool>(), result["paused"]!.GetValue<bool>()));
+    }
+
+    [NodeFact]
+    public async Task Alert_designer_number_boxes_keep_typed_values_inside_their_limits()
+    {
+        var alertBox = Cuebot.Core.Overlays.Widgets.BuiltInWidgets.AlertBox();
+        var code = new JsonObject
+        {
+            ["html"] = alertBox.Html, ["css"] = alertBox.Css, ["js"] = alertBox.Js, ["fields"] = alertBox.Fields, ["data"] = "{}", ["cssOverride"] = "",
+        };
+        var result = await WidgetNode.RunAsync(WidgetNode.Runtime("alerts.js"), """
+            for (let i = 0; i < 5; i++) await H.settle();
+            const showFor = H.created.find((e) => e.tagName === "INPUT" && e.type === "number" && e.max === 120);
+            showFor.value = "9999";
+            showFor.dispatch("input");
+            showFor.dispatch("change");
+            document.getElementById("save").click();
+            for (let i = 0; i < 5; i++) await H.settle();
+            return { shown: showFor.value, saved: JSON.parse(SAVED[0].data).alerts.types.follower.design.duration };
+            """, EditorPage(code));
+        Assert.Equal(120, result["saved"]!.GetValue<int>());
+        Assert.Equal(120, result["shown"]!.GetValue<int>());
+    }
+
+    private const string StreamlabsPage = """
+        globalThis.FIRED = [];
+        globalThis.CustomEvent = function (type, options) { this.type = type; this.detail = options && options.detail; };
+        document.dispatchEvent = (e) => FIRED.push({ type: e.type, detail: e.detail });
+        """;
+
+    [NodeFact]
+    public async Task Streamlabs_goals_show_progress_against_the_target()
+    {
+        var result = await WidgetNode.RunAsync(WidgetNode.Runtime("sl-widget.js"), """
+            const data = { "follower-session": { count: 7, amount: 7 }, "follower-goal": { amount: 100 }, "tip-session": { count: 2, amount: 12.5 } };
+            H.load({ widgetSlType: "goal", goalType: "follower" }, { session: { data } });
+            H.load({ widgetSlType: "goal", goalType: "tip", goalTarget: 50 }, { session: { data } });
+            return FIRED.filter((e) => e.type === "goalLoad").map((e) => e.detail.amount);
+            """, StreamlabsPage);
+        var goals = result.AsArray();
+        Assert.Equal((7, 100), (goals[0]!["current"]!.GetValue<int>(), goals[0]!["target"]!.GetValue<int>()));   // the target from Cuebot's goal
+        Assert.Equal((12.5, 50), (goals[1]!["current"]!.GetValue<double>(), goals[1]!["target"]!.GetValue<double>()));   // the widget's own target wins
+    }
+
+    [NodeFact]
+    public async Task Streamlabs_alerts_carry_their_platform()
+    {
+        var result = await WidgetNode.RunAsync(WidgetNode.Runtime("sl-widget.js"), """
+            H.load({ widgetSlType: "generic" });
+            H.event("follower-latest", { name: "Ann", service: "twitch" });
+            H.event("tip-latest", { name: "Bob", amount: 5, service: "donations" });
+            return FIRED.filter((e) => e.type === "onEventReceived").map((e) => e.detail.platform);
+            """, StreamlabsPage);
+        Assert.Equal(["twitch_account", "donations"], result.AsArray().Select(n => n!.GetValue<string>()));
+    }
+}

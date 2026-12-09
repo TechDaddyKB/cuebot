@@ -69,6 +69,13 @@ public abstract class WebhookServiceBase : IWebhookHandler
     /// <summary>The sample events for <paramref name="kind"/> (marked isTest), or null for an unknown kind.</summary>
     private protected abstract IReadOnlyList<WebhookEvent>? Sample(string kind);
 
+    /// <summary>Why a delivery was refused because nothing is set up for it.</summary>
+    private protected virtual string NotConfiguredText(WebhookDelivery delivery) =>
+        $"Enter the {SecretName} in Cuebot to accept {DisplayName} webhooks.";
+
+    /// <summary>Why a verified delivery made no events.</summary>
+    private protected virtual string NothingToDoText(WebhookDelivery delivery) => "Nothing to do for this event type.";
+
     public async Task<WebhookOutcome> HandleAsync(WebhookDelivery delivery, CancellationToken ct)
     {
         var (outcome, detail) = await ProcessAsync(delivery, ct).ConfigureAwait(false);
@@ -88,7 +95,7 @@ public abstract class WebhookServiceBase : IWebhookHandler
 
     private async Task<(WebhookOutcome, string)> ProcessAsync(WebhookDelivery delivery, CancellationToken ct)
     {
-        if (!IsConfiguredFor(delivery)) return (WebhookOutcome.NotConfigured, $"Enter the {SecretName} in Cuebot to accept {DisplayName} webhooks.");
+        if (!IsConfiguredFor(delivery)) return (WebhookOutcome.NotConfigured, NotConfiguredText(delivery));
         bool verified;
         try { verified = Verify(delivery); }
         catch (Exception ex) when (ex is FormatException or System.Text.Json.JsonException) { verified = false; }
@@ -105,7 +112,7 @@ public abstract class WebhookServiceBase : IWebhookHandler
         {
             return (WebhookOutcome.Failed, $"Could not read the delivery: {ex.Message}");
         }
-        if (events.Count == 0) return (WebhookOutcome.Ignored, "Nothing to do for this event type.");
+        if (events.Count == 0) return (WebhookOutcome.Ignored, NothingToDoText(delivery));
 
         var published = await PublishNewAsync(events, delivery.Id, ct).ConfigureAwait(false);
         return published > 0

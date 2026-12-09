@@ -63,16 +63,16 @@ public sealed class CSharpScriptEngine(ScriptApi api, CphServices? cph = null, F
     public async Task<bool> RunMethodAsync(ActionRunContext context, string codeName, string methodName, TimeSpan? timeout,
         CancellationToken ct)
     {
-        var profile = _cph.Profile ?? throw new ScriptException("Execute C# Method: the action list is not available");
+        var profile = _cph.Profile ?? throw new ScriptException("Run C# method: the action list is not available");
         var step = InlineCodeFinder.Find(profile.Snapshot.Actions, codeName)
-                   ?? throw new ScriptException($"Execute C# Method: no C# code (CPHInline class) is named '{codeName.Trim()}'");
+                   ?? throw new ScriptException($"Run C# method: no C# code (CPHInline class) is named '{codeName.Trim()}'");
         var code = step.Parameters["code"];
         var references = CSharpCodeSubAction.References(step);
         await Task.Run(() => _inline.Get(code, references), ct).ConfigureAwait(false);
         using var source = SourceArgument.Enter(context.Args);
         return await RunWithTimeoutAsync(token => Task.Run(() =>
                 _inline.InvokeMethod(code, methodName.Trim(), new CphProxy(_cph, api, context, token, _inline), context.Args, references)
-                ?? throw new ScriptException($"Execute C# Method: '{codeName.Trim()}' has no public method {methodName.Trim()}() without parameters"),
+                ?? throw new ScriptException($"Run C# method: '{codeName.Trim()}' has no public method {methodName.Trim()}() without parameters"),
             token), timeout, ct).ConfigureAwait(false);
     }
 

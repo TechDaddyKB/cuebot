@@ -69,7 +69,7 @@ Runs when a variable that belongs to one viewer changes, like their lucky number
 | --- | --- |
 | **Variable name** | The variable's name, like "score". Empty means any variable. |
 | **Persisted** | Either = both kinds. Yes = only variables that are kept after a restart. No = only temporary ones. Options: Either, Yes, No. Starts as: `Either`. |
-| **User login** | Only react to this viewer, typed like their chat name, for example "kris". Empty means any viewer. |
+| **User login** | Only react to this viewer, typed like their chat name, for example "cozycass". Empty means any viewer. |
 | **Platform** | Only react to viewers on this site, like twitch, youtube, kick or rumble. Empty means any. |
 
 **Variables you get**

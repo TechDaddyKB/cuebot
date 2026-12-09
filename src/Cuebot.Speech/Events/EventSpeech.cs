@@ -59,36 +59,45 @@ internal sealed partial class EventSpeech(Random? random = null)
     public EventUtterance? Build(IReadOnlyDictionary<string, object?> args, EventSpeechSettings settings, FilterProfile profile,
         SpeakChatSettings legacy)
     {
-        if (IsMerchFeedItem(args)) return null;
+        if (IsMerchFeedItem(args) || IsOutgoing(args)) return null;
         var variables = Variables(args);
         var kind = (string)variables["kind"]!;
         var template = FindTemplate(settings, kind);
         if (template is null || !template.Enabled) return null;
         if (!MeetsMinimum(kind, variables, settings)) return null;
-        if (kind == "Follow" && settings.SuppressDuplicateFollows)
-        {
-            var key = $"{variables["platform"]}|{variables["user"]}";
-            lock (_gate)
-            {
-                if (!_followers.Add(key)) return null;
-            }
-        }
+        if (IsRepeatedFollow(kind, variables, settings)) return null;
 
         var message = Pick(template.Messages);
         if (message is null) return null;
+        FilterViewerText(variables, profile, legacy);
 
-        // Viewer-written parts go through the filters; a skipped part is simply left out.
+        var text = TextFilter.CollapseWhitespace(VariableResolver.Resolve(message.Text, variables));
+        if (text.Length == 0) return null;
+        var alias = template.Alias.Length > 0 ? template.Alias : settings.Alias;
+        return new EventUtterance(kind, text, alias);
+    }
+
+    /// <summary>A raid the streamer sent out: "Friend is raiding with 12 viewers!" would be wrong.</summary>
+    private static bool IsOutgoing(IReadOnlyDictionary<string, object?> args) =>
+        args.TryGetValue("isOutgoing", out var outgoing) && outgoing is true;
+
+    /// <summary>A follow already spoken this session, when duplicate follows are suppressed (remembers new ones).</summary>
+    private bool IsRepeatedFollow(string kind, Dictionary<string, object?> variables, EventSpeechSettings settings)
+    {
+        if (kind != "Follow" || !settings.SuppressDuplicateFollows) return false;
+        var key = $"{variables["platform"]}|{variables["user"]}";
+        lock (_gate) return !_followers.Add(key);
+    }
+
+    /// <summary>Viewer-written parts go through the filters; a skipped part is simply left out.</summary>
+    private static void FilterViewerText(Dictionary<string, object?> variables, FilterProfile profile, SpeakChatSettings legacy)
+    {
         foreach (var key in new[] { "message", "input" })
         {
             var raw = (string)variables[key]!;
             if (raw.Length == 0) continue;
             variables[key] = MessageFilter.Apply(raw, profile, legacy).Text ?? "";
         }
-
-        var text = TextFilter.CollapseWhitespace(VariableResolver.Resolve(message.Text, variables));
-        if (text.Length == 0) return null;
-        var alias = template.Alias.Length > 0 ? template.Alias : settings.Alias;
-        return new EventUtterance(kind, text, alias);
     }
 
     /// <summary>Forgets which users followed (a new session).</summary>

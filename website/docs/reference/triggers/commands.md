@@ -57,7 +57,7 @@ Runs when a viewer uses one of your chat commands, like !hello. You make command
 | --- | --- |
 | `%user%` | The viewer who used the command |
 | `%message%` | The whole chat message |
-| `%rawInput%` | Only the text after the command, like "kris 50" in "!give kris 50" |
+| `%rawInput%` | Only the text after the command, like "cozycass 50" in "!give cozycass 50" |
 | `%input0%` | The first word after the command (input1 is the second, and so on) |
 | `%inputCount%` | How many words came after the command |
 | `%commandName%` | The command's name |

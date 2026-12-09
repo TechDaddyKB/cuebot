@@ -243,7 +243,7 @@
 
         <!-- ===== Activity: events and the log ===== -->
         <Border x:Name="ActivityCard" Classes="card" Margin="0" Padding="12,8,12,12">
-        <TabControl x:Name="Activity">
+        <TabControl x:Name="Activity" SelectedIndex="{Binding ActivityTab}">
           <TabItem Header="Events">
             <DockPanel DataContext="{Binding Feed}" x:DataType="home:EventFeedViewModel">
               <ListBox DockPanel.Dock="Top" x:Name="EventFilters" AutoScrollToSelectedItem="False" Classes="chips" ItemContainerTheme="{StaticResource ChipItem}" ItemsSource="{x:Static home:EventFeedViewModel.Filters}" SelectedItem="{Binding Filter}"

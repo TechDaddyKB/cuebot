@@ -225,7 +225,7 @@ public sealed class OverlayServer : IAsyncDisposable
     private async Task WriteLayerAsync(HttpContext context, Overlay overlay, OverlayLayer layer)
     {
         var code = _services.Widgets?.CodeFor(layer) ?? WidgetCode.Empty;
-        var json = OverlayWidgetHost.Settings(code);
+        var json = OverlayWidgetHost.Settings(code, BuiltInWidgets.IsAlertBox(layer.ElementId is { } id ? _services.Elements?.Get(id) : null));
         json["src"] = $"/w/{overlay.Id:D}/{layer.Id:D}?key={OverlayWidgetHost.FrameKey(overlay.Token, layer.Id)}";
         context.Response.ContentType = "application/json; charset=utf-8";
         context.Response.Headers.CacheControl = "no-store";
@@ -329,7 +329,8 @@ public sealed class OverlayServer : IAsyncDisposable
         var connection = new WebSocketConnection(socket, $"{context.Connection.RemoteIpAddress}:{context.Connection.RemotePort}");
         using var client = new OverlayClient(overlay.Id, connection);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(_stopping.Token, context.RequestAborted);
-        client.Outbox.Enqueue(Hello(overlay, _services.SessionData, _services.AlertQueue, _services.Polls, _services.Giveaways, _services.Media));
+        client.Outbox.Enqueue(Hello(overlay, _services.SessionData, _services.AlertQueue, _services.Polls, _services.Giveaways, _services.Media,
+            Currency(_services.Spending?.Settings.Currency)));
         _clients[connection.Id] = client;
         Presence.Opened(overlay.Id);
         ClientsChanged?.Invoke();
@@ -354,11 +355,12 @@ public sealed class OverlayServer : IAsyncDisposable
     /// The overlay, plus the current stream totals and recent alerts (StreamElements' <c>session.data</c> and
     /// <c>recents</c>), whether the alert queue is paused or muted (<c>alerts {paused, muted}</c>) and the latest poll
     /// and prediction from each source (<c>polls</c>), the current giveaway (<c>giveaway</c>, null when none) and media
-    /// requests (<c>media</c>).
+    /// requests (<c>media</c>), and the streamer's currency (<c>currency {code, name, symbol}</c>, from the Spending
+    /// settings) that widgets show money in. Totals are added up as they arrive, without converting between currencies.
     /// </summary>
     private static OverlayMessage Hello(Overlay overlay, Cuebot.Core.Overlays.Session.SessionDataStore? session,
         OverlayAlertQueue? alerts, Cuebot.Core.Polls.PollTracker? polls, Cuebot.Core.Giveaways.Giveaways? giveaways,
-        Cuebot.Core.Media.MediaRequests? media) => new(new JsonObject
+        Cuebot.Core.Media.MediaRequests? media, JsonObject currency) => new(new JsonObject
     {
         ["type"] = "hello",
         ["overlay"] = new JsonObject
@@ -374,7 +376,32 @@ public sealed class OverlayServer : IAsyncDisposable
         ["polls"] = polls?.Snapshot() ?? new JsonArray(),
         ["giveaway"] = giveaways?.Snapshot(),
         ["media"] = media?.Snapshot(),
+        ["currency"] = currency,
     }.ToJsonString(), overlay.Id);
+
+    /// <summary>
+    /// StreamElements' <c>currency {code, name, symbol}</c> for an ISO code ("EUR" → Euro, €); US dollars when the code
+    /// is empty or unknown.
+    /// </summary>
+    internal static JsonObject Currency(string? code)
+    {
+        code = string.IsNullOrWhiteSpace(code) ? "USD" : code.Trim().ToUpperInvariant();
+        return (JsonObject)Currencies.GetOrAdd(code, DescribeCurrency).DeepClone();
+    }
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, JsonObject> Currencies = new(StringComparer.Ordinal);
+
+    private static JsonObject DescribeCurrency(string code)
+    {
+        var region = System.Globalization.CultureInfo.GetCultures(System.Globalization.CultureTypes.SpecificCultures)
+            .Select(c => { try { return new System.Globalization.RegionInfo(c.Name); } catch (ArgumentException) { return null; } })
+            .FirstOrDefault(r => r?.ISOCurrencySymbol == code);
+        if (region is not null) return new JsonObject { ["code"] = code, ["name"] = region.CurrencyEnglishName, ["symbol"] = region.CurrencySymbol };
+        // Not known to this computer: an ISO-looking code is shown as itself, anything else as US dollars.
+        return code == "USD" || code.Length != 3 || !code.All(char.IsAsciiLetterUpper)
+            ? new JsonObject { ["code"] = "USD", ["name"] = "US Dollar", ["symbol"] = "$" }
+            : new JsonObject { ["code"] = code, ["name"] = code, ["symbol"] = code };
+    }
 
     /// <summary>
     /// Pings get pongs; widget requests (<c>{"type":"request", id, layer, request, data}</c>) get

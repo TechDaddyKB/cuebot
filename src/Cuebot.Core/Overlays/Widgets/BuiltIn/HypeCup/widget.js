@@ -124,7 +124,9 @@
     var amount = num(e.amount, 1);
     switch (type) {
       case "follower": add("follow", num(settings.perFollow, 1), true); break;
-      case "subscriber": add("sub", num(settings.perSub, 3) * (bool(e.bulkGifted) ? Math.max(1, amount) : 1), true); break;
+      // A community gift is one alert for the whole gift (amount = gifts) plus one per receiver (isCommunityGift):
+      // only the first counts, so the gifts are not counted twice.
+      case "subscriber": if (!bool(e.isCommunityGift)) add("sub", num(settings.perSub, 3) * (bool(e.bulkGifted) ? Math.max(1, amount) : 1), true); break;
       case "cheer": case "kicks": add("bits", amount / 100 * num(settings.perHundredBits, 1), true); break;
       case "tip": case "superchat": case "charityCampaignDonation": case "merch": add("tip", amount * num(settings.perDollar, 1), true); break;
       case "raid": add("raid", num(settings.perRaid, 5), true); break;

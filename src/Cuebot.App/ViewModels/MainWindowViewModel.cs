@@ -75,7 +75,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         [GameCategoriesViewModel.PageTitle] = "The Steam game you play, and switching your stream category to it after someone says yes.",
         [OverlaysViewModel.PageTitle] = "Overlays for OBS browser sources, with widgets, alerts and the designer.",
         ["Stream apps"] = "OBS Studio, Streamlabs Desktop and other streaming apps.",
-        ["Apps & devices"] = "VTube Studio, lights, mixers, Stream Deck and other apps.",
+        ["Apps & devices"] = "VTube Studio, lights, mixers, Discord and other apps.",
         ["Donations"] = "Tips and charity services.",
         ["Webhooks"] = "Events from web services, through your relay.",
         ["Servers"] = "Local servers for decks, docks, other apps and AI tools.",
@@ -248,7 +248,12 @@ public sealed partial class MainWindowViewModel : ObservableObject
         WireDashboard(host, checks!, actions, history);
         _isSectionListOpen = !host.Settings.Settings.General.CollapseSectionList;
         Status = new StatusBarViewModel(host, Dashboard);
-        Status.ProblemsRequested += () => SelectedPage = Support;
+        Status.ProblemsRequested += () =>
+        {
+            // The warnings and errors are in the Dashboard's log, where Clear also resets the count.
+            Dashboard.ActivityTab = DashboardViewModel.LogTab;
+            SelectedPage = Dashboard;
+        };
         SyncGroupSelection(Dashboard);
         _backups = host.Backups;
         DismissRestoreProblemCommand = new RelayCommand(DismissRestoreProblem);
@@ -263,14 +268,20 @@ public sealed partial class MainWindowViewModel : ObservableObject
         WatchRequests(host);
 
         PageViewModel Page(string title) => Pages.First(p => p.Title == title);
+        void OpenTransfer(int tab)
+        {
+            var transfer = (Transfer.ImportExportViewModel)Page("Import / Export");
+            transfer.SelectedTab = tab;
+            SelectedPage = transfer;
+        }
         ShortcutCommands = new Dictionary<string, System.Windows.Input.ICommand>
         {
             ["save"] = new RelayCommand(SaveAll),
             ["help"] = new RelayCommand(() => SelectedPage = Support),
             ["testTrigger"] = new RelayCommand(() => actions.TestTriggerCommand.Execute(null),
                 () => SelectedPage == actions && actions.HasSelection && !actions.Test.IsOpen),
-            ["import"] = new RelayCommand(() => SelectedPage = Page("Import / Export"), NotTyping),
-            ["export"] = new RelayCommand(() => SelectedPage = Page("Import / Export"), NotTyping),
+            ["import"] = new RelayCommand(() => OpenTransfer(Transfer.ImportExportViewModel.ImportTab), NotTyping),
+            ["export"] = new RelayCommand(() => OpenTransfer(Transfer.ImportExportViewModel.ExportTab), NotTyping),
             ["chat"] = new RelayCommand(() => SelectedPage = Page("Chat"), NotTyping),
             ["variables"] = new RelayCommand(() => SelectedPage = Page("Variables"), NotTyping),
             ["logs"] = new RelayCommand(() => _shell.OpenFolder(_host.Get<AppPaths>().Logs), NotTyping),

@@ -270,6 +270,11 @@ public sealed class Wave2PagesTests : IAsyncDisposable
         Assert.Equal(30, stored.GlobalCooldownSeconds);
         Assert.Equal(5.5, stored.UserCooldownSeconds);
         Assert.Equal(ChatPermission.Vip, stored.MinimumRole);
+        // The role picker shows "VIP", not the enum's "Vip".
+        Dispatcher.UIThread.RunJobs();
+        Assert.Contains(window.GetVisualDescendants().OfType<ComboBox>()
+            .Where(c => Equals(c.SelectedItem, ChatPermission.Vip)).SelectMany(c => c.GetVisualDescendants().OfType<TextBlock>()), t => t.Text == "VIP");
+        Assert.Equal(["Everyone", "Subscriber", "VIP", "Moderator", "Broadcaster"], Enum.GetValues<ChatPermission>().Select(Cuebot.App.Controls.RoleText.Name));
         Assert.Equal(["alice", "bob"], stored.AllowedUsers);
         Assert.Equal(["mallory"], stored.DeniedUsers);
         Assert.Equal(["Regulars"], stored.AllowedGroups);

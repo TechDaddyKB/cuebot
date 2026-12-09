@@ -17,7 +17,7 @@
             </StackPanel>
             <StackPanel>
               <TextBlock Classes="label" Text="Choices (one per line, 2 to 5)" />
-              <TextBox Text="{Binding PollChoices}" AcceptsReturn="True" MinHeight="90" ToolTip.Tip="The answers viewers can pick. Type each answer on its own line. You need at least 2 and at most 5." />
+              <TextBox Text="{Binding PollChoices}" AcceptsReturn="True" MinHeight="90" ToolTip.Tip="The answers viewers can pick. Type each answer on its own line, up to 25 characters each. You need at least 2 and at most 5." />
             </StackPanel>
             <Grid ColumnDefinitions="*,16,*" RowDefinitions="Auto,Auto">
               <TextBlock Classes="label" Text="Duration (seconds)" />
@@ -43,11 +43,11 @@
             </StackPanel>
             <StackPanel>
               <TextBlock Classes="label" Text="Outcomes (one per line, 2 to 10)" />
-              <TextBox Text="{Binding PredictionOutcomes}" AcceptsReturn="True" MinHeight="90" ToolTip.Tip="The possible results viewers can bet on. Type each on its own line. You need at least 2 and at most 10." />
+              <TextBox Text="{Binding PredictionOutcomes}" AcceptsReturn="True" MinHeight="90" ToolTip.Tip="The possible results viewers can bet on. Type each on its own line, up to 25 characters each. You need at least 2 and at most 10." />
             </StackPanel>
             <StackPanel>
               <TextBlock Classes="label" Text="Submission window (seconds)" />
-              <NumericUpDown Value="{Binding PredictionWindow}" Minimum="30" Maximum="1800" ToolTip.Tip="How long viewers can place their bets, in seconds. After that, bets close by themselves." />
+              <NumericUpDown Value="{Binding PredictionWindow}" Minimum="1" Maximum="1800" ToolTip.Tip="How long viewers can place their bets, in seconds. After that, bets close by themselves." />
             </StackPanel>
             <WrapPanel Classes="actions">
               <Button Content="Start prediction" Classes="accent" Command="{Binding CreatePredictionCommand}" ToolTip.Tip="Starts the prediction on Twitch now. Viewers can start betting channel points." />

@@ -133,13 +133,13 @@ Sends your own message through OBS to every program connected to its WebSocket s
 === "C#"
 
     ```csharp
-    var answer = await Cb.Call("obs.sendCustomEvent", new { eventData = new { type = "alert", user = "Kris" } });
+    var answer = await Cb.Call("obs.sendCustomEvent", new { eventData = new { type = "alert", user = "CozyCass" } });
     ```
 
 === "Python"
 
     ```python
-    answer = cb.obs_send_custom_event(event_data={"type": "alert", "user": "Kris"})
+    answer = cb.obs_send_custom_event(event_data={"type": "alert", "user": "CozyCass"})
     ```
 
 ## obs.setScene

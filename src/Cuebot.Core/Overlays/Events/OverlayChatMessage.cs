@@ -81,7 +81,7 @@ public static class OverlayChatMessage
                 ["name"] = e.Code,
                 ["id"] = e.Id,
                 ["gif"] = e.IsAnimated,
-                ["urls"] = new JsonObject { ["1"] = e.ImageUrl, ["2"] = e.ImageUrl, ["4"] = e.ImageUrl },
+                ["urls"] = new JsonObject { ["1"] = e.UrlAt("1"), ["2"] = e.UrlAt("2"), ["4"] = e.UrlAt("4") },
                 ["start"] = start,
                 ["end"] = end,
             });

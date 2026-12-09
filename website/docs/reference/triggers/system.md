@@ -5,7 +5,7 @@
 
 ## Clipboard changed
 
-Runs when the text you copied (Ctrl+C) changes. You must switch on "Watch clipboard" on the Hotkeys page first, or it never runs.
+Runs when the text you copied (Ctrl+C) changes. You must switch on "Watch the clipboard" in the Desktop card on the Hotkeys page first, or it never runs.
 
 | Setting | What to put in |
 | --- | --- |

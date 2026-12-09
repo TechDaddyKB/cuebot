@@ -57,6 +57,27 @@ public sealed record WidgetCode(string Html, string Css, string Js, string Field
             return [];
         }
     }
+
+    /// <summary>
+    /// <paramref name="json"/> as plain JSON when it is an object only with comments or trailing commas (which this reader
+    /// allows and the editor's <c>JSON.parse</c> does not), so the editor does not take it for empty; otherwise unchanged.
+    /// </summary>
+    public static string Strict(string json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return json;
+        try
+        {
+            JsonNode.Parse(json);
+            return json;
+        }
+        catch (JsonException)
+        {
+            var lenient = ParseObject(json);
+            return lenient.Count == 0 ? json : lenient.ToJsonString(Indented);
+        }
+    }
+
+    private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
 }
 
 /// <summary>Fills StreamElements field placeholders (<c>{name}</c> and <c>{{name}}</c>) in a widget's HTML, CSS and JS.</summary>
@@ -154,6 +175,7 @@ public static class WidgetImport
         data = string.IsNullOrWhiteSpace(data) ? "{}" : data.Trim();
         if (fields != "{}" && WidgetCode.ParseObject(fields).Count == 0 && !IsEmptyObject(fields))
             throw new InvalidDataException("The FIELDS pane is not a JSON object.");
+        (fields, data) = (WidgetCode.Strict(fields), WidgetCode.Strict(data));
         return StreamlabsWidget.Adapt(new WidgetCode(html, css, js, fields, data));
     }
 

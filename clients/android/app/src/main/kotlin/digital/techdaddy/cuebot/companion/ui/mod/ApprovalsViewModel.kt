@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import digital.techdaddy.cuebot.companion.Alert
 import digital.techdaddy.cuebot.companion.AlertMemory
 import digital.techdaddy.cuebot.companion.data.Connection
+import digital.techdaddy.cuebot.companion.data.KeyValueStore
 import digital.techdaddy.cuebot.companion.data.Session
 import digital.techdaddy.cuebot.core.ChangeDecision
 import digital.techdaddy.cuebot.core.CuebotClient
@@ -35,9 +36,11 @@ class ApprovalsViewModel(
     private val interval: Long = 5_000,
     private val fallbackInterval: Long = 60_000,
     alert: (Alert) -> Unit = {},
+    /** Where the announced ids are kept, so a restart does not announce them again (none in tests). */
+    seen: KeyValueStore? = null,
 ) : ViewModel() {
     /** Each new item alerts once (a notification), also while the deck fills the screen. */
-    private val alerts = AlertMemory(alert)
+    private val alerts = AlertMemory(seen, "alerts.seen.approvals", alert = alert)
 
     data class UiState(
         val pending: List<PendingChange> = emptyList(),

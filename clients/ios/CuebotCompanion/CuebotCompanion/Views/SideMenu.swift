@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The side menu that replaced the tab bar (issue #45): the hamburger in each section's navigation bar opens it, and
-/// choosing a section closes it. "Keep menu open" (Settings) pins it beside the page on iPad.
+/// choosing a section closes it. "Keep menu open" (Settings) pins it beside the page on wide screens (iPad, or a large
+/// iPhone turned sideways).
 @MainActor @Observable
 final class SideMenu {
     nonisolated static let pinnedKey = "menu.pinned"

@@ -57,6 +57,10 @@ public sealed class DonorDriveMappingTests
     public void Program_presets_and_bad_custom_sites()
     {
         Assert.Equal("https://dd.extra-life.org/api/", DonorDriveApi.BaseFor(new DonorDriveSettings()).AbsoluteUri);
+        Assert.Equal("https://dd.extra-life.org/api/participants/1?version=1.0",
+            DonorDriveApi.RequestUri(DonorDriveApi.ExtraLife, "participants/1").AbsoluteUri);
+        Assert.Equal("https://dd.extra-life.org/api/participants/1/donations?limit=100&version=1.0",
+            DonorDriveApi.RequestUri(DonorDriveApi.ExtraLife, "participants/1/donations?limit=100").AbsoluteUri);
         Assert.Equal("testdrive.donordrive.com", DonorDriveApi.BaseFor(new DonorDriveSettings { Program = DonorDriveProgram.TestDrive }).Host);
         Assert.Throws<DonorDriveApiException>(() => DonorDriveApi.BaseFor(new DonorDriveSettings { Program = DonorDriveProgram.Custom }));
         Assert.Throws<DonorDriveApiException>(() => DonorDriveApi.Normalize("ftp://x.org"));
@@ -224,6 +228,7 @@ public sealed class DonorDriveServiceTests : IAsyncLifetime
         Change("[" + Gift("LIVE", 15) + "]", 4676, 52);
         await Wait.UntilAsync(() => Events(DonorDriveEventTypes.Donation).Length == 1, "donation");
         Assert.All(_http.Requests, r => Assert.Equal("charity.test", r.Uri.Host));
+        Assert.All(_http.Requests, r => Assert.Contains("version=1.0", r.Uri.Query, StringComparison.Ordinal));
     }
 
     [Fact]

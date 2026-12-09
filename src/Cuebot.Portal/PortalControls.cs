@@ -33,13 +33,14 @@ public sealed class PortalControls(
     public const int MaxSpeakLength = 300;
     public const int ControlsPerMinute = 30;
     private const string LogSource = "Mod portal";
+    private const string QueuesControl = "queues.control";
 
     private readonly TimeProvider _time = time ?? TimeProvider.System;
     private readonly Dictionary<Guid, Queue<DateTimeOffset>> _uses = [];
 
     /// <summary>The ops this class answers, for PortalApi's dispatch.</summary>
     public static bool Handles(string op) => op is "dashboard" or "scenes.list" or "scenes.set" or "audio.list" or "audio.set"
-        or "queues.list" or "queues.control" or "tts.state" or "tts.control" or "tts.speak" or "sounds.list" or "sounds.play"
+        or "queues.list" or QueuesControl or "tts.state" or "tts.control" or "tts.speak" or "sounds.list" or "sounds.play"
         or "requests.list" or "requests.answer";
 
     public async Task<JsonObject> HandleAsync(PortalMember member, PortalRole? role, string op, JsonObject request, CancellationToken ct = default)
@@ -52,7 +53,7 @@ public sealed class PortalControls(
             "audio.list" => (PortalPermission.AudioLevels, false),
             "audio.set" => (PortalPermission.AudioLevels, true),
             "queues.list" => (PortalPermission.StreamControl, false),
-            "queues.control" => (PortalPermission.StreamControl, true),
+            QueuesControl => (PortalPermission.StreamControl, true),
             "tts.state" => (PortalPermission.RunActions, false),
             "tts.control" => (PortalPermission.StreamControl, true),
             "tts.speak" => (PortalPermission.RunActions, true),
@@ -63,6 +64,9 @@ public sealed class PortalControls(
             _ => ((PortalPermission?)null, false),
         };
         if (permission is { } p && !PortalPolicy.Has(role, p)) return Error("Your role does not include this.");
+        // The queue steps are level 3 (StepRisk): pausing or clearing a queue here asks for the same level.
+        if (op == QueuesControl && (role?.MaxRisk ?? StepRisk.Basic) < StepRisk.ShowCritical)
+            return Error("Pausing or clearing a queue needs a role with step level 3 (Show-critical) or higher.");
         if (isControl && !TakeUse(member.Id)) return Error("That is a lot of button presses. Wait a moment and try again.");
         try
         {
@@ -74,7 +78,7 @@ public sealed class PortalControls(
                 "audio.list" => await AudioAsync(ct).ConfigureAwait(false),
                 "audio.set" => await SetAudioAsync(member, request, ct).ConfigureAwait(false),
                 "queues.list" => Queues(),
-                "queues.control" => ControlQueue(member, request),
+                QueuesControl => ControlQueue(member, request),
                 "tts.state" => Speech(role),
                 "tts.control" => ControlSpeech(member, request),
                 "tts.speak" => await SpeakAsync(member, request, ct).ConfigureAwait(false),

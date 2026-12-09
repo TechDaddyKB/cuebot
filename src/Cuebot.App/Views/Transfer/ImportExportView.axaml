@@ -9,7 +9,7 @@
       <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,0,0,8"
                  Text="Share your actions (with their steps, triggers and queues), commands, timers and global variables with friends, or load theirs. You can import a Cuebot code (starts with CUEBOT1:), a .cuebot file or a Streamer.bot import code. Nothing is run while importing, and everything that could start by itself comes in switched off." />
     </StackPanel>
-    <TabControl Grid.Row="1" x:Name="Tabs">
+    <TabControl Grid.Row="1" x:Name="Tabs" SelectedIndex="{Binding SelectedTab}">
       <TabItem Header="Import">
         <Grid ColumnDefinitions="*,16,360" RowDefinitions="Auto,Auto,*" Margin="0,8,0,0">
           <TextBox x:Name="ImportBox" Text="{Binding ImportText}" AcceptsReturn="True" TextWrapping="Wrap" Height="90"

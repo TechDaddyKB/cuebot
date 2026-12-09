@@ -52,7 +52,7 @@ public static class OutgoingWebhookSubActions
     {
         ParameterDescriptor IftttKey() => new("key", "IFTTT Webhooks key")
         {
-            Help = "Leave empty to use the key saved in webhooks.json (IftttKey). From ifttt.com/maker_webhooks → Documentation",
+            Help = "Leave empty to use the key saved on Apps > Webhooks, card IFTTT key. From ifttt.com/maker_webhooks → Documentation",
         };
         string Key(ParameterValues v) => v["key"].Trim() is { Length: > 0 } key ? key : settings.Value.IftttKey;
 

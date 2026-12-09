@@ -95,6 +95,26 @@ public sealed class FlowGraphMouseTests : IAsyncDisposable
     }
 
     [AvaloniaFact]
+    public void Home_fits_a_large_flow_whole()
+    {
+        var steps = Enumerable.Range(0, 12).Select(i => new SubActionDefinition { Type = "core.log", Parameters = { ["message"] = $"step {i}", ["level"] = "Info" } }).ToList();
+        var definition = new ActionDefinition { Name = "Big flow", SubActions = steps };
+        Profile.Profile.Actions.Add(definition);
+        Profile.NotifyChanged();
+        var editor = Open(definition);
+        var graph = editor.Graph;
+        graph.Focus();
+        editor.Window.KeyPressQwerty(PhysicalKey.Home, RawInputModifiers.None);
+        editor.Window.KeyReleaseQwerty(PhysicalKey.Home, RawInputModifiers.None);
+        Pump();
+        var visible = new Rect(graph.Bounds.Size).Inflate(1);
+        foreach (var node in graph.Graph.Nodes)
+            Assert.True(visible.Contains(node.Bounds.TransformToAABB(graph.View)), $"{node.Bounds} is outside at zoom {graph.View.M11:0.00}");
+        Assert.InRange(graph.View.M11, 0.3, 0.65);   // it really had to zoom further out than on first open
+        editor.Window.Close();
+    }
+
+    [AvaloniaFact]
     public void Dragged_nodes_snap_to_the_grid_unless_snapping_is_off_and_the_choice_is_remembered()
     {
         var (definition, _, b, _) = AddAction();

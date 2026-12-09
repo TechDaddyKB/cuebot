@@ -460,7 +460,7 @@ export interface LinkedAccount {
   status: LinkStatus;
   /** How sure the link to the account shown is (the weaker of the two). */
   between: LinkStatus;
-  /** "verified 2026-10-02", "suggested by Sam, not confirmed", "confirmed by Kris and Sam". */
+  /** "verified 2026-10-02", "suggested by Sam, not confirmed", "confirmed by CozyCass and Sam". */
   linkText: string;
   addedBy: string;
   addedAt: string;

@@ -32,7 +32,6 @@ public sealed class PortalAssistant(PortalDirectory directory, ScopedAssistant? 
 {
     private const string LogSource = "Mod portal";
     private readonly TimeProvider _time = time ?? TimeProvider.System;
-    private readonly Dictionary<Guid, (DateOnly Day, int Count)> _used = [];
     private readonly object _gate = new();
 
     public static bool Handles(string op) => op.StartsWith("assistant.", StringComparison.Ordinal);
@@ -46,54 +45,13 @@ public sealed class PortalAssistant(PortalDirectory directory, ScopedAssistant? 
         switch (op)
         {
             case "assistant.status":
-            {
-                var conversation = assistant.Find(key);
-                return Ok(new JsonObject
-                {
-                    ["limit"] = directory.AssistantMessagesPerDay,
-                    ["used"] = UsedToday(member.Id),
-                    ["busy"] = conversation?.Busy ?? false,
-                    ["seq"] = conversation?.Seq ?? 0,
-                    ["lines"] = Lines(conversation?.Since(0) ?? []),
-                });
-            }
+                return Status(member, assistant.Find(key));
             case "assistant.send":
-            {
-                var text = (string?)request["text"] ?? "";
-                var (attached, names) = Attachments(member, request["attachments"] as JsonArray);
-                // The AI gets the files' upload ids; the conversation shows the mod's words and the file names.
-                var shown = names.Count > 0 ? $"{text.Trim()}\n📎 {string.Join(", ", names)}" : null;
-                if (attached.Length > 0) text = text.Trim() + "\n\n" + attached;
-                var conversation = assistant.For(key, () => new McpScope(Tools(member.Id), AssistantPrompt.BuildForMod(member.Name)),
-                    () => AssistantPrompt.BuildForMod(member.Name));
-                lock (_gate)
-                {
-                    var used = UsedToday(member.Id);
-                    if (used >= directory.AssistantMessagesPerDay)
-                        return Error($"You have used today's {directory.AssistantMessagesPerDay} messages. The count starts again tomorrow (UTC).");
-                    if (conversation.Send(text, shown) is { } problem) return Error(problem);
-                    _used[member.Id] = (Today, used + 1);
-                }
-                log?.Info(LogSource, $"{member.Name} asked the assistant something.");
-                return Ok(new JsonObject { ["used"] = UsedToday(member.Id), ["limit"] = directory.AssistantMessagesPerDay });
-            }
+                return Send(member, key, assistant, request);
             case "assistant.poll":
-            {
-                var conversation = assistant.Find(key);
-                var after = request["after"] is JsonValue v && v.TryGetValue<long>(out var a) ? a : 0;
-                return Ok(new JsonObject
-                {
-                    ["busy"] = conversation?.Busy ?? false,
-                    ["seq"] = conversation?.Seq ?? 0,
-                    ["lines"] = Lines(conversation?.Since(after) ?? []),
-                });
-            }
+                return Poll(assistant.Find(key), request);
             case "assistant.answer":
-            {
-                var line = request["line"] is JsonValue l && l.TryGetValue<int>(out var id) ? id : -1;
-                var approve = request["approve"] is JsonValue b && b.TryGetValue<bool>(out var yes) && yes;
-                return assistant.Find(key)?.Answer(line, approve) == true ? Ok(new JsonObject()) : Error("That question was already answered.");
-            }
+                return Answer(assistant.Find(key), request);
             case "assistant.stop":
                 assistant.Find(key)?.Stop();
                 return Ok(new JsonObject());
@@ -105,12 +63,58 @@ public sealed class PortalAssistant(PortalDirectory directory, ScopedAssistant? 
         }
     }
 
+    private JsonObject Status(PortalMember member, ScopedConversation? conversation) => Ok(new JsonObject
+    {
+        ["limit"] = directory.AssistantMessagesPerDay,
+        ["used"] = UsedToday(member.Id),
+        ["busy"] = conversation?.Busy ?? false,
+        ["seq"] = conversation?.Seq ?? 0,
+        ["lines"] = Lines(conversation?.Since(0) ?? []),
+    });
+
+    private JsonObject Send(PortalMember member, string key, ScopedAssistant scoped, JsonObject request)
+    {
+        var text = (string?)request["text"] ?? "";
+        var (attached, names) = Attachments(member, request["attachments"] as JsonArray);
+        // The AI gets the files' upload ids; the conversation shows the mod's words and the file names.
+        var shown = names.Count > 0 ? $"{text.Trim()}\n📎 {string.Join(", ", names)}" : null;
+        if (attached.Length > 0) text = text.Trim() + "\n\n" + attached;
+        var conversation = scoped.For(key, () => new McpScope(Tools(member.Id), AssistantPrompt.BuildForMod(member.Name)),
+            () => AssistantPrompt.BuildForMod(member.Name));
+        lock (_gate)
+        {
+            // The count is saved with the portal's members, so restarting Cuebot does not reset it.
+            var limit = directory.AssistantMessagesPerDay;
+            if (UsedToday(member.Id) >= limit)
+                return Error($"You have used today's {limit} messages. The count starts again tomorrow (UTC).");
+            if (conversation.Send(text, shown) is { } problem) return Error(problem);
+            directory.TryCountAssistantMessage(member.Id, Today, limit);
+        }
+        log?.Info(LogSource, $"{member.Name} asked the assistant something.");
+        return Ok(new JsonObject { ["used"] = UsedToday(member.Id), ["limit"] = directory.AssistantMessagesPerDay });
+    }
+
+    private static JsonObject Poll(ScopedConversation? conversation, JsonObject request)
+    {
+        var after = request["after"] is JsonValue v && v.TryGetValue<long>(out var a) ? a : 0;
+        return Ok(new JsonObject
+        {
+            ["busy"] = conversation?.Busy ?? false,
+            ["seq"] = conversation?.Seq ?? 0,
+            ["lines"] = Lines(conversation?.Since(after) ?? []),
+        });
+    }
+
+    private static JsonObject Answer(ScopedConversation? conversation, JsonObject request)
+    {
+        var line = request["line"] is JsonValue l && l.TryGetValue<int>(out var id) ? id : -1;
+        var approve = request["approve"] is JsonValue b && b.TryGetValue<bool>(out var yes) && yes;
+        return conversation?.Answer(line, approve) == true ? Ok(new JsonObject()) : Error("That question was already answered.");
+    }
+
     private DateOnly Today => DateOnly.FromDateTime(_time.GetUtcNow().UtcDateTime);
 
-    private int UsedToday(Guid member)
-    {
-        lock (_gate) return _used.TryGetValue(member, out var u) && u.Day == Today ? u.Count : 0;
-    }
+    private int UsedToday(Guid member) => directory.AssistantMessagesOn(member, Today);
 
     /// <summary>A note for the AI about the uploads the member attached: ones in the library, or their own waiting for approval.</summary>
     private (string Note, List<string> Names) Attachments(PortalMember member, JsonArray? ids)

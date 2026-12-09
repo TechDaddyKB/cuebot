@@ -14,6 +14,13 @@ public sealed class YouTubeSettings
     [Secret]
     public string ClientSecret { get; set; } = "";
 
+    /// <summary>
+    /// The type of that client in Google Cloud. Google lets a "Desktop app" client sign in only through the browser
+    /// and a "TVs and Limited Input devices" client only with a code, so only the matching button is shown.
+    /// Unknown (older settings, or not picked) shows both.
+    /// </summary>
+    public YouTubeClientType ClientType { get; set; }
+
     public bool AutoConnect { get; set; } = true;
 
     /// <summary>The channel that streams; required. Its broadcasts are monitored and moderation runs as this account.</summary>
@@ -102,3 +109,16 @@ public sealed class YouTubeAccount
 
 /// <summary>Which of the two accounts an operation uses.</summary>
 public enum YouTubeAccountKind { Broadcaster, Bot }
+
+/// <summary>The Google Cloud type of the user's own OAuth client (<see cref="YouTubeSettings.ClientType"/>).</summary>
+public enum YouTubeClientType
+{
+    /// <summary>Not picked: both kinds of sign-in are offered.</summary>
+    Unknown,
+
+    /// <summary>"Desktop app": browser sign-in only.</summary>
+    Desktop,
+
+    /// <summary>"TVs and Limited Input devices": sign-in with a code only.</summary>
+    Tv,
+}

@@ -331,6 +331,14 @@ public sealed partial class ServersViewModel : PageViewModel
         Message = "New API token created. AI clients and scripts using the old one must be updated.";
     }
 
+    /// <summary>Makes a new key for the overlay designer and widget editor links; the old links stop working.</summary>
+    [RelayCommand]
+    private void RegenerateEditorToken()
+    {
+        _servers.RegenerateEditorToken();
+        Message = "New designer link created. Designer and widget editor tabs that are still open can no longer save: close them and open Design… or Edit… again.";
+    }
+
     // ---- Phone pairing (companion app) -----------------------------------------------------------------------------
 
     /// <summary>Shows the pairing QR code. Off by default: the code holds the API token (hide it while streaming).</summary>

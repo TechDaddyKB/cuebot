@@ -16,7 +16,7 @@ public enum PortalPermission
     DeleteActions,
     /// <summary>Volume and mute controls.</summary>
     AudioLevels,
-    /// <summary>Scenes, raids, queues and TTS settings from the portal's own controls.</summary>
+    /// <summary>Scenes, raids, queues and TTS settings from the portal's own controls (pausing or clearing a queue also needs step level 3).</summary>
     StreamControl,
     /// <summary>End the stream, ban, change title and category (with a second confirm).</summary>
     ShowCritical,
@@ -146,7 +146,7 @@ public sealed class InviteLock
 {
     public IdentityProvider Provider { get; set; }
 
-    /// <summary>A Twitch login or a Google email (compared without regard to case).</summary>
+    /// <summary>A Twitch login, a Google email or a Discord username (compared without regard to case).</summary>
     public string Value { get; set; } = "";
 }
 
@@ -199,4 +199,17 @@ public sealed class PortalSettings
     public List<PortalRole> Roles { get; set; } = [];
     public List<PortalMember> Members { get; set; } = [];
     public List<PortalInvite> Invites { get; set; } = [];
+
+    /// <summary>
+    /// Assistant messages each member sent on their latest day (UTC), so the daily limit holds when Cuebot restarts.
+    /// Keyed by member id.
+    /// </summary>
+    public Dictionary<Guid, PortalAssistantUse> AssistantUse { get; set; } = [];
+}
+
+/// <summary>How many Assistant messages a member sent on <see cref="Day"/> (UTC).</summary>
+public sealed class PortalAssistantUse
+{
+    public DateOnly Day { get; set; }
+    public int Count { get; set; }
 }

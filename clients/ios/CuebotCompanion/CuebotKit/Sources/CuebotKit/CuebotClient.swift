@@ -186,7 +186,8 @@ public actor CuebotClient {
         }
     }
 
-    /// The Chat tab's events: chat.received, chat.moderated and chat.modLog (Cuebot sends them only when asked by name).
+    /// The Chat tab's events: chat.received, chat.moderated and chat.capabilitiesChanged (Cuebot sends the chat ones
+    /// only when asked by name).
     public nonisolated func chatEvents(backoff: Backoff = .standard,
                                        onState: @escaping @Sendable (StreamState) -> Void = { _ in }) -> AsyncThrowingStream<ServerEvent, Error> {
         apiEvents(types: Self.chatEvents, backoff: backoff, onState: onState)

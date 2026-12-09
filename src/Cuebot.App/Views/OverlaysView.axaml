@@ -30,7 +30,8 @@
     </StackPanel>
 
     <!-- New overlay -->
-    <Border Classes="card" Margin="0,12,0,8">
+    <c:CollapsibleCard CardId="overlays.create" Title="New overlay" Margin="0,12,0,8"
+                       Hint="Make an overlay, or bring one in from StreamElements, a file or the gallery">
       <StackPanel Spacing="8">
         <Grid ColumnDefinitions="*,8,210">
           <TextBox Text="{Binding NewName}" PlaceholderText="New overlay name" ToolTip.Tip="A name for the new overlay, like Main scene." />
@@ -52,12 +53,12 @@
                   ToolTip.Tip="Shows overlays and widgets that other streamers shared. Each one was checked before it was listed." />
         </WrapPanel>
       </StackPanel>
-    </Border>
+    </c:CollapsibleCard>
 
-    <!-- Community gallery -->
-    <Border Classes="card" Margin="0,0,0,8" IsVisible="{Binding GalleryOpen}">
+    <!-- Community gallery (opens when Browse gallery… is pressed) -->
+    <c:CollapsibleCard x:Name="GalleryCard" CardId="overlays.gallery" Title="Community gallery" Margin="0,0,0,8" IsVisible="{Binding GalleryOpen}"
+                       Hint="Overlays and widgets other streamers shared">
       <StackPanel Spacing="8">
-        <TextBlock Text="Community gallery" FontWeight="SemiBold" />
         <WrapPanel ItemSpacing="8" LineSpacing="8">
           <TextBlock Text="Add widgets to" Classes="muted" VerticalAlignment="Center" />
           <ComboBox ItemsSource="{Binding Overlays}" SelectedItem="{Binding GalleryTarget}" Width="200"
@@ -102,15 +103,13 @@
           </ItemsControl>
         </ScrollViewer>
       </StackPanel>
-    </Border>
+    </c:CollapsibleCard>
 
-    <!-- StreamElements overlays to import -->
-    <Border Classes="card" Margin="0,0,0,8" IsVisible="{Binding StreamElementsOpen}">
+    <!-- StreamElements overlays to import (opens when Import from StreamElements… is pressed) -->
+    <c:CollapsibleCard x:Name="StreamElementsCard" CardId="overlays.streamelements" Title="Your StreamElements overlays" Margin="0,0,0,8"
+                       IsVisible="{Binding StreamElementsOpen}" Hint="Pick one to copy into Cuebot">
       <StackPanel Spacing="6">
-        <Grid ColumnDefinitions="*,Auto">
-          <TextBlock Text="Your StreamElements overlays" FontWeight="SemiBold" VerticalAlignment="Center" />
-          <Button Grid.Column="1" Content="Close" Command="{Binding CloseStreamElementsOverlaysCommand}" ToolTip.Tip="Hides this list." />
-        </Grid>
+        <Button Content="Close" Command="{Binding CloseStreamElementsOverlaysCommand}" HorizontalAlignment="Right" ToolTip.Tip="Hides this list." />
         <ItemsControl ItemsSource="{Binding StreamElementsOverlays}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:StreamElementsOverlayRowViewModel">
@@ -124,12 +123,12 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
       </StackPanel>
-    </Border>
+    </c:CollapsibleCard>
 
     <!-- Alert queue on every overlay -->
-    <Border Classes="card" Margin="0,0,0,8" IsVisible="{Binding HasAlertQueue}">
+    <c:CollapsibleCard CardId="overlays.alertqueue" Title="Alerts" Margin="0,0,0,8" IsVisible="{Binding HasAlertQueue}"
+                       Hint="Pause, skip or mute alerts on every overlay">
       <StackPanel Spacing="8">
-        <TextBlock Text="Alerts" FontWeight="SemiBold" />
         <TextBlock Classes="muted" TextWrapping="Wrap"
                    Text="These work for every overlay: Pause holds new alerts until you resume, Skip ends the alert that is playing, and Mute silences alert sounds and spoken alerts (text-to-speech)." />
         <WrapPanel ItemSpacing="6" LineSpacing="6">
@@ -138,13 +137,23 @@
           <ToggleButton Content="Mute alerts" IsChecked="{Binding AlertsMuted}" ToolTip.Tip="Pressed: alert sounds, videos and spoken alerts (text-to-speech) are silent. Press again to hear them." />
         </WrapPanel>
       </StackPanel>
-    </Border>
+    </c:CollapsibleCard>
 
     <!-- Cuebot chat polls and predictions -->
     <Expander Header="Chat poll and prediction (every platform)" Margin="0,0,0,8" HorizontalAlignment="Stretch"
               IsVisible="{Binding HasPolls}">
       <StackPanel Spacing="8" DataContext="{Binding Polls}" x:DataType="vm:ChatPollPanelViewModel">
         <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Commands}" />
+        <WrapPanel ItemSpacing="8" LineSpacing="6">
+          <TextBlock Text="Vote word" VerticalAlignment="Center" />
+          <TextBox Text="{Binding VoteCommand, UpdateSourceTrigger=LostFocus}" Width="110"
+                   ToolTip.Tip="What viewers type in chat to vote, followed by the choice's number, like !vote 2." />
+          <TextBlock Text="Bet word" VerticalAlignment="Center" />
+          <TextBox Text="{Binding BetCommand, UpdateSourceTrigger=LostFocus}" Width="110"
+                   ToolTip.Tip="What viewers type in chat to bet Cuebot points, followed by the outcome's number and the points, like !bet 1 500." />
+          <CheckBox Content="A number alone votes" IsChecked="{Binding NumbersVote}"
+                    ToolTip.Tip="Ticked: while a poll runs, a chat message that is only a number (like 2) counts as a vote." />
+        </WrapPanel>
         <Grid ColumnDefinitions="*,16,*">
           <StackPanel Spacing="6">
             <TextBlock Text="Poll" FontWeight="SemiBold" />
@@ -279,7 +288,7 @@
                     <Grid ColumnDefinitions="*,Auto">
                       <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" />
                       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
-                        <Button Content="Edit…" AutomationProperties.Name="{Binding Name, StringFormat='Edit {0}'}" Command="{Binding EditCommand}"
+                        <Button Content="Edit…" AutomationProperties.Name="{Binding Name, StringFormat='Edit {0}'}" Command="{Binding EditCommand}" IsVisible="{Binding CanEdit}"
                                 ToolTip.Tip="Opens this widget in your web browser so you can change its settings and try it with pretend events." />
                         <DropDownButton Content="Share" AutomationProperties.Name="{Binding Name, StringFormat='Share {0}'}" IsVisible="{Binding CanShare}" ToolTip.Tip="Save this widget (for example an alert box with its designs) as one file">
                           <DropDownButton.Flyout>

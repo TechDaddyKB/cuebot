@@ -9,6 +9,9 @@ struct RootView: View {
     @Environment(ChatStore.self) private var chat
     @Environment(ProfileStore.self) private var profiles
     @Environment(QuickActionsStore.self) private var quickActions
+    @Environment(ApprovalsStore.self) private var approvals
+    @Environment(ModStore.self) private var mods
+    @Environment(RequestAlerts.self) private var alerts
     @Environment(\.scenePhase) private var scenePhase
     @State private var tab = UITestSupport.initialTab ?? .deck
     @State private var menu = SideMenu()
@@ -39,7 +42,8 @@ struct RootView: View {
         }
     }
 
-    /// "Keep menu open" pins the menu beside the page where there is room for it (iPad); phones use the hamburger.
+    /// "Keep menu open" pins the menu beside the page where there is room for it (a regular width: iPad, or a large
+    /// iPhone turned sideways); elsewhere the hamburger opens it.
     private var pinned: Bool { keepMenuOpen && sizeClass == .regular && !menu.hidden }
 
     var body: some View {
@@ -80,7 +84,15 @@ struct RootView: View {
             async let chatLines: Void = chat.load(client: connection.client)
             _ = await (decks, board, personas, chatLines)
         }
+        // The approval queue, checked while the app is in front on any page (not only Mods), so the menu's Mods badge
+        // and the notifications are current, as on Android.
+        .task(id: ApprovalsKey(client: connection.client.map(ObjectIdentifier.init), active: scenePhase == .active)) {
+            guard scenePhase == .active else { return }
+            await approvals.poll(connection)
+        }
+        .onChange(of: alerts.openModsCount) { tab = .mods }
         .onChange(of: scenePhase) { _, phase in
+            mods.foreground = phase == .active
             switch phase {
             case .active:
                 deck.resume()
@@ -100,6 +112,11 @@ struct RootView: View {
 }
 
 extension RootView {
+    fileprivate struct ApprovalsKey: Equatable {
+        let client: ObjectIdentifier?
+        let active: Bool
+    }
+
     /// The section on screen. Only that one is built: the stores keep each section's data while it is away.
     @ViewBuilder fileprivate var section: some View {
         switch tab {
@@ -114,13 +131,18 @@ extension RootView {
 
 /// Shown instead of a tab's content when there is nothing to talk to yet, or Cuebot cannot be reached.
 struct ConnectionGate<Content: View>: View {
+    private static var demoURL: URL { URL(string: "https://cuebot-test.techdaddydigital.com/")! }
+    private static var getCuebotURL: URL { URL(string: "https://techdaddydigital.com/cuebot/")! }
+
     @Environment(ConnectionStore.self) private var connection
     @ViewBuilder var content: () -> Content
+    @State private var pairing = false
 
     var body: some View {
         Group { gate }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.cuebotGround.ignoresSafeArea())
+            .sheet(isPresented: $pairing) { PairingView() }
     }
 
     @ViewBuilder private var gate: some View {
@@ -129,19 +151,26 @@ struct ConnectionGate<Content: View>: View {
             ContentUnavailableView {
                 Label("Pair with Cuebot", systemImage: "qrcode.viewfinder")
             } description: {
-                Text("Cuebot Companion is a remote for Cuebot, the free stream automation app for your computer.\n\nIn Cuebot, open the Servers page and tick \"Show pairing code\" under \"Pair a phone\" in the REST API card. Then scan the code from the Settings tab here.")
+                Text("Cuebot Companion is a remote for Cuebot, the free stream automation app for your computer.\n\nIn Cuebot, open the Servers page and tick \"Show pairing code\" under \"Pair a phone\" in the REST API card. Then tap Pair a Cuebot here and scan the code.")
             } actions: {
-                Link("Try a demo Cuebot", destination: URL(string: "https://cuebot-test.techdaddydigital.com/")!)
+                Button("Pair a Cuebot") { pairing = true }
                     .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("gate-pair")
+                Link("Try a demo Cuebot", destination: Self.demoURL)
+                    .buttonStyle(.bordered)
                     .accessibilityIdentifier("gate-demo")
-                Link("Get Cuebot", destination: URL(string: "https://techdaddydigital.com/cuebot/")!)
+                Link("Get Cuebot", destination: Self.getCuebotURL)
                     .accessibilityIdentifier("gate-get-cuebot")
             }
         case .unauthorized:
             ContentUnavailableView {
                 Label("Pair again", systemImage: "key.slash")
             } description: {
-                Text("Cuebot did not accept this phone's token (it may have been changed). Scan the pairing code again in Settings.")
+                Text("Cuebot did not accept this phone's token (it may have been changed). Tap Pair again and scan Cuebot's pairing code.")
+            } actions: {
+                Button("Pair again") { pairing = true }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("gate-pair-again")
             }
         case .unreachable(let message):
             UnreachableCard(message: message)
@@ -167,6 +196,8 @@ struct UnreachableCard: View {
                     Label("Is Cuebot running on your computer?", systemImage: "desktopcomputer")
                     Label("Is \"Allow LAN\" on in Cuebot (Servers page)?", systemImage: "network")
                     Label("Are the phone and the computer on the same Wi-Fi?", systemImage: "wifi")
+                    Label("Does the computer's firewall let in Cuebot's REST API and HTTP server ports (7475 and 7474 at the start)?",
+                          systemImage: "shield")
                     Label("Did iOS block Local Network access for Cuebot Companion?", systemImage: "hand.raised")
                 }
                 HStack {

@@ -98,7 +98,7 @@
       "fields": {
         "eventName": "The event name you chose in your IFTTT applet, like \"stream_alert\".",
         "text": "The text to send. Your IFTTT applet receives it as Value1.",
-        "key": "Your IFTTT Webhooks key. Leave empty to use the key already saved in Cuebot. Find it on ifttt.com/maker_webhooks."
+        "key": "Your IFTTT Webhooks key. Leave empty to use the key saved on Apps > Webhooks, in the IFTTT key card. Find it on ifttt.com/maker_webhooks."
       },
       "variables": {}
     },
@@ -107,7 +107,7 @@
       "fields": {
         "eventName": "The event name you chose in your IFTTT applet, like \"stream_alert\".",
         "arguments": "One per line, written as name=value, like score=10. IFTTT gets the first five as Argument1Name, Argument1Value and so on, and all of them together as ArgumentsJson.",
-        "key": "Your IFTTT Webhooks key. Leave empty to use the key already saved in Cuebot. Find it on ifttt.com/maker_webhooks."
+        "key": "Your IFTTT Webhooks key. Leave empty to use the key saved on Apps > Webhooks, in the IFTTT key card. Find it on ifttt.com/maker_webhooks."
       },
       "variables": {}
     },

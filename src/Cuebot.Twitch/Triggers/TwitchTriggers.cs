@@ -83,7 +83,7 @@ internal sealed class TwitchTriggers : ITriggerProvider
             [new("categoryName", "Category is") { Help = "Leave empty for every update" }],
             (e, s) => Equal(e, "categoryName", s["categoryName"])),
         Event(T.ViewerCountUpdate, "Viewer count update", [Min("minViewers", "Minimum viewers", "0")], (e, s) => AtLeast(e, "viewers", s, "minViewers")),
-        Event(T.PresentViewers, "People in chat (every few minutes)"),
+        Event(T.PresentViewers, "People in Twitch chat (checked regularly)"),
         Event(T.WatchedChannelOnline, "Watched channel went live", [ChannelParameter()], (e, s) => Equal(e, "channelUserName", s["channel"])),
         Event(T.WatchedChannelOffline, "Watched channel went offline", [ChannelParameter()], (e, s) => Equal(e, "channelUserName", s["channel"])),
         Event(T.WatchedChannelUpdate, "Watched channel changed title or category", [ChannelParameter()],

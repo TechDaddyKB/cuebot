@@ -99,7 +99,6 @@ import digital.techdaddy.cuebot.companion.ui.mod.ApprovalsViewModel
 import digital.techdaddy.cuebot.companion.ui.mod.ModScreen
 import digital.techdaddy.cuebot.companion.ui.mod.ModViewModel
 import digital.techdaddy.cuebot.core.portal.PortalSignIn
-import digital.techdaddy.cuebot.core.portal.PortalTarget
 import digital.techdaddy.cuebot.companion.ui.settings.SettingsScreen
 import digital.techdaddy.cuebot.companion.ui.settings.SettingsViewModel
 import digital.techdaddy.cuebot.companion.ui.theme.LocalCuebotColors
@@ -124,19 +123,20 @@ fun RootScreen(container: AppContainer, startTab: Tab, pendingLink: String?, onL
     val dashboard: DashboardViewModel = viewModel(factory = viewModelFactory { initializer { DashboardViewModel(container.connection, container.store, container.foreground) } })
     val chat: ChatViewModel = viewModel(factory = viewModelFactory { initializer { ChatViewModel(container.connection, container.foreground) } })
     val settings: SettingsViewModel = viewModel(factory = viewModelFactory { initializer { SettingsViewModel(container.paired, container.connection, container.store, { container.memberships.all.value.size }) } })
-    val mods: ModViewModel = viewModel(factory = viewModelFactory { initializer { ModViewModel(container.memberships, foreground = container.foreground, alert = container.alert) } })
+    val mods: ModViewModel = viewModel(factory = viewModelFactory { initializer { ModViewModel(container.memberships, foreground = container.foreground, alert = container.alert, seen = container.store) } })
     // The approval queue is checked while the app is on screen, so the Mods tab can show how many changes wait.
-    val approvals: ApprovalsViewModel = viewModel(factory = viewModelFactory { initializer { ApprovalsViewModel(container.connection, container.foreground, alert = container.alert) } })
+    val approvals: ApprovalsViewModel = viewModel(factory = viewModelFactory { initializer { ApprovalsViewModel(container.connection, container.foreground, alert = container.alert, seen = container.store) } })
     val colors = LocalCuebotColors.current
 
     LocalNetworkPermission(container)
 
-    // The mod portal's links: the sign-in coming back from the browser, and invite links.
-    val modLink = pendingLink?.takeIf { it.startsWith("${PortalSignIn.RETURN_SCHEME}:") || PortalTarget.parse(it) != null }
+    // The mod portal's sign-in coming back from the browser. (Invite links are opened in the Mods tab: the manifest
+    // routes only cuebot://pair and cuebot-portal://signin links to the app.)
+    val modLink = pendingLink?.takeIf { it.startsWith("${PortalSignIn.RETURN_SCHEME}:") }
     LaunchedEffect(modLink) {
         if (modLink == null) return@LaunchedEffect
         tab = Tab.Mods
-        if (modLink.startsWith("${PortalSignIn.RETURN_SCHEME}:")) mods.finishSignIn(modLink) else mods.openInvite(modLink)
+        mods.finishSignIn(modLink)
         onLinkHandled()
     }
 
@@ -211,7 +211,7 @@ fun RootScreen(container: AppContainer, startTab: Tab, pendingLink: String?, onL
 /** The setting (a "true" string in the app's settings) that keeps the side menu open on wide screens. */
 const val MENU_PINNED_KEY = "menu.pinned"
 
-/** From this width "Keep menu open" pins the menu; narrower screens always use the hamburger. */
+/** From this width (a tablet, or a phone turned sideways) "Keep menu open" pins the menu; narrower screens use the hamburger. */
 val PINNED_MENU_MIN_WIDTH = 600.dp
 
 /** Opens the side menu; null where there is no hamburger (the menu is pinned open, or stream mode). */

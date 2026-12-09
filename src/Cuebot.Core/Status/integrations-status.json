@@ -563,7 +563,8 @@
     {
       "id": "openai-tts",
       "name": "OpenAI voices",
-      "maturity": "tested",
+      "maturity": "untested",
+      "note": "OpenAI shuts down its old voice models on 6 January 2027, so Cuebot now uses gpt-realtime-2.1-mini. That new way was only checked with a pretend OpenAI.",
       "pages": ["Speech > Engines"],
       "engines": ["openai"]
     },
@@ -801,7 +802,7 @@
     {
       "covers": ["discord-bot"],
       "feature": "[Discord bot](../services/discord-bot.md)",
-      "where": "**Apps > Apps & devices**, tab **Discord bot**",
+      "where": "**Apps > Apps & devices**, sub-page **Discord bot**",
       "checked": "Cuebot's tests, with a pretend Discord",
       "notChecked": "The whole feature with a real bot token and a real Discord server",
       "try": "Make a bot, connect it, post a message, give a role, register and use a slash command"
@@ -825,7 +826,7 @@
     {
       "covers": ["vrchat"],
       "feature": "[VRChat](../apps/vtuber/vrchat.md)",
-      "where": "**Apps > Stream apps**, tab **VTuber apps**",
+      "where": "**Apps > Stream apps**, sub-page **VTuber apps**",
       "checked": "Cuebot's tests only. The real test stopped at VRChat's terms page.",
       "notChecked": "Talking to a real VRChat",
       "try": "Set an avatar parameter, send a chatbox message, change avatar and check the trigger runs"
@@ -833,7 +834,7 @@
     {
       "covers": ["animaze"],
       "feature": "[Animaze](../apps/vtuber/animaze.md)",
-      "where": "**Apps > Stream apps**, tab **VTuber apps**",
+      "where": "**Apps > Stream apps**, sub-page **VTuber apps**",
       "checked": "Cuebot's tests only",
       "notChecked": "Talking to a real Animaze",
       "try": "Connect, play an emote, load another avatar"
@@ -841,7 +842,7 @@
     {
       "covers": ["nizima-live"],
       "feature": "[nizima LIVE](../apps/vtuber/nizima-live.md)",
-      "where": "**Apps > Stream apps**, tab **VTuber apps**",
+      "where": "**Apps > Stream apps**, sub-page **VTuber apps**",
       "checked": "Cuebot's tests only. nizima LIVE did not start on the test computer.",
       "notChecked": "Talking to a real nizima LIVE",
       "try": "Connect, switch Cuebot on in the Plugin Manager, turn an expression on and off"
@@ -849,7 +850,7 @@
     {
       "covers": ["vmc"],
       "feature": "[VSeeFace, VMagicMirror and other VMC apps](../apps/vtuber/vmc.md)",
-      "where": "**Apps > Stream apps**, tab **VTuber apps**",
+      "where": "**Apps > Stream apps**, sub-page **VTuber apps**",
       "checked": "VSeeFace got Cuebot's messages and moved the avatar's head",
       "notChecked": "The expressions did not visibly change in that test",
       "try": "Show `Joy` for 3 seconds and watch your avatar's face"
@@ -857,15 +858,23 @@
     {
       "covers": ["elevenlabs", "azure-tts", "google-tts", "polly", "watson-tts", "acapela", "cereproc", "ttsmonster", "uberduck"],
       "feature": "[Cloud voices except OpenAI](../sound/text-to-speech.md#1-pick-an-engine): ElevenLabs, Microsoft Azure, Google Cloud, Amazon Polly, IBM Watson, Acapela Cloud, CereProc, TTS Monster, UberDuck",
-      "where": "**Audio > Speech**, tab **Engines**",
+      "where": "**Audio > Speech**, sub-page **Engines**",
       "checked": "Cuebot's tests, with pretend services",
       "notChecked": "Speaking with a real account and key",
       "try": "Paste your key, click **Test**, and speak a chat message"
     },
     {
+      "covers": ["openai-tts"],
+      "feature": "[OpenAI voices](../sound/text-to-speech.md#1-pick-an-engine)",
+      "where": "**Audio > Speech**, sub-page **Engines**",
+      "checked": "Cuebot's tests, with a pretend OpenAI. The old OpenAI voices were tried for real before OpenAI replaced them.",
+      "notChecked": "Speaking with the new model gpt-realtime-2.1-mini and a real key",
+      "try": "Paste your key, click **Test**, and check it reads the text word for word"
+    },
+    {
       "covers": ["meld"],
       "feature": "[Meld Studio](../apps/meld-studio.md)",
-      "where": "**Apps > Stream apps**, tab **Meld & PolyPop**",
+      "where": "**Apps > Stream apps**, sub-page **Meld & PolyPop**",
       "checked": "Cuebot's tests, built from Meld's own instructions",
       "notChecked": "A real Meld Studio",
       "try": "Connect, switch a scene, show and hide a layer"
@@ -873,7 +882,7 @@
     {
       "covers": ["polypop"],
       "feature": "[PolyPop](../apps/polypop.md)",
-      "where": "**Apps > Stream apps**, tab **Meld & PolyPop**",
+      "where": "**Apps > Stream apps**, sub-page **Meld & PolyPop**",
       "checked": "Cuebot's tests only",
       "notChecked": "A real PolyPop with the WebSocket plugin",
       "try": "Connect the plugin and send a test alert"
@@ -881,7 +890,7 @@
     {
       "covers": ["tits"],
       "feature": "[T.I.T.S.](../apps/tits.md)",
-      "where": "**Apps > Stream apps**, tab **T.I.T.S.**",
+      "where": "**Apps > Stream apps**, sub-page **T.I.T.S.**",
       "checked": "Cuebot's tests, built from T.I.T.S.'s own instructions",
       "notChecked": "A real T.I.T.S.",
       "try": "Connect, throw an item, run a T.I.T.S. trigger"
@@ -889,7 +898,7 @@
     {
       "covers": ["lumia"],
       "feature": "[Lumia Stream](../apps/lumia-stream.md)",
-      "where": "**Apps > Stream apps**, tab **Lumia Stream**",
+      "where": "**Apps > Stream apps**, sub-page **Lumia Stream**",
       "checked": "Cuebot's tests, built from Lumia's own instructions",
       "notChecked": "A real Lumia Stream",
       "try": "Connect with your token, set a colour, send a command"
@@ -897,7 +906,7 @@
     {
       "covers": ["mtion"],
       "feature": "[mtion studio](../apps/mtion-studio.md)",
-      "where": "**Apps > Stream apps**, tab **mtion**",
+      "where": "**Apps > Stream apps**, sub-page **mtion**",
       "checked": "Cuebot's tests only. mtion has since been renamed, so its connection may have changed.",
       "notChecked": "A real mtion",
       "try": "Connect and run a **Send trigger** step"
@@ -905,7 +914,7 @@
     {
       "covers": ["obsbot"],
       "feature": "[OBSBOT cameras](../apps/obsbot.md)",
-      "where": "**Apps > Stream apps**, tab **OBSBOT**",
+      "where": "**Apps > Stream apps**, sub-page **OBSBOT**",
       "checked": "Cuebot's tests, built from OBSBOT's own instructions",
       "notChecked": "A real OBSBOT Center or camera",
       "try": "Connect, move the camera, zoom, go to a preset"
@@ -929,7 +938,7 @@
     {
       "covers": ["wave-link"],
       "feature": "[Elgato Wave Link](../apps/wave-link.md)",
-      "where": "**Apps > Apps & devices**, tab **Wave Link**",
+      "where": "**Apps > Apps & devices**, sub-page **Wave Link**",
       "checked": "Cuebot's tests, with a pretend Wave Link",
       "notChecked": "A real Wave Link",
       "try": "Connect, mute a channel, change a volume"
@@ -937,7 +946,7 @@
     {
       "covers": ["pulsoid", "hyperate"],
       "feature": "[Pulsoid](../services/pulsoid.md) and [HypeRate](../services/hyperate.md) (heart rate)",
-      "where": "**Apps > Apps & devices**, tab **Apps & services**",
+      "where": "**Apps > Apps & devices**, sub-page **Apps & services**",
       "checked": "Cuebot's tests only",
       "notChecked": "A real heart-rate service",
       "try": "Connect and check your heart rate shows up"
@@ -969,7 +978,7 @@
     {
       "covers": ["streamlabs-desktop.extras"],
       "feature": "[Streamlabs Desktop extras](../apps/streamlabs-desktop.md): studio mode, scene collections, stream health, notifications, reconnecting and error triggers, failed start reported",
-      "where": "**Apps > Stream apps**, tab **OBS & Streamlabs Desktop**",
+      "where": "**Apps > Stream apps**, sub-page **OBS & Streamlabs Desktop**",
       "checked": "Cuebot's tests, with a pretend Streamlabs Desktop",
       "notChecked": "A real Streamlabs Desktop",
       "try": "Toggle studio mode, switch a collection, start a stream with no stream key and check the step fails"
@@ -1021,14 +1030,14 @@
     {
       "covers": ["streamloots"],
       "feature": "[StreamLoots](../services/streamloots.md)",
-      "where": "**Apps > Apps & devices**, tab **Apps & services**",
+      "where": "**Apps > Apps & devices**, sub-page **Apps & services**",
       "checked": "Connecting to StreamLoots",
       "notChecked": "A real card or chest"
     },
     {
       "covers": ["crowd-control"],
       "feature": "[Crowd Control](../services/crowd-control.md)",
-      "where": "**Apps > Apps & devices**, tab **Apps & services**",
+      "where": "**Apps > Apps & devices**, sub-page **Apps & services**",
       "checked": "Crowd Control answering Cuebot",
       "notChecked": "A real effect bought by a viewer"
     },
@@ -1063,14 +1072,14 @@
     {
       "covers": ["midi"],
       "feature": "[MIDI](../apps/midi.md)",
-      "where": "**Input > Input**, tab **MIDI**",
+      "where": "**Input > Input**, sub-page **MIDI**",
       "checked": "Sending MIDI on Windows and Linux; a pretend loop on Linux and on a Mac",
       "notChecked": "Pressing keys on a real MIDI controller"
     },
     {
       "covers": ["game-controllers"],
       "feature": "[Game controllers](../apps/game-controllers.md)",
-      "where": "**Input > Input**, tab **Game controllers**",
+      "where": "**Input > Input**, sub-page **Game controllers**",
       "checked": "The controller part starts on Windows and Linux",
       "notChecked": "A real game controller being pressed"
     },
@@ -1120,8 +1129,8 @@
       "feature": "Now playing on Linux (mpv and VLC)."
     },
     {
-      "covers": ["piper", "openai-tts", "espeak", "voice-control"],
-      "feature": "Piper and OpenAI voices, eSpeak NG, and voice control with Whisper."
+      "covers": ["piper", "espeak", "voice-control"],
+      "feature": "Piper voices, eSpeak NG, and voice control with Whisper."
     },
     {
       "covers": ["streamerbot-import", "streamerbot-websocket"],

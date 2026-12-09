@@ -173,6 +173,16 @@ public sealed class OverlaysPageTests : IAsyncDisposable
         var window = Open(new OverlaysView(), vm);
         Assert.True(vm.HasPolls);
 
+        // The vote and bet words can be changed here, not only through the REST API.
+        panel.VoteCommand = "!pick extra words";
+        panel.BetCommand = "";   // empty keeps the old one
+        panel.NumbersVote = false;
+        Assert.Equal(("!pick", "!bet", false), (polls.VoteCommand, polls.BetCommand, polls.NumbersVote));
+        Assert.Equal("!pick", panel.VoteCommand);
+        Assert.StartsWith("Viewers vote with !pick 1", panel.Commands);
+        panel.VoteCommand = "!vote";
+        panel.NumbersVote = true;
+
         panel.PollTitle = "Next game?";
         panel.PollChoices = "Horror\nRacing";
         panel.PollSeconds = 0;
@@ -467,6 +477,23 @@ public sealed class OverlaysPageTests : IAsyncDisposable
         Pump();
         Assert.Null(Store.Get(main.Id));
         Assert.Equal(2, vm.Overlays.Count);
+        AssertNoBindingErrors();
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Only_widget_layers_offer_edit()
+    {
+        var library = _services.GetRequiredService<WidgetLibrary>();
+        var overlay = Store.Create("Main", 1920, 1080);
+        library.AddChatBox(overlay.Id);
+        Store.Update(overlay.Id, o => o.Layers.Add(OverlayLayerTypes.NewStatic(OverlayLayerTypes.Text, o)));
+        var vm = new OverlaysViewModel(Store, Servers, library);
+        var window = Open(new OverlaysView(), vm);
+
+        var edit = window.GetVisualDescendants().OfType<Button>().Where(b => Equals(b.Content, "Edit…")).ToList();
+        Assert.Equal([true, false], edit.Select(b => b.IsVisible));   // the chat box, then the text layer (changed in the designer)
+        Assert.Equal([true, false], vm.Overlays.Single().Layers.Select(l => l.CanEdit));
         AssertNoBindingErrors();
         window.Close();
     }

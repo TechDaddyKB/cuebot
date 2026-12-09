@@ -644,7 +644,7 @@
         "formattedAmount": "The amount written nicely, like \"$5.00\"",
         "message": "The message they wrote",
         "fees": "The fee TipeeeStream took",
-        "avatar": "Their picture (web link)",
+        "avatar": "Your TipeeeStream account's picture (web link), not the donor's",
         "isTest": "True when this is a test event, not a real one"
       }
     },
@@ -677,7 +677,7 @@
       }
     },
     "tipeeestream.host": {
-      "description": "Runs when TipeeeStream passes on another streamer hosting you. Only runs if you tick the \"Also publish...\" box for TipeeeStream on the Donations page (off by default, because your streaming site already reports it).",
+      "description": "Legacy: never runs today. Twitch removed hosting in 2022, so TipeeeStream no longer passes on hosts. Kept only so older actions still load.",
       "fields": {},
       "variables": {
         "user": "Who is hosting you",
@@ -1156,8 +1156,7 @@
     "patreon.followCreated": {
       "description": "Runs when someone joins your Patreon as a free member, or gets a gifted membership or a free trial (Patreon replaced following with free membership). Patreon may send this twice for the same person; Cuebot runs it once. Needs your Patreon webhook set up on the Webhooks page.",
       "fields": {
-        "includeTests": "Tick to also run for test events (made with a \"send test\" button). Untick to run only for real ones.",
-        "skipStale": "Leave ticked to skip a backlog of old deliveries Patreon sends after a paused webhook is resumed (see the stale setting on the Webhooks page). Untick to run for them too."
+        "includeTests": "Tick to also run for test events (made with a \"send test\" button). Untick to run only for real ones."
       },
       "variables": {
         "user": "The patron's name (\"A patron\" if unknown, \"An anonymous patron\" if they hide their identity)",
@@ -1190,8 +1189,7 @@
     "patreon.followDeleted": {
       "description": "Runs when someone leaves your Patreon completely, free or paying. Needs your Patreon webhook set up.",
       "fields": {
-        "includeTests": "Tick to also run for test events (made with a \"send test\" button). Untick to run only for real ones.",
-        "skipStale": "Leave ticked to skip a backlog of old deliveries Patreon sends after a paused webhook is resumed (see the stale setting on the Webhooks page). Untick to run for them too."
+        "includeTests": "Tick to also run for test events (made with a \"send test\" button). Untick to run only for real ones."
       },
       "variables": {
         "user": "The patron's name (\"A patron\" if unknown, \"An anonymous patron\" if they hide their identity)",
@@ -1267,8 +1265,7 @@
         "minAmount": "The smallest monthly pledge that runs this (a yearly pledge counts per month). Example: 5 ignores pledges under 5. Leave 0 for any amount.",
         "maxAmount": "The biggest monthly pledge that runs this. Leave 0 for no upper limit.",
         "currency": "Only run for these currencies, like \"USD\". Patreon pledges are in your campaign's currency; while Cuebot does not know it yet, every pledge passes. Most people leave it empty.",
-        "includeTests": "Tick to also run for test events (made with a \"send test\" button). Untick to run only for real ones.",
-        "skipStale": "Leave ticked to skip a backlog of old deliveries Patreon sends after a paused webhook is resumed (see the stale setting on the Webhooks page). Untick to run for them too."
+        "includeTests": "Tick to also run for test events (made with a \"send test\" button). Untick to run only for real ones."
       },
       "variables": {
         "user": "The patron's name (\"A patron\" if unknown, \"An anonymous patron\" if they hide their identity)",
@@ -1305,8 +1302,7 @@
     "patreon.pledgeDeleted": {
       "description": "Runs when a patron stops paying on Patreon. amount is the pledge that ended. Needs your Patreon webhook set up.",
       "fields": {
-        "includeTests": "Tick to also run for test events (made with a \"send test\" button). Untick to run only for real ones.",
-        "skipStale": "Leave ticked to skip a backlog of old deliveries Patreon sends after a paused webhook is resumed (see the stale setting on the Webhooks page). Untick to run for them too."
+        "includeTests": "Tick to also run for test events (made with a \"send test\" button). Untick to run only for real ones."
       },
       "variables": {
         "user": "The patron's name (\"A patron\" if unknown, \"An anonymous patron\" if they hide their identity)",
@@ -1339,8 +1335,7 @@
     "patreon.memberUpdated": {
       "description": "Runs when anything changes about one of your Patreon members. Needs your Patreon webhook set up.",
       "fields": {
-        "includeTests": "Tick to also run for test events (made with a \"send test\" button). Untick to run only for real ones.",
-        "skipStale": "Leave ticked to skip a backlog of old deliveries Patreon sends after a paused webhook is resumed (see the stale setting on the Webhooks page). Untick to run for them too."
+        "includeTests": "Tick to also run for test events (made with a \"send test\" button). Untick to run only for real ones."
       },
       "variables": {
         "user": "The patron's name (\"A patron\" if unknown, \"An anonymous patron\" if they hide their identity)",
@@ -1373,8 +1368,7 @@
     "patreon.postPublished": {
       "description": "Runs when you publish a new post on Patreon. Handy to tell your chat, like \"new patron-only post for Gold\". Needs your Patreon webhook set up.",
       "fields": {
-        "includeTests": "Tick to also run for test events (made with a \"send test\" button). Untick to run only for real ones.",
-        "skipStale": "Leave ticked to skip a backlog of old deliveries Patreon sends after a paused webhook is resumed (see the stale setting on the Webhooks page). Untick to run for them too."
+        "includeTests": "Tick to also run for test events (made with a \"send test\" button). Untick to run only for real ones."
       },
       "variables": {
         "title": "The post's title",
@@ -1389,8 +1383,7 @@
     "patreon.postUpdated": {
       "description": "Runs when you edit a Patreon post. Needs your Patreon webhook set up with posts:update.",
       "fields": {
-        "includeTests": "Tick to also run for test events (made with a \"send test\" button). Untick to run only for real ones.",
-        "skipStale": "Leave ticked to skip a backlog of old deliveries Patreon sends after a paused webhook is resumed (see the stale setting on the Webhooks page). Untick to run for them too."
+        "includeTests": "Tick to also run for test events (made with a \"send test\" button). Untick to run only for real ones."
       },
       "variables": {
         "title": "The post's title",
@@ -1405,8 +1398,7 @@
     "patreon.postDeleted": {
       "description": "Runs when you delete a Patreon post. Needs your Patreon webhook set up with posts:delete.",
       "fields": {
-        "includeTests": "Tick to also run for test events (made with a \"send test\" button). Untick to run only for real ones.",
-        "skipStale": "Leave ticked to skip a backlog of old deliveries Patreon sends after a paused webhook is resumed (see the stale setting on the Webhooks page). Untick to run for them too."
+        "includeTests": "Tick to also run for test events (made with a \"send test\" button). Untick to run only for real ones."
       },
       "variables": {
         "title": "The post's title",

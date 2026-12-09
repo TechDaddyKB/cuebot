@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Collections.Concurrent;
 using Cuebot.Core;
 using Cuebot.Core.Events;
@@ -91,6 +92,24 @@ public sealed class PallyServiceTests : IAsyncLifetime
         Assert.Equal($"wss://events.pally.test/?auth={Key}&channel=firehose", _service.Url().AbsoluteUri);
         _settings.Value.Pally.PageSlug = "my page";
         Assert.Equal($"wss://events.pally.test/?auth={Key}&channel=activity-feed&room=my%20page", _service.Url().AbsoluteUri);
+    }
+
+    [Fact]
+    public async Task A_replay_after_a_restart_is_still_marked_isReplay()
+    {
+        using var tip = JsonDocument.Parse(PallyMappingTests.Tip);
+        Assert.True(_service.HandleMessage(tip.RootElement));
+        await _service.DisposeAsync();
+
+        // Cuebot started again: a new service on the same data folder.
+        var bus = new EventBus(_log);
+        bus.Subscribe(_published.Enqueue);
+        _service = new PallyService(_settings, bus, _log, _server.Create, new Uri("wss://events.pally.test"), TestTimings.Fast);
+        Assert.True(_service.HandleMessage(tip.RootElement));
+
+        await Wait.UntilAsync(() => Events(PallyEventTypes.CampaignTip).Length == 2, "tip and replay");
+        Assert.Equal([false, true], Events(PallyEventTypes.CampaignTip).Select(e => e.Args["isReplay"]));
+        Assert.True(File.Exists(Path.Combine(_dataDir, PallyService.TipIdsFile)));
     }
 
     [Fact]

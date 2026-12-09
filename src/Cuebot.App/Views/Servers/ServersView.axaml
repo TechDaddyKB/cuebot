@@ -123,6 +123,8 @@
               <NumericUpDown Grid.Row="1" Grid.Column="4" Value="{Binding OverlaysWidgetPort}" Minimum="1" Maximum="65535" FormatString="0"
                              ToolTip.Tip="A second door number just for widgets. Keeping widgets on their own door means a widget cannot reach the overlay page or Cuebot itself, which is safer." />
             </Grid>
+            <Button Content="New designer link" Command="{Binding RegenerateEditorTokenCommand}" HorizontalAlignment="Left"
+                    ToolTip.Tip="Makes a new key for the designer and widget editor and stops the old one working, for example if someone saw a Design… or Edit… link. Open designer and editor tabs can no longer save. Your overlay links in OBS stay the same." />
           </StackPanel>
         </c:CollapsibleCard>
 
@@ -242,7 +244,7 @@
               <c:MaturityBadge Status="phone-app" />
             </StackPanel>
             <TextBlock Classes="muted" TextWrapping="Wrap"
-                       Text="Scan this code with the Cuebot Companion app on your Android phone or tablet (or the phone's Camera) to use your decks and see the dashboard. The phone must be on the same network as this computer." />
+                       Text="Scan this code with the Cuebot Companion app on your phone or tablet (iPhone, iPad or Android), or with the phone's camera, to use your decks and see the dashboard. The phone must be on the same network as this computer." />
             <TextBlock Classes="warning" TextWrapping="Wrap"
                        Text="Pair only your own phone or tablet. A paired device has full control of Cuebot, more than any mod role. For a mod, make an invite on the Mod portal page instead: they get the same app with only what their role allows." />
             <CheckBox Content="Show pairing code" IsChecked="{Binding ShowPairing}"

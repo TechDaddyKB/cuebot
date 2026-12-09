@@ -44,7 +44,7 @@ class ChatViewModelTest {
         assertTrue(first.line.deleted)
         assertEquals("Bob was timed out for 10 min", (rows[3] as ChatViewModel.Row.Notice).text)
         val stream = cuebot.requests.first { it.url.encodedPath == "/api/v1/events" }
-        assertEquals("chat.received,chat.moderated,chat.modLog,chat.capabilitiesChanged", stream.url.queryParameter("types"))
+        assertEquals("chat.received,chat.moderated,chat.capabilitiesChanged", stream.url.queryParameter("types"))
 
         vm.showPlatform("Kick")
         assertEquals(listOf("Kick", "Kick"), vm.state.value.visibleRows.map { it.platform })

@@ -164,7 +164,7 @@ internal sealed class PatreonTriggers(Services.PatreonTracker? tracker = null) :
         !(s.GetBool("skipStale", true) && e.Args.TryGetValue("isStale", out var stale) && stale is true);
 
     private static EventTriggerType Plain(string type, string name) =>
-        WebhookFilters.Event(Category, type, name, [.. WebhookFilters.TestsOnly, SkipStale], (e, s) => WebhookFilters.MatchesTest(e, s) && Fresh(e, s));
+        WebhookFilters.Event(Category, type, name, WebhookFilters.TestsOnly, WebhookFilters.MatchesTest);
 
     private EventTriggerType Tiered(string type, string name, bool direction = false)
     {
@@ -178,9 +178,11 @@ internal sealed class PatreonTriggers(Services.PatreonTracker? tracker = null) :
             DefaultValue = AnyChange, Choices = [AnyChange, UpgradesOnly, DowngradesOnly],
             Help = "Upgrades and downgrades are known from the pledge history (with the Patreon API connected) or from the member list",
         };
-        return WebhookFilters.Event(Category, type, name,
-            direction ? [tier, change, .. WebhookFilters.Amount, SkipStale] : [tier, .. WebhookFilters.Amount, SkipStale],
-            (e, s) => WebhookFilters.MatchesAmount(e, s) && Fresh(e, s) && TierMatches(e, s["tier"])
+        // Only a new pledge can be stale (PatreonWebhookHandler marks isStale for pledge:create alone).
+        var stale = type == PatreonEventTypes.PledgeCreated;
+        ParameterDescriptor[] parameters = direction ? [tier, change, .. WebhookFilters.Amount] : [tier, .. WebhookFilters.Amount];
+        return WebhookFilters.Event(Category, type, name, stale ? [.. parameters, SkipStale] : parameters,
+            (e, s) => WebhookFilters.MatchesAmount(e, s) && (!stale || Fresh(e, s)) && TierMatches(e, s["tier"])
                 && (!direction || DirectionMatches(e, s["direction"])));
     }
 

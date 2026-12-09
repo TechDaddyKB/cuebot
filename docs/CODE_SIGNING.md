@@ -150,7 +150,9 @@ openssl pkeyutl -verify -pubin -keyform DER -inkey cuebot.der -rawin -in SHA256S
   `Directory.Build.props` must be the tag, or the release stops. The signed list is made from the final files: the Windows
   zip after its programs were signed, the disk images after notarization, and all of them with the update helper.
 - **Actions > rollout** (from `main`, waits for approval) sets the percentage: 50, then 100 after a quiet day or two. 0
-  pauses it. **Check now** in Cuebot ignores the percentage.
+  pauses it. **Check now** in Cuebot ignores the percentage, and so does a Cuebot that runs a withdrawn version: the
+  release after a withdrawal (the fix) reaches every install still on the withdrawn version at once, and everyone else
+  little by little.
 - **Actions > withdraw** takes a version back: it is no longer offered, the version before it is, and Cuebots that run it say
   why; the Flatpak repository goes back too. **Critical** makes them install the fix after the stream without asking (with
   the minute to cancel); without a fix they are asked whether to go back, because only the streamer can say what happens to

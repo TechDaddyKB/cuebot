@@ -109,6 +109,16 @@ public sealed class SpotifyParsingTests
     }
 
     [Fact]
+    public void Premium_advice_offers_the_local_player_fallback_only_where_it_exists()
+    {
+        Assert.Contains("Show songs from to Automatic", SpotifyErrors.NeedsPremiumOn(macOS: false), StringComparison.Ordinal);
+        var mac = SpotifyErrors.NeedsPremiumOn(macOS: true);
+        Assert.DoesNotContain("Automatic", mac, StringComparison.Ordinal);
+        Assert.Contains("On a Mac, Cuebot has no other way to show the song yet.", mac, StringComparison.Ordinal);
+        Assert.Equal(SpotifyErrors.NeedsPremiumOn(OperatingSystem.IsMacOS()), SpotifyErrors.NeedsPremium);
+    }
+
+    [Fact]
     public void Words_errors_plainly()
     {
         Assert.Equal(SpotifyErrors.NoDevice, SpotifyErrors.From(404,

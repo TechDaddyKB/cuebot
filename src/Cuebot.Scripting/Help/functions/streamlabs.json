@@ -45,7 +45,7 @@
       "returns": "true when Streamlabs accepted it.",
       "example": {
         "type": "follow",
-        "message": "*Kris* just hit 100 subs!"
+        "message": "*CozyCass* just hit 100 subs!"
       }
     },
     "streamlabs.getDonations": {

@@ -218,7 +218,7 @@
                   <TextBlock Text="backups" VerticalAlignment="Center" />
                 </StackPanel>
                 <TextBlock Classes="muted" TextWrapping="Wrap"
-                           Text="A backup is a zip file (a packed folder) with a copy of your data folder. Log files and the Python that Cuebot downloaded are not included." />
+                           Text="A backup is a zip file (a packed folder) with a copy of your data folder. Log files and what Cuebot can download again (Python, the voice engine, Piper and its catalog voices, speech models, caches and update files) are not included." />
               </StackPanel>
             </Border>
             <Border DockPanel.Dock="Top" x:Name="RestoreFailedCard" Classes="card" IsVisible="{Binding RestoreFailed, Converter={x:Static ObjectConverters.IsNotNull}}">
@@ -348,8 +348,8 @@
               </c:CollapsibleCard>
               <c:CollapsibleCard CardId="settings.switches" Title="Startup switches" Status="For starting Cuebot from a terminal">
                 <StackPanel Spacing="6">
-                  <SelectableTextBlock FontFamily="monospace" FontSize="12" TextWrapping="Wrap"
-                                       Text="--headless   --minimized   --data &lt;folder&gt;   --reset-window   --backend=wayland|x11" />
+                  <SelectableTextBlock x:Name="StartupSwitches" FontFamily="monospace" FontSize="12" TextWrapping="Wrap"
+                                       Text="{x:Static shell:StartupOptions.HelpText}" />
                 </StackPanel>
               </c:CollapsibleCard>
               <c:CollapsibleCard CardId="settings.shortcuts" Title="Keyboard shortcuts" Status="Every key Cuebot listens to">

@@ -13,7 +13,7 @@ on:
         description: Why, in one sentence that streamers read
         required: true
       critical:
-        description: Critical (Cuebots that run it update or go back after the stream without asking)
+        description: Critical (Cuebots that run it install the fix after the stream without asking; without a fix they ask to go back)
         type: boolean
         default: false
       fallback:

@@ -1209,7 +1209,7 @@ Runs when a viewer gifts a sub to pay forward a sub that someone gifted to them.
 
 <small>Type id: `twitch.payItForward`</small>
 
-## People in chat (every few minutes)
+## People in Twitch chat (checked regularly)
 
 Runs every few minutes with the list of people who are in your chat right now. Needs the permission to read the chat list.
 

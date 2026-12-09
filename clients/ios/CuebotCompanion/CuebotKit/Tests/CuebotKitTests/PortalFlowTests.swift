@@ -130,6 +130,7 @@ struct PortalApprovalsClientTests {
         let older = try await client("approvals-older.test", #"{"changes":[]}"#).portalQueue()
         #expect(!older.live && older.changes.isEmpty)
         #expect(CuebotClient.chatEvents.contains(CuebotClient.chatCapabilitiesChanged))
+        #expect(!CuebotClient.chatEvents.contains(CuebotClient.chatModLog))
     }
 
     @Test func listsAndDecidesChanges() async throws {

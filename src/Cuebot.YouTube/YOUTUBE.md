@@ -43,9 +43,10 @@ Tokens and the client secret are stored in `youtube.json` in the data folder and
 | `liveChatModerators.list` | 50 | removing a moderator |
 | `videos.update` (+ one `videos.list`) | 50 + 1 | set title / description / category / tags / privacy |
 
-With the defaults and a streamed chat that is roughly **160 units per hour live** and **40 per hour idle**; the page's
-estimate assumes the chat stream reconnects every 5 minutes, since YouTube does not document how long it keeps a
-stream open. With chat polled every 8 s it is roughly **2,350 units per hour live** (chat dominates), i.e. about four
+With the defaults and a streamed chat that is roughly **1,100 units per hour live** and **40 per hour idle**: YouTube
+closes each chat stream after about 10 seconds (liveChatMessages.streamList reference), and a stream that short waits
+the minimum chat seconds before reconnecting, so a connection (5 units) costs about every 18 s. That is about half
+of polling: with chat polled every 8 s it is roughly **2,350 units per hour live** (chat dominates), i.e. about four
 hours of streaming per default daily quota; raise *minimum chat seconds* to stream longer. The page shows the
 estimate for the current settings and the units Cuebot has spent today (Cuebot's own count; Google's console is
 authoritative).

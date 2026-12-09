@@ -66,6 +66,15 @@ public sealed class CustomWebhookHandler(JsonFile<WebhooksSettings> settings, Ev
 
     private protected override bool IsConfiguredFor(WebhookDelivery delivery) => Find(delivery) is { } hook && hook.Token.Trim().Length > 0;
 
+    private static string HookName(WebhookDelivery delivery) => Uri.UnescapeDataString(delivery.Path.Trim('/').Split('/')[0]);
+
+    // Echoing the name is safe: verification still fails for unknown names.
+    private protected override string NotConfiguredText(WebhookDelivery delivery) =>
+        Find(delivery) is null ? $"No hook named '{HookName(delivery)}'; check the name after /custom/." : base.NotConfiguredText(delivery);
+
+    private protected override string NothingToDoText(WebhookDelivery delivery) =>
+        Find(delivery) is { Enabled: false } hook ? $"Hook '{hook.Name}' is switched off." : base.NothingToDoText(delivery);
+
     private protected override bool Verify(WebhookDelivery delivery)
     {
         // An unknown hook or one without a token never verifies.
