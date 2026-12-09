@@ -824,7 +824,7 @@ public sealed partial class StreamerBotMappingTable
     private static (string, string) Deck(JsonObject s) => ("deck", NameOr(s, "deckName", "deckId"));
 
     private static (string, string)[] DeckItem(JsonObject s) =>
-        [Deck(s), ("item", Str(s, "itemName") is { Length: > 0 } name ? name : Str(s, "itemId") is { Length: > 0 } id ? id : "%deckItemName%")];
+        [Deck(s), ("item", Str(s, "itemName") is { Length: > 0 } name ? name : Str(s, "itemId") is { Length: > 0 } id ? id : "%deckItemId%")];
 
     private static (string, string) DeckState(JsonObject s, string field) => ("state", Text(Math.Max(0, Num(s, field) ?? 0)));
 
