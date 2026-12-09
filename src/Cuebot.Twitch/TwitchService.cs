@@ -38,6 +38,7 @@ public sealed class TwitchService : IConnectable, IAsyncDisposable, Cuebot.Core.
     private ActiveConnection? _botConnection;
     private Task _pendingSignOut = Task.CompletedTask;
     private readonly CancellationTokenSource _lifetime = new();
+    private readonly AutoConnectRetry _autoConnect;
     private Task? _idleValidation;
     private bool _announcedConnected;
     private bool _announcedChat;
@@ -57,6 +58,7 @@ public sealed class TwitchService : IConnectable, IAsyncDisposable, Cuebot.Core.
         _endpoints = endpoints;
         _time = time;
         _eventSubTimeouts = eventSubTimeouts;
+        _autoConnect = new AutoConnectRetry("Twitch", log, time, eventSubTimeouts.AutoConnectDelays);
         _auth = new TwitchAuthClient(http, endpoints.Auth, time);
         _tokens = new TwitchTokenManager(settings, _auth, log, () => App.ClientId);
         _botTokens = new TwitchTokenManager(settings, _auth, log, () => App.ClientId, s => new BotAccount(s), "Twitch bot");
@@ -170,7 +172,16 @@ public sealed class TwitchService : IConnectable, IAsyncDisposable, Cuebot.Core.
     // ---------------------------------------------------------------- connection
 
     /// <summary>Validates the sign-in and starts the EventSub connection, which then reconnects on its own.</summary>
-    public async Task ConnectAsync(CancellationToken ct = default)
+    public Task ConnectAsync(CancellationToken ct = default)
+    {
+        _autoConnect.Cancel();   // a manual connect replaces any automatic retries
+        return ConnectCoreAsync(ct);
+    }
+
+    /// <summary>The automatic retries at startup, while they run (for tests).</summary>
+    internal Task? AutoConnectRetrying => _autoConnect.Retrying;
+
+    private async Task ConnectCoreAsync(CancellationToken ct)
     {
         if (!IsAuthorized) throw new InvalidOperationException("Sign in to Twitch first.");
         await _connectGate.WaitAsync(ct).ConfigureAwait(false);
@@ -202,6 +213,7 @@ public sealed class TwitchService : IConnectable, IAsyncDisposable, Cuebot.Core.
 
     public async Task DisconnectAsync()
     {
+        _autoConnect.Cancel();
         await _connectGate.WaitAsync().ConfigureAwait(false);
         try
         {
@@ -275,17 +287,11 @@ public sealed class TwitchService : IConnectable, IAsyncDisposable, Cuebot.Core.
     /// </summary>
     public async Task StartAsync(CancellationToken ct = default)
     {
+        // No network yet or a brief Twitch outage: keep trying in the background. A sign-in Twitch refuses (401)
+        // or a missing one needs the user, so those stop.
         if (IsAuthorized && Settings.AutoConnect)
-        {
-            try
-            {
-                await ConnectAsync(ct).ConfigureAwait(false);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
-            {
-                _log.Error("Twitch", "Automatic connection failed", ex);
-            }
-        }
+            await _autoConnect.StartAsync(ConnectCoreAsync,
+                ex => ex is InvalidOperationException or TwitchApiException { StatusCode: 401 }, ct).ConfigureAwait(false);
         _idleValidation ??= ValidateIdleAccountsAsync(_lifetime.Token);
     }
 
@@ -337,6 +343,7 @@ public sealed class TwitchService : IConnectable, IAsyncDisposable, Cuebot.Core.
     public async ValueTask DisposeAsync()
     {
         if (!_lifetime.IsCancellationRequested) await _lifetime.CancelAsync().ConfigureAwait(false);
+        _autoConnect.Dispose();
         if (_idleValidation is { } idle) await idle.ConfigureAwait(false);
         try
         {
