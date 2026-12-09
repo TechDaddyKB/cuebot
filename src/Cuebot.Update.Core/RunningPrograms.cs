@@ -31,7 +31,9 @@ public static partial class RunningPrograms
                 var realFile = UpdatePaths.IsInside(file, real) ? file : UpdatePaths.Real(file);
                 if (UpdatePaths.IsInside(realFile, real)) found.Add(new RunningProgram(pid, realFile, StartOf(pid), IsMine(pid)));
             }
-            catch (Exception ex) when (IsExpected(ex)) { }   // ended just now, or somebody else's
+            // Ended just now (GetProcessById throws ArgumentException; Windows still lists a program that ended while
+            // a handle to it is open, with its file), or somebody else's.
+            catch (Exception ex) when (IsExpected(ex) || ex is ArgumentException) { }
         }
         return found;
     }
