@@ -171,12 +171,15 @@ top right. To leave, press and hold the top-right corner of the screen for a mom
 - Every press starts the **Deck item pressed** trigger, even for a button with **(none)** as its action. Its
   **Deck** and **Item** filters take the deck's name and the button's **Name**. Use it when one button should start
   several actions. See the [Decks triggers](../../reference/triggers/decks.md).
-- The action that runs gets variables like `%deckName%`, `%deckItemName%`, `%deckItemState%` (0 normal, 1 active)
+- The action that runs gets variables like `%deckName%`, `%deckItemName%`, `%deckItemId%`, `%deckItemState%` (0 normal, 1 active)
   and `%deckPageNumber%`, plus the deck's and the button's own variables.
 - While Cuebot runs, your actions can change a button's title, colours, icon, small value and state, switch pages and
   show a message on the deck with the Decks sub-actions (**Deck item set title**, **Deck item set state**,
   **Deck page next**, **Deck notify** and more). See the [Decks sub-actions](../../reference/sub-actions/decks.md).
   **Reset runtime changes** undoes these.
+- Those item steps start with **Item** set to `%deckItemId%`: the button that was just pressed. That works even when
+  two buttons have the same name. To change another button, type its name instead. Steps you made before this
+  version keep `%deckItemName%` and work as before.
 
 ## Something wrong?
 
