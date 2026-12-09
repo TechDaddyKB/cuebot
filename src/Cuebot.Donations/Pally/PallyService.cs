@@ -35,7 +35,8 @@ public sealed class PallyService : DonationServiceBase
         _transports = transports;
         _endpoint = endpoint;
         _timings = timings;
-        _tipIds = new RecentIds(5000, Path.Combine(Path.GetDirectoryName(Path.GetFullPath(settings.FilePath))!, TipIdsFile));
+        var folder = Path.GetDirectoryName(Path.GetFullPath(settings.FilePath)) ?? "";
+        _tipIds = new RecentIds(5000, Path.Combine(folder, TipIdsFile));
     }
 
     public override string Name => PallyEventMapper.Service;

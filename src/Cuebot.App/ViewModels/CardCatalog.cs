@@ -16,6 +16,9 @@ public sealed record CardEntry(string Id, string Page, string Tab, string Title)
 /// </summary>
 public static class CardCatalog
 {
+    private const string WebhooksPage = "Webhooks";
+    private const string ServicesTab = "Services";
+
     public static readonly IReadOnlyList<CardEntry> All =
     [
         new("dashboard.setup", "Dashboard", "", "Get ready for your first stream"),
@@ -82,17 +85,17 @@ public static class CardCatalog
         new("goxlr.connection", "Apps & devices", "GoXLR", "Connection"),
         new("goxlr.device", "Apps & devices", "GoXLR", "Device"),
         new("donations.events", "Donations", "", "Last events"),
-        new("webhooks.kofi", "Webhooks", "Services", "Ko-fi extras"),
-        new("webhooks.patreon", "Webhooks", "Services", "Patreon extras"),
-        new("webhooks.fourthwall", "Webhooks", "Services", "Fourthwall extras"),
-        new("webhooks.shopify", "Webhooks", "Services", "Shopify extras"),
-        new("webhooks.ifttt", "Webhooks", "Services", "IFTTT key"),
-        new("webhooks.custom", "Webhooks", "Services", "Custom webhooks"),
-        new("webhooks.events", "Webhooks", "Services", "Last events"),
-        new("relay.shared", "Webhooks", "Relay", "The easy way: Cuebot's shared relay"),
-        new("relay.own", "Webhooks", "Relay", "Or your own relay"),
-        new("relay.urls", "Webhooks", "Relay", "Webhook URLs"),
-        new("relay.deliveries", "Webhooks", "Relay", "Recent deliveries"),
+        new("webhooks.kofi", WebhooksPage, ServicesTab, "Ko-fi extras"),
+        new("webhooks.patreon", WebhooksPage, ServicesTab, "Patreon extras"),
+        new("webhooks.fourthwall", WebhooksPage, ServicesTab, "Fourthwall extras"),
+        new("webhooks.shopify", WebhooksPage, ServicesTab, "Shopify extras"),
+        new("webhooks.ifttt", WebhooksPage, ServicesTab, "IFTTT key"),
+        new("webhooks.custom", WebhooksPage, ServicesTab, "Custom webhooks"),
+        new("webhooks.events", WebhooksPage, ServicesTab, "Last events"),
+        new("relay.shared", WebhooksPage, "Relay", "The easy way: Cuebot's shared relay"),
+        new("relay.own", WebhooksPage, "Relay", "Or your own relay"),
+        new("relay.urls", WebhooksPage, "Relay", "Webhook URLs"),
+        new("relay.deliveries", WebhooksPage, "Relay", "Recent deliveries"),
         new("twitch.broadcaster", "Twitch", "Accounts", "Broadcaster account"),
         new("twitch.sign-in", "Twitch", "Accounts", "Sign in"),
         new("twitch.bot", "Twitch", "Accounts", "Bot account (optional)"),

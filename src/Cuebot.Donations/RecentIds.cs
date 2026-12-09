@@ -60,11 +60,12 @@ internal sealed class RecentIds
 
     private void Load()
     {
+        if (_path is null) return;
         try
         {
             if (!File.Exists(_path)) return;
-            foreach (var key in JsonSerializer.Deserialize<List<string>>(File.ReadAllText(_path!)) ?? [])
-                if (!string.IsNullOrEmpty(key) && !_set.Contains(key)) Remember(key);
+            var keys = JsonSerializer.Deserialize<List<string>>(File.ReadAllText(_path)) ?? [];
+            foreach (var key in keys.Where(k => !string.IsNullOrEmpty(k)).Distinct(StringComparer.Ordinal)) Remember(key);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {

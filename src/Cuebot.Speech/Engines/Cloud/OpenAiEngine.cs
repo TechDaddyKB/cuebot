@@ -167,42 +167,57 @@ internal sealed class OpenAiEngine(HttpClient http, Func<OpenAiSpeechSettings> s
         using var message = new MemoryStream();
         while (true)
         {
-            message.SetLength(0);
-            WebSocketReceiveResult result;
-            do
-            {
-                result = await socket.ReceiveAsync(buffer, ct).ConfigureAwait(false);
-                if (result.MessageType == WebSocketMessageType.Close)
-                    throw new HttpRequestException($"{DisplayName} closed the connection before the audio was finished"
-                        + (string.IsNullOrEmpty(result.CloseStatusDescription) ? "." : $": {result.CloseStatusDescription}"));
-                message.Write(buffer, 0, result.Count);
-            }
-            while (!result.EndOfMessage);
-            if (result.MessageType != WebSocketMessageType.Text) continue;
-
+            if (!await ReceiveTextAsync(socket, buffer, message, ct).ConfigureAwait(false)) continue;
             using var doc = JsonDocument.Parse(message.GetBuffer().AsMemory(0, (int)message.Length));
-            var root = doc.RootElement;
-            switch (root.GetText("type"))
-            {
-                case "response.output_audio.delta":
-                    if (root.GetText("delta") is { Length: > 0 } delta)
-                    {
-                        var bytes = Convert.FromBase64String(delta);
-                        pcm.Write(bytes, 0, bytes.Length);
-                    }
-                    break;
-                case "error":
-                    throw new HttpRequestException($"{DisplayName}: {ErrorText(root.TryGetProperty("error", out var e) ? e : default)}");
-                case "response.done":
-                    var response = root.TryGetProperty("response", out var r) ? r : default;
-                    var status = response.GetText("status") ?? "completed";
-                    if (status == "completed" || (status is "incomplete" or "cancelled" && pcm.Length > 0)) return pcm.ToArray();
-                    var details = response.ValueKind == JsonValueKind.Object && response.TryGetProperty("status_details", out var d) ? d : default;
-                    var error = details.ValueKind == JsonValueKind.Object && details.TryGetProperty("error", out var de) ? de : default;
-                    throw new HttpRequestException($"{DisplayName} did not finish speaking ({status})"
-                        + (error.ValueKind == JsonValueKind.Object ? $": {ErrorText(error)}" : details.GetText("reason") is { } reason ? $": {reason}" : "."));
-            }
+            if (await HandleEventAsync(doc.RootElement, pcm, ct).ConfigureAwait(false)) return pcm.ToArray();
         }
+    }
+
+    /// <summary>Reads one whole message into <paramref name="message"/>; true when it is text. A close throws.</summary>
+    private async Task<bool> ReceiveTextAsync(ClientWebSocket socket, byte[] buffer, MemoryStream message, CancellationToken ct)
+    {
+        message.SetLength(0);
+        WebSocketReceiveResult result;
+        do
+        {
+            result = await socket.ReceiveAsync(buffer, ct).ConfigureAwait(false);
+            if (result.MessageType == WebSocketMessageType.Close)
+                throw new HttpRequestException($"{DisplayName} closed the connection before the audio was finished"
+                    + (string.IsNullOrEmpty(result.CloseStatusDescription) ? "." : $": {result.CloseStatusDescription}"));
+            await message.WriteAsync(buffer.AsMemory(0, result.Count), ct).ConfigureAwait(false);
+        }
+        while (!result.EndOfMessage);
+        return result.MessageType == WebSocketMessageType.Text;
+    }
+
+    /// <summary>Handles one server event; true when the audio is complete.</summary>
+    private async Task<bool> HandleEventAsync(JsonElement root, MemoryStream pcm, CancellationToken ct)
+    {
+        switch (root.GetText("type"))
+        {
+            case "response.output_audio.delta":
+                if (root.GetText("delta") is { Length: > 0 } delta)
+                    await pcm.WriteAsync(Convert.FromBase64String(delta), ct).ConfigureAwait(false);
+                return false;
+            case "error":
+                throw new HttpRequestException($"{DisplayName}: {ErrorText(root.TryGetProperty("error", out var e) ? e : default)}");
+            case "response.done":
+                var response = root.TryGetProperty("response", out var r) ? r : default;
+                var status = response.GetText("status") ?? "completed";
+                if (status == "completed" || (status is "incomplete" or "cancelled" && pcm.Length > 0)) return true;
+                throw new HttpRequestException($"{DisplayName} did not finish speaking ({status}){FailureDetail(response)}");
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>": message" from status_details.error, else ": reason", else ".".</summary>
+    private static string FailureDetail(JsonElement response)
+    {
+        var details = response.ValueKind == JsonValueKind.Object && response.TryGetProperty("status_details", out var d) ? d : default;
+        var error = details.ValueKind == JsonValueKind.Object && details.TryGetProperty("error", out var de) ? de : default;
+        if (error.ValueKind == JsonValueKind.Object) return $": {ErrorText(error)}";
+        return details.GetText("reason") is { } reason ? $": {reason}" : ".";
     }
 
     private static string ErrorText(JsonElement error) =>
