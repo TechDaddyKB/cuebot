@@ -31,10 +31,12 @@ public sealed class OverlayEventBridge : IDisposable
 
     private readonly Chat.Pronouns.PronounService? _pronouns;
     private readonly AccountStandings? _standings;
+    private readonly Widgets.WidgetKeyValueStore? _widgetStore;
 
     public OverlayEventBridge(EventBus bus, OverlayFeed feed, IEnumerable<IOverlayEventAdapter> adapters, AppLog log, EmoteService? emotes = null,
-        Chat.Pronouns.PronounService? pronouns = null, AccountStandings? standings = null)
+        Chat.Pronouns.PronounService? pronouns = null, AccountStandings? standings = null, Widgets.WidgetKeyValueStore? widgetStore = null)
     {
+        _widgetStore = widgetStore;
         _standings = standings;
         _feed = feed;
         _emotes = emotes;
@@ -43,6 +45,12 @@ public sealed class OverlayEventBridge : IDisposable
         _adapters = adapters.ToArray();
         _subscription = bus.Subscribe(OnEvent);
     }
+
+    /// <summary>
+    /// Whether a chatter's pronouns may be looked up (which sends their Twitch name to alejo.io). Off unless the app
+    /// says the streamer turned pronouns on; pronouns Cuebot already knows are shown either way.
+    /// </summary>
+    public Func<bool> LookUpPronouns { get; set; } = () => false;
 
     /// <summary>Raised (on the publisher's thread) after an alert went to the feed, with the adapter's service and the event time.</summary>
     public event Action<OverlayAlert, string, DateTimeOffset>? AlertSent;
@@ -53,6 +61,9 @@ public sealed class OverlayEventBridge : IDisposable
         {
             var (messages, alert, service) = ConvertCore(e);
             foreach (var (listener, data) in messages) _feed.Publish(OverlayMessage.Event(listener, data));
+            // Charity widgets show the stored campaign when they load, so it must follow the campaign even while no
+            // overlay is open (a campaign that ended while Cuebot was off is replaced when Twitch connects).
+            if (alert?.Listener == OverlayAlerts.Charity) _widgetStore?.Set(OverlayAlerts.CharityStoreKey, alert.Event);
             if (alert is not null) AlertSent?.Invoke(alert, service!, e.Time);
         }
         catch (Exception ex)
@@ -131,8 +142,9 @@ public sealed class OverlayEventBridge : IDisposable
     }
 
     /// <summary>
-    /// A Twitch chatter's pronouns when Cuebot already knows them; otherwise starts the lookup (alejo.io) so their next
-    /// message has them. Chat is never held up waiting for it. Other platforms have no pronoun service.
+    /// A Twitch chatter's pronouns when Cuebot already knows them; otherwise, when <see cref="LookUpPronouns"/> allows it,
+    /// starts the lookup (alejo.io) so their next message has them. Chat is never held up waiting for it. Other
+    /// platforms have no pronoun service.
     /// </summary>
     private string? Pronouns(string platform, IReadOnlyDictionary<string, object?> platformArgs)
     {
@@ -140,7 +152,7 @@ public sealed class OverlayEventBridge : IDisposable
         var login = OverlayAlerts.Str(platformArgs, "userName");
         if (login.Length == 0) return null;
         var (known, value) = _pronouns.TryGetCached(login);
-        if (!known) _ = _pronouns.GetAsync(login);
+        if (!known && LookUpPronouns()) _ = _pronouns.GetAsync(login);
         return value?.Display;
     }
 

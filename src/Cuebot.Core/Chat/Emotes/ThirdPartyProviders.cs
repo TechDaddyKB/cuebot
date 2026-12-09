@@ -218,8 +218,12 @@ public sealed class FfzEmoteProvider(HttpClient http, string baseUrl = "https://
             var animatedUrl = animated.ValueKind == JsonValueKind.Object ? Str(animated, "1") : "";
             var url = animatedUrl.Length > 0 ? animatedUrl : Str(Child(e, "urls"), "1");
             if (url.Length == 0) url = $"https://cdn.frankerfacez.com/emote/{id}/1";
+            // Not every FFZ emote has every size: only the ones it lists.
+            var sizes = animatedUrl.Length > 0 ? animated : Child(e, "urls");
             yield return new Emote(name, id, EmoteProviders.Ffz, Https(url))
             {
+                Sizes = new[] { "2", "4" }.Select(size => (size, Url: Str(sizes, size))).Where(s => s.Url.Length > 0)
+                    .ToDictionary(s => s.size, s => Https(s.Url), StringComparer.Ordinal),
                 IsAnimated = animatedUrl.Length > 0,
                 IsZeroWidth = Bool(e, "modifier"),
                 Platform = platform,

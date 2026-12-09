@@ -32,6 +32,42 @@ public sealed record Emote(string Code, string Id, string Provider, string Image
 
     /// <summary>"global" or "channel" for third-party sets; "message" for emotes reported with a single message.</summary>
     public string Scope { get; init; } = "global";
+
+    /// <summary>Bigger images by size ("2", "4"), where the provider says which it has (FFZ); see <see cref="UrlAt"/>.</summary>
+    public IReadOnlyDictionary<string, string>? Sizes { get; init; }
+
+    /// <summary>
+    /// The image at StreamElements' size "1", "2" or "4" (overlay widgets ask for "4" to draw big emotes): from
+    /// <see cref="Sizes"/>, else from the provider's address pattern (Twitch 2.0/3.0, BTTV 2x/3x, 7TV 2x/4x), else the
+    /// small image. The desktop chat keeps <see cref="ImageUrl"/>.
+    /// </summary>
+    public string UrlAt(string size)
+    {
+        if (size == "1") return ImageUrl;
+        if (Sizes is not null)
+        {
+            // Only the sizes the provider listed: a missing one would not load.
+            if (Sizes.TryGetValue(size, out var known) && known.Length > 0) return known;
+            return size == "4" && Sizes.TryGetValue("2", out var half) && half.Length > 0 ? half : ImageUrl;
+        }
+        var (from, to) = (Provider, size) switch
+        {
+            (EmoteProviders.Twitch, "2") => ("/1.0", "/2.0"),
+            (EmoteProviders.Twitch, _) => ("/1.0", "/3.0"),
+            (EmoteProviders.Bttv, "2") => ("/1x", "/2x"),
+            (EmoteProviders.Bttv, _) => ("/1x", "/3x"),   // BTTV has no 4x
+            (EmoteProviders.SevenTv, _) => ("/1x.", $"/{size}x."),
+            _ => ("", ""),
+        };
+        var matches = Provider == EmoteProviders.SevenTv ? ImageUrl.Contains(from, StringComparison.Ordinal) : ImageUrl.EndsWith(from, StringComparison.Ordinal);
+        return from.Length > 0 && matches ? ReplaceLast(ImageUrl, from, to) : ImageUrl;
+    }
+
+    private static string ReplaceLast(string text, string from, string to)
+    {
+        var at = text.LastIndexOf(from, StringComparison.Ordinal);
+        return text[..at] + to + text[(at + from.Length)..];
+    }
 }
 
 /// <summary>An emote found in a message.</summary>

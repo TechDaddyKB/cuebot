@@ -12,6 +12,12 @@ namespace Cuebot.Twitch;
 internal sealed class TwitchOverlayAdapter(Func<IReadOnlyDictionary<string, (string Url, string Title)>> badges) : IOverlayEventAdapter
 {
     /// <summary>Twitch badge sets with a built-in stand-in icon.</summary>
+    /// <summary>
+    /// The charity campaign as Cuebot found it when connecting (<c>active</c> false when none runs), so charity widgets
+    /// drop a campaign that ended while Cuebot was off. Only for overlays: it is not a trigger.
+    /// </summary>
+    internal const string CharityState = "twitch.charityState";
+
     private static readonly Dictionary<string, string> Fallbacks = new(StringComparer.Ordinal)
     {
         ["broadcaster"] = "broadcaster", ["moderator"] = "moderator", ["lead_moderator"] = "moderator", ["vip"] = "vip",
@@ -81,7 +87,7 @@ internal sealed class TwitchOverlayAdapter(Func<IReadOnlyDictionary<string, (str
                     new("currency", Str(a, "currency")),
                     new("charity", Str(a, "charityName")),
                 ]));
-            case TwitchEventTypes.CharityStarted or TwitchEventTypes.CharityProgress or TwitchEventTypes.CharityCompleted:
+            case TwitchEventTypes.CharityStarted or TwitchEventTypes.CharityProgress or TwitchEventTypes.CharityCompleted or CharityState:
                 // The campaign itself, for charity widgets (not an alert, so it is not counted in the stream totals).
                 return new(Charity, new JsonObject
                 {
@@ -93,7 +99,8 @@ internal sealed class TwitchOverlayAdapter(Func<IReadOnlyDictionary<string, (str
                     ["raised"] = OverlayAlerts.ToNode(Number(a, "currentAmount")),
                     ["target"] = OverlayAlerts.ToNode(Number(a, "targetAmount")),
                     ["currency"] = Str(a, "currency"),
-                    ["status"] = e.Type == TwitchEventTypes.CharityCompleted ? "ended" : "active",
+                    ["status"] = e.Type == TwitchEventTypes.CharityCompleted ? "ended"
+                        : e.Type == CharityState && !Bool(a, "active") ? "stopped" : "active",
                     ["service"] = "twitch",
                 });
             case TwitchEventTypes.RewardRedemption:

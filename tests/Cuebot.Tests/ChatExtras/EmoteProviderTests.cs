@@ -73,6 +73,28 @@ public class EmoteProviderTests
     }
 
     [Fact]
+    public async Task Ffz_bigger_sizes_are_only_the_ones_ffz_lists()
+    {
+        var ffz = new FfzEmoteProvider(_http.Client());
+        var catBag = (await ffz.FetchGlobalAsync(default))[0];   // lists 1 and 2, not 4
+        Assert.Equal("https://cdn.frankerfacez.com/emote/25927/2", catBag.UrlAt("2"));
+        Assert.Equal("https://cdn.frankerfacez.com/emote/25927/2", catBag.UrlAt("4"));
+        var hat = (await ffz.FetchChannelAsync(Twitch, default))[1];   // lists 1 only
+        Assert.Equal(hat.ImageUrl, hat.UrlAt("4"));
+    }
+
+    [Theory]
+    [InlineData("Twitch", "https://static-cdn.jtvnw.net/emoticons/v2/25/default/dark/1.0", "https://static-cdn.jtvnw.net/emoticons/v2/25/default/dark/2.0", "https://static-cdn.jtvnw.net/emoticons/v2/25/default/dark/3.0")]
+    [InlineData("BTTV", "https://cdn.betterttv.net/emote/abc/1x", "https://cdn.betterttv.net/emote/abc/2x", "https://cdn.betterttv.net/emote/abc/3x")]
+    [InlineData("7TV", "https://cdn.7tv.app/emote/abc/1x.webp", "https://cdn.7tv.app/emote/abc/2x.webp", "https://cdn.7tv.app/emote/abc/4x.webp")]
+    [InlineData("Kick", "https://files.kick.com/emotes/1/fullsize", "https://files.kick.com/emotes/1/fullsize", "https://files.kick.com/emotes/1/fullsize")]
+    public void Overlay_sizes_use_each_providers_bigger_images(string provider, string small, string two, string four)
+    {
+        var emote = new Emote("E", "1", provider, small);
+        Assert.Equal((small, two, four), (emote.UrlAt("1"), emote.UrlAt("2"), emote.UrlAt("4")));
+    }
+
+    [Fact]
     public async Task Unknown_channels_are_empty_and_server_errors_throw()
     {
         var unknown = new EmoteChannel("Twitch", "999");

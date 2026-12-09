@@ -72,6 +72,9 @@ public static class OverlayAlerts
     /// <summary>A charity campaign started, moved or ended: <c>{campaignId, charity, description, logo, website, raised, target, currency, status}</c>.</summary>
     public const string Charity = "cuebot-charity";
 
+    /// <summary>The widget store key where the charity widget keeps the latest campaign (shown at once after a reload).</summary>
+    public const string CharityStoreKey = "cuebot-charity:campaign";
+
     /// <summary>
     /// What was bought, as text: <c>items</c>, <c>product</c> or <c>fw.items</c>, or Ko-fi's <c>item0</c>, <c>item1</c>...
     /// </summary>
