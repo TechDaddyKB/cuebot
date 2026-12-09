@@ -145,6 +145,16 @@
               IsVisible="{Binding HasPolls}">
       <StackPanel Spacing="8" DataContext="{Binding Polls}" x:DataType="vm:ChatPollPanelViewModel">
         <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Commands}" />
+        <WrapPanel ItemSpacing="8" LineSpacing="6">
+          <TextBlock Text="Vote word" VerticalAlignment="Center" />
+          <TextBox Text="{Binding VoteCommand, UpdateSourceTrigger=LostFocus}" Width="110"
+                   ToolTip.Tip="What viewers type in chat to vote, followed by the choice's number, like !vote 2." />
+          <TextBlock Text="Bet word" VerticalAlignment="Center" />
+          <TextBox Text="{Binding BetCommand, UpdateSourceTrigger=LostFocus}" Width="110"
+                   ToolTip.Tip="What viewers type in chat to bet Cuebot points, followed by the outcome's number and the points, like !bet 1 500." />
+          <CheckBox Content="A number alone votes" IsChecked="{Binding NumbersVote}"
+                    ToolTip.Tip="Ticked: while a poll runs, a chat message that is only a number (like 2) counts as a vote." />
+        </WrapPanel>
         <Grid ColumnDefinitions="*,16,*">
           <StackPanel Spacing="6">
             <TextBlock Text="Poll" FontWeight="SemiBold" />
