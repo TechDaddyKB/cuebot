@@ -115,11 +115,13 @@ public static partial class RunningPrograms
 
     private static int[] MacPids()
     {
-        for (var room = 4096; ; room *= 2)
+        var room = 4096;
+        while (true)
         {
             var pids = new int[room];
             var count = ProcListAllPids(pids, room * sizeof(int));
             if (count < room) return count <= 0 ? [] : pids[..count];
+            room *= 2;   // the list was full: there may be more
         }
     }
 

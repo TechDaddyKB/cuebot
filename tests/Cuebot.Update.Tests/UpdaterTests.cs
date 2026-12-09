@@ -510,8 +510,7 @@ public class UpdaterTests
         box.Stage("healthy", s => s with { WaitPid = Environment.ProcessId, WaitPidStart = UpdateProcess.StartTimeOf(self) });
         using (var helper = box.StartHost("apply"))
         {
-            Thread.Sleep(500);
-            Assert.False(helper.HasExited);
+            Assert.False(helper.WaitForExit(500));   // still waiting for Cuebot after half a second
             helper.Kill();
             helper.WaitForExit();
         }
