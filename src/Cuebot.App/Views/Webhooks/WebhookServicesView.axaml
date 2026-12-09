@@ -223,6 +223,18 @@
         </StackPanel>
       </c:CollapsibleCard>
 
+      <c:CollapsibleCard CardId="webhooks.ifttt" Title="IFTTT key"
+                         Status="{Binding MaskedKey}" DataContext="{Binding Ifttt}" x:DataType="vm:IftttKeyViewModel">
+        <c:CollapsibleCard.HeaderExtra><c:MaturityBadge Status="ifttt" /></c:CollapsibleCard.HeaderExtra>
+        <StackPanel Spacing="8">
+          <TextBlock Classes="muted" TextWrapping="Wrap"
+                     Text="For sending to IFTTT. Paste your IFTTT Webhooks key here once, and every IFTTT step with an empty key box uses it. Find the key on ifttt.com/maker_webhooks: open Documentation. It is saved like the other secrets, hidden here and never written to the log." />
+          <TextBox Name="IftttKey" Text="{Binding Key}" PasswordChar="•" PlaceholderText="IFTTT Webhooks key" MaxWidth="420" HorizontalAlignment="Left"
+                   ToolTip.Tip="Your IFTTT Webhooks key. It is hidden as dots. Keep it private: anyone with it can run your IFTTT applets." />
+          <TextBlock Classes="muted" Text="{Binding MaskedKey}" />
+        </StackPanel>
+      </c:CollapsibleCard>
+
       <c:CollapsibleCard CardId="webhooks.custom" Title="Custom webhooks"
                          Problem="{Binding Error}" Status="{Binding Hooks.Count, StringFormat='Hooks: {0}'}" DataContext="{Binding Custom}" x:DataType="vm:CustomHooksViewModel">
         <c:CollapsibleCard.HeaderExtra><c:MaturityBadge Status="custom-webhooks" /></c:CollapsibleCard.HeaderExtra>

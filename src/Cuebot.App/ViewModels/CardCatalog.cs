@@ -86,6 +86,7 @@ public static class CardCatalog
         new("webhooks.patreon", "Webhooks", "Services", "Patreon extras"),
         new("webhooks.fourthwall", "Webhooks", "Services", "Fourthwall extras"),
         new("webhooks.shopify", "Webhooks", "Services", "Shopify extras"),
+        new("webhooks.ifttt", "Webhooks", "Services", "IFTTT key"),
         new("webhooks.custom", "Webhooks", "Services", "Custom webhooks"),
         new("webhooks.events", "Webhooks", "Services", "Last events"),
         new("relay.shared", "Webhooks", "Relay", "The easy way: Cuebot's shared relay"),

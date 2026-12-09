@@ -34,6 +34,7 @@ public sealed partial class WebhookServicesViewModel : PageViewModel
                 canGenerate: true, secretOptional: "No URL token — Throne's signature alone is checked"),
         ];
         Custom = new CustomHooksViewModel(services.Custom);
+        Ifttt = new IftttKeyViewModel(services);
         Kofi = new KofiOptionsViewModel(services.Kofi);
         services.Kofi.Tracker.Changed += () => OnUi(Kofi.Refresh);
         Patreon = new PatreonOptionsViewModel(services.Patreon);
@@ -53,6 +54,8 @@ public sealed partial class WebhookServicesViewModel : PageViewModel
     public IReadOnlyList<WebhookCardViewModel> Services { get; }
 
     public CustomHooksViewModel Custom { get; }
+
+    public IftttKeyViewModel Ifttt { get; }
 
     public KofiOptionsViewModel Kofi { get; }
 
@@ -202,6 +205,26 @@ public sealed partial class WebhookCardViewModel : ObservableObject
         GeneratedToken = Secret;
         Info = "New token generated. Update the URL in the service; the old one no longer works.";
     }
+}
+
+/// <summary>The IFTTT Webhooks key that IFTTT Notification steps use when their own key box is empty.</summary>
+public sealed class IftttKeyViewModel(WebhookServices services) : ObservableObject
+{
+    /// <summary>The key; the view masks it (PasswordChar).</summary>
+    public string Key
+    {
+        get => services.IftttKey;
+        set
+        {
+            if (value.Trim() == services.IftttKey) return;
+            services.IftttKey = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(MaskedKey));
+        }
+    }
+
+    public string MaskedKey => services.IftttKey.Length > 0 ? $"Saved: {WebhookSecrets.Mask(services.IftttKey)}"
+        : "No key saved. IFTTT steps then need their own key.";
 }
 
 /// <summary>The custom hooks list: add, remove, enable, regenerate tokens, test.</summary>
