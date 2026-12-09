@@ -1,11 +1,11 @@
 <Project>
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
-    <AvaloniaVersion>12.2.0</AvaloniaVersion>
+    <AvaloniaVersion>12.2.1</AvaloniaVersion>
   </PropertyGroup>
   <ItemGroup>
     <!-- Assistant: the official Anthropic SDK (MIT) for the Anthropic API-key provider. -->
-    <PackageVersion Include="Anthropic" Version="13.14.0" />
+    <PackageVersion Include="Anthropic" Version="13.17.0" />
     <!-- UI -->
     <PackageVersion Include="Avalonia" Version="$(AvaloniaVersion)" />
     <PackageVersion Include="Avalonia.Desktop" Version="$(AvaloniaVersion)" />
@@ -54,7 +54,7 @@
          (BSD-3-Clause); Grpc.Tools (Apache-2.0) generates the client from the proto at build time and is not shipped. -->
     <PackageVersion Include="Grpc.Net.Client" Version="2.85.0" />
     <PackageVersion Include="Google.Protobuf" Version="3.36.2" />
-    <PackageVersion Include="Grpc.Tools" Version="2.85.0" />
+    <PackageVersion Include="Grpc.Tools" Version="2.86.0" />
     <!-- Mod log (docs/design/UNIFIED_MOD_CHAT_PLAN.md, decision 7): Microsoft.Data.Sqlite (MIT) with SQLitePCLRaw (Apache-2.0)
          and the SQLite library (public domain) for every platform. -->
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="11.0.0" />
@@ -62,6 +62,6 @@
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
     <PackageVersion Include="xunit" Version="2.9.3" />
     <PackageVersion Include="xunit.v3" Version="3.2.2" />
-    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.1" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
   </ItemGroup>
 </Project>
