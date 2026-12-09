@@ -690,7 +690,8 @@ public sealed class PointsChatCommands : IDisposable
         var s = x.Settings;
         if (!_points.TrySpend(x.Platform, x.UserId, x.User, amount, out _, c)) return;
         var roll = _random.Next(1, 101);
-        var jackpot = roll > 100 - s.GambleJackpotPercent;
+        // The jackpot is the top part of the winning rolls: never more likely than a win.
+        var jackpot = roll > 100 - Math.Min(s.GambleJackpotPercent, s.GambleWinPercent);
         var win = roll > 100 - s.GambleWinPercent;
         var back = jackpot ? amount * 3 : win ? amount * 2 : 0;
         var balance = back > 0 ? _points.Add(x.Platform, x.UserId, x.User, back, "gamble", c) : _points.Get(x.Platform, x.UserId, c);

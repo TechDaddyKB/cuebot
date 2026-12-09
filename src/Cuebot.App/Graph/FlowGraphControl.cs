@@ -149,7 +149,7 @@ public sealed class FlowGraphControl : Control
     {
         if (_fitPending && Bounds.Width > 0 && _graph.Nodes.Count > 0)
         {
-            FitToView();
+            FitToView(FirstOpenMinZoom);
             _fitPending = false;
         }
         context.FillRectangle(P.Background, new Rect(Bounds.Size));
@@ -291,13 +291,19 @@ public sealed class FlowGraphControl : Control
         return new SolidColorBrush(HsvColor.ToRgb(hue, 0.55, 0.85));
     }
 
-    /// <summary>Zooms (never above 100%) and centers so the whole flow is visible.</summary>
-    private void FitToView()
+    /// <summary>The smallest zoom the wheel allows, and Home uses to show a large flow whole.</summary>
+    private const double MinZoom = 0.3;
+
+    /// <summary>On first open the text stays readable (65%); a larger flow is then shown from its start.</summary>
+    private const double FirstOpenMinZoom = 0.65;
+
+    /// <summary>Zooms (never above 100% nor below <paramref name="minimum"/>) and centers so the whole flow is visible.</summary>
+    private void FitToView(double minimum = MinZoom)
     {
         const double margin = 40;
         if (_graph.Nodes.Count == 0 || Bounds.Width <= 0) return;
         var extent = _graph.Nodes.Select(n => n.Bounds).Aggregate((a, b) => a.Union(b)).Inflate(new Thickness(0, 0, 60, 20));
-        var scale = Math.Clamp(Math.Min((Bounds.Width - 2 * margin) / extent.Width, (Bounds.Height - 2 * margin) / extent.Height), 0.65, 1);
+        var scale = Math.Clamp(Math.Min((Bounds.Width - 2 * margin) / extent.Width, (Bounds.Height - 2 * margin) / extent.Height), minimum, 1);
         var offsetX = margin - extent.X * scale + Math.Max(0, (Bounds.Width - 2 * margin - extent.Width * scale) / 2);
         _view = Matrix.CreateScale(scale, scale) * Matrix.CreateTranslation(offsetX, margin - extent.Y * scale);
     }
@@ -588,7 +594,7 @@ public sealed class FlowGraphControl : Control
         base.OnPointerWheelChanged(e);
         var factor = e.Delta.Y > 0 ? 1.1 : 1 / 1.1;
         var zoom = _view.M11 * factor;
-        if (zoom is < 0.3 or > 2.5) return;
+        if (zoom is < MinZoom or > 2.5) return;
         var p = e.GetPosition(this);
         _view = _view * Matrix.CreateTranslation(-p.X, -p.Y) * Matrix.CreateScale(factor, factor) * Matrix.CreateTranslation(p.X, p.Y);
         InvalidateVisual();

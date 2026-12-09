@@ -858,6 +858,7 @@ public sealed class PointsService : IPeriodicService, IDisposable
         foreach (var adapter in _adapters)
         {
             if (adapter.ToFeedItem(e) is not { } item) continue;
+            if (item.IsOutgoing) return;   // a raid the streamer sent: the raided channel earned nothing here
             if (e.Args.GetBool("isAnonymous")) return;
             // Bonuses come from the streaming platforms' own events. StreamElements, Streamlabs and the like pass the
             // same follows and subs along again, under their own name: paying those gave the viewer the bonus twice,

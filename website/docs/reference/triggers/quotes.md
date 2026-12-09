@@ -9,7 +9,7 @@ Runs when a new quote is saved. Good for a chat reply like "Quote #12 added!".
 
 | Setting | What to put in |
 | --- | --- |
-| **Quote user** | Only react to quotes by this person, like "kris". Empty means every quote. |
+| **Quote user** | Only react to quotes by this person, like "cozycass". Empty means every quote. |
 
 **Variables you get**
 
@@ -29,7 +29,7 @@ Runs when a saved quote is edited, for example its text or who said it.
 
 | Setting | What to put in |
 | --- | --- |
-| **Quote user** | Only react to quotes by this person, like "kris". Empty means every quote. |
+| **Quote user** | Only react to quotes by this person, like "cozycass". Empty means every quote. |
 
 **Variables you get**
 
@@ -48,7 +48,7 @@ Runs when a quote is deleted.
 
 | Setting | What to put in |
 | --- | --- |
-| **Quote user** | Only react to quotes by this person, like "kris". Empty means every quote. |
+| **Quote user** | Only react to quotes by this person, like "cozycass". Empty means every quote. |
 
 **Variables you get**
 
@@ -66,7 +66,7 @@ Runs when a quote is shown to chat, for example by a !quote command. Good for al
 
 | Setting | What to put in |
 | --- | --- |
-| **Quote user** | Only react to quotes by this person, like "kris". Empty means every quote. |
+| **Quote user** | Only react to quotes by this person, like "cozycass". Empty means every quote. |
 
 **Variables you get**
 

@@ -172,7 +172,7 @@ public sealed class IdentityLinks : IPersonDataStore, IDisposable
     /// <summary>How sure the link between two accounts of one person is: the weaker of their two memberships.</summary>
     public static LinkStatus Between(IdentityAccount a, IdentityAccount b) => (LinkStatus)Math.Min((int)a.Status, (int)b.Status);
 
-    /// <summary>"verified 2026-10-02", "suggested by Sam, not confirmed", "confirmed by Kris and Sam".</summary>
+    /// <summary>"verified 2026-10-02", "suggested by Sam, not confirmed", "confirmed by CozyCass and Sam".</summary>
     public static string Describe(IdentityAccount account, LinkStatus status)
     {
         var date = account.StatusAt.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);

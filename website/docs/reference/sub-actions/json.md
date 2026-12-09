@@ -30,7 +30,7 @@ Picks one value out of JSON, a common way web services send data, and saves it i
 | Setting | What to put in |
 | --- | --- |
 | **Read from variable** | The variable that holds the data, like httpResponse. Empty = use the text in the JSON box instead. Starts as: `httpResponse`. |
-| **JSON** | The JSON text itself, like {"name":"Kris"}. Ignored when the first box (Read from variable) is filled in. |
+| **JSON** | The JSON text itself, like {"name":"CozyCass"}. Ignored when the first box (Read from variable) is filled in. |
 | **Path** | Where the value is inside the data. $.name = the item called name. $.data[0].name = the name of the first entry in data. Starts as: `$`. |
 | **Save in variable** | The variable that receives the value, without % signs. The default jsonValue means you use %jsonValue%. Starts as: `jsonValue`. |
 

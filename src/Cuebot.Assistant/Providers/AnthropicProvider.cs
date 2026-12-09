@@ -22,7 +22,7 @@ public sealed class AnthropicProvider(Func<AssistantProviderSettings> settings, 
 
     public Task<AssistantProviderStatus> GetStatusAsync(CancellationToken ct = default) =>
         Task.FromResult(settings().ApiKey.Trim().Length == 0
-            ? AssistantProviderStatus.Unavailable("Add an Anthropic API key (console.anthropic.com)")
+            ? AssistantProviderStatus.Unavailable("Add an Anthropic API key (platform.claude.com)")
             : AssistantProviderStatus.Available("API key set"));
 
     public async Task<IReadOnlyList<string>> ListModelsAsync(CancellationToken ct = default)

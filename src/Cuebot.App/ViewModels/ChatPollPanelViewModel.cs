@@ -43,6 +43,33 @@ public sealed partial class ChatPollPanelViewModel : ObservableObject
 
     public string Commands => $"Viewers vote with {_polls.VoteCommand} 1, {_polls.VoteCommand} 2… and bet Cuebot points with {_polls.BetCommand} 1 500 (or all).";
 
+    /// <summary>The chat word for voting ("!vote"); an empty box keeps the old one.</summary>
+    public string VoteCommand
+    {
+        get => _polls.VoteCommand;
+        set => SetCommands(value, null, null);
+    }
+
+    /// <summary>The chat word for betting points on a prediction ("!bet"); an empty box keeps the old one.</summary>
+    public string BetCommand
+    {
+        get => _polls.BetCommand;
+        set => SetCommands(null, value, null);
+    }
+
+    /// <summary>Whether a bare number in chat ("2") votes in a running poll.</summary>
+    public bool NumbersVote
+    {
+        get => _polls.NumbersVote;
+        set => SetCommands(null, null, value);
+    }
+
+    private void SetCommands(string? vote, string? bet, bool? numbers)
+    {
+        _polls.SetCommands(vote, bet, numbers);
+        foreach (var name in (string[])[nameof(VoteCommand), nameof(BetCommand), nameof(NumbersVote), nameof(Commands)]) OnPropertyChanged(name);
+    }
+
     public bool PollRunning => _polls.PollRunning;
     public bool PredictionOpen => Outcomes.Count > 0;
     public bool PredictionLocked => _polls.PredictionLocked;

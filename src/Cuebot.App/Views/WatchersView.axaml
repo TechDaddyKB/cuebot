@@ -15,7 +15,7 @@
         <TextBlock Classes="h1" Text="Watchers" Margin="0" VerticalAlignment="Center" />
       </DockPanel>
       <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,0,0,8"
-                 Text="A watcher keeps an eye on your computer and starts your actions (through triggers) when a file changes, when a new line is added to a file, or when a program starts or stops. Choose the watcher by its name in the trigger's settings. New watchers start switched off: fill them in, then tick Enabled." />
+                 Text="A watcher keeps an eye on your computer and starts your actions (through triggers) when a file changes, when a new line is added to a file, or when a program starts or stops. Choose the watcher by its name in the trigger's settings. New watchers start switched off: fill them in, then switch them On." />
     </StackPanel>
 
     <TabControl x:Name="Kinds" SelectedIndex="{Binding SelectedTabIndex}">

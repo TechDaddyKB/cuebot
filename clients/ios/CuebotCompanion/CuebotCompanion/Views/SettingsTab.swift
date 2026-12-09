@@ -69,7 +69,7 @@ struct SettingsTab: View {
                 } header: {
                     Text("Menu")
                 } footer: {
-                    Text("On iPad the side menu stays beside the page. iPhone always opens it with the menu button.")
+                    Text("On wide screens, such as an iPad or a large iPhone turned sideways, the side menu stays beside the page. Otherwise the menu button opens it.")
                 }
                 Section("About") {
                     LabeledContent("App", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")

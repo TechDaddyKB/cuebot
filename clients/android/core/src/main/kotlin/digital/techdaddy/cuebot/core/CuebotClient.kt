@@ -176,7 +176,7 @@ class CuebotClient(val endpoint: CuebotEndpoint, client: OkHttpClient = defaultH
             authorized(Request.Builder().url(url)).streamHeaders(lastId).build()
         }
 
-    /** The Chat tab's events: chat.received, chat.moderated and chat.modLog (sent only when asked for by name). */
+    /** The Chat tab's events: chat.received, chat.moderated and chat.capabilitiesChanged (the chat ones are sent only when asked for by name). */
     fun chatEvents(backoff: Backoff = Backoff.Standard, onState: (StreamState) -> Unit = {}): Flow<ServerEvent> =
         apiEvents(CHAT_EVENTS, backoff, onState)
 
@@ -237,7 +237,8 @@ class CuebotClient(val endpoint: CuebotEndpoint, client: OkHttpClient = defaultH
         const val CHAT_MOD_LOG = "chat.modLog"
         /** What the Chat tab can do (GET /chat/capabilities, and the platforms that can send) changed. */
         const val CHAT_CAPABILITIES_CHANGED = "chat.capabilitiesChanged"
-        val CHAT_EVENTS = listOf(CHAT_RECEIVED, CHAT_MODERATED, CHAT_MOD_LOG, CHAT_CAPABILITIES_CHANGED)
+        /** chat.modLog is left out: the app has no mod-log view, so it would only cost traffic. */
+        val CHAT_EVENTS = listOf(CHAT_RECEIVED, CHAT_MODERATED, CHAT_CAPABILITIES_CHANGED)
 
         /** The lists behind the Dashboard and the Mods tab changed: actions, profiles, the approval queue. */
         const val ACTIONS_CHANGED = "actions.changed"

@@ -6,6 +6,7 @@ using Cuebot.Core.Actions;
 using Cuebot.Core.Commands;
 using Cuebot.Core.Events;
 using Cuebot.Core.Logging;
+using Cuebot.Core.Storage;
 using Cuebot.Portal.Assistant;
 using Cuebot.Portal.Changes;
 using Cuebot.Portal.Crypto;
@@ -214,5 +215,47 @@ public sealed class PortalAssistantTests : IAsyncDisposable
         // 0 turns it off for everyone.
         _dir.AssistantMessagesPerDay = 0;
         Assert.Contains("turned the assistant off", (string?)(await Call(other, "assistant.status"))["error"]);
+    }
+
+    private sealed class FixedTime(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
+
+    [Fact]
+    public async Task The_daily_count_is_saved_so_a_restart_does_not_reset_it()
+    {
+        var folder = Directory.CreateTempSubdirectory("cuebot-portal-assistant-").FullName;
+        var path = Path.Combine(folder, "portal.json");
+        var time = new FixedTime(new DateTimeOffset(2026, 12, 9, 18, 0, 0, TimeSpan.Zero));
+        try
+        {
+            Guid lead;
+            using (var file = new JsonFile<PortalSettings>(path, _log))
+            {
+                var before = new PortalDirectory(file.Value, file.ScheduleSave, time) { AssistantMessagesPerDay = 1 };
+                using var k = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+                lead = before.RedeemInvite(before.CreateInvite(DefaultRoles.LeadModId).Secret,
+                    new ProviderIdentity(IdentityProvider.Google, "g-1", "m@x", "Sam"), PortalKeys.RawPublicKey(k.ExportParameters(false)), "phone").Member.Id;
+                var first = new PortalAssistant(before, _scoped, (_, _) => Task.FromResult(new JsonObject()), time: time);
+                var member = before.Members.Single(m => m.Id == lead);
+                var sent = await first.HandleAsync(member, before.RoleOf(member), "assistant.send", new JsonObject { ["text"] = "hi" });
+                Assert.True((bool)sent["ok"]!, (string?)sent["error"]);
+                file.Flush();
+            }
+
+            // Cuebot restarts: a new directory and assistant read the saved file.
+            using var reopened = new JsonFile<PortalSettings>(path, _log);
+            var after = new PortalDirectory(reopened.Value, reopened.ScheduleSave, time);
+            var again = new PortalAssistant(after, _scoped, (_, _) => Task.FromResult(new JsonObject()), time: time);
+            var same = after.Members.Single(m => m.Id == lead);
+            Assert.Equal(1, (int)(await again.HandleAsync(same, after.RoleOf(same), "assistant.status", new JsonObject()))["used"]!);
+            var refused = await again.HandleAsync(same, after.RoleOf(same), "assistant.send", new JsonObject { ["text"] = "more" });
+            Assert.Contains("today's 1 messages", (string?)refused["error"]);
+        }
+        finally
+        {
+            try { Directory.Delete(folder, recursive: true); } catch (IOException) { }
+        }
     }
 }

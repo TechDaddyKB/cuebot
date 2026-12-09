@@ -134,6 +134,21 @@ public sealed class ActionHelpTests : IAsyncDisposable
         Assert.True(problems.Count == 0, string.Join("\n", problems));
     }
 
+    [Fact]
+    public void Trigger_names_quoted_in_the_app_exist_in_the_trigger_picker()
+    {
+        // 'Name' trigger(s) in a page's text must be a name the picker shows; "Present viewers" was not (PLAT-04).
+        var names = Registry.Triggers.Select(t => t.DisplayName).ToHashSet(StringComparer.Ordinal);
+        var views = Path.Combine(RepoRoot(), "src", "Cuebot.App", "Views");
+        var quoted = new System.Text.RegularExpressions.Regex(@"'([^'""]{3,80})'(?: and '([^'""]{3,80})')? triggers?\b");
+        var problems = new List<string>();
+        foreach (var file in Directory.GetFiles(views, "*.axaml", SearchOption.AllDirectories))
+            foreach (System.Text.RegularExpressions.Match m in quoted.Matches(File.ReadAllText(file)))
+                foreach (var g in new[] { m.Groups[1], m.Groups[2] }.Where(g => g.Success && !names.Contains(g.Value)))
+                    problems.Add($"{Path.GetFileName(file)}: no trigger named '{g.Value}'");
+        Assert.True(problems.Count == 0, string.Join("\n", problems));
+    }
+
     private static string RepoRoot()
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)

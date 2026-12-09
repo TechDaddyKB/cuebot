@@ -18,18 +18,18 @@
               <CheckBox Content="Reset when a stream goes live" IsChecked="{Binding ResetFirstWordsOnStreamOnline}" ToolTip.Tip="Everyone counts as new again each time you go live, so each viewer can be welcomed once per stream." />
               <Button Content="Reset first words now" Command="{Binding ResetFirstWordsCommand}"
                       ToolTip.Tip="Forgets who has already chatted, so their next message runs the First words trigger again. It applies to the platform picked in the box on the left of the list (All = every platform)." />
-              <TextBlock Classes="h2" Text="Present viewers" Margin="0,8,0,0" />
+              <TextBlock Classes="h2" Text="People in chat" Margin="0,8,0,0" />
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <TextBlock Text="Present if they chatted in the last" VerticalAlignment="Center" TextWrapping="Wrap" Width="130" />
                 <NumericUpDown Value="{Binding PresentMinutes}" Minimum="0" Increment="1" FormatString="0" Width="110" ToolTip.Tip="A viewer counts as here as long as they chatted within this many minutes." />
                 <TextBlock Text="min" Classes="muted" VerticalAlignment="Center" />
               </StackPanel>
               <StackPanel Orientation="Horizontal" Spacing="8">
-                <TextBlock Text="Fire 'Present viewers' every" VerticalAlignment="Center" TextWrapping="Wrap" Width="130" />
-                <NumericUpDown Value="{Binding PresentIntervalMinutes}" Minimum="0" Increment="1" FormatString="0" Width="110" ToolTip.Tip="How often, in minutes, the Present viewers trigger runs with the list of people who chatted recently. 0 turns it off." />
+                <TextBlock Text="Fire 'People in chat (every few minutes)' every" VerticalAlignment="Center" TextWrapping="Wrap" Width="130" />
+                <NumericUpDown Value="{Binding PresentIntervalMinutes}" Minimum="0" Increment="1" FormatString="0" Width="110" ToolTip.Tip="How often, in minutes, the 'People in chat (every few minutes)' trigger runs with the list of people who chatted recently. 0 turns it off." />
                 <TextBlock Text="min" Classes="muted" VerticalAlignment="Center" />
               </StackPanel>
-              <TextBlock Classes="muted" TextWrapping="Wrap" Text="0 turns the Present viewers trigger off." />
+              <TextBlock Classes="muted" TextWrapping="Wrap" Text="0 turns the 'People in chat (every few minutes)' trigger off." />
             </StackPanel>
           </Border>
 

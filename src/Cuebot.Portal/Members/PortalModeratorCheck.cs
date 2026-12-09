@@ -104,7 +104,11 @@ public sealed class PortalModeratorCheck(PortalDirectory directory, IEnumerable<
     }
 }
 
-/// <summary>Portal members who signed in with Twitch: only the streamer may act against their Twitch account.</summary>
+/// <summary>
+/// Portal members who signed in with Twitch: only the streamer may act against their Twitch account. Google and Discord
+/// sign-ins name no chat account, so a member's YouTube, Kick or Rumble account is protected only when that platform
+/// makes them a moderator (the role check in ModerationService).
+/// </summary>
 public sealed class PortalProtectedAccounts(PortalDirectory directory) : IProtectedAccounts
 {
     public string? WhyProtected(string platform, string userId, string userName)

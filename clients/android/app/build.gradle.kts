@@ -24,6 +24,9 @@ android {
         versionCode = (findProperty("cuebot.versionCode") as String?)?.toIntOrNull() ?: 1
         versionName = (findProperty("cuebot.versionName") as String?) ?: "0.1.0-dev"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // "Rate the app" opens the Play Store listing, which does not exist yet (the APK is sideloaded). Build with
+        // -Pcuebot.onPlay=true once it does.
+        buildConfigField("boolean", "ON_PLAY_STORE", ((findProperty("cuebot.onPlay") as String?) == "true").toString())
     }
 
     signingConfigs {

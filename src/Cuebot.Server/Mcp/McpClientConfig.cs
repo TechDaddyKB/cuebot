@@ -16,9 +16,12 @@ public static class McpClientConfig
     /// <summary>The MCP endpoint URL for a port (host 127.0.0.1 unless another one is given).</summary>
     public static string Url(int port, string host = "127.0.0.1") => $"http://{host}:{port}{Api.ApiServer.McpPath}";
 
-    /// <summary>Claude Code: <c>claude mcp add --transport http cuebot URL --header "Authorization: Bearer TOKEN"</c>.</summary>
+    /// <summary>
+    /// Claude Code: <c>claude mcp add --transport http --scope user cuebot URL --header "Authorization: Bearer TOKEN"</c>.
+    /// User scope: Cuebot is there in every folder, not only the one the command was typed in.
+    /// </summary>
     public static string ClaudeCodeCommand(string url, string token) =>
-        $"claude mcp add --transport http cuebot {url} --header \"Authorization: Bearer {token}\"";
+        $"claude mcp add --transport http --scope user cuebot {url} --header \"Authorization: Bearer {token}\"";
 
     /// <summary>A remote (Streamable HTTP) server entry, as used by .mcp.json files and most HTTP-capable clients.</summary>
     public static string HttpJson(string url, string token) => new JsonObject
@@ -51,15 +54,25 @@ public static class McpClientConfig
     }.ToJsonString(Indented);
 
     /// <summary>
-    /// How to start this Cuebot with --mcp-stdio: the app host itself, or <c>dotnet Cuebot.dll</c> in development, plus
-    /// <c>--data</c> when a non-default data folder is in use.
+    /// How to start this Cuebot with --mcp-stdio: the app host itself, <c>flatpak run</c> for a Flatpak (its program is
+    /// inside the sandbox, which the AI app cannot see), the AppImage, or <c>dotnet Cuebot.dll</c> in development, plus
+    /// <c>--data</c> when a non-default data folder is in use (for a Flatpak that path is read inside the sandbox again).
     /// </summary>
-    public static (string Command, IReadOnlyList<string> Args) StdioLaunch(string? processPath, string? entryAssembly, string? dataFolder)
+    /// <param name="environment">Reads an environment variable; the process's own when null.</param>
+    public static (string Command, IReadOnlyList<string> Args) StdioLaunch(string? processPath, string? entryAssembly, string? dataFolder,
+        Func<string, string?>? environment = null)
     {
+        environment ??= Environment.GetEnvironmentVariable;
         var args = new List<string>();
         var command = processPath ?? "cuebot";
-        var appImage = Environment.GetEnvironmentVariable("APPIMAGE");
-        if (!string.IsNullOrEmpty(appImage)) command = appImage;
+        var flatpak = environment("FLATPAK_ID");
+        var appImage = environment("APPIMAGE");
+        if (!string.IsNullOrEmpty(flatpak))
+        {
+            command = "flatpak";
+            args.AddRange(["run", "--command=cuebot", flatpak]);
+        }
+        else if (!string.IsNullOrEmpty(appImage)) command = appImage;
         else if (Path.GetFileNameWithoutExtension(command).Equals("dotnet", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(entryAssembly))
             args.Add(entryAssembly);
         args.Add(McpStdioBridge.Switch);

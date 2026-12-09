@@ -121,7 +121,7 @@
                   <TextBlock x:Name="CurrentVersion" Text="{Binding CurrentVersion}" FontWeight="SemiBold" />
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                  <TextBlock Classes="muted" Text="Package" Width="120" VerticalAlignment="Center" ToolTip.Tip="How Cuebot was installed on this computer (for example installer or portable). It decides which download fits you." />
+                  <TextBlock Classes="muted" Text="Package" Width="120" VerticalAlignment="Center" ToolTip.Tip="How Cuebot was installed on this computer (for example Windows zip, AppImage or Flatpak). It decides which download fits you." />
                   <TextBlock Text="{Binding Package}" />
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Spacing="8">
@@ -130,7 +130,7 @@
                             ToolTip.Tip="Stable only offers finished releases. Prerelease also offers early test versions that may still have bugs." />
                 </StackPanel>
                 <CheckBox Content="Check for updates when Cuebot starts (at most once a day)" IsChecked="{Binding CheckOnStart}"
-                          ToolTip.Tip="Lets Cuebot look for a newer version when it starts. It only tells you; nothing is installed without your choice." />
+                          ToolTip.Tip="Lets Cuebot look for a newer version when it starts. It only tells you; nothing is installed without your choice. The one exception: when your version was withdrawn as critical and a fix is out, Cuebot installs the fix after your stream, with a minute to cancel." />
                 <CheckBox x:Name="AutoAfterStream" Content="Update automatically after my stream" IsChecked="{Binding AutoAfterStream}" IsVisible="{Binding CanInstall}"
                           ToolTip.Tip="Gets a new version without asking and installs it once your stream has been over for 10 minutes. Cuebot closes and opens again by itself. Never while you are live." />
                 <StackPanel Orientation="Horizontal" Spacing="12">
@@ -158,7 +158,7 @@
                     <Button x:Name="UpdateNowButton" Classes="accent" Content="Update now" Command="{Binding UpdateNowCommand}" IsEnabled="{Binding CanUpdateNow}" Margin="0,0,8,8"
                             ToolTip.Tip="Gets the new version, makes a backup, closes Cuebot and opens the new version." />
                     <Button Content="After my stream" Command="{Binding AfterStreamCommand}" Margin="0,0,8,8"
-                            ToolTip.Tip="Gets the new version now and installs it when your stream has been over for 10 minutes. You get a minute to cancel." />
+                            ToolTip.Tip="Gets the new version now and installs it when your stream has been over for 10 minutes. You get a minute to cancel, unless 'Update automatically after my stream' is on." />
                     <Button Content="Skip this version" Command="{Binding SkipCommand}" Margin="0,0,8,8"
                             ToolTip.Tip="Stops asking about this version. Cuebot asks again when there is a newer one." />
                   </WrapPanel>

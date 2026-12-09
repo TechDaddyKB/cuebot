@@ -622,7 +622,7 @@
 
             <TextBlock Text="Highlights" FontWeight="SemiBold" Margin="0,8,0,0" />
             <CheckBox Content="Mentions of these names" IsChecked="{Binding HighlightMentions}" ToolTip.Tip="Colours a message when someone writes one of your names, so you do not miss it." />
-            <TextBox Text="{Binding MentionNames}" PlaceholderText="Your names, comma separated" ToolTip.Tip="The names people call you, separated by commas, like: kris, krisbot" />
+            <TextBox Text="{Binding MentionNames}" PlaceholderText="Your names, comma separated" ToolTip.Tip="The names people call you, separated by commas, like: cozycass, cozybot" />
             <TextBlock Text="Keywords" Classes="muted" />
             <TextBox Text="{Binding Keywords}" PlaceholderText="Words or phrases, comma separated" ToolTip.Tip="Messages containing any of these words get a colour too. Separate them with commas." />
             <CheckBox Content="First-time chatters (when the platform flags them)" IsChecked="{Binding HighlightFirstTime}" ToolTip.Tip="Colours the first message a person ever writes in your chat, so you can say hello." />

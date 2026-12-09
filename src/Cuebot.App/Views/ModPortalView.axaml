@@ -34,8 +34,11 @@
           <StackPanel Spacing="6">
             <TextBlock Classes="muted" TextWrapping="Wrap"
                        Text="Invite a mod with a role. They open the link, sign in with Google, Twitch or Discord, and get what that role allows: running actions, changing commands, sound alerts and more. Steps that run code, programs or files are never available to mods." />
-            <CheckBox Name="PortalOpen" Content="Open the mod portal" IsChecked="{Binding PortalOpen}"
-                      ToolTip.Tip="Keeps Cuebot connected to the portal relay (relay.techdaddydigital.com) so your mods can reach it. Everything between a mod and Cuebot is encrypted end to end; the relay stores nothing." />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <TextBlock Text="Mod portal" VerticalAlignment="Center" />
+              <ToggleSwitch Classes="onOff" Name="PortalOpen" AutomationProperties.Name="Open the mod portal" IsChecked="{Binding PortalOpen}"
+                            ToolTip.Tip="On: Cuebot stays connected to the portal relay (relay.techdaddydigital.com) so your mods can reach it. Everything between a mod and Cuebot is encrypted end to end; the relay stores nothing." />
+            </StackPanel>
             <TextBlock Classes="muted" FontSize="12" Text="{Binding RelayStatus}" TextWrapping="Wrap" />
             <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="{Binding SignInOptions}" />
             <TextBlock Classes="muted" FontSize="12" Text="{Binding RelayId, StringFormat='Your portal address: {0}'}"
@@ -58,7 +61,7 @@
               <TextBlock Grid.Column="4" Text="Works for (hours)" />
               <ComboBox Grid.Row="1" ItemsSource="{Binding Roles}" SelectedItem="{Binding InviteRole}" HorizontalAlignment="Stretch"
                         ToolTip.Tip="What the mod may do once they join. You can change it later." />
-              <TextBox Grid.Row="1" Grid.Column="2" Text="{Binding InviteLabel}" PlaceholderText="For Sam"
+              <TextBox Grid.Row="1" Grid.Column="2" Text="{Binding InviteLabel}" PlaceholderText="For NightOwlMod"
                        ToolTip.Tip="Only you see this, so you know who an open invite is for." />
               <NumericUpDown Grid.Row="1" Grid.Column="4" Value="{Binding InviteHours}" Minimum="1" Maximum="720" FormatString="0"
                              ToolTip.Tip="How long the link works. It works once: after the mod joins, it is used up." />
@@ -80,8 +83,8 @@
                   <StackPanel Spacing="6" MaxWidth="360" VerticalAlignment="Center">
                     <TextBlock TextWrapping="Wrap"
                                Text="Sitting next to you? Your mod can scan this code: with the Cuebot Companion app (Mods, then Join with an invite), or with their phone's camera to open the portal in the browser. Either way they sign in with their own account and get only what their role allows. It works from anywhere, not just your network." />
-                    <Button Content="Get the Companion app (Android)" HorizontalAlignment="Left" Command="{Binding OpenAppDownloadCommand}"
-                            ToolTip.Tip="Opens the download page. Your mod installs the Cuebot-Companion APK from the newest release." />
+                    <Button Content="Get the Companion app" HorizontalAlignment="Left" Command="{Binding OpenAppDownloadCommand}"
+                            ToolTip.Tip="Opens the page that says where to get it: the App Store for iPhone and iPad, or the Cuebot-Companion APK for Android." />
                   </StackPanel>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Spacing="8">
@@ -130,9 +133,12 @@
                       <TextBlock Classes="muted" FontSize="12" Text="{Binding Account}" />
                       <TextBlock Classes="muted" FontSize="12" Text="{Binding Devices}" TextWrapping="Wrap" />
                       <StackPanel Orientation="Horizontal" Spacing="8">
-                        <CheckBox Content="Paused" IsChecked="{Binding Suspended}" ToolTip.Tip="Ticked: this mod can do nothing until you untick it." />
-                        <CheckBox Content="Must stay a Twitch mod" IsChecked="{Binding RequireTwitchModerator}" IsVisible="{Binding IsTwitch}"
-                                  ToolTip.Tip="Ticked: removing them as a moderator on Twitch pauses their access here too." />
+                        <TextBlock Text="Paused" VerticalAlignment="Center" />
+                        <ToggleSwitch Classes="onOff" AutomationProperties.Name="Paused" IsChecked="{Binding Suspended}"
+                                      ToolTip.Tip="On: this mod can do nothing until you turn it off." />
+                        <TextBlock Text="Must stay a Twitch mod" VerticalAlignment="Center" IsVisible="{Binding IsTwitch}" />
+                        <ToggleSwitch Classes="onOff" AutomationProperties.Name="Must stay a Twitch mod" IsChecked="{Binding RequireTwitchModerator}" IsVisible="{Binding IsTwitch}"
+                                      ToolTip.Tip="On: removing them as a moderator on Twitch pauses their access here too." />
                         <Button Content="Sign out" Command="{Binding SignOutCommand}" ToolTip.Tip="Signs this mod out on every device." />
                         <Button Content="Remove" Command="{Binding RemoveCommand}" ToolTip.Tip="Takes away their access. A new invite lets them back." />
                       </StackPanel>

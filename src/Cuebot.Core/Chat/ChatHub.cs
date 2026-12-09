@@ -218,6 +218,7 @@ public sealed class ChatHub : IDisposable
             ["title"] = item.Title,
             ["detail"] = item.Detail ?? "",
             ["amount"] = item.Amount ?? "",
+            ["isOutgoing"] = item.IsOutgoing,
         }));
     }
 
