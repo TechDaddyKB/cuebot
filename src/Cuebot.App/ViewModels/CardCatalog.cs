@@ -44,6 +44,8 @@ public static class CardCatalog
         new("servers.remote", "Servers", "", "Remote instances"),
         new("lumia.connection", "Stream apps", "Lumia Stream", "Connection"),
         new("lumia.commands", "Stream apps", "Lumia Stream", "Commands"),
+        new("obsbot.connection", "Stream apps", "OBSBOT", "OBSBOT Center (OSC)"),
+        new("mtion.connection", "Stream apps", "mtion", "Developer API"),
         new("tits.connection", "Stream apps", "T.I.T.S.", "Connection"),
         new("tits.items", "Stream apps", "T.I.T.S.", "Items and triggers"),
         new("apps.meld", "Stream apps", "Meld & PolyPop", "Meld Studio"),
