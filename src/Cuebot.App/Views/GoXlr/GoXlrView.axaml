@@ -23,7 +23,7 @@
               <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Serial}" PlaceholderText="first GoXLR" ToolTip.Tip="Only needed if you have more than one GoXLR. Leave empty to use the first one." />
             </Grid>
             <TextBlock Classes="muted" TextWrapping="Wrap"
-                       Text="Another PC: turn on &quot;Allow network access&quot; in the GoXLR Utility's settings and enter that PC's address." />
+                       Text="Another PC: in the GoXLR Utility open System › Utility Settings, tick &quot;Allow UI Network Access (requires restart)&quot;, restart the Utility, and enter that PC's address." />
             <CheckBox Content="Connect automatically on startup" IsChecked="{Binding AutoConnect}" ToolTip.Tip="Ticked: Cuebot connects to the GoXLR Utility by itself when it starts." />
             <CheckBox Content="Keep trying while the GoXLR Utility is not running, and reconnect when it closes" IsChecked="{Binding AutoReconnect}" ToolTip.Tip="Ticked: Cuebot keeps trying again until the GoXLR Utility is available, so you do not have to press Connect." />
             <StackPanel Orientation="Horizontal" Spacing="8">

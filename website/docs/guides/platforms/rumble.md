@@ -8,7 +8,7 @@ new follower.
     **Platforms** (left rail) › **Rumble**. The page has the cards **Connection**, **Send chat (optional)** and
     **Moderation**. Or press ++ctrl+k++ and type "rumble".
 
-![Platforms > Rumble with the Connection, Send chat (optional) and Moderation cards](../../assets/shots/platforms/platforms-rumble.png)
+![Platforms > Rumble, connected (the channel is offline), with the Connection, Send chat (optional) and Moderation cards](../../assets/shots/platforms/platforms-rumble.png)
 
 !!! warning "Reading is official, writing is not"
     Reading works with Rumble's official Live Stream API, a "key link" from Rumble, and was tried with a real Rumble

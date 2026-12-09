@@ -7,7 +7,7 @@ channel: for example, set your title and category, run an ad break or answer cha
     **Platforms** (left rail) › **Kick**. The page has the cards **Connection**, **Channel**, **Channel rewards**,
     **Ads**, **Kick app and sign-in**, **Events** and **Send a test message**. Or press ++ctrl+k++ and type "kick".
 
-![Platforms > Kick with its cards open](../../assets/shots/platforms/platforms-kick.png)
+![Platforms > Kick, connected with real-time chat, with its cards open](../../assets/shots/platforms/platforms-kick.png)
 
 !!! warning "Kick chat uses an unofficial way in"
     Cuebot hears your Kick chat and most events through the same real-time connection the Kick website uses. Kick does

@@ -7,7 +7,7 @@ example, change your title, start a poll or time out a spammer without opening T
     **Platforms** (left rail) › **Twitch**. The page has seven tabs: **Accounts**, **Channel**, **Rewards**,
     **Power-ups**, **Polls & predictions**, **Moderation** and **Settings**. Or press ++ctrl+k++ and type "twitch".
 
-![Platforms > Twitch, tab Accounts: Broadcaster account, Sign in, Bot account (optional) and Send a test message](../../assets/shots/platforms/platforms-twitch-accounts.png)
+![Platforms > Twitch, tab Accounts, signed in: the Broadcaster account and the Bot account both say Connected, next to Sign in and Send a test message](../../assets/shots/platforms/platforms-twitch-accounts.png)
 
 ## Signing in
 
