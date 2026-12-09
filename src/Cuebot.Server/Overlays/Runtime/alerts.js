@@ -237,11 +237,13 @@
     changed(true);
   }
 
-  /** A new rule's value: Tier 1, Twitch, Yes, or empty. */
-  function defaultValue(param) {
+  /** Rules answered Yes or No (their value is true or false). */
+  function isYesNo(param) { return param === "gifted" || param === "bulk" || param === "communityGift"; }
+
+  /** A new text rule's value: Tier 1, Twitch, or empty. */
+  function defaultText(param) {
     if (param === "tier") return "1000";
     if (param === "platform") return "twitch";
-    if (param === "gifted" || param === "bulk" || param === "communityGift") return true;
     return "";
   }
 
@@ -350,7 +352,7 @@
     var parts = [el("h3", { text: "When" }), field("Name", text(v, "name"))];
     var param = choice(v, "param", PARAMS, function () {
       v.op = defaultOp(v.param);
-      v.value = defaultValue(v.param);
+      v.value = isYesNo(v.param) ? true : defaultText(v.param);
       renderForm();
     });
     parts.push(field("Check", param));
