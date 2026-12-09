@@ -11,6 +11,12 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import digital.techdaddy.cuebot.companion.data.KeyValueStore
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.longOrNull
 
 /** Something waiting for a yes: a mod's change, or Cuebot's own request (e.g. "Switch the category to Helldivers 2?"). */
 data class Alert(val key: String, val title: String, val text: String)
@@ -60,14 +66,44 @@ class AndroidAlerts(private val context: Context) {
     }
 }
 
-/** Remembers which ids were already announced, so each request alerts once. */
-class AlertMemory(private val alert: (Alert) -> Unit) {
-    private val seen = mutableSetOf<String>()
+/**
+ * Remembers which ids were already announced, so each request alerts once. With a [store] the memory is kept under
+ * [key] in the app's settings, so restarting the app does not announce the same requests again. Ids that are gone
+ * (answered elsewhere or expired) are forgotten, and any id after [KEEP_FOR_MS] even if still listed.
+ */
+class AlertMemory(
+    private val store: KeyValueStore? = null,
+    private val key: String = "",
+    private val now: () -> Long = System::currentTimeMillis,
+    private val alert: (Alert) -> Unit,
+) {
+    /** Each id and when it was first seen (Unix milliseconds). */
+    private val seen: MutableMap<String, Long> = load()
 
     /** Alerts for the items not seen before; forgets ids that are gone (answered elsewhere or expired). */
+    @Synchronized
     fun <T> update(items: List<T>, id: (T) -> String, toAlert: (T) -> Alert) {
         val ids = items.map(id).toSet()
-        seen.retainAll(ids)
-        for (item in items) if (seen.add(id(item))) alert(toAlert(item))
+        val time = now()
+        val before = seen.toMap()
+        seen.entries.removeAll { (k, at) -> k !in ids || time - at >= KEEP_FOR_MS }
+        val fresh = items.filter { item -> id(item).let { it.isNotEmpty() && seen.putIfAbsent(it, time) == null } }
+        if (seen != before) save()
+        fresh.forEach { alert(toAlert(it)) }
+    }
+
+    private fun load(): MutableMap<String, Long> {
+        val text = store?.get(key) ?: return mutableMapOf()
+        val obj = runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return mutableMapOf()
+        return obj.mapNotNull { (k, v) -> (v as? JsonPrimitive)?.longOrNull?.let { k to it } }.toMap(mutableMapOf())
+    }
+
+    private fun save() {
+        store?.put(key, JsonObject(seen.mapValues { JsonPrimitive(it.value) }).toString())
+    }
+
+    companion object {
+        /** Cuebot drops unanswered changes after 7 days. */
+        const val KEEP_FOR_MS = 8L * 24 * 60 * 60 * 1000
     }
 }

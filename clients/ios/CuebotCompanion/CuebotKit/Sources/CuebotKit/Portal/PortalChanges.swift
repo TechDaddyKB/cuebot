@@ -56,3 +56,28 @@ public struct ChangeDecision: Decodable, Sendable {
         pending = c.value(.changes, [PendingChange]())
     }
 }
+
+/// One of Cuebot's own requests a mod can answer on the portal's Home page (e.g. "Switch the category to Helldivers 2?"),
+/// from the portal's `requests.list`. A role without stream control gets an error answer, so no requests.
+public struct PortalRequest: Hashable, Sendable {
+    public var id: String
+    public var title: String
+    public var detail: String
+
+    public init(id: String, title: String, detail: String = "") {
+        (self.id, self.title, self.detail) = (id, title, detail)
+    }
+
+    public static func list(_ answer: PortalAnswer) -> [PortalRequest] {
+        guard answer.ok, case .array(let items)? = answer["requests"] else { return [] }
+        return items.compactMap { item in
+            guard case .object = item, let id = item["id"]?.string, !id.isEmpty else { return nil }
+            return PortalRequest(id: id, title: item["title"]?.string ?? "", detail: item["detail"]?.string ?? "")
+        }
+    }
+}
+
+public extension PendingChange {
+    /// Cuebot's own request (area "request"), not a mod's change.
+    var isRequest: Bool { area == "request" }
+}

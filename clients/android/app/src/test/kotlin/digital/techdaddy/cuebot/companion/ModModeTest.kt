@@ -1,6 +1,7 @@
 package digital.techdaddy.cuebot.companion
 
 import digital.techdaddy.cuebot.companion.FakeCuebot.Companion.json
+import digital.techdaddy.cuebot.companion.data.MemoryKeyValueStore
 import digital.techdaddy.cuebot.companion.data.MemoryDeviceKeys
 import digital.techdaddy.cuebot.companion.data.ModMemberships
 import digital.techdaddy.cuebot.companion.ui.mod.ApprovalsViewModel
@@ -323,6 +324,24 @@ class ApprovalsViewModelTest {
         memory.update(listOf("b"), { it }) { Alert(it, it, it) }
         memory.update(listOf("a", "b"), { it }) { Alert(it, it, it) }
         assertEquals(listOf("a", "b", "a"), shown)
+    }
+
+    @Test fun `alert memory is kept in the settings so a restart does not alert again`() {
+        val store = MemoryKeyValueStore()
+        val shown = mutableListOf<String>()
+        AlertMemory(store, "seen") { shown += it.key }.update(listOf("a"), { it }) { Alert(it, it, it) }
+        AlertMemory(store, "seen") { shown += it.key }.update(listOf("a", "b"), { it }) { Alert(it, it, it) }
+        assertEquals(listOf("a", "b"), shown)
+    }
+
+    @Test fun `alert memory forgets ids after a while and skips empty ids`() {
+        var time = 1_000L
+        val shown = mutableListOf<String>()
+        val memory = AlertMemory(now = { time }) { shown += it.key }
+        memory.update(listOf("a", ""), { it }) { Alert(it, it, it) }
+        time += AlertMemory.KEEP_FOR_MS
+        memory.update(listOf("a"), { it }) { Alert(it, it, it) }
+        assertEquals(listOf("a", "a"), shown)
     }
 
     @Test fun `a Cuebot that sends approvals changed is not polled every few seconds`() {
