@@ -43,6 +43,15 @@ In OBS, check **Tools > WebSocket Server Settings**: **Enable WebSocket server**
 password must match Cuebot's. If OBS runs on another computer, use that computer's address as **Host** and allow the
 port through its firewall. See [OBS Studio](../apps/obs.md).
 
+**The phone app, a deck or another computer can't reach Cuebot, but the firewall is set up.**
+Some apps block connections at a deeper level than the firewall, so even turning the Windows firewall off does not help.
+One known case is the ChatGPT / Codex app on Windows: its sandbox service can block every connection that comes in to
+your computer. To check, open PowerShell as administrator and run
+`Stop-Service "CodexSandboxService.OpenAI.Codex"`, then try again. If that fixes it, stop the service (or close Codex)
+while you stream; `Start-Service "CodexSandboxService.OpenAI.Codex"` turns it back on. VPN apps with a "kill switch" or
+"block LAN" setting can do the same. To test without the phone, run `Test-NetConnection <your computer's address> -Port 7475`
+on the computer itself: **TcpTestSucceeded : False** there means something on the computer is blocking it.
+
 **My overlay is empty in OBS.**
 If **Overlays > Overlays & Widgets** says the overlay server is off or not running, click **Start overlay server**.
 Copy the link again with **Copy link**: if someone clicked **New link**, the old link stopped working. Right-click the

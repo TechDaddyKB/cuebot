@@ -259,6 +259,9 @@ Open **Settings > Troubleshooting** in the app. It goes through the usual causes
   from your home network, for example `sudo ufw allow from 192.168.1.0/24 to any port 7474:7475 proto tcp` (use your
   own network's range); with firewalld, `sudo firewall-cmd --permanent --add-port=7474-7475/tcp`, then
   `sudo firewall-cmd --reload`.
+- Still nothing, even with the firewall off? Another app may be blocking connections. On Windows, the ChatGPT /
+  Codex app's sandbox service is a known cause: see
+  [Troubleshooting](../help/troubleshooting.md#common-problems) for how to check and fix it.
 - On Android 17 and newer, the app needs **local network access** (**Nearby devices** in the app's settings). It
   asks for it once you have paired.
 - Is Cuebot updating? It closes and opens again in about 30 seconds. Your pairing stays, so just wait a moment.
