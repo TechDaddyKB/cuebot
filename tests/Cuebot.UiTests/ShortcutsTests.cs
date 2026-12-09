@@ -78,6 +78,15 @@ public sealed class ShortcutsTests : IAsyncDisposable
     }
 
     [AvaloniaFact]
+    public void Every_startup_switch_is_listed_in_settings()
+    {
+        var card = new SettingsView().FindControl<SelectableTextBlock>("StartupSwitches")!.Text!;
+        var switches = System.Text.RegularExpressions.Regex.Matches(StartupOptions.HelpText, @"--[a-z-]+").Select(m => m.Value).Distinct().ToArray();
+        Assert.Contains("--mcp-stdio", switches);
+        Assert.All(switches, s => Assert.Contains(s, card));
+    }
+
+    [AvaloniaFact]
     public void Window_shortcuts_are_key_bindings_and_listed_in_settings()
     {
         var (window, vm) = Open();

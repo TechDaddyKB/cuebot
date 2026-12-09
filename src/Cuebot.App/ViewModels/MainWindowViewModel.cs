@@ -75,7 +75,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         [GameCategoriesViewModel.PageTitle] = "The Steam game you play, and switching your stream category to it after someone says yes.",
         [OverlaysViewModel.PageTitle] = "Overlays for OBS browser sources, with widgets, alerts and the designer.",
         ["Stream apps"] = "OBS Studio, Streamlabs Desktop and other streaming apps.",
-        ["Apps & devices"] = "VTube Studio, lights, mixers, Stream Deck and other apps.",
+        ["Apps & devices"] = "VTube Studio, lights, mixers, Discord and other apps.",
         ["Donations"] = "Tips and charity services.",
         ["Webhooks"] = "Events from web services, through your relay.",
         ["Servers"] = "Local servers for decks, docks, other apps and AI tools.",
@@ -248,7 +248,12 @@ public sealed partial class MainWindowViewModel : ObservableObject
         WireDashboard(host, checks!, actions, history);
         _isSectionListOpen = !host.Settings.Settings.General.CollapseSectionList;
         Status = new StatusBarViewModel(host, Dashboard);
-        Status.ProblemsRequested += () => SelectedPage = Support;
+        Status.ProblemsRequested += () =>
+        {
+            // The warnings and errors are in the Dashboard's log, where Clear also resets the count.
+            Dashboard.ActivityTab = DashboardViewModel.LogTab;
+            SelectedPage = Dashboard;
+        };
         SyncGroupSelection(Dashboard);
         _backups = host.Backups;
         DismissRestoreProblemCommand = new RelayCommand(DismissRestoreProblem);

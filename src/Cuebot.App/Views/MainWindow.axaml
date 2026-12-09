@@ -413,7 +413,7 @@
     <Border x:Name="StatusBar" Grid.Row="2" Background="{DynamicResource CuebotRail}" BorderBrush="{DynamicResource CuebotLine}" BorderThickness="0,1,0,0">
       <DockPanel Margin="14,0" DataContext="{Binding Status}">
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="16">
-          <Button Classes="flat" Padding="2,0" Command="{Binding OpenProblemsCommand}" ToolTip.Tip="Shows how many warnings and errors there are. Click to open the Support page and read them.">
+          <Button Classes="flat" Padding="2,0" Command="{Binding OpenProblemsCommand}" ToolTip.Tip="Shows how many warnings and errors there are. Click to open the log and read them.">
             <StackPanel Orientation="Horizontal" Spacing="6">
               <Ellipse Classes="status good" IsVisible="{Binding !HasWarnings}" />
               <Ellipse Classes="status warn" IsVisible="{Binding HasWarnings}" />
