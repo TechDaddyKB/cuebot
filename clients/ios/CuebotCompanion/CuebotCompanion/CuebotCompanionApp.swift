@@ -44,19 +44,8 @@ struct CuebotCompanionApp: App {
                 .environment(mods)
                 .environment(approvals)
                 .environment(alerts)
-                .onOpenURL { url in
-                    if url.scheme == PortalSignIn.returnScheme {
-                        mods.finishSignIn(url)
-                        return
-                    }
-                    // Ask first, as the Android app does: a link from a web page or a message could pair this phone with
-                    // someone else's Cuebot, or replace the token of the one already paired at that address.
-                    do {
-                        pendingPairing = try PairingLink.parse(url.absoluteString)
-                    } catch {
-                        pairingError = PairingView.describe(error)
-                    }
-                }
+                .onOpenURL { open($0) }
+                .task { if let url = UITestSupport.openURL { open(url) } }
                 .alert(Text(verbatim: "Pair with \(pendingPairing?.name ?? "Cuebot")?"),
                        isPresented: Binding(get: { pendingPairing != nil }, set: { if !$0 { pendingPairing = nil } }),
                        presenting: pendingPairing) { endpoint in
@@ -76,10 +65,35 @@ struct CuebotCompanionApp: App {
     }
 }
 
+extension CuebotCompanionApp {
+    /// A link the app was opened with: the mod portal's sign-in coming back, or a pairing link.
+    fileprivate func open(_ url: URL) {
+        if url.scheme == PortalSignIn.returnScheme {
+            mods.finishSignIn(url)
+            return
+        }
+        // Ask first, as the Android app does: a link from a web page or a message could pair this phone with someone
+        // else's Cuebot, or replace the token of the one already paired at that address.
+        do {
+            pendingPairing = try PairingLink.parse(url.absoluteString)
+        } catch {
+            pairingError = PairingView.describe(error)
+        }
+    }
+}
+
 /// Launch arguments the UI tests use: `-resetPairing` starts with nothing paired; `-pair <link>` pairs first;
 /// `-tab deck|dashboard|chat|mods|settings` opens that tab; `-noNotifications` shows no notifications (and so never
-/// asks for permission, which would cover the app).
+/// asks for permission, which would cover the app); `-openURL <link>` handles that link as if it was opened (the
+/// simulator's own URL opening is flaky under XCUITest).
 enum UITestSupport {
+    static var openURL: URL? {
+        let args = ProcessInfo.processInfo.arguments
+        guard let index = args.firstIndex(of: "-openURL"), index + 1 < args.count else { return nil }
+        return URL(string: args[index + 1])
+    }
+
+
     static var notificationsOff: Bool { ProcessInfo.processInfo.arguments.contains("-noNotifications") }
 
     static var initialTab: RootView.Tab? {

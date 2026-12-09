@@ -11,26 +11,28 @@ final class CompanionGapsTests: XCTestCase {
         app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
     }
 
-    /// A cuebot://pair link from anywhere must not pair (or replace a token) until the user says yes.
+    /// A cuebot://pair link from anywhere must not pair (or replace a token) until the user says yes. The link goes in
+    /// through `-openURL` (the same handler as onOpenURL): XCUIApplication.open is flaky on CI simulators.
     @MainActor
     func testAPairingLinkAsksFirst() {
+        let link = "cuebot://pair?v=1&name=Stranger&host=10.9.8.7&api=7475&http=7474&token=t"
         let app = XCUIApplication()
-        app.launchArguments = ["-resetPairing", "-tab", "settings", "-noNotifications"]
+        app.launchArguments = ["-resetPairing", "-tab", "settings", "-noNotifications", "-openURL", link]
         app.launch()
-        XCTAssertTrue(app.buttons["pair-button"].waitForExistence(timeout: wait))
-        let link = URL(string: "cuebot://pair?v=1&name=Stranger&host=10.9.8.7&api=7475&http=7474&token=t")!
-
-        app.open(link)
         let ask = app.alerts["Pair with Stranger?"]
         XCTAssertTrue(ask.waitForExistence(timeout: wait))
         XCTAssertTrue(ask.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "10.9.8.7:7475")).firstMatch.exists)
         ask.buttons["Cancel"].tap()
         XCTAssertTrue(SideMenuHelper.waitUntilGone(ask, timeout: wait))
+        XCTAssertTrue(app.buttons["pair-button"].waitForExistence(timeout: wait))
         XCTAssertFalse(row(app, "10.9.8.7:7475").exists, "Cancel must not pair")
 
-        app.open(link)
-        XCTAssertTrue(app.alerts["Pair with Stranger?"].waitForExistence(timeout: wait))
-        app.alerts["Pair with Stranger?"].buttons["Pair"].tap()
+        app.terminate()
+        app.launchArguments = ["-tab", "settings", "-noNotifications", "-openURL", link]
+        app.launch()
+        let again = app.alerts["Pair with Stranger?"]
+        XCTAssertTrue(again.waitForExistence(timeout: wait))
+        again.buttons["Pair"].tap()
         XCTAssertTrue(row(app, "10.9.8.7:7475").waitForExistence(timeout: wait))
     }
 
