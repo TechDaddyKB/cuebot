@@ -76,6 +76,9 @@ public sealed class ObsClient : IAsyncDisposable
     /// <summary>Raised once, on the receive thread, when an identified session ends, with a human-readable reason.</summary>
     public event Action<string>? Disconnected;
 
+    /// <summary>The WebSocket close code OBS sent when the session ended (null while connected or when the link just dropped).</summary>
+    public int? CloseCode { get; private set; }
+
     /// <summary>The obs-websocket version OBS announced in its Hello message, once connected.</summary>
     public string? ServerVersion { get; private set; }
 
@@ -345,6 +348,7 @@ public sealed class ObsClient : IAsyncDisposable
             reason = $"The connection to OBS was lost: {ex.Message}";
         }
 
+        CloseCode = _disposed == 1 ? null : (int?)socket.CloseStatus;
         _closeReason = reason;
         foreach (var requestId in _pending.Keys)
             if (_pending.TryRemove(requestId, out var pending)) pending.TrySetException(new ObsConnectionException(reason));
