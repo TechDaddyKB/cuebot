@@ -27,7 +27,7 @@
     "voicemod.voiceChangerToggled": {
       "description": "Runs when the voice changer is turned on or off in Voicemod.",
       "fields": {
-        "stateFilter": "Choose On to react only when it is turned on, Off only when it is turned off, or Any for both."
+        "stateFilter": "Choose Turned on to react only when it is turned on, Turned off only when it is turned off, or Either way for both."
       },
       "variables": {
         "enabled": "True when the voice changer is on now"
@@ -36,7 +36,7 @@
     "voicemod.hearMyselfToggled": {
       "description": "Runs when 'hear my voice' (listening to yourself through your headphones) is turned on or off in Voicemod.",
       "fields": {
-        "stateFilter": "Choose On to react only when it is turned on, Off only when it is turned off, or Any for both."
+        "stateFilter": "Choose Turned on to react only when it is turned on, Turned off only when it is turned off, or Either way for both."
       },
       "variables": {
         "enabled": "True when hearing yourself is on now"
@@ -45,7 +45,7 @@
     "voicemod.backgroundEffectsToggled": {
       "description": "Runs when the background sound effects in Voicemod are turned on or off.",
       "fields": {
-        "stateFilter": "Choose On to react only when it is turned on, Off only when it is turned off, or Any for both."
+        "stateFilter": "Choose Turned on to react only when it is turned on, Turned off only when it is turned off, or Either way for both."
       },
       "variables": {
         "enabled": "True when background effects are on now"
@@ -54,7 +54,7 @@
     "voicemod.muteToggled": {
       "description": "Runs when your microphone is muted or unmuted in Voicemod.",
       "fields": {
-        "stateFilter": "Choose On to react only when the mic gets muted, Off only when it gets unmuted, or Any for both."
+        "stateFilter": "Choose Muted to react only when the mic gets muted, Unmuted only when it gets unmuted, or Either way for both."
       },
       "variables": {
         "muted": "True when the microphone is muted now"
@@ -67,6 +67,22 @@
         "soundboard.name": "The name of the active soundboard",
         "soundboard.id": "The ID of the active soundboard",
         "soundCount": "How many sounds were loaded (only sometimes given)"
+      }
+    },
+    "voicemod.memesMutedForMeToggled": {
+      "description": "Runs when 'mute soundboard for me' is turned on or off in Voicemod (you stop or start hearing soundboard sounds yourself).",
+      "fields": {
+        "stateFilter": "Choose Turned on to react only when it is turned on, Turned off only when it is turned off, or Either way for both."
+      },
+      "variables": {
+        "enabled": "True when the soundboard is muted for you now"
+      }
+    },
+    "voicemod.licenseChanged": {
+      "description": "Runs when Voicemod tells Cuebot your license changed, for example from free to Pro.",
+      "fields": {},
+      "variables": {
+        "licenseType": "The license Voicemod reports now"
       }
     }
   },
@@ -84,7 +100,7 @@
     "voicemod.selectRandomVoice": {
       "description": "Switches Voicemod to a random voice. Fun for a surprise reward.",
       "fields": {
-        "mode": "Which voices to pick from: all voices, Voicemod's free voices, your favourites (the ones you starred in Voicemod) or your custom voices (the ones you made)."
+        "mode": "Which voices to pick from: all voices (needs Voicemod Pro), Voicemod's free voices, your favourites (the ones you starred in Voicemod) or your custom voices (the ones you made)."
       },
       "variables": {}
     },
@@ -110,7 +126,7 @@
     "voicemod.setVoiceChanger": {
       "description": "Turns the Voicemod voice changer on or off.",
       "fields": {
-        "state": "Toggle flips the current setting, On turns it on and Off turns it off."
+        "state": "Switch (on if off, off if on) flips the current setting, Turn on turns it on and Turn off turns it off."
       },
       "variables": {
         "voicemodVoiceChanger": "True when the voice changer is on now"
@@ -119,7 +135,7 @@
     "voicemod.setHearMyself": {
       "description": "Turns 'hear my voice' on or off, so you can listen to yourself in your headphones.",
       "fields": {
-        "state": "Toggle flips the current setting, On turns it on and Off turns it off."
+        "state": "Switch (on if off, off if on) flips the current setting, Turn on turns it on and Turn off turns it off."
       },
       "variables": {
         "voicemodHearMyself": "True when hearing yourself is on now"
@@ -128,7 +144,7 @@
     "voicemod.setBackgroundEffects": {
       "description": "Turns Voicemod's background sound effects on or off.",
       "fields": {
-        "state": "Toggle flips the current setting, On turns it on and Off turns it off."
+        "state": "Switch (on if off, off if on) flips the current setting, Turn on turns it on and Turn off turns it off."
       },
       "variables": {
         "voicemodBackgroundEffects": "True when background effects are on now"
@@ -137,7 +153,7 @@
     "voicemod.setMute": {
       "description": "Mutes or unmutes your microphone in Voicemod.",
       "fields": {
-        "state": "Toggle flips the current setting, On mutes the microphone and Off unmutes it."
+        "state": "Switch (on if off, off if on) flips the current setting, Mute mutes the microphone and Unmute unmutes it."
       },
       "variables": {
         "voicemodMuted": "True when the microphone is muted now"
@@ -167,9 +183,9 @@
       }
     },
     "voicemod.setCensorBeep": {
-      "description": "Turns Voicemod's censor beep, which bleeps out bad language, on or off.",
+      "description": "Starts (On) or stops (Off) Voicemod's bleep sound, like holding its censor key. It beeps until you turn it off.",
       "fields": {
-        "state": "On turns the censor beep on. Off turns it off."
+        "state": "On starts the bleep. Off stops it."
       },
       "variables": {}
     }
