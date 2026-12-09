@@ -277,7 +277,7 @@
       var started = built.video.play();
       if (started && started.catch) started.catch(function () { });
     }
-    var seconds = Math.max(1, Number(design.duration) || 8);
+    var seconds = Math.min(120, Math.max(1, Number(design.duration) || 8));   // the designer's "Show for" limits
     alert.timers.push(setTimeout(function () {
       animate(built.node, design.exit || "fadeOut", EXIT_SECONDS);
       alert.timers.push(setTimeout(function () { finish(alert); }, (design.exit === "none" ? 0 : EXIT_SECONDS) * 1000));

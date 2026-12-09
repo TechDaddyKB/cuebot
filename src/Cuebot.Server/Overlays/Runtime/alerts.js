@@ -280,10 +280,19 @@
     return input;
   }
 
+  /** value kept between min and max; a bound that is null or undefined is no limit. */
+  function clamp(value, min, max) {
+    if (typeof min === "number" && value < min) return min;
+    if (typeof max === "number" && value > max) return max;
+    return value;
+  }
+
   function number(obj, key, min, max, step) {
     var input = el("input", {
       type: "number", min: min, max: max, step: step || 1,
-      oninput: function () { if (input.value !== "") { obj[key] = Number(input.value); changed(); } }
+      // The box's min and max only limit its arrows; a typed value is kept inside them too.
+      oninput: function () { if (input.value !== "") { obj[key] = clamp(Number(input.value), min, max); changed(); } },
+      onchange: function () { if (input.value !== "") input.value = obj[key]; }
     });
     input.value = obj[key];
     return input;

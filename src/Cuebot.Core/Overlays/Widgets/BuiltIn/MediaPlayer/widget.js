@@ -71,7 +71,7 @@
     player = new YT.Player("player", {
       width: "100%",
       height: "100%",
-      playerVars: { autoplay: 1, controls: 0, disablekb: 1, modestbranding: 1, rel: 0, playsinline: 1, iv_load_policy: 3 },
+      playerVars: { autoplay: 1, controls: 0, disablekb: 1, rel: 0, playsinline: 1, iv_load_policy: 3 },
       events: {
         onReady: function () { ready = true; sync(); },
         onStateChange: function (e) { if (e.data === 0 && state && state.current && onCurrent()) report(state.current.id); },

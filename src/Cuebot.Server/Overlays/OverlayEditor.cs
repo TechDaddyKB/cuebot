@@ -198,6 +198,8 @@ internal sealed class OverlayEditor(Func<ServerSettings> settings, ServerService
         json["giveaway"] = services.Giveaways?.Snapshot();
         json["media"] = services.Media?.Snapshot();
         json["currency"] = OverlayServer.Currency(services.Spending?.Settings.Currency);
+        // As overlay pages get it in their hello: muted and paused alerts are muted and paused in the preview too.
+        json["alerts"] = services.AlertQueue?.Snapshot() ?? new JsonObject { ["paused"] = false, ["muted"] = false };
         return json;
     }
 

@@ -193,7 +193,7 @@ public sealed class OverlayWidgetTests : IAsyncLifetime
         }
 
         Assert.True((await Ask("1", box, "Kris tipped $5"))["result"]!["queued"]!.GetValue<bool>());
-        Assert.True((await Ask("1b", box, "Kris tipped $5"))["result"]!["queued"]!.GetValue<bool>());   // no alert id (a Test button): always spoken
+        Assert.True((await Ask("1b", box, "CozyCass tipped $5"))["result"]!["queued"]!.GetValue<bool>());   // no alert id (a Test button): always spoken
         Assert.Contains("speak:Narrator:Kris tipped $5:True:False:False", _bot.Speaker.Log);   // filters on, not waiting
         Assert.Contains("alert box", (await Ask("2", _layer, "I am a bought widget"))["error"]!.GetValue<string>());
         Assert.False((await Ask("3", box, "   "))["result"]!["queued"]!.GetValue<bool>());

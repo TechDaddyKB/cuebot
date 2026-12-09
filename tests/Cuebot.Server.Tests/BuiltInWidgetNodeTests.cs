@@ -70,7 +70,7 @@ public sealed class BuiltInWidgetNodeTests
             alerts.types.tip.design.media = "/assets/alert.mp4";
             alerts.types.tip.design.mediaVolume = 50;
             H.load({ alerts });
-            H.event("tip-latest", { name: "Kris", amount: 5, currency: "USD" });
+            H.event("tip-latest", { name: "CozyCass", amount: 5, currency: "USD" });
             const video = H.created.find((e) => e.tagName === "VIDEO");
             const before = video.muted;
             H.event("alertService:toggleSound", { muted: true });
@@ -110,7 +110,7 @@ public sealed class BuiltInWidgetNodeTests
             H.event("subscriber-latest", { _id: "a1", name: "Pat", amount: 1, tier: "1000", tierName: "Gold Patron", service: "patreon" });
             const tier = headline();
             H.event("event:skip", {});
-            H.event("tip-latest", { name: "Kris", amount: 5, currency: "USD", service: "donations", provider: "StreamElements" });
+            H.event("tip-latest", { name: "CozyCass", amount: 5, currency: "USD", service: "donations", provider: "StreamElements" });
             const se = headline();
             H.event("event:skip", {});
             H.event("tip-latest", { name: "Lee", amount: 5, currency: "USD", service: "donations", provider: "Streamlabs" });
@@ -168,4 +168,47 @@ public sealed class BuiltInWidgetNodeTests
         Assert.True(result["keep"]!.GetValue<bool>());
         Assert.False(result["timed"]!.GetValue<bool>());   // kept for 30 s from the draw, which this page did not see
     }
+
+    [NodeFact]
+    public async Task A_poll_result_stays_after_a_reload_when_kept_until_the_next_one()
+    {
+        var result = await WidgetNode.RunAsync(WidgetNode.BuiltIn("poll"), """
+            const ended = { source: "cuebot", kind: "poll", id: "p1", title: "Snack?", status: "ended", winner: 0,
+              choices: [{ id: "1", title: "Chips", votes: 3, points: 0, percent: 75 }, { id: "2", title: "Fruit", votes: 1, points: 0, percent: 25 }] };
+            H.load({ hideAfter: 0 }, { polls: [ended] });
+            const keep = !H.byId.poll.classes.has("hidden");
+            H.load({ hideAfter: 20 }, { polls: [ended] });
+            return { keep, timed: !H.byId.poll.classes.has("hidden") };
+            """);
+        Assert.True(result["keep"]!.GetValue<bool>());
+        Assert.False(result["timed"]!.GetValue<bool>());   // kept for 20 s from the end, which this page did not see
+    }
+
+    [NodeFact]
+    public async Task An_alert_is_shown_for_at_most_the_designers_120_seconds()
+    {
+        var result = await AlertBox("""
+            alerts.types.tip.design.duration = 9999;
+            H.load({ alerts });
+            const start = H.clock;
+            H.event("tip-latest", { name: "CozyCass", amount: 5, currency: "USD" });
+            return { exitAfter: (H.timers[H.timers.length - 1].at - start) / 1000 };
+            """);
+        Assert.Equal(120, result["exitAfter"]!.GetValue<double>());
+    }
+
+    [NodeFact]
+    public async Task Chat_box_money_without_a_currency_uses_the_streamers()
+    {
+        var result = await WidgetNode.RunAsync(BuiltInWidgets.ChatBox().Js, """
+            H.load({ showAlerts: true }, { currency: { code: "EUR", name: "Euro", symbol: "€" } });
+            H.event("tip-latest", { name: "CozyCass", amount: 5 });
+            return H.created.filter((e) => /tipped/.test(e.textContent || "")).map((e) => e.textContent);
+            """);
+        Assert.Contains("€", Assert.Single(result.AsArray())!.GetValue<string>());
+    }
+
+    [Fact]
+    public void The_media_player_does_not_send_youtubes_retired_modestbranding() =>
+        Assert.DoesNotContain("modestbranding", WidgetNode.BuiltIn("media"));
 }

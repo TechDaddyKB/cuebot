@@ -113,6 +113,43 @@ public sealed class OverlayRuntimeNodeTests
         Assert.Equal(("go", "now"), (documented["event"]!["field"]!.GetValue<string>(), documented["event"]!["value"]!.GetValue<string>()));
     }
 
+    [NodeFact]
+    public async Task The_editor_preview_is_muted_and_paused_like_the_overlays()
+    {
+        const string preview = """
+            const pageFetch = globalThis.fetch;
+            globalThis.fetch = (url, options) => /\/preview\?/.test(url)
+              ? Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ src: "/p/1", fieldData: {}, alerts: { muted: true, paused: true } }) })
+              : pageFetch(url, options);
+            """;
+        var result = await WidgetNode.RunAsync(WidgetNode.Runtime("editor.js"), Ready + """
+            return POSTED.filter((m) => m.type === "load").pop().detail.overlay;
+            """, EditorPage(Code()) + preview);
+        Assert.Equal((true, true), (result["muted"]!.GetValue<bool>(), result["paused"]!.GetValue<bool>()));
+    }
+
+    [NodeFact]
+    public async Task Alert_designer_number_boxes_keep_typed_values_inside_their_limits()
+    {
+        var alertBox = Cuebot.Core.Overlays.Widgets.BuiltInWidgets.AlertBox();
+        var code = new JsonObject
+        {
+            ["html"] = alertBox.Html, ["css"] = alertBox.Css, ["js"] = alertBox.Js, ["fields"] = alertBox.Fields, ["data"] = "{}", ["cssOverride"] = "",
+        };
+        var result = await WidgetNode.RunAsync(WidgetNode.Runtime("alerts.js"), """
+            for (let i = 0; i < 5; i++) await H.settle();
+            const showFor = H.created.find((e) => e.tagName === "INPUT" && e.type === "number" && e.max === 120);
+            showFor.value = "9999";
+            showFor.dispatch("input");
+            showFor.dispatch("change");
+            document.getElementById("save").click();
+            for (let i = 0; i < 5; i++) await H.settle();
+            return { shown: showFor.value, saved: JSON.parse(SAVED[0].data).alerts.types.follower.design.duration };
+            """, EditorPage(code));
+        Assert.Equal(120, result["saved"]!.GetValue<int>());
+        Assert.Equal(120, result["shown"]!.GetValue<int>());
+    }
+
     private const string StreamlabsPage = """
         globalThis.FIRED = [];
         globalThis.CustomEvent = function (type, options) { this.type = type; this.detail = options && options.detail; };
