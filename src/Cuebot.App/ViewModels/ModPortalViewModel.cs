@@ -120,8 +120,8 @@ public sealed partial class ModPortalViewModel : PageViewModel
         OnPropertyChanged(nameof(InviteQr));
     }
 
-    /// <summary>Where a mod downloads the companion app (Android APK, with the desktop downloads).</summary>
-    public static string AppDownloadUrl => Cuebot.App.Diagnostics.SupportLinks.ReleasesUrl + "/latest";
+    /// <summary>Where a mod gets the companion app: the guide's "Get the app" part, with the App Store and the Android APK.</summary>
+    public const string AppDownloadUrl = "https://techdaddykb.github.io/cuebot/guides/mods/phone-app/#get-the-app";
 
     [RelayCommand]
     private void OpenAppDownload() => Cuebot.App.Shell.UrlLauncher.Open(AppDownloadUrl);

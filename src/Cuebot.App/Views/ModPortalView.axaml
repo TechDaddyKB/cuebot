@@ -80,8 +80,8 @@
                   <StackPanel Spacing="6" MaxWidth="360" VerticalAlignment="Center">
                     <TextBlock TextWrapping="Wrap"
                                Text="Sitting next to you? Your mod can scan this code: with the Cuebot Companion app (Mods, then Join with an invite), or with their phone's camera to open the portal in the browser. Either way they sign in with their own account and get only what their role allows. It works from anywhere, not just your network." />
-                    <Button Content="Get the Companion app (Android)" HorizontalAlignment="Left" Command="{Binding OpenAppDownloadCommand}"
-                            ToolTip.Tip="Opens the download page. Your mod installs the Cuebot-Companion APK from the newest release." />
+                    <Button Content="Get the Companion app" HorizontalAlignment="Left" Command="{Binding OpenAppDownloadCommand}"
+                            ToolTip.Tip="Opens the page that says where to get it: the App Store for iPhone and iPad, or the Cuebot-Companion APK for Android." />
                   </StackPanel>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Spacing="8">
