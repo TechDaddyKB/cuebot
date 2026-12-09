@@ -20,7 +20,8 @@ public sealed class OverlayRuntimeNodeTests
         globalThis.POSTED = [];
         globalThis.SAVED = [];
         const frame = document.getElementById("preview");
-        frame.contentWindow = { postMessage(m) { POSTED.push(m); } };
+        globalThis.TARGETS = [];
+        frame.contentWindow = { postMessage(m, target) { POSTED.push(m); TARGETS.push(target); } };
         const reply = (json) => Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(json) });
         globalThis.fetch = (url, options) => {
           if (!options || options.method !== "POST") return reply({{code.ToJsonString()}});
@@ -44,8 +45,8 @@ public sealed class OverlayRuntimeNodeTests
         $("preview").src = "x";
         $("preview").dispatch("load");
         const tab = (name) => TABS.find((b) => b.dataset.tab === name).click();
-        const ask = async (id, request, data) => {
-          H.raw("message", { source: $("preview").contentWindow, data: { cuebot: "request", id, request, data } });
+        const ask = async (id, request, data, origin = "http://h:1") => {
+          H.raw("message", { source: $("preview").contentWindow, origin, data: { cuebot: "request", id, request, data } });
           for (let i = 0; i < 5; i++) await H.settle();
           return POSTED.filter((m) => m.type === "response" && m.id === id).pop();
         };
@@ -111,6 +112,19 @@ public sealed class OverlayRuntimeNodeTests
         Assert.Contains(events, e => e!["listener"]!.GetValue<string>() == "event:test" && e["event"]!["listener"]!.GetValue<string>() == "widget-button");
         var documented = Assert.Single(events, e => e!["listener"]!.GetValue<string>() == "widget-button")!;
         Assert.Equal(("go", "now"), (documented["event"]!["field"]!.GetValue<string>(), documented["event"]!["value"]!.GetValue<string>()));
+    }
+
+    [NodeFact]
+    public async Task The_preview_talks_only_to_the_widget_origin()
+    {
+        var result = await WidgetNode.RunAsync(WidgetNode.Runtime("editor.js"), Ready + """
+            const answered = await ask("1", "store_set", { key: "cup", value: 7 });
+            const forged = await ask("2", "store_get", { key: "cup" }, "https://evil.example");
+            return { answered: !!answered, forged: !!forged, targets: [...new Set(TARGETS)] };
+            """, EditorPage(Code()));
+        Assert.True(result["answered"]!.GetValue<bool>());
+        Assert.False(result["forged"]!.GetValue<bool>());   // same frame, wrong origin: ignored
+        Assert.Equal("http://h:1", Assert.Single(result["targets"]!.AsArray())!.GetValue<string>());   // never "*"
     }
 
     [NodeFact]
