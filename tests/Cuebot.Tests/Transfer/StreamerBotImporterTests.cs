@@ -334,5 +334,21 @@ public sealed class StreamerBotImporterTests : IDisposable
         Assert.Throws<TransferFormatException>(() => StreamerBotMappingTable.CreateDefault().AddAliasesJson("nope"));
     }
 
+    [Fact]
+    public void Lists_the_importer_does_not_read_are_named_in_the_report()
+    {
+        var json = """
+            { "meta": { "name": "x" }, "data": {
+                "actions": [ { "name": "A", "triggers": [], "subActions": [] } ],
+                "websocketServers": [ { "name": "Overlay" }, { "name": "Deck" } ],
+                "somethingNew": [ 1 ],
+                "websocketClients": [] } }
+            """;
+        var (_, report) = new StreamerBotImporter().Convert(json);
+        Assert.Contains("'websocketServers' (2) were not imported: add them again on the Servers page (WebSocket servers and WebSocket clients).", report.Warnings);
+        Assert.Contains(report.Warnings, w => w.StartsWith("'somethingNew' (1) were not imported", StringComparison.Ordinal));
+        Assert.DoesNotContain(report.Warnings, w => w.Contains("websocketClients") || w.Contains("'actions'"));
+    }
+
     public void Dispose() => _env.Dispose();
 }

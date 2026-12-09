@@ -75,6 +75,7 @@ public sealed class StreamerBotImporter(StreamerBotMappingTable? table = null)
             var actionNodes = Objects(Arr(data, "actions")).ToList();
             // A copied single action (no "data" wrapper, its own triggers/sub-actions at the top level).
             if (actionNodes.Count == 0 && Has(data, "triggers") && Str(data, "name") is not null) actionNodes.Add(data);
+            else ReportUnread(data);
 
             foreach (var q in Objects(Arr(data, "queues", "actionQueues")))
             {
@@ -106,6 +107,25 @@ public sealed class StreamerBotImporter(StreamerBotMappingTable? table = null)
             if (bundle.Timers.Count > 0) Report.Mapped.Add($"Timers: {bundle.Timers.Count}");
             if (bundle.Queues.Count > 0) Report.Mapped.Add($"Queues: {bundle.Queues.Count}");
             return bundle;
+        }
+
+        /// <summary>The export's lists this importer reads (normalized names); see <see cref="Convert(JsonObject)"/>.</summary>
+        private static readonly HashSet<string> ReadLists = ["actions", "queues", "actionqueues", "commands", "timers", "timedactions"];
+
+        /// <summary>
+        /// Every other non-empty list in the export (WebSocket servers and clients, for example) gets a line under "Please check",
+        /// so nothing is left out without a word. Matched by shape, not by name: the names are not documented.
+        /// </summary>
+        private void ReportUnread(JsonObject data)
+        {
+            foreach (var (key, value) in data)
+            {
+                if (value is not JsonArray { Count: > 0 } items || ReadLists.Contains(Normalize(key))) continue;
+                var where = Normalize(key).Contains("websocket", StringComparison.Ordinal)
+                    ? "add them again on the Servers page (WebSocket servers and WebSocket clients)"
+                    : "set them up again in Cuebot if you need them";
+                Warn($"'{key}' ({items.Count}) were not imported: {where}.");
+            }
         }
 
         // ---- actions ----

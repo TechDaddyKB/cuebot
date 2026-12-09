@@ -303,6 +303,16 @@ public sealed class ImportDependencyTests : IDisposable
         Assert.Equal("{\"sceneName\":\"Raid\"}", steps[2].Parameters["requestData"]);
     }
 
+    [Theory]
+    [InlineData("goxlr.sendCommand")]
+    [InlineData("vtubestudio.rawRequest")]
+    [InlineData("meldstudio.sendCommand")]
+    public void Every_raw_request_the_review_flags_is_listed_as_needing_a_look(string type)
+    {
+        var plan = Plan(Act("A", Step(type, ("command", "x"))));
+        Assert.Contains(_env.Service.Dependencies(plan), d => d.Key.Kind == DependencyKind.Script && d.Key.Value == type);
+    }
+
     [Fact]
     public void A_type_this_cuebot_does_not_have_is_reported()
     {

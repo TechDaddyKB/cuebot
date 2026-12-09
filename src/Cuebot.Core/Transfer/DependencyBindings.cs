@@ -74,9 +74,6 @@ internal static partial class DependencyBindings
         ["crowdcontrol"] = "Crowd Control", ["streamloots"] = "StreamLoots", ["streamelements"] = "StreamElements", ["streamlabs"] = "Streamlabs",
     };
 
-    private static readonly HashSet<string> Raw = new(StringComparer.OrdinalIgnoreCase)
-        { "obs.rawRequest", "obs.rawBatch", "obs.callVendorRequest", "slobs.raw" };
-
     private static readonly HashSet<string> WebhookSteps = new(StringComparer.OrdinalIgnoreCase)
         { "discord.basicWebhook", "discord.editWebhookMessage", "discord.deleteWebhookMessage" };
 
@@ -148,7 +145,7 @@ internal static partial class DependencyBindings
     private static IEnumerable<DependencyUse> OfStep(SubActionDefinition step)
     {
         var (type, p) = (step.Type, step.Parameters);
-        if (Starts(type, "code.") || Raw.Contains(type))
+        if (Starts(type, "code.") || ImportReview.RawRequests.Contains(type))
         {
             yield return new DependencyUse(new DependencyKey(DependencyKind.Script, type), false, null);
             if (Starts(type, "code.")) yield break;
