@@ -24,7 +24,7 @@ public sealed partial class WebhookServicesViewModel : PageViewModel
             new WebhookCardViewModel(services.Kofi, services.Kofi.Settings, "Verification token",
                 "Open ko-fi.com/manage/webhooks (Settings → API → Webhooks), paste the Cuebot webhook URL for Ko-fi, then open Advanced and copy the Verification Token here. Ko-fi's \"Send test\" buttons there arrive as test events. Donations, memberships, commissions and shop orders become triggers. Ko-fi sends payments only and never re-sends one that was dropped: with the shared relay, payments made while Cuebot is closed are lost for totals and goals (your own relay keeps them for 24 hours)."),
             new WebhookCardViewModel(services.Patreon, services.Patreon.Settings, "Webhook secret",
-                "On patreon.com/portal open My Webhooks, add the Cuebot URL for Patreon, tick the members:* and members:pledge:* events (and posts:* if you like) and copy the webhook's secret here. Or connect the Patreon API below and let Cuebot create the webhook and save its secret. If the URL stops working, Patreon pauses the webhook and later sends the backlog at once: Cuebot marks those deliveries stale."),
+                "Open patreon.com/portal/registration/register-webhooks, add the Cuebot URL for Patreon, tick the members:* and members:pledge:* events (and posts:* if you like) and copy the webhook's secret here. Or connect the Patreon API below and let Cuebot create the webhook and save its secret. If the URL stops working, Patreon pauses the webhook and later sends the backlog at once: Cuebot marks those deliveries stale."),
             new WebhookCardViewModel(services.Fourthwall, services.Fourthwall.Settings, "Webhook secret",
                 "In your Fourthwall admin open Settings → For developers → Webhooks, create a webhook with the Cuebot URL for Fourthwall for the events you want and copy the shop's webhook secret key here (one key for the whole shop). Fourthwall only accepts an https address on port 443, so a direct local URL or a tunnel IP is refused: use the relay. Or connect the Fourthwall API below and let Cuebot set up the webhook (the secret still has to be copied by hand)."),
             new WebhookCardViewModel(services.Shopify, services.Shopify.Settings, "Webhook signing key",
@@ -34,6 +34,7 @@ public sealed partial class WebhookServicesViewModel : PageViewModel
                 canGenerate: true, secretOptional: "No URL token — Throne's signature alone is checked"),
         ];
         Custom = new CustomHooksViewModel(services.Custom);
+        Ifttt = new IftttKeyViewModel(services);
         Kofi = new KofiOptionsViewModel(services.Kofi);
         services.Kofi.Tracker.Changed += () => OnUi(Kofi.Refresh);
         Patreon = new PatreonOptionsViewModel(services.Patreon);
@@ -53,6 +54,8 @@ public sealed partial class WebhookServicesViewModel : PageViewModel
     public IReadOnlyList<WebhookCardViewModel> Services { get; }
 
     public CustomHooksViewModel Custom { get; }
+
+    public IftttKeyViewModel Ifttt { get; }
 
     public KofiOptionsViewModel Kofi { get; }
 
@@ -202,6 +205,26 @@ public sealed partial class WebhookCardViewModel : ObservableObject
         GeneratedToken = Secret;
         Info = "New token generated. Update the URL in the service; the old one no longer works.";
     }
+}
+
+/// <summary>The IFTTT Webhooks key that IFTTT Notification steps use when their own key box is empty.</summary>
+public sealed class IftttKeyViewModel(WebhookServices services) : ObservableObject
+{
+    /// <summary>The key; the view masks it (PasswordChar).</summary>
+    public string Key
+    {
+        get => services.IftttKey;
+        set
+        {
+            if (value.Trim() == services.IftttKey) return;
+            services.IftttKey = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(MaskedKey));
+        }
+    }
+
+    public string MaskedKey => services.IftttKey.Length > 0 ? $"Saved: {WebhookSecrets.Mask(services.IftttKey)}"
+        : "No key saved. IFTTT steps then need their own key.";
 }
 
 /// <summary>The custom hooks list: add, remove, enable, regenerate tokens, test.</summary>

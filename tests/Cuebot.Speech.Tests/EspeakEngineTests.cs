@@ -2,6 +2,15 @@ namespace Cuebot.Speech.Tests;
 
 public class EspeakEngineTests
 {
+    [Fact]
+    public void Looks_in_the_installer_and_homebrew_folders_outside_path()
+    {
+        var paths = EspeakEngine.InstalledPaths();
+        if (OperatingSystem.IsMacOS()) Assert.Equal(["/opt/homebrew/bin/espeak-ng", "/usr/local/bin/espeak-ng"], paths);
+        else if (OperatingSystem.IsWindows()) Assert.All(paths, p => Assert.EndsWith(Path.Combine("eSpeak NG", "espeak-ng.exe"), p, StringComparison.Ordinal));
+        else Assert.Empty(paths);
+    }
+
     private const string VoicesOutput = """
         Pty Language       Age/Gender VoiceName          File                 Other Languages
          5  af              --/M      Afrikaans          gmw/af

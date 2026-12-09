@@ -6,6 +6,7 @@
 | [nizima LIVE](../apps/vtuber/nizima-live.md) | **Apps > Stream apps**, sub-page **VTuber apps** | Cuebot's tests only. nizima LIVE did not start on the test computer. | Talking to a real nizima LIVE | Connect, switch Cuebot on in the Plugin Manager, turn an expression on and off |
 | [VSeeFace, VMagicMirror and other VMC apps](../apps/vtuber/vmc.md) | **Apps > Stream apps**, sub-page **VTuber apps** | VSeeFace got Cuebot's messages and moved the avatar's head | The expressions did not visibly change in that test | Show `Joy` for 3 seconds and watch your avatar's face |
 | [Cloud voices except OpenAI](../sound/text-to-speech.md#1-pick-an-engine): ElevenLabs, Microsoft Azure, Google Cloud, Amazon Polly, IBM Watson, Acapela Cloud, CereProc, TTS Monster, UberDuck | **Audio > Speech**, sub-page **Engines** | Cuebot's tests, with pretend services | Speaking with a real account and key | Paste your key, click **Test**, and speak a chat message |
+| [OpenAI voices](../sound/text-to-speech.md#1-pick-an-engine) | **Audio > Speech**, sub-page **Engines** | Cuebot's tests, with a pretend OpenAI. The old OpenAI voices were tried for real before OpenAI replaced them. | Speaking with the new model gpt-realtime-2.1-mini and a real key | Paste your key, click **Test**, and check it reads the text word for word |
 | [Meld Studio](../apps/meld-studio.md) | **Apps > Stream apps**, sub-page **Meld & PolyPop** | Cuebot's tests, built from Meld's own instructions | A real Meld Studio | Connect, switch a scene, show and hide a layer |
 | [PolyPop](../apps/polypop.md) | **Apps > Stream apps**, sub-page **Meld & PolyPop** | Cuebot's tests only | A real PolyPop with the WebSocket plugin | Connect the plugin and send a test alert |
 | [T.I.T.S.](../apps/tits.md) | **Apps > Stream apps**, sub-page **T.I.T.S.** | Cuebot's tests, built from T.I.T.S.'s own instructions | A real T.I.T.S. | Connect, throw an item, run a T.I.T.S. trigger |
@@ -43,6 +44,6 @@
 - veadotube mini, VNyan, Warudo, PNGTuber Remix and RahiTuber.
 - GoXLR (with the GoXLR Utility on Linux).
 - Now playing on Linux (mpv and VLC).
-- Piper and OpenAI voices, eSpeak NG, and voice control with Whisper.
+- Piper voices, eSpeak NG, and voice control with Whisper.
 - Importing a real Streamer.bot setup, and the Streamer.bot WebSocket server with Streamer.bot's own client.
 - The community overlay gallery.

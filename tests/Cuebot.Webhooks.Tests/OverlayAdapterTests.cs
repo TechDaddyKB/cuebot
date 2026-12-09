@@ -43,4 +43,24 @@ public sealed class OverlayAdapterTests : IDisposable
             new Dictionary<string, object?> { ["user"] = "Steve", ["amount"] = 254.98m, ["items"] = "Hoodie" }))!.Listener);
         Assert.Null(Adapter("kofi").ToAlert(_h.Events(FourthwallEventTypes.OrderPlaced).Single()));   // each adapter is its own shop's
     }
+
+    [Fact]
+    public void A_new_fourthwall_membership_is_a_subscriber_alert()
+    {
+        var fw = new FourthwallWebhookHandler(_h.Settings, _h.Bus, _h.Log) { Settings = { Secret = "f" } };
+        foreach (var file in new[] { "fourthwall-subscription-purchased.json", "fourthwall-subscription-changed.json" })
+        {
+            var body = Harness.Data(file);
+            fw.Handle(Harness.Delivery("fourthwall", body,
+                new Dictionary<string, string> { ["X-Fourthwall-Hmac-SHA256"] = WebhookVerification.HmacSha256Base64("f", Encoding.UTF8.GetBytes(body)) }));
+        }
+        var purchased = _h.Events(FourthwallEventTypes.SubscriptionPurchased).Single();
+        var alert = Adapter("fourthwall").ToAlert(purchased)!;
+        Assert.Equal("subscriber-latest", alert.Listener);
+        Assert.Equal(purchased.Args["user"], alert.Event["name"]!.GetValue<string>());
+        Assert.Equal(Convert.ToDouble(purchased.Args["amount"]), Cuebot.Core.Overlays.Events.OverlayAlerts.NumberOf(alert.Event["price"]));
+        Assert.Equal(1.0, Cuebot.Core.Overlays.Events.OverlayAlerts.NumberOf(alert.Event["amount"]));
+        // A change (upgrade, cancellation) is not a new member.
+        Assert.Null(Adapter("fourthwall").ToAlert(_h.Events(FourthwallEventTypes.SubscriptionChanged).Single()));
+    }
 }

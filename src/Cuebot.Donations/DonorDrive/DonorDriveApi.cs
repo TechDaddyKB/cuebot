@@ -52,9 +52,23 @@ internal sealed class DonorDriveApi(HttpClient http)
     public static string ProfilePath(DonorDriveProfileType type, string id) =>
         $"{(type == DonorDriveProfileType.Team ? "teams" : "participants")}/{Uri.EscapeDataString(id.Trim())}";
 
+    /// <summary>
+    /// The API version Cuebot is written and tested against. Without it DonorDrive answers with its current default,
+    /// which it moves forward over time (1.0, then 1.4 from Q1 '26), so a later default could change the fields.
+    /// </summary>
+    public const string ApiVersion = "1.0";
+
+    /// <summary>The request address: <paramref name="path"/> under the API root, with <c>version=</c> pinned.</summary>
+    public static Uri RequestUri(Uri baseUri, string path)
+    {
+        var uri = new Uri(baseUri, path);
+        var query = uri.Query.TrimStart('?');
+        return new UriBuilder(uri) { Query = (query.Length > 0 ? query + "&" : "") + "version=" + ApiVersion }.Uri;
+    }
+
     public async Task<DonorDriveResponse> GetAsync(Uri baseUri, string path, string etag, CancellationToken ct)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(baseUri, path));
+        using var request = new HttpRequestMessage(HttpMethod.Get, RequestUri(baseUri, path));
         request.Headers.TryAddWithoutValidation("User-Agent", "Cuebot (DonorDrive integration)");
         request.Headers.TryAddWithoutValidation("Accept", "application/json");
         if (etag.Length > 0) request.Headers.TryAddWithoutValidation("If-None-Match", etag);

@@ -18,7 +18,10 @@ public sealed class PallyService : DonationServiceBase
     private readonly Func<IWebSocketTransport> _transports;
     private readonly Uri _endpoint;
     private readonly DonationsTimings _timings;
-    private readonly RecentIds _tipIds = new();
+    /// <summary>File next to donations.json that keeps the tip ids, so a replay is still known after a restart.</summary>
+    internal const string TipIdsFile = "pally-tips.json";
+
+    private readonly RecentIds _tipIds;
     private PallyClient? _client;
 
     public PallyService(JsonFile<DonationsSettings> settings, EventBus bus, AppLog log)
@@ -32,6 +35,8 @@ public sealed class PallyService : DonationServiceBase
         _transports = transports;
         _endpoint = endpoint;
         _timings = timings;
+        var folder = Path.GetDirectoryName(Path.GetFullPath(settings.FilePath)) ?? "";
+        _tipIds = new RecentIds(5000, Path.Combine(folder, TipIdsFile));
     }
 
     public override string Name => PallyEventMapper.Service;

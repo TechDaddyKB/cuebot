@@ -123,7 +123,7 @@ internal sealed class StreamElementsTriggers : ITriggerProvider
         Event(StreamElementsEventTypes.Raid, "Relayed raid",
             [new("minViewers", "Minimum viewers", ParameterKind.Number) { DefaultValue = "0" }],
             (e, s) => DonationFilters.AtLeast(e, s, "viewers", "minViewers")),
-        Event(StreamElementsEventTypes.Host, "Relayed host"),
+        Event(StreamElementsEventTypes.Host, "Relayed host (legacy, never sent)"),
         Event(StreamElementsEventTypes.Superchat, "Relayed Super Chat", DonationFilters.Amount, DonationFilters.MatchesAmount),
         Event(StreamElementsEventTypes.Sponsor, "Relayed YouTube membership"),
         Event(StreamElementsEventTypes.CommunityGift, "Relayed community gift"),
@@ -206,7 +206,7 @@ internal sealed class TipeeeStreamTriggers : ITriggerProvider
         Event(TipeeeStreamEventTypes.Raid, "Relayed raid",
             [new("minViewers", "Minimum viewers", ParameterKind.Number) { DefaultValue = "0" }],
             (e, s) => DonationFilters.AtLeast(e, s, "viewers", "minViewers")),
-        Event(TipeeeStreamEventTypes.Host, "Relayed host"),
+        Event(TipeeeStreamEventTypes.Host, "Relayed host (legacy, never sent)"),
     ];
 
     private static EventTriggerType Event(string eventType, string displayName,
@@ -268,7 +268,7 @@ internal sealed class PallyTriggers : ITriggerProvider
         Event(PallyEventTypes.Disconnected, "Disconnected"),
         Event(PallyEventTypes.CampaignTip, "Campaign tip",
             [
-                new("campaign", "Pally page name") { Help = "Leave empty for any of your pages" },
+                new("campaign", "Pally page address (last part)") { Help = "Leave empty for any of your pages" },
                 new("includeReplays", "Include replayed alerts", ParameterKind.Boolean)
                     { DefaultValue = "true", Help = "\"Replay Alert\" in Pally.gg's activity feed sends a tip again (isReplay = True)" },
                 .. DonationFilters.Amount,

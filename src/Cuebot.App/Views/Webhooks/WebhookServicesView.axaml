@@ -47,11 +47,15 @@
                     ToolTip.Tip="Off (best): when a supporter ticks 'make this private' on Ko-fi, triggers and overlays get &quot;Anonymous&quot; and no message. Their real name and message are only in %privateName% and %privateMessage%. The activity feed and credits always hide them." />
           <TextBlock Classes="muted" TextWrapping="Wrap"
                      Text="Ko-fi goal: Ko-fi has no way for apps to read the goal on your page, so Cuebot counts it from the payments it receives. Type what your Ko-fi goal already shows as the start amount. Test events never count." />
-          <Grid ColumnDefinitions="*,8,140,8,140,8,90">
-            <TextBox Text="{Binding GoalTitle}" PlaceholderText="Goal title" ToolTip.Tip="The goal's name, shown by goal widgets and in %kofiGoalTitle%." />
-            <NumericUpDown Grid.Column="2" Value="{Binding GoalTarget}" Minimum="0" FormatString="0.##" ToolTip.Tip="The goal's target. 0 means no goal." />
-            <NumericUpDown Grid.Column="4" Value="{Binding GoalStart}" Minimum="0" FormatString="0.##" ToolTip.Tip="What was raised before Cuebot started counting (copy it from your Ko-fi goal)." />
-            <TextBox Grid.Column="6" Text="{Binding GoalCurrency}" PlaceholderText="USD" ToolTip.Tip="Only payments in this currency count, because Cuebot does not convert. Leave empty to count every currency." />
+          <Grid ColumnDefinitions="*,8,140,8,140,8,90" RowDefinitions="Auto,Auto">
+            <TextBlock Classes="muted" Text="Goal title" />
+            <TextBlock Grid.Column="2" Classes="muted" Text="Target" />
+            <TextBlock Grid.Column="4" Classes="muted" Text="Start amount" />
+            <TextBlock Grid.Column="6" Classes="muted" Text="Currency" />
+            <TextBox Grid.Row="1" Text="{Binding GoalTitle}" PlaceholderText="Goal title" ToolTip.Tip="The goal's name, shown by goal widgets and in %kofiGoalTitle%." />
+            <NumericUpDown Grid.Row="1" Grid.Column="2" AutomationProperties.Name="Target" Value="{Binding GoalTarget}" Minimum="0" FormatString="0.##" ToolTip.Tip="The goal's target. 0 means no goal." />
+            <NumericUpDown Grid.Row="1" Grid.Column="4" AutomationProperties.Name="Start amount" Value="{Binding GoalStart}" Minimum="0" FormatString="0.##" ToolTip.Tip="What was raised before Cuebot started counting (copy it from your Ko-fi goal)." />
+            <TextBox Grid.Row="1" Grid.Column="6" Text="{Binding GoalCurrency}" PlaceholderText="USD" ToolTip.Tip="Only payments in this currency count, because Cuebot does not convert. Leave empty to count every currency." />
           </Grid>
           <WrapPanel>
             <CheckBox Content="Donations" IsChecked="{Binding CountDonations}" Margin="0,0,12,0" ToolTip.Tip="Donations count toward the goal." />
@@ -181,10 +185,13 @@
                     ToolTip.Tip="On (best): email, phone, addresses, IP address, browser details, the order note and order-status links are removed from the shopify.* arguments, %_json% and what Cuebot's Streamer.bot-compatible WebSocket server sends. %orderNote% keeps the note for actions that need it." />
           <TextBlock Classes="muted" TextWrapping="Wrap"
                      Text="Merch counter: Cuebot counts this stream's paid orders (Order payment webhook); a cancelled or refunded order is taken back off. Test events never count. The Goal widget's &quot;Shopify merch goal&quot; shows it." />
-          <Grid ColumnDefinitions="*,8,120,8,140">
-            <TextBox Text="{Binding GoalTitle}" PlaceholderText="Goal title" ToolTip.Tip="The merch goal's name, shown by the Goal widget and in %shopifyGoalTitle%." />
-            <NumericUpDown Grid.Column="2" Value="{Binding GoalTarget}" Minimum="0" FormatString="0.##" ToolTip.Tip="The goal's target (items or money). 0 means no goal." />
-            <ComboBox Grid.Column="4" ItemsSource="{Binding MeasureChoices}" SelectedItem="{Binding GoalMeasure}" ToolTip.Tip="Count items sold or the money taken." />
+          <Grid ColumnDefinitions="*,8,120,8,140" RowDefinitions="Auto,Auto">
+            <TextBlock Classes="muted" Text="Goal title" />
+            <TextBlock Grid.Column="2" Classes="muted" Text="Target" />
+            <TextBlock Grid.Column="4" Classes="muted" Text="Measure" />
+            <TextBox Grid.Row="1" Text="{Binding GoalTitle}" PlaceholderText="Goal title" ToolTip.Tip="The merch goal's name, shown by the Goal widget and in %shopifyGoalTitle%." />
+            <NumericUpDown Grid.Row="1" Grid.Column="2" AutomationProperties.Name="Target" Value="{Binding GoalTarget}" Minimum="0" FormatString="0.##" ToolTip.Tip="The goal's target (items or money). 0 means no goal." />
+            <ComboBox Grid.Row="1" Grid.Column="4" AutomationProperties.Name="Measure" ItemsSource="{Binding MeasureChoices}" SelectedItem="{Binding GoalMeasure}" ToolTip.Tip="Count items sold or the money taken." />
           </Grid>
           <StackPanel Orientation="Horizontal" Spacing="8">
             <TextBlock Classes="muted" Text="{Binding SalesText}" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="560" />
@@ -220,6 +227,18 @@
                            ToolTip.Tip="With the API connected, Cuebot asks Shopify this often for paid orders no delivery brought and runs Order Paid for them (marked isReplay). 0 turns this off." />
           </StackPanel>
           <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Info}" />
+        </StackPanel>
+      </c:CollapsibleCard>
+
+      <c:CollapsibleCard CardId="webhooks.ifttt" Title="IFTTT key"
+                         Status="{Binding MaskedKey}" DataContext="{Binding Ifttt}" x:DataType="vm:IftttKeyViewModel">
+        <c:CollapsibleCard.HeaderExtra><c:MaturityBadge Status="ifttt" /></c:CollapsibleCard.HeaderExtra>
+        <StackPanel Spacing="8">
+          <TextBlock Classes="muted" TextWrapping="Wrap"
+                     Text="For sending to IFTTT. Paste your IFTTT Webhooks key here once, and every IFTTT step with an empty key box uses it. Find the key on ifttt.com/maker_webhooks: open Documentation. It is saved like the other secrets, hidden here and never written to the log." />
+          <TextBox Name="IftttKey" Text="{Binding Key}" PasswordChar="•" PlaceholderText="IFTTT Webhooks key" MaxWidth="420" HorizontalAlignment="Left"
+                   ToolTip.Tip="Your IFTTT Webhooks key. It is hidden as dots. Keep it private: anyone with it can run your IFTTT applets." />
+          <TextBlock Classes="muted" Text="{Binding MaskedKey}" />
         </StackPanel>
       </c:CollapsibleCard>
 

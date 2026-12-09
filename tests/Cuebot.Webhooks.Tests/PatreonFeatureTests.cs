@@ -209,6 +209,13 @@ public sealed class PatreonFeatureTests : IDisposable
     }
 
     [Fact]
+    public void Only_pledge_created_offers_skip_stale()
+    {
+        var withSkip = new PatreonTriggers(null).GetTriggers().Where(t => t.Parameters.Any(p => p.Key == "skipStale")).Select(t => t.TypeId);
+        Assert.Equal([PatreonEventTypes.PledgeCreated], withSkip);
+    }
+
+    [Fact]
     public void A_backlog_after_a_paused_webhook_is_marked_stale_and_skipped_by_default()
     {
         _clock.Advance(TimeSpan.FromDays(3));
