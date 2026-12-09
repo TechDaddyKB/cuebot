@@ -254,10 +254,17 @@ public sealed partial class UpdatesViewModel
 
     private void ApplyOffer(UpdateOffer? offer, ReleaseInfo? release, bool critical = false)
     {
+        if (!TakeOffer(offer, release) || PromptVersion is not { } version) return;
+        ApplyPrompt(version, critical);
+    }
+
+    /// <summary>Shows the new offer; false when the one already there stays.</summary>
+    private bool TakeOffer(UpdateOffer? offer, ReleaseInfo? release)
+    {
         // A check never disturbs an update that is already being fetched or waiting for the stream to end.
-        if (Step is UpdateStep.Downloading or UpdateStep.Waiting or UpdateStep.Countdown or UpdateStep.Installing) return;
+        if (Step is UpdateStep.Downloading or UpdateStep.Waiting or UpdateStep.Countdown or UpdateStep.Installing) return false;
         var same = offer is not null && _offer?.Version.Equals(offer.Version) == true;
-        if (same && Step == UpdateStep.Manual) return;
+        if (same && Step == UpdateStep.Manual) return false;
         if (!same) _prepared = null;
         _offer = offer?.Asset is null ? null : offer;
         Available = release;
@@ -266,7 +273,12 @@ public sealed partial class UpdatesViewModel
         OnPropertyChanged(nameof(ShowDownloadLink));
         OnPropertyChanged(nameof(IsInstallable));
         OnPropertyChanged(nameof(BannerText));
-        if (PromptVersion is not { } version) return;
+        return true;
+    }
+
+    /// <summary>Whether the bar shows for <paramref name="version"/>, and the wait for the stream to end when it is due.</summary>
+    private void ApplyPrompt(string version, bool critical)
+    {
         var memory = _memory?.Value;
         PromptDismissed = memory is not null && IsDismissed(memory, version);
         if (_offer is null || memory is null)

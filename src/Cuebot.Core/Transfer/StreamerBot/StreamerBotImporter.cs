@@ -107,8 +107,8 @@ public sealed class StreamerBotImporter(StreamerBotMappingTable? table = null)
         {
             foreach (var a in actionNodes)
             {
-                if (Str(a, "id") is { } raw) _actions[raw] = (IdOf(a), Str(a, "name") ?? "Imported action");
-                IndexCode(Arr(a, "subActions", ActionsList), Str(a, "name") ?? "Imported action");
+                if (Str(a, "id") is { } raw) _actions[raw] = (IdOf(a), Str(a, "name") ?? UnnamedAction);
+                IndexCode(Arr(a, "subActions", ActionsList), Str(a, "name") ?? UnnamedAction);
             }
             foreach (var c in commandNodes)
                 if (Str(c, "id") is { } raw) _commands[raw] = IdOf(c);
@@ -127,6 +127,7 @@ public sealed class StreamerBotImporter(StreamerBotMappingTable? table = null)
 
         /// <summary>The export's lists this importer reads (normalized names); see <see cref="Convert(JsonObject)"/>.</summary>
         private const string ActionsList = "actions";
+        private const string UnnamedAction = "Imported action";
 
         private static readonly HashSet<string> ReadLists = [ActionsList, "queues", "actionqueues", "commands", "timers", "timedactions"];
 
@@ -151,7 +152,7 @@ public sealed class StreamerBotImporter(StreamerBotMappingTable? table = null)
         private ActionDefinition MapAction(JsonObject a)
         {
             var raw = Str(a, "id");
-            var (id, name) = raw is not null && _actions.TryGetValue(raw, out var known) ? known : (IdOf(a), Str(a, "name") ?? "Imported action");
+            var (id, name) = raw is not null && _actions.TryGetValue(raw, out var known) ? known : (IdOf(a), Str(a, "name") ?? UnnamedAction);
             ActionName = name;
             var action = new ActionDefinition
             {

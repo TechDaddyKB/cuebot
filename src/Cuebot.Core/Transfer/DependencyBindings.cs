@@ -142,29 +142,28 @@ internal static partial class DependencyBindings
         foreach (var service in OfService(trigger.Type, true)) yield return service;
     }
 
+    /// <summary>Code is only reported; a raw request is reported and then read like any other step.</summary>
     private static IEnumerable<DependencyUse> OfStep(SubActionDefinition step)
     {
         var (type, p) = (step.Type, step.Parameters);
-        if (Starts(type, "code.") || ImportReview.RawRequests.Contains(type))
-        {
-            yield return new DependencyUse(new DependencyKey(DependencyKind.Script, type), false, null);
-            if (Starts(type, "code.")) yield break;
-        }
+        if (Starts(type, "code.")) return [Script(type)];
+        var uses = OfReferences(type, p).Concat(OfFiles(type, p)).Concat(OfVoice(type, p)).Concat(OfGlobals(type, p))
+            .Concat(OfOverlays(type, p)).Concat(OfObs(type, p, false)).Concat(OfStreamlabs(type, p))
+            .Concat(OfService(type, false)).Concat(OfSender(type, p));
+        return ImportReview.RawRequests.Contains(type) ? uses.Prepend(Script(type)) : uses;
+    }
 
+    private static DependencyUse Script(string type) => new(new DependencyKey(DependencyKind.Script, type), false, null);
+
+    private static IEnumerable<DependencyUse> OfReferences(string type, Dictionary<string, string> p)
+    {
         if (TransferReferences.SubActionRefs.TryGetValue(type, out var r) && Reference(p, r.Key, KindOf(r.Kind), false) is { } reference) yield return reference;
         if (References.TryGetValue(type, out var more) && Reference(p, more.Key, more.Kind, false) is { } other) yield return other;
+    }
 
-        foreach (var file in OfFiles(type, p)) yield return file;
-
+    private static IEnumerable<DependencyUse> OfVoice(string type, Dictionary<string, string> p)
+    {
         if (Voices.Contains(type) && Literal(p, "alias", false, v => new DependencyKey(DependencyKind.Voice, v.Trim())) is { } voice) yield return voice;
-
-        foreach (var global in OfGlobals(type, p)) yield return global;
-        foreach (var overlay in OfOverlays(type, p)) yield return overlay;
-        foreach (var obs in OfObs(type, p, false)) yield return obs;
-        foreach (var slobs in OfStreamlabs(type, p)) yield return slobs;
-
-        foreach (var service in OfService(type, false)) yield return service;
-        foreach (var account in OfSender(type, p)) yield return account;
     }
 
     private static IEnumerable<DependencyUse> OfFiles(string type, Dictionary<string, string> p)
