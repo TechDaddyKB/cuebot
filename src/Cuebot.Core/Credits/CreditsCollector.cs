@@ -171,6 +171,7 @@ public sealed class CreditsCollector : ICreditsSource, IPeriodicService, IDispos
                 var amount = ExtrasText.FirstNumber(amountText.Length > 0 ? amountText : title) ?? 0;
                 return Record(isBits ? CreditsSections.Cheers : CreditsSections.Tips, platform, user, amount, amountText);
             case FeedKind.Raid:
+                if (args.GetBool("isOutgoing")) return false;   // a raid the streamer sent out, not a raider to thank
                 return Record(CreditsSections.Raids, platform, user, ExtrasText.FirstNumber(title) ?? 0, "");
             case FeedKind.Redemption:
                 var marker = title.IndexOf(" redeemed ", StringComparison.OrdinalIgnoreCase);

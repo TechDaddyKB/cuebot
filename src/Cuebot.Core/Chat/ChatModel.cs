@@ -72,6 +72,12 @@ public sealed record FeedItem(string Platform, FeedKind Kind, string User, strin
     /// still count, so they can be tried out. Platform test events (a "test" button on a donation site) are not.
     /// </summary>
     public bool IsEmulated { get; init; }
+
+    /// <summary>
+    /// The streamer did it to someone else (a raid Cuebot's channel sent out): shown in the feed, but it pays no
+    /// points bonus, adds no credits entry and no subathon time, and is not spoken. <see cref="User"/> is the other channel.
+    /// </summary>
+    public bool IsOutgoing { get; init; }
 }
 
 /// <summary>What a paid event is counted in: money, or a platform unit the spending settings put a price on.</summary>

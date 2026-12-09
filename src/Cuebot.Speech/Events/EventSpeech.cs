@@ -60,6 +60,8 @@ internal sealed partial class EventSpeech(Random? random = null)
         SpeakChatSettings legacy)
     {
         if (IsMerchFeedItem(args)) return null;
+        // A raid the streamer sent out: "Friend is raiding with 12 viewers!" would be wrong.
+        if (args.TryGetValue("isOutgoing", out var outgoing) && outgoing is true) return null;
         var variables = Variables(args);
         var kind = (string)variables["kind"]!;
         var template = FindTemplate(settings, kind);
