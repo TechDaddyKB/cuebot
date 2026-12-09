@@ -34,7 +34,8 @@
     Object.keys(states).forEach(function (key) {
       var entry = states[key];
       if (!wanted(entry.state)) return;
-      var showing = open(entry.state) || (entry.endedAt && (keep === 0 || Date.now() - entry.endedAt < keep));
+      // 0 keeps a result up until the next one, also after OBS reloads the page (when endedAt is not known).
+      var showing = open(entry.state) || keep === 0 || (entry.endedAt && Date.now() - entry.endedAt < keep);
       if (!showing) return;
       var rank = (open(entry.state) ? 2e13 : 0) + entry.seen;
       if (!best || rank > best.rank) best = { rank: rank, state: entry.state };

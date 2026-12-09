@@ -146,8 +146,10 @@
     "raid-latest": function (e) { return e.name + " raided with " + e.amount + " viewers"; }
   };
 
+  var streamerCurrency = "USD";   // the streamer's currency (onWidgetLoad), for money that comes without one
+
   function money(amount, currency) {
-    try { return new Intl.NumberFormat(undefined, { style: "currency", currency: currency || "USD" }).format(amount); }
+    try { return new Intl.NumberFormat(undefined, { style: "currency", currency: currency || streamerCurrency }).format(amount); }
     catch (err) { return String(amount); }
   }
 
@@ -176,6 +178,7 @@
 
   window.addEventListener("onWidgetLoad", function (obj) {
     settings = obj.detail.fieldData || {};
+    streamerCurrency = obj.detail.currency?.code || "USD";
     chat = document.getElementById("chat");
     ignored = String(settings.ignoredUsers || "").split(",").map(function (s) { return s.trim().toLowerCase(); }).filter(Boolean);
   });

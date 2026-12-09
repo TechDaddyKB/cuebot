@@ -75,6 +75,7 @@ public sealed class OverlayEventBridgeTests : IDisposable
         Assert.Equal(("Kappa", 3, 7), (emote["name"]!.GetValue<string>(), emote["start"]!.GetValue<int>(), emote["end"]!.GetValue<int>()));
         Assert.Equal("twitch", emote["type"]!.GetValue<string>());
         Assert.Contains("/25/", emote["urls"]!["1"]!.GetValue<string>());
+        Assert.EndsWith("/25/default/dark/3.0", emote["urls"]!["4"]!.GetValue<string>());   // big emotes (emote rain) are sharp
 
         Assert.Equal(2, data["badges"]!.AsArray().Count);
         Assert.Equal("https://badges.test/subscriber/12.png", data["badges"]![1]!["url"]!.GetValue<string>());
@@ -157,7 +158,7 @@ public sealed class OverlayEventBridgeTests : IDisposable
         http.Json(api + "pronouns", """{"theythem":{"name":"theythem","subject":"They","object":"Them","singular":false}}""");
         http.Json(api + "users/alice", """{"channel_id":"1","channel_login":"alice","pronoun_id":"theythem","alt_pronoun_id":null}""");
         var pronouns = new Cuebot.Core.Chat.Pronouns.PronounService(http.Client(), _log, baseUrl: api);
-        using var bridge = new OverlayEventBridge(_bus, _feed, [_adapter], _log, pronouns: pronouns);
+        using var bridge = new OverlayEventBridge(_bus, _feed, [_adapter], _log, pronouns: pronouns) { LookUpPronouns = () => true };
 
         var twitch = new Dictionary<string, object?> { ["message"] = "hi", ["userName"] = "alice" };
         _bus.Publish(Chat("Twitch", "hi", twitch));   // not looked up yet: sent without, lookup started
@@ -169,6 +170,48 @@ public sealed class OverlayEventBridgeTests : IDisposable
         Assert.Equal("They/Them", _sent[1]["event"]!["data"]!["pronouns"]!.GetValue<string>());
         Assert.Equal("", _sent[2]["event"]!["data"]!["pronouns"]!.GetValue<string>());   // Twitch only
         Assert.Equal("https://img.test/a.png", _sent[2]["event"]!["data"]!["avatar"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task Twitch_names_go_to_the_pronoun_service_only_when_pronouns_are_on()
+    {
+        const string api = "https://pronouns.test/";
+        var http = new FakeHttp();
+        http.Json(api + "pronouns", """{"theythem":{"name":"theythem","subject":"They","object":"Them","singular":false}}""");
+        http.Json(api + "users/alice", """{"channel_id":"1","channel_login":"alice","pronoun_id":"theythem","alt_pronoun_id":null}""");
+        var pronouns = new Cuebot.Core.Chat.Pronouns.PronounService(http.Client(), _log, baseUrl: api);
+        var on = false;
+        using var bridge = new OverlayEventBridge(_bus, _feed, [_adapter], _log, pronouns: pronouns) { LookUpPronouns = () => on };
+        var twitch = new Dictionary<string, object?> { ["message"] = "hi", ["userName"] = "alice" };
+
+        _bus.Publish(Chat("Twitch", "hi", twitch));   // off (the default): nothing is sent anywhere
+        await Task.Delay(100);
+        Assert.Equal(0, http.Count(api + "users/alice"));
+        using (var plain = new OverlayEventBridge(_bus, _feed, [], _log)) Assert.False(plain.LookUpPronouns());
+
+        on = true;
+        _bus.Publish(Chat("Twitch", "hi again", twitch));
+        for (var i = 0; i < 50 && http.Count(api + "users/alice") == 0; i++) await Task.Delay(20);
+        Assert.Equal(1, http.Count(api + "users/alice"));
+    }
+
+    [Fact]
+    public void A_charity_campaign_is_kept_in_the_widget_store_for_charity_widgets()
+    {
+        using var store = new Cuebot.Core.Overlays.Widgets.WidgetKeyValueStore(null, _log);
+        using var bridge = new OverlayEventBridge(_bus, _feed, [new CharityAdapter()], _log) { WidgetStore = store };
+        _bus.Publish(new BotEvent("fake.charity", new Dictionary<string, object?> { ["status"] = "stopped" }));
+        Assert.Equal("stopped", store.Get(OverlayAlerts.CharityStoreKey)!["status"]!.GetValue<string>());
+    }
+
+    private sealed class CharityAdapter : IOverlayEventAdapter
+    {
+        public string Platform => "Twitch";
+        public string Service => "twitch";
+        public IReadOnlyList<OverlayBadge> Badges(IReadOnlyDictionary<string, object?> platformArgs) => [];
+        public OverlayAlert? ToAlert(BotEvent e) => e.Type == "fake.charity"
+            ? new(OverlayAlerts.Charity, new System.Text.Json.Nodes.JsonObject { ["status"] = OverlayAlerts.Str(e.Args, "status") })
+            : null;
     }
 
     [Fact]

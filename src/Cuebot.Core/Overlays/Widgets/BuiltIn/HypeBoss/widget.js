@@ -70,11 +70,16 @@
     render();
   }
 
+  /** How many subs an alert stands for: a community gift's own alert counts each gift. */
+  function gifts(e, amount) { return bool(e.bulkGifted) ? Math.max(1, amount) : 1; }
+
   function damageFor(type, e) {
     var amount = num(e.amount, 1);
     switch (type) {
       case "follower": return num(settings.perFollow, 10);
-      case "subscriber": return num(settings.perSub, 100) * (bool(e.bulkGifted) ? Math.max(1, amount) : 1);
+      // A community gift is one alert for the whole gift (amount = gifts) plus one per receiver (isCommunityGift):
+      // only the first counts, so the gifts are not counted twice.
+      case "subscriber": return bool(e.isCommunityGift) ? 0 : num(settings.perSub, 100) * gifts(e, amount);
       case "cheer": case "kicks": return amount * num(settings.perBit, 1);
       case "tip": case "superchat": case "charityCampaignDonation": case "merch": return amount * num(settings.perDollar, 100);
       case "raid": return amount * num(settings.perRaider, 2);
