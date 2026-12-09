@@ -30,6 +30,9 @@ public sealed partial class TwitchApi
     }
     private const int MaxPredictionOutcomes = 10;
 
+    /// <summary>Twitch's limits for poll and prediction texts (Helix reference: Create Poll, Create Prediction).</summary>
+    private const int MaxPollTitle = 60, MaxPredictionTitle = 45, MaxChoiceTitle = 25;
+
     private readonly HelixClient _helix;
     private readonly TwitchTokenManager _tokens;
     private readonly HelixClient _botHelix;
@@ -731,6 +734,8 @@ public sealed partial class TwitchApi
         var options = choices.Select(c => c.Trim()).Where(c => c.Length > 0).ToArray();
         if (string.IsNullOrWhiteSpace(title)) throw new ArgumentException("A poll needs a title.");
         if (options.Length is < 2 or > MaxPollChoices) throw new ArgumentException($"A poll needs 2 to {MaxPollChoices} choices.");
+        CheckLength(title.Trim(), MaxPollTitle, "A poll question");
+        foreach (var option in options) CheckLength(option, MaxChoiceTitle, $"The choice '{option}'");
         var body = new Dictionary<string, object?>
         {
             ["broadcaster_id"] = BroadcasterId,
@@ -783,12 +788,14 @@ public sealed partial class TwitchApi
         if (string.IsNullOrWhiteSpace(title)) throw new ArgumentException("A prediction needs a title.");
         if (options.Length is < 2 or > MaxPredictionOutcomes)
             throw new ArgumentException($"A prediction needs 2 to {MaxPredictionOutcomes} outcomes.");
+        CheckLength(title.Trim(), MaxPredictionTitle, "A prediction question");
+        foreach (var option in options) CheckLength(option, MaxChoiceTitle, $"The outcome '{option}'");
         var json = await _helix.RequestAsync(HttpMethod.Post, "predictions", null, new
         {
             broadcaster_id = BroadcasterId,
             title = title.Trim(),
             outcomes = options.Select(o => new { title = o }).ToArray(),
-            prediction_window = Math.Clamp(windowSeconds, 30, 1800),
+            prediction_window = Math.Clamp(windowSeconds, 1, 1800),
         }, "Creating prediction", ct).ConfigureAwait(false);
         return HelixParse.Prediction(json.Items("data").FirstOrDefault());
     }

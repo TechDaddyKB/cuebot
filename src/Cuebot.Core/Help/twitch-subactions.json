@@ -515,7 +515,7 @@
       "fields": {
         "title": "The question, like \"Will I win?\".",
         "outcomes": "One per line (or separated by |). The possible results viewers can bet on, 2 to 10 of them.",
-        "window": "How long viewers can place bets, in seconds (30 to 1800)."
+        "window": "How long viewers can place bets, in seconds (1 to 1800)."
       },
       "variables": {
         "predictionId": "Twitch's id for the prediction",
