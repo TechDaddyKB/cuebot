@@ -54,7 +54,8 @@ internal sealed class TwitchChatAdapter : IChatEventAdapter
                 with { Amount = $"{Int(e, "bits")} bits", Spend = Bits(e, "Power-up") },
             TwitchEventTypes.BitsBadgeTier => Item(e, FeedKind.Other, user, $"{user} reached the {Int(e, "tier")} bits badge"),
             TwitchEventTypes.Raid => Item(e, FeedKind.Raid, user, $"{user} raided with {Int(e, "viewers")} viewers"),
-            TwitchEventTypes.RaidSend => Item(e, FeedKind.Raid, user, $"Raided {user} with {Int(e, "viewers")} viewers"),
+            TwitchEventTypes.RaidSend => Item(e, FeedKind.Raid, user, $"Raided {user} with {Int(e, "viewers")} viewers")
+                with { IsOutgoing = true },
             TwitchEventTypes.RewardRedemption => Item(e, FeedKind.Redemption, user,
                 $"{user} redeemed {Str(e, "rewardTitle")}", Str(e, "userInput")),
             TwitchEventTypes.AutomaticRewardRedemption => Item(e, FeedKind.Redemption, user,

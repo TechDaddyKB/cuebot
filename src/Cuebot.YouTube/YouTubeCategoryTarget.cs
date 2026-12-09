@@ -19,12 +19,27 @@ internal sealed class YouTubeCategoryTarget(YouTubeService youtube) : IStreamCat
         ["Nonprofits & Activism"] = "29",
     };
 
+    private readonly object _gate = new();
+    private (string Broadcast, string Category)? _lastSet;
+
     public string Platform => "YouTube";
+
+    /// <summary>"Gaming" answers any game, so it is only proposed for a game Twitch or Kick knows (see the switcher).</summary>
+    public bool HasOnlyBroadCategories => true;
 
     public bool CanSet => youtube.IsConnected && (youtube.LatestBroadcast is not null || youtube.UpcomingBroadcasts.Count > 0);
 
-    /// <summary>Not known without another API call (quota): always proposed.</summary>
-    public Task<string?> CurrentAsync(CancellationToken ct = default) => Task.FromResult<string?>(null);
+    /// <summary>
+    /// The category Cuebot last set on the broadcast it would change now; null (unknown, so proposed) otherwise, as
+    /// reading it costs quota. A change made in YouTube Studio is not seen.
+    /// </summary>
+    public Task<string?> CurrentAsync(CancellationToken ct = default)
+    {
+        lock (_gate)
+            return Task.FromResult(_lastSet is { } last && last.Broadcast == TargetBroadcast() ? last.Category : null);
+    }
+
+    private string? TargetBroadcast() => youtube.LatestBroadcast?.Id ?? youtube.UpcomingBroadcasts.FirstOrDefault()?.Id;
 
     public Task<string?> FindAsync(string game, CancellationToken ct = default) =>
         Task.FromResult<string?>(Categories.Keys.FirstOrDefault(k => string.Equals(k, game.Trim(), StringComparison.OrdinalIgnoreCase)) ?? "Gaming");
@@ -32,7 +47,10 @@ internal sealed class YouTubeCategoryTarget(YouTubeService youtube) : IStreamCat
     public async Task<string> SetAsync(string category, CancellationToken ct = default)
     {
         if (!Categories.TryGetValue(category.Trim(), out var id)) throw new ArgumentException($"'{category}' is not a YouTube category.");
+        var broadcast = TargetBroadcast();
         await youtube.UpdateBroadcastAsync(new VideoChange(CategoryId: id), null, ct).ConfigureAwait(false);
-        return Categories.First(c => c.Value == id).Key;
+        var name = Categories.First(c => c.Value == id).Key;
+        lock (_gate) _lastSet = broadcast is null ? null : (broadcast, name);
+        return name;
     }
 }

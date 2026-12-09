@@ -14,6 +14,9 @@ internal sealed record EventSubTimeouts
     public TimeSpan InitialRetryDelay { get; init; } = TimeSpan.FromSeconds(1);
     public TimeSpan MaxRetryDelay { get; init; } = TimeSpan.FromSeconds(60);
 
+    /// <summary>Waits between automatic connection attempts at startup; null uses <see cref="Cuebot.Core.AutoConnectRetry.DefaultDelays"/>.</summary>
+    public IReadOnlyList<TimeSpan>? AutoConnectDelays { get; init; }
+
     /// <summary>Exponential backoff: 1s, 2s, 4s ... capped at <see cref="MaxRetryDelay"/>.</summary>
     public TimeSpan RetryDelay(int consecutiveFailures) =>
         TimeSpan.FromTicks(Math.Min(MaxRetryDelay.Ticks, InitialRetryDelay.Ticks << Math.Min(consecutiveFailures, 20)));

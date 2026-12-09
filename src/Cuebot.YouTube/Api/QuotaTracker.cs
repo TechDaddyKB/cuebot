@@ -24,14 +24,15 @@ internal static class QuotaCosts
     public const int VideosUpdate = 50;
 
     /// <summary>
-    /// Assumed time between chat stream (re)connections, for the estimate only: YouTube does not document how long it
-    /// keeps a stream open.
+    /// How long YouTube keeps a chat stream open, for the estimate only: the liveChatMessages.streamList reference says
+    /// each stream "closes from the server side after about 10 seconds". A stream that short then waits the chat
+    /// interval before reconnecting (see ChatPoller), so one connection costs about this plus the chat seconds.
     /// </summary>
-    public const double AssumedStreamSeconds = 300;
+    public const double StreamOpenSeconds = 10;
 
     /// <summary>
     /// Units per hour spent by polling alone. <paramref name="chatSeconds"/> is the effective chat interval when chat is
-    /// polled; a streamed chat costs one call per (re)connection instead. Chat and live statistics are only read while
+    /// polled; a streamed chat costs one call per (re)connection instead, about every 10 s plus the chat interval. Chat and live statistics are only read while
     /// live.
     /// </summary>
     public static (double Live, double Idle) EstimatePerHour(double chatSeconds, double broadcastSeconds, double liveSeconds,
@@ -41,7 +42,7 @@ internal static class QuotaCosts
         var broadcast = PerHour(broadcastSeconds, LiveBroadcastsList) * (monitorUpcoming ? 2 : 1);
         var subscribers = pollSubscribers ? PerHour(subscriberSeconds, SubscriptionsList) : 0;
         var idle = broadcast + subscribers;
-        var chat = streamChat ? PerHour(AssumedStreamSeconds, LiveChatMessagesStream) : PerHour(chatSeconds, LiveChatMessagesList);
+        var chat = streamChat ? PerHour(StreamOpenSeconds + chatSeconds, LiveChatMessagesStream) : PerHour(chatSeconds, LiveChatMessagesList);
         var live = idle + chat + PerHour(liveSeconds, VideosList);
         return (Math.Round(live), Math.Round(idle));
     }

@@ -41,10 +41,10 @@
             <Grid ColumnDefinitions="*,16,*" RowDefinitions="Auto,Auto,Auto">
               <TextBlock Classes="label" Text="Viewer count every (seconds, 0 = off)" />
               <NumericUpDown Grid.Row="1" Value="{Binding ViewerCountInterval}" Minimum="0" Maximum="3600" ToolTip.Tip="How often Cuebot checks how many people are watching. It feeds the Viewer count update trigger. 0 turns it off." />
-              <TextBlock Grid.Column="2" Classes="label" Text="Present viewers every (seconds, 0 = off)" />
-              <NumericUpDown Grid.Column="2" Grid.Row="1" Value="{Binding PresentViewersInterval}" Minimum="0" Maximum="3600" ToolTip.Tip="How often Cuebot checks who is in your chat right now. It feeds the Present viewers trigger. 0 turns it off." />
+              <TextBlock Grid.Column="2" Classes="label" Text="People in chat every (seconds, 0 = off)" />
+              <NumericUpDown Grid.Column="2" Grid.Row="1" Value="{Binding PresentViewersInterval}" Minimum="0" Maximum="3600" ToolTip.Tip="How often Cuebot checks who is in your chat right now. It feeds the 'People in Twitch chat (checked regularly)' trigger. 0 turns it off." />
               <TextBlock Grid.Row="2" Grid.ColumnSpan="3" Classes="hint" Margin="0,4,0,0"
-                         Text="These checks power the Viewer count update and Present viewers triggers. A change starts working the next time Cuebot connects to Twitch." />
+                         Text="These checks power the 'Viewer count update' and 'People in Twitch chat (checked regularly)' triggers. A change starts working the next time Cuebot connects to Twitch." />
             </Grid>
             <CheckBox Content="Upcoming ad warnings (each minute from 5 minutes before a scheduled ad, while live)"
                       IsChecked="{Binding UpcomingAdWarnings}"

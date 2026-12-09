@@ -341,6 +341,25 @@ public sealed class PortalIdentityExchangeTests
     }
 
     [Fact]
+    public async Task A_refused_token_cancel_is_logged_and_the_sign_in_still_counts()
+    {
+        var log = new Cuebot.Core.Logging.AppLog();
+        var exchange = new PortalIdentityExchange(new HttpClient(_fake), Apps, Endpoints, log: log);
+        _fake.Answer = url => url switch
+        {
+            "https://d.test/token" => (HttpStatusCode.OK, """{"access_token":"dt-1"}"""),
+            "https://d.test/me" => (HttpStatusCode.OK, """{"id":"8080","username":"modone"}"""),
+            "https://d.test/revoke" => (HttpStatusCode.Unauthorized, """{"error":"invalid_client"}"""),
+            _ => (HttpStatusCode.OK, "{}"),
+        };
+
+        var who = await exchange.ExchangeAsync(IdentityProvider.Discord, "code-d", "ver-d", CancellationToken.None);
+
+        Assert.Equal("8080", who.UserId);
+        Assert.Contains(log.Recent(), e => e.Message.Contains("Discord did not cancel the sign-in token (401)", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task A_refused_code_says_so_in_plain_words()
     {
         _fake.Answer = _ => (HttpStatusCode.BadRequest, """{"error":"invalid_grant"}""");

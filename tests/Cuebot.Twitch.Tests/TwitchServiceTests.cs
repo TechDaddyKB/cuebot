@@ -257,6 +257,45 @@ public sealed class TwitchServiceTests : IAsyncLifetime
         Assert.DoesNotContain(_http.Requests, r => r.Path.StartsWith("/helix/", StringComparison.Ordinal));
     }
 
+    private TwitchService ServiceWithShortRetries(FakeHttpHandler http) =>
+        new(_settings, new HttpClient(http), new EventBus(_log), _log,
+            new TwitchEndpoints(new Uri("https://id.test/oauth2/"), new Uri("https://api.test/helix/"), _server.Url()), TimeProvider.System,
+            EventSubTimeouts.Default with { InitialRetryDelay = TimeSpan.FromMilliseconds(50), AutoConnectDelays = [TimeSpan.FromMilliseconds(50)] },
+            builtInApp: AppCredentials.None);
+
+    [Fact]
+    public async Task Auto_connect_at_startup_keeps_trying_until_the_network_is_back()
+    {
+        var offline = 1;
+        var http = new FakeHttpHandler(r => r.Path == "/oauth2/validate" && Interlocked.Exchange(ref offline, 0) == 1
+            ? throw new HttpRequestException("No such host is known.")
+            : Respond(r));
+        await using var service = ServiceWithShortRetries(http);
+
+        await service.StartAsync();   // the first attempt fails: no network yet
+        Assert.NotNull(service.AutoConnectRetrying);
+        await service.AutoConnectRetrying!.WaitAsync(FakeEventSubServer.Timeout);
+
+        await _server.NextConnectionAsync();   // the retry got through and opened EventSub
+        Assert.Equal("streamer", service.ConnectedLogin);
+        Assert.Contains(_log.Recent(), e => e.Message.Contains("Connected after 2 attempts"));
+    }
+
+    [Fact]
+    public async Task Auto_connect_does_not_retry_a_sign_in_Twitch_refuses()
+    {
+        _settings.Value.RefreshToken = "";   // the stored token is refused (401) and cannot be renewed
+        var http = new FakeHttpHandler(Respond);
+        await using var service = ServiceWithShortRetries(http);
+
+        await service.StartAsync();
+
+        Assert.Null(service.AutoConnectRetrying);
+        Assert.Equal(ConnectionState.Error, service.State);
+        Assert.Contains(_log.Recent(), e => e.Message.StartsWith("Automatic connection failed", StringComparison.Ordinal));
+        Assert.DoesNotContain(_log.Recent(), e => e.Message.Contains("retrying", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void SignOut_forgets_tokens_and_account()
     {

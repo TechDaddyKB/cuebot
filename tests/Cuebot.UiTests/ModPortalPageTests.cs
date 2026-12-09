@@ -56,6 +56,10 @@ public sealed class ModPortalPageTests
     private static IEnumerable<string> Texts(Window w) =>
         w.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text ?? "").Where(t => t.Length > 0);
 
+    [Fact]
+    public void The_app_button_opens_the_phone_app_guide() =>
+        Assert.Equal("https://techdaddykb.github.io/cuebot/guides/mods/phone-app/#get-the-app", ModPortalViewModel.AppDownloadUrl);
+
     [AvaloniaFact]
     public void Making_an_invite_shows_the_link_once_and_lists_it()
     {

@@ -96,3 +96,18 @@ internal sealed class RumbleChatModerator(RumbleService rumble) : IChatModerator
         }
     }
 }
+
+/// <summary>
+/// The streamer's channel and the account Cuebot chats as (a bot, or the streamer) may only be acted against by the
+/// streamer. Rumble mutes by name, so they are matched by name.
+/// </summary>
+internal sealed class RumbleProtectedAccounts(RumbleService rumble) : IProtectedAccounts
+{
+    public string? WhyProtected(string platform, string userId, string userName)
+    {
+        if (!string.Equals(platform, RumbleChatAdapter.PlatformName, StringComparison.OrdinalIgnoreCase) || userName.Trim().Length == 0) return null;
+        static bool Same(string? a, string b) => a is { Length: > 0 } && string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
+        if (Same(rumble.ChannelName, userName)) return "This is your own Rumble channel.";
+        return Same(rumble.SignedInUser, userName) ? "This is the Rumble account Cuebot chats as." : null;
+    }
+}

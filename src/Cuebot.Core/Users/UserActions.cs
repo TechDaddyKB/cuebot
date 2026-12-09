@@ -24,7 +24,7 @@ internal static class UserParameters
     }
 }
 
-/// <summary>"First words" and "Present viewers" triggers.</summary>
+/// <summary>"First words" and "People in chat (every few minutes)" triggers.</summary>
 public sealed class UserTriggers(ChatHub hub) : ITriggerProvider
 {
     public IEnumerable<ITriggerType> GetTriggers() =>

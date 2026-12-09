@@ -34,6 +34,21 @@ public sealed partial class YouTubeViewModel : PageViewModel
         set { _youtube.Settings.ClientSecret = value.Trim(); Save(); }
     }
 
+    /// <summary>The own client's type, as the combo box lists it: not sure (both buttons), Desktop app, TVs and Limited Input devices.</summary>
+    public static IReadOnlyList<string> ClientTypes { get; } =
+        ["Not sure (show both ways to sign in)", "Desktop app (sign in through the browser)", "TVs and Limited Input devices (sign in with a code)"];
+
+    public int ClientTypeIndex
+    {
+        get => (int)_youtube.Settings.ClientType;
+        set
+        {
+            if (value < 0 || value >= ClientTypes.Count) return;
+            _youtube.Settings.ClientType = (YouTubeClientType)value;
+            Save();
+        }
+    }
+
     public bool HasBuiltInApp => _youtube.HasBuiltInApp;
 
     /// <summary>Advanced starts open when the user's own client is needed or already in use.</summary>

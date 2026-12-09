@@ -236,7 +236,7 @@ public static class LinkPermissionDefaults
 /// <summary>
 /// The single way into chat moderation for the desktop Chat page, the mod portal and action steps
 /// (docs/design/UNIFIED_MOD_CHAT_PLAN.md, section 5.4): asks the permission hook, refuses protected targets (the broadcaster,
-/// platform moderators and VIPs, portal members, bot accounts) unless the streamer acts, applies members' rate limits,
+/// platform moderators and VIPs, portal members' Twitch accounts, the streamer's and bot accounts) unless the streamer acts, applies members' rate limits,
 /// prefixes members' reasons with their name on Twitch and Kick, checks the YouTube quota, calls the platform, and
 /// writes the mod log. It also records deletions, bans and timeouts made outside Cuebot (on a website) as
 /// <see cref="ModActorKind.External"/>.

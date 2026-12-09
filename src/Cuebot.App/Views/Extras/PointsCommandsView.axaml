@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="using:Cuebot.App.Controls"
              xmlns:vm="using:Cuebot.App.ViewModels.Extras"
+             xmlns:cmd="using:Cuebot.Core.Commands"
              x:Class="Cuebot.App.Views.Extras.PointsCommandsView"
              x:DataType="vm:PointsCommandsViewModel">
   <UserControl.DataTemplates>
@@ -16,7 +17,13 @@
             <TextBox Text="{Binding Words, UpdateSourceTrigger=LostFocus}" FontFamily="monospace"
                      ToolTip.Tip="The words that run it. Separate several with commas, like !top, !leaderboard." />
             <ComboBox Grid.Column="2" ItemsSource="{x:Static vm:PointsCommandRowViewModel.Roles}" SelectedItem="{Binding MinimumRole}"
-                      HorizontalAlignment="Stretch" ToolTip.Tip="Who may use it: everyone, or only subscribers, VIPs, moderators or you." />
+                      HorizontalAlignment="Stretch" ToolTip.Tip="Who may use it: everyone, or only subscribers, VIPs, moderators or you.">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="cmd:ChatPermission">
+                  <TextBlock Text="{Binding Converter={x:Static c:RoleText.Converter}}" />
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
             <TextBlock Grid.Column="4" Text="Wait" Classes="muted" VerticalAlignment="Center" />
             <NumericUpDown Grid.Column="6" Value="{Binding CooldownSeconds}" Minimum="0" Increment="5" FormatString="0"
                            ToolTip.Tip="Seconds before anyone can use it again. 0 means no wait." />
@@ -89,8 +96,8 @@
                   <NumericUpDown Grid.Column="10" Value="{Binding DuelSeconds}" Minimum="10" Maximum="600" Increment="10" FormatString="0" ToolTip.Tip="Seconds a duel waits for the other viewer to accept." />
                   <TextBlock Grid.Row="2" Text="Gamble win %" VerticalAlignment="Center" />
                   <NumericUpDown Grid.Row="2" Grid.Column="2" Value="{Binding GambleWinPercent}" Minimum="0" Maximum="100" FormatString="0" ToolTip.Tip="The chance that !gamble pays out: rolls above 100 minus this win." />
-                  <TextBlock Grid.Row="2" Grid.Column="4" Text="… of that, jackpot %" VerticalAlignment="Center" />
-                  <NumericUpDown Grid.Row="2" Grid.Column="6" Value="{Binding GambleJackpotPercent}" Minimum="0" Maximum="100" FormatString="0" ToolTip.Tip="The chance of the highest rolls, which triple the bet instead of doubling it." />
+                  <TextBlock Grid.Row="2" Grid.Column="4" Text="Jackpot % (part of the win %)" VerticalAlignment="Center" />
+                  <NumericUpDown Grid.Row="2" Grid.Column="6" Value="{Binding GambleJackpotPercent}" Minimum="0" Maximum="100" FormatString="0" ToolTip.Tip="The chance, out of all rolls, that !gamble triples the bet instead of doubling it. These are the highest winning rolls, so it is never more than the win %." />
                   <TextBlock Grid.Row="4" Text="Slots: 3 of a kind ×" VerticalAlignment="Center" />
                   <NumericUpDown Grid.Row="4" Grid.Column="2" Value="{Binding SlotsTripleMultiplier}" Minimum="0" Increment="1" FormatString="0.##" ToolTip.Tip="Three matching reels pay back the bet times this." />
                   <TextBlock Grid.Row="4" Grid.Column="4" Text="Slots: a pair ×" VerticalAlignment="Center" />

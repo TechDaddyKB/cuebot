@@ -418,6 +418,7 @@ public sealed class TwitchFeedTests
 
         Assert.Equal(kind, item.Kind);
         Assert.Equal(title, item.Title);
+        Assert.Equal(type == TwitchEventTypes.RaidSend, item.IsOutgoing);   // only the raid the streamer sends
     }
 
     [Fact]
