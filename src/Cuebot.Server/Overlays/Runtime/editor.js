@@ -5,6 +5,10 @@
 (function () {
   "use strict";
 
+  var common = window.CuebotCommon;
+  var status = common.status;
+  var post = common.post;
+  var parseObject = common.parseObject;
   var cfg = window.CUEBOT_EDITOR || {};
   var auth = "editor=" + encodeURIComponent(cfg.editor);
   var api = "/edit/api/" + encodeURIComponent(cfg.overlayId) + "/" + encodeURIComponent(cfg.layerId);
@@ -26,38 +30,11 @@
   var badData = false;   // the saved Data is not a JSON object: the Settings form must not overwrite it with {}
   var previewTimer = null;
   var previewDoc = null;
-  var frameLoaded = false;
 
   var $ = function (id) { return document.getElementById(id); };
   var frame = $("preview");
-
-  function status(text, isError) {
-    var el = $("status");
-    el.textContent = text || "";
-    el.style.color = isError ? "#d93025" : "";
-  }
-
-  function post(url, body, raw) {
-    return fetch(url, {
-      method: "POST",
-      headers: raw ? {} : { "Content-Type": "application/json" },
-      body: raw ? body : JSON.stringify(body)
-    }).then(function (r) {
-      return r.json().then(function (json) {
-        if (!r.ok || json.error) throw new Error(json.error || ("HTTP " + r.status));
-        return json;
-      });
-    });
-  }
-
-  function parseObject(text) {
-    try {
-      var value = JSON.parse(text || "{}");
-      return value && typeof value === "object" && !Array.isArray(value) ? value : null;
-    } catch (e) {
-      return null;
-    }
-  }
+  var preview = common.preview(cfg, frame);
+  var sendToPreview = preview.send;
 
   // ---- State ------------------------------------------------------------------------------------------------------
 
@@ -271,26 +248,6 @@
 
   // ---- Preview ----------------------------------------------------------------------------------------------------
 
-  // The widget frames' origin (the widget port): messages go only there and are taken only from there.
-  function widgetOrigin() {
-    return new URL(location.protocol + "//" + location.hostname + ":" + cfg.widgetPort).origin;
-  }
-
-  function sendToPreview(message) {
-    if (frameLoaded && frame.contentWindow) frame.contentWindow.postMessage(message, widgetOrigin());
-  }
-
-  function fit() {
-    var wrap = $("stage-wrap");
-    var stage = $("stage");
-    var w = Number(cfg.width) || 1920;
-    var h = Number(cfg.height) || 1080;
-    var scale = Math.min(wrap.clientWidth / w, wrap.clientHeight / h, 1);
-    stage.style.width = w + "px";
-    stage.style.height = h + "px";
-    stage.style.transform = "scale(" + scale + ")";
-  }
-
   function schedulePreview() {
     clearTimeout(previewTimer);
     previewTimer = setTimeout(refreshPreview, 500);
@@ -300,14 +257,13 @@
     if (!commitCode()) return;
     post(api + "/preview?" + auth, state).then(function (doc) {
       previewDoc = doc;
-      frameLoaded = false;
-      frame.src = location.protocol + "//" + location.hostname + ":" + cfg.widgetPort + doc.src;
+      preview.show(doc.src);
     }).catch(function (e) { status("Preview failed: " + e.message, true); });
   }
 
   frame.addEventListener("load", function () {
     if (!previewDoc || !frame.src) return;
-    frameLoaded = true;
+    preview.loaded = true;
     sendToPreview({
       type: "load",
       widgetDuration: previewDoc.widgetDuration || 0,
@@ -332,9 +288,7 @@
   // countdown again) are meant for the real widget: for a moment after one is clicked, writes go to Cuebot.
   var previewStore = {};
   var savesUntil = 0;
-  window.addEventListener("message", function (e) {
-    if (e.source !== frame.contentWindow || e.origin !== widgetOrigin() || !e.data || e.data.cuebot !== "request") return;
-    var request = e.data;
+  preview.onRequest(function (request) {
     var key = request.data && typeof request.data.key === "string" ? request.data.key : null;
     if (request.request === "store_set" && key !== null && Date.now() < savesUntil) {
       delete previewStore[key];   // from now on the preview reads the saved value again
@@ -347,44 +301,8 @@
       sendToPreview({ type: "response", id: request.id, result: previewStore[key] });
       return;
     }
-    post(api + "/request?" + auth, { request: request.request, data: request.data })
-      .then(function (json) { sendToPreview({ type: "response", id: request.id, result: json.result }); })
-      .catch(function (err) { sendToPreview({ type: "response", id: request.id, error: err.message }); });
+    preview.forward(api + "/request?" + auth, request);
   });
-
-  // ---- Emulate ----------------------------------------------------------------------------------------------------
-
-  var LABELS = {
-    chat: "Chat", follow: "Follow", sub: "Sub", resub: "Resub", gift: "Gift subs", cheer: "Cheer", raid: "Raid",
-    kicks: "Kicks", tip: "Tip", superchat: "Super Chat", merch: "Merch", charity: "Charity", membership: "Membership",
-    shop: "Shop order", commission: "Commission", upgrade: "Upgrade", order: "Order", gifts: "Stream gifts"
-  };
-  var NAMES = { twitch: "Twitch", kick: "Kick", rumble: "Rumble", youtube: "YouTube", donations: "Donations", kofi: "Ko-fi",
-    patreon: "Patreon", fourthwall: "Fourthwall", shopify: "Shopify" };
-
-  function renderEmulate() {
-    var select = $("emulate-platform");
-    var kinds = cfg.emulate || {};
-    Object.keys(kinds).forEach(function (p) { select.appendChild(el("option", { value: p, text: NAMES[p] || p })); });
-    var buttons = $("emulate-buttons");
-    function draw() {
-      buttons.textContent = "";
-      (kinds[select.value] || []).forEach(function (kind) {
-        var b = el("button", { type: "button", text: LABELS[kind] || kind });
-        b.addEventListener("click", function () { emulate(select.value, kind); });
-        buttons.appendChild(b);
-      });
-    }
-    select.addEventListener("change", draw);
-    draw();
-  }
-
-  function emulate(platform, kind) {
-    post("/edit/api/emulate?" + auth, { platform: platform, kind: kind }).then(function (json) {
-      (json.messages || []).forEach(function (m) { sendToPreview({ type: "event", listener: m.listener, event: m.event }); });
-      status("Sent a " + (NAMES[platform] || platform) + " " + (LABELS[kind] || kind).toLowerCase() + " to the preview");
-    }).catch(function (e) { status("Emulate failed: " + e.message, true); });
-  }
 
   // ---- Load and save ----------------------------------------------------------------------------------------------
 
@@ -434,18 +352,10 @@
   $("save").addEventListener("click", save);
   // Reset: the preview starts over without what pretend events and test buttons stored (hype cup balls, boss HP).
   $("emulate-clear").addEventListener("click", function () { previewStore = {}; refreshPreview(); });
-  document.addEventListener("keydown", function (e) {
-    if ((e.ctrlKey || e.metaKey) && e.key === "s") {
-      e.preventDefault();
-      if (!$("save").disabled) save();
-    }
-  });
-  window.addEventListener("beforeunload", function (e) {
-    if (dirty) { e.preventDefault(); e.returnValue = ""; }
-  });
-  window.addEventListener("resize", fit);
+  common.bindPage(save, function () { return dirty; }, preview.fit);
 
-  renderEmulate();
-  fit();
+  // Emulate: sample events from each platform, sent to the preview only.
+  common.renderEmulate(cfg.emulate, function (platform, kind) { common.emulate(auth, preview, platform, kind); });
+  preview.fit();
   load();
 })();

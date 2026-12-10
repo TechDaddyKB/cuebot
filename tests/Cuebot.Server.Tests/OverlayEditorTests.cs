@@ -118,7 +118,7 @@ public sealed class OverlayEditorTests : IAsyncLifetime
         Assert.Contains("/runtime/editor.js", code);
         // Other widgets keep the widget editor.
         Assert.Contains("/runtime/editor.js", await _http.GetStringAsync($"/edit/{_overlay.Id}/{_layer.Id}?{Auth}"));
-        foreach (var file in new[] { "alerts.js", "alerts.css" })
+        foreach (var file in new[] { "alerts.js", "alerts.css", "common.js" })
         {
             using var runtime = await _http.GetAsync($"/runtime/{file}");
             Assert.Equal(HttpStatusCode.OK, runtime.StatusCode);

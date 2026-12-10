@@ -55,7 +55,7 @@ public sealed class OverlayRuntimeNodeTests
     [NodeFact]
     public async Task Invalid_fields_or_data_keep_their_tab_and_text()
     {
-        var result = await WidgetNode.RunAsync(WidgetNode.Runtime("editor.js"), Ready + """
+        var result = await WidgetNode.RunAsync(WidgetNode.Runtime("common.js") + WidgetNode.Runtime("editor.js"), Ready + """
             tab("data");
             $("code").value = "{\"size\": 3,";   // half typed
             $("code").dispatch("input");
@@ -72,7 +72,7 @@ public sealed class OverlayRuntimeNodeTests
     [NodeFact]
     public async Task Reset_forgets_what_the_preview_stored()
     {
-        var result = await WidgetNode.RunAsync(WidgetNode.Runtime("editor.js"), Ready + """
+        var result = await WidgetNode.RunAsync(WidgetNode.Runtime("common.js") + WidgetNode.Runtime("editor.js"), Ready + """
             await ask("1", "store_set", { key: "cup", value: 7 });
             const before = (await ask("2", "store_get", { key: "cup" })).result;
             $("emulate-clear").click();   // the preview reloads
@@ -88,7 +88,7 @@ public sealed class OverlayRuntimeNodeTests
     [NodeFact]
     public async Task Unreadable_data_is_not_replaced_by_the_settings_form()
     {
-        var result = await WidgetNode.RunAsync(WidgetNode.Runtime("editor.js"), Ready + """
+        var result = await WidgetNode.RunAsync(WidgetNode.Runtime("common.js") + WidgetNode.Runtime("editor.js"), Ready + """
             const status = $("status").textContent;
             const box = H.created.find((e) => e.tagName === "INPUT" && e.id === "f-show");
             box.checked = false;
@@ -104,7 +104,7 @@ public sealed class OverlayRuntimeNodeTests
     [NodeFact]
     public async Task Buttons_send_the_click_both_ways_streamelements_does()
     {
-        var result = await WidgetNode.RunAsync(WidgetNode.Runtime("editor.js"), Ready + """
+        var result = await WidgetNode.RunAsync(WidgetNode.Runtime("common.js") + WidgetNode.Runtime("editor.js"), Ready + """
             H.created.find((e) => e.tagName === "BUTTON" && e.textContent === "Go").click();
             return POSTED.filter((m) => m.type === "event");
             """, EditorPage(Code("""{"go":{"type":"button","label":"Go","value":"now"}}""")));
@@ -117,7 +117,7 @@ public sealed class OverlayRuntimeNodeTests
     [NodeFact]
     public async Task The_preview_talks_only_to_the_widget_origin()
     {
-        var result = await WidgetNode.RunAsync(WidgetNode.Runtime("editor.js"), Ready + """
+        var result = await WidgetNode.RunAsync(WidgetNode.Runtime("common.js") + WidgetNode.Runtime("editor.js"), Ready + """
             const answered = await ask("1", "store_set", { key: "cup", value: 7 });
             const forged = await ask("2", "store_get", { key: "cup" }, "https://evil.example");
             return { answered: !!answered, forged: !!forged, targets: [...new Set(TARGETS)] };
@@ -136,7 +136,7 @@ public sealed class OverlayRuntimeNodeTests
               ? Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ src: "/p/1", fieldData: {}, alerts: { muted: true, paused: true } }) })
               : pageFetch(url, options);
             """;
-        var result = await WidgetNode.RunAsync(WidgetNode.Runtime("editor.js"), Ready + """
+        var result = await WidgetNode.RunAsync(WidgetNode.Runtime("common.js") + WidgetNode.Runtime("editor.js"), Ready + """
             return POSTED.filter((m) => m.type === "load").pop().detail.overlay;
             """, EditorPage(Code()) + preview);
         Assert.Equal((true, true), (result["muted"]!.GetValue<bool>(), result["paused"]!.GetValue<bool>()));
@@ -150,7 +150,7 @@ public sealed class OverlayRuntimeNodeTests
         {
             ["html"] = alertBox.Html, ["css"] = alertBox.Css, ["js"] = alertBox.Js, ["fields"] = alertBox.Fields, ["data"] = "{}", ["cssOverride"] = "",
         };
-        var result = await WidgetNode.RunAsync(WidgetNode.Runtime("alerts.js"), """
+        var result = await WidgetNode.RunAsync(WidgetNode.Runtime("common.js") + WidgetNode.Runtime("alerts.js"), """
             for (let i = 0; i < 5; i++) await H.settle();
             const showFor = H.created.find((e) => e.tagName === "INPUT" && e.type === "number" && e.max === 120);
             showFor.value = "9999";
