@@ -629,6 +629,8 @@ Your widget runs in its own little page, on a second port: the **widget port** (
 
 - A widget **cannot** reach Cuebot itself, its settings or the overlay's secret link. It can only talk to Cuebot
   through `SE_API`.
+- `SE_API` works only from your widget's own page. A page your widget loads in a frame of its own (an embed) cannot
+  use it.
 - A widget can load files from the internet, like Google Fonts or pictures.
 - A widget cannot open pop-up windows, send forms or move the overlay page to another address.
 - All panes together can be up to 5 MB.
