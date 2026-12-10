@@ -44,8 +44,13 @@
 
   // ---- Widgets ---------------------------------------------------------------------------------------------------
 
+  // The widget frames' origin (the widget port): messages go only there and are taken only from there.
+  function widgetOrigin() {
+    return new URL(location.protocol + "//" + location.hostname + ":" + config.widgetPort).origin;
+  }
+
   function postToLayer(entry, message) {
-    if (entry.loaded && entry.frame.contentWindow) entry.frame.contentWindow.postMessage(message, "*");
+    if (entry.loaded && entry.frame.contentWindow) entry.frame.contentWindow.postMessage(message, widgetOrigin());
   }
 
   function broadcast(message) {
@@ -70,7 +75,7 @@
   function startLayer(entry) {
     if (entry.loaded || !entry.frameReady || !hello) return;
     entry.loaded = true;
-    entry.frame.contentWindow.postMessage({ type: "load", widgetDuration: entry.doc.widgetDuration || 0, detail: loadDetail(entry) }, "*");
+    entry.frame.contentWindow.postMessage({ type: "load", widgetDuration: entry.doc.widgetDuration || 0, detail: loadDetail(entry) }, widgetOrigin());
   }
 
   /** Only http(s) addresses and Cuebot's own assets are used for media. */
@@ -212,7 +217,7 @@
   // Requests from widgets (SE_API) go to Cuebot, tagged with the layer that asked.
   window.addEventListener("message", function (e) {
     var data = e.data;
-    if (!data || data.cuebot !== "request") return;
+    if (!data || data.cuebot !== "request" || e.origin !== widgetOrigin()) return;
     var id = Object.keys(layers).find(function (key) { return layers[key].frame.contentWindow === e.source; });
     if (!id) return;
     send({ type: "request", id: data.id, layer: id, request: data.request, data: data.data });

@@ -445,8 +445,13 @@
 
   // ---- Preview ----------------------------------------------------------------------------------------------------
 
+  // The widget frames' origin (the widget port): messages go only there and are taken only from there.
+  function widgetOrigin() {
+    return new URL(location.protocol + "//" + location.hostname + ":" + cfg.widgetPort).origin;
+  }
+
   function sendToPreview(message) {
-    if (frameLoaded && frame.contentWindow) frame.contentWindow.postMessage(message, "*");
+    if (frameLoaded && frame.contentWindow) frame.contentWindow.postMessage(message, widgetOrigin());
   }
 
   function fit() {
@@ -513,7 +518,7 @@
 
   // SE_API requests from the preview.
   window.addEventListener("message", function (e) {
-    if (e.source !== frame.contentWindow || !e.data || e.data.cuebot !== "request") return;
+    if (e.source !== frame.contentWindow || e.origin !== widgetOrigin() || !e.data || e.data.cuebot !== "request") return;
     var request = e.data;
     post(api + "/request?" + auth, { request: request.request, data: request.data })
       .then(function (json) { sendToPreview({ type: "response", id: request.id, result: json.result }); })

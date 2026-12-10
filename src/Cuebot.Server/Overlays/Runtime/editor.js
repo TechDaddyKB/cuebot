@@ -271,8 +271,13 @@
 
   // ---- Preview ----------------------------------------------------------------------------------------------------
 
+  // The widget frames' origin (the widget port): messages go only there and are taken only from there.
+  function widgetOrigin() {
+    return new URL(location.protocol + "//" + location.hostname + ":" + cfg.widgetPort).origin;
+  }
+
   function sendToPreview(message) {
-    if (frameLoaded && frame.contentWindow) frame.contentWindow.postMessage(message, "*");
+    if (frameLoaded && frame.contentWindow) frame.contentWindow.postMessage(message, widgetOrigin());
   }
 
   function fit() {
@@ -328,7 +333,7 @@
   var previewStore = {};
   var savesUntil = 0;
   window.addEventListener("message", function (e) {
-    if (e.source !== frame.contentWindow || !e.data || e.data.cuebot !== "request") return;
+    if (e.source !== frame.contentWindow || e.origin !== widgetOrigin() || !e.data || e.data.cuebot !== "request") return;
     var request = e.data;
     var key = request.data && typeof request.data.key === "string" ? request.data.key : null;
     if (request.request === "store_set" && key !== null && Date.now() < savesUntil) {
