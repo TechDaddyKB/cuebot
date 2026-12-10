@@ -13,7 +13,7 @@ public sealed partial class KickViewModel : PageViewModel
 {
     private readonly KickService _kick;
     private readonly Cuebot.Obs.ObsService? _obs;
-    private CancellationTokenSource? _signIn;
+    private readonly SignInRun _signIn = new();
 
     public KickViewModel(KickService kick, Cuebot.Obs.ObsService? obs = null) : base("Kick")
     {
@@ -170,15 +170,14 @@ public sealed partial class KickViewModel : PageViewModel
     private async Task SignIn(KickAccount account)
     {
         Error = Info = "";
-        _signIn = new CancellationTokenSource();
         IsSigningIn = true;
         try
         {
-            await _kick.SignInAsync(account, url =>
+            await _signIn.RunAsync(ct => _kick.SignInAsync(account, url =>
             {
                 OnUi(() => SignInUrl = url.ToString());
                 Cuebot.App.Shell.UrlLauncher.Open(url.ToString());
-            }, _signIn.Token);
+            }, ct));
             Info = account == KickAccount.Bot ? "Bot account signed in." : "Signed in and connected.";
         }
         catch (OperationCanceledException) { }
@@ -192,7 +191,7 @@ public sealed partial class KickViewModel : PageViewModel
     }
 
     [RelayCommand]
-    private void CancelSignIn() => _signIn?.Cancel();
+    private void CancelSignIn() => _signIn.Cancel();
 
     [RelayCommand]
     private void OpenSignInPage()

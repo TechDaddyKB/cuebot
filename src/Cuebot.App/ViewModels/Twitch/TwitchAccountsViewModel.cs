@@ -8,8 +8,8 @@ namespace Cuebot.App.ViewModels.Twitch;
 /// <summary>Accounts tab: broadcaster sign-in and connection, the optional bot account, and a test message.</summary>
 public sealed partial class TwitchAccountsViewModel(TwitchService twitch) : TwitchTabViewModel(twitch)
 {
-    private CancellationTokenSource? _authorizing;
-    private CancellationTokenSource? _botAuthorizing;
+    private readonly SignInRun _authorizing = new();
+    private readonly SignInRun _botAuthorizing = new();
 
     public static IReadOnlyList<string> SenderChoices { get; } = Enum.GetNames<TwitchSender>();
 
@@ -76,15 +76,17 @@ public sealed partial class TwitchAccountsViewModel(TwitchService twitch) : Twit
             Error = "Enter the Client ID of your Twitch application under Advanced first.";
             return;
         }
-        _authorizing = new CancellationTokenSource();
         IsAuthorizing = true;
         try
         {
-            var auth = await Twitch.BeginAuthorizationAsync(_authorizing.Token);
-            UserCode = auth.UserCode;
-            VerificationUri = auth.VerificationUri;
-            Cuebot.App.Shell.UrlLauncher.Open(auth.VerificationUri);
-            await Twitch.CompleteAuthorizationAsync(auth, _authorizing.Token);
+            await _authorizing.RunAsync(async ct =>
+            {
+                var auth = await Twitch.BeginAuthorizationAsync(ct);
+                UserCode = auth.UserCode;
+                VerificationUri = auth.VerificationUri;
+                Cuebot.App.Shell.UrlLauncher.Open(auth.VerificationUri);
+                await Twitch.CompleteAuthorizationAsync(auth, ct);
+            });
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) { Error = ex.Message; }
@@ -97,7 +99,7 @@ public sealed partial class TwitchAccountsViewModel(TwitchService twitch) : Twit
     }
 
     [RelayCommand]
-    private void CancelAuthorize() => _authorizing?.Cancel();
+    private void CancelAuthorize() => _authorizing.Cancel();
 
     [RelayCommand]
     private void OpenVerificationPage()
@@ -114,15 +116,17 @@ public sealed partial class TwitchAccountsViewModel(TwitchService twitch) : Twit
             Error = "Enter the Client ID of your Twitch application under Advanced first.";
             return;
         }
-        _botAuthorizing = new CancellationTokenSource();
         IsBotAuthorizing = true;
         try
         {
-            var auth = await Twitch.BeginBotAuthorizationAsync(_botAuthorizing.Token);
-            BotUserCode = auth.UserCode;
-            BotVerificationUri = auth.VerificationUri;
-            Cuebot.App.Shell.UrlLauncher.Open(auth.VerificationUri);
-            await Twitch.CompleteBotAuthorizationAsync(auth, _botAuthorizing.Token);
+            await _botAuthorizing.RunAsync(async ct =>
+            {
+                var auth = await Twitch.BeginBotAuthorizationAsync(ct);
+                BotUserCode = auth.UserCode;
+                BotVerificationUri = auth.VerificationUri;
+                Cuebot.App.Shell.UrlLauncher.Open(auth.VerificationUri);
+                await Twitch.CompleteBotAuthorizationAsync(auth, ct);
+            });
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) { Error = ex.Message; }
@@ -135,7 +139,7 @@ public sealed partial class TwitchAccountsViewModel(TwitchService twitch) : Twit
     }
 
     [RelayCommand]
-    private void CancelAuthorizeBot() => _botAuthorizing?.Cancel();
+    private void CancelAuthorizeBot() => _botAuthorizing.Cancel();
 
     [RelayCommand]
     private void OpenBotVerificationPage()

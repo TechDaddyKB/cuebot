@@ -10,7 +10,7 @@ namespace Cuebot.App.ViewModels.YouTube;
 public sealed partial class YouTubeViewModel : PageViewModel
 {
     private readonly YouTubeService _youtube;
-    private CancellationTokenSource? _signingIn;
+    private readonly SignInRun _signingIn = new();
 
     public YouTubeViewModel(YouTubeService youtube) : base("YouTube")
     {
@@ -206,7 +206,7 @@ public sealed partial class YouTubeViewModel : PageViewModel
     private Task BrowserSignInBot() => BrowserSignIn(YouTubeAccountKind.Bot);
 
     [RelayCommand]
-    private void CancelSignIn() => _signingIn?.Cancel();
+    private void CancelSignIn() => _signingIn.Cancel();
 
     [RelayCommand]
     private void OpenVerificationPage()
@@ -273,13 +273,11 @@ public sealed partial class YouTubeViewModel : PageViewModel
 
     private async Task SigningIn(YouTubeAccountKind account, Func<CancellationToken, Task> signIn)
     {
-        _signingIn?.Cancel();
-        _signingIn = new CancellationTokenSource(TimeSpan.FromMinutes(15));
         SigningInAs = account == YouTubeAccountKind.Bot ? "bot" : "broadcaster";
         IsSigningIn = true;
         try
         {
-            await signIn(_signingIn.Token);
+            await _signingIn.RunAsync(signIn, TimeSpan.FromMinutes(15), cancelRunning: true);
         }
         catch (OperationCanceledException)
         {
