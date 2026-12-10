@@ -28,24 +28,9 @@
 
   var $ = function (id) { return document.getElementById(id); };
 
-  function status(text, isError) {
-    var el = $("status");
-    el.textContent = text || "";
-    el.style.color = isError ? "var(--danger)" : "";
-  }
+  function status(text, isError) { window.CuebotCommon.status(text, isError, "var(--danger)"); }
 
-  function post(url, body, raw) {
-    return fetch(url, {
-      method: "POST",
-      headers: raw ? {} : { "Content-Type": "application/json" },
-      body: raw ? body : JSON.stringify(body)
-    }).then(function (r) {
-      return r.json().then(function (json) {
-        if (!r.ok || json.error) throw new Error(json.error || ("HTTP " + r.status));
-        return json;
-      });
-    });
-  }
+  var post = window.CuebotCommon.post;
 
   function el(tag, attrs, children) {
     var node = document.createElement(tag);

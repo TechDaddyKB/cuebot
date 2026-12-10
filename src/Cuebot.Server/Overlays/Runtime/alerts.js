@@ -4,6 +4,10 @@
 (function () {
   "use strict";
 
+  var common = window.CuebotCommon;
+  var status = common.status;
+  var post = common.post;
+  var parseObject = common.parseObject;
   var cfg = window.CUEBOT_EDITOR || {};
   var auth = "editor=" + encodeURIComponent(cfg.editor);
   var api = "/edit/api/" + encodeURIComponent(cfg.overlayId) + "/" + encodeURIComponent(cfg.layerId);
@@ -42,39 +46,11 @@
   var selected = { type: "follower", variation: -1 };
   var dirty = false;
   var previewDoc = null;
-  var frameLoaded = false;
   var previewTimer = null;
 
   var $ = function (id) { return document.getElementById(id); };
   var frame = $("preview");
-
-  function status(text, isError) {
-    var el = $("status");
-    el.textContent = text || "";
-    el.style.color = isError ? "#d93025" : "";
-  }
-
-  function post(url, body, raw) {
-    return fetch(url, {
-      method: "POST",
-      headers: raw ? {} : { "Content-Type": "application/json" },
-      body: raw ? body : JSON.stringify(body)
-    }).then(function (r) {
-      return r.json().then(function (json) {
-        if (!r.ok || json.error) throw new Error(json.error || ("HTTP " + r.status));
-        return json;
-      });
-    });
-  }
-
-  function parseObject(text) {
-    try {
-      var value = JSON.parse(text || "{}");
-      return value && typeof value === "object" && !Array.isArray(value) ? value : null;
-    } catch (e) {
-      return null;
-    }
-  }
+  var preview = common.preview(cfg, frame);
 
   function clone(value) { return JSON.parse(JSON.stringify(value)); }
 
@@ -445,25 +421,7 @@
 
   // ---- Preview ----------------------------------------------------------------------------------------------------
 
-  // The widget frames' origin (the widget port): messages go only there and are taken only from there.
-  function widgetOrigin() {
-    return new URL(location.protocol + "//" + location.hostname + ":" + cfg.widgetPort).origin;
-  }
-
-  function sendToPreview(message) {
-    if (frameLoaded && frame.contentWindow) frame.contentWindow.postMessage(message, widgetOrigin());
-  }
-
-  function fit() {
-    var wrap = $("stage-wrap");
-    var stage = $("stage");
-    var w = Number(cfg.width) || 1920;
-    var h = Number(cfg.height) || 1080;
-    var scale = Math.min(wrap.clientWidth / w, wrap.clientHeight / h, 1);
-    stage.style.width = w + "px";
-    stage.style.height = h + "px";
-    stage.style.transform = "scale(" + scale + ")";
-  }
+  var sendToPreview = preview.send;
 
   function codeWithDesigns() {
     data.alerts = alerts;
@@ -475,14 +433,13 @@
   function loadPreview() {
     post(api + "/preview?" + auth, codeWithDesigns()).then(function (doc) {
       previewDoc = doc;
-      frameLoaded = false;
-      frame.src = location.protocol + "//" + location.hostname + ":" + cfg.widgetPort + doc.src;
+      preview.show(doc.src);
     }).catch(function (e) { status("Preview failed: " + e.message, true); });
   }
 
   /** Sends the current designs to the preview (a fresh onWidgetLoad) and shows the selected one; "talk" lets its TTS speak. */
   function play(talk) {
-    if (!frameLoaded) return;
+    if (!preview.loaded) return;
     var fieldData = clone(previewDoc.fieldData || {});
     fieldData.alerts = alerts;
     sendToPreview({ type: "load", widgetDuration: previewDoc.widgetDuration || 0, detail: loadDetail(fieldData) });
@@ -512,54 +469,22 @@
 
   frame.addEventListener("load", function () {
     if (!previewDoc || !frame.src) return;
-    frameLoaded = true;
+    preview.loaded = true;
     sendToPreview({ type: "load", widgetDuration: previewDoc.widgetDuration || 0, detail: loadDetail(previewDoc.fieldData || {}) });
   });
 
   // SE_API requests from the preview.
-  window.addEventListener("message", function (e) {
-    if (e.source !== frame.contentWindow || e.origin !== widgetOrigin() || !e.data || e.data.cuebot !== "request") return;
-    var request = e.data;
-    post(api + "/request?" + auth, { request: request.request, data: request.data })
-      .then(function (json) { sendToPreview({ type: "response", id: request.id, result: json.result }); })
-      .catch(function (err) { sendToPreview({ type: "response", id: request.id, error: err.message }); });
-  });
+  preview.onRequest(function (request) { preview.forward(api + "/request?" + auth, request); });
 
   // ---- Emulate ----------------------------------------------------------------------------------------------------
 
-  var LABELS = {
-    follow: "Follow", sub: "Sub", resub: "Resub", gift: "Gift subs", cheer: "Cheer", raid: "Raid",
-    kicks: "Kicks", tip: "Tip", superchat: "Super Chat", merch: "Merch", charity: "Charity", membership: "Membership",
-    shop: "Shop order", commission: "Commission", upgrade: "Upgrade", order: "Order", gifts: "Stream gifts"
-  };
-  var NAMES = { twitch: "Twitch", kick: "Kick", rumble: "Rumble", youtube: "YouTube", donations: "Donations", kofi: "Ko-fi",
-    patreon: "Patreon", fourthwall: "Fourthwall", shopify: "Shopify" };
-
-  function renderEmulate() {
-    var select = $("emulate-platform");
-    var kinds = cfg.emulate || {};
-    Object.keys(kinds).forEach(function (p) { select.appendChild(el("option", { value: p, text: NAMES[p] || p })); });
-    var buttons = $("emulate-buttons");
-    function draw() {
-      buttons.textContent = "";
-      (kinds[select.value] || []).filter(function (k) { return k !== "chat"; }).forEach(function (kind) {
-        buttons.appendChild(el("button", { type: "button", text: LABELS[kind] || kind, onclick: function () { emulate(select.value, kind); } }));
-      });
-    }
-    select.addEventListener("change", draw);
-    draw();
-  }
-
   function emulate(platform, kind) {
-    if (!frameLoaded) return;
+    if (!preview.loaded) return;
     // The preview must have the unsaved designs before the event arrives.
     var fieldData = clone(previewDoc.fieldData || {});
     fieldData.alerts = alerts;
     sendToPreview({ type: "load", widgetDuration: previewDoc.widgetDuration || 0, detail: loadDetail(fieldData) });
-    post("/edit/api/emulate?" + auth, { platform: platform, kind: kind }).then(function (json) {
-      (json.messages || []).forEach(function (m) { sendToPreview({ type: "event", listener: m.listener, event: m.event }); });
-      status("Sent a " + (NAMES[platform] || platform) + " " + (LABELS[kind] || kind).toLowerCase() + " to the preview");
-    }).catch(function (e) { status("Emulate failed: " + e.message, true); });
+    common.emulate(auth, preview, platform, kind);
   }
 
   // ---- Load and save ----------------------------------------------------------------------------------------------
@@ -618,18 +543,9 @@
   });
   $("play").addEventListener("click", function () { play(true); });
   $("save").addEventListener("click", save);
-  document.addEventListener("keydown", function (e) {
-    if ((e.ctrlKey || e.metaKey) && e.key === "s") {
-      e.preventDefault();
-      if (!$("save").disabled) save();
-    }
-  });
-  window.addEventListener("beforeunload", function (e) {
-    if (dirty) { e.preventDefault(); e.returnValue = ""; }
-  });
-  window.addEventListener("resize", fit);
+  common.bindPage(save, function () { return dirty; }, preview.fit);
 
-  renderEmulate();
-  fit();
+  common.renderEmulate(cfg.emulate, emulate, "chat");
+  preview.fit();
   load();
 })();
