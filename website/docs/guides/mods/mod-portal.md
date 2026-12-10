@@ -126,7 +126,7 @@ Mods open `portal.techdaddydigital.com` on their phone or computer, or use the *
 | **Home** | Quick buttons for the actions they may run, live activity (follows, subs, raids, tips), **Needs a yes** (Cuebot's questions, like switching the stream category to the game you play; see [Game categories](../platforms/game-categories.md)), and **Connections** (what is connected) | Everyone; **Needs a yes** for roles that may control the stream (Lead Mod, Tech Lead); **Connections** for roles with **See logs and connection status** (Tech Lead) |
 | **Chat** | Your Twitch, YouTube, Kick and Rumble chat in one list, with delete, timeout, ban and the mod log (see [Chat for mods](chat.md)) | Everyone; chat modes and clear chat for Lead Mod and Tech Lead |
 | **Assistant** | Ask your Assistant to set things up for them, with only what their role allows (see [The Assistant for mods](#the-assistant-for-mods)) | Lead Mod, Tech Lead (new portals; see below) |
-| **Actions** | Run actions, and change or add them, with the steps their level allows | Everyone runs; Lead Mod and Tech Lead change |
+| **Actions** | Run actions, and change or add them, with the steps their level allows. Actions are listed by group, and the step picker by category, both in alphabetical order | Everyone runs; Lead Mod and Tech Lead change |
 | **Commands** | Add and change chat commands | Everyone |
 | **Rewards** | Create, change and delete Twitch and Kick channel point rewards (see [Rewards](#rewards)) | Lead Mod, Tech Lead |
 | **Sounds** | Play the sounds your actions use, on stream | Everyone |
