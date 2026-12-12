@@ -15,14 +15,14 @@
     "deploy": "npm run build && wrangler deploy"
   },
   "devDependencies": {
-    "@cloudflare/vitest-plugin": "1.10.2",
-    "@cloudflare/workers-types": "5.20261201.1",
+    "@cloudflare/vitest-plugin": "1.11.1",
+    "@cloudflare/workers-types": "5.20261207.1",
     "@types/node": "24.19.4",
     "esbuild": "0.28.2",
-    "preact": "11.2.0",
+    "preact": "11.3.0",
     "typescript": "7.0.2",
     "vitest": "5.1.2",
-    "wrangler": "4.170.0"
+    "wrangler": "4.172.1"
   },
   "allowScripts": {
     "workerd@1.20261023.1": true,
