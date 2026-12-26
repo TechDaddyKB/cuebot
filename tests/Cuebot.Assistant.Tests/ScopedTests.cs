@@ -246,7 +246,9 @@ public sealed class ScopedTests
         // The other tools that act without asking are guarded too, and the list of harmless ones names real tools.
         var all = bot.Manager.Mcp.Tools.Select(t => t.Name).ToArray();
         Assert.All(VoiceAssistant.OwnWordsOnly, name => Assert.Contains(name, all));
-        var tools = voice.Tools(mayAct: true).ToDictionary(t => t.Name);
+        Assert.All(["get_store", "get_status", "list_connections", "get_history", "run_action"], name => Assert.DoesNotContain(name, VoiceAssistant.OwnWordsOnly));
+        await Record.ExceptionAsync(() => voice.Tools(mayAct: true).Single(t => t.Name == "get_store").Invoke([], default));
+        var tools = voice.Tools(mayAct: true).ToDictionary(t => t.Name);   // a conversation of its own: the read above is not in it
         Assert.Null(tools["run_action"].Confirmation!(new JsonObject { ["action"] = "Hello" }));
         await Record.ExceptionAsync(() => tools["get_recent_chat"].Invoke([], default));   // this bot has no chat; asking for it counts
         Assert.All(tools.Values.Where(t => !t.Hints.ReadOnly && t.Name is not ("run_subactions" or "send_chat_message")), t => Assert.NotNull(t.Confirmation!([])));

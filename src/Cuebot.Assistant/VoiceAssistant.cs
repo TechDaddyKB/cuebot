@@ -29,12 +29,14 @@ public sealed class VoiceAssistant(AssistantService assistant, ScopedAssistant c
 
     /// <summary>
     /// Tools whose answers hold only what the streamer wrote. Any other one may bring in words of a viewer (chat, names, quotes,
-    /// what an action was given), and those words may try to give the AI orders.
+    /// what an action was given), and those words may try to give the AI orders. So look at what a tool returns before adding it
+    /// here: only saved settings and counts belong, not get_store (what viewers typed) or the
+    /// connections (messages from other services).
     /// </summary>
     internal static readonly string[] OwnWordsOnly =
     [
-        "get_status", "list_connections", "list_actions", "list_commands", "list_timers", "list_points_currencies", "get_store", "list_queues",
-        "list_subaction_types", "describe_subaction_type", "set_action_enabled", "set_timer_state", "control_queue", "control_alerts",
+        "list_actions", "list_commands", "list_timers", "list_points_currencies", "list_queues", "list_subaction_types", "describe_subaction_type",
+        "set_action_enabled", "set_timer_state", "control_queue", "control_alerts",
     ];
 
     private static readonly TimeSpan Poll = TimeSpan.FromMilliseconds(50);
