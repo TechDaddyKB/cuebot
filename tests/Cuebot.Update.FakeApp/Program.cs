@@ -47,7 +47,10 @@ var store = new UpdateStateStore(Path.Combine(test, "data", "updates", UpdatePat
 if (behaviour == "crash-silent") return 3;
 if (store.TryRead(out var state) && state.State == UpdatePhase.Starting)
 {
-    Thread.Sleep(100);   // Cuebot needs far longer to get here.
+    // The updater writes down who it started, in this same file. Cuebot needs far longer to get here than that takes;
+    // this program does not, and would write its own old copy over it.
+    for (var i = 0; i < 1000 && (!store.TryRead(out state) || state.WaitPid != Environment.ProcessId); i++) Thread.Sleep(20);
+    Thread.Sleep(100);
     if (store.TryRead(out state)) store.Write(state with { Starts = state.Starts + 1 });
 }
 switch (behaviour)

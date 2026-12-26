@@ -107,7 +107,8 @@ public class ObsProtocolTests
     public async Task Scene_collection_switch_may_take_longer_than_the_request_timeout()
     {
         await using var server = FakeObsServer.Start();
-        server.Handler = (type, _) => FakeReply.Ok() with { Delay = TimeSpan.FromMilliseconds(700) };
+        // GetStats is never answered: a late answer could still beat the timeout on a computer that stood still for a moment.
+        server.Handler = (type, _) => type == "GetStats" ? null : FakeReply.Ok() with { Delay = TimeSpan.FromMilliseconds(700) };
         await using var client = new ObsClient(requestTimeout: TimeSpan.FromMilliseconds(300));
         await client.ConnectAsync(server.Uri, "");
 
