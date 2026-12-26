@@ -1,11 +1,11 @@
 {
   "schema": 1,
-  "serial": 2,
-  "issued": "2026-12-26T20:03:14Z",
+  "serial": 3,
+  "issued": "2026-12-26T20:05:28Z",
   "channel": "stable",
   "latest": {
     "version": "1.1.1",
-    "rollout": 10
+    "rollout": 100
   },
   "previous": null,
   "withdrawn": [],
