@@ -596,7 +596,7 @@
       "id": "voxcpm2",
       "name": "VoxCPM2 voices",
       "maturity": "partly",
-      "note": "It spoke on Linux with an NVIDIA graphics card, and slowly on the processor of Linux and Windows computers and on a Mac. An NVIDIA graphics card on Windows was not tried yet.",
+      "note": "It spoke on Linux with an NVIDIA graphics card, and slowly on a fast processor and on a Mac. On Windows it was only installed and loaded so far.",
       "pages": ["Speech > Engines"],
       "engines": ["voxcpm2"]
     },
@@ -1164,8 +1164,8 @@
       "covers": ["voxcpm2"],
       "feature": "[VoxCPM2 voices](../sound/text-to-speech.md#voxcpm2-your-own-voice-or-a-made-up-one)",
       "where": "**Audio > Speech**, sub-page **Engines**",
-      "checked": "On Linux with an NVIDIA graphics card, on the processor of a Linux and a Windows computer, and on a Mac with Apple silicon (M-series, 16 GB of memory): installing it, making up a voice, moods, skipping a line, and speech that a computer could write down again. Copying a voice from a recording and a trained adapter: on Linux.",
-      "notChecked": "An NVIDIA graphics card on Windows, and computers with less than 16 GB of memory"
+      "checked": "On Linux with an NVIDIA graphics card, on the processor of a fast Linux computer, and on a Mac with an M chip and 16 GB of memory: installing it, making up a voice, moods, skipping a line, and speech that a computer could write down again. Copying a voice from a recording and a trained adapter: on Linux. On Windows: installing and loading it.",
+      "notChecked": "Speaking on Windows: the test computer's processor from 2015 was too slow, and no NVIDIA graphics card was tried there. Computers with less than 16 GB of memory."
     },
     {
       "covers": ["twitch", "youtube", "kick"],
