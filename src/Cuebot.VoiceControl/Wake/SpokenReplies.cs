@@ -25,7 +25,7 @@ internal sealed class SpokenReplies : ISpokenReplies, IDisposable
 
     private readonly SpeechService _speech;
     private readonly TimeProvider _time;
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private bool _speaking;
     private DateTimeOffset _ended = DateTimeOffset.MinValue;
     private string _last = "";

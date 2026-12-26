@@ -50,8 +50,9 @@ public sealed class WakeWordService : IWakeRouter, IDisposable
     private readonly AppLog _log;
     private readonly TimeProvider _time;
     private readonly CancellationTokenSource _stop = new();
+    private readonly CancellationToken _stopping;   // work still running may look at it after _stop is gone
     private readonly LinkedList<VoiceExchange> _history = new();
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private DateTimeOffset _waitingUntil = DateTimeOffset.MinValue;
     private TaskCompletionSource<bool>? _confirm;
     private CancellationTokenSource? _asking;
@@ -59,6 +60,7 @@ public sealed class WakeWordService : IWakeRouter, IDisposable
     internal WakeWordService(VoiceControlService voice, VoiceFunctions functions, ISpokenReplies replies, IVoiceAssistant? assistant,
         EventBus bus, AppLog log, TimeProvider? time = null)
     {
+        _stopping = _stop.Token;
         _voice = voice;
         Functions = functions;
         _replies = replies;
@@ -168,13 +170,15 @@ public sealed class WakeWordService : IWakeRouter, IDisposable
 
         if (match is not null)
         {
-            if (settings.IgnoreWhileSpeaking && _replies.SpokeSince(result.StartedAt ?? _time.GetUtcNow() - result.Duration - TimeSpan.FromSeconds(2))
-                && FindFunction(match.Remainder)?.Function.Id != VoiceFunctions.StopTalkingId)
-                return ordinary;
-            return new WakeRoute(match.Remainder, match.Remainder);
+            return MayBeCuebotTalking(result, match.Remainder) ? ordinary : new WakeRoute(match.Remainder, match.Remainder);
         }
         return waiting ? new WakeRoute(result.Text, result.Text) : ordinary;
     }
+
+    /// <summary>The sentence began while something was read out, which may have said the wake word. "Stop talking" always counts.</summary>
+    private bool MayBeCuebotTalking(RecognitionResult result, string request) =>
+        Settings.IgnoreWhileSpeaking && _replies.SpokeSince(result.StartedAt ?? _time.GetUtcNow() - result.Duration - TimeSpan.FromSeconds(2))
+        && FindFunction(request)?.Function.Id != VoiceFunctions.StopTalkingId;
 
     void IWakeRouter.Requested(string request, IReadOnlyList<string> commands)
     {
@@ -189,8 +193,8 @@ public sealed class WakeWordService : IWakeRouter, IDisposable
             Remember(request, "", $"voice command {string.Join(", ", commands)}");
             return;
         }
-        if (PhraseText.Normalize(request).Length == 0) _ = Task.Run(() => ListenAsync(Settings.Acknowledge));
-        else _ = Task.Run(() => HandleAsync(request));
+        if (PhraseText.Normalize(request).Length == 0) _ = Task.Run(() => ListenAsync(Settings.Acknowledge), _stopping);
+        else _ = Task.Run(() => HandleAsync(request), _stopping);
     }
 
     /// <summary>Takes the next sentence as a request, without the wake word (a hotkey or a Stream Deck button).</summary>
@@ -232,7 +236,7 @@ public sealed class WakeWordService : IWakeRouter, IDisposable
             }
             Wait();
         }
-        try { await Task.Delay(time, _time, _stop.Token).ConfigureAwait(false); }
+        try { await Task.Delay(time, _time, _stopping).ConfigureAwait(false); }
         catch (OperationCanceledException) { return; }
         lock (_gate)
         {
@@ -257,7 +261,7 @@ public sealed class WakeWordService : IWakeRouter, IDisposable
         try
         {
             SetActivity($"Working on: {request}");
-            (reply, by) = await AnswerAsync(request.Trim(), _stop.Token).ConfigureAwait(false);
+            (reply, by) = await AnswerAsync(request.Trim(), _stopping).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -373,7 +377,7 @@ public sealed class WakeWordService : IWakeRouter, IDisposable
     private async Task SayAsync(string text, bool always = false)
     {
         if (!Settings.Speak && !always) return;
-        try { await _replies.SpeakAsync(text, Settings.VoiceAlias, _stop.Token).ConfigureAwait(false); }
+        try { await _replies.SpeakAsync(text, Settings.VoiceAlias, _stopping).ConfigureAwait(false); }
         catch (OperationCanceledException) { /* skipped */ }
         catch (Exception ex) { _log.Warn(LogSource, $"The answer could not be read out: {ex.Message}"); }
     }
@@ -386,7 +390,8 @@ public sealed class WakeWordService : IWakeRouter, IDisposable
             while (_history.Count > HistorySize) _history.RemoveLast();
         }
         // What was said stays out of the log, as with dictation, unless the streamer wants it there.
-        _log.Info(LogSource, _voice.Settings.LogDictation ? $"\"{request}\" → {(by.Length > 0 ? by : "nothing")}" : $"Answered by {(by.Length > 0 ? by : "nothing")}");
+        var who = by.Length > 0 ? by : "nothing";
+        _log.Info(LogSource, _voice.Settings.LogDictation ? $"\"{request}\" → {who}" : $"Answered by {who}");
         Changed?.Invoke();
     }
 
@@ -398,8 +403,10 @@ public sealed class WakeWordService : IWakeRouter, IDisposable
 
     public void Dispose()
     {
+        if (_stopping.IsCancellationRequested) return;
         _stop.Cancel();
         lock (_gate) _confirm?.TrySetCanceled();
         (_replies as IDisposable)?.Dispose();
+        _stop.Dispose();
     }
 }

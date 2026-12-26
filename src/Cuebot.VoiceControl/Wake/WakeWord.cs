@@ -44,27 +44,20 @@ internal static class WakeWord
         foreach (var other in others) yield return text.Replace(word, other, StringComparison.Ordinal);
     }
 
+    private static readonly string[][] Before = [["please"], ["and"], ["um"], ["uh"], ["can", "you"], ["could", "you"], ["would", "you"], ["will", "you"]];
+    private static readonly string[][] After = [["for", "me"], ["thank", "you"], ["right", "now"], ["please"], ["thanks"], ["now"]];
+
     /// <summary>"Can you please start recording for me?" → "start recording": what is asked, without the politeness.</summary>
     public static string WithoutPoliteness(string request)
     {
         var words = PhraseText.Tokenize(request);
         var first = 0;
         var last = words.Count;
-        bool Starts(params string[] w) => first + w.Length < last && w.Select((x, i) => words[first + i].Normalized == x).All(x => x);
-        bool Ends(params string[] w) => last - w.Length > first && w.Select((x, i) => words[last - w.Length + i].Normalized == x).All(x => x);
-        while (true)
-        {
-            if (Starts("please") || Starts("and") || Starts("um") || Starts("uh")) first++;
-            else if (Starts("can", "you") || Starts("could", "you") || Starts("would", "you") || Starts("will", "you")) first += 2;
-            else break;
-        }
-        while (true)
-        {
-            if (Ends("for", "me") || Ends("thank", "you") || Ends("right", "now")) last -= 2;
-            else if (Ends("please") || Ends("thanks") || Ends("now")) last--;
-            else break;
-        }
+        while (Before.FirstOrDefault(p => first + p.Length < last && IsAt(p, first)) is { } polite) first += polite.Length;
+        while (After.FirstOrDefault(p => last - p.Length > first && IsAt(p, last - p.Length)) is { } polite) last -= polite.Length;
         return last <= first ? request.Trim() : request[words[first].Start..words[last - 1].End].Trim().TrimEnd('.', '?', '!', ',');
+
+        bool IsAt(string[] phrase, int start) => phrase.Select((word, i) => words[start + i].Normalized == word).All(same => same);
     }
 
     private static readonly HashSet<string> Yes = ["yes", "yeah", "yep", "yup", "sure", "ok", "okay", "confirm", "please", "absolutely", "correct"];

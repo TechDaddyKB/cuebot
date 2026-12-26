@@ -418,5 +418,11 @@ public sealed class DictationRowViewModel(DictationEntry entry)
     public string Time => entry.Time.ToString("HH:mm:ss", CultureInfo.CurrentCulture);
     public string Text => entry.Text;
     public string Confidence => $"{entry.ConfidencePercent}%";
-    public string Outcome => entry.Ignored ? "below threshold" : entry.Request is not null && entry.Commands.Count == 0 ? "→ wake word" : entry.Commands.Count > 0 ? "→ " + string.Join(", ", entry.Commands) : "";
+    public string Outcome => entry switch
+    {
+        { Ignored: true } => "below threshold",
+        { Commands.Count: > 0 } => "→ " + string.Join(", ", entry.Commands),
+        { Request: not null } => "→ wake word",
+        _ => "",
+    };
 }

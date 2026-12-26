@@ -28,5 +28,5 @@ public partial class VoiceControlView : UserControl
         DataContextChanged += (_, _) => (DataContext as VoiceControlViewModel)?.Wake.Refresh();
     }
 
-    private void OnPhrasesDone(object? sender, RoutedEventArgs e) => ((sender as Control)?.DataContext as VoiceFunctionRowViewModel)?.PhrasesDone();
+    private static void OnPhrasesDone(object? sender, RoutedEventArgs e) => ((sender as Control)?.DataContext as VoiceFunctionRowViewModel)?.PhrasesDone();
 }
