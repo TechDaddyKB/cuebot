@@ -88,12 +88,6 @@ jobs:
           [ -n "$xcode" ] && sudo xcode-select -s "$xcode"
           xcodebuild -version
 
-      # Before CodeQL starts watching: under its tracer this took more than five minutes.
-      - if: matrix.language == 'swift'
-        name: Let Xcode load the project and its local package
-        working-directory: clients/ios/CuebotCompanion
-        run: xcodebuild -resolvePackageDependencies -project CuebotCompanion.xcodeproj -scheme CuebotCompanion
-
       - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           languages: ${{ matrix.language }}
