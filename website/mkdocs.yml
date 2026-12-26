@@ -59,6 +59,8 @@ markdown_extensions:
 # Fills the tables of guides/help/experimental.md from src/Cuebot.Core/Status/integrations-status.json.
 hooks:
   - hooks/integrations_status.py
+  # Every page's own description for search engines: its first paragraph.
+  - hooks/descriptions.py
 
 plugins:
   - search

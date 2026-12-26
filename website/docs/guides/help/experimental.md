@@ -1,3 +1,7 @@
+---
+description: "Which parts of Cuebot were tried with the real app, device or service, which only passed its own tests, and how you can help test them."
+---
+
 # What's experimental
 
 Not every part of Cuebot has been tried with the real app, device or service it talks to. This page lists those parts,

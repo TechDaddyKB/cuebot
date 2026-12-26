@@ -1,3 +1,7 @@
+---
+description: "Control your stream with your voice: say your own phrases or “Hey Cuebot” to switch scenes, make a clip or run an action, on Windows, Mac and Linux."
+---
+
 # Voice Control
 
 Voice control lets you *talk* to Cuebot, with your hands still on the game. There are two ways:

@@ -1,3 +1,7 @@
+---
+description: "Use an Elgato Stream Deck with Cuebot on Windows, Mac or Linux: run actions from its keys, with the plugin or directly over USB."
+---
+
 # Stream Deck
 
 An Elgato **Stream Deck** is a little box of buttons with screens on them. With Cuebot, a press on a Stream Deck key

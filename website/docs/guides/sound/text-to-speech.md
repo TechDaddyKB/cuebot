@@ -1,3 +1,7 @@
+---
+description: "Set up text-to-speech for your stream: free voices that run on your own computer, such as Piper and Kokoro, or cloud voices such as ElevenLabs."
+---
+
 # Text-to-speech
 
 **Text-to-speech** (TTS) means the computer reads text out loud. Cuebot can read chat, thank people for follows, and

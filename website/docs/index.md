@@ -1,3 +1,7 @@
+---
+description: "The guide to Cuebot, a free stream bot for Windows, Mac and Linux: chat commands, alerts, OBS and text-to-speech for Twitch, YouTube, Kick and Rumble."
+---
+
 # Cuebot
 
 Cuebot is a free app for your computer that does jobs on your stream for you. When something happens, like a new

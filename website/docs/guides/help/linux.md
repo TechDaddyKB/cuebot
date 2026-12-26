@@ -1,3 +1,7 @@
+---
+description: "Running Cuebot, a stream bot, on Linux: Wayland and X11, the tray icon, sound, Stream Deck permissions, and the AppImage in your app menu."
+---
+
 # Linux
 
 Cuebot runs on Linux as a normal app: no Windows emulator needed. This page covers the few things that are different.
