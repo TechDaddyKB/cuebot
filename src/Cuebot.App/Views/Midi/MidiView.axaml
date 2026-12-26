@@ -5,7 +5,7 @@
              x:Class="Cuebot.App.Views.Midi.MidiView"
              x:DataType="vm:MidiViewModel">
   <ScrollViewer Padding="24">
-    <StackPanel MaxWidth="980" HorizontalAlignment="Left">
+    <c:PageStack MaxWidth="980" HorizontalAlignment="Left">
       <TextBlock Classes="h1" Text="MIDI" />
       <c:MaturityBadge Status="midi" Margin="0,0,0,8" />
       <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,0,0,8"
@@ -171,6 +171,6 @@
           </ItemsControl>
         </StackPanel>
       </c:CollapsibleCard>
-    </StackPanel>
+    </c:PageStack>
   </ScrollViewer>
 </UserControl>

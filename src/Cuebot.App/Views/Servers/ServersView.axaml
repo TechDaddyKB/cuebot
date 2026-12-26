@@ -42,7 +42,7 @@
 
     <!-- Settings -->
     <ScrollViewer Grid.Column="2" Padding="0,0,8,24">
-      <StackPanel MaxWidth="980" HorizontalAlignment="Left">
+      <c:PageStack MaxWidth="980" HorizontalAlignment="Left">
         <!-- Network -->
         <c:CollapsibleCard CardId="servers.network" Title="Network and security"
                            Status="{Binding AllowLan, Converter={x:Static c:CardText.If}, ConverterParameter='Other devices may connect|This computer only'}" Problem="{Binding LocalFilesNeedPassword, Converter={x:Static c:CardText.If}, ConverterParameter='Needs a WebSocket password'}">
@@ -380,7 +380,7 @@
             </ItemsControl>
           </StackPanel>
         </c:CollapsibleCard>
-      </StackPanel>
+      </c:PageStack>
     </ScrollViewer>
   </Grid>
 </UserControl>

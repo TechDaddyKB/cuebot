@@ -43,7 +43,7 @@
       <!-- Wake word -->
       <TabItem Header="Wake word" Name="WakeWordTab" DataContext="{Binding Wake}" x:DataType="vm:WakeWordViewModel">
         <ScrollViewer Margin="0,8,0,0">
-          <StackPanel MaxWidth="760" HorizontalAlignment="Left" Spacing="8">
+          <c:PageStack MaxWidth="760" HorizontalAlignment="Left" Spacing="8">
             <c:CollapsibleCard CardId="voice.wake" Title="Wake word" Hint="Say &quot;Hey Cuebot&quot; and ask" Status="{Binding CardStatus}">
               <StackPanel Spacing="10">
                 <StackPanel Orientation="Horizontal" Spacing="10">
@@ -166,7 +166,7 @@
                 </ItemsControl>
               </StackPanel>
             </c:CollapsibleCard>
-          </StackPanel>
+          </c:PageStack>
         </ScrollViewer>
       </TabItem>
 
@@ -241,7 +241,7 @@
       <!-- Settings -->
       <TabItem Header="Settings">
         <ScrollViewer Margin="0,8,0,0">
-          <StackPanel MaxWidth="760" HorizontalAlignment="Left" Spacing="8">
+          <c:PageStack MaxWidth="760" HorizontalAlignment="Left" Spacing="8">
             <c:CollapsibleCard CardId="voice.listening" Title="Listening"
                                Status="{Binding AutoStart, Converter={x:Static c:CardText.If}, ConverterParameter='Starts with Cuebot|Started by hand'}">
               <StackPanel Spacing="10">
@@ -331,7 +331,7 @@
                           ToolTip.Tip="Tells Whisper which words to expect, so it spells your command phrases the way you wrote them." />
               </StackPanel>
             </c:CollapsibleCard>
-          </StackPanel>
+          </c:PageStack>
         </ScrollViewer>
       </TabItem>
 

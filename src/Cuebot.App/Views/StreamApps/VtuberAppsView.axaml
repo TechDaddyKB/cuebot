@@ -5,7 +5,7 @@
              x:Class="Cuebot.App.Views.StreamApps.VtuberAppsView"
              x:DataType="vm:VtuberAppsViewModel">
   <ScrollViewer Padding="24">
-    <StackPanel MaxWidth="860" HorizontalAlignment="Left">
+    <c:PageStack MaxWidth="860" HorizontalAlignment="Left">
       <TextBlock Classes="h1" Text="VTuber apps" />
       <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,0,0,8"
                  Text="Let chat change your avatar. Each app below can be controlled from an action (look for its name in the step list), and changes in the app can start actions. None of them needs a password. Settings are stored in streamapps.json." />
@@ -417,6 +417,6 @@
           <TextBlock Classes="error" TextWrapping="Wrap" Text="{Binding Error}" />
         </StackPanel>
       </c:CollapsibleCard>
-    </StackPanel>
+    </c:PageStack>
   </ScrollViewer>
 </UserControl>

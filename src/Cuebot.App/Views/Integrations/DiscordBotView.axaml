@@ -7,7 +7,7 @@
   <DockPanel>
     <c:PageMessages DockPanel.Dock="Top" Margin="24,12,24,0" Info="{Binding Info}" Error="{Binding Error}" />
     <ScrollViewer Padding="24">
-      <StackPanel MaxWidth="860" HorizontalAlignment="Left">
+      <c:PageStack MaxWidth="860" HorizontalAlignment="Left">
         <TextBlock Classes="h1" Text="Discord bot" />
         <c:MaturityBadge Status="discord-bot" Margin="0,0,0,8" />
         <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,0,0,8"
@@ -123,7 +123,7 @@
           </StackPanel>
         </c:CollapsibleCard>
 
-      </StackPanel>
+      </c:PageStack>
     </ScrollViewer>
   </DockPanel>
 </UserControl>

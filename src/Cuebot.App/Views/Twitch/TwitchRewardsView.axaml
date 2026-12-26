@@ -1,10 +1,11 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:tw="using:Cuebot.App.ViewModels.Twitch"
+             xmlns:c="using:Cuebot.App.Controls"
              x:Class="Cuebot.App.Views.Twitch.TwitchRewardsView"
              x:DataType="tw:TwitchRewardsViewModel">
   <ScrollViewer>
-    <StackPanel Margin="0,12,0,24" MaxWidth="1180" HorizontalAlignment="Left">
+    <c:PageStack Margin="0,12,0,24" MaxWidth="1180" HorizontalAlignment="Left">
       <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       <TextBlock Classes="info" Text="{Binding Info}" IsVisible="{Binding Info, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       <Grid ColumnDefinitions="300,12,*">
@@ -91,6 +92,6 @@
           </WrapPanel>
         </StackPanel>
       </Grid>
-    </StackPanel>
+    </c:PageStack>
   </ScrollViewer>
 </UserControl>

@@ -5,7 +5,7 @@
              x:Class="Cuebot.App.Views.StreamApps.StreamAppsView"
              x:DataType="vm:StreamAppsViewModel">
   <ScrollViewer Padding="24">
-    <StackPanel MaxWidth="860" HorizontalAlignment="Left">
+    <c:PageStack MaxWidth="860" HorizontalAlignment="Left">
       <TextBlock Classes="h1" Text="Meld Studio &amp; PolyPop" />
       <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,0,0,8"
                  Text="Meld Studio and PolyPop can both start your actions (as triggers) and be controlled by them (as sub-actions, the steps inside an action). Settings are stored in streamapps.json. Nothing connects automatically unless you tick the box." />
@@ -109,6 +109,6 @@
           <TextBlock Classes="error" TextWrapping="Wrap" Text="{Binding Error}" />
         </StackPanel>
       </c:CollapsibleCard>
-    </StackPanel>
+    </c:PageStack>
   </ScrollViewer>
 </UserControl>

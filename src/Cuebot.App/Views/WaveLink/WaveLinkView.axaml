@@ -7,7 +7,7 @@
   <DockPanel>
     <c:PageMessages DockPanel.Dock="Top" Margin="24,12,24,0" Info="{Binding Info}" Error="{Binding Error}" />
     <ScrollViewer Padding="24">
-      <StackPanel MaxWidth="860" HorizontalAlignment="Left" Spacing="8">
+      <c:PageStack MaxWidth="860" HorizontalAlignment="Left" Spacing="8">
         <TextBlock Classes="h1" Text="Elgato Wave Link" />
         <c:MaturityBadge Status="wave-link" Margin="0,0,0,8" />
         <TextBlock Classes="muted" TextWrapping="Wrap"
@@ -93,7 +93,7 @@
             </StackPanel>
           </StackPanel>
         </c:CollapsibleCard>
-      </StackPanel>
+      </c:PageStack>
     </ScrollViewer>
   </DockPanel>
 </UserControl>

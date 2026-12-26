@@ -119,7 +119,7 @@
 
     <!-- Editor -->
     <ScrollViewer Grid.Column="2" IsVisible="{Binding HasSelection}" Padding="0,0,8,0">
-      <StackPanel MaxWidth="860" HorizontalAlignment="Left">
+      <c:PageStack MaxWidth="860" HorizontalAlignment="Left">
       <!-- Made from a template and off: what it would write, and the switch -->
       <Border x:Name="StarterBanner" Classes="card" IsVisible="{Binding HasWaitingStarter}">
         <StackPanel Spacing="8" DataContext="{Binding WaitingStarter}" x:DataType="home:StarterViewModel">
@@ -147,7 +147,7 @@
       <ContentControl Content="{Binding Editor}">
         <ContentControl.DataTemplates>
           <DataTemplate DataType="vm:CommandEditorViewModel">
-            <StackPanel MaxWidth="860" HorizontalAlignment="Left">
+            <c:PageStack MaxWidth="860" HorizontalAlignment="Left">
               <Border Classes="card">
                 <StackPanel Spacing="10">
                   <Grid ColumnDefinitions="2*,12,*">
@@ -332,11 +332,11 @@
                              Text="The trigger gets %counter% and %userCounter%: how many times the command, and this user, ran it." />
                 </StackPanel>
               </Border>
-            </StackPanel>
+            </c:PageStack>
           </DataTemplate>
         </ContentControl.DataTemplates>
       </ContentControl>
-      </StackPanel>
+      </c:PageStack>
     </ScrollViewer>
   </Grid>
 </UserControl>

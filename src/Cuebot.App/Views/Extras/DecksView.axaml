@@ -33,7 +33,7 @@
         <ContentControl Content="{Binding SelectedDeck}">
           <ContentControl.DataTemplates>
             <DataTemplate DataType="vm:DeckEditorViewModel">
-              <StackPanel Spacing="12" MaxWidth="1000" HorizontalAlignment="Left">
+              <c:PageStack Spacing="12" MaxWidth="1000" HorizontalAlignment="Left">
                 <Border Classes="card">
                   <StackPanel Spacing="8">
                     <Grid ColumnDefinitions="*,12,Auto">
@@ -126,7 +126,7 @@
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
-              </StackPanel>
+              </c:PageStack>
             </DataTemplate>
           </ContentControl.DataTemplates>
         </ContentControl>

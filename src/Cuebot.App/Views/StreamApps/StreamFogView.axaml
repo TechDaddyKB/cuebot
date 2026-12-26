@@ -1,8 +1,9 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Cuebot.App.Controls"
              x:Class="Cuebot.App.Views.StreamApps.StreamFogView">
   <ScrollViewer Padding="24">
-    <StackPanel MaxWidth="860" HorizontalAlignment="Left">
+    <c:PageStack MaxWidth="860" HorizontalAlignment="Left">
       <TextBlock Classes="h1" Text="StreamFog" />
       <Border Classes="card">
         <StackPanel Spacing="8">
@@ -13,6 +14,6 @@
                      Text="What still works: StreamFog's chat-triggered effects run inside StreamFog itself, and its OBS browser source or virtual camera can be shown, hidden or switched with Cuebot's OBS sub-actions. If StreamFog publishes an API, lenses, outfits and backgrounds can be added here." />
         </StackPanel>
       </Border>
-    </StackPanel>
+    </c:PageStack>
   </ScrollViewer>
 </UserControl>

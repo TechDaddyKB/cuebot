@@ -2,11 +2,12 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Cuebot.App.ViewModels"
              xmlns:gate="using:Cuebot.App.Views"
+             xmlns:c="using:Cuebot.App.Controls"
              x:Class="Cuebot.App.Views.TimersView"
              x:DataType="vm:TimersViewModel"
              x:Name="Root">
   <ScrollViewer Padding="24">
-    <StackPanel MaxWidth="900" HorizontalAlignment="Left">
+    <c:PageStack MaxWidth="900" HorizontalAlignment="Left">
       <TextBlock Classes="h1" Text="Timers" />
       <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,0,0,12"
                  Text="A timer sets off the 'Timer' trigger of every action that uses it. It can go off every fixed number of seconds, after a random wait between a shortest and longest time, or on a schedule (cron). When an action uses 'Set timer state' to turn a timer on or off, you see it here straight away, but it is not saved." />
@@ -75,6 +76,6 @@
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
-    </StackPanel>
+    </c:PageStack>
   </ScrollViewer>
 </UserControl>

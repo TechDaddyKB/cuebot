@@ -112,7 +112,7 @@
 
       <TabItem Header="Updates">
         <ScrollViewer DataContext="{Binding Updates}" x:DataType="vm:UpdatesViewModel">
-          <StackPanel MaxWidth="760" HorizontalAlignment="Left" Margin="0,12,0,24">
+          <c:PageStack MaxWidth="760" HorizontalAlignment="Left" Margin="0,12,0,24">
             <Border Classes="card">
               <StackPanel Spacing="10">
                 <TextBlock Classes="h2" Text="Version" />
@@ -221,7 +221,7 @@
                            IsVisible="{Binding GoBackError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
               </StackPanel>
             </Border>
-          </StackPanel>
+          </c:PageStack>
         </ScrollViewer>
       </TabItem>
     </TabControl>

@@ -12,7 +12,7 @@
       <TabControl x:Name="Sections" Classes="subpages" SelectedIndex="{Binding SelectedTab}">
         <TabItem Header="General">
           <ScrollViewer>
-            <StackPanel MaxWidth="760" HorizontalAlignment="Left" Margin="0,12,0,24">
+            <c:PageStack MaxWidth="760" HorizontalAlignment="Left" Margin="0,12,0,24">
               <c:CollapsibleCard CardId="settings.window" Title="Window and tray" Status="Tray icon, closing and starting">
                 <StackPanel Spacing="10">
                   <CheckBox Content="Show an icon in the system tray" IsChecked="{Binding ShowTrayIcon}" ToolTip.Tip="Ticked: Cuebot shows a small icon next to your clock (the system tray), where you can open or close it." />
@@ -52,13 +52,13 @@
                   <TextBlock Classes="muted" TextWrapping="Wrap" Text="Zoom scales the whole app, including its text, menus and pop-ups. The text in Chat has its own size under Chat options." />
                 </StackPanel>
               </c:CollapsibleCard>
-            </StackPanel>
+            </c:PageStack>
           </ScrollViewer>
         </TabItem>
 
         <TabItem Header="Profiles">
           <ScrollViewer>
-            <StackPanel MaxWidth="820" HorizontalAlignment="Left" Margin="0,12,0,24" DataContext="{Binding Profiles}" x:DataType="vm:ProfilesViewModel">
+            <c:PageStack MaxWidth="820" HorizontalAlignment="Left" Margin="0,12,0,24" DataContext="{Binding Profiles}" x:DataType="vm:ProfilesViewModel">
               <c:CollapsibleCard CardId="settings.profiles" Title="Your profiles" Status="Switch, rename or remove a profile">
                 <StackPanel Spacing="8">
                   <TextBlock Classes="muted" TextWrapping="Wrap"
@@ -136,13 +136,13 @@
                 </StackPanel>
               </c:CollapsibleCard>
               <TextBlock Text="{Binding Status}" Classes="muted" TextWrapping="Wrap" Margin="4,0" />
-            </StackPanel>
+            </c:PageStack>
           </ScrollViewer>
         </TabItem>
 
         <TabItem Header="Audio &amp; text">
           <ScrollViewer>
-            <StackPanel MaxWidth="760" HorizontalAlignment="Left" Margin="0,12,0,24">
+            <c:PageStack MaxWidth="760" HorizontalAlignment="Left" Margin="0,12,0,24">
               <c:CollapsibleCard CardId="settings.audio" Title="Audio" Status="Speakers and microphones">
                 <StackPanel Spacing="10">
                   <DockPanel>
@@ -201,7 +201,7 @@
                              Text="Decides how amounts and dates look when you format them, like %amount:c2% for money, and how %date% and %time% are written. Plain numbers and yes/no values without a format are always written the same way everywhere (5.5, true)." />
                 </StackPanel>
               </c:CollapsibleCard>
-            </StackPanel>
+            </c:PageStack>
           </ScrollViewer>
         </TabItem>
 
@@ -325,7 +325,7 @@
 
         <TabItem Header="About">
           <ScrollViewer>
-            <StackPanel MaxWidth="760" HorizontalAlignment="Left" Margin="0,12,0,24">
+            <c:PageStack MaxWidth="760" HorizontalAlignment="Left" Margin="0,12,0,24">
               <c:CollapsibleCard CardId="settings.about" Title="About Cuebot" Status="{Binding Version}">
                 <Grid ColumnDefinitions="140,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto">
                   <TextBlock Classes="muted" Text="Version" Margin="0,4" />
@@ -369,7 +369,7 @@
                              Text="Ctrl+Alt shortcuts do nothing while you are typing in a text box (on some keyboards the AltGr key types letters there). Page shortcuts work when a list on that page is selected." />
                 </StackPanel>
               </c:CollapsibleCard>
-            </StackPanel>
+            </c:PageStack>
           </ScrollViewer>
         </TabItem>
       </TabControl>
