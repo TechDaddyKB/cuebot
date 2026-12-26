@@ -5,6 +5,13 @@
   <summary>Streaming automation with actions, triggers, Twitch, OBS and text-to-speech</summary>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MIT</project_license>
+  <developer id="com.techdaddydigital">
+    <name>Tech Daddy Digital</name>
+  </developer>
+  <url type="homepage">https://techdaddykb.github.io/cuebot/</url>
+  <url type="help">https://techdaddykb.github.io/cuebot/guides/</url>
+  <url type="bugtracker">https://github.com/TechDaddyKB/cuebot/issues</url>
+  <url type="vcs-browser">https://github.com/TechDaddyKB/cuebot</url>
   <description>
     <p>
       Cuebot reacts to stream events (chat commands, follows, cheers, raids, OBS scene changes, timers)
@@ -13,8 +20,22 @@
     </p>
   </description>
   <launchable type="desktop-id">io.github.cuebot.Cuebot.desktop</launchable>
+  <screenshots>
+    <screenshot type="default">
+      <caption>The Dashboard: what is connected and what just happened</caption>
+      <image>https://techdaddykb.github.io/cuebot/assets/shots/start/home-dashboard.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Building an action</caption>
+      <image>https://techdaddykb.github.io/cuebot/assets/shots/start/automation-actions.png</image>
+    </screenshot>
+  </screenshots>
   <content_rating type="oars-1.1" />
   <releases>
-    <release version="0.1.0" date="2026-10-26" />
+    <!-- The newest first: software centers show it as the version. A test compares it with Directory.Build.props. -->
+    <release version="1.1.1" date="2026-12-26">
+      <url>https://techdaddykb.github.io/cuebot/guides/start/whats-new/</url>
+    </release>
+    <release version="1.1.0" date="2026-11-30" />
   </releases>
 </component>
