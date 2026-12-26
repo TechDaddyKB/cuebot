@@ -23,7 +23,7 @@ public sealed class ReleaseScriptTests : IDisposable
     [Fact]
     public void The_metainfo_file_names_this_version_first()
     {
-        var version = System.Xml.Linq.XDocument.Load(Path.Combine(Repo, "Directory.Build.props")).Descendants("Version").Single().Value;
+        var version = System.Xml.Linq.XDocument.Load(Path.Combine(Repo, "Directory.Build.props")).Descendants("Version").Single(v => v.Attribute("Condition") is null).Value;
         var releases = System.Xml.Linq.XDocument.Load(Path.Combine(Repo, "packaging", "linux", "io.github.cuebot.Cuebot.metainfo.xml")).Descendants("release");
         Assert.Equal(version, releases.First().Attribute("version")!.Value);
     }
