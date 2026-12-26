@@ -122,7 +122,7 @@ public sealed partial class UpdatesViewModel
     /// <summary>Cuebot offers to install this one itself, so the steps by hand are not shown.</summary>
     public bool IsInstallable => _offer is not null;
 
-    public string RestartHint => "Cuebot restarts in about 30 seconds. Your actions and settings stay; a backup is made first.";
+    public string RestartHint => "Cuebot restarts, usually within a minute. Your actions and settings stay; a backup is made first.";
 
     /// <summary>The strip above every page.</summary>
     public bool IsBannerVisible => Step switch
@@ -600,7 +600,7 @@ public sealed partial class UpdatesViewModel
 
     private void ShowManual(PreparedUpdate prepared)
     {
-        ManualReason = $"{prepared.ManualReason} {PackagingDetector.Instructions(_package)}";
+        ManualReason = $"{prepared.ManualReason} {PackagingDetector.InstructionsForDownloaded(_package)}";
         Step = UpdateStep.Manual;
         _memory?.Update(m => m.AfterStreamVersion = null);
         OpenDownload();

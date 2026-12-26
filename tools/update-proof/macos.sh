@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The macOS half of .github/workflows/update-proof.yml. Only ever on a runner.
-#   macos.sh build <rid> <arch>          1.1.0 and 1.1.1 for the proof, ad-hoc signed
+#   macos.sh build <rid> <arch>          1.1.0 (from the newest release's code) and 1.1.1 for the proof, ad-hoc signed
 #   macos.sh build-signed <rid> <arch>   the same signed and notarized (as build.yml does), and a 1.1.2 that cannot start
 #   macos.sh adhoc                       proves that an app without a developer team is refused, and how
 #   macos.sh signed                      proves updates of really signed apps
@@ -13,16 +13,18 @@ out="$RUNNER_TEMP/update-proof"
 work="$RUNNER_TEMP/update-proof-work"
 
 build() {   # build <rid> <arch> <version>...
-  local rid="$1" arch="$2"; shift 2
+  local rid="$1" arch="$2" from; shift 2
   dotnet build "$root/tools/update-key" -c Release -o "$tools/update-key"
   dotnet build "$root/tests/Cuebot.Update.Proof" -c Release -o "$tools/proof"
   CUEBOT_UPDATE_PROOF_KEY="$(dotnet "$tools/update-key/update-key.dll" generate --out "$key")"
   export CUEBOT_UPDATE_PROOF_KEY CuebotUpdateProof=true CUEBOT_HELPER_AOT=require
   mkdir -p "$out"
+  "$root/tools/update-proof/released.sh" "$RUNNER_TEMP/released"
   for version in "$@"; do
+    if [ "$version" = 1.1.0 ]; then from="$RUNNER_TEMP/released"; else from="$root"; fi
     if [ "$version" = 1.1.2 ]; then export CUEBOT_PROOF_REMOVE=libcoreclr.dylib; fi
-    CuebotProofVersion="$version" "$root/packaging/macos/build-app.sh" "$version" "$rid"
-    mv "$root/artifacts/Cuebot-macos-$arch.dmg" "$out/$version.dmg"
+    CuebotProofVersion="$version" "$from/packaging/macos/build-app.sh" "$version" "$rid"
+    mv "$from/artifacts/Cuebot-macos-$arch.dmg" "$out/$version.dmg"
   done
 }
 

@@ -96,4 +96,18 @@ public static class PackagingDetector
             "Download the .dmg for your Mac (Apple silicon or Intel), quit Cuebot and drag the new Cuebot into Applications, replacing the old one. Your data stays where it is.",
         _ => "Open the release page to download the new version.",
     };
+
+    /// <summary>The same where Cuebot has already downloaded it and opens its folder.</summary>
+    public static string InstructionsForDownloaded(PackageKind kind) => kind switch
+    {
+        PackageKind.WindowsZip =>
+            "The new version is in the folder Cuebot opens for you. Close Cuebot, unzip it and use the new folder in place of the old one. Your data (actions, settings) stays where it is.",
+        PackageKind.AppImage =>
+            "The new AppImage is in the folder Cuebot opens for you. Close Cuebot, make the new one executable and use it in place of the old one. Your data stays where it is.",
+        PackageKind.LinuxTarball =>
+            "The new version is in the folder Cuebot opens for you. Close Cuebot, unpack it and use the new folder in place of the old one. Your data stays where it is.",
+        PackageKind.MacApp =>
+            "The new version is in the folder Cuebot opens for you. Quit Cuebot, open the .dmg and drag the new Cuebot into Applications, replacing the old one. Your data stays where it is.",
+        _ => Instructions(kind),
+    };
 }

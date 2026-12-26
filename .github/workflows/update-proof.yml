@@ -1,7 +1,7 @@
 name: update-proof
 
 # Real Cuebot builds update themselves on real Windows, macOS and Linux (AppImage in a FUSE mount, and tarball): the window, the helper, the swap, the health check, the
-# rollback and Go back (tests/Cuebot.Update.Proof). The builds accept releases signed with a key that is made for this run
+# rollback and Go back (tests/Cuebot.Update.Proof). The old version is built from the newest release's code, the new one from this commit. The builds accept releases signed with a key that is made for this run
 # and thrown away, from a server on the runner; Directory.Build.targets refuses such a build anywhere but here, and release.yml
 # looks for its marker. Nothing is published or uploaded.
 #

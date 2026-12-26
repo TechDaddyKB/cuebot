@@ -22,13 +22,13 @@ Your actions and settings are **not** in the program folder, so an update never 
 
 ## When there is a new version
 
-Cuebot looks for a new version when it starts (at most once a day). It does not look again while it stays open: to
-look right away, click **Check now** on the **Updates** tab.
+Cuebot looks for a new version when it starts, and once a day while it stays open. To look right away, click
+**Check now** on the **Updates** tab.
 
 When there is a new version, a bar at the top of the window asks what to do:
 
 - **Update now**: Cuebot gets the new version, checks it, makes a backup, closes, and opens as the new version. That
-  takes about 30 seconds after the download. You cannot choose this while you are live.
+  usually takes less than a minute after the download. You cannot choose this while you are live.
 - **After my stream**: Cuebot gets the new version now and waits. When your stream has been over for 10 minutes and no
   action is running, it counts down from 60 seconds and updates. Click **Cancel** during that minute to stop it.
 - **Skip this version**: Cuebot does not ask about this version any more. It asks again when there is a newer one.
@@ -83,9 +83,11 @@ From then on it is updated with your other apps. Your actions and settings stay.
   [backups](../help/backups.md); Cuebot keeps the newest three.
 - Cuebot never updates while you are live on any platform, or while OBS or Meld Studio is streaming. When Cuebot cannot
   tell (nothing is connected), it only updates when you click **Update now**.
-- If another program still runs from Cuebot's folder (an AI app connected to Cuebot, for example), nothing is installed.
-  Cuebot opens again and names the program: close it, then update. A program that closes by itself while Cuebot checks
-  does not count.
+- An AI app that is connected to Cuebot does not stop an update. Its connection ends while Cuebot updates, so connect it
+  again afterwards: for Claude Desktop, quit it completely and open it again. (Cuebot 1.1.0 does stop: close the AI app
+  first when you update from that version.)
+- If another program still runs from Cuebot's folder, nothing is installed. Cuebot opens again and names the program:
+  close it, then update. A program that closes by itself while Cuebot checks does not count.
 - If the new version does not start properly twice, Cuebot goes back to the version you had. That version is then
   skipped: Cuebot asks again when there is a newer one. Your data from just before the update is put back by itself only
   when you could not have used the new version: its window never came up, and the update was less than an hour ago.
@@ -139,10 +141,10 @@ In the left rail click **Settings**, then the **Support** page, then the **Updat
 | **Installed** | The version you run now. | - |
 | **Package** | How Cuebot was installed on this computer, for example Windows zip, AppImage or Flatpak. It decides which download fits you. | - |
 | **Channel** | **Stable** tells you about full releases. **Prerelease** also tells you about test versions, which may still have bugs. | Stable |
-| **Check for updates when Cuebot starts (at most once a day)** | Cuebot looks for a new version when it starts and tells you. Nothing is installed without your choice, except the fix for a version withdrawn as critical (see [Withdrawn versions](#withdrawn-versions)). | Ticked |
+| **Check for updates by itself (once a day)** | Cuebot looks for a new version when it starts, and once a day while it stays open, and tells you. Nothing is installed without your choice, except the fix for a version withdrawn as critical (see [Withdrawn versions](#withdrawn-versions)). | Ticked |
 | **Update automatically after my stream** | Cuebot gets new versions without asking, and installs them when your stream has been over for 10 minutes. There is no countdown then. Only shown when Cuebot can update itself. | Off |
 
-- With the start check unticked, Cuebot never looks by itself, so "Update automatically after my stream" does nothing
+- With that check unticked, Cuebot never looks by itself, so "Update automatically after my stream" does nothing
   until you click **Check now**.
 - **Check now** looks right away. A new version goes to some computers first, then to more. **Check now** gives you the
   new one at once.

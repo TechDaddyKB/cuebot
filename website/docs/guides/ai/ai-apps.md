@@ -114,6 +114,7 @@ a program reads when it starts): `CUEBOT_MCP_URL` (the **MCP URL**) and `CUEBOT_
 | The AI app says it cannot connect, or finds no Cuebot tools | Start Cuebot, and check that the **MCP server (AI assistants)** card is **On** and that you clicked **Apply and restart servers**. |
 | Claude Code has Cuebot in one folder only | Your command was added without `--scope user`. Copy the command from the card again and run it once more. |
 | Claude Desktop shows no Cuebot tools | Quit Claude Desktop completely and start it again. Check that the config file is valid (every `{` has its `}`). |
+| It worked, then stopped after Cuebot updated itself | The connection ends during an update. Quit Claude Desktop completely and start it again. |
 | It worked, then stopped after you clicked **Regenerate** | The token changed. Copy the setup text again and paste it into your AI app. |
 | Your AI app's helper says it cannot find Cuebot | Cuebot must be running, with MCP on. Two Cuebots? See [Two Cuebots](#two-cuebots-or-a-data-folder-of-your-own). |
 

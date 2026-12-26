@@ -129,8 +129,8 @@
                   <ComboBox ItemsSource="{x:Static vm:UpdatesViewModel.Channels}" SelectedItem="{Binding Channel}" MinWidth="160"
                             ToolTip.Tip="Stable only offers finished releases. Prerelease also offers early test versions that may still have bugs." />
                 </StackPanel>
-                <CheckBox Content="Check for updates when Cuebot starts (at most once a day)" IsChecked="{Binding CheckOnStart}"
-                          ToolTip.Tip="Lets Cuebot look for a newer version when it starts. It only tells you; nothing is installed without your choice. The one exception: when your version was withdrawn as critical and a fix is out, Cuebot installs the fix after your stream, with a minute to cancel." />
+                <CheckBox Content="Check for updates by itself (once a day)" IsChecked="{Binding CheckOnStart}"
+                          ToolTip.Tip="Lets Cuebot look for a newer version when it starts, and once a day while it stays open. It only tells you; nothing is installed without your choice. The one exception: when your version was withdrawn as critical and a fix is out, Cuebot installs the fix after your stream, with a minute to cancel." />
                 <CheckBox x:Name="AutoAfterStream" Content="Update automatically after my stream" IsChecked="{Binding AutoAfterStream}" IsVisible="{Binding CanInstall}"
                           ToolTip.Tip="Gets a new version without asking and installs it once your stream has been over for 10 minutes. Cuebot closes and opens again by itself. Never while you are live." />
                 <StackPanel Orientation="Horizontal" Spacing="12">

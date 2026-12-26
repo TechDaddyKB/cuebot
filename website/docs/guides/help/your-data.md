@@ -71,11 +71,10 @@ Sign-ins and keys are **never** put in backups. If you restore a [backup](backup
 Cuebot has no tracking and sends no statistics. It connects to a service (like Twitch or OBS) only when you set it up,
 and only sends what that job needs.
 
-The one thing it does by itself: when it starts, it checks whether there is a new Cuebot version, at most once a day.
+The one thing it does by itself: it checks whether there is a new Cuebot version, when it starts and at most once a day.
 It asks Cuebot's website (`techdaddykb.github.io`), and GitHub for the release notes of a new version or when the
 website does not answer. The only thing it says about
-itself is "Cuebot" and its version number. To turn it off, untick **Check for updates when Cuebot starts (at most once a
-day)** under **Settings** › **Support** › tab **Updates** (see [Updating Cuebot](../start/updating.md)).
+itself is "Cuebot" and its version number. To turn it off, untick **Check for updates by itself (once a day)** under **Settings** › **Support** › tab **Updates** (see [Updating Cuebot](../start/updating.md)).
 
 The [privacy policy](https://techdaddydigital.com/privacy/) lists exactly what goes where.
 

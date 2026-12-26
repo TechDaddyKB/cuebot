@@ -96,25 +96,6 @@ public sealed class Scenarios(Proof p, bool signed, string? click)
 
         // An AppImage's programs run from a mount of the old file, which stays: they do not stop an update.
         using var untouched = p.Packaging == Packaging.LinuxAppImage ? p.StartBridge() : null;
-        if (untouched is null)
-        {
-            Title("A Cuebot that an AI app uses still runs from the program folder: nothing is lost, and it says so");
-            using var bridge = p.StartBridge();
-            Thread.Sleep(TimeSpan.FromSeconds(3));
-            Proof.Check(!bridge.HasExited, "it runs");
-            pid = p.Pid;
-            p.Command("update-now");
-            p.WaitExit(pid);
-            p.WaitState(UpdatePhase.Failed, TimeSpan.FromMinutes(2));
-            p.WaitOpen(Proof.Old);
-            Console.WriteLine("      " + p.Say("notice"));
-            Proof.Check(p.Say("notice").Contains($"(process {bridge.Id}) still runs", StringComparison.Ordinal), "it says which");
-            Proof.Check(!bridge.HasExited, "that one was left alone");
-            Nothing(Proof.Old, stagedMayStay: true);
-            p.NoLoginEntry();
-            bridge.StandardInput.Close();
-            if (!bridge.WaitForExit(20_000)) bridge.Kill();
-        }
         p.CheckForUpdates(Proof.New);
 
         Title("Update");
@@ -135,11 +116,16 @@ public sealed class Scenarios(Proof p, bool signed, string? click)
 
         Title("Go back, with the data from before the update");
         p.Notes = "changed in the new version";
+        // From this version on: the released one may be older than that.
+        using var bridge = p.IsReplacedAsAWhole ? p.StartBridge() : null;
+        Thread.Sleep(TimeSpan.FromSeconds(3));
+        Proof.Check(bridge is not { HasExited: true }, "a Cuebot that an AI app uses runs from the program folder too");
         pid = p.Pid;
         Proof.Wait(TimeSpan.FromSeconds(10), () => p.Say("goBack") == Proof.Old, "it offers to go back");
         p.Command("go-back-restore");
         p.WaitExit(pid);
         p.WaitState(UpdatePhase.RolledBack, TimeSpan.FromMinutes(2));
+        if (bridge is not null) Proof.Check(bridge.WaitForExit(1000) && bridge.ExitCode == 0, "the one an AI app uses made way by itself");
         p.WaitOpen(Proof.Old);
         Proof.Equal("mine", p.Notes, "the data from before the update is back");
         UserFiles();
