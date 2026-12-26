@@ -1,5 +1,6 @@
 # Maintainer: TechDaddyKB <camarokris at gmail dot com>
-# Builds Cuebot from source against the system .NET runtime.
+# Builds Cuebot from source against the system .NET 10 runtime. The packages are the versioned ones: Arch's plain
+# dotnet-runtime moves on to the next .NET, which does not run a net10.0 program.
 pkgname=cuebot
 pkgver=0.1.0
 pkgrel=1
@@ -7,9 +8,9 @@ pkgdesc="Streaming automation: actions and triggers for Twitch and OBS, text-to-
 arch=('x86_64' 'aarch64')
 url="https://github.com/TechDaddyKB/cuebot"
 license=('MIT')
-depends=('dotnet-runtime>=10.0' 'aspnet-runtime>=10.0' 'fontconfig' 'gcc-libs' 'hicolor-icon-theme' 'libglvnd' 'libice' 'libsm' 'libx11'
+depends=('dotnet-runtime-10.0' 'aspnet-runtime-10.0' 'fontconfig' 'gcc-libs' 'hicolor-icon-theme' 'libglvnd' 'libice' 'libsm' 'libx11'
          'libxcursor' 'libxext' 'libxi' 'libxkbcommon' 'libxrandr' 'wayland')
-makedepends=('dotnet-sdk>=10.0' 'aspnet-targeting-pack>=10.0' 'patchelf')
+makedepends=('dotnet-sdk-10.0' 'aspnet-targeting-pack-10.0' 'patchelf')
 optdepends=('espeak-ng: offline text-to-speech voices'
             'ffmpeg: checking the files mods upload through the mod portal'
             'pipewire-audio: audio playback through pw-play'
