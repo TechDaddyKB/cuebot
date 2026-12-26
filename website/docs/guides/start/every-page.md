@@ -10,7 +10,9 @@ when you know what you want but not where it is.
 
 How to read this map:
 
-- Each heading is a **section** of the left rail. Its short name under the rail icon is in brackets when it differs.
+- Each heading is a **section** of the left rail.
+- A page with a star (\*) is behind **Show … more** under the page list in the
+  [simple view](finding-your-way.md#the-simple-view), until you use it.
 - **Sub-pages** are listed under the page name in the page list (six pages have them). **Tabs** are a strip of names
   on the page itself. [Finding your way around](finding-your-way.md) shows the difference in pictures.
 - **Cards** are the folding boxes on a page. "(one per …)" means there is one card for each item you have.
@@ -22,7 +24,7 @@ How to read this map:
 These are not pages, but they are always there. See [Finding your way around](finding-your-way.md).
 
 - **Top bar**: **Cuebot** and its version; **by Tech Daddy Digital** (opens **Settings › About**); the **profile chip**
-  (switch [profile](../platforms/profiles.md), or **Manage profiles…**); the jump box **Jump to a page or card…
+  (switch [profile](../platforms/profiles.md), or **Manage profiles…**); the jump box **Find a page or setting…
   Ctrl+K**; and a **connection chip** for each service you use.
 - **Banners** above the page: a crash report, a backup that could not be restored, an update, a question from Cuebot
   (like switching your stream category) and a mod's change waiting for approval.
@@ -37,8 +39,10 @@ These are not pages, but they are always there. See [Finding your way around](fi
     - Tiles **CONNECTED**, **RUNS TODAY**, **EVENTS TODAY**, **PROBLEMS**, and the button **Connect all**.
     - Card **Get ready for your first stream** (on a new profile).
     - Tabs **Events** | **Log**.
-    - Cards **Live readiness**, **Pinned actions**.
+    - Cards **Ready to stream?**, **Pinned actions**.
     - Tabs **Runs** | **Connections**, and the link **Setup checklist**.
+- **History** ([History](../actions/history.md)): every run, and every event that came in.
+    - Tabs **Action history** | **Trigger viewer**.
 - **Assistant** ([The setup assistant](../ai/assistant.md)): ask an AI to set Cuebot up for you.
     - Card **AI, model and approvals**, then the conversation.
 
@@ -48,185 +52,13 @@ These are not pages, but they are always there. See [Finding your way around](fi
 
 ![Home › Assistant](../../assets/shots/start/home-assistant.png)
 
-</div>
-
-## Automation
-
-- **Actions** ([How actions work](../actions/how-actions-work.md), [The action editor](../actions/action-editor.md),
-  [The flowchart editor](../actions/flowchart.md)): make actions, the triggers that start them and the steps they do.
-    - The action list (**+** new action, duplicate, delete, undo delete).
-    - The **Triggers** column with **+ Trigger**.
-    - Tabs **Sub-actions** | **Flowchart** (and **Triggers** on a window narrower than about 1280 pixels).
-    - Buttons **Run**, **Test trigger…** (++f5++) and **More** (with **Export to code…**, see
-      [Export to code](../developers/export-to-code.md)).
-- **Commands** ([Chat commands](../chat/commands.md)): chat commands like `!hello`.
-    - The command list (**+**, templates, duplicate, delete) and the editor.
-    - With no commands yet: **Make a chat command**, with ready-made commands (**Use this**), **Blank command** and
-      **Import from Streamer.bot…**.
-- **Timers** ([Timers](../actions/timers.md)): run actions every few minutes, or on a schedule. **+ Timer**; no cards.
-- **Queues** ([Queues](../actions/queues.md)): waiting lines, so alerts play one at a time.
-    - Tabs **Pending** | **History**.
-- **Variables** ([Variables](../actions/variables.md)): see and change remembered values.
-    - Tabs **Persisted** | **Temporary** | **Users**.
-- **Watchers** ([Watchers](../actions/watchers.md)): react to folders, files and programs.
-    - Tabs **Folders** | **File tails** | **Processes**.
-- **Hotkeys** ([Hotkeys](../actions/hotkeys.md)): keyboard shortcuts that run actions.
-    - **+ Hotkey**, **+ Group**, the list.
-    - Section **Desktop**: **Notifications appear** (Auto, In-app, System) and **Watch the clipboard ('Clipboard
-      changed' trigger)**.
-- **Scripting** ([Writing code](../developers/writing-code.md), [Python](../developers/python.md)): set up Python for
-  code steps, and see the script functions.
-    - Cards **Python runtime**, **Python packages**, **Output**, **Script API**.
-
-<div class="grid" markdown>
-
-![Automation › Actions](../../assets/shots/start/automation-actions.png)
-
-![Chat › Chat Commands](../../assets/shots/start/automation-commands.png)
-
-![Chat › Timers](../../assets/shots/start/automation-timers.png)
-
-![Automation › Queues](../../assets/shots/start/automation-queues.png)
-
-![Automation › Variables](../../assets/shots/start/automation-variables.png)
-
-![Automation › Watchers](../../assets/shots/start/automation-watchers.png)
-
-![Buttons › Hotkeys](../../assets/shots/start/automation-hotkeys.png)
-
-![Automation › Scripting](../../assets/shots/start/automation-scripting.png)
-
-</div>
-
-## Chat & Events (Chat)
-
-- **Chat** ([The Chat page](../chat/chat-page.md), [Moderating your chat](../chat/moderation.md)): read and answer
-  every platform's chat in one place, and moderate it.
-    - The chat list, a platform filter and **Options** (Moderation, Banned accounts and bots, Display, Highlights,
-      Quick actions, Emotes from 7TV, BTTV and FFZ, YouTube member emotes).
-    - The send box, with two lists: where it goes, and who posts it (**Default**, **Broadcaster**, **Bot**).
-    - Side tabs **Chatter** | **Mod log** (when you can moderate) | **Held** ("Held (3)", when a platform holds
-      messages for review) | **Mod tools** (Shield Mode, Unban requests, Blocked terms) | **Activity** (only on a
-      narrow window; otherwise the event list is beside the chat).
-- **History** ([History](../actions/history.md)): every run, and every event that came in.
-    - Tabs **Action history** | **Trigger viewer**.
-- **Users & Groups** ([Users and groups](../chat/users-and-groups.md)): viewers Cuebot has seen, and groups of them.
-    - Tabs **Users** (with **Forget viewer…** and **Export data**) | **Groups**.
-- **Mod portal** ([The mod portal](../mods/mod-portal.md)): let your mods help from their phone or browser.
-    - Cards **Let your mods help from anywhere**, **Invite a mod**, **Mods**, **Recent changes by mods**, **Roles**.
-- **Points** ([Points](../chat/points.md)): your channel money.
-    - Cards **Names and symbol**, **Earning**, **Multipliers**.
-- **Games & Commands** ([Games and commands](../chat/games-and-commands.md), [Linked
-  accounts](../chat/identity-links.md)): `!points`, leaderboards, linking accounts and points games in every chat.
-    - Sub-pages **Commands** | **Games** | **Linked accounts**.
-    - One card per points command or game; **Games** also has the card **Rules**.
-- **Giveaways & Store** ([Giveaways](../chat/giveaways.md), [The store](../chat/store.md)): giveaways, and a store
-  where viewers spend points.
-    - Cards **Giveaway**, **Store**.
-- **Quotes** ([Quotes](../chat/quotes.md)): quotes saved from your streams. Buttons **Import…**, **Replace all**,
-  **Export JSON…**, **Export CSV…**, **Re-index**; no cards.
-- **Credits** ([Credits](../chat/credits.md)): end-of-stream credits. Parts **Collecting** and **Overlay JSON**; no
-  cards.
-- **Top Spenders** ([Top spenders](../chat/top-spenders.md)): who spent the most this stream, day, week, month, year
-  or all time. Parts **Currency**, **What things are worth (US dollars)**, **Counting**; no cards.
-- **Stream Data** ([Stream data](../chat/stream-data.md)): the events and totals behind labels, goal bars and event
-  lists. Parts **When this stream's totals reset**, **Change a total by hand**, **Backup**; no cards.
-- **Subathon & Goals** ([Subathon timers](../services/subathon-timers.md), [Goals](../services/goals.md)): subathon
-  timers that events add time to, and points goals with steps.
-    - Tabs **Timers** | **Goals** | **History**.
-
-<div class="grid" markdown>
-
-![Chat › Chat](../../assets/shots/start/chat-chat.png)
-
 ![Home › History](../../assets/shots/start/chat-history.png)
 
-![Chat › Users & Groups](../../assets/shots/start/chat-users-groups.png)
-
-![Chat › Mod portal](../../assets/shots/start/chat-mod-portal.png)
-
-![Community › Points](../../assets/shots/start/chat-points.png)
-
-![Community › Games & Commands › Commands](../../assets/shots/start/chat-games-commands-commands.png)
-
-![Community › Giveaways & Store](../../assets/shots/start/chat-giveaways-store.png)
-
-![Chat › Quotes](../../assets/shots/start/chat-quotes.png)
-
-![On stream › Credits](../../assets/shots/start/chat-credits.png)
-
-![On stream › Top Spenders](../../assets/shots/start/chat-top-spenders.png)
-
-![On stream › Subathon & Goals](../../assets/shots/start/chat-subathon-goals.png)
-
 </div>
 
-<!-- SHOT-NEEDED: On stream › Totals & Corrections (the 1.1.0 build shows an empty page; the fix is in PR 94, retake after it) -->
+## Connect
 
-## Audio
-
-- **Speech** ([Text-to-speech](../sound/text-to-speech.md), [Reading chat aloud](../sound/reading-chat-aloud.md)):
-  voices, reading chat and events aloud, the queue and filters.
-    - Sub-page **Overview**: inner tabs **Queue** | **Spoken**; cards **Behaviour**, **Output and routing**.
-    - Sub-page **Engines**: one card per voice engine, first the ones on your computer (Windows voices, eSpeak NG,
-      Piper, Kokoro, Kitten, Matcha, VoxCPM2), then the cloud ones (Microsoft Azure, Amazon Polly, Google
-      Cloud, IBM Watson, Acapela Cloud, CereProc, ElevenLabs, OpenAI, TTS Monster, UberDuck).
-    - Sub-page **Voice aliases**.
-    - Sub-page **Users**.
-    - Sub-page **Chat & commands**: cards **Read chat aloud**, **The !tts command**, **Speaking commands**,
-      **Moderation**.
-    - Sub-page **Filters**: cards **Which profile applies**, **Replacements**, **Voice ignore profiles**.
-    - Sub-page **Events**: cards **Speak events**, **Variables**.
-    - Sub-page **VoiceGate & queue**: cards **VoiceGate**, **Queue**.
-- **Media Requests** ([Media requests](../sound/media-requests.md)): YouTube videos viewers ask for in chat.
-    - Cards **Now playing**, **Queue**, **Settings**.
-- **Music** ([Now playing](../sound/now-playing.md), [Spotify](../sound/spotify.md), [Song
-  requests](../sound/song-requests.md)): the song you play now, and Spotify song requests.
-    - Cards **Now playing**, **Show it in OBS**, **Spotify song requests**.
-- **Voice Control** ([Voice control](../sound/voice-control.md)): say "Hey Cuebot" and ask, or say a phrase of
-  your own.
-    - Tabs **Wake word** (cards **Wake word**, **Questions and answers**, **What it can do already**, **Try it**) |
-      **Commands** | **Settings** (cards **Listening**, **Recognition engine**, and **Whisper model** when the
-      engine is Whisper) | **Log**.
-
-<div class="grid" markdown>
-
-![Audio › Text to Speech › Overview](../../assets/shots/start/audio-speech-overview.png)
-
-![Audio › Text to Speech › Engines, with the sub-pages listed under Speech](../../assets/shots/start/audio-speech-engines.png)
-
-![Audio › Media Requests](../../assets/shots/start/audio-media-requests.png)
-
-![Audio › Music](../../assets/shots/start/audio-music.png)
-
-![Audio › Voice Control](../../assets/shots/start/audio-voice-control.png)
-
-</div>
-
-## Decks & Input (Input)
-
-- **Decks** ([Decks](../apps/decks.md)): pages of buttons for your phone, tablet or an OBS dock. **+ Deck**, then the
-  deck editor with its pages and buttons; no cards.
-- **Stream Deck** ([Stream Deck](../apps/stream-deck.md), [StreamController](../apps/streamcontroller.md)): Elgato
-  Stream Deck keys, through the plugin or straight over USB.
-    - Cards **Direct USB (no Stream Deck app)**, **Set up**, **Connected Stream Deck apps**.
-- **Input** ([MIDI](../apps/midi.md), [Game controllers](../apps/game-controllers.md)): MIDI devices and game
-  controllers.
-    - Sub-page **MIDI**: cards **New device settings**, **MIDI In**, the events card (its title changes with the
-      device you picked), **MIDI Out**, **Incoming messages**.
-    - Sub-page **Game controllers**: cards **Status**, **Learn an input**, **Connected controllers**.
-
-<div class="grid" markdown>
-
-![Buttons › Phone & Web Decks](../../assets/shots/start/input-decks.png)
-
-![Buttons › Stream Deck](../../assets/shots/start/input-stream-deck.png)
-
-![Buttons › MIDI & Controllers › MIDI](../../assets/shots/start/input-input-midi.png)
-
-</div>
-
-## Platforms
+Everything Cuebot talks to: your platforms, OBS, your other apps and the services that send it tips and events.
 
 - **Twitch** ([Twitch](../platforms/twitch.md)): your Twitch account, channel and settings.
     - Tab **Accounts**: cards **Broadcaster account**, **Sign in**, **Bot account (optional)**, **Send a test
@@ -244,47 +76,7 @@ These are not pages, but they are always there. See [Finding your way around](fi
 - **Kick** ([Kick](../platforms/kick.md)): cards **Connection**, **Channel**, **Channel rewards**, **Ads**, **Kick app
   and sign-in**, **Events**, **Send a test message**.
 - **Rumble** ([Rumble](../platforms/rumble.md)): cards **Connection**, **Send chat (optional)**, **Moderation**.
-- **Game categories** ([Game categories](../platforms/game-categories.md)): switch your stream category to the game
-  you play.
-    - Cards **Game detection**, **Switch the stream category**, **Try it**.
-
-More than one persona? See [Profiles](../platforms/profiles.md).
-
-<div class="grid" markdown>
-
-![Connect › Twitch › Accounts](../../assets/shots/start/platforms-twitch-accounts.png)
-
-![Connect › YouTube](../../assets/shots/start/platforms-youtube.png)
-
-![Connect › Kick](../../assets/shots/start/platforms-kick.png)
-
-![Connect › Rumble](../../assets/shots/start/platforms-rumble.png)
-
-![On stream › Game categories](../../assets/shots/start/platforms-game-categories.png)
-
-</div>
-
-## Overlays & Widgets (Overlays)
-
-- **Overlays & Widgets** ([Overlays](../overlays/overlays.md), [Alerts](../overlays/alerts.md),
-  [Widgets](../overlays/widgets/index.md), [The overlay designer](../overlays/overlay-designer.md)): overlays for OBS
-  browser sources. No cards.
-    - Buttons at the top: **Start overlay server** (when it is off), **Import from StreamElements…**, **Import
-      package…**, **Browse gallery…**, **Share yours…**.
-    - **Alerts**: **Pause alerts**, **Skip alert**, **Mute alerts**.
-    - **Chat poll and prediction (every platform)** (folds open).
-    - For each overlay: **Copy link**, **New link**, **Design…**, **Add Cuebot widget**, **Add widget…**, **Share**,
-      **Delete**.
-
-<div class="grid" markdown>
-
-![On stream › Overlays & Widgets](../../assets/shots/start/overlays-overlays-widgets.png)
-
-</div>
-
-## Integrations (Apps)
-
-- **Stream apps** ([Stream apps](../apps/index.md)): OBS, Streamlabs Desktop and other streaming apps. Sub-pages, in
+- **OBS & Stream Apps** ([Stream apps](../apps/index.md)): OBS, Streamlabs Desktop and other streaming apps. Sub-pages, in
   the order of the page list:
     - **OBS & Streamlabs Desktop** ([OBS Studio](../apps/obs.md), [Streamlabs
       Desktop](../apps/streamlabs-desktop.md)): **+ Connection** (for more than one OBS); cards **Connection**,
@@ -328,7 +120,7 @@ More than one persona? See [Profiles](../platforms/profiles.md).
       ([Custom webhooks](../services/custom-webhooks.md)), **Last events**.
     - Tab **Relay**: cards **The easy way: Cuebot's shared relay** (when available), **Or your own relay**, **Webhook
       URLs**, **Recent deliveries**.
-- **Servers** ([Cuebot's servers](../developers/servers.md)): doors that let other programs talk to Cuebot. The button
+- **Servers** \* ([Cuebot's servers](../developers/servers.md)): doors that let other programs talk to Cuebot. The button
   **Apply and restart servers**, then the cards:
     - **Network and security** (**Allow LAN connections…**, **Allow file:// pages and local overlay files**);
     - **WebSocket server (Streamer.bot API)** ([WebSocket API](../developers/websocket-api.md));
@@ -336,14 +128,24 @@ More than one persona? See [Profiles](../platforms/profiles.md).
     - **HTTP server** ([HTTP server](../developers/http-server.md));
     - **UDP server** ([UDP server](../developers/udp-server.md));
     - **Speaker.bot API** ([Speaker.bot API](../developers/speakerbot-api.md));
-    - **REST API** ([REST API](../developers/rest-api.md)), with **Pair a phone** and **Show pairing code** for the
+    - **Phone app and REST API** ([REST API](../developers/rest-api.md)), with **Pair a phone** and **Show pairing code** for the
       [phone app](../mods/phone-app.md);
     - **MCP server (AI assistants)** ([AI apps](../ai/ai-apps.md));
     - **Custom WebSocket servers**;
     - **WebSocket clients** ([WebSocket clients](../developers/websocket-clients.md));
     - **Remote instances** ([Linking two Cuebots](../developers/linking-two-cuebots.md)).
 
+More than one persona? See [Profiles](../platforms/profiles.md).
+
 <div class="grid" markdown>
+
+![Connect › Twitch › Accounts](../../assets/shots/start/platforms-twitch-accounts.png)
+
+![Connect › YouTube](../../assets/shots/start/platforms-youtube.png)
+
+![Connect › Kick](../../assets/shots/start/platforms-kick.png)
+
+![Connect › Rumble](../../assets/shots/start/platforms-rumble.png)
 
 ![Connect › OBS & Stream Apps › OBS & Streamlabs Desktop](../../assets/shots/start/apps-stream-apps-obs-streamlabs-desktop.png)
 
@@ -354,6 +156,218 @@ More than one persona? See [Profiles](../platforms/profiles.md).
 ![Connect › Webhooks](../../assets/shots/start/apps-webhooks.png)
 
 ![Connect › Servers](../../assets/shots/start/apps-servers.png)
+
+</div>
+
+## Chat
+
+Your chat, and everything Cuebot says in it.
+
+- **Chat** ([The Chat page](../chat/chat-page.md), [Moderating your chat](../chat/moderation.md)): read and answer
+  every platform's chat in one place, and moderate it.
+    - The chat list, a platform filter and **Options** (Moderation, Banned accounts and bots, Display, Highlights,
+      Quick actions, Emotes from 7TV, BTTV and FFZ, YouTube member emotes).
+    - The send box, with two lists: where it goes, and who posts it (**Default**, **Broadcaster**, **Bot**).
+    - Side tabs **Chatter** | **Mod log** (when you can moderate) | **Held** ("Held (3)", when a platform holds
+      messages for review) | **Mod tools** (Shield Mode, Unban requests, Blocked terms) | **Activity** (only on a
+      narrow window; otherwise the event list is beside the chat).
+- **Chat Commands** ([Chat commands](../chat/commands.md)): chat commands like `!hello`.
+    - The command list (**+**, templates, duplicate, delete) and the editor.
+    - With no commands yet: **Make a chat command**, where you type the word and the answer. Below it are ready-made
+      commands (**Use this**), **Blank command** and **Import from Streamer.bot…**.
+- **Timers** ([Timers](../actions/timers.md)): run actions every few minutes, or on a schedule. **+ Timer**; no cards.
+- **Quotes** ([Quotes](../chat/quotes.md)): quotes saved from your streams. Buttons **Import…**, **Replace all**,
+  **Export JSON…**, **Export CSV…**, **Re-index**; no cards.
+- **Users & Groups** ([Users and groups](../chat/users-and-groups.md)): viewers Cuebot has seen, and groups of them.
+    - Tabs **Users** (with **Forget viewer…** and **Export data**) | **Groups**.
+- **Mod portal** ([The mod portal](../mods/mod-portal.md)): let your mods help from their phone or browser.
+    - Cards **Let your mods help from anywhere**, **Invite a mod**, **Mods**, **Recent changes by mods**, **Roles**.
+
+<div class="grid" markdown>
+
+![Chat › Chat Commands](../../assets/shots/start/automation-commands.png)
+
+![Chat › Timers](../../assets/shots/start/automation-timers.png)
+
+![Chat › Chat](../../assets/shots/start/chat-chat.png)
+
+![Chat › Users & Groups](../../assets/shots/start/chat-users-groups.png)
+
+![Chat › Mod portal](../../assets/shots/start/chat-mod-portal.png)
+
+![Chat › Quotes](../../assets/shots/start/chat-quotes.png)
+
+</div>
+
+## Automation
+
+"When this happens, do that."
+
+- **Actions** ([How actions work](../actions/how-actions-work.md), [The action editor](../actions/action-editor.md),
+  [The flowchart editor](../actions/flowchart.md)): make actions, the triggers that start them and the steps they do.
+    - The action list (**+** new action, duplicate, delete, undo delete).
+    - The **Triggers** column with **+ Add trigger**.
+    - Tabs **Steps** | **Flowchart** (and **Triggers** on a window narrower than about 1280 pixels).
+    - Buttons **Run**, **Test…** (++f5++) and **More** (with **Export to code…**, see
+      [Export to code](../developers/export-to-code.md)).
+- **Queues** \* ([Queues](../actions/queues.md)): waiting lines, so alerts play one at a time.
+    - Tabs **Pending** | **History**.
+- **Variables** \* ([Variables](../actions/variables.md)): see and change remembered values.
+    - Tabs **Saved** | **Temporary** | **Users**.
+- **Watchers** \* ([Watchers](../actions/watchers.md)): react to folders, files and programs.
+    - Tabs **Folders** | **File tails** | **Processes**.
+- **Scripting** \* ([Writing code](../developers/writing-code.md), [Python](../developers/python.md)): set up Python for
+  code steps, and see the script functions.
+    - Cards **Python runtime**, **Python packages**, **Output**, **Script API**.
+
+<div class="grid" markdown>
+
+![Automation › Actions](../../assets/shots/start/automation-actions.png)
+
+![Automation › Queues](../../assets/shots/start/automation-queues.png)
+
+![Automation › Variables](../../assets/shots/start/automation-variables.png)
+
+![Automation › Watchers](../../assets/shots/start/automation-watchers.png)
+
+![Automation › Scripting](../../assets/shots/start/automation-scripting.png)
+
+</div>
+
+## On stream
+
+What your viewers see.
+
+- **Overlays & Widgets** ([Overlays](../overlays/overlays.md), [Alerts](../overlays/alerts.md),
+  [Widgets](../overlays/widgets/index.md), [The overlay designer](../overlays/overlay-designer.md)): overlays for OBS
+  browser sources. No cards.
+    - Buttons at the top: **Start overlay server** (when it is off), **Import from StreamElements…**, **Import
+      package…**, **Browse gallery…**, **Share yours…**.
+    - **Alerts**: **Pause alerts**, **Skip alert**, **Mute alerts**.
+    - **Chat poll and prediction (every platform)** (folds open).
+    - For each overlay: **Copy link**, **New link**, **Design…**, **Add Cuebot widget**, **Add widget…**, **Share**,
+      **Delete**.
+- **Subathon & Goals** ([Subathon timers](../services/subathon-timers.md), [Goals](../services/goals.md)): subathon
+  timers that events add time to, and points goals with steps.
+    - Tabs **Timers** | **Goals** | **History**.
+- **Top Spenders** ([Top spenders](../chat/top-spenders.md)): who spent the most this stream, day, week, month, year
+  or all time. Parts **Currency**, **What things are worth (US dollars)**, **Counting**; no cards.
+- **Credits** ([Credits](../chat/credits.md)): end-of-stream credits. Parts **Collecting** and **Overlay JSON**; no
+  cards.
+- **Game categories** ([Game categories](../platforms/game-categories.md)): switch your stream category to the game
+  you play.
+    - Cards **Game detection**, **Switch the stream category**, **Try it**.
+- **Totals & Corrections** \* ([Stream data](../chat/stream-data.md)): the events and totals behind labels, goal bars and event
+  lists. Parts **When this stream's totals reset**, **Change a total by hand**, **Backup**; no cards.
+
+<div class="grid" markdown>
+
+![On stream › Credits](../../assets/shots/start/chat-credits.png)
+
+![On stream › Top Spenders](../../assets/shots/start/chat-top-spenders.png)
+
+![On stream › Subathon & Goals](../../assets/shots/start/chat-subathon-goals.png)
+
+![On stream › Game categories](../../assets/shots/start/platforms-game-categories.png)
+
+![On stream › Overlays & Widgets](../../assets/shots/start/overlays-overlays-widgets.png)
+
+</div>
+
+## Audio
+
+What your viewers hear, and Cuebot listening to you.
+
+- **Text to Speech** ([Text-to-speech](../sound/text-to-speech.md), [Reading chat aloud](../sound/reading-chat-aloud.md)):
+  voices, reading chat and events aloud, the queue and filters.
+    - Sub-page **Overview**: inner tabs **Queue** | **Spoken**; cards **Behaviour**, **Output and routing**.
+    - Sub-page **Engines**: one card per voice engine, first the ones on your computer (Windows voices, eSpeak NG,
+      Piper, Kokoro, Kitten, Matcha, VoxCPM2), then the cloud ones (Microsoft Azure, Amazon Polly, Google
+      Cloud, IBM Watson, Acapela Cloud, CereProc, ElevenLabs, OpenAI, TTS Monster, UberDuck).
+    - Sub-page **Voice aliases**.
+    - Sub-page **Users**.
+    - Sub-page **Chat & commands**: cards **Read chat aloud**, **The !tts command**, **Speaking commands**,
+      **Moderation**.
+    - Sub-page **Filters**: cards **Which profile applies**, **Replacements**, **Voice ignore profiles**.
+    - Sub-page **Events**: cards **Speak events**, **Variables**.
+    - Sub-page **VoiceGate & queue**: cards **VoiceGate**, **Queue**.
+- **Music** ([Now playing](../sound/now-playing.md), [Spotify](../sound/spotify.md), [Song
+  requests](../sound/song-requests.md)): the song you play now, and Spotify song requests.
+    - Cards **Now playing**, **Show it in OBS**, **Spotify song requests**.
+- **Media Requests** ([Media requests](../sound/media-requests.md)): YouTube videos viewers ask for in chat.
+    - Cards **Now playing**, **Queue**, **Settings**.
+- **Voice Control** ([Voice control](../sound/voice-control.md)): say "Hey Cuebot" and ask, or say a phrase of
+  your own.
+    - Tabs **Wake word** (cards **Wake word**, **Questions and answers**, **What it can do already**, **Try it**) |
+      **Commands** | **Settings** (cards **Listening**, **Recognition engine**, and **Whisper model** when the
+      engine is Whisper) | **Log**.
+
+<div class="grid" markdown>
+
+![Audio › Text to Speech › Overview](../../assets/shots/start/audio-speech-overview.png)
+
+![Audio › Text to Speech › Engines, with the sub-pages listed under Text to Speech](../../assets/shots/start/audio-speech-engines.png)
+
+![Audio › Media Requests](../../assets/shots/start/audio-media-requests.png)
+
+![Audio › Music](../../assets/shots/start/audio-music.png)
+
+![Audio › Voice Control](../../assets/shots/start/audio-voice-control.png)
+
+</div>
+
+## Community
+
+Points, games and prizes for your viewers.
+
+- **Points** ([Points](../chat/points.md)): your channel money.
+    - Cards **Names and symbol**, **Earning**, **Multipliers**.
+- **Games & Commands** ([Games and commands](../chat/games-and-commands.md), [Linked
+  accounts](../chat/identity-links.md)): `!points`, leaderboards, linking accounts and points games in every chat.
+    - Sub-pages **Commands** | **Games** | **Linked accounts**.
+    - One card per points command or game; **Games** also has the card **Rules**.
+- **Giveaways & Store** ([Giveaways](../chat/giveaways.md), [The store](../chat/store.md)): giveaways, and a store
+  where viewers spend points.
+    - Cards **Giveaway**, **Store**.
+
+<div class="grid" markdown>
+
+![Community › Points](../../assets/shots/start/chat-points.png)
+
+![Community › Games & Commands › Commands](../../assets/shots/start/chat-games-commands-commands.png)
+
+![Community › Giveaways & Store](../../assets/shots/start/chat-giveaways-store.png)
+
+</div>
+
+## Buttons
+
+Buttons, keys and knobs that run your actions.
+
+- **Phone & Web Decks** ([Decks](../apps/decks.md)): pages of buttons for your phone, tablet or an OBS dock. **+ Deck**, then the
+  deck editor with its pages and buttons; no cards.
+- **Stream Deck** ([Stream Deck](../apps/stream-deck.md), [StreamController](../apps/streamcontroller.md)): Elgato
+  Stream Deck keys, through the plugin or straight over USB.
+    - Cards **Direct USB (no Stream Deck app)**, **Set up**, **Connected Stream Deck apps**.
+- **Hotkeys** ([Hotkeys](../actions/hotkeys.md)): keyboard shortcuts that run actions.
+    - **+ Hotkey**, **+ Group**, the list.
+    - Section **Desktop**: **Notifications appear** (Auto, In-app, System) and **Watch the clipboard ('Clipboard
+      changed' trigger)**.
+- **MIDI & Controllers** ([MIDI](../apps/midi.md), [Game controllers](../apps/game-controllers.md)): MIDI devices and game
+  controllers.
+    - Sub-page **MIDI**: cards **New device settings**, **MIDI In**, the events card (its title changes with the
+      device you picked), **MIDI Out**, **Incoming messages**.
+    - Sub-page **Game controllers**: cards **Status**, **Learn an input**, **Connected controllers**.
+
+<div class="grid" markdown>
+
+![Buttons › Hotkeys](../../assets/shots/start/automation-hotkeys.png)
+
+![Buttons › Phone & Web Decks](../../assets/shots/start/input-decks.png)
+
+![Buttons › Stream Deck](../../assets/shots/start/input-stream-deck.png)
+
+![Buttons › MIDI & Controllers › MIDI](../../assets/shots/start/input-input-midi.png)
 
 </div>
 

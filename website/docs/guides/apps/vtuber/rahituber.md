@@ -4,7 +4,7 @@ Cuebot can press your RahiTuber states, like their hotkeys: tap them, let go, or
 example: a viewer redeems "Hat" and your avatar wears a hat for 30 seconds.
 
 !!! tip "Where to find it"
-    **Apps** (left rail; the list then says **Integrations**) › **Stream apps** › **VTuber apps** (in the list on the
+    **Connect** (left rail) › **OBS & Stream Apps** › **VTuber apps** (in the list on the
     left) › card **RahiTuber**. Or press ++ctrl+k++ and type "rahituber".
 
 ![Connect > OBS & Stream Apps > VTuber apps with every card folded; RahiTuber is the third card](../../../assets/shots/vtuber/cards-folded.png)

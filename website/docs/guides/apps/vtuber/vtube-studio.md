@@ -10,7 +10,7 @@ example: a viewer redeems "Bonk" and ten hammers fly at your model's face.
     **Apps & devices** instead.
 
 !!! tip "Where to find it"
-    **Apps** (left rail; the list then says **Integrations**) › **Apps & devices** › **Apps & services** (in the list
+    **Connect** (left rail) › **Apps & devices** › **Apps & services** (in the list
     on the left) › card **VTube Studio**. Or press ++ctrl+k++ and type "vtube".
 
 ![Connect > Apps & devices > Apps & services with the VTube Studio card at the top, connected to VTube Studio 1.35.10](../../../assets/shots/vtuber/apps-apps-devices-apps-services.png)

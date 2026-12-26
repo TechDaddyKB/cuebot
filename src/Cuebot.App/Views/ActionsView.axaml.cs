@@ -44,6 +44,9 @@ public partial class ActionsView : UserControl
     /// <summary>Below this page width (about 1280 px of window) the trigger pane becomes a tab of the main pane.</summary>
     internal const double NarrowWidth = 1000;
 
+    /// <summary>Below this page height the flowchart and the settings under it have to share very little.</summary>
+    internal const double ShortHeight = 640;
+
     internal bool TriggersFolded { get; private set; }
 
     /// <summary>
@@ -57,7 +60,11 @@ public partial class ActionsView : UserControl
         ShowTriggerColumn(!narrow && !FlowchartTab.IsSelected);
         DockPanel.SetDock(GraphDetails, narrow ? Dock.Bottom : Dock.Right);
         GraphDetails.Width = narrow ? double.NaN : 330;
-        GraphDetails.MaxHeight = narrow ? Math.Max(150, Bounds.Height * 0.4) : double.PositiveInfinity;
+        GraphDetails.MaxHeight = narrow ? Math.Max(135, Bounds.Height * (Bounds.Height < ShortHeight ? 0.28 : 0.4)) : double.PositiveInfinity;
+        GraphDetails.Classes.Set("short", narrow && Bounds.Height < ShortHeight);
+        // One row of buttons, so the boxes keep the room.
+        GraphArrange.IsVisible = GraphSnap.IsVisible = GraphHelp.IsVisible = !narrow;
+        GraphMore.IsVisible = narrow;
         GraphDetails.Margin = narrow ? new Thickness(0, 8, 0, 0) : new Thickness(8, 0, 0, 0);
     }
 

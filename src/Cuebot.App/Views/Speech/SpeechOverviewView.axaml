@@ -12,8 +12,11 @@
         <StackPanel VerticalAlignment="Center">
           <TextBlock Text="Read chat aloud" FontWeight="SemiBold" />
           <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="Cuebot reads your viewers' chat messages out loud." />
+          <TextBlock x:Name="ReadChatWho" Classes="muted" FontSize="12" TextWrapping="Wrap">
+            <Run Text="Who:" /><Run Text=" " /><Run Text="{Binding Chat.Permission.Summary, Mode=OneWay}" /><Run Text=" · What:" /><Run Text=" " /><Run Text="{Binding Chat.Mode, Mode=OneWay, Converter={x:Static sp:SpeechChoiceLabels.Converter}}" />
+          </TextBlock>
         </StackPanel>
-        <Button Grid.Column="1" Classes="link" Content="Whose messages, and how" VerticalAlignment="Center" Command="{Binding ShowReadChatCardCommand}"
+        <Button Grid.Column="1" Classes="link" Content="Change" AutomationProperties.Name="Change who is read aloud, and how" VerticalAlignment="Center" Command="{Binding ShowReadChatCardCommand}"
                 ToolTip.Tip="Opens the Read chat aloud card: who is read, what is said around a message, and which voice." />
         <ToggleSwitch Grid.Column="2" Classes="onOff" VerticalAlignment="Center" AutomationProperties.Name="Read chat aloud" IsChecked="{Binding Chat.SpeakChatEnabled}"
                       ToolTip.Tip="On: Cuebot reads your viewers' chat messages out loud with text-to-speech." />

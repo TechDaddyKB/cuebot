@@ -77,7 +77,7 @@ See [Variables](../actions/variables.md#global-variables).
 **Invite**: A one-time link (or QR code) that lets a mod join your [mod portal](../mods/mod-portal.md) with the role
 you picked.
 
-**Jump box**: The box at the top of the window, "Jump to a page or card… Ctrl+K". Type part of a name and press
+**Jump box**: The box at the top of the window, "Find a page or setting… Ctrl+K". Type part of a name and press
 ++enter++ to go straight there. See [Finding your way around](finding-your-way.md#the-jump-box-ctrlk).
 
 **Lane**: One of the lists inside a **Run at the same time** step. All lanes run at once, and the action carries on
@@ -89,7 +89,7 @@ those devices reach Cuebot.
 **MCP**: A common way for AI apps to use another program's tools. Lets an AI app work on Cuebot. See [AI
 apps](../ai/ai-apps.md).
 
-**Live readiness**: The card on the [Dashboard](dashboard.md#live-readiness) that checks whether chat arrives, OBS
+**Ready to stream?**: The card on the [Dashboard](dashboard.md#ready-to-stream) that checks whether chat arrives, OBS
 answers and your overlays are connected, before you go live. It only looks; it never runs anything.
 
 **Mod portal**: A web page (and the **Mods** section in the phone app's menu) where your mods help from anywhere, with only the things

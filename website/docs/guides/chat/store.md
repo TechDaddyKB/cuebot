@@ -68,7 +68,7 @@ Cooldowns are kept only while Cuebot runs: after a restart, everyone can buy aga
 ## Say thank you in chat
 
 1. Go to **Automation** › **Actions** and click **+ New action**.
-2. Click **+ Trigger**, pick **Store › Store item redeemed** and click **Add**. Leave **Item** empty for every item.
+2. Click **+ Add trigger**, pick **Store › Store item redeemed** and click **Add**. Leave **Item** empty for every item.
 3. Add the sub-action **Send chat message (any platform)** with `Thanks %user%, you bought %item%!`.
 
 For items that need approval, add a second action with **Store redemption waiting for approval** ("Got it, the

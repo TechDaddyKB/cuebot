@@ -55,6 +55,7 @@
                   AutomationProperties.Name="{Binding Label, StringFormat='Browse for: {0}'}" ToolTip.Tip="Choose it on this computer" />
           <TextBox Text="{Binding Value}" PlaceholderText="{Binding Placeholder}" ToolTip.Tip="{Binding Help}" />
         </DockPanel>
+        <TextBlock Classes="warning" FontSize="12" Text="{Binding ToChoose}" IsVisible="{Binding ToChoose, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
         <AutoCompleteBox Text="{Binding Value}" ItemsSource="{Binding Suggestions}" FilterMode="ContainsOrdinal"
                          MinimumPrefixLength="0" IsVisible="{Binding HasSuggestions}" ToolTip.Tip="{Binding Help}" />
         <TextBlock Text="{Binding Help}" Classes="muted" TextWrapping="Wrap" IsVisible="{Binding HasHelp}" />
@@ -115,6 +116,11 @@
     <Style Selector="Border.actionRow.selected">
       <Setter Property="Background" Value="{DynamicResource CuebotAccentSoft}" />
       <Setter Property="BorderBrush" Value="{DynamicResource CuebotAccent}" />
+    </Style>
+    <!-- A small window: the settings under the flowchart start at the first setting; the explanation is in the tooltip. -->
+    <Style Selector="Border.short TextBlock.about">
+      <Setter Property="MaxHeight" Value="0" />
+      <Setter Property="Margin" Value="0,-20,0,0" />
     </Style>
     <Style Selector="Window.compact Border.actionRow">
       <Setter Property="Padding" Value="8,2" />
@@ -465,9 +471,20 @@
                   </Button>
                   <Border Width="1" Height="22" Margin="2,0" Background="{DynamicResource CuebotLine}" VerticalAlignment="Center" />
                   <Button x:Name="GraphFit" Content="Show all" Click="OnGraphFit" ToolTip.Tip="Zooms and moves the view so every box is visible (Home). Nothing in the action changes." />
-                  <Button Content="Auto-arrange" Command="{Binding AutoArrangeCommand}" ToolTip.Tip="Puts the boxes back in tidy rows. What the action does stays the same." />
-                  <CheckBox Content="Snap to grid" IsChecked="{Binding SnapToGrid}"
+                  <Button x:Name="GraphArrange" Content="Auto-arrange" Command="{Binding AutoArrangeCommand}" ToolTip.Tip="Puts the boxes back in tidy rows. What the action does stays the same." />
+                  <CheckBox x:Name="GraphSnap" Content="Snap to grid" IsChecked="{Binding SnapToGrid}"
                             ToolTip.Tip="Boxes you drag or add line up on the dots" />
+                  <Button x:Name="GraphMore" Content="⋯" IsVisible="False" AutomationProperties.Name="More for the flowchart" ToolTip.Tip="Tidy up the boxes, and snap them to the grid">
+                    <Button.Flyout>
+                      <Flyout Placement="BottomEdgeAlignedRight">
+                        <StackPanel Spacing="6">
+                          <Button Content="Auto-arrange" Command="{Binding AutoArrangeCommand}" ToolTip.Tip="Puts the boxes back in tidy rows. What the action does stays the same." />
+                          <CheckBox Content="Snap to grid" IsChecked="{Binding SnapToGrid}" ToolTip.Tip="Boxes you drag or add line up on the dots" />
+                          <TextBlock Classes="muted" MaxWidth="260" TextWrapping="Wrap" Text="Click a + to add a box there. Click a box to change its settings. Drag a box onto a + to move it. Drag the background to look around." />
+                        </StackPanel>
+                      </Flyout>
+                    </Button.Flyout>
+                  </Button>
                   <Button x:Name="GraphHelp" Content="How it works">
                     <Button.Flyout>
                       <Flyout Placement="BottomEdgeAlignedLeft">

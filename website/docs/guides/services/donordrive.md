@@ -25,7 +25,7 @@ them in chat, plays a charity alert and updates the total on screen.
 
 ## Set it up
 
-1. In Cuebot, click **Apps** in the left rail, then **Donations**.
+1. In Cuebot, click **Connect** in the left rail, then **Donations**.
 2. Click **DonorDrive** in the **Services** list.
 3. Pick your charity in the list: **Extra Life**, **DonorDrive test site**, or **Other DonorDrive charity (custom
    site)**. For a custom site, type the charity's web address (like `https://www.example-charity.org`) into the box

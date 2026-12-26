@@ -5,8 +5,8 @@ another window (like your game) is in front, and starts your actions. It can als
 change its light. For example: hold both bumpers to start a clip, or make your controller buzz when someone follows.
 
 !!! tip "Where to find it"
-    **Input** (left rail; the list then says **Decks & Input**) › **Input** › **Game controllers** (listed under
-    **Input** on the left). The cards are **Status**, **Learn an input** and **Connected controllers**. Or press
+    **Buttons** (left rail) › **MIDI & Controllers** › **Game controllers** (listed under
+    **MIDI & Controllers** on the left). The cards are **Status**, **Learn an input** and **Connected controllers**. Or press
     ++ctrl+k++ and type "game controllers".
 
 ![Buttons > MIDI & Controllers > Game controllers with the Status, Learn an input and Connected controllers cards](../../assets/shots/devices/input-input-game-controllers.png)
@@ -34,7 +34,7 @@ Bluetooth joysticks, including flight sticks, wheels and button boxes.
 ## Set it up
 
 1. Plug in or pair your controller.
-2. In Cuebot click **Input** on the left edge, then **Input**, then **Game controllers** in the list under it.
+2. In Cuebot click **Buttons** on the left edge, then **MIDI & Controllers**, then **Game controllers** in the list under it.
 3. Open the **Connected controllers** card: your controller is listed with its number (`#1` is the first), its name and
    kind, its battery, and the buttons and sticks you press, live.
 4. Open the **Learn an input** card and click **Learn** (the button turns into **Cancel** while it waits), then press a
@@ -53,7 +53,7 @@ Wireless Controller**, and the buttons light up in **Connected controllers** whe
 
 ### Triggers (when this happens)
 
-In an action, click **+ Trigger** and search for **Game Controller**. Every trigger has a **Controller** box. Leave it
+In an action, click **+ Add trigger** and search for **Game Controller**. Every trigger has a **Controller** box. Leave it
 empty for any controller, or type one or more of these, separated by commas: its number like `#1`, part of its name
 like `DualSense`, its kind like `PS5`, `Xbox One` or `Joystick`, or its GUID (a long ID; the **Connected controllers**
 card shows the controllers you have).
@@ -98,7 +98,7 @@ Full details: [Game Controller triggers](../../reference/triggers/game-controlle
 
 ### Sub-actions (do this)
 
-In an action, click **+ Sub-action** and search for **Game Controller**. Most have a **Controller** box like the
+In an action, click **+ Add step** and search for **Game Controller**. Most have a **Controller** box like the
 triggers; here `Any` (the default) means every connected controller.
 
 | Sub-action | What it does | Settings (default) |

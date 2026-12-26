@@ -1,6 +1,6 @@
 # The flowchart editor
 
-Every action can be shown two ways: as a **list** of steps (the **Sub-actions** tab) or as a **flowchart** (the
+Every action can be shown two ways: as a **list** of steps (the **Steps** tab) or as a **flowchart** (the
 **Flowchart** tab). This is the flowchart, also called the **node editor**. It shows the same action as boxes joined
 by lines. Change one view and the other changes too: there is only one action.
 
@@ -8,7 +8,7 @@ The flowchart shines when an action makes decisions. You can *see* which steps r
 when it is no, and what happens at the same time.
 
 !!! tip "Where to find it"
-    **Automation** (left rail) › **Actions** › click an action › tab **Flowchart** (next to **Sub-actions**).
+    **Automation** (left rail) › **Actions** › click an action › tab **Flowchart** (next to **Steps**).
 
 ![An action as a flowchart: the Raid trigger at the top, then the Welcome raiders action box, then its steps. The If splits into True and False, and a purple Celebrate group sits at the bottom](../../assets/shots/actions/automation-actions-flowchart.png)
 
@@ -16,17 +16,34 @@ when it is no, and what happens at the same time.
 
 1. Click **Automation** in the left rail, then **Actions**.
 2. Click an action in the list.
-3. Click the **Flowchart** tab, next to **Sub-actions**. The tab stays open when you click another action, until you
-   switch back to **Sub-actions** or close Cuebot.
+3. Click the **Flowchart** tab, next to **Steps**. The tab stays open when you click another action, until you
+   switch back to **Steps** or close Cuebot.
 
 When you open it, the whole action is fitted to the screen, but Cuebot never zooms out below 65% then, so the text stays
 readable. A very long action may start partly off-screen: press ++home++ to zoom out until it all fits (see
 [Moving around](#moving-around)). The flowchart likes room: make the Cuebot window wide, or full screen with ++f11++.
 
-Above the canvas is a short reminder of the mouse controls: *+ adds a step · drag from + onto a step to connect it ·
-right-click a line to disconnect it, or the background to add a step there · drag the background to pan · wheel
-zooms*. On the right are the **Snap to grid** tick box (see [Move a box on the screen](#move-a-box-on-the-screen)) and
-the **Auto-arrange** button.
+Above the canvas are buttons:
+
+| Button | What it does |
+| --- | --- |
+| **+ Add trigger** | Adds something that starts the action. |
+| **+ Add step** | Adds a box after the selected one, or at the end when nothing is selected. |
+| **Show all** | Zooms and moves the view so every box fits (++home++). |
+| **Auto-arrange** | Puts the boxes back in tidy rows. |
+| **Snap to grid** | See [Move a box on the screen](#move-a-box-on-the-screen). |
+| **How it works** | The mouse and the keys, in short. |
+
+## Start from nothing
+
+You can build a whole action here, without the **Steps** tab:
+
+1. Click **+ New** above the action list, then the **Flowchart** tab. You see one box, your new action.
+2. Under it, Cuebot asks **When should it run?** Click one, like **Twitch follow**. A trigger box appears above your
+   action, with a line to it.
+3. Cuebot also asks **What should it do?** Click one, like **Play a sound**. A step box appears below your action.
+4. The settings of the new box open below the flowchart. Pick the sound with **Browse…**.
+5. For the next step, click **+ Add step**, or the small **+** under the last box.
 
 ## The words: nodes, ports and wires
 
@@ -100,8 +117,7 @@ little lists at the same moment. Think of a relay race where every runner starts
 - Its label says **AT THE SAME TIME**, and it has a **+** port for each lane: **Lane 1**, **Lane 2**, ...
 - All lanes start together. Inside a lane, the steps still go one after another.
 - **Dashed wires** run from the end of each lane to the next step. They mean "wait here until every lane is done".
-- Want more lanes? Select the step, go to the **Sub-actions** tab and change **Lanes** (2 to 10). The new port
-  appears at once.
+- Want more lanes? Select the step and change **Lanes** (2 to 10) in its settings. The new port appears at once.
 
 In the picture, a follow plays a fanfare (lane 1), makes the VTube Studio model wave and move (lane 2), and shows a
 confetti source for 4 seconds (lane 3). The chat message waits for all three.
@@ -119,10 +135,10 @@ also shows its weight.
 ### Add a step or a trigger at a port
 
 1. Point at a **+** port. It lights up blue.
-2. Click it. The search window opens (**Add sub-action** or **Add trigger**).
+2. Click it. The search window opens (**Add step** or **Add trigger**).
 3. Type a few words, like `obs scene`.
 
-    ![The Add sub-action window that opens from a + port, searching for "obs scene"](../../assets/shots/actions/automation-actions-sub-action-picker.png)
+    ![The Add step window that opens from a + port, searching for "obs scene"](../../assets/shots/actions/automation-actions-sub-action-picker.png)
 
 4. Pick a line with the mouse or the arrow keys, and click **Add** (or press ++enter++). ++esc++ closes the window
    without adding anything.
@@ -134,7 +150,7 @@ also shows its weight.
 | on a branch port (like **True**) | a step at the start of that branch |
 | under a trigger, or the **trigger** port next to the ACTION box | another trigger |
 
-The new step is selected. Its settings are on the **Sub-actions** tab (see [Select and edit a box](#select-and-edit-a-box)).
+The new step is selected, and its settings open (see [Select and edit a box](#select-and-edit-a-box)).
 
 ### Add a step anywhere on the canvas
 
@@ -224,16 +240,13 @@ disconnected.
 
 ### Select and edit a box
 
-1. Click a box. It gets a thick blue border.
+1. Click a box. It gets a thick blue border, and its settings open below the flowchart, for a step and for a trigger.
+2. Change them. They save as you type.
+3. Click the **×** to close them and give the flowchart the room.
 
-    ![The second chat step selected on the flowchart: it has a thick blue border](../../assets/shots/actions/automation-actions-flowchart-selected.png)
+![The second chat step selected on the flowchart: it has a thick blue border, and its settings are open](../../assets/shots/actions/automation-actions-flowchart-selected.png)
 
-2. For **a trigger**: its settings show in the **Triggers** column, as in the list editor. (On a narrow window, open
-   the **Triggers** tab.)
-3. For **a step**: the flowchart has no settings panel. Click the **Sub-actions** tab: the same step is already
-   selected, with its settings under the list. Change them, then come back to **Flowchart**.
-
-![The same step selected on the Sub-actions tab, with its Message setting below the list](../../assets/shots/actions/automation-actions-step-in-branch.png)
+**With the keyboard:** the arrow keys go from box to box, and ++enter++ goes to the settings of the selected one.
 
 ### Auto-arrange
 
@@ -292,7 +305,7 @@ A few things forget a position on purpose:
 
 Use whichever you like: it is the same action, and you can switch at any moment.
 
-| Use the list (**Sub-actions**) to … | Use the flowchart to … |
+| Use the list (**Steps**) to … | Use the flowchart to … |
 | --- | --- |
 | add steps quickly, one after another | see the whole action at once |
 | change a step's settings (only here) | follow decisions, branches and lanes |
@@ -306,7 +319,7 @@ Use whichever you like: it is the same action, and you can switch at any moment.
 | Part of a big action is off-screen | Click the background and press ++home++, or turn the mouse wheel to zoom out. Drag the background to look around. |
 | A port stays grey when I drop a step on it | That drop is not allowed: a step can't go into its own branches, and triggers and the ACTION box can't be rewired. |
 | Some steps are faded and never run | They are switched off, maybe in a **Disconnected steps** group. Drag them back onto a **+** port, or select the group and press ++ctrl+o++. |
-| I can't find a step's settings | The flowchart has none. Select the box, then click the **Sub-actions** tab. |
+| I can't find a step's settings | Click its box: they open below the flowchart. |
 | My layout is gone | **Auto-arrange** resets it. Press ++ctrl+z++ to get your own layout back. |
 
 New to actions? Start with [Your first action](your-first-action.md). Every button of the list editor is on

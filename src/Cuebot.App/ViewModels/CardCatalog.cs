@@ -206,10 +206,10 @@ public static class CardCatalog
     private static readonly HashSet<string> Extras =
     [
         "scripting.packages", "scripting.api", "portal.roles", "points.multipliers",
-        "speech.speak-commands", "speech.voice-ignore", "speech.event-variables", "speech.voicegate",
+        "speech.speak-commands", "speech.voice-ignore", "speech.event-variables",
         "voice.answers", "voice.engine", "midi.new-device", "midi.out", "midi.monitor",
-        "twitch.scopes", "twitch.polling", "twitch.watched", "twitch.sub-counter", "youtube.own-app", "youtube.quota", "kick.events",
-        "discord.intents", "discord.commands",
+        "twitch.polling", "twitch.watched", "twitch.sub-counter", "youtube.own-app", "youtube.quota", "kick.events",
+        "discord.commands",
         "webhooks.kofi", "webhooks.patreon", "webhooks.fourthwall", "webhooks.shopify", "webhooks.ifttt", "webhooks.custom", "relay.own",
         "servers.websocket", "servers.http", "servers.udp", "servers.speakerbot", "servers.mcp", "servers.custom", "servers.clients",
         "servers.remote", "settings.text", "settings.switches",

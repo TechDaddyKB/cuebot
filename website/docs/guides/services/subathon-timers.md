@@ -13,7 +13,7 @@ you like, each with its own name. The same page also has [goals](goals.md): a la
 
 ## Make a timer
 
-1. Click **Chat** in the left rail, then **Subathon & Goals**. The tab **Timers** is open.
+1. Click **On stream** in the left rail, then **Subathon & Goals**. The tab **Timers** is open.
 2. Click **Add a timer**. A timer called **Subathon** appears, set to 4 hours. Click its name to rename it.
 3. Open **Settings**. Set the **Starting length (minutes)**, like `240` for 4 hours.
 4. Open **What events add (seconds)** and check what each event is worth (see [below](#what-events-are-worth)). A new

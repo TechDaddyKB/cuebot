@@ -32,7 +32,7 @@ Meld has no password, so only do this on networks you trust (like your home netw
 
 **In Cuebot:**
 
-1. Click **Apps** in the left rail, then **Stream apps**, then **Meld & PolyPop** in the list on the left.
+1. Click **Connect** in the left rail, then **OBS & Stream Apps**, then **Meld & PolyPop** in the list on the left.
 2. Click the **Meld Studio** card to open it.
 3. Leave **Host** at `127.0.0.1` if Meld runs on this computer. Otherwise type the other computer's address.
 4. Leave **Port** at `13376`.
@@ -67,7 +67,7 @@ The buttons on the card:
 
 ### Triggers (when this happens...)
 
-Add them on **Automation › Actions** with **+ Trigger**, in the **Meld Studio** group. Most have a box to react only
+Add them on **Automation › Actions** with **+ Add trigger**, in the **Meld Studio** group. Most have a box to react only
 to some names (**Scenes**, **Layers**, **Effects** or **Tracks**): type names (or Meld's ids) separated by commas, or
 leave it empty for any. The "changed" triggers also have a **State** list, so you can react only to one side:
 
@@ -89,7 +89,7 @@ Every variable is on the [Meld Studio triggers page](../../reference/triggers/me
 
 ### Sub-actions (do this...)
 
-A **sub-action** is one step inside an action. Add them with **+ Sub-action**, in the **Meld Studio** group. Most
+A **sub-action** is one step inside an action. Add them with **+ Add step**, in the **Meld Studio** group. Most
 layer steps have a **Scene** box: leave it empty and Cuebot looks in the live scene first, then in all scenes. A
 layer's id works as well as its name.
 

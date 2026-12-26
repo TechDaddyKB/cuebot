@@ -100,6 +100,7 @@ public abstract partial class ParameterViewModel : ObservableObject
         _ => new TextParameterViewModel(d, store, changed)
         {
             BrowsesFolder = stepType is null ? null : Cuebot.Core.Transfer.LocalPathParameters.IsFolder(stepType, d.Key),
+            NeedsPath = stepType is not null && Cuebot.Core.Transfer.LocalPathParameters.IsNeeded(stepType, d.Key),
         },
     };
 }
@@ -117,6 +118,12 @@ public sealed class TextParameterViewModel(ParameterDescriptor d, Dictionary<str
     public bool? BrowsesFolder { get; init; }
 
     public bool CanBrowse => BrowsesFolder is not null;
+
+    /// <summary>What still has to be chosen before the step can work, or empty.</summary>
+    public string ToChoose => NeedsPath && Value.Trim().Length == 0 ? BrowsesFolder == true ? "Choose a folder first." : "Choose a file first." : "";
+
+    /// <summary>The step does nothing without this file or folder.</summary>
+    public bool NeedsPath { get; init; }
 
     public string Placeholder => Descriptor.Kind == ParameterKind.Number ? "Number or %variable%" : "";
 }

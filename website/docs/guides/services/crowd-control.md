@@ -26,7 +26,7 @@ becomes a trigger. Example: a viewer sends "Spawn Creeper", and Cuebot plays a h
 
 **In Cuebot:**
 
-1. Click **Apps** in the left rail, then **Apps & devices**, then **Apps & services** in the list under it.
+1. Click **Connect** in the left rail, then **Apps & devices**, then **Apps & services** in the list under it.
 2. Open the **Crowd Control** card.
 3. Paste the link into **Overlay URL**. It stays hidden as dots.
 4. Tick **Connect automatically on startup** if Cuebot should connect by itself every time it starts.

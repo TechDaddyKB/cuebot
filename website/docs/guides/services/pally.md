@@ -19,7 +19,7 @@ alert on your overlay.
 ## Set it up
 
 1. Create an API key on Pally.gg (see [On the Pally.gg side](#on-the-pallygg-side)) and copy it.
-2. In Cuebot, click **Apps** in the left rail, then **Donations**.
+2. In Cuebot, click **Connect** in the left rail, then **Donations**.
 3. Click **Pally.gg** in the **Services** list.
 4. Paste the key into **API key**. Under the box it now says **Saved token:** with dots and the last few letters.
 5. Optional: type a page slug into **Page slug (optional; empty = all your pages)** to hear only one page. The slug

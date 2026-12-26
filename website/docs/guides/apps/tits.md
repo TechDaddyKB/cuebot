@@ -27,7 +27,7 @@ T.I.T.S. then listens on port `42069`. A **port** is the door number an app list
 
 **In Cuebot:**
 
-1. Click **Apps** in the left rail, then **Stream apps**, then **T.I.T.S.** in the list on the left.
+1. Click **Connect** in the left rail, then **OBS & Stream Apps**, then **T.I.T.S.** in the list on the left.
 2. Click the **Connection** card to open it.
 3. Leave **Host** at `127.0.0.1` if T.I.T.S. runs on this computer, and **Port** at `42069`.
 4. Tick **Connect automatically on startup** if you want Cuebot to connect every time it starts.
@@ -63,7 +63,7 @@ Buttons: **Connect**, **Disconnect**, and **Reload items and triggers** (asks T.
 
 ### Triggers (when this happens...)
 
-Add them on **Automation › Actions** with **+ Trigger**, in the **T.I.T.S.** group. "T.I.T.S. trigger" below means
+Add them on **Automation › Actions** with **+ Add trigger**, in the **T.I.T.S.** group. "T.I.T.S. trigger" below means
 the triggers you made inside T.I.T.S., which decide when items get thrown.
 
 | Trigger | Runs when... | Useful variables |
@@ -78,7 +78,7 @@ Every variable is on the [T.I.T.S. triggers page](../../reference/triggers/t-i-t
 
 ### Sub-actions (do this...)
 
-Add them with **+ Sub-action**, in the **T.I.T.S.** group. Each throw step has **Amount** (how many in total, 1 if
+Add them with **+ Add step**, in the **T.I.T.S.** group. Each throw step has **Amount** (how many in total, 1 if
 empty) and **Delay between throws (seconds)** (0.05 if empty, the same as T.I.T.S.).
 
 | Sub-action | What it does |

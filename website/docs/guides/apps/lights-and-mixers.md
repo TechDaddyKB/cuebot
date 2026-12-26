@@ -5,7 +5,7 @@ change your voice, read your heart rate and more. Each of these can also start a
 over 120, show a warning".
 
 !!! tip "Where to find it"
-    Click **Apps** on the left edge (the list next to it then says **Integrations**), then **Apps & devices**. Listed
+    Click **Connect** on the left edge, then **Apps & devices**. Listed
     under it are **Apps & services**, **Lights & cameras**, **Wave Link**, **GoXLR** and **Discord bot**. Or press
     ++ctrl+k++ and type the name of the thing you want, like "Voicemod".
 

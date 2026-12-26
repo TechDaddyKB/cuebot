@@ -6,7 +6,7 @@ number nodes in the full veadotube. It also starts actions when the state, push-
 example: someone raids, and your avatar shows its *surprised* state for 5 seconds.
 
 !!! tip "Where to find it"
-    **Apps** (left rail; the list then says **Integrations**) › **Stream apps** › **VTuber apps** (in the list on the
+    **Connect** (left rail) › **OBS & Stream Apps** › **VTuber apps** (in the list on the
     left) › card **veadotube (mini or full)**. Or press ++ctrl+k++ and type "veadotube".
 
 ![Connect > OBS & Stream Apps > VTuber apps with every card folded; veadotube (mini or full) is the first card](../../../assets/shots/vtuber/cards-folded.png)

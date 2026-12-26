@@ -6,8 +6,8 @@ light up a pad or move a motorised fader. For example: pad 1 on your pad control
 to your Hype scene.
 
 !!! tip "Where to find it"
-    **Input** (left rail; the list then says **Decks & Input**) › **Input** › **MIDI** (listed under **Input** on the
-    left). Or press ++ctrl+k++ and type "MIDI".
+    **Buttons** (left rail) › **MIDI & Controllers** › **MIDI** (listed under
+    **MIDI & Controllers** on the left). Or press ++ctrl+k++ and type "MIDI".
 
 ![Buttons > MIDI & Controllers > MIDI with the New device settings, MIDI In, Events and MIDI Out cards](../../assets/shots/devices/input-input-midi.png)
 
@@ -29,7 +29,7 @@ Two words you will see:
 ### 1. Add your device
 
 1. Plug in your device.
-2. In Cuebot click **Input** on the left edge, then **Input**, then **MIDI** in the list under it.
+2. In Cuebot click **Buttons** on the left edge, then **MIDI & Controllers**, then **MIDI** in the list under it.
 3. Open the **MIDI In** card and pick your device in the **Device** list. If it is not there, open the **New device
    settings** card and click **Refresh device list**.
 4. Optional: type a short name of your own in **Name (optional)**, like `Pads`. Your actions use this name. Left empty,
@@ -127,7 +127,7 @@ some gear sends them many times a second.
 
 ### The trigger (when this happens)
 
-In an action, click **+ Trigger** and search for **MIDI Message** (category **MIDI**).
+In an action, click **+ Add trigger** and search for **MIDI Message** (category **MIDI**).
 
 | Setting | What to put in | Default |
 | --- | --- | --- |
@@ -159,7 +159,7 @@ Full details: [MIDI trigger](../../reference/triggers/midi.md).
 
 ### Sub-actions (send MIDI)
 
-In an action, click **+ Sub-action** and search for **MIDI**. Each one has:
+In an action, click **+ Add step** and search for **MIDI**. Each one has:
 
 - **Name**: a label for you; it is not sent.
 - **Device**: your MIDI Out name. Empty means the first MIDI Out device. A closed device is opened for you.

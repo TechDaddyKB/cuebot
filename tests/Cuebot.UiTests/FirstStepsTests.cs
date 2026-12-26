@@ -206,7 +206,7 @@ public sealed class FirstStepsTests : IAsyncDisposable
         var row = Named<Border>(window, "ReadChat");
         Click(window, row.GetVisualDescendants().OfType<ToggleSwitch>().Single());
         Assert.True(speech.Chat.SpeakChatEnabled);
-        Click(window, Button(window, "Whose messages, and how"));
+        Click(window, Button(window, "Change"));
         Assert.Equal("Chat & commands", speech.SubPageTitle);
         Assert.True(CardPump.Card(window, "speech.read-chat") is { IsExpanded: true, IsEffectivelyVisible: true });
         window.Close();

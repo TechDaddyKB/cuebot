@@ -20,7 +20,7 @@ shows a tip alert that says "Pizza".
 
 ## Set it up
 
-1. In Cuebot, click **Apps** in the left rail, then **Donations**.
+1. In Cuebot, click **Connect** in the left rail, then **Donations**.
 2. Click **TreatStream** in the **Services** list.
 3. Look at **Advanced: use my own TreatStream app**. If it is open when you first come here, this copy of Cuebot has
    no TreatStream app of its own: set up your own first (next section), then come back.

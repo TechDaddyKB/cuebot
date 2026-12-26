@@ -8,14 +8,14 @@ should have run.
 !!! tip "Where to find it"
     **Home** (left rail) › **Dashboard**. Or press ++ctrl+k++ and type "dashboard".
 
-![The Dashboard: four tiles at the top, the checklist and the Events list on the left, Live readiness, Pinned actions and Runs on the right](../../assets/shots/start/home-dashboard.png)
+![The Dashboard: four tiles at the top, the checklist and the Events list on the left, Ready to stream?, Pinned actions and Runs on the right](../../assets/shots/start/home-dashboard.png)
 
 From top to bottom, the Dashboard has:
 
 1. four **tiles** and the **Connect all** button;
 2. on the left: the checklist **Get ready for your first stream** (only on a new profile), then the **Events** and
    **Log** tabs;
-3. on the right: the cards **Live readiness** and **Pinned actions**, then the **Runs** and **Connections** tabs, and
+3. on the right: the cards **Ready to stream?** and **Pinned actions**, then the **Runs** and **Connections** tabs, and
    the **Setup checklist** link.
 
 New to the parts of the window, like cards and tabs? See [Finding your way around](finding-your-way.md).
@@ -45,7 +45,7 @@ Services you never set up are left alone.
 
 ## The setup checklist
 
-![The checklist on a new profile: sign in, OBS, the first command with its preview, and an overlay](../../assets/shots/start/home-dashboard-first-run.png)
+![The checklist on a new profile: sign in, the first command with its preview, OBS, and an overlay](../../assets/shots/start/home-dashboard-first-run.png)
 
 A new [profile](../platforms/profiles.md) starts with the card **Get ready for your first stream**. It takes you
 through the four things most streamers do first. Do the steps in any order, stop any time and go on later. The card
@@ -53,17 +53,17 @@ title shows how far you are, like "1 of 4 done".
 
 1. **Sign in to a platform.** Pick Twitch, YouTube, Kick or Rumble in the list, then click **Sign in to …**. It opens
    the sign-in card of that platform's page. Afterwards the step shows who you signed in as.
-2. **Connect OBS.** **Set up OBS** opens the [OBS](../apps/obs.md) connection card. Only want chat? Click **Skip OBS**;
+2. **Make your first command.** Change the word (`!hello`) and the answer if you like. The preview below shows what
+   Cuebot would write to a made-up viewer; nothing is sent. **Make it, off for now** makes the command and its action
+   together, both switched off until you say so. **Turn on** switches both on. **Edit the command** and **Edit the action** open what was made.
+3. **Connect OBS (optional).** It lets Cuebot switch scenes; chat and overlays work without it. **Set up OBS** opens the [OBS](../apps/obs.md) connection card. Only want chat? Click **Skip OBS**;
    **Do it after all** puts the step back.
-3. **Make your first command.** Change the word (`!hello`) and the answer if you like. The preview below shows what
-   Cuebot would write to a made-up viewer; nothing is sent. **Make it, off** makes the command and its action together,
-   both switched off. **Turn on** switches both on. **Edit the command** and **Edit the action** open what was made.
 4. **Add an overlay to OBS.** The button says **Make an overlay** when you have none: it makes an
    [overlay](../overlays/overlays.md) with a chat box. Then it says **Copy its link**: paste the link into an OBS browser
    source, at the size Cuebot tells you. The step is done once the overlay's page connects. **Open Overlays** opens the
    Overlays page, and **Skip the overlay** skips it.
 
-Each step says **To do**, **Done**, **Skipped** or **Blocked**, and why. For example, step 4 is **Blocked** while the
+Each step says **To do**, **Done**, **Skipped** or **Not working**, and why. For example, step 4 is **Not working** while the
 overlay server is off; its button then says **Start overlay server**. Doing a step again never makes anything twice.
 
 At the bottom of the card:
@@ -76,12 +76,12 @@ At the bottom of the card:
 A profile that was set up before the checklist existed does not get it by itself; click **Setup checklist** if you
 want it.
 
-## Live readiness
+## Ready to stream?
 
-![The readiness card: chat is blocked because no platform is signed in, and two overlays are unverified](../../assets/shots/start/card-dashboard-live-readiness.png)
+![The Ready to stream? card, with a line for chat and for each overlay](../../assets/shots/start/card-dashboard-live-readiness.png)
 
-**Live readiness** answers "will my stream work right now?". Its title line shows the result, like "2 of 3 passing",
-and names what is blocked in red. It checks, for this profile:
+The card **Ready to stream?** answers "will my stream work right now?". Its title line shows the result, like "2 of 3
+ready", and names what does not work in red. The card stays folded until there is something to check. It checks, for this profile:
 
 - **chat** on each platform you signed in to (or one **Chat** line that says no platform is signed in);
 - **OBS**, when you use it;
@@ -91,21 +91,21 @@ Each check says one of these:
 
 | It says | That means |
 | --- | --- |
-| **Passing** | Cuebot saw it work, not long ago. |
-| **Blocked** | It does not work now, or it failed and is being tried again. The line says what that stops, like "Scene switching and every other OBS step do not work." |
-| **Stale** | It worked, but that was a while ago or before a reconnect. |
-| **Unverified** | Nothing has been seen yet, like a chat nobody has written in since Cuebot started. |
+| **Ready** | Cuebot saw it work, not long ago. |
+| **Not working** | It does not work now, or it failed and is being tried again. The line says what that stops, like "Scene switching and every other OBS step do not work." |
+| **Check again** | It worked, but that was a while ago or before a reconnect. |
+| **Not checked yet** | Nothing has been seen yet, like a chat nobody has written in since Cuebot started. |
 
-Under each check is when it was last checked ("Checked 2 minutes ago.", or "Not checked yet."), and one button that
+Under each check is when it was last checked ("Checked 2 minutes ago.", or "Never checked."), and one button that
 helps:
 
 - **Sign in** opens the platform's sign-in card.
 - **Reconnect** tries again. If that fails, the button becomes **Open …** and takes you to that service's page.
-- **Open Chat**: **chat** passes only when a real message arrives; test messages do not count. Write one in your own
+- **Open Chat**: **chat** is ready only when a real message arrives; test messages do not count. Write one in your own
   chat to check.
 - **Check now** / **Check again**: **OBS** is asked which scene it shows ("It showed the scene "Gameplay" when asked.").
   That happens when it connects and when you click the button; it changes nothing in OBS.
-- **Copy link** / **Start server**: an **overlay** passes while its page is connected, in OBS or in a browser.
+- **Copy link** / **Start server**: an **overlay** is ready while its page is connected, in OBS or in a browser.
 
 Below the checks:
 
@@ -187,10 +187,10 @@ The Dashboard has only a few things you choose. Cuebot remembers them per profil
 
 - **CONNECTED says "None yet" but I signed in.** Signing in counts once the sign-in is saved. Open the platform's page
   and check its card says it is connected; then look again.
-- **Chat stays Unverified.** It passes only when a real chat message arrives. Write one in your own chat.
-- **OBS is Blocked: "No reply within … seconds."** Check that OBS is open and its WebSocket server is on. See
+- **Chat stays Not checked yet.** It is ready only when a real chat message arrives. Write one in your own chat.
+- **OBS is Not working: "No reply within … seconds."** Check that OBS is open and its WebSocket server is on. See
   [OBS](../apps/obs.md).
-- **An overlay stays Unverified.** Its page has not connected since Cuebot started. Open OBS (or the link in a
+- **An overlay stays Not checked yet.** Its page has not connected since Cuebot started. Open OBS (or the link in a
   browser); **Copy link** gives you the link again.
 - **A pin's Run button is grey.** Read the line under it; it says why.
 - **A viewer used a command and nothing happened.** Find the message under **Events** and click **Why?**. See also

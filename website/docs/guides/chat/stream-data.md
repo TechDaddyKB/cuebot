@@ -8,7 +8,7 @@ from it:
 - counts and amounts for this stream, this week, this month and all time;
 - the top donation and top donator for each.
 
-The **Stream Data** page lets you look at it and fix it. **Example:** you pressed a test button, and now a fake $500
+The **Totals & Corrections** page lets you look at it and fix it. **Example:** you pressed a test button, and now a fake $500
 tip is your "top donation". Remove that event here, and the real top tip comes back.
 
 !!! tip "Where to find it"

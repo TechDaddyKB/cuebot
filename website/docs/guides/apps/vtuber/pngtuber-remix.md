@@ -5,7 +5,7 @@ your key binds, throw things at your avatar, and load another model. It can also
 changes. For example: a viewer cheers 500 bits, and five items fly at your avatar.
 
 !!! tip "Where to find it"
-    **Apps** (left rail; the list then says **Integrations**) › **Stream apps** › **VTuber apps** (in the list on the
+    **Connect** (left rail) › **OBS & Stream Apps** › **VTuber apps** (in the list on the
     left) › card **PNGTuber Remix**. Or press ++ctrl+k++ and type "pngtuber".
 
 ![Connect > OBS & Stream Apps > VTuber apps with every card folded; PNGTuber Remix is the second card](../../../assets/shots/vtuber/cards-folded.png)

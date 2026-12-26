@@ -11,4 +11,8 @@ public static class LocalPathParameters
             DependencyKind.Folder => true,
             _ => (bool?)null,   // an OBS file is on the computer OBS runs on
         }).FirstOrDefault();
+
+    /// <summary>The step cannot do anything while this file or folder is empty (others have a use for an empty one).</summary>
+    public static bool IsNeeded(string stepType, string key) => IsFolder(stepType, key) is not null
+        && (stepType.StartsWith("audio.", StringComparison.OrdinalIgnoreCase) || stepType.StartsWith("core.read", StringComparison.OrdinalIgnoreCase));
 }

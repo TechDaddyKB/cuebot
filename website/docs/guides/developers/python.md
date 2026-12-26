@@ -7,7 +7,7 @@ You don't need code for most things! Every sub-action in the action editor works
 jobs that need a bit of maths, a loop or a decision that the normal steps can't make.
 
 !!! tip "Where to find it"
-    The step: **Automation** (left rail) › **Actions** › your action › tab **Sub-actions** › **+ Sub-action** › **Run
+    The step: **Automation** (left rail) › **Actions** › your action › tab **Steps** › **+ Add step** › **Run
     Python code**. Python itself and its packages: **Automation** › **Scripting**. Or press ++ctrl+k++ and type "Python".
 
 ![A Python step in the action editor, with its code at the bottom](../../assets/screens/actions-python-step.png)

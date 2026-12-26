@@ -68,7 +68,7 @@ giveaway** sub-action and pick the **currency** there.
 ## Say "you're in!" in chat
 
 1. Go to **Automation** › **Actions** and click **+ New action**.
-2. Click **+ Trigger**, pick **Giveaways › Giveaway entered** and click **Add**.
+2. Click **+ Add trigger**, pick **Giveaways › Giveaway entered** and click **Add**.
 3. Add the sub-action **Send chat message (any platform)** with the text `%user%, you're in with %tickets% ticket(s)!`.
 
 ## Triggers and sub-actions

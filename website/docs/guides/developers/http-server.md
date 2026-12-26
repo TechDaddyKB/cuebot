@@ -86,6 +86,6 @@ Handy for your own overlay pages. **Remove** stops sharing it.
 ### Deck token
 
 When you tick **Allow LAN connections**, Cuebot makes a secret deck token. Other devices then need it to open or press
-your decks; the deck links on the **Decks** page and the [phone pairing code](rest-api.md#pair-a-phone) include it,
+your decks; the deck links on the **Phone & Web Decks** page and the [phone pairing code](rest-api.md#pair-a-phone) include it,
 so you do not have to type it. Decks opened on this computer, like OBS docks, never need it. **New deck token** (in
 **Pair a phone**) cancels the old one; paired phones and deck links on other devices must then be set up again.

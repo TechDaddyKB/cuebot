@@ -101,7 +101,7 @@ public sealed partial class SetupChecklistViewModel : ObservableObject
     public IReadOnlyList<string> Platforms => StreamChecks.ChatPlatforms;
 
     public SetupStepViewModel PlatformStep { get; } = new(1, "Sign in to a platform");
-    public SetupStepViewModel ObsStep { get; } = new(3, "Connect OBS");
+    public SetupStepViewModel ObsStep { get; } = new(3, "Connect OBS (optional)");
     public SetupStepViewModel CommandStep { get; } = new(2, "Make your first command");
     public SetupStepViewModel OverlayStep { get; } = new(4, "Add an overlay to OBS");
 
@@ -242,7 +242,7 @@ public sealed partial class SetupChecklistViewModel : ObservableObject
         else if (S.ObsSeen) ObsStep.Set(SetupStepState.Done, "It was connected. It is not right now.");
         else if (S.SkipObs) ObsStep.Set(SetupStepState.Skipped, "You can connect it any time. Chat commands work without it.");
         else if (obs is { IsError: true }) ObsStep.Set(SetupStepState.Blocked, obs.Message);
-        else ObsStep.Set(SetupStepState.ToDo, "For switching scenes and showing things on stream. Skip it if you only want chat.");
+        else ObsStep.Set(SetupStepState.ToDo, "Lets Cuebot switch scenes and show or hide things. Chat and overlays work without it.");
 
         First.Refresh();
         var others = _commands.Snapshot.Count(c => c.Enabled && c.Id != CommandStarters.Hello.CommandId);

@@ -17,10 +17,13 @@ Start with [Text-to-speech](text-to-speech.md) to pick an engine and make a voic
 
 ## Read chat out loud
 
-1. Open **Audio > Text to Speech** and click **Chat & commands** under **Speech** in the page list.
+1. Open **Audio > Text to Speech** and click **Chat & commands** under **Text to Speech** in the page list.
 2. On the **Read chat aloud** card, flip the switch in the card's top right to **On**.
 3. Pick a **Voice alias** (empty uses the default one).
 4. Type something in chat. Cuebot reads it as "*name* says *message*".
+
+The same switch is at the top of **Text to Speech** › **Overview**. The line under it says who is read, and **Change**
+opens the card above.
 
 ### Every setting (Read chat aloud)
 

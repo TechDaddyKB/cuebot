@@ -17,7 +17,7 @@ Streamlabs Desktop (the streaming app) is a separate connection: see [Streamlabs
 ## Set it up (donations only)
 
 1. Copy your **Socket API Token** from Streamlabs (see [On the Streamlabs side](#on-the-streamlabs-side)).
-2. In Cuebot, click **Apps** in the left rail, then **Donations**.
+2. In Cuebot, click **Connect** in the left rail, then **Donations**.
 3. Click **Streamlabs** in the **Services** list.
 4. Paste the token into the **Socket API token** box. The line below it shows the saved token as dots.
 5. Click **Connect**. The status line says **Connected**.

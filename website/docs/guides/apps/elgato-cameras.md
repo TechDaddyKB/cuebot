@@ -6,7 +6,7 @@ zoom in on your face when someone sends a big tip, and zoom back out after ten s
 **Camera Hub (webcams)** card; the triggers and sub-actions are called **Elgato Camera Hub**, after Elgato's old app.
 
 !!! tip "Where to find it"
-    **Apps** (left rail; the list then says **Integrations**) › **Apps & devices** › **Lights & cameras** (listed under
+    **Connect** (left rail) › **Apps & devices** › **Lights & cameras** (listed under
     **Apps & devices** on the left) › card **Camera Hub (webcams)**. Below it is the **Elgato Studio** card. Or press
     ++ctrl+k++ and type "camera hub".
 
@@ -41,7 +41,7 @@ which is fully documented).
 ## Set it up (Linux)
 
 1. Plug in your webcam.
-2. In Cuebot click **Apps** on the left edge, then **Apps & devices**, then **Lights & cameras** in the list under it.
+2. In Cuebot click **Connect** on the left edge, then **Apps & devices**, then **Lights & cameras** in the list under it.
    Open the card **Camera Hub (webcams)**.
 3. Optional: in **Only webcams named**, type part of a webcam's name, like `Elgato`, if Cuebot should leave your other
    webcams alone. Several words separated by commas work too. Empty means every webcam.
@@ -69,7 +69,7 @@ direct webcam control is only implemented for Linux (V4L2).** and hides these co
 
 ### Sub-actions (do this)
 
-In an action, click **+ Sub-action** and search for **Elgato Camera Hub**.
+In an action, click **+ Add step** and search for **Elgato Camera Hub**.
 
 | Sub-action | What it does | Setting (default) |
 | --- | --- | --- |
@@ -99,7 +99,7 @@ Full details: [Elgato Camera Hub sub-actions](../../reference/sub-actions/elgato
 
 ### Triggers (when this happens)
 
-In an action, click **+ Trigger** and search for **Elgato Camera Hub**. Cuebot checks your webcams about every 2
+In an action, click **+ Add trigger** and search for **Elgato Camera Hub**. Cuebot checks your webcams about every 2
 seconds, so it also notices changes made in other programs (like `v4l2-ctl` or guvcview), a moment later. Each webcam
 trigger has a **Webcams** box: leave it empty for any webcam, or type names with commas between them.
 

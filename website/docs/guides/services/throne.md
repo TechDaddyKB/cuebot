@@ -12,7 +12,7 @@ web address, so the message goes through a **relay** first. If you have not set 
     **Connect** (left rail) › **Webhooks** › tab **Services** › card **Throne**. The address to give Throne is on tab
     **Relay** › card **Webhook URLs**. Or press ++ctrl+k++ and type "throne".
 
-![The Throne card on Apps > Webhooks > Services](../../assets/screens/card-throne.png)
+![The Throne card on Connect > Webhooks > Services](../../assets/screens/card-throne.png)
 
 ## What you need
 

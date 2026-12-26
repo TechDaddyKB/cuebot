@@ -135,10 +135,10 @@ needs; **Check again** looks again. It can have three more lists:
 
 ## After the import
 
-1. **Sign in again.** Streamer.bot sign-ins do not come across. Sign in on each page under **Platforms** (see
+1. **Sign in again.** Streamer.bot sign-ins do not come across. Sign in on each page under **Connect** (see
    [Your platforms](../platforms/index.md)).
 2. **Connect OBS** on **Connect › OBS & Stream Apps** › **OBS & Streamlabs Desktop** (see [OBS Studio](../apps/obs.md)).
-3. Test your most important actions with **Test trigger…** on the Actions page.
+3. Test your most important actions with **Test…** on the Actions page.
 
 ## What stays the same
 

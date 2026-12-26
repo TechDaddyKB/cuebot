@@ -80,7 +80,7 @@ A running poll and prediction survive a restart of Cuebot, bets included.
 ### Announce it in chat
 
 1. Go to **Automation** › **Actions** and click **+ New action**.
-2. Click **+ Trigger**, pick **Polls › Chat poll started** and click **Add**.
+2. Click **+ Add trigger**, pick **Polls › Chat poll started** and click **Add**.
 3. Add **Send chat message (any platform)**, like `Poll: vote with !vote 1, !vote 2...`.
 
 Do the same with **Chat poll ended**, **Chat prediction started**, **Chat prediction locked**, **Chat prediction

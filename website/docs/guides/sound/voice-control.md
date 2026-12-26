@@ -120,7 +120,7 @@ Whisper model is downloaded once, from Hugging Face.
 4. Click the **Commands** tab and click **Add**. Type a **Name** and, under **Command**, what to say, like
    `start the countdown`.
 5. Click **Start Listening** at the top of the page.
-6. Go to **Automation > Actions**, make an action, click **+ Trigger** and pick **Voice Control › Command**. Choose your
+6. Go to **Automation > Actions**, make an action, click **+ Add trigger** and pick **Voice Control › Command**. Choose your
    voice command.
 
 Say the phrase. The action runs.

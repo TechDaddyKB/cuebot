@@ -13,7 +13,7 @@ cheers.
 
 !!! tip "Where to find it"
     **Connect** (left rail) › **OBS & Stream Apps** › sub-page **mtion**, card **Developer API**. ++ctrl+k++ finds pages and
-    cards, not this sub-page: type "stream apps" there, then click **mtion** in the list under **Stream apps**.
+    cards, not this sub-page: type "stream apps" there, then click **mtion** in the list under **OBS & Stream Apps**.
 
 ![The mtion sub-page: the Developer API card with Host, Port, Check every, Start watching, Stop, Check now, the clubhouse and the External triggers list](../../assets/shots/apps/apps-stream-apps-mtion.png)
 
@@ -56,7 +56,7 @@ Settings are stored in `streamapps.json`.
 
 ## Triggers
 
-Add them on **Automation › Actions** with **+ Trigger**, in the **mtion studio** group.
+Add them on **Automation › Actions** with **+ Add trigger**, in the **mtion studio** group.
 
 | Trigger | Runs when… | Useful variables |
 | --- | --- | --- |

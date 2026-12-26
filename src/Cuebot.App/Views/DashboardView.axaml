@@ -171,7 +171,7 @@
                   <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" TextWrapping="Wrap" FontSize="12" />
                   <TextBlock Classes="error" Text="{Binding Missing}" IsVisible="{Binding HasMissing}" TextWrapping="Wrap" FontSize="12" />
                   <WrapPanel ItemSpacing="8" LineSpacing="6">
-                    <Button Classes="accent" x:Name="MakeCommandButton" Content="Make the command" Command="{Binding UseCommand}" IsVisible="{Binding CanUse}" AutomationProperties.Name="{Binding UseName}"
+                    <Button Classes="accent" x:Name="MakeCommandButton" Content="Make it, off for now" Command="{Binding UseCommand}" IsVisible="{Binding CanUse}" AutomationProperties.Name="{Binding UseName}"
                             ToolTip.Tip="Makes the command and the action it runs. They stay off until you press Turn on." />
                     <Button Classes="accent" x:Name="TurnOnCommandButton" Content="Turn on" Command="{Binding EnableCommand}" IsVisible="{Binding IsWaiting}" AutomationProperties.Name="{Binding EnableName}"
                             ToolTip.Tip="Switches the command and its action on. From then on viewers can use it." />

@@ -145,9 +145,9 @@ variables**, and **Random number** (a random whole number between **Minimum** an
 
 ### Seeing and changing them
 
-**Automation** › **Variables** shows every global variable, on the tabs **Persisted** (saved) and **Temporary**.
+**Automation** › **Variables** shows every global variable, on the tabs **Saved** and **Temporary**.
 
-![The Variables page, Persisted tab: the Name and Value boxes with Persisted, Auto type, Set and New, and a list with deaths, hugCount and lastRaider](../../assets/shots/actions/automation-variables.png)
+![The Variables page, Saved tab: the Name and Value boxes with Persisted, Auto type, Set and New, and a list with deaths, hugCount and lastRaider](../../assets/shots/actions/automation-variables.png)
 
 To add or change one:
 
@@ -218,7 +218,7 @@ and `\)` write a comma or a bracket that is not part of the function.
 
 | Problem | Fix |
 | --- | --- |
-| Chat shows `%user%` as a word | The action ran without that value (with **Run**, or from a trigger that has no `%user%`). Test it with **Test trigger…**. |
+| Chat shows `%user%` as a word | The action ran without that value (with **Run**, or from a trigger that has no `%user%`). Test it with **Test…**. |
 | `%my-var%` is not replaced | Names can't have a dash or a space. Use `%my_var%`. |
 | `%time%` says 08:15 in the evening | `%time%` is a 12-hour clock without am/pm. Use `%time:HH:mm%`. |
 | `%datetime%` shows the month first | That is the default culture. Pick yours under **Settings** › **Audio & text** › **Text formatting**, or write your own format, like `%datetime:dd.MM.yyyy HH:mm%`. |

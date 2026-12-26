@@ -31,6 +31,7 @@ public sealed class UxScreenshots
         try
         {
             if (state == "used") DocsDemoData.Seed(host);
+            if (state == "used") host.Settings.Settings.General.SimpleView = false; // as someone who had Cuebot before the simple view
             var vm = new MainWindowViewModel(host);
             var window = new MainWindow { DataContext = vm, Width = 1360, Height = 860 };
             window.Show();

@@ -30,7 +30,7 @@ There is no Save button: Cuebot saves every change by itself a moment later. (++
 
 ## 2. Add the trigger: "when someone raids"
 
-1. Click **+ Trigger** at the top of the **Triggers** column.
+1. Click **+ Add trigger** at the top of the **Triggers** column.
 2. The **Add trigger** window opens. Type `raid`. The list shrinks to the triggers with "raid" in their name.
 
     ![The Add trigger window: a search box at the top, the matching triggers below, the description of the selected one at the bottom, and the Add button](../../assets/shots/actions/automation-actions-trigger-picker.png)
@@ -58,8 +58,8 @@ The trigger appears in the **Triggers** column, and its settings show underneath
 
 ## 3. Add an If: "was it a big raid?"
 
-1. Click **+ Sub-action** (the blue button above the step list, on the **Sub-actions** tab).
-2. The **Add sub-action** window opens. Type `logic if`. Each word you type must appear, so this finds **Logic › If**.
+1. Click **+ Add step** (the blue button above the step list, on the **Steps** tab).
+2. The **Add step** window opens. Type `logic if`. Each word you type must appear, so this finds **Logic › If**.
 
     ![The Add sub-action window, here searching for "obs scene": every line with both words is listed](../../assets/shots/actions/automation-actions-sub-action-picker.png)
 
@@ -85,7 +85,7 @@ In plain words: *if the number of viewers is greater than 10, do the True steps,
 
     ![The True branch selected: the panel at the bottom says new sub-actions now go into this branch](../../assets/shots/actions/automation-actions-branch-selected.png)
 
-2. Click **+ Sub-action**, type `twitch send chat`, pick **Twitch › Send chat message** and click **Add**.
+2. Click **+ Add step**, type `twitch send chat`, pick **Twitch › Send chat message** and click **Add**.
 3. In **Message** type: `RAID! Welcome %viewers% friends from %user%!`
 
 ![The new chat step sits inside the True branch and is selected, with its Message setting below](../../assets/shots/actions/automation-actions-step-in-branch.png)
@@ -99,7 +99,7 @@ The new step sits indented under **↳ True**. That indent means "inside the Tru
 ## 5. Put a step into False
 
 1. Click the **↳ False** line.
-2. Click **+ Sub-action**, pick **Twitch › Send chat message** again and click **Add**.
+2. Click **+ Add step**, pick **Twitch › Send chat message** again and click **Add**.
 3. In **Message** type: `Thanks for the raid, %user%!`
 
 Optional: click **↳ True** again and add **OBS › Set scene** with your celebration scene, so big raids also switch
@@ -110,9 +110,9 @@ later):
 
 ## 6. Test it with pretend values
 
-You don't need a real raid. **Test trigger…** starts the action as if the trigger had fired, with values you type.
+You don't need a real raid. **Test…** starts the action as if the trigger had fired, with values you type.
 
-1. Click **Test trigger…** (or press ++f5++).
+1. Click **Test…** (or press ++f5++).
 2. **Run as if this trigger fired** already shows **Twitch › Raid**.
 3. **Arguments (one name=value per line)** already has made-up values for the raid, like `user=TestUser` and
    `viewers=3`. Change the two that matter to:
@@ -155,7 +155,7 @@ Good to know about tests:
 
 The blue **Run** button starts the action right now, with no trigger values at all. That is handy for actions
 without a trigger, like "BRB scene". For this action, `%user%` and `%viewers%` would have no value, and Cuebot leaves
-words it doesn't know as they are: chat would literally show *Thanks for the raid, %user%!*. So use **Test trigger…**
+words it doesn't know as they are: chat would literally show *Thanks for the raid, %user%!*. So use **Test…**
 for actions that need trigger values.
 
 ## Something wrong?
@@ -165,7 +165,7 @@ for actions that need trigger values.
 | `'Welcome raiders' failed — see Dashboard log` (after **Run**) | A step failed. Open **Home** › **Dashboard**, tab **Log**: it says which step failed and why, for example that Twitch is not connected. |
 | `Test of 'Welcome raiders' failed or was cancelled — see Dashboard log` (after a test) | The same, for a test. A test also ends like this when you cancel it. |
 | `Line 2: expected name=value` | One line in **Arguments** has no `=`. Fix that line, or start it with `#` to skip it. |
-| Chat shows `%user%` as a word | The action ran without trigger values (you used **Run**). Use **Test trigger…** instead. |
+| Chat shows `%user%` as a word | The action ran without trigger values (you used **Run**). Use **Test…** instead. |
 | The big welcome never comes | Check that the If says `%viewers%`, `greater than`, `10`, and test with `viewers=25`. |
 
 The [History](history.md) page shows every run with its steps, so you can see where it went wrong.
@@ -182,8 +182,8 @@ it, the **If** with its **True** and **False** ways going to the right.
 ## What you learned
 
 - **+** makes an action; the name and group boxes are at the top of the editor.
-- **+ Trigger** and **+ Sub-action** open a search window: type a few words, pick, **Add**.
+- **+ Add trigger** and **+ Add step** open a search window: type a few words, pick, **Add**.
 - Select a branch line (**↳ True**) to put new steps inside it.
-- **Test trigger…** (++f5++) runs the action with pretend values; **Run** runs it with none.
+- **Test…** (++f5++) runs the action with pretend values; **Run** runs it with none.
 
 Next: [The action editor](action-editor.md), every button and shortcut in detail.

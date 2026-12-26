@@ -13,7 +13,7 @@ project files. New to code in Cuebot? Start with [Writing code (C# and Python)](
 
 !!! tip "Where to find it"
     The code goes into a **Run C# code** or **Run Python code** step: **Automation** (left rail) › **Actions** › your
-    action › tab **Sub-actions**. The file your editor needs for Python, `cuebot.pyi`, is in Cuebot's data folder (below).
+    action › tab **Steps**. The file your editor needs for Python, `cuebot.pyi`, is in Cuebot's data folder (below).
 
 ## How it works
 
@@ -24,7 +24,7 @@ Your editor is where you **write** the code. Cuebot is where it **runs**. When t
 1. Select all of it in your editor and copy it.
 2. In Cuebot, open the action and click its **Run Python code** or **Run C# code** step.
 3. Paste it into the **Code** box.
-4. Click **Run** (or **Test trigger…**) to try it.
+4. Click **Run** (or **Test…**) to try it.
 
 Cuebot keeps its own copy, so it doesn't matter where your file lives. After a change in your editor, copy and paste
 again.

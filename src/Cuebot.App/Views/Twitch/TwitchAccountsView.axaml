@@ -15,6 +15,8 @@
           <StackPanel Spacing="8">
             <TextBlock Classes="hint"
                        Text="Twitch opens in your web browser. Check that the code shown here matches the one on the Twitch page, then confirm. You can choose which permissions Cuebot asks for on the Settings tab." />
+            <TextBlock Classes="warning" TextWrapping="Wrap" IsVisible="{Binding NeedsClientId}"
+                       Text="This copy of Cuebot was built without a Twitch app of its own. Paste a Client ID below first, then sign in." />
             <Button Content="Sign in with Twitch" Classes="accent" Command="{Binding AuthorizeCommand}" IsVisible="{Binding !IsAuthorizing}"
                     ToolTip.Tip="Opens Twitch in your browser so you can allow Cuebot to use your channel. Your Twitch password is never typed into Cuebot." />
             <StackPanel Spacing="8" IsVisible="{Binding IsAuthorizing}">

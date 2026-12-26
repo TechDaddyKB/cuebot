@@ -306,7 +306,7 @@ Who changes the pitch:
 
 ## 3. Make an action talk
 
-Add the **Speak** sub-action to any action (**+ Sub-action** › **Speech** › **Speak**).
+Add the **Speak** sub-action to any action (**+ Add step** › **Speech** › **Speak**).
 
 | Setting | What it does | Default |
 | --- | --- | --- |

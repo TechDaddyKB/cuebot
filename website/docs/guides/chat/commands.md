@@ -33,8 +33,14 @@ back):
 | `!points` | The viewer's points, in your own words | nothing |
 | `!quote` | A random quote, or the one with that number | nothing |
 
-With no commands at all, the page shows **Make a chat command** with **Use this** on each template, plus **Blank
-command** and **Import from Streamer.bot…** (it opens the **Import / Export** page). `!hello` is a template too.
+With no commands at all, the page shows **Make a chat command**:
+
+- At the top you type the word and the answer, like `!discord` and your invite link. **Make it and turn it on** makes
+  the command, and it works right away.
+- Below that are the templates, with **Use this** on each one. `!hello` is a template too.
+- **Blank command** makes an empty one, and **Import from Streamer.bot…** opens the **Import / Export** page.
+
+A template works like this:
 
 1. Click **Use this**. Cuebot makes the command and its action together, both **off**.
 2. Read what it would write, with a made-up viewer and made-up values. Nothing is sent. **Open the action** changes it.
@@ -68,7 +74,7 @@ For a command that only answers with text, fill in **Reply** (see [Text replies]
 Otherwise link an action:
 
 1. Go to **Automation** › **Actions** and make (or pick) an action.
-2. Click **+ Trigger**, choose **Commands › Command triggered** and click **Add**.
+2. Click **+ Add trigger**, choose **Commands › Command triggered** and click **Add**.
 3. In the trigger's **Command** box, pick your command's name.
 
 !!! warning "An empty Command box means every command"

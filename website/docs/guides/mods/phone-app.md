@@ -82,7 +82,7 @@ same Wi-Fi at home, for example.
 If something still stops the phone from connecting, the card lists it in orange above the code, for example "Turn on
 the HTTP server…" or "Set the … address to 0.0.0.0…".
 
-![Pair a phone on Apps > Servers: the code, and in orange what to change before the phone can connect](../../assets/screens/servers-pairing.png)
+![Pair a phone on Connect > Servers: the code, and in orange what to change before the phone can connect](../../assets/screens/servers-pairing.png)
 
 **On the phone:**
 

@@ -29,7 +29,7 @@ without rebuilding your actions.
 
 **In Cuebot:**
 
-1. Click **Apps** in the left rail, then **Apps & devices**, then **Apps & services** in the list under it.
+1. Click **Connect** in the left rail, then **Apps & devices**, then **Apps & services** in the list under it.
 2. Open the **HypeRate** card.
 3. Paste the key into **API key**. It shows as dots.
 4. Type your ID into **HypeRate ID (e.g. 12AB)**, as the HypeRate app shows it. Just trying things out? Type

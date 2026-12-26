@@ -37,7 +37,13 @@ part of Cuebot, **Import package…** and **Share** need overlay packages, and *
 
 ## Make your first overlay
 
-1. Go to **On stream > Overlays & Widgets** and open the card **New overlay**.
+**The quick way.** While you have no overlays, the page starts with **Put something on your stream**. Click **Chat on
+stream**, **Alerts for follows, subs and tips** or **Both**. Cuebot makes the overlay with that in it. Then
+[put it in OBS](#put-it-in-obs).
+
+**An empty one, to fill yourself:**
+
+1. Go to **On stream > Overlays & Widgets** and find the card **New overlay**.
 2. Type a name in **New overlay name**, like `Main`. Leave it empty and Cuebot calls it `Overlay 1`, `Overlay 2` and
    so on (it counts the overlays you have, so after a delete a name can come up twice; rename it if so).
 3. Pick the canvas size in the list next to it (see [Canvas sizes](#canvas-sizes)). Usually **1080p (1920 × 1080)**.

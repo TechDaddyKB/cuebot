@@ -6,7 +6,7 @@ GoXLR button can also start a Cuebot action. For example: a channel point reward
 seconds.
 
 !!! tip "Where to find it"
-    **Apps** (left rail; the list then says **Integrations**) › **Apps & devices** › **GoXLR** (listed under **Apps &
+    **Connect** (left rail) › **Apps & devices** › **GoXLR** (listed under **Apps &
     devices** on the left). Cards: **Connection** and **Device**. Or press ++ctrl+k++ and type "GoXLR".
 
 ![Connect > Apps & devices > GoXLR, connected to GoXLR Utility 1.2.4: the Device card shows the four faders, the profile and mic profile, and the effect buttons](../../assets/shots/devices/apps-apps-devices-goxlr.png)
@@ -28,7 +28,7 @@ is an official way in to the Utility.
 ## Set it up
 
 1. Install and start the GoXLR Utility, and check your GoXLR works in it.
-2. In Cuebot click **Apps** on the left edge, then **Apps & devices**, then **GoXLR** in the list under it. Open the
+2. In Cuebot click **Connect** on the left edge, then **Apps & devices**, then **GoXLR** in the list under it. Open the
    **Connection** card.
 3. Leave **Host** on `localhost` (this computer) and **Port** on `14564`. (A **port** is the door number an app listens
    on. 14564 is the GoXLR Utility's.)
@@ -67,7 +67,7 @@ Without this, the Utility only listens on its own computer.
 
 ## What Cuebot can do
 
-In an action, click **+ Sub-action** or **+ Trigger** and search for **GoXLR**. Channels are Mic, Line In, Console,
+In an action, click **+ Add step** or **+ Add trigger** and search for **GoXLR**. Channels are Mic, Line In, Console,
 System, Game, Chat, Sample, Music, Headphones, Mic Monitor and Line Out. Faders are A, B, C and D. Volumes are 0 to
 100.
 

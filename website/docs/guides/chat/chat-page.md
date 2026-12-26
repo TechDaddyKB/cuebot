@@ -6,7 +6,7 @@ CozyCass writes on Kick and Kitsune on YouTube; both messages show up one after 
 front.
 
 !!! tip "Where to find it"
-    **Chat** (left rail) › **Chat**. The list next to the rail is titled **Chat & Events**. Or press ++ctrl+k++ and type
+    **Chat** (left rail) › **Chat**. Or press ++ctrl+k++ and type
     "chat".
 
 ![The Chat page: the chat with its platform filter on the left, Activity in the middle, and the Chatter, Mod log, Held and Mod tools tabs on the right](../../assets/shots/chat/chat-chat.png)

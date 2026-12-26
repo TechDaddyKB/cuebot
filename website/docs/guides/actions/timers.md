@@ -9,7 +9,20 @@ cron schedule, or the [Cron schedule trigger](#the-cron-schedule-trigger), which
 
 ![The Timers page: three timers (Social links, Hydration reminder, Discord plug), each with its name, On switch, Repeat, Remove, Random interval, Every … seconds, Min chat lines, Only while live, Cron and a status line like Next in 12:30](../../assets/shots/actions/automation-timers.png)
 
+## Post a reminder in chat
+
+The quick way to a message every so many minutes:
+
+1. Go to **Chat** › **Timers**.
+2. Under **Post a reminder in chat**, type the message, like `Enjoying the stream? A follow helps a lot!`
+3. Pick the minutes, like `15`, and click **Make the reminder**.
+
+Cuebot makes the timer and the action that posts the message. It posts only while you are live, and only when someone
+has chatted since the last one, so it never talks to an empty room.
+
 ## Make a timer
+
+For everything else a timer can start:
 
 1. Go to **Chat** › **Timers** and click **+ Timer**. A new timer called `Timer 1` (or the next number)
    appears, switched **On**.
@@ -25,7 +38,7 @@ cron schedule, or the [Cron schedule trigger](#the-cron-schedule-trigger), which
       post into an empty chat.
     - **Only while live**: skip rounds while you are offline. Tick platforms to count only those; with none ticked,
       being live on any connected platform is enough.
-5. Go to **Automation** › **Actions** and open the action that should run. Click **+ Trigger**, type `timer`, pick
+5. Go to **Automation** › **Actions** and open the action that should run. Click **+ Add trigger**, type `timer`, pick
    **Core › Timer** and click **Add**.
 6. In the trigger's **Timer** box, type (or pick) the timer's name, like `Social links`.
 
@@ -77,7 +90,7 @@ day-of-week`. Cron follows the standard [crontab format](https://man7.org/linux/
 You don't need a timer for a fixed time of day. The **Cron schedule** trigger carries its own schedule:
 
 1. Open your action on **Automation** › **Actions**.
-2. Click **+ Trigger**, type `cron`, pick **Core › Cron schedule** and click **Add**.
+2. Click **+ Add trigger**, type `cron`, pick **Core › Cron schedule** and click **Add**.
 3. In **Cron expression**, type the schedule, like `0 20 * * 5`. It starts as `0 * * * *` (every full hour).
 
 It runs at the start of each minute that matches, in your computer's time. It has no **Min chat lines** and does not

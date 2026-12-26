@@ -174,7 +174,7 @@ public sealed class DashboardTests : IAsyncDisposable
         var setup = vm.Dashboard.Setup!;
         Assert.True(setup.IsShown);
         Assert.Equal("0 of 4 done", setup.Progress);
-        Assert.Equal(["Sign in to a platform", "Make your first command", "Connect OBS", "Add an overlay to OBS"], setup.Steps.Select(s => s.Title));
+        Assert.Equal(["Sign in to a platform", "Make your first command", "Connect OBS (optional)", "Add an overlay to OBS"], setup.Steps.Select(s => s.Title));
         Assert.All(setup.Steps, s => Assert.Equal("To do", s.StateText));
 
         Named<TextBox>(window, "StarterMessage").Text = "Welcome, %user%!";
@@ -370,15 +370,15 @@ public sealed class DashboardTests : IAsyncDisposable
         var (window, vm) = Open(host);
         obs.Set(ConnectionState.Error, "The password is wrong.");
         CardPump.Pump();
-        Assert.Equal("Step 3, Connect OBS, not working. The password is wrong.", vm.Dashboard.Setup!.ObsStep.AccessibleName);
+        Assert.Equal("Step 3, Connect OBS (optional), not working. The password is wrong.", vm.Dashboard.Setup!.ObsStep.AccessibleName);
         var names = window.GetVisualDescendants().OfType<Border>().Where(t => t.IsEffectivelyVisible)
             .Select(t => ControlAutomationPeer.CreatePeerForElement(t)).Where(p => p.IsContentElement()).Select(p => p.GetName()).ToList();
-        Assert.Contains("Step 3, Connect OBS, not working. The password is wrong.", names);
+        Assert.Contains("Step 3, Connect OBS (optional), not working. The password is wrong.", names);
         Assert.Contains(names, n => n!.StartsWith("Step 1, Sign in to a platform, to do."));
         Assert.Contains(names, n => n!.StartsWith("OBS: Not working. The password is wrong."));
         obs.Set(ConnectionState.Connected);
         CardPump.Pump();
-        Assert.Equal("Step 3, Connect OBS, done. Connected.", vm.Dashboard.Setup.ObsStep.AccessibleName);
+        Assert.Equal("Step 3, Connect OBS (optional), done. Connected.", vm.Dashboard.Setup.ObsStep.AccessibleName);
         window.Close();
     }
 

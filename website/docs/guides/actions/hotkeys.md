@@ -119,7 +119,7 @@ The **Desktop** card at the bottom of the page:
 ### React to what you copy
 
 1. Tick **Watch the clipboard ('Clipboard changed' trigger)** in the **Desktop** card.
-2. In an action, click **+ Trigger**, type `clipboard` and add **System › Clipboard changed**.
+2. In an action, click **+ Add trigger**, type `clipboard` and add **System › Clipboard changed**.
 3. If you like, fill in **Text contains**, like `https://`, so it only runs for copied links.
 
 The action gets `%clipboardText%`, the text you copied.

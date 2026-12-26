@@ -13,7 +13,7 @@ one tick.
     **Connect** (left rail) › **Webhooks** › tab **Services** › card **Custom webhooks**. The start of the address is on
     tab **Relay** › card **Webhook URLs**, next to **Custom webhook**. Or press ++ctrl+k++ and type "custom webhooks".
 
-![The Custom webhooks card on Apps > Webhooks > Services](../../assets/screens/card-custom-webhooks.png)
+![The Custom webhooks card on Connect > Webhooks > Services](../../assets/screens/card-custom-webhooks.png)
 
 ## What you need
 

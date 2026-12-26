@@ -77,7 +77,7 @@ public sealed partial class StarterViewModel : ObservableObject
 
     public string StateText => IsOn ? "On" : IsMade ? "Made, not on yet" : "";
 
-    public string UseName => $"Make {Starter.Word}";
+    public string UseName => $"Make {Starter.Word}, off for now";
     public string OpenName => $"Show {Starter.Word}";
     public string EnableName => $"Turn on {Word}";
 

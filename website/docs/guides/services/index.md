@@ -10,7 +10,7 @@ those events feed.
       services**.
     - The Discord bot: **Connect** › **Apps & devices** › sub-page **Discord bot**.
     - Subathon timers and goals: **On stream** (left rail) › **Subathon & Goals**.
-    - IFTTT has no page: it is a step you add to an action (**+ Sub-action** › **IFTTT**).
+    - IFTTT has no page: it is a step you add to an action (**+ Add step** › **IFTTT**).
 
 Keys and tokens you type in on these pages are hidden on screen, stored locked (encrypted) on your computer, and never
 written to the log. A key you type into a step inside an action (like the IFTTT step's own key box) is saved with the

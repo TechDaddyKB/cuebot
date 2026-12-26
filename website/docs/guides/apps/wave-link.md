@@ -6,7 +6,7 @@ stream or your headphones. Cuebot can mute channels, change volumes, switch effe
 something changes in Wave Link. For example: when you mute your Music channel, show a "music off" sign on stream.
 
 !!! tip "Where to find it"
-    **Apps** (left rail; the list then says **Integrations**) › **Apps & devices** › **Wave Link** (listed under
+    **Connect** (left rail) › **Apps & devices** › **Wave Link** (listed under
     **Apps & devices** on the left). Cards: **Connection**, **Channels** and **Level meters**. Or press ++ctrl+k++ and
     type "wave link".
 
@@ -37,7 +37,7 @@ Cuebot works with both kinds of Wave Link:
 ## Set it up
 
 1. Open Wave Link.
-2. In Cuebot click **Apps** on the left edge, then **Apps & devices**, then **Wave Link** in the list under it. Open the
+2. In Cuebot click **Connect** on the left edge, then **Apps & devices**, then **Wave Link** in the list under it. Open the
    **Connection** card.
 3. Leave **Version** on **Detect automatically** and **Port (0 = detect)** on `0`. (A **port** is the door number an
    app listens on. Cuebot finds Wave Link's door by itself.)
@@ -71,7 +71,7 @@ meters Wave Link 3 sends).
 
 ## What Cuebot can do
 
-In an action, click **+ Sub-action** or **+ Trigger** and search for **Wave Link**. Channels and mixes are picked by
+In an action, click **+ Add step** or **+ Add trigger** and search for **Wave Link**. Channels and mixes are picked by
 the name Wave Link shows, like `Music` or `Stream Mix`. Volumes are 0 (silent) to 100 (full).
 
 ### Sub-actions (do this)

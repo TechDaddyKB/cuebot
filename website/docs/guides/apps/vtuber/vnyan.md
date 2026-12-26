@@ -4,7 +4,7 @@ Cuebot can run your VNyan node graph, set VNyan parameters, and start Cuebot act
 redeems "Wave" and your 3D avatar waves, or a prop hits your avatar in VNyan and Cuebot plays a sound.
 
 !!! tip "Where to find it"
-    **Apps** (left rail; the list then says **Integrations**) › **Stream apps** › **VTuber apps** (in the list on the
+    **Connect** (left rail) › **OBS & Stream Apps** › **VTuber apps** (in the list on the
     left) › card **VNyan**. Or press ++ctrl+k++ and type "vnyan".
 
 ![Connect > OBS & Stream Apps > VTuber apps with every card folded; VNyan is the fourth card](../../../assets/shots/vtuber/cards-folded.png)

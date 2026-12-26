@@ -7,7 +7,7 @@ on your face for ten seconds.
 
 !!! tip "Where to find it"
     **Connect** (left rail) › **OBS & Stream Apps** › sub-page **OBSBOT**, card **OBSBOT Center (OSC)**. ++ctrl+k++ finds pages
-    and cards, not this sub-page: type "stream apps" there, then click **OBSBOT** in the list under **Stream apps**.
+    and cards, not this sub-page: type "stream apps" there, then click **OBSBOT** in the list under **OBS & Stream Apps**.
 
 ![The OBSBOT sub-page: the OBSBOT Center (OSC) card with Host, Port, UDP, Reply port, Poll every, the camera box, Connect, and the greyed-out Quick controls](../../assets/shots/apps/apps-stream-apps-obsbot.png)
 
@@ -111,7 +111,7 @@ Settings are stored in `streamapps.json`.
 
 ## Triggers
 
-Add them on **Automation › Actions** with **+ Trigger**, in the **OBSBOT** group.
+Add them on **Automation › Actions** with **+ Add trigger**, in the **OBSBOT** group.
 
 | Trigger | Runs when… | Useful variables |
 | --- | --- | --- |
@@ -128,7 +128,7 @@ Every OBSBOT trigger also gives `%obsbot.host%`, `%obsbot.port%` and `%obsbot.tr
 
 ## Sub-actions
 
-Add them with **+ Sub-action**, in the **OBSBOT** group. Most steps have **Camera**: 1 to 4, in OBSBOT Center's order.
+Add them with **+ Add step**, in the **OBSBOT** group. Most steps have **Camera**: 1 to 4, in OBSBOT Center's order.
 Leave it empty for the camera selected in OBSBOT Center. With a Tail reached directly, **Camera** is ignored. In
 **Select camera**, **Camera** is the camera to pick (it starts at `1`), not a filter.
 

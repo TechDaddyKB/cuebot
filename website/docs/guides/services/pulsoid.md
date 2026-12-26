@@ -29,7 +29,7 @@ later without rebuilding your actions.
 
 **In Cuebot:**
 
-1. Click **Apps** in the left rail, then **Apps & devices**, then **Apps & services** in the list under it.
+1. Click **Connect** in the left rail, then **Apps & devices**, then **Apps & services** in the list under it.
 2. Open the **Pulsoid** card.
 3. Paste the token into **Access token**. It shows as dots, and the line under it shows that a token is saved, with
    most of it hidden.

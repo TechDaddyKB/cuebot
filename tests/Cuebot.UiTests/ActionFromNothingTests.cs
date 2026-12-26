@@ -57,6 +57,11 @@ public sealed class ActionFromNothingTests : IAsyncDisposable
 
     private static FlowGraphControl Graph(Window window) => window.GetVisualDescendants().OfType<FlowGraphControl>().Single();
 
+    /// <summary>All of it is on screen: inside the window and everything that scrolls around it.</summary>
+    private static bool Inside(Window window, Control control) =>
+        control.GetVisualAncestors().OfType<ScrollViewer>().Cast<Visual>().Append(window).All(around =>
+            new Rect(around.Bounds.Size).Inflate(1).Contains(new Rect(control.Bounds.Size).TransformToAABB(control.TransformToVisual(around)!.Value)));
+
     private static void ClickWorld(Window window, Point world)
     {
         var graph = Graph(window);
@@ -90,12 +95,21 @@ public sealed class ActionFromNothingTests : IAsyncDisposable
         Assert.Equal("audio.playSound", Assert.Single(made.SubActions).Type);
 
         // The step's own settings are right there, in both views: the file can be typed without going anywhere else.
+        var hint = window.GetVisualDescendants().OfType<TextBlock>().Single(t => t.IsEffectivelyVisible && t.Text == "Choose a file first.");
+        Assert.True(Inside(window, Button(window, "Browse…")), "the Browse button has to be scrolled to");
+        if (flowchart)
+        {
+            var graph = Graph(window);
+            var box = graph.Graph.Nodes.Single(n => n.Kind == GraphNodeKind.Step).Bounds.TransformToAABB(graph.View);
+            Assert.True(new Rect(graph.Bounds.Size).Contains(box), $"the new box is at {box}, outside {graph.Bounds.Size}");
+        }
         var file = window.GetVisualDescendants().OfType<TextBox>()
             .First(t => t.IsEffectivelyVisible && t.DataContext is ParameterViewModel { Descriptor.Key: "file" });
         Click(window, file);
         window.KeyTextInput("/sounds/bell.wav");
         CardPump.Pump();
         Assert.Equal("/sounds/bell.wav", made.SubActions[0].Parameters["file"]);
+        Assert.False(hint.IsEffectivelyVisible);
         Assert.DoesNotContain(window.GetVisualDescendants().OfType<TextBlock>(), t => t.IsEffectivelyVisible && t.Text == "2. What should it do?");
         window.Close();
     }

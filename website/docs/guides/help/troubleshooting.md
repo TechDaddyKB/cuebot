@@ -55,7 +55,7 @@ This happens when you sign in to YouTube. Google is still checking Cuebot's YouT
 
 **A platform says "sign in again".**
 The platform ended the sign-in, for example after you changed your password or removed Cuebot's access there. Open
-the platform's page under **Platforms** and sign in again (see [Your platforms](../platforms/index.md)).
+the platform's page under **Connect** and sign in again (see [Your platforms](../platforms/index.md)).
 
 **The bot signed in as me (or the other way round).**
 Your browser was logged in as the wrong account. Log in as the right one on the platform's website first, or use a

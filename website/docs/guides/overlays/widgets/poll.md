@@ -121,6 +121,6 @@ a real one, start a Cuebot chat poll, then click **Reset** in the editor: the pr
 
 - **The widget is empty.** No poll runs, or the poll that runs does not fit **Polls from** and **Show**. It also hides
   once **Keep the result up for** has passed, and after a reload once the poll has ended.
-- **A YouTube or Twitch poll does not show.** That platform must be connected in Cuebot (**Platforms**).
+- **A YouTube or Twitch poll does not show.** That platform must be connected in Cuebot (**Connect**).
 - **No "how to vote" line.** It only shows for Cuebot chat polls while voting is open.
 - **The third outcome of a prediction is purple.** Outcomes 3 and up use the **Poll bar colour**.

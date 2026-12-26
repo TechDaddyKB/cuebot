@@ -14,7 +14,7 @@ It does all of this on top of whatever else you use; your StreamElements overlay
 ## Set it up
 
 1. Copy your **JWT token** from StreamElements (see [On the StreamElements side](#on-the-streamelements-side)).
-2. In Cuebot, click **Apps** in the left rail, then **Donations**.
+2. In Cuebot, click **Connect** in the left rail, then **Donations**.
 3. Click **StreamElements** in the **Services** list.
 4. Paste the token into the **JWT token** box. The line below it shows the saved token as dots.
 5. Click **Connect**. The status line says "Connected to StreamElements as *YourName* (Twitch) (Astro)".

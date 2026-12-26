@@ -17,7 +17,7 @@ page you are editing with its buttons. Every change is saved straight away, and 
 Decks are web pages, so Cuebot's **HTTP server** must be on. When it is off, the Phone & Web Decks page says "Decks are served by
 the HTTP server, which is off: turn it on in Servers."
 
-1. Click **Apps** in the left rail, then **Servers**.
+1. Click **Connect** in the left rail, then **Servers**.
 2. Open the **HTTP server** card and switch it **On**.
 3. Click **Apply and restart servers**.
 

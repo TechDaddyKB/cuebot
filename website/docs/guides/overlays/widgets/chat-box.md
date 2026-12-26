@@ -13,7 +13,7 @@ tips as lines in the chat.
 
 ## Where the messages come from
 
-Every platform you connected on the **Platforms** pages sends its chat here. Nothing else to set up: if Cuebot reads a
+Every platform you connected under **Connect** sends its chat here. Nothing else to set up: if Cuebot reads a
 platform's chat, the chat box shows it. When a moderator deletes a message, or times out or bans someone, those messages
 disappear from the chat box too.
 

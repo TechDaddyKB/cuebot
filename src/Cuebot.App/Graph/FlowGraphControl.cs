@@ -152,16 +152,22 @@ public sealed class FlowGraphControl : Control
     /// <summary>Moves the view just enough to show the selected box (a new one, or one chosen with the arrow keys).</summary>
     private void BringSelectedIntoView()
     {
-        if (_fitPending || Action?.Selected is null || SelectedNode is not { } node || Bounds.Width <= 0) return;
-        const double margin = 24;
+        if (!_fitPending && ShowSelected()) InvalidateVisual();
+    }
+
+    /// <returns>Whether the view had to move.</returns>
+    private bool ShowSelected()
+    {
+        if (Action?.Selected is null || SelectedNode is not { } node || Bounds.Width <= 0) return false;
+        var margin = Math.Min(24, Bounds.Height / 10);
         var box = node.Bounds.TransformToAABB(_view);
         var dx = box.Right > Bounds.Width - margin ? Bounds.Width - margin - box.Right : 0;
         if (box.X + dx < margin) dx = margin - box.X;
         var dy = box.Bottom > Bounds.Height - margin ? Bounds.Height - margin - box.Bottom : 0;
         if (box.Y + dy < margin) dy = margin - box.Y;
-        if (dx == 0 && dy == 0) return;
+        if (dx == 0 && dy == 0) return false;
         _view *= Matrix.CreateTranslation(dx, dy);
-        InvalidateVisual();
+        return true;
     }
 
     protected override void OnSizeChanged(SizeChangedEventArgs e)
@@ -200,6 +206,7 @@ public sealed class FlowGraphControl : Control
         {
             FitToView(FirstOpenMinZoom);
             _fitPending = false;
+            ShowSelected();   // too small for all of it: at least the box being worked on
         }
         context.FillRectangle(P.Background, new Rect(Bounds.Size));
         DrawGrid(context);

@@ -29,6 +29,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             SeeAlso =
             [
                 new("Change your stream title and game", "Twitch", "twitch.stream-info"),
+                new("Connect a VTuber avatar app", "OBS & Stream Apps", "apps.vnyan"),
                 new("Pair the Cuebot phone app", "Servers", "servers.rest"),
             ],
         },
@@ -41,6 +42,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
                 new("Answer chat commands", "Chat Commands"),
                 new("Run something every few minutes", "Timers"),
                 new("Run something with a key press", "Hotkeys"),
+                new("See what ran, and what did not", "History"),
             ],
         },
         new("On stream", "On stream", "layers", [OverlaysViewModel.PageTitle, Extras.SubathonGoalsViewModel.PageTitle, Extras.TopSpendersViewModel.PageTitle, "Credits",
@@ -873,7 +875,7 @@ public sealed partial class NavGroupViewModel(MainWindowViewModel owner, NavSect
     private bool _isMoreOpen;
 
     private bool IsExtra(PageViewModel page) => section.Extras.Contains(page.Title);
-    public bool HasMore => _simple && Pages.Any(IsExtra);
+    public bool HasMore => _simple && (Pages.Count > ShownPages.Count || IsMoreOpen && Pages.Any(IsExtra));
     public string MoreText => IsMoreOpen ? "Show fewer" : $"Show {Pages.Count - ShownPages.Count} more";
     public string MoreTip => "Pages for finer control: " + string.Join(", ", Pages.Where(IsExtra).Select(p => p.Title));
 

@@ -80,7 +80,7 @@
         <StackPanel Spacing="10">
           <TextBlock Classes="h2" Text="Make a chat command" Margin="0" />
           <TextBlock Classes="muted" TextWrapping="Wrap"
-                     Text="Someone types a word in chat, and Cuebot answers. It works in every chat you are signed in to." />
+                     Text="Someone types a word in chat, and Cuebot answers. It works right away, in every chat you are signed in to." />
           <Border x:Name="PlainReply" Background="{DynamicResource CuebotRaised}" BorderBrush="{DynamicResource CuebotLine}" BorderThickness="1" CornerRadius="8" Padding="12">
             <StackPanel Spacing="8">
               <Grid ColumnDefinitions="150,8,*" RowDefinitions="Auto,4,Auto">
@@ -93,7 +93,7 @@
               </Grid>
               <TextBlock Classes="error" Text="{Binding ReplyError}" TextWrapping="Wrap" IsVisible="{Binding ReplyError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                          AutomationProperties.LiveSetting="Polite" />
-              <Button x:Name="MakeReplyButton" Classes="accent" Content="Make the command" Command="{Binding MakeReplyCommand}"
+              <Button x:Name="MakeReplyButton" Classes="accent" Content="Make it and turn it on" Command="{Binding MakeReplyCommand}"
                       ToolTip.Tip="Makes the command and turns it on. You can change everything about it afterwards." />
             </StackPanel>
           </Border>

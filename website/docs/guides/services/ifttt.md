@@ -9,7 +9,7 @@ This page is about Cuebot **sending** to IFTTT. To let IFTTT start a Cuebot acti
 
 !!! tip "Where to find it"
     IFTTT has no page of its own. You use it as a step in an action: **Automation** (left rail) › **Actions** › pick
-    an action › **+ Sub-action** › **IFTTT** › **Notification (basic)** or **Notification (advanced)**.
+    an action › **+ Add step** › **IFTTT** › **Notification (basic)** or **Notification (advanced)**.
 
     Your key is saved once on **Connect** (left rail) › **Webhooks** › tab **Services** › card **IFTTT key**. Or press
     ++ctrl+k++ and type "IFTTT key".
@@ -34,15 +34,15 @@ This page is about Cuebot **sending** to IFTTT. To let IFTTT start a Cuebot acti
 
 **In Cuebot:**
 
-1. Click **Apps** in the left rail, then **Webhooks**.
+1. Click **Connect** in the left rail, then **Webhooks**.
 2. Stay on the tab **Services** and open the card **IFTTT key**.
 3. Paste your key into the box **IFTTT Webhooks key**. It shows as dots, and the line under it changes to
    "Saved: ..." with most of the key hidden.
 4. Click **Automation** in the left rail, then **Actions**, and pick (or make) an action.
-5. Click **+ Sub-action**, open **IFTTT**, and pick **Notification (basic)** (or **Notification (advanced)**).
+5. Click **+ Add step**, open **IFTTT**, and pick **Notification (basic)** (or **Notification (advanced)**).
 6. Type the same **Event name** as in your applet. Leave **IFTTT Webhooks key** empty: the step then uses the key you
    saved in step 3.
-7. Click **Test trigger…** (++f5++). Your applet runs a moment later.
+7. Click **Test…** (++f5++). Your applet runs a moment later.
 
 !!! note "Keys inside steps"
     You can still paste a key into the step's own **IFTTT Webhooks key** box; it then wins over the saved key. A key

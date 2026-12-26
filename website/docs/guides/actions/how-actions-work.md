@@ -19,7 +19,7 @@ The pages after it show you every button.
 | --- | --- | --- |
 | **Action** | A job, with a name. | "Welcome raiders" |
 | **Trigger** | *When* the job starts. | "Someone raided my channel" |
-| **Sub-action** | One *do this* step of the job. An action has a list of them. | "Write *Welcome, raiders!* in chat" |
+| **Step** (also called a sub-action) | One *do this* step of the job. An action has a list of them. | "Write *Welcome, raiders!* in chat" |
 
 Think of a recipe card. The **action** is the card. The **sub-actions** are the steps written on it, done from top to
 bottom. The **trigger** is the moment you pick the card up and start cooking.
@@ -81,7 +81,7 @@ The editor has two tabs. Both edit the **same** action. Change one and the other
 
 | Tab | Looks like | Best for |
 | --- | --- | --- |
-| **Sub-actions** | A list, like a to-do list. | Adding steps and changing their settings. |
+| **Steps** | A list, like a to-do list. | Adding steps and changing their settings. |
 | **Flowchart** | Boxes joined by lines, like a map. | Seeing decisions and branches at a glance, and dragging steps to another place. |
 
 ![The same raid action as a flowchart: the trigger at the top, then the action, then the steps. The If splits into True and False](../../assets/shots/actions/automation-actions-flowchart.png)

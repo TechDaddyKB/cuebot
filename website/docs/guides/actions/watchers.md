@@ -30,7 +30,7 @@ The page has three tabs, one per kind. The buttons that add them sit at the top 
     - Process watcher: the **Process**, the program's file name as Task Manager shows it, like `obs64` (with or
       without `.exe`).
 4. Switch it **On**. The status line under it should say **Running**.
-5. Go to **Automation** › **Actions**, open the action that should run, click **+ Trigger** and add the matching
+5. Go to **Automation** › **Actions**, open the action that should run, click **+ Add trigger** and add the matching
    trigger: **File created**, **File changed**, **File deleted**, **File renamed**, **File tail line**, **Process
    started** or **Process stopped** (all in the **System** group).
 6. In the trigger's **Watcher** box, type the watcher's name. Leave it empty to run for **every** watcher of that kind.

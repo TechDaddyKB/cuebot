@@ -55,7 +55,7 @@
             <Setter Property="Background" Value="Transparent" />
           </Style>
         </TabControl.Styles>
-        <TabItem Header="Persisted">
+        <TabItem Header="Saved">
           <DockPanel Margin="0,8,0,0">
             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
               <Button DockPanel.Dock="Right" Content="Delete all…" Command="{Binding DeleteAllCommand}" ToolTip.Tip="Deletes every persisted variable. You are asked to confirm first." />

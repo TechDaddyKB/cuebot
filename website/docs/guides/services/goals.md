@@ -13,7 +13,7 @@ you like, each with its own name.
 
 ## Make a goal
 
-1. Click **Chat** in the left rail, then **Subathon & Goals**, then the tab **Goals**.
+1. Click **On stream** in the left rail, then **Subathon & Goals**, then the tab **Goals**.
 2. Click **Add a goal**. A goal called **Sub goal** appears. Click its name to rename it, like `Emote ladder`.
 3. Under **Steps**, click **Add a step**. Type the step's points and what viewers get, like `10` and `New emote`. Add
    more steps the same way. Cuebot keeps the steps in order by points, so you can add them in any order.

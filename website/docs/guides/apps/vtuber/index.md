@@ -8,8 +8,8 @@ prop, or shows a new face.
     [VTube Studio](vtube-studio.md).
 
 !!! tip "Where to find it"
-    **Apps** (left rail; the list then says **Integrations**) › **Stream apps** › **VTuber apps** (in the list on the
-    left, under **Stream apps**). Or press ++ctrl+k++ and type the app's name, like "vnyan".
+    **Connect** (left rail) › **OBS & Stream Apps** › **VTuber apps** (in the list on the
+    left, under **OBS & Stream Apps**). Or press ++ctrl+k++ and type the app's name, like "vnyan".
 
 ![Connect > OBS & Stream Apps > VTuber apps with every card folded: veadotube, PNGTuber Remix, RahiTuber, VNyan, VRChat, Warudo, nizima LIVE, Animaze and VMC](../../../assets/shots/vtuber/cards-folded.png)
 

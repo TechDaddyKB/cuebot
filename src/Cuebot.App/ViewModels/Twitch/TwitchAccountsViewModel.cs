@@ -16,10 +16,13 @@ public sealed partial class TwitchAccountsViewModel(TwitchService twitch) : Twit
     public string ClientId
     {
         get => Twitch.Settings.ClientId;
-        set { Twitch.Settings.ClientId = value.Trim(); Twitch.SaveSettings(); OnPropertyChanged(); }
+        set { Twitch.Settings.ClientId = value.Trim(); Twitch.SaveSettings(); OnPropertyChanged(); OnPropertyChanged(nameof(NeedsClientId)); }
     }
 
     public bool HasBuiltInApp => Twitch.HasBuiltInApp;
+
+    /// <summary>Signing in cannot work yet: this build has no Twitch app and the user gave none.</summary>
+    public bool NeedsClientId => !Twitch.HasBuiltInApp && Twitch.Settings.ClientId.Trim().Length == 0;
 
     /// <summary>Advanced starts open when the user's own app is needed or already in use.</summary>
     public bool ShowOwnApp { get; } = !twitch.HasBuiltInApp || twitch.Settings.ClientId.Trim().Length > 0;

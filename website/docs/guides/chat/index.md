@@ -4,7 +4,7 @@ These features give your viewers something to do: type commands, collect points,
 polls and save funny quotes. They work on **every platform** at once.
 
 !!! tip "Where to find it"
-    **Chat** (left rail). The list of pages next to the rail is titled **Chat & Events**. Or press ++ctrl+k++ and type
+    **Chat** (left rail). Or press ++ctrl+k++ and type
     the page name, like "points".
 
 ## What's in here

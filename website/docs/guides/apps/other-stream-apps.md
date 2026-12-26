@@ -5,7 +5,7 @@ a phone line between Cuebot and the app: Cuebot can tell the app what to do (swi
 lights), and the app can tell Cuebot when something happens, which starts your actions.
 
 !!! tip "Where to find it"
-    **Connect** (left rail) › **OBS & Stream Apps**, then the app's sub-page in the list on the left (under **Stream apps**).
+    **Connect** (left rail) › **OBS & Stream Apps**, then the app's sub-page in the list on the left (under **OBS & Stream Apps**).
     Or press ++ctrl+k++, type "stream apps", then click the app in the list.
 
 Each app has its own entry in that list, and its own triggers and sub-actions, like OBS does. The list, from top to

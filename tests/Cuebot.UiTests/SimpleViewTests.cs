@@ -124,6 +124,20 @@ public sealed class SimpleViewTests : IAsyncDisposable
 
     // ---- Pages -----------------------------------------------------------------------------------------------------
 
+    [AvaloniaFact]
+    public void The_button_for_more_pages_goes_when_there_are_none_left()
+    {
+        var (window, vm) = Open();
+        Go(vm, "Twitch");
+        var more = Named<Button>(window, "MorePages");
+        Assert.True(more.IsEffectivelyVisible);
+        Go(vm, "Servers");   // the only page put away here, opened through search or a link
+        Go(vm, "Twitch");
+        Assert.Contains("Servers", Shown(window));
+        Assert.False(more.IsEffectivelyVisible, $"{more.Content}");
+        window.Close();
+    }
+
     [AvaloniaTheory]
     [InlineData(1360, 860)]
     [InlineData(960, 600)]
