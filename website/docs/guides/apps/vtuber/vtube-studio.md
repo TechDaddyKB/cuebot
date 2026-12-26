@@ -6,14 +6,14 @@ values in. It also starts actions when something happens in VTube Studio, like a
 example: a viewer redeems "Bonk" and ten hammers fly at your model's face.
 
 !!! note "Its card is not with the other VTuber apps"
-    The other VTuber apps are on **Apps** › **Stream apps** › **VTuber apps**. VTube Studio has its card on
+    The other VTuber apps are on **Connect** › **OBS & Stream Apps** › **VTuber apps**. VTube Studio has its card on
     **Apps & devices** instead.
 
 !!! tip "Where to find it"
     **Apps** (left rail; the list then says **Integrations**) › **Apps & devices** › **Apps & services** (in the list
     on the left) › card **VTube Studio**. Or press ++ctrl+k++ and type "vtube".
 
-![Apps > Apps & devices > Apps & services with the VTube Studio card at the top, connected to VTube Studio 1.35.10](../../../assets/shots/vtuber/apps-apps-devices-apps-services.png)
+![Connect > Apps & devices > Apps & services with the VTube Studio card at the top, connected to VTube Studio 1.35.10](../../../assets/shots/vtuber/apps-apps-devices-apps-services.png)
 
 **What you need:** VTube Studio for Windows or macOS (from Steam). Cuebot itself can run on Windows, macOS or Linux;
 with **Host** it can also reach VTube Studio on another computer. Cuebot uses VTube Studio's official, documented

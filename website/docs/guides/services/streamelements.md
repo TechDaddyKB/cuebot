@@ -6,10 +6,10 @@ and your StreamElements overlays. Example: CozyCass tips $5, a moderator approve
 It does all of this on top of whatever else you use; your StreamElements overlays and settings keep working.
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Donations** › **StreamElements** in the **Services** list. Or press ++ctrl+k++ and type
+    **Connect** (left rail) › **Donations** › **StreamElements** in the **Services** list. Or press ++ctrl+k++ and type
     "donations".
 
-![Apps > Donations with StreamElements picked: the JWT token and Overlay Token boxes, the tick boxes, Connect, Send test event and Replay last tip](../../assets/shots/donations/apps-donations-streamelements.png)
+![Connect > Donations with StreamElements picked: the JWT token and Overlay Token boxes, the tick boxes, Connect, Send test event and Replay last tip](../../assets/shots/donations/apps-donations-streamelements.png)
 
 ## Set it up
 

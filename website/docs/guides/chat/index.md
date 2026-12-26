@@ -35,7 +35,7 @@ polls and save funny quotes. They work on **every platform** at once.
     | What it does | Puts a viewer's accounts in **one points wallet** | Records that accounts are **one person**, so a ban can cover all of them |
     | Who starts it | The viewer, with `!linktwitch`, `!linkkick`, `!linkyt` or `!linkrumble` | You or a mod, or the viewer with `!link CODE` |
     | On at first? | Yes | No |
-    | Where in the app | **Chat** › **Games & Commands** › sub-page **Linked accounts** | **Chat** › **Chat** › tab **Chatter**, part **LINKED ACCOUNTS** |
+    | Where in the app | **Community** › **Games & Commands** › sub-page **Linked accounts** | **Chat** › **Chat** › tab **Chatter**, part **LINKED ACCOUNTS** |
     | Read more | [Linking accounts for points](games-and-commands.md#linking-accounts) | [Linked accounts and linked bans](identity-links.md) |
 
     Linking for points does nothing for bans. Identity links do nothing for points.

@@ -1,7 +1,7 @@
 # Finding your way around
 
 Cuebot has a lot of pages, but every one of them is built the same way. This page is a picture tour of the window:
-what each part is called, how to get anywhere fast, and how to read the paths like **Platforms › Twitch › Accounts ›
+what each part is called, how to get anywhere fast, and how to read the paths like **Connect › Twitch › Accounts ›
 Sign in** that every guide on this site uses.
 
 ![The Cuebot window on the Dashboard: top bar, icon rail, page list, the page itself and the status bar](../../assets/shots/start/home-dashboard.png)
@@ -174,20 +174,20 @@ Every guide says where things are as a path, from big to small:
 
 **Rail icon › Page › Sub-page or tab › Card**
 
-For example, **Platforms › Twitch › Accounts › Sign in** means:
+For example, **Connect › Twitch › Accounts › Sign in** means:
 
 1. click **Platforms** in the left rail;
 2. click **Twitch** in the page list;
 3. click the **Accounts** tab on the page (for a sub-page, click it under the page name in the list);
 4. open the **Sign in** card.
 
-Not every path has all four parts. **Automation › Timers** is just a rail icon and a page. Some guides write `>`
+Not every path has all four parts. **Chat › Timers** is just a rail icon and a page. Some guides write `>`
 instead of `›`; it means the same. The words in **bold** are exactly what you see on the screen.
 
 Each guide starts with a **Where to find it** box, which also tells you what to type in the jump box:
 
 !!! tip "Where to find it"
-    **Platforms** (left rail) › **Twitch** › tab **Accounts** › card **Sign in**. Or press ++ctrl+k++ and type
+    **Connect** (left rail) › **Twitch** › tab **Accounts** › card **Sign in**. Or press ++ctrl+k++ and type
     "sign in".
 
 ## Make Cuebot bigger or smaller

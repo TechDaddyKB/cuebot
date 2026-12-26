@@ -5,7 +5,7 @@ and the price) with a line like "Shop: cozycass.shop", and changes to the next p
 buys merch, a banner says something like "Ann just bought Hoodie ($45.00)!".
 
 !!! tip "Where to find it"
-    **Overlays** (left rail) › **Overlays & Widgets** › your overlay's row › **Add Cuebot widget** › **Product
+    **On stream** (left rail) › **Overlays & Widgets** › your overlay's row › **Add Cuebot widget** › **Product
     showcase**. In the [designer](../overlay-designer.md): **+ Add** › **Product showcase**. To change it, click
     **Edit…** on its row.
 
@@ -17,13 +17,13 @@ You pick in **Products**:
 
 - **The products entered below**: up to 6 products you type in yourself. Works for any shop.
 - **My Fourthwall shop (connect the Fourthwall API on the Webhooks page)**: the products Cuebot reads from your
-  Fourthwall shop, with "Sold out" where they are. You need the Fourthwall API connected on **Apps** › **Webhooks**
+  Fourthwall shop, with "Sold out" where they are. You need the Fourthwall API connected on **Connect** › **Webhooks**
   (see [Fourthwall](../../services/fourthwall.md#products-widget)).
 - **My Shopify store (connect the Shopify API on the Webhooks page)**: the products Cuebot reads from your Shopify
   store, the same way (see [Shopify](../../services/shopify.md#products-widget)).
 
 Cuebot reads the shop's products again every 30 minutes, after a product change, and when you click **Refresh
-products** in the Fourthwall or Shopify section of **Apps** › **Webhooks**.
+products** in the Fourthwall or Shopify section of **Connect** › **Webhooks**.
 
 The purchase banner shows every merch sale Cuebot hears about: StreamElements and Streamlabs merch, Fourthwall,
 Shopify and Ko-fi shop orders.
@@ -93,7 +93,7 @@ Only used when **Products** is **The products entered below**.
 
 - Up to 6 products you type in yourself. A shop can have more: all its products take turns.
 - With only one product, it stays on screen and does not change.
-- Fourthwall and Shopify products need their API connected on **Apps** › **Webhooks**. Other shops: type the products in.
+- Fourthwall and Shopify products need their API connected on **Connect** › **Webhooks**. Other shops: type the products in.
 
 ## Try it
 
@@ -113,6 +113,6 @@ and click **Merch**, or pick **Shopify** and click **Order**.
   **Product 1** and **Product 2**.
 - **It says "Shop: mystore.com".** That is the example. Change **Shop line (where to buy)**.
 - **Nothing shows.** No product has a name, or the shop has no products Cuebot could read. For Fourthwall and Shopify,
-  check the API is connected on **Apps** › **Webhooks**, and click **Refresh products** there.
+  check the API is connected on **Connect** › **Webhooks**, and click **Refresh products** there.
 - **No picture.** The image address is wrong or not public. Use **Upload…**.
 - **No purchase banner.** **Show who just bought merch** is unticked, or the shop is not connected to Cuebot.

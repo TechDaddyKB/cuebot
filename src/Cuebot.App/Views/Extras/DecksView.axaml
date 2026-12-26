@@ -11,7 +11,7 @@
           <Button x:Name="AddDeckButton" Content="+ Deck" Command="{Binding AddDeckCommand}" ToolTip.Tip="Creates a new deck (a page of buttons)." />
           <Button Content="Remove deck" Command="{Binding RemoveDeckCommand}" IsEnabled="{Binding HasSelection}" ToolTip.Tip="Deletes the selected deck with all its pages and buttons." />
         </StackPanel>
-        <TextBlock Classes="h1" Text="Decks" Margin="0" VerticalAlignment="Center" />
+        <TextBlock Classes="h1" Text="Phone &amp; Web Decks" Margin="0" VerticalAlignment="Center" />
       </DockPanel>
       <TextBlock Classes="muted" TextWrapping="Wrap"
                  Text="A deck is a page of buttons for any browser: a phone, a tablet or an OBS dock. Pressing a button runs its action (and also starts anything that uses the 'Deck item pressed' trigger). While Cuebot runs, your actions can change a button's title, colours, icon and page with the Decks sub-actions." />

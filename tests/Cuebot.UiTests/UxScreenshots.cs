@@ -13,6 +13,7 @@ namespace Cuebot.UiTests;
 /// <summary>
 /// Pictures of every page and tab for a look at the whole app: as a new user finds it ("new") and in use ("used"), as each
 /// opens and with every card open. Run with CUEBOT_UX_SHOTS=(folder) to write them; skipped otherwise.
+/// CUEBOT_UX_PART=1/3 takes only that third of the sections, so that several runs can share the work.
 /// </summary>
 public sealed class UxScreenshots
 {
@@ -40,23 +41,27 @@ public sealed class UxScreenshots
                 DocsDemoData.RunSome(host);
                 DocsScreenshots.Settle();
             }
+            var part = (Environment.GetEnvironmentVariable("CUEBOT_UX_PART") ?? "1/1").Split('/').Select(int.Parse).ToArray();
             var texts = new StringBuilder();
             var number = 0;
-            foreach (var group in vm.NavGroups)
+            foreach (var (index, group) in vm.NavGroups.Index().Where(g => g.Index % part[1] == part[0] - 1))
+            {
+                number = index * 100;
                 foreach (var page in group.Pages)
                 {
                     vm.SelectedPage = page;
                     DocsScreenshots.Settle();
                     var tabs = Tabs(window);
-                    if (tabs.Count == 0) Shoot($"{++number:00}-{DocsScreenshots.Slug(group.Label)}-{DocsScreenshots.Slug(page.Title)}", $"{group.Name} > {page.Title}");
+                    if (tabs.Count == 0) Shoot($"{++number:000}-{DocsScreenshots.Slug(group.Label)}-{DocsScreenshots.Slug(page.Title)}", $"{group.Name} > {page.Title}");
                     foreach (var tab in tabs)
                     {
                         tab.IsSelected = true;
                         DocsScreenshots.Settle();
-                        Shoot($"{++number:00}-{DocsScreenshots.Slug(group.Label)}-{DocsScreenshots.Slug(page.Title)}-{DocsScreenshots.Slug((string)tab.Header!)}",
+                        Shoot($"{++number:000}-{DocsScreenshots.Slug(group.Label)}-{DocsScreenshots.Slug(page.Title)}-{DocsScreenshots.Slug((string)tab.Header!)}",
                             $"{group.Name} > {page.Title} > {tab.Header}");
                     }
                 }
+            }
 
             // The editor with a new, empty action: where someone who has never made one starts.
             var actions = vm.Pages.OfType<ActionsViewModel>().Single();
@@ -69,7 +74,7 @@ public sealed class UxScreenshots
                 TestApp.SaveFrame(window, Path.Combine(folder, $"editor-empty-{(graph ? "nodes" : "list")}.png"));
             }
             actions.IsGraphView = false;
-            File.WriteAllText(Path.Combine(folder, "texts.md"), texts.ToString());
+            File.WriteAllText(Path.Combine(folder, $"texts-{part[0]}.md"), texts.ToString());
             window.Close();
 
             void Shoot(string name, string title)

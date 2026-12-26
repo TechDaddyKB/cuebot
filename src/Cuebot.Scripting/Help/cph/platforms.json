@@ -126,7 +126,7 @@
       "example": "string answer = CPH.ObsSendRaw(\"GetSceneList\", \"{}\");\nCPH.LogInfo(answer);"
     },
     "TtsSpeak": {
-      "description": "Says a message out loud with one of your text-to-speech voices, picked by its alias from the Speech page. Tick the bad word filter to clean up the text first.",
+      "description": "Says a message out loud with one of your text-to-speech voices, picked by its alias from the Text to Speech page. Tick the bad word filter to clean up the text first.",
       "returns": "Always 0.",
       "example": "CPH.TtsSpeak(\"Brian\", \"Welcome to the stream!\");"
     },

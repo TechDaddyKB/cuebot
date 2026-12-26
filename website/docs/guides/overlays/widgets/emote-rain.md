@@ -4,7 +4,7 @@
 the top. A follow, sub or raid sets off a whole shower, and a `!rain` command sends a big burst.
 
 !!! tip "Where to find it"
-    **Overlays** (left rail) › **Overlays & Widgets** › your overlay's row › **Add Cuebot widget** › **Emote rain**. In
+    **On stream** (left rail) › **Overlays & Widgets** › your overlay's row › **Add Cuebot widget** › **Emote rain**. In
     the [designer](../overlay-designer.md): **+ Add** › **Emote rain**. To change it, click **Edit…** on its row.
 
 ![The emote rain in the widget editor](../../../assets/screens/widget-emoterain.png)
@@ -58,7 +58,7 @@ the top. A follow, sub or raid sets off a whole shower, and a `!rain` command se
 | **Command cooldown (seconds)** | The wait before the command works again, 0 to 3600. A command used too soon is ignored. | 30 |
 
 The command is part of the widget, not a Cuebot command: it only works while the overlay is open in OBS, and it does not
-show on **Automation > Commands**. The emotes in a command message go into the burst; they do not also fly as normal
+show on **Chat > Chat Commands**. The emotes in a command message go into the burst; they do not also fly as normal
 chat emotes.
 
 ### Alerts

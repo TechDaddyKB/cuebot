@@ -5,13 +5,13 @@ link or button, to put Cuebot's chat and event docks in OBS, to show your own fi
 [Decks](../apps/decks.md), buttons on your phone.
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Servers** › card **HTTP server**. Or press ++ctrl+k++ and type "HTTP server".
+    **Connect** (left rail) › **Servers** › card **HTTP server**. Or press ++ctrl+k++ and type "HTTP server".
 
 ![The HTTP server card with the OBS dock addresses](../../assets/screens/card-http-server.png)
 
 ## Turning it on
 
-1. Go to **Apps** › **Servers** and open the **HTTP server** card.
+1. Go to **Connect** › **Servers** and open the **HTTP server** card.
 2. Switch it **On** and click **Apply and restart servers**.
 
 It listens on `http://127.0.0.1:7474`, the same as Streamer.bot's

@@ -5,7 +5,7 @@ other programs, web pages and scripts control Cuebot from outside. You do not ne
 
 !!! tip "Where to find it"
     Code: **Automation** (left rail) › **Actions** (the **Run C# code** and **Run Python code** steps) and
-    **Automation** › **Scripting** (Python). Connections from outside: **Apps** (left rail) › **Servers**.
+    **Automation** › **Scripting** (Python). Connections from outside: **Connect** (left rail) › **Servers**.
 
 ## Which one do I need?
 

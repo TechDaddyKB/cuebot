@@ -5,10 +5,10 @@ and each tip becomes a trigger. Example: CozyCass tips $5 on your page, and Cueb
 alert on your overlay.
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Donations** › **Pally.gg** in the **Services** list. Or press ++ctrl+k++ and type
+    **Connect** (left rail) › **Donations** › **Pally.gg** in the **Services** list. Or press ++ctrl+k++ and type
     "donations".
 
-![Apps > Donations with Pally.gg picked: the API key box, the page slug box, Connect, Send test event and Test through Pally.gg](../../assets/shots/donations/apps-donations-pally-gg.png)
+![Connect > Donations with Pally.gg picked: the API key box, the page slug box, Connect, Send test event and Test through Pally.gg](../../assets/shots/donations/apps-donations-pally-gg.png)
 
 ## What you need
 

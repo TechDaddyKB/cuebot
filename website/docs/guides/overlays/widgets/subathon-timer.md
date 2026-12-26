@@ -5,29 +5,29 @@ time floats up over the clock when it does (`+5:00` for five minutes). When the 
 over.
 
 !!! tip "Where to find it"
-    **Overlays** (left rail) › **Overlays & Widgets** › your overlay's row › **Add Cuebot widget** › **Subathon
+    **On stream** (left rail) › **Overlays & Widgets** › your overlay's row › **Add Cuebot widget** › **Subathon
     timer**. In the [designer](../overlay-designer.md): **+ Add** › **Subathon timer**. The timer itself is on
-    **Chat** (left rail) › **Subathon & Goals**, tab **Timers**. Or press ++ctrl+k++ and type "subathon".
+    **On stream** (left rail) › **Subathon & Goals**, tab **Timers**. Or press ++ctrl+k++ and type "subathon".
 
 ![The subathon timer in the widget editor](../../../assets/screens/widget-subathon.png)
 
 ## Where the time comes from
 
-The widget shows a timer you made on **Chat > Subathon & Goals**, tab **Timers**. That is where you set how much time
+The widget shows a timer you made on **On stream > Subathon & Goals**, tab **Timers**. That is where you set how much time
 each event adds, and where you start, pause and reset it. See [Subathon timers](../../services/subathon-timers.md).
 
-![Chat › Subathon & Goals, tab Timers, with one timer and its buttons](../../../assets/shots/overlays/chat-subathon-goals.png)
+![On stream › Subathon & Goals, tab Timers, with one timer and its buttons](../../../assets/shots/overlays/chat-subathon-goals.png)
 
 The widget only shows the timer; it does not count anything itself. So you can show the same timer on several
 overlays, and reloading OBS never loses time.
 
 ## Set it up
 
-1. Go to **Chat > Subathon & Goals**, tab **Timers**, and click **Add a timer**.
+1. Go to **On stream > Subathon & Goals**, tab **Timers**, and click **Add a timer**.
 2. Type a name in the timer's **Name** box, like `Subathon`.
 3. Open its **Settings** and set **Starting length (minutes)**.
 4. Open **What events add (seconds)** and set how many seconds each event adds.
-5. Go to **Overlays > Overlays & Widgets**. On your overlay's row, click **Add Cuebot widget** › **Subathon timer**.
+5. Go to **On stream > Overlays & Widgets**. On your overlay's row, click **Add Cuebot widget** › **Subathon timer**.
    It goes at the top in the middle, 640 × 200 pixels on a 1920 × 1080 canvas. With **Time size** above 96, make it
    bigger.
 6. Click **Edit…** on the widget's row and type the timer's name in **Timer name** (or leave it empty for the first
@@ -44,7 +44,7 @@ Click **Edit…** on the widget's row.
 
 | Setting | What it does | Default |
 | --- | --- | --- |
-| **Timer name (empty: the first timer)** | Which timer to show, by its name on **Chat > Subathon & Goals**. Capitals do not matter. Empty: the first timer in the list. | empty |
+| **Timer name (empty: the first timer)** | Which timer to show, by its name on **On stream > Subathon & Goals**. Capitals do not matter. Empty: the first timer in the list. | empty |
 | **Title (empty: none)** | The words above the clock. | `Subathon` |
 | **When paused** | The line under the clock while the timer is paused. | `Paused` |
 | **Before it starts** | The line under the clock before you start it (and when no timer is found). | `Starting soon` |
@@ -67,7 +67,7 @@ Click **Edit…** on the widget's row.
 
 ## What it reacts to
 
-The widget follows the timer's data from **Chat > Subathon & Goals**. It does not react to alerts itself, so the
+The widget follows the timer's data from **On stream > Subathon & Goals**. It does not react to alerts itself, so the
 **Emulate** buttons in the editor do not add time.
 
 - While the timer runs, the page counts down by itself from the end time, so it stays smooth and survives a reload.
@@ -101,11 +101,11 @@ triggers (**Time added**, **Timer started**, **Timer paused**, **Timer resumed**
 ## Try it
 
 The preview shows your real timer as it was when the preview loaded. To check the look with a different time, change
-the timer on **Chat > Subathon & Goals** (**Add**, **Set time left**, **Start**, **Pause**), then click **Reset** in the
+the timer on **On stream > Subathon & Goals** (**Add**, **Set time left**, **Start**, **Pause**), then click **Reset** in the
 editor to reload the preview.
 
 To see the added time pop up, open the overlay itself: on its row, click **Copy link** and paste the link in your
-browser. Then click **Add** on **Chat > Subathon & Goals**.
+browser. Then click **Add** on **On stream > Subathon & Goals**.
 
 ## Ideas
 
@@ -118,7 +118,7 @@ browser. Then click **Add** on **Chat > Subathon & Goals**.
 ## Something wrong?
 
 - **It shows a dash (—) and "Starting soon".** No timer has that name, or you have no timer yet. Check **Timer name**
-  against **Chat > Subathon & Goals**, or leave it empty.
+  against **On stream > Subathon & Goals**, or leave it empty.
 - **It says "Starting soon" and does not move.** The timer is not started. Click **Start** on **Chat > Subathon &
   Goals**, or use the **Start, pause or reset a subathon timer** sub-action.
 - **Events do not add time.** That is set on the timer, not the widget: check **What events add (seconds)** and, if

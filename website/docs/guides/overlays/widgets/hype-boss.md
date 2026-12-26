@@ -5,7 +5,7 @@ and raid hits the boss and takes health away. Whoever lands the final hit become
 everyone else now attacks them.
 
 !!! tip "Where to find it"
-    **Overlays** (left rail) › **Overlays & Widgets** › your overlay's row › **Add Cuebot widget** › **Hype boss**. In
+    **On stream** (left rail) › **Overlays & Widgets** › your overlay's row › **Add Cuebot widget** › **Hype boss**. In
     the [designer](../overlay-designer.md): **+ Add** › **Hype boss**. To change it, click **Edit…** on its row.
 
 ![The hype boss in the widget editor](../../../assets/screens/widget-hypeboss.png)

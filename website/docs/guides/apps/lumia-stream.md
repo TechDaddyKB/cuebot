@@ -6,7 +6,7 @@ in chat. Lumia can also start your Cuebot actions when it sees an alert, a chat 
 when someone raids you, Cuebot can turn your lights red for five seconds.
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Stream apps** › sub-page **Lumia Stream** › cards **Connection** and **Commands**. Or
+    **Connect** (left rail) › **OBS & Stream Apps** › sub-page **Lumia Stream** › cards **Connection** and **Commands**. Or
     press ++ctrl+k++ and type "lumia".
 
 ![The Lumia Stream sub-page: the Connection card with Host, Port, Token, the two connect boxes, Connect, Lights and the test colour box, and the Commands card below](../../assets/shots/apps/apps-stream-apps-lumia-stream.png)

@@ -54,7 +54,7 @@ On a tablet the buttons grow to fill the space:
 ![A real setup: a streamer's tablet held sideways on its Stream Control deck: scene buttons (Starting Soon, Just Chatting, Minecraft, Be Right Back, Ending Soon), Chat TTS ON, Go Live, Twitch Raid and End Stream](../../assets/shots/mobile/tablet/real-landscape-deck-stream-control.png){ width="560" }
 
 A deck you make, rename, resize or turn off in Cuebot changes in the app straight away. With no deck turned on, the
-Deck says **No deck**: make one in Cuebot under **Input › Decks**.
+Deck says **No deck**: make one in Cuebot under **Buttons › Phone & Web Decks**.
 
 ## Dashboard
 
@@ -236,7 +236,7 @@ the amount. It is the same list as **Activity** on the Dashboard, and it updates
 
 ![A real setup: Chat on a tablet held sideways after a stream: the platform filters, Send as Broadcaster or Bot, and the raid in the Events card](../../assets/shots/mobile/tablet/real-landscape-chat.png){ width="560" }
 
-Which events it shows is set under **Settings › Chat page** (see [Settings](#settings)).
+Which events it shows is set under **Chat › Chat page** (see [Settings](#settings)).
 
 ## Mods
 
@@ -321,7 +321,7 @@ On a tablet, everything is the same, with more room. Two things change:
 
 - **Stuck in Stream mode?** Press and hold the top-right corner of the screen (Android: or press Back).
 - **No Choose deck button?** You have only one deck turned on in Cuebot.
-- **The Events card is gone.** Switch on **Show the events card** in **Settings › Chat page**.
+- **The Events card is gone.** Switch on **Show the events card** in **Chat › Chat page**.
 - **Keep menu open does nothing.** The screen is too narrow. Turn the phone sideways, or use a tablet.
 - **Bot is missing under Send as.** Your bot account isn't signed in in Cuebot for that platform.
 - **Can't reach Cuebot**, **Pair again** or **Update Cuebot**: see [It doesn't connect?](phone-app.md#it-doesnt-connect).

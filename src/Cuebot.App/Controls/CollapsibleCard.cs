@@ -72,12 +72,32 @@ public class CollapsibleCard : ContentControl
     public static readonly AttachedProperty<CardHost?> HostProperty =
         AvaloniaProperty.RegisterAttached<CollapsibleCard, Control, CardHost?>("Host", inherits: true);
 
+    static CollapsibleCard() => IsVisibleProperty.OverrideMetadata<CollapsibleCard>(
+        new StyledPropertyMetadata<bool>(coerce: (card, visible) => visible && !((CollapsibleCard)card)._isTucked));
+
     private CardHeaderButton? _header;
     private CardHost? _host;
     private string _statusText = "";
     private bool _hasProblem;
     private bool _foldWhenFree;
     private bool _restored;
+
+    private bool _isTucked;
+
+    /// <summary>The simple view keeps this card behind "Show more settings". The page's own reasons to hide it still count.</summary>
+    public bool IsTucked
+    {
+        get => _isTucked;
+        internal set
+        {
+            if (_isTucked == value) return;
+            _isTucked = value;
+            CoerceValue(IsVisibleProperty);
+        }
+    }
+
+    /// <summary>What the card is about is connected or ready.</summary>
+    internal bool IsWorking => State is "Connected" or "Ready";
 
     public string? Title { get => GetValue(TitleProperty); set => SetValue(TitleProperty, value); }
     public string? CardId { get => GetValue(CardIdProperty); set => SetValue(CardIdProperty, value); }
@@ -124,6 +144,7 @@ public class CollapsibleCard : ContentControl
     {
         _foldWhenFree = false;
         IsExpanded = expanded;
+        IsTucked = false;
         _host?.Remember(this);
     }
 
@@ -166,6 +187,7 @@ public class CollapsibleCard : ContentControl
         {
             // Focus must not stay on a control nobody sees; moving it also commits a text box that saves when left.
             if (!IsExpanded && IsKeyboardFocusWithin && _header is { IsKeyboardFocusWithin: false }) _header.Focus();
+            if (IsExpanded) IsTucked = false;
             PseudoClasses.Set(":expanded", IsExpanded);
             UpdateHeader();
         }
@@ -214,6 +236,7 @@ public class CollapsibleCard : ContentControl
         var (text, good, bad) = Describe();
         HasProblem = bad;
         StatusText = text;
+        if (IsBusy || bad || good) IsTucked = false;   // in use, or needs attention
         PseudoClasses.Set(":good", good && !bad);
         PseudoClasses.Set(":bad", bad);
         PseudoClasses.Set(":busy", IsBusy);

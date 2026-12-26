@@ -68,7 +68,7 @@ public sealed class PageShortcutsTests : IAsyncDisposable
     public void Every_page_shortcut_is_listed_in_settings()
     {
         Assert.Equal(AppShortcuts.All, new SettingsView().FindControl<ItemsControl>("ShortcutList")!.ItemsSource);
-        foreach (var where in (string[])["Commands", "Timers", "MIDI", "Voice Control", "Quotes", "Twitch > Rewards"])
+        foreach (var where in (string[])["Chat Commands", "Timers", "MIDI", "Voice Control", "Quotes", "Twitch > Rewards"])
             Assert.Contains(AppShortcuts.Pages, s => s.Where == where);
         Assert.Contains(AppShortcuts.Actions, s => s.Gesture == "Ctrl+Home / Ctrl+End");
         Assert.Contains(AppShortcuts.Actions, s => s.Gesture == "Ctrl+R");

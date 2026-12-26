@@ -6,12 +6,12 @@ it changes. It builds on [Writing your own overlay widgets](widget-code.md); rea
 code.
 
 !!! tip "Where to find it"
-    **Overlays** (left rail) › **Overlays & Widgets** › your overlay's row › **Add widget…** (pick the Streamlabs
+    **On stream** (left rail) › **Overlays & Widgets** › your overlay's row › **Add widget…** (pick the Streamlabs
     `.zip`). In the [designer](overlay-designer.md): **+ Add** › **StreamElements or Streamlabs widget (.zip)…**.
 
 ## Add one
 
-1. Go to **Overlays > Overlays & Widgets**.
+1. Go to **On stream > Overlays & Widgets**.
 2. On your overlay's row, click **Add widget…**.
 3. Pick the Streamlabs `.zip` (the file picker calls it "StreamElements or Streamlabs widget (.zip)").
 4. The widget covers the whole canvas at first: change its **X**, **Y**, **W** and **H** to fit.
@@ -96,7 +96,7 @@ platform, … }`.
   platforms, as in Streamlabs' own examples. Tips and orders carry the raw service name instead, like `donations` or
   `kofi`.
 - `currency` and `formattedAmount` use the alert's own currency when it has one, otherwise your currency from
-  **Chat > Top Spenders** › **Currency**.
+  **On stream > Top Spenders** › **Currency**.
 
 Chat events (chat box only) look like this: `{ command: "PRIVMSG", from, body, platform, messageId, owner,
 subscriber, userType, tags }`, with `platform` like `twitch_account`.

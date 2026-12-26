@@ -5,19 +5,19 @@ description: "Have your Twitch, YouTube, Kick and Rumble chat read out loud, wit
 # Reading chat and events aloud
 
 Cuebot can read your chat out loud, let viewers use a `!tts` command, and say something when someone follows, subs or
-raids, like "Kitsune is raiding with 12 viewers!". It uses the voices you set up on **Audio > Speech**. New to voices?
+raids, like "Kitsune is raiding with 12 viewers!". It uses the voices you set up on **Audio > Text to Speech**. New to voices?
 Start with [Text-to-speech](text-to-speech.md) to pick an engine and make a voice alias first.
 
 !!! tip "Where to find it"
-    **Audio** (left rail) › **Speech** › sub-page **Chat & commands** (cards **Read chat aloud**, **The !tts command**,
+    **Audio** (left rail) › **Text to Speech** › sub-page **Chat & commands** (cards **Read chat aloud**, **The !tts command**,
     **Speaking commands**, **Moderation**), sub-page **Events** (cards **Speak events**, **Variables**) and sub-page
     **Users**. Or press ++ctrl+k++ and type "read chat aloud".
 
-![Audio > Speech > Chat & commands, with the Read chat aloud and The !tts command cards open](../../assets/shots/sound/audio-speech-chat-commands.png)
+![Audio > Text to Speech > Chat & commands, with the Read chat aloud and The !tts command cards open](../../assets/shots/sound/audio-speech-chat-commands.png)
 
 ## Read chat out loud
 
-1. Open **Audio > Speech** and click **Chat & commands** under **Speech** in the page list.
+1. Open **Audio > Text to Speech** and click **Chat & commands** under **Speech** in the page list.
 2. On the **Read chat aloud** card, flip the switch in the card's top right to **On**.
 3. Pick a **Voice alias** (empty uses the default one).
 4. Type something in chat. Cuebot reads it as "*name* says *message*".
@@ -99,7 +99,7 @@ or to mark them **Ignored** (never read), **Forced** (always read), **Regular** 
 
 ## Read events out loud
 
-![Audio > Speech > Events: the Speak events card, the Event kinds list and the Variables card](../../assets/shots/sound/audio-speech-events.png)
+![Audio > Text to Speech > Events: the Speak events card, the Event kinds list and the Variables card](../../assets/shots/sound/audio-speech-events.png)
 
 1. Open the **Events** sub-page.
 2. On the **Speak events** card, flip the switch to **On**. (The same switch is **Speak events (follows, subs,

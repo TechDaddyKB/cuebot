@@ -9,7 +9,7 @@ change its light. For example: hold both bumpers to start a clip, or make your c
     **Input** on the left). The cards are **Status**, **Learn an input** and **Connected controllers**. Or press
     ++ctrl+k++ and type "game controllers".
 
-![Input > Input > Game controllers with the Status, Learn an input and Connected controllers cards](../../assets/shots/devices/input-input-game-controllers.png)
+![Buttons > MIDI & Controllers > Game controllers with the Status, Learn an input and Connected controllers cards](../../assets/shots/devices/input-input-game-controllers.png)
 
 It works with **Xbox**, **PlayStation** (DualShock 4, DualSense), **Switch Pro** and **Joy-Con**, and normal USB or
 Bluetooth joysticks, including flight sticks, wheels and button boxes.
@@ -163,7 +163,7 @@ Most people never change these. They are in the **Status** card at the top of th
 | --- | --- |
 | **Idle: no enabled action uses a controller trigger** | Normal with **Watch controllers** on **Automatic**: Cuebot listens as soon as an action uses a controller trigger, or while this page is open. |
 | **Turned off in the controller settings** | **Watch controllers** is **Off**. Set it to **Automatic**. |
-| **Controller input is turned off (Input > Input > Game controllers → Watch controllers).** | A step or script tried to use a controller while **Watch controllers** is **Off**. Set it to **Automatic** or **Always**. |
+| **Controller input is turned off (Buttons > MIDI & Controllers > Game controllers → Watch controllers).** | A step or script tried to use a controller while **Watch controllers** is **Off**. Set it to **Automatic** or **Always**. |
 | **Starting controller input...** | Wait a moment. |
 | **No controllers connected** | Plug the controller in or pair it. On Linux, check another program (like Steam) sees it. |
 | **Controller input is unavailable: …** | The controller part could not start. Click **Retry**. If it keeps failing, use **Settings > Support** to report it, with the message. |

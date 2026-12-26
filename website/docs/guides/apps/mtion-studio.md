@@ -12,7 +12,7 @@ triggers from any action. For example: when someone subscribes, Cuebot fires you
 cheers.
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Stream apps** › sub-page **mtion**, card **Developer API**. ++ctrl+k++ finds pages and
+    **Connect** (left rail) › **OBS & Stream Apps** › sub-page **mtion**, card **Developer API**. ++ctrl+k++ finds pages and
     cards, not this sub-page: type "stream apps" there, then click **mtion** in the list under **Stream apps**.
 
 ![The mtion sub-page: the Developer API card with Host, Port, Check every, Start watching, Stop, Check now, the clubhouse and the External triggers list](../../assets/shots/apps/apps-stream-apps-mtion.png)
@@ -34,7 +34,7 @@ like `Confetti`.
 
 **In Cuebot:**
 
-1. Open **Apps › Stream apps › mtion**.
+1. Open **Connect › OBS & Stream Apps › mtion**.
 2. Leave **Host** at `localhost` and **Port** at `35393`.
 3. Click **Start watching**.
 

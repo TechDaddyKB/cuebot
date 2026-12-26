@@ -57,7 +57,7 @@
     <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,8">
       <TextBlock Classes="h1" Text="Games &amp; Commands" />
       <TextBlock Classes="muted" TextWrapping="Wrap"
-                 Text="Commands Cuebot answers by itself in every chat, with your points: balances, leaderboards, giving, linking accounts across platforms and games. Rename, limit or turn off any of them. If you make your own command with the same word (Commands page), yours runs instead." />
+                 Text="Commands Cuebot answers by itself in every chat, with your points: balances, leaderboards, giving, linking accounts across platforms and games. Rename, limit or turn off any of them. If you make your own command with the same word (Chat Commands page), yours runs instead." />
       <TextBlock Text="{Binding Status}" Classes="muted" TextWrapping="Wrap"
                  IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
     </StackPanel>

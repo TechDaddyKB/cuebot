@@ -5,7 +5,7 @@ picture or video, a sound, and if you like a voice reading it out. In Cuebot, al
 widget on one of your [overlays](overlays.md). You design them in the **alert designer**.
 
 !!! tip "Where to find it"
-    **Overlays** (left rail) › **Overlays & Widgets** › the alert box's row under its overlay › **Edit…** opens the
+    **On stream** (left rail) › **Overlays & Widgets** › the alert box's row under its overlay › **Edit…** opens the
     alert designer in your web browser. Pause, skip and mute are in the card **Alerts** on the same page (press
     ++ctrl+k++ and type "alerts").
 
@@ -14,7 +14,7 @@ widget on one of your [overlays](overlays.md). You design them in the **alert de
 ## The Alert box
 
 The **Alert box** widget shows alerts by itself. You do not need an action for that. Add it to an overlay with
-**Add Cuebot widget > Alert box** on **Overlays > Overlays & Widgets** (see [Add widgets](overlays.md#add-widgets)), or
+**Add Cuebot widget > Alert box** on **On stream > Overlays & Widgets** (see [Add widgets](overlays.md#add-widgets)), or
 with **+ Add > Alert box** in the [designer](overlay-designer.md). It lands at the top in the middle of the canvas,
 60% as wide as the canvas and half as tall. Move and resize it like any layer.
 
@@ -313,7 +313,7 @@ A Pally.gg **Replay Alert** always plays: that is you asking to see it again.
 
 Alerts play one after another: a new alert waits in line until the one on screen is done.
 
-The card **Alerts** on **Overlays > Overlays & Widgets** controls that line on every overlay at once:
+The card **Alerts** on **On stream > Overlays & Widgets** controls that line on every overlay at once:
 
 | Button | What it does |
 | --- | --- |
@@ -377,7 +377,7 @@ you.
 | Old donations did not pop up after a reconnect | That is on purpose: see [Missed alerts (catch-up)](#missed-alerts-catch-up). |
 | The wrong variation plays | Variations are checked from the top. Move the special one up with **↑**, or check its **Chance (%)**. Try it with **Emulate**, not **Test this design**. |
 | Channel point redemptions show no alert | **Channel points** is off at first. Tick it. |
-| "Could not load the alert box: …" or "Preview failed: …" | The overlay server stopped. Check **Apps > Servers** and reload the page. |
+| "Could not load the alert box: …" or "Preview failed: …" | The overlay server stopped. Check **Connect > Servers** and reload the page. |
 | "This alert box was added with an older Cuebot, so it has no …" | Your alert box's code is an older copy. Add a new alert box to get the missing choices (see [the note above](#the-alert-box)). |
 | A gift bomb plays dozens of alerts | Tick **Skip the alert for each receiver of a community gift** on the Subscriber type (see [Which events become which alert](#which-events-become-which-alert)). |
 | A spoken alert is read twice | An older alert box speaks once per open copy of the overlay (two scenes, or the designer open in a browser). Add a new alert box, or close the extra copies. |

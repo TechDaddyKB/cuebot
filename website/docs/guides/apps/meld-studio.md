@@ -6,7 +6,7 @@ and off, mute audio tracks, start the stream and more. It also starts your actio
 For example: when you switch to your "Be right back" scene, Cuebot can mute your microphone for you.
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Stream apps** › sub-page **Meld & PolyPop** › card **Meld Studio**. Or press ++ctrl+k++
+    **Connect** (left rail) › **OBS & Stream Apps** › sub-page **Meld & PolyPop** › card **Meld Studio**. Or press ++ctrl+k++
     and type "meld".
 
 ![The Stream apps page with the Meld & PolyPop sub-page picked in the list on the left: the Meld Studio card on top, the PolyPop card below it](../../assets/shots/apps/apps-stream-apps-meld-polypop.png)

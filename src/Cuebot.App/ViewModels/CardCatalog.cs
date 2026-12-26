@@ -6,6 +6,9 @@ namespace Cuebot.App.ViewModels;
 /// </summary>
 public sealed record CardEntry(string Id, string Page, string Tab, string Title)
 {
+    /// <summary>Most streamers never need it: the simple view keeps it behind "Show more settings". The jump box always lists it.</summary>
+    public bool IsExtra { get; init; }
+
     /// <summary>What the jump box (Ctrl+K) lists: "Stream apps › VNyan", or with the tab where the title alone is unclear.</summary>
     public string JumpText => Tab.Length == 0 || Tab == Title ? $"{Page} › {Title}" : $"{Page} › {Tab} › {Title}";
 }
@@ -16,7 +19,7 @@ public sealed record CardEntry(string Id, string Page, string Tab, string Title)
 /// </summary>
 public static class CardCatalog
 {
-    private const string StreamApps = "Stream apps";
+    private const string StreamApps = "OBS & Stream Apps";
     private const string VtuberApps = "VTuber apps";
     private const string ObsTab = "OBS & Streamlabs Desktop";
     private const string ConnectionTitle = "Connection";
@@ -46,7 +49,7 @@ public static class CardCatalog
         new("servers.http", "Servers", "", "HTTP server"),
         new("servers.udp", "Servers", "", "UDP server"),
         new("servers.speakerbot", "Servers", "", "Speaker.bot API"),
-        new("servers.rest", "Servers", "", "REST API"),
+        new("servers.rest", "Servers", "", "Phone app and REST API"),
         new("servers.mcp", "Servers", "", "MCP server (AI assistants)"),
         new("servers.custom", "Servers", "", "Custom WebSocket servers"),
         new("servers.clients", "Servers", "", "WebSocket clients"),
@@ -147,19 +150,19 @@ public static class CardCatalog
         new("portal.mods", "Mod portal", "", "Mods"),
         new("portal.changes", "Mod portal", "", "Recent changes by mods"),
         new("portal.roles", "Mod portal", "", "Roles"),
-        new("speech.behaviour", "Speech", "Overview", "Behaviour"),
-        new("speech.output", "Speech", "Overview", "Output and routing"),
-        new("speech.read-chat", "Speech", "Chat & commands", "Read chat aloud"),
-        new("speech.tts-command", "Speech", "Chat & commands", "The !tts command"),
-        new("speech.speak-commands", "Speech", "Chat & commands", "Speaking commands"),
-        new("speech.chat-moderation", "Speech", "Chat & commands", "Moderation"),
-        new("speech.events", "Speech", "Events", "Speak events"),
-        new("speech.event-variables", "Speech", "Events", "Variables"),
-        new("speech.filter-profile", "Speech", "Filters", "Which profile applies"),
-        new("speech.replacements", "Speech", "Filters", "Replacements"),
-        new("speech.voice-ignore", "Speech", "Filters", "Voice ignore profiles"),
-        new("speech.voicegate", "Speech", "VoiceGate & queue", "VoiceGate"),
-        new("speech.queue", "Speech", "VoiceGate & queue", "Queue"),
+        new("speech.behaviour", SpeechViewModel.PageTitle, "Overview", "Behaviour"),
+        new("speech.output", SpeechViewModel.PageTitle, "Overview", "Output and routing"),
+        new("speech.read-chat", SpeechViewModel.PageTitle, "Chat & commands", "Read chat aloud"),
+        new("speech.tts-command", SpeechViewModel.PageTitle, "Chat & commands", "The !tts command"),
+        new("speech.speak-commands", SpeechViewModel.PageTitle, "Chat & commands", "Speaking commands"),
+        new("speech.chat-moderation", SpeechViewModel.PageTitle, "Chat & commands", "Moderation"),
+        new("speech.events", SpeechViewModel.PageTitle, "Events", "Speak events"),
+        new("speech.event-variables", SpeechViewModel.PageTitle, "Events", "Variables"),
+        new("speech.filter-profile", SpeechViewModel.PageTitle, "Filters", "Which profile applies"),
+        new("speech.replacements", SpeechViewModel.PageTitle, "Filters", "Replacements"),
+        new("speech.voice-ignore", SpeechViewModel.PageTitle, "Filters", "Voice ignore profiles"),
+        new("speech.voicegate", SpeechViewModel.PageTitle, "VoiceGate & queue", "VoiceGate"),
+        new("speech.queue", SpeechViewModel.PageTitle, "VoiceGate & queue", "Queue"),
         new("voice.wake", "Voice Control", "Wake word", "Wake word"),
         new("voice.answers", "Voice Control", "Wake word", "Questions and answers"),
         new("voice.functions", "Voice Control", "Wake word", "What it can do already"),
@@ -170,14 +173,14 @@ public static class CardCatalog
         new("streamdeck.usb", "Stream Deck", "", "Direct USB (no Stream Deck app)"),
         new("streamdeck.setup", "Stream Deck", "", "Set up"),
         new("streamdeck.apps", "Stream Deck", "", "Connected Stream Deck apps"),
-        new("midi.new-device", "Input", "MIDI", "New device settings"),
-        new("midi.in", "Input", "MIDI", "MIDI In"),
-        new("midi.events", "Input", "MIDI", "Events"),
-        new("midi.out", "Input", "MIDI", "MIDI Out"),
-        new("midi.monitor", "Input", "MIDI", "Incoming messages"),
-        new("controllers.status", "Input", "Game controllers", "Status"),
-        new("controllers.learn", "Input", "Game controllers", "Learn an input"),
-        new("controllers.list", "Input", "Game controllers", "Connected controllers"),
+        new("midi.new-device", InputPageViewModel.PageTitle, "MIDI", "New device settings"),
+        new("midi.in", InputPageViewModel.PageTitle, "MIDI", "MIDI In"),
+        new("midi.events", InputPageViewModel.PageTitle, "MIDI", "Events"),
+        new("midi.out", InputPageViewModel.PageTitle, "MIDI", "MIDI Out"),
+        new("midi.monitor", InputPageViewModel.PageTitle, "MIDI", "Incoming messages"),
+        new("controllers.status", InputPageViewModel.PageTitle, "Game controllers", "Status"),
+        new("controllers.learn", InputPageViewModel.PageTitle, "Game controllers", "Learn an input"),
+        new("controllers.list", InputPageViewModel.PageTitle, "Game controllers", "Connected controllers"),
         new("music.now", "Music", "", "Now playing"),
         new("music.obs", "Music", "", "Show it in OBS"),
         new("music.spotify", "Music", "", "Spotify song requests"),
@@ -199,7 +202,24 @@ public static class CardCatalog
         new("points.store", "Giveaways & Store", "", "Store"),
     ];
 
-    private static readonly ILookup<string, CardEntry> ByPage = All.ToLookup(c => c.Page);
+    /// <summary>The cards the simple view keeps behind "Show more settings". Nothing that is needed to get something working belongs here.</summary>
+    private static readonly HashSet<string> Extras =
+    [
+        "scripting.packages", "scripting.api", "portal.roles", "points.multipliers",
+        "speech.speak-commands", "speech.voice-ignore", "speech.event-variables", "speech.voicegate",
+        "voice.answers", "voice.engine", "midi.new-device", "midi.out", "midi.monitor",
+        "twitch.scopes", "twitch.polling", "twitch.watched", "twitch.sub-counter", "youtube.own-app", "youtube.quota", "kick.events",
+        "discord.intents", "discord.commands",
+        "webhooks.kofi", "webhooks.patreon", "webhooks.fourthwall", "webhooks.shopify", "webhooks.ifttt", "webhooks.custom", "relay.own",
+        "servers.websocket", "servers.http", "servers.udp", "servers.speakerbot", "servers.mcp", "servers.custom", "servers.clients",
+        "servers.remote", "settings.text", "settings.switches",
+    ];
+
+    internal static IReadOnlyCollection<string> ExtraIds => Extras;
+
+    public static bool IsExtra(string id) => Extras.Contains(id);
+
+    private static readonly ILookup<string, CardEntry> ByPage = All.Select(c => c with { IsExtra = IsExtra(c.Id) }).ToLookup(c => c.Page);
 
     /// <summary>The cards on the page with this title, in order.</summary>
     public static IEnumerable<CardEntry> On(string page) => ByPage[page];

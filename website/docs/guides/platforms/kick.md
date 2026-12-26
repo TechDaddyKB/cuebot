@@ -4,10 +4,10 @@ Sign Cuebot in to Kick, and it reads your chat, sees follows, subs, gifts and KI
 channel: for example, set your title and category, run an ad break or answer channel reward redemptions.
 
 !!! tip "Where to find it"
-    **Platforms** (left rail) › **Kick**. The page has the cards **Connection**, **Channel**, **Channel rewards**,
+    **Connect** (left rail) › **Kick**. The page has the cards **Connection**, **Channel**, **Channel rewards**,
     **Ads**, **Kick app and sign-in**, **Events** and **Send a test message**. Or press ++ctrl+k++ and type "kick".
 
-![Platforms > Kick, connected with real-time chat, with its cards open](../../assets/shots/platforms/platforms-kick.png)
+![Connect > Kick, connected with real-time chat, with its cards open](../../assets/shots/platforms/platforms-kick.png)
 
 !!! warning "Kick chat uses an unofficial way in"
     Cuebot hears your Kick chat and most events through the same real-time connection the Kick website uses. Kick does
@@ -17,7 +17,7 @@ channel: for example, set your title and category, run an ad break or answer cha
 ## Signing in
 
 1. In your browser, log in to Kick as your streaming account.
-2. Go to **Platforms › Kick** and open the **Kick app and sign-in** card.
+2. Go to **Connect › Kick** and open the **Kick app and sign-in** card.
 3. Click **Sign in broadcaster**.
 4. Approve Cuebot in the browser window that opens. Kick sends you back to Cuebot. While waiting, **Open page again**
    opens the Kick page once more and **Cancel** stops.

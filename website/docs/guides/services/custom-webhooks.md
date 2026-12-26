@@ -10,7 +10,7 @@ has no public web address. If you have not set one up yet, read [Webhooks](webho
 one tick.
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Webhooks** › tab **Services** › card **Custom webhooks**. The start of the address is on
+    **Connect** (left rail) › **Webhooks** › tab **Services** › card **Custom webhooks**. The start of the address is on
     tab **Relay** › card **Webhook URLs**, next to **Custom webhook**. Or press ++ctrl+k++ and type "custom webhooks".
 
 ![The Custom webhooks card on Apps > Webhooks > Services](../../assets/screens/card-custom-webhooks.png)
@@ -22,7 +22,7 @@ one tick.
 
 ## Make a hook
 
-1. In Cuebot, open **Apps › Webhooks**, tab **Services**, and open the **Custom webhooks** card.
+1. In Cuebot, open **Connect › Webhooks**, tab **Services**, and open the **Custom webhooks** card.
 2. Type a short name into **Hook name, e.g. doorbell**. Use letters, digits, dashes and underscores; any other
    character becomes a dash. (Letters with accents, like é, are kept, but then need escaping in the address, so plain
    letters are easiest.)

@@ -13,7 +13,7 @@ plain **layers**: a line of text, a picture, a video or a slideshow. You arrange
 [designer](overlay-designer.md).
 
 !!! tip "Where to find it"
-    **Overlays** (left rail) › **Overlays & Widgets**. It is the only page in that section. Or press ++ctrl+k++ and
+    **On stream** (left rail) › **Overlays & Widgets**. It is the only page in that section. Or press ++ctrl+k++ and
     type "overlays" (or a card's name, like "Alerts").
 
 ![The Overlays & Widgets page: the new-overlay box at the top, the Alerts box, the poll expander, and the overlay Main with its widget rows](../../assets/shots/overlays/overlays-overlays-widgets.png)
@@ -37,7 +37,7 @@ part of Cuebot, **Import package…** and **Share** need overlay packages, and *
 
 ## Make your first overlay
 
-1. Go to **Overlays > Overlays & Widgets** and open the card **New overlay**.
+1. Go to **On stream > Overlays & Widgets** and open the card **New overlay**.
 2. Type a name in **New overlay name**, like `Main`. Leave it empty and Cuebot calls it `Overlay 1`, `Overlay 2` and
    so on (it counts the overlays you have, so after a delete a name can come up twice; rename it if so).
 3. Pick the canvas size in the list next to it (see [Canvas sizes](#canvas-sizes)). Usually **1080p (1920 × 1080)**.
@@ -125,7 +125,7 @@ number"): close that program or change the port as below, then click the button 
 
 You can also turn it on, or change its settings, on the Servers page:
 
-1. Go to **Apps > Servers**, and open the card **Overlay server**.
+1. Go to **Connect > Servers**, and open the card **Overlay server**.
 2. Switch it **On**.
 3. Click **Apply and restart servers** at the top of the page.
 
@@ -254,7 +254,7 @@ After adding a widget, click **Edit…** on its row to choose what it shows and 
 **Import from StreamElements…** (next to **+ Overlay**) copies a whole overlay from your StreamElements account:
 
 1. Connect StreamElements first: paste your **JWT token** (not the Overlay Token) on
-   [**Apps > Donations**](../services/streamelements.md). Without it the status line says "Connect StreamElements
+   [**Connect > Donations**](../services/streamelements.md). Without it the status line says "Connect StreamElements
    first: paste your JWT token on the Donations page, then try again."
 2. Click **Import from StreamElements…**. The card **Your StreamElements overlays** opens and lists your overlays with their size.
 3. Click **Import** next to the overlay you want. It becomes a new Cuebot overlay with its own link.
@@ -344,6 +344,6 @@ see or change a widget's HTML, CSS or JavaScript, and they never see your overla
 | No sound from alerts | Is **Mute alerts** pressed? With **Control audio via OBS** ticked, check the source's slider in the OBS mixer, and turn on monitoring to hear it yourself (see [On the OBS side](#on-the-obs-side)). |
 | A widget is not there in OBS | Is it hidden in the designer (the eye in the **Layers** list)? Hidden layers are not shown on stream. |
 | A text or picture row has no **Edit…** | That is right: those layers have no widget code. Use **Design…** instead. |
-| Someone saw a **Design…** or **Edit…** link | Click **New designer link** in **Apps > Servers** › **Overlay server**. |
+| Someone saw a **Design…** or **Edit…** link | Click **New designer link** in **Connect > Servers** › **Overlay server**. |
 | Alerts restart or stop when you change **X**, **Y**, **W** or **H** | Every change reloads the overlay in OBS. Move things before you go live. |
 | An imported StreamElements picture disappeared | It still loads from StreamElements; it was probably deleted there. Upload it again in the designer. |

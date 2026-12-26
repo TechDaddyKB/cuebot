@@ -5,16 +5,16 @@ a button, and its action runs. It is like a [Stream Deck](stream-deck.md), but f
 For example, CozyCass puts a "BRB", a "Hydrate" and a "Hype!" button on her old tablet next to the keyboard.
 
 !!! tip "Where to find it"
-    **Input** (left rail) › **Decks**. Or press ++ctrl+k++ and type "decks".
+    **Buttons** (left rail) › **Phone & Web Decks**. Or press ++ctrl+k++ and type "decks".
 
-![Input > Decks: the deck list on the left, the deck's settings at the top, then its page and its buttons](../../assets/shots/apps/input-decks.png)
+![Buttons > Phone & Web Decks: the deck list on the left, the deck's settings at the top, then its page and its buttons](../../assets/shots/apps/input-decks.png)
 
 The page has three parts: the list of your decks on the left, the deck's own settings at the top, and below them the
 page you are editing with its buttons. Every change is saved straight away, and open deck pages update by themselves.
 
 ## Before you start: turn on the HTTP server
 
-Decks are web pages, so Cuebot's **HTTP server** must be on. When it is off, the Decks page says "Decks are served by
+Decks are web pages, so Cuebot's **HTTP server** must be on. When it is off, the Phone & Web Decks page says "Decks are served by
 the HTTP server, which is off: turn it on in Servers."
 
 1. Click **Apps** in the left rail, then **Servers**.
@@ -25,7 +25,7 @@ the HTTP server, which is off: turn it on in Servers."
 
 ## Make a deck
 
-1. Go to **Input** › **Decks** and click **+ Deck**. Cuebot makes "Deck 1" with one button in it.
+1. Go to **Buttons** › **Phone & Web Decks** and click **+ Deck**. Cuebot makes "Deck 1" with one button in it.
 2. Click the name at the top of the deck and type your own, like "Stream deck".
 3. Set **Rows** and **Columns**: how many buttons fit on the screen.
 4. Click **+ Button** to add a button. It goes into the first free spot.
@@ -120,19 +120,19 @@ changes** (at the top of the deck) puts every button back to what you set up her
 At first a deck only opens on this computer. A phone or tablet is a different device, so Cuebot must let your home
 network in first. Only do this on a home network you trust.
 
-1. Go to **Apps** › **Servers** and open the **Network and security** card.
+1. Go to **Connect** › **Servers** and open the **Network and security** card.
 2. Tick **Allow LAN connections (servers may listen on 0.0.0.0 or a LAN address)**.
 3. Open the **HTTP server** card and set **Address** to `0.0.0.0`.
 4. Click **Apply and restart servers**.
-5. Back on **Input** › **Decks**, copy the deck's **Address** and open it on the other device. Replace `127.0.0.1` with
+5. Back on **Buttons** › **Phone & Web Decks**, copy the deck's **Address** and open it on the other device. Replace `127.0.0.1` with
    your computer's network address (often `192.168.…`).
 
 ![The Network and security card with Allow LAN connections](../../assets/shots/apps/card-servers-network-and-security.png)
 
 **The deck token.** When you allow LAN connections, Cuebot makes a **deck token**: a secret code, so nobody else on the
-network can press your buttons. The deck's **Address** on the Decks page already has it at the end (`?token=…`), so use
+network can press your buttons. The deck's **Address** on the Phone & Web Decks page already has it at the end (`?token=…`), so use
 that link. Decks on this computer (your browser, an OBS dock) never need a token. If the token got out, make a new one:
-**Apps** › **Servers** › **REST API** card › tick **Show pairing code** › **New deck token**. Paired phones and deck
+**Connect** › **Servers** › **REST API** card › tick **Show pairing code** › **New deck token**. Paired phones and deck
 links on other devices then need to be set up again.
 
 **All your decks at once:** `http://127.0.0.1:7474/deck` lists every deck that is **On**. Handy as a bookmark on this
@@ -185,11 +185,11 @@ top right. To leave, press and hold the top-right corner of the screen for a mom
 
 | What you see | What to do |
 | --- | --- |
-| "Decks are served by the HTTP server, which is off" | Turn on the **HTTP server** on **Apps** › **Servers** and click **Apply and restart servers**. |
+| "Decks are served by the HTTP server, which is off" | Turn on the **HTTP server** on **Connect** › **Servers** and click **Apply and restart servers**. |
 | The deck does not open on the phone or tablet | Tick **Allow LAN connections**, set the HTTP server **Address** to `0.0.0.0`, click **Apply and restart servers**, and use your computer's network address instead of `127.0.0.1`. Phone and computer must be on the same network, and the computer's firewall must let port 7474 through. |
-| "Deck token required" | Open the deck with its full **Address** from the Decks page (it ends with `?token=…`). After **New deck token**, old links stop working. |
-| "No such deck" | The deck was removed or switched **Off**. Switch it **On** on the Decks page. |
-| Phone app: "Cuebot has no enabled decks" | Make a deck on **Input** › **Decks**, or switch one **On**. |
+| "Deck token required" | Open the deck with its full **Address** from the Phone & Web Decks page (it ends with `?token=…`). After **New deck token**, old links stop working. |
+| "No such deck" | The deck was removed or switched **Off**. Switch it **On** on the Phone & Web Decks page. |
+| Phone app: "Cuebot has no enabled decks" | Make a deck on **Buttons** › **Phone & Web Decks**, or switch one **On**. |
 | Phone app: "Cuebot did not accept this device's deck token" | Someone made a **New deck token**. Tap **Pair again** and pair with a fresh code. |
 | Phone app: "Cuebot no longer has this deck, or it is turned off" | Switch the deck **On**, or tap **Choose deck** and pick another. |
 | A button does nothing | Check its **Action**. **Missing:** means the action was deleted: pick another. |

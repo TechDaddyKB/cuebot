@@ -22,7 +22,7 @@ also use a **local model**: a small AI that runs on your own computer, through a
     A local model is a small brain. It is good at questions ("what does my Raid alert do?") and simple builds ("make a
     !lurk command"). It gets bigger jobs wrong much more often: it may make the command but forget to connect the
     action, pick the wrong step, or say "done" when it is not. **Always check what it made** on the Actions and
-    Commands pages. For big setup jobs, a big AI is the better tool.
+    Chat Commands pages. For big setup jobs, a big AI is the better tool.
 
 ## Which model to use
 

@@ -7,7 +7,7 @@ It works on every platform you connected, and it remembers where it is between s
 you like, each with its own name.
 
 !!! tip "Where to find it"
-    **Chat** (left rail) › **Subathon & Goals** › tab **Goals**. Or press ++ctrl+k++ and type "goals".
+    **On stream** (left rail) › **Subathon & Goals** › tab **Goals**. Or press ++ctrl+k++ and type "goals".
 
 ![Subathon & Goals, tab Goals, with a two-step goal where both steps are reached](../../assets/shots/services/chat-subathon-goals-goals.png)
 

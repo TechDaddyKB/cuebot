@@ -6,7 +6,7 @@ with your own values. For example: when someone follows, Cuebot can make PolyPop
 the follower's name.
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Stream apps** › sub-page **Meld & PolyPop** › card **PolyPop**. Or press ++ctrl+k++ and
+    **Connect** (left rail) › **OBS & Stream Apps** › sub-page **Meld & PolyPop** › card **PolyPop**. Or press ++ctrl+k++ and
     type "polypop".
 
 ![The PolyPop card: the "Cuebot listens (plugin connects)" list, Address, Port 9652, Endpoint, Start and Stop, and the Test alert boxes](../../assets/shots/apps/card-stream-apps-polypop.png)

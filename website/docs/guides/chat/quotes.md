@@ -37,7 +37,7 @@ The list shows **ID**, **QUOTE**, **USER**, **GAME / CATEGORY**, **DATE** and **
 
 **`!quote`:** start from the ready-made template.
 
-1. Go to **Automation** › **Commands**. With no command selected, the templates show (the button with four squares
+1. Go to **Chat** › **Chat Commands**. With no command selected, the templates show (the button with four squares
    brings them back).
 2. Click **Use this** on **`!quote`**. It writes a random quote, or the one with the number the viewer types:
    `#12: "I meant to do that" - NightOwlNora`.

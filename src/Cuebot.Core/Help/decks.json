@@ -64,7 +64,7 @@
     "decks.notify": {
       "description": "Shows a small pop-up message on every screen where the deck is open. Handy to tell someone on your phone that something happened.",
       "fields": {
-        "deck": "The name of your deck (the panel of buttons), as you named it on the Decks page. Required.",
+        "deck": "The name of your deck (the panel of buttons), as you named it on the Phone & Web Decks page. Required.",
         "title": "The bold first line of the message.",
         "description": "The text under the title."
       },
@@ -73,8 +73,8 @@
     "decks.itemSetBackground": {
       "description": "Changes the background colour or picture of a deck button.",
       "fields": {
-        "deck": "The name of your deck (the panel of buttons), as you named it on the Decks page. Required.",
-        "item": "The button's name as you set it on the Decks page, or its id. The default %deckItemId% means the button that was just pressed, which works when this action was started by a deck button (and also when two buttons have the same name).",
+        "deck": "The name of your deck (the panel of buttons), as you named it on the Phone & Web Decks page. Required.",
+        "item": "The button's name as you set it on the Phone & Web Decks page, or its id. The default %deckItemId% means the button that was just pressed, which works when this action was started by a deck button (and also when two buttons have the same name).",
         "color": "A colour as a hex code like #FF0000 or a colour name like red. Leave empty to keep the current colour.",
         "url": "A web link to a picture to use as the background. Leave empty to keep the current one.",
         "state": "Which look of the button to change: 0 is its normal look, 1 is its second (active) look. A button can have more looks; use their numbers."
@@ -84,8 +84,8 @@
     "decks.itemSetIcon": {
       "description": "Changes the little icon on a deck button, for example to show a check mark when something is on.",
       "fields": {
-        "deck": "The name of your deck (the panel of buttons), as you named it on the Decks page. Required.",
-        "item": "The button's name as you set it on the Decks page, or its id. The default %deckItemId% means the button that was just pressed, which works when this action was started by a deck button (and also when two buttons have the same name).",
+        "deck": "The name of your deck (the panel of buttons), as you named it on the Phone & Web Decks page. Required.",
+        "item": "The button's name as you set it on the Phone & Web Decks page, or its id. The default %deckItemId% means the button that was just pressed, which works when this action was started by a deck button (and also when two buttons have the same name).",
         "color": "The icon's colour, as a hex code like #FFFFFF or a colour name. Leave empty to keep the current one.",
         "name": "The name of a free icon from the Iconify website, like mdi:home. Leave empty to keep the current icon.",
         "url": "A web link to a picture to use as the icon. If you fill this in, it is used instead of the icon name. Leave empty to keep the current one.",
@@ -96,8 +96,8 @@
     "decks.itemSetState": {
       "description": "Switches a deck button to one of its looks, like its normal look or its active look.",
       "fields": {
-        "deck": "The name of your deck (the panel of buttons), as you named it on the Decks page. Required.",
-        "item": "The button's name as you set it on the Decks page, or its id. The default %deckItemId% means the button that was just pressed, which works when this action was started by a deck button (and also when two buttons have the same name).",
+        "deck": "The name of your deck (the panel of buttons), as you named it on the Phone & Web Decks page. Required.",
+        "item": "The button's name as you set it on the Phone & Web Decks page, or its id. The default %deckItemId% means the button that was just pressed, which works when this action was started by a deck button (and also when two buttons have the same name).",
         "state": "The look to show: 0 is normal, 1 is the active look. A button can have more looks; use their numbers."
       },
       "variables": {}
@@ -105,8 +105,8 @@
     "decks.itemSetTitle": {
       "description": "Changes the text on a deck button.",
       "fields": {
-        "deck": "The name of your deck (the panel of buttons), as you named it on the Decks page. Required.",
-        "item": "The button's name as you set it on the Decks page, or its id. The default %deckItemId% means the button that was just pressed, which works when this action was started by a deck button (and also when two buttons have the same name).",
+        "deck": "The name of your deck (the panel of buttons), as you named it on the Phone & Web Decks page. Required.",
+        "item": "The button's name as you set it on the Phone & Web Decks page, or its id. The default %deckItemId% means the button that was just pressed, which works when this action was started by a deck button (and also when two buttons have the same name).",
         "title": "The words to show on the button. You can use %variables%. Leave empty to clear the text.",
         "color": "The text colour, as a hex code like #FFFFFF or a colour name. Leave empty to keep the current one.",
         "state": "Which look of the button to change: 0 is its normal look, 1 is its second (active) look. A button can have more looks; use their numbers."
@@ -116,8 +116,8 @@
     "decks.itemSetValue": {
       "description": "Shows a small value in the corner of a deck button, like a counter or a score.",
       "fields": {
-        "deck": "The name of your deck (the panel of buttons), as you named it on the Decks page. Required.",
-        "item": "The button's name as you set it on the Decks page, or its id. The default %deckItemId% means the button that was just pressed, which works when this action was started by a deck button (and also when two buttons have the same name).",
+        "deck": "The name of your deck (the panel of buttons), as you named it on the Phone & Web Decks page. Required.",
+        "item": "The button's name as you set it on the Phone & Web Decks page, or its id. The default %deckItemId% means the button that was just pressed, which works when this action was started by a deck button (and also when two buttons have the same name).",
         "value": "The text or number to show in the corner. You can use %variables%. Leave empty to hide it.",
         "state": "Which look of the button to change: 0 is its normal look, 1 is its second (active) look. A button can have more looks; use their numbers."
       },
@@ -126,8 +126,8 @@
     "decks.itemToggleState": {
       "description": "Flips a deck button between its normal look and its active look, like a light switch.",
       "fields": {
-        "deck": "The name of your deck (the panel of buttons), as you named it on the Decks page. Required.",
-        "item": "The button's name as you set it on the Decks page, or its id. The default %deckItemId% means the button that was just pressed, which works when this action was started by a deck button (and also when two buttons have the same name)."
+        "deck": "The name of your deck (the panel of buttons), as you named it on the Phone & Web Decks page. Required.",
+        "item": "The button's name as you set it on the Phone & Web Decks page, or its id. The default %deckItemId% means the button that was just pressed, which works when this action was started by a deck button (and also when two buttons have the same name)."
       },
       "variables": {
         "deckItemState": "The button's look now: 0 normal, 1 active"
@@ -136,7 +136,7 @@
     "decks.pageNext": {
       "description": "Shows the next page of a deck. After the last page it goes back to the first.",
       "fields": {
-        "deck": "The name of your deck (the panel of buttons), as you named it on the Decks page. Required."
+        "deck": "The name of your deck (the panel of buttons), as you named it on the Phone & Web Decks page. Required."
       },
       "variables": {
         "deckPageNumber": "The page now showing, counting from 1"
@@ -145,7 +145,7 @@
     "decks.pagePrevious": {
       "description": "Shows the previous page of a deck. From the first page it goes to the last.",
       "fields": {
-        "deck": "The name of your deck (the panel of buttons), as you named it on the Decks page. Required."
+        "deck": "The name of your deck (the panel of buttons), as you named it on the Phone & Web Decks page. Required."
       },
       "variables": {
         "deckPageNumber": "The page now showing, counting from 1"
@@ -154,7 +154,7 @@
     "decks.pageSet": {
       "description": "Shows a chosen page of a deck.",
       "fields": {
-        "deck": "The name of your deck (the panel of buttons), as you named it on the Decks page. Required.",
+        "deck": "The name of your deck (the panel of buttons), as you named it on the Phone & Web Decks page. Required.",
         "page": "The page number, where 1 is the first page. A number that is too big shows the last page."
       },
       "variables": {

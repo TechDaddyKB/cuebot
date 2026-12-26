@@ -9,10 +9,10 @@ missed while the connection was down.
 Streamlabs Desktop (the streaming app) is a separate connection: see [Streamlabs Desktop](../apps/streamlabs-desktop.md).
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Donations** › **Streamlabs** in the **Services** list. Or press ++ctrl+k++ and type
+    **Connect** (left rail) › **Donations** › **Streamlabs** in the **Services** list. Or press ++ctrl+k++ and type
     "donations".
 
-![Apps > Donations with Streamlabs picked: the Socket API token box, the own-app section opened, Connect and Send test event](../../assets/shots/donations/apps-donations.png)
+![Connect > Donations with Streamlabs picked: the Socket API token box, the own-app section opened, Connect and Send test event](../../assets/shots/donations/apps-donations.png)
 
 ## Set it up (donations only)
 

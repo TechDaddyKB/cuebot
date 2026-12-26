@@ -197,7 +197,7 @@
                             ToolTip.Tip="Makes the command and the action it runs, both switched off." />
                     <Button Classes="accent" x:Name="TurnOnCommandButton" Content="Turn on" Command="{Binding EnableCommand}" IsVisible="{Binding IsWaiting}" AutomationProperties.Name="{Binding EnableName}"
                             ToolTip.Tip="Switches the command and its action on. From then on viewers can use it." />
-                    <Button Classes="link" Content="Edit the command" Command="{Binding ShowCommandCommand}" IsVisible="{Binding IsMade}" ToolTip.Tip="Opens the command on the Commands page." />
+                    <Button Classes="link" Content="Edit the command" Command="{Binding ShowCommandCommand}" IsVisible="{Binding IsMade}" ToolTip.Tip="Opens the command on the Chat Commands page." />
                     <Button Classes="link" Content="Edit the action" Command="{Binding ShowActionCommand}" IsVisible="{Binding IsMade}" ToolTip.Tip="Opens the action on the Actions page." />
                   </WrapPanel>
                 </StackPanel>

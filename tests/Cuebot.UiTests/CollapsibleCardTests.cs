@@ -119,10 +119,10 @@ public sealed class CollapsibleCardTests : IAsyncDisposable
     private static readonly HashSet<string> LeftOpen =
     [
         "Dashboard/Events", "Dashboard/Log",   // tiles and lists to look at
-        "Commands",   // the list, and the templates or the editor beside it
-        "Chat/Chatter", "Chat/Mod log", "Chat/Held", "Chat/Mod tools", "Speech/Overview", "Donations",   // panes side by side, one of them picked from a list
-        "Actions/Sub-actions", "Actions/Flowchart", "Timers",   // editors
-        "Speech/Filters", "Speech/Events",   // the editor of the one picked from a list, beside its list
+        "Chat Commands",   // the list, and the templates or the editor beside it
+        "Chat/Chatter", "Chat/Mod log", "Chat/Held", "Chat/Mod tools", "Text to Speech/Overview", "Donations",   // panes side by side, one of them picked from a list
+        "Actions/Steps", "Actions/Flowchart", "Timers",   // editors
+        "Text to Speech/Filters", "Text to Speech/Events",   // the editor of the one picked from a list, beside its list
     ];
 
     [AvaloniaFact]
@@ -142,7 +142,7 @@ public sealed class CollapsibleCardTests : IAsyncDisposable
                 if (string.IsNullOrEmpty(card.CardId) || string.IsNullOrEmpty(card.Title)) problems.Add($"{where}: a card without an id or title");
                 // The Dashboard's tabs are inside one of its cards; the others stay beside it.
                 else if (page.Title == "Dashboard" ? seen.ContainsKey(card.CardId) && tab == "Events" : seen.ContainsKey(card.CardId)) problems.Add($"{where}: {card.CardId} is used twice");
-                else seen[card.CardId] = new CardEntry(card.CardId, page.Title, page.Title == "Dashboard" ? "" : tab, card.Title);
+                else seen[card.CardId] = new CardEntry(card.CardId, page.Title, page.Title == "Dashboard" ? "" : tab, card.Title) { IsExtra = vm.IsExtraCard(card.CardId) };
                 // The Assistant's stays open until an AI works; it has its own test. The Dashboard is for looking at, so its cards start open.
                 if (card.IsExpanded && card.CardId != "assistant.setup" && page.Title != "Dashboard") problems.Add($"{where}: {card.Title} is open");
             }
@@ -190,7 +190,8 @@ public sealed class CollapsibleCardTests : IAsyncDisposable
             Check(where);
             var buttons = window.GetVisualDescendants().OfType<StackPanel>().Single(s => s.Name == "CardButtons");
             var cards = CardPump.Cards(PageHost(window)).Count(c => c.IsEffectivelyVisible);
-            if (buttons.IsVisible != cards > 1) problems.Add($"{where}: Expand all {(buttons.IsVisible ? "shown" : "missing")} for {cards} cards");
+            var all = Named(window, "ExpandAllButton").IsEffectivelyVisible;
+            if (all != cards > 1) problems.Add($"{where}: Expand all {(all ? "shown" : "missing")} for {cards} cards");
             if (buttons.IsVisible && Right(buttons, window) > window.Width) problems.Add($"{where}: Expand all sticks out");
             window.OpenCards();
             Check(where + " (open)");
@@ -489,6 +490,8 @@ public sealed class CollapsibleCardTests : IAsyncDisposable
         Assert.False(Named(window, "ExpandAllButton").IsEffectivelyVisible);
         Go(vm, "Kick");
         Assert.True(Named(window, "ExpandAllButton").IsEffectivelyVisible);
+        vm.ShowsEverything = true;   // the simple view has its own tests (SimpleViewTests)
+        Pump();
         Click(Named(window, "ExpandAllButton"));
         var cards = CardPump.Cards(window);
         Assert.Equal(7, cards.Count);
@@ -538,7 +541,7 @@ public sealed class CollapsibleCardTests : IAsyncDisposable
         jump.Text = "vnyan";
         window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.None, null);
         Pump();
-        Assert.Equal("Stream apps", vm.SelectedPage.Title);
+        Assert.Equal("OBS & Stream Apps", vm.SelectedPage.Title);
         var card = CardPump.Card(window, "apps.vnyan");
         Assert.True(card.IsExpanded);
         Assert.True(card.Header!.IsFocused);

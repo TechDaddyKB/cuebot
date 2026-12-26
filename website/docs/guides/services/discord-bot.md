@@ -11,7 +11,7 @@ You make the bot yourself. It is free and takes about five minutes. Cuebot runs 
 online while Cuebot is open. There is no website or server to rent.
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Apps & devices** › sub-page **Discord bot**. Its cards are **1. Create your bot**, **2. Extra
+    **Connect** (left rail) › **Apps & devices** › sub-page **Discord bot**. Its cards are **1. Create your bot**, **2. Extra
     switches (only if you need them)**, **3. Invite the bot and connect**, **Your bot's servers** and **Slash commands**.
     Or press ++ctrl+k++ and type "Discord".
 

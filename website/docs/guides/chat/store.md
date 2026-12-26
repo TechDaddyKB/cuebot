@@ -5,7 +5,7 @@ The store lets viewers spend their [Cuebot points](points.md) on things you offe
 points, and your "drink water" action runs.
 
 !!! tip "Where to find it"
-    **Chat** (left rail) › **Giveaways & Store** › card **Store**. The [giveaway](giveaways.md) is the **Giveaway** card
+    **Community** (left rail) › **Giveaways & Store** › card **Store**. The [giveaway](giveaways.md) is the **Giveaway** card
     above it. Or press ++ctrl+k++ and type "store".
 
 ![The Store card: Redeem command, the new item row with + Item, and three items with cost, stock, cooldowns, Available, Needs approval and Subscribers only](../../assets/shots/chat/card-giveaways-store-store.png)

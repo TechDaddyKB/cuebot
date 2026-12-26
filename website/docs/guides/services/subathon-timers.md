@@ -7,7 +7,7 @@ It works on every platform you connected, and it remembers where it is between s
 you like, each with its own name. The same page also has [goals](goals.md): a ladder of steps that events add points to.
 
 !!! tip "Where to find it"
-    **Chat** (left rail) › **Subathon & Goals** › tab **Timers**. Or press ++ctrl+k++ and type "subathon".
+    **On stream** (left rail) › **Subathon & Goals** › tab **Timers**. Or press ++ctrl+k++ and type "subathon".
 
 ![Subathon & Goals, tab Timers, with a new timer and its Settings and What events add (seconds) open](../../assets/shots/services/chat-subathon-goals.png)
 

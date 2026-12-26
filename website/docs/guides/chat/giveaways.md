@@ -5,7 +5,7 @@ A **giveaway** lets viewers enter in chat for a chance to win a prize. Entering 
 viewers type `!join`, and after five minutes you draw one winner.
 
 !!! tip "Where to find it"
-    **Chat** (left rail) › **Giveaways & Store** › card **Giveaway**. The [store](store.md) is the **Store** card below
+    **Community** (left rail) › **Giveaways & Store** › card **Giveaway**. The [store](store.md) is the **Store** card below
     it. Or press ++ctrl+k++ and type "giveaway".
 
 ![The Giveaway card: Prize, the join command, Ticket cost, Tickets per viewer, Subscriber luck, Seconds, Winners, Subscribers only, Announce winners in chat, and the buttons Open giveaway to Cancel and refund](../../assets/shots/chat/card-giveaways-store-giveaway.png)

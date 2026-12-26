@@ -53,11 +53,11 @@ public static class AppShortcuts
     /// <summary>Handled by the other list pages (Streamer.bot's per-view shortcuts) while their list has focus.</summary>
     public static readonly IReadOnlyList<AppShortcut> Pages =
     [
-        new("", "Delete", "Delete the selected command", "Commands"),
-        new("", "Ctrl+O", "Turn the selected command on or off", "Commands"),
-        new("", "Ctrl+C", "Copy the selected command's id", "Commands"),
-        new("", "Ctrl+R", "Rename the selected command's group", "Commands"),
-        new("", "Ctrl+* / Ctrl+-", "Expand / collapse every group", "Commands"),
+        new("", "Delete", "Delete the selected command", "Chat Commands"),
+        new("", "Ctrl+O", "Turn the selected command on or off", "Chat Commands"),
+        new("", "Ctrl+C", "Copy the selected command's id", "Chat Commands"),
+        new("", "Ctrl+R", "Rename the selected command's group", "Chat Commands"),
+        new("", "Ctrl+* / Ctrl+-", "Expand / collapse every group", "Chat Commands"),
         new("", "Delete / Ctrl+O", "Remove the focused timer / turn it on or off", "Timers"),
         new("", "Delete / Ctrl+O", "Delete the focused device or event / turn an event on or off", "MIDI"),
         new("", "Delete", "Delete the selected voice command", "Voice Control"),

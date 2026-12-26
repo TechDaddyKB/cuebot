@@ -8,13 +8,13 @@ The same page also has the **Desktop** settings: where Cuebot's pop-up notificat
 watches what you copy (the **Clipboard changed** trigger). See [The Desktop settings](#the-desktop-settings).
 
 !!! tip "Where to find it"
-    **Automation** (left rail) › **Hotkeys**. Or press ++ctrl+k++ and type "hotkeys".
+    **Buttons** (left rail) › **Hotkeys**. Or press ++ctrl+k++ and type "hotkeys".
 
 ![The Hotkeys page: the status line X11: Using X11 key grabs, the + Hotkey and + Group buttons, one hotkey without a group and two in a Scenes group, each Registered, and the Desktop card at the bottom](../../assets/shots/actions/automation-hotkeys.png)
 
 ## Make a hotkey
 
-1. Go to **Automation** › **Hotkeys** and click **+ Hotkey**. A new hotkey called `Hotkey 1` appears, and Cuebot is
+1. Go to **Buttons** › **Hotkeys** and click **+ Hotkey**. A new hotkey called `Hotkey 1` appears, and Cuebot is
    already listening: the **Record** button says **Press keys… (Esc cancels)**.
 2. Press your keys together, like ++ctrl+shift+f1++. Cuebot writes them in the box. (Or type them yourself, like
    `Ctrl+Shift+F1`. Click **Record** to record them again later.)

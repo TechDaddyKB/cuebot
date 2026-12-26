@@ -4,7 +4,7 @@ namespace Cuebot.App.ViewModels.StreamApps;
 /// The Stream apps page: OBS Studio and Streamlabs Desktop, Meld Studio and PolyPop, T.I.T.S., Lumia Stream, OBSBOT,
 /// mtion, the VTuber apps and StreamFog, as sub-pages in the section list.
 /// </summary>
-public sealed class StreamAppsPageViewModel(ObsViewModel obs, StreamAppsViewModel apps) : PageViewModel("Stream apps")
+public sealed class StreamAppsPageViewModel(ObsViewModel obs, StreamAppsViewModel apps) : PageViewModel("OBS & Stream Apps")
 {
     public ObsViewModel Obs { get; } = obs;
 

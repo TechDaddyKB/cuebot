@@ -57,7 +57,7 @@ values it started with) and **Variables after the run**. Two buttons sit there:
   had. Cuebot asks first when you changed or deleted that action (see [Run it again](history.md#run-it-again)).
 - **Cancel run** stops a run that is still waiting or running.
 
-The [History](history.md) page (**Chat** › **History**) shows the same runs with their steps.
+The [History](history.md) page (**Home** › **History**) shows the same runs with their steps.
 
 ## Every setting
 

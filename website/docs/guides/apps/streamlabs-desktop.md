@@ -10,7 +10,7 @@ This page is about the **app** on your computer. Streamlabs donations, alerts an
 different connection: see [Streamlabs](../services/streamlabs.md).
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Stream apps** › sub-page **OBS & Streamlabs Desktop** › card **Streamlabs Desktop** (below
+    **Connect** (left rail) › **OBS & Stream Apps** › sub-page **OBS & Streamlabs Desktop** › card **Streamlabs Desktop** (below
     the OBS cards). Or press ++ctrl+k++, type "Streamlabs" and pick **Stream apps › OBS & Streamlabs Desktop ›
     Streamlabs Desktop**.
 
@@ -127,7 +127,7 @@ Scripts can use the [slobs functions](../../reference/script-functions/slobs.md)
 
 **A `!health` chat command.**
 
-1. Go to **Automation > Commands**, click **+**, name it `health` and type `!health` under **Commands**.
+1. Go to **Chat > Chat Commands**, click **+**, name it `health` and type `!health` under **Commands**.
 2. Go to **Automation > Actions** and make an action called `Stream health`.
 3. Add the trigger **Commands › Command triggered** and choose `health`.
 4. Add the sub-action **Streamlabs Desktop › Get stream health**.

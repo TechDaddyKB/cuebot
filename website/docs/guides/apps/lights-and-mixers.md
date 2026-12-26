@@ -9,7 +9,7 @@ over 120, show a warning".
     under it are **Apps & services**, **Lights & cameras**, **Wave Link**, **GoXLR** and **Discord bot**. Or press
     ++ctrl+k++ and type the name of the thing you want, like "Voicemod".
 
-![Apps > Apps & devices > Lights & cameras, with the sub-pages listed under Apps & devices on the left](../../assets/shots/devices/apps-apps-devices-lights-cameras.png)
+![Connect > Apps & devices > Lights & cameras, with the sub-pages listed under Apps & devices on the left](../../assets/shots/devices/apps-apps-devices-lights-cameras.png)
 
 Pick the thing you have below to read how to set it up.
 
@@ -29,7 +29,7 @@ Pick the thing you have below to read how to set it up.
 
 !!! note "Looking for another VTuber app?"
     VTube Studio is here, but the other VTuber apps (veadotube, VNyan, VRChat, Warudo and more) are on
-    **Apps** › **Stream apps** › **VTuber apps**: see [VTuber apps](vtuber/index.md). Donations and web services are on
+    **Connect** › **OBS & Stream Apps** › **VTuber apps**: see [VTuber apps](vtuber/index.md). Donations and web services are on
     their own pages: see [Donations and services](../services/index.md).
 
 ## Official or not?

@@ -23,7 +23,7 @@ public sealed partial class DecksViewModel : PageViewModel
     /// <param name="actionName">The name of the action a button refers to by name or id; null when there is no such action.</param>
     public DecksViewModel(DeckService decks, Func<string> baseUrl, Func<bool> httpEnabled, Func<IEnumerable<string>> actionNames,
         Func<string>? deckToken = null, Func<string, string?>? actionName = null)
-        : base("Decks")
+        : base("Phone & Web Decks")
     {
         ActionName = actionName ?? (a => actionNames().FirstOrDefault(n => string.Equals(n, a, StringComparison.OrdinalIgnoreCase)));
         _decks = decks;

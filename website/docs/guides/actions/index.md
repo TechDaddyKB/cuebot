@@ -28,6 +28,6 @@ post a link every 15 minutes, or react to a key you press.
 ## Also good to know
 
 - [Chat commands](../chat/commands.md): the most common way to start an action. A viewer types `!lurk` and your action
-  runs. Commands live on **Automation** › **Commands**.
+  runs. Commands live on **Chat** › **Chat Commands**.
 - The [trigger reference](../../reference/triggers/index.md) and the [sub-action reference](../../reference/sub-actions/index.md)
   list every trigger and every step, with all their settings.

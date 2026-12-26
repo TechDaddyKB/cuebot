@@ -4,7 +4,7 @@ StreamFog is an app that puts AR effects on your camera: lenses, outfits and vid
 off from chat. Cuebot **cannot** control StreamFog. This page explains why, and what you can do instead.
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Stream apps** › sub-page **StreamFog** (the last one in the list), card **Not supported**.
+    **Connect** (left rail) › **OBS & Stream Apps** › sub-page **StreamFog** (the last one in the list), card **Not supported**.
     ++ctrl+k++ finds pages and cards, not this sub-page: type "stream apps" there, then click **StreamFog**.
 
 ![The StreamFog sub-page: a Not supported card explaining that StreamFog publishes no API](../../assets/shots/apps/apps-stream-apps-streamfog.png)

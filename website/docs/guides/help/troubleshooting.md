@@ -12,8 +12,8 @@ in order:
    should say **Connected** (with a green dot). No Twitch chip at all means you never set Twitch up. With more than four
    services the chips shrink to small letter badges; point at one to see its name and state.
 2. **Is it switched on?** The action must be **On**, and its trigger's switch must be on too. For a chat command, its
-   switch on **Automation** › **Commands** must be **On** too ("On: viewers can use this command").
-3. **Did the trigger fire?** Open **Chat** › **History** › tab **Trigger viewer**, and click the event. **Why did (or
+   switch on **Chat** › **Chat Commands** must be **On** too ("On: viewers can use this command").
+3. **Did the trigger fire?** Open **Home** › **History** › tab **Trigger viewer**, and click the event. **Why did (or
    didn't) this run** names the setting that did not match, like "Minimum viewers is 10, but this event has viewers = 3"
    (see [History](../actions/history.md#trigger-viewer)). The event is not there at all? Then the platform did not send
    it: check the connection. No event yet? Use **Check trigger match** in the
@@ -23,7 +23,7 @@ in order:
    there, for example a Twitch permission you did not give.
 5. **Is the queue paused?** Look at **Automation** › **Queues** (see [Queues](../actions/queues.md)).
 
-![Chat › History › Trigger viewer: every event that came in, with its variables](../../assets/shots/help/chat-history-trigger-viewer.png)
+![Home › History › Trigger viewer: every event that came in, with its variables](../../assets/shots/help/chat-history-trigger-viewer.png)
 
 ## Common problems
 
@@ -73,7 +73,7 @@ that computer's address as **Host** and allow the port through its firewall. See
 The phone app shows this checklist. Go through it on your computer:
 
 1. **Is Cuebot running on your computer?**
-2. **Is "Allow LAN" on?** Go to **Apps** (left rail) › **Servers** › card **Network and security**, tick **Allow LAN
+2. **Is "Allow LAN" on?** Go to **Connect** (left rail) › **Servers** › card **Network and security**, tick **Allow LAN
    connections (servers may listen on 0.0.0.0 or a LAN address)**, then click **Apply and restart servers** at the top.
 3. **Are the phone and the computer on the same Wi-Fi?** A phone on mobile data, or on a guest Wi-Fi, cannot reach your
    computer.
@@ -83,7 +83,7 @@ The phone app shows this checklist. Go through it on your computer:
    **App settings** on that screen. On iPhone and iPad, turn on **Local Network** for Cuebot Companion: tap **Open
    Settings**.
 
-Then tap **Retry**. Still nothing? Pair again: **Apps** › **Servers** › card **REST API** › **Show pairing code**. See
+Then tap **Retry**. Still nothing? Pair again: **Connect** › **Servers** › card **REST API** › **Show pairing code**. See
 [The phone app](../mods/phone-app.md).
 
 ![The phone app's "Can't reach Cuebot" screen with its checklist and Retry button](../../assets/shots/mobile/phone-error-cant-reach-cuebot.png){ width="320" }
@@ -106,7 +106,7 @@ To test without the phone, run this in PowerShell on the computer itself, with y
 ### Overlays
 
 **My overlay is empty in OBS.**
-If **Overlays** › **Overlays & Widgets** says the overlay server is off or not running, click **Start overlay server**.
+If **On stream** › **Overlays & Widgets** says the overlay server is off or not running, click **Start overlay server**.
 Copy the link again with **Copy link**: if someone clicked **New link**, the old link stopped working. Right-click the
 browser source in OBS and choose **Refresh**. See [Cuebot's servers](../developers/servers.md) and
 [Overlays](../overlays/overlays.md).

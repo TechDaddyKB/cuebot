@@ -5,7 +5,7 @@ with no HUD for 5 minutes". Cuebot listens to your StreamLoots alerts, and each 
 trigger. Example: a viewer plays the card "Hydrate", and Cuebot plays a gulping sound and shows a water bottle in OBS.
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Apps & devices** › sub-page **Apps & services** › card **StreamLoots**. Or press
+    **Connect** (left rail) › **Apps & devices** › sub-page **Apps & services** › card **StreamLoots**. Or press
     ++ctrl+k++ and type "StreamLoots".
 
 ![Apps & devices, sub-page Apps & services, with its cards open](../../assets/shots/services/apps-apps-devices-apps-services.png)

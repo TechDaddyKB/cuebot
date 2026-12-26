@@ -355,7 +355,7 @@ paired with this Cuebot, lists the changes waiting for you in its **Mods** secti
   (**Mods › Join with an invite**) or with their phone's camera, which opens the portal in the browser.
   **Get the Companion app** opens [Get the app](phone-app.md#get-the-app), which says where to get it for iPhone, iPad
   and Android.
-- Never pair a mod's phone on **Apps › Servers** instead: pairing gives full control of Cuebot. An invite gives only
+- Never pair a mod's phone on **Connect › Servers** instead: pairing gives full control of Cuebot. An invite gives only
   what the mod's role allows.
 - **Withdraw**, next to an open invite, stops it at once.
 - A mod who lost their account: remove them and send a new invite.

@@ -5,15 +5,15 @@ entered, the newest entrants and the time left. When you draw, the names spin li
 on the winner.
 
 !!! tip "Where to find it"
-    **Overlays** (left rail) › **Overlays & Widgets** › your overlay's row › **Add Cuebot widget** › **Giveaway**. In
-    the [designer](../overlay-designer.md): **+ Add** › **Giveaway**. The giveaway itself is on **Chat** (left rail) ›
+    **On stream** (left rail) › **Overlays & Widgets** › your overlay's row › **Add Cuebot widget** › **Giveaway**. In
+    the [designer](../overlay-designer.md): **+ Add** › **Giveaway**. The giveaway itself is on **Community** (left rail) ›
     **Giveaways & Store**, card **Giveaway**. Or press ++ctrl+k++ and type "giveaway".
 
 ![The giveaway widget in the widget editor](../../../assets/screens/widget-giveaway.png)
 
 ## Where the giveaway comes from
 
-From Cuebot's giveaway on **Chat > Giveaways & Store**, which viewers enter in chat on every platform. You set the
+From Cuebot's giveaway on **Community > Giveaways & Store**, which viewers enter in chat on every platform. You set the
 prize, the join command, the ticket cost and the timer there, and you close entries and draw the winners there. See
 [Giveaways](../../chat/giveaways.md).
 
@@ -26,7 +26,7 @@ The widget shows nothing while no giveaway runs. It appears when you click **Ope
 1. On your overlay's row, click **Add Cuebot widget** › **Giveaway**. It goes at the bottom in the middle,
    600 × 280 pixels on a 1920 × 1080 canvas.
 2. Click **Edit…** on its row, change the look if you like, and click **Save**.
-3. Go to **Chat > Giveaways & Store** and open the **Giveaway** card.
+3. Go to **Community > Giveaways & Store** and open the **Giveaway** card.
 4. Type the prize, check the join command (`!join` at first), and click **Open giveaway**. The widget appears.
 5. When you are ready, click **Close entries**. The widget says "Entries are closed".
 6. Click **Draw winners**. The names spin and stop on the winner.
@@ -101,7 +101,7 @@ Details are in the [giveaways sub-actions](../../../reference/sub-actions/giveaw
 ## Try it
 
 With no giveaway running, the preview shows a sample giveaway ("A Steam game of your choice"), so you can set the look.
-To see your real one, open a giveaway on **Chat > Giveaways & Store**, then click **Reset** in the editor.
+To see your real one, open a giveaway on **Community > Giveaways & Store**, then click **Reset** in the editor.
 
 To see the spin, run a test giveaway with the overlay open in a browser: on the overlay's row, click **Copy link** and
 paste it in your browser. Enter from chat, then **Close entries** and **Draw winners**.

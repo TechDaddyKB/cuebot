@@ -5,7 +5,7 @@ stream. A bar under the video says what plays, who asked for it, and what is nex
 `!sr` and a YouTube link, and the video plays on your overlay when its turn comes.
 
 !!! tip "Where to find it"
-    **Overlays** (left rail) › **Overlays & Widgets** › your overlay's row › **Add Cuebot widget** › **Media request
+    **On stream** (left rail) › **Overlays & Widgets** › your overlay's row › **Add Cuebot widget** › **Media request
     player**. In the [designer](../overlay-designer.md): **+ Add** › **Media request player**. To change it, click
     **Edit…** on its row. The queue itself is on **Audio** › **Media Requests**.
 

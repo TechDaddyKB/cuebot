@@ -22,14 +22,46 @@ public sealed partial class MainWindowViewModel : ObservableObject
     /// </summary>
     public static readonly IReadOnlyList<NavSection> NavLayout =
     [
-        new("Home", "Home", "house", ["Dashboard", "Assistant"]),
-        new("Automation", "Automation", "zap", ["Actions", "Commands", "Timers", "Queues", "Variables", "Watchers", "Hotkeys", "Scripting"]),
-        new("Chat & Events", "Chat", "message-square", ["Chat", "History", "Users & Groups", ModPortalViewModel.PageTitle, "Points", Extras.PointsCommandsViewModel.PageTitle, Extras.GiveawaysStoreViewModel.PageTitle, "Quotes", "Credits", Extras.TopSpendersViewModel.PageTitle, Extras.StreamDataViewModel.PageTitle, Extras.SubathonGoalsViewModel.PageTitle]),
-        new("Audio", "Audio", "audio-lines", ["Speech", MediaRequestsViewModel.PageTitle, MusicViewModel.PageTitle, "Voice Control"]),
-        new("Decks & Input", "Input", "layout-grid", ["Decks", "Stream Deck", "Input"]),
-        new("Platforms", "Platforms", "radio", ["Twitch", "YouTube", "Kick", "Rumble", GameCategoriesViewModel.PageTitle]),
-        new("Overlays & Widgets", "Overlays", "layers", [OverlaysViewModel.PageTitle]),
-        new("Integrations", "Apps", "plug", ["Stream apps", "Apps & devices", "Donations", "Webhooks", "Servers"]),
+        new("Home", "Home", "house", ["Dashboard", "History", "Assistant"]),
+        new("Connect", "Connect", "plug", ["Twitch", "YouTube", "Kick", "Rumble", "OBS & Stream Apps", "Apps & devices", "Donations", "Webhooks", "Servers"])
+        {
+            Extras = ["Servers"],
+            SeeAlso =
+            [
+                new("Change your stream title and game", "Twitch", "twitch.stream-info"),
+                new("Pair the Cuebot phone app", "Servers", "servers.rest"),
+            ],
+        },
+        new("Chat", "Chat", "message-square", ["Chat", "Chat Commands", "Timers", "Quotes", "Users & Groups", ModPortalViewModel.PageTitle]),
+        new("Automation", "Automation", "zap", ["Actions", "Queues", "Variables", "Watchers", "Scripting"])
+        {
+            Extras = ["Queues", "Variables", "Watchers", "Scripting"],
+            SeeAlso =
+            [
+                new("Answer chat commands", "Chat Commands"),
+                new("Run something every few minutes", "Timers"),
+                new("Run something with a key press", "Hotkeys"),
+            ],
+        },
+        new("On stream", "On stream", "layers", [OverlaysViewModel.PageTitle, Extras.SubathonGoalsViewModel.PageTitle, Extras.TopSpendersViewModel.PageTitle, "Credits",
+            GameCategoriesViewModel.PageTitle, Extras.StreamDataViewModel.PageTitle])
+        {
+            Extras = [Extras.StreamDataViewModel.PageTitle],
+            SeeAlso =
+            [
+                new("Control scenes and sources in OBS", "OBS & Stream Apps", "obs.connection"),
+                new("Change your stream title and game", "Twitch", "twitch.stream-info"),
+            ],
+        },
+        new("Audio", "Audio", "audio-lines", [SpeechViewModel.PageTitle, MusicViewModel.PageTitle, MediaRequestsViewModel.PageTitle, "Voice Control"])
+        {
+            SeeAlso = [new("Play a sound for follows, subs and more", "Actions")],
+        },
+        new("Community", "Community", "users", ["Points", Extras.PointsCommandsViewModel.PageTitle, Extras.GiveawaysStoreViewModel.PageTitle]),
+        new("Buttons & Keys", "Buttons", "layout-grid", ["Phone & Web Decks", "Stream Deck", "Hotkeys", InputPageViewModel.PageTitle])
+        {
+            SeeAlso = [new("Pair the Cuebot phone app", "Servers", "servers.rest")],
+        },
         new("Settings", "Settings", "settings", ["Settings", "Import / Export", "Support"], Bottom: true),
     ];
 
@@ -41,11 +73,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
     {
         ["Dashboard"] = "What is connected, and what just happened.",
         ["Assistant"] = "Ask an AI assistant to help you set Cuebot up.",
-        ["Actions"] = "Create and manage actions, their triggers and sub-actions.",
-        ["Commands"] = "Chat commands and the actions they run.",
-        ["Timers"] = "Run actions on an interval or a schedule.",
-        ["Queues"] = "Run actions one after another.",
-        ["Variables"] = "Global and per-viewer values your actions use.",
+        ["Actions"] = "When something happens, do something: play a sound, switch a scene, post in chat.",
+        ["Chat Commands"] = "What Cuebot answers when someone types !something in chat.",
+        ["Timers"] = "Reminders and other actions every few minutes, or at a set time.",
+        ["Queues"] = "Make actions wait for each other, and see what is waiting.",
+        ["Variables"] = "Values your actions remember, like a death counter.",
         ["Watchers"] = "React to files, folders and programs.",
         ["Hotkeys"] = "Keyboard shortcuts that run actions.",
         ["Scripting"] = "C# and Python for anything custom.",
@@ -61,11 +93,11 @@ public sealed partial class MainWindowViewModel : ObservableObject
         [Extras.TopSpendersViewModel.PageTitle] = "Who spent the most this stream, day, week, month or year.",
         [Extras.StreamDataViewModel.PageTitle] = "The events and totals behind labels, goals and event lists: fix or remove them.",
         [Extras.SubathonGoalsViewModel.PageTitle] = "Subathon timers that events add time to, and points goals with steps.",
-        ["Speech"] = "Text-to-speech voices, queue and filters.",
+        [SpeechViewModel.PageTitle] = "Reads chat and alerts out loud: voices, queue and filters.",
         [MediaRequestsViewModel.PageTitle] = "YouTube videos viewers request in chat, played on your overlay.",
         [MusicViewModel.PageTitle] = "The song you play now, and Spotify song requests.",
-        ["Decks"] = "Web control decks for your phone or tablet.",
-        ["Input"] = "MIDI devices and game controllers.",
+        ["Phone & Web Decks"] = "Turn a phone, tablet or browser into a button pad.",
+        [InputPageViewModel.PageTitle] = "Run actions with MIDI devices and game controllers.",
         ["Stream Deck"] = "Elgato Stream Deck keys, through the plugin or USB.",
         ["Voice Control"] = "Talk to Cuebot: a wake word, questions, and your own voice commands.",
         ["Twitch"] = "Your Twitch account, channel and settings.",
@@ -74,7 +106,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         ["Rumble"] = "Your Rumble channel and chat.",
         [GameCategoriesViewModel.PageTitle] = "The Steam game you play, and switching your stream category to it after someone says yes.",
         [OverlaysViewModel.PageTitle] = "Overlays for OBS browser sources, with widgets, alerts and the designer.",
-        ["Stream apps"] = "OBS Studio, Streamlabs Desktop and other streaming apps.",
+        ["OBS & Stream Apps"] = "OBS Studio, Streamlabs Desktop and other streaming apps.",
         ["Apps & devices"] = "VTube Studio, lights, mixers, Discord and other apps.",
         ["Donations"] = "Tips and charity services.",
         ["Webhooks"] = "Events from web services, through your relay.",
@@ -306,11 +338,57 @@ public sealed partial class MainWindowViewModel : ObservableObject
     /// <summary>Tighter rows and controls (the window applies it).</summary>
     [ObservableProperty] private bool _compactDensity;
 
+    /// <summary>Only the pages and cards most streamers need; the rest waits behind "Show more". Remembered in app.json.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsEverything))]
+    private bool _isSimpleView;
+
+    public bool ShowsEverything
+    {
+        get => !IsSimpleView;
+        set
+        {
+            if (value == ShowsEverything) return;
+            _appSettings.Settings.General.SimpleView = !value;
+            _appSettings.TrySave();
+            IsSimpleView = !value;
+        }
+    }
+
+    partial void OnIsSimpleViewChanged(bool value)
+    {
+        foreach (var group in NavGroups) group.ShowPages(value);
+    }
+
+    /// <summary>The simple view may keep this card behind "Show more settings".</summary>
+    public bool IsExtraCard(string id) => Cards.FirstOrDefault(c => c.Id == id)?.IsExtra == true;
+
+    /// <summary>A link at the end of a section's list to something people look for there.</summary>
+    [RelayCommand]
+    private void FollowLink(NavLink? link)
+    {
+        if (link is null) return;
+        if (link.Card is { } card) ShowCard(card);
+        else if (Pages.FirstOrDefault(p => p.Title == link.Page) is { } page) SelectedPage = page;
+    }
+
+    internal bool RemembersMorePages(string section) => _host.Settings.Settings.General.MorePages.Contains(section);
+
+    internal void RememberMorePages(string section, bool open)
+    {
+        var sections = _host.Settings.Settings.General.MorePages;
+        if (open == sections.Contains(section)) return;
+        if (open) sections.Add(section);
+        else sections.Remove(section);
+        _host.Settings.TrySave();
+    }
+
     private void ReadAppearance()
     {
         var general = _appSettings.Settings.General;
         UiScale = UiZoom.Normalize(general.UiScale);
         CompactDensity = general.CompactDensity;
+        IsSimpleView = general.SimpleView == true;
     }
 
     /// <summary>Applies and remembers a zoom (the zoom keys; the Settings page saves its own).</summary>
@@ -681,8 +759,9 @@ public sealed partial class MainWindowViewModel : ObservableObject
         if (string.IsNullOrEmpty(text)) return false;
         if (JumpToProfile(text)) return true;
         if (Cards.FirstOrDefault(c => string.Equals(c.JumpText, text, StringComparison.OrdinalIgnoreCase)) is { } named) return ShowCard(named.Id);
-        var partial = JumpTargets.FirstOrDefault(t => t.Contains(text, StringComparison.OrdinalIgnoreCase));
+        var partial = JumpTargets.FirstOrDefault(t => PageSearch.Matches(text, t));
         var page = Pages.FirstOrDefault(p => string.Equals(p.Title, text, StringComparison.OrdinalIgnoreCase))
+                   ?? Pages.FirstOrDefault(p => PageSearch.IsNamed(p.Title, text))
                    ?? Pages.FirstOrDefault(p => p.Title == partial);
         if (page is null)
             return partial is not null
@@ -730,6 +809,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             foreach (var group in NavGroups)
             {
                 var contains = group.Pages.Contains(page);
+                if (contains) group.Reveal(page);
                 group.Selected = contains ? page : null;
                 group.IsCurrent = contains;
                 if (!contains) continue;
@@ -750,7 +830,17 @@ public sealed partial class MainWindowViewModel : ObservableObject
 }
 
 /// <summary>A rail section and its pages (one row of <see cref="MainWindowViewModel.NavLayout"/>).</summary>
-public sealed record NavSection(string Name, string Label, string Icon, string[] Titles, bool Bottom = false);
+public sealed record NavSection(string Name, string Label, string Icon, string[] Titles, bool Bottom = false)
+{
+    /// <summary>Pages the simple view keeps behind "Show more pages".</summary>
+    public string[] Extras { get; init; } = [];
+
+    /// <summary>Things people look for in this section that live elsewhere.</summary>
+    public NavLink[] SeeAlso { get; init; } = [];
+}
+
+/// <summary>A link to a page, or to a card on it, in the words of someone looking for it.</summary>
+public sealed record NavLink(string Text, string Page, string? Card = null);
 
 /// <summary>A section of the icon rail. Its list box selection mirrors the window's selected page.</summary>
 public sealed partial class NavGroupViewModel(MainWindowViewModel owner, NavSection section, IReadOnlyList<PageViewModel> pages) : ObservableObject
@@ -768,6 +858,59 @@ public sealed partial class NavGroupViewModel(MainWindowViewModel owner, NavSect
 
     public IReadOnlyList<PageViewModel> Pages { get; } = pages;
 
+    /// <summary>The pages the list shows now: all of them, or without the extras nobody asked for yet.</summary>
+    public System.Collections.ObjectModel.ObservableCollection<PageViewModel> ShownPages { get; } = [.. pages];
+
+    public IReadOnlyList<NavLink> SeeAlso { get; } = section.SeeAlso;
+    public bool HasSeeAlso => SeeAlso.Count > 0;
+
+    private readonly HashSet<PageViewModel> _visited = [];
+    private bool _simple;
+
+    /// <summary>"Show more pages" was clicked here (remembered).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MoreText))]
+    private bool _isMoreOpen;
+
+    private bool IsExtra(PageViewModel page) => section.Extras.Contains(page.Title);
+    public bool HasMore => _simple && Pages.Any(IsExtra);
+    public string MoreText => IsMoreOpen ? "Show fewer" : $"Show {Pages.Count - ShownPages.Count} more";
+    public string MoreTip => "Pages for finer control: " + string.Join(", ", Pages.Where(IsExtra).Select(p => p.Title));
+
+    /// <summary>Applies the simple view (or shows everything).</summary>
+    internal void ShowPages(bool simple)
+    {
+        _simple = simple;
+        IsMoreOpen = owner.RemembersMorePages(Name);
+        _visited.RemoveWhere(p => p != Selected);
+        SyncPages();
+    }
+
+    /// <summary>A page that is gone to (search, a link) shows in the list from then on.</summary>
+    internal void Reveal(PageViewModel page)
+    {
+        if (_visited.Add(page)) SyncPages();
+    }
+
+    [RelayCommand]
+    private void ToggleMore()
+    {
+        IsMoreOpen = !IsMoreOpen;
+        owner.RememberMorePages(Name, IsMoreOpen);
+        if (!IsMoreOpen) _visited.RemoveWhere(p => p != Selected);
+        SyncPages();
+    }
+
+    /// <summary>Adds and removes single pages, so the list box keeps its selection.</summary>
+    private void SyncPages()
+    {
+        var wanted = Pages.Where(p => !_simple || IsMoreOpen || !IsExtra(p) || p.HasBadge || _visited.Contains(p)).ToList();
+        foreach (var gone in ShownPages.Except(wanted).ToList()) ShownPages.Remove(gone);
+        for (var i = 0; i < wanted.Count; i++)
+            if (i >= ShownPages.Count || ShownPages[i] != wanted[i]) ShownPages.Insert(i, wanted[i]);
+        foreach (var name in (string[])[nameof(HasMore), nameof(MoreText), nameof(IsMoreOpen)]) OnPropertyChanged(name);
+    }
+
     /// <summary>True when a page in this section shows a badge (a dot on the rail icon).</summary>
     public bool HasBadge => Pages.Any(p => p.HasBadge);
 
@@ -780,6 +923,7 @@ public sealed partial class NavGroupViewModel(MainWindowViewModel owner, NavSect
         foreach (var page in Pages)
             page.PropertyChanged += (_, e) =>
             {
+                if (e.PropertyName == nameof(PageViewModel.HasBadge)) SyncPages();
                 if (e.PropertyName == nameof(PageViewModel.HasBadge)) OnPropertyChanged(nameof(HasBadge));
                 if (e.PropertyName == nameof(PageViewModel.HasBadge)) OnPropertyChanged(nameof(AccessibleName));
             };

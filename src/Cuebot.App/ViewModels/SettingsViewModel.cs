@@ -66,6 +66,7 @@ public sealed partial class SettingsViewModel : PageViewModel
         _theme = s.General.Theme;
         _uiScale = UiZoom.Normalize(s.General.UiScale);
         _compactDensity = s.General.CompactDensity;
+        _showsEverything = s.General.SimpleView != true;
         _store.Saved += () => OnUi(ReadAppearance);
         _backupOnStart = s.Backups.OnStart;
         _backupBeforeImport = s.Backups.BeforeImport;
@@ -194,10 +195,14 @@ public sealed partial class SettingsViewModel : PageViewModel
 
     [ObservableProperty] private bool _compactDensity;
 
+    /// <summary>Every page and card, instead of the simple view.</summary>
+    [ObservableProperty] private bool _showsEverything;
+
     public string ZoomLabel => UiZoom.Label(UiScale);
 
     partial void OnUiScaleChanged(double value) => Update(s => s.General.UiScale = UiZoom.Normalize(value));
     partial void OnCompactDensityChanged(bool value) => Update(s => s.General.CompactDensity = value);
+    partial void OnShowsEverythingChanged(bool value) => Update(s => s.General.SimpleView = !value);
 
     [RelayCommand] private void ZoomIn() => UiScale = UiZoom.In(UiScale);
     [RelayCommand] private void ZoomOut() => UiScale = UiZoom.Out(UiScale);
@@ -210,6 +215,7 @@ public sealed partial class SettingsViewModel : PageViewModel
         _loading = true;
         UiScale = UiZoom.Normalize(_store.Settings.General.UiScale);
         CompactDensity = _store.Settings.General.CompactDensity;
+        ShowsEverything = _store.Settings.General.SimpleView != true;
         _loading = wasLoading;
     }
     partial void OnBackupOnStartChanged(bool value) => Update(s => s.Backups.OnStart = value);

@@ -5,7 +5,7 @@ plain words, like "make a !lurk command", and the AI builds it for you. The AI o
 your viewers.
 
 !!! tip "Where to find it"
-    The assistant: **Home** (left rail) › **Assistant**. AI apps outside Cuebot: **Apps** (left rail) › **Servers** ›
+    The assistant: **Home** (left rail) › **Assistant**. AI apps outside Cuebot: **Connect** (left rail) › **Servers** ›
     card **MCP server (AI assistants)**. Or press ++ctrl+k++ and type "assistant" or "MCP".
 
 ## What's in here

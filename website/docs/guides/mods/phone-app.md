@@ -7,7 +7,7 @@ someone else's stream. It is free, for Android, iPhone and iPad.
 !!! tip "Where to find it"
     Get the app first: see [Get the app](#get-the-app). In the app, the menu button (☰, top left) opens the side menu
     with **Deck**, **Dashboard**, **Chat**, **Mods** and **Settings**. To pair it, in Cuebot on your computer:
-    **Apps** (left rail) › **Servers** › card **REST API** › **Pair a phone**.
+    **Connect** (left rail) › **Servers** › card **REST API** › **Pair a phone**.
 
 <div class="grid" markdown>
 
@@ -69,7 +69,7 @@ same Wi-Fi at home, for example.
 
 **On the computer:**
 
-1. Go to **Apps › Servers**.
+1. Go to **Connect › Servers**.
 2. Open the **REST API** card and switch it on. Open the **HTTP server** card and switch it on too.
 3. In both cards, set **Address** to `0.0.0.0`. That means "let other devices on my network in"; `127.0.0.1` only lets
    in this computer.
@@ -272,7 +272,7 @@ Other messages:
 
 - **Pair again**: Cuebot did not accept the phone's token, for example after you clicked **Regenerate**. Pair again
   from **Settings**.
-- **No deck**: Cuebot has no deck that is turned on. Make one in Cuebot under **Input › Decks**.
+- **No deck**: Cuebot has no deck that is turned on. Make one in Cuebot under **Buttons › Phone & Web Decks**.
 - **Update Cuebot**: your Cuebot is older than the app. The other sections still work.
 
 **Settings › Troubleshooting** in the app opens the [Troubleshooting](../help/troubleshooting.md) page on this website.

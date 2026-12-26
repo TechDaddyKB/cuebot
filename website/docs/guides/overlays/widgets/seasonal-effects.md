@@ -4,7 +4,7 @@
 confetti, cherry blossoms, bubbles or twinkling stars. With every alert, a burst of extra pieces joins in.
 
 !!! tip "Where to find it"
-    **Overlays** (left rail) › **Overlays & Widgets** › your overlay's row › **Add Cuebot widget** › **Seasonal
+    **On stream** (left rail) › **Overlays & Widgets** › your overlay's row › **Add Cuebot widget** › **Seasonal
     effects**. In the [designer](../overlay-designer.md): **+ Add** › **Seasonal effects**. To change it, click
     **Edit…** on its row.
 

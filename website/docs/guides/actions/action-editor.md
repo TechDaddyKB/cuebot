@@ -518,7 +518,7 @@ What each of these steps does when it runs is on [Logic and branches](logic-and-
 
 | Problem | Fix |
 | --- | --- |
-| The action never starts by itself | Check that the action and its trigger are **On**, and that **Only while live** is not ticked while you are offline. Then open **Chat** › **History** › **Trigger viewer**, pick the event and read **Why did (or didn't) this run**. |
+| The action never starts by itself | Check that the action and its trigger are **On**, and that **Only while live** is not ticked while you are offline. Then open **Home** › **History** › **Trigger viewer**, pick the event and read **Why did (or didn't) this run**. |
 | Only one of two Cheer (or other range) actions runs | That is the [narrowest-range rule](#range-triggers-and-always-run). Tick **Always run** on the trigger that should run too. |
 | `... failed — see Dashboard log` | A step failed. **Home** › **Dashboard**, tab **Log**, says which step and why. [History](history.md) shows the run with the failed step in red. |
 | Chat shows `%user%` as a word | You used **Run**, which has no trigger values. Use **Test trigger…**. |

@@ -72,7 +72,7 @@ broadcast is live. **Unban** only works for bans Cuebot made (Cuebot keeps YouTu
 in YouTube Studio, and the button opens it.
 
 **Rumble.** Rumble has no official way for apps to moderate. Normally **Delete message**, **Timeout** and **Ban** open
-Rumble's own chat page. If you switched on the unofficial Rumble moderation in Cuebot (**Platforms › Rumble**, card
+Rumble's own chat page. If you switched on the unofficial Rumble moderation in Cuebot (**Connect › Rumble**, card
 **Moderation**; off at first, see [Rumble](../platforms/rumble.md)), they work from the portal while you are live:
 a timeout becomes a 5-minute mute (or a mute until the stream ends, when it is longer), and a ban becomes a mute for
 good. **Unban** always means unmuting the person on Rumble's website.

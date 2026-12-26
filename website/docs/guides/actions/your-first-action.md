@@ -8,7 +8,7 @@ It takes about five minutes. You learn the four things you will use all the time
 trigger, adding sub-actions (also into a branch), and testing.
 
 **What you need:** Cuebot open. To see the chat messages for real, your Twitch account connected on
-[**Platforms > Twitch**](../platforms/twitch.md). Without it, everything works the same except the chat step, which
+[**Connect > Twitch**](../platforms/twitch.md). Without it, everything works the same except the chat step, which
 fails and tells you so.
 
 !!! tip "Where to find it"

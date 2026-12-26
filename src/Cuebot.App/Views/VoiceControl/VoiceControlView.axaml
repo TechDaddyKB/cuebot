@@ -101,7 +101,7 @@
                 <CheckBox Name="WakeMayAct" Content="Let it do things too, not only answer" IsChecked="{Binding AssistantMayAct}" IsEnabled="{Binding AskAssistant}"
                           ToolTip.Tip="The assistant may run actions, start polls, switch scenes and more when you ask. Before anything risky, such as writing in chat, it asks you out loud and waits for your yes." />
                 <CheckBox Name="WakeSpeak" Content="Read answers out loud" IsChecked="{Binding Speak}"
-                          ToolTip.Tip="Uses the voices of the Speech page. Unticked, answers only show under Try it (and in the Answer trigger)." />
+                          ToolTip.Tip="Uses the voices of the Text to Speech page. Unticked, answers only show under Try it (and in the Answer trigger)." />
                 <CheckBox Content="Also say so when something is done" IsChecked="{Binding SpeakWhenDone}" IsEnabled="{Binding Speak}"
                           ToolTip.Tip="For example &quot;Recording&quot; after &quot;Hey Cuebot, start recording&quot;. Unticked, it just does it." />
                 <StackPanel Orientation="Horizontal" Spacing="8" IsEnabled="{Binding Speak}">

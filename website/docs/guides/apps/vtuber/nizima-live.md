@@ -6,7 +6,7 @@ models and switch effects. It can also start an action when you select another m
 with each app.
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Stream apps** › **VTuber apps** (in the list on the left) › card **nizima LIVE**. Or press
+    **Connect** (left rail) › **OBS & Stream Apps** › **VTuber apps** (in the list on the left) › card **nizima LIVE**. Or press
     ++ctrl+k++ and type "nizima".
 
 ![The nizima LIVE card: Port 22022, Connect automatically, Keep trying, and the Connect, Disconnect and Reload buttons](../../../assets/shots/vtuber/card-stream-apps-nizima-live.png)

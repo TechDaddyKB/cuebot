@@ -5,7 +5,7 @@ votes come in, and the time left. When the poll ends, the winning choice lights 
 happens) the same way.
 
 !!! tip "Where to find it"
-    **Overlays** (left rail) › **Overlays & Widgets** › your overlay's row › **Add Cuebot widget** › **Poll and
+    **On stream** (left rail) › **Overlays & Widgets** › your overlay's row › **Add Cuebot widget** › **Poll and
     prediction**. In the [designer](../overlay-designer.md): **+ Add** › **Poll and prediction**. Cuebot's own polls
     are started on the same page, in the panel **Chat poll and prediction (every platform)**.
 
@@ -15,8 +15,8 @@ happens) the same way.
 
 | Source | Where you start it |
 | --- | --- |
-| **Cuebot chat polls and predictions** | **Overlays > Overlays & Widgets**, panel **Chat poll and prediction (every platform)** (buttons **Start poll**, **End poll**, and for predictions **Start**, **Lock bets**, **Pay out**, **Cancel**), or the poll sub-actions. Viewers vote with `!vote 1` on every platform at once, and bet [points](../../chat/points.md) with `!bet 1 500`. |
-| **Twitch polls and predictions** | **Platforms > Twitch**, tab **Polls & predictions**, or Twitch itself. |
+| **Cuebot chat polls and predictions** | **On stream > Overlays & Widgets**, panel **Chat poll and prediction (every platform)** (buttons **Start poll**, **End poll**, and for predictions **Start**, **Lock bets**, **Pay out**, **Cancel**), or the poll sub-actions. Viewers vote with `!vote 1` on every platform at once, and bet [points](../../chat/points.md) with `!bet 1 500`. |
+| **Twitch polls and predictions** | **Connect > Twitch**, tab **Polls & predictions**, or Twitch itself. |
 | **YouTube polls** | YouTube's own live chat polls, started on YouTube or with YouTube's **Create poll** sub-action. |
 
 See [Polls and predictions](../../chat/polls-and-predictions.md) for how to run each one.
@@ -102,7 +102,7 @@ Twitch's own polls and predictions (**Create poll**, **Create prediction**, **Lo
 - **Keep the result up for** only works on a page that was open when the poll ended. If OBS loads the overlay after
   the end, the result is not shown.
 - Twitch polls and predictions need Twitch connected with the poll and prediction permissions Cuebot asks for. If you
-  connected Twitch long ago, reconnect it on **Platforms > Twitch**.
+  connected Twitch long ago, reconnect it on **Connect > Twitch**.
 - One widget shows one poll at a time.
 
 ## Try it

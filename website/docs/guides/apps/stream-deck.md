@@ -9,10 +9,10 @@ can run any action: "BRB scene", "play the airhorn", "+1 death". And it works th
 change what a key shows, for example turn the "Mute" key red while your mic is muted.
 
 !!! tip "Where to find it"
-    **Input** (left rail) › **Stream Deck**. The cards, from top to bottom: **Direct USB (no Stream Deck app)**,
+    **Buttons** (left rail) › **Stream Deck**. The cards, from top to bottom: **Direct USB (no Stream Deck app)**,
     **Set up** and **Connected Stream Deck apps**. Or press ++ctrl+k++ and type "stream deck".
 
-![Input > Stream Deck: the Stream Deck plugin status at the top, then the Direct USB card and the Set up card](../../assets/shots/apps/input-stream-deck.png)
+![Buttons > Stream Deck: the Stream Deck plugin status at the top, then the Direct USB card and the Set up card](../../assets/shots/apps/input-stream-deck.png)
 
 The line at the very top, **Stream Deck plugin**, shows whether a Stream Deck app with Cuebot's plugin is connected.
 
@@ -37,7 +37,7 @@ You need the Elgato Stream Deck app, version 7.1 or newer.
     The plugin has connected to Cuebot in the real Stream Deck app on Windows. Not every key, dial and touch action has
     been tried with real hardware yet. See [What's experimental](../help/experimental.md).
 
-On **Input > Stream Deck**, scroll past the **Direct USB** card and open the **Set up** card. It has four numbered
+On **Buttons > Stream Deck**, scroll past the **Direct USB** card and open the **Set up** card. It has four numbered
 parts, and you go through them in order.
 
 ![The Set up card: 1. Turn on the REST API, 2. Install the plugin, 3. Pair with Host, Port and API token, 4. Use it](../../assets/shots/apps/card-stream-deck-set-up.png)
@@ -143,7 +143,7 @@ is what OpenDeck tells plugins.
 
 ### The Stream Deck app on another computer
 
-1. In Cuebot, go to **Apps** › **Servers**. On the **Network and security** card, allow other computers on your
+1. In Cuebot, go to **Connect** › **Servers**. On the **Network and security** card, allow other computers on your
    network.
 2. On the **REST API** card, set **Address** to `0.0.0.0` (that means "any computer").
 3. In the plugin, type this computer's IP address as **Host**.
@@ -158,7 +158,7 @@ plugin".
 ![The Direct USB (no Stream Deck app) card with Scan now, Use Stream Decks on USB and Brightness %](../../assets/shots/apps/card-stream-deck-direct-usb-no-stream-deck-app.png)
 
 1. Plug in your Stream Deck.
-2. Go to **Input › Stream Deck** and open the **Direct USB (no Stream Deck app)** card (the first card).
+2. Go to **Buttons › Stream Deck** and open the **Direct USB (no Stream Deck app)** card (the first card).
 3. Make sure **Use Stream Decks on USB** is ticked. It is on from the start.
 4. Your Stream Deck shows up. If it does not, click **Scan now**.
 5. Give it a **Name** if you like.
@@ -260,7 +260,7 @@ at the top of the page says what Cuebot sees, for example that the REST API is o
 | The Direct USB card says no Stream Deck is found | Close other Stream Deck programs, unplug the deck and plug it back in, then click **Scan now**. On Linux see [the permission rule](#linux-the-permission-rule). |
 | A sub-action does nothing | Check the **Button ID**: it must be exactly the one on the key. The **Connected Stream Deck apps** card lists the Button IDs of the keys on the current pages. |
 
-If the token ever leaks (for example you showed it on stream), go to **Apps › Servers**, open the **REST API** card
+If the token ever leaks (for example you showed it on stream), go to **Connect › Servers**, open the **REST API** card
 and click **Regenerate**. Then paste the new token into the plugin.
 
 ![The REST API card on Apps > Servers, with the Token and its Regenerate button](../../assets/shots/apps/card-servers-rest-api.png)

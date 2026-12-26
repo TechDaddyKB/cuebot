@@ -212,7 +212,7 @@
         </c:CollapsibleCard>
 
         <!-- REST API -->
-        <c:CollapsibleCard CardId="servers.rest" Title="REST API"
+        <c:CollapsibleCard CardId="servers.rest" Title="Phone app and REST API"
                            Status="{Binding ApiEnabled, Converter={x:Static c:CardText.OnOff}}" IsBusy="{Binding ShowPairing}" BusyText="Showing the pairing code">
           <StackPanel Spacing="8">
             <TextBlock Classes="muted" TextWrapping="Wrap"

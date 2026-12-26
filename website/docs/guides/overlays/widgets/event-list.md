@@ -4,7 +4,7 @@ The **Event list** shows the latest things that happened on stream: "Bob followe
 "Cy tipped $5.00". New ones slide in at the top. It is a running thank-you list, from every platform at once.
 
 !!! tip "Where to find it"
-    **Overlays** (left rail) › **Overlays & Widgets** › your overlay's row › **Add Cuebot widget** › **Event list**. In
+    **On stream** (left rail) › **Overlays & Widgets** › your overlay's row › **Add Cuebot widget** › **Event list**. In
     the [designer](../overlay-designer.md): **+ Add** › **Event list**. To change it, click **Edit…** on its row.
 
 ![The event list in the widget editor](../../../assets/screens/widget-eventlist.png)
@@ -86,7 +86,7 @@ preview. When you pause overlay alerts, the list waits too and catches up when y
 
 - At most 25 events at a time.
 - Money uses the currency of each tip or Super Chat. Only when an event has no currency does it use your
-  currency (set under **Currency** on **Chat** › **Top Spenders**).
+  currency (set under **Currency** on **On stream** › **Top Spenders**).
 - One copy of the widget has one set of settings. For two different lists, add the widget twice.
 
 ## Try it

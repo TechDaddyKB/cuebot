@@ -147,6 +147,9 @@ public sealed partial class EngineCardViewModel : ObservableObject
     public string Name => _engine.DisplayName;
     public string CardId => "speech.engine." + _engine.Id;
 
+    /// <summary>The voices most streamers start with: free, on this computer, nothing to sign up for.</summary>
+    public bool IsCommon => _engine.Id is "windows" or "espeak" or "piper";
+
     /// <summary>Its id in integrations-status.json (null: no status recorded).</summary>
     public string? StatusId => IntegrationStatuses.ForEngine(_engine.Id)?.Id;
 

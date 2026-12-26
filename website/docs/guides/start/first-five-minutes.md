@@ -51,9 +51,9 @@ Cuebot saves your changes by itself, a moment after you make them. ++ctrl+s++ sa
 
 ## 2. Sign in to Twitch
 
-![Platforms › Twitch › Accounts: the Broadcaster account card on the left, Sign in on the right](../../assets/shots/start/platforms-twitch-accounts.png)
+![Connect › Twitch › Accounts: the Broadcaster account card on the left, Sign in on the right](../../assets/shots/start/platforms-twitch-accounts.png)
 
-1. Go to **Platforms › Twitch** and click the **Accounts** tab.
+1. Go to **Connect › Twitch** and click the **Accounts** tab.
 2. Open the **Sign in** card (on the right, next to **Broadcaster account**), then click **Sign in with Twitch**.
 3. Your browser opens Twitch, and Cuebot shows a short code. Check that you are logged in to Twitch as **your
    streaming account**, then confirm the code on Twitch.
@@ -67,7 +67,7 @@ works the same on every platform.
 
 ## 3. Connect OBS
 
-![Apps › Stream apps › OBS & Streamlabs Desktop, with the Connection card](../../assets/shots/start/apps-stream-apps-obs-streamlabs-desktop.png)
+![Connect › OBS & Stream Apps › OBS & Streamlabs Desktop, with the Connection card](../../assets/shots/start/apps-stream-apps-obs-streamlabs-desktop.png)
 
 First, in **OBS**:
 
@@ -77,7 +77,7 @@ First, in **OBS**:
 
 Then, in **Cuebot**:
 
-1. Go to **Apps › Stream apps** and click **OBS & Streamlabs Desktop** under it in the page list.
+1. Go to **Connect › OBS & Stream Apps** and click **OBS & Streamlabs Desktop** under it in the page list.
 2. Open the **Connection** card. **Host** `127.0.0.1` and **Port** `4455` are right when OBS runs on the
    same computer. Copy the **Password** from OBS into the **Password** box.
 3. Click **Connect**. Open the **Scenes and sources** card: the scenes from OBS are listed there.
@@ -101,7 +101,7 @@ yourself, so you know how it works. If you already used the quick way, pick anot
 
 ### By hand
 
-![The Commands page](../../assets/shots/start/automation-commands.png)
+![The Chat Commands page](../../assets/shots/start/automation-commands.png)
 
 You will make three small things:
 
@@ -116,7 +116,7 @@ You will make three small things:
 
 ### Make the command
 
-1. Go to **Automation > Commands**.
+1. Go to **Chat > Chat Commands**.
 2. Click the **+** button (its tip says "Creates a new chat command, like !hello.").
 3. In **Name**, type `hello`. This name is just for you.
 4. In the big box under **Commands**, replace `!newcommand` with `!hello`.
@@ -169,10 +169,10 @@ You will make three small things:
 Check these, in order:
 
 1. Is the platform connected? **Live readiness** on **Home > Dashboard** says so, and whether chat arrives.
-2. Is the **command's** switch on, on the Commands page?
+2. Is the **command's** switch on, on the Chat Commands page?
 3. Is the **action** **On**, and is the trigger's switch on?
 4. Does the trigger's **Command** say `hello`?
-5. Open **Chat > History** (see [History](../actions/history.md)). Every run is listed there. If your action is missing, the trigger did not fire. If it is
+5. Open **Home > History** (see [History](../actions/history.md)). Every run is listed there. If your action is missing, the trigger did not fire. If it is
    there, click it to see what happened.
 6. On **Home > Dashboard**, click **Why?** beside the chat message: it says which actions ran, and why the others did not.
 7. Open the **Log** tab there (or click the warnings count at the bottom right of the window). Warnings show up

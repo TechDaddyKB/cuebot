@@ -11,7 +11,7 @@ This page is about Cuebot **sending** to IFTTT. To let IFTTT start a Cuebot acti
     IFTTT has no page of its own. You use it as a step in an action: **Automation** (left rail) › **Actions** › pick
     an action › **+ Sub-action** › **IFTTT** › **Notification (basic)** or **Notification (advanced)**.
 
-    Your key is saved once on **Apps** (left rail) › **Webhooks** › tab **Services** › card **IFTTT key**. Or press
+    Your key is saved once on **Connect** (left rail) › **Webhooks** › tab **Services** › card **IFTTT key**. Or press
     ++ctrl+k++ and type "IFTTT key".
 
 ## What you need
@@ -53,7 +53,7 @@ This page is about Cuebot **sending** to IFTTT. To let IFTTT start a Cuebot acti
 
 ## Every setting
 
-**Card IFTTT key** (Apps › Webhooks › tab Services)
+**Card IFTTT key** (Connect › Webhooks › tab Services)
 
 | Setting | What it does | Default |
 | --- | --- | --- |

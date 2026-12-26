@@ -11,9 +11,9 @@ Nothing connects by itself until you set it up, and most pages have a box to con
 !!! tip "Where to find it"
     These live in two places in the app:
 
-    - **Apps** (left rail) › **Stream apps**: OBS, Streamlabs Desktop, Meld, PolyPop, T.I.T.S., Lumia Stream, OBSBOT,
+    - **Connect** (left rail) › **OBS & Stream Apps**: OBS, Streamlabs Desktop, Meld, PolyPop, T.I.T.S., Lumia Stream, OBSBOT,
       mtion, VTuber apps and StreamFog. Each app is a sub-page in the list under **Stream apps**.
-    - **Input** (left rail) › **Decks**, **Stream Deck** and **Input** (MIDI and game controllers).
+    - **Buttons** (left rail) › **Phone & Web Decks**, **Stream Deck** and **Input** (MIDI and game controllers).
 
     Or press ++ctrl+k++ and type the page or card name, like "stream apps" or "stream deck".
 

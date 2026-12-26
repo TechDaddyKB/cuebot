@@ -114,8 +114,8 @@ public sealed class MainWindowTests : IAsyncDisposable
         try
         {
             Assert.Equal(
-                ["Dashboard", "Chat", "Actions", "Commands", "History", "Assistant", "Queues", "Timers", "Users & Groups", "Variables", "Watchers",
-                 "Twitch", "Rumble", "Game categories", "YouTube", "Kick", "Donations", "Voice Control", "Input", "Apps & devices", "Stream Deck", "Webhooks", "Quotes", "Credits", "Top Spenders", "Stream Data", "Subathon & Goals", "Points", "Games & Commands", "Giveaways & Store", "Decks", "Hotkeys", "Stream apps", "Speech", "Media Requests", "Music", "Mod portal", "Import / Export", "Scripting", "Overlays & Widgets", "Servers", "Support", "Settings"],
+                ["Dashboard", "Chat", "Actions", "Chat Commands", "History", "Assistant", "Queues", "Timers", "Users & Groups", "Variables", "Watchers",
+                 "Twitch", "Rumble", "Game categories", "YouTube", "Kick", "Donations", "Voice Control", "MIDI & Controllers", "Apps & devices", "Stream Deck", "Webhooks", "Quotes", "Credits", "Top Spenders", "Totals & Corrections", "Subathon & Goals", "Points", "Games & Commands", "Giveaways & Store", "Phone & Web Decks", "Hotkeys", "OBS & Stream Apps", "Text to Speech", "Media Requests", "Music", "Mod portal", "Import / Export", "Scripting", "Overlays & Widgets", "Servers", "Support", "Settings"],
                 vm.Pages.Select(p => p.Title));
             foreach (var (theme, suffix) in new[] { (Cuebot.App.Shell.AppTheme.Dark, ""), (Cuebot.App.Shell.AppTheme.Light, "-light") })
             {
@@ -267,8 +267,8 @@ public sealed class MainWindowTests : IAsyncDisposable
     {
         TestApp.BindingErrors.Clear();
         var (window, vm) = Open();
-        Assert.Equal(["Speech", "Media Requests", "Music", "Voice Control"], vm.NavGroups.Single(g => g.Name == "Audio").Pages.Select(p => p.Title));
-        Assert.Equal(["Decks", "Stream Deck", "Input"], vm.NavGroups.Single(g => g.Name == "Decks & Input").Pages.Select(p => p.Title));
+        Assert.Equal(["Text to Speech", "Music", "Media Requests", "Voice Control"], vm.NavGroups.Single(g => g.Name == "Audio").Pages.Select(p => p.Title));
+        Assert.Equal(["Phone & Web Decks", "Stream Deck", "Hotkeys", "MIDI & Controllers"], vm.NavGroups.Single(g => g.Name == "Buttons & Keys").Pages.Select(p => p.Title));
 
         var input = vm.Pages.OfType<InputPageViewModel>().Single();
         Assert.Equal(["MIDI", "Game controllers"], input.SubPages);

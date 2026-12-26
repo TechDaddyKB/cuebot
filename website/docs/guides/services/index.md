@@ -4,12 +4,12 @@ This part is about tips, donations, web services and your Discord server, plus t
 those events feed.
 
 !!! tip "Where to find it"
-    - Tip sites: **Apps** (left rail) › **Donations**.
-    - Webhook services, the relay and the IFTTT key: **Apps** › **Webhooks**.
-    - Heart rate (Pulsoid, HypeRate), StreamLoots and Crowd Control: **Apps** › **Apps & devices** › sub-page **Apps &
+    - Tip sites: **Connect** (left rail) › **Donations**.
+    - Webhook services, the relay and the IFTTT key: **Connect** › **Webhooks**.
+    - Heart rate (Pulsoid, HypeRate), StreamLoots and Crowd Control: **Connect** › **Apps & devices** › sub-page **Apps &
       services**.
-    - The Discord bot: **Apps** › **Apps & devices** › sub-page **Discord bot**.
-    - Subathon timers and goals: **Chat** (left rail) › **Subathon & Goals**.
+    - The Discord bot: **Connect** › **Apps & devices** › sub-page **Discord bot**.
+    - Subathon timers and goals: **On stream** (left rail) › **Subathon & Goals**.
     - IFTTT has no page: it is a step you add to an action (**+ Sub-action** › **IFTTT**).
 
 Keys and tokens you type in on these pages are hidden on screen, stored locked (encrypted) on your computer, and never
@@ -48,5 +48,5 @@ action as plain text, so use the page's key box instead (see [IFTTT](ifttt.md)).
   [Stream apps and devices](../apps/index.md).
 - The song you play: see [Now playing](../sound/now-playing.md). Spotify song requests: see
   [Song requests](../sound/song-requests.md).
-- **Apps > Servers** lets other programs talk to Cuebot. Most people never need it: see
+- **Connect > Servers** lets other programs talk to Cuebot. Most people never need it: see
   [Cuebot's servers](../developers/servers.md).

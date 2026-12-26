@@ -415,7 +415,7 @@ CPH.LogInfo(answer);
 
 ## TtsSpeak
 
-Says a message out loud with one of your text-to-speech voices, picked by its alias from the Speech page. Tick the bad word filter to clean up the text first.
+Says a message out loud with one of your text-to-speech voices, picked by its alias from the Text to Speech page. Tick the bad word filter to clean up the text first.
 
 ```csharp
 int TtsSpeak(string voiceAlias, string message, bool badWordFilter = false)

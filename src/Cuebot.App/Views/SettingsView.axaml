@@ -23,7 +23,7 @@
                   <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding TrayStatus}" />
                 </StackPanel>
               </c:CollapsibleCard>
-              <c:CollapsibleCard CardId="settings.appearance" Title="Appearance" Status="Theme, zoom, density and the flowchart">
+              <c:CollapsibleCard CardId="settings.appearance" Title="Appearance" Status="Theme, zoom, and how much Cuebot shows">
                 <StackPanel Spacing="10">
                   <StackPanel Orientation="Horizontal" Spacing="12">
                     <TextBlock Text="Theme" VerticalAlignment="Center" />
@@ -47,6 +47,8 @@
                       </ItemsControl.ItemTemplate>
                     </ItemsControl>
                   </WrapPanel>
+                  <CheckBox x:Name="ShowsEverythingBox" Content="Show every page and setting" IsChecked="{Binding ShowsEverything}"
+                            ToolTip.Tip="Ticked: nothing waits behind &quot;Show more&quot;. Unticked: pages show what most streamers need, and the rest is one click away." />
                   <CheckBox x:Name="CompactDensityBox" Content="Compact layout" IsChecked="{Binding CompactDensity}"
                             ToolTip.Tip="Ticked: rows, cards and buttons take less room, so more fits on screen. Text stays the same size." />
                   <TextBlock Classes="muted" TextWrapping="Wrap" Text="Zoom scales the whole app, including its text, menus and pop-ups. The text in Chat has its own size under Chat options." />

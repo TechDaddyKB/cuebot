@@ -12,9 +12,9 @@ The **Stream Data** page lets you look at it and fix it. **Example:** you presse
 tip is your "top donation". Remove that event here, and the real top tip comes back.
 
 !!! tip "Where to find it"
-    **Chat** (left rail) › **Stream Data**. Or press ++ctrl+k++ and type "stream data".
+    **On stream** (left rail) › **Totals & Corrections**. Or press ++ctrl+k++ and type "stream data".
 
-<!-- SHOT: Chat > Stream Data page (the current page-stream-data.png shows the bug fixed in PR 94; retake after it merges) -->
+<!-- SHOT: On stream > Totals & Corrections page (the current page-stream-data.png shows the bug fixed in PR 94; retake after it merges) -->
 
 ## The stored events
 

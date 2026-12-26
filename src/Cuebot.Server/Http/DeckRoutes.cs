@@ -192,7 +192,7 @@ internal sealed class DeckRoutes(DeckService decks, Func<string>? token = null)
         return $$"""
             <!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
             <title>Cuebot Decks</title><style>body{font-family:system-ui,sans-serif;background:#16161c;color:#eee;padding:24px}a{color:#8ab4ff}</style></head>
-            <body><h1>Cuebot Decks</h1><ul>{{(items.Length == 0 ? "<li>No decks yet: create one on Cuebot's Decks page.</li>" : items)}}</ul></body></html>
+            <body><h1>Cuebot Decks</h1><ul>{{(items.Length == 0 ? "<li>No decks yet: create one on Cuebot's Phone & Web Decks page.</li>" : items)}}</ul></body></html>
             """;
     }
 

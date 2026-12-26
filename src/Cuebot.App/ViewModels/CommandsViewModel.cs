@@ -471,7 +471,7 @@ public sealed partial class CommandsViewModel : PageViewModel
     private readonly Dictionary<Guid, CommandRowViewModel> _rows = [];
     private readonly HashSet<string> _collapsed = new(StringComparer.OrdinalIgnoreCase);
 
-    public CommandsViewModel(CommandStore store, GroupStore groups, ProfileService? profile = null, CommandStarters? starters = null) : base("Commands")
+    public CommandsViewModel(CommandStore store, GroupStore groups, ProfileService? profile = null, CommandStarters? starters = null) : base("Chat Commands")
     {
         if (starters is not null)
         {

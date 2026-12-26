@@ -4,11 +4,11 @@ A **chat command** is a word your viewers type in chat, usually starting with `!
 `!so bob`. Cuebot sees it and runs an action, or answers with a text reply.
 
 !!! tip "Where to find it"
-    **Automation** (left rail) › **Commands**. Or press ++ctrl+k++ and type "commands".
+    **Chat** (left rail) › **Chat Commands**. Or press ++ctrl+k++ and type "commands".
 
 A command has up to two halves:
 
-1. **The command** (on **Automation > Commands**): which word, who may use it, how often, and optionally a text reply.
+1. **The command** (on **Chat > Chat Commands**): which word, who may use it, how often, and optionally a text reply.
 2. **The action** (on **Automation > Actions**): what happens beyond a reply. It is linked to the command with a
    **Command triggered** trigger. A command that only answers with text needs no action.
 
@@ -19,9 +19,9 @@ A command has up to two halves:
 
 ## Start from a template
 
-![The templates on the Commands page](../../assets/screens/commands-templates.png)
+![The templates on the Chat Commands page](../../assets/screens/commands-templates.png)
 
-While no command is selected, **Automation > Commands** offers ready-made ones (the button with four squares brings them
+While no command is selected, **Chat > Chat Commands** offers ready-made ones (the button with four squares brings them
 back):
 
 | Command | What it does | Needs |
@@ -52,9 +52,9 @@ walks you through `!hello` step by step.
 
 ## Making a command
 
-![Automation > Commands](../../assets/screens/page-commands.png)
+![Chat > Chat Commands](../../assets/screens/page-commands.png)
 
-1. Go to **Automation** › **Commands** and click **+**.
+1. Go to **Chat** › **Chat Commands** and click **+**.
 2. **Name**: a name just for you, like `discord`. Viewers never see it.
 3. **Commands**: what viewers type, like `!discord`. Put each one on its own line. Extra lines are other names for the
    same command (aliases), like `!dc`. They share one cooldown and one counter. If another command already uses a
@@ -235,14 +235,14 @@ Your action gets:
 ## The Twitch-only "Chat command" trigger
 
 There is a second way: the **Twitch › Chat command** trigger. You type the command word right into the trigger, with
-its own cooldowns and permission, and skip the Commands page. It only works for Twitch chat. Rumble has a command
+its own cooldowns and permission, and skip the Chat Commands page. It only works for Twitch chat. Rumble has a command
 trigger of its own too.
 
 Cuebot's own [points commands](games-and-commands.md) also stay quiet for a word that a Twitch **Chat command** trigger
 uses, but only in Twitch chat. The example **!hello**
 action in the **Examples** group uses it (it is off in a new Cuebot).
 
-For most people, the Commands page is the better choice: it works on every platform and keeps all your commands in one
+For most people, the Chat Commands page is the better choice: it works on every platform and keeps all your commands in one
 list.
 
 ## Sub-actions for commands

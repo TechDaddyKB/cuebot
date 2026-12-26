@@ -6,7 +6,7 @@ actions when an item hits you. For example: when a viewer redeems "Throw a tomat
 every hit plays an "ouch" sound.
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Stream apps** › sub-page **T.I.T.S.** › cards **Connection** and **Items and triggers**.
+    **Connect** (left rail) › **OBS & Stream Apps** › sub-page **T.I.T.S.** › cards **Connection** and **Items and triggers**.
     Or press ++ctrl+k++ and type "items and triggers".
 
 ![The T.I.T.S. sub-page: the Connection card with Host, Port, the two connect boxes, Connect and Reload items and triggers, and the Items and triggers card with the Throw number](../../assets/shots/apps/apps-stream-apps-t-i-t-s.png)

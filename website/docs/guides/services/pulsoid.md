@@ -8,7 +8,7 @@ For HypeRate, a similar service, see [HypeRate](hyperate.md). Both feed the same
 later without rebuilding your actions.
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Apps & devices** › sub-page **Apps & services** › card **Pulsoid**. Or press ++ctrl+k++
+    **Connect** (left rail) › **Apps & devices** › sub-page **Apps & services** › card **Pulsoid**. Or press ++ctrl+k++
     and type "Pulsoid".
 
 ![Apps & devices, sub-page Apps & services, with its cards open](../../assets/shots/services/apps-apps-devices-apps-services.png)

@@ -5,13 +5,13 @@ happen by itself while you stream. For a fixed time of day, like "every Friday a
 cron schedule, or the [Cron schedule trigger](#the-cron-schedule-trigger), which needs no timer at all.
 
 !!! tip "Where to find it"
-    **Automation** (left rail) › **Timers**. Or press ++ctrl+k++ and type "timers".
+    **Chat** (left rail) › **Timers**. Or press ++ctrl+k++ and type "timers".
 
 ![The Timers page: three timers (Social links, Hydration reminder, Discord plug), each with its name, On switch, Repeat, Remove, Random interval, Every … seconds, Min chat lines, Only while live, Cron and a status line like Next in 12:30](../../assets/shots/actions/automation-timers.png)
 
 ## Make a timer
 
-1. Go to **Automation** › **Timers** and click **+ Timer**. A new timer called `Timer 1` (or the next number)
+1. Go to **Chat** › **Timers** and click **+ Timer**. A new timer called `Timer 1` (or the next number)
    appears, switched **On**.
 2. Click its name box (it says **Timer name** when empty) and type a name, like `Social links`.
 3. Pick how often it goes off. Choose **one** of these:

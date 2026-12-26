@@ -5,7 +5,7 @@ give you a speed boost. Cuebot listens to your Crowd Control account, and each e
 becomes a trigger. Example: a viewer sends "Spawn Creeper", and Cuebot plays a hiss sound and thanks them in chat.
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Apps & devices** › sub-page **Apps & services** › card **Crowd Control**. Or press
+    **Connect** (left rail) › **Apps & devices** › sub-page **Apps & services** › card **Crowd Control**. Or press
     ++ctrl+k++ and type "Crowd Control".
 
 ![Apps & devices, sub-page Apps & services, with its cards open](../../assets/shots/services/apps-apps-devices-apps-services.png)

@@ -168,10 +168,10 @@ public sealed class DocsScreenshots : IAsyncDisposable
         foreach (var (page, tab, name) in new[]
                  {
                      ("Settings", "Profiles", "settings-profiles"), ("Settings", "Backups", "settings-backups"), ("Settings", "About", "settings-about"),
-                     ("Support", "Updates", "support-updates"), ("Stream apps", "VTuber apps", "stream-apps-vtuber"),
+                     ("Support", "Updates", "support-updates"), ("OBS & Stream Apps", "VTuber apps", "stream-apps-vtuber"),
                      ("Apps & devices", "Discord bot", "apps-devices-discord"), ("Twitch", "Rewards", "twitch-rewards"), ("Twitch", "Power-ups", "twitch-power-ups"),
                      ("Twitch", "Polls & predictions", "twitch-polls"),
-                     ("Twitch", "Channel", "twitch-channel"), ("Twitch", "Moderation", "twitch-moderation"), ("Twitch", "Settings", "twitch-settings"), ("Input", "Game controllers", "input-controllers"),
+                     ("Twitch", "Channel", "twitch-channel"), ("Twitch", "Moderation", "twitch-moderation"), ("Twitch", "Settings", "twitch-settings"), ("MIDI & Controllers", "Game controllers", "input-controllers"),
                      ("Webhooks", "Relay", "webhooks-relay"), ("History", "Trigger viewer", "history-trigger-viewer"),
                      ("Import / Export", "Export", "import-export-export"),
                  })
@@ -185,7 +185,7 @@ public sealed class DocsScreenshots : IAsyncDisposable
         }
 
         // How such a page really starts: every card folded.
-        vm.SelectedPage = vm.Pages.Single(p => p.Title == "Stream apps");
+        vm.SelectedPage = vm.Pages.Single(p => p.Title == "OBS & Stream Apps");
         Settle();
         SelectTab(window, "VTuber apps");
         Settle();

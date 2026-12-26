@@ -5,10 +5,10 @@ Twitch and Kick (and "Gaming" on YouTube). For example: start Helldivers 2, and 
 Helldivers 2. It **asks first**: nothing changes until you, or a mod you trust, says yes.
 
 !!! tip "Where to find it"
-    **Platforms** (left rail) › **Game categories**. The page has the cards **Game detection**, **Switch the stream
+    **On stream** (left rail) › **Game categories**. The page has the cards **Game detection**, **Switch the stream
     category** and **Try it**. Or press ++ctrl+k++ and type "game".
 
-![Platforms > Game categories: Game detection with the Never a game list, and Switch the stream category](../../assets/shots/platforms/platforms-game-categories.png)
+![On stream > Game categories: Game detection with the Never a game list, and Switch the stream category](../../assets/shots/platforms/platforms-game-categories.png)
 
 ## Game detection
 

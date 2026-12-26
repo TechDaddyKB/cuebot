@@ -9,7 +9,7 @@ its settings in a form. They work with every platform you connected (Twitch, You
 and shop services.
 
 !!! tip "Where to find it"
-    **Overlays** (left rail) › **Overlays & Widgets**. Each overlay's row has the **Add Cuebot widget** button, and each
+    **On stream** (left rail) › **Overlays & Widgets**. Each overlay's row has the **Add Cuebot widget** button, and each
     widget gets its own row under the overlay. Or press ++ctrl+k++ and type "overlays".
 
 ![An overlay in OBS with a label, a goal bar, an event list, an alert and a chat box](../../../assets/screens/overlay-live.png)
@@ -20,7 +20,7 @@ You need an overlay first. If you do not have one, see [Overlays](../overlays.md
 
 **From the Overlays page:**
 
-1. Go to **Overlays > Overlays & Widgets**.
+1. Go to **On stream > Overlays & Widgets**.
 2. On your overlay's row, click **Add Cuebot widget**.
 3. Pick a widget from the list. Cuebot adds it in a good spot for that kind of widget, sized to your canvas (see
    [Where each widget goes](#where-each-widget-goes)).
@@ -57,7 +57,7 @@ reloads the preview. More on the editor in [The widget editor](../widget-editor.
 
 !!! note "The Overlay server must be running"
     **Edit…** and **Design…** open pages that Cuebot's **Overlay server** serves. If it is off, click **Start overlay
-    server** in the banner at the top of **Overlays & Widgets**, or turn it on at **Apps > Servers**, card **Overlay
+    server** in the banner at the top of **Overlays & Widgets**, or turn it on at **Connect > Servers**, card **Overlay
     server**.
 
 ## Every widget
@@ -77,15 +77,15 @@ The **Reacts to** column says what makes a widget change. It matters when you te
 | [Goal bar](goal-bar.md) | A bar that fills up towards a goal of followers, subs, tips, bits and more | Stream totals (or a Ko-fi, Patreon, Fourthwall or Shopify goal) |
 | [Event list](event-list.md) | The latest follows, subs, tips, cheers and raids, newest first | Alerts |
 | [Credits roll](credits-roll.md) | End-of-stream credits that scroll up the screen | Stream totals |
-| [Top spenders](top-spenders.md) | Who spent the most this stream, today, this week or longer | Cuebot's spending list (Chat > Top Spenders) |
-| [Subathon timer](subathon-timer.md) | A countdown that subs, bits and tips add time to | Its own data (Chat > Subathon & Goals) |
-| [Goal ladder](goal-ladder.md) | A points goal with steps, like a new emote at 10 points | Its own data (Chat > Subathon & Goals) |
+| [Top spenders](top-spenders.md) | Who spent the most this stream, today, this week or longer | Cuebot's spending list (On stream > Top Spenders) |
+| [Subathon timer](subathon-timer.md) | A countdown that subs, bits and tips add time to | Its own data (On stream > Subathon & Goals) |
+| [Goal ladder](goal-ladder.md) | A points goal with steps, like a new emote at 10 points | Its own data (On stream > Subathon & Goals) |
 | [Countdown](countdown.md) | Counts down some minutes, or to a time like 20:00 | Nothing: it only counts |
 | [Emote rain](emote-rain.md) | Emotes from chat fly across the screen | Chat messages and alerts |
 | [Hype cup](hype-cup.md) | Follows, subs, bits and tips drop coloured balls into a cup | Alerts |
 | [Hype boss](hype-boss.md) | Support hits a "boss"; whoever lands the final hit becomes the next boss | Alerts |
 | [Poll and prediction](poll.md) | Live results of a poll or prediction | Its own data (polls and predictions) |
-| [Giveaway](giveaway.md) | Your giveaway: the prize, how to enter, and a spinning winner reveal | Its own data (Chat > Giveaways & Store) |
+| [Giveaway](giveaway.md) | Your giveaway: the prize, how to enter, and a spinning winner reveal | Its own data (Community > Giveaways & Store) |
 | [Media request player](media-player.md) | Plays the YouTube videos viewers asked for in chat | Its own data (Audio > Media Requests) |
 | [Charity campaign](charity.md) | Progress of a charity drive | A Twitch charity campaign, or stream totals |
 | [Product showcase](product-showcase.md) | Your merch, one product at a time, and who just bought something | Your products, and merch alerts |
@@ -129,13 +129,13 @@ your alerts, from every platform and tip service you connected.
   [Stream totals sub-actions](../../../reference/sub-actions/stream-totals.md)).
 - **Test events** (for example the test button of a tip service) count for **this stream** only, so you can try your
   overlay. They are cleared when the next stream starts. Tick **Count test events in week, month and all-time totals**
-  on **Chat > Stream Data** to count them everywhere.
+  on **On stream > Totals & Corrections** to count them everywhere.
 - **Emulate** in the widget editor never changes your totals. It only talks to the preview.
 - The **Show alert** sub-action plays an alert but does not add to your totals.
 - Fix a wrong number, or remove a test event, on [Stream Data](../../chat/stream-data.md).
 
 !!! note "Money and your currency"
-    Overlays show money in the currency you set on **Chat** › **Top Spenders**, section **Currency** (US dollars at
+    Overlays show money in the currency you set on **On stream** › **Top Spenders**, section **Currency** (US dollars at
     first). Cuebot does not convert stream totals: a 5 USD tip and a 5 EUR tip add up to 10. Lines about one event
     (like the event list or **Latest name and amount**) use that event's own currency.
 

@@ -3,7 +3,7 @@
     "speech.started": {
       "description": "Runs when Cuebot starts reading a text out loud with its text-to-speech voice. Good for lighting up a talking avatar or showing who is being read.",
       "fields": {
-        "alias": "The name of a voice (a \"voice alias\" from the Speech page). Empty means any voice."
+        "alias": "The name of a voice (a \"voice alias\" from the Text to Speech page). Empty means any voice."
       },
       "variables": {
         "text": "The text being read",
@@ -15,7 +15,7 @@
     "speech.finished": {
       "description": "Runs when Cuebot has finished reading a text out loud, or when it was skipped. Good for hiding a talking avatar again.",
       "fields": {
-        "alias": "The name of a voice (a \"voice alias\" from the Speech page). Empty means any voice."
+        "alias": "The name of a voice (a \"voice alias\" from the Text to Speech page). Empty means any voice."
       },
       "variables": {
         "text": "The text that was read",
@@ -125,7 +125,7 @@
     "speech.activateVoiceGate": {
       "description": "Switches to another VoiceGate profile, or turns VoiceGate off. VoiceGate holds back new speech while your microphone hears you talking, so Cuebot does not talk over you.",
       "fields": {
-        "profile": "The name of a VoiceGate profile from the Speech page. Type none to turn VoiceGate off."
+        "profile": "The name of a VoiceGate profile from the Text to Speech page. Type none to turn VoiceGate off."
       },
       "variables": {
         "success": "True if the profile was found and switched on"
@@ -163,7 +163,7 @@
         "platform": "The site the viewer is on, like twitch. The default %platform% means whoever started the action.",
         "user": "The viewer's chat name. The default %user% means whoever started the action.",
         "userId": "Optional. The viewer's id on their site. If empty, the name is used.",
-        "alias": "The name of the voice to use (a \"voice alias\" from the Speech page). Empty = go back to the normal voice."
+        "alias": "The name of the voice to use (a \"voice alias\" from the Text to Speech page). Empty = go back to the normal voice."
       },
       "variables": {}
     },
@@ -171,20 +171,20 @@
       "description": "Changes which voice is used for chat, for events, as the default, or for highlighted messages. Handy to switch voice for a funny part of the stream.",
       "fields": {
         "target": "Where the voice is used. Chat = viewer messages. Events = follows, subs and so on. Default = anything else. Highlight = highlighted messages.",
-        "alias": "The name of the voice to use (a \"voice alias\" from the Speech page). Empty = go back to the normal setting."
+        "alias": "The name of the voice to use (a \"voice alias\" from the Text to Speech page). Empty = go back to the normal setting."
       },
       "variables": {}
     },
     "speech.speak": {
       "description": "Reads a text out loud with a text-to-speech voice. Good for reading a viewer's message or a tip message. It can also save the speech as a file without playing.",
       "fields": {
-        "alias": "The name of the voice to use (a \"voice alias\" from the Speech page). Empty = the default voice.",
+        "alias": "The name of the voice to use (a \"voice alias\" from the Text to Speech page). Empty = the default voice.",
         "text": "What to say. You can use %variables%, like \"%user% just followed\".",
         "style": "How to say it, for voices that have styles. VoxCPM2 voices know neutral, grateful, hype, playful, whisper, deadpan and laugh. Empty = the voice's own style. Other voices ignore it.",
         "wait": "Tick to wait until the speech is finished before the next step. Unticked, the next step starts right away.",
         "silent": "Tick to only create the speech as an audio file without playing it out loud.",
-        "badWordFilter": "Tick to clean the text first: bad words, links and very long text are handled by your Speech page filters.",
-        "filterProfile": "Which set of filters to use, from the Speech page. Empty = the normal filters. Only used when filters are ticked.",
+        "badWordFilter": "Tick to clean the text first: bad words, links and very long text are handled by your Text to Speech page filters.",
+        "filterProfile": "Which set of filters to use, from the Text to Speech page. Empty = the normal filters. Only used when filters are ticked.",
         "priority": "Higher numbers are read first when several texts wait in line. 0 is normal."
       },
       "variables": {

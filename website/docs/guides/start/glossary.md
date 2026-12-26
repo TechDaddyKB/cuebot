@@ -103,7 +103,7 @@ by 3D VTuber apps, is built on it.
 
 **Overlay**: A see-through layer on top of your stream, like a chat box or alerts. See [Overlays](../overlays/overlays.md).
 
-**Pairing**: Linking the phone app to your Cuebot once, by scanning the code on **Apps › Servers**: open the
+**Pairing**: Linking the phone app to your Cuebot once, by scanning the code on **Connect › Servers**: open the
 **REST API** card and click **Show pairing code**. See [The phone app](../mods/phone-app.md).
 
 **Phone app** (**Cuebot Companion**): Cuebot's app for phones and tablets (Android, iPhone and iPad). It shows your decks, a dashboard
@@ -139,19 +139,19 @@ service, so you do not set that one up.
 **Role**: What a mod may do in the [mod portal](../mods/mod-portal.md), like run actions or change commands. You pick
 one for every invite.
 
-**Run**: One time an action does its job. Every run is listed on **Chat > History** (see [History](../actions/history.md)).
+**Run**: One time an action does its job. Every run is listed on **Home > History** (see [History](../actions/history.md)).
 
 **Script function**: One of Cuebot's tools for code, with a name like `speech.speak`. C# and Python can both use
 them. In Python each one also has its own `cb` method, like `cb.speech_speak(...)`. See [Script functions](../../reference/script-functions/index.md).
 
 **Scope**, **permission**: What you allow Cuebot to do on a platform, like "read chat" or "change the title". On
-Twitch you pick them before you sign in: **Platforms › Twitch › Settings › Permissions (scopes)**.
+Twitch you pick them before you sign in: **Connect › Twitch › Settings › Permissions (scopes)**.
 
 **Section list**, **page list**: The list next to the left rail, with the pages of the section you picked. See
 [Finding your way around](finding-your-way.md#the-page-list).
 
 **Server**: Here: a part of Cuebot that other programs can connect to, like the overlay server that OBS uses. See
-**Apps > Servers**.
+**Connect > Servers**.
 
 **Server-Sent Events**: A web address that stays open and sends a message every time something happens. Cuebot's
 REST API has one at `/api/v1/events` (see [REST API](../developers/rest-api.md)).

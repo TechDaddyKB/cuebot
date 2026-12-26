@@ -7,7 +7,7 @@ overlay, live, exactly as OBS shows it. Every change saves on its own, and OBS u
 ![The overlay designer with five widgets: the layer list on the left, the canvas in the middle, properties on the right](../../assets/screens/designer-overview.png)
 
 !!! tip "Where to find it"
-    **Overlays** (left rail) › **Overlays & Widgets** › your overlay's row › **Design…**. It opens in your web
+    **On stream** (left rail) › **Overlays & Widgets** › your overlay's row › **Design…**. It opens in your web
     browser, not in the Cuebot window.
 
 New to overlays? Read [Overlays](overlays.md) first: it shows how to make an overlay and put it in OBS. Want to dive
@@ -15,7 +15,7 @@ in? Jump to the [worked example](#worked-example-a-starting-soon-scene).
 
 ## Open the designer
 
-1. Go to **Overlays > Overlays & Widgets**.
+1. Go to **On stream > Overlays & Widgets**.
 2. On your overlay's row, click **Design…**.
 
 Your web browser opens the designer for that overlay. Cuebot's status line says "Opened the designer in your browser.
@@ -29,7 +29,7 @@ designer runs on the overlay server, which is not running" instead: turn it on a
     widgets. It is a different secret from your OBS links, so someone who sees an OBS link cannot open the designer.
     The [widget editor](widget-editor.md) uses the same secret. Cuebot makes it the first time you open either one and
     keeps it; **New link** on the Overlays page does not change it. Never share the designer's address or show your
-    browser's address bar on stream. If it leaks, go to **Apps > Servers**, open the card **Overlay server** and click
+    browser's address bar on stream. If it leaks, go to **Connect > Servers**, open the card **Overlay server** and click
     **New designer link**. The old link stops working, and designer tabs that are still open can no longer save:
     close them and click **Design…** again. Your OBS links stay the same.
 
@@ -432,7 +432,7 @@ Let's build a screen for the minutes before your stream starts: a countdown, a b
 
 ![The finished Starting soon scene in the designer: logo, title and countdown](../../assets/screens/designer-starting-soon.png)
 
-1. **Make the overlay.** On **Overlays > Overlays & Widgets**, type `Starting soon` in **New overlay name**, keep
+1. **Make the overlay.** On **On stream > Overlays & Widgets**, type `Starting soon` in **New overlay name**, keep
    **1080p (1920 × 1080)** and click **+ Overlay**. Click **Copy link** and add it to an OBS scene called
    `Starting soon` as a browser source of 1920 × 1080 (see [Put it in OBS](overlays.md#put-it-in-obs)).
 2. **Add the countdown.** On the new row, open **Add Cuebot widget** and pick **Countdown**. It lands in the middle of
@@ -471,7 +471,7 @@ Want the same title on other overlays? Select it and click **Save to library**. 
 
 | What you see | What to do |
 | --- | --- |
-| "Could not load the overlay: …" | The overlay server stopped, or the overlay was deleted. Check **Apps > Servers**, then reload the page. |
+| "Could not load the overlay: …" | The overlay server stopped, or the overlay was deleted. Check **Connect > Servers**, then reload the page. |
 | "Could not save: …" | Same as above. Your change is kept in the page; make another change to save again once the server runs. |
 | "Could not add: …" or "Could not add the widget: …" | The widget or file could not be added. For a zip, check it is a StreamElements or Streamlabs widget (see [Writing your own widgets](widget-code.md)). |
 | "Upload failed: … is not a file type overlays can use" | Use one of the file types listed in [Upload your own files](#upload-your-own-files). |

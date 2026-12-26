@@ -4,19 +4,19 @@ The **Top spenders** widget is a little leaderboard of the viewers who supported
 2. Bob $25.00, 3. Cy $10.00". It is a thank-you that also makes people want to climb the list.
 
 !!! tip "Where to find it"
-    **Overlays** (left rail) › **Overlays & Widgets** › your overlay's row › **Add Cuebot widget** › **Top spenders**.
+    **On stream** (left rail) › **Overlays & Widgets** › your overlay's row › **Add Cuebot widget** › **Top spenders**.
     In the [designer](../overlay-designer.md): **+ Add** › **Top spenders**. To change it, click **Edit…** on its row.
 
 ![The top spenders widget in the widget editor](../../../assets/screens/widget-topspenders.png)
 
 ## Where the list comes from
 
-The widget shows Cuebot's [Top spenders](../../chat/top-spenders.md) list (**Chat** › **Top Spenders**). That page adds
+The widget shows Cuebot's [Top spenders](../../chat/top-spenders.md) list (**On stream** › **Top Spenders**). That page adds
 up bits, subs and gift subs, Super Chats, Jewels, memberships, Kicks, rants, tips and merch from every platform and tip
 service, in your own currency. Everything you set there counts here too: your **Currency**, **What things are worth**,
 the **Never list**, **Weeks start on**, and **Count charity donations**.
 
-![Chat > Top Spenders, with the list on the left and the currency and counting settings on the right](../../../assets/shots/overlays/chat-top-spenders.png)
+![On stream > Top Spenders, with the list on the left and the currency and counting settings on the right](../../../assets/shots/overlays/chat-top-spenders.png)
 
 ## Set it up
 
@@ -36,8 +36,8 @@ the **Never list**, **Weeks start on**, and **Count charity donations**.
 
 | Setting | What it does | Default |
 | --- | --- | --- |
-| **Period** | **This stream**, **Today**, **This week**, **This month**, **This year** or **All time**. When a week starts is set on **Chat** › **Top Spenders**. | This stream |
-| **Platform (empty: every platform; or Twitch, YouTube, Kick, Rumble, Ko-fi...)** | Empty for every platform together. Or one platform's name, typed as it shows in the platform column on **Chat** › **Top Spenders**, like `Twitch`, `YouTube`, `Kick`, `Rumble` or `Ko-fi`. Capitals do not matter. | empty |
+| **Period** | **This stream**, **Today**, **This week**, **This month**, **This year** or **All time**. When a week starts is set on **On stream** › **Top Spenders**. | This stream |
+| **Platform (empty: every platform; or Twitch, YouTube, Kick, Rumble, Ko-fi...)** | Empty for every platform together. Or one platform's name, typed as it shows in the platform column on **On stream** › **Top Spenders**, like `Twitch`, `YouTube`, `Kick`, `Rumble` or `Ko-fi`. Capitals do not matter. | empty |
 | **How many people** | 1 to 10. | 3 |
 | **Layout** | **A list, one person per line**, or **Everyone on one line** (good for a bar along the bottom). | A list |
 
@@ -69,16 +69,16 @@ the **Never list**, **Weeks start on**, and **Count charity donations**.
 ## What it reacts to
 
 The widget changes by itself whenever the Top spenders list changes: when someone spends something, or when you change
-a setting or remove a purchase on **Chat** › **Top Spenders**. It does not react to the **Emulate** buttons: test and
+a setting or remove a purchase on **On stream** › **Top Spenders**. It does not react to the **Emulate** buttons: test and
 emulated events are never counted as spending.
 
 ## Limits
 
 - At most 10 people.
 - **This stream** has its own clock: it starts when a platform goes live and ends 15 minutes after the last one goes
-  offline. It does not follow the stream totals of the label and goal bar. **Start a new stream now** on **Chat** ›
+  offline. It does not follow the stream totals of the label and goal bar. **Start a new stream now** on **On stream** ›
   **Top Spenders** (or the **Start a new stream for top spenders** sub-action) only starts a new top-spenders stream.
-- Each account is listed on its own. **Count linked accounts as one** on **Chat** › **Top Spenders** only changes the
+- Each account is listed on its own. **Count linked accounts as one** on **On stream** › **Top Spenders** only changes the
   list on that page, not the widget.
 - Purchases in another currency wait until Cuebot has the exchange rates, then they count.
 - Names on the **Never list** (`Anonymous, AnAnonymousGifter, Someone` at first) are left out.
@@ -100,9 +100,9 @@ The preview shows your real list. To see a full list, pick **All time** for a mo
 ## Something wrong?
 
 - **It shows the "nobody yet" line.** Nobody spent anything in that period, or you typed a **Platform** with no
-  purchases. Type it as it shows in the platform column on **Chat** › **Top Spenders**, or empty it.
+  purchases. Type it as it shows in the platform column on **On stream** › **Top Spenders**, or empty it.
 - **Someone is missing.** Their name may be on the **Never list**, or it was a test event. Charity donations only count
-  when **Count charity donations** is ticked on **Chat** › **Top Spenders**.
-- **The amounts look wrong.** Check your **Currency** and **What things are worth** on **Chat** › **Top Spenders**.
+  when **Count charity donations** is ticked on **On stream** › **Top Spenders**.
+- **The amounts look wrong.** Check your **Currency** and **What things are worth** on **On stream** › **Top Spenders**.
 - **This stream's list did not start over.** It starts over 15 minutes after you went offline on every platform. Click
-  **Start a new stream now** on **Chat** › **Top Spenders** to start over by hand.
+  **Start a new stream now** on **On stream** › **Top Spenders** to start over by hand.

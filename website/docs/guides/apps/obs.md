@@ -5,7 +5,7 @@ OBS events, like "scene changed", can start your actions too. For example: when 
 to your "Raid" scene and back again after 20 seconds.
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Stream apps** › sub-page **OBS & Streamlabs Desktop** › card **Connection**. Or press
+    **Connect** (left rail) › **OBS & Stream Apps** › sub-page **OBS & Streamlabs Desktop** › card **Connection**. Or press
     ++ctrl+k++ and type "OBS & Streamlabs".
 
 ![The OBS & Streamlabs Desktop sub-page connected to OBS 33: the OBS (default) chip says Connected, and the Connection, Controls and Scenes and sources cards are filled in](../../assets/shots/apps/apps-stream-apps-obs-streamlabs-desktop.png)

@@ -5,10 +5,10 @@ account, and each donation becomes a trigger. Example: Kitsune donates 5 euros, 
 shows a tip alert on your overlay.
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Donations** › **TipeeeStream** in the **Services** list. Or press ++ctrl+k++ and type
+    **Connect** (left rail) › **Donations** › **TipeeeStream** in the **Services** list. Or press ++ctrl+k++ and type
     "donations".
 
-![Apps > Donations with TipeeeStream picked: the API key box, the optional user name, Connect and Send test event](../../assets/shots/donations/apps-donations-tipeeestream.png)
+![Connect > Donations with TipeeeStream picked: the API key box, the optional user name, Connect and Send test event](../../assets/shots/donations/apps-donations-tipeeestream.png)
 
 ## What you need
 

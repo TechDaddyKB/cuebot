@@ -4,14 +4,14 @@ Sign Cuebot in to YouTube, and it reads your live chat, sees Super Chats, member
 your stream's title. For example: thank every new member in chat, or set the title from a deck button.
 
 !!! tip "Where to find it"
-    **Platforms** (left rail) › **YouTube**. The page has the cards **Connection**, **Accounts**, **Your own Google
+    **Connect** (left rail) › **YouTube**. The page has the cards **Connection**, **Accounts**, **Your own Google
     Cloud project**, **Polling and quota** and **Send a test message**. Or press ++ctrl+k++ and type "youtube".
 
-![Platforms > YouTube, connected and waiting for a live broadcast, with its cards open: Connection, Accounts, Your own Google Cloud project, Polling and quota and Send a test message](../../assets/shots/platforms/platforms-youtube.png)
+![Connect > YouTube, connected and waiting for a live broadcast, with its cards open: Connection, Accounts, Your own Google Cloud project, Polling and quota and Send a test message](../../assets/shots/platforms/platforms-youtube.png)
 
 ## Signing in
 
-1. Go to **Platforms › YouTube** and open the **Accounts** card.
+1. Go to **Connect › YouTube** and open the **Accounts** card.
 2. Click **Sign in with the browser**. (No browser on this computer? Click **Sign in with a code**: Cuebot shows a
    short code and an address; type the code there, on any device, like your phone.)
 3. Google asks which account to use. Pick the channel you stream on (a brand account if you have one).

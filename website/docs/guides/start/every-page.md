@@ -82,9 +82,9 @@ These are not pages, but they are always there. See [Finding your way around](fi
 
 ![Automation › Actions](../../assets/shots/start/automation-actions.png)
 
-![Automation › Commands](../../assets/shots/start/automation-commands.png)
+![Chat › Chat Commands](../../assets/shots/start/automation-commands.png)
 
-![Automation › Timers](../../assets/shots/start/automation-timers.png)
+![Chat › Timers](../../assets/shots/start/automation-timers.png)
 
 ![Automation › Queues](../../assets/shots/start/automation-queues.png)
 
@@ -92,7 +92,7 @@ These are not pages, but they are always there. See [Finding your way around](fi
 
 ![Automation › Watchers](../../assets/shots/start/automation-watchers.png)
 
-![Automation › Hotkeys](../../assets/shots/start/automation-hotkeys.png)
+![Buttons › Hotkeys](../../assets/shots/start/automation-hotkeys.png)
 
 ![Automation › Scripting](../../assets/shots/start/automation-scripting.png)
 
@@ -139,29 +139,29 @@ These are not pages, but they are always there. See [Finding your way around](fi
 
 ![Chat › Chat](../../assets/shots/start/chat-chat.png)
 
-![Chat › History](../../assets/shots/start/chat-history.png)
+![Home › History](../../assets/shots/start/chat-history.png)
 
 ![Chat › Users & Groups](../../assets/shots/start/chat-users-groups.png)
 
 ![Chat › Mod portal](../../assets/shots/start/chat-mod-portal.png)
 
-![Chat › Points](../../assets/shots/start/chat-points.png)
+![Community › Points](../../assets/shots/start/chat-points.png)
 
-![Chat › Games & Commands › Commands](../../assets/shots/start/chat-games-commands-commands.png)
+![Community › Games & Commands › Commands](../../assets/shots/start/chat-games-commands-commands.png)
 
-![Chat › Giveaways & Store](../../assets/shots/start/chat-giveaways-store.png)
+![Community › Giveaways & Store](../../assets/shots/start/chat-giveaways-store.png)
 
 ![Chat › Quotes](../../assets/shots/start/chat-quotes.png)
 
-![Chat › Credits](../../assets/shots/start/chat-credits.png)
+![On stream › Credits](../../assets/shots/start/chat-credits.png)
 
-![Chat › Top Spenders](../../assets/shots/start/chat-top-spenders.png)
+![On stream › Top Spenders](../../assets/shots/start/chat-top-spenders.png)
 
-![Chat › Subathon & Goals](../../assets/shots/start/chat-subathon-goals.png)
+![On stream › Subathon & Goals](../../assets/shots/start/chat-subathon-goals.png)
 
 </div>
 
-<!-- SHOT-NEEDED: Chat › Stream Data (the 1.1.0 build shows an empty page; the fix is in PR 94, retake after it) -->
+<!-- SHOT-NEEDED: On stream › Totals & Corrections (the 1.1.0 build shows an empty page; the fix is in PR 94, retake after it) -->
 
 ## Audio
 
@@ -191,9 +191,9 @@ These are not pages, but they are always there. See [Finding your way around](fi
 
 <div class="grid" markdown>
 
-![Audio › Speech › Overview](../../assets/shots/start/audio-speech-overview.png)
+![Audio › Text to Speech › Overview](../../assets/shots/start/audio-speech-overview.png)
 
-![Audio › Speech › Engines, with the sub-pages listed under Speech](../../assets/shots/start/audio-speech-engines.png)
+![Audio › Text to Speech › Engines, with the sub-pages listed under Speech](../../assets/shots/start/audio-speech-engines.png)
 
 ![Audio › Media Requests](../../assets/shots/start/audio-media-requests.png)
 
@@ -218,11 +218,11 @@ These are not pages, but they are always there. See [Finding your way around](fi
 
 <div class="grid" markdown>
 
-![Input › Decks](../../assets/shots/start/input-decks.png)
+![Buttons › Phone & Web Decks](../../assets/shots/start/input-decks.png)
 
-![Input › Stream Deck](../../assets/shots/start/input-stream-deck.png)
+![Buttons › Stream Deck](../../assets/shots/start/input-stream-deck.png)
 
-![Input › Input › MIDI](../../assets/shots/start/input-input-midi.png)
+![Buttons › MIDI & Controllers › MIDI](../../assets/shots/start/input-input-midi.png)
 
 </div>
 
@@ -252,15 +252,15 @@ More than one persona? See [Profiles](../platforms/profiles.md).
 
 <div class="grid" markdown>
 
-![Platforms › Twitch › Accounts](../../assets/shots/start/platforms-twitch-accounts.png)
+![Connect › Twitch › Accounts](../../assets/shots/start/platforms-twitch-accounts.png)
 
-![Platforms › YouTube](../../assets/shots/start/platforms-youtube.png)
+![Connect › YouTube](../../assets/shots/start/platforms-youtube.png)
 
-![Platforms › Kick](../../assets/shots/start/platforms-kick.png)
+![Connect › Kick](../../assets/shots/start/platforms-kick.png)
 
-![Platforms › Rumble](../../assets/shots/start/platforms-rumble.png)
+![Connect › Rumble](../../assets/shots/start/platforms-rumble.png)
 
-![Platforms › Game categories](../../assets/shots/start/platforms-game-categories.png)
+![On stream › Game categories](../../assets/shots/start/platforms-game-categories.png)
 
 </div>
 
@@ -278,7 +278,7 @@ More than one persona? See [Profiles](../platforms/profiles.md).
 
 <div class="grid" markdown>
 
-![Overlays › Overlays & Widgets](../../assets/shots/start/overlays-overlays-widgets.png)
+![On stream › Overlays & Widgets](../../assets/shots/start/overlays-overlays-widgets.png)
 
 </div>
 
@@ -345,15 +345,15 @@ More than one persona? See [Profiles](../platforms/profiles.md).
 
 <div class="grid" markdown>
 
-![Apps › Stream apps › OBS & Streamlabs Desktop](../../assets/shots/start/apps-stream-apps-obs-streamlabs-desktop.png)
+![Connect › OBS & Stream Apps › OBS & Streamlabs Desktop](../../assets/shots/start/apps-stream-apps-obs-streamlabs-desktop.png)
 
-![Apps › Apps & devices › Apps & services](../../assets/shots/start/apps-apps-devices-apps-services.png)
+![Connect › Apps & devices › Apps & services](../../assets/shots/start/apps-apps-devices-apps-services.png)
 
-![Apps › Donations](../../assets/shots/start/apps-donations.png)
+![Connect › Donations](../../assets/shots/start/apps-donations.png)
 
-![Apps › Webhooks](../../assets/shots/start/apps-webhooks.png)
+![Connect › Webhooks](../../assets/shots/start/apps-webhooks.png)
 
-![Apps › Servers](../../assets/shots/start/apps-servers.png)
+![Connect › Servers](../../assets/shots/start/apps-servers.png)
 
 </div>
 
@@ -406,7 +406,7 @@ things. Its side menu (tap ☰) has:
 - **Mods**: changes your mods ask you to approve, and the mod portals you help with;
 - **Settings**.
 
-Pair it on **Apps › Servers**: open the **REST API** card, then click **Show pairing code**. See [The phone
+Pair it on **Connect › Servers**: open the **REST API** card, then click **Show pairing code**. See [The phone
 app](../mods/phone-app.md).
 
 <div class="grid" markdown>

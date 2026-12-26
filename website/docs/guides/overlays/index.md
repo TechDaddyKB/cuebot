@@ -7,7 +7,7 @@ one, put it in OBS, arrange it, design your alerts, and even write your own widg
 ![An overlay as OBS shows it: a label, a goal bar, an alert, an event list and the chat box](../../assets/screens/overlay-live.png)
 
 !!! tip "Where to find it"
-    **Overlays** (left rail) › **Overlays & Widgets**. Everything in this part starts on that one page. Or press
+    **On stream** (left rail) › **Overlays & Widgets**. Everything in this part starts on that one page. Or press
     ++ctrl+k++ and type "overlays".
 
 ## Start here

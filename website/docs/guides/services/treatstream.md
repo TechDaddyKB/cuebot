@@ -5,10 +5,10 @@ TreatStream, and each treat becomes a trigger. Example: Night Owl sends you a pi
 shows a tip alert that says "Pizza".
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Donations** › **TreatStream** in the **Services** list. Or press ++ctrl+k++ and type
+    **Connect** (left rail) › **Donations** › **TreatStream** in the **Services** list. Or press ++ctrl+k++ and type
     "donations".
 
-![Apps > Donations with TreatStream picked: Sign in with TreatStream, the Advanced section opened, the access token box and Connect](../../assets/shots/donations/apps-donations-treatstream.png)
+![Connect > Donations with TreatStream picked: Sign in with TreatStream, the Advanced section opened, the access token box and Connect](../../assets/shots/donations/apps-donations-treatstream.png)
 
 ## What you need
 

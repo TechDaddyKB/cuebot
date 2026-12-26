@@ -89,7 +89,7 @@ public sealed class LinkGroupRowViewModel(AccountLinkGroup group, string balance
 }
 
 /// <summary>
-/// Chat > Games &amp; Commands: the points commands Cuebot answers itself, the games' rules and viewers' linked
+/// Community > Games &amp; Commands: the points commands Cuebot answers itself, the games' rules and viewers' linked
 /// accounts.
 /// </summary>
 public sealed partial class PointsCommandsViewModel : PageViewModel
@@ -114,7 +114,12 @@ public sealed partial class PointsCommandsViewModel : PageViewModel
     public override IReadOnlyList<string> SubPages { get; } = ["Commands", "Games", "Linked accounts"];
 
     public override IEnumerable<CardEntry> OwnCards =>
-        Commands.Select(c => new CardEntry(c.CardId, Title, IsGame(c.Kind) ? "Games" : "Commands", c.Name));
+        Commands.Select(c => new CardEntry(c.CardId, Title, IsGame(c.Kind) ? "Games" : "Commands", c.Name) { IsExtra = IsExtra(c.Kind) });
+
+    /// <summary>One platform's own leaderboard, and linking accounts across platforms.</summary>
+    private static bool IsExtra(PointsCommandKind kind) => kind is PointsCommandKind.LeaderboardTwitch or PointsCommandKind.LeaderboardKick
+        or PointsCommandKind.LeaderboardYouTube or PointsCommandKind.LeaderboardRumble or PointsCommandKind.LinkTwitch or PointsCommandKind.LinkKick
+        or PointsCommandKind.LinkYouTube or PointsCommandKind.LinkRumble or PointsCommandKind.Unlink;
 
     [ObservableProperty] private int _selectedTab;
 

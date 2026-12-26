@@ -231,7 +231,7 @@ public sealed class DashboardTests : IAsyncDisposable
         setup.SignInCommand.Execute(null);
         Assert.Equal("Kick", vm.SelectedPage.Title);
         setup.SetUpObsCommand.Execute(null);
-        Assert.Equal("Stream apps", vm.SelectedPage.Title);
+        Assert.Equal("OBS & Stream Apps", vm.SelectedPage.Title);
         setup.ImportActionsCommand.Execute(null);
         Assert.Equal("Import / Export", vm.SelectedPage.Title);
         setup.OpenOverlaysCommand.Execute(null);

@@ -5,7 +5,7 @@ editor**. It is where you change what the widget shows and how it looks, and try
 your viewers see it. It opens in your web browser.
 
 !!! tip "Where to find it"
-    **Overlays** (left rail) › **Overlays & Widgets** › the widget's row under its overlay › **Edit…**. Or in the
+    **On stream** (left rail) › **Overlays & Widgets** › the widget's row under its overlay › **Edit…**. Or in the
     [designer](overlay-designer.md): select the widget › **Properties** › **Edit widget…**. It opens in your web
     browser.
 
@@ -19,12 +19,12 @@ its code.
 
 There are two ways:
 
-- On **Overlays > Overlays & Widgets**, click **Edit…** on the widget's row (under its overlay).
+- On **On stream > Overlays & Widgets**, click **Edit…** on the widget's row (under its overlay).
 - In the [designer](overlay-designer.md), select the widget and click **Edit widget…** in **Properties**.
 
 The editor runs on the [overlay server](overlays.md#the-overlay-server), so that must be on. Like the designer, its
 address has a secret part (`editor=…`), the same one the designer uses: anyone with it can change your widgets, so keep
-it to yourself. If it leaks, click **New designer link** in **Apps > Servers** › **Overlay server**; open editor tabs
+it to yourself. If it leaks, click **New designer link** in **Connect > Servers** › **Overlay server**; open editor tabs
 can then no longer save, so close them and click **Edit…** again.
 
 Only widgets have **Edit…**. Text, image, video and slideshow layers have no widget code: change them in the
@@ -245,7 +245,7 @@ They only see the settings, never the code tabs: a widget's HTML, CSS and JavaSc
 
 | What you see | What to do |
 | --- | --- |
-| "Could not load the widget: …" | The overlay server stopped, or the widget was removed from the overlay. Check **Apps > Servers** and reload the page. |
+| "Could not load the widget: …" | The overlay server stopped, or the widget was removed from the overlay. Check **Connect > Servers** and reload the page. |
 | "Preview failed: …" | The preview could not be built, usually because the overlay server stopped. |
 | "Emulate failed: …" | Same: the pretend event could not be made. |
 | "Upload failed: …" | The file is too big (over 200 MB) or a type overlays cannot use. |

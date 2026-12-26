@@ -5,7 +5,7 @@ a phone line between Cuebot and the app: Cuebot can tell the app what to do (swi
 lights), and the app can tell Cuebot when something happens, which starts your actions.
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Stream apps**, then the app's sub-page in the list on the left (under **Stream apps**).
+    **Connect** (left rail) › **OBS & Stream Apps**, then the app's sub-page in the list on the left (under **Stream apps**).
     Or press ++ctrl+k++, type "stream apps", then click the app in the list.
 
 Each app has its own entry in that list, and its own triggers and sub-actions, like OBS does. The list, from top to
@@ -27,7 +27,7 @@ bottom: **OBS & Streamlabs Desktop**, **Meld & PolyPop**, **T.I.T.S.**, **Lumia 
 | **veadotube, VNyan, Warudo and other VTuber apps** | Avatar apps | **VTuber apps** | [VTuber apps](vtuber/index.md) |
 | **StreamFog** | AR camera effects (cannot be controlled) | **StreamFog** | [StreamFog](streamfog.md) |
 
-VTube Studio is not on this page: it is on **Apps › Apps & devices › Apps & services**. Its guide is in
+VTube Studio is not on this page: it is on **Connect › Apps & devices › Apps & services**. Its guide is in
 [VTuber apps](vtuber/index.md) too.
 
 !!! warning "Experimental"
