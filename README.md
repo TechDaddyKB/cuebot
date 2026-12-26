@@ -5,7 +5,7 @@
 <h1 align="center">Cuebot</h1>
 
 <p align="center">
-  Streaming automation for Twitch, YouTube, Kick and Rumble, in one desktop app for Windows, Linux and macOS.
+  Streaming automation for Twitch, YouTube, Kick and Rumble, in one desktop app for Windows, macOS and Linux.
 </p>
 
 <p align="center">
@@ -22,8 +22,9 @@ Cuebot runs on your computer. You build **actions** ("switch to the BRB scene, p
 choose what **triggers** them: a chat command, a follow, a raid, a channel-point redemption, a donation, a key press,
 a Stream Deck button or a timer. Text-to-speech, chat moderation and your stream gear live in the same app.
 
-> **Cuebot 1.0 is here: the first full release.** If something doesn't work the way the guides say, please
-> [tell us](https://github.com/TechDaddyKB/cuebot/issues/new/choose).
+> **Cuebot 1.1.1 is here: say "Hey Cuebot!"** Ask it to make a clip or switch scenes, or give it a voice of your own. It
+> also updates itself. See [What's new](https://techdaddykb.github.io/cuebot/guides/start/whats-new/). If something
+> doesn't work the way the guides say, please [tell us](https://github.com/TechDaddyKB/cuebot/issues/new/choose).
 
 ## What it does
 
@@ -36,8 +37,9 @@ a Stream Deck button or a timer. Text-to-speech, chat moderation and your stream
 - **Overlays and alerts.** Overlays for OBS with an alert box, chat box, goal bars, credits, polls and more, a
   designer, StreamElements and Streamlabs custom widgets, and a community gallery.
 - **Text-to-speech.** Read chat and alerts aloud with Windows voices, espeak-ng, Piper (free and offline), OpenAI,
-  ElevenLabs, Azure, Google, Amazon Polly, IBM Watson and others, with voice aliases, filters and a queue. Voice
-  commands too.
+  ElevenLabs, Azure, Google, Amazon Polly, IBM Watson and others, with voice aliases, filters and a queue.
+- **"Hey Cuebot!"** Say its name and ask: make a clip, start a recording, switch scenes or run an action. Your voice is
+  turned into words on your own computer.
 - **Donations and integrations.** Streamlabs, StreamElements, Ko-fi and other tips; VTube Studio, Voicemod, Crowd
   Control, heart-rate monitors and incoming webhooks; your own Discord bot (posts, roles, slash commands).
 - **VTuber apps.** veadotube, PNGTuber Remix, RahiTuber, VNyan, Warudo, VRChat, nizima LIVE, Animaze and VMC apps
@@ -53,7 +55,8 @@ a Stream Deck button or a timer. Text-to-speech, chat moderation and your stream
   REST API, a Speaker.bot-compatible API and an MCP server for AI apps.
 - **Setup help.** A built-in assistant can set things up for you, using the AI service you choose, or a free model
   on your own computer through Ollama (smaller and less reliable; see the docs).
-- **Coming from Streamer.bot?** Paste a Streamer.bot import string into Cuebot to bring your actions across.
+- **Coming from Streamer.bot?** Paste a Streamer.bot import string into Cuebot to bring your actions across, also to
+  Linux and Mac. See [how the two compare](https://techdaddydigital.com/cuebot/vs-streamer-bot/).
 
 Some integrations are built and unit-tested but not yet tried against the real app or service (for example the
 Discord bot, Spotify, VRChat and most cloud voices). The docs mark them; see
@@ -72,7 +75,7 @@ Get the latest build from the [releases page](https://github.com/TechDaddyKB/cue
 | --- | --- | --- |
 | Windows 10/11 (64-bit) | `Cuebot-win-x64.zip` | Unzip to a folder you keep, then run `Cuebot.exe`. |
 | Linux (x86-64) | `Cuebot-x86_64.AppImage` | `chmod +x Cuebot-x86_64.AppImage`, then run it. |
-| Linux (x86-64), Flatpak | `Cuebot-x86_64.flatpak` | `flatpak install --user Cuebot-x86_64.flatpak` |
+| Linux (x86-64), Flatpak | [Cuebot's Flatpak repository](https://techdaddykb.github.io/cuebot/guides/start/installing/#flatpak) | `flatpak install --user https://techdaddykb.github.io/cuebot/flatpak/io.github.cuebot.Cuebot.flatpakref` |
 | Linux (x86-64 or ARM64) | `Cuebot-<version>-linux-<arch>.tar.gz` | Extract and run `Cuebot`. |
 | macOS 15+, Apple silicon or Intel (experimental) | `Cuebot-macos-<arm64\|x64>.dmg` | Drag Cuebot to Applications. |
 
