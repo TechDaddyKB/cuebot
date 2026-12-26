@@ -129,7 +129,7 @@ quick answer. From top to bottom, they are:
 
 From left to right, the top bar has:
 
-1. **Cuebot** and the version you run, like `1.1.0`.
+1. **Cuebot** and the version you run, like `1.1.1`.
 2. **by Tech Daddy Digital**: opens **Settings › About**.
 3. The **profile chip**: the name and colour of the [profile](../platforms/profiles.md) you are in, like **Kitsune**.
    It only shows once you have profiles. Click it to switch to another profile, or pick **Manage profiles…** to open

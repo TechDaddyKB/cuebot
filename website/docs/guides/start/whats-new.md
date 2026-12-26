@@ -5,9 +5,10 @@ What changed in each version of Cuebot, newest first. Each line links to the gui
 To get the newest version, see [Updating Cuebot](updating.md). For every place to download Cuebot and the phone app, see
 [Where to get Cuebot](get-cuebot.md).
 
-## Next version
+## 1.1.1
 
-These changes are ready, but not in a download yet.
+Talk to Cuebot, give it a voice of your own, and phone apps that keep up by themselves. Update Cuebot, and update the
+phone app from Google Play or the App Store.
 
 - **"Hey Cuebot!"** Call Cuebot by its name and ask. It can tell the time, make a clip, start a recording, switch scenes, run your actions and more, all by itself. If you have set up an AI, it answers your other questions too, out loud. Your voice never leaves your computer. See [Hey Cuebot](../sound/voice-control.md#hey-cuebot-the-wake-word).
 - **A card for each voice engine.** Piper, Kokoro, Kitten and Matcha used to share one crowded card. Now each has its own, so you pick the one you want and click **Download**. Your voices and voice aliases move along by themselves. See [free voices on your computer](../sound/text-to-speech.md#the-voice-library-free-voices-on-your-computer).
@@ -16,6 +17,18 @@ These changes are ready, but not in a download yet.
 - **A mood for one line.** The [Speak step](../sound/text-to-speech.md#3-make-an-action-talk) has a **Style**, for voices that can do that.
 - **Updates find you, and nothing is in their way.** A Cuebot that stays open for days now looks for a new version once a day, not only when it starts. And an AI app like Claude Desktop that is connected to Cuebot no longer stops an update. Updating from 1.1.0? Close such an app first, one last time. See [Updating Cuebot](updating.md).
 - **Linux: Cuebot shows its own icon.** The taskbar, dock and title bar now show Cuebot's icon instead of a plain one. The AppImage also puts itself in your app menu the first time you start it.
+
+The phone apps:
+
+- **Always up to date.** A new deck, a renamed action, another profile or a platform that just connected shows up in the phone app by itself. No need to close and open it. See [Phone app](../mods/phone-app.md).
+- **iPhone and iPad: hear about requests.** When a mod asks for something that needs your yes, your phone tells you once. Your phone asks first whether Cuebot may do that.
+- **iPhone and iPad: safer pairing.** Opening a pairing link now asks before it connects your phone to a Cuebot. And if Cuebot no longer knows your phone, **Pair again** is right there.
+- **Android: one alert for each request.** Restarting the app no longer alerts you again about the same ones.
+
+Fixes:
+
+- **Overlays, decks, imports, platforms and stream apps** got many small fixes, and texts in Cuebot now say what the buttons really do.
+- **Overlay widgets** only talk to Cuebot's own pages, so another web page cannot listen in.
 
 ## 1.1.0
 
