@@ -5,7 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- Assistant: the official Anthropic SDK (MIT) for the Anthropic API-key provider. -->
-    <PackageVersion Include="Anthropic" Version="13.23.0" />
+    <PackageVersion Include="Anthropic" Version="13.25.0" />
     <!-- UI -->
     <PackageVersion Include="Avalonia" Version="$(AvaloniaVersion)" />
     <PackageVersion Include="Avalonia.Desktop" Version="$(AvaloniaVersion)" />
@@ -47,9 +47,9 @@
     <!-- Voice control: Whisper.net (MIT) wraps whisper.cpp (MIT); the CPU runtime ships win-x64/x86/arm64,
          linux-x64/arm/arm64 and macos-x64/arm64 natives (AVX2 build, with the NoAvx build as automatic fallback). Models are downloaded
          on first use, never bundled. Microsoft.Extensions.AI.Abstractions (MIT) comes in transitively. -->
-    <PackageVersion Include="Whisper.net" Version="1.9.1" />
-    <PackageVersion Include="Whisper.net.Runtime" Version="1.9.1" />
-    <PackageVersion Include="Whisper.net.Runtime.NoAvx" Version="1.9.1" />
+    <PackageVersion Include="Whisper.net" Version="1.9.6" />
+    <PackageVersion Include="Whisper.net.Runtime" Version="1.9.6" />
+    <PackageVersion Include="Whisper.net.Runtime.NoAvx" Version="1.9.6" />
     <!-- YouTube chat streaming (liveChatMessages.streamList is gRPC only): Grpc.Net.Client (Apache-2.0), Google.Protobuf
          (BSD-3-Clause); Grpc.Tools (Apache-2.0) generates the client from the proto at build time and is not shipped. -->
     <PackageVersion Include="Grpc.Net.Client" Version="2.85.0" />
