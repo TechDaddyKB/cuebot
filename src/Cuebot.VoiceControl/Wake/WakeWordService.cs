@@ -411,7 +411,7 @@ public sealed class WakeWordService : IWakeRouter, IDisposable
     {
         if (_stopping.IsCancellationRequested) return;
         _stop.Cancel();
-        lock (_gate) _confirm?.TrySetCanceled();
+        lock (_gate) _confirm?.TrySetCanceled(_stopping);
         (_replies as IDisposable)?.Dispose();
         _stop.Dispose();
     }
