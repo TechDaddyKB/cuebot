@@ -129,6 +129,21 @@ To change a status: edit the entry and its row, then update that row in
 guide's own **Experimental** box. A new integration page, type prefix, engine or provider needs an entry, or
 `IntegrationStatusTests` fails; put `<c:MaturityBadge Status="id" />` beside its title unless it is tested.
 
+## What search engines show
+
+`website/hooks/descriptions.py` gives every page of the site its own description: its first paragraph, up to 160
+characters. So start a page with one or two sentences that say what it is for. When that does not work out, write the
+description yourself, at the very top of the page:
+
+```yaml
+---
+description: "How to bring your Streamer.bot actions to Cuebot."
+---
+```
+
+When the site is published, `.github/scripts/indexnow.sh` tells Bing and the other IndexNow search engines which pages
+changed. The key it uses is public by design: the file `website/docs/<key>.txt` proves that the site is ours.
+
 ## Screenshots on the documentation site
 
 The pictures in `website/docs/assets/screens` are taken by `tests/Cuebot.UiTests/DocsScreenshots.cs`: it fills a

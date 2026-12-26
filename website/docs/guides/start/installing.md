@@ -1,3 +1,7 @@
+---
+description: "Install Cuebot, a free stream bot, on Windows, Mac or Linux (AppImage, Flatpak or tarball), step by step, and start it for the first time."
+---
+
 # Installing Cuebot
 
 This page shows you how to download Cuebot and start it for the first time, on Windows, Mac or Linux. Cuebot is one

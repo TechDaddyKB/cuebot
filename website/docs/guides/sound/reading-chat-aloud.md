@@ -1,3 +1,7 @@
+---
+description: "Have your Twitch, YouTube, Kick and Rumble chat read out loud, with a !tts command, a voice for each viewer, and filters for bad words and links."
+---
+
 # Reading chat and events aloud
 
 Cuebot can read your chat out loud, let viewers use a `!tts` command, and say something when someone follows, subs or

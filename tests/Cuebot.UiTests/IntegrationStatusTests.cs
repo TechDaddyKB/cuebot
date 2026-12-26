@@ -293,6 +293,22 @@ public sealed class IntegrationStatusTests : IAsyncDisposable
         }
     }
 
+    [PythonFact]
+    public void Every_docs_page_has_a_description_of_its_own()
+    {
+        var root = RepoRoot();
+        var json = TestPython.Run(Path.Combine(root, "website", "hooks"),
+            "import sys, json, pathlib\nsys.dont_write_bytecode = True\nsys.path.insert(0, '.')\nimport descriptions as h\n" +
+            "docs = pathlib.Path('../docs')\nout = {}\n" +
+            "for f in docs.rglob('*.md'):\n    t = f.read_text(encoding='utf-8')\n    p = f.relative_to(docs).as_posix()\n" +
+            "    out[p] = t.split('description: \"')[1].split('\"\\n')[0] if t.startswith('---') else h.describe(t, p)\n" +
+            "print(json.dumps(out))");
+        var pages = JsonSerializer.Deserialize<Dictionary<string, string>>(json)!;
+        Assert.True(pages.Count > 300);
+        Assert.All(pages, p => Assert.InRange(p.Value.Length, 20, 160));
+        Assert.Empty(pages.GroupBy(p => p.Value).Where(g => g.Count() > 1).Select(g => string.Join(", ", g.Select(p => p.Key))));
+    }
+
     private static string RepoRoot()
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)

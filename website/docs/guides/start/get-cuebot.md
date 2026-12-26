@@ -1,3 +1,7 @@
+---
+description: "Every place to download Cuebot: Windows, Mac and Linux, and the Cuebot Companion phone app for Android and iPhone."
+---
+
 # Where to get Cuebot
 
 This page lists every place you can get Cuebot, for your computer and your phone. The other pages point here, so this

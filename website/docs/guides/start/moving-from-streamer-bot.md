@@ -1,3 +1,7 @@
+---
+description: "How to bring your Streamer.bot actions, commands, timers and C# code to Cuebot, on Windows, Mac or Linux, and what does not come along."
+---
+
 # Moving from Streamer.bot
 
 Cuebot works the way Streamer.bot does: actions, sub-actions, triggers, `%arguments%`, `~globals~` and queues. You
