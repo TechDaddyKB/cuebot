@@ -24,7 +24,10 @@ It works with **Twitch, YouTube, Kick and Rumble**, and runs on **Windows, Linux
 - **Streamers** who want chat commands, alerts and thank-you messages without writing code.
 - **Streamers on more than one platform**, who want one app for every chat.
 - **Streamer.bot users** who want the same way of working, also on Linux and Mac. Cuebot can bring your Streamer.bot actions
-  across.
+  across. See [how the two compare](https://techdaddydigital.com/cuebot/vs-streamer-bot/).
+
+In short, on one page: [Cuebot on Linux](https://techdaddydigital.com/cuebot/linux/), [Cuebot on a Mac](https://techdaddydigital.com/cuebot/mac/) and
+[text-to-speech for Kick chat](https://techdaddydigital.com/cuebot/kick-text-to-speech/).
 
 You do not need to be good with computers. Every page here explains one thing at a time, with a stream example.
 
