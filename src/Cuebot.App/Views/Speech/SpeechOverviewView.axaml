@@ -5,7 +5,21 @@
              x:Class="Cuebot.App.Views.Speech.SpeechOverviewView"
              x:DataType="sp:SpeechOverviewViewModel">
   <ScrollViewer>
-    <Grid RowDefinitions="Auto,Auto" Margin="0,8,0,24">
+    <StackPanel Margin="0,8,0,24">
+    <!-- What most people come here for. The same switch as on Chat & commands. -->
+    <Border x:Name="ReadChat" Classes="card" Margin="0,0,0,12" Padding="12,10">
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="Read chat aloud" FontWeight="SemiBold" />
+          <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="Cuebot reads your viewers' chat messages out loud." />
+        </StackPanel>
+        <Button Grid.Column="1" Classes="link" Content="Whose messages, and how" VerticalAlignment="Center" Command="{Binding ShowReadChatCardCommand}"
+                ToolTip.Tip="Opens the Read chat aloud card: who is read, what is said around a message, and which voice." />
+        <ToggleSwitch Grid.Column="2" Classes="onOff" VerticalAlignment="Center" AutomationProperties.Name="Read chat aloud" IsChecked="{Binding Chat.SpeakChatEnabled}"
+                      ToolTip.Tip="On: Cuebot reads your viewers' chat messages out loud with text-to-speech." />
+      </Grid>
+    </Border>
+    <Grid RowDefinitions="Auto,Auto">
       <!-- ===== Top: the speech queue · voices ===== -->
       <Grid ColumnDefinitions="3*,12,2*">
         <Border Classes="card" Margin="0">
@@ -171,5 +185,6 @@
         </c:CollapsibleCard>
       </Grid>
     </Grid>
+    </StackPanel>
   </ScrollViewer>
 </UserControl>

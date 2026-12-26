@@ -61,7 +61,7 @@
         <TabItem Header="Profiles">
           <ScrollViewer>
             <c:PageStack MaxWidth="820" HorizontalAlignment="Left" Margin="0,12,0,24" DataContext="{Binding Profiles}" x:DataType="vm:ProfilesViewModel">
-              <c:CollapsibleCard CardId="settings.profiles" Title="Your profiles" Status="Switch, rename or remove a profile">
+              <c:CollapsibleCard CardId="settings.profiles" ExpandedByDefault="True" Title="Your profiles" Status="Switch, rename or remove a profile">
                 <StackPanel Spacing="8">
                   <TextBlock Classes="muted" TextWrapping="Wrap"
                              Text="A profile is a whole Cuebot for one persona: its own Twitch, YouTube, Kick and Rumble accounts, mods, donation services, actions, commands and overlays. Only one profile runs at a time. Switching saves everything and opens Cuebot again on the other profile." />

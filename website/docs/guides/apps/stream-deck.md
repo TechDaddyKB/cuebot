@@ -263,7 +263,7 @@ at the top of the page says what Cuebot sees, for example that the REST API is o
 If the token ever leaks (for example you showed it on stream), go to **Connect › Servers**, open the **REST API** card
 and click **Regenerate**. Then paste the new token into the plugin.
 
-![The REST API card on Apps > Servers, with the Token and its Regenerate button](../../assets/shots/apps/card-servers-rest-api.png)
+![The Phone app and REST API card on Connect > Servers, with the Token and its Regenerate button](../../assets/shots/apps/card-servers-rest-api.png)
 
 ## On Elgato's side
 

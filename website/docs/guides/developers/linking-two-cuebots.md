@@ -25,7 +25,7 @@ A link works both ways, so only **one** side has to add the other. Here, **this*
     - **Name**: a name for the other Cuebot, like `Gaming PC`. Actions use it to choose where to send a signal;
     - **Host or URL**: the other computer's address on your network, like `192.168.1.20`. A full address like
       `ws://…`, `wss://…`, `http://…` or `https://…` works too;
-    - **API port**: the port from the other Cuebot's REST API card (7475 at the start);
+    - **API port**: the port from the other Cuebot's **Phone app and REST API** card (7475 at the start);
     - **Its API token**: the token you copied.
 4. Click **Connect**. **Connect with Cuebot** (ticked at the start) connects by itself every time Cuebot starts.
 

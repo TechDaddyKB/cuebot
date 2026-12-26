@@ -36,7 +36,7 @@
           <DataTemplate x:DataType="obs:ObsConnectionViewModel">
             <StackPanel>
               <c:PageMessages Margin="0,0,0,8" Error="{Binding Error}" />
-              <c:CollapsibleCard CardId="obs.connection" Title="Connection" State="{Binding State}" Detail="{Binding StatusMessage}">
+              <c:CollapsibleCard CardId="obs.connection" ExpandedByDefault="{Binding NeedsSetup}" Title="Connection" State="{Binding State}" Detail="{Binding StatusMessage}">
                 <StackPanel Spacing="8">
                   <Grid ColumnDefinitions="*,12,*,12,140" RowDefinitions="Auto,Auto">
                     <TextBlock Text="Name" />

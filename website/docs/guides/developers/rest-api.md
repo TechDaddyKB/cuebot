@@ -7,7 +7,7 @@ and export. The [Stream Deck plugin](../apps/stream-deck.md) and the [phone app]
 !!! tip "Where to find it"
     **Connect** (left rail) › **Servers** › card **REST API**. Or press ++ctrl+k++ and type "REST API".
 
-![The REST API card: the On switch, Address, Port (shared with MCP), API URL, Token with Show, Copy and Regenerate, and Pair a phone](../../assets/shots/developers/card-servers-rest-api.png)
+![The Phone app and REST API card: the On switch, Address, Port (shared with MCP), API URL, Token with Show, Copy and Regenerate, and Pair a phone](../../assets/shots/developers/card-servers-rest-api.png)
 
 ## Turning it on
 

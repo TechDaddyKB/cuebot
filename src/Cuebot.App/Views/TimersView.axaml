@@ -9,9 +9,26 @@
   <ScrollViewer Padding="24">
     <c:PageStack MaxWidth="900" HorizontalAlignment="Left">
       <TextBlock Classes="h1" Text="Timers" />
-      <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,0,0,12"
-                 Text="A timer sets off the 'Timer' trigger of every action that uses it. It can go off every fixed number of seconds, after a random wait between a shortest and longest time, or on a schedule (cron). When an action uses 'Set timer state' to turn a timer on or off, you see it here straight away, but it is not saved." />
-      <Button Content="+ Timer" Classes="accent" Command="{Binding AddTimerCommand}" Margin="0,0,0,12"
+      <Border Classes="card" x:Name="Reminder">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="h2" Text="Post a reminder in chat" Margin="0" />
+          <TextBox x:Name="ReminderBox" Text="{Binding ReminderText}" PlaceholderText="Enjoying the stream? A follow helps a lot!" TextWrapping="Wrap"
+                   AutomationProperties.Name="Message to post" ToolTip.Tip="What Cuebot writes in your chat each time." />
+          <WrapPanel ItemSpacing="8" LineSpacing="8">
+            <TextBlock Text="Every" VerticalAlignment="Center" />
+            <NumericUpDown Value="{Binding ReminderMinutes}" Minimum="1" Maximum="1440" Increment="5" FormatString="0" Width="120" AutomationProperties.Name="Minutes between reminders"
+                           ToolTip.Tip="How many minutes pass between two reminders." />
+            <TextBlock Text="minutes" VerticalAlignment="Center" />
+            <Button x:Name="MakeReminderButton" Classes="accent" Content="Make the reminder" Command="{Binding MakeReminderCommand}"
+                    ToolTip.Tip="Makes the timer, and the action that posts the message. It only posts while you are live and somebody is chatting." />
+          </WrapPanel>
+          <TextBlock Classes="muted" Text="{Binding ReminderMade}" TextWrapping="Wrap" IsVisible="{Binding ReminderMade, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                     AutomationProperties.LiveSetting="Polite" />
+        </StackPanel>
+      </Border>
+      <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,4,0,12"
+                 Text="A timer can start any action: add one here, then pick it in the action's Timer trigger. It goes off every so many seconds, after a random wait, or on a schedule (cron). When an action uses 'Set timer state' to turn a timer on or off, you see it here straight away, but it is not saved." />
+      <Button Content="+ Timer" Command="{Binding AddTimerCommand}" Margin="0,0,0,12"
               ToolTip.Tip="Adds a new timer. Then pick it in an action's Timer trigger to run that action." />
       <ItemsControl ItemsSource="{Binding Timers}">
         <ItemsControl.ItemTemplate>

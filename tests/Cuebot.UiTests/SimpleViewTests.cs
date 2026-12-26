@@ -53,6 +53,8 @@ public sealed class SimpleViewTests : IAsyncDisposable
         Assert.True(control.IsEffectivelyVisible && control.IsEffectivelyEnabled, $"{control} cannot be clicked");
         control.BringIntoView();
         CardPump.Pump();
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick(); // what is hit is what was last drawn, so draw the scrolled page first
+        CardPump.Pump();
         var at = control.TranslatePoint(new Point(Math.Min(control.Bounds.Width / 2, 60), control.Bounds.Height / 2), window)!.Value;
         var hit = window.InputHitTest(at) as Visual;
         Assert.True(hit is not null && (hit == control || control.IsVisualAncestorOf(hit)), $"{control} is covered by {hit} at {at}");

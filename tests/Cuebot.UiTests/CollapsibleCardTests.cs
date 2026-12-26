@@ -125,6 +125,12 @@ public sealed class CollapsibleCardTests : IAsyncDisposable
         "Text to Speech/Filters", "Text to Speech/Events",   // the editor of the one picked from a list, beside its list
     ];
 
+    /// <summary>What a page needs first: open until it is signed in to or connected, and folded from then on.</summary>
+    private static readonly HashSet<string> OpenUntilSetUp = ["twitch.sign-in", "youtube.accounts", "kick.sign-in", "rumble.connection", "obs.connection"];
+
+    /// <summary>The one card its tab is about.</summary>
+    private static readonly HashSet<string> OpenAlways = ["settings.profiles", "support.report"];
+
     [AvaloniaFact]
     public void Every_page_of_several_cards_starts_with_them_folded()
     {
@@ -144,7 +150,8 @@ public sealed class CollapsibleCardTests : IAsyncDisposable
                 else if (page.Title == "Dashboard" ? seen.ContainsKey(card.CardId) && tab == "Events" : seen.ContainsKey(card.CardId)) problems.Add($"{where}: {card.CardId} is used twice");
                 else seen[card.CardId] = new CardEntry(card.CardId, page.Title, page.Title == "Dashboard" ? "" : tab, card.Title) { IsExtra = vm.IsExtraCard(card.CardId) };
                 // The Assistant's stays open until an AI works; it has its own test. The Dashboard is for looking at, so its cards start open.
-                if (card.IsExpanded && card.CardId != "assistant.setup" && page.Title != "Dashboard") problems.Add($"{where}: {card.Title} is open");
+                if (page.Title != "Dashboard" && card.CardId != "assistant.setup" && card.IsExpanded != (OpenUntilSetUp.Contains(card.CardId!) || OpenAlways.Contains(card.CardId!)))
+                    problems.Add($"{where}: {card.Title} is {(card.IsExpanded ? "open" : "folded")}");
             }
             // A card in a card, and a card that is only a toolbar, a warning or a list row, is not one of several.
             var plain = host.GetVisualDescendants().OfType<Border>()
@@ -223,6 +230,7 @@ public sealed class CollapsibleCardTests : IAsyncDisposable
         var (window, vm) = Open();
         Go(vm, "Rumble");
         var card = CardPump.Card(window, "rumble.connection");
+        Click(card.Header!);   // it is open until Rumble is set up
         var header = Assert.IsType<CardHeaderButton>(card.Header);
         Assert.Equal("Connection, collapsed, Not connected", AutomationProperties.GetName(header)!.Replace("Not configured", "Not connected"));
         var peer = ControlAutomationPeer.CreatePeerForElement(header);
@@ -254,6 +262,7 @@ public sealed class CollapsibleCardTests : IAsyncDisposable
         var (window, vm) = Open();
         Go(vm, "Rumble");
         var card = CardPump.Card(window, "rumble.connection");
+        Click(card.Header!);   // it is open until Rumble is set up
         Assert.False(card.HasProblem);
         Page<RumbleViewModel>(vm).Error = "Needs sign-in:\nthe key was refused";
         Pump();
@@ -358,6 +367,7 @@ public sealed class CollapsibleCardTests : IAsyncDisposable
         Go(vm, "Twitch");
         var accounts = Page<TwitchViewModel>(vm).Accounts;
         var card = CardPump.Card(window, "twitch.sign-in");
+        Click(card.Header!);   // it is open until somebody signed in
         Assert.False(card.IsExpanded);
         accounts.UserCode = "ABCD-EFGH";
         accounts.IsAuthorizing = true;
@@ -496,9 +506,9 @@ public sealed class CollapsibleCardTests : IAsyncDisposable
         var cards = CardPump.Cards(window);
         Assert.Equal(7, cards.Count);
         Assert.All(cards, c => Assert.True(c.IsExpanded));
-        Assert.Equal(cards.Select(c => c.CardId).Order(), _host.Settings.Settings.Cards.Expanded.Order());
+        Assert.Equal(cards.Select(c => c.CardId!).Except(OpenUntilSetUp).Order(), _host.Settings.Settings.Cards.Expanded.Order());
         Go(vm, "Rumble");
-        Assert.All(CardPump.Cards(window), c => Assert.False(c.IsExpanded));
+        Assert.All(CardPump.Cards(window), c => Assert.Equal(OpenUntilSetUp.Contains(c.CardId!), c.IsExpanded));
         Go(vm, "Kick");
         Assert.All(CardPump.Cards(window), c => Assert.True(c.IsExpanded));
         Click(Named(window, "CollapseAllButton"));
@@ -550,7 +560,7 @@ public sealed class CollapsibleCardTests : IAsyncDisposable
         Assert.True(vm.JumpTo("kick"));
         Pump();
         Assert.Equal("Kick", vm.SelectedPage.Title);
-        Assert.All(CardPump.Cards(window), c => Assert.False(c.IsExpanded));
+        Assert.All(CardPump.Cards(window), c => Assert.Equal(OpenUntilSetUp.Contains(c.CardId!), c.IsExpanded));
         Assert.False(vm.ShowCard("no.such.card"));
         window.Close();
     }

@@ -5,7 +5,7 @@
 
 Every web address of Cuebot's **REST API**, made from the same description Cuebot serves at `/api/v1/openapi.json`. New to this? Read [the REST API guide](../guides/developers/rest-api.md) first: it shows how to turn the API on, where the token is, and how to try it.
 
-- **Address:** `http://127.0.0.1:7475/api/v1` (the port is on the REST API card on **Connect > Servers**).
+- **Address:** `http://127.0.0.1:7475/api/v1` (the port is on the **Phone app and REST API** card on **Connect > Servers**).
 - **Token:** every request needs the header `Authorization: Bearer YOUR_TOKEN`. Without it you get `401`.
 - **Data:** requests and answers are JSON. Errors look like `{"error": "...", "details": [{"path": "...", "message": "..."}]}`.
 - **`{id}`** in an address can be the id or the name of the action, command or timer. Put `%20` for a space.

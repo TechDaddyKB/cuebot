@@ -44,7 +44,7 @@ public sealed partial class RemoteInstancesViewModel : ObservableObject
     }
 
     public string AcceptHint => _hub.AcceptsConnections
-        ? "Other instances can connect to this one: give them this computer's address, the REST API port and the API token (REST API card above)."
+        ? "Other instances can connect to this one: give them this computer's address, the REST API port and the API token (Phone app and REST API card above)."
         : "Other instances cannot connect to this one while the REST API (above) is off. Links you add below still work both ways.";
 
     public string StatusMessage => _hub.StatusMessage;

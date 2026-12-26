@@ -77,6 +77,14 @@ public sealed partial class SpeechOverviewViewModel : ObservableObject
 
     private SpeechService Speech => _ctx.Speech;
 
+    /// <summary>The Chat &amp; commands tab's settings: "Read chat aloud" can be switched here too.</summary>
+    public SpeechChatViewModel Chat { get; internal set; } = null!;
+
+    internal Action ShowReadChat { get; set; } = () => { };
+
+    [RelayCommand]
+    private void ShowReadChatCard() => ShowReadChat();
+
     public bool Enabled
     {
         get => Speech.Enabled;

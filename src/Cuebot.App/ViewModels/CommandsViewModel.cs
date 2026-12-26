@@ -561,7 +561,7 @@ public sealed partial class CommandsViewModel : PageViewModel
     public bool HasSelection => Editor is not null;
 
     public string Summary => _rows.Count == 0
-        ? "No commands yet. A command listens to every connected chat and fires the 'Command triggered' trigger."
+        ? "No commands yet"
         : $"{_rows.Count} command(s)";
 
     partial void OnFilterChanged(string value) => Refresh();
@@ -673,6 +673,43 @@ public sealed partial class CommandsViewModel : PageViewModel
         _store.Save(command);
         Filter = "";
         if (_rows.TryGetValue(command.Id, out var row)) Select(row);
+    }
+
+    /// <summary>The word of the plain reply being made on the start page.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(MakeReplyCommand))]
+    private string _replyWord = "";
+
+    /// <summary>What Cuebot answers to it.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(MakeReplyCommand))]
+    private string _replyText = "";
+
+    /// <summary>Why it could not be made ("" for no problem).</summary>
+    [ObservableProperty] private string _replyError = "";
+
+    private bool CanMakeReply() => ReplyWord.Trim().Length > 0 && ReplyText.Trim().Length > 0;
+
+    /// <summary>The simplest command there is: a word and an answer, on straight away. No action needed.</summary>
+    [RelayCommand(CanExecute = nameof(CanMakeReply))]
+    private void MakeReply()
+    {
+        var word = ReplyWord.Trim();
+        if (char.IsLetterOrDigit(word[0])) word = "!" + word;
+        if (word.Any(char.IsWhiteSpace) || word.Length < 2)
+        {
+            ReplyError = "Type one word, like !discord.";
+            return;
+        }
+        if (_store.All().FirstOrDefault(c => c.Commands.Contains(word, StringComparer.OrdinalIgnoreCase)) is { } taken)
+        {
+            ReplyError = $"You already have {word}: it is in the list, as \"{taken.Name}\".";
+            return;
+        }
+        ReplyError = "";
+        var command = new CommandDefinition { Name = word.TrimStart('!'), Commands = [word], Reply = ReplyText.Trim() };
+        ReplyWord = ReplyText = "";
+        AddAndSelect(command);
     }
 
     [RelayCommand]

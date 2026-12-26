@@ -545,6 +545,17 @@ public sealed partial class OverlaysViewModel : PageViewModel
         AddChatBox(overlay.Id);
     }
 
+    /// <summary>The first overlay from the empty page: "chat", "alerts" or "both".</summary>
+    [RelayCommand]
+    private void StartWith(string what)
+    {
+        if (_store is null || _store.All().Count > 0) return;
+        var overlay = _store.Create("Stream overlay");
+        if (what is "alerts" or "both") AddAlertBox(overlay.Id);
+        if (what is "chat" or "both") AddChatBox(overlay.Id);
+        Status = $"Made. Press Copy link, then in OBS: Sources, +, Browser, and paste it as the URL ({overlay.Width} × {overlay.Height}).";
+    }
+
     internal string UrlFor(Overlay overlay) => _servers?.OverlayUrl(overlay) ?? "";
 
     /// <summary>"…?token=ov_ab…" with everything after the first few token characters replaced.</summary>

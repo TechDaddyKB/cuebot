@@ -94,7 +94,7 @@
             </StackPanel>
           </c:CollapsibleCard>
 
-          <c:CollapsibleCard CardId="kick.sign-in" Title="Kick app and sign-in"
+          <c:CollapsibleCard CardId="kick.sign-in" ExpandedByDefault="{Binding !IsBroadcasterSignedIn}" Title="Kick app and sign-in"
                              Status="{Binding IsBroadcasterSignedIn, Converter={x:Static c:CardText.If}, ConverterParameter='Signed in|Not signed in'}" Problem="{Binding HasMissingScopes, Converter={x:Static c:CardText.If}, ConverterParameter='Needs sign-in: permissions are missing'}" IsBusy="{Binding IsSigningIn}" BusyText="Signing in in your browser">
             <StackPanel Spacing="8">
               <TextBlock Classes="muted" TextWrapping="Wrap"

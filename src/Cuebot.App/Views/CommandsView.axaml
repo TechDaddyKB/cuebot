@@ -80,7 +80,25 @@
         <StackPanel Spacing="10">
           <TextBlock Classes="h2" Text="Make a chat command" Margin="0" />
           <TextBlock Classes="muted" TextWrapping="Wrap"
-                     Text="A command runs an action when someone types it in chat. Start from one of these: the command and its action are made together, switched off, so you can read the reply before you turn them on." />
+                     Text="Someone types a word in chat, and Cuebot answers. It works in every chat you are signed in to." />
+          <Border x:Name="PlainReply" Background="{DynamicResource CuebotRaised}" BorderBrush="{DynamicResource CuebotLine}" BorderThickness="1" CornerRadius="8" Padding="12">
+            <StackPanel Spacing="8">
+              <Grid ColumnDefinitions="150,8,*" RowDefinitions="Auto,4,Auto">
+                <TextBlock Text="When someone types" />
+                <TextBlock Grid.Column="2" Text="Cuebot answers" />
+                <TextBox Grid.Row="2" x:Name="ReplyWordBox" Text="{Binding ReplyWord}" PlaceholderText="!discord" VerticalAlignment="Top"
+                         AutomationProperties.Name="When someone types" ToolTip.Tip="One word, like !discord. Cuebot adds the ! when you leave it out." />
+                <TextBox Grid.Row="2" Grid.Column="2" x:Name="ReplyTextBox" Text="{Binding ReplyText}" PlaceholderText="Join us, %user%: discord.gg/yourserver" TextWrapping="Wrap"
+                         AutomationProperties.Name="Cuebot answers" ToolTip.Tip="What Cuebot writes in chat. %user% becomes the name of the person who typed the command." />
+              </Grid>
+              <TextBlock Classes="error" Text="{Binding ReplyError}" TextWrapping="Wrap" IsVisible="{Binding ReplyError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                         AutomationProperties.LiveSetting="Polite" />
+              <Button x:Name="MakeReplyButton" Classes="accent" Content="Make the command" Command="{Binding MakeReplyCommand}"
+                      ToolTip.Tip="Makes the command and turns it on. You can change everything about it afterwards." />
+            </StackPanel>
+          </Border>
+          <TextBlock Text="Or start from a ready-made one" FontWeight="SemiBold" Margin="0,6,0,0" />
+          <TextBlock Classes="muted" TextWrapping="Wrap" Text="These look something up, like how long you have been live. They stay off until you have read the reply and turned them on." />
           <ItemsControl x:Name="Templates" ItemsSource="{Binding Templates}">
             <ItemsControl.ItemsPanel>
               <ItemsPanelTemplate><WrapPanel ItemSpacing="10" LineSpacing="10" /></ItemsPanelTemplate>
@@ -98,7 +116,7 @@
                     <TextBlock Classes="error" FontSize="12" Text="{Binding Error}" IsVisible="{Binding HasError}" TextWrapping="Wrap" />
                     <WrapPanel ItemSpacing="6" LineSpacing="6">
                       <Button Content="Use this" Command="{Binding UseCommand}" IsVisible="{Binding CanUse}" AutomationProperties.Name="{Binding UseName}"
-                              ToolTip.Tip="Makes the command and the action it runs, both switched off." />
+                              ToolTip.Tip="Makes the command and the action it runs. They stay off until you turn them on." />
                       <Button Content="Show" Command="{Binding ShowCommandCommand}" IsVisible="{Binding IsMade}" AutomationProperties.Name="{Binding OpenName}"
                               ToolTip.Tip="You have this one. Opens it." />
                       <Button Content="{Binding MissingLabel}" Command="{Binding SetUpMissingCommand}" IsVisible="{Binding CanOpenMissing}"
@@ -110,7 +128,7 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
           <WrapPanel ItemSpacing="8" LineSpacing="6">
-            <Button Classes="accent" Content="Blank command" Command="{Binding NewCommandCommand}" ToolTip.Tip="Creates a new chat command, like !hello." />
+            <Button Content="Blank command" Command="{Binding NewCommandCommand}" ToolTip.Tip="Creates a new chat command, like !hello." />
             <Button Content="Import from Streamer.bot…" Command="{Binding ImportCommandsCommand}" ToolTip.Tip="Opens the Import / Export page." />
           </WrapPanel>
         </StackPanel>
@@ -123,7 +141,7 @@
       <!-- Made from a template and off: what it would write, and the switch -->
       <Border x:Name="StarterBanner" Classes="card" IsVisible="{Binding HasWaitingStarter}">
         <StackPanel Spacing="8" DataContext="{Binding WaitingStarter}" x:DataType="home:StarterViewModel">
-          <TextBlock Classes="h2" Text="Made, and off" Margin="0" />
+          <TextBlock Classes="h2" Text="Made, not on yet" Margin="0" />
           <TextBlock Classes="muted" TextWrapping="Wrap" Text="This is what it would write, with a made-up viewer and made-up values. Nothing is sent." />
           <ItemsControl x:Name="BannerPreview" ItemsSource="{Binding Preview}">
             <ItemsControl.ItemTemplate>

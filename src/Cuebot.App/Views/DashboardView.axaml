@@ -135,28 +135,6 @@
                 </WrapPanel>
               </StackPanel>
             </Border>
-            <Border Classes="step" x:Name="ObsStepRow" AutomationProperties.Name="{Binding ObsStep.AccessibleName}">
-              <StackPanel Spacing="6">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                  <StackPanel>
-                    <TextBlock FontWeight="SemiBold" TextWrapping="Wrap">
-                      <Run Text="{Binding ObsStep.Number, Mode=OneWay}" /><Run Text=". " /><Run Text="{Binding ObsStep.Title, Mode=OneWay}" />
-                    </TextBlock>
-                    <TextBlock Classes="muted" FontSize="12" Text="{Binding ObsStep.Detail}" TextWrapping="Wrap" />
-                  </StackPanel>
-                  <Border Grid.Column="1" Classes="pill" Classes.good="{Binding ObsStep.IsDone}" Classes.bad="{Binding ObsStep.IsBlocked}" VerticalAlignment="Top">
-                    <TextBlock Text="{Binding ObsStep.StateText}" />
-                  </Border>
-                </Grid>
-                <WrapPanel ItemSpacing="8" LineSpacing="6">
-                  <Button Content="Set up OBS" Command="{Binding SetUpObsCommand}" IsVisible="{Binding ObsStep.IsOpen}" ToolTip.Tip="Opens the OBS connection card." />
-                  <Button Classes="link" Content="Skip OBS" Command="{Binding SkipObsCommand}" CommandParameter="skip" IsVisible="{Binding ObsStep.IsOpen}"
-                          ToolTip.Tip="Chat commands work without OBS. You can connect it any time." />
-                  <Button Classes="link" Content="Do it after all" AutomationProperties.Name="Connect OBS after all" Command="{Binding SkipObsCommand}" CommandParameter="undo"
-                          IsVisible="{Binding ObsStep.IsSkipped}" ToolTip.Tip="Puts this step back on the list." />
-                </WrapPanel>
-              </StackPanel>
-            </Border>
             <Border Classes="step" x:Name="CommandStepRow" AutomationProperties.Name="{Binding CommandStep.AccessibleName}">
               <StackPanel Spacing="6">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
@@ -193,8 +171,8 @@
                   <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" TextWrapping="Wrap" FontSize="12" />
                   <TextBlock Classes="error" Text="{Binding Missing}" IsVisible="{Binding HasMissing}" TextWrapping="Wrap" FontSize="12" />
                   <WrapPanel ItemSpacing="8" LineSpacing="6">
-                    <Button Classes="accent" x:Name="MakeCommandButton" Content="Make it, off" Command="{Binding UseCommand}" IsVisible="{Binding CanUse}" AutomationProperties.Name="{Binding UseName}"
-                            ToolTip.Tip="Makes the command and the action it runs, both switched off." />
+                    <Button Classes="accent" x:Name="MakeCommandButton" Content="Make the command" Command="{Binding UseCommand}" IsVisible="{Binding CanUse}" AutomationProperties.Name="{Binding UseName}"
+                            ToolTip.Tip="Makes the command and the action it runs. They stay off until you press Turn on." />
                     <Button Classes="accent" x:Name="TurnOnCommandButton" Content="Turn on" Command="{Binding EnableCommand}" IsVisible="{Binding IsWaiting}" AutomationProperties.Name="{Binding EnableName}"
                             ToolTip.Tip="Switches the command and its action on. From then on viewers can use it." />
                     <Button Classes="link" Content="Edit the command" Command="{Binding ShowCommandCommand}" IsVisible="{Binding IsMade}" ToolTip.Tip="Opens the command on the Chat Commands page." />
@@ -202,6 +180,28 @@
                   </WrapPanel>
                 </StackPanel>
                 </Panel>
+              </StackPanel>
+            </Border>
+            <Border Classes="step" x:Name="ObsStepRow" AutomationProperties.Name="{Binding ObsStep.AccessibleName}">
+              <StackPanel Spacing="6">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                  <StackPanel>
+                    <TextBlock FontWeight="SemiBold" TextWrapping="Wrap">
+                      <Run Text="{Binding ObsStep.Number, Mode=OneWay}" /><Run Text=". " /><Run Text="{Binding ObsStep.Title, Mode=OneWay}" />
+                    </TextBlock>
+                    <TextBlock Classes="muted" FontSize="12" Text="{Binding ObsStep.Detail}" TextWrapping="Wrap" />
+                  </StackPanel>
+                  <Border Grid.Column="1" Classes="pill" Classes.good="{Binding ObsStep.IsDone}" Classes.bad="{Binding ObsStep.IsBlocked}" VerticalAlignment="Top">
+                    <TextBlock Text="{Binding ObsStep.StateText}" />
+                  </Border>
+                </Grid>
+                <WrapPanel ItemSpacing="8" LineSpacing="6">
+                  <Button Content="Set up OBS" Command="{Binding SetUpObsCommand}" IsVisible="{Binding ObsStep.IsOpen}" ToolTip.Tip="Opens the OBS connection card." />
+                  <Button Classes="link" Content="Skip OBS" Command="{Binding SkipObsCommand}" CommandParameter="skip" IsVisible="{Binding ObsStep.IsOpen}"
+                          ToolTip.Tip="Chat commands work without OBS. You can connect it any time." />
+                  <Button Classes="link" Content="Do it after all" AutomationProperties.Name="Connect OBS after all" Command="{Binding SkipObsCommand}" CommandParameter="undo"
+                          IsVisible="{Binding ObsStep.IsSkipped}" ToolTip.Tip="Puts this step back on the list." />
+                </WrapPanel>
               </StackPanel>
             </Border>
             <Border Classes="step" x:Name="OverlayStepRow" AutomationProperties.Name="{Binding OverlayStep.AccessibleName}">
@@ -320,9 +320,9 @@
 
       <StackPanel x:Name="Right" Grid.Column="2" VerticalAlignment="Top">
         <!-- ===== Ready for a stream? ===== -->
-        <c:CollapsibleCard CardId="dashboard.readiness" Title="Live readiness" Status="{Binding Readiness.Summary}" Problem="{Binding Readiness.Problem}" ExpandedByDefault="True">
+        <c:CollapsibleCard CardId="dashboard.readiness" Title="Ready to stream?" Status="{Binding Readiness.Summary}" Problem="{Binding Readiness.Problem}" ExpandedByDefault="{Binding Readiness.HasStarted}">
           <StackPanel DataContext="{Binding Readiness}" x:DataType="home:ReadinessViewModel" Spacing="8">
-            <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="The checks of this profile. They only look: nothing runs and nothing goes live." />
+            <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="Whether chat, OBS and your overlays work right now. Checking changes nothing and never goes live." />
             <TextBlock Classes="muted" Text="No checks are chosen." IsVisible="{Binding !HasRows}" />
             <ItemsControl x:Name="Checks" ItemsSource="{Binding Rows}">
               <ItemsControl.ItemTemplate>

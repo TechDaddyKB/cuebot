@@ -19,7 +19,7 @@
         <ScrollViewer DataContext="{Binding Report}" x:DataType="vm:ReportProblemViewModel">
           <Grid ColumnDefinitions="*,16,*" Margin="0,12,0,24">
             <StackPanel>
-              <c:CollapsibleCard CardId="support.report" Title="What went wrong?" Status="Say what happened">
+              <c:CollapsibleCard CardId="support.report" ExpandedByDefault="True" Title="What went wrong?" Status="Say what happened">
                 <StackPanel Spacing="8">
                   <TextBlock Classes="muted" TextWrapping="Wrap"
                              Text="Say what you were doing and what you saw, including any error message word for word: the log often can't show what was on your screen. Cuebot adds its version, details about your computer and the latest log lines (the app's diary), with secrets removed. Nothing is sent until you click a send button, and you can edit the preview first." />

@@ -269,6 +269,45 @@ public sealed partial class TimersViewModel : PageViewModel
         RefreshStates();
     }, RemoveTimer);
 
+    /// <summary>The chat reminder being made on this page: what to post, and how often.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(MakeReminderCommand))]
+    private string _reminderText = "";
+
+    [ObservableProperty] private decimal? _reminderMinutes = 15;
+
+    /// <summary>What was just made, and where its message can be changed.</summary>
+    [ObservableProperty] private string _reminderMade = "";
+
+    private bool CanMakeReminder() => ReminderText.Trim().Length > 0;
+
+    /// <summary>A timer and the action that posts the message, made together. It waits while nobody chats.</summary>
+    [RelayCommand(CanExecute = nameof(CanMakeReminder))]
+    private void MakeReminder()
+    {
+        var name = Unique("Chat reminder", [.. _profile.Profile.Timers.Select(t => t.Name), .. _profile.Profile.Actions.Select(a => a.Name)]);
+        var timer = new TimerDefinition { Name = name, IntervalSeconds = (int)Math.Clamp((ReminderMinutes ?? 15) * 60, 60, 86400), MinChatLines = 1, OnlyWhileLive = true };
+        _profile.Profile.Actions.Add(new ActionDefinition
+        {
+            Name = name,
+            Triggers = [new TriggerDefinition { Type = "core.timer", Settings = { ["timer"] = name } }],
+            SubActions = [new SubActionDefinition { Type = "chat.send", Parameters = { ["message"] = ReminderText.Trim() } }],
+        });
+        Timers.Add(Wrap(timer));
+        _profile.Profile.Timers.Add(timer);
+        _profile.NotifyChanged();
+        RefreshStates();
+        ReminderText = "";
+        ReminderMade = $"Made. Cuebot posts it while you are live and somebody is chatting. The message is in the action \"{name}\" on the Actions page.";
+    }
+
+    private static string Unique(string name, HashSet<string> taken)
+    {
+        var result = name;
+        for (var i = 2; taken.Contains(result); i++) result = $"{name} {i}";
+        return result;
+    }
+
     [RelayCommand]
     private void AddTimer()
     {

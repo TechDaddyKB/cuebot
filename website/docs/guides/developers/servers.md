@@ -35,7 +35,7 @@ cards shows each server's state, like "Off" or "Listening on 127.0.0.1:7475".
 | **MCP server (AI assistants)** | AI apps on your computer, like Claude Desktop, and the AI apps the [Assistant](../ai/assistant.md) uses. See [Using your own AI app with Cuebot](../ai/ai-apps.md). | 7475 (shared with the REST API) | Yes |
 
 **Port** is the door number other programs use. Change it only when another program already uses that number. Then
-change it in that other program too. The MCP server has no port box of its own: it uses the REST API card's **Port
+change it in that other program too. The MCP server has no port box of its own: it uses the Phone app and REST API card's **Port
 (shared with MCP)**.
 
 Every server card has an **Address** box (where it listens) next to its **Port**. `127.0.0.1` means only this computer.

@@ -338,7 +338,8 @@
             <CheckBox x:Name="ShowEverything" Content="Show everything" FontSize="12" Margin="8,0,0,0" IsChecked="{Binding ShowsEverything}"
                       ToolTip.Tip="Ticked: every page and every setting shows. Unticked: only what most streamers need, with the rest behind &quot;Show more&quot;." />
           </StackPanel>
-          <DockPanel>
+          <!-- As high as its pages, so that the button sits right under them. -->
+          <DockPanel VerticalAlignment="Top">
           <Button x:Name="MorePages" DockPanel.Dock="Bottom" Classes="flat" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="14,6" VerticalAlignment="Top"
                   Content="{Binding CurrentGroup.MoreText}" Command="{Binding CurrentGroup.ToggleMoreCommand}" IsVisible="{Binding CurrentGroup.HasMore}"
                   ToolTip.Tip="{Binding CurrentGroup.MoreTip}" />

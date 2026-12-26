@@ -1847,7 +1847,7 @@ class Cuebot:
     def speech_activate_voice_gate(self, profile: Any) -> Any:
         """Switches to a VoiceGate profile. VoiceGate holds speech back while you are talking. Use \"none\" (or empty) to switch VoiceGate off.
 
-        profile: The profile name as set on the Speech page, like \"Talking\". \"none\" switches it off.
+        profile: The profile name as set on the Text to Speech page, like \"Talking\". \"none\" switches it off.
         Gives back: true when it worked, false when no profile has that name.
         Same as cb.call(\"speech.activateVoiceGate\", ...).
         """
@@ -1882,7 +1882,7 @@ class Cuebot:
         """Gives a viewer their own voice. Their chat messages are then read with it. An empty alias resets them to the normal voice.
 
         platform: The platform of the viewer, like \"twitch\".
-        alias: The voice name (alias) from the Speech page, like \"Robot\". Empty resets the voice.
+        alias: The voice name (alias) from the Text to Speech page, like \"Robot\". Empty resets the voice.
         user: Optional. The viewer's name, like \"CoolViewer\". Give this, the user id, or both.
         user_id: Optional. The viewer's user id. You can give this, the name, or both.
         Gives back: Nothing.
@@ -1892,7 +1892,7 @@ class Cuebot:
         """Says text out loud with your text-to-speech voice. It joins the speech queue. Nothing is said when speech is turned off or the text is empty.
 
         text: What to say, like \"Welcome to the stream!\"
-        alias: Optional. The voice name (alias) to use, as set on the Speech page. Leave it out for your default voice.
+        alias: Optional. The voice name (alias) to use, as set on the Text to Speech page. Leave it out for your default voice.
         wait: Optional. true waits until the text has been spoken before your script goes on. Default false.
         silent: Optional. true only makes the sound file and does not play it. Default false.
         bad_word_filter: Optional. true runs the text through your speech word filters first. Default false.

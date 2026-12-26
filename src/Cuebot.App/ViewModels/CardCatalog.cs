@@ -31,7 +31,7 @@ public static class CardCatalog
     public static readonly IReadOnlyList<CardEntry> All =
     [
         new("dashboard.setup", "Dashboard", "", "Get ready for your first stream"),
-        new("dashboard.readiness", "Dashboard", "", "Live readiness"),
+        new("dashboard.readiness", "Dashboard", "", "Ready to stream?"),
         new("dashboard.pins", "Dashboard", "", "Pinned actions"),
         new("assistant.setup", "Assistant", "", "AI, model and approvals"),
         new("settings.window", "Settings", "General", "Window and tray"),

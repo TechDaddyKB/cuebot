@@ -26,6 +26,8 @@ public sealed partial class SpeechViewModel : PageViewModel
         Aliases = new SpeechAliasesViewModel(_ctx);
         Users = new SpeechUsersViewModel(_ctx);
         Chat = new SpeechChatViewModel(_ctx);
+        Overview.Chat = Chat;
+        Overview.ShowReadChat = () => OpenReadChat();
         Filters = new SpeechFiltersViewModel(_ctx);
         Events = new SpeechEventsViewModel(_ctx);
         Gate = new SpeechGateViewModel(_ctx);
@@ -43,6 +45,9 @@ public sealed partial class SpeechViewModel : PageViewModel
     public SpeechFiltersViewModel Filters { get; }
     public SpeechEventsViewModel Events { get; }
     public SpeechGateViewModel Gate { get; }
+
+    /// <summary>Opens the "Read chat aloud" card; set by the window.</summary>
+    public Action OpenReadChat { get; set; } = () => { };
 
     [ObservableProperty] private int _selectedTab;
 

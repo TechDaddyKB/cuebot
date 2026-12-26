@@ -60,7 +60,15 @@ public sealed partial class ReadinessRowViewModel(string id) : ObservableObject
 
     internal Func<Task>? FixAction { get; set; }
 
-    public string StateText => State.ToString();
+    /// <summary>In words anybody knows.</summary>
+    public string StateText => State switch
+    {
+        CheckState.Passing => "Ready",
+        CheckState.Blocked => "Not working",
+        CheckState.Stale => "Check again",
+        _ => "Not checked yet",
+    };
+
     public bool IsPassing => State == CheckState.Passing;
     public bool IsBlocked => State == CheckState.Blocked;
     public bool IsStale => State == CheckState.Stale;
@@ -121,6 +129,9 @@ public sealed partial class ReadinessViewModel : ObservableObject
     public ObservableCollection<CheckChoiceViewModel> Choices { get; } = [];
 
     public bool HasRows => Rows.Count > 0;
+
+    /// <summary>Something was set up that can be checked. Before that the card stays folded: the checklist says what to do.</summary>
+    public bool HasStarted => Rows.Any(r => r.Id != StreamChecks.NoChatYet);
     public bool HasChoices => Choices.Count > 0;
 
     [ObservableProperty] private string _summary = "";
@@ -164,15 +175,16 @@ public sealed partial class ReadinessViewModel : ObservableObject
             row.Name = required[i].Name;
             row.State = result.State;
             row.Detail = result.Detail;
-            row.Checked = result.CheckedAt is { } at ? "Checked " + Ago(now - at) + "." : "Not checked yet.";
+            row.Checked = result.CheckedAt is { } at ? "Checked " + Ago(now - at) + "." : "Never checked.";
             row.FixAction = result.Fix;
             row.FixLabel = result.Fix is null ? "" : result.FixLabel;
         }
         var passing = Rows.Count(r => r.IsPassing);
-        Summary = Rows.Count == 0 ? "No checks chosen" : $"{passing} of {Rows.Count} passing";
+        Summary = Rows.Count == 0 ? "No checks chosen" : !HasStarted ? "Sign in first" : $"{passing} of {Rows.Count} ready";
         var blocked = Rows.Where(r => r.IsBlocked).Select(r => r.Name).ToList();
-        Problem = blocked.Count == 0 ? "" : $"{Summary}, blocked: {string.Join(", ", blocked)}";
+        Problem = blocked.Count == 0 ? "" : $"{Summary}, not working: {string.Join(", ", blocked)}";
         OnPropertyChanged(nameof(HasRows));
+        OnPropertyChanged(nameof(HasStarted));
     }
 
     private void RefreshChoices(IReadOnlyList<ReadinessCheck> all)
