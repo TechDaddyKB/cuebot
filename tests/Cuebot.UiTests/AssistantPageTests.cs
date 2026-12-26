@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Cuebot.App;
+using Cuebot.App.Controls;
 using Cuebot.App.ViewModels;
 using Cuebot.App.ViewModels.Assistant;
 using Cuebot.App.Views;
@@ -120,6 +121,10 @@ public sealed class AssistantPageTests : IAsyncDisposable
         Assert.Equal("http://127.0.0.1:1234", saved.ServerUrl);
         Assert.Equal(4096, saved.ContextLength);
         Assert.True(saved.Thinking);
+        // The card starts folded on a computer where an AI is already signed in; open it like the streamer would.
+        CollapsibleCard? Setup() => window.GetVisualDescendants().OfType<CollapsibleCard>().FirstOrDefault(c => c.Name == "AssistantSetup");
+        PumpUntil(() => Setup() is not null);
+        Setup()!.Choose(true);
         // The fields follow the provider once the page has laid out (slower on CI).
         bool Shown(string name) => window.GetVisualDescendants().OfType<TextBox>().Any(t => t.Name == name && t.IsEffectivelyVisible);
         PumpUntil(() => Shown("AssistantServerUrl"));
