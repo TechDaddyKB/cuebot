@@ -8,7 +8,7 @@ app, if they like).
 
 !!! tip "Where to find it"
     In Cuebot: **Chat** (left rail) › **Mod portal**. On your phone: the **Cuebot Companion** app, from the App Store
-    or as an APK for Android (see [Get the app](phone-app.md#get-the-app)).
+    or Google Play (see [Get the app](phone-app.md#get-the-app)).
 
 ## What's in here
 
