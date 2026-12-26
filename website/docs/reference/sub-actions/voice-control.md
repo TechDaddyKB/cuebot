@@ -3,6 +3,12 @@
 
 ![Adding a sub-action: on the Actions page, click + Sub-action and search for it](../../assets/screens/actions-sub-action-picker.png)
 
+## Listen for a Request
+
+Lets you ask Cuebot something without saying the wake word: what you say next is your request. Good for a hotkey or a Stream Deck button.
+
+<small>Type id: `voiceControl.listenForRequest`</small>
+
 ## Set Voice Control Command
 
 Changes the phrase of a Voice Control command, or makes a new command. Handy to change what you must say, for example one phrase per game.

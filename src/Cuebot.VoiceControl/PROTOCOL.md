@@ -65,12 +65,37 @@ does not match "lights off".
   After* command fires from interim results (Start/Anywhere only, as soon as the phrase is heard) and is not fired
   again by the final result.
 
+## Wake word (Cuebot extra)
+
+`Wake/`: "Hey Cuebot, …". There is no separate wake word engine; every finished sentence the recogniser returns passes
+`WakeWordService.Route`. That costs nothing extra while the microphone is on anyway, and any phrase can be a wake word.
+
+* `WakeWord.Match` looks for a phrase at the start of the text or after a sentence end, ignoring spaces and spelling
+  ("Q-Bot", "cue bot"), within *Match tolerance*. A one-word wake word must be (nearly) exact. Confidence × similarity must
+  reach *Confidence Threshold*. The phrases are hints for Whisper and a grammar (with the built-in functions' and commands'
+  phrases) for Windows Speech Recognition.
+* Order after the wake word: voice commands → built-in functions (`VoiceFunctions`, which run sub-actions by type id) →
+  an enabled action by name → `IVoiceAssistant` (Cuebot.Assistant's `VoiceAssistant`), when on and ready → "I don't know
+  that one".
+* `VoiceAssistant` answers in a scoped conversation with a short tool list: read-only tools, plus a list of tools that act
+  when *Let it do things too* is on. Confirmations are asked aloud; silence for 15 s means no.
+* Cuebot does not answer itself: the wake word is ignored in sentences that began while it was speaking (except "stop
+  talking"). So are a spoken "yes" and the request after the wake word alone, because a viewer's message that is read out could
+  say them ("no" always counts, and its own "Yes?" does not get in the way). While it waits for an answer, what sounds
+  like its own last reply is dropped.
+* What was said stays out of the log file unless *Log Speech to Text Dictation* is on.
+* Checked on 2026-12-26 on Linux with Whisper Base (English): 20 of 20 clips of four Piper and two eSpeak NG voices were
+  recognised as "Hey/OK Cuebot"; noise, key clicks, tones and ordinary sentences never were
+  (`VoiceControlLiveTests.Whisper_hears_the_wake_word_and_the_request`).
+
 ## Events, triggers and variables
 
 | Bus event | Trigger (type id) | Streamer.bot WebSocket name |
 | --- | --- | --- |
 | `speechToText.command` | Voice Control › Command (`voiceControl.command`) | `SpeechToText.Command` |
 | `speechToText.dictation` | Voice Control › Dictation (`voiceControl.dictation`) | `SpeechToText.Dictation` |
+| `voiceControl.wakeWord` | Voice Control › Wake Word (`voiceControl.wakeWord`, Cuebot extra) | – |
+| `voiceControl.answer` | Voice Control › Answer (`voiceControl.answer`, Cuebot extra) | – |
 
 The "speechToText" prefix makes the generic event map produce Streamer.bot's names. Both triggers filter on
 **Voice Control** (command name or id, comma-separated; `Any` = all). Dictation fires once per final utterance and
@@ -91,6 +116,7 @@ Documented variables: `spokenCommand`, `spokenText`, `spokenTextConfidence` (0�
 | Set Voice Control Command State (`voiceControl.setCommandState`) | Command, State (Enabled/Disabled/Toggle) | `voiceCommandEnabled` |
 | Set Voice Control Input (`voiceControl.setInput`) | Audio Input Device (Default = system default) | – |
 | Start/Stop Listening (`voiceControl.setListening`, Cuebot extra) | State (Start/Stop/Toggle) | `voiceControlListening` |
+| Listen for a Request (`voiceControl.listenForRequest`, Cuebot extra) | – | – |
 
 Streamer.bot documents no CPH methods for voice control. Scripts get `voiceControl.isListening`, `status`,
 `startListening`, `stopListening`, `commands`, `setCommandState`, `setCommand`, `setInputDevice`, `inputDevices`,

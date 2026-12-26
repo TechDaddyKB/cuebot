@@ -61,7 +61,7 @@ public abstract class PageViewModel(string title) : ObservableObject
     }
 
     /// <summary>Services raise events on background threads; view models update on the UI thread.</summary>
-    protected static void OnUi(Action action)
+    protected internal static void OnUi(Action action)
     {
         if (Dispatcher.UIThread.CheckAccess()) action();
         else Dispatcher.UIThread.Post(action);

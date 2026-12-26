@@ -1,3 +1,5 @@
+using Cuebot.VoiceControl.Wake;
+
 namespace Cuebot.VoiceControl;
 
 /// <summary>Where a command phrase may appear in what was said (Streamer.bot's "Location").</summary>
@@ -70,6 +72,8 @@ public sealed class VoiceControlSettings
     public WhisperSettings Whisper { get; set; } = new();
 
     public VoiceActivitySettings Vad { get; set; } = new();
+
+    public WakeWordSettings Wake { get; set; } = new();
 }
 
 /// <summary>Settings of the local Whisper engine.</summary>

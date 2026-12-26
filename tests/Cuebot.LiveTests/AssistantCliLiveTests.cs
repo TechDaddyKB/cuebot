@@ -164,6 +164,50 @@ public sealed class AssistantCliLiveTests(ITestOutputHelper output)
                 Assert.Contains(ActionName, text, StringComparison.OrdinalIgnoreCase);
             });
 
+    /// <summary>A question after the wake word, answered as it would be read aloud.</summary>
+    [LiveServiceFact("CUEBOT_LIVE_AI_CLI", flag: true)]
+    public async Task Claude_Code_answers_a_spoken_question()
+    {
+        var log = new AppLog();
+        var bus = new EventBus(log);
+        var profile = new ProfileService(null, log);
+        await profile.EditAsync(p => p.Actions.AddRange([new ActionDefinition { Name = "Bonk" }, new ActionDefinition { Name = "Hug" }]));
+        var registry = new Registry([], [], []);
+        var globals = new GlobalVariables(null, log);
+        await using var manager = new ServerManager(null, new ServerServices
+        {
+            Engine = new ActionEngine(bus, profile, registry, globals, log), Profile = profile, Globals = globals, Bus = bus, Log = log, Registry = registry,
+        });
+        manager.Settings.Mcp.Enabled = true;
+        manager.Settings.Api.Port = 0;
+        await manager.StartAsync();
+        var data = Path.Combine(LiveEnvironment.DataDirectory, "assistant-voice");
+        Directory.CreateDirectory(Path.Combine(data, "assistant"));
+        await using var service = new AssistantService(null, [new ClaudeCodeProvider(() => new AssistantProviderSettings())], manager, new Cuebot.Core.AppPaths(data), log);
+        await using var scoped = new ScopedAssistant(service);
+        var voice = new VoiceAssistant(service, scoped);
+        var status = await voice.GetStatusAsync();
+        if (!status.Ready)
+        {
+            output.WriteLine($"{status.Message}; skipped.");
+            return;
+        }
+        using var cts = new CancellationTokenSource(Timeout);
+        foreach (var (question, expected) in new[] { ("which actions do I have", "bonk"), ("what is the capital of France", "paris"), ("delete the action bonk", "") })
+        {
+            var started = DateTime.UtcNow;
+            var answer = await voice.AskAsync(question, mayAct: false, (what, _) =>
+            {
+                output.WriteLine($"Asks: {what}");
+                return Task.FromResult(true);
+            }, cts.Token);
+            output.WriteLine($"\"{question}\" → \"{answer}\" ({(DateTime.UtcNow - started).TotalSeconds:0.0} s)");
+            Assert.Contains(expected, answer, StringComparison.OrdinalIgnoreCase);
+            Assert.InRange(answer.Length, 1, 400);
+        }
+        Assert.NotNull(profile.Snapshot.FindAction("Bonk"));   // it can only look things up
+    }
+
     private ProfileService? _profile;
 
     /// <param name="followUp">Sent as a second message when the first turn asked no confirmation (the AI asked in its answer).</param>

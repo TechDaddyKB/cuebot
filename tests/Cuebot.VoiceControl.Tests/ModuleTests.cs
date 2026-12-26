@@ -40,7 +40,7 @@ public sealed class ModuleRegistrationTests : IAsyncDisposable
 
         var registry = _services.GetRequiredService<Registry>();
         Assert.All(VoiceControlSubActions.TypeIds, id => Assert.Equal("Voice Control", registry.GetSubAction(id)!.Category));
-        Assert.Equal(["Command", "Dictation"], registry.Triggers.Where(t => t.Category == "Voice Control").Select(t => t.DisplayName));
+        Assert.Equal(["Answer", "Command", "Dictation", "Wake Word"], registry.Triggers.Where(t => t.Category == "Voice Control").Select(t => t.DisplayName));
         Assert.Equal([VoiceControlEvents.Command], registry.GetTrigger("voiceControl.command")!.EventTypes);
 
         var functions = _services.GetRequiredService<ScriptApi>().Functions.Select(f => f.Name).ToArray();

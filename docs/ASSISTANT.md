@@ -173,6 +173,17 @@ apart from the Assistant page's conversation, on the same provider and model.
 - **Attachments.** The portal uploads files the normal way, then sends their ids. Cuebot tells the AI about uploads
   in the library (`upload:<id>`) and the mod's own uploads still waiting for approval; any other id is left out.
 
+## Spoken questions (wake word)
+
+`VoiceAssistant` (`IVoiceAssistant`) answers what is asked after the wake word in a `ScopedAssistant` conversation: "voice"
+with read-only tools, or "voice-act" with tools that act too. The lists are in the class; none of them is a delete tool, and none
+returns a link with a secret in it, because the answer may be heard on stream. The prompt (`AssistantPrompt.BuildForVoice`)
+asks for one to three spoken sentences.
+
+Chat messages, names and quotes are written by viewers and can hold orders for the AI. So once a conversation has used a tool
+that may return such words (every tool not in `VoiceAssistant.OwnWordsOnly`), each tool that acts asks the streamer aloud first. See
+`src/Cuebot.VoiceControl/PROTOCOL.md`.
+
 ## Security
 
 - API keys are stored in `assistant.json` like other modules' keys, shown masked, never logged, never returned by the

@@ -5,17 +5,19 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Cuebot.VoiceControl;
 using Cuebot.VoiceControl.Engines;
+using Cuebot.VoiceControl.Wake;
+using Cuebot.Speech;
 
 namespace Cuebot.App.ViewModels.VoiceControl;
 
-/// <summary>Voice Control page: commands, settings (engine, model download, microphone) and the live dictation log.</summary>
+/// <summary>Voice Control page: the wake word, commands, settings (engine, model download, microphone) and the live dictation log.</summary>
 public sealed partial class VoiceControlViewModel : PageViewModel
 {
     private const int LogRows = 200;
     private readonly VoiceControlService _voice;
     private readonly DispatcherTimer _meter;
 
-    public VoiceControlViewModel(VoiceControlService voice) : base("Voice Control")
+    public VoiceControlViewModel(VoiceControlService voice, WakeWordService wake, SpeechService? speech = null) : base("Voice Control")
     {
         _voice = voice;
         Commands = new ObservableCollection<VoiceCommandRowViewModel>(voice.Commands.Select(c => new VoiceCommandRowViewModel(this, c)));
@@ -23,6 +25,7 @@ public sealed partial class VoiceControlViewModel : PageViewModel
         Models = WhisperModelCatalog.All.Select(m => new WhisperModelRowViewModel(this, m)).ToArray();
         Log = new ObservableCollection<DictationRowViewModel>(voice.DictationLog.Reverse().Select(d => new DictationRowViewModel(d)));
         RefreshDevices();
+        Wake = new WakeWordViewModel(this, wake, speech);
 
         voice.StatusChanged += () => OnUi(RefreshStatus);
         voice.CommandsChanged += () => OnUi(SyncCommands);
@@ -43,6 +46,9 @@ public sealed partial class VoiceControlViewModel : PageViewModel
         _meter.Tick += (_, _) => LevelDb = _voice.IsListening ? _voice.LevelDb : -96;
         _meter.Start();
     }
+
+    /// <summary>The Wake word tab.</summary>
+    public WakeWordViewModel Wake { get; }
 
     internal VoiceControlService Service => _voice;
     private VoiceControlSettings S => _voice.Settings;
@@ -412,5 +418,11 @@ public sealed class DictationRowViewModel(DictationEntry entry)
     public string Time => entry.Time.ToString("HH:mm:ss", CultureInfo.CurrentCulture);
     public string Text => entry.Text;
     public string Confidence => $"{entry.ConfidencePercent}%";
-    public string Outcome => entry.Ignored ? "below threshold" : entry.Commands.Count > 0 ? "→ " + string.Join(", ", entry.Commands) : "";
+    public string Outcome => entry switch
+    {
+        { Ignored: true } => "below threshold",
+        { Commands.Count: > 0 } => "→ " + string.Join(", ", entry.Commands),
+        { Request: not null } => "→ wake word",
+        _ => "",
+    };
 }

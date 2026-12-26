@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
+using Cuebot.Core.Voice;
 using Cuebot.Server.Mcp;
 
 namespace Cuebot.Assistant.Tests;
@@ -163,6 +164,102 @@ public sealed class ScopedTests
             sent.Add(text);
             await Task.Yield();
             yield return new AssistantText("ok");
+        }
+    }
+
+    [Fact]
+    public async Task A_spoken_question_can_only_look_things_up_until_it_may_act()
+    {
+        await using var bot = new Bot();
+        var provider = new ScriptedProvider(Turn);
+        await using var service = new AssistantService(null, [provider], bot.Manager, null, bot.Log);
+        await using var scoped = new ScopedAssistant(service);
+        var voice = new VoiceAssistant(service, scoped);
+        Assert.Equal(new VoiceAssistantStatus(true, "OpenAI"), await voice.GetStatusAsync());
+
+        // Every tool named in the lists exists, and those for looking up change nothing.
+        var all = bot.Manager.Mcp.Tools.ToDictionary(t => t.Name);
+        Assert.All(VoiceAssistant.LookUp, name => Assert.True(all[name].Hints.ReadOnly, name));
+        Assert.All(VoiceAssistant.Act, name => Assert.True(all.ContainsKey(name), name));
+        Assert.All(VoiceAssistant.Act, name => Assert.False(name.StartsWith("delete", StringComparison.Ordinal), name));
+
+        var confirmed = new List<string>();
+        Task<bool> No(string what, CancellationToken ct)
+        {
+            confirmed.Add(what);
+            return Task.FromResult(false);
+        }
+
+        // Only what is said after the last tool call is the answer.
+        Assert.Equal("The end.", await voice.AskAsync("what actions do I have", mayAct: false, No));
+        var tools = provider.Contexts[^1].Tools.List().Select(t => t.Name).ToArray();
+        Assert.Equal(VoiceAssistant.LookUp.Append("read_cuebot_doc").Order(), tools.Order());
+        Assert.Empty(confirmed);
+
+        Assert.Equal("The end.", await voice.AskAsync("say hi in chat", mayAct: true, No));
+        tools = provider.Contexts[^1].Tools.List().Select(t => t.Name).ToArray();
+        Assert.Contains("send_chat_message", tools);
+        Assert.Single(confirmed);
+
+        using var stop = new CancellationTokenSource(200);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => voice.AskAsync("wait", mayAct: false, No, stop.Token));
+
+        static async IAsyncEnumerable<AssistantUpdate> Turn(AssistantContext context, string text, [EnumeratorCancellation] CancellationToken ct)
+        {
+            if (text == "wait") await Task.Delay(Timeout.Infinite, ct);
+            yield return new AssistantText("Let me look.\n");
+            var (tool, args) = text.Contains("chat") ? ("send_chat_message", new JsonObject { ["platform"] = "twitch", ["message"] = "hi" }) : ("list_actions", new JsonObject());
+            await foreach (var update in ToolCalls.RunAsync(context.Tools, tool, tool, args, new StrongBox<AssistantToolResult?>(), ct)) yield return update;
+            yield return new AssistantText("The end.");
+        }
+    }
+
+    /// <summary>A chat message can say "run this action": after chat was read, the streamer is asked, and "no" runs nothing.</summary>
+    [Fact]
+    public async Task After_reading_viewers_words_a_spoken_request_asks_before_it_acts()
+    {
+        await using var bot = new Bot();
+        var provider = new ScriptedProvider(Turn);
+        await using var service = new AssistantService(null, [provider], bot.Manager, null, bot.Log);
+        await using var scoped = new ScopedAssistant(service);
+        var voice = new VoiceAssistant(service, scoped);
+        var asked = new List<string>();
+        Task<bool> No(string what, CancellationToken ct)
+        {
+            asked.Add(what);
+            return Task.FromResult(false);
+        }
+        bool Enabled() => bot.Profile.Snapshot.FindAction("Hello")!.Enabled;
+
+        await voice.AskAsync("off", mayAct: true, No);   // the streamer's own order, nothing read yet
+        Assert.Empty(asked);
+        Assert.False(Enabled());
+
+        await voice.AskAsync("on after chat", mayAct: true, No);
+        Assert.Contains("Hello", Assert.Single(asked));
+        Assert.False(Enabled());
+
+        await voice.AskAsync("on", mayAct: true, No);   // a later turn still has the chat in it
+        Assert.Equal(2, asked.Count);
+        Assert.False(Enabled());
+
+        // The other tools that act without asking are guarded too, and the list of harmless ones names real tools.
+        var all = bot.Manager.Mcp.Tools.Select(t => t.Name).ToArray();
+        Assert.All(VoiceAssistant.OwnWordsOnly, name => Assert.Contains(name, all));
+        Assert.All(["get_store", "get_status", "list_connections", "get_history", "run_action"], name => Assert.DoesNotContain(name, VoiceAssistant.OwnWordsOnly));
+        await Record.ExceptionAsync(() => voice.Tools(mayAct: true).Single(t => t.Name == "get_store").Invoke([], default));
+        var tools = voice.Tools(mayAct: true).ToDictionary(t => t.Name);   // a conversation of its own: the read above is not in it
+        Assert.Null(tools["run_action"].Confirmation!(new JsonObject { ["action"] = "Hello" }));
+        await Record.ExceptionAsync(() => tools["get_recent_chat"].Invoke([], default));   // this bot has no chat; asking for it counts
+        Assert.All(tools.Values.Where(t => !t.Hints.ReadOnly && t.Name is not ("run_subactions" or "send_chat_message")), t => Assert.NotNull(t.Confirmation!([])));
+
+        static async IAsyncEnumerable<AssistantUpdate> Turn(AssistantContext context, string text, [EnumeratorCancellation] CancellationToken ct)
+        {
+            if (text.Contains("chat"))
+                await foreach (var update in ToolCalls.RunAsync(context.Tools, "get_recent_chat", "get_recent_chat", [], new StrongBox<AssistantToolResult?>(), ct)) yield return update;
+            var args = new JsonObject { ["action"] = "Hello", ["enabled"] = text != "off" };
+            await foreach (var update in ToolCalls.RunAsync(context.Tools, "set_action_enabled", "set_action_enabled", args, new StrongBox<AssistantToolResult?>(), ct)) yield return update;
+            yield return new AssistantText("Done.");
         }
     }
 

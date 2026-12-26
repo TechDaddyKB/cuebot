@@ -7,13 +7,16 @@ using Cuebot.VoiceControl.Audio;
 using Cuebot.VoiceControl.Engines;
 using Cuebot.VoiceControl.Matching;
 using Cuebot.VoiceControl.Models;
+using Cuebot.VoiceControl.Wake;
 
 namespace Cuebot.VoiceControl;
 
 /// <summary>One line of the live dictation log.</summary>
 /// <param name="Commands">Names of the commands the utterance fired.</param>
 /// <param name="Ignored">Below the global confidence threshold (no Dictation trigger).</param>
-public sealed record DictationEntry(DateTimeOffset Time, string Text, int ConfidencePercent, IReadOnlyList<string> Commands, bool Ignored);
+/// <param name="Request">What was asked after the wake word; null when the sentence was not meant for Cuebot.</param>
+public sealed record DictationEntry(DateTimeOffset Time, string Text, int ConfidencePercent, IReadOnlyList<string> Commands, bool Ignored,
+    string? Request = null);
 
 /// <summary>On / Off / Toggle for command states and listening.</summary>
 public enum VoiceSwitch { Toggle, On, Off }
@@ -42,6 +45,7 @@ public sealed class VoiceControlService : IConnectionStatus, IAsyncDisposable
     private IAudioInputStream? _capture;
     private Resampler? _resampler;
     private string _engineName = "";
+    private IWakeRouter? _wake;
 
     public VoiceControlService(JsonFile<VoiceControlSettings> settings, IEnumerable<ISpeechRecognizerEngine> engines, IAudioInput? input,
         ModelStore models, EventBus bus, AppLog log)
@@ -54,6 +58,9 @@ public sealed class VoiceControlService : IConnectionStatus, IAsyncDisposable
         _log = log;
         Normalize(settings.Value);
     }
+
+    /// <summary>Every sentence is first shown to the wake word (one listener; set once at start).</summary>
+    internal void UseWakeWord(IWakeRouter router) => _wake = router;
 
     public string Name => "Voice Control";
     public ConnectionState State { get; private set; } = ConnectionState.Disconnected;
@@ -284,10 +291,11 @@ public sealed class VoiceControlService : IConnectionStatus, IAsyncDisposable
         lock (_gate)
         {
             var enabled = Settings.Commands.Where(c => c.Enabled && !string.IsNullOrWhiteSpace(c.Phrase)).ToArray();
+            var (hints, sentences) = _wake?.Phrases() ?? ([], []);
             return new RecognitionOptions(
                 Settings.Locale,
-                enabled.Select(c => c.Phrase.Trim()).ToArray(),
-                enabled.Where(c => c.Location == CommandLocation.Exact).Select(c => c.Phrase.Trim()).ToArray(),
+                [.. hints, .. enabled.Select(c => c.Phrase.Trim())],
+                [.. sentences, .. enabled.Where(c => c.Location == CommandLocation.Exact).Select(c => c.Phrase.Trim())],
                 Settings.Whisper.InterimResults && CommandEvaluator.NeedsInterimResults(enabled));
         }
     }
@@ -341,7 +349,8 @@ public sealed class VoiceControlService : IConnectionStatus, IAsyncDisposable
                 engine = _engineName;
             }
 
-            var hits = CommandEvaluator.Evaluate(result, commands, Settings.ConfidenceThreshold, Settings.MatchTolerance, firedIds);
+            var route = _wake?.Route(result) ?? WakeRoute.Ordinary(result.Text);
+            var hits = CommandEvaluator.Evaluate(result with { Text = route.Commands ?? "" }, commands, Settings.ConfidenceThreshold, Settings.MatchTolerance, firedIds);
             foreach (var hit in hits)
             {
                 lock (_gate) fired.Add(hit);
@@ -365,7 +374,7 @@ public sealed class VoiceControlService : IConnectionStatus, IAsyncDisposable
                 _fired.Remove(result.UtteranceId);
             }
             var names = all.Select(h => h.Command.Name).ToArray();
-            var entry = new DictationEntry(DateTimeOffset.Now, result.Text, percent, names, ignored);
+            var entry = new DictationEntry(DateTimeOffset.Now, result.Text, percent, names, ignored, ignored ? null : route.Request);
             lock (_dictation)
             {
                 _dictation.AddLast(entry);
@@ -377,6 +386,7 @@ public sealed class VoiceControlService : IConnectionStatus, IAsyncDisposable
             if (!ignored)
             {
                 _bus.Publish(new BotEvent(VoiceControlEvents.Dictation, VoiceControlArgs.ForDictation(result, all, engine)));
+                if (route.Request is { } request) _wake?.Requested(request, names);
             }
         }
         catch (Exception ex)
@@ -446,6 +456,8 @@ public sealed class VoiceControlService : IConnectionStatus, IAsyncDisposable
         s.Commands ??= [];
         s.Whisper ??= new WhisperSettings();
         s.Vad ??= new VoiceActivitySettings();
+        s.Wake ??= new WakeWordSettings();
+        s.Wake.Normalize();
     }
 
     private void SetStatus(ConnectionState state, string message)

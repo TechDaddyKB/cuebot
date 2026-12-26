@@ -11,6 +11,12 @@ public static class VoiceControlEvents
 {
     public const string Command = "speechToText.command";
     public const string Dictation = "speechToText.dictation";
+
+    /// <summary>The wake word was said (Cuebot only; Streamer.bot has none).</summary>
+    public const string WakeWord = "voiceControl.wakeWord";
+
+    /// <summary>A request after the wake word was answered.</summary>
+    public const string Answer = "voiceControl.answer";
 }
 
 /// <summary>Builds the documented trigger variables (plus a few Cuebot extras) for a recognised utterance.</summary>

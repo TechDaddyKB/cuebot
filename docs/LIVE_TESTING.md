@@ -556,6 +556,11 @@ blocks at real-time speed, like a microphone. The Whisper test downloads its mod
 and checks the SHA-256. The Windows Speech Recognition test only runs on Windows with an installed recogniser
 language. On Linux this is also the check that the bundled whisper.cpp libraries load (glibc 2.34+, libgomp).
 
+`Whisper_hears_the_wake_word_and_the_request` says "Hey Cuebot, …" the same way (default model Base English, 60 MB) and
+checks that a built-in function answered. Set `CUEBOT_LIVE_VOICE_CLIPS` to a folder of WAV recordings of the wake word with a
+request, such as "Hey Cuebot, what time is it?", to try real voices. `Claude_Code_answers_a_spoken_question`
+(`CUEBOT_LIVE_AI_CLI=1`) asks the installed Claude Code questions the way the wake word does.
+
 ### Assistant AI CLIs
 
 `AssistantCliLiveTests` runs with `CUEBOT_LIVE_AI_CLI=1` against the AI apps installed on this computer, with their own

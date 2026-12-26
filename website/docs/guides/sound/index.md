@@ -24,4 +24,4 @@ four pages: **Speech**, **Media Requests**, **Music** and **Voice Control**.
 
 **Voice Control** (Audio > Voice Control)
 
-- [Voice control](voice-control.md): say a phrase, and Cuebot runs an action.
+- [Voice control](voice-control.md): say "Hey Cuebot" and ask it something, or say a phrase of your own to run an action.

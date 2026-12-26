@@ -2,20 +2,24 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Styling;
+using Avalonia.VisualTree;
 using Cuebot.App.ViewModels.VoiceControl;
 using Cuebot.App.Views.VoiceControl;
+using Cuebot.Core.Actions;
 using Cuebot.Core.Events;
 using Cuebot.Core.Logging;
 using Cuebot.Core.Storage;
+using Cuebot.Core.Voice;
 using Cuebot.Speech;
 using Cuebot.VoiceControl;
 using Cuebot.VoiceControl.Engines;
 using Cuebot.VoiceControl.Models;
+using Cuebot.VoiceControl.Wake;
 using Cuebot.UiTests.Speech;
 
 namespace Cuebot.UiTests.VoiceControl;
 
-/// <summary>The Voice Control page renders its three tabs without binding errors in both themes (screenshots voice-*.png).</summary>
+/// <summary>The Voice Control page renders its four tabs without binding errors in both themes (screenshots voice-*.png).</summary>
 public sealed class VoiceControlViewTests : IDisposable
 {
     private readonly string _dir = Directory.CreateTempSubdirectory("cuebot-ui-voice-").FullName;
@@ -35,7 +39,9 @@ public sealed class VoiceControlViewTests : IDisposable
         {
             TestApp.BindingErrors.Clear();
             voice.AddCommand("Countdown", "start the countdown", CommandLocation.Start);
-            var vm = new VoiceControlViewModel(voice);
+            voice.Settings.Wake.Enabled = true;
+            using var wake = Wake(voice, log);
+            var vm = new VoiceControlViewModel(voice, wake);
             var view = new VoiceControlView { DataContext = vm };
             var window = new Window { Content = view, Width = 1100, Height = 900, Background = app.FindResource("CuebotPanel") as Avalonia.Media.IBrush };
             window.Show();
@@ -49,7 +55,7 @@ public sealed class VoiceControlViewTests : IDisposable
             foreach (var (theme, name) in new[] { (ThemeVariant.Dark, "dark"), (ThemeVariant.Light, "light") })
             {
                 app.RequestedThemeVariant = theme;
-                for (var i = 0; i < 3; i++)
+                for (var i = 0; i < 4; i++)
                 {
                     tabs.SelectedIndex = i;
                     UiPump.Pump();
@@ -58,7 +64,7 @@ public sealed class VoiceControlViewTests : IDisposable
             }
             await vm.StopCommand.ExecuteAsync(null);
             vm.Engine = vm.Engines[0];
-            tabs.SelectedIndex = 1;
+            tabs.SelectedIndex = 2;
             UiPump.Pump();
             UiPump.Save(window, "voice-whisper-light");
             Assert.Single(vm.Log);
@@ -72,6 +78,94 @@ public sealed class VoiceControlViewTests : IDisposable
         {
             app.RequestedThemeVariant = original;
         }
+    }
+
+    [AvaloniaFact]
+    public async Task The_wake_word_tab_sets_it_up_and_tries_it()
+    {
+        var log = new AppLog();
+        using var settings = new JsonFile<VoiceControlSettings>(Path.Combine(_dir, "voicecontrol.json"), log);
+        settings.Value.Engine = "ui";
+        var engine = new UiEngine();
+        await using var voice = new VoiceControlService(settings, [engine], new Mic(), new ModelStore(_dir, new HttpClient(), log), new EventBus(log), log);
+        var assistant = new Assistant();
+        using var wake = Wake(voice, log, assistant);
+        var vm = new VoiceControlViewModel(voice, wake);
+        var view = new VoiceControlView { DataContext = vm };
+        var window = new Window { Content = view, Width = 1100, Height = 1200 };
+        window.Show();
+        window.OpenCards();
+        UiPump.Pump();
+        T Find<T>(string name) where T : Control => window.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
+
+        Assert.Equal("Off", vm.Wake.CardStatus);
+        Find<ToggleSwitch>("WakeEnabled").IsChecked = true;   // also starts listening
+        await UntilAsync(() => vm.IsListening);
+        Assert.Equal("Ready. Say \"Hey Cuebot, what time is it?\"", Find<TextBlock>("WakeSetupHint").Text);
+        Assert.Equal("Test AI answers.", Find<TextBlock>("WakeAssistantStatus").Text);
+
+        // Spoken: the built-in functions answer.
+        engine.Session!.Hear("Hey Cuebot, what time is it?");
+        await UntilAsync(() => vm.Wake.History.Count == 1);
+        Assert.Equal("Tell the time", vm.Wake.History[0].By);
+
+        // Typed: a question goes to the assistant, and a risky thing waits for the Yes button.
+        vm.Wake.AssistantMayAct = true;
+        vm.Wake.TryText = "who is the best viewer";
+        var asked = vm.Wake.TryCommand.ExecuteAsync(null);
+        await UntilAsync(() => vm.Wake.IsConfirming);
+        Assert.Contains("Send a chat message?", Find<TextBlock>("WakeActivity").Text);
+        vm.Wake.YesCommand.Execute(null);
+        await asked;
+        await UntilAsync(() => vm.Wake.History.Count == 2);
+        Assert.Equal(("Night Owl. Approved.", "the assistant"), (vm.Wake.History[0].Reply, vm.Wake.History[0].By));
+
+        // Turned off, the function is gone and the assistant gets the question; its words can be changed.
+        var time = vm.Wake.Functions[0];
+        var words = time.Phrases;
+        time.Phrases = "tell me the hour";
+        Assert.Equal("tell me the hour", settings.Value.Wake.Functions["time"].Phrases);
+        time.Phrases = "";
+        Assert.Equal(words, time.Phrases);
+        Assert.Empty(settings.Value.Wake.Functions);
+        time.Enabled = false;
+        Assert.False(settings.Value.Wake.Functions["time"].Enabled);
+        Assert.StartsWith($"{vm.Wake.Functions.Count - 1} of ", vm.Wake.FunctionsStatus);
+        window.Close();
+    }
+
+    private static WakeWordService Wake(VoiceControlService voice, AppLog log, IVoiceAssistant? assistant = null)
+    {
+        voice.Settings.Wake.Speak = false;
+        var bus = new EventBus(log);
+        var registry = new Registry([], [], []);
+        var engine = new ActionEngine(bus, new ProfileService(null, log), registry, new GlobalVariables(null, log), log);
+        return new WakeWordService(voice, new VoiceFunctions(engine, registry, bus), new Silent(), assistant, bus, log);
+    }
+
+    private static async Task UntilAsync(Func<bool> condition)
+    {
+        for (var i = 0; i < 400 && !condition(); i++)
+        {
+            await Task.Delay(25);
+            UiPump.Pump();
+        }
+        Assert.True(condition());
+    }
+
+    private sealed class Silent : ISpokenReplies
+    {
+        public Task SpeakAsync(string text, string alias, CancellationToken ct) => Task.CompletedTask;
+        public void Stop() { }
+        public bool SpokeSince(DateTimeOffset since, string except = "") => false;
+        public bool IsEcho(string heard) => false;
+    }
+
+    private sealed class Assistant : IVoiceAssistant
+    {
+        public Task<VoiceAssistantStatus> GetStatusAsync(CancellationToken ct = default) => Task.FromResult(new VoiceAssistantStatus(true, "Test AI"));
+        public async Task<string> AskAsync(string question, bool mayAct, Func<string, CancellationToken, Task<bool>> confirm, CancellationToken ct = default) =>
+            "Night Owl. " + (mayAct && await confirm("Send a chat message", ct) ? "Approved." : "Declined.");
     }
 
     public void Dispose()

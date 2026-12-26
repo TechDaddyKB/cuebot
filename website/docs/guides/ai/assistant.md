@@ -8,7 +8,8 @@ program that understands text) sets it up for you. It saves you clicking through
 The assistant then makes the command and the action, just as if you had clicked through the pages yourself.
 
 !!! note "The assistant is only for setting things up"
-    It helps *you* build things in Cuebot. It never talks to your viewers, and your actions cannot use it.
+    It helps *you* build things in Cuebot. It never talks to your viewers, and your actions cannot use it. The one
+    exception is when [you ask it something out loud](#ask-it-out-loud): your viewers may hear the answer.
 
 !!! tip "Where to find it"
     **Home** (left rail) › **Assistant**, card **AI, model and approvals**. Or press ++ctrl+k++ and type "assistant".
@@ -234,6 +235,15 @@ and you pay for it.
 | **Gemini (Google API key)** | Google AI Studio: [aistudio.google.com/apikey](https://aistudio.google.com/apikey), then **Create API key** | [Gemini API keys](https://aistudio.google.com/docs/api-key) |
 
 Each company bills you for what the assistant uses. A big setup job uses more than a short question.
+
+## Ask it out loud
+
+Say "Hey Cuebot, who has the most points?" and the AI you chose here answers with a voice. Click **Use your voice…** on
+this page, or go to **Audio** › **Voice Control**, and switch **Wake word** on. See
+[Hey Cuebot](../sound/voice-control.md#hey-cuebot-the-wake-word).
+
+It is careful: it can only look things up, until you tick **Let it do things too, not only answer**. Spoken questions are a
+conversation of their own, apart from the chat on this page.
 
 ## Letting your mods use it
 

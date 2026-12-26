@@ -183,8 +183,10 @@ These are not pages, but they are always there. See [Finding your way around](fi
 - **Music** ([Now playing](../sound/now-playing.md), [Spotify](../sound/spotify.md), [Song
   requests](../sound/song-requests.md)): the song you play now, and Spotify song requests.
     - Cards **Now playing**, **Show it in OBS**, **Spotify song requests**.
-- **Voice Control** ([Voice control](../sound/voice-control.md)): say a phrase, and Cuebot runs an action.
-    - Tabs **Commands** | **Settings** (cards **Listening**, **Recognition engine**, and **Whisper model** when the
+- **Voice Control** ([Voice control](../sound/voice-control.md)): say "Hey Cuebot" and ask, or say a phrase of
+  your own.
+    - Tabs **Wake word** (cards **Wake word**, **Questions and answers**, **What it can do already**, **Try it**) |
+      **Commands** | **Settings** (cards **Listening**, **Recognition engine**, and **Whisper model** when the
       engine is Whisper) | **Log**.
 
 <div class="grid" markdown>

@@ -187,7 +187,11 @@ public sealed class AppHost : IAsyncDisposable
             StartSafely(log, "MIDI", () => Get<Cuebot.Midi.MidiService>().StartAsync()),
             StartSafely(log, "Stream Deck USB", () => Get<Cuebot.StreamDeck.Hid.StreamDeckHidService>().StartAsync()),
             StartSafely(log, "Controllers", () => Get<Cuebot.Controllers.ControllerService>().StartAsync()),
-            StartSafely(log, "Voice Control", () => Get<Cuebot.VoiceControl.VoiceControlService>().StartAsync()),
+            StartSafely(log, "Voice Control", () =>
+            {
+                Get<Cuebot.VoiceControl.Wake.WakeWordService>();   // hears every sentence from the first one on
+                return Get<Cuebot.VoiceControl.VoiceControlService>().StartAsync();
+            }),
             StartSafely(log, "Servers", () => Get<Cuebot.Server.ServerManager>().StartAsync()),
             StartSafely(log, "Discord bot", () => Get<DiscordBotService>().StartAsync()),
             StartSafely(log, "Webhook relay", () => Get<Cuebot.Relay.RelayClient>().StartAsync()),
