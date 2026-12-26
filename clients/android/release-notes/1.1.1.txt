@@ -1,0 +1,1 @@
+Decks, pinned actions, profiles and chat now stay up to date by themselves, without reopening the app. Requests that wait for your yes alert you once, also after a restart. Plus small fixes.

@@ -1,0 +1,1 @@
+Decks, pinned actions, profiles and chat now stay up to date by themselves. Get a notification when a mod's request needs your yes. Pairing links ask before they connect, and Pair again is one tap away.

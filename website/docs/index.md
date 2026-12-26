@@ -10,8 +10,9 @@ It works with **Twitch, YouTube, Kick and Rumble**, and runs on **Windows, Linux
 
 ![Building an action in Cuebot: the Big entrance action, with three lanes that run at the same time](assets/shots/start/automation-actions.png)
 
-!!! tip "Cuebot 1.1 is here: it now updates itself"
-    See [What's new](guides/start/whats-new.md). If something doesn't work the way these pages say, please
+!!! tip "Cuebot 1.1.1 is here: say “Hey Cuebot!”"
+    Call Cuebot by its name and ask, and give it a voice of your own. See [What's new](guides/start/whats-new.md). If
+    something doesn't work the way these pages say, please
     [tell us about it](https://github.com/TechDaddyKB/cuebot/issues/new/choose).
 
 ## Who it is for
