@@ -96,7 +96,7 @@ public sealed class VoiceLibrary : IDisposable
     private const string LogSource = "Speech";
     private static readonly TimeSpan CacheLifetime = TimeSpan.FromSeconds(30);
 
-    /// <summary>Marks a voice that came from Piper's catalog: backups leave it out, since Cuebot can download it again.</summary>
+    /// <summary>Marks a voice Cuebot downloaded: backups leave it out, since Cuebot can download it again.</summary>
     public static readonly string DownloadedMarker = Path.Combine(".cuebot", "downloaded");
 
     /// <summary>
@@ -214,7 +214,7 @@ public sealed class VoiceLibrary : IDisposable
     {
         var marker = Path.Combine(folder, DownloadedMarker);
         System.IO.Directory.CreateDirectory(Path.GetDirectoryName(marker) ?? folder);
-        File.WriteAllText(marker, "Downloaded from Piper's voice catalog; left out of backups.\n");
+        File.WriteAllText(marker, "Downloaded by Cuebot; left out of backups.\n");
     }
 
     // ---------------------------------------------------------------- what a folder holds
@@ -571,10 +571,11 @@ public sealed class VoiceLibrary : IDisposable
     /// or found next to it) and voice packages (<c>.tar.bz2</c>, <c>.tar.gz</c>). Each is copied or unpacked into a
     /// staging folder and reaches the library only once Cuebot recognises it as a voice (a Matcha voice without a vocoder
     /// gets <see cref="Vocoder"/>). <paramref name="move"/> deletes the picked files, but only after their voice is in
-    /// the library: a refused or cancelled import never loses them. Returns the new voices' ids.
+    /// the library: a refused or cancelled import never loses them. <paramref name="downloaded"/> marks the voices as ones
+    /// Cuebot can download again. Returns the new voices' ids.
     /// </summary>
     public async Task<IReadOnlyList<string>> ImportAsync(IReadOnlyList<string> paths, bool move, IProgress<string>? progress = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default, bool downloaded = false)
     {
         System.IO.Directory.CreateDirectory(Directory);
         var imported = new List<string>();
@@ -599,7 +600,7 @@ public sealed class VoiceLibrary : IDisposable
                     await CopyAsync(model, Path.Combine(staging, Path.GetFileName(model)), ct).ConfigureAwait(false);
                     await CopyAsync(config, Path.Combine(staging, Path.GetFileName(config)), ct).ConfigureAwait(false);
                     return staging;
-                }, progress, ct).ConfigureAwait(false));
+                }, downloaded, progress, ct).ConfigureAwait(false));
                 if (move)
                 {
                     File.Delete(model);
@@ -615,7 +616,7 @@ public sealed class VoiceLibrary : IDisposable
                     // Packages usually hold one top folder (vits-piper-en_US-glados-high/...): that folder is the voice.
                     var entries = System.IO.Directory.GetFileSystemEntries(staging);
                     return entries.Length == 1 && System.IO.Directory.Exists(entries[0]) ? entries[0] : staging;
-                }, progress, ct).ConfigureAwait(false));
+                }, downloaded, progress, ct).ConfigureAwait(false));
                 if (move) File.Delete(archive);
             }
         }
@@ -626,7 +627,26 @@ public sealed class VoiceLibrary : IDisposable
         return imported;
     }
 
-    private async Task<string> StageAsync(string name, Func<string, Task<string>> fill, IProgress<string>? progress, CancellationToken ct)
+    /// <summary>Downloads a voice package, checks it and adds it, marked as downloaded (backups leave it out).</summary>
+    public async Task DownloadPackageAsync(VoicePackage package, IProgress<double>? progress = null, CancellationToken ct = default)
+    {
+        var http = _http ?? throw new InvalidOperationException("This voice library cannot download.");
+        var folder = Path.Combine(Directory, ".download-" + Guid.NewGuid().ToString("N"));
+        System.IO.Directory.CreateDirectory(folder);
+        try
+        {
+            var archive = Path.Combine(folder, package.FileName);
+            _log.Info(LogSource, $"Downloading voice {package.Id}");
+            await CheckedDownload.GetAsync(http, package.Url, archive, package.Sha256, package.Size, progress, ct).ConfigureAwait(false);
+            await ImportAsync([archive], move: true, ct: ct, downloaded: true).ConfigureAwait(false);
+        }
+        finally
+        {
+            System.IO.Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    private async Task<string> StageAsync(string name, Func<string, Task<string>> fill, bool downloaded, IProgress<string>? progress, CancellationToken ct)
     {
         var staging = Path.Combine(Directory, ".import-" + Guid.NewGuid().ToString("N"));
         try
@@ -639,6 +659,7 @@ public sealed class VoiceLibrary : IDisposable
             await AddVocoderIfMissingAsync(content, progress, ct).ConfigureAwait(false);
             var voice = Inspect(content);
             if (voice.Problem is not null) throw new InvalidOperationException($"{name}: {voice.Problem}");
+            if (downloaded) MarkDownloaded(content);
             var id = UniqueName(name);
             System.IO.Directory.Move(content, Path.Combine(Directory, id));
             _log.Info(LogSource, $"Imported voice {id} ({voice.FormatName})");

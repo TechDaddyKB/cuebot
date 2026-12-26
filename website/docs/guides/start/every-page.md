@@ -168,8 +168,8 @@ These are not pages, but they are always there. See [Finding your way around](fi
 - **Speech** ([Text-to-speech](../sound/text-to-speech.md), [Reading chat aloud](../sound/reading-chat-aloud.md)):
   voices, reading chat and events aloud, the queue and filters.
     - Sub-page **Overview**: inner tabs **Queue** | **Spoken**; cards **Behaviour**, **Output and routing**.
-    - Sub-page **Engines**: one card per voice engine, first the ones on your computer (Windows voices, Voice library
-      (Piper, Kokoro and more, free and offline), eSpeak NG), then the cloud ones (Microsoft Azure, Amazon Polly, Google
+    - Sub-page **Engines**: one card per voice engine, first the ones on your computer (Windows voices, eSpeak NG,
+      Piper, Kokoro, Kitten, Matcha), then the cloud ones (Microsoft Azure, Amazon Polly, Google
       Cloud, IBM Watson, Acapela Cloud, CereProc, ElevenLabs, OpenAI, TTS Monster, UberDuck).
     - Sub-page **Voice aliases**.
     - Sub-page **Users**.
