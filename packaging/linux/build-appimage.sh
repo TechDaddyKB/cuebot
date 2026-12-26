@@ -36,6 +36,10 @@ fi
 desktop="$root/packaging/linux/io.github.cuebot.Cuebot.desktop"
 cp "$desktop" "$appdir/usr/share/applications/"
 cp "$desktop" "$appdir/"
+# The AppImage's windows have an app id of their own (LinuxDesktopEntry.AppImageId); tools that add the AppImage to the
+# menu copy this file.
+sed -i 's/^StartupWMClass=.*/&.AppImage/' "$appdir/io.github.cuebot.Cuebot.desktop" \
+  "$appdir/usr/share/applications/io.github.cuebot.Cuebot.desktop"
 cp "$root/packaging/linux/io.github.cuebot.Cuebot.metainfo.xml" "$appdir/usr/share/metainfo/"
 cp "$root/packaging/icons/cuebot-256.png" "$appdir/usr/share/icons/hicolor/256x256/apps/io.github.cuebot.Cuebot.png"
 cp "$root/packaging/icons/cuebot-256.png" "$appdir/io.github.cuebot.Cuebot.png"

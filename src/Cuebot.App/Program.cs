@@ -290,6 +290,8 @@ internal static class Program
             ? LinuxBackend.Choose(args, Environment.GetEnvironmentVariable)
             : DisplayBackend.Default;
         ShellContext.Current = ctx;
+        if (LinuxDesktopEntry.Refresh(PackagingDetector.Detect(PackagingEnvironment.Current), Environment.GetEnvironmentVariable, AppContext.BaseDirectory) is { } iconProblem)
+            StartupWarnings.Add("Desktop", iconProblem);
         if (ctx.Settings.Settings.General.ShowTrayIcon) ctx.TrayProbe = TrayProbe.IsTrayAvailableAsync(TimeSpan.FromSeconds(2));
         var canFallBack = backend == DisplayBackend.Wayland && LinuxBackend.CanFallBack(args, Environment.GetEnvironmentVariable);
         var fellBack = 0;
@@ -339,6 +341,12 @@ internal static class Program
             .LogToTrace()
             .AfterSetup(_ => Cuebot.App.Diagnostics.CrashCapture.InstallUiThreadHandler());   // UI-thread crashes too
         BackendName = OperatingSystem.IsLinux() ? backend.ToString() : "native";
+        if (OperatingSystem.IsLinux())
+        {
+            // The desktop finds the window's icon by this name.
+            var appId = LinuxDesktopEntry.AppIdFor(PackagingDetector.Detect(PackagingEnvironment.Current));
+            builder = builder.With(new WaylandPlatformOptions { AppId = appId }).With(new X11PlatformOptions { WmClass = appId });
+        }
         return backend == DisplayBackend.Wayland ? builder.UseWayland() : builder;
     }
 
