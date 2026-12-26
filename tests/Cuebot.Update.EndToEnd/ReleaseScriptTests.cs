@@ -19,6 +19,15 @@ public sealed class ReleaseScriptTests : IDisposable
         return root;
     }
 
+    /// <summary>Software centers show the metainfo file's newest release as Cuebot's version.</summary>
+    [Fact]
+    public void The_metainfo_file_names_this_version_first()
+    {
+        var version = System.Xml.Linq.XDocument.Load(Path.Combine(Repo, "Directory.Build.props")).Descendants("Version").Single().Value;
+        var releases = System.Xml.Linq.XDocument.Load(Path.Combine(Repo, "packaging", "linux", "io.github.cuebot.Cuebot.metainfo.xml")).Descendants("release");
+        Assert.Equal(version, releases.First().Attribute("version")!.Value);
+    }
+
     private static string Tool => Path.Combine(AppContext.BaseDirectory, "update-key.dll");
 
     private (int Code, string Output) Run(string file, string[] args, string? input = null, (string, string)[]? env = null)
