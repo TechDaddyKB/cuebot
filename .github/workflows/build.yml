@@ -20,12 +20,13 @@ env:
   DOTNET_NOLOGO: 1
 
 jobs:
-  # What this run needs (.github/scripts/changes.sh). Only pull requests that change nothing but docs/ and the like skip
-  # the builds; a push to main or a tag always runs everything.
+  # What this run needs (.github/scripts/changes.sh). Only changes to nothing but docs/, website/ and the like skip the
+  # builds; a tag always runs everything.
   changes:
     runs-on: ubuntu-latest
     outputs:
       app: ${{ steps.changes.outputs.app }}
+      website: ${{ steps.changes.outputs.website }}
       ffmpeg-macos-runner: ${{ steps.mac-arm64.outputs.cache-hit == 'true' && steps.mac-x64.outputs.cache-hit == 'true' && 'ubuntu-24.04' || 'macos-latest' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -33,6 +34,8 @@ jobs:
           fetch-depth: 2
       - id: changes
         shell: bash   # with pipefail: a failing script must fail the job
+        env:
+          BEFORE: ${{ github.event.before }}
         run: .github/scripts/changes.sh | tee -a "$GITHUB_OUTPUT"
       # Building the Mac ffmpeg takes a Mac; handing out the cached one does not, and free Macs are scarce.
       - id: mac-arm64
@@ -118,9 +121,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: needs.changes.outputs.app != 'false'
+        if: (needs.changes.outputs.app != 'false' || (needs.changes.outputs.website == 'true' && runner.os == 'Linux'))
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        if: needs.changes.outputs.app != 'false'
+        if: (needs.changes.outputs.app != 'false' || (needs.changes.outputs.website == 'true' && runner.os == 'Linux'))
         with:
           dotnet-version: '10.0.x'
       - name: Install Linux test dependencies
@@ -145,6 +148,19 @@ jobs:
       # runner's CPUs and makes the timing-based tests (sockets, reconnects, polling) flaky.
       - run: dotnet test Cuebot.slnx -c Release --no-build -m:2
         if: needs.changes.outputs.app != 'false'
+      # Only website/ changed: the tests that compare it to the app, and the site itself.
+      - name: Run the tests that read website/
+        if: runner.os == 'Linux' && needs.changes.outputs.app == 'false' && needs.changes.outputs.website == 'true'
+        run: .github/scripts/website-tests.sh
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: runner.os == 'Linux' && needs.changes.outputs.app == 'false' && needs.changes.outputs.website == 'true'
+        with:
+          python-version: '3.12'
+      - name: Build the docs site
+        if: runner.os == 'Linux' && needs.changes.outputs.app == 'false' && needs.changes.outputs.website == 'true'
+        run: |
+          pip install --require-hashes --only-binary :all: -r website/requirements.txt
+          mkdocs build --strict -f website/mkdocs.yml -d "$RUNNER_TEMP/site"
 
   # The packages are built next to the tests, not after them. A release still waits for both: release.yml publishes only
   # when this whole workflow has passed.
@@ -522,6 +538,8 @@ jobs:
   portal:
     # The mod portal (services/portal/): its browser-side encryption, checked against the same vectors as tests/Cuebot.Portal.Tests,
     # the shared relay Worker, tested inside workerd, and the portal UI Cuebot embeds (built by npm test).
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -540,6 +558,8 @@ jobs:
         run: git diff --exit-code -- ../../src/Cuebot.Portal/Web
 
   streamdeck-plugin:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -564,6 +584,8 @@ jobs:
 
   # Cuebot's plugin for StreamController (Linux): tests the connection and key logic, then zips the plugin folder.
   streamcontroller-plugin:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
