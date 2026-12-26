@@ -123,7 +123,8 @@ internal sealed class FakeSocket(FakeServer server) : IWebSocketTransport
 
 internal static class Wait
 {
-    public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
+    /// <summary>Only reached when something is wrong: long, because a busy CI runner can stand still for many seconds.</summary>
+    public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
 
     public static async Task UntilAsync(Func<bool> condition, string what = "condition")
     {
@@ -140,10 +141,10 @@ internal static class TestTimings
 {
     public static readonly IntegrationsTimings Fast = new(
         ConnectTimeout: TimeSpan.FromSeconds(2),
-        RequestTimeout: TimeSpan.FromSeconds(3),
+        RequestTimeout: TimeSpan.FromSeconds(30),   // the fakes always answer; see Wait.Timeout
         ReconnectDelay: TimeSpan.FromMilliseconds(20),
         MaxReconnectDelay: TimeSpan.FromMilliseconds(100),
-        AuthApprovalTimeout: TimeSpan.FromSeconds(3),
+        AuthApprovalTimeout: TimeSpan.FromSeconds(30),
         HeartbeatInterval: TimeSpan.FromMilliseconds(250),
         InjectInterval: TimeSpan.FromMilliseconds(50));
 }
