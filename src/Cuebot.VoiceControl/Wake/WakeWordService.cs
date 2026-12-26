@@ -164,6 +164,8 @@ public sealed class WakeWordService : IWakeRouter, IDisposable
 
         if (confirm is not null && WakeWord.YesOrNo(match?.Remainder ?? result.Text) is { } yes)
         {
+            // A viewer's message that is read out can say "yes" too. "No" is always safe.
+            if (yes && SpeechOverlaps(result)) return ordinary;
             if (result.IsFinal) confirm.TrySetResult(yes);
             return new WakeRoute(null, null);
         }
@@ -172,13 +174,17 @@ public sealed class WakeWordService : IWakeRouter, IDisposable
         {
             return MayBeCuebotTalking(result, match.Remainder) ? ordinary : new WakeRoute(match.Remainder, match.Remainder);
         }
-        return waiting ? new WakeRoute(result.Text, result.Text) : ordinary;
+        // Its own "Yes?" does not count: people talk on.
+        return waiting && !SpeechOverlaps(result, settings.Acknowledge) ? new WakeRoute(result.Text, result.Text) : ordinary;
     }
 
     /// <summary>The sentence began while something was read out, which may have said the wake word. "Stop talking" always counts.</summary>
     private bool MayBeCuebotTalking(RecognitionResult result, string request) =>
-        Settings.IgnoreWhileSpeaking && _replies.SpokeSince(result.StartedAt ?? _time.GetUtcNow() - result.Duration - TimeSpan.FromSeconds(2))
-        && FindFunction(request)?.Function.Id != VoiceFunctions.StopTalkingId;
+        SpeechOverlaps(result) && FindFunction(request)?.Function.Id != VoiceFunctions.StopTalkingId;
+
+    /// <summary>Something was read out during the sentence, so the microphone may have heard the speakers.</summary>
+    private bool SpeechOverlaps(RecognitionResult result, string except = "") =>
+        Settings.IgnoreWhileSpeaking && _replies.SpokeSince(result.StartedAt ?? _time.GetUtcNow() - result.Duration - TimeSpan.FromSeconds(2), except);
 
     void IWakeRouter.Requested(string request, IReadOnlyList<string> commands)
     {

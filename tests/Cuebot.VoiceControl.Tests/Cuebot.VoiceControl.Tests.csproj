@@ -12,5 +12,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Cuebot.VoiceControl\Cuebot.VoiceControl.csproj" />
+    <Compile Include="..\Cuebot.Speech.Tests\Fakes\*.cs" LinkBase="SpeechFakes" />
   </ItemGroup>
 </Project>

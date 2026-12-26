@@ -157,7 +157,7 @@ public sealed class VoiceControlViewTests : IDisposable
     {
         public Task SpeakAsync(string text, string alias, CancellationToken ct) => Task.CompletedTask;
         public void Stop() { }
-        public bool SpokeSince(DateTimeOffset time) => false;
+        public bool SpokeSince(DateTimeOffset since, string except = "") => false;
         public bool IsEcho(string heard) => false;
     }
 

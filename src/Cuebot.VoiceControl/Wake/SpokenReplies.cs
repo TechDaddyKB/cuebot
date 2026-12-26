@@ -12,8 +12,8 @@ internal interface ISpokenReplies
     /// <summary>Stops what is being read out.</summary>
     void Stop();
 
-    /// <summary>True when Cuebot read out something at or after <paramref name="since"/> (or still does).</summary>
-    bool SpokeSince(DateTimeOffset since);
+    /// <summary>True when Cuebot read out something at or after <paramref name="since"/> (or still does); <paramref name="except"/> does not count.</summary>
+    bool SpokeSince(DateTimeOffset since, string except = "");
 
     /// <summary>True when <paramref name="heard"/> is what Cuebot itself just answered.</summary>
     bool IsEcho(string heard);
@@ -23,11 +23,14 @@ internal sealed class SpokenReplies : ISpokenReplies, IDisposable
 {
     public const string Source = "voiceControl";
 
+    /// <summary>Longer than any sentence the recogniser hands over.</summary>
+    private static readonly TimeSpan Remembered = TimeSpan.FromMinutes(2);
+
     private readonly SpeechService _speech;
     private readonly TimeProvider _time;
     private readonly Lock _gate = new();
-    private bool _speaking;
-    private DateTimeOffset _ended = DateTimeOffset.MinValue;
+    private readonly Queue<(string Text, DateTimeOffset Ended)> _spoken = new();
+    private string? _speaking;
     private string _last = "";
 
     public SpokenReplies(SpeechService speech, TimeProvider? time = null)
@@ -39,10 +42,13 @@ internal sealed class SpokenReplies : ISpokenReplies, IDisposable
 
     private void OnState()
     {
-        var speaking = _speech.CurrentText is not null;
+        var speaking = _speech.CurrentText;   // outside the lock: it takes one of its own
         lock (_gate)
         {
-            if (_speaking && !speaking) _ended = _time.GetUtcNow();
+            if (speaking == _speaking) return;
+            var now = _time.GetUtcNow();
+            if (_speaking is not null) _spoken.Enqueue((_speaking, now));
+            while (_spoken.TryPeek(out var oldest) && now - oldest.Ended > Remembered) _spoken.Dequeue();
             _speaking = speaking;
         }
     }
@@ -56,9 +62,11 @@ internal sealed class SpokenReplies : ISpokenReplies, IDisposable
 
     public void Stop() => _speech.SkipCurrent();
 
-    public bool SpokeSince(DateTimeOffset since)
+    public bool SpokeSince(DateTimeOffset since, string except = "")
     {
-        lock (_gate) return _speaking || _ended >= since;
+        lock (_gate) return (_speaking is not null && Counts(_speaking)) || _spoken.Any(s => s.Ended >= since && Counts(s.Text));
+
+        bool Counts(string text) => except.Length == 0 || !string.Equals(text.Trim(), except.Trim(), StringComparison.OrdinalIgnoreCase);
     }
 
     public bool IsEcho(string heard)

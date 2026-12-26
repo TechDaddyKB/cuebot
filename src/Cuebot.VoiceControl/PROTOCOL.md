@@ -80,7 +80,9 @@ does not match "lights off".
 * `VoiceAssistant` answers in a scoped conversation with a short tool list: read-only tools, plus a list of tools that act
   when *Let it do things too* is on. Confirmations are asked aloud; silence for 15 s means no.
 * Cuebot does not answer itself: the wake word is ignored in sentences that began while it was speaking (except "stop
-  talking"), and while it waits for an answer, what sounds like its own last reply is dropped.
+  talking"). So are a spoken "yes" and the request after the wake word alone, because a viewer's message that is read out could
+  say them ("no" always counts, and its own "Yes?" does not get in the way). While it waits for an answer, what sounds
+  like its own last reply is dropped.
 * What was said stays out of the log file unless *Log Speech to Text Dictation* is on.
 * Checked on 2026-12-26 on Linux with Whisper Base (English): 20 of 20 clips of four Piper and two eSpeak NG voices were
   recognised as "Hey/OK Cuebot"; noise, key clicks, tones and ordinary sentences never were

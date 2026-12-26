@@ -188,6 +188,7 @@ The **Log** tab shows live what the engine understood (kept in memory only). **C
 | --- | --- |
 | Cuebot does not react to "Hey Cuebot" | Is the page saying **Listening** at the top? Look at the **Log** tab: it shows what Cuebot heard. If it writes your wake word in a strange way, add that after a comma under **What you say first**, or pick a bigger Whisper model. |
 | It reacts when you did not call it | Choose a longer wake word, or raise **Confidence Threshold** on the **Settings** tab. |
+| You say "yes", but it does not count | Something was being read out at that moment. Cuebot can't tell your "yes" from one in a viewer's message, so it ignores it. Say it again when it is quiet, or click **Yes** on the card **Try it**. |
 | "I don't know that one." | Cuebot has nothing with those words, and no AI is ready. Say "what can you do" for examples, or [set up an AI](../ai/assistant.md). |
 | It answers, but you hear nothing | Is **Read answers out loud** ticked? Then check your voice on the [Speech page](text-to-speech.md). |
 | "I can't see any scenes. Is OBS connected?" | Connect [OBS](../apps/obs.md) first. |

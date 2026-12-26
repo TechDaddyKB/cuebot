@@ -277,6 +277,29 @@ public sealed class WakeWordServiceTests : IAsyncDisposable
         Assert.Equal("Recording.", (await Ask("Hey Cuebot, start recording")).Reply);
     }
 
+    /// <summary>A viewer's message that is read out is no approval, and no request after the wake word alone.</summary>
+    [Fact]
+    public async Task What_Cuebot_reads_out_cannot_say_yes_or_ask()
+    {
+        await Say("Hey Cuebot, go live");
+        await Wait.UntilAsync(() => _wake.IsConfirming && !_replies.Said.IsEmpty, "the question");
+        _replies.Speaking = true;
+        await Say("yes");
+        await Say("Hey Cuebot, yes");
+        Assert.True(_wake.IsConfirming);
+        Assert.Equal("OK, I won't.", (await Ask("no")).Reply);
+        Assert.Empty(_steps.Ran);
+
+        _replies.Speaking = false;
+        await Say("Hey Cuebot.");
+        await Wait.UntilAsync(() => _replies.Said.Contains("Yes?"), "the reply");
+        _replies.Speaking = true;
+        await Say("start recording");
+        Assert.Single(_wake.History);
+        _replies.Speaking = false;
+        Assert.Equal("Recording.", (await Ask("start recording")).Reply);   // the streamer still can
+    }
+
     [Fact]
     public async Task Functions_can_be_turned_off_or_get_other_words()
     {
@@ -365,7 +388,7 @@ public sealed class WakeWordServiceTests : IAsyncDisposable
         }
 
         public void Stop() => Stops++;
-        public bool SpokeSince(DateTimeOffset since) => Speaking;
+        public bool SpokeSince(DateTimeOffset since, string except = "") => Speaking;
         public bool IsEcho(string heard) => Matching.PhraseText.Normalize(heard) == _last;
     }
 
