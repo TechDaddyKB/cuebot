@@ -35,7 +35,7 @@ public sealed class CrowdControlTests : IAsyncLifetime
     {
         _env.Settings.Value.CrowdControl.OverlayUrl = "https://overlay.crowdcontrol.live/events?key=" + Key;
         _service = new CrowdControlService(_env.Settings, _env.Bus, _env.Log, _env.Server.Create,
-            TestTimings.Fast with { KeepAliveInterval = TimeSpan.FromMilliseconds(200) }, new Uri("wss://pubsub.test/"));
+            TestTimings.Fast with { KeepAliveInterval = TimeSpan.FromMilliseconds(200), RequestTimeout = TimeSpan.FromSeconds(3) }, new Uri("wss://pubsub.test/"));
         return Task.CompletedTask;
     }
 
