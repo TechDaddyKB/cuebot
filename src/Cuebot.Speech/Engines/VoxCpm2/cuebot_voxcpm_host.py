@@ -21,6 +21,10 @@ import sys
 # Libraries print to stdout. Keep the real one for replies and send everything else to stderr, before importing them.
 _replies = os.fdopen(os.dup(1), "w", encoding="utf-8", newline="\n")
 os.dup2(2, 1)
+# The requests move too. Windows makes everyone who asks about a pipe wait while somebody reads from it, and libraries ask
+# about their standard input when they load: numpy would wait for a request that never comes.
+_requests = os.fdopen(os.dup(0), "r", encoding="utf-8")
+os.dup2(os.open(os.devnull, os.O_RDONLY), 0)
 os.environ.update(HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", HF_HUB_DISABLE_TELEMETRY="1", TOKENIZERS_PARALLELISM="false")
 
 import base64  # noqa: E402
@@ -225,7 +229,7 @@ def main():
     requests = queue.Queue()
 
     def read():
-        for line in sys.stdin:
+        for line in _requests:
             try:
                 req = json.loads(line)
             except ValueError:
