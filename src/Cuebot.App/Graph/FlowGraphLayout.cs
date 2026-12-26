@@ -87,7 +87,7 @@ public static class FlowGraphLayout
         entry.Ports.Add(entryIn);
         entry.Ports.Add(entryNext);
         entry.Ports.Add(new GraphPort(entry, GraphPortKind.AddTrigger,
-            new Point(entry.Bounds.Right + 18, entry.Bounds.Top + 14), "trigger"));
+            new Point(entry.Bounds.Right + 18, entry.Bounds.Center.Y), "trigger"));
         nodes.Add(entry);
         edges.AddRange(triggerOuts.Select(t => new GraphEdge(t, entryIn)));
 

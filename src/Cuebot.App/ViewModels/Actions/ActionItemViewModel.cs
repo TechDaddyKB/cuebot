@@ -315,6 +315,13 @@ public sealed partial class ActionItemViewModel : ObservableObject
         }
     }
 
+    public bool HasTriggers => Triggers.Count > 0;
+    public bool HasSteps => Steps.Items.Count > 0;
+    public bool HasNoSteps => !HasSteps;
+
+    /// <summary>How many steps the main list has, in words.</summary>
+    public string StepCount => Steps.Items.Count switch { 0 => "No steps yet", 1 => "1 step", var n => $"{n} steps" };
+
     public string TriggerSummary => Triggers.Count switch
     {
         0 => "No triggers",
@@ -336,7 +343,9 @@ public sealed partial class ActionItemViewModel : ObservableObject
         }
         Edited?.Invoke(coalesceKey);
         _profile.NotifyChanged();
-        if (structural) OnPropertyChanged(nameof(TriggerSummary));
+        if (structural)
+            foreach (var name in (string[])[nameof(TriggerSummary), nameof(HasTriggers), nameof(HasSteps), nameof(HasNoSteps), nameof(StepCount)])
+                OnPropertyChanged(name);
         foreach (var step in Steps.Descendants()) step.RefreshDerived();
         Changed?.Invoke();
     }

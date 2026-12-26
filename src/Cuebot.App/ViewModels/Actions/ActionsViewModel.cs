@@ -382,7 +382,11 @@ public sealed partial class ActionsViewModel : PageViewModel
         var name = "New action";
         for (var i = 2; _all.Any(a => a.Name.Equals(name, StringComparison.OrdinalIgnoreCase)); i++) name = $"New action {i}";
         Add(new ActionDefinition { Name = name });
+        ActionCreated?.Invoke();
     }
+
+    /// <summary>A new, empty action is selected: the view puts the cursor in its name.</summary>
+    public event Action? ActionCreated;
 
     [RelayCommand]
     private void DuplicateAction()
@@ -658,6 +662,11 @@ public sealed partial class ActionsViewModel : PageViewModel
     private async Task RunAction()
     {
         if (SelectedAction is not { } action) return;
+        if (!action.HasSteps)
+        {
+            LastRunResult = $"'{action.Name}' has no steps yet, so there is nothing to run. Add a step first.";
+            return;
+        }
         LastRunResult = $"Running '{action.Name}'...";
         // Run the engine's snapshot copy, so the run reflects saved state like a real trigger would.
         var snapshot = _profile.Snapshot.Actions.FirstOrDefault(a => a.Id == action.Definition.Id) ?? action.Definition;
@@ -1024,13 +1033,41 @@ public sealed partial class ActionsViewModel : PageViewModel
         RaiseUndoState();
     }
 
+    /// <summary>The choices most streamers start with, for an action that is still empty; everything else is in the picker.</summary>
+    public IReadOnlyList<QuickChoice> QuickTriggers => field ??= Choices(id => _registry.Triggers.FirstOrDefault(t => t.TypeId == id) is { } type
+            ? (ActionHelp.Describe(type) ?? "", () => AddFirstTrigger(type)) : null,
+        ("twitch.follow", "Twitch follow"), ("twitch.sub", "Twitch subscription"),
+        ("twitch.rewardRedemption", "Twitch channel points"), ("command.triggered", "Chat command"),
+        ("kick.follow", "Kick follow"));
+
+    /// <summary>The guide goes on with its second question, so the trigger's settings stay closed; a click on it opens them.</summary>
+    private void AddFirstTrigger(ITriggerType type)
+    {
+        if (SelectedAction is not { } action) return;
+        action.AddTrigger(type);
+        if (!action.HasSteps) action.Selected = null;
+    }
+
+    /// <inheritdoc cref="QuickTriggers" />
+    public IReadOnlyList<QuickChoice> QuickSteps => field ??= Choices(id => _registry.SubActions.FirstOrDefault(h => h.TypeId == id) is { } handler
+            ? (ActionHelp.Describe(handler) ?? "", () => { if (SelectedAction is { } action) action.AddStep(handler, action.DefaultInsertTarget()); }) : null,
+        ("audio.playSound", "Play a sound"), ("chat.send", "Send a chat message"), ("speech.speak", "Speak out loud"),
+        ("obs.setScene", "Switch OBS scene"), ("overlays.showAlert", "Show an alert"));
+
+    private static List<QuickChoice> Choices(Func<string, (string Description, Action Add)?> find, params (string TypeId, string Label)[] wanted) =>
+        [.. wanted.Select(w => (w.Label, w.TypeId, Found: find(w.TypeId))).Where(w => w.Found is not null)
+            .Select(w => new QuickChoice(w.TypeId, w.Label, w.Found!.Value.Description, new RelayCommand(w.Found.Value.Add)))];
+
     private void PickTrigger(ActionItemViewModel action) =>
-        Picker.Open("Add trigger",
+        Picker.Open("Add trigger: what should start it?",
             _registry.Triggers.Select(t => new TypeOption(t.Category, t.DisplayName, t, ActionHelp.Describe(t) ?? "")),
             option => action.AddTrigger((ITriggerType)option.Payload));
 
     private void PickStep(ActionItemViewModel action, StepInsertTarget target) =>
-        Picker.Open("Add sub-action",
+        Picker.Open("Add step: what should it do?",
             _registry.SubActions.Select(h => new TypeOption(h.Category, h.DisplayName, h, ActionHelp.Describe(h) ?? "")),
             option => action.AddStep((ISubActionHandler)option.Payload, target));
 }
+
+/// <summary>A one-click choice for an empty action.</summary>
+public sealed record QuickChoice(string TypeId, string Label, string Description, System.Windows.Input.ICommand Command);

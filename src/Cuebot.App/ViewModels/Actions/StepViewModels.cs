@@ -114,7 +114,7 @@ public sealed partial class SubActionItemViewModel : EditorItemViewModel
         Handler = owner.Registry.GetSubAction(definition.Type);
         Help = Handler is null ? null : ActionHelp.SubAction(Handler.TypeId);
         Parameters = Handler is null ? [] : ActionHelp.WithHelp(Help, Handler.Parameters)
-            .Select(d => ParameterViewModel.Create(d, definition.Parameters, OnParameterChanged)).ToArray();
+            .Select(d => ParameterViewModel.Create(d, definition.Parameters, OnParameterChanged, definition.Type)).ToArray();
         Branches = new ObservableCollection<BranchViewModel>(
             CurrentBranchNames().Select(name => new BranchViewModel(this, name, new StepListViewModel(definition.Branch(name), owner, this))));
     }

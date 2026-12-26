@@ -1,5 +1,6 @@
 using System.Globalization;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
@@ -109,6 +110,9 @@ public sealed class FlowGraphControl : Control
     /// <summary>What the last right-click hit: a node, a wire or the empty canvas.</summary>
     public FlowGraphMenuTarget MenuTarget { get; private set; }
 
+    /// <summary>Enter on a selected box: the page shows (and focuses) its settings.</summary>
+    public event Action? EditRequested;
+
     /// <summary>Raised on each right-click after <see cref="MenuTarget"/> is set, before the context menu opens.</summary>
     public event Action? MenuTargetChanged;
 
@@ -135,13 +139,58 @@ public sealed class FlowGraphControl : Control
         Rebuild();
     }
 
-    private void OnActionPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => Rebuild();
+    private void OnActionPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        Rebuild();
+        // Not while the pointer holds a box: the view must not move under it.
+        if (e.PropertyName == nameof(ActionItemViewModel.Selected) && _dragNode is null) BringSelectedIntoView();
+    }
+
+    private GraphNode? SelectedNode => _graph.Nodes.FirstOrDefault(n =>
+        n.Item is EditorItemViewModel { IsSelected: true } || (n.Kind == GraphNodeKind.Entry && Action?.Selected is null));
+
+    /// <summary>Moves the view just enough to show the selected box (a new one, or one chosen with the arrow keys).</summary>
+    private void BringSelectedIntoView()
+    {
+        if (_fitPending || Action?.Selected is null || SelectedNode is not { } node || Bounds.Width <= 0) return;
+        const double margin = 24;
+        var box = node.Bounds.TransformToAABB(_view);
+        var dx = box.Right > Bounds.Width - margin ? Bounds.Width - margin - box.Right : 0;
+        if (box.X + dx < margin) dx = margin - box.X;
+        var dy = box.Bottom > Bounds.Height - margin ? Bounds.Height - margin - box.Bottom : 0;
+        if (box.Y + dy < margin) dy = margin - box.Y;
+        if (dx == 0 && dy == 0) return;
+        _view *= Matrix.CreateTranslation(dx, dy);
+        InvalidateVisual();
+    }
+
+    protected override void OnSizeChanged(SizeChangedEventArgs e)
+    {
+        base.OnSizeChanged(e);
+        if (_dragNode is null) BringSelectedIntoView();   // the settings opened below it
+    }
 
     private void Rebuild()
     {
+        var before = _graph.Nodes.Count;
         _graph = Action is null ? new FlowGraph([], []) : FlowGraphLayout.Build(Action);
+        // The first boxes of a new action: keep the whole of it in view while it grows.
+        if (_graph.Nodes.Count > before && _graph.Nodes.Count <= SmallFlow) _fitPending = true;
+        AutomationProperties.SetName(this, Describe());
         InvalidateVisual();
     }
+
+    /// <summary>What a screen reader says: the canvas has no controls of its own to read.</summary>
+    private string Describe()
+    {
+        if (Action is null) return "Flowchart";
+        var steps = _graph.Nodes.Where(n => n.Kind == GraphNodeKind.Step).ToList();
+        if (Action.Selected is null || SelectedNode is not { } node) return $"Flowchart of {Action.Name}, {Action.StepCount}";
+        var what = node.Kind == GraphNodeKind.Trigger ? "trigger" : $"step {steps.IndexOf(node) + 1} of {steps.Count}";
+        return $"Flowchart of {Action.Name}, selected: {node.Title}, {what}{(node.Enabled ? "" : ", off")}";
+    }
+
+    private const int SmallFlow = 4;
 
     // ---- Rendering ----
 
@@ -254,6 +303,11 @@ public sealed class FlowGraphControl : Control
     private void DrawPort(DrawingContext context, GraphPort port)
     {
         var isOutput = port.Kind != GraphPortKind.In;
+        if (Hint(port) is { } hint)
+        {
+            DrawAddButton(context, port, hint);
+            return;
+        }
         var isDropTarget = _dragMoved && _dragNode is not null && port == _hoverPort && CanDrop(_dragNode, port);
         var fill = isDropTarget ? P.DropFill : port == _hoverPort && isOutput ? P.SelectedPen.Brush! : P.PortFill;
         context.DrawEllipse(fill, P.PortPen, port.Position, PortRadius, PortRadius);
@@ -270,6 +324,36 @@ public sealed class FlowGraphControl : Control
             var at = port.Kind == GraphPortKind.Branch ? new Point(port.Position.X + 10, port.Position.Y - 16) : new Point(port.Position.X + 10, port.Position.Y - 7);
             DrawText(context, port.Label, at, TextFace, 10, P.SubtitleBrush, 120);
         }
+    }
+
+    /// <summary>The words on a "+" that nothing follows yet, where people look for how to go on; null for a plain port.</summary>
+    private string? Hint(GraphPort port) => port.Kind switch
+    {
+        GraphPortKind.AddTrigger => "Add trigger",
+        GraphPortKind.Next when port.Target is not null && !_graph.Edges.Any(e => e.From == port) => "Add step",
+        _ => null,
+    };
+
+    private const double AddButtonHeight = 26;
+
+    /// <summary>The labelled "+" reaches to the right of its port (canvas units).</summary>
+    internal static Rect AddButtonBounds(GraphPort port) =>
+        new(port.Position.X - AddButtonHeight / 2, port.Position.Y - AddButtonHeight / 2 + Drop(port), 100, AddButtonHeight);
+
+    /// <summary>Under a box, the button hangs a little below it, clear of the box's own text.</summary>
+    private static double Drop(GraphPort port) => port.Kind == GraphPortKind.Next ? 22 : 0;
+
+    private void DrawAddButton(DrawingContext context, GraphPort port, string hint)
+    {
+        var hot = port == _hoverPort;
+        if (Drop(port) > 0) context.DrawLine(P.EdgePen, port.Position, port.Position + new Point(0, Drop(port)));
+        var drop = hot && _dragMoved && _dragNode is not null && CanDrop(_dragNode, port);
+        context.DrawRectangle(drop ? P.DropFill : P.PortFill, hot ? P.SelectedPen : P.PortPen, AddButtonBounds(port), AddButtonHeight / 2, AddButtonHeight / 2);
+        var p = port.Position + new Point(0, Drop(port));
+        var plus = new Pen(P.TitleBrush, 2);
+        context.DrawLine(plus, new Point(p.X - 5, p.Y), new Point(p.X + 5, p.Y));
+        context.DrawLine(plus, new Point(p.X, p.Y - 5), new Point(p.X, p.Y + 5));
+        DrawText(context, hint, new Point(p.X + 12, p.Y - 8), TitleFace, 11.5, P.TitleBrush, 78);
     }
 
     private static void DrawText(DrawingContext context, string text, Point at, Typeface face, double size, IBrush brush, double maxWidth)
@@ -302,10 +386,17 @@ public sealed class FlowGraphControl : Control
     {
         const double margin = 40;
         if (_graph.Nodes.Count == 0 || Bounds.Width <= 0) return;
-        var extent = _graph.Nodes.Select(n => n.Bounds).Aggregate((a, b) => a.Union(b)).Inflate(new Thickness(0, 0, 60, 20));
+        var extent = _graph.Nodes.Select(n => n.Bounds).Aggregate((a, b) => a.Union(b)).Inflate(new Thickness(0, 0, 130, 20));
         var scale = Math.Clamp(Math.Min((Bounds.Width - 2 * margin) / extent.Width, (Bounds.Height - 2 * margin) / extent.Height), minimum, 1);
         var offsetX = margin - extent.X * scale + Math.Max(0, (Bounds.Width - 2 * margin - extent.Width * scale) / 2);
         _view = Matrix.CreateScale(scale, scale) * Matrix.CreateTranslation(offsetX, margin - extent.Y * scale);
+    }
+
+    /// <summary>"Show all" and the Home key: zooms out or in so every box is visible.</summary>
+    public void ShowAll()
+    {
+        FitToView();
+        InvalidateVisual();
     }
 
     // ---- Interaction ----
@@ -317,7 +408,7 @@ public sealed class FlowGraphControl : Control
     private GraphPort? OutputPortAt(Point world) =>
         _graph.Nodes.SelectMany(n => n.Ports)
             .Where(p => p.Kind != GraphPortKind.In)
-            .FirstOrDefault(p => Distance(p.Position, world) <= PortHitRadius / _view.M11 + 2);
+            .FirstOrDefault(p => Distance(p.Position, world) <= PortHitRadius / _view.M11 + 2 || (Hint(p) is not null && AddButtonBounds(p).Contains(world)));
 
     private static double Distance(Point a, Point b) => Math.Sqrt(Math.Pow(a.X - b.X, 2) + Math.Pow(a.Y - b.Y, 2));
 
@@ -612,8 +703,37 @@ public sealed class FlowGraphControl : Control
         }
         else if (e.Key == Key.Home)
         {
-            FitToView();
-            InvalidateVisual();
+            ShowAll();
         }
+        else if (e.Key is Key.Up or Key.Down or Key.Left or Key.Right && e.KeyModifiers == KeyModifiers.None)
+        {
+            SelectNext(e.Key);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Enter && Action.Selected is not null)
+        {
+            EditRequested?.Invoke();
+            e.Handled = true;
+        }
+    }
+
+    /// <summary>The arrow keys go to the nearest box in that direction.</summary>
+    private void SelectNext(Key key)
+    {
+        if (Action is null || SelectedNode is not { } from) return;
+        var next = _graph.Nodes.Where(n => n != from).Select(n =>
+            {
+                var d = n.Bounds.Center - from.Bounds.Center;
+                var (along, across) = key switch
+                {
+                    Key.Up => (-d.Y, d.X),
+                    Key.Down => (d.Y, d.X),
+                    Key.Left => (-d.X, d.Y),
+                    _ => (d.X, d.Y),
+                };
+                return (Node: n, Along: along, Cost: along + 2 * Math.Abs(across));
+            })
+            .Where(n => n.Along > 1).OrderBy(n => n.Cost).FirstOrDefault().Node;
+        if (next is not null) Action.Selected = next.Item as EditorItemViewModel;   // null: the action's own box
     }
 }

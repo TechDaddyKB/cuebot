@@ -1,0 +1,46 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Cuebot.App.ViewModels.Actions"
+             xmlns:gate="using:Cuebot.App.Views"
+             x:Class="Cuebot.App.Views.ActionStartGuide"
+             x:DataType="vm:ActionsViewModel">
+  <!-- What an action without steps shows, in the list and on the flowchart: the two choices that make it do something. -->
+  <Border Classes="card" MaxWidth="620" Margin="8" Padding="14" HorizontalAlignment="Center" VerticalAlignment="Center"
+          IsVisible="{Binding SelectedAction?.HasNoSteps, TargetNullValue=False, FallbackValue=False}">
+    <ScrollViewer>
+      <StackPanel Spacing="10">
+        <StackPanel Spacing="6">
+          <TextBlock Classes="h2" Text="1. When should it run? (you can skip this)" Margin="0" />
+          <TextBlock x:Name="GuideTriggerDone" TextWrapping="Wrap" Text="{Binding SelectedAction?.TriggerSummary, StringFormat='✓ {0}'}" Foreground="{DynamicResource CuebotGood}"
+                     IsVisible="{Binding SelectedAction?.HasTriggers, TargetNullValue=False, FallbackValue=False}" />
+          <StackPanel Spacing="6" IsVisible="{Binding !SelectedAction?.HasTriggers, TargetNullValue=False, FallbackValue=False}">
+            <ItemsControl ItemsSource="{Binding QuickTriggers}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemSpacing="6" LineSpacing="6" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:QuickChoice">
+                  <Button Content="{Binding Label}" Command="{Binding Command}" ToolTip.Tip="{Binding Description}" />
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button x:Name="GuideMoreTriggers" Classes="flat" Content="Something else…" Command="{Binding AddTriggerCommand}"
+                    ToolTip.Tip="Search every trigger: all platforms, OBS, timers, hotkeys and more" />
+          </StackPanel>
+        </StackPanel>
+        <StackPanel Spacing="6">
+          <TextBlock Classes="h2" Text="2. What should it do?" Margin="0" />
+          <ItemsControl ItemsSource="{Binding QuickSteps}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemSpacing="6" LineSpacing="6" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="vm:QuickChoice">
+                <Button Content="{Binding Label}" Command="{Binding Command}" ToolTip.Tip="{Binding Description}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Button x:Name="GuideMoreSteps" Classes="flat" Content="Something else…" Command="{Binding AddStepCommand}"
+                  ToolTip.Tip="Search every step Cuebot can do" />
+          <TextBlock Classes="muted" TextWrapping="Wrap" Text="You can add more steps after the first one. They run from top to bottom." />
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </Border>
+</UserControl>
