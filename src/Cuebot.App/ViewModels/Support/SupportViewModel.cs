@@ -28,7 +28,11 @@ public sealed partial class SupportViewModel : PageViewModel, IDisposable
             ShowRequested?.Invoke();
         };
         _ = Report.DetectGhAsync();
-        if (services.CheckUpdatesOnStart) _ = Updates.CheckOnStartAsync();
+        if (services.CheckUpdatesOnStart)
+        {
+            _ = Updates.CheckOnStartAsync();
+            Updates.KeepChecking();
+        }
     }
 
     public ReportProblemViewModel Report { get; }

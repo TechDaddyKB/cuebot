@@ -14,6 +14,7 @@ These changes are ready, but not in a download yet.
 - **Hear a voice before you use it.** Every engine card has **Play test**, which says "This is a test of the currently selected voice." or your own words. See [Hear a voice](../sound/text-to-speech.md#hear-a-voice-before-you-use-it).
 - **Your own voice, or a made-up one.** The new **VoxCPM2** engine copies a voice from a few seconds of recording, or makes one up when you describe it. It can whisper, laugh or be very excited, and it all happens on your own computer. It is a big download, and wants a strong computer. See [VoxCPM2](../sound/text-to-speech.md#voxcpm2-your-own-voice-or-a-made-up-one).
 - **A mood for one line.** The [Speak step](../sound/text-to-speech.md#3-make-an-action-talk) has a **Style**, for voices that can do that.
+- **Updates find you, and nothing is in their way.** A Cuebot that stays open for days now looks for a new version once a day, not only when it starts. And an AI app like Claude Desktop that is connected to Cuebot no longer stops an update. Updating from 1.1.0? Close such an app first, one last time. See [Updating Cuebot](updating.md).
 - **Linux: Cuebot shows its own icon.** The taskbar, dock and title bar now show Cuebot's icon instead of a plain one. The AppImage also puts itself in your app menu the first time you start it.
 
 ## 1.1.0

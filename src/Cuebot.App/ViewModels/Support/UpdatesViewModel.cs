@@ -1,4 +1,5 @@
 using System.Globalization;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Cuebot.App.Diagnostics;
@@ -18,6 +19,7 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
     private readonly UpdateChecker _checker;
     private readonly PackageKind _package;
     private bool _loading;
+    private DispatcherTimer? _checks;
 
     public UpdatesViewModel(SupportServices services)
     {
@@ -102,6 +104,15 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
     public Task CheckOnStartAsync() =>
         _store.Settings.StartCheckDue(_services.Clock()) || (_store.Settings.CheckOnStart && _memory?.Value.AfterStreamVersion is not null) ? CheckAsync(silent: true) : Task.CompletedTask;
 
+    /// <summary>Has a Cuebot that stays open look once a day as well, or again when the start could not reach anything.</summary>
+    public void KeepChecking()
+    {
+        _checks ??= new DispatcherTimer(TimeSpan.FromHours(1), DispatcherPriority.Background, (_, _) => _ = CheckWhenDueAsync());
+        _checks.Start();
+    }
+
+    internal Task CheckWhenDueAsync() => _store.Settings.StartCheckDue(_services.Clock()) ? CheckAsync(silent: true) : Task.CompletedTask;
+
     private async Task CheckAsync(bool silent)
     {
         if (IsChecking) return;
@@ -152,6 +163,7 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         _timer?.Stop();
+        _checks?.Stop();
         _work?.Cancel();
         _http.Dispose();
         _updateHttp?.Dispose();

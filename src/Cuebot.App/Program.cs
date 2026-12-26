@@ -74,8 +74,16 @@ internal static class Program
         // AI clients spawn "Cuebot --mcp-stdio"; it only bridges stdio to the running instance's MCP endpoint, reading
         // the API token from the server settings (shared by every profile; in the profile until the next start lifts it).
         if (bridging)
+        {
+            // Its input cannot be interrupted, and it holds nothing that needs closing.
+            BridgeMakesWay.Watch(dataRoot, AppContext.BaseDirectory, () =>
+            {
+                Console.Error.WriteLine("cuebot --mcp-stdio: Cuebot is being updated. Start the AI app's connection to Cuebot again in a minute.");
+                Environment.Exit(0);
+            });
             return Cuebot.Server.Mcp.McpStdioBridge.Run(File.Exists(Path.Combine(dataRoot, ProfileCatalog.ServerSettingsFile))
                 ? dataRoot : ProfileCatalog.ActiveFolderOf(dataRoot));
+        }
 
         // One instance per data folder: a second launch brings the first one forward and exits.
         var instance = SingleInstance.TryAcquire(paths.Root);

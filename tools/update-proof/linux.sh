@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The Linux half of .github/workflows/update-proof.yml. Only ever on a runner.
-#   linux.sh build <appimage|tarball>   1.1.0, 1.1.1 and a 1.1.2 that cannot start
+#   linux.sh build <appimage|tarball>   1.1.0 (from the newest release's code), 1.1.1 and a 1.1.2 that cannot start
 #   linux.sh prove <appimage|tarball>   the proof, in a window on a virtual display; the AppImage from its FUSE mount
 set -euo pipefail
 [ "${GITHUB_ACTIONS:-}" = true ] || { echo "This only runs on a GitHub runner." >&2; exit 1; }
@@ -18,8 +18,11 @@ case "$1" in
     CUEBOT_UPDATE_PROOF_KEY="$(dotnet "$tools/update-key/update-key.dll" generate --out "$key")"
     export CUEBOT_UPDATE_PROOF_KEY CuebotUpdateProof=true CUEBOT_HELPER_AOT=require
     mkdir -p "$out"
+    today="$root"
+    "$root/tools/update-proof/released.sh" "$RUNNER_TEMP/released"
     for version in 1.1.0 1.1.1 1.1.2; do
       export CuebotProofVersion="$version"
+      if [ "$version" = 1.1.0 ]; then root="$RUNNER_TEMP/released"; else root="$today"; fi
       if [ "$kind" = appimage ]; then
         "$root/tools/publish.sh" linux-x64
         if [ "$version" = 1.1.2 ]; then rm "$root/artifacts/publish/linux-x64/libcoreclr.so"; fi

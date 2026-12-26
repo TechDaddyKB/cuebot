@@ -1,5 +1,5 @@
 # The Windows half of .github/workflows/update-proof.yml. Steps, in order; only ever on a runner:
-#   -Build     the real build of 1.1.0 and 1.1.1 for the proof (artifacts/proof/<version>), and a throwaway update key
+#   -Build     the real build of 1.1.0 (from the newest release's code) and 1.1.1 for the proof (artifacts/proof/<version>), and a throwaway update key
 #   -SelfSign  signs both with a code-signing certificate made for this run and trusted on this runner only; then -Variants
 #   -Variants  the packages: both versions, a broken one, and those that must be refused
 #   -Run       the proof
@@ -51,10 +51,19 @@ if ($Build) {
     $env:CuebotUpdateProof = "true"
     $env:CUEBOT_HELPER_AOT = "require"
     New-Item -ItemType Directory -Force $proof | Out-Null
+    # As released.sh does; "bash" may be another one here.
+    $tag = git -C $root ls-remote --tags --refs origin 'v*' | ForEach-Object { ($_ -split 'refs/tags/')[1] } |
+        Where-Object { $_ -match '^v\d+\.\d+\.\d+$' } | Sort-Object { [version]$_.Substring(1) } | Select-Object -Last 1
+    if (-not $tag) { throw "There is no release to start from." }
+    $released = Join-Path $env:RUNNER_TEMP "released"
+    Invoke-Checked { git -C $root fetch --quiet --depth 1 origin "refs/tags/${tag}:refs/tags/$tag" }
+    Invoke-Checked { git -C $root worktree add --detach $released "refs/tags/$tag" }
+    Write-Host "The old version is built from $tag"
     foreach ($version in '1.1.0', '1.1.1') {
         $env:CuebotProofVersion = $version
-        & (Join-Path $root "tools/publish.ps1") -Runtimes win-x64 -NoZip
-        Move-Item (Join-Path $root "artifacts/publish/win-x64") (Join-Path $proof $version)
+        $from = if ($version -eq '1.1.0') { $released } else { $root }
+        & (Join-Path $from "tools/publish.ps1") -Runtimes win-x64 -NoZip
+        Move-Item (Join-Path $from "artifacts/publish/win-x64") (Join-Path $proof $version)
         $answer = (& (Join-Path $proof "$version/cuebot-update.exe") --version | Out-String).Trim()
         if ($answer -ne $version) { throw "cuebot-update.exe of $version says '$answer'" }
     }

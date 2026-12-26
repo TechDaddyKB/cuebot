@@ -46,6 +46,8 @@ public sealed class Proof : IDisposable
     private UpdateKind Kind => Packaging switch { Packaging.MacDmg => UpdateKind.MacApp, Packaging.LinuxAppImage => UpdateKind.AppImage, _ => UpdateKind.Folder };
     /// <summary>Whether people can put files of their own into the program folder.</summary>
     public bool IsFolder => Kind == UpdateKind.Folder;
+    /// <summary>What runs from it is in the way; an AppImage's programs run from a mount of the old file.</summary>
+    public bool IsReplacedAsAWhole => Kind != UpdateKind.AppImage;
     public string Previous => UpdatePaths.PreviousFor(Target, Kind);
     public string Staged => UpdatePaths.StagedFor(Target, Kind);
     public string FailedFor(string version) => UpdatePaths.FailedFor(Target, Kind, version);

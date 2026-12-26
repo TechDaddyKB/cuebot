@@ -436,6 +436,28 @@ public sealed class UpdatePromptTests : IDisposable
         Assert.True(vm.IsUpdateAvailable);
     }
 
+    [AvaloniaFact]
+    public async Task A_Cuebot_that_stays_open_looks_again_after_a_day()
+    {
+        _server.PutIndex(Index("1.1.0"));
+        var vm = Updates();
+        await vm.CheckWhenDueAsync();
+        Assert.False(vm.IsUpdateAvailable);
+        _server.PutIndex(Index("1.2.0", serial: 6));
+        _install.Now = _install.Now.AddHours(23);
+        await vm.CheckWhenDueAsync();
+        Assert.False(vm.IsUpdateAvailable);
+        _install.Now = _install.Now.AddHours(1);
+        await vm.CheckWhenDueAsync();
+        Assert.True(vm.IsUpdateAvailable);
+
+        _install.Now = _install.Now.AddDays(2);
+        var asked = _server.Requests.Count;
+        vm.CheckOnStart = false;
+        await vm.CheckWhenDueAsync();
+        Assert.Equal(asked, _server.Requests.Count);
+    }
+
     private void InstalledUpdate()
     {
         Directory.CreateDirectory(_install.Target + ".previous");
