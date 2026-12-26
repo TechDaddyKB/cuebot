@@ -586,6 +586,13 @@
       "engines": ["piper"]
     },
     {
+      "id": "voice-packages",
+      "name": "Kokoro, Kitten and Matcha voices",
+      "maturity": "tested",
+      "pages": ["Speech > Engines"],
+      "engines": ["kokoro", "kitten", "matcha"]
+    },
+    {
       "id": "openai-tts",
       "name": "OpenAI voices",
       "maturity": "untested",
@@ -1170,8 +1177,8 @@
       "feature": "Now playing on Linux (mpv and VLC)."
     },
     {
-      "covers": ["piper", "espeak", "voice-control"],
-      "feature": "Piper voices, eSpeak NG, and voice control with Whisper."
+      "covers": ["piper", "voice-packages", "espeak", "voice-control"],
+      "feature": "Piper, Kokoro, Kitten and Matcha voices, eSpeak NG, and voice control with Whisper."
     },
     {
       "covers": ["streamerbot-import", "streamerbot-websocket"],

@@ -332,6 +332,74 @@ public sealed class VoiceLibraryTests : IDisposable
     }
 
     [Fact]
+    public void Each_family_has_its_own_voices_and_unknown_folders_go_by_their_name()
+    {
+        FakeVoices.Piper(VoiceFolder("en_US-amy-medium"), "en_US-amy-medium", FakeVoices.ClusterConfig);
+        FakeVoices.SherpaVits(VoiceFolder("glados"));
+        FakeVoices.Kokoro(VoiceFolder("k"));
+        FakeVoices.Kitten(VoiceFolder("tiny"));
+        FakeVoices.Matcha(VoiceFolder("calm"));
+        FakeVoices.Matcha(VoiceFolder("matcha-no-vocoder"), vocoder: false);
+        Directory.CreateDirectory(VoiceFolder("junk"));
+        var families = _library.Voices().ToDictionary(v => v.Id, v => VoiceFamily.Of(v).Id);
+        Assert.Equal(new Dictionary<string, string>
+        {
+            ["calm"] = "matcha", ["en_US-amy-medium"] = "piper", ["glados"] = "piper", ["junk"] = "piper",
+            ["k"] = "kokoro", ["matcha-no-vocoder"] = "matcha", ["tiny"] = "kitten",
+        }, families);
+    }
+
+    [Fact]
+    public void Aliases_of_the_old_voice_library_follow_their_voice_to_its_engine_once()
+    {
+        FakeVoices.Piper(VoiceFolder("amy"), "amy", FakeVoices.ClassicConfig);
+        FakeVoices.Kokoro(VoiceFolder("k"));
+        FakeVoices.Kitten(VoiceFolder("tiny"));
+        var settings = new SpeechSettings();
+        settings.Aliases.Clear();
+        settings.Aliases.Add(new VoiceAlias { Name = "A", EngineId = "piper", VoiceId = "amy" });
+        settings.Aliases.Add(new VoiceAlias { Name = "K", EngineId = "piper", VoiceId = "k#am_adam" });
+        settings.Aliases.Add(new VoiceAlias { Name = "Gone", EngineId = "piper", VoiceId = "deleted" });
+        settings.Aliases.Add(new VoiceAlias
+        {
+            Name = "Many",
+            Voices = [new AliasVoice { EngineId = "piper", VoiceId = "tiny#expr-voice-2-f" }, new AliasVoice { EngineId = "azure", VoiceId = "k" }],
+        });
+        settings.VoiceIgnoreProfiles.Add(new VoiceIgnoreProfile { Voices = ["piper|k#af", "piper|amy", "k#af"] });
+
+        Assert.True(VoiceFamily.MoveAliases(settings, _library));
+        Assert.Equal(["piper", "kokoro", "piper"], settings.Aliases.Take(3).Select(a => a.EngineId));
+        Assert.Equal(["kitten", "azure"], settings.Aliases[3].Voices.Select(v => v.EngineId));
+        Assert.Equal(["kokoro|k#af", "piper|amy", "k#af"], settings.VoiceIgnoreProfiles[^1].Voices);
+        Assert.False(VoiceFamily.MoveAliases(settings, _library));
+    }
+
+    [Fact]
+    public async Task A_voice_package_is_checked_before_it_reaches_the_library_and_is_marked_as_downloaded()
+    {
+        var archive = FakeVoices.Pack(FakeVoices.Kokoro(Path.Combine(_dir, "kokoro-test")), Path.Combine(_dir, "kokoro-test.tar.bz2"));
+        var bytes = await File.ReadAllBytesAsync(archive);
+        var package = new VoicePackage("kokoro-test", "Test", Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes)), bytes.Length);
+        using var http = new HttpClient(new BytesHandler(bytes));
+        using var library = new VoiceLibrary(Path.Combine(_dir, "downloads"), new AppLog(), http);
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => library.DownloadPackageAsync(package with { Sha256 = new string('0', 64) }));
+        await Assert.ThrowsAsync<InvalidDataException>(() => library.DownloadPackageAsync(package with { Size = bytes.Length - 1 }));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(library.Directory)); // nothing left behind
+
+        await library.DownloadPackageAsync(package);
+        var voice = Assert.Single(library.Voices());
+        Assert.Equal(("kokoro-test", VoiceFormat.Kokoro), (voice.Id, voice.Format));
+        Assert.True(File.Exists(Path.Combine(voice.Folder, VoiceLibrary.DownloadedMarker)));
+    }
+
+    private sealed class BytesHandler(byte[] bytes) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
+            Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) });
+    }
+
+    [Fact]
     public void Piper_voices_of_older_Cuebot_versions_move_into_the_library()
     {
         var piper = Path.Combine(_dir, "piper");

@@ -75,7 +75,10 @@ Hotkeys and the **Keyboard press** step need permission too: macOS asks for **In
     ./Cuebot-x86_64.AppImage
     ```
 
-3. If you want Cuebot in your app menu, use a tool such as Gear Lever or AppImageLauncher.
+3. That is all. The first time it starts, Cuebot puts itself in your app menu, with its own icon. Next time you can
+   start it from there. Did you move the file? Start it once from its new place, and the menu finds it again.
+
+Do you want to know which files Cuebot adds, or remove them? See [the Linux page](../help/linux.md#the-appimage).
 
 Does it not start? An AppImage needs FUSE. Install your distribution's `fuse3` (or `fuse`) package and try again.
 

@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Reflection;
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -89,7 +88,7 @@ public sealed class VoiceEngine : IAsyncDisposable
                 {
                     progress?.Report($"Downloading {wheel.FileName} ({wheel.Size / 1_000_000d:0} MB)");
                     var path = Path.Combine(folder, wheel.FileName);
-                    await DownloadCheckedAsync(wheel, path, ct).ConfigureAwait(false);
+                    await CheckedDownload.GetAsync(_http, wheel.Url, path, wheel.Sha256, wheel.Size, null, ct).ConfigureAwait(false);
                     files.Add(path);
                 }
                 progress?.Report("Installing the voice engine");
@@ -246,32 +245,6 @@ public sealed class VoiceEngine : IAsyncDisposable
         using var reader = new StreamReader(stream, Encoding.UTF8);
         var text = reader.ReadToEnd();
         if (!File.Exists(ScriptPath) || File.ReadAllText(ScriptPath) != text) File.WriteAllText(ScriptPath, text, new UTF8Encoding(false));
-    }
-
-    private async Task DownloadCheckedAsync(VoiceWheel wheel, string path, CancellationToken ct)
-    {
-        using var request = new HttpRequestMessage(HttpMethod.Get, wheel.Url);
-        request.Headers.UserAgent.ParseAdd("Cuebot");
-        using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
-        if (!response.IsSuccessStatusCode)
-            throw new InvalidOperationException($"Downloading {wheel.FileName} failed: HTTP {(int)response.StatusCode} {response.ReasonPhrase}.");
-        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        long received = 0;
-        await using (var source = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false))
-        await using (var file = File.Create(path))
-        {
-            var buffer = new byte[81920];
-            int read;
-            while ((read = await source.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
-            {
-                received += read;
-                if (received > wheel.Size) throw new InvalidDataException($"{wheel.FileName} is larger than expected; it was not installed.");
-                hash.AppendData(buffer, 0, read);
-                await file.WriteAsync(buffer.AsMemory(0, read), ct).ConfigureAwait(false);
-            }
-        }
-        if (received != wheel.Size || !string.Equals(Convert.ToHexStringLower(hash.GetHashAndReset()), wheel.Sha256, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException($"{wheel.FileName} does not match the expected checksum; it was not installed.");
     }
 
     private void Stop()

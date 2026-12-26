@@ -1,7 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:sp="using:Cuebot.App.ViewModels.Speech"
-             xmlns:sp_core="using:Cuebot.Speech"
              xmlns:c="using:Cuebot.App.Controls"
              x:Class="Cuebot.App.Views.Speech.SpeechEnginesView"
              x:DataType="sp:SpeechEnginesViewModel">
@@ -27,7 +26,7 @@
             <TextBlock Classes="hint" Text="{Binding Status}" VerticalAlignment="Center" />
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
               <TextBlock Classes="hint" Text="{Binding TestResult}" VerticalAlignment="Center" />
-              <Button Content="Test" Command="{Binding TestCommand}" ToolTip.Tip="Checks that this speech engine works and lists the voices it offers." />
+              <Button Content="Check" Command="{Binding TestCommand}" ToolTip.Tip="Checks that this speech engine works and lists the voices it offers." />
             </StackPanel>
           </Grid>
           <TextBlock Classes="hint" Text="{Binding Hint}" IsVisible="{Binding HasHint}" />
@@ -38,14 +37,28 @@
               </ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
           </ItemsControl>
-          <StackPanel Spacing="8" IsVisible="{Binding HasPiper}">
-            <StackPanel DataContext="{Binding Piper}" Spacing="8" x:DataType="sp:VoiceLibraryPanelViewModel">
-              <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Text="{Binding EngineStatus}" VerticalAlignment="Center" TextWrapping="Wrap" />
-                <Button Grid.Column="1" Content="{Binding EngineButton}" Classes="accent" Command="{Binding GetEngineCommand}"
-                        IsVisible="{Binding CanGetEngine}" Margin="8,0,0,0"
-                        ToolTip.Tip="Downloads Cuebot's voice engine (Python with sherpa-onnx and a phonemizer) into your Cuebot data folder. You only need to do this once. Press it again to repair it." />
-              </Grid>
+          <StackPanel Spacing="8" IsVisible="{Binding HasLibrary}">
+            <StackPanel DataContext="{Binding Library}" Spacing="8" x:DataType="sp:VoiceLibraryPanelViewModel">
+              <StackPanel Spacing="8" IsVisible="{Binding HasDownloads}">
+                <TextBlock Classes="label" Text="Download a voice" />
+                <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+                  <Button Content="Show voices" Command="{Binding LoadCatalogCommand}" Margin="0,0,8,0" IsVisible="{Binding HasCatalogSearch}"
+                          ToolTip.Tip="Loads the list of free Piper voices from the internet." />
+                  <TextBox Grid.Column="1" Width="160" Text="{Binding Filter}" PlaceholderText="Language, e.g. English" Margin="0,0,8,0"
+                           IsVisible="{Binding HasCatalogSearch}" ToolTip.Tip="Type a language or a name to make the list shorter." />
+                  <ComboBox Grid.Column="2" ItemsSource="{Binding Available}" SelectedItem="{Binding SelectedVoice}" HorizontalAlignment="Stretch"
+                            PlaceholderText="Pick a voice" AutomationProperties.Name="Voice to download"
+                            ToolTip.Tip="The voices you can download. Bigger ones sound better, smaller ones are quicker.">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate x:DataType="sp:DownloadableVoice">
+                        <TextBlock Text="{Binding Display}" />
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                  <Button Grid.Column="3" Content="Download" Classes="accent" Margin="8,0,0,0" Command="{Binding DownloadVoiceCommand}"
+                          ToolTip.Tip="Downloads this voice, and the voice engine if you do not have it yet. Then the voice shows up in every voice picker." />
+                </Grid>
+              </StackPanel>
               <TextBlock Classes="label" Text="Add voices you already have" />
               <WrapPanel>
                 <Button Content="Import voice..." Click="OnImportVoices" Margin="0,0,8,4"
@@ -55,45 +68,48 @@
                 <CheckBox Content="Move the files instead of copying them" IsChecked="{Binding MoveImportedFiles}" Margin="0,0,0,4"
                           ToolTip.Tip="Deletes the files you import from where they were, once they are in the voices folder." />
               </WrapPanel>
-              <TextBlock Classes="label" Text="Download a voice" />
-              <Grid ColumnDefinitions="Auto,160,*,Auto" RowDefinitions="Auto">
-                <Button Content="Show voices" Command="{Binding LoadCatalogCommand}" Margin="0,0,8,0"
-                        ToolTip.Tip="Loads the list of free Piper voices from the internet." />
-                <TextBox Grid.Column="1" Text="{Binding Filter}" PlaceholderText="Language, e.g. English" Margin="0,0,8,0"
-                         ToolTip.Tip="Type a language or a name to make the list shorter." />
-                <ComboBox Grid.Column="2" ItemsSource="{Binding Available}" SelectedItem="{Binding SelectedVoice}" HorizontalAlignment="Stretch"
-                          PlaceholderText="Pick a voice" ToolTip.Tip="Medium voices sound good and are quick. High sounds best but is bigger.">
-                  <ComboBox.ItemTemplate>
-                    <DataTemplate x:DataType="sp_core:PiperCatalogVoice">
-                      <TextBlock Text="{Binding Display}" />
-                    </DataTemplate>
-                  </ComboBox.ItemTemplate>
-                </ComboBox>
-                <Button Grid.Column="3" Content="Download" Margin="8,0,0,0" Command="{Binding DownloadVoiceCommand}"
-                        ToolTip.Tip="Downloads this voice (most are 20-120 MB). Then it shows up in every voice picker." />
-              </Grid>
               <TextBlock Classes="hint" Text="{Binding Progress}" IsVisible="{Binding Progress, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
               <TextBlock Classes="error" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
               <TextBlock Classes="label" Text="Your voices" IsVisible="{Binding HasInstalled}" />
               <ItemsControl ItemsSource="{Binding Installed}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="sp:LibraryVoiceRow">
-                    <Grid ColumnDefinitions="*,Auto" Margin="0,2">
+                    <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,2">
                       <StackPanel VerticalAlignment="Center">
                         <TextBlock Text="{Binding Id}" />
-                        <TextBlock Classes="hint" Text="{Binding Detail}" />
+                        <TextBlock Classes="hint" Text="{Binding Detail}" TextWrapping="Wrap" />
                         <TextBlock Classes="error" Text="{Binding Note}" TextWrapping="Wrap"
                                    IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                       </StackPanel>
-                      <Button Grid.Column="1" Content="Delete" Command="{Binding DeleteCommand}" ToolTip.Tip="Removes this voice and its folder from your computer." />
+                      <Button Grid.Column="1" Content="Test" Command="{Binding HearCommand}" IsVisible="{Binding CanSpeak}" Margin="8,0,0,0"
+                              ToolTip.Tip="Speaks the test words below out loud with this voice." />
+                      <Button Grid.Column="2" Content="Delete" Command="{Binding DeleteCommand}" Margin="8,0,0,0" ToolTip.Tip="Removes this voice and its folder from your computer." />
                     </Grid>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Classes="hint" Text="{Binding EngineStatus}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                <Button Grid.Column="1" Content="{Binding EngineButton}" Command="{Binding GetEngineCommand}"
+                        IsVisible="{Binding CanGetEngine}" Margin="8,0,0,0" VerticalAlignment="Center"
+                        ToolTip.Tip="Downloads the voice engine (Python with sherpa-onnx and a phonemizer) into your Cuebot data folder. You only need to do this once, for all four kinds of voices. Press it again to repair it." />
+              </Grid>
             </StackPanel>
           </StackPanel>
+          <StackPanel Spacing="8" IsVisible="{Binding HasVoices}">
+            <TextBlock Classes="label" Text="Hear a voice" />
+            <Grid ColumnDefinitions="2*,3*,Auto,Auto">
+              <ComboBox ItemsSource="{Binding Voices}" SelectedItem="{Binding SelectedVoice}" HorizontalAlignment="Stretch" Margin="0,0,8,0"
+                        AutomationProperties.Name="Voice to hear" ToolTip.Tip="The voice to hear." />
+              <TextBox Grid.Column="1" Text="{Binding SampleText}" AutomationProperties.Name="Words to say" ToolTip.Tip="The words to say for the test." />
+              <Button Grid.Column="2" Content="Play test" Classes="accent" Command="{Binding PlayTestCommand}" Margin="8,0,0,0" IsVisible="{Binding !IsPlaying}"
+                      ToolTip.Tip="Says these words out loud with the voice you picked. With a cloud engine this counts as normal use of your account." />
+              <Button Grid.Column="3" Content="Stop" Command="{Binding StopTestCommand}" Margin="8,0,0,0" IsVisible="{Binding IsPlaying}"
+                      ToolTip.Tip="Stops the test." />
+            </Grid>
+          </StackPanel>
           <TextBlock Classes="error" Text="{Binding TestError}" IsVisible="{Binding TestError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-          <ListBox Classes="list" ItemsSource="{Binding Voices}" IsVisible="{Binding HasVoices}" MaxHeight="220">
+          <ListBox Classes="list" ItemsSource="{Binding Voices}" SelectedItem="{Binding SelectedVoice}" IsVisible="{Binding ShowsVoiceList}" MaxHeight="220">
             <ListBox.ItemTemplate>
               <DataTemplate DataType="sp:EngineVoiceRow">
                 <Grid ColumnDefinitions="2*,3*,2*">

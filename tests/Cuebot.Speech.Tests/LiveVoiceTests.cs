@@ -56,13 +56,17 @@ public sealed class LiveVoiceTests : IDisposable
         var catalog = await store.GetCatalogAsync();
         foreach (var key in new[] { "en_US-amy-medium", "en_US-lessac-low" })
             await store.DownloadVoiceAsync(catalog.Single(v => v.Key == key));
-        foreach (var package in new[] { "vits-piper-en_US-glados-high", "kokoro-int8-multi-lang-v1_0", "kitten-nano-en-v0_8-int8", "matcha-icefall-en_US-ljspeech" })
+        const string gladosPackage = "vits-piper-en_US-glados-high";
+        var path = Path.Combine(_dir, gladosPackage + ".tar.bz2");
+        await using (var file = File.Create(path))
+        await using (var body = await http.GetStreamAsync(SherpaModels + gladosPackage + ".tar.bz2"))
+            await body.CopyToAsync(file);
+        await library.ImportAsync([path], move: true);
+        // The cards' first choices; CUEBOT_LIVE_ALL_PACKAGES=1 takes every one (about 600 MB more).
+        foreach (var package in VoiceFamily.All.SelectMany(f => Enabled("CUEBOT_LIVE_ALL_PACKAGES") ? f.Packages : f.Packages.Take(1)))
         {
-            var path = Path.Combine(_dir, package + ".tar.bz2");
-            await using (var file = File.Create(path))
-            await using (var body = await http.GetStreamAsync(SherpaModels + package + ".tar.bz2"))
-                await body.CopyToAsync(file);
-            await library.ImportAsync([path], move: true);
+            await library.DownloadPackageAsync(package);
+            Assert.Null(library.Find(package.Id)!.Problem); // the folder is named after the package
         }
 
         var glados = library.Find("vits-piper-en_US-glados-high")!.Folder;
@@ -89,6 +93,8 @@ public sealed class LiveVoiceTests : IDisposable
             for (var take = 2; take <= 9 && voice.Id.Contains("glados", StringComparison.Ordinal); take++)
                 await SpeakAndCheckAsync(engine, voice.Id, $"take{take}");
         }
+        foreach (var voice in library.Voices().Where(v => v.Format == VoiceFormat.Kokoro))
+            await SpeakAndCheckAsync(engine, $"{voice.Id}#{voice.Speakers[0].Name}", "first");
         const string kokoro = "kokoro-int8-multi-lang-v1_0";
         await SpeakAndCheckAsync(engine, $"{kokoro}#af_heart", "engine");
         await SpeakAndCheckAsync(engine, $"{kokoro}#ef_dora", "engine", Spanish);

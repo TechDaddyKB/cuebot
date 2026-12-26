@@ -28,19 +28,24 @@ public static class SpeechServiceCollectionExtensions
         services.AddSingleton<AudioService>();
 
         services.AddSingleton<ISpeechChatReplier, ChatHubReplier>();
-        services.AddSingleton(sp => new SpeechService(
-            sp.GetRequiredService<JsonFile<SpeechSettings>>(),
-            sp.GetServices<ITtsEngine>(),
-            sp.GetRequiredService<IAudioPlayer>(),
-            sp.GetRequiredService<EventBus>(),
-            sp.GetRequiredService<AppLog>(),
-            sp.GetRequiredService<SpeechUserDirectory>(),
-            sp.GetService<ISpeechChatReplier>(),
-            sp.GetService<IAudioInput>(),
-            sp.GetServices<IEmoteNameProvider>(),
-            roles: sp.GetServices<Cuebot.Core.Chat.Moderation.IChannelRoles>())
+        services.AddSingleton(sp =>
         {
-            Standings = sp.GetService<Cuebot.Core.Chat.AccountStandings>(),
+            var settings = sp.GetRequiredService<JsonFile<SpeechSettings>>();
+            if (VoiceFamily.MoveAliases(settings.Value, sp.GetRequiredService<VoiceLibrary>())) settings.ScheduleSave();
+            return new SpeechService(
+                settings,
+                sp.GetServices<ITtsEngine>(),
+                sp.GetRequiredService<IAudioPlayer>(),
+                sp.GetRequiredService<EventBus>(),
+                sp.GetRequiredService<AppLog>(),
+                sp.GetRequiredService<SpeechUserDirectory>(),
+                sp.GetService<ISpeechChatReplier>(),
+                sp.GetService<IAudioInput>(),
+                sp.GetServices<IEmoteNameProvider>(),
+                roles: sp.GetServices<Cuebot.Core.Chat.Moderation.IChannelRoles>())
+            {
+                Standings = sp.GetService<Cuebot.Core.Chat.AccountStandings>(),
+            };
         });
 
         services.AddSingleton<Cuebot.Core.Transfer.IImportDependencySource, VoiceDependencySource>();
@@ -80,12 +85,13 @@ public static class SpeechServiceCollectionExtensions
             sp.GetRequiredService<HttpClient>(), sp.GetRequiredService<AppLog>()));
         services.AddSingleton(sp => new PiperStore(sp.GetRequiredService<AppPaths>().GetSharedDirectory("piper"),
             sp.GetRequiredService<HttpClient>(), sp.GetRequiredService<AppLog>(), sp.GetRequiredService<VoiceLibrary>()));
-        services.AddSingleton<ITtsEngine>(sp =>
-        {
-            var settings = sp.GetRequiredService<JsonFile<SpeechSettings>>();
-            return new VoiceLibraryEngine(sp.GetRequiredService<VoiceLibrary>(), sp.GetRequiredService<VoiceEngine>(),
-                sp.GetRequiredService<PiperStore>(), () => settings.Value.Engines.Piper);
-        });
+        foreach (var family in VoiceFamily.All)
+            services.AddSingleton<ITtsEngine>(sp =>
+            {
+                var settings = sp.GetRequiredService<JsonFile<SpeechSettings>>();
+                return new VoiceLibraryEngine(sp.GetRequiredService<VoiceLibrary>(), sp.GetRequiredService<VoiceEngine>(),
+                    sp.GetRequiredService<PiperStore>(), () => settings.Value.Engines.Piper, family);
+            });
         AddCloud(services, (http, s) => new ElevenLabsEngine(http, () => s().ElevenLabsApiKey));
         AddCloud(services, (http, s) => new AzureEngine(http, () => s().Engines.Azure));
         AddCloud(services, (http, s) => new PollyEngine(http, () => s().Engines.Polly));

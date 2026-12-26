@@ -39,7 +39,16 @@ internal sealed class FakePlayer : IAudioPlayer
 /// <summary>Keeps "playing" until it is cancelled (Skip).</summary>
 internal sealed class EndlessPlayer : IAudioPlayer
 {
-    public Task PlayAsync(byte[] audio, PlaybackOptions options, CancellationToken ct) => Task.Delay(Timeout.Infinite, ct);
+    private readonly TaskCompletionSource _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>Completes once something plays.</summary>
+    public Task Started => _started.Task;
+
+    public Task PlayAsync(byte[] audio, PlaybackOptions options, CancellationToken ct)
+    {
+        _started.TrySetResult();
+        return Task.Delay(Timeout.Infinite, ct);
+    }
 
     public IReadOnlyList<AudioDevice> GetOutputDevices() => [];
 }
