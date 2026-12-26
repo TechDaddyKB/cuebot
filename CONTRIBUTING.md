@@ -37,6 +37,10 @@ copies only the Windows native libraries into `bin` (set `-p:CuebotLocalRuntimeF
 
 Linux tests that use Python or espeak-ng need `python3` and `espeak-ng` installed.
 
+The mod portal's upload tests use Cuebot's own ffmpeg when `CUEBOT_FFMPEG_DIR` points at it. To build it, install `nasm`
+and `pkg-config` (`brew install nasm pkgconf` on a Mac), then run
+`tools/ffmpeg/build.sh <rid> artifacts/ffmpeg/<rid>`, for example with `osx-arm64`.
+
 ### Packages
 
 ```bash
