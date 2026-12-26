@@ -16,17 +16,20 @@ public enum VoiceBackend
 }
 
 /// <summary>
-/// Speaks the voices of the shared <see cref="VoiceLibrary"/>: Piper voices old and new, sherpa-onnx Piper packages
-/// (such as GLaDOS), Kokoro, Kitten and Matcha. Each voice is spoken by the best program that can speak it (<see cref="ChooseBackend"/>).
-/// The id stays "piper", the id of the Piper engine this replaces, so voice aliases made before keep working: library
-/// voice ids are folder names, and a migrated Piper voice keeps its name. Voices with several speakers are
+/// Speaks one <see cref="VoiceFamily"/> of the shared <see cref="VoiceLibrary"/> (Piper, Kokoro, Kitten or Matcha). Each
+/// voice is spoken by the best program that can speak it (<see cref="ChooseBackend"/>). An engine lists only its own
+/// family, but speaks any library voice it is asked for by id: "piper" was the engine of all of them before
+/// (<see cref="VoiceFamily.MoveAliases"/>). Library voice ids are folder names. Voices with several speakers are
 /// "folder#speaker". Rate maps to length_scale (Piper) or speed (voice engine); Cuebot shifts the pitch.
 /// </summary>
-public sealed class VoiceLibraryEngine(VoiceLibrary library, VoiceEngine engine, PiperStore store, Func<PiperSettings> settings) : ITtsEngine
+public sealed class VoiceLibraryEngine(VoiceLibrary library, VoiceEngine engine, PiperStore store, Func<PiperSettings> settings,
+    VoiceFamily? family = null) : ITtsEngine
 {
-    public string Id => "piper";
+    public VoiceFamily Family { get; } = family ?? VoiceFamily.Piper;
 
-    public string DisplayName => "Voice library (Piper, Kokoro and more, free and offline)";
+    public string Id => Family.Id;
+
+    public string DisplayName => Family.Name;
 
     public PitchSupport PitchSupport => PitchSupport.Cuebot;
 
@@ -36,15 +39,18 @@ public sealed class VoiceLibraryEngine(VoiceLibrary library, VoiceEngine engine,
 
     public PiperStore Store => store;
 
+    /// <summary>The library folders of this engine's family, including ones that cannot speak.</summary>
+    public IReadOnlyList<LibraryVoice> Voices() => [.. library.Voices().Where(v => VoiceFamily.Of(v).Id == Id)];
+
     private string? PiperProgram => store.FindProgram(settings().Executable);
 
-    public bool IsAvailable => library.Voices().Any(v => Choose(v).Backend != VoiceBackend.None);
+    public bool IsAvailable => Voices().Any(v => Choose(v).Backend != VoiceBackend.None);
 
     public string? UnavailableReason
     {
         get
         {
-            var voices = library.Voices();
+            var voices = Voices();
             if (voices.Count == 0) return "Download a voice below, or import one.";
             if (IsAvailable) return null;
             return voices.Select(v => Choose(v).Why).FirstOrDefault(w => w is not null) ?? "None of your voices can speak yet.";
@@ -67,13 +73,13 @@ public sealed class VoiceLibraryEngine(VoiceLibrary library, VoiceEngine engine,
         if (engineInstalled) return (VoiceBackend.VoiceEngine, null);
         if (voice.Format == VoiceFormat.Piper && piperProgram) return (VoiceBackend.PiperProgram, null);
         if (!VoiceEngine.CanInstall) return (VoiceBackend.None, "Cuebot's voice engine has no build for this computer.");
-        return (VoiceBackend.None, $"{voice.Id} needs Cuebot's voice engine: press \"Get voice engine\" on the Engines tab (about {VoiceEngine.DownloadMegabytes} MB, once).");
+        return (VoiceBackend.None, $"{voice.Id} needs Cuebot's voice engine: press \"Get voice engine\" on its card on the Engines tab (about {VoiceEngine.DownloadMegabytes} MB, once).");
     }
 
     public Task<IReadOnlyList<VoiceInfo>> GetVoicesAsync(CancellationToken ct)
     {
         var voices = new List<VoiceInfo>();
-        foreach (var voice in library.Voices().Where(v => Choose(v).Backend != VoiceBackend.None))
+        foreach (var voice in Voices().Where(v => Choose(v).Backend != VoiceBackend.None))
         {
             if (voice.Speakers.Count <= 1) voices.Add(new VoiceInfo(voice.Id, voice.Id, voice.LanguageCode));
             else voices.AddRange(voice.Speakers.Select(s => new VoiceInfo($"{voice.Id}#{s.Name}", $"{voice.Id} ({s.Name})", LanguageOf(s, voice))));
@@ -84,10 +90,9 @@ public sealed class VoiceLibraryEngine(VoiceLibrary library, VoiceEngine engine,
     public async Task<SynthesizedAudio> SynthesizeAsync(SynthesisRequest request, CancellationToken ct)
     {
         var (key, speaker) = SplitVoiceId(request.VoiceId);
-        var voices = library.Voices();
-        var voice = voices.FirstOrDefault(v => string.Equals(v.Id, key, StringComparison.OrdinalIgnoreCase))
-            ?? voices.FirstOrDefault(v => Choose(v).Backend != VoiceBackend.None)
-            ?? throw new InvalidOperationException(UnavailableReason ?? "There is no voice in the voice library.");
+        var voice = library.Find(key)
+            ?? Voices().FirstOrDefault(v => Choose(v).Backend != VoiceBackend.None)
+            ?? throw new InvalidOperationException(UnavailableReason ?? $"There is no {DisplayName} voice yet.");
         var (backend, why) = Choose(voice);
         var text = OneLine(request.Text);
         switch (backend)

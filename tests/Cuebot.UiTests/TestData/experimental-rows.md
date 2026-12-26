@@ -46,6 +46,6 @@
 - veadotube mini, VNyan, Warudo, PNGTuber Remix and RahiTuber.
 - GoXLR (with the GoXLR Utility on Linux).
 - Now playing on Linux (mpv and VLC).
-- Piper voices, eSpeak NG, and voice control with Whisper.
+- Piper, Kokoro, Kitten and Matcha voices, eSpeak NG, and voice control with Whisper.
 - Importing a real Streamer.bot setup, and the Streamer.bot WebSocket server with Streamer.bot's own client.
 - The community overlay gallery.

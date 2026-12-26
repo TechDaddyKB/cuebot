@@ -399,4 +399,37 @@ public sealed class SpeechViewModelTests
         Assert.Equal(55, saved.MasterVolume);
         Assert.Equal("vcable", saved.OutputDeviceId);
     }
+
+    [AvaloniaFact]
+    public async Task Play_test_speaks_the_sample_with_the_selected_voice_and_can_be_stopped()
+    {
+        var player = new EndlessPlayer();
+        await using var h = new SpeechHarness(player: player);
+        await h.Speech.StartAsync();
+        var card = h.ViewModel.Engines.Cards.Single(c => c.Id == "fake");
+        Assert.False(card.PlayTestCommand.CanExecute(null)); // no voices listed yet
+        await card.TestCommand.ExecuteAsync(null);
+        Assert.Equal("Alice", card.SelectedVoice?.Name); // the first voice is picked for you
+        card.SelectedVoice = card.Voices.Single(v => v.Name == "Bob");
+        Assert.Equal("This is a test of the currently selected voice.", card.SampleText);
+
+        var playing = card.PlayTestCommand.ExecuteAsync(null);
+        Assert.True(card.IsPlaying);
+        await player.Started.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(card.SampleText, h.Speech.CurrentText);
+        card.StopTestCommand.Execute(null);
+        await playing;
+        Assert.False(card.IsPlaying);
+        Assert.Equal("", card.TestError);
+        for (var i = 0; i < 1000 && h.Speech.History.Count == 0; i++) await Task.Delay(10); // the queue finishes a moment after Stop
+        Assert.Equal(("fake", "v2"), h.Speech.History.Select(e => (e.EngineId, e.VoiceId)).First());
+
+        h.Speech.Paused = true;
+        await card.PlayTestCommand.ExecuteAsync(null);
+        Assert.Contains("paused", card.TestError);
+        h.Speech.Paused = false;
+        h.Speech.Enabled = false;
+        await card.PlayTestCommand.ExecuteAsync(null);
+        Assert.Contains("Speech is off", card.TestError);
+    }
 }

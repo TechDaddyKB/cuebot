@@ -5,6 +5,13 @@ What changed in each version of Cuebot, newest first. Each line links to the gui
 To get the newest version, see [Updating Cuebot](updating.md). For every place to download Cuebot and the phone app, see
 [Where to get Cuebot](get-cuebot.md).
 
+## Next version
+
+These changes are ready, but not in a download yet.
+
+- **A card for each voice engine.** Piper, Kokoro, Kitten and Matcha used to share one crowded card. Now each has its own, so you pick the one you want and click **Download**. Your voices and voice aliases move along by themselves. See [free voices on your computer](../sound/text-to-speech.md#the-voice-library-free-voices-on-your-computer).
+- **Hear a voice before you use it.** Every engine card has **Play test**, which says "This is a test of the currently selected voice." or your own words. See [Hear a voice](../sound/text-to-speech.md#hear-a-voice-before-you-use-it).
+
 ## 1.1.0
 
 Cuebot updates itself from now on, the Dashboard says whether you are ready to go live, and you can see why an action did

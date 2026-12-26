@@ -72,7 +72,7 @@ public sealed class BackupService
     public const string VoicesFolder = "voices";
 
     /// <summary>
-    /// A voice folder a backup leaves out, and a restore leaves alone: one downloaded from Piper's catalog
+    /// A voice folder a backup leaves out, and a restore leaves alone: one Cuebot downloaded
     /// (<see cref="VoiceLibrary.DownloadedMarker"/>), or one of Cuebot's own unfinished imports (".import-...").
     /// </summary>
     internal static bool IsRedownloadableVoice(string voiceFolder) =>

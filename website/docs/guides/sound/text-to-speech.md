@@ -19,7 +19,7 @@ This page sets up a voice and makes an action talk. To read chat or events out l
 An **engine** is the thing that makes the voice. Open the **Engines** sub-page. It has two groups of cards: **On this
 computer** and **Cloud engines**.
 
-![Audio > Speech > Engines: Windows voices, eSpeak NG and the Voice library on this computer, then the cloud engines](../../assets/shots/sound/audio-speech-engines.png)
+![Audio > Speech > Engines: Windows voices, eSpeak NG, Piper and the other engines on this computer, then the cloud engines](../../assets/shots/sound/audio-speech-engines.png)
 
 ### Engines on this computer
 
@@ -29,7 +29,26 @@ These are free and keep working without internet.
 | --- | --- | --- |
 | **Windows voices** | Windows only | Nothing. These are the voices already in Windows (the old SAPI ones and the newer OneCore ones). |
 | **eSpeak NG** | Windows, macOS and Linux | Install eSpeak NG first. Windows: the installer from [eSpeak NG's GitHub page](https://github.com/espeak-ng/espeak-ng/releases) (Cuebot looks in `Program Files\eSpeak NG`). macOS: `brew install espeak-ng`. Linux: the `espeak-ng` package (for example `sudo apt install espeak-ng`; the Flatpak already has it). It sounds robotic, but it is tiny and fast. |
-| **Voice library (Piper, Kokoro and more, free and offline)** | Windows, macOS and Linux | Click **Get voice engine** once (a download of about 50 to 65 MB; the card shows the size for your computer), then download or import voices. See [the voice library](#the-voice-library-free-voices-on-your-computer) below. |
+| **Piper** | Windows, macOS and Linux | Pick a voice and click **Download**. Quick on any computer, with the most voices and languages. |
+| **Kokoro** | Windows, macOS and Linux | Click **Download**. Sounds more like a real person, but needs a faster computer. |
+| **Kitten** | Windows, macOS and Linux | Click **Download**. English only. Tiny and quick, good for an older computer. |
+| **Matcha** | Windows, macOS and Linux | Click **Download**. One calm English voice. |
+
+Not sure? Start with **Piper**. You can have as many of them as you like, and delete the ones you don't.
+See [Piper, Kokoro, Kitten and Matcha](#the-voice-library-free-voices-on-your-computer) below.
+
+### Hear a voice before you use it
+
+Every card can say something out loud, so you can pick with your ears.
+
+1. Open the card of an engine. For **Piper**, **Kokoro**, **Kitten** and **Matcha** your voices are already there. For
+   the others, click **Check** first: Cuebot asks the engine which voices it has.
+2. Under **Hear a voice**, pick a voice.
+3. Click **Play test**. It says "This is a test of the currently selected voice." Type something else in the box if you
+   want to hear that instead. **Stop** makes it quiet.
+
+You hear it from the same speakers, and just as loud, as when Cuebot speaks on stream, so do this before you go live.
+A test with a cloud engine counts as normal use of your account with that company.
 
 ### Cloud engines
 
@@ -51,7 +70,7 @@ log.
 | **TTS Monster** | **API key or overlay URL** | The [TTS Monster](https://tts.monster) console: copy the API key, or paste the overlay link that contains it. |
 | **UberDuck** | **API key** and **API secret** (paid plan) | [UberDuck](https://uberduck.ai) › **Account** › **API keys**. |
 
-Paste what the card asks for, then click **Test**. Cuebot checks the engine works and lists its voices. When something
+Paste what the card asks for, then click **Check**. Cuebot checks the engine works and lists its voices. When something
 is missing, the card says what, for example "Enter the Azure Speech region (e.g. eastus)."
 
 Acapela's own voice tags and sound codes, such as `\pau=500\` or `#LAUGH01#`, are not applied. Cuebot removes their
@@ -63,49 +82,56 @@ markers so chat can't change the voice or play sounds.
     give you a secret to paste.
 
 !!! warning "Experimental"
-    Of the engines, the voice library (Piper) and eSpeak NG have been tried for real. **OpenAI**, **ElevenLabs**,
+    Of the engines, Piper, Kokoro, Kitten, Matcha and eSpeak NG have been tried for real. **OpenAI**, **ElevenLabs**,
     **Microsoft Azure**, **Google Cloud**, **Amazon Polly**, **IBM Watson**, **Acapela Cloud**, **CereProc**, **TTS
     Monster** and **UberDuck** are built and tested with pretend services, but not yet with a real account. OpenAI's
     old voices were tried for real before OpenAI replaced them; the new model was not tried with a real key yet. See
     [What's experimental](../help/experimental.md).
 
-### The voice library: free voices on your computer
+### Piper, Kokoro, Kitten and Matcha: free voices on your computer { #the-voice-library-free-voices-on-your-computer }
 
-The voice library holds free voices that run on your own computer. They need no account, cost nothing, and keep
-working without internet. It speaks these kinds of voices:
+These four engines make voices on your own computer. They need no account, cost nothing, and keep working without
+internet. Each one has its own card on the **Engines** sub-page, so you only get the ones you want:
 
-- **Piper voices**, old and new, from [Piper's voice collection](https://huggingface.co/rhasspy/piper-voices).
-- **sherpa-onnx voice packages** ([list](https://k2-fsa.github.io/sherpa/onnx/tts/all/index.html)): Piper voices
-  such as GLaDOS (`vits-piper-...`), **Kokoro**, **Kitten** and **Matcha** voices that use espeak-ng.
+- **Piper** has the most voices, from [Piper's voice collection](https://huggingface.co/rhasspy/piper-voices). It also
+  speaks Piper voices from other places, such as GLaDOS.
+- **Kokoro** is one download with many voices inside. The six-language ones speak English, Spanish, French, Hindi,
+  Italian and Brazilian Portuguese; each voice uses its own language.
+- **Kitten** has small English voices in three sizes.
+- **Matcha** has one English voice.
 
-Kokoro's multi-language packages speak English, Spanish, French, Hindi, Italian and Brazilian Portuguese; each speaker
-uses its own language. For the languages other than English, Cuebot turns the text into sounds with espeak-ng itself,
-so how good they sound varies. Their Japanese and Mandarin speakers are left out, and so are Matcha voices that read
-from a word list (the Chinese ones), because Cuebot cannot turn text into their sounds.
+To get a voice:
 
-All of them are on the **Engines** sub-page, on the **Voice library** card.
+1. Open the card you want, for example **Kokoro**.
+2. Pick a voice under **Download a voice**. On the **Piper** card, click **Show voices** first, and type your language
+   in the small box (for example `English` or `Spanish`) to make the list shorter.
+3. Click **Download**. The first time, Cuebot also gets the **voice engine**: the small program that does the speaking
+   (about 50 to 65 MB). All four cards share it, so you only wait for it once.
+4. Click **Test** next to your new voice to hear it. It is now in every voice picker, so you can use it in a
+   [voice alias](#2-make-a-voice-alias).
 
-1. Click **Get voice engine**. It downloads Cuebot's voice engine once, on Windows, macOS and Linux. Once it is
-   there, the button says **Repair voice engine** (click it if the engine ever breaks).
-2. Click **Show voices**. Type your language in the small box (for example `English` or `Spanish`) to make the list
-   shorter.
-3. Pick a voice and click **Download**. **Medium** voices sound good and are quick; **high** ones sound a little better
-   but are bigger. Most voices are 20 to 120 MB.
-4. Click **Test** on the card. Your voice is now in every voice picker, so you can use it in a voice alias.
+Bigger voices sound a little better; smaller ones are quicker. If the voice engine ever breaks, click **Repair voice
+engine** on any of the four cards.
 
-**Voices you already have.** Click **Import voice...** and pick either:
+!!! note "Languages"
+    For Kokoro's languages other than English, Cuebot turns the text into sounds with espeak-ng, so how good they sound
+    varies. Kokoro's Japanese and Mandarin voices are left out, and so are Matcha voices that read from a word list (the
+    Chinese ones), because Cuebot cannot turn text into their sounds.
+
+**Voices you already have.** Click **Import voice...** on any of the four cards and pick one of these. Cuebot works out
+which kind it is and puts it on the right card:
 
 - a Piper voice: its `.onnx` file together with its `.onnx.json` file (picking the `.onnx` is enough when the
   `.json` is next to it), or
-- a voice package: a `.tar.bz2` or `.tar.gz` file, such as `vits-piper-en_US-glados-high.tar.bz2`,
-  `kokoro-int8-multi-lang-v1_0.tar.bz2`, `kitten-nano-en-v0_8-int8.tar.bz2` or `matcha-icefall-en_US-ljspeech.tar.bz2`
-  from sherpa-onnx. Matcha voices also need a *vocoder*, which sherpa-onnx publishes separately: Cuebot downloads it
+- a voice package from [sherpa-onnx](https://k2-fsa.github.io/sherpa/onnx/tts/all/index.html): a `.tar.bz2` or `.tar.gz` file, such as `vits-piper-en_US-glados-high.tar.bz2`,
+  `kokoro-int8-multi-lang-v1_0.tar.bz2`, `kitten-nano-en-v0_8-int8.tar.bz2` or `matcha-icefall-en_US-ljspeech.tar.bz2`.
+  Matcha voices also need a *vocoder*, which sherpa-onnx publishes separately: Cuebot downloads it
   (`hifigan_v2.onnx`, 4 MB) and puts it with the voice.
 
 Cuebot unpacks the voice, checks it, and puts it in a folder of its own inside the voices folder. Tick **Move the files
 instead of copying them** to delete the originals afterwards; they are only deleted once the voice is in the voices
-folder, so a refused import never loses them. Cuebot refuses packages that hold no voice, or that try
-to write outside their folder.
+folder, so a refused import never loses them. Cuebot refuses packages that hold no voice, or that try to write outside
+their folder.
 
 **The voices folder.** Click **Open voices folder** to see it: one folder per voice. You can also copy a voice folder
 in, or delete one, by hand. Cuebot notices within a second or two, without a restart.
@@ -122,8 +148,12 @@ click **Delete** next to it.
     Cuebot checks every file after downloading it and throws away anything that doesn't match. Each voice has its own
     licence, listed in its model card; most allow streaming.
 
+!!! tip "Coming from Cuebot 1.1.0"
+    These voices used to share one card, called **Voice library**. Your voices are all still there, each on the card of
+    its own kind, and your voice aliases follow them by themselves.
+
 !!! tip "Coming from Cuebot 1.0.6 or earlier"
-    Your Piper voices move into the voice library by themselves, so you don't download them again. The Piper program
+    Your Piper voices move to the **Piper** card by themselves, so you don't download them again. The Piper program
     you got then keeps speaking them until you click **Get voice engine**. Voices rebuilt in November 2026 for a newer
     Piper (most medium English voices, for example `en_US-amy-medium`) need the voice engine: without it, they say so
     instead of crashing Piper.
@@ -142,7 +172,7 @@ secret". It costs a little money: reading a normal chat message out loud costs a
 4. Optional: type how the voices should sound into **How the voices should sound (optional)**. In a voice alias, pick
    a **Speaking style** to change it for just that alias: Cheerful, Calm, Excited, Sad, Serious, Whispering, Spooky,
    Like a sports announcer or Like a pirate.
-5. Click **Test** to see the 10 voices: Alloy, Ash, Ballad, Cedar, Coral, Echo, Marin, Sage, Shimmer and Verse.
+5. Click **Check** to see the 10 voices: Alloy, Ash, Ballad, Cedar, Coral, Echo, Marin, Sage, Shimmer and Verse.
 
 !!! note "Why the model changed"
     OpenAI retired its old voice models (`gpt-4o-mini-tts`, `tts-1` and `tts-1-hd`) on 6 January 2027, so Cuebot now
@@ -180,7 +210,7 @@ At the top, **Default alias** is used whenever an action does not name an alias 
 
 Who changes the pitch:
 
-- For Windows voices, the voice library and OpenAI, Cuebot changes the pitch itself. So it works with every one of
+- For Windows voices, Piper, Kokoro, Kitten, Matcha and OpenAI, Cuebot changes the pitch itself. So it works with every one of
   them, including the newer Windows voices such as "Microsoft Ana Online".
 - eSpeak NG, Azure, Google, Watson and CereProc change it themselves. Amazon Polly only does it for `standard` voices.
   ElevenLabs has no pitch: the slider changes its *stability* instead.
@@ -273,9 +303,9 @@ where every spoken text is saved as a sound file.
 | What you see | What to do |
 | --- | --- |
 | **eSpeak NG** says "espeak-ng is not installed or not on PATH." | Install eSpeak NG (see the table above) and restart Cuebot. |
-| **Windows voices** says "Windows voices are only available on Windows." | Use the voice library or eSpeak NG on macOS and Linux. |
-| A cloud card says "Enter … in the speech settings." | Fill in every box the card asks for, then click **Test**. |
-| A library voice has a red line, like **needs Cuebot's voice engine** | Click **Get voice engine** (or **Repair voice engine**). |
+| **Windows voices** says "Windows voices are only available on Windows." | Use Piper, Kokoro or eSpeak NG on macOS and Linux. |
+| A cloud card says "Enter … in the speech settings." | Fill in every box the card asks for, then click **Check**. |
+| A voice under **Your voices** has a red line, like **needs Cuebot's voice engine** | Click **Get voice engine** (or **Repair voice engine**). |
 | The **Pitch** slider is greyed out | The alias uses UberDuck or TTS Monster, which can't change pitch. |
 | Viewers' bad words are read out by a **Speak** step | Tick **Apply filters (bad words, links, length)** in that step. |
 | An old OpenAI alias sounds different | OpenAI replaced its voices; Fable, Nova and Onyx became Alloy. Pick another voice in the alias. |
