@@ -20,7 +20,38 @@ permissions:
   contents: read
 
 jobs:
+  # Which languages to scan (.github/scripts/changes.sh). The Swift scan compiles the iOS app on a Mac, by far the slowest,
+  # so a pull request that cannot change its outcome skips it; so do the C# and Kotlin scans when only docs/ and the like
+  # change. Every push to main and the weekly run scan everything.
+  languages:
+    runs-on: ubuntu-latest
+    outputs:
+      include: ${{ steps.languages.outputs.include }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+      - id: languages
+        shell: bash   # with pipefail: a failing script must fail the job
+        run: |
+          changes=$(.github/scripts/changes.sh)
+          echo "$changes"
+          eval "$changes"
+          jq -c --argjson app "$app" --argjson ios "$ios" \
+            'map(select((.language != "swift" or $ios) and ((.language | IN("csharp", "java-kotlin") | not) or $app)))' \
+            <<'JSON' | sed 's/^/include=/' | tee -a "$GITHUB_OUTPUT"
+          [
+            { "language": "csharp", "build-mode": "none", "os": "ubuntu-latest" },
+            { "language": "javascript-typescript", "build-mode": "none", "os": "ubuntu-latest" },
+            { "language": "python", "build-mode": "none", "os": "ubuntu-latest" },
+            { "language": "actions", "build-mode": "none", "os": "ubuntu-latest" },
+            { "language": "java-kotlin", "build-mode": "manual", "os": "ubuntu-latest" },
+            { "language": "swift", "build-mode": "manual", "os": "macos-latest" }
+          ]
+          JSON
+
   analyze:
+    needs: languages
     name: Analyze (${{ matrix.language }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
@@ -31,13 +62,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { language: csharp, build-mode: none, os: ubuntu-latest }
-          - { language: javascript-typescript, build-mode: none, os: ubuntu-latest }
-          - { language: python, build-mode: none, os: ubuntu-latest }
-          - { language: actions, build-mode: none, os: ubuntu-latest }
-          - { language: java-kotlin, build-mode: manual, os: ubuntu-latest }
-          - { language: swift, build-mode: manual, os: macos-latest }
+        include: ${{ fromJSON(needs.languages.outputs.include) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -63,6 +88,12 @@ jobs:
           [ -n "$xcode" ] && sudo xcode-select -s "$xcode"
           xcodebuild -version
 
+      # Before CodeQL starts watching: under its tracer this took more than five minutes.
+      - if: matrix.language == 'swift'
+        name: Let Xcode load the project and its local package
+        working-directory: clients/ios/CuebotCompanion
+        run: xcodebuild -resolvePackageDependencies -project CuebotCompanion.xcodeproj -scheme CuebotCompanion
+
       - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           languages: ${{ matrix.language }}
@@ -78,13 +109,14 @@ jobs:
           ci/gradle.sh --no-daemon --no-build-cache --no-configuration-cache --rerun-tasks
           :core:compileTestKotlin :app:compileDebugUnitTestKotlin
 
-      # The app target builds CuebotKit too. A simulator build needs no Apple account or signing.
+      # The app target builds CuebotKit too. A simulator build needs no Apple account or signing. One architecture is
+      # enough: the code has no architecture-specific parts, and a second one compiles every file again.
       - if: matrix.language == 'swift'
         name: Build the iOS app
         working-directory: clients/ios/CuebotCompanion
         run: |
           xcodebuild build -project CuebotCompanion.xcodeproj -scheme CuebotCompanion \
-            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO
+            -destination 'generic/platform=iOS Simulator' ARCHS=arm64 CODE_SIGNING_ALLOWED=NO
 
       - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
