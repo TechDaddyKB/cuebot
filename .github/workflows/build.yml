@@ -46,10 +46,8 @@ jobs:
           - { rid: linux-x64, os: ubuntu-24.04 }
           - { rid: linux-arm64, os: ubuntu-24.04 }
           - { rid: win-x64, os: ubuntu-24.04 }
-          - { rid: osx-arm64, os: macos-latest }
-          - { rid: osx-x64, os: macos-latest }
     runs-on: ${{ matrix.os }}
-    steps:
+    steps: &ffmpeg-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -80,6 +78,19 @@ jobs:
           name: ffmpeg-${{ matrix.rid }}
           path: artifacts/ffmpeg/${{ matrix.rid }}
 
+  # A job of its own, so that Windows and Linux do not wait for a free Mac.
+  ffmpeg-macos:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { rid: osx-arm64, os: macos-latest }
+          - { rid: osx-x64, os: macos-latest }
+    runs-on: ${{ matrix.os }}
+    steps: *ffmpeg-steps
+
   # The required checks. They must report on every pull request, and GitHub counts a skipped job as passed. So these run
   # unless changes.sh said the tests are not needed, also when an earlier job failed: they then fail too. The matrix job
   # skips its steps instead of itself, because a skipped matrix never reports the names the ruleset waits for.
@@ -87,7 +98,7 @@ jobs:
     needs: [changes, ffmpeg]
     if: ${{ !cancelled() }}
     strategy:
-      fail-fast: false
+      fail-fast: ${{ github.event_name == 'pull_request' }}
       matrix:
         os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
@@ -283,7 +294,7 @@ jobs:
 
   # The Mac tests are a job of their own, so a flaky Mac test can be run again without the Windows and Linux ones.
   test-macos:
-    needs: [changes, ffmpeg]
+    needs: [changes, ffmpeg-macos]
     if: ${{ !cancelled() && needs.changes.outputs.app != 'false' }}
     runs-on: macos-latest
     steps:
@@ -305,7 +316,7 @@ jobs:
       - run: dotnet test Cuebot.slnx -c Release --no-build -m:2
 
   macos-package:
-    needs: ffmpeg
+    needs: ffmpeg-macos
     runs-on: macos-latest
     # Developer ID signing and notarization (docs/CODE_SIGNING.md): the secrets live in this environment, which pull
     # requests do not get, so forks and pull requests still build ad-hoc signed images.
@@ -464,6 +475,35 @@ jobs:
             artifacts/*.pkg.tar.zst
             artifacts/namcap-*.txt
             artifacts/smoke-*
+
+  # A required check failed on a pull request: stop everything still running for that commit, the scans too, so the result
+  # is there at once. One job per check, because a job waits for everything it needs. Never on main or for a release.
+  stop-after-test:
+    needs: test
+    if: ${{ failure() && github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps: &stop-steps
+      - name: Stop this pull request's other checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          COMMIT: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # This run last: cancelling it also ends this job. Pull requests from forks may not cancel anything.
+          for run in $(gh run list --commit "$COMMIT" --event pull_request --limit 50 --json databaseId,status \
+              --jq '.[] | select(.status != "completed") | .databaseId' | grep -vx "$GITHUB_RUN_ID") "$GITHUB_RUN_ID"; do
+            gh run cancel "$run" || echo "::warning::Could not stop run $run"
+          done
+
+  stop-after-test-macos:
+    needs: test-macos
+    if: ${{ failure() && github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps: *stop-steps
 
   portal:
     # The mod portal (services/portal/): its browser-side encryption, checked against the same vectors as tests/Cuebot.Portal.Tests,

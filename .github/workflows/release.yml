@@ -14,6 +14,7 @@ jobs:
     permissions:
       contents: read
       id-token: write   # the Windows package job signs with Azure Artifact Signing through OpenID Connect (docs/CODE_SIGNING.md)
+      actions: write    # asked for by build.yml's stop-after jobs, which only run on pull requests
     secrets: inherit   # the built-in app credentials (docs/BUILT_IN_APPS.md)
 
   tarballs:
