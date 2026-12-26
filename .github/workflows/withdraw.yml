@@ -136,7 +136,7 @@ jobs:
       - name: What is left to do by hand
         run: |
           {
-            echo "- Google Play: halt the staged rollout of this version."
+            echo "- Google Play: halt this version in the Play Console (Production), and release a fixed version."
             echo "- App Store: pause the phased release, and ask for an expedited review of the fix."
             echo "- AUR: push the previous version's PKGBUILD with a higher pkgrel, or the fix."
             echo "- After an undo: the version is not the newest again by itself. Release a new one, or run the release's update-index job again."

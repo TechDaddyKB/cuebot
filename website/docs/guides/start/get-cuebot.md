@@ -30,8 +30,8 @@ This is [Cuebot Companion](../mods/phone-app.md), the phone app. It is free.
 | Your device | Where to get it |
 | --- | --- |
 | iPhone or iPad, iOS or iPadOS 18 or newer | [Cuebot Companion on the App Store](https://apps.apple.com/us/app/cuebot-companion/id6835937932) |
-| Android 10 or newer | `Cuebot-Companion-<version>.apk` from the [releases page](https://github.com/TechDaddyKB/cuebot/releases/latest). See [Installing the APK](../mods/phone-app.md#get-the-app). |
-| Android, from Google Play | Coming. It is not on Google Play for everyone yet, so use the APK for now. |
+| Android 10 or newer | [Cuebot Companion on Google Play](https://play.google.com/store/apps/details?id=digital.techdaddy.cuebot.companion) |
+| Android, without Google Play | `Cuebot-Companion-<version>.apk` from the [releases page](https://github.com/TechDaddyKB/cuebot/releases/latest). See [Installing the APK](../mods/phone-app.md#get-the-app). |
 
 !!! tip "Full releases and test versions"
     The release marked **Latest** is the one for most people. Releases marked **Pre-release** are test versions; skip

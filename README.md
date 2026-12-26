@@ -80,7 +80,8 @@ Nothing else needs to be installed: each download includes everything it needs. 
 by Apple. Cuebot is not on the AUR or Flathub yet.
 
 **Phone app:** Cuebot Companion is on the [App Store](https://apps.apple.com/us/app/cuebot-companion/id6835937932) for
-iPhone and iPad. For Android, download `Cuebot-Companion-<version>.apk` from the releases page; Google Play is coming.
+iPhone and iPad, and on [Google Play](https://play.google.com/store/apps/details?id=digital.techdaddy.cuebot.companion) for
+Android. The releases page also has it as `Cuebot-Companion-<version>.apk`.
 
 [Where to get Cuebot](https://techdaddykb.github.io/cuebot/guides/start/get-cuebot/) lists every place to get it, and
 what is signed.

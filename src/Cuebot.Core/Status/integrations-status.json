@@ -534,7 +534,7 @@
       "name": "Phone app (Cuebot Companion)",
       "maturity": "partly",
       "pages": ["Servers"],
-      "note": "Checked on Android emulators and Apple's simulators, not on a real phone or tablet. The iPhone app is on the App Store; on Android use the APK, Google Play is not public yet."
+      "note": "Checked on Android emulators and Apple's simulators, not on a real phone or tablet. The iPhone app is on the App Store; the Android app is on Google Play."
     },
     {
       "id": "mod-portal",

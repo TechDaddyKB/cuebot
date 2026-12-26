@@ -16,7 +16,7 @@ Start with [The phone app](phone-app.md) (getting it, pairing, approving, moddin
 
 | What | Android | iPhone and iPad |
 | --- | --- | --- |
-| Get the app | APK from the releases page | [App Store](https://apps.apple.com/us/app/cuebot-companion/id6835937932) |
+| Get the app | [Google Play](https://play.google.com/store/apps/details?id=digital.techdaddy.cuebot.companion), or the APK from the releases page | [App Store](https://apps.apple.com/us/app/cuebot-companion/id6835937932) |
 | Close the side menu | Tap beside it, Back, or swipe it left | Tap beside it |
 | Waiting changes in the menu | A number next to **Mods**, and a dot on the menu button | A number next to **Mods** (no dot on the menu button) |
 | **Keep menu open** works on | Any screen at least about 600 points wide: tablets, most phones turned sideways | iPad when the app has the whole screen or most of it (not Slide Over or a narrow Split View), and the big iPhones (Plus, Pro Max) turned sideways |

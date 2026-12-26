@@ -77,7 +77,7 @@ jobs:
           name: linux-tarballs
           path: artifacts/Cuebot-*-linux-*.tar.gz
 
-  # Cuebot Companion for Android: the release APK (attached to the release) and AAB (kept as an artifact for later),
+  # Cuebot Companion for Android: the release APK (attached to the release) and AAB (which google-play publishes),
   # signed with the release key when the secrets are set (clients/android/ci/release.sh). versionCode is this
   # workflow's run number plus 100, which only goes up: Google Play already holds versionCodes 26 and 27 (v1.0.0, the
   # second one uploaded by hand after the app signing key change), and Play never accepts a versionCode twice.
@@ -85,6 +85,9 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      code: ${{ steps.version.outputs.code }}
     env:
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -97,7 +100,11 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
-      - run: clients/android/ci/release.sh "${GITHUB_REF_NAME#v}" "$((${{ github.run_number }} + 100))"
+      - id: version
+        run: |
+          echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          echo "code=$((GITHUB_RUN_NUMBER + 100))" >> "$GITHUB_OUTPUT"
+      - run: clients/android/ci/release.sh "${GITHUB_REF_NAME#v}" "$((GITHUB_RUN_NUMBER + 100))"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: android
@@ -260,6 +267,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run docs.yml --repo "$GITHUB_REPOSITORY" --ref main
+
+  # Cuebot Companion to everyone on Google Play, once the GitHub release is out. Never a release candidate.
+  google-play:
+    needs: [android, publish]
+    if: ${{ !cancelled() && needs.android.result == 'success' && needs.publish.result == 'success' && !contains(github.ref_name, '-') }}
+    uses: ./.github/workflows/google-play.yml
+    permissions:
+      contents: read
+    with:
+      version: ${{ needs.android.outputs.version }}
+      code: ${{ needs.android.outputs.code }}
+    secrets:
+      PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
 
   aur:
     needs: publish

@@ -42,7 +42,8 @@ or rename in Cuebot shows up straight away.
 | Phone | How to get it |
 | --- | --- |
 | **iPhone and iPad**, iOS or iPadOS 18 or newer | Get [Cuebot Companion on the App Store](https://apps.apple.com/us/app/cuebot-companion/id6835937932). |
-| **Android** 10 or newer | Download `Cuebot-Companion-<version>.apk` from the [releases page](https://github.com/TechDaddyKB/cuebot/releases/latest), next to the computer downloads. It is not on Google Play yet. |
+| **Android** 10 or newer | Get [Cuebot Companion on Google Play](https://play.google.com/store/apps/details?id=digital.techdaddy.cuebot.companion). |
+| **Android**, without Google Play | Download `Cuebot-Companion-<version>.apk` from the [releases page](https://github.com/TechDaddyKB/cuebot/releases/latest), next to the computer downloads. |
 
 [Where to get Cuebot](../start/get-cuebot.md) has the full list, with the computer downloads.
 
