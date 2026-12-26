@@ -103,7 +103,8 @@ internal sealed class UtteranceRecognitionSession : IRecognitionSession
                         {
                             Alternates = [new RecognitionAlternate(text.Text.Trim(), Math.Clamp(text.Confidence, 0, 1))],
                             Language = text.Language,
-                            Duration = TimeSpan.FromSeconds((double)job.Samples.Length / Rate),
+                            Duration = job.Length,
+                            StartedAt = job.At - job.Length,
                         });
                     }
                 }
@@ -140,5 +141,10 @@ internal sealed class UtteranceRecognitionSession : IRecognitionSession
         await _transcriber.DisposeAsync().ConfigureAwait(false);
     }
 
-    private sealed record Job(long Id, float[] Samples, bool IsFinal);
+    private sealed record Job(long Id, float[] Samples, bool IsFinal)
+    {
+        public DateTimeOffset At { get; } = DateTimeOffset.UtcNow;
+
+        public TimeSpan Length => TimeSpan.FromSeconds((double)Samples.Length / Rate);
+    }
 }

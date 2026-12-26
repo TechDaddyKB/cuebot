@@ -20,7 +20,7 @@ your keyboard, and even your voice. Pick the one you have below to read how to s
 | **MIDI devices** (pads, keyboards, knob and fader boxes) | Pads and knobs start the **MIDI Message** trigger; **Learn** fills in the details for you. Actions can send MIDI back, for example to light a pad. | **Input** › **Input** › **MIDI** | Windows, Linux and macOS | [MIDI](midi.md) |
 | **Game controllers** (Xbox, PlayStation, Switch Pro, Joy-Con, joysticks) | Buttons, button combos, sticks and the D-pad become triggers. Rumble and lights on pads that have them. | **Input** › **Input** › **Game controllers** | Windows and Linux (on a Mac it has not been tried) | [Game controllers](game-controllers.md) |
 | **Keyboard shortcuts** | A key or key combination runs an action, even while another window is in front. | **Automation** › **Hotkeys** | See its guide | [Hotkeys](../actions/hotkeys.md) |
-| **Your voice** | Say a phrase, and an action runs. | **Audio** › **Voice Control** | See its guide | [Voice control](../sound/voice-control.md) |
+| **Your voice** | Say "Hey Cuebot" and ask, or say a phrase and an action runs. | **Audio** › **Voice Control** | See its guide | [Voice control](../sound/voice-control.md) |
 
 A GoXLR's buttons can be hotkeys too: see [GoXLR](goxlr.md).
 

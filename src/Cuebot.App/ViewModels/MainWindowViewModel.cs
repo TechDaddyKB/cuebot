@@ -67,7 +67,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         ["Decks"] = "Web control decks for your phone or tablet.",
         ["Input"] = "MIDI devices and game controllers.",
         ["Stream Deck"] = "Elgato Stream Deck keys, through the plugin or USB.",
-        ["Voice Control"] = "Spoken commands that fire triggers.",
+        ["Voice Control"] = "Talk to Cuebot: a wake word, questions, and your own voice commands.",
         ["Twitch"] = "Your Twitch account, channel and settings.",
         ["YouTube"] = "Your YouTube channel, chat and settings.",
         ["Kick"] = "Your Kick account, channel and settings.",
@@ -146,7 +146,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
             new Cuebot.App.ViewModels.YouTube.YouTubeViewModel(host.Get<Cuebot.YouTube.YouTubeService>()),
             new Cuebot.App.ViewModels.Kick.KickViewModel(host.Get<Cuebot.Kick.KickService>(), host.Get<Cuebot.Obs.ObsService>()),
             new Cuebot.App.ViewModels.Donations.DonationsViewModel(host.Get<Cuebot.Donations.DonationServices>()),
-            new Cuebot.App.ViewModels.VoiceControl.VoiceControlViewModel(host.Get<Cuebot.VoiceControl.VoiceControlService>()),
+            new Cuebot.App.ViewModels.VoiceControl.VoiceControlViewModel(host.Get<Cuebot.VoiceControl.VoiceControlService>(),
+                host.Get<Cuebot.VoiceControl.Wake.WakeWordService>(), host.Get<Cuebot.Speech.SpeechService>()),
             new InputPageViewModel(
                 new Cuebot.App.ViewModels.Midi.MidiViewModel(host.Get<Cuebot.Midi.MidiService>()),
                 new Cuebot.App.ViewModels.Controllers.ControllersViewModel(host.Get<Cuebot.Controllers.ControllerService>())),

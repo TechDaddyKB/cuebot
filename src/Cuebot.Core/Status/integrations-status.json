@@ -689,7 +689,7 @@
     },
     {
       "id": "voice-control",
-      "name": "Voice control (Whisper)",
+      "name": "Voice control and wake word (Whisper)",
       "maturity": "tested",
       "pages": ["Voice Control"],
       "types": ["voiceControl."],

@@ -4,7 +4,7 @@ using Cuebot.Server.Mcp;
 namespace Cuebot.Assistant;
 
 /// <summary>
-/// Assistant conversations for people other than the streamer (mods in the mod portal). Each has its own key, its own
+/// Assistant conversations apart from the Assistant page (mods in the mod portal, questions asked out loud). Each has its own key, its own
 /// tools (<see cref="McpScope"/>: only what that person may do) and its own conversation with the streamer's AI, apart
 /// from the Assistant page's. Turns run in the background and are read with <see cref="ScopedConversation.Since"/>, so a
 /// caller that can only ask and answer (the portal's relay link) can follow along.
@@ -210,7 +210,7 @@ public sealed class ScopedConversation : IAsyncDisposable
         }
         catch (Exception ex)
         {
-            log.Warn("Assistant", $"A mod portal conversation failed: {ex.Message}");
+            log.Warn("Assistant", $"A separate conversation failed: {ex.Message}");
             Line("error", ex.Message);
         }
         finally
@@ -306,7 +306,7 @@ public sealed class ScopedConversation : IAsyncDisposable
         var tools = new AssistantTools(_owner.Assistant.Servers.Mcp, _scope);
         _session = provider.StartSession(new AssistantContext(_instructions, tools, mcp, model, folder));
         _sessionKey = (provider.Id, model);
-        _owner.Assistant.Log.Info("Assistant", $"New mod portal conversation with {provider.Name}{(model.Length > 0 ? $" ({model})" : "")}");
+        _owner.Assistant.Log.Info("Assistant", $"New separate conversation with {provider.Name}{(model.Length > 0 ? $" ({model})" : "")}");
         return _session;
     }
 
@@ -319,7 +319,7 @@ public sealed class ScopedConversation : IAsyncDisposable
         _registration = null;
         if (session is null) return;
         try { await session.DisposeAsync().ConfigureAwait(false); }
-        catch (Exception ex) { _owner.Assistant.Log.Debug("Assistant", $"Closing a mod portal conversation: {ex.Message}"); }
+        catch (Exception ex) { _owner.Assistant.Log.Debug("Assistant", $"Closing a separate conversation: {ex.Message}"); }
     }
 
     // ---- lines (callers hold _gate) ---------------------------------------------------------------------------------

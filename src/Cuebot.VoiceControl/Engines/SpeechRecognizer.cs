@@ -17,6 +17,9 @@ public sealed record RecognitionResult(long UtteranceId, string Text, double Con
     public string? Language { get; init; }
 
     public TimeSpan Duration { get; init; }
+
+    /// <summary>When the sentence began, when the engine knows (results arrive some time after it ended).</summary>
+    public DateTimeOffset? StartedAt { get; init; }
 }
 
 /// <summary>How a session should recognise: language, the command phrases it may favour, interim results.</summary>

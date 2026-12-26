@@ -9,6 +9,7 @@ To get the newest version, see [Updating Cuebot](updating.md). For every place t
 
 These changes are ready, but not in a download yet.
 
+- **"Hey Cuebot!"** Call Cuebot by its name and ask. It can tell the time, make a clip, start a recording, switch scenes, run your actions and more, all by itself. If you have set up an AI, it answers your other questions too, out loud. Your voice never leaves your computer. See [Hey Cuebot](../sound/voice-control.md#hey-cuebot-the-wake-word).
 - **A card for each voice engine.** Piper, Kokoro, Kitten and Matcha used to share one crowded card. Now each has its own, so you pick the one you want and click **Download**. Your voices and voice aliases move along by themselves. See [free voices on your computer](../sound/text-to-speech.md#the-voice-library-free-voices-on-your-computer).
 - **Hear a voice before you use it.** Every engine card has **Play test**, which says "This is a test of the currently selected voice." or your own words. See [Hear a voice](../sound/text-to-speech.md#hear-a-voice-before-you-use-it).
 - **Your own voice, or a made-up one.** The new **VoxCPM2** engine copies a voice from a few seconds of recording, or makes one up when you describe it. It can whisper, laugh or be very excited, and it all happens on your own computer. It is a big download, and wants a strong computer. See [VoxCPM2](../sound/text-to-speech.md#voxcpm2-your-own-voice-or-a-made-up-one).

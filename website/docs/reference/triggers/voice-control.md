@@ -3,6 +3,20 @@
 
 ![Adding a trigger: on the Actions page, click + Trigger and search for it](../../assets/screens/actions-trigger-picker.png)
 
+## Answer
+
+Runs when Cuebot has answered what you asked after the wake word. Handy to show the answer on your overlay, or to post it in chat.
+
+**Variables you get**
+
+| Variable | What it holds |
+| --- | --- |
+| `%voiceRequest%` | What you asked |
+| `%voiceAnswer%` | What Cuebot answered |
+| `%voiceAnsweredBy%` | Who answered: "the assistant", "your action", or the name of the built-in function |
+
+<small>Type id: `voiceControl.answer`</small>
+
 ## Command
 
 Runs when you say one of your Voice Control commands into the microphone, like "scene gaming". You set up the spoken phrases on the Voice Control page.
@@ -42,3 +56,16 @@ Runs for everything you say, once you finish a sentence, even when it is not a c
 | `%voiceCommandCount%` | How many commands were in the sentence |
 
 <small>Type id: `voiceControl.dictation`</small>
+
+## Wake Word
+
+Runs when you say the wake word, like "Hey Cuebot". Good for a small sound or a light that shows Cuebot is listening.
+
+**Variables you get**
+
+| Variable | What it holds |
+| --- | --- |
+| `%voiceRequest%` | What you said after the wake word (empty if you said only the wake word) |
+| `%voiceCommandName%` | The name of your voice command, if what you said was one |
+
+<small>Type id: `voiceControl.wakeWord`</small>

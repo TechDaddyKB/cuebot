@@ -173,8 +173,11 @@ public sealed class PageShortcutsTests : IAsyncDisposable
         voice.AddCommand("One", "one");
         voice.AddCommand("Two", "two");
         voice.AddCommand("Three", "three");
-        var vm = new VoiceControlViewModel(voice);
-        var window = Show(new VoiceControlView { DataContext = vm });
+        var vm = new VoiceControlViewModel(voice, _host.Get<Cuebot.VoiceControl.Wake.WakeWordService>());
+        var view = new VoiceControlView { DataContext = vm };
+        var window = Show(view);
+        view.FindControl<TabControl>("VoiceTabs")!.SelectedIndex = 1;
+        Pump();
         var list = window.GetVisualDescendants().OfType<ListBox>().Single(l => l.Name == "VoiceCommands");
         vm.Selected = vm.Commands[0];
         list.ContainerFromIndex(0)!.Focus();

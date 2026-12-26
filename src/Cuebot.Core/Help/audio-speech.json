@@ -59,6 +59,23 @@
         "voiceCommandName": "The name of the first command in the sentence (empty if none)",
         "voiceCommandCount": "How many commands were in the sentence"
       }
+    },
+    "voiceControl.wakeWord": {
+      "description": "Runs when you say the wake word, like \"Hey Cuebot\". Good for a small sound or a light that shows Cuebot is listening.",
+      "fields": {},
+      "variables": {
+        "voiceRequest": "What you said after the wake word (empty if you said only the wake word)",
+        "voiceCommandName": "The name of your voice command, if what you said was one"
+      }
+    },
+    "voiceControl.answer": {
+      "description": "Runs when Cuebot has answered what you asked after the wake word. Handy to show the answer on your overlay, or to post it in chat.",
+      "fields": {},
+      "variables": {
+        "voiceRequest": "What you asked",
+        "voiceAnswer": "What Cuebot answered",
+        "voiceAnsweredBy": "Who answered: \"the assistant\", \"your action\", or the name of the built-in function"
+      }
     }
   },
   "subActions": {
@@ -237,6 +254,11 @@
       "variables": {
         "voiceControlListening": "True if Voice Control is listening now"
       }
+    },
+    "voiceControl.listenForRequest": {
+      "description": "Lets you ask Cuebot something without saying the wake word: what you say next is your request. Good for a hotkey or a Stream Deck button.",
+      "fields": {},
+      "variables": {}
     }
   }
 }

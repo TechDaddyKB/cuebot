@@ -17,6 +17,12 @@ public sealed partial class AssistantViewModel : PageViewModel
     private readonly Action<string> _openUrl;
     private CancellationTokenSource? _turn;
 
+    /// <summary>Opens a card on another page (set by the main window).</summary>
+    public Action<string> OpenCard { get; set; } = _ => { };
+
+    [RelayCommand]
+    private void TalkToIt() => OpenCard("voice.wake");
+
     public AssistantViewModel(AssistantService service, Action<string>? openUrl = null) : base("Assistant")
     {
         _service = service;

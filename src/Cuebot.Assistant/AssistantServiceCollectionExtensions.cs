@@ -3,6 +3,7 @@ using Cuebot.Assistant.Providers;
 using Cuebot.Core;
 using Cuebot.Core.Logging;
 using Cuebot.Core.Storage;
+using Cuebot.Core.Voice;
 using Cuebot.Server;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -40,6 +41,8 @@ public static class AssistantServiceCollectionExtensions
             sp.GetRequiredService<JsonFile<AssistantHistoryFile>>()));
         // Conversations for others than the streamer (mods in the mod portal), each with its own tools.
         services.AddSingleton(sp => new ScopedAssistant(sp.GetRequiredService<AssistantService>()));
+        // Questions asked out loud after the wake word (Audio > Voice Control).
+        services.AddSingleton<IVoiceAssistant>(sp => new VoiceAssistant(sp.GetRequiredService<AssistantService>(), sp.GetRequiredService<ScopedAssistant>()));
         return services;
     }
 

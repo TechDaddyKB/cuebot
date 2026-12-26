@@ -6,7 +6,9 @@ using Cuebot.Core.Scripting;
 using Cuebot.Core.Storage;
 using Cuebot.Speech;
 using Cuebot.VoiceControl.Engines;
+using Cuebot.Core.Voice;
 using Cuebot.VoiceControl.Models;
+using Cuebot.VoiceControl.Wake;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Cuebot.VoiceControl;
@@ -16,7 +18,7 @@ public static class VoiceControlServiceCollectionExtensions
 {
     /// <summary>
     /// Adds settings (voicecontrol.json), the Whisper and Windows engines, the model store (data folder
-    /// <c>models/whisper</c>), <see cref="VoiceControlService"/> (an <see cref="IConnectionStatus"/>), triggers,
+    /// <c>models/whisper</c>), <see cref="VoiceControlService"/> (an <see cref="IConnectionStatus"/>), <see cref="WakeWordService"/>, triggers,
     /// sub-actions and script functions. The microphone comes from the speech module's <see cref="IAudioInput"/>
     /// (register <c>AddSpeech()</c> too; without it voice control reports that no audio input exists). Call
     /// <see cref="VoiceControlService.StartAsync"/> at startup; it listens only when Auto Start is on (default off).
@@ -40,9 +42,13 @@ public static class VoiceControlServiceCollectionExtensions
             sp.GetRequiredService<ModelStore>(),
             sp.GetRequiredService<EventBus>(),
             sp.GetRequiredService<AppLog>()));
+        // The wake word. The registry holds this module's own steps too, which reach it only when they run.
+        services.AddSingleton(sp => new VoiceFunctions(sp.GetRequiredService<ActionEngine>(), sp.GetRequiredService<Registry>(), sp.GetRequiredService<EventBus>()));
+        services.AddSingleton(sp => new WakeWordService(sp.GetRequiredService<VoiceControlService>(), sp.GetRequiredService<VoiceFunctions>(),
+            new SpokenReplies(sp.GetRequiredService<SpeechService>()), sp.GetService<IVoiceAssistant>(), sp.GetRequiredService<EventBus>(), sp.GetRequiredService<AppLog>()));
         services.AddSingleton<IConnectionStatus>(sp => sp.GetRequiredService<VoiceControlService>());
         services.AddSingleton<ITriggerProvider>(sp => new VoiceControlTriggers(sp.GetRequiredService<VoiceControlService>()));
-        services.AddSingleton(sp => new SubActionSet(VoiceControlSubActions.Create(sp.GetRequiredService<VoiceControlService>())));
+        services.AddSingleton(sp => new SubActionSet(VoiceControlSubActions.Create(sp.GetRequiredService<VoiceControlService>(), sp.GetRequiredService<WakeWordService>)));
         foreach (var typeId in VoiceControlSubActions.TypeIds)
             services.AddSingleton<ISubActionHandler>(sp => sp.GetRequiredService<SubActionSet>().Get(typeId));
         services.AddSingleton<IScriptFunctionProvider>(sp => new VoiceControlScriptFunctions(sp.GetRequiredService<VoiceControlService>()));

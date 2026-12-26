@@ -1,6 +1,7 @@
 using System.Globalization;
 using Cuebot.Core.Actions;
 using Cuebot.Core.Events;
+using Cuebot.VoiceControl.Wake;
 
 namespace Cuebot.VoiceControl;
 
@@ -10,6 +11,8 @@ internal sealed class VoiceControlTriggers(VoiceControlService voice) : ITrigger
     public const string Category = "Voice Control";
     public const string CommandTrigger = "voiceControl.command";
     public const string DictationTrigger = "voiceControl.dictation";
+    public const string WakeWordTrigger = "voiceControl.wakeWord";
+    public const string AnswerTrigger = "voiceControl.answer";
 
     public IEnumerable<ITriggerType> GetTriggers()
     {
@@ -26,6 +29,8 @@ internal sealed class VoiceControlTriggers(VoiceControlService voice) : ITrigger
         [
             new EventTriggerType(CommandTrigger, Category, "Command", VoiceControlEvents.Command, Filter(), (e, s, _) => MatchesCommand(e, s["command"])),
             new EventTriggerType(DictationTrigger, Category, "Dictation", VoiceControlEvents.Dictation, Filter(), (e, s, _) => MatchesCommand(e, s["command"])),
+            new EventTriggerType(WakeWordTrigger, Category, "Wake Word", VoiceControlEvents.WakeWord),
+            new EventTriggerType(AnswerTrigger, Category, "Answer", VoiceControlEvents.Answer),
         ];
     }
 
@@ -51,9 +56,10 @@ internal static class VoiceControlSubActions
     public static readonly string[] TypeIds =
     [
         "voiceControl.setCommand", "voiceControl.setCommandState", "voiceControl.setInput", "voiceControl.setListening",
+        "voiceControl.listenForRequest",
     ];
 
-    public static IReadOnlyList<ISubActionHandler> Create(VoiceControlService voice)
+    public static IReadOnlyList<ISubActionHandler> Create(VoiceControlService voice, Func<WakeWordService> wake)
     {
         ParameterDescriptor Command() => new("command", "Command")
         {
@@ -107,6 +113,15 @@ internal static class VoiceControlSubActions
                 {
                     await voice.SetListeningAsync(ParseSwitch(v["state"])).ConfigureAwait(false);
                     ctx.Args["voiceControlListening"] = voice.IsListening;
+                }),
+            new Step("voiceControl.listenForRequest", "Listen for a Request", [],
+                (_, _) =>
+                {
+                    var service = wake();
+                    service.CheckCanListen();
+                    // The action goes on: the request is what is said next, and waiting for it takes seconds.
+                    _ = service.ListenForRequestAsync();
+                    return Task.CompletedTask;
                 }),
         ];
     }

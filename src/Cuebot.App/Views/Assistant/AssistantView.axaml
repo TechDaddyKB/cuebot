@@ -158,6 +158,8 @@
         <Button Name="AssistantAttach" Content="Attach…" Click="OnAttach" HorizontalAlignment="Stretch"
                 ToolTip.Tip="Pick pictures, videos, sounds or other files to send with your message (or drop them on the message box). The AI gets where they are on this computer; nothing is uploaded." />
         <Button Content="Stop" Command="{Binding StopCommand}" HorizontalAlignment="Stretch" ToolTip.Tip="Stops the AI while it is still answering." />
+        <Button Name="AssistantTalk" Content="Use your voice…" Command="{Binding TalkToItCommand}" HorizontalAlignment="Stretch"
+                ToolTip.Tip="Opens the wake word settings: say &quot;Hey Cuebot&quot; and a question, and the assistant answers out loud." />
         <Button Content="New chat" Command="{Binding NewChatCommand}" HorizontalAlignment="Stretch" ToolTip.Tip="Clears this conversation and starts a fresh one. The AI forgets what you talked about." />
       </StackPanel>
     </Grid>

@@ -33,13 +33,143 @@
         </c:StatusHeader.Actions>
       </c:StatusHeader>
       <TextBlock Classes="muted" TextWrapping="Wrap"
-                 Text="Control your actions with your voice. When you say a command phrase, the Voice Control Command trigger runs. Everything Cuebot understands also runs the Dictation trigger. Listening happens on this PC (with Whisper on Windows, macOS 15+ and Linux, or Windows Speech Recognition). Settings are stored in voicecontrol.json." />
+                 Text="Talk to Cuebot. Say the wake word and ask something, or say one of your own command phrases to run an action. Listening happens on this computer (with Whisper on Windows, macOS 15+ and Linux, or Windows Speech Recognition)." />
       <TextBlock Classes="muted" FontStyle="Italic" Text="{Binding Hearing}" IsVisible="{Binding IsListening}" TextWrapping="Wrap" />
       <TextBlock Classes="error" TextWrapping="Wrap" Text="{Binding Error}"
                  IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
     </StackPanel>
 
     <TabControl Name="VoiceTabs">
+      <!-- Wake word -->
+      <TabItem Header="Wake word" Name="WakeWordTab" DataContext="{Binding Wake}" x:DataType="vm:WakeWordViewModel">
+        <ScrollViewer Margin="0,8,0,0">
+          <StackPanel MaxWidth="760" HorizontalAlignment="Left" Spacing="8">
+            <c:CollapsibleCard CardId="voice.wake" Title="Wake word" Hint="Say &quot;Hey Cuebot&quot; and ask" Status="{Binding CardStatus}">
+              <StackPanel Spacing="10">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                  <ToggleSwitch Classes="onOff" Name="WakeEnabled" AutomationProperties.Name="Wake word" IsChecked="{Binding Enabled}"
+                                ToolTip.Tip="On: Cuebot does what you say after the wake word. Off: only your own voice commands work." />
+                  <TextBlock Name="WakeSetupHint" Text="{Binding SetupHint}" TextWrapping="Wrap" MaxWidth="560" VerticalAlignment="Center" />
+                </StackPanel>
+                <Panel IsVisible="{Binding NeedsModel}">
+                <StackPanel Orientation="Horizontal" Spacing="10"
+                            DataContext="{Binding Page.Model}" x:DataType="vm:WhisperModelRowViewModel">
+                  <Button Name="WakeDownload" Content="Download" Classes="accent" IsVisible="{Binding CanDownload}" Command="{Binding DownloadCommand}"
+                          ToolTip.Tip="Downloads the Whisper model picked on the Settings tab, once. It understands speech on this computer." />
+                  <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                  <ProgressBar IsVisible="{Binding IsDownloading}" Minimum="0" Maximum="100" Value="{Binding Progress}" Width="160" Height="8" MinHeight="8" VerticalAlignment="Center" />
+                  <TextBlock Classes="muted" IsVisible="{Binding IsDownloading}" Text="{Binding ProgressText}" VerticalAlignment="Center" />
+                </StackPanel>
+                </Panel>
+                <StackPanel>
+                  <TextBlock Classes="label" Text="What you say first" />
+                  <TextBox Name="WakePhrases" Text="{Binding Phrases, UpdateSourceTrigger=LostFocus}" PlaceholderText="Hey Cuebot, OK Cuebot"
+                           ToolTip.Tip="Your wake word. Put a comma between several; each one works. Two or more words are best: one short word is easily said by accident." />
+                  <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"
+                             Text="Say it and your request in one go (&quot;Hey Cuebot, start recording&quot;), or say it alone, wait for the answer, and then ask." />
+                </StackPanel>
+                <CheckBox Content="Start listening when Cuebot starts"
+                          IsChecked="{Binding Page.AutoStart}"
+                          ToolTip.Tip="No need to click Start Listening every time. The same setting is on the Settings tab." />
+                <CheckBox Content="My voice commands need the wake word too" IsChecked="{Binding RequiredForCommands}"
+                          ToolTip.Tip="Ticked: your commands on the Commands tab only run after the wake word. Unticked: they also run on their own, as before." />
+                <CheckBox Content="Do not listen for it while Cuebot talks" IsChecked="{Binding IgnoreWhileSpeaking}"
+                          ToolTip.Tip="Keep this ticked when you use speakers: a viewer's message that is read out could say the wake word. &quot;Stop talking&quot; still works. With headphones you can untick it." />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBlock Text="After the wake word alone, wait" VerticalAlignment="Center" />
+                  <NumericUpDown Value="{Binding ListenSeconds}" Minimum="3" Maximum="60" Increment="1" FormatString="0" Width="120"
+                                 ToolTip.Tip="How many seconds you have to say what you want after saying only the wake word." />
+                  <TextBlock Text="seconds, and say" VerticalAlignment="Center" />
+                  <TextBox Text="{Binding Acknowledge, UpdateSourceTrigger=LostFocus}" Width="140" AutomationProperties.Name="What Cuebot says when it heard the wake word"
+                           ToolTip.Tip="What Cuebot says when it heard only the wake word, so you know it listens. Empty says nothing." />
+                </StackPanel>
+              </StackPanel>
+            </c:CollapsibleCard>
+
+            <c:CollapsibleCard CardId="voice.answers" Title="Questions and answers" Hint="Who answers you, and how" Status="{Binding AnswersStatus}">
+              <StackPanel Spacing="10">
+                <CheckBox Name="WakeAskAssistant" Content="Let the assistant answer questions" IsChecked="{Binding AskAssistant}"
+                          ToolTip.Tip="What Cuebot cannot do by itself goes to the AI you set up on the Assistant page. Unticked, nothing you say goes to an AI." />
+                <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding AskAssistant}">
+                  <Ellipse Classes="status" Classes.good="{Binding AssistantReady}" Classes.bad="{Binding !AssistantReady}" VerticalAlignment="Center" />
+                  <TextBlock Name="WakeAssistantStatus" Text="{Binding AssistantStatus}" TextWrapping="Wrap" MaxWidth="480" VerticalAlignment="Center" />
+                  <Button Content="Open Assistant" Command="{Binding OpenAssistantCommand}" VerticalAlignment="Center" ToolTip.Tip="Opens the Assistant page, where you pick and set up the AI." />
+                  <Button Content="Check again" Command="{Binding CheckAssistantCommand}" VerticalAlignment="Center" ToolTip.Tip="Checks again whether the AI is ready." />
+                </StackPanel>
+                <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding AskAssistant}"
+                           Text="Your voice is turned into words on this computer. Only the words of a question Cuebot cannot handle itself go to that AI, never the sound." />
+                <CheckBox Name="WakeMayAct" Content="Let it do things too, not only answer" IsChecked="{Binding AssistantMayAct}" IsEnabled="{Binding AskAssistant}"
+                          ToolTip.Tip="The assistant may run actions, start polls, switch scenes and more when you ask. Before anything risky, such as writing in chat, it asks you out loud and waits for your yes." />
+                <CheckBox Name="WakeSpeak" Content="Read answers out loud" IsChecked="{Binding Speak}"
+                          ToolTip.Tip="Uses the voices of the Speech page. Unticked, answers only show under Try it (and in the Answer trigger)." />
+                <CheckBox Content="Also say so when something is done" IsChecked="{Binding SpeakWhenDone}" IsEnabled="{Binding Speak}"
+                          ToolTip.Tip="For example &quot;Recording&quot; after &quot;Hey Cuebot, start recording&quot;. Unticked, it just does it." />
+                <StackPanel Orientation="Horizontal" Spacing="8" IsEnabled="{Binding Speak}">
+                  <TextBlock Text="Voice" VerticalAlignment="Center" />
+                  <ComboBox Name="WakeVoice" ItemsSource="{Binding Voices}" SelectedItem="{Binding Voice}" MinWidth="220"
+                            ToolTip.Tip="Which of your voices answers. Make more under Audio, Speech, Voices." />
+                </StackPanel>
+              </StackPanel>
+            </c:CollapsibleCard>
+
+            <c:CollapsibleCard CardId="voice.functions" Title="What it can do already" Hint="Works without an AI" Status="{Binding FunctionsStatus}">
+              <StackPanel Spacing="10">
+                <TextBlock Classes="muted" TextWrapping="Wrap"
+                           Text="Say the wake word and one of these. You can change the words (a comma between several); {scene}, {sound} and {action} stand for the name you say. Empty a box to get the original words back. For your own functions: name an action and say &quot;run&quot; and its name, or make a command on the Commands tab." />
+                <ItemsControl Name="WakeFunctions" ItemsSource="{Binding Functions}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:VoiceFunctionRowViewModel">
+                      <Grid ColumnDefinitions="Auto,220,*" Margin="0,4">
+                        <ToggleSwitch Classes="onOff bare" AutomationProperties.Name="{Binding Title, StringFormat='{}{0}: on or off'}" IsChecked="{Binding Enabled}" VerticalAlignment="Center"
+                                      ToolTip.Tip="Off: Cuebot does not do this by itself. The assistant or an action of yours may still." />
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
+                          <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                          <TextBlock Classes="muted" FontSize="12" Text="{Binding Help}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <TextBox Grid.Column="2" Text="{Binding Phrases, UpdateSourceTrigger=LostFocus}" TextWrapping="Wrap" VerticalAlignment="Center" LostFocus="OnPhrasesDone"
+                                 AutomationProperties.Name="{Binding Title, StringFormat='What to say for: {0}'}" ToolTip.Tip="What to say for this. Put a comma between several." />
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </c:CollapsibleCard>
+
+            <c:CollapsibleCard CardId="voice.try" Title="Try it" Hint="Type instead of talk, and see what was answered" IsBusy="{Binding IsWorking}" BusyText="{Binding Activity}">
+              <StackPanel Spacing="10">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBox Name="WakeTry" Text="{Binding TryText}" PlaceholderText="Type what you would say after the wake word, e.g. what time is it"
+                           ToolTip.Tip="Does the same as saying it. Handy to check your set-up without a microphone.">
+                    <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding TryCommand}" /></TextBox.KeyBindings>
+                  </TextBox>
+                  <Button Grid.Column="1" Name="WakeTryButton" Content="Ask" Classes="accent" Command="{Binding TryCommand}" Margin="8,0,0,0" ToolTip.Tip="Does it for real: &quot;start recording&quot; starts recording." />
+                </Grid>
+                <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsWorking}">
+                  <TextBlock Name="WakeActivity" Text="{Binding Activity}" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="480" />
+                  <Button Content="Yes" Classes="accent" Command="{Binding YesCommand}" IsVisible="{Binding IsConfirming}" ToolTip.Tip="Go ahead. The same as saying yes." />
+                  <Button Content="No" Command="{Binding NoCommand}" IsVisible="{Binding IsConfirming}" ToolTip.Tip="Do not do it. The same as saying no." />
+                  <Button Content="Stop" Command="{Binding CancelCommand}" IsVisible="{Binding !IsConfirming}" ToolTip.Tip="Stops a question the assistant is still working on." />
+                </StackPanel>
+                <ItemsControl Name="WakeHistory" ItemsSource="{Binding History}" IsVisible="{Binding HasHistory}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:VoiceExchangeRow">
+                      <Grid ColumnDefinitions="70,*,Auto" Margin="0,4">
+                        <TextBlock Classes="muted" Text="{Binding Time}" />
+                        <StackPanel Grid.Column="1">
+                          <TextBlock Text="{Binding Request}" TextWrapping="Wrap" />
+                          <SelectableTextBlock Text="{Binding Reply}" TextWrapping="Wrap" FontWeight="SemiBold" />
+                        </StackPanel>
+                        <TextBlock Grid.Column="2" Classes="muted" FontSize="12" Text="{Binding By}" Margin="8,0,0,0" />
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </c:CollapsibleCard>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
       <!-- Commands -->
       <TabItem Header="Commands">
         <Grid ColumnDefinitions="300,*" Margin="0,8,0,0">

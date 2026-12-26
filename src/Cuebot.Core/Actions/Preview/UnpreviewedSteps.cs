@@ -77,7 +77,7 @@ public static class UnpreviewedSteps
         "veadotube.resetNode",
         "vmc.clearExpressions",
         "vnyan.sendWebSocket", "vnyan.setAvatarParameter", "vnyan.setParameter",
-        "voiceControl.setInput",
+        "voiceControl.listenForRequest", "voiceControl.setInput",
         "voicemod.selectRandomVoice", "voicemod.setCensorBeep", "voicemod.stopAllSounds",
         "vrchat.typing",
         "vtubestudio.createParameter", "vtubestudio.deleteParameter", "vtubestudio.injectParameters", "vtubestudio.moveItem", "vtubestudio.moveModel",

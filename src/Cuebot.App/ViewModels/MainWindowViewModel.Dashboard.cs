@@ -27,6 +27,8 @@ public sealed partial class MainWindowViewModel
         setup.OpenPage = OpenPage;
         setup.MakeOverlay = overlays.MakeFirst;
         setup.StartOverlayServer = checks.StartOverlayServerAsync;
+        if (Pages.OfType<VoiceControl.VoiceControlViewModel>().FirstOrDefault() is { } voice) voice.Wake.OpenPage = OpenPage;
+        if (Pages.OfType<Assistant.AssistantViewModel>().FirstOrDefault() is { } assistant) assistant.OpenCard = OpenCard;
         commands.OpenCard = OpenCard;
         commands.OpenPage = OpenPage;
         commands.OpenAction = OpenAction;
