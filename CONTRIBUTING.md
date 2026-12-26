@@ -100,6 +100,10 @@ code.
 ## Tests
 
 - Unit and UI tests run with `dotnet test Cuebot.slnx`. Keep them green; add a test that fails without your change.
+- CI skips what a pull request cannot change: Cuebot is not built for one that only touches `docs/` or the root README,
+  CONTRIBUTING and SECURITY, and the CodeQL scan of the iOS app needs a change in `clients/ios/`. `main` always runs
+  everything. The rules are in `.github/scripts/changes.sh`. When a required check fails on a pull request, its other
+  checks stop: fix the failure and push, or re-run the stopped ones.
 - Live tests against real services are opt-in and never run in CI: see [docs/LIVE_TESTING.md](docs/LIVE_TESTING.md).
 
 ## Pull requests
