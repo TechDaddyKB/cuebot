@@ -596,7 +596,7 @@
       "id": "voxcpm2",
       "name": "VoxCPM2 voices",
       "maturity": "partly",
-      "note": "New. It speaks on Linux with an NVIDIA graphics card. Other computers were tried less.",
+      "note": "It spoke on Linux with an NVIDIA graphics card, and slowly on the processor of Linux and Windows computers and on a Mac. An NVIDIA graphics card on Windows was not tried yet.",
       "pages": ["Speech > Engines"],
       "engines": ["voxcpm2"]
     },
@@ -1164,8 +1164,8 @@
       "covers": ["voxcpm2"],
       "feature": "[VoxCPM2 voices](../sound/text-to-speech.md#voxcpm2-your-own-voice-or-a-made-up-one)",
       "where": "**Audio > Speech**, sub-page **Engines**",
-      "checked": "@@CHECKED@@",
-      "notChecked": "@@NOT@@"
+      "checked": "On Linux with an NVIDIA graphics card, on the processor of a Linux and a Windows computer, and on a Mac with Apple silicon (M-series, 16 GB of memory): installing it, making up a voice, moods, skipping a line, and speech that a computer could write down again. Copying a voice from a recording and a trained adapter: on Linux.",
+      "notChecked": "An NVIDIA graphics card on Windows, and computers with less than 16 GB of memory"
     },
     {
       "covers": ["twitch", "youtube", "kick"],

@@ -83,7 +83,8 @@ markers so chat can't change the voice or play sounds.
     give you a secret to paste.
 
 !!! warning "Experimental"
-    Of the engines, Piper, Kokoro, Kitten, Matcha and eSpeak NG have been tried for real. **VoxCPM2** is new: @@STATUS@@ **OpenAI**, **ElevenLabs**,
+    Of the engines, Piper, Kokoro, Kitten, Matcha and eSpeak NG have been tried for real. **VoxCPM2** is **partly tested**: it
+    spoke on Linux, Windows and a Mac, but nobody has tried it with an NVIDIA graphics card on Windows yet. **OpenAI**, **ElevenLabs**,
     **Microsoft Azure**, **Google Cloud**, **Amazon Polly**, **IBM Watson**, **Acapela Cloud**, **CereProc**, **TTS
     Monster** and **UberDuck** are built and tested with pretend services, but not yet with a real account. OpenAI's
     old voices were tried for real before OpenAI replaced them; the new model was not tried with a real key yet. See
@@ -175,7 +176,7 @@ The catch: it is **big**. Nothing of it is on your computer until you ask for it
 | Your computer | Download | How quick |
 | --- | --- | --- |
 | Windows or Linux with an **NVIDIA graphics card** | 8 to 9 GB | Quick. It uses about 6 GB of the card's memory, and your game wants some too. |
-@@MAC@@
+| A Mac with an M chip | about 5 GB | It works, but you wait a while for each line. Close big apps first when your Mac has 16 GB of memory. |
 | Windows or Linux **without** one | about 5 GB | Slow: on a strong computer it thinks about 8 seconds before a short sentence. An older one takes much longer. |
 
 Keep about twice the download free on your disk while it installs. Not sure your computer is strong enough? Use
