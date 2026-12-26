@@ -31,6 +31,7 @@ import base64  # noqa: E402
 import gc  # noqa: E402
 import io  # noqa: E402
 import json  # noqa: E402
+import platform  # noqa: E402
 import queue  # noqa: E402
 import threading  # noqa: E402
 import wave  # noqa: E402
@@ -39,6 +40,29 @@ LONGEST_REFERENCE = 60
 
 # VoxCPM uses 32-bit numbers on a Mac, which peak at 13 GB: a Mac with 16 GB then swaps for minutes. Half of that fits.
 SMALL_MAC = 24 * 10**9
+# The other way round for processors: one without instructions for 16-bit numbers is three times quicker with 32-bit ones.
+# They take 9 GB instead of 5, so not on a computer with little memory. (A "16 GB" computer reports a bit less.)
+ROOMY = 15 * 10**9
+
+
+def memory():
+    """The memory of this computer in bytes."""
+    if sys.platform != "win32":
+        return os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")
+    import ctypes
+
+    status = (ctypes.c_uint64 * 8)(64)  # MEMORYSTATUSEX: its own size and the load share the first number, then the total
+    return status[1] if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)) else 0
+
+
+def number_format(device, torch):
+    """What the model should count with, or None to leave it to VoxCPM."""
+    if device == "mps" and memory() < SMALL_MAC:
+        return "bfloat16"
+    if device == "cpu" and platform.machine().lower() in ("amd64", "x86_64") and memory() >= ROOMY \
+            and not torch.cpu._is_avx512_bf16_supported():
+        return "float32"
+    return None
 
 
 class Problem(Exception):
@@ -105,6 +129,7 @@ class Host:
         import torch
         import voxcpm.model.voxcpm2 as implementation
         from voxcpm import VoxCPM
+        from voxcpm.model.utils import pick_runtime_dtype
         from voxcpm.model.voxcpm2 import LoRAConfig
 
         implementation.tqdm = self.steps
@@ -118,9 +143,8 @@ class Host:
         key = (req["model"], device, json.dumps(shape, sort_keys=True))
         if self.model is None or (key != self.key and not (adapter is None and self.key and self.key[:2] == key[:2])):
             self.unload()
-            os.environ.pop("VOXCPM_MPS_DTYPE", None)
-            if device == "mps" and os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") < SMALL_MAC:
-                os.environ["VOXCPM_MPS_DTYPE"] = "bfloat16"
+            wanted = number_format(device, torch)
+            implementation.pick_runtime_dtype = (lambda _device, _configured: wanted) if wanted else pick_runtime_dtype
             if device == "cpu":
                 torch.set_num_threads(max(1, min(8, (os.cpu_count() or 2) // 2)))  # leave room for the game and OBS
             self.model = VoxCPM(req["model"], zipenhancer_model_path=None, enable_denoiser=False, optimize=False,

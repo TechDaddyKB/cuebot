@@ -9,7 +9,7 @@ using Cuebot.Speech.Tests.Fakes;
 namespace Cuebot.Speech.Tests;
 
 /// <summary>VoxCPM2 without its 5 GB: a pretend host behind the same pipes. The real one is in <see cref="VoxCpm2LiveTests"/>.</summary>
-public sealed class VoxCpm2Tests : IAsyncDisposable
+public sealed class VoxCpm2Tests : IDisposable
 {
     private readonly string _dir = Directory.CreateTempSubdirectory("cuebot voxcpm é ").FullName; // a space and an accent on purpose
     private readonly AppLog _log = new();
@@ -34,9 +34,9 @@ public sealed class VoxCpm2Tests : IAsyncDisposable
         _engine = new VoxCpm2Engine(_runtime, _voices, _log);
     }
 
-    public async ValueTask DisposeAsync()
+    public void Dispose()
     {
-        await _runtime.DisposeAsync();
+        _runtime.DisposeAsync().AsTask().GetAwaiter().GetResult();
         _log.Dispose();
         Directory.Delete(_dir, recursive: true);
     }
