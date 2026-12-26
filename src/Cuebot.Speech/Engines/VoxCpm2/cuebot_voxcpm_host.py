@@ -125,14 +125,21 @@ class Host:
         if torch.backends.mps.is_available():
             torch.mps.empty_cache()
 
-    def load(self, req):
+    def build(self, folder, device, shape):
         import torch
         import voxcpm.model.voxcpm2 as implementation
         from voxcpm import VoxCPM
         from voxcpm.model.utils import pick_runtime_dtype
-        from voxcpm.model.voxcpm2 import LoRAConfig
 
         implementation.tqdm = self.steps
+        wanted = number_format(device, torch)
+        implementation.pick_runtime_dtype = (lambda _device, _configured: wanted) if wanted else pick_runtime_dtype
+        if device == "cpu":
+            torch.set_num_threads(max(1, min(8, (os.cpu_count() or 2) // 2)))  # leave room for the game and OBS
+        return VoxCPM(folder, zipenhancer_model_path=None, enable_denoiser=False, optimize=False, device=device,
+                      lora_config=implementation.LoRAConfig(**shape) if shape else None)
+
+    def load(self, req):
         device = self.pick_device(req.get("device"))
         adapter = req.get("adapter")
         shape = None
@@ -143,12 +150,7 @@ class Host:
         key = (req["model"], device, json.dumps(shape, sort_keys=True))
         if self.model is None or (key != self.key and not (adapter is None and self.key and self.key[:2] == key[:2])):
             self.unload()
-            wanted = number_format(device, torch)
-            implementation.pick_runtime_dtype = (lambda _device, _configured: wanted) if wanted else pick_runtime_dtype
-            if device == "cpu":
-                torch.set_num_threads(max(1, min(8, (os.cpu_count() or 2) // 2)))  # leave room for the game and OBS
-            self.model = VoxCPM(req["model"], zipenhancer_model_path=None, enable_denoiser=False, optimize=False,
-                                device=device, lora_config=LoRAConfig(**shape) if shape else None)
+            self.model = self.build(req["model"], device, shape)
             self.key = key
         if adapter and self.adapter_key != req.get("adapter_key"):
             self.adapter_key = None
@@ -248,23 +250,23 @@ def to_wav(sound, rate):
     return buffer.getvalue()
 
 
+def read(host, requests):
+    for line in _requests:
+        try:
+            req = json.loads(line)
+        except ValueError:
+            continue
+        if req.get("op") == "cancel":
+            host.cancelled.add(req.get("id"))
+        else:
+            requests.put(req)
+    requests.put(None)
+
+
 def main():
     host = Host()
     requests = queue.Queue()
-
-    def read():
-        for line in _requests:
-            try:
-                req = json.loads(line)
-            except ValueError:
-                continue
-            if req.get("op") == "cancel":
-                host.cancelled.add(req.get("id"))
-            else:
-                requests.put(req)
-        requests.put(None)
-
-    threading.Thread(target=read, daemon=True).start()
+    threading.Thread(target=read, args=(host, requests), daemon=True).start()
     while (req := requests.get()) is not None:
         reply = {"id": req.get("id"), "ok": False}
         host.current = req.get("id")

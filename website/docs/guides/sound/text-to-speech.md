@@ -84,7 +84,7 @@ markers so chat can't change the voice or play sounds.
 
 !!! warning "Experimental"
     Of the engines, Piper, Kokoro, Kitten, Matcha and eSpeak NG have been tried for real. **VoxCPM2** is **partly tested**: it
-    spoke on Linux and on a Mac. On Windows it was installed and loaded, but not heard yet. **OpenAI**, **ElevenLabs**,
+    spoke on Linux and on a Mac. On Windows only an old processor was tried, not an NVIDIA graphics card. **OpenAI**, **ElevenLabs**,
     **Microsoft Azure**, **Google Cloud**, **Amazon Polly**, **IBM Watson**, **Acapela Cloud**, **CereProc**, **TTS
     Monster** and **UberDuck** are built and tested with pretend services, but not yet with a real account. OpenAI's
     old voices were tried for real before OpenAI replaced them; the new model was not tried with a real key yet. See
@@ -177,7 +177,7 @@ The catch: it is **big**. Nothing of it is on your computer until you ask for it
 | --- | --- | --- |
 | Windows or Linux with an **NVIDIA graphics card** | 8 to 9 GB | Quick. It uses about 6 GB of the card's memory, and your game wants some too. |
 | A Mac with an M chip | about 5 GB | Slow: with an M chip and 16 GB of memory, a normal line takes 9 to 15 seconds. It uses about 10 GB of memory, so there is little left for a game. |
-| Windows or Linux **without** one | about 5 GB | Slow: on a strong computer it thinks about 8 seconds before a short sentence. An old one can take minutes, and Cuebot gives up on a line after 5 minutes. |
+| Windows or Linux **without** one | about 5 GB | Slow: on a strong computer it thinks about 8 seconds before a short sentence. One from 2015 needs a minute or two, so it is no good for a stream. Cuebot gives up on a line after 5 minutes. It uses 5 to 9 GB of memory. |
 
 Keep about twice the download free on your disk while it installs. Not sure your computer is strong enough? Use
 **Piper** or **Kokoro**. They are small and quick.

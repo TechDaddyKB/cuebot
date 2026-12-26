@@ -24,10 +24,15 @@ public sealed class VoxCpm2Engine(VoxCpm2Runtime runtime, VoxCpm2Voices voices, 
 
     public bool IsAvailable => Runtime.IsInstalled && Voices.All().Count > 0;
 
-    public string? UnavailableReason => VoxCpm2Pins.RuntimesForThisComputer().Count == 0 ? "VoxCPM2 has no build for this computer."
-        : !Runtime.IsInstalled ? "Not installed yet. Install it in Audio > Speech > Engines."
-        : Voices.All().Count == 0 ? "Installed. Make a voice below to use it."
-        : null;
+    public string? UnavailableReason
+    {
+        get
+        {
+            if (VoxCpm2Pins.RuntimesForThisComputer().Count == 0) return "VoxCPM2 has no build for this computer.";
+            if (!Runtime.IsInstalled) return "Not installed yet. Install it in Audio > Speech > Engines.";
+            return Voices.All().Count == 0 ? "Installed. Make a voice below to use it." : null;
+        }
+    }
 
     public PitchSupport PitchSupport => PitchSupport.Cuebot;
 
