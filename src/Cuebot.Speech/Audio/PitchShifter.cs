@@ -20,6 +20,18 @@ public static class PitchShifter
         return Shift(clip, Ratio(pitch)).ToWav16();
     }
 
+    /// <summary>Says a WAV faster (2 = twice as fast) or slower at the same pitch.</summary>
+    public static byte[] ChangeSpeed(byte[] wav, double speed)
+    {
+        if (Math.Abs(speed - 1) < 0.001) return wav;
+        var clip = WavDecoder.Decode(wav);
+        var channels = Enumerable.Range(0, clip.Channels).Select(c =>
+            Stretch([.. Enumerable.Range(0, clip.Frames).Select(i => clip.Samples[i * clip.Channels + c])], 1 / speed, clip.SampleRate)).ToArray();
+        var output = new float[channels.Length == 0 ? 0 : channels[0].Length * channels.Length];
+        for (var i = 0; i < output.Length; i++) output[i] = channels[i % channels.Length][i / channels.Length];
+        return new AudioClip(output, clip.Channels, clip.SampleRate).ToWav16();
+    }
+
     /// <summary>Moves every frequency by <paramref name="ratio"/> (2 = an octave up) and keeps the length.</summary>
     public static AudioClip Shift(AudioClip clip, double ratio)
     {

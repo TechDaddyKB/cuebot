@@ -7,7 +7,8 @@
         "alias": "Optional. The voice name (alias) to use, as set on the Speech page. Leave it out for your default voice.",
         "wait": "Optional. true waits until the text has been spoken before your script goes on. Default false.",
         "silent": "Optional. true only makes the sound file and does not play it. Default false.",
-        "badWordFilter": "Optional. true runs the text through your speech word filters first. Default false."
+        "badWordFilter": "Optional. true runs the text through your speech word filters first. Default false.",
+        "style": "Optional. How to say it, for voices that have styles, like \"hype\" or \"whisper\" for a VoxCPM2 voice. Leave it out for the voice's own style."
       },
       "returns": "Nothing, unless wait or silent is true. Then it gives back success (false when skipped or speech is off), duration in milliseconds, and speechFile (the saved sound file, or empty).",
       "example": { "text": "Welcome to the stream!" }

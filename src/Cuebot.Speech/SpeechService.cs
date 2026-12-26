@@ -179,6 +179,7 @@ public sealed class SpeechService : IAsyncDisposable
             _worker = Task.Run(() => RunQueueAsync(_shutdown.Token), CancellationToken.None);
         }
         ActivateVoiceGateProfile(Settings.VoiceGate.ActiveProfile);
+        Engines.OfType<VoxCpm2Engine>().FirstOrDefault()?.Start();
         return Task.CompletedTask;
     }
 
@@ -722,7 +723,8 @@ public sealed class SpeechService : IAsyncDisposable
     private async Task<SpeechResult> RenderSilentAsync(string text, SpeakOptions options, CancellationToken ct)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct, _shutdown.Token);
-        timeout.CancelAfter(SilentTimeout);
+        // VoxCPM2 may have to load its model first, and is slow without a graphics card.
+        timeout.CancelAfter(Engines.Any(e => e is VoxCpm2Engine { IsAvailable: true }) ? SilentTimeout * 10 : SilentTimeout);
         var rendered = await RenderAsync(text, options, explicitVoice: null, saveAlways: true, timeout.Token).ConfigureAwait(false);
         return rendered?.Result ?? SpeechResult.None with { Skipped = true };
     }
@@ -742,11 +744,19 @@ public sealed class SpeechService : IAsyncDisposable
         var voice = explicitVoice is not null
             ? _voices.Resolve(explicitVoice)
             : await _voices.ResolveAsync(options.Alias, Settings.Aliases.ToArray(), ct, Settings.DefaultAlias).ConfigureAwait(false);
-        voice = voice with { Rate = Math.Clamp(options.Rate ?? voice.Rate, -10, 10) };
-        voice = voice with { Pitch = Math.Clamp(options.Pitch ?? voice.Pitch, -10, 10) };
-
-        var audio = await voice.Engine.SynthesizeAsync(
-            new SynthesisRequest(text, voice.VoiceId) { Rate = voice.Rate, Pitch = voice.Pitch, Style = voice.Style }, ct).ConfigureAwait(false);
+        voice = Adjust(voice, options);
+        SynthesizedAudio audio;
+        try
+        {
+            audio = await SynthesizeAsync(text, voice, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException && voice.Engine is VoxCpm2Engine && options.Source != "test"
+            && _voices.ResolveFallback(Settings.Engines.VoxCpm2.FallbackAlias, Settings.Aliases.ToArray(), voice.Engine.Id) is { } fallback)
+        {
+            _log.Warn(LogSource, $"{voice.Engine.DisplayName} could not speak, so \"{fallback.AliasName}\" did: {ex.Message}");
+            voice = Adjust(fallback, options);
+            audio = await SynthesizeAsync(text, voice, ct).ConfigureAwait(false);
+        }
         audio = ShiftPitch(audio, voice);
         var file = await SaveAsync(audio, voice, saveAlways || options.SaveToFile, ct).ConfigureAwait(false);
         RememberVoice(options, voice);
@@ -757,6 +767,16 @@ public sealed class SpeechService : IAsyncDisposable
         };
         return new Rendered(audio, voice, result);
     }
+
+    private static ResolvedVoice Adjust(ResolvedVoice voice, SpeakOptions options) => voice with
+    {
+        Rate = Math.Clamp(options.Rate ?? voice.Rate, -10, 10),
+        Pitch = Math.Clamp(options.Pitch ?? voice.Pitch, -10, 10),
+        Style = options.Style.Trim() is { Length: > 0 } style ? style : voice.Style,
+    };
+
+    private static Task<SynthesizedAudio> SynthesizeAsync(string text, ResolvedVoice voice, CancellationToken ct) => voice.Engine.SynthesizeAsync(
+        new SynthesisRequest(text, voice.VoiceId) { Rate = voice.Rate, Pitch = voice.Pitch, Style = voice.Style }, ct);
 
     /// <summary>Applies the pitch for engines that leave it to Cuebot (<see cref="PitchSupport.Cuebot"/>).</summary>
     private SynthesizedAudio ShiftPitch(SynthesizedAudio audio, ResolvedVoice voice)

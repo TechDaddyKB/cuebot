@@ -92,6 +92,14 @@ public static class SpeechServiceCollectionExtensions
                 return new VoiceLibraryEngine(sp.GetRequiredService<VoiceLibrary>(), sp.GetRequiredService<VoiceEngine>(),
                     sp.GetRequiredService<PiperStore>(), () => settings.Value.Engines.Piper, family);
             });
+        services.AddSingleton(sp => new VoxCpm2Voices(sp.GetRequiredService<AppPaths>().GetSharedDirectory(VoxCpm2Voices.FolderName), sp.GetRequiredService<AppLog>()));
+        services.AddSingleton(sp =>
+        {
+            var settings = sp.GetRequiredService<JsonFile<SpeechSettings>>();
+            return new VoxCpm2Runtime(sp.GetRequiredService<AppPaths>().GetSharedDirectory(VoxCpm2Runtime.FolderName),
+                sp.GetRequiredService<HttpClient>(), sp.GetRequiredService<AppLog>(), () => settings.Value.Engines.VoxCpm2);
+        });
+        services.AddSingleton<ITtsEngine, VoxCpm2Engine>();
         AddCloud(services, (http, s) => new ElevenLabsEngine(http, () => s().ElevenLabsApiKey));
         AddCloud(services, (http, s) => new AzureEngine(http, () => s().Engines.Azure));
         AddCloud(services, (http, s) => new PollyEngine(http, () => s().Engines.Polly));

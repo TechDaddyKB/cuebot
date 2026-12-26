@@ -18,6 +18,8 @@ internal sealed class FakeTtsEngine(string id = "fake", bool available = true, p
     public bool IsAvailable => available;
     public string? UnavailableReason => available ? null : "fake engine disabled";
 
+    public bool IsLocal { get; init; }
+
     public PitchSupport PitchSupport { get; set; } = PitchSupport.Engine;
 
     /// <summary>When set, each clip is this WAV instead of constant samples.</summary>

@@ -72,6 +72,9 @@ public sealed partial class CredentialFieldViewModel : ObservableObject
 /// <summary>A row of the engine's voice list.</summary>
 public sealed record EngineVoiceRow(string Name, string Id, string Detail, string Styles)
 {
+    /// <summary>The styles as a list, after an empty entry for "the voice's own".</summary>
+    public IReadOnlyList<Choice> StyleChoices { get; init; } = [];
+
     public override string ToString() => Name;
 }
 
@@ -89,13 +92,22 @@ public sealed partial class EngineCardViewModel : ObservableObject
         Fields = BuildFields(engine.Id);
         Hint = HintFor(engine.Id);
         if (engine is VoiceLibraryEngine library) Library = new VoiceLibraryPanelViewModel(library, OnLibraryChanged, HearVoice);
-        if (Library is not null) _ = LoadLibraryVoicesAsync();
+        if (engine is VoxCpm2Engine voxCpm2) VoxCpm2 = new VoxCpm2PanelViewModel(voxCpm2, ctx, OnLibraryChanged, HearVoice);
+        if (HasOwnVoices) _ = LoadLibraryVoicesAsync();
     }
 
     /// <summary>Getting voices for this engine and the ones on this computer (null for engines whose voices are not files).</summary>
     public VoiceLibraryPanelViewModel? Library { get; }
 
     public bool HasLibrary => Library is not null;
+
+    /// <summary>Installing VoxCPM2 and making its voices (null for every other engine).</summary>
+    public VoxCpm2PanelViewModel? VoxCpm2 { get; }
+
+    public bool HasVoxCpm2 => VoxCpm2 is not null;
+
+    /// <summary>The voices are files on this computer, shown on the card as "Your voices".</summary>
+    private bool HasOwnVoices => HasLibrary || HasVoxCpm2;
 
     private void OnLibraryChanged()
     {
@@ -121,7 +133,10 @@ public sealed partial class EngineCardViewModel : ObservableObject
     private void ShowVoices(IReadOnlyList<VoiceOption> voices)
     {
         var selected = SelectedVoice?.Id;
-        Voices = voices.Select(v => new EngineVoiceRow(v.Name, v.Id, v.Detail, string.Join(", ", v.Styles))).ToArray();
+        Voices = voices.Select(v => new EngineVoiceRow(v.Name, v.Id, v.Detail, string.Join(", ", v.Styles))
+        {
+            StyleChoices = v.Styles.Count == 0 ? [] : [new Choice("", "Its own style"), .. v.Styles.Select(s => new Choice(s, s))],
+        }).ToArray();
         OnPropertyChanged(nameof(Voices));
         OnPropertyChanged(nameof(HasVoices));
         OnPropertyChanged(nameof(ShowsVoiceList));
@@ -147,10 +162,35 @@ public sealed partial class EngineCardViewModel : ObservableObject
     public bool HasVoices => Voices.Count > 0;
 
     /// <summary>Library engines show their voices as "Your voices" instead of a plain list.</summary>
-    public bool ShowsVoiceList => HasVoices && !HasLibrary;
+    public bool ShowsVoiceList => HasVoices && !HasOwnVoices;
 
     /// <summary>The voice "Play test" speaks with.</summary>
     [ObservableProperty] [NotifyCanExecuteChangedFor(nameof(PlayTestCommand))] private EngineVoiceRow? _selectedVoice;
+
+    partial void OnSelectedVoiceChanged(EngineVoiceRow? value)
+    {
+        OnPropertyChanged(nameof(StyleChoices));
+        OnPropertyChanged(nameof(HasStyles));
+        OnPropertyChanged(nameof(SelectedStyle)); // after its list, which the picker looks it up in
+    }
+
+    public IReadOnlyList<Choice> StyleChoices => SelectedVoice?.StyleChoices ?? [];
+
+    public bool HasStyles => StyleChoices.Count > 0;
+
+    /// <summary>How "Play test" says it, for voices with styles; "its own style" until another is picked.</summary>
+    public Choice? SelectedStyle
+    {
+        get => StyleChoices.FirstOrDefault(s => s.Value == _style) ?? StyleChoices.FirstOrDefault();
+        set
+        {
+            if (value is null || value.Value == _style) return; // null: the picker while its list changes
+            _style = value.Value;
+            OnPropertyChanged();
+        }
+    }
+
+    private string _style = "";
 
     /// <summary>What "Play test" says.</summary>
     [ObservableProperty] private string _sampleText = "This is a test of the currently selected voice.";
@@ -224,7 +264,7 @@ public sealed partial class EngineCardViewModel : ObservableObject
         IsPlaying = true;
         try
         {
-            await _ctx.Speech.TestVoiceAsync(new VoiceAlias { Name = voice.Name, EngineId = _engine.Id, VoiceId = voice.Id }, SampleText, playing.Token);
+            await _ctx.Speech.TestVoiceAsync(new VoiceAlias { Name = voice.Name, EngineId = _engine.Id, VoiceId = voice.Id, Style = SelectedStyle?.Value ?? "" }, SampleText, playing.Token);
         }
         catch (OperationCanceledException)
         {
@@ -360,6 +400,7 @@ public sealed partial class EngineCardViewModel : ObservableObject
         "piper" => "Free voices that run on this computer, no account needed. Quick on any computer, and the biggest choice: more than 180 voices in about 60 languages.",
         "kokoro" => "Free voices that run on this computer, no account needed. Kokoro sounds more natural than Piper but needs a faster computer. One download has many voices.",
         "kitten" => "Free English voices that run on this computer, no account needed. Kitten is tiny and quick, good for an older computer.",
+        "voxcpm2" => "Copies a voice from a short recording, or makes a new one from your description. It runs on this computer: no account, and your texts and recordings stay here. It is big, and only quick with an NVIDIA graphics card.",
         "matcha" => "A free English voice that runs on this computer, no account needed. Matcha speaks calmly and clearly.",
         _ => "",
     };

@@ -61,12 +61,12 @@ public sealed class BackupService
 
     /// <summary>
     /// Top-level folders never included in (or replaced by) a backup: logs, the backups themselves and everything
-    /// Cuebot downloads again when needed (Python, the voice engine, Piper's program, speech-recognition models,
+    /// Cuebot downloads again when needed (Python, the voice engine, VoxCPM2, Piper's program, speech-recognition models,
     /// caches) and the updater's own files. Piper voices alone made one backup 420 MB (2026-11-14). The voice library is in backups except the
     /// voices Cuebot can download again (<see cref="IsRedownloadableVoice"/>): imported voices may exist nowhere else.
     /// </summary>
     public static readonly IReadOnlySet<string> ExcludedFolders =
-        new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "logs", "python", "piper", "voice-engine", "models", "cache", UpdatesFolder, FolderName, StagedRestore.WorkFolderName };
+        new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "logs", "python", "piper", "voice-engine", VoxCpm2Runtime.FolderName, "models", "cache", UpdatesFolder, FolderName, StagedRestore.WorkFolderName };
 
     /// <summary>The voice library's folder in the data folder.</summary>
     public const string VoicesFolder = "voices";

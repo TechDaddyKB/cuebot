@@ -593,6 +593,14 @@
       "engines": ["kokoro", "kitten", "matcha"]
     },
     {
+      "id": "voxcpm2",
+      "name": "VoxCPM2 voices",
+      "maturity": "partly",
+      "note": "New. It speaks on Linux with an NVIDIA graphics card. Other computers were tried less.",
+      "pages": ["Speech > Engines"],
+      "engines": ["voxcpm2"]
+    },
+    {
       "id": "openai-tts",
       "name": "OpenAI voices",
       "maturity": "untested",

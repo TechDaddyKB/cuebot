@@ -63,7 +63,7 @@ public sealed class ProfileCatalog
     public static readonly IReadOnlySet<string> SharedEntries = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
         FileName, FolderName, ServerSettingsFile, "app.json", "updates.json", "updates", "instance.lock", "instance.sock", "restore.pending", "restore.failed", "restore.attempt", "restore.work",
-        "logs", "backups", "python", "piper", "voices", "voice-engine", "models", "cache", "crashes", "reports",
+        "logs", "backups", "python", "piper", "voices", "voice-engine", "voxcpm", "voxcpm-voices", "models", "cache", "crashes", "reports",
     };
 
     /// <summary>The files (and folders) each copyable part is made of.</summary>

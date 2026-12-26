@@ -163,6 +163,7 @@
       "fields": {
         "alias": "The name of the voice to use (a \"voice alias\" from the Speech page). Empty = the default voice.",
         "text": "What to say. You can use %variables%, like \"%user% just followed\".",
+        "style": "How to say it, for voices that have styles. VoxCPM2 voices know neutral, grateful, hype, playful, whisper, deadpan and laugh. Empty = the voice's own style. Other voices ignore it.",
         "wait": "Tick to wait until the speech is finished before the next step. Unticked, the next step starts right away.",
         "silent": "Tick to only create the speech as an audio file without playing it out loud.",
         "badWordFilter": "Tick to clean the text first: bad words, links and very long text are handled by your Speech page filters.",

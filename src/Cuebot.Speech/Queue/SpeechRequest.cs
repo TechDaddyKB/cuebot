@@ -22,6 +22,9 @@ public sealed record SpeakOptions
     public int? Rate { get; init; }
     public int? Pitch { get; init; }
 
+    /// <summary>Speaking style replacing the alias's, for voices that have styles (Azure, VoxCPM2).</summary>
+    public string Style { get; init; } = "";
+
     /// <summary>Run the text through a filter profile first (bad words, links, length...).</summary>
     public bool ApplyFilters { get; init; }
 

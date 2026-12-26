@@ -8,6 +8,7 @@ internal sealed class WindowsSpeechEngine : ITtsEngine
 {
     public string Id => "windows";
     public string DisplayName => "Windows voices";
+    public bool IsLocal => true;
     public bool IsAvailable => OperatingSystem.IsWindows();
     public string? UnavailableReason => IsAvailable ? null : "Windows voices are only available on Windows.";
 
