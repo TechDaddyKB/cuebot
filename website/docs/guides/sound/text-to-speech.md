@@ -19,7 +19,7 @@ This page sets up a voice and makes an action talk. To read chat or events out l
 An **engine** is the thing that makes the voice. Open the **Engines** sub-page. It has two groups of cards: **On this
 computer** and **Cloud engines**.
 
-![Audio > Speech > Engines: Windows voices, eSpeak NG, Piper and the other engines on this computer, then the cloud engines](../../assets/shots/sound/audio-speech-engines.png)
+![Audio > Speech > Engines: Windows voices, eSpeak NG, Piper, Kokoro, Kitten, Matcha and VoxCPM2 on this computer, then the cloud engines](../../assets/shots/sound/audio-speech-engines.png)
 
 ### Engines on this computer
 
@@ -33,6 +33,7 @@ These are free and keep working without internet.
 | **Kokoro** | Windows, macOS and Linux | Click **Download**. Sounds more like a real person, but needs a faster computer. |
 | **Kitten** | Windows, macOS and Linux | Click **Download**. English only. Tiny and quick, good for an older computer. |
 | **Matcha** | Windows, macOS and Linux | Click **Download**. One calm English voice. |
+| **VoxCPM2** | Windows, Linux and Macs with Apple silicon (M1 or newer) | Click **Install**, then make your own voice from a recording, or describe one. The most lifelike of them all, but a huge download, and it wants a strong computer. See [VoxCPM2](#voxcpm2-your-own-voice-or-a-made-up-one) below. |
 
 Not sure? Start with **Piper**. You can have as many of them as you like, and delete the ones you don't.
 See [Piper, Kokoro, Kitten and Matcha](#the-voice-library-free-voices-on-your-computer) below.
@@ -41,8 +42,8 @@ See [Piper, Kokoro, Kitten and Matcha](#the-voice-library-free-voices-on-your-co
 
 Every card can say something out loud, so you can pick with your ears.
 
-1. Open the card of an engine. For **Piper**, **Kokoro**, **Kitten** and **Matcha** your voices are already there. For
-   the others, click **Check** first: Cuebot asks the engine which voices it has.
+1. Open the card of an engine. For **Piper**, **Kokoro**, **Kitten**, **Matcha** and **VoxCPM2** your voices are already
+   there. For the others, click **Check** first: Cuebot asks the engine which voices it has.
 2. Under **Hear a voice**, pick a voice.
 3. Click **Play test**. It says "This is a test of the currently selected voice." Type something else in the box if you
    want to hear that instead. **Stop** makes it quiet.
@@ -82,7 +83,7 @@ markers so chat can't change the voice or play sounds.
     give you a secret to paste.
 
 !!! warning "Experimental"
-    Of the engines, Piper, Kokoro, Kitten, Matcha and eSpeak NG have been tried for real. **OpenAI**, **ElevenLabs**,
+    Of the engines, Piper, Kokoro, Kitten, Matcha and eSpeak NG have been tried for real. **VoxCPM2** is new: @@STATUS@@ **OpenAI**, **ElevenLabs**,
     **Microsoft Azure**, **Google Cloud**, **Amazon Polly**, **IBM Watson**, **Acapela Cloud**, **CereProc**, **TTS
     Monster** and **UberDuck** are built and tested with pretend services, but not yet with a real account. OpenAI's
     old voices were tried for real before OpenAI replaced them; the new model was not tried with a real key yet. See
@@ -160,6 +161,88 @@ click **Delete** next to it.
 
 Cuebot changes the pitch of these voices itself. The speed stays the same.
 
+### VoxCPM2: your own voice, or a made-up one
+
+[VoxCPM2](https://github.com/OpenBMB/VoxCPM) can do two tricks. Play it a few seconds of someone talking, and it
+talks like them. Or tell it "a cheerful old man with a deep voice", and it makes that voice up. It can also change
+its mood, like whispering or being very excited. It is free, needs no account, and everything happens on your own
+computer: your recordings and texts are never sent anywhere.
+
+![The VoxCPM2 card once it is installed: Make a voice, Your voices, Runs on, and Hear a voice](../../assets/shots/sound/card-speech-voxcpm2.png)
+
+The catch: it is **big**. Nothing of it is on your computer until you ask for it.
+
+| Your computer | Download | How quick |
+| --- | --- | --- |
+| Windows or Linux with an **NVIDIA graphics card** | 8 to 9 GB | Quick. It uses about 6 GB of the card's memory, and your game wants some too. |
+@@MAC@@
+| Windows or Linux **without** one | about 5 GB | Slow: on a strong computer it thinks about 8 seconds before a short sentence. An older one takes much longer. |
+
+Keep about twice the download free on your disk while it installs. Not sure your computer is strong enough? Use
+**Piper** or **Kokoro**. They are small and quick.
+
+**Install it**
+
+1. Open the **VoxCPM2** card.
+2. Under **Install VoxCPM2**, leave the first choice. Cuebot puts the one that fits your computer best on top.
+3. Click **Install** and go make a snack. If your internet stops halfway, click **Install** again: it goes on where it
+   was.
+
+**Copy a voice from a recording**
+
+1. Make a clear recording of one person talking, 5 to 15 seconds long. No music, no noise, no second person. It copies
+   *how* you talk too, so talk the way the voice should sound.
+2. Type a **Name**, like `My voice`.
+3. Tick **It is my own voice, or I have permission to use it**.
+4. Click **From a recording...** and pick the file.
+
+!!! warning "Only copy a voice when that person said yes"
+    Copying someone's voice without asking is not okay, and it is against the law in many places. That goes for friends,
+    other streamers and famous people. Is the voice not yours? Tell your viewers it is a computer.
+
+**Make up a voice**
+
+1. Type a **Name**.
+2. In the box below it, say how the voice should sound, like `A cheerful old man with a deep voice`.
+3. Click **From this description**.
+
+This voice belongs to nobody. Every try sounds different: if you don't like it, click **Delete** and try again.
+
+Your voices are listed under **Your voices**. Click **Test** to hear one. They are in every voice picker too, so you
+can use them in a [voice alias](#2-make-a-voice-alias).
+
+**Styles.** A style is a mood: `neutral`, `grateful`, `hype`, `playful`, `whisper`, `deadpan` or `laugh`.
+
+- The list next to your voice is its usual style.
+- **Speaking style** in a voice alias changes it for that alias, and **Style** in a
+  [Speak step](#3-make-an-action-talk) changes it for just that line. So a raid can be `hype` and a tip `grateful`.
+- For an even better mood, record it. When you pick the files for **From a recording...**, pick more than one and name
+  them after the style: `neutral.wav`, `hype.wav`, `whisper.wav`.
+
+Viewers can't change the style. Words in (round brackets) are simply read out.
+
+**When it can't speak.** A game can use all the memory of your graphics card. Pick a voice alias under **If it cannot
+speak, use**, and that one reads the line instead. Only its voices on your own computer are used, never a cloud voice,
+so your viewers' words stay with you.
+
+**Quick or light?** Normally VoxCPM2 loads with the first line, which takes from ten seconds to a minute, and gives the
+memory back after 10 quiet minutes.
+
+- **Load now** gets it ready before you go live. **Free memory** gives the memory back, for example before a game.
+- **Keep it ready: load VoxCPM2 when Cuebot starts** makes every line quick, but keeps the memory in use.
+- **Runs on** picks the part of your computer that does the work, for example your second graphics card.
+
+**Remove it.** Click **Remove** to get the disk space back. Your voices stay for when you install it again. They are in
+your [backups](../help/backups.md) too; VoxCPM2 itself is not, since Cuebot can download it again.
+
+??? note "For people who train their own voices"
+    Did you train VoxCPM2 on a voice yourself? Click **Add adapter...** next to the voice, and pick the
+    `lora_config.json` and `lora_weights.safetensors` that came out. Cuebot copies both and checks that they work.
+    **Remove adapter** goes back to copying the voice from its recording. Most people don't need this.
+
+    VoxCPM2 runs in its own copy of Python, in the `voxcpm` folder of your data folder. Cuebot checks every file after
+    downloading it. Your voices are in the `voxcpm-voices` folder.
+
 ### OpenAI: voices you can describe
 
 OpenAI's voices are natural and you can tell them *how* to talk, like "cheerful and a bit fast" or "whisper like a
@@ -206,12 +289,12 @@ At the top, **Default alias** is used whenever an action does not name an alias 
 | **Volume** | How loud the voice is, 0 to 100 percent. | 100 |
 | **Rate** | How fast it talks. 0 is normal, below 0 is slower, above 0 is faster. | 0 |
 | **Pitch** | How high or deep it sounds, like a chipmunk or a giant. | 0 |
-| **Speaking style** | The mood, like cheerful or sad. Only some voices offer this (OpenAI, and some Azure voices). | none |
+| **Speaking style** | The mood, like cheerful or sad. Only some voices offer this (VoxCPM2, OpenAI, and some Azure voices). | none |
 
 Who changes the pitch:
 
-- For Windows voices, Piper, Kokoro, Kitten, Matcha and OpenAI, Cuebot changes the pitch itself. So it works with every one of
-  them, including the newer Windows voices such as "Microsoft Ana Online".
+- For Windows voices, Piper, Kokoro, Kitten, Matcha, VoxCPM2 and OpenAI, Cuebot changes the pitch itself. So it works
+  with every one of them, including the newer Windows voices such as "Microsoft Ana Online".
 - eSpeak NG, Azure, Google, Watson and CereProc change it themselves. Amazon Polly only does it for `standard` voices.
   ElevenLabs has no pitch: the slider changes its *stability* instead.
 - UberDuck and TTS Monster can't change pitch. For those voices the slider is switched off, and a note says so.
@@ -224,6 +307,7 @@ Add the **Speak** sub-action to any action (**+ Sub-action** › **Speech** › 
 | --- | --- | --- |
 | **Voice alias** | Which alias to use. | empty (the default alias) |
 | **Text** | What to say, like `%user% just followed! Welcome!` It can have several lines. | empty |
+| **Style** | The mood for just this line, like `hype`. Only for voices that have styles. | empty (the alias's own) |
 | **Wait until spoken** | Ticked: the next step waits until the voice is done. | unticked |
 | **Silent (render to a file only)** | Ticked: nothing is played; the speech is only made into a sound file. The step then gives `%speechFile%` (where the file is) and `%duration%` (how long it is, in milliseconds), for example to play it later or send it elsewhere. | unticked |
 | **Apply filters (bad words, links, length)** | Ticked: the text goes through a [filter profile](#filters) first. | unticked |
@@ -304,6 +388,8 @@ where every spoken text is saved as a sound file.
 | --- | --- |
 | **eSpeak NG** says "espeak-ng is not installed or not on PATH." | Install eSpeak NG (see the table above) and restart Cuebot. |
 | **Windows voices** says "Windows voices are only available on Windows." | Use Piper, Kokoro or eSpeak NG on macOS and Linux. |
+| **VoxCPM2** says there is not enough memory | Close the game or app that uses your graphics card, pick something else under **Runs on**, or pick a voice under **If it cannot speak, use**. |
+| **VoxCPM2** is slow | It is using your processor. That is normal without an NVIDIA card or a new Mac; use **Piper** or **Kokoro** for quick lines. |
 | A cloud card says "Enter … in the speech settings." | Fill in every box the card asks for, then click **Check**. |
 | A voice under **Your voices** has a red line, like **needs Cuebot's voice engine** | Click **Get voice engine** (or **Repair voice engine**). |
 | The **Pitch** slider is greyed out | The alias uses UberDuck or TTS Monster, which can't change pitch. |

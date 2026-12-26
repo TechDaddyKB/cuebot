@@ -19,10 +19,10 @@ Left out, so a backup stays small:
 
 - log files;
 - what Cuebot can download again: Python, the voice engine, Piper and the voices you downloaded from Piper's list,
-  speech-recognition models, caches and update files;
+  VoxCPM2, speech-recognition models, caches and update files;
 - your sign-ins, tokens and keys (see [Your data and privacy](your-data.md#your-sign-ins-are-locked)).
 
-Voices you imported, or copied into the voices folder yourself, are included, since they may exist nowhere else.
+Voices you imported, copied into the voices folder yourself, or made with VoxCPM2 are included, since they may exist nowhere else.
 Restoring a backup keeps what is downloaded on this computer.
 
 ## Every setting

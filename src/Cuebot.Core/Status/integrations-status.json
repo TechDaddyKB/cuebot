@@ -1161,6 +1161,13 @@
       "notChecked": "Keys for Claude (Anthropic), Grok (xAI) and Gemini (Google) were only checked with pretend services. LM Studio is not confirmed."
     },
     {
+      "covers": ["voxcpm2"],
+      "feature": "[VoxCPM2 voices](../sound/text-to-speech.md#voxcpm2-your-own-voice-or-a-made-up-one)",
+      "where": "**Audio > Speech**, sub-page **Engines**",
+      "checked": "@@CHECKED@@",
+      "notChecked": "@@NOT@@"
+    },
+    {
       "covers": ["twitch", "youtube", "kick"],
       "feature": "Twitch, YouTube and Kick: signing in, chat, and going live (Kick and Rumble chat use unofficial ways in, which can break when those sites change)."
     },
