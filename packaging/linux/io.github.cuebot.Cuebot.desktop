@@ -7,4 +7,4 @@ Icon=io.github.cuebot.Cuebot
 Categories=AudioVideo;Network;Utility;
 Keywords=stream;twitch;obs;tts;bot;
 Terminal=false
-StartupWMClass=Cuebot
+StartupWMClass=io.github.cuebot.Cuebot

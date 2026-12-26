@@ -68,6 +68,23 @@ The AppImage needs FUSE to start. Most desktops have it. If double-clicking it d
 distribution's `fuse3` (or `fuse`) package. You do not need the old `libfuse2`. See also
 [the AppImage quickstart](https://docs.appimage.org/introduction/quickstart.html).
 
+### Its icon and place in the app menu
+
+Your desktop can only show Cuebot's icon in the taskbar or dock when it knows Cuebot. So each time the AppImage starts,
+it checks two small files in your home folder, and adds them if they are missing:
+
+- `~/.local/share/applications/io.github.cuebot.Cuebot.AppImage.desktop`: the entry in your app menu.
+- `~/.local/share/icons/hicolor/256x256/apps/io.github.cuebot.Cuebot.AppImage.png`: the icon.
+
+Good to know:
+
+- **You moved or renamed the AppImage:** start it once from its new place. Cuebot then fixes the menu entry.
+- **You use Gear Lever or AppImageLauncher:** that still works. Cuebot sees their menu entry and hides its own, so you
+  do not get two.
+- **You want to change the menu entry yourself:** open the `.desktop` file in a text editor and remove the line
+  `X-Cuebot-AppImage=true`. Cuebot then never touches it again.
+- **You stop using the AppImage:** delete the AppImage and these two files.
+
 ## The Flatpak
 
 The Flatpak keeps Cuebot in a closed box, for safety. Three things to know:
