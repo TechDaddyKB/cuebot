@@ -34,6 +34,11 @@ updates:
     groups:
       gradle-minor:
         update-types: [minor, patch]
+    ignore:
+      # CodeQL's java-kotlin scan fails on a Kotlin newer than it supports, and 2.5.0 is. Remove this once CodeQL's
+      # list of supported Kotlin versions includes it: https://codeql.github.com/docs/codeql-overview/supported-languages-and-frameworks/
+      - dependency-name: 'org.jetbrains.kotlin.*'
+        versions: ['[2.5.0,)']
 
   # Dependabot runs pip-compile again: it changes the versions in the .in files and the pins and hashes in the .txt ones.
   - package-ecosystem: pip
