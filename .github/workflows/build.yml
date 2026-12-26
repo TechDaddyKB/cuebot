@@ -26,6 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       app: ${{ steps.changes.outputs.app }}
+      ffmpeg-macos-runner: ${{ steps.mac-arm64.outputs.cache-hit == 'true' && steps.mac-x64.outputs.cache-hit == 'true' && 'ubuntu-24.04' || 'macos-latest' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -33,6 +34,19 @@ jobs:
       - id: changes
         shell: bash   # with pipefail: a failing script must fail the job
         run: .github/scripts/changes.sh | tee -a "$GITHUB_OUTPUT"
+      # Building the Mac ffmpeg takes a Mac; handing out the cached one does not, and free Macs are scarce.
+      - id: mac-arm64
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: artifacts/ffmpeg/osx-arm64
+          key: ffmpeg-osx-arm64-${{ hashFiles('tools/ffmpeg/build.sh') }}
+          lookup-only: true
+      - id: mac-x64
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: artifacts/ffmpeg/osx-x64
+          key: ffmpeg-osx-x64-${{ hashFiles('tools/ffmpeg/build.sh') }}
+          lookup-only: true
 
   # Cuebot's own minimal LGPL ffmpeg for cleaning mod portal uploads (tools/ffmpeg/build.sh), cached by the script's
   # hash. Windows and Linux arm64 are cross-built on Linux; Intel Macs on Apple silicon.
@@ -68,7 +82,7 @@ jobs:
         if: steps.cache.outputs.cache-hit != 'true'
         run: tools/ffmpeg/build.sh ${{ matrix.rid }} artifacts/ffmpeg/${{ matrix.rid }}
       - name: Check that it runs and is LGPL
-        if: matrix.rid == 'linux-x64' || matrix.rid == 'osx-arm64'
+        if: matrix.rid == 'linux-x64' || (matrix.rid == 'osx-arm64' && runner.os == 'macOS')
         run: |
           artifacts/ffmpeg/${{ matrix.rid }}/ffmpeg -hide_banner -version | tee version.txt
           ! grep -qE -- '--enable-(gpl|nonfree)' version.txt
@@ -78,7 +92,7 @@ jobs:
           name: ffmpeg-${{ matrix.rid }}
           path: artifacts/ffmpeg/${{ matrix.rid }}
 
-  # A job of its own, so that Windows and Linux do not wait for a free Mac.
+  # A job of its own, so that Windows and Linux do not wait for a free Mac. It runs on one only when it has to build.
   ffmpeg-macos:
     needs: changes
     if: needs.changes.outputs.app == 'true'
@@ -86,9 +100,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { rid: osx-arm64, os: macos-latest }
-          - { rid: osx-x64, os: macos-latest }
-    runs-on: ${{ matrix.os }}
+          - { rid: osx-arm64 }
+          - { rid: osx-x64 }
+    runs-on: ${{ needs.changes.outputs.ffmpeg-macos-runner }}
     steps: *ffmpeg-steps
 
   # The required checks. They must report on every pull request, and GitHub counts a skipped job as passed. So these run
