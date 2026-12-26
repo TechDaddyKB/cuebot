@@ -84,7 +84,7 @@ is all. If you want to say something else than its name, make a command on the *
 | Setting | What it does | Default |
 | --- | --- | --- |
 | **Let the assistant answer questions** | Things Cuebot can't do by itself go to your AI. The dot shows whether one is ready. | ticked |
-| **Let it do things too, not only answer** | Unticked, the AI can only look things up. Ticked, it can also run actions, start polls and more. Before something risky, like writing in chat, it asks you out loud and waits for your "yes". | unticked |
+| **Let it do things too, not only answer** | Unticked, the AI can only look things up. Ticked, it can also run actions, start polls and more. Before something risky, like writing in chat, it asks you out loud and waits for your "yes". Once it has read something from your viewers, like chat, it asks before *everything* it does, because a viewer could try to give it orders. | unticked |
 | **Read answers out loud** | Uses the voices of the [Speech page](text-to-speech.md). Unticked, answers only show under **Try it**. | ticked |
 | **Also say so when something is done** | "Recording." after "start recording". | ticked |
 | **Voice** | Which of your voices answers. | Default voice |

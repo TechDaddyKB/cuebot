@@ -214,6 +214,53 @@ public sealed class ScopedTests
         }
     }
 
+    /// <summary>A chat message can say "run this action": after chat was read, the streamer is asked, and "no" runs nothing.</summary>
+    [Fact]
+    public async Task After_reading_viewers_words_a_spoken_request_asks_before_it_acts()
+    {
+        await using var bot = new Bot();
+        var provider = new ScriptedProvider(Turn);
+        await using var service = new AssistantService(null, [provider], bot.Manager, null, bot.Log);
+        await using var scoped = new ScopedAssistant(service);
+        var voice = new VoiceAssistant(service, scoped);
+        var asked = new List<string>();
+        Task<bool> No(string what, CancellationToken ct)
+        {
+            asked.Add(what);
+            return Task.FromResult(false);
+        }
+        bool Enabled() => bot.Profile.Snapshot.FindAction("Hello")!.Enabled;
+
+        await voice.AskAsync("off", mayAct: true, No);   // the streamer's own order, nothing read yet
+        Assert.Empty(asked);
+        Assert.False(Enabled());
+
+        await voice.AskAsync("on after chat", mayAct: true, No);
+        Assert.Contains("Hello", Assert.Single(asked));
+        Assert.False(Enabled());
+
+        await voice.AskAsync("on", mayAct: true, No);   // a later turn still has the chat in it
+        Assert.Equal(2, asked.Count);
+        Assert.False(Enabled());
+
+        // The other tools that act without asking are guarded too, and the list of harmless ones names real tools.
+        var all = bot.Manager.Mcp.Tools.Select(t => t.Name).ToArray();
+        Assert.All(VoiceAssistant.OwnWordsOnly, name => Assert.Contains(name, all));
+        var tools = voice.Tools(mayAct: true).ToDictionary(t => t.Name);
+        Assert.Null(tools["run_action"].Confirmation!(new JsonObject { ["action"] = "Hello" }));
+        await Record.ExceptionAsync(() => tools["get_recent_chat"].Invoke([], default));   // this bot has no chat; asking for it counts
+        Assert.All(tools.Values.Where(t => !t.Hints.ReadOnly && t.Name is not ("run_subactions" or "send_chat_message")), t => Assert.NotNull(t.Confirmation!([])));
+
+        static async IAsyncEnumerable<AssistantUpdate> Turn(AssistantContext context, string text, [EnumeratorCancellation] CancellationToken ct)
+        {
+            if (text.Contains("chat"))
+                await foreach (var update in ToolCalls.RunAsync(context.Tools, "get_recent_chat", "get_recent_chat", [], new StrongBox<AssistantToolResult?>(), ct)) yield return update;
+            var args = new JsonObject { ["action"] = "Hello", ["enabled"] = text != "off" };
+            await foreach (var update in ToolCalls.RunAsync(context.Tools, "set_action_enabled", "set_action_enabled", args, new StrongBox<AssistantToolResult?>(), ct)) yield return update;
+            yield return new AssistantText("Done.");
+        }
+    }
+
     [Fact]
     public async Task The_mcp_server_offers_a_scoped_token_only_its_tools_and_the_two_guides()
     {

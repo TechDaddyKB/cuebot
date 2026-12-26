@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Cuebot.Core.Voice;
 using Cuebot.Server.Mcp;
 
@@ -24,6 +25,16 @@ public sealed class VoiceAssistant(AssistantService assistant, ScopedAssistant c
         "run_action", "run_subactions", "list_subaction_types", "describe_subaction_type", "set_action_enabled", "set_timer_state",
         "send_chat_message", "start_poll", "end_poll", "start_prediction", "control_prediction", "start_giveaway", "control_giveaway",
         "control_media", "add_media_request", "control_speech", "control_queue", "control_alerts", "add_quote",
+    ];
+
+    /// <summary>
+    /// Tools whose answers hold only what the streamer wrote. Any other one may bring in words of a viewer (chat, names, quotes,
+    /// what an action was given), and those words may try to give the AI orders.
+    /// </summary>
+    internal static readonly string[] OwnWordsOnly =
+    [
+        "get_status", "list_connections", "list_actions", "list_commands", "list_timers", "list_points_currencies", "get_store", "list_queues",
+        "list_subaction_types", "describe_subaction_type", "set_action_enabled", "set_timer_state", "control_queue", "control_alerts",
     ];
 
     private static readonly TimeSpan Poll = TimeSpan.FromMilliseconds(50);
@@ -69,6 +80,41 @@ public sealed class VoiceAssistant(AssistantService assistant, ScopedAssistant c
     internal IReadOnlyList<McpTool> Tools(bool mayAct)
     {
         string[] names = mayAct ? [.. LookUp, .. Act] : LookUp;
-        return [.. assistant.Servers.Mcp.Tools.Where(t => names.Contains(t.Name, StringComparer.Ordinal))];
+        var tools = assistant.Servers.Mcp.Tools.Where(t => names.Contains(t.Name, StringComparer.Ordinal));
+        return mayAct ? AskAfterViewersWords(tools) : [.. tools];
+    }
+
+    /// <summary>
+    /// Once the conversation has read something a viewer may have written, every tool that acts asks the streamer first: the
+    /// order may be the viewer's. One call to this belongs to one conversation, because what was read stays in it.
+    /// </summary>
+    internal static IReadOnlyList<McpTool> AskAfterViewersWords(IEnumerable<McpTool> tools)
+    {
+        var read = false;
+        return [.. tools.Select(tool =>
+        {
+            var guarded = tool;
+            if (!OwnWordsOnly.Contains(tool.Name, StringComparer.Ordinal))
+            {
+                guarded = guarded with
+                {
+                    Invoke = (args, ct) =>
+                    {
+                        Volatile.Write(ref read, true);   // before the answer is there: tools may be called side by side
+                        return tool.Invoke(args, ct);
+                    },
+                };
+            }
+            if (!tool.Hints.ReadOnly)
+                guarded = guarded with { Confirmation = args => tool.Confirmation?.Invoke(args) ?? (Volatile.Read(ref read) ? Describe(tool, args) : null) };
+            return guarded;
+        })];
+    }
+
+    /// <summary>"Run action: action Hug", in words that can be read out.</summary>
+    private static string Describe(McpTool tool, JsonObject args)
+    {
+        var what = string.Join(", ", args.Where(a => a.Value is not null).Select(a => $"{a.Key} {a.Value}"));
+        return what.Length == 0 ? tool.Title : $"{tool.Title}: {what}";
     }
 }
