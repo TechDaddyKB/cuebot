@@ -12,17 +12,18 @@ on:
     - cron: '23 4 * * 1'   # Mondays: new CodeQL queries find things in code that has not changed
   workflow_dispatch:
 
+# A new push to a pull request stops the scan of the older one. Pushes to main always finish: the next one may scan less.
 concurrency:
-  group: codeql-${{ github.ref }}
-  cancel-in-progress: true
+  group: codeql-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 jobs:
   # Which languages to scan (.github/scripts/changes.sh). The Swift scan compiles the iOS app on a Mac, by far the slowest,
-  # so a pull request that cannot change its outcome skips it; so do the C# and Kotlin scans when only docs/ and the like
-  # change. Every push to main and the weekly run scan everything.
+  # so a change that cannot change its outcome skips it; so do the C# and Kotlin scans when only docs/, website/ and the
+  # like change. The weekly run scans everything.
   languages:
     runs-on: ubuntu-latest
     outputs:
@@ -33,6 +34,8 @@ jobs:
           fetch-depth: 2
       - id: languages
         shell: bash   # with pipefail: a failing script must fail the job
+        env:
+          BEFORE: ${{ github.event.before }}
         run: |
           changes=$(.github/scripts/changes.sh)
           echo "$changes"
