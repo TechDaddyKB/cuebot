@@ -10,7 +10,7 @@ internal sealed class SpeechScriptFunctions(SpeechService speech) : IScriptFunct
         new("speech.speak",
             "Speak a text with an optional voice alias; wait=true returns once spoken, silent=true only renders a file. "
             + "Returns {success, duration (ms), speechFile} when waiting or silent",
-            ["text", "alias", "wait", "silent", "badWordFilter"], async (_, args, ct) =>
+            ["text", "alias", "wait", "silent", "badWordFilter", "style"], async (_, args, ct) =>
             {
                 var alias = args.GetString("alias");
                 var options = new SpeakOptions
@@ -18,6 +18,7 @@ internal sealed class SpeechScriptFunctions(SpeechService speech) : IScriptFunct
                     Alias = alias.Length == 0 ? null : alias,
                     Silent = args.GetBool("silent"),
                     ApplyFilters = args.GetBool("badWordFilter"),
+                    Style = args.GetString("style"),
                     Source = "script",
                 };
                 var wait = args.GetBool("wait");

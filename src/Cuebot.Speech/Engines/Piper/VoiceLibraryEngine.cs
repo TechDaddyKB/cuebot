@@ -30,6 +30,7 @@ public sealed class VoiceLibraryEngine(VoiceLibrary library, VoiceEngine engine,
     public string Id => Family.Id;
 
     public string DisplayName => Family.Name;
+    public bool IsLocal => true;
 
     public PitchSupport PitchSupport => PitchSupport.Cuebot;
 

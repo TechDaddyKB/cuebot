@@ -97,6 +97,7 @@ public sealed class SpeechPageContext
         string Follow(string current) => string.Equals(current, oldName, StringComparison.OrdinalIgnoreCase) ? newName : current;
         var s = Settings;
         s.DefaultAlias = Follow(s.DefaultAlias);
+        s.Engines.VoxCpm2.FallbackAlias = Follow(s.Engines.VoxCpm2.FallbackAlias);
         s.SpeakChat.Alias = Follow(s.SpeakChat.Alias);
         s.SpeakChat.HighlightAlias = Follow(s.SpeakChat.HighlightAlias);
         s.Events.Alias = Follow(s.Events.Alias);

@@ -66,6 +66,19 @@ internal sealed class VoiceResolver(IReadOnlyList<ITtsEngine> engines, Random? r
         return Build(alias, voice);
     }
 
+    /// <summary>
+    /// The voice that steps in when an engine fails: a voice of <paramref name="aliasName"/> on this computer and on
+    /// another engine, so a text never goes to a cloud by itself and never comes back to the engine that failed. Null when
+    /// there is none.
+    /// </summary>
+    public ResolvedVoice? ResolveFallback(string aliasName, IReadOnlyList<VoiceAlias> aliases, string failedEngineId)
+    {
+        if (FindAlias(aliasName, aliases) is not { } alias) return null;
+        var voices = alias.EffectiveVoices().Where(v => !string.Equals(v.EngineId, failedEngineId, StringComparison.OrdinalIgnoreCase)
+            && FindEngine(v.EngineId) is { IsAvailable: true, IsLocal: true }).ToArray();
+        return voices.Length == 0 ? null : Build(alias, voices[0]);
+    }
+
     /// <summary>A random voice of any available engine, honouring the ignore profile; keeps <paramref name="sticky"/> when usable.</summary>
     public async Task<ResolvedVoice?> ResolveRandomAsync(VoiceIgnoreProfile? ignore, string? sticky, CancellationToken ct)
     {
@@ -74,7 +87,7 @@ internal sealed class VoiceResolver(IReadOnlyList<ITtsEngine> engines, Random? r
             return new ResolvedVoice(engineOfSticky, stickyVoice, 0, 100, "");
 
         var candidates = new List<(ITtsEngine Engine, VoiceInfo Voice)>();
-        foreach (var engine in engines.Where(e => e.IsAvailable))
+        foreach (var engine in engines.Where(e => e.IsAvailable && e.SpeaksAtRandom))
         {
             IReadOnlyList<VoiceInfo> voices;
             try

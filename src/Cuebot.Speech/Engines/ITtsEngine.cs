@@ -10,7 +10,7 @@ public sealed record VoiceInfo(string Id, string Name, string? Language)
     /// <summary>Quality tier label such as "Standard", "Neural" or "WaveNet"; null when the engine has one tier.</summary>
     public string? Tier { get; init; }
 
-    /// <summary>Speaking styles the voice supports (Azure); empty otherwise.</summary>
+    /// <summary>Speaking styles the voice supports (Azure, VoxCPM2); empty otherwise.</summary>
     public IReadOnlyList<string> Styles { get; init; } = [];
 }
 
@@ -26,7 +26,7 @@ public sealed record SynthesisRequest(string Text, string VoiceId)
     /// <summary>Engine-side volume where supported; playback volume is applied separately.</summary>
     public int Volume { get; init; } = 100;
 
-    /// <summary>Speaking style (Azure); empty for none.</summary>
+    /// <summary>Speaking style (Azure, VoxCPM2); empty for none.</summary>
     public string Style { get; init; } = "";
 }
 
@@ -68,6 +68,12 @@ public interface ITtsEngine
 
     /// <summary>Why the engine cannot be used (null when available).</summary>
     string? UnavailableReason { get; }
+
+    /// <summary>True when texts never leave this computer.</summary>
+    bool IsLocal => false;
+
+    /// <summary>False keeps the engine out of random voices for viewers.</summary>
+    bool SpeaksAtRandom => true;
 
     Task<IReadOnlyList<VoiceInfo>> GetVoicesAsync(CancellationToken ct);
 

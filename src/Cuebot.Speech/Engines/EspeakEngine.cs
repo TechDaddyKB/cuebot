@@ -21,6 +21,7 @@ internal sealed class EspeakEngine : ITtsEngine
 
     public string Id => "espeak";
     public string DisplayName => "eSpeak NG";
+    public bool IsLocal => true;
     public bool IsAvailable => _executable.Value is not null;
     public string? UnavailableReason => IsAvailable ? null : "espeak-ng is not installed or not on PATH.";
 

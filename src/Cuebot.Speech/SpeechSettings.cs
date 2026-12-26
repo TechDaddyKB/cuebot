@@ -131,6 +131,7 @@ public sealed class EngineSettings
     public CereProcSettings CereProc { get; set; } = new();
     public OpenAiSpeechSettings OpenAi { get; set; } = new();
     public PiperSettings Piper { get; set; } = new();
+    public VoxCpm2Settings VoxCpm2 { get; set; } = new();
 }
 
 public sealed class AzureSettings
@@ -242,6 +243,19 @@ public sealed class PiperSettings
 {
     /// <summary>A piper program to use instead of the downloaded one (empty = the downloaded one, then PATH).</summary>
     public string Executable { get; set; } = "";
+}
+
+/// <summary>VoxCPM2 (engine id "voxcpm2"): a big model that copies voices, installed only when the user asks.</summary>
+public sealed class VoxCpm2Settings
+{
+    /// <summary>"auto" (graphics card when there is one), "cpu", "mps", "cuda" or "cuda:1".</summary>
+    public string Device { get; set; } = "auto";
+
+    /// <summary>Load the model when Cuebot starts and keep it, instead of freeing the memory after 10 quiet minutes.</summary>
+    public bool KeepLoaded { get; set; }
+
+    /// <summary>Voice alias that speaks a line VoxCPM2 could not; only its voices on this computer. Empty for none.</summary>
+    public string FallbackAlias { get; set; } = "";
 }
 
 /// <summary>Who may do something in chat. The broadcaster always may.</summary>

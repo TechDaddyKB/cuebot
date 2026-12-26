@@ -1888,7 +1888,7 @@ class Cuebot:
         Gives back: Nothing.
         Same as cb.call(\"speech.setUserVoice\", ...).
         """
-    def speech_speak(self, text: Any, *, alias: Any = None, wait: Any = None, silent: Any = None, bad_word_filter: Any = None) -> Any:
+    def speech_speak(self, text: Any, *, alias: Any = None, wait: Any = None, silent: Any = None, bad_word_filter: Any = None, style: Any = None) -> Any:
         """Says text out loud with your text-to-speech voice. It joins the speech queue. Nothing is said when speech is turned off or the text is empty.
 
         text: What to say, like \"Welcome to the stream!\"
@@ -1896,6 +1896,7 @@ class Cuebot:
         wait: Optional. true waits until the text has been spoken before your script goes on. Default false.
         silent: Optional. true only makes the sound file and does not play it. Default false.
         bad_word_filter: Optional. true runs the text through your speech word filters first. Default false.
+        style: Optional. How to say it, for voices that have styles, like \"hype\" or \"whisper\" for a VoxCPM2 voice. Leave it out for the voice's own style.
         Gives back: Nothing, unless wait or silent is true. Then it gives back success (false when skipped or speech is off), duration in milliseconds, and speechFile (the saved sound file, or empty).
         Same as cb.call(\"speech.speak\", ...).
         """

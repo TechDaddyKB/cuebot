@@ -44,6 +44,11 @@ internal sealed class SpeakSubAction(SpeechService speech) : ISubActionHandler
             Help = "Leave empty for the default voice",
         },
         new("text", "Text", ParameterKind.Multiline),
+        new("style", "Style")
+        {
+            Suggestions = () => VoxCpm2Styles.All,
+            Help = "For voices with styles (VoxCPM2, Azure). Leave empty for the voice's own",
+        },
         new("wait", "Wait until spoken", ParameterKind.Boolean) { DefaultValue = "false" },
         new("silent", "Silent (render to a file only)", ParameterKind.Boolean) { DefaultValue = "false" },
         new("badWordFilter", "Apply filters (bad words, links, length)", ParameterKind.Boolean) { DefaultValue = "false" },
@@ -64,6 +69,7 @@ internal sealed class SpeakSubAction(SpeechService speech) : ISubActionHandler
             ApplyFilters = parameters.GetBool("badWordFilter"),
             FilterProfile = parameters["filterProfile"],
             Priority = parameters.GetInt("priority"),
+            Style = parameters["style"],
             Source = "action",
         };
         var wait = parameters.GetBool("wait");

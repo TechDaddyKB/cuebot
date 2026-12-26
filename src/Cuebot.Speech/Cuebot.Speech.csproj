@@ -19,5 +19,7 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Voices\cuebot_voice_host.py" LogicalName="Cuebot.Speech.cuebot_voice_host.py" />
+    <EmbeddedResource Include="Engines\VoxCpm2\cuebot_voxcpm_host.py" LogicalName="Cuebot.Speech.cuebot_voxcpm_host.py" />
+    <EmbeddedResource Include="Engines\VoxCpm2\voxcpm-pins.json" LogicalName="Cuebot.Speech.voxcpm-pins.json" />
   </ItemGroup>
 </Project>

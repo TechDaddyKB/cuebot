@@ -6,6 +6,7 @@
     <InternalsVisibleTo Include="Cuebot.Scripting.Tests" />
     <InternalsVisibleTo Include="Cuebot.UiTests" />
     <InternalsVisibleTo Include="Cuebot.Speech" />
+    <InternalsVisibleTo Include="Cuebot.Speech.Tests" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Scripting" />

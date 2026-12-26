@@ -96,15 +96,108 @@
               </Grid>
             </StackPanel>
           </StackPanel>
+          <StackPanel Spacing="8" IsVisible="{Binding HasVoxCpm2}">
+            <StackPanel DataContext="{Binding VoxCpm2}" Spacing="8" x:DataType="sp:VoxCpm2PanelViewModel">
+              <StackPanel Spacing="8" IsVisible="{Binding ShowsInstall}">
+                <TextBlock Classes="label" Text="Install VoxCPM2" />
+                <Grid ColumnDefinitions="*,Auto">
+                  <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Choice}" IsEnabled="{Binding Idle}" HorizontalAlignment="Stretch"
+                            AutomationProperties.Name="What VoxCPM2 runs on"
+                            ToolTip.Tip="What VoxCPM2 runs on, and how much it downloads. The first one fits this computer best." />
+                  <Button Grid.Column="1" Content="Install" Classes="accent" Margin="8,0,0,0" Command="{Binding InstallCommand}"
+                          ToolTip.Tip="Downloads VoxCPM2 and sets it up. This is a big download. Nothing else of Cuebot changes." />
+                </Grid>
+              </StackPanel>
+              <StackPanel Spacing="8" IsVisible="{Binding IsInstalled}">
+                <TextBlock Classes="label" Text="Make a voice" />
+                <TextBox Text="{Binding NewName}" PlaceholderText="Name, e.g. My voice" MaxLength="60" MaxWidth="320" HorizontalAlignment="Left" MinWidth="260"
+                         AutomationProperties.Name="Name of the new voice" ToolTip.Tip="What to call the new voice. Give it a name before you make it." />
+                <Grid ColumnDefinitions="*,Auto">
+                  <CheckBox Content="It is my own voice, or I have permission to use it" IsChecked="{Binding MayUseRecording}"
+                            ToolTip.Tip="Copying someone's voice without asking is not okay, and against the law in many places." />
+                  <Button Grid.Column="1" Content="From a recording..." Click="OnPickRecording" IsEnabled="{Binding MayUseRecording}" Margin="8,0,0,0"
+                          ToolTip.Tip="Pick a clear recording of one person talking, 5 to 15 seconds long, without music. You can pick more: one named hype.wav is used for the hype style, whisper.wav for whisper, and so on." />
+                </Grid>
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBox Text="{Binding Description}" PlaceholderText="Or describe a voice, e.g. A cheerful old man with a deep voice" MaxLength="300"
+                           AutomationProperties.Name="Description of the new voice" ToolTip.Tip="Say how the voice should sound: young or old, high or deep, calm or cheerful." />
+                  <Button Grid.Column="1" Content="From this description" Command="{Binding DescribeCommand}" Margin="8,0,0,0"
+                          ToolTip.Tip="Makes up a new voice that belongs to nobody. Each try sounds different, so delete it and try again if you do not like it." />
+                </Grid>
+              </StackPanel>
+              <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding Busy}">
+                <StackPanel Spacing="4" VerticalAlignment="Center">
+                  <TextBlock Classes="hint" Text="{Binding Progress}" TextWrapping="Wrap" />
+                  <ProgressBar IsIndeterminate="{Binding Busy}" />
+                </StackPanel>
+                <Button Grid.Column="1" Content="Cancel" Command="{Binding CancelCommand}" IsVisible="{Binding CanCancel}" Margin="8,0,0,0"
+                        ToolTip.Tip="Stops this. Files that were completely downloaded are kept for the next time." />
+              </Grid>
+              <TextBlock Classes="error" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              <TextBlock Classes="label" Text="Your voices" IsVisible="{Binding HasVoices}" />
+              <ItemsControl ItemsSource="{Binding Voices}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="sp:VoxCpm2VoiceRow">
+                    <Grid ColumnDefinitions="*,Auto" Margin="0,2">
+                      <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Name}" />
+                        <TextBlock Classes="hint" Text="{Binding Detail}" TextWrapping="Wrap" />
+                      </StackPanel>
+                      <WrapPanel Grid.Column="1" VerticalAlignment="Center">
+                        <ComboBox ItemsSource="{Binding Styles}" SelectedItem="{Binding DefaultStyle}" MinWidth="110" Margin="8,0,0,0"
+                                  AutomationProperties.Name="Usual style" ToolTip.Tip="How this voice speaks when nothing else is asked for." />
+                        <Button Content="Test" Command="{Binding HearCommand}" Margin="8,0,0,0" ToolTip.Tip="Speaks the test words below out loud with this voice." />
+                        <Button Content="Add adapter..." Click="OnPickAdapter" IsVisible="{Binding !HasAdapter}" Margin="8,0,0,0"
+                                ToolTip.Tip="Only if you trained VoxCPM2 on this voice yourself: pick the lora_config.json and lora_weights.safetensors that came out. Most people do not need this." />
+                        <Button Content="Remove adapter" Command="{Binding RemoveAdapterCommand}" IsVisible="{Binding HasAdapter}" Margin="8,0,0,0"
+                                ToolTip.Tip="Goes back to copying the voice from its recording only. Cuebot's copy of the adapter is deleted, yours stays." />
+                        <Button Content="Delete" Command="{Binding DeleteCommand}" Margin="8,0,0,0" ToolTip.Tip="Removes this voice and Cuebot's copy of its recording from your computer." />
+                      </WrapPanel>
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <StackPanel Spacing="8" IsVisible="{Binding IsInstalled}">
+                <UniformGrid Columns="2">
+                  <StackPanel Margin="0,0,12,0">
+                    <TextBlock Classes="label" Text="Runs on" />
+                    <ComboBox ItemsSource="{Binding Devices}" SelectedItem="{Binding Device}" HorizontalAlignment="Stretch"
+                              AutomationProperties.Name="Runs on" ToolTip.Tip="The part of your computer that makes the voice. A graphics card is much quicker, but a game needs it too." />
+                  </StackPanel>
+                  <StackPanel>
+                    <TextBlock Classes="label" Text="If it cannot speak, use" />
+                    <ComboBox ItemsSource="{Binding FallbackChoices}" SelectedItem="{Binding Fallback}" HorizontalAlignment="Stretch"
+                              AutomationProperties.Name="If it cannot speak, use"
+                              ToolTip.Tip="The voice alias that reads a line when VoxCPM2 cannot, for example because a game uses all the graphics memory. Only its voices on this computer are used, never a cloud voice." />
+                  </StackPanel>
+                </UniformGrid>
+                <CheckBox Content="Keep it ready: load VoxCPM2 when Cuebot starts" IsChecked="{Binding KeepLoaded}"
+                          ToolTip.Tip="Every line starts quickly, but about 6 GB of memory stays in use. Off: it loads with the first line, and frees the memory after 10 quiet minutes." />
+                <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto">
+                  <TextBlock Classes="hint" Text="{Binding LoadedText}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                  <Button Grid.Column="1" Content="Load now" Command="{Binding LoadCommand}" IsVisible="{Binding !IsLoaded}" Margin="8,0,0,0"
+                          ToolTip.Tip="Gets VoxCPM2 ready, so your next line starts at once." />
+                  <Button Grid.Column="2" Content="Free memory" Command="{Binding UnloadCommand}" IsVisible="{Binding IsLoaded}" Margin="8,0,0,0"
+                          ToolTip.Tip="Gives the memory back, for example before you start a game." />
+                  <Button Grid.Column="3" Content="{Binding ReinstallText}" Command="{Binding InstallCommand}" Margin="8,0,0,0"
+                          ToolTip.Tip="Downloads and sets up VoxCPM2 again, for when it is broken or Cuebot has a newer one. Your voices stay." />
+                  <Button Grid.Column="4" Content="Remove" Command="{Binding RemoveCommand}" Margin="8,0,0,0"
+                          ToolTip.Tip="Deletes VoxCPM2 from this computer and gives back the disk space. Your voices stay, for when you install it again." />
+                </Grid>
+              </StackPanel>
+            </StackPanel>
+          </StackPanel>
           <StackPanel Spacing="8" IsVisible="{Binding HasVoices}">
             <TextBlock Classes="label" Text="Hear a voice" />
-            <Grid ColumnDefinitions="2*,3*,Auto,Auto">
+            <Grid ColumnDefinitions="2*,Auto,3*,Auto,Auto">
               <ComboBox ItemsSource="{Binding Voices}" SelectedItem="{Binding SelectedVoice}" HorizontalAlignment="Stretch" Margin="0,0,8,0"
                         AutomationProperties.Name="Voice to hear" ToolTip.Tip="The voice to hear." />
-              <TextBox Grid.Column="1" Text="{Binding SampleText}" AutomationProperties.Name="Words to say" ToolTip.Tip="The words to say for the test." />
-              <Button Grid.Column="2" Content="Play test" Classes="accent" Command="{Binding PlayTestCommand}" Margin="8,0,0,0" IsVisible="{Binding !IsPlaying}"
+              <ComboBox Grid.Column="1" ItemsSource="{Binding StyleChoices}" SelectedItem="{Binding SelectedStyle}" IsVisible="{Binding HasStyles}" MinWidth="120"
+                        Margin="0,0,8,0" AutomationProperties.Name="Style to hear" ToolTip.Tip="How the voice says the test words." />
+              <TextBox Grid.Column="2" Text="{Binding SampleText}" AutomationProperties.Name="Words to say" ToolTip.Tip="The words to say for the test." />
+              <Button Grid.Column="3" Content="Play test" Classes="accent" Command="{Binding PlayTestCommand}" Margin="8,0,0,0" IsVisible="{Binding !IsPlaying}"
                       ToolTip.Tip="Says these words out loud with the voice you picked. With a cloud engine this counts as normal use of your account." />
-              <Button Grid.Column="3" Content="Stop" Command="{Binding StopTestCommand}" Margin="8,0,0,0" IsVisible="{Binding IsPlaying}"
+              <Button Grid.Column="4" Content="Stop" Command="{Binding StopTestCommand}" Margin="8,0,0,0" IsVisible="{Binding IsPlaying}"
                       ToolTip.Tip="Stops the test." />
             </Grid>
           </StackPanel>
