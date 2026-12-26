@@ -594,3 +594,5 @@ can run from Task Scheduler / cron. Keep in mind:
 - The tests point OBS at each platform with a custom RTMP server and restore your previous OBS stream
   settings afterwards. If a run is killed mid-stream, check OBS's Settings → Stream.
 - OBS must be running with the websocket enabled; the scene named in `CUEBOT_LIVE_OBS_SCENE` must exist.
+
+<!-- CI test, never merged -->
