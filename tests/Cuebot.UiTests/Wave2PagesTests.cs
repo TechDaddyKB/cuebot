@@ -676,7 +676,12 @@ public sealed class Wave2PagesTests : IAsyncDisposable
         folder.Enabled = true;
         Pump();
         Assert.True(service.FileWatchers.Single().Enabled);
-        Assert.Equal(service.GetStatus(folder.Id).State == WatcherState.Running, folder.IsRunning);
+        for (var i = 0; i < 1000 && !folder.IsRunning; i++)   // it starts on another thread
+        {
+            Thread.Sleep(10);
+            Pump();
+        }
+        Assert.True(folder.IsRunning);
         Assert.NotEqual("Off", folder.StatusText);
         service.SetEnabled("OBS", true);
         Pump();
