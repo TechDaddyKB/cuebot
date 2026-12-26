@@ -315,6 +315,23 @@ release if the reviewer is gone, because GitHub would otherwise recreate a delet
 The certificate and the profile each last one year, and the workflow warns 30 days before the profile expires. Repeat
 steps 1 to 3 and 5. A Mac is not needed.
 
+## Android: Google Play
+
+A stable release tag publishes Cuebot Companion for Android to Google Play's **production** track, for everyone:
+`release.yml` builds and signs the bundle, creates the GitHub release, then calls `.github/workflows/google-play.yml`.
+Nobody has to approve it, and it goes live when Google's own review passes. Release candidates (`vX.Y.Z-rc.N`) never go
+to Google Play. A Google problem does not hold back the desktop release.
+
+- **Notes:** add `clients/android/release-notes/<version>.txt` before tagging (what users see under "What's new", at most
+  500 characters). Without it the version goes out with a warning and no text; a longer file stops the upload.
+- **Re-running is safe:** a version that is already in production is left alone, and an older one never replaces a newer one.
+- **Changes waiting for Google's review** are taken back and sent again together with the release.
+- **Check the setup:** run the **google-play** workflow by hand. Google validates a re-send of the current release and
+  nothing is published.
+- **Secret:** `PLAY_SERVICE_ACCOUNT_JSON` (repository), the JSON key of a Google Cloud service account that is invited in
+  the Play Console with permission to release to production. Without it the upload is skipped with a warning. The upload
+  key is in the `ANDROID_KEYSTORE_*` and `ANDROID_KEY_*` secrets.
+
 ## Proving that updates work
 
 `.github/workflows/update-proof.yml` lets real Cuebot builds update themselves on Windows, macOS and Linux runners (AppImage and tarball), on every pull request that touches the updater. Its builds trust a key made for that run
