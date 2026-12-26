@@ -181,7 +181,8 @@ public sealed class VoxCpm2Voices(string directory, AppLog log)
         while (slug.Contains("--", StringComparison.Ordinal)) slug = slug.Replace("--", "-", StringComparison.Ordinal);
         slug = "my-" + (slug.Length == 0 ? "voice" : slug); // "my-": never a name Windows keeps for itself, such as "con"
         var id = slug;
-        for (var i = 2; System.IO.Directory.Exists(Path.Combine(Directory, id)); i++) id = $"{slug}-{i}";
+        var number = 2;
+        while (System.IO.Directory.Exists(Path.Combine(Directory, id))) id = $"{slug}-{number++}";
         return id;
     }
 

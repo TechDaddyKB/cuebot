@@ -49,7 +49,7 @@ public sealed class VoxCpm2Engine(VoxCpm2Runtime runtime, VoxCpm2Voices voices, 
     public Task<VoxCpm2Voice> AddFromRecordingsAsync(string name, IReadOnlyList<string> files, CancellationToken ct = default) => Voices.AddAsync(name, async folder =>
     {
         if (files.Count == 0) throw new InvalidOperationException("Pick a recording first.");
-        string? StyleOf(string file) => VoxCpm2Styles.All.FirstOrDefault(s => string.Equals(s, Path.GetFileNameWithoutExtension(file), StringComparison.OrdinalIgnoreCase));
+        static string? StyleOf(string file) => VoxCpm2Styles.All.FirstOrDefault(s => string.Equals(s, Path.GetFileNameWithoutExtension(file), StringComparison.OrdinalIgnoreCase));
         var main = files.FirstOrDefault(f => StyleOf(f) == VoxCpm2Styles.Neutral) ?? files.FirstOrDefault(f => StyleOf(f) is null) ?? files[0];
         await Runtime.ImportRecordingAsync(main, Path.Combine(folder, VoxCpm2Styles.Neutral + ".wav"), ct).ConfigureAwait(false);
         foreach (var file in files.Where(f => StyleOf(f) is { } s && s != VoxCpm2Styles.Neutral))

@@ -48,10 +48,11 @@ RUNTIMES = {
     "osx-arm64": ("aarch64-apple-darwin", None, MAC),
 }
 OUTPUT = pathlib.Path(__file__).resolve().parent.parent / "src/Cuebot.Speech/Engines/VoxCpm2/voxcpm-pins.json"
+USER_AGENT = "Cuebot pin updater"
 
 
 def size_of(url):
-    request = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "Cuebot pin updater", "Accept-Encoding": "identity"})
+    request = urllib.request.Request(url, method="HEAD", headers={"User-Agent": USER_AGENT, "Accept-Encoding": "identity"})
     with urllib.request.urlopen(request) as response:
         return int(response.headers["Content-Length"])
 
@@ -99,12 +100,12 @@ def wheels(name, newest):
 def model_file(name):
     url = f"https://huggingface.co/{MODEL}/resolve/{MODEL_REVISION}/{name}"
     api = f"https://huggingface.co/api/models/{MODEL}/paths-info/{MODEL_REVISION}"
-    request = urllib.request.Request(api, data=json.dumps({"paths": [name]}).encode(), headers={"User-Agent": "Cuebot pin updater", "Content-Type": "application/json"})
+    request = urllib.request.Request(api, data=json.dumps({"paths": [name]}).encode(), headers={"User-Agent": USER_AGENT, "Content-Type": "application/json"})
     with urllib.request.urlopen(request) as response:
         info = json.load(response)[0]
     if "lfs" in info:  # the big files: Hugging Face knows their SHA-256
         return {"url": url, "sha256": info["lfs"]["oid"], "size": info["lfs"]["size"]}
-    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Cuebot pin updater"})) as response:
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": USER_AGENT})) as response:
         data = response.read()
     return {"url": url, "sha256": hashlib.sha256(data).hexdigest(), "size": len(data)}
 
