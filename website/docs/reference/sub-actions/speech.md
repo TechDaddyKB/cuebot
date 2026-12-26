@@ -87,6 +87,7 @@ Reads a text out loud with a text-to-speech voice. Good for reading a viewer's m
 | --- | --- |
 | **Voice alias** | The name of the voice to use (a "voice alias" from the Speech page). Empty = the default voice. |
 | **Text** | What to say. You can use %variables%, like "%user% just followed". |
+| **Style** | How to say it, for voices that have styles. VoxCPM2 voices know neutral, grateful, hype, playful, whisper, deadpan and laugh. Empty = the voice's own style. Other voices ignore it. |
 | **Wait until spoken** | Tick to wait until the speech is finished before the next step. Unticked, the next step starts right away. Starts as: `false`. |
 | **Silent (render to a file only)** | Tick to only create the speech as an audio file without playing it out loud. Starts as: `false`. |
 | **Apply filters (bad words, links, length)** | Tick to clean the text first: bad words, links and very long text are handled by your Speech page filters. Starts as: `false`. |

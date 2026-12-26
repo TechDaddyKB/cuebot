@@ -147,6 +147,7 @@ Says text out loud with your text-to-speech voice. It joins the speech queue. No
 | `wait` | `wait` | Optional. true waits until the text has been spoken before your script goes on. Default false. |
 | `silent` | `silent` | Optional. true only makes the sound file and does not play it. Default false. |
 | `badWordFilter` | `bad_word_filter` | Optional. true runs the text through your speech word filters first. Default false. |
+| `style` | `style` | Optional. How to say it, for voices that have styles, like "hype" or "whisper" for a VoxCPM2 voice. Leave it out for the voice's own style. |
 
 **Gives back:** Nothing, unless wait or silent is true. Then it gives back success (false when skipped or speech is off), duration in milliseconds, and speechFile (the saved sound file, or empty).
 

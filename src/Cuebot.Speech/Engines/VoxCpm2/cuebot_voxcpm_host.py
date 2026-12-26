@@ -22,7 +22,6 @@ import sys
 _replies = os.fdopen(os.dup(1), "w", encoding="utf-8", newline="\n")
 os.dup2(2, 1)
 os.environ.update(HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", HF_HUB_DISABLE_TELEMETRY="1", TOKENIZERS_PARALLELISM="false")
-os.environ.pop("VOXCPM_MPS_DTYPE", None)
 
 import base64  # noqa: E402
 import gc  # noqa: E402
@@ -33,6 +32,9 @@ import threading  # noqa: E402
 import wave  # noqa: E402
 
 LONGEST_REFERENCE = 60
+
+# VoxCPM uses 32-bit numbers on a Mac, which peak at 13 GB: a Mac with 16 GB then swaps for minutes. Half of that fits.
+SMALL_MAC = 24 * 10**9
 
 
 class Problem(Exception):
@@ -92,6 +94,8 @@ class Host:
         gc.collect()
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
+        if torch.backends.mps.is_available():
+            torch.mps.empty_cache()
 
     def load(self, req):
         import torch
@@ -110,6 +114,9 @@ class Host:
         key = (req["model"], device, json.dumps(shape, sort_keys=True))
         if self.model is None or (key != self.key and not (adapter is None and self.key and self.key[:2] == key[:2])):
             self.unload()
+            os.environ.pop("VOXCPM_MPS_DTYPE", None)
+            if device == "mps" and os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") < SMALL_MAC:
+                os.environ["VOXCPM_MPS_DTYPE"] = "bfloat16"
             if device == "cpu":
                 torch.set_num_threads(max(1, min(8, (os.cpu_count() or 2) // 2)))  # leave room for the game and OBS
             self.model = VoxCPM(req["model"], zipenhancer_model_path=None, enable_denoiser=False, optimize=False,
