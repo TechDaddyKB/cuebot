@@ -307,7 +307,7 @@ public sealed class UpdatePromptTests : IDisposable
         await vm.CheckNow();
         await vm.UpdateNow();
         Assert.Equal((UpdateStep.Manual, 0), (vm.Step, _quits));
-        Assert.Contains("Download the tarball", vm.ManualReason);
+        Assert.Contains("in the folder Cuebot opens for you", vm.ManualReason);
         Assert.Equal(Path.Combine(_install.Data, "updates", "staging", "v1.2.0"), Assert.Single(_opened));
     }
 

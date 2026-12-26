@@ -114,7 +114,8 @@ public sealed record InstallTarget(UpdateKind Kind, string Target, string Launch
             if (new DirectoryInfo(target.Target).LinkTarget is not null) return (null, "The program folder is a link to another folder.");
             if (IsInside(env.DataRoot, target.Target) || SamePath(env.DataRoot, target.Target)) return (null, "Cuebot's data is kept in the program folder.");
         }
-        if (!CanWrite(folder)) return (null, $"Cuebot may not change {folder}.");
+        if (!CanWrite(folder))
+            return (null, $"Cuebot may not change {folder}." + (target.Kind == UpdateKind.MacApp ? "" : " Keep Cuebot in a folder of your own, for example in Documents, and it can update itself."));
         return (target, null);
     }
 

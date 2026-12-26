@@ -215,6 +215,26 @@ public sealed class UpdateEndToEndTests(PublishedHelper helper) : IClassFixture<
         Assert.Equal("", i.HelperLog);
     }
 
+    /// <summary>
+    /// It works while Cuebot is closed. A system without an OpenSSL that .NET knows would end it there, with no Cuebot running.
+    /// </summary>
+    [LinuxFact]
+    public void The_helper_works_without_OpenSSL()
+    {
+        using var i = New();
+        i.Release("1.2.0", "healthy");
+        // The system's loader writes down what every program loads, one file per process.
+        i.Extra["LD_DEBUG"] = "files";
+        i.Extra["LD_DEBUG_OUTPUT"] = Path.Combine(i.Root, "loaded");
+        Assert.Equal((0, ""), i.Update());
+        i.Wait(UpdatePhase.Healthy);
+        i.WaitClosed();
+        var helpers = Directory.GetFiles(i.Root, "loaded.*").Select(File.ReadAllText)
+            .Where(t => t.Split('\n').Any(l => l.Contains("initialize program:", StringComparison.Ordinal) && l.Contains("cuebot-update", StringComparison.Ordinal))).ToArray();
+        Assert.NotEmpty(helpers);
+        Assert.All(helpers, t => Assert.DoesNotContain("libssl", t));
+    }
+
     [LinuxTheory]
     [InlineData("healthy")]
     [InlineData("crash")]
@@ -232,8 +252,9 @@ public sealed class UpdateEndToEndTests(PublishedHelper helper) : IClassFixture<
 
     private const string RunOnce = @"Software\Microsoft\Windows\CurrentVersion\RunOnce";
 
+    /// <summary>As LoginResume.NameFor makes it: FNV-1a of the state file's path.</summary>
     private static string LoginResumeName(Install i) =>
-        "cuebot-update-resume-" + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(i.Store.Path)))[..12];
+        $"cuebot-update-resume-{System.Text.Encoding.UTF8.GetBytes(i.Store.Path).Aggregate(14695981039346656037UL, (hash, b) => unchecked((hash ^ b) * 1099511628211UL)):x16}";
 
     /// <summary>The power goes between the two renames; the next login runs what was registered, once.</summary>
     [LoginFact]
@@ -384,6 +405,7 @@ public sealed class UpdateEndToEndTests(PublishedHelper helper) : IClassFixture<
             Assert.Equal(1, code);
             Assert.StartsWith("manual: ", output);
             Assert.Contains("may not change", output);
+            Assert.Contains("folder of your own", output);
         }
         finally
         {

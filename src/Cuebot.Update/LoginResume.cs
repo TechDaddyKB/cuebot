@@ -31,8 +31,16 @@ internal sealed class NoLoginResume : ILoginResume
 internal sealed class LoginResume(string? home = null, string? configHome = null) : ILoginResume
 {
     /// <summary>One per data folder, so that two Cuebots do not take each other's away.</summary>
-    internal static string NameFor(string statePath) =>
-        "cuebot-update-resume-" + Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(statePath)))[..12];
+    /// <remarks>
+    /// FNV-1a: it only has to differ. .NET's own hashes load the system's OpenSSL on Linux, and where they find none the helper
+    /// would end right after Cuebot has closed.
+    /// </remarks>
+    internal static string NameFor(string statePath)
+    {
+        var hash = 14695981039346656037UL;
+        foreach (var b in Encoding.UTF8.GetBytes(statePath)) hash = unchecked((hash ^ b) * 1099511628211UL);
+        return $"cuebot-update-resume-{hash:x16}";
+    }
 
     private const string RunOnce = @"Software\Microsoft\Windows\CurrentVersion\RunOnce";
 

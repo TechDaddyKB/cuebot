@@ -28,7 +28,7 @@ Cuebot looks for a new version when it starts, and once a day while it stays ope
 When there is a new version, a bar at the top of the window asks what to do:
 
 - **Update now**: Cuebot gets the new version, checks it, makes a backup, closes, and opens as the new version. That
-  takes about 30 seconds after the download. You cannot choose this while you are live.
+  usually takes less than a minute after the download. You cannot choose this while you are live.
 - **After my stream**: Cuebot gets the new version now and waits. When your stream has been over for 10 minutes and no
   action is running, it counts down from 60 seconds and updates. Click **Cancel** during that minute to stop it.
 - **Skip this version**: Cuebot does not ask about this version any more. It asks again when there is a newer one.
