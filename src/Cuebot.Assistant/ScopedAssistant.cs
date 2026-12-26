@@ -228,8 +228,9 @@ public sealed class ScopedConversation : IAsyncDisposable
                 _turn?.Dispose();
                 _turn = null;
                 LastUsed = _owner.Time.GetUtcNow();
+                // Before anyone can see that this turn ended: the next one must not be told that the AI is still busy.
+                _owner.Slots.Release();
             }
-            _owner.Slots.Release();
         }
     }
 
