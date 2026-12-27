@@ -56,6 +56,16 @@ public sealed class BackupServiceTests : IDisposable
     }
 
     [Fact]
+    public void A_backup_before_deleting_a_file_must_contain_that_file()
+    {
+        var service = Service();
+        Assert.Contains("globals.json", Entries(service.CreateWith("points-reset", "globals.json", _paths).Path));
+
+        _now = _now.AddMinutes(1);
+        Assert.Throws<IOException>(() => service.CreateWith("points-reset", "not-there.json", _paths));
+    }
+
+    [Fact]
     public void Imported_voices_are_backed_up_and_downloaded_ones_are_not()
     {
         void Write(string relative, string text = "model")

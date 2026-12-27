@@ -233,8 +233,11 @@ for the last viewer and only that viewer pays. In chat, each viewer gets a turn 
 - **Cooldown** can cover the whole command or each viewer separately. To share a wait, give commands the same
   group name and choose **Shared group** or **Each viewer in a shared group**. The command that runs sets the wait.
   If an imported group has the same name as one of yours, Cuebot adds a number so the waits stay separate.
-- **Named rank** needs a rank list. Until that is available, the command stays blocked. An **Unsupported rule**
-  also blocks a command, for example if it needs an item in a viewer's inventory.
+- **Named rank** asks for a [rank](points.md#ranks), like `Gold`: at least, exactly or at most that one. Someone who
+  has no rank yet is below every rank. If the rank or the points name does not exist, the command stays blocked. The
+  reply and the action can use `%rankName%`, `%rankAmount%`, `%nextRankName%`, `%nextRankAmount%` and
+  `%pointsToNextRank%`. **Example:** "You need Gold. Only %pointsToNextRank% more for %nextRankName%!"
+- An **Unsupported rule** blocks a command, for example if it needs an item in a viewer's inventory.
 
 The first failed check stops the command. Nobody pays and no wait starts. Leave the reply empty for a short
 explanation, or write your own for each check. Variables like `%user%` work, and `%remaining%` gives the seconds

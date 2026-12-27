@@ -107,6 +107,7 @@ public sealed class AppHost : IAsyncDisposable
         var move = host.Get<Cuebot.Core.Transfer.Profile.Import.ProfileImportService>();
         move.Backup = () => host.Backups.HasData ? host.Backups.CreateComplete("import").Name : null;
         move.Recover();
+        host.Get<Cuebot.Core.Points.PointsService>().BackupBeforeReset = () => host.Backups.CreateWith("points-reset", Cuebot.Core.Variables.UserVariables.FileName, paths).Name;
         return host;
     }
 

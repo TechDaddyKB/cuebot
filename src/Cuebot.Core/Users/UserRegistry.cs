@@ -137,6 +137,15 @@ public sealed class UserRegistry : IPeriodicService, IViewerDataStore, IDisposab
         lock (_gate) return _users.TryGetValue(UserRecord.KeyOf(platform, userId, ""), out var u) ? Json.Clone(u) : null;
     }
 
+    /// <summary>What ranking and paying a viewer needs, without the copy <see cref="Get"/> makes.</summary>
+    internal (string UserName, string DisplayName, bool IsBotAccount, ChatRoles Roles)? Names(string platform, string userId)
+    {
+        lock (_gate)
+            return _users.TryGetValue(UserRecord.KeyOf(platform, userId, ""), out var u) ? (u.UserName, u.DisplayName, u.IsBotAccount, u.Roles) : null;
+    }
+
+    internal ChatRoles? RolesOf(string platform, string userId) => Names(platform, userId)?.Roles;
+
     /// <summary>When the user with this <see cref="UserRecord.Key"/> was last seen; null when unknown.</summary>
     internal DateTimeOffset? LastSeen(string key)
     {
