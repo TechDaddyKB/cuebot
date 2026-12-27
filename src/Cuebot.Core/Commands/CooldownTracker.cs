@@ -134,6 +134,33 @@ public sealed class CooldownTracker(TimeProvider? time = null)
         }
     }
 
+    /// <summary>Takes time off the global cooldown (<paramref name="userId"/> null) or one user's, if it is running.</summary>
+    public void Shorten(string key, string? userId, TimeSpan amount)
+    {
+        if (amount <= TimeSpan.Zero) return;
+        lock (_gate)
+        {
+            var slot = (key, userId is null ? "" : "user:" + userId);
+            if (Remaining(slot, _time.GetUtcNow()) > amount) _readyAt[slot] -= amount;
+            else _readyAt.Remove(slot);
+        }
+    }
+
+    /// <summary>Takes time off every running user cooldown of <paramref name="key"/>.</summary>
+    public void ShortenUsers(string key, TimeSpan amount)
+    {
+        if (amount <= TimeSpan.Zero) return;
+        lock (_gate)
+        {
+            var now = _time.GetUtcNow();
+            foreach (var slot in RunningUserSlots(key, now))
+            {
+                if (Remaining(slot, now) > amount) _readyAt[slot] -= amount;
+                else _readyAt.Remove(slot);
+            }
+        }
+    }
+
     private (string Key, string User)[] RunningUserSlots(string key, DateTimeOffset now) =>
         _readyAt.Where(p => p.Key.Key == key && p.Key.User.Length > 0 && p.Value > now).Select(p => p.Key).ToArray();
 

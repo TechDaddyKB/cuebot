@@ -69,7 +69,7 @@
     {"key":"1:Chat/whisper","status":"differs","targets":[{"kind":"subAction","id":"twitch.sendWhisper"}],"reason":"action_partial_gap","reasonArg":"sends whispers on Twitch only","plan":"done"},
     {"key":"20:Command/0 Run","status":"planned","targets":[{"kind":"subAction","id":"core.runAction"}],"reason":"action_planned_command_rules","plan":"phase1.5"},
     {"key":"20:Command/1 Disable","status":"differs","targets":[{"kind":"subAction","id":"commands.setState"},{"kind":"subAction","id":"core.setActionState"}],"reason":"command_state","plan":"phase1.5"},
-    {"key":"20:Command/10 SetCooldown","status":"planned","targets":[{"kind":"subAction","id":"code.csharp"}],"reason":"action_planned_small_step","reasonArg":"set cooldown step","plan":"phase1.8"},
+    {"key":"20:Command/10 SetCooldown","status":"differs","targets":[{"kind":"subAction","id":"commands.setCooldown"}],"reason":"action_adapted","reasonArg":"a blank time does not clear; pick Clear","plan":"done"},
     {"key":"20:Command/11 PauseAllUserEntranceCommands","status":"differs","targets":[{"kind":"subAction","id":"core.setActionQueuePause"}],"reason":"action_adapted","reasonArg":"use a separate queue","plan":"phase3.14"},
     {"key":"20:Command/12 UnpauseAllUserEntranceCommands","status":"differs","targets":[{"kind":"subAction","id":"core.setActionQueuePause"}],"reason":"action_adapted","reasonArg":"use a separate queue","plan":"phase3.14"},
     {"key":"20:Command/2 Enable","status":"differs","targets":[{"kind":"subAction","id":"commands.setState"},{"kind":"subAction","id":"core.setActionState"}],"reason":"command_state","plan":"phase1.5"},

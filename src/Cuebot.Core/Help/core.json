@@ -1171,6 +1171,17 @@
         "lineNumber": "The line that was changed, counting from 1 (0 when none)",
         "removedLine": "The line that was replaced or removed"
       }
+    },
+    "commands.setCooldown": {
+      "description": "Changes how long a chat command still has to wait: set, clear, shorten or lengthen its cooldown. Good for a channel point reward that lets someone use a command again. The command's own settings do not change. The broadcaster never has to wait anyway.",
+      "fields": {
+        "command": "The command's name from the Chat Commands page. The default %commandName% is the command that started this action.",
+        "change": "Set to starts the cooldown with the seconds you give. Clear ends it now. Shorten by and Lengthen by take time off or add time.",
+        "seconds": "How many seconds. Not used by Clear.",
+        "which": "The shared cooldown is the one everyone waits for. You can also pick one viewer, every viewer's own cooldown, or all of them. Set to and Shorten by change every viewer's cooldown only for viewers who are waiting now.",
+        "platform": "The platform of the one viewer.",
+        "user": "The one viewer: a user id or a name. The default %userId% is the viewer who started this action."
+      }
     }
   }
 }
