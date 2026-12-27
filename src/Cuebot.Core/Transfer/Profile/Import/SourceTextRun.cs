@@ -123,11 +123,11 @@ internal sealed class SourceTextRun(SourceTextServices services)
             if (board.Version != services.Points?.Version) _boards.TryRemove(currency, out _);
         foreach (var (platform, since) in _silent)
             if (Old(since)) _silent.TryRemove(platform, out _);
-        foreach (var (key, read) in _reads)
+        // Answers about one person or channel share a place, so they go together.
+        foreach (var (platform, _, user) in _reads.Where(r => Old(r.Value.At)).Select(r => r.Key).ToArray())
         {
-            if (!Old(read.At)) continue;
-            _reads.TryRemove(key, out _);
-            foreach (var old in _data.Keys.Where(k => k.Platform == key.Platform && k.User == key.User)) _data.TryRemove(old, out _);
+            foreach (var key in _reads.Keys.Where(k => k.Platform == platform && k.User == user)) _reads.TryRemove(key, out _);
+            foreach (var key in _data.Keys.Where(k => k.Platform == platform && k.User == user)) _data.TryRemove(key, out _);
         }
         bool Old(DateTimeOffset at) => (now - at).Duration() > Fresh;
     }

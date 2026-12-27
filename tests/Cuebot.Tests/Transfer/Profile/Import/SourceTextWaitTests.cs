@@ -50,6 +50,17 @@ public sealed class SourceTextWaitTests : IDisposable
     }
 
     [Fact]
+    public async Task An_answer_that_gets_old_does_not_take_a_newer_one_along()
+    {
+        _bench.Do = () => ((FixedClock)_bench.Globals.Text.Clock).Now += TimeSpan.FromSeconds(20);
+        _bench.Twitch.Data[SourceTextQuery.Channel] = new() { ["channelTitle"] = "Chess" };
+        _bench.Twitch.Data[SourceTextQuery.Followers] = new() { ["followerCount"] = 7 };
+        Assert.True(await Run(default, SourceTextBench.Set("a", "$streamtitle"), SourceTextBench.Step("test.do"),
+            SourceTextBench.Set("b", "$streamfollowercount"), SourceTextBench.Step("test.do"), SourceTextBench.Set("c", "$streamfollowercount $streamtitle")));
+        Assert.Equal("7 Chess", _bench.Final["c"]);
+    }
+
+    [Fact]
     public async Task A_platform_that_hangs_is_asked_once_and_logged_once()
     {
         _bench.Twitch.Before = (_, _) => Task.Delay(Timeout.Infinite, CancellationToken.None);
