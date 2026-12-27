@@ -10,6 +10,7 @@ internal sealed class TextCodeNames
     public void AddCurrency(string name) => Add(_points, name);
 
     private readonly HashSet<string> _globals = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _hook = new(StringComparer.Ordinal);
     private readonly HashSet<string> _values = new(StringComparer.Ordinal);
     private readonly HashSet<string> _counters = new(StringComparer.Ordinal);
     private readonly HashSet<string> _points = new(StringComparer.Ordinal);
@@ -47,7 +48,7 @@ internal sealed class TextCodeNames
     {
         foreach (var rule in command.Requirements)
             foreach (var item in rule.Fields.List("Items")) Add(_values, item.Fields.Text("Name"));
-        foreach (var value in command.Fields.List("JSONParameters")) Add(_values, value.Fields.Text("SpecialIdentifierName"));
+        foreach (var value in command.Fields.List("JSONParameters")) Add(_hook, value.Fields.Text("SpecialIdentifierName"));
         foreach (var step in Enabled(command.Steps))
         {
             if (!step.Fields.Flag("MakeGloballyUsable")) Add(_values, step.Fields.Text("SpecialIdentifierName"));
@@ -57,7 +58,11 @@ internal sealed class TextCodeNames
         }
     }
 
-    public void EndCommand() => _values.Clear();
+    public void EndCommand()
+    {
+        _values.Clear();
+        _hook.Clear();
+    }
 
     /// <summary>The other bot keeps only letters and digits of a name.</summary>
     private static void Add(HashSet<string> names, string? name)
@@ -73,6 +78,7 @@ internal sealed class TextCodeNames
     public TextCode? Binding(string word)
     {
         if (Starts(_values, word) is { } local) return Bound(word[..local], '%');
+        if (Starts(_hook, word) is { } field) return Bound(word[..field], '%', "hook." + word[..field]);
         if (Starts(_globals, word) is { } global) return Bound(word[..global], '~', _shared?.GetValueOrDefault(word[..global]));
         if (Starts(_counters, word) is not { } counter) return null;
         var key = word[..counter];

@@ -68,6 +68,9 @@ public sealed class ActionDefinition
 
 public sealed class TriggerDefinition
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Transfer.Profile.Import.ImportedStart? Imported { get; set; }
+
     public Guid Id { get; set; } = Guid.NewGuid();
     public string Type { get; set; } = "";
     public bool Enabled { get; set; } = true;

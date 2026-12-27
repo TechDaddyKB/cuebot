@@ -43,6 +43,7 @@ internal sealed class CommandImport(IEnumerable<ISourceStepTranslator> translato
     {
         var steps = new SourceStepTranslators(translators, builder.Source);
         var converter = texts is SourceTextConverter ? new SourceTextConverter(builder) : texts;
+        var hotkeys = builder.Source.HotKeys.ToLookup(k => k.CommandId);
         var queues = new QueueImport(builder);
         var byKind = new Dictionary<string, ISourceStartTranslator>(StringComparer.Ordinal);
         foreach (var start in starts)
@@ -115,6 +116,8 @@ internal sealed class CommandImport(IEnumerable<ISourceStepTranslator> translato
             }
             if (byKind.TryGetValue(command.Kind, out var start)) start.Start(command, action, item, builder);
             else if (!chat && command.Kind is not (TimerKind or GroupKind)) item.KeepOff("What starts it comes with a later part of the move.");
+            if (command.OwnId is { } ownId)
+                foreach (var hotkey in hotkeys[ownId]) HotkeyImport.Attach(hotkey, action, builder);
             if (context.NeedsResolver) action.SourceText = true;
             queues.Assign(command, action, item);
             item.Put(ActionStore.Id, ActionRole, action, wasOn: command.Enabled);

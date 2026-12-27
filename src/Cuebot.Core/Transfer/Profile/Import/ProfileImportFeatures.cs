@@ -25,6 +25,9 @@ public static class ProfileImportFeatures
         services.AddSingleton<ISourceStepTranslator, SetTextStep>();
         services.AddSingleton<ISourceStepTranslator, ConditionStep>();
         services.AddSingleton<ISourceStepTranslator, CommandStep>();
+        services.AddSingleton<ISourceStartTranslator, CommandStarts>();
+        services.AddSingleton<IImportStore, HotkeyImportStore>();
+        services.AddSingleton<Func<CommandService>>(sp => sp.GetRequiredService<CommandService>);
         services.AddSingleton<IProfileImportPart, CounterImport>();
         services.AddSingleton<IProfileImportPart>(sp => new CommandImport(sp.GetServices<ISourceStepTranslator>(), sp.GetServices<ISourceStartTranslator>(),
             sp.GetRequiredService<ISourceTextConverter>(), sp.GetRequiredService<IImportLinks>()));

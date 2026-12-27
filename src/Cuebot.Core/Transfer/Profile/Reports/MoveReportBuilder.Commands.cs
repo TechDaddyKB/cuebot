@@ -52,6 +52,7 @@ public sealed partial class MoveReportBuilder
         if (!command.Enabled) draft.Add(MoveOutcome.StaysOff, inside, "This command was switched off. It will stay off.");
         if (!command.IsKnown) draft.Add(MoveOutcome.NeedsALook, inside, "Cuebot does not know this kind of command.");
         else Judge(draft, _catalog.Lookup(DestinationArea.RecordType, RecordPrefix + command.Kind), inside, silentWhenReady: true);
+        if (Import.CommandStarts.Problem(command) is { } startProblem) draft.Add(MoveOutcome.NeedsYou, inside + "Start", startProblem);
         if (command.Kind == "EventCommandModel")
             Judge(draft, command.EventType is { Number: >= 0 and <= int.MaxValue } start ? _catalog.LookupEvent((int)start.Number) : _catalog.Lookup(DestinationArea.Event, ""), inside + "Event");
 
