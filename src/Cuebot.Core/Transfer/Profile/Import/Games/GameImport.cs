@@ -9,7 +9,8 @@ internal static class GameImport
     internal const string Check = "Review the bets, chances and replies in Chat games. Games come over switched off. Steal also needs your permission.";
     internal const string Skipped = "This game stays in your backup until its settings can be matched.";
 
-    internal static void Add(ProfileImportBuilder builder, SourceCommand command, ProfileImportDraft item, SourceStepTranslators steps)
+    internal static void Add(ProfileImportBuilder builder, SourceCommand command, ProfileImportDraft item, SourceStepTranslators steps,
+        Func<IEnumerable<string>>? reserved = null)
     {
         var mapping = new GameMapping(builder.Source, command, id => builder.Source.Currencies.Count(c => c.OwnId == id) == 1
             ? builder.Currencies.GetValueOrDefault(id)?.Variable : null);
@@ -23,7 +24,7 @@ internal static class GameImport
 
         game.Id = builder.IdOf(command.Id, GameStore.Id);
         game.Name = builder.NameFor(GameStore.Id, game.Id, game.Name);
-        if (builder.Profile.ChatGames.Any(g => g.Id != game.Id && Same(g.Command)) || builder.Commands.Any(c => c.Commands.Any(Same)) ||
+        if (builder.Profile.ChatGames.Any(g => g.Id != game.Id && Same(g.Command)) || builder.Commands.Any(c => c.Commands.Any(Same)) || reserved?.Invoke().Any(Same) == true ||
             builder.Source.Commands.Any(c => c != command && c.Triggers.Any(t => Same(c.NeedsExclamation && !t.StartsWith('!') ? "!" + t : t))))
         {
             const string clash = "Another game or chat command uses these words. Choose a different command before switching the game on.";

@@ -21,7 +21,8 @@ public interface ISourceStartTranslator
 /// Commands: the steps become an action, off and to be approved, and a chat command also gets its words and rules. Rules of
 /// other commands go into a command without words, where "Run action" finds them.
 /// </summary>
-internal sealed class CommandImport(IEnumerable<ISourceStepTranslator> translators, IEnumerable<ISourceStartTranslator> starts, ISourceTextConverter texts, IImportLinks links) : IProfileImportPart
+internal sealed class CommandImport(IEnumerable<ISourceStepTranslator> translators, IEnumerable<ISourceStartTranslator> starts, ISourceTextConverter texts, IImportLinks links,
+    Func<IEnumerable<string>>? reserved = null) : IProfileImportPart
 {
     public const string ActionRole = "action", CommandRole = "command";
     private const string TimerKind = "TimerCommandModel", GroupKind = "ActionGroupCommandModel";
@@ -60,6 +61,7 @@ internal sealed class CommandImport(IEnumerable<ISourceStepTranslator> translato
         // Two commands of the source with the same words are the source's own affair: only Cuebot's own commands can clash.
         var imported = builder.Source.Commands.Select(c => builder.IdOf(c.Id, CommandRole)).ToHashSet();
         var others = builder.Commands.Where(c => !imported.Contains(c.Id)).ToArray();
+        var games = builder.Source.Games.Select(g => builder.IdOf(g.Id, GameStore.Id)).ToHashSet();
         var rules = new CommandRulesImport(builder, links, others);
         var ownActions = builder.Source.Commands.Select(c => builder.IdOf(c.Id, ActionRole)).ToHashSet();
         var taken = others.Select(c => c.Group).Concat(builder.Profile.Actions.Where(a => !ownActions.Contains(a.Id)).Select(a => a.Group))
@@ -77,7 +79,7 @@ internal sealed class CommandImport(IEnumerable<ISourceStepTranslator> translato
             var item = builder.Item(command.Id);
             if (!builder.IsFirst(command.Id, ActionRole)) item.Note("The backup has two commands with this ID. Only the first one comes over.");
             else if (!command.IsKnown) item.Skip("Cuebot does not know this kind of command.");
-            else if (GameMapping.IsGame(command)) GameImport.Add(builder, command, item, steps);
+            else if (GameMapping.IsGame(command)) GameImport.Add(builder, command, item, steps, reserved);
             else if (!HasAction(command) && !IsPrize(command) && !Linked(command)) item.Skip("It belongs to another item, which comes with a later part of the move.");
             else Add(command, item);
         }
@@ -158,6 +160,8 @@ internal sealed class CommandImport(IEnumerable<ISourceStepTranslator> translato
 
             var own = builder.IdOf(command.Id, ActionRole);
             foreach (var clash in CommandConflicts.Find(made, others, actions.Where(a => a.Id != own))) item.KeepOff(clash);
+            foreach (var game in builder.Profile.ChatGames.Where(g => !games.Contains(g.Id) && made.Commands.Contains(g.Command, StringComparer.OrdinalIgnoreCase)))
+                item.KeepOff($"Your chat game '{game.Name}' uses {game.Command} too. It stops answering when this command is on.");
             foreach (var off in others.Where(o => !o.Enabled && o.Commands.Any(w => made.Commands.Contains(w.Trim(), StringComparer.OrdinalIgnoreCase))))
                 item.Note($"Your command '{off.Name}', which is off, has the same words.");
         }

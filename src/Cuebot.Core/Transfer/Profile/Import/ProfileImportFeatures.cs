@@ -39,7 +39,8 @@ public static class ProfileImportFeatures
         OverlayImport.Register(services);
         services.AddSingleton<IProfileImportPart, CounterImport>();
         services.AddSingleton<IProfileImportPart>(sp => new CommandImport(sp.GetServices<ISourceStepTranslator>(), sp.GetServices<ISourceStartTranslator>(),
-            sp.GetRequiredService<ISourceTextConverter>(), sp.GetRequiredService<IImportLinks>()));
+            sp.GetRequiredService<ISourceTextConverter>(), sp.GetRequiredService<IImportLinks>(),
+            sp.GetService<ChatGames.RoundCoordinator>()?.Reserved));
         services.AddSingleton<IProfileImportPart, TimerImport>();
         services.AddSingleton(sp => new ProfileImportService(sp.GetRequiredService<ProfileService>(), sp.GetRequiredService<CommandStore>(),
             sp.GetRequiredService<GlobalVariables>(), sp.GetRequiredService<AppPaths>(), sp.GetRequiredService<AppLog>(),

@@ -6,6 +6,7 @@ using Cuebot.Core.Chat.AutoModeration;
 using Cuebot.Core.ChatGames;
 using Cuebot.Core.Commands;
 using Cuebot.Core.Events;
+using Cuebot.Core.Points;
 using Cuebot.Core.Transfer;
 using Cuebot.Core.Transfer.Profile.Import;
 using Cuebot.Core.Transfer.Profile.Reports;
@@ -226,6 +227,31 @@ public sealed class ImportGameTests
 
         void Type(string text, string id) => w.Host.Bus.Publish(new BotEvent(ChatHub.MessageEvent, Commands.Chat.Message(text, "viewer" + id, id, "twitch").Args)
             { ChatSource = ChatMessage.Create("twitch", Guid.NewGuid().ToString(), "viewer" + id, id, text, DateTimeOffset.UtcNow) });
+    }
+
+    [Fact]
+    public async Task Words_that_something_else_answers_are_named_on_both_sides()
+    {
+        await using var w = new ImportWorld();
+        var chat = w.Host.Get<PointsChatCommands>();
+        chat.UpdateSettings(s => s.Commands.Single(c => c.WordList().Contains("!duel")).Enabled = true);
+        w.Host.Commands.Save(new() { Name = "Mine", Commands = ["!mine"] });
+        w.Host.Edit(p => (p.ChatGames ??= []).Add(ChatGame.Template(ChatGameKind.Spin)));
+        foreach (var word in new[] { "duel", "mine", "spin", "same", "same", "alias", "free" })
+        {
+            var f = Fields(12);
+            (f["Name"], f["Triggers"]) = ("Game " + word, new JsonArray(word));
+            w.Source.AddCommand("SpinGameCommandModel", 5, f);
+        }
+        w.AddChat("Chat", "hello alias");
+        w.AddChat("Spinner", "spin");
+        var plan = w.Host.Import.Planner.Plan(await w.ReadAsync());
+        foreach (var item in plan.Items.Where(i => i.Group == MoveGroup.Games))
+            Assert.Equal((item.Name, item.Name != "Game free"), (item.Name, item.KeptOff.Any(k => k.Contains("uses these words", StringComparison.Ordinal))));
+        Assert.Contains(plan.Items.Single(i => i.Name == "Spinner").KeptOff, k => k.Contains("Your chat game 'Spin' uses !spin", StringComparison.Ordinal));
+        Assert.DoesNotContain(plan.Items.Single(i => i.Name == "Chat").KeptOff, k => k.Contains("chat game", StringComparison.Ordinal));
+        await w.Host.Import.ApplyAsync(plan);
+        Assert.False(w.Host.Import.Planner.Plan(plan.Profile).HasChanges);
     }
 
     [Fact]
