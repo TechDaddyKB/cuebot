@@ -116,7 +116,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         ["Webhooks"] = "Events from web services, through your relay.",
         ["Servers"] = "Local servers for decks, docks, other apps and AI tools.",
         ["Settings"] = "Window, appearance, backups and more.",
-        ["Import / Export"] = "Bring in Streamer.bot data, check a backup of another bot, or share your own.",
+        ["Import / Export"] = "Bring in Streamer.bot data, import a backup of another bot, or share your own.",
         ["Support"] = "Report a problem and check for updates.",
     };
 
@@ -272,6 +272,16 @@ public sealed partial class MainWindowViewModel : ObservableObject
         {
             if (actions.SelectAction(id)) SelectedPage = actions;
             else history.Status = "That action no longer exists.";
+        };
+        var afterImport = host.Get<Transfer.MoveAfterViewModel>();
+        afterImport.ActionRequested += id =>
+        {
+            if (actions.SelectAction(id)) SelectedPage = actions;
+        };
+        afterImport.PlaceRequested += place =>
+        {
+            if (place.Card is { } card) ShowCard(card);
+            else if (Pages.FirstOrDefault(p => p.Title == place.Page) is { } page) SelectedPage = page;
         };
         history.OpenStepRequested += (id, steps) =>
         {

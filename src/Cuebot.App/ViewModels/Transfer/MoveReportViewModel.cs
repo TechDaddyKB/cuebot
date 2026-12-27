@@ -11,7 +11,7 @@ using Cuebot.Core.Transfer.Profile.Reports;
 namespace Cuebot.App.ViewModels.Transfer;
 
 /// <summary>What the tab shows.</summary>
-public enum MoveReportStage { Start, Busy, Result }
+public enum MoveReportStage { Start, Busy, Result, Import, After }
 
 /// <summary>One of several profiles in a folder.</summary>
 public sealed class MoveProfileChoice(SourceProfileChoice choice, Func<string, Task> check)
@@ -30,8 +30,8 @@ public sealed record MoveFilter(string Title, MoveOutcome? Outcome)
 }
 
 /// <summary>
-/// "Import from another bot": reads a backup and shows what would move. It changes nothing in Cuebot; the move comes in a
-/// later version. All reading is off the UI thread and can be cancelled.
+/// "Import from another bot": reads a backup, shows what would move, and leads to the import and to what comes after it.
+/// Reading changes nothing in Cuebot. All of it is off the UI thread and can be cancelled.
 /// </summary>
 public sealed class MoveReportViewModel : ObservableObject, IAsyncDisposable
 {
@@ -52,7 +52,8 @@ public sealed class MoveReportViewModel : ObservableObject, IAsyncDisposable
     private bool _progressIsKnown;
     private MoveFilter _filter;
 
-    public MoveReportViewModel(SourceProfileReader reader, IClipboardService? clipboard = null, IImportLinks? links = null, IImportAudio? audio = null)
+    public MoveReportViewModel(SourceProfileReader reader, IClipboardService? clipboard = null, IImportLinks? links = null, IImportAudio? audio = null,
+        MoveImportViewModel? import = null, MoveAfterViewModel? after = null)
     {
         _reader = reader;
         _clipboard = clipboard;
@@ -65,7 +66,25 @@ public sealed class MoveReportViewModel : ObservableObject, IAsyncDisposable
         CloseAnonymousCommand = new RelayCommand(() => AnonymousSummary = "");
         CopyAnonymousCommand = new AsyncRelayCommand(CopyAnonymousAsync);
         ShowAllCommand = new RelayCommand(ShowAll);
+        (Import, After) = (import, after);
+        NextCommand = new RelayCommand(GoToImport, () => Import is not null);
+        ShowAfterCommand = new AsyncRelayCommand(ShowAfterAsync);
+        BackToStartCommand = new RelayCommand(BackToStart);
+        if (import is not null)
+        {
+            import.BackRequested += () => Stage = MoveReportStage.Result;
+            import.Planned += plan => { if (_report is not null && plan.Report != _report) Take(plan.Report); };
+            import.SourceChanged += ReadAgainAsync;
+            import.Imported += result => _ = ShowResultAsync(result);
+        }
+        if (after is not null) after.NewBackupRequested += BackToStart;
     }
+
+    /// <summary>The questions and the import; null in a Cuebot that can only make the report.</summary>
+    public MoveImportViewModel? Import { get; }
+
+    /// <summary>What comes after an import.</summary>
+    public MoveAfterViewModel? After { get; }
 
     public MoveReportStage Stage
     {
@@ -76,12 +95,19 @@ public sealed class MoveReportViewModel : ObservableObject, IAsyncDisposable
             OnPropertyChanged(nameof(IsStart));
             OnPropertyChanged(nameof(IsBusy));
             OnPropertyChanged(nameof(IsResult));
+            OnPropertyChanged(nameof(IsImport));
+            OnPropertyChanged(nameof(IsAfter));
         }
     }
 
     public bool IsStart => Stage == MoveReportStage.Start;
     public bool IsBusy => Stage == MoveReportStage.Busy;
     public bool IsResult => Stage == MoveReportStage.Result;
+    public bool IsImport => Stage == MoveReportStage.Import;
+    public bool IsAfter => Stage == MoveReportStage.After;
+
+    /// <summary>An import, an undo or something else that writes. The page stays with it.</summary>
+    private bool IsWorking => Import is { Work.IsOn: true } || After is { Work.IsOn: true } or { Waiting.Work.IsOn: true };
 
     /// <summary>Why the backup could not be read, in plain words, and what to do about it.</summary>
     public string Error
@@ -178,10 +204,33 @@ public sealed class MoveReportViewModel : ObservableObject, IAsyncDisposable
     public IRelayCommand CloseAnonymousCommand { get; }
     public IAsyncRelayCommand CopyAnonymousCommand { get; }
     public IRelayCommand ShowAllCommand { get; }
+    public IRelayCommand NextCommand { get; }
+    public IAsyncRelayCommand ShowAfterCommand { get; }
+    public IRelayCommand BackToStartCommand { get; }
+
+    /// <summary>A file or folder can be dropped now.</summary>
+    public bool CanDrop => IsStart || IsResult;
+
+    /// <summary>Files or folders dropped on the page; null for one that is not on this computer.</summary>
+    public Task DropAsync(IReadOnlyList<string?> paths)
+    {
+        if (!CanDrop || paths.Count == 0) return Task.CompletedTask;
+        if (paths.Count > 1) Status = "Drop one backup file or one folder, not several at once.";
+        else if (paths[0] is { } path) return CheckAsync(path);
+        else Status = "Copy the file to this computer first, then choose it again.";
+        return Task.CompletedTask;
+    }
+
+    /// <summary>The page is shown: what an earlier import left to do may have changed.</summary>
+    public Task RefreshAsync() => After is null || IsWorking ? Task.CompletedTask : After.RefreshAsync();
 
     /// <summary>Reads a backup file, a profile file or a folder and shows the report.</summary>
-    public async Task CheckAsync(string path)
+    public Task CheckAsync(string path) => CheckAsync(path, null);
+
+    /// <param name="again">Not null when the backup changed before its import: what to say on the import page, which opens at once.</param>
+    private async Task CheckAsync(string path, string? again)
     {
+        if (IsWorking) return;
         Close();
         using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Stopping);
         _cancel = cancel;
@@ -189,6 +238,7 @@ public sealed class MoveReportViewModel : ObservableObject, IAsyncDisposable
         ProgressIsKnown = false;
         Stage = MoveReportStage.Busy;
         var progress = new LatestProgress(p => { if (_cancel == cancel) ShowProgress(p); });
+        var answers = Import?.LastAnswers ?? new();
         try
         {
             // Finish deleting the previous copy before starting another. Shutdown can await this
@@ -198,14 +248,22 @@ public sealed class MoveReportViewModel : ObservableObject, IAsyncDisposable
             {
                 await previous.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
                 cancel.Token.ThrowIfCancellationRequested();
+                // Taken first, so a change while it is read is seen later.
+                var stamp = Import is null ? null : MoveSourceStamp.Of(path);
                 using var profile = await _reader.ReadAsync(path, progress, cancel.Token).ConfigureAwait(false);
-                var viewers = profile.Report[SourceSection.Viewers].Read;
-                return MoveReportBuilder.Build(profile, new ViewerProgress(progress, viewers), cancel.Token, _audio?.Inventory(), links: _links);
+                var viewers = new ViewerProgress(progress, profile.Report[SourceSection.Viewers].Read);
+                if (Import is null || stamp is null)
+                    return (Report: MoveReportBuilder.Build(profile, viewers, cancel.Token, _audio?.Inventory(), links: _links), Plan: null, Stamp: null);
+                var plan = Import.FirstPlan(profile, answers, viewers, cancel.Token);
+                return (plan.Report, Plan: (ProfileImportPlan?)plan, Stamp: (MoveSourceStamp?)stamp);
             });
             _reading = read;
-            var report = await read;
+            var (report, plan, stamp) = await read;
             cancel.Token.ThrowIfCancellationRequested();
-            if (_cancel == cancel) Show(report);
+            if (_cancel != cancel) return;
+            if (plan is not null && stamp is not null) Import!.Open(plan, answers, stamp, again ?? "");
+            Take(report);
+            Stage = again is null ? MoveReportStage.Result : MoveReportStage.Import;
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -302,17 +360,48 @@ public sealed class MoveReportViewModel : ObservableObject, IAsyncDisposable
         else Rows.RemoveRange(at + 1, group.Items.Count);
     }
 
-    private void Show(MoveReport report)
+    private void Take(MoveReport report)
     {
         _report = report;
         _items = [.. report.Items.Select(i => new MoveItemRow(i))];
         ShowRows();
-        Stage = MoveReportStage.Result;
+    }
+
+    private void GoToImport()
+    {
+        if (!IsResult || Import is null) return;
+        Stage = MoveReportStage.Import;
+        _ = Import.PlanAsync();   // Cuebot may have changed while the report was read
+    }
+
+    private Task ReadAgainAsync(string path) => CheckAsync(path, "The backup changed since you chose it, so nothing was imported yet. Cuebot read it again. Check the list and press Import again.");
+
+    private Task ShowResultAsync(ProfileImportResult result)
+    {
+        Close();
+        Stage = MoveReportStage.After;
+        return After!.ShowAsync(result);
+    }
+
+    private Task ShowAfterAsync()
+    {
+        if (After is null || IsWorking) return Task.CompletedTask;
+        Close();
+        Stage = MoveReportStage.After;
+        return After.OpenAsync();
+    }
+
+    private void BackToStart()
+    {
+        if (IsWorking) return;
+        Close();
+        _ = RefreshAsync();
     }
 
     private void Close()
     {
         _cancel?.Cancel();
+        Import?.Close();
         _report = null;
         _items = [];
         Rows.Clear();

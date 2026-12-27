@@ -1,0 +1,14 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Cuebot.App.ViewModels.Transfer"
+             x:Class="Cuebot.App.Views.Transfer.MoveWorkView"
+             x:DataType="vm:MoveWork">
+  <!-- Something that takes a while: what, how far, and a way to stop it when that is possible. -->
+  <StackPanel Spacing="12" MaxWidth="560" HorizontalAlignment="Left">
+    <TextBlock Classes="h2" Text="{Binding Title}" TextWrapping="Wrap" Margin="0" />
+    <TextBlock Text="{Binding Text}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+    <ProgressBar Minimum="0" Maximum="100" Value="{Binding Percent, Mode=OneWay}" IsIndeterminate="{Binding !IsKnown}" Height="8" MinWidth="300" AutomationProperties.Name="{Binding Title}" />
+    <TextBlock Classes="hint" Text="{Binding Hint}" IsVisible="{Binding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    <Button x:Name="CancelWork" Content="Cancel" Command="{Binding CancelCommand}" IsVisible="{Binding CanCancel}" HorizontalAlignment="Left" ToolTip.Tip="Stops this. What was not finished is put back as it was." />
+  </StackPanel>
+</UserControl>

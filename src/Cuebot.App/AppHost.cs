@@ -42,6 +42,14 @@ public sealed class AppHost : IAsyncDisposable
 
     private AppHost(ServiceProvider services) => _services = services;
 
+    /// <summary>The tab "Import from another bot".</summary>
+    internal static void AddImportPage(IServiceCollection services) => services
+        .AddSingleton<ViewModels.Transfer.MoveReportViewModel>()
+        .AddSingleton<ViewModels.Transfer.MoveImportViewModel>()
+        .AddSingleton<ViewModels.Transfer.MoveAfterViewModel>()
+        .AddSingleton<ViewModels.Transfer.MoveWaitingViewModel>()
+        .AddSettingsFile<ViewModels.Transfer.MoveAnswers>("import-answers.json");
+
     /// <param name="paths">Data folder.</param>
     /// <param name="settings">The shell's already-loaded app.json; loaded from the data folder when null.</param>
     /// <param name="overrides">Last-minute registrations that replace defaults (tests: fake HTTP endpoints).</param>
@@ -80,7 +88,7 @@ public sealed class AppHost : IAsyncDisposable
         services.AddSingleton<Cuebot.Core.Desktop.Clipboard.IClipboardService, Cuebot.App.Views.Extras.Desktop.AvaloniaClipboardService>();
         services.AddSingleton<Cuebot.Core.Desktop.Notifications.IToastPresenter, Cuebot.App.Views.Extras.Desktop.AvaloniaToastPresenter>();
         services.AddSingleton(settings);
-        services.AddSingleton<ViewModels.Transfer.MoveReportViewModel>();
+        AddImportPage(services);
         services.AddSettingsFile<ViewModels.Chat.ChatPageSettings>("chat-page.json");
         services.AddSettingsFile<ViewModels.Home.DashboardSettings>("dashboard.json");
         services.AddSingleton(_ => new BackupService(paths, () => settings.Settings.Backups.Keep));

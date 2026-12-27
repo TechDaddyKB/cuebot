@@ -1,0 +1,38 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Cuebot.App.ViewModels.Transfer"
+             x:Class="Cuebot.App.Views.Transfer.MoveStatusRowView"
+             x:DataType="vm:MoveStatusRow">
+  <UserControl.Styles>
+    <Style Selector="ListBox ListBoxItem" x:DataType="vm:MoveStatusItem">
+      <Setter Property="Padding" Value="6,3" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="AutomationProperties.Name" Value="{Binding Spoken}" />
+    </Style>
+  </UserControl.Styles>
+  <StackPanel Margin="0,0,0,6">
+    <Button Command="{Binding ToggleCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="8,6"
+            AutomationProperties.Name="{Binding Spoken}" ToolTip.Tip="Shows or hides what this is about.">
+      <Grid ColumnDefinitions="20,*,Auto">
+        <TextBlock Text="{Binding Arrow}" />
+        <StackPanel Grid.Column="1">
+          <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+          <TextBlock Classes="muted" Text="{Binding About}" TextWrapping="Wrap" />
+        </StackPanel>
+        <TextBlock Grid.Column="2" Text="{Binding Count}" FontWeight="SemiBold" Margin="12,0,0,0" />
+      </Grid>
+    </Button>
+    <!-- A list with a height of its own shows only what fits, so thousands of items stay quick. -->
+    <ListBox Classes="plain" ItemsSource="{Binding Items}" IsVisible="{Binding IsOpen}" MaxHeight="320" Margin="20,2,0,4" Background="Transparent"
+             AutomationProperties.Name="{Binding Title}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="vm:MoveStatusItem">
+          <StackPanel>
+            <TextBlock TextWrapping="Wrap"><Run Text="{Binding Name, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Kind, Mode=OneWay}" /></TextBlock>
+            <TextBlock Classes="muted" Text="{Binding Why}" TextWrapping="Wrap" IsVisible="{Binding HasWhy}" />
+          </StackPanel>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+  </StackPanel>
+</UserControl>
