@@ -203,7 +203,8 @@ internal sealed class SourceCleaner(SecretScanner scanner, IReadOnlyDictionary<G
             return String(json) is { } text && long.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var parsed) ? parsed : null;
         if (json.ValueKind != JsonValueKind.Number) return null;
         if (json.TryGetInt64(out var number)) return number;
-        return json.TryGetDecimal(out var exact) && exact == decimal.Truncate(exact) && exact is >= long.MinValue and <= long.MaxValue ? (long)exact : null;   // 5.0
+        // Going through decimal can round a tiny fraction to zero. Accept 5.0 and 5e2 only when exact.
+        return long.TryParse(json.GetRawText(), NumberStyles.Float, CultureInfo.InvariantCulture, out number) ? number : null;
     }
 
     /// <summary>The text, or null when its bytes or escapes are not valid.</summary>

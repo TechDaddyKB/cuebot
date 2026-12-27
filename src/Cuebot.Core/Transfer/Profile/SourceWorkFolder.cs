@@ -37,6 +37,7 @@ internal sealed class SourceWorkFolder : IDisposable
             catch
             {
                 held.Dispose();
+                DeleteFree(path + LockExtension);
                 throw;
             }
         }
@@ -57,11 +58,12 @@ internal sealed class SourceWorkFolder : IDisposable
         var deleted = 0;
         try
         {
-            if (!Directory.Exists(root)) return 0;
+            if (!Directory.Exists(root) || Linked(root)) return 0;
             foreach (var folder in Directory.GetDirectories(root))
             {
                 try
                 {
+                    if (Linked(folder)) continue;
                     using var free = new FileStream(folder + LockExtension, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
                     Directory.Delete(folder, recursive: true);
                     deleted++;
@@ -96,8 +98,11 @@ internal sealed class SourceWorkFolder : IDisposable
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
+    private static bool Linked(string path) => new DirectoryInfo(path).LinkTarget is not null;
+
     private static void CreatePrivate(string path)
     {
+        if (Linked(path)) throw NotWritten();
         if (OperatingSystem.IsWindows()) CreatePrivateOnWindows(path);
         else
         {
@@ -111,14 +116,17 @@ internal sealed class SourceWorkFolder : IDisposable
     private static void CreatePrivateOnWindows(string path)
     {
         var folder = new DirectoryInfo(path);
-        if (folder.Exists) return;
         var rules = new DirectorySecurity();
         rules.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
         using var user = WindowsIdentity.GetCurrent();
         foreach (var who in new[] { user.User!, new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null) })
             rules.AddAccessRule(new FileSystemAccessRule(who, FileSystemRights.FullControl,
                 InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
-        folder.Parent?.Create();
-        folder.Create(rules);
+        if (folder.Exists) folder.SetAccessControl(rules);
+        else
+        {
+            folder.Parent?.Create();
+            folder.Create(rules);
+        }
     }
 }

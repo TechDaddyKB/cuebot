@@ -40,6 +40,11 @@ internal sealed class SourceReadLog
         _unknown[key] = _unknown.GetValueOrDefault(key) + 1;
     }
 
+    public void UnknownTables(long count)
+    {
+        if (count > 0) _unknown[(SourceSection.Settings, "Database", OtherName)] = count;
+    }
+
     public void LeftOut(SourceSection section, string field) => _leftOut[(section, field)] = _leftOut.GetValueOrDefault((section, field)) + 1;
 
     public void Login(string field) => _logins.Add(field);

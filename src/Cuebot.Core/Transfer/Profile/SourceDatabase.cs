@@ -72,6 +72,17 @@ internal sealed class SourceDatabase : IDisposable
         return columns;
     });
 
+    // Count schema entries only. Never open extra tables or select a history row.
+    public long UnknownTables() => Guard(() =>
+    {
+        using var command = _connection.CreateCommand();
+        command.CommandText = """
+            SELECT COUNT(*) FROM sqlite_schema WHERE type = 'table' AND name NOT GLOB 'sqlite_*'
+            AND name COLLATE NOCASE NOT IN ('Commands','Users','ImportedUsers','Quotes','Statistics','SettingsBackupHistory')
+            """;
+        return (long)command.ExecuteScalar()!;
+    });
+
     public long Count(string table) => Guard(() =>
     {
         using var command = _connection.CreateCommand();

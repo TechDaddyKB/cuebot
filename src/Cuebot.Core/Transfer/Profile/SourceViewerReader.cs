@@ -132,18 +132,22 @@ internal sealed class SourceViewerReader(SourceCleaner cleaner, SourceReadLog lo
             {
                 if (property.NameEquals("$type")) continue;
                 if (Key(property, item, "InventoryAmounts") is not { } inventory) continue;
-                inventories[inventory] = Amounts(property.Value, item, "InventoryAmounts", SourceSection.Inventories, inventory, pending);
+                if (inventories.ContainsKey(inventory)) log.Problem(SourceProblemCode.DuplicateField, item, "InventoryAmounts");
+                inventories[inventory] = Amounts(property.Value, item, "InventoryAmounts", SourceSection.Inventories, pending);
             }
         }
+        foreach (var (inventory, items) in inventories)
+            foreach (var (key, itemAmount) in items)
+                if (!sums.Add(SourceSection.Inventories, inventory, key, itemAmount, pending)) log.Problem(SourceProblemCode.UnknownCurrency, item, "InventoryAmounts");
         return new SourceViewer
         {
             Id = item,
             OwnId = own,
             Accounts = accounts,
             MinutesWatched = minutes,
-            Currencies = Amounts(SourceCleaner.Property(json, "CurrencyAmounts"), item, "CurrencyAmounts", SourceSection.Currencies, null, pending),
+            Currencies = Amounts(SourceCleaner.Property(json, "CurrencyAmounts"), item, "CurrencyAmounts", SourceSection.Currencies, pending),
             Inventories = inventories,
-            StreamPasses = Amounts(SourceCleaner.Property(json, "StreamPassAmounts"), item, "StreamPassAmounts", SourceSection.StreamPasses, null, pending),
+            StreamPasses = Amounts(SourceCleaner.Property(json, "StreamPassAmounts"), item, "StreamPassAmounts", SourceSection.StreamPasses, pending),
             CustomTitle = Filled(cleaner.TextIn(json, "CustomTitle", place)),
             Notes = Filled(cleaner.TextIn(json, "Notes", place)),
             IsSpecialtyExcluded = SourceCleaner.Flag(json, "IsSpecialtyExcluded"),
@@ -237,7 +241,7 @@ internal sealed class SourceViewerReader(SourceCleaner cleaner, SourceReadLog lo
         return System.Buffers.Binary.BinaryPrimitives.ReadUInt128LittleEndian(hash);
     }
 
-    private Dictionary<Guid, long> Amounts(JsonElement? json, SourceId item, string field, SourceSection section, Guid? parent, bool pending)
+    private Dictionary<Guid, long> Amounts(JsonElement? json, SourceId item, string field, SourceSection section, bool pending)
     {
         var amounts = new Dictionary<Guid, long>();
         if (json is not { } map || map.ValueKind == JsonValueKind.Null) return amounts;
@@ -249,11 +253,13 @@ internal sealed class SourceViewerReader(SourceCleaner cleaner, SourceReadLog lo
         foreach (var property in map.EnumerateObject())
         {
             if (property.NameEquals("$type") || Key(property, item, field) is not { } id) continue;
+            if (amounts.Remove(id)) log.Problem(SourceProblemCode.DuplicateField, item, field);
             if (SourceCleaner.Whole(property.Value) is not { } amount) log.Problem(SourceProblemCode.BadNumber, item, field);
             else amounts[id] = amount;   // the last of two counts
         }
-        foreach (var (id, amount) in amounts)
-            if (!(parent is { } inventory ? sums.Add(section, inventory, id, amount, pending) : sums.Add(section, id, null, amount, pending))) log.Problem(SourceProblemCode.UnknownCurrency, item, field);
+        if (section != SourceSection.Inventories)
+            foreach (var (id, amount) in amounts)
+                if (!sums.Add(section, id, null, amount, pending)) log.Problem(SourceProblemCode.UnknownCurrency, item, field);
         return amounts;
     }
 

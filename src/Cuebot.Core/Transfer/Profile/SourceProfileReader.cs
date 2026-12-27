@@ -123,6 +123,7 @@ public sealed class SourceProfileReader(AppPaths paths, AppLog? log = null)
 
         var allCommands = commands.Read(cleaner, Rows(SourceReadStage.Commands, "Commands"), cancel);
         var (quotes, order) = new SourceQuoteReader(database, cleaner, report, Limits).Read(Rows(SourceReadStage.Quotes, "Quotes"), cancel);
+        report.UnknownTables(database.UnknownTables());
         var statistics = database.Columns("Statistics") is not null;
         report.State(SourceSection.Statistics, statistics ? SourceSectionState.Read : SourceSectionState.NotPresent);
         if (statistics) report.CountOnly(SourceSection.Statistics, database.Count("Statistics"));
