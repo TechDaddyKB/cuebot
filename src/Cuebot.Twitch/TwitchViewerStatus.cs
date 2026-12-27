@@ -1,11 +1,15 @@
 using Cuebot.Core.Chat;
+using Cuebot.Core.Chat.AutoModeration;
 using Cuebot.Core.Commands;
 using Cuebot.Twitch.Helix;
 
 namespace Cuebot.Twitch;
 
-/// <summary>Follower, sub tier and ban list answers from Helix, for command permissions and the banned-account filter.</summary>
-internal sealed class TwitchViewerStatus(Func<TwitchApi> api) : IViewerStatusSource, IBanListSource
+/// <summary>
+/// Follower, sub tier, account age and ban list answers from Helix, for command permissions, auto-moderation and the
+/// banned-account filter.
+/// </summary>
+internal sealed class TwitchViewerStatus(Func<TwitchApi> api) : IViewerStatusSource, IBanListSource, IAccountAgeSource
 {
     public string Platform => "Twitch";
 
@@ -33,6 +37,12 @@ internal sealed class TwitchViewerStatus(Func<TwitchApi> api) : IViewerStatusSou
             "2000" or "2" => 2,
             _ => 1,
         };
+    }
+
+    public async Task<IReadOnlyDictionary<string, DateTimeOffset>> CreatedAsync(IReadOnlyCollection<string> userIds, CancellationToken ct)
+    {
+        var users = await api().GetUsersByIdAsync(userIds, ct).ConfigureAwait(false);
+        return users.Where(u => u.CreatedAt is not null).DistinctBy(u => u.Id).ToDictionary(u => u.Id, u => u.CreatedAt!.Value, StringComparer.Ordinal);
     }
 
     public async Task<IReadOnlyList<BannedAccount>> GetBannedAsync(CancellationToken ct)

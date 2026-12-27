@@ -228,6 +228,8 @@ public static class BundleImporter
             var copy = Json.Clone(action);
             copy.Name = d.Name;
             copy.Review = ActionReview.Unapproved(copy.Review);   // a file cannot approve itself
+            if (copy.Review is null && TransferReferences.Walk(copy.SubActions).Any(step => ImportReview.ChangesModeration(step.Type)))
+                copy.Review = new ActionReview();
             if (item.HasConflict && item.Mode == ImportMode.AddAsNew) TransferReferences.RenewIds(copy, d.Id);
             else copy.Id = d.Id;
             copy.Enabled = IsOn(item, copy.Id, copy.Name, copy.Enabled);

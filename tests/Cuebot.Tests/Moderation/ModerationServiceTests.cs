@@ -83,6 +83,14 @@ public sealed class ModerationServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task AutoModeration_waits_for_a_known_role()
+    {
+        var result = await _service.ExecuteAutomaticAsync(Ban("unknown"), ModActor.Automation("Auto-moderation"), default);
+        Assert.Equal(ModResult.Skipped, result.Result);
+        Assert.Empty(_twitch.Calls);
+    }
+
+    [Fact]
     public async Task Members_get_ten_bans_and_thirty_timeouts_per_ten_minutes()
     {
         for (var i = 0; i < 10; i++) Assert.True((await _service.ExecuteAsync(Ban("u" + i), Sam)).Ok);

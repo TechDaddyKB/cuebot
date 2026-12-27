@@ -29,7 +29,7 @@ public sealed class ActionReview
 }
 
 /// <summary>Why a step has to be approved by itself.</summary>
-public enum StepApprovalKind { Script, Program, Input, File, WebRequest, Device, WidgetCode, RawRequest, Other, PrivateData, OwnData }
+public enum StepApprovalKind { Script, Program, Input, File, WebRequest, Device, WidgetCode, RawRequest, Other, PrivateData, OwnData, Moderation }
 
 /// <summary>A step that has to be read before the action may run.</summary>
 /// <param name="Hash">Stands for the step as it is now; approving it approves nothing else.</param>
@@ -71,7 +71,9 @@ public static class StepApproval
         ["kofi.clearCommissions"] = StepApprovalKind.OwnData, ["spending.newStream"] = StepApprovalKind.OwnData,
         ["chatGame.close"] = StepApprovalKind.OwnData, ["chatGame.cancel"] = StepApprovalKind.OwnData,
         ["points.changeMany"] = StepApprovalKind.OwnData, ["points.resetAll"] = StepApprovalKind.OwnData,
-        ["users.resetWatchTime"] = StepApprovalKind.OwnData,
+        ["users.resetWatchTime"] = StepApprovalKind.OwnData, ["automod.resetStrikes"] = StepApprovalKind.OwnData,
+        ["automod.setMode"] = StepApprovalKind.Moderation, ["automod.permit"] = StepApprovalKind.Moderation,
+        ["automod.addStrike"] = StepApprovalKind.Moderation, ["automod.removeStrike"] = StepApprovalKind.Moderation,
         ["streamTotals.reset"] = StepApprovalKind.OwnData, ["streamTotals.removeEvents"] = StepApprovalKind.OwnData,
     };
 
@@ -117,6 +119,7 @@ public static class StepApproval
         StepApprovalKind.WidgetCode => "Brings its own widget code.",
         StepApprovalKind.RawRequest => "Sends raw requests to another app, which can do anything that app can.",
         StepApprovalKind.PrivateData => "Reads OBS settings, which can hold your stream key or other logins.",
+        StepApprovalKind.Moderation => "Can change who may post in chat or how Cuebot handles a broken rule.",
         StepApprovalKind.OwnData => "Can change or clear a lot of what Cuebot has saved, all at once.",
         _ => "Changes things on your computer that Cuebot cannot check.",
     };

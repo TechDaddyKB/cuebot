@@ -168,6 +168,7 @@ nav:
           - Goals: guides/services/goals.md
           - Polls and predictions: guides/chat/polls-and-predictions.md
           - Moderating your chat: guides/chat/moderation.md
+          - Auto-moderation: guides/chat/auto-moderation.md
           - Linked accounts and linked bans: guides/chat/identity-links.md
       - Audio:
           - guides/sound/index.md

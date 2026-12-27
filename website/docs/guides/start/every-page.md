@@ -179,6 +179,8 @@ Your chat, and everything Cuebot says in it.
   **Export JSON…**, **Export CSV…**, **Re-index**; no cards.
 - **Users & Groups** ([Users and groups](../chat/users-and-groups.md)): viewers Cuebot has seen, and groups of them.
     - Tabs **Users** (with **Forget viewer…**, **Export data** and how long **YouTube viewers** are kept) | **Groups**.
+- **Auto-moderation** ([Auto-moderation](../chat/auto-moderation.md)): rules that keep bad words, links and spam out, with strikes.
+    - Tabs **Overview** (off, only watch or on, and **Try a message**) | **Rules** | **Strikes** | **Log**.
 - **Mod portal** ([The mod portal](../mods/mod-portal.md)): let your mods help from their phone or browser.
     - Cards **Let your mods help from anywhere**, **Invite a mod**, **Mods**, **Recent changes by mods**, **Roles**.
 

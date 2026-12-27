@@ -3,6 +3,8 @@
         xmlns:vm="using:Cuebot.App.ViewModels"
         xmlns:actions="using:Cuebot.App.ViewModels.Actions"
         xmlns:views="using:Cuebot.App.Views"
+        xmlns:chatvm="using:Cuebot.App.ViewModels.Chat"
+        xmlns:chatv="using:Cuebot.App.Views.Chat"
         xmlns:ytvm="using:Cuebot.App.ViewModels.YouTube"
         xmlns:ytv="using:Cuebot.App.Views.YouTube"
         xmlns:kickvm="using:Cuebot.App.ViewModels.Kick"
@@ -107,6 +109,7 @@
     <DataTemplate DataType="vm:QueuesViewModel"><views:QueuesView /></DataTemplate>
     <DataTemplate DataType="vm:TimersViewModel"><views:TimersView /></DataTemplate>
     <DataTemplate DataType="vm:UsersViewModel"><views:UsersView /></DataTemplate>
+    <DataTemplate DataType="chatvm:AutoModViewModel"><chatv:AutoModView /></DataTemplate>
     <DataTemplate DataType="vm:VariablesViewModel"><views:VariablesView /></DataTemplate>
     <DataTemplate DataType="vm:WatchersViewModel"><views:WatchersView /></DataTemplate>
     <DataTemplate DataType="vm:TwitchViewModel"><views:TwitchView /></DataTemplate>

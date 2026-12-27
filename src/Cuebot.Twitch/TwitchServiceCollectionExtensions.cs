@@ -58,6 +58,7 @@ public static class TwitchServiceCollectionExtensions
             new TwitchChannelRoles(() => sp.GetRequiredService<TwitchService>().Api, sp.GetRequiredService<AppLog>()));
         services.AddSingleton<Cuebot.Core.Commands.IViewerStatusSource>(sp => new TwitchViewerStatus(() => sp.GetRequiredService<TwitchService>().Api));
         services.AddSingleton<Cuebot.Core.Chat.IBanListSource>(sp => new TwitchViewerStatus(() => sp.GetRequiredService<TwitchService>().Api));
+        services.AddSingleton<Cuebot.Core.Chat.AutoModeration.IAccountAgeSource>(sp => new TwitchViewerStatus(() => sp.GetRequiredService<TwitchService>().Api));
         return services;
     }
 }

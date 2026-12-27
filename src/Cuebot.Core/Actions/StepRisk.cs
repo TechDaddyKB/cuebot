@@ -165,6 +165,7 @@ public static class StepRiskCatalog
         ["groups.*"] = L2, ["groups.userInGroup"] = L1, ["groups.clear"] = L3,
         ["users.addRandomPresentUser"] = L1, ["users.resetFirstWords"] = L2,
         ["users.getWatchTime"] = L1, ["users.watchTimeLeaderboard"] = L1, ["users.addWatchTime"] = L2, ["users.setWatchTime"] = L2, ["users.resetWatchTime"] = L3,
+        ["automod.*"] = L2, ["automod.getStrikes"] = L1, ["automod.resetStrikes"] = L3, ["automod.setMode"] = L3,
         ["pronouns.*"] = L1, ["nowplaying.*"] = L1, ["heartrate.*"] = L1,
         ["commands.*"] = L3, ["commands.get*"] = L1, ["timers.*"] = L3, ["timers.getState"] = L1,
 
@@ -190,7 +191,7 @@ public static class StepRiskCatalog
         ["shopify.*"] = L1, ["pally.*"] = L1, ["streamloots.*"] = L1,
         ["core.timer"] = L1, ["core.cron"] = L1, ["core.appStarted"] = L1, ["core.profileStarted"] = L1, ["core.profileStopping"] = L1,
         ["obs.*"] = L1, ["slobs.*"] = L1, ["meldstudio.*"] = L1,
-        ["steam.*"] = L1, ["requests.*"] = L1,
+        ["steam.*"] = L1, ["requests.*"] = L1, ["automod.*"] = L1,
 
         // Devices, integrations, the network and variables.
         ["elgato.*"] = L4, ["wavelink.*"] = L4, ["goxlr.*"] = L4, ["vtubestudio.*"] = L4, ["voicemod.*"] = L4,

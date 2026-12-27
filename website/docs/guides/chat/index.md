@@ -24,6 +24,7 @@ polls and save funny quotes. They work on **every platform** at once.
 - [Stream data](stream-data.md): the latest follower, sub and tip and the totals your overlays show, and how to fix them.
 - [Users and groups](users-and-groups.md): the viewers Cuebot knows, and groups that get special rights.
 - [Moderating your chat](moderation.md): delete, time out, ban, warn and chat modes on every platform, and the mod log.
+- [Auto-moderation](auto-moderation.md): rules that keep bad words, links and spam out by themselves, with strikes.
 - [Linked accounts and linked bans](identity-links.md): mark that one viewer's accounts on several platforms are one
   person, for moderation (off by default).
 

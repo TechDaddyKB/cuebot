@@ -27,6 +27,8 @@ public sealed class BotEvent
     public IReadOnlyDictionary<string, object?> Args { get; }
 
     public DateTimeOffset Time { get; } = DateTimeOffset.Now;
+    /// <summary>The platform's timestamp, when available. Kept out of action arguments.</summary>
+    public DateTimeOffset? MessageSentAt { get; init; }
     internal Chat.ChatMessage? ChatSource { get; init; }
 
     // Optional delivery receipts, never copied into action arguments or replayed.
@@ -59,8 +61,42 @@ public sealed class EventBus(AppLog log)
     /// <summary>The event being handled on this thread, or the one that led to it (so origins never form chains).</summary>
     [ThreadStatic] private static BotEvent? t_handling;
 
-    public void Publish(BotEvent e)
+    private volatile Func<BotEvent, bool>? _allows;
+    private long _allowsFailed;
+
+    /// <summary>
+    /// Auto-moderation: asked before an event goes out; false keeps it back. Null (the default) lets everything through,
+    /// and so does a check that fails: chat is never lost to a mistake in it.
+    /// </summary>
+    internal Func<BotEvent, bool>? Allows
     {
+        get => _allows;
+        set => _allows = value;
+    }
+
+    /// <summary>While a filter is present, derive chat events only from messages that passed it.</summary>
+    public bool FiltersChat => _allows is not null;
+
+    private bool IsAllowed(BotEvent e)
+    {
+        if (_allows is not { } allows) return true;
+        try { return allows(e); }
+        catch (Exception ex)
+        {
+            var last = Interlocked.Read(ref _allowsFailed);
+            var now = Environment.TickCount64;
+            if ((last == 0 || now - last >= 60_000) && Interlocked.CompareExchange(ref _allowsFailed, Math.Max(1, now), last) == last)
+                log.Error("Events", $"The check of {e.Type} failed, so it was let through", ex);
+            return true;
+        }
+    }
+
+    public void Publish(BotEvent e) => TryPublish(e);
+
+    /// <summary>As <see cref="Publish"/>. False when auto-moderation kept the event back, so nobody got it.</summary>
+    public bool TryPublish(BotEvent e)
+    {
+        if (!IsAllowed(e)) return false;
         var outer = t_handling;
         if (outer is not null && !ReferenceEquals(outer, e)) e.Origin ??= outer;
         t_handling = e.Origin ?? e;
@@ -76,6 +112,7 @@ public sealed class EventBus(AppLog log)
         {
             t_handling = outer;
         }
+        return true;
     }
 
     private sealed class Subscription(Action dispose) : IDisposable

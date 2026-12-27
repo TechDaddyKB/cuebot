@@ -3,6 +3,8 @@
 **In short:** you can delete messages, time people out and ban them on Twitch, YouTube, Kick and Rumble, all from the
 **Chat** page. Cuebot writes down everything that happened in a **mod log**.
 
+Want Cuebot to do it by itself? See [Auto-moderation](auto-moderation.md).
+
 Not every platform can do the same things. That is fine: every button tells you what it will do on that platform
 before you click it.
 

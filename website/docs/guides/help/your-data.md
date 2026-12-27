@@ -123,6 +123,19 @@ To keep an import from bringing a forgotten viewer back, Cuebot saves a mark mad
 and a private key. The key stays with your sign-ins. If Cuebot cannot read it, use the original computer
 and profile to import viewers.
 
+**Auto-moderation** is off by default. When you use it, Cuebot saves on your computer and in backups:
+
+- **Strikes**: the platform, user ID, name, how many strikes, and the time of the last one. They are deleted 30 days after the
+  last strike. You can change that, or keep them until you take them away.
+- **A log** of blocked messages: the text, who wrote it, when, the reason, and what Cuebot did. Lines are deleted after 14 days
+  (you can choose 1 to 30), and there are never more than 500.
+
+Auto-moderation does not save messages that pass. For **Repeated messages** Cuebot keeps a code made from each message in memory, not the text.
+For **Who may chat** it asks Twitch when an account was made and whether it follows you only when moderation is **On**.
+Forgetting a viewer removes their strikes and log lines from this profile. Older backups still contain them.
+Actions taken on the platform also appear in the separate moderation log.
+When a YouTube account is removed, its strikes move to a linked account you keep, if there is one.
+
 ## When a viewer asks what you hold about them
 
 When a viewer asks what you hold about them, or to be forgotten:
