@@ -42,7 +42,6 @@ internal sealed class CommandImport(IEnumerable<ISourceStepTranslator> translato
     public void Plan(ProfileImportBuilder builder)
     {
         var steps = new SourceStepTranslators(translators, builder.Source);
-        var rules = new CommandRulesImport(builder, links);
         var queues = new QueueImport(builder);
         var byKind = new Dictionary<string, ISourceStartTranslator>(StringComparer.Ordinal);
         foreach (var start in starts)
@@ -51,6 +50,7 @@ internal sealed class CommandImport(IEnumerable<ISourceStepTranslator> translato
         // Two commands of the source with the same words are the source's own affair: only Cuebot's own commands can clash.
         var imported = builder.Source.Commands.Select(c => builder.IdOf(c.Id, CommandRole)).ToHashSet();
         var others = builder.Commands.Where(c => !imported.Contains(c.Id)).ToArray();
+        var rules = new CommandRulesImport(builder, links, others);
         var ownActions = builder.Source.Commands.Select(c => builder.IdOf(c.Id, ActionRole)).ToHashSet();
         var taken = others.Select(c => c.Group).Concat(builder.Profile.Actions.Where(a => !ownActions.Contains(a.Id)).Select(a => a.Group))
             .Select(g => g.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);

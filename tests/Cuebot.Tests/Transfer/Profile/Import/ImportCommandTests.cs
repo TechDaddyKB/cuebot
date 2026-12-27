@@ -75,6 +75,20 @@ public sealed class ImportCommandTests : IAsyncLifetime
     }
 
     [Theory]
+    [InlineData(true, 1, false)]
+    [InlineData(true, 2, true)]
+    [InlineData(false, 4, false)]
+    public async Task The_report_and_plan_block_a_tier_that_would_let_more_people_in(bool exact, int tier, bool list)
+    {
+        _w.Source.Json["ExplicitUserRoleRequirements"] = exact;
+        var fields = new JsonObject { ["UserRole"] = 600, ["SubscriberTier"] = tier };
+        if (list) fields["UserRoleList"] = new JsonArray(500, 600);
+        var (command, item) = await OneAsync([Rule("RoleRequirementModel", fields)]);
+        AssertUnsupported(command.ExtraRules!.Requirements!.Single(), item);
+        Assert.Contains(item.Reasons, r => r.Outcome == MoveOutcome.NeedsALook && item.KeptOff.Contains(r.Text));
+    }
+
+    [Theory]
     [InlineData(0, CommandCooldown.Command, 20, null)]
     [InlineData(1, CommandCooldown.Person, 20, null)]
     [InlineData(2, CommandCooldown.Group, 45, "songs")]
@@ -92,6 +106,25 @@ public sealed class ImportCommandTests : IAsyncLifetime
     {
         Assert.Equal(RequirementKind.Unsupported, rule!.Kind);
         Assert.NotEmpty(item.KeptOff);
+    }
+
+    [Fact]
+    public async Task Shared_waits_do_not_block_an_existing_command_with_the_same_group_name()
+    {
+        H.Commands.Save(new()
+        {
+            Name = "Mine", Commands = ["!mine"],
+            ExtraRules = new() { Requirements = [new() { Kind = RequirementKind.Cooldown, Cooldown = CommandCooldown.Group, Name = "SONGS", Seconds = 10 }] },
+        });
+        _w.Source.Json["CooldownGroupAmounts"] = new JsonObject { ["songs"] = 45 };
+        foreach (var word in new[] { "play", "skip" })
+            _w.AddChat(word, word, [Say(word)], [Rule("CooldownRequirementModel", new() { ["Type"] = 2, ["GroupName"] = "songs" })]);
+        await _w.ImportAsync();
+        string? Group(string name) => H.Command(name).ExtraRules!.Requirements!.Single().Name;
+        Assert.Equal("SONGS", Group("Mine"));
+        Assert.Equal("songs (2)", Group("play"));
+        Assert.Equal(Group("play"), Group("skip"));
+        Assert.False((await _w.ImportAsync()).Plan.HasChanges);
     }
 
     [Theory]
@@ -145,7 +178,9 @@ public sealed class ImportCommandTests : IAsyncLifetime
             }),
         ]);
         var result = await w.ImportAsync();
-        Assert.Empty(result.Plan.Items.Single(i => i.Name == "Test").KeptOff);
+        var item = result.Plan.Items.Single(i => i.Name == "Test");
+        Assert.Empty(item.KeptOff);
+        Assert.Contains(item.Reasons, r => r.Outcome == MoveOutcome.Differs && r.Text.Contains("last viewer") && item.Notes.Contains(r.Text));
         var rules = w.Host.Command("Test").ExtraRules!.Requirements!;
         Assert.Equal([RequirementKind.Cost, RequirementKind.Rank, RequirementKind.Viewers, RequirementKind.Argument, RequirementKind.Argument], rules.Select(r => r.Kind));
         Assert.Equal((null, CommandCost.Range, 5L, 50L), (rules[0].Currency, rules[0].Cost, rules[0].Amount, rules[0].Maximum));

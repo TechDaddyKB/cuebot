@@ -7,6 +7,17 @@ namespace Cuebot.Core.Transfer.Profile.Reports;
 public sealed partial class MoveReportBuilder
 {
     private const string RecordPrefix = "Record:";
+    internal const string ViewerTargetNote = "When Run action checks this command’s rules, it runs only for the last viewer to join. Only that viewer pays. In chat it runs for each viewer.";
+
+    internal static string? TierProblem(SourceFields fields, bool exact)
+    {
+        var list = fields.List("UserRoleList");
+        var checksTier = list.Count == 0 ? fields.Choice("UserRole")?.Number is 600 or 601 : list.Any(r => r.Choice?.Number is 600 or 601);
+        if (!checksTier) return null;
+        var tier = fields["SubscriberTier"] is { } value ? value.Integer : 1;
+        if (tier is null or < 1 or > 3) return "Cuebot does not recognise the subscriber tier for this command. It stays off.";
+        return exact && tier < 3 ? "This command needs one exact subscriber tier. Cuebot would also let higher tiers in, so it stays off." : null;
+    }
 
     private readonly Dictionary<Guid, Draft> _commands = [];
     private readonly List<(Draft Caller, Guid Called)> _calls = [];
@@ -47,6 +58,10 @@ public sealed partial class MoveReportBuilder
             if (rule.IsKnown) Judge(draft, _catalog.LookupRequirement(rule.Kind), where);
             else draft.Add(MoveOutcome.NeedsALook, where, "Cuebot does not know this rule. Without it, the wrong people could use the command.");
             var fields = rule.Fields;
+            if (rule.Kind == "RoleRequirementModel" && TierProblem(fields, _profile.Settings.Flag("ExplicitUserRoleRequirements")) is { } problem)
+                draft.Add(MoveOutcome.NeedsALook, where, problem);
+            if (rule.Kind == "ThresholdRequirementModel" && fields.Integer("Amount") > 1 && fields.Flag("RunForEachUser"))
+                draft.Add(MoveOutcome.Differs, where, ViewerTargetNote);
             if (rule.Kind switch
             {
                 "CooldownRequirementModel" => fields.Choice("Type") is null

@@ -215,9 +215,14 @@ who can't pay any more loses their place, and the others keep waiting. Tick **Ru
 to run it three times instead. Repeating the command updates that viewer's entry. Linked accounts count once.
 Zero seconds lets people join until the target is met. Closing Cuebot clears the waiting list and cooldowns.
 
+If a **Run action** step checks these rules with **Run once for each viewer in turn** ticked, it runs once
+for the last viewer and only that viewer pays. In chat, each viewer gets a turn and pays.
+
 - **Allowed groups** accepts any one of the groups you list. For subscribers only, leave **Minimum role** at
   **Everyone** and put `@Subscribers` here. Being a VIP alone won't count. Use `@Broadcasters` to include yourself.
   For a group you made, Cuebot checks the viewer's platform and ID.
+  An imported command limited to tier 1 alone or tier 2 alone stays blocked because the subscriber groups
+  also include higher tiers.
 - **Word after the command** checks one word at a time, in order. Choose text, a whole number, a decimal like
   `1.5` or a viewer (an `@name` or someone active in that chat). Name a word `size` to use `%size%` in the reply.
   An optional word may be missing. If someone types it, it must still pass the check.
@@ -227,6 +232,7 @@ Zero seconds lets people join until the target is met. Closing Cuebot clears the
   **Minimum balance** only checks how much the viewer has.
 - **Cooldown** can cover the whole command or each viewer separately. To share a wait, give commands the same
   group name and choose **Shared group** or **Each viewer in a shared group**. The command that runs sets the wait.
+  If an imported group has the same name as one of yours, Cuebot adds a number so the waits stay separate.
 - **Named rank** needs a rank list. Until that is available, the command stays blocked. An **Unsupported rule**
   also blocks a command, for example if it needs an item in a viewer's inventory.
 

@@ -7,7 +7,7 @@ namespace Cuebot.Core.Transfer.Profile.Import;
 /// The conditions of a command as Cuebot's own rules, in the same order. A rule Cuebot cannot check becomes one that lets
 /// nobody through, and keeps the command off.
 /// </summary>
-internal sealed class CommandRulesImport(ProfileImportBuilder builder, IImportLinks links)
+internal sealed class CommandRulesImport(ProfileImportBuilder builder, IImportLinks links, IEnumerable<CommandDefinition> others)
 {
     private static readonly (long Role, string Group)[] LowToHigh = [(300, BuiltInGroups.Followers), (500, BuiltInGroups.Vips), (600, BuiltInGroups.Subscribers), (800, BuiltInGroups.Moderators), (900, "@Broadcasters")];
     private static readonly Dictionary<long, string> Groups = new()
@@ -18,6 +18,10 @@ internal sealed class CommandRulesImport(ProfileImportBuilder builder, IImportLi
 
     private readonly Dictionary<string, long> _groupSeconds = builder.Source.CooldownGroups.GroupBy(g => g.Name.Trim(), StringComparer.OrdinalIgnoreCase)
         .ToDictionary(g => g.Key, g => g.First().Seconds, StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _taken = others.SelectMany(c => c.ExtraRules?.Requirements ?? [])
+        .Where(r => r is { Kind: RequirementKind.Cooldown, Cooldown: CommandCooldown.Group or CommandCooldown.PersonInGroup })
+        .Select(r => r.Name?.Trim() ?? "").ToHashSet(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _groupNames = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The rules, or null when everybody may run it at any time.</summary>
     /// <param name="platform">Set when only one platform may use it.</param>
@@ -56,7 +60,10 @@ internal sealed class CommandRulesImport(ProfileImportBuilder builder, IImportLi
                     break;
                 case "ThresholdRequirementModel":
                     if (fields.Integer("Amount") > 1)
+                    {
+                        if (fields.Flag("RunForEachUser")) item.Note(MoveReportBuilder.ViewerTargetNote);
                         rules.Add(new() { Kind = RequirementKind.Viewers, Amount = fields.Integer("Amount"), Seconds = Seconds(fields.Integer("TimeSpan")), RunForEachViewer = fields.Flag("RunForEachUser") });
+                    }
                     break;
                 case "SettingsRequirementModel":
                     if (fields.Flag("DeleteChatMessageWhenRun")) item.Note("The other bot deleted the chat message of this command. Cuebot leaves it.");
@@ -85,6 +92,7 @@ internal sealed class CommandRulesImport(ProfileImportBuilder builder, IImportLi
             List<string> groups;
             var listed = fields.List("UserRoleList").Select(r => r.Choice?.Number ?? -1).ToList();
             var exact = builder.Source.Settings.Flag("ExplicitUserRoleRequirements");
+            if (MoveReportBuilder.TierProblem(fields, exact) is { } problem) { Unsupported("its subscriber tier", problem); return; }
             if (listed.Count == 0 && fields.Choice("UserRole")?.Number is { } single)
             {
                 if (single == 100) return;
@@ -123,6 +131,16 @@ internal sealed class CommandRulesImport(ProfileImportBuilder builder, IImportLi
             if (type is 2 or 3 && group.Length == 0) { Unsupported("its cooldown", "Its shared cooldown has no name."); return; }
             var seconds = Seconds(type is 2 or 3 ? _groupSeconds.GetValueOrDefault(group) : fields.Integer("IndividualAmount"));
             if (seconds == 0) return;
+            if (type is 2 or 3)
+            {
+                if (!_groupNames.TryGetValue(group, out var name))
+                {
+                    _groupNames[group] = name = BundleImporter.UniqueName(group, _taken);
+                    _taken.Add(name);
+                }
+                if (!group.Equals(name, StringComparison.OrdinalIgnoreCase)) item.Note($"Cuebot already has a shared wait with that name. This one is called \"{name}\".");
+                group = name;
+            }
             rules.Add(new()
             {
                 Kind = RequirementKind.Cooldown, Seconds = seconds, Name = type is 2 or 3 ? group : null,
