@@ -12,21 +12,21 @@ using Xunit.Abstractions;
 
 namespace Cuebot.Tests.Transfer.Profile;
 
+public sealed class ViewerBenchmarkAttribute : FactAttribute
+{
+    public ViewerBenchmarkAttribute()
+    {
+        if (Environment.GetEnvironmentVariable("CUEBOT_VIEWER_BENCHMARK") != "1")
+            Skip = "Set CUEBOT_VIEWER_BENCHMARK=1 and run the selected test alone with detailed console output.";
+    }
+}
+
 public sealed class ViewerStorageTests(ITestOutputHelper output)
 {
-    private sealed class BenchmarkAttribute : FactAttribute
-    {
-        public BenchmarkAttribute()
-        {
-            if (Environment.GetEnvironmentVariable("CUEBOT_VIEWER_BENCHMARK") != "1")
-                Skip = "Set CUEBOT_VIEWER_BENCHMARK=1 and run ViewerStorageTests alone with detailed console output.";
-        }
-    }
-
     [Fact]
     public void RoundTripPreservesViewersAndBalances() => Run(2_000, measureMemory: false);
 
-    [Benchmark]
+    [ViewerBenchmark]
     public void MeasureViewerStores()
     {
         Run(500, measureMemory: true); // Warm up serializers and the points paths.
