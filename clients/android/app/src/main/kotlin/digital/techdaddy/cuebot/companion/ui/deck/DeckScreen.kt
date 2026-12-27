@@ -6,6 +6,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import digital.techdaddy.cuebot.core.StreamState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -112,6 +113,14 @@ internal fun shownDeckIsDark(vm: DeckViewModel, container: AppContainer): Boolea
     return shown(state, status)?.isDark
 }
 
+/** The shown deck's own background, for the strips beside a camera cutout; null when there is no deck. */
+@Composable
+internal fun shownDeckGround(vm: DeckViewModel, container: AppContainer): Color? {
+    val state by vm.state.collectAsStateWithLifecycle()
+    val status by container.connection.status.collectAsStateWithLifecycle()
+    return shown(state, status)?.let { cuebotColor(it.background, LocalCuebotColors.current.ground) }
+}
+
 @Composable
 fun DeckScreen(vm: DeckViewModel, container: AppContainer, streamMode: Boolean, onStreamMode: (Boolean) -> Unit, goToSettings: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
@@ -134,7 +143,7 @@ fun DeckScreen(vm: DeckViewModel, container: AppContainer, streamMode: Boolean, 
                 val title = view?.name?.takeIf { it.isNotEmpty() } ?: "Deck"
                 val controls: @Composable () -> Unit = {
                     if (view != null) {
-                        if (short && view.pageCount > 1) Box(Modifier.width(204.dp)) { PageBar(view, vm) }
+                        if (short && view.pageCount > 1) Box(Modifier.width(204.dp)) { PageBar(view, vm, Color.Transparent) }
                         TextButton(onClick = { onStreamMode(true) }, modifier = Modifier.testTag("stream-mode")) {
                             if (!short || large) Text("Stream mode")
                             Icon(Icons.Filled.Fullscreen, contentDescription = "Stream mode")
@@ -305,8 +314,8 @@ private fun DeckChooser(state: DeckViewModel.UiState, vm: DeckViewModel) {
 }
 
 @Composable
-private fun PageBar(view: DeckView, vm: DeckViewModel) {
-    Surface(color = LocalCuebotColors.current.card.copy(alpha = 0.92f), contentColor = LocalCuebotColors.current.text) {
+private fun PageBar(view: DeckView, vm: DeckViewModel, color: Color = LocalCuebotColors.current.card.copy(alpha = 0.92f)) {
+    Surface(color = color, contentColor = LocalCuebotColors.current.text) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { vm.page(-1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Previous page") }
             Text(

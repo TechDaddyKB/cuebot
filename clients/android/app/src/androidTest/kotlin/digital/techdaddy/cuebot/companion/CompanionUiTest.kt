@@ -1,5 +1,6 @@
 package digital.techdaddy.cuebot.companion
 
+import androidx.compose.ui.test.assertIsFocused
 import android.Manifest
 import android.os.Build
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -236,12 +237,20 @@ class CompanionUiTest {
 
         // The events card: a strip above chat on a phone, the newest event in one line; a tap opens the list.
         compose.waitUntilExactlyOneExists(hasText("ann cheered 500 bits"), 10_000)
-        compose.onNodeWithTag("events-toggle").performClick()
-        compose.waitUntilExactlyOneExists(hasTestTag("event-0"), 5_000)
-        compose.onNodeWithText("Twitch · Cheer · test", useUnmergedTree = true).assertExists()
-        compose.waitUntil(2_000) { container.store[EventsCardSettings.EXPANDED_KEY] == "true" }
-        compose.onNodeWithTag("events-toggle").performClick()
-        compose.waitUntilDoesNotExist(hasTestTag("event-0"), 5_000)
+        // On a big tablet the list is always open beside chat instead, without a toggle.
+        val wide = ApplicationProvider.getApplicationContext<CuebotApp>().resources.configuration.screenWidthDp >= 1100
+        if (wide) {
+            compose.onNodeWithTag("events-toggle").assertDoesNotExist()
+            compose.onNodeWithTag("event-0").assertIsDisplayed()
+            compose.onNodeWithText("Twitch · Cheer · test", useUnmergedTree = true).assertExists()
+        } else {
+            compose.onNodeWithTag("events-toggle").performClick()
+            compose.waitUntilExactlyOneExists(hasTestTag("event-0"), 5_000)
+            compose.onNodeWithText("Twitch · Cheer · test", useUnmergedTree = true).assertExists()
+            compose.waitUntil(2_000) { container.store[EventsCardSettings.EXPANDED_KEY] == "true" }
+            compose.onNodeWithTag("events-toggle").performClick()
+            compose.waitUntilDoesNotExist(hasTestTag("event-0"), 5_000)
+        }
 
         // Bot only where a bot account is signed in: Twitch here, not Kick.
         compose.onNodeWithTag("chat-send-to").performClick()
@@ -276,6 +285,45 @@ class CompanionUiTest {
         compose.onNodeWithText("Ban Ann?").assertExists()
         compose.onNodeWithTag("mod-ban-confirm").performClick()
         compose.waitUntil(5_000) { count("POST /api/v1/chat/moderate") == 2 }
+    }
+
+    /** On wide windows the keyboard changes the layout; the field must keep its focus, and the events card its setting. */
+    @Test fun theMessageFieldKeepsFocusWhenTheKeyboardOpens() {
+        container.store.put(EventsCardSettings.EXPANDED_KEY, "true")
+        pairWithServer()
+        launch()
+        openTab("chat")
+        compose.waitUntilExactlyOneExists(hasTestTag("chat-line-m1"), 10_000)
+        compose.onNodeWithTag("chat-input").performClick()
+        compose.waitUntil(10_000) { keyboardShown() }
+        compose.waitForIdle()
+        compose.onNodeWithTag("chat-input").assertIsFocused()
+        compose.onNodeWithTag("chat-input").performTextInput("still here")
+        compose.onNodeWithTag("chat-input").assertIsFocused()
+        assertTrue(keyboardShown())
+        assertEquals("true", container.store[EventsCardSettings.EXPANDED_KEY])
+    }
+
+    private fun keyboardShown(): Boolean {
+        var shown = false
+        scenario!!.onActivity {
+            shown = androidx.core.view.ViewCompat.getRootWindowInsets(it.window.decorView)?.isVisible(WindowInsetsCompat.Type.ime()) == true
+        }
+        return shown
+    }
+
+    @Test fun aTappedNotificationShowsTheApprovalsAndLeavesOtherTapsAlone() {
+        pairWithServer()
+        launch()
+        openTab("chat")
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        assertEquals("approvals", Alert("change-1", "", "").opens)
+        assertEquals("mods", Alert("mod-request-1", "", "").opens)
+        scenario!!.onActivity {
+            it.startActivity(android.content.Intent(context, MainActivity::class.java)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("tab", "mods").putExtra("open", "approvals"))
+        }
+        compose.waitUntilExactlyOneExists(hasText("Sam changed the command '!hello'"), 10_000)
     }
 
     @Test fun settingsListsTheCuebotAndChangesAppearance() {

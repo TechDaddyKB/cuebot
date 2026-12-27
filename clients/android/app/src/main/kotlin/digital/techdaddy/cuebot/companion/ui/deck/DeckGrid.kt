@@ -1,9 +1,9 @@
 package digital.techdaddy.cuebot.companion.ui.deck
 
+import androidx.compose.ui.graphics.lerp
 import digital.techdaddy.cuebot.companion.ui.margin
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.liveRegion
@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -72,6 +73,7 @@ import digital.techdaddy.cuebot.core.SvgIcon
 import kotlinx.coroutines.launch
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /** Where the cells go: pure geometry, so it can be checked at any screen size. Sizes are in dp. */
 data class DeckLayout(val cellWidth: Float, val cellHeight: Float, val originX: Float, val originY: Float, val gap: Float) {
@@ -94,11 +96,21 @@ data class DeckLayout(val cellWidth: Float, val cellHeight: Float, val originX: 
     }
 }
 
-/** How strong the patch behind a key's title is: none where bold text reads well (3:1), more over a picture. */
-internal fun titleBacking(contrast: Float, picture: Boolean): Float = when {
-    picture -> 0.55f
-    contrast >= 3f -> 0f
-    else -> 0.35f
+private fun contrast(a: Float, b: Float) = (maxOf(a, b) + 0.05f) / (minOf(a, b) + 0.05f)
+
+/** Black or white, whichever is further from the title's own colour. */
+private fun behindTitle(title: Color) = if (title.luminance() > 0.18f) Color.Black else Color.White
+
+/**
+ * How strong the patch behind a key's title is. None where the deck's own colours read well (3:1). Otherwise as faint as
+ * still gives 4.5:1. Over a picture, whose colours are unknown, at least 0.55.
+ */
+internal fun titleBacking(title: Color, background: Color, picture: Boolean): Float {
+    if (!picture && contrast(title.luminance(), background.luminance()) >= 3f) return 0f
+    val least = if (picture) 0.55f else 0.35f
+    val behind = behindTitle(title)
+    return generateSequence(least) { it + 0.05f }.takeWhile { it < 1f }
+        .firstOrNull { contrast(title.luminance(), lerp(background, behind, it).luminance()) >= 4.5f } ?: 0.95f
 }
 
 /** The deck's grid: `columns × rows` cells with the deck's gap. Empty cells are left blank. */
@@ -131,11 +143,9 @@ private fun DeckButton(vm: DeckViewModel, container: AppContainer, item: DeckIte
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val background = cuebotColor(item.background, colors.raised)
-    val light = maxOf(background.luminance(), titleColor.luminance())
-    val dark = minOf(background.luminance(), titleColor.luminance())
     // The deck's own colours stay as they were made. A title that is hard to read on them gets a soft patch behind it.
-    val behind = if (titleColor.luminance() > 0.18f) Color.Black else Color.White
-    val backing = titleBacking((light + 0.05f) / (dark + 0.05f), item.backgroundImage.isNotEmpty())
+    val behind = behindTitle(titleColor)
+    val backing = titleBacking(titleColor, background, item.backgroundImage.isNotEmpty())
     val iconUrl = RemoteImages.url(item.iconUrl, base)
     val iconSize = side * when {
         iconUrl != null -> 0.38f
@@ -143,18 +153,22 @@ private fun DeckButton(vm: DeckViewModel, container: AppContainer, item: DeckIte
         item.title.isEmpty() -> 0.5f
         else -> 0.34f
     }
-    val (font, showIcon) = remember(item.title, width, height, iconSize, measurer, density) {
+    val baseStyle = LocalTextStyle.current
+    val (font, showIcon) = remember(item.title, width, height, iconSize, backing, measurer, density, baseStyle) {
         with(density) {
-            val room = Constraints(maxWidth = (width - 12.dp).roundToPx().coerceAtLeast(1))
+            val room = Constraints(maxWidth = (width - if (backing == 0f) 12.dp else 20.dp).roundToPx().coerceAtLeast(1))
+            // With large system text a small button's title may go below 10sp, but never smaller than it looks at normal size.
+            val least = (10 / fontScale.coerceAtLeast(1f)).roundToInt()
             val largest = max(10, (side * 0.15f).toInt())
             fun fits(size: Int, icon: Float): Boolean {
-                val style = TextStyle(fontSize = size.sp, lineHeight = (size * 1.15f).sp, fontWeight = FontWeight.SemiBold)
+                val style = baseStyle.copy(fontSize = size.sp, lineHeight = (size * 1.15f).sp, fontWeight = FontWeight.SemiBold)
                 val result = measurer.measure(item.title, style, constraints = room)
                 return result.size.height <= (height - (16 + icon).dp).roundToPx() &&
                     item.title.split(' ').all { measurer.measure(it, style).size.width <= room.maxWidth }
             }
+            // The icon goes before the letters get smaller than 10sp.
             val withIcon = (largest downTo 10).firstOrNull { fits(it, iconSize) }
-            val size = withIcon ?: (largest downTo 10).firstOrNull { fits(it, 0f) } ?: 10
+            val size = withIcon ?: (largest downTo least).firstOrNull { fits(it, 0f) } ?: least
             size to (withIcon != null || item.title.isEmpty())
         }
     }

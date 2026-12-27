@@ -67,9 +67,12 @@ fun EventsPanel(events: List<FeedItem>, empty: String, settings: (() -> Unit)?, 
     }
 }
 
-/** The events card above chat (narrow screens): one line with the newest event, opened to a short list with a tap. */
+/**
+ * The events card above chat (narrow screens): one line with the newest event, opened to a short list with a tap. Without
+ * [list] the caller shows the opened events itself, next to the messages.
+ */
 @Composable
-fun EventsStrip(events: List<FeedItem>, expanded: Boolean, limit: Dp, empty: String, settings: (() -> Unit)?, onToggle: () -> Unit) {
+fun EventsStrip(events: List<FeedItem>, expanded: Boolean, limit: Dp, empty: String, settings: (() -> Unit)?, list: Boolean = true, onToggle: () -> Unit) {
     val colors = LocalCuebotColors.current
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)
@@ -96,7 +99,7 @@ fun EventsStrip(events: List<FeedItem>, expanded: Boolean, limit: Dp, empty: Str
             if (!expanded && !newest?.amount.isNullOrBlank()) Text(newest!!.amount, style = MaterialTheme.typography.labelSmall)
             Icon(if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, contentDescription = null, tint = colors.muted)
         }
-        if (expanded) EventList(events, Modifier.heightIn(max = limit).padding(horizontal = 12.dp).padding(bottom = 8.dp), empty, settings)
+        if (expanded && list) EventList(events, Modifier.heightIn(max = limit).padding(horizontal = 12.dp).padding(bottom = 8.dp), empty, settings)
     }
 }
 

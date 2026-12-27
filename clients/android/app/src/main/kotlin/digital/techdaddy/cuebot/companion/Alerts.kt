@@ -19,7 +19,12 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.longOrNull
 
 /** Something waiting for a yes: a mod's change, or Cuebot's own request (e.g. "Switch the category to Helldivers 2?"). */
-data class Alert(val key: String, val title: String, val text: String)
+data class Alert(val key: String, val title: String, val text: String) {
+    /** Where a tap leads: a streamer's request is answered in their open portal, everything else in "Waiting for your OK". */
+    val opens: String get() = if (key.startsWith("mod-request-")) "mods" else APPROVALS
+
+    companion object { const val APPROVALS = "approvals" }
+}
 
 /**
  * Shows [Alert]s as notifications, so a request is seen even while the deck fills the screen. Tapping one opens the
@@ -42,7 +47,7 @@ class AndroidAlerts(private val context: Context) {
         ) return
         val open = Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            .putExtra("tab", "mods")
+            .putExtra("tab", "mods").putExtra("open", alert.opens)
         val tap = PendingIntent.getActivity(context, alert.key.hashCode(), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val notification = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.mipmap.ic_launcher)

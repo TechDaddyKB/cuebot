@@ -1,5 +1,6 @@
 package digital.techdaddy.cuebot.companion.ui.mod
 
+import digital.techdaddy.cuebot.core.portal.PortalTarget
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.runtime.key
 import digital.techdaddy.cuebot.companion.ui.AdaptivePage
@@ -139,11 +140,12 @@ private fun Home(vm: ModViewModel, approvals: ApprovalsViewModel, computer: Stri
                     !queue.loaded -> Footer("Checking what’s waiting…")
                     queue.pending.isEmpty() -> Footer("Nothing waiting")
                 }
-                queue.pending.forEach { change ->
+                // Keyed, so a tap that began on one change never lands on another when the list changes under the finger.
+                queue.pending.forEach { change -> key(change.id) {
                     PendingRow(change, change.id in queue.conflicts, change.id in queue.deciding,
                         approve = { approvals.approve(change) }, reject = { approvals.reject(change) })
                     if (change.id == queue.messageId) queue.message?.let { Note(it, approvals::clearMessage) }
-                }
+                } }
                 if (queue.pending.any { !it.isRequest }) Footer("Unanswered mod changes expire after 7 days.")
             } else Footer("No Cuebot paired on this phone.")
         }) { _ ->
@@ -259,7 +261,7 @@ internal fun InviteDialog(open: (String) -> String?, close: () -> Unit) {
         ) { padding ->
             AdaptivePage(480.dp, 880.dp, Modifier.padding(padding), setup = true, scanner = true, first = { height, _ ->
                 if (hasCamera && cameraAllowed) {
-                    QrScanner(onCode = { error = open(it) }, modifier = Modifier.fillMaxWidth().height(minOf(300.dp, height * 0.35f)).clip(RoundedCornerShape(12.dp)).testTag("invite-scanner"))
+                    QrScanner(onCode = { error = open(it) }, wanted = { PortalTarget.parse(it)?.invite != null }, modifier = Modifier.fillMaxWidth().height(minOf(300.dp, height * 0.35f)).clip(RoundedCornerShape(12.dp)).testTag("invite-scanner"))
                 } else Text("Camera access is off. Choose a picture or paste a link.")
             }) { _ ->
                 val rowColors = ListItemDefaults.colors(containerColor = colors.card)

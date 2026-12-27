@@ -18,7 +18,7 @@ Deck.
 
 <div class="grid" markdown>
 
-![The Deck on a phone: the Stream deck's 12 buttons, and the page bar Live · 1/2 at the bottom](../../assets/shots/mobile/phone/deck-stream-deck-page1.png){ width="320" }
+![The Deck on a phone: the buttons of the Stream deck, and the page bar Live · 1 of 2 at the bottom](../../assets/shots/mobile/phone/deck-stream-deck-page1.png){ width="320" }
 
 ![The Choose deck menu open: Stream deck (ticked), Games and Moderation](../../assets/shots/mobile/phone/deck-picker-menu.png){ width="320" }
 
@@ -26,16 +26,19 @@ Deck.
 
 - **The first time**, with more than one deck, the app asks you to **Choose a deck**. Each deck shows its size and
   number of pages (like "4 × 3, 2 pages"). Tap one; the app remembers it.
-- **Choose deck** (the stacked-squares icon next to ☰) switches decks. A tick marks the one you see. It is only there
-  when Cuebot has two or more decks turned on.
+- **The deck's name** at the top, with a small arrow, switches decks. A tick marks the one you see. The arrow is only
+  there when Cuebot has two or more decks turned on.
 - **Pages**: swipe left or right on the buttons, or tap the arrows **‹** **›** in the bar at the bottom. The bar shows
-  the page's name and number, like **Live · 1/2**. It is only there when the deck has more than one page.
+  the page's name and number, like **Live · 1 of 2**. It is only there when the deck has more than one page. On a phone
+  held sideways it moves to the top, so the buttons get the room.
 - **Notices** from Cuebot (a deck notification) show as a banner at the top. Tap it to close it.
-- **Stream mode** (the full-screen icon at the top right) shows only the buttons, full screen, hides the menu and keeps
-  the screen from turning off. Handy for a phone on a stand next to your keyboard.
+- **Long names** get smaller letters, so you can read the whole name.
+- **Stream mode** (top right) shows only the buttons, full screen, hides the menu and keeps the screen from turning off.
+  Handy for a phone on a stand next to your keyboard.
 
 **Leaving Stream mode:** press and hold the **top-right corner** of the screen for a moment. On Android, Back works
-too. (iPhone and iPad: hold the corner for about a second.)
+too. (iPhone and iPad: hold the corner for about a second.) The app tells you this for a few seconds when Stream mode
+starts. A short tap in that corner still presses the button under it.
 
 <div class="grid" markdown>
 
@@ -54,7 +57,7 @@ On a tablet the buttons grow to fill the space:
 ![A real setup: a streamer's tablet held sideways on its Stream Control deck: scene buttons (Starting Soon, Just Chatting, Minecraft, Be Right Back, Ending Soon), Chat TTS ON, Go Live, Twitch Raid and End Stream](../../assets/shots/mobile/tablet/real-landscape-deck-stream-control.png){ width="560" }
 
 A deck you make, rename, resize or turn off in Cuebot changes in the app straight away. With no deck turned on, the
-Deck says **No deck**: make one in Cuebot under **Buttons › Phone & Web Decks**.
+Deck says **No deck turned on**: make one in Cuebot under **Buttons › Phone & Web Decks**.
 
 ## Dashboard
 
@@ -62,13 +65,14 @@ The Dashboard shows your stream at a glance, and lets you run actions and change
 bottom:
 
 1. **Profile**: the open profile, only when you have two or more (see [Switching persona](#switching-persona)).
-2. **Connections**: one chip per connected service. Tap a chip to see its state, for example "Disconnected: Not
-   connected".
+2. **Connections**: one chip per platform or app you set up. One with a problem comes first and says so, like
+   **OBS · Error**. Tap a chip to see more. **Show all** also lists the ones you never set up.
 3. **Quick actions**: the actions you pinned.
 4. One card per [subathon timer](../services/subathon-timers.md) and per [goal](../services/goals.md).
 5. **Top spenders**, the **This stream** totals, and the **Activity** list.
 
-Pull the page down to refresh it. On a phone the cards are in one column; on a tablet, two or three.
+Pull the page down to refresh it. The cards are in one column on a phone, and in two or three when there is room, like
+on a tablet or a phone held sideways.
 
 <div class="grid" markdown>
 
@@ -90,12 +94,13 @@ Pull the page down to refresh it. On a phone the cards are in one column; on a t
 
 Pin the actions you want one tap away:
 
-1. Tap the lightning icon at the top right (or **Pin actions to run from here…** on the empty card).
-2. Under **All actions**, tap the pin next to an action. It moves up to **Pinned**.
+1. Tap the lightning icon at the top right (or **Pin quick actions**).
+2. Under **All actions**, tap **Pin** next to an action. It moves up to **Pinned**. Many actions? Type a word in
+   **Find an action**.
 3. Under **Pinned**, use the arrows to change the order, and switch on **Ask before running** for actions that can't be
    undone (like ending the stream).
 
-Tap a pinned action on the card to run it. With **Ask before running**, the app asks "Run Stream ending?" first.
+Tap a pinned action on the card to run it. **Edit** on the card opens the list again. With **Ask before running**, the app asks "Run Stream ending?" first.
 An action you rename in Cuebot gets its new name here, and one you delete leaves the card.
 
 <div class="grid" markdown>
@@ -189,15 +194,15 @@ latest stream events in the **Events** card.
 - A deleted message stays in the list, crossed out and marked *(deleted)*.
 - Bans and timeouts show up as grey lines, whoever made them: you, a mod in the [mod portal](mod-portal.md), or
   someone on the platform's own website.
-- With more than one platform connected, the buttons at the top show **All** or only one platform. (iPhone and iPad:
-  segmented buttons.)
+- With more than one platform, the **Show** buttons at the top pick what you **read**: **All** or only one platform.
+  Only the platforms you use are there.
 
 **Writing in chat:**
 
-1. Pick where it goes with the button on the left: **All** or one platform.
+1. **To:** picks where it goes: **All platforms** or one. This is separate from the **Show** buttons above.
 2. Under **Send as**, pick **Broadcaster** (you) or **Bot** (your bot account). **Bot** only shows for platforms where
-   your bot account is signed in in Cuebot: with **All**, when any platform has one.
-3. Type the message and tap the send button.
+   your bot account is signed in in Cuebot: with **All platforms**, when any platform has one.
+3. Type the message and tap the send button. **Sent to …** says where it went.
 
 **Moderating:** tap a message (Android: or press and hold it). The tools for that message and the person who wrote it
 open:
@@ -212,8 +217,8 @@ open:
 | **Unban** | Lifts a ban or a timeout. |
 | **Warn** | Sends a warning. You type it first. |
 
-A tool that is grey says why under it. In the picture above Kick is not connected, so every tool says
-**Connect Kick first.** Once the platform is connected (and your account may moderate there), the tools light up.
+When a tool can't be used, the app says why. If the reason is the same for all of them, like **Connect Kick first.**, it
+is there once, at the top. Once the platform is connected (and your account may moderate there), the tools are back.
 Where a platform only does something on its own website, **On the website** opens that page in your browser. After
 each action, a line above the message box says what happened.
 
@@ -230,20 +235,21 @@ the amount. It is the same list as **Activity** on the Dashboard, and it updates
 - When the screen is wide enough for both (most tablets turned sideways, some big phones turned sideways), the card
   sits **beside** chat. A menu kept open counts against that width.
 - Otherwise it is a strip **above** chat that shows the newest event. Tap the strip to open the list, and tap it
-  again to close it. The app remembers whether it was open.
+  again to close it. The app remembers whether it was open. While the keyboard is open or the screen is low, tapping it
+  opens the list over the page instead, so chat stays in view.
 
 ![Chat on a tablet held sideways: chat on the left, the Events card beside it](../../assets/shots/mobile/tablet/landscape-chat.png){ width="560" }
 
 ![A real setup: Chat on a tablet held sideways after a stream: the platform filters, Send as Broadcaster or Bot, and the raid in the Events card](../../assets/shots/mobile/tablet/real-landscape-chat.png){ width="560" }
 
-Which events it shows is set under **Chat › Chat page** (see [Settings](#settings)).
+Which events it shows is set in the app's **Settings**, under **Chat events** (see [Settings](#settings)).
 
 ## Mods
 
 The Mods section has two parts:
 
 - **Waiting for your OK**: your mods' changes, and Cuebot's own questions, that wait for your yes on the Cuebot this
-  phone is paired with. Only there while something waits. See
+  phone is paired with. **Nothing waiting** means you are done. See
   [Approving from your phone](phone-app.md#approving-from-your-phone).
 - **Streamers you mod for**, with **Join with an invite**: the mod portals of the streamers you help. See
   [For mods](phone-app.md#for-mods).
@@ -252,12 +258,11 @@ The Mods section has two parts:
 
 ![The Mods section on a tablet held sideways, with the menu kept open](../../assets/shots/mobile/tablet/landscape-mods-menu-pinned.png){ width="560" }
 
-On Android, each waiting change shows when the mod asked. On iPhone and iPad it shows who asked and what part of
-Cuebot it is about.
+Each waiting change shows who asked, what part of Cuebot it is about, and when.
 
 ## Settings
 
-![Settings on a phone: Paired Cuebots, Appearance and Chat page](../../assets/shots/mobile/phone/settings-paired-top.png){ width="320" }
+![Settings on a phone: Paired Cuebots, Appearance and Menu](../../assets/shots/mobile/phone/settings-paired-top.png){ width="320" }
 
 **Paired Cuebots:** the Cuebots this phone is paired with. The tick marks the one in use; tap another to use it.
 **Pair a Cuebot** adds one (see [Pair it with your Cuebot](phone-app.md#pair-it-with-your-cuebot)). To rename or remove
@@ -268,28 +273,30 @@ one, tap ⋮ on its row (iPhone and iPad: swipe the row left).
 | Setting | What it does | Default |
 | --- | --- | --- |
 | **Appearance** | **System** follows the phone's light or dark look; **Dark** or **Light** always use that one. | System |
-| **Show the events card** (Chat page) | Shows the Events card on the Chat page. Off: the whole page is chat. The switches below only show while it is on. | On |
+| **Show the events card** (Chat events) | Shows the Events card on the Chat page. Off: the whole page is chat. The switches below only show while it is on. | On |
 | **Follows** | The Events card shows follows. | On |
 | **Subs and memberships** | …subs, resubs, gifted subs and memberships. | On |
 | **Tips, bits, Kicks, Super Chats and rants** | …money and bits. | On |
 | **Raids** | …raids. | On |
 | **Channel point redemptions** | …channel point redemptions. | Off |
 | **Everything else (going live, offline, other)** | …going live, going offline and other events. | Off |
-| **Keep menu open** (Menu) | On a wide screen, the side menu stays beside the page. See [The menu](phone-app.md#the-menu). | Off |
+| **Keep menu open** (Menu) | On a wide screen, the side menu stays beside the page. See [The menu](phone-app.md#the-menu). | On for a tablet you set up new, otherwise off |
 
 These settings are kept on each phone or tablet separately.
 
-![Settings further down: Menu with Keep menu open, and About with Troubleshooting, Send feedback and Share the app](../../assets/shots/mobile/phone/settings-paired-bottom.png){ width="320" }
+![Settings further down: Help and feedback with Troubleshooting, Send feedback and Share the app, and About](../../assets/shots/mobile/phone/settings-paired-bottom.png){ width="320" }
 
-**About:**
+**Help and feedback:**
 
-- **App**, **Cuebot** and **API**: the versions of the app, of your Cuebot, and of the connection between them.
 - **Troubleshooting** opens the [Troubleshooting](../help/troubleshooting.md) page on this website.
-- **Send feedback** sends a short report (a summary and details). It is posted publicly on Cuebot's GitHub issues, with
+- **Send feedback** sends a short report (a summary and details). **Send publicly** posts it publicly on Cuebot's GitHub issues, with
   the app and phone versions. Links, email addresses, IP addresses and tokens it recognises are removed, but don't
   include anything private.
 - **Rate the app** opens the store page (Android: only once the app is on Google Play). **Share the app** shares a link
   to it.
+
+**About** shows the versions of the app (**App**), of your Cuebot (**Cuebot**), and of the connection between them
+(**API**).
 
 ![The Dashboard with Appearance set to Light](../../assets/shots/mobile/phone/light-dashboard.png){ width="320" }
 
@@ -297,9 +304,10 @@ These settings are kept on each phone or tablet separately.
 
 On a tablet, everything is the same, with more room. Two things change:
 
-- **Keep menu open** (in **Settings**) keeps the side menu on the left, beside the page, instead of behind the menu
-  button. It works on any screen that is wide enough, also a phone turned sideways (see [The menu](phone-app.md#the-menu)).
-- Held sideways, the Dashboard gets three columns and the Chat page puts the Events card beside chat.
+- **Keep menu open** (in **Settings**, and on from the start on a tablet you set up new) keeps the side menu on the left,
+  beside the page, instead of behind the menu button. It works on any screen that is wide enough, also a phone turned sideways (see [The menu](phone-app.md#the-menu)).
+- With room for it, the Dashboard, Mods and Settings use two or three columns, and the Chat page puts the Events card
+  beside chat. This also works on a phone held sideways, as far as it fits.
 
 <div class="grid" markdown>
 
@@ -309,7 +317,7 @@ On a tablet, everything is the same, with more room. Two things change:
 
 </div>
 
-![A tablet held sideways with the menu kept open: three Dashboard columns](../../assets/shots/mobile/tablet/landscape-dashboard-menu-pinned.png){ width="560" }
+![A tablet held sideways with the menu kept open: the Dashboard in columns](../../assets/shots/mobile/tablet/landscape-dashboard-menu-pinned.png){ width="560" }
 
 ![A tablet held sideways with the menu kept open and the Chat page: chat in the middle, Events on the right](../../assets/shots/mobile/tablet/landscape-chat-menu-pinned.png){ width="560" }
 
@@ -320,8 +328,9 @@ On a tablet, everything is the same, with more room. Two things change:
 ## Something wrong?
 
 - **Stuck in Stream mode?** Press and hold the top-right corner of the screen (Android: or press Back).
-- **No Choose deck button?** You have only one deck turned on in Cuebot.
-- **The Events card is gone.** Switch on **Show the events card** in **Chat › Chat page**.
+- **No arrow next to the deck's name?** You have only one deck turned on in Cuebot.
+- **The Events card is gone.** Switch on **Show the events card** in the app's **Settings**.
 - **Keep menu open does nothing.** The screen is too narrow. Turn the phone sideways, or use a tablet.
 - **Bot is missing under Send as.** Your bot account isn't signed in in Cuebot for that platform.
+- **A platform or app is missing** on the Dashboard: tap **Show all**. Still not there? Set it up in Cuebot first.
 - **Can't reach Cuebot**, **Pair again** or **Update Cuebot**: see [It doesn't connect?](phone-app.md#it-doesnt-connect).

@@ -104,7 +104,7 @@ by 3D VTuber apps, is built on it.
 **Overlay**: A see-through layer on top of your stream, like a chat box or alerts. See [Overlays](../overlays/overlays.md).
 
 **Pairing**: Linking the phone app to your Cuebot once, by scanning the code on **Connect › Servers**: open the
-**REST API** card and click **Show pairing code**. See [The phone app](../mods/phone-app.md).
+**Phone app and REST API** card and click **Show pairing code**. See [The phone app](../mods/phone-app.md).
 
 **Phone app** (**Cuebot Companion**): Cuebot's app for phones and tablets (Android, iPhone and iPad). It shows your decks, a dashboard
 and your mods' changes. See [The phone app](../mods/phone-app.md).

@@ -1,6 +1,7 @@
 package digital.techdaddy.cuebot.companion.ui.settings
 
 import digital.techdaddy.cuebot.companion.ui.AdaptivePage
+import digital.techdaddy.cuebot.companion.ui.ChoiceRow
 import androidx.compose.runtime.key
 import digital.techdaddy.cuebot.companion.ui.MenuButton
 import androidx.compose.foundation.clickable
@@ -37,9 +38,6 @@ import androidx.compose.ui.semantics.Role
 import digital.techdaddy.cuebot.core.FeedGroup
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -122,16 +120,8 @@ fun SettingsScreen(vm: SettingsViewModel) {
             Header("Appearance")
             Column {
                 val current = vm.appearance(settings)
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("appearance-picker")) {
-                    Appearance.entries.forEachIndexed { i, a ->
-                        SegmentedButton(
-                            selected = a == current, onClick = { vm.setAppearance(a) },
-                            shape = SegmentedButtonDefaults.itemShape(i, Appearance.entries.size),
-                            label = { Text(a.label) },
-                            modifier = Modifier.testTag("appearance-${a.key}"),
-                        )
-                    }
-                }
+                ChoiceRow(Appearance.entries, current, vm::setAppearance, { it.label }, { "appearance-${it.key}" },
+                    Modifier.padding(horizontal = 16.dp).testTag("appearance-picker"))
             }
 
             Header("Menu")

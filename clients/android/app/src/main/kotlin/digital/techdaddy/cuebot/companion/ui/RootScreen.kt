@@ -1,5 +1,6 @@
 package digital.techdaddy.cuebot.companion.ui
 
+import digital.techdaddy.cuebot.companion.Alert
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -15,6 +16,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import digital.techdaddy.cuebot.companion.ui.deck.shownDeckGround
 import digital.techdaddy.cuebot.companion.ui.deck.shownDeckIsDark
 import digital.techdaddy.cuebot.companion.ui.mod.InviteDialog
 import digital.techdaddy.cuebot.companion.ui.settings.PairingScreen
@@ -132,7 +134,7 @@ private const val LOCAL_NETWORK_SDK = 37
 
 @Composable
 fun RootScreen(container: AppContainer, startTab: Tab, pendingLink: String?, onLinkHandled: () -> Unit,
-    openMods: Boolean = false, onModsHandled: () -> Unit = {},
+    openMods: String? = null, onModsHandled: () -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableStateOf(startTab) }
     var streamMode by rememberSaveable { mutableStateOf(false) }
@@ -165,6 +167,7 @@ fun RootScreen(container: AppContainer, startTab: Tab, pendingLink: String?, onL
     val waiting = approvals.state.collectAsStateWithLifecycle().value.pending.size
     val board by dashboard.state.collectAsStateWithLifecycle()
     val deckDark = shownDeckIsDark(deck, container)
+    val deckGround = shownDeckGround(deck, container)
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val focus = remember { FocusRequester() }
     var restoreFocus by remember { mutableStateOf(false) }
@@ -184,7 +187,8 @@ fun RootScreen(container: AppContainer, startTab: Tab, pendingLink: String?, onL
         scope.launch { drawer.close() }
     }
     LaunchedEffect(openMods) {
-        if (openMods) {
+        if (openMods != null) {
+            if (openMods == Alert.APPROVALS) mods.showApprovals()
             pairing = false
             joining = false
             navigate(Tab.Mods)
@@ -197,7 +201,7 @@ fun RootScreen(container: AppContainer, startTab: Tab, pendingLink: String?, onL
     }, close = { joining = false })
     BackHandler(enabled = drawer.isOpen) { scope.launch { drawer.close() } }
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(colors.ground)
+    BoxWithConstraints(Modifier.fillMaxSize().background(deckGround?.takeIf { tab == Tab.Deck } ?: colors.ground)
         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
         val pinned = !streamMode && values[MENU_PINNED_KEY] == "true" && maxWidth >= PINNED_MENU_MIN_WIDTH
         val rail = maxWidth < 840.dp
@@ -224,8 +228,11 @@ fun RootScreen(container: AppContainer, startTab: Tab, pendingLink: String?, onL
         ModalNavigationDrawer(
             drawerState = drawer, gesturesEnabled = drawer.isOpen && !pinned,
             drawerContent = {
-                ModalDrawerSheet(Modifier.width(drawerWidth), drawerContainerColor = colors.card) {
-                    if (!pinned && !streamMode) MenuItems(tab, waiting, navigate)
+                // As below: over a deck, the open menu matches the deck so the clock stays readable on both.
+                CuebotTheme(dark = deckDark.takeIf { tab == Tab.Deck } ?: colors.isDark) {
+                    ModalDrawerSheet(Modifier.width(drawerWidth), drawerContainerColor = LocalCuebotColors.current.card) {
+                        if (!pinned && !streamMode) MenuItems(tab, waiting, navigate)
+                    }
                 }
             },
         ) {

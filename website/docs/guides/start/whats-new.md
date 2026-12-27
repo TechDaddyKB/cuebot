@@ -19,6 +19,14 @@ Cuebot is easier to find your way in. Everything you made keeps working, and not
 - **A short tray menu.** The menu of the tray icon no longer lists every app and service. Want to see what is connected, or what you set up that is not? Tick it on **Settings › Settings › General**, card **Window and tray**. See [The tray icon](../help/linux.md#the-tray-icon).
 - **No more overlapping parts.** Pages keep their margins, and text no longer runs over buttons in a small window.
 
+The phone apps, for Android, iPhone and iPad:
+
+- **Made for every screen.** Each page now fits a small phone, a big phone and a tablet, held upright or sideways. A tablet you set up new keeps the menu open beside the page. See [On a tablet](../mods/phone-app-screens.md#on-a-tablet-the-menu-kept-open-and-sideways).
+- **Only what you use.** The Dashboard shows the platforms and apps you set up, with problems first. **Show all** brings the rest. See [Dashboard](../mods/phone-app-screens.md#dashboard).
+- **A clear start.** Your own Cuebot? **Pair a Cuebot**. Helping a streamer? **Join with an invite**. Can't connect? The app says what to check, with the names you see in Cuebot. See [Phone app](../mods/phone-app.md).
+- **Chat without surprises.** What you read (**Show**) and where you send (**To:**) are apart, and the app says where your message went. See [Chat](../mods/phone-app-screens.md#chat).
+- **Deck buttons you can read.** Long names get smaller letters instead of being cut off, and buttons use the room there is.
+
 ## 1.1.1
 
 Talk to Cuebot, give it a voice of your own, and phone apps that keep up by themselves. Update Cuebot, and update the

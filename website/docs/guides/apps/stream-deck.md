@@ -145,7 +145,7 @@ is what OpenDeck tells plugins.
 
 1. In Cuebot, go to **Connect** › **Servers**. On the **Network and security** card, allow other computers on your
    network.
-2. On the **REST API** card, set **Address** to `0.0.0.0` (that means "any computer").
+2. On the **Phone app and REST API** card, set **Address** to `0.0.0.0` (that means "any computer").
 3. In the plugin, type this computer's IP address as **Host**.
 
 ## Way 2: direct USB
@@ -260,7 +260,7 @@ at the top of the page says what Cuebot sees, for example that the REST API is o
 | The Direct USB card says no Stream Deck is found | Close other Stream Deck programs, unplug the deck and plug it back in, then click **Scan now**. On Linux see [the permission rule](#linux-the-permission-rule). |
 | A sub-action does nothing | Check the **Button ID**: it must be exactly the one on the key. The **Connected Stream Deck apps** card lists the Button IDs of the keys on the current pages. |
 
-If the token ever leaks (for example you showed it on stream), go to **Connect › Servers**, open the **REST API** card
+If the token ever leaks (for example you showed it on stream), go to **Connect › Servers**, open the **Phone app and REST API** card
 and click **Regenerate**. Then paste the new token into the plugin.
 
 ![The Phone app and REST API card on Connect > Servers, with the Token and its Regenerate button](../../assets/shots/apps/card-servers-rest-api.png)

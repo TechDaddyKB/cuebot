@@ -283,6 +283,12 @@ class ModViewModel(
         _state.value = ModState.Home
     }
 
+    /** The Mods page itself, for a tapped "waiting for you" notification. A sign-in still open in the browser can finish. */
+    fun showApprovals() {
+        (_state.value as? ModState.Portal)?.link?.close()
+        _state.value = ModState.Home
+    }
+
     fun rename(membership: Membership, name: String) = memberships.rename(membership.relay, name)
 
     /** Forgets a membership without asking Cuebot (for one this phone can no longer reach). */

@@ -1,5 +1,6 @@
 package digital.techdaddy.cuebot.companion.ui.dashboard
 
+import androidx.compose.runtime.key
 import digital.techdaddy.cuebot.core.StreamState
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.verticalScroll
@@ -184,12 +185,12 @@ private fun Content(vm: DashboardViewModel, state: DashboardViewModel.UiState, e
                         verticalItemSpacing = 16.dp,
                         modifier = Modifier.fillMaxSize().testTag("dashboard"),
                     ) {
-                        if (state.showsProfiles) item(span = StaggeredGridItemSpan.FullLine) { ProfileCard(vm, state) }
-                        if (dashboard.connections.isNotEmpty()) item(span = StaggeredGridItemSpan.FullLine) {
+                        if (state.showsProfiles) item(key = "profile", span = StaggeredGridItemSpan.FullLine) { ProfileCard(vm, state) }
+                        if (dashboard.connections.isNotEmpty()) item(key = "connections", span = StaggeredGridItemSpan.FullLine) {
                             ConnectionsStrip(dashboard.connections)
                         }
                         state.controlError?.let { error ->
-                            item(span = StaggeredGridItemSpan.FullLine) {
+                            item(key = "error", span = StaggeredGridItemSpan.FullLine) {
                                 Row(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, verticalAlignment = Alignment.CenterVertically) {
                                     Icon(Icons.Filled.Warning, contentDescription = null, tint = LocalCuebotColors.current.bad, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(6.dp))
@@ -197,18 +198,18 @@ private fun Content(vm: DashboardViewModel, state: DashboardViewModel.UiState, e
                                 }
                             }
                         }
-                        item(span = StaggeredGridItemSpan.FullLine) { QuickActionsCard(vm, state, width, edit) }
+                        item(key = "quick", span = StaggeredGridItemSpan.FullLine) { QuickActionsCard(vm, state, width, edit) }
                         val timers = dashboard.subathon.timers
                         val goals = dashboard.subathon.goals
                         val spenders = dashboard.topSpenders
                         if (columns == 2 && (timers.isNotEmpty() || goals.isNotEmpty())) {
-                            item {
+                            item(key = "controls") {
                                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    timers.forEach { SubathonCard(vm, it) }
-                                    goals.forEach { GoalCard(vm, it) }
+                                    timers.forEach { key("timer-${it.id}") { SubathonCard(vm, it) } }
+                                    goals.forEach { key("goal-${it.id}") { GoalCard(vm, it) } }
                                 }
                             }
-                            item {
+                            item(key = "numbers") {
                                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                     if (spenders.periodKeys.isNotEmpty()) TopSpendersCard(spenders)
                                     TotalsCard(dashboard.totals)
@@ -218,9 +219,9 @@ private fun Content(vm: DashboardViewModel, state: DashboardViewModel.UiState, e
                             items(timers.size, key = { "timer-${timers[it].id}" }) { SubathonCard(vm, timers[it]) }
                             items(goals.size, key = { "goal-${goals[it].id}" }) { GoalCard(vm, goals[it]) }
                             if (spenders.periodKeys.isNotEmpty()) item(key = "spenders") { TopSpendersCard(spenders) }
-                            item { TotalsCard(dashboard.totals) }
+                            item(key = "totals") { TotalsCard(dashboard.totals) }
                         }
-                        item(span = StaggeredGridItemSpan.FullLine) { FeedCard(dashboard.feed) }
+                        item(key = "feed", span = StaggeredGridItemSpan.FullLine) { FeedCard(dashboard.feed) }
                     }
                 }
             }

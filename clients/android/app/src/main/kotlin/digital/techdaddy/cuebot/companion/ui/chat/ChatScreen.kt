@@ -1,5 +1,8 @@
 package digital.techdaddy.cuebot.companion.ui.chat
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.layout.Layout
 import digital.techdaddy.cuebot.companion.ui.shortWindow
 import digital.techdaddy.cuebot.core.StreamState
 import androidx.compose.foundation.layout.FlowRow
@@ -8,6 +11,7 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -32,6 +36,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -77,6 +82,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import digital.techdaddy.cuebot.companion.AppContainer
@@ -134,9 +140,11 @@ fun ChatScreen(vm: ChatViewModel, container: AppContainer, board: DashboardViewM
                 val compact = layout.compact
                 val limit = layout.listHeight.dp
                 val filters = state.filters(board.dashboard?.connections.orEmpty())
+                // A low, wide window (a phone held sideways) opens the events next to the messages, so chat stays in view.
+                val beside = compact && !keyboard && !panel && maxWidth >= 520.dp
                 val strip: @Composable () -> Unit = {
-                    if (card.visible && !panel) EventsStrip(shown, card.expanded && !compact, limit, empty, settings) {
-                        if (compact) sheet = true
+                    if (card.visible && !panel) EventsStrip(shown, card.expanded && (beside || !compact), limit, empty, settings, list = !beside) {
+                        if (compact && !beside) sheet = true
                         else container.store.put(EventsCardSettings.EXPANDED_KEY, (!card.expanded).toString())
                     }
                 }
@@ -168,7 +176,11 @@ fun ChatScreen(vm: ChatViewModel, container: AppContainer, board: DashboardViewM
                                     TextButton(onClick = vm::retry) { Text("Retry") }
                                 }
                             } else {
-                                Messages(state, Modifier.weight(1f), { vm.showPlatform(null) }) { dismissHint(); acting = it }
+                                Row(Modifier.weight(1f)) {
+                                    Messages(state, Modifier.weight(1f), { vm.showPlatform(null) }) { dismissHint(); acting = it }
+                                    if (beside && card.visible && card.expanded)
+                                        EventList(shown, Modifier.width(240.dp).fillMaxHeight().padding(horizontal = 8.dp), empty, settings)
+                                }
                                 if (state.error != null) TextButton(onClick = vm::retry) { Text("${state.error} · Retry") }
                             }
                             OutcomeLine(state.outcome, vm::dismissOutcome)
@@ -180,7 +192,7 @@ fun ChatScreen(vm: ChatViewModel, container: AppContainer, board: DashboardViewM
                 }
                 if (sheet && card.visible) ModalBottomSheet(onDismissRequest = { sheet = false },
                     sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-                    Text("Events", style = MaterialTheme.typography.titleLarge)
+                    Text("Events", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 12.dp))
                     EventList(shown, Modifier.fillMaxWidth().padding(12.dp), empty, settings)
                 }
             }
@@ -311,11 +323,12 @@ private fun SendBox(vm: ChatViewModel, state: ChatViewModel.UiState, compact: Bo
     fun submit() {
         if (enabled) scope.launch { vm.send(state.draft) }
     }
-    val target: @Composable () -> Unit = {
+    val target: @Composable (Boolean) -> Unit = { brief ->
         Box {
             TextButton(onClick = { picking = true }, contentPadding = androidx.compose.foundation.layout.PaddingValues(4.dp),
                 modifier = Modifier.testTag("chat-send-to")) {
-                Text(if (state.sendTo == ChatViewModel.ALL) "To: All platforms" else "To: ${state.sendTo}")
+                Text(if (state.sendTo != ChatViewModel.ALL) "To: ${state.sendTo}" else if (brief) "To: All" else "To: All platforms",
+                    maxLines = 1, softWrap = false)
                 Icon(Icons.Filled.ArrowDropDown, contentDescription = "Choose where to send")
             }
             DropdownMenu(expanded = picking, onDismissRequest = { picking = false }) {
@@ -326,9 +339,13 @@ private fun SendBox(vm: ChatViewModel, state: ChatViewModel.UiState, compact: Bo
             }
         }
     }
-    val sender: @Composable () -> Unit = {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Send as ", style = MaterialTheme.typography.labelMedium)
+    // Where room is short the label is too, so the choices stay on one row and chat gets the room.
+    val room = LocalConfiguration.current.screenWidthDp / LocalDensity.current.fontScale
+    val narrow = room < 400
+    val sender: @Composable (Boolean) -> Unit = { brief ->
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(if (brief) "As" else "Send as", style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.semantics { contentDescription = "Send as" })
             val options = if (state.canSendAsBot) listOf(SendAs.Broadcaster, SendAs.Bot) else listOf(SendAs.Broadcaster)
             options.forEach { option ->
                 FilterChip(selected = state.sendAs == option || (option == SendAs.Broadcaster && state.sendAs == SendAs.Default),
@@ -339,7 +356,7 @@ private fun SendBox(vm: ChatViewModel, state: ChatViewModel.UiState, compact: Bo
     }
     val input: @Composable () -> Unit = {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(value = state.draft, onValueChange = vm::draft, placeholder = { Text("Send a message") }, singleLine = true,
+            OutlinedTextField(value = state.draft, onValueChange = vm::draft, placeholder = { Text("Send a message", maxLines = 1, overflow = TextOverflow.Ellipsis) }, singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { submit() }),
                 modifier = Modifier.weight(1f).testTag("chat-input"))
             IconButton(onClick = ::submit, enabled = enabled, modifier = Modifier.testTag("chat-send")) {
@@ -356,22 +373,45 @@ private fun SendBox(vm: ChatViewModel, state: ChatViewModel.UiState, compact: Bo
                 !state.validSender -> Text("Choose who to send as.")
                 state.filter != null && state.sendTo == ChatViewModel.ALL -> Text("Sending to all platforms", style = MaterialTheme.typography.labelSmall)
             }
-            if (inline) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Row(Modifier.weight(1.65f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-                        target()
-                        sender()
+            // One layout for both arrangements: the opening keyboard changes the arrangement, and a field that moved to
+            // another place in the tree would lose the focus and close the keyboard again.
+            BesideOrBelow(inline, controls = {
+                val scroll = rememberScrollState()
+                if (inline || compact) Row(verticalAlignment = Alignment.CenterVertically) {
+                    val brief = this@BoxWithConstraints.maxWidth < 640.dp
+                    Row(Modifier.weight(1f, fill = false).horizontalScroll(scroll), verticalAlignment = Alignment.CenterVertically) {
+                        target(if (inline) brief else room < 300)
+                        sender(if (inline) brief else narrow)
                     }
-                    Box(Modifier.weight(1f)) { input() }
-                }
-            } else {
-                if (compact) {
-                    Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-                        target()
-                        sender()
-                    }
-                } else FlowRow { target(); sender() }
-                input()
+                    if (scroll.canScrollForward) Text("›")
+                } else FlowRow { target(room < 300); sender(narrow) }
+            }, input = input)
+        }
+    }
+}
+
+/** The send controls with the message field beside them ([inline]) or below them, without ever recreating the field. */
+@Composable
+private fun BesideOrBelow(inline: Boolean, controls: @Composable () -> Unit, input: @Composable () -> Unit) {
+    Layout(content = { Box { controls() }; Box { input() } }) { children, constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val width = constraints.maxWidth
+        if (inline) {
+            val first = children[0].measure(loose.copy(maxWidth = width * 6 / 10))
+            val gap = 8.dp.roundToPx()
+            val field = (width - first.width - gap).coerceAtLeast(0)
+            val second = children[1].measure(loose.copy(minWidth = field, maxWidth = field))
+            val height = maxOf(first.height, second.height)
+            layout(width, height) {
+                first.placeRelative(0, (height - first.height) / 2)
+                second.placeRelative(first.width + gap, (height - second.height) / 2)
+            }
+        } else {
+            val first = children[0].measure(loose)
+            val second = children[1].measure(loose.copy(minWidth = width))
+            layout(width, first.height + second.height) {
+                first.placeRelative(0, 0)
+                second.placeRelative(0, first.height)
             }
         }
     }

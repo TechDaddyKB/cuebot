@@ -73,6 +73,7 @@ public static class TestApp
     /// </remarks>
     public static void SaveFrame(TopLevel window, string path)
     {
+        if (Path.GetDirectoryName(path) is { Length: > 0 } folder) Directory.CreateDirectory(folder);
         using var frame = window.CaptureRenderedFrame();
         frame?.Save(path, PngBitmapEncoderOptions.Default);
     }

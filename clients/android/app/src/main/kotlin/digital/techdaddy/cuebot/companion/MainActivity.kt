@@ -27,7 +27,8 @@ class MainActivity : ComponentActivity() {
         const val ASKED_NOTIFICATIONS = "askedNotifications"
     }
 
-    private var openMods by mutableStateOf(false)
+    /** What a tapped notification asks for: the Mods tab, or the approvals in it. */
+    private var openMods by mutableStateOf<String?>(null)
     /** A cuebot://pair link this activity was opened with, waiting for the user to confirm it. */
     private var pendingLink by mutableStateOf<String?>(null)
 
@@ -53,14 +54,14 @@ class MainActivity : ComponentActivity() {
             }
             CuebotTheme(dark = dark) {
                 RootScreen(container, startTab, pendingLink, onLinkHandled = { pendingLink = null },
-                    openMods = openMods, onModsHandled = { openMods = false })
+                    openMods = openMods, onModsHandled = { openMods = null })
             }
         }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (intent.getStringExtra("tab") == "mods") openMods = true
+        if (intent.getStringExtra("tab") == "mods") openMods = intent.getStringExtra("open") ?: "mods"
         takeLink(intent)
     }
 

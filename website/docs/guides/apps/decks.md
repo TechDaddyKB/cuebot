@@ -132,7 +132,7 @@ network in first. Only do this on a home network you trust.
 **The deck token.** When you allow LAN connections, Cuebot makes a **deck token**: a secret code, so nobody else on the
 network can press your buttons. The deck's **Address** on the Phone & Web Decks page already has it at the end (`?token=…`), so use
 that link. Decks on this computer (your browser, an OBS dock) never need a token. If the token got out, make a new one:
-**Connect** › **Servers** › **REST API** card › tick **Show pairing code** › **New deck token**. Paired phones and deck
+**Connect** › **Servers** › **Phone app and REST API** card › tick **Show pairing code** › **New deck token**. Paired phones and deck
 links on other devices then need to be set up again.
 
 **All your decks at once:** `http://127.0.0.1:7474/deck` lists every deck that is **On**. Handy as a bookmark on this
