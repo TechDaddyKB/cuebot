@@ -192,25 +192,24 @@
     <!-- Adjust -->
     <Border DockPanel.Dock="Top" Classes="card" Margin="0,0,0,8">
       <WrapPanel ItemSpacing="8" LineSpacing="8">
-        <Grid ColumnDefinitions="110,8,190">
-          <ComboBox ItemsSource="{Binding AdjustPlatforms}" SelectedItem="{Binding AdjustPlatform}" HorizontalAlignment="Stretch" ToolTip.Tip="The platform the person is on." />
-          <TextBox Grid.Column="2" Text="{Binding AdjustUser}" PlaceholderText="User name" ToolTip.Tip="The viewer who should get or lose points." />
-        </Grid>
-        <Grid ColumnDefinitions="120,8,Auto,8,Auto">
-          <NumericUpDown Value="{Binding AdjustAmount}" Minimum="0" Increment="10" FormatString="0" ToolTip.Tip="How many points to give or take." />
-          <Button Grid.Column="2" Content="Give" Classes="accent" Command="{Binding GiveCommand}" ToolTip.Tip="Adds this many points to that viewer." />
-          <Button Grid.Column="4" Content="Take" Command="{Binding TakeCommand}" ToolTip.Tip="Removes this many points from that viewer." />
-        </Grid>
+        <ComboBox Width="100" ItemsSource="{Binding AdjustPlatforms}" SelectedItem="{Binding AdjustPlatform}" ToolTip.Tip="The platform the person is on." />
+        <TextBox Width="114" Text="{Binding AdjustUser}" PlaceholderText="User name" ToolTip.Tip="The viewer who should get or lose points." />
+        <NumericUpDown Width="88" Value="{Binding AdjustAmount}" Minimum="0" Increment="10" FormatString="0" ToolTip.Tip="How many points to give or take." />
+        <Button Content="Give" Classes="accent" Command="{Binding GiveCommand}" ToolTip.Tip="Adds this many points to that viewer." />
+        <Button Content="Take" Command="{Binding TakeCommand}" ToolTip.Tip="Removes this many points from that viewer." />
       </WrapPanel>
     </Border>
-    <Grid DockPanel.Dock="Top" ColumnDefinitions="140,8,Auto,8,Auto,12,*" Margin="0,0,0,6">
-      <ComboBox ItemsSource="{Binding Platforms}" SelectedItem="{Binding PlatformFilter}" HorizontalAlignment="Stretch" ToolTip.Tip="Show the list for one platform only, or for all of them." />
-      <Button Grid.Column="2" Content="Refresh" Command="{Binding RefreshLeaderboardCommand}" ToolTip.Tip="Loads the list of top viewers again." />
-      <Button Grid.Column="4" Content="Reset balances" Command="{Binding ResetAllCommand}"
-              ToolTip.Tip="Sets everyone's points on the chosen platform back to zero. This cannot be undone. Click a second time to confirm." />
-      <TextBlock Grid.Column="6" Text="{Binding Status}" Classes="muted" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-    </Grid>
-    <Grid DockPanel.Dock="Top" ColumnDefinitions="60,*,140,160" Margin="12,4,12,4">
+    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+      <WrapPanel DockPanel.Dock="Top" ItemSpacing="8" LineSpacing="6">
+        <ComboBox Width="140" ItemsSource="{Binding Platforms}" SelectedItem="{Binding PlatformFilter}" ToolTip.Tip="Show the list for one platform only, or for all of them." />
+        <Button Content="Refresh" Command="{Binding RefreshLeaderboardCommand}" ToolTip.Tip="Loads the list of top viewers again." />
+        <Button Content="Reset balances" Command="{Binding ResetAllCommand}"
+                ToolTip.Tip="Sets everyone's points on the chosen platform back to zero. This cannot be undone. Click a second time to confirm." />
+      </WrapPanel>
+      <TextBlock Text="{Binding Status}" Classes="muted" TextWrapping="Wrap"
+                 IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    </DockPanel>
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,3*,2*,2*" Margin="12,4,12,4">
       <TextBlock Classes="muted" Text="RANK" />
       <TextBlock Grid.Column="1" Classes="muted" Text="USER" />
       <TextBlock Grid.Column="2" Classes="muted" Text="PLATFORM" />
@@ -220,7 +219,7 @@
       <ListBox ItemsSource="{Binding Leaderboard}">
         <ListBox.ItemTemplate>
           <DataTemplate DataType="vm:PointsRowViewModel">
-            <Grid ColumnDefinitions="60,*,140,160">
+            <Grid ColumnDefinitions="*,3*,2*,2*">
               <TextBlock Text="{Binding Rank}" FontWeight="SemiBold" />
               <TextBlock Grid.Column="1" Text="{Binding UserName}" TextTrimming="CharacterEllipsis" />
               <TextBlock Grid.Column="2" Text="{Binding Platform}" Classes="muted" />
