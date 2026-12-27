@@ -106,7 +106,7 @@ it tries to remove the copy the next time it starts.
 
 After an import, Cuebot keeps old points, notes and strikes of your viewers for at least 60 days, so that you can undo it. You get at least a week after the notice. The viewers who
 still wait for a match stay until you give them their points, leave them out or finish the import.
-[Finish for good](../start/moving-from-streamer-bot.md#undo-or-finish) deletes both now. Older Cuebot backups can still
+[Finish for good](../start/moving-from-mix-it-up.md#undo-or-finish) deletes both now. Older Cuebot backups can still
 hold waiting viewers, starting balances, points, watch time, notes and strikes. They leave out undo history.
 
 Check scripts, web requests and chat messages yourself before sharing them. A scan can miss keys in text,

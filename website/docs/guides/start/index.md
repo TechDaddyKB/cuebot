@@ -11,6 +11,7 @@ find your way around.
   in these guides, and keyboard shortcuts.
 - [Your first five minutes](first-five-minutes.md): sign in to Twitch, connect OBS and make a `!hello` command.
 - [Moving from Streamer.bot](moving-from-streamer-bot.md): bring your Streamer.bot actions across.
+- [Moving from Mix It Up](moving-from-mix-it-up.md): bring your commands, points, quotes and overlays from a backup.
 - [The Dashboard](dashboard.md): the first page you see: the setup checklist, whether you are ready to stream, pinned actions and what
   just happened.
 - [Every page in Cuebot](every-page.md): a map of every page, sub-page, tab and card, with a link to its guide.
