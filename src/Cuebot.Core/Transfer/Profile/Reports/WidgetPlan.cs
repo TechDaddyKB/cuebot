@@ -1,7 +1,9 @@
 using System.Globalization;
+using System.Text;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Cuebot.Core.Overlays;
+using Cuebot.Core.Overlays.Widgets;
 using Cuebot.Core.Subathon;
 
 namespace Cuebot.Core.Transfer.Profile.Reports;
@@ -45,6 +47,11 @@ internal sealed partial class WidgetPlan
         var plan = new WidgetPlan(widget);
         if (widget.Id.Section != SourceSection.Widgets || !widget.IsKnown || widget.Type is not { } type) return plan;
         plan.HasOwnCode = StandardWidgetCode.Own(widget).Count > 0;
+        if (plan.HasOwnCode && TooLarge(plan._item, plan.OwnValues().ToJsonString()))
+        {
+            plan.None(TooMuchCode);
+            return plan;
+        }
         plan.Make(type.Number);
         if (plan.Target.Length == 0) return plan;
         plan.Shared();
@@ -141,21 +148,27 @@ internal sealed partial class WidgetPlan
             return;
         }
         Target = Code;
-        OwnValues();
         NeedsYou("It is your own code, made for the other bot. Read it, change what does not work in Cuebot, then show the layer.");
     }
 
+    private const string TooMuchCode = "The widget code is larger than 5 MB. Shorten it before importing again.";
+
+    private static bool TooLarge(SourceFields fields, string data) =>
+        new[] { "Head", "HTML", "CSS", "Javascript" }.Sum(key => Encoding.UTF8.GetByteCount(fields.Text(key) ?? ""))
+        + Encoding.UTF8.GetByteCount(data) + 3 > WidgetCode.MaxBytes;
+
     /// <summary>A page of the source that nobody changed holds only the places where the widgets go.</summary>
-    public static bool HasPageCode(SourceFields page) =>
+    public static bool HasPageCode(SourceFields page) => !TooLarge(page, "{}") && (
         !string.IsNullOrWhiteSpace(page.Text("Head"))
-        || new[] { "HTML", "CSS", "Javascript" }.Any(p => page.Text(p)?.Trim() is { Length: > 0 } text && text != "{" + p + "}");
+        || new[] { "HTML", "CSS", "Javascript" }.Any(p => page.Text(p)?.Trim() is { Length: > 0 } text && text != "{" + p + "}"));
 
     /// <summary>What an overlay page is told, besides the reason of the list.</summary>
     public static IEnumerable<string> PageNotes(SourceFields page)
     {
         yield return "The overlay is 1920 by 1080. Change its size if your page had another one.";
         yield return "Add the new address of the overlay to your streaming program.";
-        if (HasPageCode(page)) yield return "The page had code of its own. It is kept as a hidden layer. Read it before you show it.";
+        if (TooLarge(page, "{}")) yield return TooMuchCode;
+        else if (HasPageCode(page)) yield return "The page had code of its own. It is kept as a hidden layer. Read it before you show it.";
     }
 
     /// <summary>What the saved code gets where it names a setting between braces.</summary>

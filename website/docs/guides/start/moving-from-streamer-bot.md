@@ -208,6 +208,7 @@ The report starts with big numbers for your commands, timers and events. Click a
 An item gets the answer of its worst part. If one step of a command cannot work, the whole command says so.
 Check who sends replies in each chat. Cuebot uses the account you choose for that chat.
 For overlays, check the timer and goal names. If two have the same name, Cuebot adds a number to the second one so each layer shows its own progress.
+Code from a widget or overlay page stays hidden. Read it before showing the layer. A changed script gets its own copy, so another layer using the old copy keeps it. Cuebot leaves out code larger than 5 MB.
 
 **To do** lists what only you can do, each thing once. Below it is everything Cuebot found. Click a line to see why, or
 search for a name.

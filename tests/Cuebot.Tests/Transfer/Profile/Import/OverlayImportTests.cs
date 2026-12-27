@@ -46,6 +46,65 @@ public sealed class OverlayImportTests : IAsyncLifetime
 
     private JsonObject Data(OverlayLayer layer) => WidgetCode.ParseObject(Host.Get<WidgetCodeStore>().Read(layer.ElementId!.Value).Data);
     [Fact]
+    public async Task A_changed_script_is_hidden_before_the_overlay_can_reload_it()
+    {
+        var widget = Add("Custom", 999, "'Javascript':'first()'");
+        await _w.ImportAsync();
+        Overlays.Update(Overlay.Id, o => o.Layers.Single().Visible = true);
+        var shownAtReload = false;
+        Host.Get<WidgetCodeStore>().Changed += id => shownAtReload |= Overlay.Layers.Any(l => l.Visible && l.ElementId == id);
+        widget["Javascript"] = "second()";
+        await _w.ImportAsync();
+        Assert.False(shownAtReload);
+        Assert.False(Overlay.Layers.Single().Visible);
+        await Host.Import.UndoAsync();
+        Assert.False(Overlay.Layers.Single().Visible);
+    }
+
+    [Fact]
+    public async Task New_code_cannot_run_on_a_layer_the_streamer_added_from_the_library()
+    {
+        var widget = Add("Custom", 999, "'Javascript':'first()'");
+        await _w.ImportAsync();
+        var second = Overlays.Create("Second");
+        var element = Overlays.All().First(o => o.Id != second.Id).Layers.Single().ElementId!.Value;
+        var copy = Host.Get<WidgetLibrary>().AddFromLibrary(second.Id, element)!;
+        widget["Javascript"] = "second()";
+        await _w.ImportAsync();
+        Assert.Equal("first()", Host.Get<WidgetCodeStore>().Read(copy.ElementId!.Value).Js);
+        Assert.True(Overlays.Get(second.Id)!.Layers.Single().Visible);
+    }
+
+    [Fact]
+    public async Task Changes_to_a_running_timer_keep_its_deadline_and_undo_keeps_the_streamers_layer()
+    {
+        var timer = Add("PersistentTimer", 8, "'InitialAmount':60", "Timer", 10);
+        Add("Goal", 11, "'Segments':[{'Name':'Finish','Amount':10}]", "Goal", 11);
+        await _w.ImportAsync();
+        var service = Host.Get<SubathonService>();
+        var id = service.Timers().Single().Id;
+        service.Start(id);
+        var deadline = service.Timer(id)!.EndsAt;
+        timer["InitialAmount"] = 500;
+        Overlays.Update(Overlay.Id, o => o.Layers.Single(l => l.Name == "Goal").X = 123);
+        await _w.ImportAsync();
+        Assert.Equal(deadline, service.Timer(id)!.EndsAt);
+        await Host.Import.UndoAsync();
+        Assert.Equal(deadline, service.Timer(id)!.EndsAt);
+        Assert.Equal(123, Overlay.Layers.Single(l => l.Name == "Goal").X);
+    }
+
+    [Fact]
+    public async Task Very_large_widget_code_is_reported_and_never_written()
+    {
+        Add("Custom", 999, "")["HTML"] = new string('a', WidgetCode.MaxBytes + 1);
+        var item = (await _w.ImportAsync()).Plan.Items.Single(i => i.Kind == "Widget");
+        Assert.Equal(ProfileImportStatus.Skipped, item.Status);
+        Assert.Contains(item.Reasons, r => r.Text == item.Why);
+        Assert.Empty(Overlay.Layers);
+    }
+
+    [Fact]
     public async Task Timers_and_goals_with_matching_names_each_show_their_own_progress()
     {
         Add("PersistentTimer", 8, "'InitialAmount':60", "Live", 10);

@@ -70,8 +70,10 @@ internal sealed class OverlayImport(OverlayStore overlays, SubathonService subat
         {
             var code = builder.IdOf(id, CodeRole);
             var title = name + " (your code)";
-            var layer = new OverlayLayer { Id = code, Name = title, Type = OverlayLayerTypes.Custom, ElementId = code, Visible = false, Width = WidgetPlace.CanvasWidth, Height = WidgetPlace.CanvasHeight };
-            item.Put(OverlayImportStore.Id, CodeRole, new ImportedLayer(overlay, layer, Element(code, title), Panes(fields, fields.Text("Head"), [])), key: OverlayImportStore.LayerKey(code));
+            var panes = Panes(fields, fields.Text("Head"), []);
+            var element = OverlayImportStore.CodeId(code, panes);
+            var layer = new OverlayLayer { Id = code, Name = title, Type = OverlayLayerTypes.Custom, ElementId = element, Visible = false, Width = WidgetPlace.CanvasWidth, Height = WidgetPlace.CanvasHeight };
+            item.Put(OverlayImportStore.Id, CodeRole, new ImportedLayer(overlay, layer, Element(element, title), panes), key: OverlayImportStore.LayerKey(code));
         }
         if (builder.Options.Leave.Contains(id)) return (overlay, "You left out its overlay.");
         var gone = builder.IsKnown(id, PageRole) && overlays.Get(overlay) is null && !builder.Options.TakeBackupVersion.Contains(id);
@@ -115,13 +117,14 @@ internal sealed class OverlayImport(OverlayStore overlays, SubathonService subat
         {
             var id = builder.IdOf(widget.Id, role);
             var whole = role == CodeRole;
+            var element = whole ? OverlayImportStore.CodeId(id, made!) : id;
             var layer = new OverlayLayer
             {
-                Id = id, Name = title, Type = made is null ? plan.Target : OverlayLayerTypes.Custom, ElementId = made is null ? null : id, Visible = visible,
+                Id = id, Name = title, Type = made is null ? plan.Target : OverlayLayerTypes.Custom, ElementId = made is null ? null : element, Visible = visible,
                 X = whole ? 0 : place.X, Y = whole ? 0 : place.Y, Width = whole ? WidgetPlace.CanvasWidth : place.Width, Height = whole ? WidgetPlace.CanvasHeight : place.Height,
                 Settings = made is null ? plan.Settings : null,
             };
-            item.Put(OverlayImportStore.Id, role, new ImportedLayer(overlay, layer, made is null ? null : Element(id, title, whole || plan.Target == "chatbox" ? null : plan.Target), made), key: OverlayImportStore.LayerKey(id), wasOn: wasOn);
+            item.Put(OverlayImportStore.Id, role, new ImportedLayer(overlay, layer, made is null ? null : Element(element, title, whole || plan.Target == "chatbox" ? null : plan.Target), made), key: OverlayImportStore.LayerKey(id), wasOn: wasOn);
         }
     }
 
