@@ -44,12 +44,14 @@ final class ConnectionStore {
         state = .checking
         do {
             let status = try await client.status()
+            guard client === self.client, !Task.isCancelled else { return }
             if let id = paired.activeId { paired.learnInstanceId(status.app.instanceId, for: id) }
             state = .online(status)
         } catch .unauthorized {
+            guard client === self.client, !Task.isCancelled else { return }
             state = .unauthorized
         } catch {
-            if Task.isCancelled { return }   // a newer check is on its way
+            if Task.isCancelled || client !== self.client { return }   // a newer check is on its way
             state = .unreachable(Self.describe(error))
         }
     }
@@ -65,7 +67,8 @@ final class ConnectionStore {
         case .unauthorized: "Cuebot did not accept the token. Pair again."
         case .notFound: "Cuebot does not know that (it may need an update)."
         case .tooManyStreams: "Too many live connections are open to Cuebot."
-        case .http(let status, let message): message.isEmpty ? "Cuebot answered \(status)." : "Cuebot answered \(status): \(message)"
+        case .http(503, _): "Cuebot is busy. Try again in a moment."
+        case .http(let status, _): "Cuebot answered \(status)."
         case .invalidResponse(let message): "Cuebot's answer was not understood (\(message))."
         }
     }

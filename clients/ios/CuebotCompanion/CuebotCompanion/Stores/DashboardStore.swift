@@ -13,6 +13,7 @@ final class DashboardStore {
     private(set) var error: String?
     private(set) var streamState: StreamState = .connecting
     /// The last control that failed, shown under the cards for a few seconds.
+    private(set) var failedControl: String?
     private(set) var controlError: String?
 
     /// Called on `actions.changed`, and with `fresh` true each time the event stream (re)connects, when an action
@@ -124,40 +125,41 @@ final class DashboardStore {
     // MARK: Controls
 
     func subathon(_ timer: SubathonTimer, _ command: CuebotClient.SubathonCommand) async {
-        await control { try await $0.subathon(timer.id, command) }
+        await control(timer.id) { try await $0.subathon(timer.id, command) }
     }
 
     func addTime(_ timer: SubathonTimer, seconds: Double) async {
-        await control { try await $0.subathonTime(timer.id, add: seconds) }
+        await control(timer.id) { try await $0.subathonTime(timer.id, add: seconds) }
     }
 
     func setMultiplier(_ timer: SubathonTimer, _ value: Double) async {
-        await control { try await $0.subathonMultiplier(timer.id, value) }
+        await control(timer.id) { try await $0.subathonMultiplier(timer.id, value) }
     }
 
     func addPoints(_ goal: PointsGoal, _ points: Double) async {
-        await control { try await $0.goalPoints(goal.id, add: points) }
+        await control(goal.id) { try await $0.goalPoints(goal.id, add: points) }
     }
 
     func setPoints(_ goal: PointsGoal, _ points: Double) async {
-        await control { try await $0.goalPoints(goal.id, set: points) }
+        await control(goal.id) { try await $0.goalPoints(goal.id, set: points) }
     }
 
     func setMultiplier(_ goal: PointsGoal, _ value: Double) async {
-        await control { try await $0.goalMultiplier(goal.id, value) }
+        await control(goal.id) { try await $0.goalMultiplier(goal.id, value) }
     }
 
     func reset(_ goal: PointsGoal) async {
-        await control { try await $0.goalReset(goal.id) }
+        await control(goal.id) { try await $0.goalReset(goal.id) }
     }
 
-    private func control(_ call: (CuebotClient) async throws -> SubathonState) async {
+    private func control(_ id: String, _ call: (CuebotClient) async throws -> SubathonState) async {
         guard let client else { return }
         do {
             let state = try await call(client)
             if !state.timers.isEmpty || !state.goals.isEmpty { dashboard?.subathon = state }
             controlError = nil
         } catch {
+            failedControl = id
             controlError = ConnectionStore.describe(error as? CuebotError ?? .unreachable(error.localizedDescription))
         }
     }

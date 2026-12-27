@@ -21,13 +21,14 @@ struct EventsPanel: View {
             HStack {
                 Label("Events", systemImage: "party.popper").font(.headline)
                 Spacer()
+                EventSettingsButton()
                 if !events.isEmpty { Text("\(events.count)").font(.footnote).foregroundStyle(Color.cuebotMuted) }
             }
             EventList(events: events)
             Spacer(minLength: 0)
         }
         .padding(12)
-        .frame(width: 320)
+        .frame(width: 304)
         .frame(maxHeight: .infinity, alignment: .top)
         .background(Color.cuebotCard, in: RoundedRectangle(cornerRadius: 16))
         .padding(8)
@@ -40,28 +41,42 @@ struct EventsPanel: View {
 struct EventsStrip: View {
     let events: [FeedItem]
     @Binding var expanded: Bool
+    let limit: CGFloat
+    @AppStorage(EventsCardSettings.groupsKey) private var groups = EventsCardSettings.defaultGroups
+    @Environment(DashboardStore.self) private var board
+
+    private var emptyTitle: String {
+        if FeedGroup.parse(groups).isEmpty { return "No event types selected" }
+        return board.tooOld || board.error != nil ? "Events unavailable" : "No events yet"
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Button { withAnimation { expanded.toggle() } } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: "party.popper").foregroundStyle(.tint)
-                    Text("Events").font(.subheadline.weight(.semibold))
-                    Text(expanded ? "" : events.first.map(EventRow.headline) ?? "None yet")
-                        .font(.footnote).foregroundStyle(Color.cuebotMuted).lineLimit(1)
-                    Spacer(minLength: 4)
-                    Image(systemName: expanded ? "chevron.up" : "chevron.down").foregroundStyle(Color.cuebotMuted)
+            HStack(spacing: 0) {
+                Button {
+                    expanded.toggle()
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "party.popper").foregroundStyle(.tint)
+                        Text("Events").font(.subheadline.weight(.semibold))
+                        Text(expanded ? "" : events.first.map { EventRow.summary($0) } ?? emptyTitle)
+                            .font(.footnote).foregroundStyle(Color.cuebotMuted).lineLimit(1)
+                        Spacer(minLength: 4)
+                        Image(systemName: expanded ? "chevron.up" : "chevron.down").foregroundStyle(Color.cuebotMuted)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
                 }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .contentShape(Rectangle())
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("events-toggle")
+                .accessibilityValue(expanded ? "Expanded" : "Collapsed")
+                EventSettingsButton()
             }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("events-toggle")
-            .accessibilityValue(expanded ? "Expanded" : "Collapsed")
             if expanded {
                 EventList(events: events)
-                    .frame(maxHeight: 220)
+                    .frame(maxHeight: limit)
                     .padding(.horizontal, 12)
                     .padding(.bottom, 8)
             }
@@ -74,12 +89,21 @@ struct EventsStrip: View {
     }
 }
 
-private struct EventList: View {
+struct EventList: View {
+    @AppStorage(EventsCardSettings.groupsKey) private var groups = EventsCardSettings.defaultGroups
+    @Environment(SideMenu.self) private var menu
+    @Environment(DashboardStore.self) private var board
+    @Environment(\.dismiss) private var dismissIfNeeded
     let events: [FeedItem]
 
     var body: some View {
-        if events.isEmpty {
-            Text("No events yet. Follows, subs, tips and raids from every platform show up here.")
+        if FeedGroup.parse(groups).isEmpty {
+            Text("No event types selected")
+            Button("Choose event types") {
+                dismissIfNeeded(); menu.eventsRequested = true; menu.destination = .settings
+            }
+        } else if events.isEmpty {
+            Text(board.tooOld || board.error != nil ? "Events unavailable" : "No events yet")
                 .font(.footnote).foregroundStyle(Color.cuebotMuted)
                 .accessibilityIdentifier("events-empty")
         } else {
@@ -100,6 +124,12 @@ private struct EventRow: View {
     let item: FeedItem
 
     /// What happened: Cuebot's title ("ann cheered 500 bits"), else who and what.
+    static func summary(_ item: FeedItem) -> String {
+        let text = headline(item)
+        if item.amount.isEmpty || text.localizedCaseInsensitiveContains(item.amount) { return text }
+        return item.amount + " · " + text
+    }
+
     static func headline(_ item: FeedItem) -> String {
         if !item.title.isEmpty { return item.title }
         return [item.user, FeedGroup.kindLabel(item.kind).lowercased()].filter { !$0.isEmpty }.joined(separator: " ")
@@ -110,16 +140,29 @@ private struct EventRow: View {
             PlatformIcon(platform: item.platform)
             VStack(alignment: .leading, spacing: 2) {
                 Text(Self.headline(item)).font(.subheadline.weight(.semibold)).lineLimit(2)
-                let about = [item.platform, FeedGroup.kindLabel(item.kind), item.isTest ? "test" : ""].filter { !$0.isEmpty }.joined(separator: " · ")
+                if !item.detail.isEmpty { Text(item.detail).font(.footnote) }
+                let about = [item.platform, FeedGroup.kindLabel(item.kind), item.isTest ? "TEST" : ""].filter { !$0.isEmpty }.joined(
+                    separator: " · ")
                 if !about.isEmpty { Text(about).font(.caption2).foregroundStyle(Color.cuebotMuted) }
             }
             Spacer(minLength: 4)
             VStack(alignment: .trailing, spacing: 2) {
                 if !item.amount.isEmpty { Text(item.amount).font(.footnote.weight(.semibold)) }
-                if let date = FeedCard.date(item.time) { Text(date, style: .relative).font(.caption2).foregroundStyle(Color.cuebotMuted) }
+                if let date = FeedCard.date(item.time) { RelativeTime(date: date).font(.caption2).foregroundStyle(Color.cuebotMuted) }
             }
         }
         .padding(.vertical, 6)
         .accessibilityElement(children: .combine)
+    }
+}
+
+struct EventSettingsButton: View {
+    @Environment(SideMenu.self) private var menu
+    var body: some View {
+        Button {
+            menu.eventsRequested = true; menu.destination = .settings
+        } label: {
+            Image(systemName: "slider.horizontal.3").frame(width: 44, height: 44)
+        }.accessibilityLabel("Choose event types")
     }
 }

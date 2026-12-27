@@ -10,6 +10,7 @@ final class DeckStore {
     private static let deckKey = "deckId"
     private let defaults: UserDefaults
 
+    private(set) var listed = false
     private(set) var decks: [DeckSummary] = []
     private(set) var decksError: String?
     private(set) var view: DeckView?
@@ -18,8 +19,13 @@ final class DeckStore {
     /// The last press result per item id, for the pressed / failed flash.
     private(set) var lastPress: [String: PressResult] = [:]
 
-    var deckId: String? {
-        didSet { defaults.set(deckId, forKey: Self.deckKey) }
+    private var key = DeckStore.deckKey
+    private var streamGeneration = 0
+    private(set) var removed = false
+    private(set) var refused = false
+    var pageError: String?
+    private(set) var deckId: String? {
+        didSet { defaults.set(deckId, forKey: key) }
     }
 
     private var client: CuebotClient?
@@ -43,7 +49,26 @@ final class DeckStore {
 
     /// Loads the deck list from the active Cuebot, opens the chosen deck (the only one, if there is just one) and keeps
     /// the list current while the app is open.
-    func load(client: CuebotClient?) async {
+    func load(client: CuebotClient?, computer: String?) async {
+        stop()
+        listGeneration += 1
+        view = nil
+        pageError = nil
+        listed = false
+        decks = []
+        decksError = nil
+        notification = nil
+        removed = false
+        refused = false
+        if let computer {
+            key = "deckId." + computer
+            // Only the originally active computer inherits the unscoped preference.
+            if defaults.object(forKey: "deckId.legacyOwner") == nil {
+                defaults.set(computer, forKey: "deckId.legacyOwner")
+                if let old = defaults.string(forKey: Self.deckKey) { defaults.set(old, forKey: key) }
+            }
+            deckId = defaults.string(forKey: key)
+        }
         self.client = client
         stopListWatch()
         guard client != nil else {
@@ -63,41 +88,74 @@ final class DeckStore {
         do {
             let fetched = try await client.decks().filter(\.enabled)
             guard mine == listGeneration else { return }
+            listed = true
             decks = fetched
-            decksError = decks.isEmpty ? "Cuebot has no enabled decks. Make one in Cuebot under Input > Decks." : nil
+            decksError = nil
         } catch {
-            if Task.isCancelled || mine != listGeneration { return }   // a newer load is on its way
-            decks = []
+            if Task.isCancelled || mine != listGeneration { return }  // a newer load is on its way
             decksError = ConnectionStore.describe(error)
+            return
         }
-        if let id = deckId, decks.contains(where: { $0.id == id }) {
+        if let id = CompanionLayout.deck(saved: deckId, available: decks.map(\.id)) {
             open(id)
-        } else if decks.count == 1 {
-            open(decks[0].id)
         } else {
+            removed = removed || deckId != nil
             stop()
+            deckId = nil
+            view = nil
         }
     }
 
+    func retry() async {
+        stop()
+        decksError = nil
+        await reloadList()
+    }
+
     func open(_ id: String) {
-        guard let client else { return }
+        guard let client, decks.contains(where: { $0.id == id }) else { return }
         if deckId == id, streamTask != nil { return }
         stop()
+        removed = false
+        refused = false
+        decksError = nil
+        pageError = nil
+        notification = nil
+        streamState = .connecting
+        let generation = streamGeneration
         deckId = id
         view = nil
         streamTask = Task { [weak self] in
-            let events = client.deckEvents(id) { state in Task { @MainActor in self?.streamState = state } }
+            let events = client.deckEvents(id) { state in
+                Task { @MainActor in
+                    guard let self, self.streamGeneration == generation else { return }
+                    self.streamState = state
+                    if self.view == nil, case .reconnecting = state { self.decksError = "Connection interrupted. Reconnecting…" }
+                }
+            }
             do {
                 for try await event in events {
-                    guard let self else { return }
+                    guard let self, self.streamGeneration == generation else { return }
                     switch event.type {
-                    case "state": if let view = try? event.decode(DeckView.self) { self.view = view }
+                    case "state": if let view = try? event.decode(DeckView.self), view.id == id { self.decksError = nil; self.view = view }
                     case "notify": if let note = try? event.decode(DeckNotification.self) { self.show(note) }
                     default: break
                     }
                 }
             } catch {
-                self?.streamState = .reconnecting(retryIn: 0, error: ConnectionStore.describe(error as? CuebotError ?? .unreachable("\(error)")))
+                guard let self, generation == self.streamGeneration, !Task.isCancelled else { return }
+                self.streamTask = nil
+                self.view = nil
+                let reason = error as? CuebotError ?? .unreachable("Connection interrupted.")
+                if reason == .notFound {
+                    self.removed = true
+                    self.deckId = nil
+                    self.decks = self.decks.filter { $0.id != id }
+                    self.decksError = "This deck is off or was removed."
+                    return
+                }
+                self.refused = reason == .unauthorized
+                self.decksError = ConnectionStore.describe(reason)
             }
         }
     }
@@ -122,7 +180,7 @@ final class DeckStore {
     private func listStreamChanged(_ state: StreamState) async {
         if case .reconnecting = state {
             listDropped = true
-        } else if state == .connected && listDropped {   // catch up on what was missed
+        } else if state == .connected && listDropped {  // catch up on what was missed
             listDropped = false
             await reloadList()
         }
@@ -135,6 +193,7 @@ final class DeckStore {
 
     /// Closes the live deck stream (before opening another deck, or when there is no deck to show).
     func stop() {
+        streamGeneration += 1
         streamTask?.cancel()
         streamTask = nil
     }
@@ -155,8 +214,10 @@ final class DeckStore {
     }
 
     @discardableResult
-    func press(_ item: DeckItem) async -> PressResult {
-        guard let client, let deck = view?.id ?? deckId else { return .failed }
+    func press(_ item: DeckItem, on deck: String) async -> PressResult {
+        guard let client, deck == deckId, view?.id == deck, view?.items.contains(item) == true, streamTask != nil, !isReconnecting else {
+            return .failed
+        }
         let result: PressResult
         do {
             try await client.press(deck: deck, item: item.id)
@@ -170,7 +231,7 @@ final class DeckStore {
 
     func page(_ delta: Int) async {
         guard let client, let deck = view?.id ?? deckId, let view, view.pageCount > 1 else { return }
-        try? await client.page(deck: deck, delta: delta)
+        do { try await client.page(deck: deck, delta: delta); pageError = nil } catch { pageError = "Couldn’t change page. Try again." }
     }
 
     func dismissNotification() { notification = nil }

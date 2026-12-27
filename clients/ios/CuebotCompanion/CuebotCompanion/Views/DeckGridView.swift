@@ -9,10 +9,10 @@ struct DeckGridView: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let layout = DeckLayout(size: geometry.size, rows: view.rows, columns: view.columns, gap: CGFloat(view.gap), padding: streamMode ? 8 : 16)
+            let layout = DeckLayout(size: geometry.size, rows: view.rows, columns: view.columns, gap: CGFloat(view.gap), padding: streamMode ? 8 : CompanionLayout.inset(geometry.size.width))
             ZStack(alignment: .topLeading) {
                 ForEach(view.items.filter { $0.row < view.rows && $0.column < view.columns }) { item in
-                    DeckButton(item: item, size: layout.cell)
+                    DeckButton(deckID: view.id, item: item, size: layout.cell)
                         .position(layout.center(row: item.row, column: item.column))
                 }
             }
@@ -21,50 +21,40 @@ struct DeckGridView: View {
     }
 }
 
-/// Where the cells go: pure geometry, so it can be checked at any screen size.
-struct DeckLayout: Equatable {
-    let cell: CGSize
-    let origin: CGPoint
-    let gap: CGFloat
-
-    init(size: CGSize, rows: Int, columns: Int, gap: CGFloat, padding: CGFloat) {
-        let rows = CGFloat(max(1, rows)), columns = CGFloat(max(1, columns))
-        let width = max(0, (size.width - 2 * padding - gap * (columns - 1)) / columns)
-        let height = max(0, (size.height - 2 * padding - gap * (rows - 1)) / rows)
-        let side = min(width, height * 1.25)   // a little wider than tall at most
-        let cellHeight = min(height, side)
-        cell = CGSize(width: side, height: cellHeight)
-        self.gap = gap
-        let usedWidth = side * columns + gap * (columns - 1)
-        let usedHeight = cellHeight * rows + gap * (rows - 1)
-        origin = CGPoint(x: (size.width - usedWidth) / 2, y: (size.height - usedHeight) / 2)
-    }
-
-    func center(row: Int, column: Int) -> CGPoint {
-        CGPoint(x: origin.x + CGFloat(column) * (cell.width + gap) + cell.width / 2,
-                y: origin.y + CGFloat(row) * (cell.height + gap) + cell.height / 2)
-    }
-}
-
 struct DeckButton: View {
     @Environment(DeckStore.self) private var deck
     @Environment(ConnectionStore.self) private var connection
+    let deckID: String
     let item: DeckItem
     let size: CGSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var scheme
     @State private var pressed = false
     @State private var flash: Color?
     @State private var feedback: SensoryFeedback?
     @State private var feedbackTrigger = 0
 
+    private var backing: Color {
+        let ink = HexColor(item.titleColor) ?? HexColor(scheme == .dark ? "#fff" : "#000")!
+        let patch = ink.luminance > 0.179 ? Color.black : .white
+        if !item.backgroundImage.isEmpty { return patch.opacity(0.55) }
+        guard let fill = HexColor(item.background), ink.contrast(with: fill) < 3 else { return .clear }
+        return patch.opacity(0.35)
+    }
+
     var body: some View {
+        let font = max(10, min(size.width, size.height) * 0.15)
+        let showIcon = item.title.isEmpty || (size.height * 0.6 > font * 2.5 && CGFloat(item.title.count) * font * 0.55 < size.width * 1.8)
         let background = Color(cuebot: item.background, fallback: .cuebotRaised)
         let titleColor = Color(cuebot: item.titleColor, fallback: .primary)
         Button {
             Task {
-                let result = await deck.press(item)
+                let result = await deck.press(item, on: deckID)
                 feedback = result == .ok ? .impact(weight: .light) : .impact(weight: .heavy)
                 feedbackTrigger += 1
+                if result == .ok { AccessibilityNotification.Announcement(item.accessibilityName + ", pressed").post() }
                 if result == .failed {
+                    UIAccessibility.post(notification: .announcement, argument: "Couldn’t confirm \(item.title). Check before trying again.")
                     withAnimation(.easeOut(duration: 0.15)) { flash = .cuebotBad }
                     withAnimation(.easeIn(duration: 0.5).delay(0.3)) { flash = nil }
                 }
@@ -83,20 +73,23 @@ struct DeckButton: View {
                         if let flash { RoundedRectangle(cornerRadius: min(size.width, size.height) * 0.14).fill(flash.opacity(0.55)) }
                     }
                 VStack(spacing: 4) {
-                    if !item.iconUrl.isEmpty {
+                    if showIcon && !item.iconUrl.isEmpty {
                         DeckRemoteImage(link: item.iconUrl, base: connection.endpoint?.httpBase)
                             .frame(width: min(size.width, size.height) * 0.38, height: min(size.width, size.height) * 0.38)
-                    } else if !item.icon.isEmpty {
+                    } else if showIcon && !item.icon.isEmpty {
                         DeckIconView(name: item.icon, color: Color(cuebot: item.iconColor, fallback: titleColor),
                                      size: min(size.width, size.height) * (item.title.isEmpty ? 0.5 : 0.34))
                     }
                     if !item.title.isEmpty {
                         Text(item.title)
-                            .font(.system(size: max(10, min(size.width, size.height) * 0.15), weight: .semibold))
+                            .font(.system(size: font, weight: .semibold))
                             .foregroundStyle(titleColor)
                             .multilineTextAlignment(.center)
                             .lineLimit(3)
-                            .minimumScaleFactor(0.5)
+                            .minimumScaleFactor(10 / font)
+                            .padding(.horizontal, 2)
+                            .background(backing, in: RoundedRectangle(cornerRadius: 6))
+                            .accessibilityLabel(item.title)
                     }
                 }
                 .padding(6)
@@ -112,7 +105,7 @@ struct DeckButton: View {
                 }
             }
             .frame(width: size.width, height: size.height)
-            .scaleEffect(pressed ? 0.92 : 1)
+            .scaleEffect(pressed && !reduceMotion ? 0.92 : 1)
         }
         .buttonStyle(PressRecorder(pressed: $pressed))
         .sensoryFeedback(trigger: feedbackTrigger) { _, _ in feedback }

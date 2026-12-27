@@ -60,7 +60,25 @@ struct QRScannerView: UIViewControllerRepresentable {
                 guard !reported, let code else { return }
                 reported = true
                 onCode?(code)
+                Task { @MainActor [weak self] in
+                    try? await Task.sleep(for: .seconds(2))
+                    self?.reported = false
+                }
             }
         }
+    }
+}
+
+struct Scanner: View {
+    let height: CGFloat
+    let onCode: (String) -> Void
+    @State private var permitted: Bool?
+
+    var body: some View {
+        Group {
+            if permitted == true { QRScannerView(onCode: onCode).frame(height: height) }
+            else if permitted == false { Text("Camera access is off. Choose a picture, paste a link or enter the details.") }
+            else { ProgressView("Checking camera…") }
+        }.task { permitted = await AVCaptureDevice.requestAccess(for: .video) }
     }
 }

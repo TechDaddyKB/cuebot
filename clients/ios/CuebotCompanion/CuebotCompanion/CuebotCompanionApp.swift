@@ -16,8 +16,6 @@ struct CuebotCompanionApp: App {
     @State private var pairingError: String?
     /// A cuebot://pair link that was opened, waiting for the user to say yes (a link can come from anywhere).
     @State private var pendingPairing: CuebotEndpoint?
-    /// The Appearance setting; `-appearance dark` on the command line sets it too (UI tests, screenshots).
-    @AppStorage(AppAppearance.storageKey) private var appearance = AppAppearance.system.rawValue
 
     init() {
         let paired = PairedCuebots()
@@ -33,7 +31,6 @@ struct CuebotCompanionApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
-                .preferredColorScheme(AppAppearance(rawValue: appearance)?.colorScheme)
                 .environment(paired)
                 .environment(connection)
                 .environment(deck)
@@ -56,7 +53,7 @@ struct CuebotCompanionApp: App {
                     }
                         .accessibilityIdentifier("link-cancel")
                 } message: { endpoint in
-                    Text(verbatim: "Cuebot Companion will control the Cuebot at \(endpoint.host):\(endpoint.apiPort). Only pair with your own computer.")
+                    Text(verbatim: "Cuebot Companion will control the Cuebot at \(endpoint.host):\(endpoint.apiPort). Pair only with your own Cuebot. A paired device has full control.")
                 }
                 .alert("Could not pair", isPresented: Binding(get: { pairingError != nil }, set: { if !$0 { pairingError = nil } })) {
                     Button("OK", role: .cancel) {

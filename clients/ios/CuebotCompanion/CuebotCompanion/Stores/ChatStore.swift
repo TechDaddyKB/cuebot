@@ -59,12 +59,25 @@ final class ChatStore {
 
     /// The platform shown, or nil for all of them.
     var filter: String?
+    var draft = ""
+    private(set) var sendersKnown = false
+
+    var sendProblem: String? {
+        if sendersKnown && sendablePlatforms.isEmpty { return "No platform can send right now." }
+        if sendTo != Self.all && !sendablePlatforms.contains(where: { $0.caseInsensitiveCompare(sendTo) == .orderedSame }) {
+            return "Choose where to send this message."
+        }
+        if sendAs == .bot && !canSendAsBot { return "Bot unavailable. Choose a sender." }
+        return nil
+    }
     /// Where a message goes: a platform, or `ChatStore.all`.
     var sendTo = ChatStore.all { didSet { fixSendAs() } }
     var sendAs = SendAs.broadcaster { didSet { fixSendAs() } }
 
     private var client: CuebotClient?
     private var streamTask: Task<Void, Never>?
+    private var drafts: [String: (text: String, target: String, identity: SendAs)] = [:]
+    private var computer: String?
     private var generation = 0
     private var noticeCount = 0
     private var reloadingCapabilities = false
@@ -91,7 +104,16 @@ final class ChatStore {
 
     func capabilities(for platform: String) -> PlatformCapabilities { capabilities.of(platform) }
 
-    func load(client: CuebotClient?) async {
+    func load(client: CuebotClient?, computer: String?) async {
+        if computer != self.computer {
+            if let previous = self.computer { drafts[previous] = (draft, sendTo, sendAs) }
+            self.computer = computer
+            let saved = computer.flatMap { drafts[$0] }
+            draft = saved?.text ?? ""
+            sendTo = saved?.target ?? Self.all
+            sendAs = saved?.identity ?? .broadcaster
+            filter = nil
+        }
         stop()
         generation += 1
         self.client = client
@@ -125,7 +147,7 @@ final class ChatStore {
             if generation == mine { tooOld = true; loaded = true }
         } catch {
             guard generation == mine, !Task.isCancelled else { return false }
-            self.error = (error as? CuebotError).map(ConnectionStore.describe) ?? error.localizedDescription
+            self.error = ConnectionStore.describe(error)
             loaded = true
         }
         return false
@@ -137,11 +159,12 @@ final class ChatStore {
     }
 
     private func applyPlatforms(_ snapshot: ChatSnapshot, _ capabilities: ChatCapabilities) {
+        sendersKnown = snapshot.sendersKnown
         platforms = snapshot.platforms
         sendablePlatforms = snapshot.sendablePlatforms
         botPlatforms = snapshot.botPlatforms
         self.capabilities = capabilities
-        if sendTo != Self.all && !sendablePlatforms.contains(where: { $0.caseInsensitiveCompare(sendTo) == .orderedSame }) { sendTo = Self.all }
+        if draft.isEmpty && sendProblem != nil { sendTo = Self.all }
         fixSendAs()
     }
 
@@ -252,7 +275,7 @@ final class ChatStore {
 
     /// Bot is only kept while the chosen target has a bot account.
     private func fixSendAs() {
-        if sendAs == .bot && !canSendAsBot { sendAs = .broadcaster }
+        if draft.isEmpty && sendAs == .bot && !canSendAsBot { sendAs = .broadcaster }
     }
 
     // MARK: Sending
@@ -260,14 +283,17 @@ final class ChatStore {
     /// Sends `text`; true when Cuebot took it (the box can be cleared).
     func send(_ text: String) async -> Bool {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let client, !trimmed.isEmpty else { return false }
+        guard let client, !sending, sendProblem == nil, !trimmed.isEmpty else { return false }
+        let mine = generation
         sending = true
         defer { sending = false }
         do {
-            try await client.sendChat(platform: sendTo, text: trimmed, as: sendAs)
-            outcome = nil
+            let sent = try await client.sendChat(platform: sendTo, text: trimmed, as: sendAs)
+            guard generation == mine else { return false }
+            outcome = Outcome(text: sent.isEmpty ? "Message accepted" : "Sent to " + sent.joined(separator: ", "), ok: true)
             return true
         } catch {
+            guard generation == mine else { return false }
             outcome = Outcome(text: Self.errorText(error), ok: false)
             return false
         }
