@@ -37,6 +37,8 @@ internal sealed class CommandImport(IEnumerable<ISourceStepTranslator> translato
     /// <summary>It comes over as an action. The answers of games, shops and ranks wait for the things they belong to.</summary>
     public static bool HasAction(SourceCommand command) => command.IsKnown && !command.Embedded && !command.IsGame && command.Kind != "CustomCommandModel";
 
+    internal static bool CanLink(SourceCommand command) => HasAction(command) || command.Kind == "CustomCommandModel";
+
     public static string GroupOf(SourceCommand command) => MoveTexts.Line(command.Group) is { Length: > 0 } group ? group : DefaultGroup;
 
     public void Plan(ProfileImportBuilder builder)
@@ -45,6 +47,10 @@ internal sealed class CommandImport(IEnumerable<ISourceStepTranslator> translato
         var converter = texts is SourceTextConverter ? new SourceTextConverter(builder) : texts;
         var hotkeys = builder.Source.HotKeys.ToLookup(k => k.CommandId);
         var queues = new QueueImport(builder);
+        var welcomes = ViewerPeople.Of(builder.Source, cancel: builder.Cancel).Welcomes;
+        var strikes = ModerationImport.Commands(builder.Source.Settings).ToHashSet();
+        bool Personal(SourceCommand c) => c.OwnId is { } id && welcomes.Contains(id) && builder.FindCommand(id) == c;
+        bool Linked(SourceCommand c) => c.Kind == "CustomCommandModel" && (Personal(c) || c.OwnId is { } id && strikes.Contains(id));
         var byKind = new Dictionary<string, ISourceStartTranslator>(StringComparer.Ordinal);
         foreach (var start in starts)
             foreach (var kind in start.Kinds) byKind[kind] = start;
@@ -56,7 +62,7 @@ internal sealed class CommandImport(IEnumerable<ISourceStepTranslator> translato
         var ownActions = builder.Source.Commands.Select(c => builder.IdOf(c.Id, ActionRole)).ToHashSet();
         var taken = others.Select(c => c.Group).Concat(builder.Profile.Actions.Where(a => !ownActions.Contains(a.Id)).Select(a => a.Group))
             .Select(g => g.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        foreach (var group in builder.Source.Commands.Where(HasAction).Select(GroupOf).Distinct(StringComparer.OrdinalIgnoreCase))
+        foreach (var group in builder.Source.Commands.Where(c => HasAction(c) || Linked(c)).Select(GroupOf).Distinct(StringComparer.OrdinalIgnoreCase))
         {
             var name = BundleImporter.UniqueName(group, taken);
             builder.CommandGroups[group] = name;
@@ -69,8 +75,8 @@ internal sealed class CommandImport(IEnumerable<ISourceStepTranslator> translato
             var item = builder.Item(command.Id);
             if (!builder.IsFirst(command.Id, ActionRole)) item.Note("The backup has two commands with this ID. Only the first one comes over.");
             else if (!command.IsKnown) item.Skip("Cuebot does not know this kind of command.");
-            else if (command.IsGame) item.Skip("Chat games come with a later part of the move.");
-            else if (!HasAction(command)) item.Skip("It belongs to another item, which comes with a later part of the move.");
+            else if (GameMapping.IsGame(command)) GameImport.Add(builder, command, item, steps);
+            else if (!HasAction(command) && !Linked(command)) item.Skip("It belongs to another item, which comes with a later part of the move.");
             else Add(command, item);
         }
         queues.Finish();
@@ -115,11 +121,22 @@ internal sealed class CommandImport(IEnumerable<ISourceStepTranslator> translato
                 item.Put(ChatCommandStore.Id, CommandRole, rule, wasOn: chat && command.Enabled);
             }
             if (byKind.TryGetValue(command.Kind, out var start)) start.Start(command, action, item, builder);
-            else if (!chat && command.Kind is not (TimerKind or GroupKind)) item.KeepOff("What starts it comes with a later part of the move.");
+            else if (!chat && !Linked(command) && command.Kind is not (TimerKind or GroupKind)) item.KeepOff("What starts it comes with a later part of the move.");
             if (command.OwnId is { } ownId)
                 foreach (var hotkey in hotkeys[ownId]) HotkeyImport.Attach(hotkey, action, builder);
             if (context.NeedsResolver) action.SourceText = true;
-            queues.Assign(command, action, item);
+            if (Personal(command))
+            {
+                action.Triggers.Add(new TriggerDefinition
+                {
+                    Id = builder.IdOf(command.Id, "personalWelcome"), Type = "users.firstWords",
+                    OnlyWhileLive = builder.Source.Settings.Flag("UserEntranceCommandsOnlyWhenLive"),
+                    Settings = { ["welcome"] = ViewerPeople.WelcomeKey(builder.Source, command.OwnId!.Value).ToString("D") },
+                    Imported = new() { Event = 59, Rules = CommandStarts.Rules(action) },
+                });
+                if (builder.Options.Leave.Contains(ViewerImport.All)) item.Note("You left viewers out. This welcome needs its viewer link.");
+            }
+            queues.Assign(command, action, item, Personal(command));
             item.Put(ActionStore.Id, ActionRole, action, wasOn: command.Enabled);
         }
 
@@ -174,6 +191,7 @@ internal sealed class QueueImport(ProfileImportBuilder builder)
     private readonly bool _allUnlocked = builder.Source.Settings.Flag("UnlockAllCommands");
     private readonly SortedDictionary<string, string> _used = new(StringComparer.Ordinal);
     private readonly Dictionary<Guid, bool> _shows = [];
+    private readonly bool _personal = ViewerPeople.Of(builder.Source, cancel: builder.Cancel).Welcomes.Count > 0;
     private readonly bool _pausesWelcomes = PausesWelcomes(builder.Source);
     private bool _welcomesWait;
 
@@ -187,11 +205,11 @@ internal sealed class QueueImport(ProfileImportBuilder builder)
         .SelectMany(c => c.Steps).SelectMany(s => s.All())
         .Any(s => s.Kind == "CommandActionModel" && s.Fields.Choice("ActionType")?.Number is 11 or 12);
 
-    public void Assign(SourceCommand command, ActionDefinition action, ProfileImportDraft item)
+    public void Assign(SourceCommand command, ActionDefinition action, ProfileImportDraft item, bool personal)
     {
-        if (_pausesWelcomes && IsWelcome(command))
+        if (personal || (_personal || _pausesWelcomes) && IsWelcome(command))
         {
-            var waits = !(_allUnlocked || command.Unlocked || _mode == 4 || _mode == 2 && !ShowsSomething(command));
+            var waits = _personal || !(_allUnlocked || command.Unlocked || _mode == 4 || _mode == 2 && !ShowsSomething(command));
             // All welcomes share one queue. Keep it blocking if any of them needs to wait.
             _welcomesWait |= waits;
             action.Concurrent = !waits;
@@ -234,14 +252,14 @@ internal sealed class QueueImport(ProfileImportBuilder builder)
 
     public void Finish()
     {
-        if (_used.Count == 0 && !_pausesWelcomes) return;
+        if (_used.Count == 0 && !_pausesWelcomes && !_welcomesWait) return;
         var item = builder.Item(Source, "Queues for imported actions", MoveGroup.Settings, "Queues");
         foreach (var (key, name) in _used)
         {
             var id = builder.IdOf(Source, key);
             item.Put(QueueStore.Id, key, new QueueDefinition { Id = id, Name = builder.NameFor(QueueStore.Id, id, $"{name} (imported)"), Blocking = true });
         }
-        if (_pausesWelcomes)
+        if (_pausesWelcomes || _welcomesWait)
             item.Put(QueueStore.Id, Welcome, new QueueDefinition { Id = builder.IdOf(Source, Welcome), Name = builder.WelcomeQueue, Blocking = _welcomesWait });
     }
 

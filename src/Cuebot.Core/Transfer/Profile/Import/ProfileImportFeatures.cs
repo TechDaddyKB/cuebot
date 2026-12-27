@@ -17,7 +17,10 @@ public static class ProfileImportFeatures
     public static IServiceCollection AddProfileImport(this IServiceCollection services)
     {
         services.TryAddSingleton<ISourceTextConverter, SourceTextConverter>();
+        services.AddSingleton<IImportStore, ModerationStore>();
+        services.AddSingleton<IProfileImportPart, ModerationImport>();
         services.AddCommunityImport();
+        services.AddSingleton<IImportStore, GameStore>();
         services.AddSingleton<ISourceStepTranslator, ChatStep>();
         services.AddSingleton<ISourceStepTranslator, WaitStep>();
         services.AddSingleton<ISourceStepTranslator, ContainerSteps>();

@@ -23,10 +23,27 @@ public sealed partial class MoveReportBuilder
             if (IsSet(_profile.Settings[name]!) && _catalog.LookupSetting(SettingsModel, name) is { Reason: "setting_service_toggle_reconnect" or "secret_oauth_token", ReasonArg: { } service })
                 _services.Add(Compact(service));
 
+        var moderation = _profile.Settings.Count(f => ModerationImport.Mapped(f.Key));
+        if (moderation > 0 || ViewerPeople.Of(_profile, cancel: _cancel).Strikes > 0)
+        {
+            var rules = Add(new Draft { Section = SourceSection.Settings, Group = MoveGroup.Settings, Name = ModerationImport.Name, Kind = "Settings", Count = moderation }, ModerationImport.Source);
+            rules.Add(MoveOutcome.Differs, "", ModerationImport.Watch);
+            _tasks.Add(MoveTaskKind.Review, ModerationImport.Watch, rules.Name);
+            ModerationImport.Read(_profile.Settings, null, id => _own.TryGetValue(id, out var c) && CommandImport.CanLink(c) ? id : null, text =>
+            {
+                rules.Add(MoveOutcome.NeedsYou, "", text);
+                _tasks.Add(MoveTaskKind.Review, text, rules.Name);
+            });
+        }
         long unused = 0;
         foreach (var (name, value) in _profile.Settings)
         {
             var entry = _catalog.LookupSetting(SettingsModel, name);
+            if (ModerationImport.Mapped(name))
+            {
+                CountKind(entry);
+                continue;
+            }
             if (!IsSet(value))
             {
                 CountKind(entry);
@@ -161,8 +178,11 @@ public sealed partial class MoveReportBuilder
             yield return "Check who sends replies in each chat. Cuebot uses the account you choose for that chat, either your own or your bot account.";
         var people = ViewerPeople.Of(_profile, cancel: _cancel);
         if (people.LongNotes > 0) yield return $"{Many(people.LongNotes, "viewer")} with a long title or note. Cuebot keeps the first 200 characters of titles and 20,000 of notes.";
-        if (people.Statistics > 0) yield return $"{Many(people.Statistics, "viewer")} with old statistics or moderation strikes. These stay in your original backup.";
-        if (people.Commands > 0) yield return $"{Many(people.Commands, "viewer")} with personal commands. Cuebot does not assign them to viewers.";
+        if (people.Statistics > 0) yield return $"{Many(people.Statistics, "viewer")} with old statistics. These stay in your original backup.";
+        if (people.Strikes > 0) yield return $"{Many(people.Strikes, "viewer")} with strikes. They follow one exact account ID. Existing or changed strikes stay as they are. Unmatched viewers wait.";
+        if (people.BadStrikes > 0) yield return $"{Many(people.BadStrikes, "viewer")} with conflicting or out-of-range strike counts. Check these in your backup.";
+        if (people.Welcomes.Count > 0) yield return "Personal welcomes wait for the viewer’s exact account ID and run one at a time with other welcomes. Check that each welcome has an action.";
+        if (people.Commands > 0) yield return $"{Many(people.Commands, "viewer")} with personal commands. Check their welcomes and chat commands.";
         if (people.Items > 0) yield return $"{Many(people.Items, "viewer")} with inventory items or stream passes. These stay in your original backup.";
         if (people.OtherAccounts > 0) yield return $"{Many(people.OtherAccounts, "extra account")} without a supported ID. Cuebot cannot add these links.";
         if (_hasSteps)
