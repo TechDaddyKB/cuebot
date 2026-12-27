@@ -107,6 +107,11 @@ public sealed partial class MoveReportBuilder
                 }
             }
             CheckSetup(draft, step, where);
+            foreach (var check in _steps.Checks(step))
+            {
+                draft.Add(check.Outcome, where, check.Text);
+                if (check.Outcome == MoveOutcome.NeedsYou) _tasks.Add(MoveTaskKind.Question, check.Text, draft.Name);
+            }
             if (step.Risk.HasFlag(SourceRisk.PageCode))
                 draft.Add(MoveOutcome.Differs, where, "This overlay has its own page code. Cuebot cannot tell yet if you changed it. Your changes stay off until you read them.");
             if (step.IsKnown) _services.Add(Compact(step.Kind[..^"ActionModel".Length]));
@@ -120,8 +125,6 @@ public sealed partial class MoveReportBuilder
     private void CheckSetup(Draft draft, SourceStep step, string where)
     {
         var fields = step.Fields;
-        if (step.Kind is "PlatformMessageActionModel" or "UserLookupActionModel" && fields.Choice("Platform")?.Number is not (2 or 3 or 7 or 99999))
-            draft.Add(MoveOutcome.NeedsALook, where, "Check which chat to use. Cuebot supports this on Twitch, YouTube and Kick.");
         if (step.Kind == "OverlayActionModel" && fields.Map("OverlayItemV3").Text("FilePath") is { Length: > 0 })
         {
             const string pick = "Choose the picture, video or sound again on this computer.";
