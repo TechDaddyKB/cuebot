@@ -328,6 +328,45 @@
         "watchMinutes": "All their time in minutes, like 725"
       }
     },
+    "automod.messageBlocked": {
+      "description": "Runs when auto-moderation blocks a chat message. Does not run while it only watches. Blocked messages start no other trigger. Set the rules on the Auto-moderation page.",
+      "fields": {
+        "platform": "Only react to messages on this site. All means every site you are connected to.",
+        "rule": "Only react to one rule. Any means all of them."
+      },
+      "variables": {
+        "user": "The viewer who wrote it",
+        "userName": "Their login name",
+        "userId": "Their id on the site",
+        "platform": "The site it happened on",
+        "message": "What they wrote",
+        "reason": "Why, in words you can show in chat, like \"a link\". Never has the blocked word in it",
+        "rule": "The rule: severeWords, words, links, whoMayChat, repeats, length, capitals, symbols or emotes",
+        "matched": "What it was found by: the word on your list, the site or the number. Do not write it in chat",
+        "strikes": "How many strikes they have now (0 when this gave none)",
+        "messageId": "The message's id on the site",
+        "isSharedChat": "True if it was written in another channel you share your chat with"
+      }
+    },
+    "automod.strike": {
+      "description": "Runs when a viewer gets a strike, from a rule or from a step. Does not run while auto-moderation only watches.",
+      "fields": {
+        "platform": "Only react to viewers on this site. All means every site you are connected to.",
+        "level": "Only react to the first, the second, or the third and every later strike."
+      },
+      "variables": {
+        "user": "The viewer who wrote it",
+        "userName": "Their login name",
+        "userId": "Their id on the site",
+        "platform": "The site it happened on",
+        "message": "What they wrote (empty when a step gave the strike)",
+        "reason": "Why, in words you can show in chat, like \"a link\". Never has the blocked word in it",
+        "rule": "The rule that gave it (empty when a step did)",
+        "matched": "What it was found by: the word on your list, the site or the number. Do not write it in chat",
+        "strikes": "How many strikes they have now (0 when this gave none)",
+        "strikeLevel": "1 for the first strike, 2 for the second, 3 for the third and all later ones"
+      }
+    },
     "command.triggered": {
       "description": "Runs when a viewer uses one of your chat commands, like !hello. On Chat Commands, open Extra rules to check words, groups and points before it runs.",
       "fields": {
@@ -1184,6 +1223,69 @@
       },
       "variables": {
         "watchTimeReset": "How many accounts had watch time"
+      }
+    },
+    "automod.addStrike": {
+      "description": "Gives a viewer a strike. What the strike brings (a message, a timeout, an action) is set on the Auto-moderation page. Auto-moderation must be on; while it only watches, the strike is only written in its log. Never works on you or your moderators.",
+      "fields": {
+        "platform": "The site the viewer is on, like twitch. Empty = the site of whoever started the action.",
+        "userName": "The viewer's chat name. Empty = whoever started the action. They must have chatted before.",
+        "userId": "Optional. The viewer's id on their site. If given, it is used instead of the name.",
+        "reason": "Why. It can be shown in chat."
+      },
+      "variables": {
+        "strikes": "How many strikes the viewer has now, over all their linked accounts"
+      }
+    },
+    "automod.removeStrike": {
+      "description": "Takes one or more strikes away from a viewer. A timeout or ban stays.",
+      "fields": {
+        "platform": "The site the viewer is on, like twitch. Empty = the site of whoever started the action.",
+        "userName": "The viewer's chat name. Empty = whoever started the action. They must have chatted before.",
+        "userId": "Optional. The viewer's id on their site. If given, it is used instead of the name.",
+        "count": "How many strikes to take away. Never goes below 0."
+      },
+      "variables": {
+        "strikes": "How many strikes the viewer has now, over all their linked accounts"
+      }
+    },
+    "automod.getStrikes": {
+      "description": "Looks up how many strikes a viewer has. Linked accounts count together.",
+      "fields": {
+        "platform": "The site the viewer is on, like twitch. Empty = the site of whoever started the action.",
+        "userName": "The viewer's chat name. The default %input0% is the first word after a command. Empty = whoever started the action.",
+        "userId": "Optional. The viewer's id on their site. If given, it is used instead of the name."
+      },
+      "variables": {
+        "strikes": "How many strikes the viewer has now, over all their linked accounts"
+      }
+    },
+    "automod.resetStrikes": {
+      "description": "Takes away all strikes of one viewer, or of everyone. This cannot be undone. Timeouts and bans stay.",
+      "fields": {
+        "who": "One viewer, or everyone.",
+        "platform": "The site the viewer is on, like twitch. Empty = the site of whoever started the action.",
+        "userName": "The viewer's chat name. Empty = whoever started the action. They must have chatted before.",
+        "userId": "Optional. The viewer's id on their site. If given, it is used instead of the name."
+      },
+      "variables": {
+        "strikesReset": "How many strikes the viewer had; for everyone, how many accounts had some"
+      }
+    },
+    "automod.permit": {
+      "description": "Lets one viewer post links for a short time. Good for a !permit command that only you and your moderators can use.",
+      "fields": {
+        "platform": "The site the viewer is on, like twitch. Empty = the site of whoever started the action.",
+        "userName": "The viewer's chat name. The default %input0% is the first word after a command. Empty = whoever started the action.",
+        "userId": "Optional. The viewer's id on their site. If given, it is used instead of the name.",
+        "seconds": "How long they may post links, in seconds.",
+        "links": "How many links they may post in that time."
+      }
+    },
+    "automod.setMode": {
+      "description": "Turns auto-moderation on or off, or lets it only watch. The first time it always only watches, so you can check its log before it acts.",
+      "fields": {
+        "mode": "Off does nothing. Only watch writes in the log what it would do. On acts."
       }
     },
     "commands.getGroupState": {

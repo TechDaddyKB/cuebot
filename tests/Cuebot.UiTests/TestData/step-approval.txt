@@ -9,6 +9,12 @@ animaze.virtualCamera Device
 audio.playSound File
 audio.playSoundFromFolder File
 audio.stopSounds -
+automod.addStrike -
+automod.getStrikes -
+automod.permit -
+automod.removeStrike -
+automod.resetStrikes OwnData
+automod.setMode -
 chat.moderate -
 chat.refreshEmotes -
 chat.send -

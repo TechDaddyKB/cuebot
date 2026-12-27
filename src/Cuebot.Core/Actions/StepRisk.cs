@@ -163,6 +163,7 @@ public static class StepRiskCatalog
         ["groups.*"] = L2, ["groups.userInGroup"] = L1, ["groups.clear"] = L3,
         ["users.addRandomPresentUser"] = L1, ["users.resetFirstWords"] = L2,
         ["users.getWatchTime"] = L1, ["users.watchTimeLeaderboard"] = L1, ["users.addWatchTime"] = L2, ["users.setWatchTime"] = L2, ["users.resetWatchTime"] = L3,
+        ["automod.*"] = L2, ["automod.getStrikes"] = L1, ["automod.resetStrikes"] = L3, ["automod.setMode"] = L3,
         ["pronouns.*"] = L1, ["nowplaying.*"] = L1, ["heartrate.*"] = L1,
         ["commands.*"] = L3, ["commands.get*"] = L1, ["timers.*"] = L3, ["timers.getState"] = L1,
 

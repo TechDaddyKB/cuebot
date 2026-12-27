@@ -68,7 +68,7 @@ public static class StepApproval
         ["groups.clear"] = StepApprovalKind.OwnData, ["credits.reset"] = StepApprovalKind.OwnData,
         ["kofi.clearCommissions"] = StepApprovalKind.OwnData, ["spending.newStream"] = StepApprovalKind.OwnData,
         ["points.changeMany"] = StepApprovalKind.OwnData, ["points.resetAll"] = StepApprovalKind.OwnData,
-        ["users.resetWatchTime"] = StepApprovalKind.OwnData,
+        ["users.resetWatchTime"] = StepApprovalKind.OwnData, ["automod.resetStrikes"] = StepApprovalKind.OwnData,
         ["streamTotals.reset"] = StepApprovalKind.OwnData, ["streamTotals.removeEvents"] = StepApprovalKind.OwnData,
     };
 

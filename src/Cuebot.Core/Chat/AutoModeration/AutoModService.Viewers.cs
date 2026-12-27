@@ -240,7 +240,7 @@ public sealed partial class AutoModService
     }
 
     /// <summary>The account as the rules see it: the platform's own spelling, and the id for a name that was seen in chat.</summary>
-    private ViewerRef Account(string platform, string userId, string userName)
+    internal ViewerRef Account(string platform, string userId, string userName)
     {
         platform = platform.Trim();
         platform = PlatformNames.GetValueOrDefault(platform, platform);
