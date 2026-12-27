@@ -23,6 +23,7 @@ public sealed class VariableViewer : IDisposable
         _users = users;
         _globals.VariableChanged += OnGlobal;
         _users.Changed += OnUser;
+        _users.BulkChanged += OnBulk;
     }
 
     public event Action<VariableViewerChange>? Changed;
@@ -60,9 +61,13 @@ public sealed class VariableViewer : IDisposable
     private void OnUser(UserVariableChange c) =>
         Changed?.Invoke(new VariableViewerChange(VariableScope.User, c.Kind, c.Name, c.Platform, c.UserId));
 
+    private void OnBulk() =>
+        Changed?.Invoke(new VariableViewerChange(VariableScope.User, VariableChangeKind.Updated, "", null, null));
+
     public void Dispose()
     {
         _globals.VariableChanged -= OnGlobal;
         _users.Changed -= OnUser;
+        _users.BulkChanged -= OnBulk;
     }
 }

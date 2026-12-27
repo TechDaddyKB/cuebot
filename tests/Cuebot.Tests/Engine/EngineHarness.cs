@@ -12,7 +12,7 @@ internal sealed class EngineHarness : IDisposable
     public static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(10);
 
     public EngineHarness(IRandomSource? random = null, int historyCapacity = ActionHistory.DefaultCapacity,
-        Cuebot.Core.Chat.StreamLiveState? live = null)
+        Cuebot.Core.Chat.StreamLiveState? live = null, params ISubActionHandler[] extra)
     {
         Bus = new EventBus(Log);
         Profile = new ProfileService(null, Log);
@@ -32,7 +32,7 @@ internal sealed class EngineHarness : IDisposable
             new SetActionQueueBlockingSubAction(Profile), new SetActionQueuePauseSubAction(Queues, Profile),
             new SetTriggerStateSubAction(Profile), new SetSubActionStateSubAction(Profile), new SetSubActionWeightSubAction(Profile),
             new GetActionGroupStateSubAction(Profile), new SetActionGroupStateSubAction(Profile), new TriggerCustomEventSubAction(Bus),
-            new RandomNumberSubAction(), new SetGlobalSubAction(),
+            new RandomNumberSubAction(), new SetGlobalSubAction(), .. extra,
         ],
         [
             new EventTriggerType("test.range", "Test", "Range event", "test.range",

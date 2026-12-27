@@ -84,7 +84,7 @@ public static class StepApproval
         if (Is("core.httpRequest") || Is("core.udpBroadcast") || In("websocket.") || In("remote.") || In("ifttt.")
             || (In("discord.") && type.Contains("webhook", StringComparison.OrdinalIgnoreCase))) return StepApprovalKind.WebRequest;
         if (Is("fourthwall.sendThankYou") || Is("obs.screenshot") || Is("obs.setRecordDirectory") || Is("desktop.getClipboard") || Is("desktop.setClipboard")
-            || Is("core.fileExists") || Is("core.deleteFile") || Is("core.writeFile") || In("core.read")) return StepApprovalKind.File;
+            || Is("discord.sendFile") || Is("core.editFileLines") || Is("core.fileExists") || Is("core.deleteFile") || Is("core.writeFile") || In("core.read")) return StepApprovalKind.File;
 
         return StepRiskCatalog.ForStep(type) switch
         {

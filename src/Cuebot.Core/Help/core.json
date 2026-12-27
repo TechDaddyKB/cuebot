@@ -435,6 +435,7 @@
       "fields": {
         "name": "A name for the group so you can see what is inside, like \"Greetings\". Only for you.",
         "random": "Tick to run only ONE step inside, picked at random, instead of all of them. Each step's weight makes it more or less likely.",
+        "noRepeat": "With one random step: tick to run every step once before any step runs again. New steps join the current round. Cuebot forgets the round when it closes.",
         "color": "A color for the group in the editor, like #3A7BD5. Empty uses the normal color. It only changes how it looks."
       },
       "variables": {}
@@ -560,9 +561,9 @@
       "description": "Checks something, then runs different steps depending on the answer. Example: IF %message% contains \"hello\" THEN say hi back. Steps go under True (yes) or False (no).",
       "fields": {
         "left": "The thing to look at, usually a %variable% like %user% or %message%. For \"exists\" and \"does not exist\" type only the variable's name, like targetUser.",
-        "operator": "How to compare. \"equals\" = the same. \"contains\" = has it inside. \"greater than\" and \"less than\" compare numbers, and \"at least\" (≥) and \"at most\" (≤) also count an equal number. \"is empty\" = nothing there. \"matches regex\" is an advanced search pattern.",
-        "right": "What to compare with, like hello or 100. Capital letters do not matter. Not used for \"is empty\", \"is not empty\", \"exists\" and \"does not exist\".",
-        "combine": "Check more than one thing. All = every condition must be true (AND). Any = one true condition is enough (OR). Conditions set to \"not used\" are skipped.",
+        "operator": "How to compare. \"equals\" = the same. \"contains\" = has it inside. \"greater than\" and \"less than\" compare numbers, and \"at least\" (≥) and \"at most\" (≤) also count an equal number. \"is empty\" = nothing there. \"matches regex\" is an advanced search pattern. \"between\" and \"not between\" test a number against a range like 1..10, both ends counted; text that is not a number is neither. \"is one of\" and \"is not one of\" look for the whole value in a list like red|green|blue. \"contains any\" is true when one item of such a list is somewhere inside.",
+        "right": "What to compare with, like hello or 100. Capital letters do not matter unless you turn on \"Capital letters matter\". Not used for \"is empty\", \"is not empty\", \"exists\" and \"does not exist\".",
+        "combine": "Check more than one thing. All = every condition must be true (AND). Any = one true condition is enough (OR). None = no condition may be true. Exactly one = one is true and all others are not. Conditions set to \"not used\" are skipped.",
         "left2": "The second condition's value.",
         "operator2": "How to compare the second condition, or \"not used\".",
         "right2": "What the second condition compares with.",
@@ -571,7 +572,8 @@
         "right3": "What the third condition compares with.",
         "left4": "The fourth condition's value.",
         "operator4": "How to compare the fourth condition, or \"not used\".",
-        "right4": "What the fourth condition compares with."
+        "right4": "What the fourth condition compares with.",
+        "caseSensitive": "When on, \"Hello\" and \"hello\" are different."
       },
       "variables": {
         "match.count": "Only with \"matches regex\": how many pieces matched",
@@ -880,6 +882,7 @@
         "variable": "The variable that receives the line, without % signs. The default randomLine means you use %randomLine%.",
         "skipEmpty": "Tick to never pick an empty line.",
         "count": "How many different lines to pick. With more than 1, the extra ones go in randomLine1, randomLine2, and so on.",
+        "noRepeat": "Tick to read every line once before any line comes again, per file. Edited or new lines count as not read. Cuebot forgets the round when it closes.",
         "parseVariables": "Tick to replace any %variables% written inside the line with their values.",
         "autoType": "Tick so a line that holds a number is stored as a real number. Untick if unsure."
       },
@@ -1152,6 +1155,36 @@
       },
       "variables": {
         "commandEnabled": "True if the command is on now"
+      }
+    },
+    "core.editFileLines": {
+      "description": "Adds, inserts, replaces or removes lines of a text file, for lists, raffles and saved names. The file is written safely, so a failure never leaves half a file. It only changes text files up to 5 MB. To read a line, use \"Read specific line\" or \"Read random line\".",
+      "fields": {
+        "path": "Give the full path. Variables in it stay as typed. Adding or inserting creates a missing file.",
+        "action": "What to do with the file.",
+        "where": "Which line to insert at, replace or remove. Insert works with a line number or a random line. Matching by text ignores capital letters.",
+        "lineNumber": "The line, counting from 1. Insert also accepts one past the last line.",
+        "find": "The text to look for, when you match by text. It is used as typed, so viewer text is safe here.",
+        "every": "Tick to change every line that matches. Untick for only the first.",
+        "content": "The new line, like %user%. Line breaks become spaces, so it stays one line. Not used when removing."
+      },
+      "variables": {
+        "fileFound": "True when the file was there",
+        "fileChanged": "True when the file was changed",
+        "lineCount": "How many lines the file has now",
+        "lineNumber": "The line that was changed, counting from 1 (0 when none)",
+        "removedLine": "The line that was replaced or removed"
+      }
+    },
+    "commands.setCooldown": {
+      "description": "Changes a command’s timers, including its rules. Changing a group timer affects every command sharing that group. Saved settings stay the same.",
+      "fields": {
+        "command": "The command's name from the Chat Commands page. The default %commandName% is the command that started this action.",
+        "change": "Set to starts the cooldown with the seconds you give. Clear ends it now. Shorten by and Lengthen by take time off or add time.",
+        "seconds": "How many seconds. Not used by Clear.",
+        "which": "Pick shared timers, one viewer, all viewers already waiting, or both shared and waiting viewers. Set and Lengthen can start shared timers or one viewer’s timers.",
+        "platform": "The platform of the one viewer.",
+        "user": "The one viewer: a user id or a name. The default %userId% is the viewer who started this action."
       }
     }
   }

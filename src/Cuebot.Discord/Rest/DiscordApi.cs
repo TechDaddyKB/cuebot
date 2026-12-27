@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -46,6 +47,24 @@ public sealed class DiscordApi(DiscordRestClient rest)
         var body = DiscordPayloads.Message(content, embed);
         var needs = embed is { IsEmpty: false } ? "\"Send Messages\" and \"Embed Links\"" : "\"Send Messages\"";
         var answer = await Rest.SendAsync(HttpMethod.Post, $"channels/{channelId}/messages", body, needs, ct).ConfigureAwait(false);
+        return answer is { } a ? DiscordPayloads.Str(a, "id") : "";
+    }
+
+    /// <summary>POST /channels/{channel}/messages as a form with one file; returns the new message id.</summary>
+    public async Task<string> CreateFileMessageAsync(string channelId, string content, DiscordEmbed? embed, string fileName, byte[] file,
+        CancellationToken ct)
+    {
+        var body = DiscordPayloads.Message(content, embed);
+        body["attachments"] = new JsonArray(new JsonObject { ["id"] = 0, ["filename"] = fileName });
+        var json = body.ToJsonString();
+        var needs = embed is { IsEmpty: false } ? "\"Send Messages\", \"Attach Files\" and \"Embed Links\"" : "\"Send Messages\" and \"Attach Files\"";
+        var answer = await Rest.SendAsync(HttpMethod.Post, $"channels/{channelId}/messages", null, needs, ct, content: () =>
+        {
+            var form = new MultipartFormDataContent();
+            form.Add(new StringContent(json, Encoding.UTF8, "application/json"), "payload_json");
+            form.Add(new ByteArrayContent(file), "files[0]", fileName);
+            return form;
+        }).ConfigureAwait(false);
         return answer is { } a ? DiscordPayloads.Str(a, "id") : "";
     }
 

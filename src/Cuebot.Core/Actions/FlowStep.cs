@@ -40,6 +40,10 @@ public sealed class FlowStep
     public Task<FlowOutcome> RunRandomChildAsync(string name, CancellationToken ct) =>
         _engine.RunRandomAsync(_context, GetBranch(name), ct);
 
+    /// <summary>As above, but every enabled child once before any repeats, remembered under <paramref name="key"/>.</summary>
+    public Task<FlowOutcome> RunRandomChildAsync(string name, RoundMemory memory, string key, CancellationToken ct) =>
+        _engine.RunRandomAsync(_context, GetBranch(name), ct, memory, key);
+
     /// <summary>Runs all enabled children of a branch at the same time (see <see cref="ActionDefinition.ConcurrentSubActions"/>).</summary>
     public Task<FlowOutcome> RunBranchConcurrentlyAsync(string name, CancellationToken ct) =>
         _engine.RunConcurrentlyAsync(_context, GetBranch(name), ct);

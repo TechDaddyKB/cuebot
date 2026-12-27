@@ -75,6 +75,21 @@ Sets a command's use counter back to zero, and/or the counters of single viewers
 
 <small>Type id: `commands.resetCounters`</small>
 
+## Set command cooldown
+
+Changes a command’s timers, including its rules. Changing a group timer affects every command sharing that group. Saved settings stay the same.
+
+| Setting | What to put in |
+| --- | --- |
+| **Command** | The command's name from the Chat Commands page. The default %commandName% is the command that started this action. Starts as: `%commandName%`. |
+| **Change** | Set to starts the cooldown with the seconds you give. Clear ends it now. Shorten by and Lengthen by take time off or add time. Options: Set to, Clear, Shorten by, Lengthen by. Starts as: `Clear`. |
+| **Seconds** | How many seconds. Not used by Clear. Starts as: `30`. |
+| **Which cooldown** | Pick shared timers, one viewer, all viewers already waiting, or both shared and waiting viewers. Set and Lengthen can start shared timers or one viewer’s timers. Options: The shared cooldown, One viewer's cooldown, Every viewer's cooldown, All of them. Starts as: `The shared cooldown`. |
+| **Viewer's platform** | The platform of the one viewer. Starts as: `%platform%`. |
+| **Viewer** | The one viewer: a user id or a name. The default %userId% is the viewer who started this action. Starts as: `%userId%`. |
+
+<small>Type id: `commands.setCooldown`</small>
+
 ## Set command group state
 
 Turns all chat commands of a command group on or off, or flips them. Good for switching a whole set at once, like game commands.

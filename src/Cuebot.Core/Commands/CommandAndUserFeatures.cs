@@ -68,6 +68,7 @@ internal static class CommandAndUserFeatures
         services.AddSingleton<ISubActionHandler, SetCommandGroupStateSubAction>();
         services.AddSingleton<ISubActionHandler, GetCommandsSubAction>();
         services.AddSingleton<ISubActionHandler, ResetCommandCountersSubAction>();
+        services.AddSingleton<ISubActionHandler, SetCommandCooldownSubAction>();
 
         // Users and groups
         services.AddSingleton<ITriggerProvider, UserTriggers>();

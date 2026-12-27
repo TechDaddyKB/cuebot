@@ -16,6 +16,7 @@ Gives points to a viewer, like a reward for a trivia win. Points are your channe
 | **Currency** | The name of the points, like "Coins". Empty = your normal points. |
 | **Apply user/group multipliers** | Tick to give more (or less) points if the viewer or their group has a points multiplier. Starts as: `false`. |
 | **Also save the balance in variable** | Optional. A variable to also receive their new total, without % signs, like userPoints. Empty = only %points%. |
+| **Only if they are here now** | Tick to do nothing when this viewer has not chatted recently. %pointsSkipped% then says True. Starts as: `false`. |
 
 **Variables it adds**
 
@@ -25,6 +26,7 @@ Gives points to a viewer, like a reward for a trivia win. Points are your channe
 | `%pointsAdded%` | How many points were really given |
 | `%pointsUser%` | The viewer's name |
 | `%pointsName%` | The name of the points |
+| `%pointsSkipped%` | True when skipped because they are not here (only with "Only if they are here now") |
 
 <small>Type id: `points.add`</small>
 
@@ -85,6 +87,29 @@ Gives points to every viewer who chatted recently. Good for a "thanks for being 
 | `%pointsAwarded%` | How many viewers got points |
 
 <small>Type id: `points.awardPresent`</small>
+
+## Change points for many viewers
+
+Changes each linked balance once, up to your limit. Skips excluded viewers and hidden bots, including their linked accounts. Refreshes balances without running points or variable triggers for each viewer.
+
+| Setting | What to put in |
+| --- | --- |
+| **Do** | Add points, take points away, or set every balance to the amount. Options: Add, Remove, Set. Starts as: `Add`. |
+| **Amount** | How many points, a whole number like 100. Starts as: `10`. |
+| **For** | Everyone who chatted recently, or everyone Cuebot has seen or who has a balance. Options: Everyone here now, Everyone Cuebot has seen. Starts as: `Everyone here now`. |
+| **Only** | Only viewers who had this role when they last chatted. Options: Anyone, Subscribers, VIPs, Moderators. Starts as: `Anyone`. |
+| **Only this group** | Only members of this user group. Empty means no group filter. |
+| **Platform** | One platform, or empty for all. |
+| **Apply multipliers** | When adding, give more to viewers with a role or group multiplier. Starts as: `false`. |
+| **Currency** | Empty = your main currency. |
+
+**Variables it adds**
+
+| Variable | What it holds |
+| --- | --- |
+| `%pointsChanged%` | How many viewers it applied to |
+
+<small>Type id: `points.changeMany`</small>
 
 ## Check points
 
@@ -226,6 +251,7 @@ Takes points away from a viewer. Their total never goes below 0. Use "all" to em
 | **User id** | Optional. The viewer's id on their site. If given, it is used instead of the name. |
 | **Amount** | How many points to take, a whole number like 50, or the word all. Their total never goes below 0. Starts as: `10`. |
 | **Currency** | The name of the points, like "Coins". Empty = your normal points. |
+| **Only if they are here now** | Tick to do nothing when this viewer has not chatted recently. %pointsSkipped% then says True. Starts as: `false`. |
 
 **Variables it adds**
 
@@ -233,6 +259,7 @@ Takes points away from a viewer. Their total never goes below 0. Use "all" to em
 | --- | --- |
 | `%points%` | The viewer's total after the change |
 | `%pointsRemoved%` | How many points were really taken |
+| `%pointsSkipped%` | True when skipped because they are not here (only with "Only if they are here now") |
 
 <small>Type id: `points.remove`</small>
 

@@ -1027,11 +1027,13 @@ public sealed partial class PointsService : IPeriodicService, IDisposable
     private IReadOnlyList<LinkedAccount> Wallet(string platform, string userId) =>
         _links?.LinkedTo(platform, userId) ?? [new LinkedAccount(platform, userId, "")];
 
-    private PointsChange Write(PointsCurrency c, string platform, string userId, string? userName, long value, string reason)
+    private PointsChange Write(PointsCurrency c, string platform, string userId, string? userName, long value, string reason,
+        Action<string, string, string?, long>? store = null, IReadOnlyList<LinkedAccount>? wallet = null)
     {
+        store ??= (p, id, name, balance) => _vars.Set(p, id, name, c.VariableName, balance, persist: true);
         if (string.IsNullOrWhiteSpace(platform)) throw new InvalidOperationException("No platform for the points user");
         if (string.IsNullOrEmpty(userId)) throw new InvalidOperationException("No user id for the points user");
-        var wallet = Wallet(platform, userId);
+        wallet ??= Wallet(platform, userId);
         var old = wallet.Sum(a => ReadOwn(c, a.Platform, a.UserId));
         if (value < 0) value = 0;
         if (c.MaxBalance > 0 && value > c.MaxBalance) value = c.MaxBalance;
@@ -1039,7 +1041,7 @@ public sealed partial class PointsService : IPeriodicService, IDisposable
         if (delta >= 0 || wallet.Count == 1)
         {
             // Earnings stay on the account that earned them; a lone account just takes the new value.
-            _vars.Set(platform, userId, userName, c.VariableName, ReadOwn(c, platform, userId) + delta, persist: true);
+            store(platform, userId, userName, ReadOwn(c, platform, userId) + delta);
         }
         else
         {
@@ -1052,7 +1054,7 @@ public sealed partial class PointsService : IPeriodicService, IDisposable
                 var take = Math.Min(own, owed);
                 if (take == 0) continue;
                 var self = UserKey(a.Platform, a.UserId) == UserKey(platform, userId);
-                _vars.Set(a.Platform, a.UserId, self ? userName : null, c.VariableName, own - take, persist: true);
+                store(a.Platform, a.UserId, self ? userName : null, own - take);
                 owed -= take;
             }
         }

@@ -221,8 +221,10 @@ internal static class LineSteps
 /// %randomLineNumber1%... Cuebot also sets %lineNumber% (1-based, first pick) and %lineCount% (candidate lines). A
 /// missing file sets %fileFound% false and empty results.
 /// </summary>
-public sealed class ReadRandomLineSubAction(Random? random = null) : ISubActionHandler
+public sealed class ReadRandomLineSubAction(Random? random = null, RoundMemory? memory = null) : ISubActionHandler
 {
+    private readonly RoundMemory _memory = memory ?? new RoundMemory();
+
     public string TypeId => "core.readRandomLine";
     public string Category => SystemCategories.Files;
     public string DisplayName => "Read random line";
@@ -232,6 +234,7 @@ public sealed class ReadRandomLineSubAction(Random? random = null) : ISubActionH
         FileSteps.VariableParameter("randomLine"),
         new("skipEmpty", "Skip empty lines", ParameterKind.Boolean) { DefaultValue = "true" },
         new("count", "How many lines", ParameterKind.Number) { DefaultValue = "1" },
+        new("noRepeat", "Use every line once before repeating", ParameterKind.Boolean) { DefaultValue = "false" },
         LineSteps.Parse,
         LineSteps.AutoType,
     ];
@@ -252,18 +255,50 @@ public sealed class ReadRandomLineSubAction(Random? random = null) : ISubActionH
             context.Args["lineNumber"] = 0;
             return SubActionResult.Next;
         }
+        var picked = p.GetBool("noRepeat") ? NoRepeatOrder(FileSteps.RequirePath(p), candidates, count, rng) : null;
         for (var i = 0; i < count; i++)
         {
-            // Partial Fisher-Yates: each pick is distinct.
-            var j = i + rng.Next(candidates.Count - i);
-            (candidates[i], candidates[j]) = (candidates[j], candidates[i]);
-            var (text, number) = candidates[i];
+            if (picked is null)
+            {
+                // Partial Fisher-Yates: each pick is distinct.
+                var j = i + rng.Next(candidates.Count - i);
+                (candidates[i], candidates[j]) = (candidates[j], candidates[i]);
+            }
+            var (text, number) = picked is null ? candidates[i] : picked[i];
             var suffix = i == 0 ? "" : LineSteps.Suffix(i);
             context.Args[variable + suffix] = LineSteps.Value(context, p, text);
             context.Args["randomLineNumber" + suffix] = number - 1;
             if (i == 0) context.Args["lineNumber"] = number;
         }
         return SubActionResult.Next;
+    }
+
+    /// <summary>
+    /// The next <paramref name="count"/> lines of the file's round. A line is recognised by its text (and, for equal
+    /// lines, which copy it is), so editing the file elsewhere keeps the round.
+    /// </summary>
+    private List<(string Text, int Number)> NoRepeatOrder(string path, List<(string text, int number)> candidates, int count, Random rng)
+    {
+        var copies = new Dictionary<string, int>(StringComparer.Ordinal);
+        var items = candidates.Select(c =>
+        {
+            var copy = copies[c.text] = copies.GetValueOrDefault(c.text) + 1;
+            return Tuple.Create($"{copy}\n{c.text}", c.text, c.number);
+        }).ToArray();
+        var key = "lines:" + System.IO.Path.GetFullPath(path);
+        var taken = new HashSet<string>(StringComparer.Ordinal);
+        var result = new List<(string, int)>(count);
+        while (result.Count < count && _memory.Pick(key, items, i => i.Item1, _ => 1, new Source(rng), taken) is { } pick)
+        {
+            taken.Add(pick.Item1);
+            result.Add((pick.Item2, pick.Item3));
+        }
+        return result;
+    }
+
+    private sealed class Source(Random random) : IRandomSource
+    {
+        public double NextDouble() => random.NextDouble();
     }
 }
 

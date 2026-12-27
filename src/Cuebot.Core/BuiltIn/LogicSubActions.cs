@@ -6,8 +6,8 @@ namespace Cuebot.Core.BuiltIn;
 /// If / Else. "matches regex" also sets Streamer.bot's capture arguments when it matches: %match.count% (groups,
 /// including group 0), %match[0]%.. (each group's text) and one argument per named group. "does not exist" / "exists"
 /// test whether an argument is defined; the value is its bare name (or %name%). "Combine with" adds up to three more
-/// conditions (All = AND, Any = OR), checked in order and stopping as soon as the answer is known. Steps saved without
-/// it keep their single condition.
+/// conditions (All = AND, Any = OR, None, Exactly one), checked in order and stopping as soon as the answer is known.
+/// Steps saved without it keep their single condition.
 /// </summary>
 public sealed class IfSubAction : ISubActionHandler
 {
@@ -19,6 +19,8 @@ public sealed class IfSubAction : ISubActionHandler
     public const string OnlyThis = "Only this";
     public const string All = "All";
     public const string Any = "Any";
+    public const string None = "None";
+    public const string ExactlyOne = "Exactly one";
     public const string NotUsed = "not used";
     public const int MaxConditions = 4;
 
@@ -29,6 +31,8 @@ public sealed class IfSubAction : ISubActionHandler
         [OnlyThis] = "Only this condition",
         [All] = "All must be true (AND)",
         [Any] = "Any can be true (OR)",
+        [None] = "None may be true",
+        [ExactlyOne] = "Exactly one must be true",
     };
 
     public string TypeId => "core.if";
@@ -42,9 +46,10 @@ public sealed class IfSubAction : ISubActionHandler
         new("right", "Compare to"),
         new("combine", "Combine with", ParameterKind.Choice)
         {
-            DefaultValue = OnlyThis, Choices = [OnlyThis, All, Any], ChoiceLabels = CombineLabels,
+            DefaultValue = OnlyThis, Choices = [OnlyThis, All, Any, None, ExactlyOne], ChoiceLabels = CombineLabels,
         },
         .. Enumerable.Range(2, MaxConditions - 1).SelectMany(ExtraCondition),
+        new("caseSensitive", "Capital letters matter", ParameterKind.Boolean) { DefaultValue = "false" },
     ];
 
     private static IEnumerable<ParameterDescriptor> ExtraCondition(int n) =>
@@ -73,20 +78,35 @@ public sealed class IfSubAction : ISubActionHandler
     /// <summary>Whether "Combine with" asks for any one condition to be enough.</summary>
     public static bool IsAny(string? combine) => string.Equals(combine?.Trim(), Any, StringComparison.OrdinalIgnoreCase);
 
-    public Task<SubActionResult> ExecuteAsync(ActionRunContext context, ParameterValues p, CancellationToken ct)
+    /// <summary>
+    /// The answer when "trueSoFar" of the conditions checked were true and "left" are still unchecked, or null while
+    /// the rest can still change it.
+    /// </summary>
+    public static bool? Decide(string? combine, int trueSoFar, int falseSoFar, int left)
     {
-        var any = IsAny(p["combine"]);
-        var result = !any;
-        foreach (var (left, op, right) in ConditionKeys(p.GetString))
-        {
-            if (Check(context, p[left], p[op].Trim(), p[right]) != any) continue;
-            result = any;
-            break;
-        }
-        return Task.FromResult(SubActionResult.TakeBranch(result ? True : False));
+        var mode = combine?.Trim() ?? "";
+        if (mode.Equals(None, StringComparison.OrdinalIgnoreCase)) return trueSoFar > 0 ? false : left == 0 ? true : null;
+        if (mode.Equals(ExactlyOne, StringComparison.OrdinalIgnoreCase)) return trueSoFar > 1 ? false : left == 0 ? trueSoFar == 1 : null;
+        if (IsAny(mode)) return trueSoFar > 0 ? true : left == 0 ? false : null;
+        return falseSoFar > 0 ? false : left == 0 ? true : null;
     }
 
-    private static bool Check(ActionRunContext context, string left, string op, string right)
+    public Task<SubActionResult> ExecuteAsync(ActionRunContext context, ParameterValues p, CancellationToken ct)
+    {
+        var caseSensitive = p.GetBool("caseSensitive");
+        var conditions = ConditionKeys(p.GetString);
+        int yes = 0, no = 0;
+        bool? result = null;
+        foreach (var (left, op, right) in conditions)
+        {
+            if (Check(context, p[left], p[op].Trim(), p[right], caseSensitive)) yes++;
+            else no++;
+            if ((result = Decide(p["combine"], yes, no, conditions.Count - yes - no)) is not null) break;
+        }
+        return Task.FromResult(SubActionResult.TakeBranch(result == true ? True : False));
+    }
+
+    private static bool Check(ActionRunContext context, string left, string op, string right, bool caseSensitive)
     {
         bool result;
         if (op.Equals(DoesNotExist, StringComparison.OrdinalIgnoreCase) || op.Equals(Exists, StringComparison.OrdinalIgnoreCase))
@@ -96,13 +116,13 @@ public sealed class IfSubAction : ISubActionHandler
         else if (op.Equals("matches regex", StringComparison.OrdinalIgnoreCase))
         {
             var match = System.Text.RegularExpressions.Regex.Match(left, right,
-                System.Text.RegularExpressions.RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
+                Conditions.RegexOptionsFor(caseSensitive), TimeSpan.FromSeconds(1));
             result = match.Success;
             if (match.Success) SetCaptures(context.Args, match);
         }
         else
         {
-            result = Conditions.Evaluate(left, op, right);
+            result = Conditions.Evaluate(left, op, right, caseSensitive);
         }
         return result;
     }

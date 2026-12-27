@@ -110,6 +110,7 @@ A folder for steps. Keeps a long action tidy. It can also run just ONE random st
 | --- | --- |
 | **Name** | A name for the group so you can see what is inside, like "Greetings". Only for you. Starts as: `Group`. |
 | **Run one random step** | Tick to run only ONE step inside, picked at random, instead of all of them. Each step's weight makes it more or less likely. Starts as: `false`. |
+| **Use every step once before repeating** | With one random step: tick to run every step once before any step runs again. New steps join the current round. Cuebot forgets the round when it closes. Starts as: `false`. |
 | **Colour** | A color for the group in the editor, like #3A7BD5. Empty uses the normal color. It only changes how it looks. |
 
 Paths it can take: **Steps**.

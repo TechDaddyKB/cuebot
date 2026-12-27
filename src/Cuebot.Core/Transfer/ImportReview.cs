@@ -49,7 +49,8 @@ internal static class ImportReview
     /// <summary>Steps that read what is private: files, the clipboard, the stream key.</summary>
     private static readonly HashSet<string> Reads = new(StringComparer.OrdinalIgnoreCase)
     {
-        "core.readFile", "core.readLines", "core.readRandomLine", "core.readSpecificLine", "desktop.getClipboard", "obs.getStreamService",
+        "core.readFile", "core.readLines", "core.readRandomLine", "core.readSpecificLine", "core.editFileLines", "discord.sendFile", "desktop.getClipboard",
+        "obs.getStreamService",
     };
 
     /// <summary>
@@ -79,11 +80,13 @@ internal static class ImportReview
             if (step.Type.StartsWith("code.", StringComparison.OrdinalIgnoreCase)) return "Runs script code on your computer.";
             if (step.Type.Equals("core.runProgram", StringComparison.OrdinalIgnoreCase)) return "Runs a program on your computer.";
             if (step.Type.StartsWith("input.", StringComparison.OrdinalIgnoreCase)) return "Presses keys or moves the mouse.";
-            if (step.Type.Equals("core.writeFile", StringComparison.OrdinalIgnoreCase)
+            if (step.Type.Equals("core.editFileLines", StringComparison.OrdinalIgnoreCase)
+                || step.Type.Equals("core.writeFile", StringComparison.OrdinalIgnoreCase)
                 || step.Type.Equals("core.deleteFile", StringComparison.OrdinalIgnoreCase)) return "Changes files on your computer.";
             if (step.Type.StartsWith("remote.", StringComparison.OrdinalIgnoreCase)) return "Controls another Cuebot.";
             if (step.Type.Equals("core.httpRequest", StringComparison.OrdinalIgnoreCase)) return "Sends requests to the internet or to devices on your network.";
-            if (step.Type.Equals("fourthwall.sendThankYou", StringComparison.OrdinalIgnoreCase)) return "Sends a file from your computer.";
+            if (step.Type.Equals("discord.sendFile", StringComparison.OrdinalIgnoreCase)
+                || step.Type.Equals("fourthwall.sendThankYou", StringComparison.OrdinalIgnoreCase)) return "Sends a file from your computer.";
             if (RawRequests.Contains(step.Type)) return "Sends raw requests to another app, which can do anything that app can.";
             if (importSends && Reads.Contains(step.Type)) return "Reads files, the clipboard or your stream key, and the import can send them away.";
         }
