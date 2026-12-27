@@ -46,6 +46,7 @@ public sealed class ProfileService : IDisposable
             _file = new JsonFile<BotProfile>(paths.File("actions.json"), log);
             _profile = _file.Value;
             _profile.Queues ??= []; // older or hand-edited files
+            foreach (var group in _profile.TimerGroups ?? []) group.Members ??= [];
         }
         else
         {

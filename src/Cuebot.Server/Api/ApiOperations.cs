@@ -922,7 +922,7 @@ public sealed partial class ApiOperations(ServerServices services, Func<IReadOnl
             var kindText = choice["kind"]?.GetValue<string>() ?? "";
             if (!Enum.TryParse<TransferKind>(kindText, ignoreCase: true, out var kind))
             {
-                problems.Add(Problem($"items[{i}].kind", $"Unknown kind '{kindText}' (action, queue, command, timer, global)"));
+                problems.Add(Problem($"items[{i}].kind", $"Unknown kind '{kindText}' (action, queue, command, timer, timerGroup, global)"));
                 continue;
             }
             var name = choice["name"]?.GetValue<string>();

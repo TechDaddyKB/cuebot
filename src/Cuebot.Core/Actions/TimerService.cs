@@ -248,7 +248,7 @@ public sealed partial class TimerService : IDisposable
         {
             foreach (var rt in _state.Values) rt.Lines++;
         }
-        CountGroupChat();
+        CountGroupChat(e);
     }
 
     private async Task LoopAsync()

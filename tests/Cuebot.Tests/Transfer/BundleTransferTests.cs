@@ -71,7 +71,7 @@ public sealed class BundleTransferTests : IDisposable
             Members =
             [
                 new() { ActionId = _mainId },
-                new() { Message = "Remember to hydrate", Enabled = false },
+                new() { Message = "Remember to hydrate", Enabled = false, Platforms = ["Kick"] },
             ],
         };
         var empty = new TimerGroupDefinition { Name = "Empty" };
@@ -108,6 +108,7 @@ public sealed class BundleTransferTests : IDisposable
         Assert.Equal(group.Platforms, imported.Platforms);
         Assert.False(imported.Members[1].Enabled);
         Assert.Equal("Remember to hydrate", imported.Members[1].Message);
+        Assert.Equal(["Kick"], imported.Members[1].Platforms);
         Assert.Empty(_target.Profile.Snapshot.TimerGroups.Single(g => g.Name == "Empty").Members);
         var action = _target.Profile.Snapshot.FindAction("Main (2)")!;
         Assert.Equal(action.Id, imported.Members[0].ActionId);

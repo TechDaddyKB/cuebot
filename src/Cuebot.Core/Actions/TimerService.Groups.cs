@@ -1,4 +1,6 @@
 using Cuebot.Core.Chat;
+using Cuebot.Core.Commands;
+using Cuebot.Core.Events;
 using Cuebot.Core.Storage;
 
 namespace Cuebot.Core.Actions;
@@ -88,8 +90,11 @@ public sealed partial class TimerService
             runtime.ArmedAt = now;
         }
         if (scheduled && _time.GetElapsedTime(runtime.ArmedAt.Value, now) < TimeSpan.FromSeconds(interval)) return null;
-        if (scheduled) runtime.ArmedAt = now;   // even when a gate fails, wait for the next interval
-        if (runtime.Lines < group.MinChatLines || !_live.Allows(group.OnlyWhileLive, group.Platforms)) return null;
+        // Short of chat, a due group stays due until the lines arrive. Offline or empty, it waits one more interval.
+        var live = _live.Allows(group.OnlyWhileLive, group.Platforms);
+        if (live && runtime.Lines < group.MinChatLines) return null;
+        if (scheduled) runtime.ArmedAt = now;
+        if (!live) return null;
 
         var available = group.Members
             .Where(m => m.Enabled && (m.ActionId is { } id
@@ -126,8 +131,10 @@ public sealed partial class TimerService
             if (unplayed.Count == 0)
             {
                 progress.Played.Clear();
-                unplayed = available.Count > 1 ? available.Where(m => m.Id != progress.Last).ToList() : available;
+                unplayed = available;
             }
+            // A new round does not start with the item that ran last.
+            if (progress.Played.Count == 0 && unplayed.Count > 1) unplayed = unplayed.Where(m => m.Id != progress.Last).ToList();
             lock (_gate) member = unplayed[_random.Next(unplayed.Count)];
             progress.Played.Add(member.Id);
         }
@@ -157,11 +164,11 @@ public sealed partial class TimerService
             var group = profile.TimerGroups.FirstOrDefault(g => g.Id == turn.Group.Id);
             if (profile.TimerGroupsPaused || group is not { Enabled: true }
                 || !group.Members.Any(m => m.Id == turn.Member.Id && m.Enabled)) return;
+            var platforms = (turn.Member.Platforms is { Count: > 0 } own ? own : turn.Group.Platforms)?.ToArray() ?? [];
             if (turn.Member.ActionId is { } id)
             {
                 // Recheck after dispatch in case an action was disabled or removed between selection and execution.
                 if (profile.FindAction(id) is not { Enabled: true } action || _groupEngine is null) return;
-                var platforms = turn.Group.Platforms?.ToArray() ?? [];
                 ran = await _groupEngine().RunAsync(action, new Dictionary<string, object?>
                 {
                     ["timerGroupName"] = turn.Group.Name,
@@ -173,7 +180,7 @@ public sealed partial class TimerService
             }
             else if (_groupChat is not null)
             {
-                await _groupChat().SendToPlatformsAsync(turn.Group.Platforms ?? [], turn.Member.Message!, _stop).ConfigureAwait(false);
+                await _groupChat().SendToPlatformsAsync(platforms, turn.Member.Message!, _stop).ConfigureAwait(false);
                 ran = true;
             }
         }
@@ -191,8 +198,10 @@ public sealed partial class TimerService
         }
     });
 
-    private void CountGroupChat()
+    private void CountGroupChat(BotEvent e)
     {
+        // Cuebot's own posts come back as chat. Counting them would let a group answer itself in an empty chat.
+        if (e.Args.GetBool("isInternal") || e.Args.GetBool("isBotAccount")) return;
         lock (_groupGate)
             foreach (var group in _profile.Snapshot.TimerGroups)
             {

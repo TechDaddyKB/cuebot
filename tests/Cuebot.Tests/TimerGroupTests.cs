@@ -9,7 +9,7 @@ using Cuebot.Tests.ChatExtras;
 
 namespace Cuebot.Tests;
 
-public sealed class TimerGroupTests
+public sealed partial class TimerGroupTests
 {
     [Fact]
     public async Task Ordered_groups_skip_disabled_deleted_and_empty_items()
@@ -255,7 +255,7 @@ public sealed class TimerGroupTests
 
         public Task SendAsync(string text, CancellationToken ct = default)
         {
-            Messages.Add(text);
+            lock (Messages) Messages.Add(text);
             FirstMessage.TrySetResult(text);
             return Task.CompletedTask;
         }
@@ -336,7 +336,18 @@ public sealed class TimerGroupTests
             return Timers.TickGroupsAsync();
         }
 
-        public void ChatLine() => Bus.Publish(new BotEvent(ChatHub.MessageEvent, new Dictionary<string, object?>()));
+        /// <summary>What Twitch got so far, safe to read while a turn still runs.</summary>
+        public string[] Messages()
+        {
+            lock (Twitch.Messages) return Twitch.Messages.ToArray();
+        }
+
+        public void ChatLine(string? flag = null)
+        {
+            var args = new Dictionary<string, object?>();
+            if (flag is not null) args[flag] = true;
+            Bus.Publish(new BotEvent(ChatHub.MessageEvent, args));
+        }
 
         public void Dispose()
         {

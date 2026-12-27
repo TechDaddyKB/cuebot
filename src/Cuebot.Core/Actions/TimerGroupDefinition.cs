@@ -43,4 +43,8 @@ public sealed class TimerGroupMember
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Message { get; set; }
+
+    /// <summary>This member's own chat destinations. Null or empty uses the group's; the live check always uses the group's.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<string>? Platforms { get; set; }
 }
