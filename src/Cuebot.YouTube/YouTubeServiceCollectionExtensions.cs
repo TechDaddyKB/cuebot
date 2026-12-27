@@ -26,6 +26,7 @@ public static class YouTubeServiceCollectionExtensions
             sp.GetRequiredService<HttpClient>(),
             sp.GetRequiredService<EventBus>(),
             sp.GetRequiredService<AppLog>()));
+        services.AddSingleton<Cuebot.Core.Users.IViewerDataStore>(sp => sp.GetRequiredService<YouTubeService>().RecentChatters);
         services.AddSingleton<IConnectionStatus>(sp => sp.GetRequiredService<YouTubeService>());
         services.AddSingleton(sp => new Cuebot.Core.Transfer.ImportAccount("YouTube", () => sp.GetRequiredService<YouTubeService>().IsBroadcasterSignedIn, CanChat: true));
         services.AddSingleton(sp => new Cuebot.Core.Transfer.ImportAccount("YouTube bot", () => sp.GetRequiredService<YouTubeService>().IsBotSignedIn));

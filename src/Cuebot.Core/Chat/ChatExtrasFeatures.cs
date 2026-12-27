@@ -33,6 +33,8 @@ public static class ChatExtrasFeatures
                 sp.GetServices<IEmoteProvider>(),
                 sp.GetServices<IEmoteChannelSource>());
         });
+        services.AddSingleton<Users.IViewerDataStore>(sp => sp.GetRequiredService<ChatHub>());
+        services.AddSingleton<Users.IViewerDataStore>(sp => sp.GetRequiredService<EmoteService>());
         services.AddSingleton<ISubActionHandler, RefreshEmotesSubAction>();
         services.AddSingleton<ITriggerProvider, EmoteTriggers>();
         services.AddSingleton<IScriptFunctionProvider, EmoteScriptFunctions>();

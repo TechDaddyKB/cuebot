@@ -37,6 +37,7 @@ public sealed class YouTubeService : IConnectable, IAsyncDisposable, Cuebot.Core
     private readonly AccountTokens _bot;
     private readonly YouTubeApi _api;
     private readonly ChatterDirectory _chatters = new();
+    internal Cuebot.Core.Users.IViewerDataStore RecentChatters => _chatters;
     private readonly SemaphoreSlim _connectGate = new(1, 1);
     private readonly Dictionary<string, string> _banIds = new(StringComparer.Ordinal);
     private readonly IDisposable _pollWatch;
