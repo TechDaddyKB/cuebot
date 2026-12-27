@@ -213,6 +213,25 @@ public sealed class GroupStore : IViewerDataStore, IDisposable
         lock (_gate) return Find(group)?.Users.Any(u => u.Is(platform, userId, userName)) ?? false;
     }
 
+    /// <summary>Puts a whole group in place, or takes it away (null), for an import or its undo. No triggers.</summary>
+    internal void Replace(string name, GroupDefinition? group)
+    {
+        lock (_gate)
+        {
+            var at = _groups.FindIndex(g => string.Equals(g.Name, name, StringComparison.OrdinalIgnoreCase));
+            if (group is null)
+            {
+                if (at >= 0) _groups.RemoveAt(at);
+            }
+            else if (at >= 0) _groups[at] = Json.Clone(group);
+            else _groups.Add(Json.Clone(group));
+            Save();
+        }
+        Changed?.Invoke();
+    }
+
+    internal Exception? TrySave() => _file?.TrySave();
+
     /// <summary>Copies of the members of a group (empty when it does not exist).</summary>
     public IReadOnlyList<GroupMember> UsersIn(string group)
     {

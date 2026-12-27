@@ -1,6 +1,7 @@
 using Cuebot.Core;
 using Cuebot.Core.Logging;
 using Cuebot.Core.Storage;
+using Cuebot.Core.Users;
 using Cuebot.Core.Variables;
 
 namespace Cuebot.Tests.Variables;
@@ -25,6 +26,31 @@ public sealed class UserVariablesSavingTests : IDisposable
         Assert.Null(Saved());
         clock.Advance(TimeSpan.FromMilliseconds(100));
         Assert.Equal("5", Saved());
+    }
+
+    [Fact]
+    public void Values_are_exchanged_all_or_none_and_put_back_exactly()
+    {
+        using var users = new UserVariables(_paths, new AppLog(), new ManualClock());
+        users.Set("twitch", "1", "ann", "points", 5, persist: true);
+        var (single, bulk) = (0, 0);
+        users.Changed += _ => single++;
+        users.BulkChanged += () => bulk++;
+        var before = users.ExactValues("points");
+        var ann = before[ViewerMove.Key("twitch", "1")];
+        var wrong = ann with { Value = 6L };
+        VariableExchange To(string id, StoredVariable? from, long? to) => new("twitch", id, "someone", "points", from, to is { } v ? new(v, true, default) : null);
+
+        Assert.False(users.Exchange([To("2", null, 9), To("1", wrong, 7)]));
+        Assert.Equal(before, users.ExactValues("points"));
+        Assert.Equal((0, 0), (single, bulk));
+        Assert.True(users.Exchange([To("2", null, 9), To("1", ann, 7)]));
+        Assert.Equal((0, 1), (single, bulk));
+        Assert.Equal(9L, users.Get("twitch", "2", "points"));
+
+        var now = users.ExactValues("points");
+        Assert.True(users.Exchange([To("2", now[ViewerMove.Key("twitch", "2")], null), To("1", now[ViewerMove.Key("twitch", "1")], null) with { After = ann }]));
+        Assert.Equal(before, users.ExactValues("points"));
     }
 
     [Fact]

@@ -123,6 +123,33 @@ public sealed partial class WatchTimeService
         static long Clamp(long n) => Math.Clamp(n, 0, MaxMinutes);
     }
 
+    /// <summary>What is saved for every account, by <see cref="WatchTimeEntry.Key"/>.</summary>
+    internal Dictionary<string, WatchTimeEntry> ExactMinutes()
+    {
+        lock (_gate) return _store.All.ToDictionary(e => e.Key, StringComparer.Ordinal);
+    }
+
+    /// <summary>
+    /// Puts entries in place of others, saved at once: all of them, or none and false when one is not what it was. Without
+    /// triggers. Throws an <see cref="IOException"/> when it cannot be saved.
+    /// </summary>
+    internal bool Exchange(IReadOnlyList<(string Key, WatchTimeEntry? Before, WatchTimeEntry? After)> entries)
+    {
+        if (entries.Count == 0) return true;
+        lock (_gate)
+            if (!Same()) return false;
+        var done = _store.Commit(() =>
+        {
+            if (!Same()) return false;
+            foreach (var (_, before, after) in entries) _store.Put(after ?? before! with { Minutes = 0, OfflineMinutes = 0 });
+            return true;
+        });
+        if (done) Changed?.Invoke();
+        return done;
+
+        bool Same() => entries.All(e => _store.Get(e.Key) == e.Before);
+    }
+
     /// <summary>Takes everybody's minutes away, or those of one platform. Returns how many accounts had some.</summary>
     public int ResetAll(string? platform = null)
     {

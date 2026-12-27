@@ -84,7 +84,7 @@ public sealed partial class PointsService
                 _log.Error("Points", "Could not check the reset schedule", ex);
                 return;
             }
-            var due = All(_settings).Where(c => IsDue(c, today)).Select(c => c.VariableName).ToArray();
+            var due = All(_settings).Where(c => IsDue(c, today) && !_held.Contains(c.VariableName)).Select(c => c.VariableName).ToArray();
             if (due.Length == 0 || _resetFailed is { } failed && (now - failed).Duration() < ResetRetry) return;
             _resetting = true;
             // The backup can take a while: timers and chat go on meanwhile.
@@ -118,7 +118,7 @@ public sealed partial class PointsService
                 {
                     if (_disposed || Today != today || _zone != _time.LocalTimeZone.Id ||
                         Find(variable) is not { } c || c.VariableName != variable || !IsDue(c, today) ||
-                        held.Contains(variable)) continue;
+                        held.Contains(variable) || _held.Contains(variable)) continue;
                     name = c.Name;
                     removed = _vars.Locked(() =>
                     {

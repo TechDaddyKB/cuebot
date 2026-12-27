@@ -32,6 +32,12 @@ public sealed class YouTubeViewerKeeper : IViewerDataStore
     /// <summary>The most calls on a day when viewers are overdue: enough to check 100,000 of them within the grace days.</summary>
     public const int CatchUpUnits = 700;
 
+    /// <summary>
+    /// The most of <see cref="DailyUnits"/> that go to viewers who are not in Cuebot yet: 3,000 of them a day. The rest is
+    /// for the ones who are, because they are erased when they are not checked in time.
+    /// </summary>
+    public const int ImportUnits = 60;
+
     /// <summary>Progress is saved every so many calls (up to 35 on the largest catch-up day), so a crash repeats at most these.</summary>
     private const int CallsPerSave = 10;
 
@@ -120,6 +126,51 @@ public sealed class YouTubeViewerKeeper : IViewerDataStore
             }
             Save();
         }
+    }
+
+    /// <summary>
+    /// Asks YouTube about viewers an import would like to write, and notes who exists. Within the daily limit, and never
+    /// while a refresh runs. Who is not in Exists or Gone waits.
+    /// </summary>
+    /// <param name="viewers">The channel ids, and when each viewer was last active.</param>
+    /// <param name="mostUnits">The most calls to make now.</param>
+    internal async Task<YouTubeCheckResult> CheckNewAsync(IReadOnlyCollection<(string ChannelId, DateTimeOffset? LastActive)> viewers, int mostUnits, CancellationToken ct = default)
+    {
+        var all = viewers.Select(v => v.ChannelId).Distinct(StringComparer.Ordinal).ToArray();
+        YouTubeCheckResult NotNow(string problem) => new(new Dictionary<string, ViewerName>(), [], all, 0, problem);
+        if (_data.Version != 1) return NotNow(Status.Problem ?? "Update Cuebot first.");
+        await _running.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (_lookup() is not { } lookup) return NotNow(YouTubeChannelChecker.NoYouTube);
+            if (lookup.WhyNot() is { } reason) return NotNow(reason);
+            var now = _time.GetUtcNow();
+            int left;
+            lock (_gate)
+            {
+                NewDay(lookup, now);
+                left = Math.Min(Math.Min(ImportUnits - _data.ImportUnits, DailyUnits - _data.Units), mostUnits);
+            }
+            if (left <= 0) return NotNow("Cuebot reached its own daily limit for these checks. It goes on tomorrow.");
+            var active = viewers.GroupBy(v => v.ChannelId, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Max(v => v.LastActive), StringComparer.Ordinal);
+            var result = await Checker.CheckAsync(all, left, page =>
+            {
+                lock (_gate) (_data.Units, _data.ImportUnits) = (_data.Units + 1, _data.ImportUnits + 1);
+                Record(page.Keys.Select(id => (id, active[id], (DateTimeOffset?)now)));
+            }, ct).ConfigureAwait(false);
+            return result;
+        }
+        finally
+        {
+            _running.Release();
+        }
+    }
+
+    // Under _gate.
+    private void NewDay(IYouTubeChannelLookup lookup, DateTimeOffset now)
+    {
+        if (_data.UnitsDayEnds is not { } ends || now >= ends || ends > now + TimeSpan.FromHours(26))
+            (_data.Units, _data.ImportUnits, _data.UnitsDayEnds) = (0, 0, lookup.QuotaResetsAt);
     }
 
     /// <summary>When YouTube last confirmed this channel; null when it never did.</summary>
@@ -332,7 +383,7 @@ public sealed class YouTubeViewerKeeper : IViewerDataStore
         int used;
         lock (_gate)
         {
-            if (_data.UnitsDayEnds is not { } ends || now >= ends || ends > now + TimeSpan.FromHours(26)) (_data.Units, _data.UnitsDayEnds) = (0, lookup.QuotaResetsAt);
+            NewDay(lookup, now);
             used = _data.Units;
         }
         // Today's share: what it takes to be done a day before each viewer expires.

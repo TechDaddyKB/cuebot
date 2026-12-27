@@ -116,6 +116,28 @@ public sealed class AccountLinks : IViewerDataStore
         get { lock (_gate) return _data.Groups.Select(Copy).ToArray(); }
     }
 
+    /// <summary>Puts whole groups in place by id, or takes them away (null), for an import or its undo. Names no viewer in the log.</summary>
+    internal void Replace(IReadOnlyDictionary<string, AccountLinkGroup?> groups)
+    {
+        if (groups.Count == 0) return;
+        lock (_gate)
+        {
+            var at = new Dictionary<string, int>(StringComparer.Ordinal);
+            for (var i = 0; i < _data.Groups.Count; i++) at[_data.Groups[i].Id] = i;
+            foreach (var (id, group) in groups)
+            {
+                if (group is null) continue;
+                if (at.TryGetValue(id, out var index)) _data.Groups[index] = Copy(group);
+                else _data.Groups.Add(Copy(group));
+            }
+            _data.Groups.RemoveAll(g => groups.TryGetValue(g.Id, out var now) && now is null);
+            Save();
+        }
+        Changed?.Invoke();
+    }
+
+    internal Exception? TrySave() => _file?.TrySave();
+
     /// <summary>Validate the snapshot and commit the wallet changes before a concurrent unlink can take effect.</summary>
     internal T WhileLinked<T>(IReadOnlyList<ViewerMove> moves, Func<T> commit)
     {

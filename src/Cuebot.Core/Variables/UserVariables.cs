@@ -18,6 +18,12 @@ public sealed record UserVariableInfo(
 public sealed record UserVariableChange(
     string Platform, string UserId, string UserName, string Name, VariableChangeKind Kind, object? OldValue, object? NewValue, bool Persisted);
 
+/// <summary>A value with everything that belongs to it, to put back exactly.</summary>
+internal sealed record StoredVariable(object? Value, bool Persisted, DateTimeOffset LastWrite);
+
+/// <summary>One value to put in place of another; null is no value.</summary>
+internal sealed record VariableExchange(string Platform, string UserId, string UserName, string Name, StoredVariable? Before, StoredVariable? After);
+
 /// <summary>On-disk shape of user-variables.json.</summary>
 public sealed class UserVariablesDocument
 {
@@ -111,6 +117,50 @@ public sealed class UserVariables : IViewerDataStore, IDisposable
             foreach (var u in _users.Values)
                 if (u.Vars.TryGetValue(name, out var e)) found.Add((u.Platform, u.UserId, u.UserName, e.Value));
         return found;
+    }
+
+    /// <summary>One variable of every user, by <see cref="ViewerMove.Key"/>, to compare and put back.</summary>
+    internal Dictionary<string, StoredVariable> ExactValues(string name)
+    {
+        var found = new Dictionary<string, StoredVariable>(StringComparer.Ordinal);
+        lock (_gate)
+            foreach (var u in _users.Values)
+                if (u.Vars.TryGetValue(name, out var e)) found[ViewerMove.Key(u.Platform, u.UserId)] = new(e.Value, e.Persisted, e.LastWrite);
+        return found;
+    }
+
+    /// <summary>
+    /// Puts values in place of others: all of them, or none and false when one is not what it was. Names of known users
+    /// stay. No <see cref="Changed"/>, and <see cref="BulkChanged"/> once.
+    /// </summary>
+    internal bool Exchange(IReadOnlyList<VariableExchange> values)
+    {
+        if (values.Count == 0) return true;
+        lock (_gate)
+        {
+            foreach (var v in values)
+            {
+                var now = _users.TryGetValue(Key(v.Platform, v.UserId), out var user) && user.Vars.TryGetValue(v.Name, out var e) ? new StoredVariable(e.Value, e.Persisted, e.LastWrite) : null;
+                if (now != v.Before) return false;
+            }
+            foreach (var v in values)
+            {
+                if (v.After is { } after)
+                {
+                    var known = _users.ContainsKey(Key(v.Platform, v.UserId));
+                    GetOrAddUser(v.Platform, v.UserId, known ? null : v.UserName).Vars[v.Name] = new Entry(v.Name, after.Value, after.Persisted, after.LastWrite);
+                }
+                else if (_users.TryGetValue(Key(v.Platform, v.UserId), out var user))
+                {
+                    user.Vars.Remove(v.Name);
+                    RemoveIfEmpty(user);
+                }
+            }
+            if (values.Any(v => v.Before?.Persisted == true || v.After?.Persisted == true)) MarkDirty();
+        }
+        Interlocked.Increment(ref _version);
+        BulkChanged?.Invoke();
+        return true;
     }
 
     // The backup runs without holding either store lock. Compare immutable entry identities under Locked
