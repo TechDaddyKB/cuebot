@@ -89,7 +89,8 @@ The status line under the timer tells you what happens next, like `Next in 12:30
 - Changing how often it goes off (the seconds, **Random interval**, **Cron** or **Repeat**), or switching it off and
   on, starts the countdown again.
 - **Min chat lines**: when fewer chat messages came in, the timer **skips that round** and tries again one whole wait
-  later. It does not go off the moment the lines arrive. Every chat message Cuebot sees counts, on any platform.
+  later. It does not go off the moment the lines arrive. Every chat message Cuebot sees counts, on any platform,
+  but someone other than Cuebot must have written too.
 - **Only while live**: while you are offline, the timer skips the round the same way. A platform Cuebot has not heard
   from yet counts as offline.
 

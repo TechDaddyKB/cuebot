@@ -201,7 +201,7 @@ public sealed partial class TimerService
     private void CountGroupChat(BotEvent e)
     {
         // Cuebot's own posts come back as chat. Counting them would let a group answer itself in an empty chat.
-        if (e.Args.GetBool("isInternal") || e.Args.GetBool("isBotAccount")) return;
+        if (IsOwnPost(e)) return;
         lock (_groupGate)
             foreach (var group in _profile.Snapshot.TimerGroups)
             {
