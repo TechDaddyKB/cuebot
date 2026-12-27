@@ -104,4 +104,28 @@ public sealed class SetCommandCooldownTests : IDisposable
         _store.Dispose();
         _log.Dispose();
     }
+
+    [Fact]
+    public async Task Rules_share_names_across_commands_but_keep_personal_and_shared_slots_separate()
+    {
+        var command = _store.Find("Hello")!;
+        command.ExtraRules = new() { Requirements = [
+            new() { Kind = RequirementKind.Cooldown, Cooldown = CommandCooldown.Command, Seconds = 60 },
+            new() { Kind = RequirementKind.Cooldown, Cooldown = CommandCooldown.Group, Name = "Games", Seconds = 60 },
+            new() { Kind = RequirementKind.Cooldown, Cooldown = CommandCooldown.Group, Name = " games ", Seconds = 60 },
+            new() { Kind = RequirementKind.Cooldown, Cooldown = CommandCooldown.PersonInGroup, Name = "games", Seconds = 60 },
+            new() { Kind = RequirementKind.Cooldown, Cooldown = CommandCooldown.Person, Seconds = 60 },
+        ] };
+        _store.Save(command);
+        Assert.True((await Run("Lengthen by", SetCommandCooldownSubAction.Everyone)).Success);
+        Assert.Equal(30, Cooldowns.GlobalRemaining("group:GAMES").TotalSeconds);
+        Assert.Equal(30, Cooldowns.GlobalRemaining($"rule:{_key}:0").TotalSeconds);
+        Assert.True((await Run("Set to", SetCommandCooldownSubAction.OneViewer)).Success);
+        Assert.Equal(30, Cooldowns.UserRemaining($"rule:{_key}:4", "twitch:1").TotalSeconds);
+        Cooldowns.Restart("group:GAMES", "twitch:2", TimeSpan.FromSeconds(50));
+        Assert.True((await Run("Shorten by", SetCommandCooldownSubAction.AllViewers, "10")).Success);
+        Assert.Equal(20, Cooldowns.UserRemaining("group:GAMES", "twitch:1").TotalSeconds);
+        Assert.Equal(40, Cooldowns.UserRemaining("group:GAMES", "twitch:2").TotalSeconds);
+        Assert.Equal(30, Cooldowns.GlobalRemaining("group:GAMES").TotalSeconds);
+    }
 }

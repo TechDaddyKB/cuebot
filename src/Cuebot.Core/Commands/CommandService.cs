@@ -58,6 +58,7 @@ public sealed partial class CommandService : IPeriodicService, IDisposable
     }
 
     public CooldownTracker Cooldowns { get; }
+    internal CommandRequirements Requirements => _requirements.Value;
 
     /// <summary>
     /// Evaluates one "chat.message" event against every command and publishes the resulting events, which are also

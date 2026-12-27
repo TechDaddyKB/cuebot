@@ -93,8 +93,10 @@ public sealed partial class CommandRequirements(PointsService? points = null, Ti
         public Dictionary<string, (DateTimeOffset At, CommandParticipant Viewer)> People { get; } = [];
     }
 
-    private string Person(CommandParticipant viewer) => links?.GroupOf(viewer.Platform, viewer.Id) is { } group
-        ? "linked:" + group.Id : viewer.Platform.ToLowerInvariant() + ":" + viewer.Id;
+    private string Person(CommandParticipant viewer) => Person(viewer.Platform, viewer.Id);
+
+    internal string Person(string platform, string id) => links?.GroupOf(platform, id) is { } group
+        ? "linked:" + group.Id : platform.ToLowerInvariant() + ":" + id;
 
     /// <summary>Pass the actual target action(s) so the review gate can refuse them before any charge.</summary>
     public CommandAdmission CheckAndCharge(CommandDefinition command, IReadOnlyDictionary<string, object?> chat,
