@@ -5,11 +5,11 @@
 
 ## Get command group state
 
-Checks a group of chat commands and tells you if all, none or some are turned on. Command groups are made on the Commands page.
+Checks a group of chat commands and tells you if all, none or some are turned on. Command groups are made on the Chat Commands page.
 
 | Setting | What to put in |
 | --- | --- |
-| **Command group** | The command group's name from the Commands page. |
+| **Command group** | The command group's name from the Chat Commands page. |
 
 **Variables it adds**
 
@@ -27,7 +27,7 @@ Checks if one chat command is turned on, and how many times it has been used. Pa
 
 | Setting | What to put in |
 | --- | --- |
-| **Command** | The command's name from the Commands page. The default %commandName% is the command that started this action. Starts as: `%commandName%`. |
+| **Command** | The command's name from the Chat Commands page. The default %commandName% is the command that started this action. Starts as: `%commandName%`. |
 
 **Variables it adds**
 
@@ -68,7 +68,7 @@ Sets a command's use counter back to zero, and/or the counters of single viewers
 
 | Setting | What to put in |
 | --- | --- |
-| **Command** | The command's name from the Commands page. The default %commandName% is the command that started this action. Starts as: `%commandName%`. |
+| **Command** | The command's name from the Chat Commands page. The default %commandName% is the command that started this action. Starts as: `%commandName%`. |
 | **Reset** | Counter = the total count. User counters = the counts of single viewers. Both = both. Options: Counter, User counters, Both. Starts as: `Counter`. |
 | **User's platform** | The site of the viewer, when you reset just one viewer. The default %platform% is whoever started the action. Starts as: `%platform%`. |
 | **Only this user id** | The id of the one viewer to reset. Empty = reset every viewer's counter. |
@@ -81,7 +81,7 @@ Turns all chat commands of a command group on or off, or flips them. Good for sw
 
 | Setting | What to put in |
 | --- | --- |
-| **Command group** | The command group's name from the Commands page. |
+| **Command group** | The command group's name from the Chat Commands page. |
 | **State** | Enable turns them on. Disable turns them off. Toggle turns all on unless they already are, then turns them off. Options: Enable, Disable, Toggle. Starts as: `Enable`. |
 
 **Variables it adds**
@@ -98,7 +98,7 @@ Turns one chat command on or off, or flips it. Good for a command that should on
 
 | Setting | What to put in |
 | --- | --- |
-| **Command** | The command's name from the Commands page. The default %commandName% is the command that started this action. Starts as: `%commandName%`. |
+| **Command** | The command's name from the Chat Commands page. The default %commandName% is the command that started this action. Starts as: `%commandName%`. |
 | **State** | Enable turns it on. Disable turns it off. Toggle switches it to the opposite. Options: Enable, Disable, Toggle. Starts as: `Enable`. |
 
 **Variables it adds**

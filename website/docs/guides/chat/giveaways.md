@@ -5,7 +5,7 @@ A **giveaway** lets viewers enter in chat for a chance to win a prize. Entering 
 viewers type `!join`, and after five minutes you draw one winner.
 
 !!! tip "Where to find it"
-    **Chat** (left rail) › **Giveaways & Store** › card **Giveaway**. The [store](store.md) is the **Store** card below
+    **Community** (left rail) › **Giveaways & Store** › card **Giveaway**. The [store](store.md) is the **Store** card below
     it. Or press ++ctrl+k++ and type "giveaway".
 
 ![The Giveaway card: Prize, the join command, Ticket cost, Tickets per viewer, Subscriber luck, Seconds, Winners, Subscribers only, Announce winners in chat, and the buttons Open giveaway to Cancel and refund](../../assets/shots/chat/card-giveaways-store-giveaway.png)
@@ -68,7 +68,7 @@ giveaway** sub-action and pick the **currency** there.
 ## Say "you're in!" in chat
 
 1. Go to **Automation** › **Actions** and click **+ New action**.
-2. Click **+ Trigger**, pick **Giveaways › Giveaway entered** and click **Add**.
+2. Click **+ Add trigger**, pick **Giveaways › Giveaway entered** and click **Add**.
 3. Add the sub-action **Send chat message (any platform)** with the text `%user%, you're in with %tickets% ticket(s)!`.
 
 ## Triggers and sub-actions

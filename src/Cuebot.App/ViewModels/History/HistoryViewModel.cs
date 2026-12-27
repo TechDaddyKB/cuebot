@@ -97,8 +97,8 @@ public sealed partial class HistoryViewModel : PageViewModel
 
     public string Summary => Runs.Count == 0
         ? _engine.History.Entries.Count == 0
-            ? "No runs yet. Actions marked 'Exclude from history' never appear here."
-            : "No runs match the search."
+            ? "No runs yet. Did you expect one? Open the Trigger viewer tab: it shows what came in and what that started. Actions marked 'Exclude from history' never appear here."
+            : "No runs match the search. If an action did not run at all, the Trigger viewer tab says why."
         : $"{Runs.Count} run(s), newest first (the last {_engine.History.Capacity} finished runs are kept)";
 
     partial void OnSearchChanged(string value) => Refresh();

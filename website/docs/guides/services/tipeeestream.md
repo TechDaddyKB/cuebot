@@ -5,10 +5,10 @@ account, and each donation becomes a trigger. Example: Kitsune donates 5 euros, 
 shows a tip alert on your overlay.
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Donations** › **TipeeeStream** in the **Services** list. Or press ++ctrl+k++ and type
+    **Connect** (left rail) › **Donations** › **TipeeeStream** in the **Services** list. Or press ++ctrl+k++ and type
     "donations".
 
-![Apps > Donations with TipeeeStream picked: the API key box, the optional user name, Connect and Send test event](../../assets/shots/donations/apps-donations-tipeeestream.png)
+![Connect > Donations with TipeeeStream picked: the API key box, the optional user name, Connect and Send test event](../../assets/shots/donations/connect-donations-tipeeestream.png)
 
 ## What you need
 
@@ -19,7 +19,7 @@ shows a tip alert on your overlay.
 ## Set it up
 
 1. Copy your API key from TipeeeStream (see [On the TipeeeStream side](#on-the-tipeeestream-side)).
-2. In Cuebot, click **Apps** in the left rail, then **Donations**.
+2. In Cuebot, click **Connect** in the left rail, then **Donations**.
 3. Click **TipeeeStream** in the **Services** list.
 4. Paste the key into **API key**. Under the box it now says **Saved token:** with dots and the last few letters.
 5. Optional: type your TipeeeStream name into **TipeeeStream user name (optional)**. You can leave it empty.

@@ -6,15 +6,15 @@ and your StreamElements overlays. Example: CozyCass tips $5, a moderator approve
 It does all of this on top of whatever else you use; your StreamElements overlays and settings keep working.
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Donations** › **StreamElements** in the **Services** list. Or press ++ctrl+k++ and type
+    **Connect** (left rail) › **Donations** › **StreamElements** in the **Services** list. Or press ++ctrl+k++ and type
     "donations".
 
-![Apps > Donations with StreamElements picked: the JWT token and Overlay Token boxes, the tick boxes, Connect, Send test event and Replay last tip](../../assets/shots/donations/apps-donations-streamelements.png)
+![Connect > Donations with StreamElements picked: the JWT token and Overlay Token boxes, the tick boxes, Connect, Send test event and Replay last tip](../../assets/shots/donations/connect-donations-streamelements.png)
 
 ## Set it up
 
 1. Copy your **JWT token** from StreamElements (see [On the StreamElements side](#on-the-streamelements-side)).
-2. In Cuebot, click **Apps** in the left rail, then **Donations**.
+2. In Cuebot, click **Connect** in the left rail, then **Donations**.
 3. Click **StreamElements** in the **Services** list.
 4. Paste the token into the **JWT token** box. The line below it shows the saved token as dots.
 5. Click **Connect**. The status line says "Connected to StreamElements as *YourName* (Twitch) (Astro)".

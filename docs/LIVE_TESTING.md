@@ -23,7 +23,7 @@ helps find it in the log.
 - [ ] Optional: run the automated tests for what you will use on stream (see [Running](#running)), for example
       `tools/run-live-tests.sh Kick`. Leave `CUEBOT_LIVE_STREAM` unset so nothing goes live.
 
-**Twitch rewards** (Platforms > Twitch)
+**Twitch rewards** (Connect > Twitch)
 
 - [ ] **Rewards** tab: **Load from Twitch** lists your rewards, and "N of 50 rewards used" matches your Twitch
       dashboard. Rewards made on the Twitch website show as read-only.
@@ -33,7 +33,7 @@ helps find it in the log.
 - [ ] **Power-ups** tab: **Load from Twitch** lists your custom Power-ups with their bits price, and "N of 50" matches
       your dashboard. They are read-only by design: Twitch does not let apps change them.
 
-**Kick rewards** (Platforms > Kick, **Channel rewards** card)
+**Kick rewards** (Connect > Kick, **Channel rewards** card)
 
 - [ ] **Load from Kick** lists your rewards, and "N of 50 rewards used" matches kick.com.
 - [ ] **+ Reward**: make "Cuebot test" (cost 1, enabled), **Save to Kick**. It shows on kick.com. Change it, save,
@@ -48,7 +48,7 @@ helps find it in the log.
 - [ ] Optional: a second action with the Twitch **Custom power-up redemption** trigger, if you have a custom Power-up
       someone may buy.
 
-**Fourthwall** (Apps > Webhooks; skip this part if you do not use Fourthwall)
+**Fourthwall** (Connect > Webhooks; skip this part if you do not use Fourthwall)
 
 - [ ] **Relay** tab: copy the Fourthwall address. **Services** tab: the shop's webhook secret is in the **Fourthwall**
       card and **Enabled** is ticked.
@@ -80,7 +80,7 @@ helps find it in the log.
 - [ ] Set **Approvals** to **Allow everything in this chat** and ask for a delete: no Approve card, a line **Allowed
       without asking: ...** instead. **New chat** sets it back to **Ask every time**. A feature request still asks.
 
-**Speech and the flowchart** (Audio > Speech; Actions > Flowchart)
+**Speech and the flowchart** (Audio > Text to Speech; Actions > Flowchart)
 
 - [ ] **Pause** then **Play** on the speech queue: the label switches between **Paused** and **Playing**, and the
       button for the current state is greyed out.
@@ -89,7 +89,7 @@ helps find it in the log.
 - [ ] Flowchart: right-click empty space > **Add step here…**; drag from a **+** port onto a step; right-click a line >
       **Disconnect** (the steps move into a turned-off "Disconnected steps" group), then Ctrl+Z.
 
-**Decks and the phone app** (Input > Decks; Cuebot Companion on a phone or tablet)
+**Decks and the phone app** (Buttons > Phone & Web Decks; Cuebot Companion on a phone or tablet)
 
 - [ ] Ask the Assistant to make a deck of a few actions. It appears on the **Decks** page straight away (no restart),
       and each button's **Action** dropdown shows the action's name.
@@ -103,13 +103,13 @@ helps find it in the log.
 - [ ] Click **New deck token** on the Servers page: the Deck tab says the deck token was not accepted and offers
       **Pair again** (it does not spin on "Loading the deck…"). Pair again and the deck comes back.
 
-**Points, games and linked accounts** (Chat > Points and Chat > Games & Commands; a second account on another
+**Points, games and linked accounts** (Community > Points and Chat > Games & Commands; a second account on another
 platform helps)
 
 - [ ] Start Cuebot after you are already live: within a minute the **Earning** card on **Points** says
       **Live on** your platforms (no stream-online event needed), and chatting earns points.
 - [ ] `!points`, `!top` and `!toptwitch` (or your platform) answer in the chat you typed them in. Make a command
-      called `!points` on **Automation > Commands**: Cuebot's own `!points` goes quiet; delete it again.
+      called `!points` on **Chat > Chat Commands**: Cuebot's own `!points` goes quiet; delete it again.
 - [ ] `!give` someone a few points, then `!gamble 10`, `!slots 10` and `!duel name 10` + `!accept`: each answers,
       balances change, and a second `!gamble` straight away is ignored (30-second per-viewer wait).
 - [ ] Link two accounts: on one platform `!linkkick yourKickName`, then on Kick `!linktwitch yourTwitchName`. Both
@@ -122,7 +122,7 @@ platform helps)
 - [ ] Settings > Backups > **Back up now**: the new zip is small (no `piper`, `models` or `cache` folder inside), even
       with Piper voices downloaded.
 
-**Game categories** (Platforms > Game categories)
+**Game categories** (On stream > Game categories)
 
 - [ ] Start VTube Studio (or another Steam tool) from Steam: the page still says **No game running**. Start a Steam
       game: within a few seconds it says **Playing now:** with the game's name.
@@ -271,7 +271,7 @@ again afterwards.
 ### 4e. While live: stream data and the companion app (#44, #45)
 
 - [ ] **Test events stay out of lasting totals**: before going live, send a StreamElements or Streamlabs test tip and an
-      Emulate (everything) cheer. **Chat & Events > Stream Data** lists both as "Test · This stream only"; a stats
+      Emulate (everything) cheer. **On stream > Totals & Corrections** lists both as "Test · This stream only"; a stats
       label shows them as latest, but the all-time top donation does not change.
 - [ ] **Going live clears them**: go live after being offline for more than 15 minutes. The test entries are gone from
       the latest labels and recent lists.

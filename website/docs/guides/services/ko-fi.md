@@ -8,14 +8,14 @@ someone buys you a $5 coffee, and Cuebot thanks them in chat by name.
 Ko-fi reaches Cuebot through a relay. Set one up first: see [Webhooks](webhooks.md).
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Webhooks** › tab **Services** › card **Ko-fi**, and below it the card **Ko-fi extras**.
+    **Connect** (left rail) › **Webhooks** › tab **Services** › card **Ko-fi**, and below it the card **Ko-fi extras**.
     The address to give Ko-fi is on tab **Relay** › card **Webhook URLs**. Or press ++ctrl+k++ and type "ko-fi".
 
 ![The Ko-fi card with the verification token box and Send test event](../../assets/screens/card-ko-fi.png)
 
 ## Set it up
 
-1. In Cuebot, open **Apps › Webhooks** and click the **Relay** tab.
+1. In Cuebot, open **Connect › Webhooks** and click the **Relay** tab.
 2. In the **Webhook URLs** card, click **Copy** next to **Ko-fi**.
 3. On Ko-fi, paste the address as your webhook URL and copy the **Verification Token** (see
    [On the Ko-fi side](#on-the-ko-fi-side)).

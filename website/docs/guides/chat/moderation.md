@@ -121,7 +121,7 @@ and the Chatter tab says why ("suspicious: monitored (likely ban evader)").
 These tools need Twitch permissions that you may not have given Cuebot yet. A greyed-out tool then says which one,
 like "Sign in to Twitch again and allow ...". To fix it:
 
-1. Go to **Platforms** › **Twitch**.
+1. Go to **Connect** › **Twitch**.
 2. On the **Settings** tab, tick the permission (or click **Request everything**).
 3. Sign in again on the **Accounts** tab.
 
@@ -136,7 +136,7 @@ like "Sign in to Twitch again and allow ...". To fix it:
 
 **On Kick**, a greyed-out button says "Sign in to Kick again and allow moderation". Kick needs `moderation:ban` for
 timeouts, bans and unbans, `moderation:chat_message:manage` to delete, and `chat:write` for warnings. Sign in again on
-**Platforms** › **Kick** and allow them. See Kick's [moderation API](https://docs.kick.com/apis/moderation) and Twitch's
+**Connect** › **Kick** and allow them. See Kick's [moderation API](https://docs.kick.com/apis/moderation) and Twitch's
 [moderation reference](https://dev.twitch.tv/docs/api/reference/#ban-user).
 
 ## The mod log

@@ -9,7 +9,7 @@ Switches to another VoiceGate profile, or turns VoiceGate off. VoiceGate holds b
 
 | Setting | What to put in |
 | --- | --- |
-| **Profile** | The name of a VoiceGate profile from the Speech page. Type none to turn VoiceGate off. |
+| **Profile** | The name of a VoiceGate profile from the Text to Speech page. Type none to turn VoiceGate off. |
 
 **Variables it adds**
 
@@ -64,7 +64,7 @@ Gives one viewer their own voice, so their chat messages sound different when re
 | **Platform** | The site the viewer is on, like twitch. The default %platform% means whoever started the action. Starts as: `%platform%`. |
 | **User name** | The viewer's chat name. The default %user% means whoever started the action. Starts as: `%user%`. |
 | **User id** | Optional. The viewer's id on their site. If empty, the name is used. Starts as: `%userId%`. |
-| **Voice alias** | The name of the voice to use (a "voice alias" from the Speech page). Empty = go back to the normal voice. |
+| **Voice alias** | The name of the voice to use (a "voice alias" from the Text to Speech page). Empty = go back to the normal voice. |
 
 <small>Type id: `speech.setUserVoice`</small>
 
@@ -75,7 +75,7 @@ Changes which voice is used for chat, for events, as the default, or for highlig
 | Setting | What to put in |
 | --- | --- |
 | **Used for** | Where the voice is used. Chat = viewer messages. Events = follows, subs and so on. Default = anything else. Highlight = highlighted messages. Options: Chat, Events, Default, Highlight. Starts as: `Chat`. |
-| **Voice alias** | The name of the voice to use (a "voice alias" from the Speech page). Empty = go back to the normal setting. |
+| **Voice alias** | The name of the voice to use (a "voice alias" from the Text to Speech page). Empty = go back to the normal setting. |
 
 <small>Type id: `speech.setAlias`</small>
 
@@ -85,13 +85,13 @@ Reads a text out loud with a text-to-speech voice. Good for reading a viewer's m
 
 | Setting | What to put in |
 | --- | --- |
-| **Voice alias** | The name of the voice to use (a "voice alias" from the Speech page). Empty = the default voice. |
+| **Voice alias** | The name of the voice to use (a "voice alias" from the Text to Speech page). Empty = the default voice. |
 | **Text** | What to say. You can use %variables%, like "%user% just followed". |
 | **Style** | How to say it, for voices that have styles. VoxCPM2 voices know neutral, grateful, hype, playful, whisper, deadpan and laugh. Empty = the voice's own style. Other voices ignore it. |
 | **Wait until spoken** | Tick to wait until the speech is finished before the next step. Unticked, the next step starts right away. Starts as: `false`. |
 | **Silent (render to a file only)** | Tick to only create the speech as an audio file without playing it out loud. Starts as: `false`. |
-| **Apply filters (bad words, links, length)** | Tick to clean the text first: bad words, links and very long text are handled by your Speech page filters. Starts as: `false`. |
-| **Filter profile** | Which set of filters to use, from the Speech page. Empty = the normal filters. Only used when filters are ticked. |
+| **Apply filters (bad words, links, length)** | Tick to clean the text first: bad words, links and very long text are handled by your Text to Speech page filters. Starts as: `false`. |
+| **Filter profile** | Which set of filters to use, from the Text to Speech page. Empty = the normal filters. Only used when filters are ticked. |
 | **Priority** | Higher numbers are read first when several texts wait in line. 0 is normal. Starts as: `0`. |
 
 **Variables it adds**

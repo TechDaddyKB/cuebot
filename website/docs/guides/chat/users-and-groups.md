@@ -83,7 +83,7 @@ give them points for watching.
 
 !!! note "Not the same as the Twitch trigger"
     The Twitch trigger **People in Twitch chat (checked regularly)** is a different one: it asks Twitch who is
-    connected to your chat, lurkers included. It is set on **Platforms** › **Twitch** › tab **Settings**. See
+    connected to your chat, lurkers included. It is set on **Connect** › **Twitch** › tab **Settings**. See
     [Twitch triggers](../../reference/triggers/twitch.md).
 
 ## Triggers and sub-actions

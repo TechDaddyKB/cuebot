@@ -5,14 +5,14 @@ two-way connection), and Cuebot has the same server, so they work with Cuebot to
 [Streamer.bot plugin](../apps/vtuber/warudo.md).
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Servers** › card **WebSocket server (Streamer.bot API)**. Or press ++ctrl+k++ and type
+    **Connect** (left rail) › **Servers** › card **WebSocket server (Streamer.bot API)**. Or press ++ctrl+k++ and type
     "WebSocket server".
 
 ![The WebSocket server (Streamer.bot API) card](../../assets/screens/card-websocket-server-streamer-bot-api.png)
 
 ## Turning it on
 
-1. Go to **Apps** › **Servers** and open the **WebSocket server (Streamer.bot API)** card.
+1. Go to **Connect** › **Servers** and open the **WebSocket server (Streamer.bot API)** card.
 2. Switch it **On** and click **Apply and restart servers**. Cuebot makes a password for it the first time.
 3. Click **Copy** next to **Password** and paste it into the tool. A tool without a place for a password needs
    **Require a password (Streamer.bot authentication)** unticked.

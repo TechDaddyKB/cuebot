@@ -7,7 +7,7 @@ subathon timers. Example: a new Gold patron joins, and Cuebot shows a Subscriber
 Patreon reaches Cuebot through a relay. Set one up first: see [Webhooks](webhooks.md).
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Webhooks** › tab **Services** › card **Patreon**, and below it the card **Patreon
+    **Connect** (left rail) › **Webhooks** › tab **Services** › card **Patreon**, and below it the card **Patreon
     extras** (the optional Patreon API). The address to give Patreon is on tab **Relay** › card **Webhook URLs**. Or
     press ++ctrl+k++ and type "patreon".
 
@@ -15,7 +15,7 @@ Patreon reaches Cuebot through a relay. Set one up first: see [Webhooks](webhook
 
 ## Set it up
 
-1. In Cuebot, open **Apps › Webhooks** and click the **Relay** tab.
+1. In Cuebot, open **Connect › Webhooks** and click the **Relay** tab.
 2. In the **Webhook URLs** card, click **Copy** next to **Patreon**.
 3. On Patreon, add a webhook with that address and copy its secret (see
    [On the Patreon side](#on-the-patreon-side)).

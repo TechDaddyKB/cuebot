@@ -6,10 +6,10 @@ page explains how those messages reach Cuebot, and links to each service's own p
 the other tip sites, see [Tips and donations](tips-and-donations.md).
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Webhooks**. The page has two tabs: **Services** and **Relay**. Or press ++ctrl+k++ and type
+    **Connect** (left rail) › **Webhooks**. The page has two tabs: **Services** and **Relay**. Or press ++ctrl+k++ and type
     "webhook".
 
-![Apps > Webhooks, tab Services: one card per service, each with an On/Off switch](../../assets/shots/webhooks/apps-webhooks.png)
+![Connect > Webhooks, tab Services: one card per service, each with an On/Off switch](../../assets/shots/webhooks/connect-webhooks.png)
 
 Some services do not "call" Cuebot directly. Instead they send a **webhook**: a small message to a web address. Your
 computer has no public web address, so these services need a helper in between, called a **relay**. You can use
@@ -35,14 +35,14 @@ Cuebot's shared relay, which needs no setup, or set up your own.
 
 ## Set it up: the shared relay (the easy way)
 
-1. Open **Apps › Webhooks** and click the **Relay** tab.
+1. Open **Connect › Webhooks** and click the **Relay** tab.
 2. Open the card **The easy way: Cuebot's shared relay** and tick **Use the shared relay**. The line under it says
    whether it is connected.
 3. Open the card **Webhook URLs**. Click **Copy** next to a service.
 4. Paste that address into the service's webhook settings (each service's page says where).
 5. Click the **Services** tab, open the service's card, paste its secret and leave the switch **On**.
 
-![Apps > Webhooks, tab Relay, with the shared relay card and your own relay card](../../assets/shots/webhooks/apps-webhooks-relay.png)
+![Connect > Webhooks, tab Relay, with the shared relay card and your own relay card](../../assets/shots/webhooks/connect-webhooks-relay.png)
 
 ![The Webhook URLs card: one address and a Copy button per service, Kick included](../../assets/shots/webhooks/card-webhooks-webhook-urls.png)
 
@@ -76,7 +76,7 @@ at most 24 hours) and hands them over when Cuebot comes back.
 
 1. From the Cuebot source folder, run `services/relay/setup.ps1` (Windows) or `services/relay/setup.sh` (Linux or
    macOS). It asks you to sign in to Cloudflare in your browser.
-2. At the end it shows three values. In Cuebot, open **Apps › Webhooks**, tab **Relay**, card **Or your own relay**.
+2. At the end it shows three values. In Cuebot, open **Connect › Webhooks**, tab **Relay**, card **Or your own relay**.
 3. Type them into **Relay URL**, **Connect token** and **Route secret**. After saving, the two secrets show as
    "Saved connect token: ••••••••abcd" (the last four letters).
 4. If **Use the shared relay** is ticked and you want only your own, untick it.

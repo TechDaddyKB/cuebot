@@ -6,7 +6,7 @@ CozyCass writes on Kick and Kitsune on YouTube; both messages show up one after 
 front.
 
 !!! tip "Where to find it"
-    **Chat** (left rail) › **Chat**. The list next to the rail is titled **Chat & Events**. Or press ++ctrl+k++ and type
+    **Chat** (left rail) › **Chat**. Or press ++ctrl+k++ and type
     "chat".
 
 ![The Chat page: the chat with its platform filter on the left, Activity in the middle, and the Chatter, Mod log, Held and Mod tools tabs on the right](../../assets/shots/chat/chat-chat.png)
@@ -194,7 +194,7 @@ The Cuebot phone app has a Chat page too. See [Chat on your phone](../mods/phone
 - **A platform is missing from the filter.** Its button shows only after that platform sent a message. Check it is
   connected (the chips at the top of the window).
 - **No Bot in the second list.** No bot account is signed in for the platform picked in the first list. Sign one in on
-  that platform's page, like **Platforms** › **Twitch** › tab **Accounts** › card **Bot account (optional)**.
+  that platform's page, like **Connect** › **Twitch** › tab **Accounts** › card **Bot account (optional)**.
 - **"/announce is not supported on …"**: that platform has no announcements. Pick another platform in the first list.
 - **"Unknown command /…"**: Cuebot read your message as a slash command. Type `//` to send a text that starts with a
   slash.

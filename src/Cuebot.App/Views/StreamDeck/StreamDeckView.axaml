@@ -7,7 +7,7 @@
   <DockPanel>
     <c:PageMessages DockPanel.Dock="Top" Margin="24,12,24,0" Info="{Binding Message}" />
     <ScrollViewer Padding="24,8,24,24">
-      <StackPanel MaxWidth="860" HorizontalAlignment="Left">
+      <c:PageStack MaxWidth="860" HorizontalAlignment="Left">
         <c:StatusHeader Title="Stream Deck plugin" Brand="Stream Deck" Maturity="stream-deck.plugin" State="{Binding State}" Detail="{Binding StatusMessage}" />
         <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,0,0,8"
                    Text="The Cuebot plugin for Stream Deck lets your Stream Deck keys run Cuebot actions, switch them on and off, set global variables and set off the 'Stream Deck key or dial used' trigger. In return, Cuebot's Stream Deck sub-actions (steps inside an action) can change what a key shows, using the key's button ID (its name)." />
@@ -188,7 +188,7 @@
             </ItemsControl>
           </StackPanel>
         </c:CollapsibleCard>
-      </StackPanel>
+      </c:PageStack>
     </ScrollViewer>
   </DockPanel>
 </UserControl>

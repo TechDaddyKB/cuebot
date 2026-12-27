@@ -5,10 +5,10 @@ messages), knows when you are live, and reads your chat. For example: thank ever
 new follower.
 
 !!! tip "Where to find it"
-    **Platforms** (left rail) › **Rumble**. The page has the cards **Connection**, **Send chat (optional)** and
+    **Connect** (left rail) › **Rumble**. The page has the cards **Connection**, **Send chat (optional)** and
     **Moderation**. Or press ++ctrl+k++ and type "rumble".
 
-![Platforms > Rumble, connected (the channel is offline), with the Connection, Send chat (optional) and Moderation cards](../../assets/shots/platforms/platforms-rumble.png)
+![Connect > Rumble before setup, with Connection, Send chat and Moderation open](../../assets/shots/platforms/connect-rumble.png)
 
 !!! warning "Reading is official, writing is not"
     Reading works with Rumble's official Live Stream API, a "key link" from Rumble, and was tried with a real Rumble
@@ -22,7 +22,7 @@ new follower.
 1. On rumble.com, open your account menu, then **Live Stream API**, or go straight to
    [rumble.com/account/livestream-api](https://rumble.com/account/livestream-api). Make a key and copy the **whole**
    web link. Rumble's guide: [How to use Rumble's Live Stream API](https://rumble.support/en/help/how-to-use-rumble-s-live-stream-api).
-2. In Cuebot, go to **Platforms › Rumble** and open the **Connection** card.
+2. In Cuebot, go to **Connect › Rumble** and open the **Connection** card.
 3. Paste the link into the box. It starts with `https://rumble.com/-livestream-api/get-data?key=`. Treat it like a
    password.
 4. Click **Connect**.

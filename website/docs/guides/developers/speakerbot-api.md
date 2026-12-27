@@ -5,13 +5,13 @@ a message with a voice, stop, pause, and switch speech on and off. For example, 
 talk to Cuebot.
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Servers** › card **Speaker.bot API**. Or press ++ctrl+k++ and type "Speaker.bot".
+    **Connect** (left rail) › **Servers** › card **Speaker.bot API**. Or press ++ctrl+k++ and type "Speaker.bot".
 
 ![The Speaker.bot API card](../../assets/screens/card-speaker-bot-api.png)
 
 ## Turning it on
 
-1. Go to **Apps** › **Servers** and open the **Speaker.bot API** card.
+1. Go to **Connect** › **Servers** and open the **Speaker.bot API** card.
 2. Tick **WebSocket API** (port 7580), **UDP API** (port 6669) or both.
 3. Click **Apply and restart servers**.
 4. In the tool, use the same address and port as on the card, like `ws://127.0.0.1:7580/`.

@@ -27,9 +27,6 @@
       <TabItem Header="mtion" IsVisible="{Binding Mtion, Converter={x:Static ObjectConverters.IsNotNull}}">
         <apps:MtionView DataContext="{Binding Mtion}" />
       </TabItem>
-      <TabItem Header="StreamFog">
-        <apps:StreamFogView />
-      </TabItem>
       <TabItem Header="VTuber apps" IsVisible="{Binding Vtuber, Converter={x:Static ObjectConverters.IsNotNull}}">
         <apps:VtuberAppsView DataContext="{Binding Vtuber}" />
       </TabItem>

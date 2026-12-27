@@ -4,7 +4,7 @@ The **Countdown** is a clock that counts down to zero: "Starting soon 04:59". It
 or to a time of day, like 20:00. Put it on your "Starting soon" or "Be right back" scene.
 
 !!! tip "Where to find it"
-    **Overlays** (left rail) › **Overlays & Widgets** › your overlay's row › **Add Cuebot widget** › **Countdown**. In
+    **On stream** (left rail) › **Overlays & Widgets** › your overlay's row › **Add Cuebot widget** › **Countdown**. In
     the [designer](../overlay-designer.md): **+ Add** › **Countdown**. To change it, click **Edit…** on its row.
 
 ![The countdown in the widget editor](../../../assets/screens/widget-countdown.png)

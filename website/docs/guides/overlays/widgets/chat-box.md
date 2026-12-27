@@ -5,7 +5,7 @@ with a small tag that says where it came from. It shows emotes, badges and prono
 tips as lines in the chat.
 
 !!! tip "Where to find it"
-    **Overlays** (left rail) › **Overlays & Widgets** › your overlay's row › **Add Cuebot widget** › **Chat box**. In
+    **On stream** (left rail) › **Overlays & Widgets** › your overlay's row › **Add Cuebot widget** › **Chat box**. In
     the [designer](../overlay-designer.md): **+ Add** › **Chat box**, or **Chat box (YouTube popout layout)**. To
     change it, click **Edit…** on its row.
 
@@ -13,7 +13,7 @@ tips as lines in the chat.
 
 ## Where the messages come from
 
-Every platform you connected on the **Platforms** pages sends its chat here. Nothing else to set up: if Cuebot reads a
+Every platform you connected under **Connect** sends its chat here. Nothing else to set up: if Cuebot reads a
 platform's chat, the chat box shows it. When a moderator deletes a message, or times out or bans someone, those messages
 disappear from the chat box too.
 
@@ -31,7 +31,7 @@ set their pronouns. They only exist for Twitch, and only show when you turn them
 
 ## Set it up
 
-1. Go to **Overlays** › **Overlays & Widgets**.
+1. Go to **On stream** › **Overlays & Widgets**.
 2. On your overlay's row, click **Add Cuebot widget** › **Chat box**. Cuebot puts it in the lower left: 480 × 600
    pixels on a landscape canvas. On a vertical canvas (for phones) it takes the whole width of the lower half.
 3. Change **X**, **Y**, **W** and **H** on its row, or drag it in the [designer](../overlay-designer.md).

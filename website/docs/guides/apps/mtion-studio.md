@@ -12,10 +12,10 @@ triggers from any action. For example: when someone subscribes, Cuebot fires you
 cheers.
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Stream apps** › sub-page **mtion**, card **Developer API**. ++ctrl+k++ finds pages and
-    cards, not this sub-page: type "stream apps" there, then click **mtion** in the list under **Stream apps**.
+    **Connect** (left rail) › **OBS & Stream Apps** › sub-page **mtion**, card **Developer API**. ++ctrl+k++ finds pages and
+    cards, not this sub-page: type "stream apps" there, then click **mtion** in the list under **OBS & Stream Apps**.
 
-![The mtion sub-page: the Developer API card with Host, Port, Check every, Start watching, Stop, Check now, the clubhouse and the External triggers list](../../assets/shots/apps/apps-stream-apps-mtion.png)
+![The mtion sub-page: the Developer API card with Host, Port, Check every, Start watching, Stop, Check now, the clubhouse and the External triggers list](../../assets/shots/apps/connect-obs-stream-apps-mtion.png)
 
 !!! warning "Experimental"
     mtion support is checked by Cuebot's tests only, never with a real mtion. mtion shut down its servers in August
@@ -34,7 +34,7 @@ like `Confetti`.
 
 **In Cuebot:**
 
-1. Open **Apps › Stream apps › mtion**.
+1. Open **Connect › OBS & Stream Apps › mtion**.
 2. Leave **Host** at `localhost` and **Port** at `35393`.
 3. Click **Start watching**.
 
@@ -56,7 +56,7 @@ Settings are stored in `streamapps.json`.
 
 ## Triggers
 
-Add them on **Automation › Actions** with **+ Trigger**, in the **mtion studio** group.
+Add them on **Automation › Actions** with **+ Add trigger**, in the **mtion studio** group.
 
 | Trigger | Runs when… | Useful variables |
 | --- | --- | --- |

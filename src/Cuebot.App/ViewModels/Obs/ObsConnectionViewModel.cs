@@ -32,6 +32,7 @@ public sealed partial class ObsConnectionViewModel : ObservableObject
             OnPropertyChanged(nameof(State));
             OnPropertyChanged(nameof(StatusMessage));
             OnPropertyChanged(nameof(IsConnected));
+            OnPropertyChanged(nameof(NeedsSetup));
             OnPropertyChanged(nameof(IsGood));
             OnPropertyChanged(nameof(IsBad));
         });
@@ -45,6 +46,9 @@ public sealed partial class ObsConnectionViewModel : ObservableObject
 
     public ObsConnection Connection { get; }
     public bool IsDefault => Connection.IsDefault;
+
+    /// <summary>Never set up: the card where that happens stays open.</summary>
+    public bool NeedsSetup => !Connection.IsSetUp;
     public bool CanRemove => !Connection.IsDefault;
 
     // ---- Settings ----

@@ -8,10 +8,10 @@ For Pulsoid, a similar service, see [Pulsoid](pulsoid.md). Both feed the same he
 without rebuilding your actions.
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Apps & devices** › sub-page **Apps & services** › card **HypeRate**. Or press ++ctrl+k++
+    **Connect** (left rail) › **Apps & devices** › sub-page **Apps & services** › card **HypeRate**. Or press ++ctrl+k++
     and type "HypeRate".
 
-![Apps & devices, sub-page Apps & services, with its cards open](../../assets/shots/services/apps-apps-devices-apps-services.png)
+![Connect > Apps & devices > Apps & services with the cards folded](../../assets/shots/start/connect-apps-devices-apps-services.png)
 
 ## What you need
 
@@ -29,7 +29,7 @@ without rebuilding your actions.
 
 **In Cuebot:**
 
-1. Click **Apps** in the left rail, then **Apps & devices**, then **Apps & services** in the list under it.
+1. Click **Connect** in the left rail, then **Apps & devices**, then **Apps & services** in the list under it.
 2. Open the **HypeRate** card.
 3. Paste the key into **API key**. It shows as dots.
 4. Type your ID into **HypeRate ID (e.g. 12AB)**, as the HypeRate app shows it. Just trying things out? Type

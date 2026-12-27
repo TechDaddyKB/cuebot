@@ -174,7 +174,7 @@ public sealed class DashboardTests : IAsyncDisposable
         var setup = vm.Dashboard.Setup!;
         Assert.True(setup.IsShown);
         Assert.Equal("0 of 4 done", setup.Progress);
-        Assert.Equal(["Sign in to a platform", "Connect OBS", "Make your first command", "Add an overlay to OBS"], setup.Steps.Select(s => s.Title));
+        Assert.Equal(["Sign in to a platform", "Make your first command", "Connect OBS (optional)", "Add an overlay to OBS"], setup.Steps.Select(s => s.Title));
         Assert.All(setup.Steps, s => Assert.Equal("To do", s.StateText));
 
         Named<TextBox>(window, "StarterMessage").Text = "Welcome, %user%!";
@@ -231,7 +231,7 @@ public sealed class DashboardTests : IAsyncDisposable
         setup.SignInCommand.Execute(null);
         Assert.Equal("Kick", vm.SelectedPage.Title);
         setup.SetUpObsCommand.Execute(null);
-        Assert.Equal("Stream apps", vm.SelectedPage.Title);
+        Assert.Equal("OBS & Stream Apps", vm.SelectedPage.Title);
         setup.ImportActionsCommand.Execute(null);
         Assert.Equal("Import / Export", vm.SelectedPage.Title);
         setup.OpenOverlaysCommand.Execute(null);
@@ -341,7 +341,7 @@ public sealed class DashboardTests : IAsyncDisposable
         await setup.DoOverlayCommand.ExecuteAsync(null);
         var overlay = Assert.Single(host.Get<OverlayStore>().All());
         Assert.NotEmpty(overlay.Layers);
-        Assert.Equal("Blocked", setup.OverlayStep.StateText);   // the server is not running
+        Assert.Equal("Not working", setup.OverlayStep.StateText);   // the server is not running
         Assert.Equal("Start overlay server", setup.OverlayLabel);
         await setup.DoOverlayCommand.ExecuteAsync(null);
         Assert.Equal("To do", setup.OverlayStep.StateText);
@@ -350,7 +350,7 @@ public sealed class DashboardTests : IAsyncDisposable
         Assert.DoesNotContain(overlay.Token, setup.OverlayStatus);
 
         var check = vm.Dashboard.Readiness.Rows.Single(r => r.Id.StartsWith("overlay."));
-        Assert.Equal("Unverified", check.StateText);
+        Assert.Equal("Not checked yet", check.StateText);
         using var page = new System.Net.WebSockets.ClientWebSocket();
         await page.ConnectAsync(new Uri(servers.OverlayUrl(overlay).Replace("http://", "ws://").Replace("?token", "/ws?token")), CancellationToken.None);
         await Until(() => check.IsPassing && setup.OverlayStep.IsDone);
@@ -370,15 +370,15 @@ public sealed class DashboardTests : IAsyncDisposable
         var (window, vm) = Open(host);
         obs.Set(ConnectionState.Error, "The password is wrong.");
         CardPump.Pump();
-        Assert.Equal("Step 2, Connect OBS, blocked. The password is wrong.", vm.Dashboard.Setup!.ObsStep.AccessibleName);
+        Assert.Equal("Step 3, Connect OBS (optional), not working. The password is wrong.", vm.Dashboard.Setup!.ObsStep.AccessibleName);
         var names = window.GetVisualDescendants().OfType<Border>().Where(t => t.IsEffectivelyVisible)
             .Select(t => ControlAutomationPeer.CreatePeerForElement(t)).Where(p => p.IsContentElement()).Select(p => p.GetName()).ToList();
-        Assert.Contains("Step 2, Connect OBS, blocked. The password is wrong.", names);
+        Assert.Contains("Step 3, Connect OBS (optional), not working. The password is wrong.", names);
         Assert.Contains(names, n => n!.StartsWith("Step 1, Sign in to a platform, to do."));
-        Assert.Contains(names, n => n!.StartsWith("OBS: Blocked. The password is wrong."));
+        Assert.Contains(names, n => n!.StartsWith("OBS: Not working. The password is wrong."));
         obs.Set(ConnectionState.Connected);
         CardPump.Pump();
-        Assert.Equal("Step 2, Connect OBS, done. Connected.", vm.Dashboard.Setup.ObsStep.AccessibleName);
+        Assert.Equal("Step 3, Connect OBS (optional), done. Connected.", vm.Dashboard.Setup.ObsStep.AccessibleName);
         window.Close();
     }
 
@@ -454,8 +454,8 @@ public sealed class DashboardTests : IAsyncDisposable
         obs.Set(ConnectionState.Connected);
         CardPump.Pump();
         var row = panel.Rows.Single(r => r.Id == "obs");
-        Assert.Equal("Unverified", row.StateText);
-        Assert.Equal("Not checked yet.", row.Checked);
+        Assert.Equal("Not checked yet", row.StateText);
+        Assert.Equal("Never checked.", row.Checked);
         await panel.RefreshCommand.ExecuteAsync(null);   // waits for the question already asked; it times out
         Assert.Single(asked);
         Assert.True(row.IsBlocked);
@@ -493,13 +493,13 @@ public sealed class DashboardTests : IAsyncDisposable
         Assert.Contains("Twitch commands and alerts do not run", row.Detail);
         twitch.Set(ConnectionState.Connecting);
         CardPump.Pump();
-        Assert.Equal("Unverified", row.StateText);
+        Assert.Equal("Not checked yet", row.StateText);
         twitch.Set(ConnectionState.Connected);
         CardPump.Pump();
-        Assert.Equal("Unverified", row.StateText);
+        Assert.Equal("Not checked yet", row.StateText);
         Message(bus, "Twitch", test: true);
         panel.Update();
-        Assert.Equal("Unverified", row.StateText);   // a test proves nothing
+        Assert.Equal("Not checked yet", row.StateText);   // a test proves nothing
         Message(bus, "Twitch");
         Assert.True(row.IsPassing);
 

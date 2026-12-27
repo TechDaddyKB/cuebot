@@ -7,15 +7,15 @@ You can use your favourite AI app, like **Claude Desktop** or **Claude Code**, a
 It uses **MCP** (Model Context Protocol): a common way for AI apps to use other programs' tools.
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Servers** › card **MCP server (AI assistants)**. Or press ++ctrl+k++ and type "MCP".
+    **Connect** (left rail) › **Servers** › card **MCP server (AI assistants)**. Or press ++ctrl+k++ and type "MCP".
 
-![Apps > Servers: the server list on the left, with "REST API and MCP server" listening, and the server cards on the right](../../assets/shots/developers/apps-servers.png)
+![Connect > Servers with the server list on the left and the MCP setup text on the right](../../assets/shots/developers/connect-servers.png)
 
 ## Set it up
 
 The MCP server is **on from the start**. It only listens on this computer and asks for a token (a secret code).
 
-1. Go to **Apps** › **Servers**.
+1. Go to **Connect** › **Servers**.
 2. Open the **MCP server (AI assistants)** card and check that it is **On**. You do not need to turn on the REST
    API for this. If you changed it, click **Apply and restart servers**.
 3. The card has ready-made setup text. Click **Copy** next to the one for your AI app:

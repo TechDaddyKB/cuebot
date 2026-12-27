@@ -79,6 +79,9 @@ public sealed class StreamChecks : IDisposable
     /// <summary>Raised (on any thread) when something a check reads changed.</summary>
     public event Action? Changed;
 
+    /// <summary>The id of the check that stands in for chat until a platform is signed in.</summary>
+    public const string NoChatYet = "chat";
+
     /// <summary>Where a connection is set up: its sign-in card.</summary>
     public static string CardOf(string connection) => connection switch
     {
@@ -183,8 +186,8 @@ public sealed class StreamChecks : IDisposable
         var chats = ChatPlatforms.Where(p => Find(p) is { InUse: true }).ToList();
         foreach (var platform in chats) checks.Add(new("chat." + platform.ToLowerInvariant(), platform + " chat", () => Chat(platform)));
         if (chats.Count == 0)
-            checks.Add(new("chat", "Chat", () => new CheckResult(CheckState.Blocked,
-                "No platform is signed in, so chat commands and alerts cannot run.", FixLabel: "Sign in", Fix: Do(() => OpenCard(CardOf(ChatPlatforms.Contains(Platform()) ? Platform() : ChatPlatforms[0]))))));
+            checks.Add(new(NoChatYet, "Chat", () => new CheckResult(CheckState.Unverified,
+                "Sign in to the platform you stream on. Chat commands and alerts need it.", FixLabel: "Sign in", Fix: Do(() => OpenCard(CardOf(ChatPlatforms.Contains(Platform()) ? Platform() : ChatPlatforms[0]))))));
         if (Find("OBS") is { InUse: true }) checks.Add(new("obs", "OBS", Obs));
         foreach (var overlay in _overlays?.All() ?? [])
             checks.Add(new("overlay." + overlay.Id.ToString("N"), "Overlay: " + overlay.Name, () => OverlayResult(overlay)));

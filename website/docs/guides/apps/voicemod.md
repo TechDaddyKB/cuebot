@@ -5,10 +5,10 @@ Cuebot can switch voices, turn the voice changer on and off, play soundboard sou
 you change something in Voicemod. For example: a channel point reward gives you a random silly voice for one minute.
 
 !!! tip "Where to find it"
-    **Apps** (left rail; the list then says **Integrations**) › **Apps & devices** › **Apps & services** (listed under
+    **Connect** (left rail) › **Apps & devices** › **Apps & services** (listed under
     **Apps & devices** on the left) › card **Voicemod**. Or press ++ctrl+k++ and type "Voicemod".
 
-![Apps > Apps & devices > Apps & services, with the Voicemod card under VTube Studio](../../assets/shots/devices/apps-apps-devices-apps-services.png)
+![Connect > Apps & devices > Apps & services, with the Voicemod card under VTube Studio](../../assets/shots/devices/connect-apps-devices-apps-services.png)
 
 ## What you need
 
@@ -24,7 +24,7 @@ you change something in Voicemod. For example: a channel point reward gives you 
 
 1. Ask Voicemod for a client key (see above) and wait for their email.
 2. Open the Voicemod app.
-3. In Cuebot click **Apps** on the left edge, then **Apps & devices**, then **Apps & services** in the list under it.
+3. In Cuebot click **Connect** on the left edge, then **Apps & devices**, then **Apps & services** in the list under it.
    Open the **Voicemod** card.
 4. Paste your key into the box that says **Client key (API key)**. It stays hidden: below the box Cuebot says **Saved
    client key: …** with only dots and, for a long key, its last four characters (or **No client key saved**).
@@ -54,7 +54,7 @@ When Voicemod is closed, Cuebot keeps trying by itself: the status then says **V
 
 ## What Cuebot can do
 
-In an action, click **+ Sub-action** or **+ Trigger** and search for **Voicemod**. Voices and sounds are picked by the
+In an action, click **+ Add step** or **+ Add trigger** and search for **Voicemod**. Voices and sounds are picked by the
 name Voicemod shows, like `Robot`.
 
 ### Sub-actions (do this)

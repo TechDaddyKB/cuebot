@@ -4,17 +4,16 @@ This is the heart of Cuebot. Here you learn how to make Cuebot do things by itse
 post a link every 15 minutes, or react to a key you press.
 
 !!! tip "Where to find it"
-    **Automation** (left rail) › **Actions**. The other automation pages sit under it in the page list: **Commands**,
-    **Timers**, **Queues**, **Variables**, **Watchers**, **Hotkeys** and **Scripting**. **History** is under **Chat**
-    (left rail) › **History**.
+    Click **Automation** › **Actions**. Below it are **Queues**, **Variables**, **Watchers** and **Scripting**.
+    Find **Chat Commands** and **Timers** under **Chat**, **Hotkeys** under **Buttons** and **History** under **Home**.
 
-![The Actions page: the action list on the left, the Triggers column in the middle, the steps of the selected action on the right](../../assets/shots/actions/automation-actions-editor-list.png)
+![The Actions page: the action list on the left, When this happens in the middle, the steps of the selected action on the right](../../assets/shots/actions/automation-actions-editor-list.png)
 
 ## What's in here
 
 - [How actions work](how-actions-work.md): the ideas. Actions, triggers, sub-actions, branches, variables and queues.
 - [Your first action](your-first-action.md): build a raid welcome click by click, and test it.
-- [The action editor](action-editor.md): every button, menu and shortcut of the list editor (the **Sub-actions** tab).
+- [The action editor](action-editor.md): every button, menu and shortcut of the list editor (the **Steps** tab).
 - [The flowchart editor](flowchart.md): the node editor. See and change an action as boxes and lines.
 - [Logic and branches](logic-and-branches.md): If, Switch, loops, groups, random picks, delays and doing things at once.
 - [Variables, the %words%](variables.md): put names, numbers and saved values into your messages.
@@ -28,6 +27,6 @@ post a link every 15 minutes, or react to a key you press.
 ## Also good to know
 
 - [Chat commands](../chat/commands.md): the most common way to start an action. A viewer types `!lurk` and your action
-  runs. Commands live on **Automation** › **Commands**.
+  runs. Commands live on **Chat** › **Chat Commands**.
 - The [trigger reference](../../reference/triggers/index.md) and the [sub-action reference](../../reference/sub-actions/index.md)
   list every trigger and every step, with all their settings.

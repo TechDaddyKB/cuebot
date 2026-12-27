@@ -29,7 +29,7 @@ public sealed partial class SetupStepViewModel(int number, string title) : Obser
     {
         SetupStepState.Done => "Done",
         SetupStepState.Skipped => "Skipped",
-        SetupStepState.Blocked => "Blocked",
+        SetupStepState.Blocked => "Not working",
         _ => "To do",
     };
 
@@ -101,11 +101,11 @@ public sealed partial class SetupChecklistViewModel : ObservableObject
     public IReadOnlyList<string> Platforms => StreamChecks.ChatPlatforms;
 
     public SetupStepViewModel PlatformStep { get; } = new(1, "Sign in to a platform");
-    public SetupStepViewModel ObsStep { get; } = new(2, "Connect OBS");
-    public SetupStepViewModel CommandStep { get; } = new(3, "Make your first command");
+    public SetupStepViewModel ObsStep { get; } = new(3, "Connect OBS (optional)");
+    public SetupStepViewModel CommandStep { get; } = new(2, "Make your first command");
     public SetupStepViewModel OverlayStep { get; } = new(4, "Add an overlay to OBS");
 
-    public IReadOnlyList<SetupStepViewModel> Steps => [PlatformStep, ObsStep, CommandStep, OverlayStep];
+    public IReadOnlyList<SetupStepViewModel> Steps => [PlatformStep, CommandStep, ObsStep, OverlayStep];
 
     /// <summary>The first command, made from a starter.</summary>
     public StarterViewModel First { get; }
@@ -242,14 +242,14 @@ public sealed partial class SetupChecklistViewModel : ObservableObject
         else if (S.ObsSeen) ObsStep.Set(SetupStepState.Done, "It was connected. It is not right now.");
         else if (S.SkipObs) ObsStep.Set(SetupStepState.Skipped, "You can connect it any time. Chat commands work without it.");
         else if (obs is { IsError: true }) ObsStep.Set(SetupStepState.Blocked, obs.Message);
-        else ObsStep.Set(SetupStepState.ToDo, "For switching scenes and showing things on stream. Skip it if you only want chat.");
+        else ObsStep.Set(SetupStepState.ToDo, "Lets Cuebot switch scenes and show or hide things. Chat and overlays work without it.");
 
         First.Refresh();
         var others = _commands.Snapshot.Count(c => c.Enabled && c.Id != CommandStarters.Hello.CommandId);
         if (First.IsOn) CommandStep.Set(SetupStepState.Done, $"{First.Word} is on.");
         else if (First.IsMade) CommandStep.Set(SetupStepState.ToDo, $"{First.Word} is made, and off. Look at its reply, then turn it on.");
         else if (others > 0) CommandStep.Set(SetupStepState.Done, others == 1 ? "You have 1 command." : $"You have {others} commands.");
-        else CommandStep.Set(SetupStepState.ToDo, "A word viewers type, and what Cuebot answers. It is made off; you see the reply first.");
+        else CommandStep.Set(SetupStepState.ToDo, "A word viewers type, and what Cuebot answers. It answers nobody until you turn it on.");
 
         RefreshOverlay();
         OnPropertyChanged(nameof(DoneCount));

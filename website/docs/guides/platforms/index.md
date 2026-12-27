@@ -4,10 +4,10 @@ Cuebot needs to be signed in to the places you stream, so it can read chat, see 
 sign in to Twitch once, and every new follower can get a thank-you in chat.
 
 !!! tip "Where to find it"
-    **Platforms** (left rail) › **Twitch**, **YouTube**, **Kick** or **Rumble**. Or press ++ctrl+k++ and type the
+    **Connect** (left rail) › **Twitch**, **YouTube**, **Kick** or **Rumble**. Or press ++ctrl+k++ and type the
     platform's name.
 
-![Platforms > Twitch: the platform list on the left, Connect and Disconnect at the top right, and the Twitch tabs](../../assets/shots/platforms/platforms-twitch-accounts.png)
+![Connect > Twitch > Accounts with Sign in, Broadcaster account, Bot account and Send a test message open](../../assets/shots/platforms/connect-twitch-accounts.png)
 
 - [Twitch](twitch.md): sign in, then run your channel, rewards, polls and moderation from Cuebot.
 - [YouTube](youtube.md): sign in with Google, and keep an eye on YouTube's daily limit.

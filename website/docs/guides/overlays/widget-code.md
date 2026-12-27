@@ -10,7 +10,7 @@ Cuebot widgets work like **StreamElements custom widgets**. A widget made for St
 without changes. Cuebot also runs **Streamlabs** custom widget code (see [Streamlabs widgets](streamlabs-widgets.md)).
 
 !!! tip "Where to find it"
-    **Overlays** (left rail) › **Overlays & Widgets** › your overlay's row › **Add Cuebot widget** › **Blank custom
+    **On stream** (left rail) › **Overlays & Widgets** › your overlay's row › **Add Cuebot widget** › **Blank custom
     widget (write your own code)**, then **Edit…** on the new widget's row. The editor opens in your web browser.
 
 !!! tip "New to overlays?"
@@ -36,7 +36,7 @@ Each widget runs inside its own little web page. Cuebot puts that page inside yo
 
 ![The Overlays & Widgets page](../../assets/screens/page-overlays-widgets.png)
 
-1. In Cuebot, go to **Overlays > Overlays & Widgets**.
+1. In Cuebot, go to **On stream > Overlays & Widgets**.
 2. On your overlay's row, open **Add Cuebot widget** and pick **Blank custom widget (write your own code)**.
 3. A widget called **My widget** shows up under the overlay, in the top left. Click **Edit…** on its row.
 
@@ -251,7 +251,7 @@ window.addEventListener("onEventReceived", function (obj) {
 - `overlay.isEditorMode` is `true` in the editor's preview.
 - `overlay.muted` and `overlay.paused` tell you if alerts are muted or paused right now. The editor's preview has no
   `paused`, and `muted` is always `false` there.
-- `currency` is the currency set on **Chat > Top Spenders** under **Currency** (US dollars if you never changed it).
+- `currency` is the currency set on **On stream > Top Spenders** under **Currency** (US dollars if you never changed it).
   Totals are plain sums: Cuebot does not convert tips in other currencies before adding them up.
 
 Each item in `recents` looks like this (at most 25 are kept):
@@ -525,7 +525,7 @@ SE_API.counters.get("deaths").then(function (c) {
 ```
 
 - Only **numbers** work. When no number global has that name and you connected StreamElements (your JWT token on
-  **Apps > Donations**), Cuebot asks StreamElements for its bot counter of that name. Otherwise a global that holds
+  **Connect > Donations**), Cuebot asks StreamElements for its bot counter of that name. Otherwise a global that holds
   text (or does not exist) gives `0`.
 - Each time a number global changes, every widget gets a `bot:counter` event: `{ counter: "deaths", value: 5 }`.
 

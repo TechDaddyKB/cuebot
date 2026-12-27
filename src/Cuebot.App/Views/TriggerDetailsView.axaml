@@ -1,0 +1,42 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Cuebot.App.ViewModels.Actions"
+             xmlns:gate="using:Cuebot.App.Views"
+             x:Class="Cuebot.App.Views.TriggerDetailsView"
+             x:DataType="vm:ActionsViewModel">
+  <!-- The selected trigger's settings, for the trigger column and the flowchart. -->
+  <ScrollViewer
+                IsVisible="{Binding SelectedAction?.SelectedTrigger, Converter={x:Static ObjectConverters.IsNotNull}}">
+    <ContentControl Content="{Binding SelectedAction?.SelectedTrigger}">
+      <ContentControl.DataTemplates>
+          <DataTemplate DataType="vm:TriggerItemViewModel">
+            <StackPanel Spacing="12">
+              <Grid ColumnDefinitions="*,8,Auto">
+                <StackPanel>
+                  <TextBlock Classes="muted" Text="{Binding Category, StringFormat='TRIGGER · {0}'}" />
+                  <TextBlock Classes="h2" Text="{Binding Title}" TextWrapping="Wrap" />
+                </StackPanel>
+                <ToggleSwitch Grid.Column="2" Classes="onOff" VerticalAlignment="Top" AutomationProperties.Name="Enabled" IsChecked="{Binding Enabled}"
+                              ToolTip.Tip="Off: this trigger does not start the action." />
+              </Grid>
+              <TextBlock Classes="about" Text="{Binding Description}" ToolTip.Tip="{Binding Description}" TextWrapping="Wrap" IsVisible="{Binding HasDescription}" />
+              <CheckBox Content="Always run" IsChecked="{Binding AlwaysRun}" IsVisible="{Binding IsRangeTrigger}"
+                        ToolTip.Tip="Run even when a narrower range trigger of the same type also matches the event" />
+              <gate:LiveGateView DataContext="{Binding LiveGate}" />
+              <ItemsControl ItemsSource="{Binding Parameters}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="12" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              </ItemsControl>
+              <Expander Header="Variables this gives your action" IsVisible="{Binding HasVariables}" HorizontalAlignment="Stretch"
+                        ToolTip.Tip="Type these into any sub-action text (with the % signs) and Cuebot swaps in the real value when the action runs">
+                <ItemsControl ItemsSource="{Binding Variables}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate><SelectableTextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,2" /></DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </Expander>
+            </StackPanel>
+          </DataTemplate>
+      </ContentControl.DataTemplates>
+    </ContentControl>
+  </ScrollViewer>
+</UserControl>

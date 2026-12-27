@@ -1,11 +1,12 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Cuebot.App.ViewModels.Extras"
+             xmlns:c="using:Cuebot.App.Controls"
              x:Class="Cuebot.App.Views.Extras.HotkeysView"
              x:DataType="vm:HotkeysViewModel"
              Focusable="True">
   <ScrollViewer Padding="24">
-    <StackPanel MaxWidth="1000" HorizontalAlignment="Left" Spacing="4">
+    <c:PageStack MaxWidth="1000" HorizontalAlignment="Left" Spacing="4">
       <TextBlock Classes="h1" Text="Hotkeys" />
       <TextBlock Classes="muted" TextWrapping="Wrap"
                  Text="Global hotkeys are key combinations that work even when another app (a game, OBS) is in front. Each one starts anything that uses the 'Hotkey pressed' trigger, and can also run an action directly. Right-click a hotkey for Set Action, Group and Enabled." />
@@ -113,6 +114,6 @@
           <CheckBox Content="Watch the clipboard ('Clipboard changed' trigger)" IsChecked="{Binding WatchClipboard}" ToolTip.Tip="Ticked: whenever you copy something, Cuebot notices and starts anything that uses the 'Clipboard changed' trigger. Leave it off if you do not need it." />
         </StackPanel>
       </Border>
-    </StackPanel>
+    </c:PageStack>
   </ScrollViewer>
 </UserControl>

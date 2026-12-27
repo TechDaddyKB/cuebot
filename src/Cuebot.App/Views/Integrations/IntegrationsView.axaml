@@ -5,7 +5,7 @@
              x:Class="Cuebot.App.Views.Integrations.IntegrationsView"
              x:DataType="vm:IntegrationsViewModel">
   <ScrollViewer Padding="24">
-    <StackPanel MaxWidth="860" HorizontalAlignment="Left">
+    <c:PageStack MaxWidth="860" HorizontalAlignment="Left">
       <TextBlock Classes="h1" Text="Integrations" />
       <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,0,0,8"
                  Text="VTube Studio, Voicemod, heart rate monitors, StreamLoots and Crowd Control become triggers and sub-actions for your actions (and can be used in scripts). Settings are stored in integrations.json. Tokens and keys (secret codes) are hidden here and never written to the log. Nothing connects by itself unless you tick the automatic box." />
@@ -210,6 +210,6 @@
         </StackPanel>
       </c:CollapsibleCard>
       </Panel>
-    </StackPanel>
+    </c:PageStack>
   </ScrollViewer>
 </UserControl>

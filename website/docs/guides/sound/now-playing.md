@@ -68,10 +68,10 @@ That is it: the text in OBS changes with every song.
 
 Viewers type `!song` and Cuebot answers with the song.
 
-1. Go to **Automation > Commands**, click **+**, name it `song` and type `!song` under **Commands**.
+1. Go to **Chat > Chat Commands**, click **+**, name it `song` and type `!song` under **Commands**.
 2. Go to **Automation > Actions** and make an action called `Song`.
-3. On **Triggers**, click **+ Trigger**, pick **Commands › Command triggered** and choose `song`.
-4. On **Sub-actions**, click **+ Sub-action** and pick **Now playing › Get now playing**.
+3. On **Triggers**, click **+ Add trigger**, pick **Commands › Command triggered** and choose `song`.
+4. On **Steps**, click **+ Add step** and pick **Now playing › Get now playing**.
 5. Add **Chat (all platforms) › Send chat message (any platform)** with this message:
 
     ```text

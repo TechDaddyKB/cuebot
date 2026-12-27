@@ -9,7 +9,7 @@ Runs when Cuebot has finished reading a text out loud, or when it was skipped. G
 
 | Setting | What to put in |
 | --- | --- |
-| **Voice alias** | The name of a voice (a "voice alias" from the Speech page). Empty means any voice. |
+| **Voice alias** | The name of a voice (a "voice alias" from the Text to Speech page). Empty means any voice. |
 
 **Variables you get**
 
@@ -29,7 +29,7 @@ Runs when Cuebot starts reading a text out loud with its text-to-speech voice. G
 
 | Setting | What to put in |
 | --- | --- |
-| **Voice alias** | The name of a voice (a "voice alias" from the Speech page). Empty means any voice. |
+| **Voice alias** | The name of a voice (a "voice alias" from the Text to Speech page). Empty means any voice. |
 
 **Variables you get**
 

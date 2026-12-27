@@ -8,7 +8,7 @@ plays a merch alert and moves your "20 shirts" goal bar.
 Shopify reaches Cuebot through a relay. Set one up first: see [Webhooks](webhooks.md).
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Webhooks** › tab **Services** › card **Shopify**, and below it the card **Shopify
+    **Connect** (left rail) › **Webhooks** › tab **Services** › card **Shopify**, and below it the card **Shopify
     extras**. The address to give Shopify is on tab **Relay** › card **Webhook URLs**. Or press ++ctrl+k++ and type
     "shopify".
 
@@ -16,7 +16,7 @@ Shopify reaches Cuebot through a relay. Set one up first: see [Webhooks](webhook
 
 ## Set it up
 
-1. In Cuebot, open **Apps › Webhooks** and click the **Relay** tab.
+1. In Cuebot, open **Connect › Webhooks** and click the **Relay** tab.
 2. In the **Webhook URLs** card, click **Copy** next to **Shopify**.
 3. In the Shopify admin, create the webhooks with that address and copy the signing key (see
    [On the Shopify side](#on-the-shopify-side)).

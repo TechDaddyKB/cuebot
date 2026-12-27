@@ -5,14 +5,14 @@ a phone line between Cuebot and the app: Cuebot can tell the app what to do (swi
 lights), and the app can tell Cuebot when something happens, which starts your actions.
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Stream apps**, then the app's sub-page in the list on the left (under **Stream apps**).
+    **Connect** (left rail) › **OBS & Stream Apps**, then the app's sub-page in the list on the left (under **OBS & Stream Apps**).
     Or press ++ctrl+k++, type "stream apps", then click the app in the list.
 
 Each app has its own entry in that list, and its own triggers and sub-actions, like OBS does. The list, from top to
-bottom: **OBS & Streamlabs Desktop**, **Meld & PolyPop**, **T.I.T.S.**, **Lumia Stream**, **OBSBOT**, **mtion**,
-**VTuber apps** and **StreamFog**.
+bottom: **OBS & Streamlabs Desktop**, **Meld & PolyPop**, **T.I.T.S.**, **Lumia Stream**, **OBSBOT**, **mtion**
+and **VTuber apps**.
 
-![The Stream apps page, with its sub-pages listed on the left: OBS & Streamlabs Desktop, Meld & PolyPop, T.I.T.S., Lumia Stream, OBSBOT, mtion, VTuber apps and StreamFog](../../assets/shots/apps/apps-stream-apps-obs-streamlabs-desktop.png)
+![OBS & Streamlabs Desktop before connecting, with Connection and Scenes and sources open](../../assets/shots/apps/connect-obs-stream-apps-obs-streamlabs-desktop.png)
 
 | App | What it is | Sub-page | Guide |
 | --- | --- | --- | --- |
@@ -25,10 +25,11 @@ bottom: **OBS & Streamlabs Desktop**, **Meld & PolyPop**, **T.I.T.S.**, **Lumia 
 | **OBSBOT cameras** | Webcams that move and follow you | **OBSBOT** | [OBSBOT cameras](obsbot.md) |
 | **mtion studio** | 3D scenes and avatars. Its servers shut down in August 2025, so this only helps an old install that still runs. | **mtion** | [mtion studio](mtion-studio.md) |
 | **veadotube, VNyan, Warudo and other VTuber apps** | Avatar apps | **VTuber apps** | [VTuber apps](vtuber/index.md) |
-| **StreamFog** | AR camera effects (cannot be controlled) | **StreamFog** | [StreamFog](streamfog.md) |
 
-VTube Studio is not on this page: it is on **Apps › Apps & devices › Apps & services**. Its guide is in
+VTube Studio is not on this page: it is on **Connect › Apps & devices › Apps & services**. Its guide is in
 [VTuber apps](vtuber/index.md) too.
+
+StreamFog is not compatible with Cuebot.
 
 !!! warning "Experimental"
     **Meld Studio**, **PolyPop**, **T.I.T.S.**, **Lumia Stream**, **mtion studio** and **OBSBOT** are built from each

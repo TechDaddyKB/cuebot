@@ -4,7 +4,7 @@ A **Goal bar** is a bar that fills up as you get closer to a goal, like "50 / 10
 new microphone". When the goal is reached, the bar changes colour and can say "Goal reached!".
 
 !!! tip "Where to find it"
-    **Overlays** (left rail) › **Overlays & Widgets** › your overlay's row › **Add Cuebot widget** › **Goal bar**. In
+    **On stream** (left rail) › **Overlays & Widgets** › your overlay's row › **Add Cuebot widget** › **Goal bar**. In
     the [designer](../overlay-designer.md): **+ Add** › **Goal bar**. To change it, click **Edit…** on its row.
 
 ![The goal bar in the widget editor](../../../assets/screens/widget-goal.png)
@@ -16,7 +16,7 @@ donations and merch sales that reach your [alerts](../alerts.md), from every pla
 You pick the period: this stream, this week, this month or all time. **This stream** starts over 15 minutes after you
 went offline on every platform (see [Stream totals and test events](index.md#stream-totals-and-test-events)).
 
-A few goals read a service instead. Their settings are on **Apps** › **Webhooks**:
+A few goals read a service instead. Their settings are on **Connect** › **Webhooks**:
 
 | Counts | Where it comes from |
 | --- | --- |
@@ -83,7 +83,7 @@ move it. A test tip from a tip service's test button does count for this stream.
 ## Limits
 
 - **Money shows in your currency** for stream-total goals (tips, Super Chats, charity, merch, revenue): the one set
-  under **Currency** on **Chat** › **Top Spenders** (US dollars at first). Cuebot adds amounts without converting
+  under **Currency** on **On stream** › **Top Spenders** (US dollars at first). Cuebot adds amounts without converting
   them: a 5 USD tip and a 5 EUR tip make 10. The Ko-fi, Patreon and Shopify goals use their own currency.
 - Bits, Kicks and Jewels show as plain numbers, without a sign.
 - The bar stops at full; the numbers keep counting past the goal (`120 / 100 (100%)`).
@@ -118,5 +118,5 @@ A wrong value, or a test event that still shows? Fix it on **Chat** › [Stream 
 - **Measure or Counting does nothing.** The Ko-fi, Patreon, Fourthwall and Shopify goals ignore both.
 - **The title is wrong for the Ko-fi or Shopify goal.** The widget's **Title** wins. Empty it to show the goal's own
   title.
-- **The wrong money sign.** Set your currency under **Currency** on **Chat** › **Top Spenders**.
+- **The wrong money sign.** Set your currency under **Currency** on **On stream** › **Top Spenders**.
 - **Emulate does nothing.** That is expected: Emulate never changes stream totals.

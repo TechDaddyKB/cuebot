@@ -6,10 +6,10 @@ also starts your actions when the camera moves, zooms or goes to sleep. For exam
 on your face for ten seconds.
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Stream apps** › sub-page **OBSBOT**, card **OBSBOT Center (OSC)**. ++ctrl+k++ finds pages
-    and cards, not this sub-page: type "stream apps" there, then click **OBSBOT** in the list under **Stream apps**.
+    **Connect** (left rail) › **OBS & Stream Apps** › sub-page **OBSBOT**, card **OBSBOT Center (OSC)**. ++ctrl+k++ finds pages
+    and cards, not this sub-page: type "stream apps" there, then click **OBSBOT** in the list under **OBS & Stream Apps**.
 
-![The OBSBOT sub-page: the OBSBOT Center (OSC) card with Host, Port, UDP, Reply port, Poll every, the camera box, Connect, and the greyed-out Quick controls](../../assets/shots/apps/apps-stream-apps-obsbot.png)
+![The OBSBOT sub-page: the OBSBOT Center (OSC) card with Host, Port, UDP, Reply port, Poll every, the camera box, Connect, and the greyed-out Quick controls](../../assets/shots/apps/connect-obs-stream-apps-obsbot.png)
 
 !!! warning "Experimental"
     OBSBOT support is built from OBSBOT's own OSC sheets and checked by Cuebot's tests, but not yet with a real
@@ -45,7 +45,7 @@ ways: **UDP** (quick little messages) or **TCP** (a steady connection). Pick eit
 
 **In Cuebot:**
 
-1. Open **Apps › Stream apps › OBSBOT**.
+1. Open **Connect › OBS & Stream Apps › OBSBOT**.
 2. Leave **Host** at `127.0.0.1` if OBSBOT Center runs on this computer.
 3. Type OBSBOT Center's receive port in **Port** (Cuebot starts with `16284`), and pick the same **UDP** or **TCP**.
 4. For UDP: type OBSBOT Center's reply port in **Reply port (UDP)** (Cuebot starts with `57120`).
@@ -59,7 +59,7 @@ lists every camera. Now try the **Quick controls**.
 ## Set it up straight to a Tail 2 or Tail Air
 
 1. Find the camera's address (IP) on your network, for example in your router or the OBSBOT app.
-2. In Cuebot, open **Apps › Stream apps › OBSBOT** and type the camera's address in **Host**.
+2. In Cuebot, open **Connect › OBS & Stream Apps › OBSBOT** and type the camera's address in **Host**.
 3. In the camera box pick **Tail 2 direct (no OBSBOT Center)** or **Tail Air direct (no OBSBOT Center)**.
 4. Leave **Port** at `16284`: Cuebot then uses the camera's own port, `57110`, by itself.
 5. Click **Connect**.
@@ -111,7 +111,7 @@ Settings are stored in `streamapps.json`.
 
 ## Triggers
 
-Add them on **Automation › Actions** with **+ Trigger**, in the **OBSBOT** group.
+Add them on **Automation › Actions** with **+ Add trigger**, in the **OBSBOT** group.
 
 | Trigger | Runs when… | Useful variables |
 | --- | --- | --- |
@@ -128,7 +128,7 @@ Every OBSBOT trigger also gives `%obsbot.host%`, `%obsbot.port%` and `%obsbot.tr
 
 ## Sub-actions
 
-Add them with **+ Sub-action**, in the **OBSBOT** group. Most steps have **Camera**: 1 to 4, in OBSBOT Center's order.
+Add them with **+ Add step**, in the **OBSBOT** group. Most steps have **Camera**: 1 to 4, in OBSBOT Center's order.
 Leave it empty for the camera selected in OBSBOT Center. With a Tail reached directly, **Camera** is ignored. In
 **Select camera**, **Camera** is the camera to pick (it starts at `1`), not a filter.
 

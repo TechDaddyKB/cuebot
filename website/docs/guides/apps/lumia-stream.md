@@ -6,10 +6,10 @@ in chat. Lumia can also start your Cuebot actions when it sees an alert, a chat 
 when someone raids you, Cuebot can turn your lights red for five seconds.
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Stream apps** › sub-page **Lumia Stream** › cards **Connection** and **Commands**. Or
+    **Connect** (left rail) › **OBS & Stream Apps** › sub-page **Lumia Stream** › cards **Connection** and **Commands**. Or
     press ++ctrl+k++ and type "lumia".
 
-![The Lumia Stream sub-page: the Connection card with Host, Port, Token, the two connect boxes, Connect, Lights and the test colour box, and the Commands card below](../../assets/shots/apps/apps-stream-apps-lumia-stream.png)
+![The Lumia Stream sub-page: the Connection card with Host, Port, Token, the two connect boxes, Connect, Lights and the test colour box, and the Commands card below](../../assets/shots/apps/connect-obs-stream-apps-lumia-stream.png)
 
 ## What you need
 
@@ -27,7 +27,7 @@ when someone raids you, Cuebot can turn your lights red for five seconds.
 
 **In Cuebot:**
 
-1. Click **Apps** in the left rail, then **Stream apps**, then **Lumia Stream** in the list on the left.
+1. Click **Connect** in the left rail, then **OBS & Stream Apps**, then **Lumia Stream** in the list on the left.
 2. Click the **Connection** card to open it.
 3. Leave **Host** at `127.0.0.1` if Lumia runs on this computer, and **Port** at `39231`. A **port** is the door
    number an app listens on.
@@ -63,7 +63,7 @@ Buttons: **Connect**, **Disconnect**, and **Reload commands and lights**.
 
 ### Triggers (when this happens...)
 
-Add them on **Automation › Actions** with **+ Trigger**, in the **Lumia Stream** group. Filters take names separated
+Add them on **Automation › Actions** with **+ Add trigger**, in the **Lumia Stream** group. Filters take names separated
 by commas; leave them empty for any.
 
 | Trigger | Runs when... | Filters | Useful variables |
@@ -80,7 +80,7 @@ Every variable is on the [Lumia Stream triggers page](../../reference/triggers/l
 
 ### Sub-actions (do this...)
 
-Add them with **+ Sub-action**, in the **Lumia Stream** group.
+Add them with **+ Add step**, in the **Lumia Stream** group.
 
 | Sub-action | What it does |
 | --- | --- |

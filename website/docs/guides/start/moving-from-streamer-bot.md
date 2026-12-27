@@ -12,7 +12,7 @@ can bring your Streamer.bot actions across. Text-to-speech is built in, so you d
 
 !!! tip "Where to find it"
     **Settings** (left rail, at the bottom) › **Import / Export** › tab **Import**. ++ctrl+alt+i++ opens the page too. Or press
-    ++ctrl+k++ and type "import". **Automation › Commands** › **Import from Streamer.bot…** and **Home › Dashboard** ›
+    ++ctrl+k++ and type "import". **Chat › Chat Commands** › **Import from Streamer.bot…** and **Home › Dashboard** ›
     **Import your actions** lead there too. New to these paths? See [Finding your way around](finding-your-way.md).
 
 ![Settings › Import / Export › Import: the big box, and the buttons Preview, Paste, Open file…, Clear and Import selected](../../assets/shots/start/settings-import-export.png)
@@ -135,10 +135,10 @@ needs; **Check again** looks again. It can have three more lists:
 
 ## After the import
 
-1. **Sign in again.** Streamer.bot sign-ins do not come across. Sign in on each page under **Platforms** (see
+1. **Sign in again.** Streamer.bot sign-ins do not come across. Sign in on each page under **Connect** (see
    [Your platforms](../platforms/index.md)).
-2. **Connect OBS** on **Apps › Stream apps** › **OBS & Streamlabs Desktop** (see [OBS Studio](../apps/obs.md)).
-3. Test your most important actions with **Test trigger…** on the Actions page.
+2. **Connect OBS** on **Connect › OBS & Stream Apps** › **OBS & Streamlabs Desktop** (see [OBS Studio](../apps/obs.md)).
+3. Test your most important actions with **Test…** on the Actions page.
 
 ## What stays the same
 
@@ -147,7 +147,7 @@ needs; **Check again** looks again. It can have three more lists:
 - **Run C# code** (Streamer.bot's "Execute C# Code") runs your C# code, with Streamer.bot's `CPH` methods. Almost all
   of them work. See [Writing code](../developers/writing-code.md).
 - Cuebot's **WebSocket server (Streamer.bot API)** speaks Streamer.bot's language, so overlays and tools made for
-  Streamer.bot keep working. Turn it on first: **Apps › Servers** › card **WebSocket server (Streamer.bot API)**, switch
+  Streamer.bot keep working. Turn it on first: **Connect › Servers** › card **WebSocket server (Streamer.bot API)**, switch
   it on, then click **Apply and restart servers**. Give the tools its password, if you set one (see
   [WebSocket API](../developers/websocket-api.md)). Overlays opened from a file need
   [one more step](../developers/servers.md#overlays-opened-from-a-file).
@@ -160,7 +160,7 @@ needs; **Check again** looks again. It can have three more lists:
 - Code steps can also be **Python**, with the **Run Python code** sub-action (see [Python](../developers/python.md)).
 - Any action can be turned into one C# or Python script (see [Export to code](../developers/export-to-code.md)).
 - Every action can also be seen and edited as a [flowchart](../actions/flowchart.md).
-- Commands are made on **Automation › Commands** and linked with the **Command triggered** trigger (see
+- Commands are made on **Chat › Chat Commands** and linked with the **Command triggered** trigger (see
   [Chat commands](../chat/commands.md)).
 - Cuebot's cloud backups go to **your own Google Drive** and are free (see
   [Backups on Google Drive](../help/google-drive-backups.md)). Streamer.bot's cloud backups are for its Patreon

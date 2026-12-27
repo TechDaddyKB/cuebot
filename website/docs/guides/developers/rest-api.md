@@ -5,15 +5,15 @@ can: actions, commands, timers, variables, chat, polls, giveaways, the store, me
 and export. The [Stream Deck plugin](../apps/stream-deck.md) and the [phone app](../mods/phone-app.md) use it too.
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Servers** › card **REST API**. Or press ++ctrl+k++ and type "REST API".
+    **Connect** (left rail) › **Servers** › card **REST API**. Or press ++ctrl+k++ and type "REST API".
 
-![The REST API card: the On switch, Address, Port (shared with MCP), API URL, Token with Show, Copy and Regenerate, and Pair a phone](../../assets/shots/developers/card-servers-rest-api.png)
+![The Phone app and REST API card: the On switch, Address, Port (shared with MCP), API URL, Token with Show, Copy and Regenerate, and Pair a phone](../../assets/shots/apps/card-servers-rest-api.png)
 
 ## Turning it on
 
 It is off until you turn it on.
 
-1. Go to **Apps** › **Servers** and open the **REST API** card.
+1. Go to **Connect** › **Servers** and open the **REST API** card.
 2. Switch it **On** and click **Apply and restart servers**. (The [Stream Deck](../apps/stream-deck.md) page also has
    a **Turn on the REST API** button that does this for you.)
 3. Click **Copy** next to **Token**. The token is a long secret password for programs. **Show** shows it on screen.
@@ -203,7 +203,7 @@ The event names are the trigger names Cuebot uses inside, like `twitch.follow` o
 ![Pair a phone, with the code and what to change first](../../assets/screens/servers-pairing.png)
 
 The [Cuebot Companion app](../mods/phone-app.md) for Android, iPhone and iPad connects through the REST API by scanning
-a code. **Pair a phone** is on **Apps** › **Servers**, in the **REST API** card.
+a code. **Pair a phone** is on **Connect** › **Servers**, in the **REST API** card.
 
 1. Tick **Show pairing code**.
 2. Pick the **Address** of your home network (usually `192.168...`).

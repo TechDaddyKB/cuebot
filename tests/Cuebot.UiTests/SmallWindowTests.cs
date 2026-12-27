@@ -58,11 +58,12 @@ public sealed class SmallWindowTests : IAsyncDisposable
             if (group is not null) Assert.Equal(group, Named<TextBlock>(window, "PageGroup").Text);
         }
 
-        Check("Speech", "Audio");
-        Check(OverlaysViewModel.PageTitle, null);
+        Check("Text to Speech", "Audio");
+        Check(OverlaysViewModel.PageTitle, "On stream");
+        Check("Chat", null);
         Check("Music", "Audio");
         Check("Settings", null);
-        Check("Speech", "Audio");
+        Check("Text to Speech", "Audio");
         window.Close();
     }
 

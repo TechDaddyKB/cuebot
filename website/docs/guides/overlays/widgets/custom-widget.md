@@ -5,7 +5,7 @@ looks) and JavaScript (what it does). It is for when none of the ready-made widg
 start from nothing: it comes with a small example that shows your latest follower, so you can change it bit by bit.
 
 !!! tip "Where to find it"
-    **Overlays** (left rail) › **Overlays & Widgets** › your overlay's row › **Add Cuebot widget** › **Blank custom
+    **On stream** (left rail) › **Overlays & Widgets** › your overlay's row › **Add Cuebot widget** › **Blank custom
     widget (write your own code)**. It is only in this desktop menu: the designer's **+ Add** menu does not have it.
     To change it, click **Edit…** on its row.
 
@@ -13,7 +13,7 @@ start from nothing: it comes with a small example that shows your latest followe
 
 ## Set it up
 
-1. Go to **Overlays > Overlays & Widgets**.
+1. Go to **On stream > Overlays & Widgets**.
 2. On your overlay's row, click **Add Cuebot widget** › **Blank custom widget (write your own code)**.
 3. A widget called **My widget** appears in the top left, 700 × 80 pixels. Change **X**, **Y**, **W** and **H** on its
    row, or drag it in the [designer](../overlay-designer.md).

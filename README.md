@@ -95,7 +95,7 @@ desktop integration and updating.
 ## Getting started
 
 1. Start Cuebot and open **Platforms**. Click **Sign in** for each platform you stream on.
-2. Open **Apps > Stream apps** and connect OBS (or your stream app).
+2. Open **Connect > OBS & Stream Apps** and connect OBS (or your stream app).
 3. Open **Automation > Actions**, create an action, add a few steps and a trigger, and press **Run** to try it.
 
 The [documentation site](https://techdaddykb.github.io/cuebot/) walks through each part, from your first chat command to

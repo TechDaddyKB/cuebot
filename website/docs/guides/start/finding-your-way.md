@@ -1,10 +1,10 @@
 # Finding your way around
 
 Cuebot has a lot of pages, but every one of them is built the same way. This page is a picture tour of the window:
-what each part is called, how to get anywhere fast, and how to read the paths like **Platforms › Twitch › Accounts ›
+what each part is called, how to get anywhere fast, and how to read the paths like **Connect › Twitch › Accounts ›
 Sign in** that every guide on this site uses.
 
-![The Cuebot window on the Dashboard: top bar, icon rail, page list, the page itself and the status bar](../../assets/shots/start/home-dashboard.png)
+![Dashboard with four tiles at the top, Events on the left and Ready to stream?, Pinned actions and Runs on the right](../../assets/shots/start/home-dashboard.png)
 
 The window has five parts:
 
@@ -17,8 +17,19 @@ The window has five parts:
 ## The left rail
 
 The left rail is the column of icons on the far left. Each icon has a short name under it. They are, from top to
-bottom: **Home**, **Automation**, **Chat**, **Audio**, **Input**, **Platforms**, **Overlays**, **Apps** and, at the very
-bottom, **Settings**.
+bottom, in the order you will probably need them:
+
+| Icon | What is in it |
+| --- | --- |
+| **Home** | Is everything ready, what just happened, and an assistant that can help |
+| **Connect** | Sign in to Twitch, YouTube, Kick or Rumble, and connect OBS and your other apps |
+| **Chat** | Your chat, chat commands like `!discord`, reminders and mods |
+| **Automation** | Actions: "when this happens, do that" |
+| **On stream** | What viewers see: overlays, alerts, goals and credits |
+| **Audio** | What viewers hear: text to speech, music and song requests |
+| **Community** | Points, games, giveaways and a store |
+| **Buttons** | Run things from your phone, a Stream Deck, the keyboard or a controller |
+| **Settings** (at the very bottom) | Cuebot itself: looks, backups, import, support |
 
 Each icon is a **section**: a group of pages that belong together. Click an icon, and the pages of that section are
 listed next to it.
@@ -29,17 +40,12 @@ listed next to it.
 
 ## The page list
 
-Next to the rail is the **page list**. At its top is the section's full name. Some are longer than the name under
-the icon:
+Next to the rail is the **page list**, with the section's name on top. Click a page in the list to open it.
 
-| Under the icon | At the top of the list |
-| --- | --- |
-| **Chat** | **Chat & Events** |
-| **Input** | **Decks & Input** |
-| **Overlays** | **Overlays & Widgets** |
-| **Apps** | **Integrations** |
-
-The other sections have the same name in both places. Click a page in the list to open it.
+- **Show 4 more** under the list means there are pages most people do not need every day. Click it to see them, and
+  **Show fewer** to put them away. See [The simple view](#the-simple-view).
+- **Looking for…** at the bottom has links for things people often look for in this section but that live somewhere
+  else. In **Automation**, for example, **Answer chat commands** takes you to **Chat › Chat Commands**.
 
 **Want more room?** The small panel button at the top right of the list hides it. The rail then shows a button at its
 top, "Show the page list", that brings it back.
@@ -52,10 +58,9 @@ Six pages are so big that they are split into parts. When you open one of them, 
 page name, in the page list**, a little indented. These guides call them **sub-pages**. They are:
 
 - **Settings** (General, Profiles, Audio & text, Backups, Google Drive, About);
-- **Speech** (Overview, Engines, Voice aliases, Users, Chat & commands, Filters, Events, VoiceGate & queue);
-- **Input** (MIDI, Game controllers);
-- **Stream apps** (OBS & Streamlabs Desktop, Meld & PolyPop, T.I.T.S., Lumia Stream, OBSBOT, mtion, VTuber apps,
-  StreamFog);
+- **Text to Speech** (Overview, Engines, Voice aliases, Users, Chat & commands, Filters, Events, VoiceGate & queue);
+- **MIDI & Controllers** (MIDI, Game controllers);
+- **OBS & Stream Apps** (OBS & Streamlabs Desktop, Meld & PolyPop, T.I.T.S., Lumia Stream, OBSBOT, mtion, VTuber apps);
 - **Apps & devices** (Apps & services, Lights & cameras, Wave Link, GoXLR, Discord bot);
 - **Games & Commands** (Commands, Games, Linked accounts).
 
@@ -63,7 +68,7 @@ Click a sub-page in the list to open it. Its name is shown as a heading at the t
 
 ### Tabs: a strip of names on the page
 
-![The Twitch page with its tab strip: Accounts, Channel, Rewards, Power-ups, Polls & predictions, Moderation and Settings](../../assets/shots/start/platforms-twitch-accounts.png)
+![The Twitch page with its tab strip: Accounts, Channel, Rewards, Power-ups, Polls & predictions, Moderation and Settings](../../assets/shots/start/connect-twitch-accounts.png)
 
 Other pages have **tabs**: a row of names along the top of the page itself, like **Accounts**, **Channel** and
 **Rewards** on the Twitch page. Click a name to switch. Tabs are on the page, not in the page list. That is how you
@@ -71,16 +76,32 @@ tell a tab from a sub-page.
 
 A few tabs only show up when the window is narrow, because then there is no room to put things side by side:
 
-- **Automation › Actions**: below about 1280 pixels wide, the triggers get a **Triggers** tab next to **Sub-actions**
+- **Automation › Actions**: below about 1280 pixels wide, the triggers get a **Triggers** tab next to **Steps**
   and **Flowchart**.
 - **Chat › Chat**: on a narrow window the event list becomes an **Activity** tab next to **Chatter**.
 
 [Every page in Cuebot](every-page.md) lists which pages have sub-pages and which have tabs.
 
+## The simple view
+
+Cuebot can do a lot, and most streamers need only a part of it. In the **simple view** Cuebot puts away the pages and
+cards you rarely need. Nothing is gone or switched off:
+
+- **Show 4 more** under the page list shows the other pages of that section.
+- **Show 2 more settings**, at the top right of a page, shows the other cards of that page.
+- [The jump box](#the-jump-box-ctrlk) finds everything, also what is put away.
+- A page or card you used once stays. One that is connected, busy or has a problem is always shown.
+
+**Turn it on or off:** tick **Show everything** at the bottom of the page list to see every page and card, all the time.
+Untick it for the simple view. The same tick box is on **Settings › Settings › General**, card **Appearance**.
+
+A new Cuebot starts in the simple view. If you already used Cuebot before there was a simple view, it goes on showing
+everything, until you untick the box yourself.
+
 ## The page
 
 At the top of every page is its **header**: the section name in colour, a slash, and the page name, like
-**Platforms / Twitch**. When the section and the page have the same name (Settings), only the name is shown. Under it
+**Connect / Twitch**. When the section and the page have the same name (Settings), only the name is shown. Under it
 is one line that says what the page is for.
 
 ### Cards that fold
@@ -99,6 +120,7 @@ how it is doing, like *Connected*, *Off* or *Not signed in*. A problem shows in 
 - **Expand all** and **Collapse all**, at the top right of the page, open or fold every card on the page at once.
   Cards in the middle of something, like a sign-in, stay open.
 - Folding only hides. What you typed stays, and a sign-in that is running goes on.
+- A card you need first, like **Sign in**, is open by itself until that is done.
 - A few cards only appear when they make sense, like **Controls** on the OBS sub-page, which shows once OBS is
   connected.
 
@@ -134,7 +156,7 @@ From left to right, the top bar has:
 3. The **profile chip**: the name and colour of the [profile](../platforms/profiles.md) you are in, like **Kitsune**.
    It only shows once you have profiles. Click it to switch to another profile, or pick **Manage profiles…** to open
    **Settings › Profiles**.
-4. The **jump box**: "Jump to a page or card… Ctrl+K". See below.
+4. The **jump box**: "Find a page or setting… Ctrl+K". See below.
 5. **Connection chips**, on the right: one for each service you use, like Twitch or OBS, with its state
    (*Connected*, *Disconnected*…) and a dot. The dot is **green** when it is connected and **red** when there is an
    error. Hover a chip to read more. A service you never set up has no chip. With more than four, the chips shrink to a
@@ -148,9 +170,10 @@ From left to right, the top bar has:
 
 The fastest way to any page or card:
 
-1. Press ++ctrl+k++, or click the box that says "Jump to a page or card…".
-2. Type part of a name, like `music`, `vnyan` or `sign in`.
-3. The list shows every page whose name matches, then every card, written as its path: **Twitch › Accounts › Sign
+1. Press ++ctrl+k++, or click the box that says "Find a page or setting…".
+2. Type part of a name, like `music`, `vnyan` or `sign in`. Everyday words work too: `raffle` finds **Giveaways &
+   Store**, and so do the names pages had in older versions, like `speech` or `stream data`.
+3. The list shows every page that matches, then every card, written as its path: **Twitch › Accounts › Sign
    in**. Click one, or press ++enter++ for the first one.
 4. Cuebot opens the page and, for a card, opens the card and scrolls to it.
 
@@ -174,20 +197,20 @@ Every guide says where things are as a path, from big to small:
 
 **Rail icon › Page › Sub-page or tab › Card**
 
-For example, **Platforms › Twitch › Accounts › Sign in** means:
+For example, **Connect › Twitch › Accounts › Sign in** means:
 
-1. click **Platforms** in the left rail;
+1. click **Connect** in the left rail;
 2. click **Twitch** in the page list;
 3. click the **Accounts** tab on the page (for a sub-page, click it under the page name in the list);
 4. open the **Sign in** card.
 
-Not every path has all four parts. **Automation › Timers** is just a rail icon and a page. Some guides write `>`
+Not every path has all four parts. **Chat › Timers** is just a rail icon and a page. Some guides write `>`
 instead of `›`; it means the same. The words in **bold** are exactly what you see on the screen.
 
 Each guide starts with a **Where to find it** box, which also tells you what to type in the jump box:
 
 !!! tip "Where to find it"
-    **Platforms** (left rail) › **Twitch** › tab **Accounts** › card **Sign in**. Or press ++ctrl+k++ and type
+    **Connect** (left rail) › **Twitch** › tab **Accounts** › card **Sign in**. Or press ++ctrl+k++ and type
     "sign in".
 
 ## Make Cuebot bigger or smaller
@@ -208,7 +231,7 @@ These work anywhere in the window:
 
 | Keys | What it does |
 | --- | --- |
-| ++ctrl+k++ | Jump to a page or card |
+| ++ctrl+k++ | Find a page or setting |
 | ++ctrl+s++ | Save everything now |
 | ++f1++ | Open the **Support** page |
 | ++f11++ | Full screen on or off (++esc++ also leaves full screen) |

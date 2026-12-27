@@ -71,6 +71,7 @@ plugins:
   # The guides moved into category folders in November 2026; old links keep working.
   - redirects:
       redirect_maps:
+        guides/apps/streamfog.md: guides/apps/other-stream-apps.md
         guides/installation.md: guides/start/installing.md
         guides/getting-started.md: guides/start/first-five-minutes.md
         guides/connecting-platforms.md: guides/platforms/index.md
@@ -225,7 +226,6 @@ nav:
               - Lumia Stream: guides/apps/lumia-stream.md
               - OBSBOT cameras: guides/apps/obsbot.md
               - mtion studio: guides/apps/mtion-studio.md
-              - StreamFog: guides/apps/streamfog.md
           - VTuber apps:
               - guides/apps/vtuber/index.md
               - VTube Studio: guides/apps/vtuber/vtube-studio.md

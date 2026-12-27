@@ -745,7 +745,7 @@ public sealed class ActionsUxTests : IAsyncDisposable
         var (window, vm) = Open();
         var history = Page<HistoryViewModel>(vm);
         vm.SelectedPage = history;
-        Assert.Equal(vm.NavGroups.Single(g => g.Name == "Chat & Events"), vm.GroupOf(history));
+        Assert.Equal(vm.NavGroups.Single(g => g.Name == "Home"), vm.GroupOf(history));
 
         Assert.True(await Engine.RunAsync(Profile.Snapshot.FindAction("Echo")!,
             new Dictionary<string, object?> { ["user"] = "Dana" }, source: "Twitch › Chat message"));
@@ -885,10 +885,10 @@ public sealed class ActionsUxTests : IAsyncDisposable
         var (window, vm) = Open();
         try
         {
-            Assert.Equal(["Home", "Automation", "Chat & Events", "Audio", "Decks & Input", "Platforms", "Overlays & Widgets", "Integrations", "Settings"],
+            Assert.Equal(["Home", "Connect", "Chat", "Automation", "On stream", "Audio", "Community", "Buttons & Keys", "Settings"],
                 vm.NavGroups.Select(g => g.Name));
             Assert.Equal(["Settings"], vm.RailBottom.Select(g => g.Name));
-            Assert.Equal(["Dashboard", "Assistant"], vm.NavGroups[0].Pages.Select(p => p.Title));
+            Assert.Equal(["Dashboard", "History", "Assistant"], vm.NavGroups[0].Pages.Select(p => p.Title));
             // Every page is in exactly one section.
             var grouped = vm.NavGroups.SelectMany(g => g.Pages).ToList();
             Assert.Equal(vm.Pages.Count, grouped.Count);
@@ -924,7 +924,7 @@ public sealed class ActionsUxTests : IAsyncDisposable
 
             // The section list shows only the current section; it can be closed (remembered) and opened again.
             var list = window.GetVisualDescendants().OfType<ListBox>().Single(l => l.Name == "SectionPages");
-            Assert.Equal(automation.Pages.Count, list.ItemCount);
+            Assert.Equal(automation.ShownPages.Count, list.ItemCount);   // SimpleViewTests: which ones these are
             vm.ToggleSectionListCommand.Execute(null);
             Pump();
             Assert.False(list.IsEffectivelyVisible);
@@ -936,7 +936,7 @@ public sealed class ActionsUxTests : IAsyncDisposable
             // Jump to a page by name (Ctrl+K box).
             Assert.True(vm.JumpTo("twitch"));
             Assert.Equal("Twitch", vm.SelectedPage.Title);
-            Assert.Equal("Platforms", vm.CurrentGroup!.Name);
+            Assert.Equal("Connect", vm.CurrentGroup!.Name);
             Assert.True(vm.JumpTo("twit"));   // Enter with part of a name opens the first page listed
             Assert.Equal("Twitch", vm.SelectedPage.Title);
             Assert.False(vm.JumpTo("no such page"));

@@ -6,10 +6,10 @@ points, and they work on **every platform** at once: Twitch, YouTube, Kick and R
 for an hour and chats now and then, earns about 120 points, and spends them on `!redeem Hydrate!`.
 
 !!! tip "Where to find it"
-    **Chat** (left rail) › **Points**, cards **Names and symbol**, **Earning** and **Multipliers**. Or press
+    **Community** (left rail) › **Points**, cards **Names and symbol**, **Earning** and **Multipliers**. Or press
     ++ctrl+k++ and type "earning".
 
-![Chat > Points](../../assets/screens/page-points.png)
+![Community > Points](../../assets/screens/page-points.png)
 
 The page, from top to bottom: the **Currency** row (pick a currency, **Remove**, a name box and **Add currency**), the
 cards **Names and symbol**, **Earning** and **Multipliers**, a row to give or take points by hand, and the
@@ -134,7 +134,7 @@ see what each account earned there.
 ## Commands in chat
 
 Cuebot answers these by itself in every chat. Rename them, change who may use them or what they say, or turn them off
-on **Chat** › **Games & Commands**:
+on **Community** › **Games & Commands**:
 
 | Viewers type | Cuebot answers |
 | --- | --- |
@@ -146,7 +146,7 @@ on **Chat** › **Games & Commands**:
 
 The full list, with linking and the support commands, is on [Games and commands](games-and-commands.md).
 
-If you would rather build `!points` yourself, make a command with the same word on **Automation > Commands**: yours runs
+If you would rather build `!points` yourself, make a command with the same word on **Chat > Chat Commands**: yours runs
 and Cuebot's stays quiet. The **Get points**, **Add points**, **Remove points**, **Transfer points** and **Get points
 leaderboard** sub-actions work with linked wallets too. See [Points sub-actions](../../reference/sub-actions/points.md).
 The trigger **Points threshold reached** runs when someone reaches an amount you set under **Thresholds** (in the

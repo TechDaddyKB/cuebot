@@ -5,10 +5,10 @@ currency. Show it on stream to say thank you, or use it in chat. **Example:** Ki
 2 subs this stream; Cuebot counts that as $14.98 and puts Kitsune at the top.
 
 !!! tip "Where to find it"
-    **Chat** (left rail) › **Top Spenders**. The settings are the **Currency**, **What things are worth (US dollars)**
+    **On stream** (left rail) › **Top Spenders**. The settings are the **Currency**, **What things are worth (US dollars)**
     and **Counting** parts next to the list. Or press ++ctrl+k++ and type "top spenders".
 
-![Chat > Top Spenders](../../assets/screens/page-top-spenders.png)
+![On stream > Top Spenders](../../assets/screens/page-top-spenders.png)
 
 The page shows who spent the most money on your stream. It adds up everything a viewer paid for, on
 every platform you connected:
@@ -112,7 +112,7 @@ alert. The trigger **Money spent** runs for every purchase, with the amount alre
 ## In chat
 
 Two of Cuebot's [built-in commands](games-and-commands.md) use this list. Both are off until you turn them on in
-**Chat** › **Games & Commands**, because they show how much money people gave:
+**Community** › **Games & Commands**, because they show how much money people gave:
 
 - `!support` (or `!support bob`): what one viewer gave, all their linked accounts together, like
   `alice has supported the stream with $52.30: 1,200 bits, 3 gifted subs, $25.33 in Super Chat. Thank you!`

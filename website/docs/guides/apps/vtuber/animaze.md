@@ -5,7 +5,7 @@ animations, and turn Animaze's virtual camera on or off. It can also start an ac
 new follower makes your avatar wave. New to this? See [VTuber apps](index.md) for what Cuebot can do with each app.
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Stream apps** › **VTuber apps** (in the list on the left) › card **Animaze**. Or press
+    **Connect** (left rail) › **OBS & Stream Apps** › **VTuber apps** (in the list on the left) › card **Animaze**. Or press
     ++ctrl+k++ and type "animaze".
 
 ![The Animaze card: Host 127.0.0.1, Port 9000, Connect automatically, Keep trying, and the Connect, Disconnect and Reload buttons](../../../assets/shots/vtuber/card-stream-apps-animaze.png)

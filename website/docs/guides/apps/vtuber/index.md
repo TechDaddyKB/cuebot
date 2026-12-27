@@ -4,19 +4,19 @@ Cuebot can talk to the apps that move your avatar. A viewer redeems a reward, an
 prop, or shows a new face.
 
 !!! note "Looking for VTube Studio?"
-    VTube Studio's card is not on this page. It is on **Apps** › **Apps & devices** › **Apps & services**. See
+    VTube Studio's card is not on this page. It is on **Connect** › **Apps & devices** › **Apps & services**. See
     [VTube Studio](vtube-studio.md).
 
 !!! tip "Where to find it"
-    **Apps** (left rail; the list then says **Integrations**) › **Stream apps** › **VTuber apps** (in the list on the
-    left, under **Stream apps**). Or press ++ctrl+k++ and type the app's name, like "vnyan".
+    **Connect** (left rail) › **OBS & Stream Apps** › **VTuber apps** (in the list on the
+    left, under **OBS & Stream Apps**). Or press ++ctrl+k++ and type the app's name, like "vnyan".
 
-![Apps > Stream apps > VTuber apps with every card folded: veadotube, PNGTuber Remix, RahiTuber, VNyan, VRChat, Warudo, nizima LIVE, Animaze and VMC](../../../assets/shots/vtuber/cards-folded.png)
+![Connect > OBS & Stream Apps > VTuber apps with every card folded: veadotube, PNGTuber Remix, RahiTuber, VNyan, VRChat, Warudo, nizima LIVE, Animaze and VMC](../../../assets/shots/start/cards-folded.png)
 
 ## The basics
 
 1. Open the VTuber app first.
-2. In Cuebot open **Apps** › **Stream apps** › **VTuber apps**. Every card starts folded to one line. Click the card's
+2. In Cuebot open **Connect** › **OBS & Stream Apps** › **VTuber apps**. Every card starts folded to one line. Click the card's
    title to open it.
 3. Press **Connect**. RahiTuber has **Check connection** instead, and VNyan needs no connecting at all: type a name and
    press **Send test**.
@@ -27,7 +27,7 @@ None of these apps needs a password. The settings of the cards on this page are 
 The quickest way to a card is the jump box: press ++ctrl+k++ and type the app's name. It shows the card as
 "Stream apps › VTuber apps › VNyan", and a click opens it.
 
-![The Ctrl+K jump box with "vnyan" typed, showing Stream apps › VTuber apps › VNyan](../../../assets/shots/vtuber/search-ctrl-k-vnyan.png)
+![The Ctrl+K jump box with "vnyan" typed, showing OBS & Stream Apps › VTuber apps › VNyan](../../../assets/shots/vtuber/search-ctrl-k-vnyan.png)
 
 The cards are called, from top to bottom: **veadotube (mini or full)**, **PNGTuber Remix**, **RahiTuber**, **VNyan**,
 **VRChat (OSC)**, **Warudo**, **nizima LIVE**, **Animaze** and **VMC (VSeeFace, VMagicMirror and other 3D apps)**.
@@ -47,7 +47,7 @@ The full list is on [What's experimental](../../help/experimental.md).
 
 | App | Runs on | What Cuebot can do | What you switch on in the app |
 | --- | --- | --- | --- |
-| [**VTube Studio**](vtube-studio.md) | Windows, macOS | Hotkeys, expressions, models, tints, throwing things, pinning items, visual effects, physics, custom tracking values; most can undo themselves after some seconds. Starts actions on clicks, hotkeys, tracking, animations and more. | **Start API (allow plugins)**, then **Allow** the Cuebot popup. Its card is on **Apps** › **Apps & devices** › **Apps & services**. |
+| [**VTube Studio**](vtube-studio.md) | Windows, macOS | Hotkeys, expressions, models, tints, throwing things, pinning items, visual effects, physics, custom tracking values; most can undo themselves after some seconds. Starts actions on clicks, hotkeys, tracking, animations and more. | **Start API (allow plugins)**, then **Allow** the Cuebot popup. Its card is on **Connect** › **Apps & devices** › **Apps & services**. |
 | [**veadotube mini** and **veadotube**](veadotube.md) | Windows, macOS, Linux | Change your avatar state, turn push-to-talk on or off, set number nodes (full veadotube). Starts actions when the state, push-to-talk or a number changes. | Its WebSocket server must be on. Cuebot finds veadotube by itself while it is open. |
 | [**PNGTuber Remix**](pngtuber-remix.md) | Windows, Linux | Change your avatar state, show or hide sprites, shake, bounce, move or stretch them, press key binds, throw things at your avatar, load another model. Starts actions when your avatar state changes. | The **WebSocket** tab: tick **Auto-Start** and press **Start**. |
 | [**RahiTuber**](rahituber.md) | Windows, Linux (beta) | Press your states, like their hotkeys: tap them, let go, or hold them for some seconds. | **Preferences** › **Integration** › **Control States via HTTP**. |

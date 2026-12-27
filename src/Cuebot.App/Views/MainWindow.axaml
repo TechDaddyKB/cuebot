@@ -248,9 +248,9 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
           <AutoCompleteBox x:Name="Jump" MaxWidth="340" MinWidth="160" Margin="12,0" HorizontalAlignment="Stretch" VerticalAlignment="Center"
-                           ItemsSource="{Binding JumpTargets}" FilterMode="ContainsOrdinal" MinimumPrefixLength="0"
-                           PlaceholderText="Jump to a page or card…   Ctrl+K" AutomationProperties.Name="Jump to a page or card"
-                           ToolTip.Tip="Type part of a page's or card's name and press Enter to go straight there. Ctrl+K puts the cursor here." />
+                           ItemsSource="{Binding JumpTargets}" FilterMode="Custom" MinimumPrefixLength="0"
+                           PlaceholderText="Find a page or setting…   Ctrl+K" AutomationProperties.Name="Jump to a page or card"
+                           ToolTip.Tip="Type what you are looking for, like alerts or voices, and press Enter to go straight there. Ctrl+K puts the cursor here." />
         </DockPanel>
         <!-- Brand line under the bar -->
         <Border Height="2" VerticalAlignment="Bottom" Background="{StaticResource CuebotBrand}" />
@@ -319,7 +319,31 @@
             </Button>
             <TextBlock Text="{Binding CurrentGroup.Name}" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" />
           </DockPanel>
-          <ListBox x:Name="SectionPages" Classes="sections plain" ItemsSource="{Binding CurrentGroup.Pages}" SelectedItem="{Binding CurrentGroup.Selected}"
+          <!-- What people look for here but lives elsewhere, and how much the lists show. -->
+          <StackPanel DockPanel.Dock="Bottom" Spacing="2" Margin="0,8,0,0">
+            <StackPanel IsVisible="{Binding CurrentGroup.HasSeeAlso}" Margin="0,0,0,6">
+              <TextBlock Text="Looking for…" Classes="muted" FontSize="11.5" Margin="8,0,0,2" />
+              <ItemsControl x:Name="SeeAlso" ItemsSource="{Binding CurrentGroup.SeeAlso}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="vm:NavLink">
+                    <Button Classes="flat" Padding="8,4" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" CommandParameter="{Binding}"
+                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).FollowLinkCommand}"
+                            AutomationProperties.Name="{Binding Text}" ToolTip.Tip="{Binding Page, StringFormat='Opens {0}'}">
+                      <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="12" />
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+            <CheckBox x:Name="ShowEverything" Content="Show everything" FontSize="12" Margin="8,0,0,0" IsChecked="{Binding ShowsEverything}"
+                      ToolTip.Tip="Ticked: every page and every setting shows. Unticked: only what most streamers need, with the rest behind &quot;Show more&quot;." />
+          </StackPanel>
+          <!-- As high as its pages, so that the button sits right under them. -->
+          <DockPanel VerticalAlignment="Top">
+          <Button x:Name="MorePages" DockPanel.Dock="Bottom" Classes="flat" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="14,6" VerticalAlignment="Top"
+                  Content="{Binding CurrentGroup.MoreText}" Command="{Binding CurrentGroup.ToggleMoreCommand}" IsVisible="{Binding CurrentGroup.HasMore}"
+                  ToolTip.Tip="{Binding CurrentGroup.MoreTip}" />
+          <ListBox x:Name="SectionPages" VerticalAlignment="Top" Classes="sections plain" ItemsSource="{Binding CurrentGroup.ShownPages}" SelectedItem="{Binding CurrentGroup.Selected}"
                    ScrollViewer.HorizontalScrollBarVisibility="Disabled" ItemContainerTheme="{StaticResource NavPageItem}">
             <ListBox.ItemTemplate>
               <DataTemplate DataType="vm:PageViewModel">
@@ -348,6 +372,7 @@
               </DataTemplate>
             </ListBox.ItemTemplate>
           </ListBox>
+          </DockPanel>
         </DockPanel>
       </Border>
 
@@ -392,6 +417,7 @@
         <DockPanel x:Name="PageHeader" DockPanel.Dock="Top" Margin="24,16,24,2">
           <StackPanel x:Name="CardButtons" DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" Margin="12,0,0,0" VerticalAlignment="Top"
                       IsVisible="False">
+            <Button x:Name="MoreCardsButton" Content="Show more settings" Click="OnMoreCards" IsVisible="False" />
             <Button x:Name="ExpandAllButton" Content="Expand all" Click="OnExpandAll" ToolTip.Tip="Opens every card on this page. Cuebot remembers the cards you leave open." />
             <Button x:Name="CollapseAllButton" Content="Collapse all" Click="OnCollapseAll"
                     ToolTip.Tip="Folds every card on this page into one line. Cards in the middle of something, like a sign-in, stay open." />

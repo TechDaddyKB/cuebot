@@ -5,7 +5,7 @@ start an action when a toggle changes. Example: a channel point reward "Throw" m
 avatar, with the viewer's name. New to this? See [VTuber apps](index.md) for what Cuebot can do with each app.
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Stream apps** › **VTuber apps** (in the list on the left) › card **Warudo**. Or press
+    **Connect** (left rail) › **OBS & Stream Apps** › **VTuber apps** (in the list on the left) › card **Warudo**. Or press
     ++ctrl+k++ and type "warudo".
 
 ![The Warudo card: Host localhost, Port 19069, WebSocket port 19190, Connect, Reload receivers and Test WebSocket](../../../assets/shots/vtuber/card-stream-apps-warudo.png)
@@ -120,7 +120,7 @@ The community **StreamerBot Integration** plugin for Warudo
 [source](https://github.com/dbqt/WarudoStreamerBot)) gives Warudo a **Do StreamerBot Action** node, which also works
 with Cuebot. It runs Cuebot actions from Warudo.
 
-1. Turn on Cuebot's Streamer.bot-compatible WebSocket server: **Apps** › **Servers** › card **WebSocket server
+1. Turn on Cuebot's Streamer.bot-compatible WebSocket server: **Connect** › **Servers** › card **WebSocket server
    (Streamer.bot API)** (see [WebSocket API](../../developers/websocket-api.md)).
 2. On that card untick **Require a password (Streamer.bot authentication)** (Cuebot ticks it when you first turn the
    server on) and click **Apply and restart servers**. The plugin cannot log in, so with the password on every **Do

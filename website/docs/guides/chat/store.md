@@ -5,7 +5,7 @@ The store lets viewers spend their [Cuebot points](points.md) on things you offe
 points, and your "drink water" action runs.
 
 !!! tip "Where to find it"
-    **Chat** (left rail) › **Giveaways & Store** › card **Store**. The [giveaway](giveaways.md) is the **Giveaway** card
+    **Community** (left rail) › **Giveaways & Store** › card **Store**. The [giveaway](giveaways.md) is the **Giveaway** card
     above it. Or press ++ctrl+k++ and type "store".
 
 ![The Store card: Redeem command, the new item row with + Item, and three items with cost, stock, cooldowns, Available, Needs approval and Subscribers only](../../assets/shots/chat/card-giveaways-store-store.png)
@@ -68,7 +68,7 @@ Cooldowns are kept only while Cuebot runs: after a restart, everyone can buy aga
 ## Say thank you in chat
 
 1. Go to **Automation** › **Actions** and click **+ New action**.
-2. Click **+ Trigger**, pick **Store › Store item redeemed** and click **Add**. Leave **Item** empty for every item.
+2. Click **+ Add trigger**, pick **Store › Store item redeemed** and click **Add**. Leave **Item** empty for every item.
 3. Add the sub-action **Send chat message (any platform)** with `Thanks %user%, you bought %item%!`.
 
 For items that need approval, add a second action with **Store redemption waiting for approval** ("Got it, the

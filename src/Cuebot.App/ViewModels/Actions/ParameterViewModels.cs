@@ -90,13 +90,18 @@ public abstract partial class ParameterViewModel : ObservableObject
     /// <summary>Re-reads the stored value after something outside this editor changed it.</summary>
     public void RefreshValue() => OnPropertyChanged(string.Empty);
 
-    public static ParameterViewModel Create(ParameterDescriptor d, Dictionary<string, string> store, Action changed) => d.Kind switch
+    /// <param name="stepType">The step the setting belongs to; null for a trigger's.</param>
+    public static ParameterViewModel Create(ParameterDescriptor d, Dictionary<string, string> store, Action changed, string? stepType = null) => d.Kind switch
     {
         ParameterKind.Boolean => new BoolParameterViewModel(d, store, changed),
         ParameterKind.Choice => new ChoiceParameterViewModel(d, store, changed),
         ParameterKind.Multiline => new MultilineParameterViewModel(d, store, changed),
         ParameterKind.Code => new CodeParameterViewModel(d, store, changed),
-        _ => new TextParameterViewModel(d, store, changed),
+        _ => new TextParameterViewModel(d, store, changed)
+        {
+            BrowsesFolder = stepType is null ? null : Cuebot.Core.Transfer.LocalPathParameters.IsFolder(stepType, d.Key),
+            NeedsPath = stepType is not null && Cuebot.Core.Transfer.LocalPathParameters.IsNeeded(stepType, d.Key),
+        },
     };
 }
 
@@ -108,6 +113,17 @@ public sealed class TextParameterViewModel(ParameterDescriptor d, Dictionary<str
     public IReadOnlyList<string> Suggestions { get; } = d.Suggestions?.Invoke().Distinct().ToArray() ?? [];
 
     public bool HasSuggestions => Descriptor.Suggestions is not null;
+
+    /// <summary>The setting is a folder (true) or file (false) on this computer: the editor has a Browse button.</summary>
+    public bool? BrowsesFolder { get; init; }
+
+    public bool CanBrowse => BrowsesFolder is not null;
+
+    /// <summary>What still has to be chosen before the step can work, or empty.</summary>
+    public string ToChoose => NeedsPath && Value.Trim().Length == 0 ? BrowsesFolder == true ? "Choose a folder first." : "Choose a file first." : "";
+
+    /// <summary>The step does nothing without this file or folder.</summary>
+    public bool NeedsPath { get; init; }
 
     public string Placeholder => Descriptor.Kind == ParameterKind.Number ? "Number or %variable%" : "";
 }

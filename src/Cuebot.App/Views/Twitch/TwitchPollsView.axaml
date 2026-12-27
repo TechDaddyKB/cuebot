@@ -5,7 +5,7 @@
              x:Class="Cuebot.App.Views.Twitch.TwitchPollsView"
              x:DataType="tw:TwitchPollsViewModel">
   <ScrollViewer>
-    <StackPanel Margin="0,12,0,24" MaxWidth="1180" HorizontalAlignment="Left">
+    <c:PageStack Margin="0,12,0,24" MaxWidth="1180" HorizontalAlignment="Left">
       <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       <TextBlock Classes="info" Text="{Binding Info}" IsVisible="{Binding Info, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
       <Grid ColumnDefinitions="*,12,*">
@@ -63,6 +63,6 @@
           </StackPanel>
         </c:CollapsibleCard>
       </Grid>
-    </StackPanel>
+    </c:PageStack>
   </ScrollViewer>
 </UserControl>

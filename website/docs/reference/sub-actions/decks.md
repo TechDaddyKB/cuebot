@@ -9,8 +9,8 @@ Changes the background colour or picture of a deck button.
 
 | Setting | What to put in |
 | --- | --- |
-| **Deck** | The name of your deck (the panel of buttons), as you named it on the Decks page. Required. |
-| **Item** | The button's name as you set it on the Decks page, or its id. The default %deckItemId% means the button that was just pressed, which works when this action was started by a deck button (and also when two buttons have the same name). Starts as: `%deckItemId%`. |
+| **Deck** | The name of your deck (the panel of buttons), as you named it on the Phone & Web Decks page. Required. |
+| **Item** | The button's name as you set it on the Phone & Web Decks page, or its id. The default %deckItemId% means the button that was just pressed, which works when this action was started by a deck button (and also when two buttons have the same name). Starts as: `%deckItemId%`. |
 | **Color** | A colour as a hex code like #FF0000 or a colour name like red. Leave empty to keep the current colour. |
 | **Image URL** | A web link to a picture to use as the background. Leave empty to keep the current one. |
 | **State** | Which look of the button to change: 0 is its normal look, 1 is its second (active) look. A button can have more looks; use their numbers. Starts as: `0`. |
@@ -23,8 +23,8 @@ Changes the little icon on a deck button, for example to show a check mark when 
 
 | Setting | What to put in |
 | --- | --- |
-| **Deck** | The name of your deck (the panel of buttons), as you named it on the Decks page. Required. |
-| **Item** | The button's name as you set it on the Decks page, or its id. The default %deckItemId% means the button that was just pressed, which works when this action was started by a deck button (and also when two buttons have the same name). Starts as: `%deckItemId%`. |
+| **Deck** | The name of your deck (the panel of buttons), as you named it on the Phone & Web Decks page. Required. |
+| **Item** | The button's name as you set it on the Phone & Web Decks page, or its id. The default %deckItemId% means the button that was just pressed, which works when this action was started by a deck button (and also when two buttons have the same name). Starts as: `%deckItemId%`. |
 | **Color** | The icon's colour, as a hex code like #FFFFFF or a colour name. Leave empty to keep the current one. |
 | **Icon name** | The name of a free icon from the Iconify website, like mdi:home. Leave empty to keep the current icon. |
 | **Icon image URL** | A web link to a picture to use as the icon. If you fill this in, it is used instead of the icon name. Leave empty to keep the current one. |
@@ -38,8 +38,8 @@ Switches a deck button to one of its looks, like its normal look or its active l
 
 | Setting | What to put in |
 | --- | --- |
-| **Deck** | The name of your deck (the panel of buttons), as you named it on the Decks page. Required. |
-| **Item** | The button's name as you set it on the Decks page, or its id. The default %deckItemId% means the button that was just pressed, which works when this action was started by a deck button (and also when two buttons have the same name). Starts as: `%deckItemId%`. |
+| **Deck** | The name of your deck (the panel of buttons), as you named it on the Phone & Web Decks page. Required. |
+| **Item** | The button's name as you set it on the Phone & Web Decks page, or its id. The default %deckItemId% means the button that was just pressed, which works when this action was started by a deck button (and also when two buttons have the same name). Starts as: `%deckItemId%`. |
 | **State** | The look to show: 0 is normal, 1 is the active look. A button can have more looks; use their numbers. Starts as: `0`. |
 
 <small>Type id: `decks.itemSetState`</small>
@@ -50,8 +50,8 @@ Changes the text on a deck button.
 
 | Setting | What to put in |
 | --- | --- |
-| **Deck** | The name of your deck (the panel of buttons), as you named it on the Decks page. Required. |
-| **Item** | The button's name as you set it on the Decks page, or its id. The default %deckItemId% means the button that was just pressed, which works when this action was started by a deck button (and also when two buttons have the same name). Starts as: `%deckItemId%`. |
+| **Deck** | The name of your deck (the panel of buttons), as you named it on the Phone & Web Decks page. Required. |
+| **Item** | The button's name as you set it on the Phone & Web Decks page, or its id. The default %deckItemId% means the button that was just pressed, which works when this action was started by a deck button (and also when two buttons have the same name). Starts as: `%deckItemId%`. |
 | **Title** | The words to show on the button. You can use %variables%. Leave empty to clear the text. |
 | **Color** | The text colour, as a hex code like #FFFFFF or a colour name. Leave empty to keep the current one. |
 | **State** | Which look of the button to change: 0 is its normal look, 1 is its second (active) look. A button can have more looks; use their numbers. Starts as: `0`. |
@@ -64,8 +64,8 @@ Shows a small value in the corner of a deck button, like a counter or a score.
 
 | Setting | What to put in |
 | --- | --- |
-| **Deck** | The name of your deck (the panel of buttons), as you named it on the Decks page. Required. |
-| **Item** | The button's name as you set it on the Decks page, or its id. The default %deckItemId% means the button that was just pressed, which works when this action was started by a deck button (and also when two buttons have the same name). Starts as: `%deckItemId%`. |
+| **Deck** | The name of your deck (the panel of buttons), as you named it on the Phone & Web Decks page. Required. |
+| **Item** | The button's name as you set it on the Phone & Web Decks page, or its id. The default %deckItemId% means the button that was just pressed, which works when this action was started by a deck button (and also when two buttons have the same name). Starts as: `%deckItemId%`. |
 | **Value** | The text or number to show in the corner. You can use %variables%. Leave empty to hide it. |
 | **State** | Which look of the button to change: 0 is its normal look, 1 is its second (active) look. A button can have more looks; use their numbers. Starts as: `0`. |
 
@@ -77,8 +77,8 @@ Flips a deck button between its normal look and its active look, like a light sw
 
 | Setting | What to put in |
 | --- | --- |
-| **Deck** | The name of your deck (the panel of buttons), as you named it on the Decks page. Required. |
-| **Item** | The button's name as you set it on the Decks page, or its id. The default %deckItemId% means the button that was just pressed, which works when this action was started by a deck button (and also when two buttons have the same name). Starts as: `%deckItemId%`. |
+| **Deck** | The name of your deck (the panel of buttons), as you named it on the Phone & Web Decks page. Required. |
+| **Item** | The button's name as you set it on the Phone & Web Decks page, or its id. The default %deckItemId% means the button that was just pressed, which works when this action was started by a deck button (and also when two buttons have the same name). Starts as: `%deckItemId%`. |
 
 **Variables it adds**
 
@@ -94,7 +94,7 @@ Shows a small pop-up message on every screen where the deck is open. Handy to te
 
 | Setting | What to put in |
 | --- | --- |
-| **Deck** | The name of your deck (the panel of buttons), as you named it on the Decks page. Required. |
+| **Deck** | The name of your deck (the panel of buttons), as you named it on the Phone & Web Decks page. Required. |
 | **Title** | The bold first line of the message. |
 | **Description** | The text under the title. |
 
@@ -106,7 +106,7 @@ Shows the next page of a deck. After the last page it goes back to the first.
 
 | Setting | What to put in |
 | --- | --- |
-| **Deck** | The name of your deck (the panel of buttons), as you named it on the Decks page. Required. |
+| **Deck** | The name of your deck (the panel of buttons), as you named it on the Phone & Web Decks page. Required. |
 
 **Variables it adds**
 
@@ -122,7 +122,7 @@ Shows the previous page of a deck. From the first page it goes to the last.
 
 | Setting | What to put in |
 | --- | --- |
-| **Deck** | The name of your deck (the panel of buttons), as you named it on the Decks page. Required. |
+| **Deck** | The name of your deck (the panel of buttons), as you named it on the Phone & Web Decks page. Required. |
 
 **Variables it adds**
 
@@ -138,7 +138,7 @@ Shows a chosen page of a deck.
 
 | Setting | What to put in |
 | --- | --- |
-| **Deck** | The name of your deck (the panel of buttons), as you named it on the Decks page. Required. |
+| **Deck** | The name of your deck (the panel of buttons), as you named it on the Phone & Web Decks page. Required. |
 | **Page number** | The page number, where 1 is the first page. A number that is too big shows the last page. Starts as: `1`. |
 
 **Variables it adds**

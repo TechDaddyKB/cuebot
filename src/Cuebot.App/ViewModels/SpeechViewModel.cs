@@ -16,7 +16,9 @@ public sealed partial class SpeechViewModel : PageViewModel
     private readonly SpeechPageContext _ctx;
 
     /// <param name="audioInput">Microphone access for the VoiceGate device list and level meter; optional.</param>
-    public SpeechViewModel(SpeechService speech, IAudioInput? audioInput = null) : base("Speech")
+    public const string PageTitle = "Text to Speech";
+
+    public SpeechViewModel(SpeechService speech, IAudioInput? audioInput = null) : base(PageTitle)
     {
         _ctx = new SpeechPageContext(speech, audioInput);
         Overview = new SpeechOverviewViewModel(_ctx);
@@ -24,6 +26,8 @@ public sealed partial class SpeechViewModel : PageViewModel
         Aliases = new SpeechAliasesViewModel(_ctx);
         Users = new SpeechUsersViewModel(_ctx);
         Chat = new SpeechChatViewModel(_ctx);
+        Overview.Chat = Chat;
+        Overview.ShowReadChat = () => OpenReadChat();
         Filters = new SpeechFiltersViewModel(_ctx);
         Events = new SpeechEventsViewModel(_ctx);
         Gate = new SpeechGateViewModel(_ctx);
@@ -34,13 +38,16 @@ public sealed partial class SpeechViewModel : PageViewModel
     public SpeechEnginesViewModel Engines { get; }
 
     public override IEnumerable<CardEntry> OwnCards =>
-        Engines.LocalEngines.Concat(Engines.CloudEngines).Select(e => new CardEntry(e.CardId, Title, "Engines", e.Name));
+        Engines.LocalEngines.Concat(Engines.CloudEngines).Select(e => new CardEntry(e.CardId, Title, "Engines", e.Name) { IsExtra = !e.IsCommon });
     public SpeechAliasesViewModel Aliases { get; }
     public SpeechUsersViewModel Users { get; }
     public SpeechChatViewModel Chat { get; }
     public SpeechFiltersViewModel Filters { get; }
     public SpeechEventsViewModel Events { get; }
     public SpeechGateViewModel Gate { get; }
+
+    /// <summary>Opens the "Read chat aloud" card; set by the window.</summary>
+    public Action OpenReadChat { get; set; } = () => { };
 
     [ObservableProperty] private int _selectedTab;
 

@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Cuebot.App.ViewModels"
+             xmlns:c="using:Cuebot.App.Controls"
              x:Class="Cuebot.App.Views.WatchersView"
              x:DataType="vm:WatchersViewModel"
              x:Name="Root">
@@ -21,7 +22,7 @@
     <TabControl x:Name="Kinds" SelectedIndex="{Binding SelectedTabIndex}">
       <TabItem Header="Folders">
         <ScrollViewer Margin="0,8,0,0">
-          <StackPanel MaxWidth="980" HorizontalAlignment="Left">
+          <c:PageStack MaxWidth="980" HorizontalAlignment="Left">
             <TextBlock Classes="muted" IsVisible="{Binding !FileWatchers.Count}" Margin="0,8"
                        Text="No folder watchers. They fire File created / changed / deleted / renamed." />
             <ItemsControl ItemsSource="{Binding FileWatchers}">
@@ -61,13 +62,13 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-          </StackPanel>
+          </c:PageStack>
         </ScrollViewer>
       </TabItem>
 
       <TabItem Header="File tails">
         <ScrollViewer Margin="0,8,0,0">
-          <StackPanel MaxWidth="980" HorizontalAlignment="Left">
+          <c:PageStack MaxWidth="980" HorizontalAlignment="Left">
             <TextBlock Classes="muted" IsVisible="{Binding !FileTails.Count}" Margin="0,8"
                        Text="No file tails. A file tail fires 'File tail line' for every line appended to a text file (e.g. a game log)." />
             <ItemsControl ItemsSource="{Binding FileTails}">
@@ -98,13 +99,13 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-          </StackPanel>
+          </c:PageStack>
         </ScrollViewer>
       </TabItem>
 
       <TabItem Header="Processes">
         <ScrollViewer Margin="0,8,0,0">
-          <StackPanel MaxWidth="980" HorizontalAlignment="Left">
+          <c:PageStack MaxWidth="980" HorizontalAlignment="Left">
             <TextBlock Classes="muted" IsVisible="{Binding !ProcessWatchers.Count}" Margin="0,8"
                        Text="No process watchers. They fire 'Process started' (first instance) and 'Process stopped' (last instance)." />
             <ItemsControl ItemsSource="{Binding ProcessWatchers}">
@@ -135,7 +136,7 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-          </StackPanel>
+          </c:PageStack>
         </ScrollViewer>
       </TabItem>
     </TabControl>

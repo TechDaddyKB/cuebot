@@ -6,10 +6,10 @@ and off, mute audio tracks, start the stream and more. It also starts your actio
 For example: when you switch to your "Be right back" scene, Cuebot can mute your microphone for you.
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Stream apps** › sub-page **Meld & PolyPop** › card **Meld Studio**. Or press ++ctrl+k++
+    **Connect** (left rail) › **OBS & Stream Apps** › sub-page **Meld & PolyPop** › card **Meld Studio**. Or press ++ctrl+k++
     and type "meld".
 
-![The Stream apps page with the Meld & PolyPop sub-page picked in the list on the left: the Meld Studio card on top, the PolyPop card below it](../../assets/shots/apps/apps-stream-apps-meld-polypop.png)
+![The OBS & Stream Apps page with the Meld & PolyPop sub-page picked in the list on the left: the Meld Studio card on top, the PolyPop card below it](../../assets/shots/apps/connect-obs-stream-apps-meld-polypop.png)
 
 ## What you need
 
@@ -32,7 +32,7 @@ Meld has no password, so only do this on networks you trust (like your home netw
 
 **In Cuebot:**
 
-1. Click **Apps** in the left rail, then **Stream apps**, then **Meld & PolyPop** in the list on the left.
+1. Click **Connect** in the left rail, then **OBS & Stream Apps**, then **Meld & PolyPop** in the list on the left.
 2. Click the **Meld Studio** card to open it.
 3. Leave **Host** at `127.0.0.1` if Meld runs on this computer. Otherwise type the other computer's address.
 4. Leave **Port** at `13376`.
@@ -67,7 +67,7 @@ The buttons on the card:
 
 ### Triggers (when this happens...)
 
-Add them on **Automation › Actions** with **+ Trigger**, in the **Meld Studio** group. Most have a box to react only
+Add them on **Automation › Actions** with **+ Add trigger**, in the **Meld Studio** group. Most have a box to react only
 to some names (**Scenes**, **Layers**, **Effects** or **Tracks**): type names (or Meld's ids) separated by commas, or
 leave it empty for any. The "changed" triggers also have a **State** list, so you can react only to one side:
 
@@ -89,7 +89,7 @@ Every variable is on the [Meld Studio triggers page](../../reference/triggers/me
 
 ### Sub-actions (do this...)
 
-A **sub-action** is one step inside an action. Add them with **+ Sub-action**, in the **Meld Studio** group. Most
+A **sub-action** is one step inside an action. Add them with **+ Add step**, in the **Meld Studio** group. Most
 layer steps have a **Scene** box: leave it empty and Cuebot looks in the live scene first, then in all scenes. A
 layer's id works as well as its name.
 

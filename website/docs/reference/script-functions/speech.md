@@ -11,7 +11,7 @@ Switches to a VoiceGate profile. VoiceGate holds speech back while you are talki
 
 | Value | In Python | What to put in |
 | --- | --- | --- |
-| `profile` | `profile` | The profile name as set on the Speech page, like "Talking". "none" switches it off. |
+| `profile` | `profile` | The profile name as set on the Text to Speech page, like "Talking". "none" switches it off. |
 
 **Gives back:** true when it worked, false when no profile has that name.
 
@@ -120,7 +120,7 @@ Gives a viewer their own voice. Their chat messages are then read with it. An em
 | `platform` | `platform` | The platform of the viewer, like "twitch". |
 | `user` | `user` | Optional. The viewer's name, like "CoolViewer". Give this, the user id, or both. |
 | `userId` | `user_id` | Optional. The viewer's user id. You can give this, the name, or both. |
-| `alias` | `alias` | The voice name (alias) from the Speech page, like "Robot". Empty resets the voice. |
+| `alias` | `alias` | The voice name (alias) from the Text to Speech page, like "Robot". Empty resets the voice. |
 
 **Gives back:** Nothing.
 
@@ -143,7 +143,7 @@ Says text out loud with your text-to-speech voice. It joins the speech queue. No
 | Value | In Python | What to put in |
 | --- | --- | --- |
 | `text` | `text` | What to say, like "Welcome to the stream!" |
-| `alias` | `alias` | Optional. The voice name (alias) to use, as set on the Speech page. Leave it out for your default voice. |
+| `alias` | `alias` | Optional. The voice name (alias) to use, as set on the Text to Speech page. Leave it out for your default voice. |
 | `wait` | `wait` | Optional. true waits until the text has been spoken before your script goes on. Default false. |
 | `silent` | `silent` | Optional. true only makes the sound file and does not play it. Default false. |
 | `badWordFilter` | `bad_word_filter` | Optional. true runs the text through your speech word filters first. Default false. |

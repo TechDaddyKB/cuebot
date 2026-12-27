@@ -315,9 +315,9 @@
       }
     },
     "command.triggered": {
-      "description": "Runs when a viewer uses one of your chat commands, like !hello. You make commands on the Commands page. This trigger lets any action react to a command.",
+      "description": "Runs when a viewer uses one of your chat commands, like !hello. You make commands on the Chat Commands page. This trigger lets any action react to a command.",
       "fields": {
-        "command": "The command's name from the Commands page. Empty means every command."
+        "command": "The command's name from the Chat Commands page. Empty means every command."
       },
       "variables": {
         "user": "The viewer who used the command",
@@ -334,7 +334,7 @@
     "command.cooldown": {
       "description": "Runs when a viewer tries a command that is still cooling down, so it did not run. Good for a friendly reply like \"wait 30 more seconds\". The broadcaster is never blocked.",
       "fields": {
-        "command": "The command's name from the Commands page. Empty means every command."
+        "command": "The command's name from the Chat Commands page. Empty means every command."
       },
       "variables": {
         "user": "The viewer who tried the command",
@@ -347,7 +347,7 @@
     "command.denied": {
       "description": "Runs when a viewer tries a command they are not allowed to use, so it did not run. Good for a reply like \"this one is for followers\". It runs at most once every 5 seconds per viewer and command.",
       "fields": {
-        "command": "The command's name from the Commands page. Empty means every command."
+        "command": "The command's name from the Chat Commands page. Empty means every command."
       },
       "variables": {
         "user": "The viewer who tried the command",
@@ -1068,9 +1068,9 @@
       }
     },
     "commands.getGroupState": {
-      "description": "Checks a group of chat commands and tells you if all, none or some are turned on. Command groups are made on the Commands page.",
+      "description": "Checks a group of chat commands and tells you if all, none or some are turned on. Command groups are made on the Chat Commands page.",
       "fields": {
-        "group": "The command group's name from the Commands page."
+        "group": "The command group's name from the Chat Commands page."
       },
       "variables": {
         "commandGroupState": "0 = all are off, 1 = all are on, 2 = some on and some off",
@@ -1081,7 +1081,7 @@
     "commands.getState": {
       "description": "Checks if one chat command is turned on, and how many times it has been used. Pair it with an If step to react.",
       "fields": {
-        "command": "The command's name from the Commands page. The default %commandName% is the command that started this action."
+        "command": "The command's name from the Chat Commands page. The default %commandName% is the command that started this action."
       },
       "variables": {
         "commandEnabled": "True if the command is on",
@@ -1108,7 +1108,7 @@
     "commands.resetCounters": {
       "description": "Sets a command's use counter back to zero, and/or the counters of single viewers. Useful for a \"counter\" command you want to restart.",
       "fields": {
-        "command": "The command's name from the Commands page. The default %commandName% is the command that started this action.",
+        "command": "The command's name from the Chat Commands page. The default %commandName% is the command that started this action.",
         "reset": "Counter = the total count. User counters = the counts of single viewers. Both = both.",
         "platform": "The site of the viewer, when you reset just one viewer. The default %platform% is whoever started the action.",
         "user": "The id of the one viewer to reset. Empty = reset every viewer's counter."
@@ -1118,7 +1118,7 @@
     "commands.setGroupState": {
       "description": "Turns all chat commands of a command group on or off, or flips them. Good for switching a whole set at once, like game commands.",
       "fields": {
-        "group": "The command group's name from the Commands page.",
+        "group": "The command group's name from the Chat Commands page.",
         "state": "Enable turns them on. Disable turns them off. Toggle turns all on unless they already are, then turns them off."
       },
       "variables": {
@@ -1128,7 +1128,7 @@
     "commands.setState": {
       "description": "Turns one chat command on or off, or flips it. Good for a command that should only work during part of the stream.",
       "fields": {
-        "command": "The command's name from the Commands page. The default %commandName% is the command that started this action.",
+        "command": "The command's name from the Chat Commands page. The default %commandName% is the command that started this action.",
         "state": "Enable turns it on. Disable turns it off. Toggle switches it to the opposite."
       },
       "variables": {

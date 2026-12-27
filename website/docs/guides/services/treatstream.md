@@ -5,10 +5,10 @@ TreatStream, and each treat becomes a trigger. Example: Night Owl sends you a pi
 shows a tip alert that says "Pizza".
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Donations** › **TreatStream** in the **Services** list. Or press ++ctrl+k++ and type
+    **Connect** (left rail) › **Donations** › **TreatStream** in the **Services** list. Or press ++ctrl+k++ and type
     "donations".
 
-![Apps > Donations with TreatStream picked: Sign in with TreatStream, the Advanced section opened, the access token box and Connect](../../assets/shots/donations/apps-donations-treatstream.png)
+![Connect > Donations with TreatStream picked: Sign in with TreatStream, the Advanced section opened, the access token box and Connect](../../assets/shots/donations/connect-donations-treatstream.png)
 
 ## What you need
 
@@ -20,7 +20,7 @@ shows a tip alert that says "Pizza".
 
 ## Set it up
 
-1. In Cuebot, click **Apps** in the left rail, then **Donations**.
+1. In Cuebot, click **Connect** in the left rail, then **Donations**.
 2. Click **TreatStream** in the **Services** list.
 3. Look at **Advanced: use my own TreatStream app**. If it is open when you first come here, this copy of Cuebot has
    no TreatStream app of its own: set up your own first (next section), then come back.

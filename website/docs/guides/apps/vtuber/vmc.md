@@ -5,7 +5,7 @@ a smile, an angry face and so on. Example: a raid makes your avatar look happy f
 [VTuber apps](index.md) for what Cuebot can do with each app.
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Stream apps** › **VTuber apps** (in the list on the left) › card **VMC (VSeeFace,
+    **Connect** (left rail) › **OBS & Stream Apps** › **VTuber apps** (in the list on the left) › card **VMC (VSeeFace,
     VMagicMirror and other 3D apps)**. Or press ++ctrl+k++ and type "vmc".
 
 ![The VMC card: Host 127.0.0.1, Port 39539, Connect, and a Test expression box with Joy and the Show for 3 seconds button](../../../assets/shots/vtuber/card-stream-apps-vmc-vseeface-vmagicmirror-and-other-3d-apps.png)

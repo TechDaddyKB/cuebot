@@ -10,23 +10,13 @@
       <TextBlock Classes="info" Text="{Binding Info}" IsVisible="{Binding Info, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 
       <c:CardColumns>
-        <c:CollapsibleCard CardId="twitch.broadcaster" Title="Broadcaster account" State="{Binding State}" Detail="{Binding Account}">
-          <StackPanel Spacing="8">
-            <TextBlock Text="{Binding Account, StringFormat='Account: {0}'}" />
-            <WrapPanel Classes="actions">
-              <Button Content="Sign out" Command="{Binding SignOutCommand}" IsEnabled="{Binding IsAuthorized}"
-                      ToolTip.Tip="Signs your Twitch account out of Cuebot and disconnects. Cuebot forgets your login, so you have to sign in again to use Twitch." />
-            </WrapPanel>
-            <CheckBox Content="Connect automatically on startup" IsChecked="{Binding AutoConnect}"
-                      ToolTip.Tip="Connects to Twitch as soon as Cuebot starts, so your events and chat work right away." />
-          </StackPanel>
-        </c:CollapsibleCard>
-
-        <c:CollapsibleCard CardId="twitch.sign-in" Title="Sign in"
+        <c:CollapsibleCard CardId="twitch.sign-in" ExpandedByDefault="{Binding !IsAuthorized}" Title="Sign in"
                            Status="{Binding IsAuthorized, Converter={x:Static c:CardText.If}, ConverterParameter='Signed in|Not signed in'}" IsBusy="{Binding IsAuthorizing}" BusyText="Waiting for you to confirm the code on Twitch">
           <StackPanel Spacing="8">
             <TextBlock Classes="hint"
                        Text="Twitch opens in your web browser. Check that the code shown here matches the one on the Twitch page, then confirm. You can choose which permissions Cuebot asks for on the Settings tab." />
+            <TextBlock Classes="warning" TextWrapping="Wrap" IsVisible="{Binding NeedsClientId}"
+                       Text="This copy of Cuebot was built without a Twitch app of its own. Paste a Client ID below first, then sign in." />
             <Button Content="Sign in with Twitch" Classes="accent" Command="{Binding AuthorizeCommand}" IsVisible="{Binding !IsAuthorizing}"
                     ToolTip.Tip="Opens Twitch in your browser so you can allow Cuebot to use your channel. Your Twitch password is never typed into Cuebot." />
             <StackPanel Spacing="8" IsVisible="{Binding IsAuthorizing}">
@@ -45,6 +35,18 @@
                          ToolTip.Tip="The Client ID (a long code) of your own Twitch app from dev.twitch.tv/console. Leave empty to use Cuebot's own app." />
               </StackPanel>
             </Expander>
+          </StackPanel>
+        </c:CollapsibleCard>
+
+        <c:CollapsibleCard CardId="twitch.broadcaster" Title="Broadcaster account" State="{Binding State}" Detail="{Binding Account}">
+          <StackPanel Spacing="8">
+            <TextBlock Text="{Binding Account, StringFormat='Account: {0}'}" />
+            <WrapPanel Classes="actions">
+              <Button Content="Sign out" Command="{Binding SignOutCommand}" IsEnabled="{Binding IsAuthorized}"
+                      ToolTip.Tip="Signs your Twitch account out of Cuebot and disconnects. Cuebot forgets your login, so you have to sign in again to use Twitch." />
+            </WrapPanel>
+            <CheckBox Content="Connect automatically on startup" IsChecked="{Binding AutoConnect}"
+                      ToolTip.Tip="Connects to Twitch as soon as Cuebot starts, so your events and chat work right away." />
           </StackPanel>
         </c:CollapsibleCard>
 

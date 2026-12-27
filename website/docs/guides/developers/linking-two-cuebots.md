@@ -9,7 +9,7 @@ through the other Cuebot's [REST API](rest-api.md).
     [What's experimental](../help/experimental.md).
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Servers** › card **Remote instances**. Or press ++ctrl+k++ and type "Remote instances".
+    **Connect** (left rail) › **Servers** › card **Remote instances**. Or press ++ctrl+k++ and type "Remote instances".
 
 ![The Remote instances card with the + Instance button](../../assets/screens/card-remote-instances.png)
 
@@ -17,15 +17,15 @@ through the other Cuebot's [REST API](rest-api.md).
 
 A link works both ways, so only **one** side has to add the other. Here, **this** computer adds the **other** one.
 
-1. On the **other** computer, go to **Apps > Servers**. Open the **Network and security** card and tick **Allow LAN
+1. On the **other** computer, go to **Connect > Servers**. Open the **Network and security** card and tick **Allow LAN
    connections**. Open the **REST API** card, turn it on and set its **Address** to `0.0.0.0`. Click **Apply and
    restart servers**.
 2. On the **other** computer, copy the **Token** from the **REST API** card.
-3. On **this** computer, go to **Apps > Servers**. Open the **Remote instances** card and click **+ Instance**. Fill in:
+3. On **this** computer, go to **Connect > Servers**. Open the **Remote instances** card and click **+ Instance**. Fill in:
     - **Name**: a name for the other Cuebot, like `Gaming PC`. Actions use it to choose where to send a signal;
     - **Host or URL**: the other computer's address on your network, like `192.168.1.20`. A full address like
       `ws://…`, `wss://…`, `http://…` or `https://…` works too;
-    - **API port**: the port from the other Cuebot's REST API card (7475 at the start);
+    - **API port**: the port from the other Cuebot's **Phone app and REST API** card (7475 at the start);
     - **Its API token**: the token you copied.
 4. Click **Connect**. **Connect with Cuebot** (ticked at the start) connects by itself every time Cuebot starts.
 

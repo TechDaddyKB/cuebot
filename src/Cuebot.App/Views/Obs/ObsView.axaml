@@ -7,7 +7,7 @@
              x:DataType="vm:ObsViewModel"
              x:Name="Root">
   <ScrollViewer Padding="24">
-    <StackPanel MaxWidth="1000" HorizontalAlignment="Left">
+    <c:PageStack MaxWidth="1000" HorizontalAlignment="Left">
       <TextBlock Classes="h1" Text="OBS Studio" />
       <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,0,0,12"
                  Text="In OBS open Tools → WebSocket Server Settings, turn the server on and copy the port (door number) and password. If you run more than one OBS, add a connection for each. Your actions and triggers choose a connection by its name; leave the name empty to use the default one." />
@@ -36,7 +36,7 @@
           <DataTemplate x:DataType="obs:ObsConnectionViewModel">
             <StackPanel>
               <c:PageMessages Margin="0,0,0,8" Error="{Binding Error}" />
-              <c:CollapsibleCard CardId="obs.connection" Title="Connection" State="{Binding State}" Detail="{Binding StatusMessage}">
+              <c:CollapsibleCard CardId="obs.connection" ExpandedByDefault="{Binding NeedsSetup}" Title="Connection" State="{Binding State}" Detail="{Binding StatusMessage}">
                 <StackPanel Spacing="8">
                   <Grid ColumnDefinitions="*,12,*,12,140" RowDefinitions="Auto,Auto">
                     <TextBlock Text="Name" />
@@ -181,6 +181,6 @@
           </DataTemplate>
         </ContentControl.ContentTemplate>
       </ContentControl>
-    </StackPanel>
+    </c:PageStack>
   </ScrollViewer>
 </UserControl>

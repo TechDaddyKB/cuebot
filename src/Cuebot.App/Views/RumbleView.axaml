@@ -24,7 +24,7 @@
         </c:StatusHeader>
 
         <c:CardColumns>
-          <c:CollapsibleCard CardId="rumble.connection" Title="Connection" State="{Binding State}" Detail="{Binding StatusMessage}" Problem="{Binding Error}">
+          <c:CollapsibleCard CardId="rumble.connection" ExpandedByDefault="{Binding NeedsSetup}" Title="Connection" State="{Binding State}" Detail="{Binding StatusMessage}" Problem="{Binding Error}">
             <StackPanel Spacing="8">
               <TextBlock Classes="muted" TextWrapping="Wrap"
                          Text="On rumble.com open your account menu → Live Stream API, create a key and paste the full web link here. Cuebot checks it every few seconds for followers, subscribers, rants (paid chat messages) and whether you are live, and reads your live chat while you stream." />

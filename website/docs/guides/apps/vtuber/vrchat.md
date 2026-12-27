@@ -6,7 +6,7 @@ channel point reward "Put on the hat" sets your avatar's `Hat` switch to on. New
 [VTuber apps](index.md) for what Cuebot can do with each app.
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Stream apps** › **VTuber apps** (in the list on the left) › card **VRChat (OSC)**. Or
+    **Connect** (left rail) › **OBS & Stream Apps** › **VTuber apps** (in the list on the left) › card **VRChat (OSC)**. Or
     press ++ctrl+k++ and type "vrchat".
 
 ![The VRChat (OSC) card: Host, Send to 9000, Listen on 9001, Connect, and a Chatbox test box](../../../assets/shots/vtuber/card-stream-apps-vrchat-osc.png)

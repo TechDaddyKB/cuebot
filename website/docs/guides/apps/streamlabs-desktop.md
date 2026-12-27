@@ -10,8 +10,8 @@ This page is about the **app** on your computer. Streamlabs donations, alerts an
 different connection: see [Streamlabs](../services/streamlabs.md).
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Stream apps** › sub-page **OBS & Streamlabs Desktop** › card **Streamlabs Desktop** (below
-    the OBS cards). Or press ++ctrl+k++, type "Streamlabs" and pick **Stream apps › OBS & Streamlabs Desktop ›
+    **Connect** (left rail) › **OBS & Stream Apps** › sub-page **OBS & Streamlabs Desktop** › card **Streamlabs Desktop** (below
+    the OBS cards). Or press ++ctrl+k++, type "Streamlabs" and pick **OBS & Stream Apps › OBS & Streamlabs Desktop ›
     Streamlabs Desktop**.
 
 ![The Streamlabs Desktop card: Host, Port, API token, Connect automatically and reconnect, and the Connect and Disconnect buttons](../../assets/shots/apps/card-stream-apps-streamlabs-desktop.png)
@@ -37,7 +37,7 @@ only accept programs on its own computer until you allow remote connections in i
 
 ## Set it up in Cuebot
 
-1. Click **Apps** in the left rail, then **Stream apps**, then **OBS & Streamlabs Desktop** in the list on the left.
+1. Click **Connect** in the left rail, then **OBS & Stream Apps**, then **OBS & Streamlabs Desktop** in the list on the left.
 2. Scroll past the OBS cards and click the **Streamlabs Desktop** card to open it.
 3. Leave **Host** at `127.0.0.1` if Streamlabs Desktop runs on this computer. Otherwise type the other computer's
    address.
@@ -71,7 +71,7 @@ connected, **Start / stop stream**, **Start / stop recording** and one button pe
 
 ### Triggers (when this happens...)
 
-Add them on **Automation > Actions** with **+ Trigger**, in the **Streamlabs Desktop** group.
+Add them on **Automation > Actions** with **+ Add trigger**, in the **Streamlabs Desktop** group.
 
 | Trigger | Runs when... | Useful variables |
 | --- | --- | --- |
@@ -90,7 +90,7 @@ The full list with every setting is on the [Streamlabs Desktop triggers page](..
 
 ### Sub-actions (do this...)
 
-A **sub-action** is one step inside an action. Add them with **+ Sub-action**, in the **Streamlabs Desktop** group.
+A **sub-action** is one step inside an action. Add them with **+ Add step**, in the **Streamlabs Desktop** group.
 Type scene, source and filter names exactly as Streamlabs Desktop shows them.
 
 | Sub-action | What it does |
@@ -127,7 +127,7 @@ Scripts can use the [slobs functions](../../reference/script-functions/slobs.md)
 
 **A `!health` chat command.**
 
-1. Go to **Automation > Commands**, click **+**, name it `health` and type `!health` under **Commands**.
+1. Go to **Chat > Chat Commands**, click **+**, name it `health` and type `!health` under **Commands**.
 2. Go to **Automation > Actions** and make an action called `Stream health`.
 3. Add the trigger **Commands › Command triggered** and choose `health`.
 4. Add the sub-action **Streamlabs Desktop › Get stream health**.

@@ -4,7 +4,7 @@ The **Hype cup** is a glass that fills up with coloured balls. Every follow, sub
 it, each kind in its own colour. Viewers can watch the cup fill up during the stream, until it says "The cup is full!".
 
 !!! tip "Where to find it"
-    **Overlays** (left rail) › **Overlays & Widgets** › your overlay's row › **Add Cuebot widget** › **Hype cup**. In
+    **On stream** (left rail) › **Overlays & Widgets** › your overlay's row › **Add Cuebot widget** › **Hype cup**. In
     the [designer](../overlay-designer.md): **+ Add** › **Hype cup**. To change it, click **Edit…** on its row.
 
 ![The hype cup in the widget editor](../../../assets/screens/widget-hypecup.png)

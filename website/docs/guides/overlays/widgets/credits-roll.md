@@ -5,7 +5,7 @@ followed by everyone who subscribed, followed, tipped, bought merch, cheered, se
 on your "Ending" scene.
 
 !!! tip "Where to find it"
-    **Overlays** (left rail) › **Overlays & Widgets** › your overlay's row › **Add Cuebot widget** › **Credits roll**.
+    **On stream** (left rail) › **Overlays & Widgets** › your overlay's row › **Add Cuebot widget** › **Credits roll**.
     In the [designer](../overlay-designer.md): **+ Add** › **Credits roll**. To change it, click **Edit…** on its row.
 
 ![The credits roll in the widget editor](../../../assets/screens/widget-credits.png)
@@ -20,7 +20,7 @@ listed once, with their amounts added up.
 [Stream totals and test events](index.md#stream-totals-and-test-events)).
 
 !!! note "Not the same list as Chat > Credits"
-    The widget does not use the list on [**Chat > Credits**](../../chat/credits.md). That page's settings (**Credit
+    The widget does not use the list on [**On stream > Credits**](../../chat/credits.md). That page's settings (**Credit
     everyone who chatted**, **Never credit (bots)**, **Reset credits**, **Show test data**) and the credits
     sub-actions do not change what this widget shows. People who only chatted are not in the roll.
 
@@ -93,7 +93,7 @@ can see the look.
 
 ## Limits
 
-- **Money shows in your currency**: the one set under **Currency** on **Chat** › **Top Spenders** (US dollars at
+- **Money shows in your currency**: the one set under **Currency** on **On stream** › **Top Spenders** (US dollars at
   first). Amounts are not converted: a 5 USD tip and a 5 EUR tip from the same person show as 10.
 - Only these sections exist: subs, followers, tips (with Super Chats and charity), merch, cheers, Kicks and raids.
   YouTube Jewels, channel point redemptions and people who only chatted are not in the roll.
@@ -117,5 +117,5 @@ can see the look.
 - **The roll is already over when I switch to the scene.** Tick **Refresh browser when scene becomes active** in the
   OBS browser source.
 - **Someone who only chatted is missing.** The roll only has people who reached your alerts. The chat list is on
-  **Chat > Credits**.
-- **The wrong money sign.** Set your currency under **Currency** on **Chat** › **Top Spenders**.
+  **On stream > Credits**.
+- **The wrong money sign.** Set your currency under **Currency** on **On stream** › **Top Spenders**.

@@ -6,7 +6,7 @@
              x:DataType="vm:StreamDataViewModel">
   <DockPanel Margin="24,24,24,16">
     <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,12">
-      <TextBlock Classes="h1" Text="Stream Data" />
+      <TextBlock Classes="h1" Text="Totals &amp; Corrections" />
       <TextBlock Classes="muted" TextWrapping="Wrap"
                  Text="The events and totals behind your labels, goal bars, event lists and custom widgets: latest follower, recent tips, counts and amounts for this stream, week, month and all time, and top donations. Fix or remove an event and everything it counted in is recalculated. Test and emulated events count for this stream only (so you can try overlays) and are cleared when your next stream starts." />
     </StackPanel>

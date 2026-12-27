@@ -11,15 +11,17 @@ be signed in to Twitch, connected to OBS, and answering `!hello` in your chat.
     A new Cuebot starts with **Get ready for your first stream** on the Dashboard. It opens the right page for each step
     below, and makes the first command for you. See [the setup checklist](dashboard.md#the-setup-checklist).
 
-On the far left is the **left rail**: a column of icons with short names. **Home**, **Automation**, **Chat**,
-**Audio**, **Input**, **Platforms**, **Overlays**, **Apps** and, at the bottom, **Settings**. Click one, and its pages
-are listed next to it. If that list is gone, click the panel button at the top of the rail to show it again.
+On the far left is the **left rail**: a column of icons with short names. **Home**, **Connect**, **Chat**,
+**Automation**, **On stream**, **Audio**, **Community**, **Buttons** and, at the bottom, **Settings**. Click one, and its
+pages are listed next to it. If that list is gone, click the panel button at the top of the rail to show it again.
+
+!!! tip "A new Cuebot keeps it simple"
+    Pages and cards that most people do not need are put away behind **Show … more**. Want to see them all? Tick **Show
+    everything** at the bottom of the page list. See [The simple view](finding-your-way.md#the-simple-view).
 
 !!! tip "How to read the paths on this site"
     When a page says **Automation › Actions** (or **Automation > Actions**), it means: click **Automation** in the
-    left rail, then **Actions** in the list next to it. The list has a longer title than the rail icon: **Chat &
-    Events** for **Chat**, **Decks & Input** for **Input**, **Overlays & Widgets** for **Overlays** and
-    **Integrations** for **Apps**.
+    left rail, then **Actions** in the list next to it.
 
     Some pages have parts listed under their name in that list, like **Settings › Backups**: click the part you want.
     Other pages have **tabs**, a row of names on the page itself, like **Accounts** on the Twitch page.
@@ -27,7 +29,7 @@ are listed next to it. If that list is gone, click the panel button at the top o
 
 Handy things:
 
-- Press ++ctrl+k++ (or click "Jump to a page or card…" at the top) and type a page name, like "timers", or the name of
+- Press ++ctrl+k++ (or click "Find a page or setting…" at the top) and type a page name, like "timers", or the name of
   a card, like "VNyan". Cuebot goes there and opens the card.
 - The top bar shows a small chip for each thing you use, like Twitch or OBS, and whether it is connected. With more than four, the chips
   shrink to a coloured letter and a dot; hover one to see its name and status.
@@ -51,14 +53,14 @@ Cuebot saves your changes by itself, a moment after you make them. ++ctrl+s++ sa
 
 ## 2. Sign in to Twitch
 
-![Platforms › Twitch › Accounts: the Broadcaster account card on the left, Sign in on the right](../../assets/shots/start/platforms-twitch-accounts.png)
+![Connect › Twitch › Accounts: the Sign in card, open until you are signed in](../../assets/shots/start/connect-twitch-accounts.png)
 
-1. Go to **Platforms › Twitch** and click the **Accounts** tab.
-2. Open the **Sign in** card (on the right, next to **Broadcaster account**), then click **Sign in with Twitch**.
+1. Go to **Connect › Twitch** and click the **Accounts** tab.
+2. The **Sign in** card is the first one, and it is open. Click **Sign in with Twitch**.
 3. Your browser opens Twitch, and Cuebot shows a short code. Check that you are logged in to Twitch as **your
    streaming account**, then confirm the code on Twitch.
 4. Back in Cuebot, the page now shows your account. Cuebot connects by itself.
-5. In the **Broadcaster account** card (the first one), tick **Connect automatically on startup**, so you never have
+5. Open the **Broadcaster account** card and tick **Connect automatically on startup**, so you never have
    to do this again.
 
 On YouTube, Kick or Rumble instead? Pick it in step 1 of the Dashboard's checklist and click its **Sign in** button,
@@ -67,7 +69,7 @@ works the same on every platform.
 
 ## 3. Connect OBS
 
-![Apps › Stream apps › OBS & Streamlabs Desktop, with the Connection card](../../assets/shots/start/apps-stream-apps-obs-streamlabs-desktop.png)
+![Connect › OBS & Stream Apps › OBS & Streamlabs Desktop, with the Connection card](../../assets/shots/start/connect-obs-stream-apps-obs-streamlabs-desktop.png)
 
 First, in **OBS**:
 
@@ -77,7 +79,7 @@ First, in **OBS**:
 
 Then, in **Cuebot**:
 
-1. Go to **Apps › Stream apps** and click **OBS & Streamlabs Desktop** under it in the page list.
+1. Go to **Connect › OBS & Stream Apps** and click **OBS & Streamlabs Desktop** under it in the page list.
 2. Open the **Connection** card. **Host** `127.0.0.1` and **Port** `4455` are right when OBS runs on the
    same computer. Copy the **Password** from OBS into the **Password** box.
 3. Click **Connect**. Open the **Scenes and sources** card: the scenes from OBS are listed there.
@@ -93,15 +95,18 @@ Then, in **Cuebot**:
    **Setup checklist** below the right column.)
 2. Change the word and the answer if you like. The preview shows what Cuebot would write to a made-up viewer. Nothing
    is sent.
-3. Click **Make it, off**. Cuebot makes the command and its action together, both switched off.
+3. Click **Make it, off for now**. Cuebot makes the command and its action together, both switched off.
 4. Click **Turn on**. Now type `!hello` in your chat.
+
+You can do the same on **Chat › Chat Commands**: while you have no commands yet, that page asks for the word and the
+answer, and **Make it and turn it on** makes one that works right away.
 
 **Edit the command** and **Edit the action** open what was made. The rest of this part shows how to make the same thing
 yourself, so you know how it works. If you already used the quick way, pick another word, like `!hi`.
 
 ### By hand
 
-![The Commands page](../../assets/shots/start/automation-commands.png)
+![The Chat Commands page](../../assets/shots/start/chat-commands.png)
 
 You will make three small things:
 
@@ -116,7 +121,7 @@ You will make three small things:
 
 ### Make the command
 
-1. Go to **Automation > Commands**.
+1. Go to **Chat > Chat Commands**.
 2. Click the **+** button (its tip says "Creates a new chat command, like !hello.").
 3. In **Name**, type `hello`. This name is just for you.
 4. In the big box under **Commands**, replace `!newcommand` with `!hello`.
@@ -125,14 +130,14 @@ You will make three small things:
 ### Make the action
 
 1. Go to **Automation > Actions**.
-2. Click the **+** button at the top of the list (its tip says "New action"). A new action called "New action" appears.
+2. Click **+ New** at the top of the list. A new action called "New action" appears.
 3. Click its name at the top and type a better one, like `Say hello`.
 
 ### Add the trigger
 
-1. Find the **Triggers** list. On a wide window it is a column on the right. On a smaller window it is a
-   **Triggers** tab next to **Sub-actions**.
-2. Click **+ Trigger**.
+1. Find the list **When this happens**. On a wide window it is the middle column. On a smaller window it is a
+   **Triggers** tab next to **Steps**.
+2. Click **+ Add trigger**.
 3. In the search box type `command triggered`. Pick **Commands › Command triggered** and click **Add**.
 4. The trigger's settings appear under the list. In **Command**, pick `hello`.
 
@@ -141,7 +146,7 @@ You will make three small things:
 
 ### Add what Cuebot should do
 
-1. Open the **Sub-actions** tab and click the **+ Sub-action** button.
+1. Open the **Steps** tab and click the **+ Add step** button.
 2. Type `send chat message`. Pick **Chat (all platforms) › Send chat message (any platform)** and click **Add**.
 3. In **Message**, type:
 
@@ -156,7 +161,7 @@ You will make three small things:
 ### Try it
 
 - **In your chat:** type `!hello`. Cuebot answers "Hello YourName, welcome in!".
-- **Without chat:** click **Test trigger…** (or press ++f5++). The box **Arguments (one name=value per line)**
+- **Without chat:** click **Test…** (or press ++f5++). The box **Arguments (one name=value per line)**
   already has two lines, `user=TestUser` and `message=Hello from a test`. Change the first to `user=CozyCass` if you
   like, and click **Run for real with test values**. Cuebot runs the action as if CozyCass had typed the command.
 
@@ -168,11 +173,11 @@ You will make three small things:
 
 Check these, in order:
 
-1. Is the platform connected? **Live readiness** on **Home > Dashboard** says so, and whether chat arrives.
-2. Is the **command's** switch on, on the Commands page?
+1. Is the platform connected? **Ready to stream?** on **Home > Dashboard** says so, and whether chat arrives.
+2. Is the **command's** switch on, on the Chat Commands page?
 3. Is the **action** **On**, and is the trigger's switch on?
 4. Does the trigger's **Command** say `hello`?
-5. Open **Chat > History** (see [History](../actions/history.md)). Every run is listed there. If your action is missing, the trigger did not fire. If it is
+5. Open **Home > History** (see [History](../actions/history.md)). Every run is listed there. If your action is missing, the trigger did not fire. If it is
    there, click it to see what happened.
 6. On **Home > Dashboard**, click **Why?** beside the chat message: it says which actions ran, and why the others did not.
 7. Open the **Log** tab there (or click the warnings count at the bottom right of the window). Warnings show up

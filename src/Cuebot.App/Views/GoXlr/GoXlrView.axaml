@@ -7,7 +7,7 @@
   <DockPanel>
     <c:PageMessages DockPanel.Dock="Top" Margin="24,12,24,0" Info="{Binding Info}" Error="{Binding Error}" />
     <ScrollViewer Padding="24">
-      <StackPanel MaxWidth="860" HorizontalAlignment="Left" Spacing="8">
+      <c:PageStack MaxWidth="860" HorizontalAlignment="Left" Spacing="8">
         <TextBlock Classes="h1" Text="GoXLR" />
         <TextBlock Classes="muted" TextWrapping="Wrap"
                    Text="The GoXLR and GoXLR Mini become triggers, sub-actions and script functions through the free GoXLR Utility program (Linux, Windows and macOS), which Cuebot talks to on your computer (door number 14564). TC-Helicon's own GoXLR app cannot be controlled by other programs, so install the GoXLR Utility instead. Settings are stored in goxlr.json." />
@@ -84,7 +84,7 @@
             </StackPanel>
           </StackPanel>
         </c:CollapsibleCard>
-      </StackPanel>
+      </c:PageStack>
     </ScrollViewer>
   </DockPanel>
 </UserControl>

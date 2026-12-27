@@ -11,26 +11,26 @@ Nothing connects by itself until you set it up, and most pages have a box to con
 !!! tip "Where to find it"
     These live in two places in the app:
 
-    - **Apps** (left rail) › **Stream apps**: OBS, Streamlabs Desktop, Meld, PolyPop, T.I.T.S., Lumia Stream, OBSBOT,
-      mtion, VTuber apps and StreamFog. Each app is a sub-page in the list under **Stream apps**.
-    - **Input** (left rail) › **Decks**, **Stream Deck** and **Input** (MIDI and game controllers).
+    - **Connect** (left rail) › **OBS & Stream Apps**: OBS, Streamlabs Desktop, Meld, PolyPop, T.I.T.S., Lumia Stream, OBSBOT,
+      mtion and VTuber apps. Each app is a sub-page in the list under **OBS & Stream Apps**.
+    - **Buttons** (left rail) › **Phone & Web Decks**, **Stream Deck** and **MIDI & Controllers** (MIDI and game controllers).
 
     Or press ++ctrl+k++ and type the page or card name, like "stream apps" or "stream deck".
 
-![The Stream apps page: the list on the left shows OBS & Streamlabs Desktop, Meld & PolyPop, T.I.T.S., Lumia Stream, OBSBOT, mtion, VTuber apps and StreamFog](../../assets/shots/apps/apps-stream-apps-obs-streamlabs-desktop.png)
+![OBS & Streamlabs Desktop before connecting, with Connection and Scenes and sources open](../../assets/shots/apps/connect-obs-stream-apps-obs-streamlabs-desktop.png)
 
 ## What's in here
 
-**On Apps › Stream apps**
+**On Connect › OBS & Stream Apps**
 
 - [OBS Studio](obs.md): connect OBS, switch scenes and react to stream events.
 - [Other stream apps](other-stream-apps.md): an overview of the rest.
   - [Streamlabs Desktop](streamlabs-desktop.md), [Meld Studio](meld-studio.md), [PolyPop](polypop.md),
-    [T.I.T.S.](tits.md), [Lumia Stream](lumia-stream.md), [OBSBOT cameras](obsbot.md), [mtion studio](mtion-studio.md)
-    and [StreamFog](streamfog.md).
+    [T.I.T.S.](tits.md), [Lumia Stream](lumia-stream.md), [OBSBOT cameras](obsbot.md) and
+    [mtion studio](mtion-studio.md).
 - [VTuber apps](vtuber/index.md): make your avatar react, in veadotube, VNyan, VRChat, Warudo and others.
 
-**On Input**
+**On Buttons**
 
 - [Stream Deck](stream-deck.md): run actions from an Elgato Stream Deck.
   - [StreamController](streamcontroller.md): Cuebot keys in StreamController on Linux.
@@ -38,7 +38,7 @@ Nothing connects by itself until you set it up, and most pages have a box to con
 - [Controllers and MIDI](controllers.md): an overview of buttons, pads and knobs.
   - [MIDI](midi.md) and [Game controllers](game-controllers.md).
 
-**On Apps › Apps & devices**
+**On Connect › Apps & devices**
 
 - [Lights, mixers and other apps](lights-and-mixers.md): an overview of the apps and devices on your desk.
   - [Elgato lights](elgato-lights.md), [Elgato cameras](elgato-cameras.md), [Wave Link](wave-link.md),

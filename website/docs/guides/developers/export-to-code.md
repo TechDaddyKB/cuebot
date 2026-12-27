@@ -8,7 +8,7 @@ that you can change as you like. New to code? Read [Writing code (C# and Python)
     **Automation** (left rail) › **Actions** › your action › **More** › **Export to code** › **C#** or **Python**. Or
     right-click the action in the list › **Export to code** › **C#** or **Python**.
 
-![The More menu of an action, open, with Export to code: C# and Python](../../assets/shots/developers/automation-actions-more-menu.png)
+![The More menu of an action, open, with Export to code: C# and Python](../../assets/shots/actions/automation-actions-more-menu.png)
 
 ## Exporting an action
 

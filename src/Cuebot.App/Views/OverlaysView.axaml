@@ -29,6 +29,19 @@
                  Text="An overlay is a picture that sits on top of your stream, like a chat box, alerts or a goal bar. Cuebot hosts each one on this computer. To show it, add it to OBS as a Browser Source with the overlay's link and the canvas size. Design… opens the overlay in your web browser so you can arrange widgets, text, images and video. StreamElements custom widgets (.zip) also work and get chat and alerts from every platform Cuebot is connected to." />
     </StackPanel>
 
+    <!-- Nothing here yet: one click to a first overlay -->
+    <Border x:Name="FirstOverlay" Classes="card" Margin="0,12,0,0" IsVisible="{Binding !HasOverlays}">
+      <StackPanel Spacing="10">
+        <TextBlock Classes="h2" Text="Put something on your stream" Margin="0" />
+        <TextBlock Classes="muted" TextWrapping="Wrap" Text="Pick one to start. Cuebot makes it, then you copy its link into OBS: Sources, +, Browser. You can add more to it any time." />
+        <WrapPanel ItemSpacing="8" LineSpacing="8">
+          <Button Classes="accent" Content="Chat on stream" Command="{Binding StartWithCommand}" CommandParameter="chat" ToolTip.Tip="Makes an overlay that shows your chat messages." />
+          <Button Classes="accent" Content="Alerts for follows, subs and tips" Command="{Binding StartWithCommand}" CommandParameter="alerts" ToolTip.Tip="Makes an overlay that shows an alert when someone follows, subscribes, tips and more." />
+          <Button Classes="accent" Content="Both" AutomationProperties.Name="Chat and alerts" Command="{Binding StartWithCommand}" CommandParameter="both" ToolTip.Tip="Makes one overlay with your chat and your alerts." />
+        </WrapPanel>
+      </StackPanel>
+    </Border>
+
     <!-- New overlay -->
     <c:CollapsibleCard CardId="overlays.create" Title="New overlay" Margin="0,12,0,8"
                        Hint="Make an overlay, or bring one in from StreamElements, a file or the gallery">
@@ -333,8 +346,6 @@
           </DataTemplate>
         </ListBox.ItemTemplate>
       </ListBox>
-      <TextBlock Classes="hint" Text="No overlays yet. Create one above, then add its link to OBS as a browser source."
-                 HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasOverlays}" />
     </Grid>
   </StackPanel>
   </ScrollViewer>

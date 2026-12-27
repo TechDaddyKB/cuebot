@@ -5,8 +5,8 @@ happen *again and again*, happen *at the same time* as another, or be *picked at
 steps that do that. For example: "if the raid brought more than 10 viewers, play the big alert, otherwise say thanks".
 
 !!! tip "Where to find it"
-    **Automation** (left rail) › **Actions** › click an action › **+ Sub-action**, then type `logic` (or `core`). Most
-    of these steps are in the **Logic** and **Core** groups of the **Add sub-action** window.
+    **Automation** (left rail) › **Actions** › click an action › **+ Add step**, then type `logic` (or `core`). Most
+    of these steps are in the **Logic** and **Core** groups of the **Add step** window.
 
 A **branch** is a little list of steps that belongs to one step, like the **True** list of an **If**. In the list
 editor a branch shows as a **↳** line with its steps indented under it; on the flowchart as a labelled **+** port with
@@ -37,7 +37,7 @@ On top of these, the action itself has two switches under **More**: **Random act
 **If** asks one question. When the answer is yes, it runs its **True** steps; otherwise its **False** steps. Either
 list may stay empty.
 
-1. Click **+ Sub-action**, type `logic if`, pick **Logic › If** and click **Add**.
+1. Click **+ Add step**, type `logic if`, pick **Logic › If** and click **Add**.
 2. Click the new **If** step. Its settings open under the list.
 3. Fill in **Value**, **Operator** and **Compare to** (see the tables below).
 4. Click **↳ True** and add the steps for "yes". Click **↳ False** and add the steps for "no".
@@ -196,7 +196,7 @@ another. The step after it waits until **every** lane is done.
 1. Add **Logic › Run at the same time**. It starts with **Lanes** = `2`; change it to up to `10`.
 2. Click **↳ Lane 1** and add its steps. Then **↳ Lane 2**, and so on.
 3. Add the step that should wait for all of them *after* the Run at the same time step (select it, then
-   **+ Sub-action**).
+   **+ Add step**).
 
 The rules, so nothing surprises you:
 
@@ -297,7 +297,7 @@ Every setting of every logic step is in the reference: [Logic sub-actions](../..
 
 | Problem | Fix |
 | --- | --- |
-| The If always takes False | Test with the values it needs (**Test trigger…**). A missing variable stays as text, like `%viewers%`, and text is never greater than a number. |
+| The If always takes False | Test with the values it needs (**Test…**). A missing variable stays as text, like `%viewers%`, and text is never greater than a number. |
 | `9` counts as bigger than `10` | One side is not a number (maybe `10 viewers` or `2,5`). Use plain numbers with a dot for decimals. |
 | The Switch always runs Default | Check that **Value** really holds the word (`%input0%` only exists for commands or after **Split text into inputs**), and **Match with**. |
 | A loop stops after 10000 rounds | That is the **Safety limit**. Raise it, or set `0` for no limit if you are sure the loop ends. |

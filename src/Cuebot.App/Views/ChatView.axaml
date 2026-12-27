@@ -141,14 +141,18 @@
             </ListBox>
           </Border>
 
-          <Grid ColumnDefinitions="Auto,8,Auto,8,*,8,Auto">
-            <ComboBox ItemsSource="{Binding SendTargets}" SelectedItem="{Binding SendTarget}" MinWidth="110" ToolTip.Tip="Where your message goes: one platform or all connected ones." />
-            <ComboBox x:Name="SendAsBox" Grid.Column="2" ItemsSource="{Binding SendAsOptions}" SelectedItem="{Binding SendAs}" MinWidth="110"
-                      ToolTip.Tip="Who posts it: Default uses each platform's own setting, Broadcaster your channel, Bot your bot account (offered when a bot account is signed in)." />
-            <TextBox x:Name="DraftBox" Grid.Column="4" Text="{Binding Draft}" PlaceholderText="Message (type : for emotes, /help for commands)"
-                     ToolTip.Tip="Write a message to post in your chat. Press Enter to send." />
-            <Button Grid.Column="6" Content="Send" Classes="accent" Command="{Binding SendCommand}" ToolTip.Tip="Posts your message to the chosen chat." />
+          <Grid ColumnDefinitions="*,8,Auto">
+            <TextBox x:Name="DraftBox" Text="{Binding Draft}" PlaceholderText="Write to your chat"
+                     ToolTip.Tip="Write a message to post in your chat. Press Enter to send. Type : for emotes, or /help for commands like /ban." />
+            <Button Grid.Column="2" Content="Send" Classes="accent" Command="{Binding SendCommand}" ToolTip.Tip="Posts your message to the chosen chat." />
           </Grid>
+          <WrapPanel ItemSpacing="8" LineSpacing="4">
+            <TextBlock Text="Send to" Classes="muted" VerticalAlignment="Center" />
+            <ComboBox ItemsSource="{Binding SendTargets}" SelectedItem="{Binding SendTarget}" MinWidth="110" ToolTip.Tip="Where your message goes: one platform or all connected ones." />
+            <TextBlock Text="as" Classes="muted" VerticalAlignment="Center" />
+            <ComboBox x:Name="SendAsBox" ItemsSource="{Binding SendAsOptions}" SelectedItem="{Binding SendAs}" MinWidth="110"
+                      ToolTip.Tip="Who posts it: Default uses each platform's own setting, Broadcaster your channel, Bot your bot account (offered when a bot account is signed in)." />
+          </WrapPanel>
           <TextBlock x:Name="StatusText" Text="{Binding Status}" Classes="muted" TextWrapping="Wrap"
                      IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
         </StackPanel>

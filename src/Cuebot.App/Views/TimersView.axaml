@@ -2,16 +2,35 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Cuebot.App.ViewModels"
              xmlns:gate="using:Cuebot.App.Views"
+             xmlns:c="using:Cuebot.App.Controls"
              x:Class="Cuebot.App.Views.TimersView"
              x:DataType="vm:TimersViewModel"
              x:Name="Root">
   <ScrollViewer Padding="24">
-    <StackPanel MaxWidth="900" HorizontalAlignment="Left">
+    <c:PageStack MaxWidth="900" HorizontalAlignment="Left">
       <TextBlock Classes="h1" Text="Timers" />
-      <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,0,0,12"
-                 Text="A timer sets off the 'Timer' trigger of every action that uses it. It can go off every fixed number of seconds, after a random wait between a shortest and longest time, or on a schedule (cron). When an action uses 'Set timer state' to turn a timer on or off, you see it here straight away, but it is not saved." />
-      <Button Content="+ Timer" Classes="accent" Command="{Binding AddTimerCommand}" Margin="0,0,0,12"
-              ToolTip.Tip="Adds a new timer. Then pick it in an action's Timer trigger to run that action." />
+      <Border Classes="card" x:Name="Reminder">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="h2" Text="Post a reminder in chat" Margin="0" />
+          <TextBox x:Name="ReminderBox" Text="{Binding ReminderText}" PlaceholderText="Enjoying the stream? A follow helps a lot!" TextWrapping="Wrap"
+                   AutomationProperties.Name="Message to post" ToolTip.Tip="What Cuebot writes in your chat each time." />
+          <WrapPanel ItemSpacing="8" LineSpacing="8">
+            <TextBlock Text="Every" VerticalAlignment="Center" />
+            <NumericUpDown Value="{Binding ReminderMinutes}" Minimum="1" Maximum="1440" Increment="5" FormatString="0" Width="120" AutomationProperties.Name="Minutes between reminders"
+                           ToolTip.Tip="How many minutes pass between two reminders." />
+            <TextBlock Text="minutes" VerticalAlignment="Center" />
+            <Button x:Name="MakeReminderButton" Classes="accent" Content="Make the reminder" Command="{Binding MakeReminderCommand}"
+                    ToolTip.Tip="Makes the timer, and the action that posts the message. It only posts while you are live and somebody is chatting." />
+          </WrapPanel>
+          <TextBlock Classes="muted" FontSize="12" TextWrapping="Wrap" Text="Cuebot posts it only while you are live, and only when someone has chatted since the last one." />
+          <TextBlock Classes="muted" Text="{Binding ReminderMade}" TextWrapping="Wrap" IsVisible="{Binding ReminderMade, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                     AutomationProperties.LiveSetting="Polite" />
+        </StackPanel>
+      </Border>
+      <TextBlock Text="Or run any action on a timer" FontWeight="SemiBold" Margin="0,6,0,0" />
+      <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,2,0,8" Text="Add a timer here, then pick it in the action's Timer trigger. Every few minutes, after a random wait, or at a set time." />
+      <Button Content="+ Timer" Command="{Binding AddTimerCommand}" Margin="0,0,0,12"
+              ToolTip.Tip="Adds a new timer. Then pick it in an action's Timer trigger to run that action. When an action uses 'Set timer state' to turn a timer on or off, you see it here straight away, but it is not saved." />
       <ItemsControl ItemsSource="{Binding Timers}">
         <ItemsControl.ItemTemplate>
           <DataTemplate DataType="vm:TimerItemViewModel">
@@ -75,6 +94,6 @@
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
-    </StackPanel>
+    </c:PageStack>
   </ScrollViewer>
 </UserControl>

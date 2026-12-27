@@ -6,7 +6,7 @@ with your own values. For example: when someone follows, Cuebot can make PolyPop
 the follower's name.
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Stream apps** › sub-page **Meld & PolyPop** › card **PolyPop**. Or press ++ctrl+k++ and
+    **Connect** (left rail) › **OBS & Stream Apps** › sub-page **Meld & PolyPop** › card **PolyPop**. Or press ++ctrl+k++ and
     type "polypop".
 
 ![The PolyPop card: the "Cuebot listens (plugin connects)" list, Address, Port 9652, Endpoint, Start and Stop, and the Test alert boxes](../../assets/shots/apps/card-stream-apps-polypop.png)
@@ -28,7 +28,7 @@ comes in through it. Both sides need the same number.
 
 **In Cuebot:**
 
-1. Click **Apps** in the left rail, then **Stream apps**, then **Meld & PolyPop** in the list on the left.
+1. Click **Connect** in the left rail, then **OBS & Stream Apps**, then **Meld & PolyPop** in the list on the left.
 2. Click the **PolyPop** card to open it.
 3. Leave the list at the top on **Cuebot listens (plugin connects)**.
 4. Leave **Address** at `127.0.0.1` and **Endpoint** at `/`.
@@ -66,7 +66,7 @@ under **Last message from PolyPop**.
 
 ### Triggers (when this happens...)
 
-Add them on **Automation › Actions** with **+ Trigger**, in the **PolyPop** group.
+Add them on **Automation › Actions** with **+ Add trigger**, in the **PolyPop** group.
 
 | Trigger | Runs when... | Useful variables |
 | --- | --- | --- |

@@ -9,11 +9,11 @@ say anything your actions tell it to, like "CozyCass just followed! Welcome!". I
 Speaker.bot or any other app.
 
 !!! tip "Where to find it"
-    **Audio** (left rail) › **Speech**. Under **Speech** in the page list are its sub-pages: **Overview**, **Engines**,
+    **Audio** (left rail) › **Text to Speech**. Under **Speech** in the page list are its sub-pages: **Overview**, **Engines**,
     **Voice aliases**, **Users**, **Chat & commands**, **Filters**, **Events** and **VoiceGate & queue**. Or press
     ++ctrl+k++ and type "speech".
 
-![Audio > Speech > Overview: the speech queue, the Voices list, and the Behaviour and Output and routing cards](../../assets/shots/sound/audio-speech-overview.png)
+![Audio > Text to Speech > Overview: the speech queue, the Voices list, and the Behaviour and Output and routing cards](../../assets/shots/sound/audio-text-to-speech-overview.png)
 
 This page sets up a voice and makes an action talk. To read chat or events out loud, see
 [Reading chat and events aloud](reading-chat-aloud.md).
@@ -23,7 +23,7 @@ This page sets up a voice and makes an action talk. To read chat or events out l
 An **engine** is the thing that makes the voice. Open the **Engines** sub-page. It has two groups of cards: **On this
 computer** and **Cloud engines**.
 
-![Audio > Speech > Engines: Windows voices, eSpeak NG, Piper, Kokoro, Kitten, Matcha and VoxCPM2 on this computer, then the cloud engines](../../assets/shots/sound/audio-speech-engines.png)
+![Audio > Text to Speech > Engines: Windows voices, eSpeak NG, Piper, Kokoro, Kitten, Matcha and VoxCPM2 on this computer, then the cloud engines](../../assets/shots/sound/audio-text-to-speech-engines.png)
 
 ### Engines on this computer
 
@@ -277,7 +277,7 @@ not use the Realtime API" (403), or "too many requests or no credit left" (429).
 A **voice alias** is a nickname for a voice and its settings, like "Narrator" or "Robot". Your actions use the alias,
 not the voice itself. Later you can change the voice behind "Narrator", and every action that uses it changes too.
 
-![Audio > Speech > Voice aliases, with Default alias, Highlighted messages alias and the + Alias button](../../assets/shots/sound/audio-speech-voice-aliases.png)
+![Audio > Text to Speech > Voice aliases, with Default alias, Highlighted messages alias and the + Alias button](../../assets/shots/sound/audio-text-to-speech-voice-aliases.png)
 
 1. Open the **Voice aliases** sub-page and click **+ Alias**.
 2. Give it a **Name**, like `Narrator`.
@@ -306,7 +306,7 @@ Who changes the pitch:
 
 ## 3. Make an action talk
 
-Add the **Speak** sub-action to any action (**+ Sub-action** › **Speech** › **Speak**).
+Add the **Speak** sub-action to any action (**+ Add step** › **Speech** › **Speak**).
 
 | Setting | What it does | Default |
 | --- | --- | --- |
@@ -345,7 +345,7 @@ started**, **Speech finished** and **Speech state changed** are in [Speech trigg
 
 ## Filters
 
-![Audio > Speech > Filters: which profile applies, and a filter profile with bad words, links, emotes and ignore rules](../../assets/shots/sound/audio-speech-filters.png)
+![Audio > Text to Speech > Filters: which profile applies, and a filter profile with bad words, links, emotes and ignore rules](../../assets/shots/sound/audio-text-to-speech-filters.png)
 
 **Filters** clean up what viewers write before it is spoken: swap or skip bad words, links and emotes, and limit very
 long messages and "loooooool". Open the **Filters** sub-page. You can make different filter profiles (**+ Profile**)
@@ -379,7 +379,7 @@ On the same sub-page, the **Behaviour** card has **Speech enabled** (turning it 
 the queue) and **Speak events (follows, subs, raids...)**. The **Output and routing** card sets the master volume and
 the **Output device** every alias without its own device plays through.
 
-![Audio > Speech > VoiceGate & queue: the VoiceGate and Queue cards](../../assets/shots/sound/audio-speech-voicegate-queue.png)
+![Audio > Text to Speech > VoiceGate & queue: the VoiceGate and Queue cards](../../assets/shots/sound/audio-text-to-speech-voicegate-queue.png)
 
 **VoiceGate** (on the **VoiceGate & queue** sub-page, card **VoiceGate**) waits while *you* are talking into your
 microphone, so the computer voice does not talk over you. Click **+ Profile**, pick your **Microphone**, then choose

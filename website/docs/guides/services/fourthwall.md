@@ -8,7 +8,7 @@ plays a merch alert and thanks them in chat.
 Fourthwall reaches Cuebot through a relay. Set one up first: see [Webhooks](webhooks.md).
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Webhooks** › tab **Services** › card **Fourthwall**, and below it the card **Fourthwall
+    **Connect** (left rail) › **Webhooks** › tab **Services** › card **Fourthwall**, and below it the card **Fourthwall
     extras** (the optional Fourthwall API). The address to give Fourthwall is on tab **Relay** › card **Webhook
     URLs**. Or press ++ctrl+k++ and type "fourthwall".
 
@@ -20,7 +20,7 @@ Fourthwall reaches Cuebot through a relay. Set one up first: see [Webhooks](webh
 
 ## Set it up
 
-1. In Cuebot, open **Apps › Webhooks** and click the **Relay** tab.
+1. In Cuebot, open **Connect › Webhooks** and click the **Relay** tab.
 2. In the **Webhook URLs** card, click **Copy** next to **Fourthwall**.
 3. In your Fourthwall admin, create a webhook with that address and copy the shop's webhook secret key (see
    [On the Fourthwall side](#on-the-fourthwall-side)).

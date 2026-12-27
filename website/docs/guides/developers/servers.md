@@ -8,13 +8,13 @@ Most people only need the **overlay server**, and it is on from the start. Turn 
 tool asks for it.
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Servers**. Or press ++ctrl+k++ and type the server's name, like "REST API".
+    **Connect** (left rail) › **Servers**. Or press ++ctrl+k++ and type the server's name, like "REST API".
 
-![Apps > Servers: the list of servers with their state on the left, the Apply and restart servers button under it, and the server cards on the right](../../assets/shots/developers/apps-servers.png)
+![Connect > Servers with the server list on the left and the MCP setup text on the right](../../assets/shots/developers/connect-servers.png)
 
 ## Turning a server on
 
-1. Go to **Apps** › **Servers**.
+1. Go to **Connect** › **Servers**.
 2. Click the server's card to open it, and switch it **On**.
 3. Click **Apply and restart servers** (under the list of servers). Nothing changes until you click it.
 
@@ -35,7 +35,7 @@ cards shows each server's state, like "Off" or "Listening on 127.0.0.1:7475".
 | **MCP server (AI assistants)** | AI apps on your computer, like Claude Desktop, and the AI apps the [Assistant](../ai/assistant.md) uses. See [Using your own AI app with Cuebot](../ai/ai-apps.md). | 7475 (shared with the REST API) | Yes |
 
 **Port** is the door number other programs use. Change it only when another program already uses that number. Then
-change it in that other program too. The MCP server has no port box of its own: it uses the REST API card's **Port
+change it in that other program too. The MCP server has no port box of its own: it uses the Phone app and REST API card's **Port
 (shared with MCP)**.
 
 Every server card has an **Address** box (where it listens) next to its **Port**. `127.0.0.1` means only this computer.
@@ -59,7 +59,7 @@ The page also has [your own WebSocket servers and clients](websocket-clients.md)
 
 ## Keeping it safe
 
-![The Network and security card: Allow LAN connections, the allowed websites box and Allow file:// pages and local overlay files](../../assets/shots/developers/card-servers-network-and-security.png)
+![The Network and security card: Allow LAN connections, the allowed websites box and Allow file:// pages and local overlay files](../../assets/shots/apps/card-servers-network-and-security.png)
 
 The **Network and security** card:
 
@@ -97,7 +97,7 @@ of these:
 
 **Best: let Cuebot serve the file.** Nothing becomes less safe.
 
-1. On **Apps > Servers**, open the **HTTP server** card and turn it on. Click **+ Folder**, type `/overlays`, and pick
+1. On **Connect > Servers**, open the **HTTP server** card and turn it on. Click **+ Folder**, type `/overlays`, and pick
    the overlay's folder. Click **Apply and restart servers**.
 2. In OBS, untick **Local file** on the browser source and type `http://127.0.0.1:7474/overlays/` plus the file's name.
 

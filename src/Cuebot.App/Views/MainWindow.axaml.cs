@@ -20,6 +20,7 @@ public partial class MainWindow : Window
         ZoomViewport.SizeChanged += (_, _) => LayOutZoomedShell();
         // Tunnel: the box itself takes the first Enter (to close its list) before a bubbling handler sees it.
         Jump.AddHandler(KeyDownEvent, OnJumpKeyDown, RoutingStrategies.Tunnel);
+        Jump.ItemFilter = (search, item) => item is string entry && PageSearch.Matches(search, entry);
         Jump.SelectionChanged += (_, _) => { if (Jump.SelectedItem is string title) JumpTo(title); };
         // Esc leaves full screen (the decorations' own way back is not reachable on every platform). Fields that use
         // Esc themselves, like the jump box, mark it handled first.
@@ -51,13 +52,15 @@ public partial class MainWindow : Window
 
     private void OnExpandAll(object? sender, RoutedEventArgs e) => _cards.ExpandAll();
 
+    private void OnMoreCards(object? sender, RoutedEventArgs e) => _cards.ShowsExtras = !_cards.ShowsExtras;
+
     private void OnCollapseAll(object? sender, RoutedEventArgs e) => _cards.CollapseAll();
 
     /// <summary>The page's cards: their memory, Expand all and Collapse all, and jumps to one of them.</summary>
     private void BindCards(MainWindowViewModel vm)
     {
         _cards.CardsChanged -= ShowCardButtons;
-        _cards = new CardHost(vm.CardMemory);
+        _cards = new CardHost(vm.CardMemory, vm.IsExtraCard) { IsSimple = vm.IsSimpleView };
         _cards.CardsChanged += ShowCardButtons;
         CollapsibleCard.SetHost(PageHost, _cards);
         ShowCardButtons();
@@ -73,7 +76,12 @@ public partial class MainWindow : Window
         Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
             _cardButtonsPosted = false;
-            CardButtons.IsVisible = _cards.HasSeveral;
+            var hidden = _cards.TuckedAway;
+            ExpandAllButton.IsVisible = CollapseAllButton.IsVisible = _cards.HasSeveral;
+            MoreCardsButton.IsVisible = hidden.Count > 0 || _cards.ShowsExtras;
+            MoreCardsButton.Content = _cards.ShowsExtras ? "Show fewer settings" : hidden.Count == 1 ? "Show 1 more setting" : $"Show {hidden.Count} more settings";
+            ToolTip.SetTip(MoreCardsButton, _cards.ShowsExtras ? "Goes back to what most streamers need." : "For finer control: " + string.Join(", ", hidden.Select(c => c.Title)));
+            CardButtons.IsVisible = _cards.HasSeveral || MoreCardsButton.IsVisible;
         }, Avalonia.Threading.DispatcherPriority.Loaded);
     }
 
@@ -169,7 +177,12 @@ public partial class MainWindow : Window
 
     private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(MainWindowViewModel.SelectedPage)) _cards.ForgetPending();
+        if (e.PropertyName is nameof(MainWindowViewModel.SelectedPage))
+        {
+            _cards.ForgetPending();
+            _cards.ShowsExtras = false;
+        }
+        if (e.PropertyName is nameof(MainWindowViewModel.IsSimpleView)) _cards.IsSimple = _boundVm?.IsSimpleView == true;
         if (e.PropertyName is nameof(MainWindowViewModel.UiScale) or nameof(MainWindowViewModel.CompactDensity)) ApplyZoom();
     }
 

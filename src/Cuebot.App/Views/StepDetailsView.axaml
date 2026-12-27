@@ -1,0 +1,58 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Cuebot.App.ViewModels.Actions"
+             xmlns:gate="using:Cuebot.App.Views"
+             x:Class="Cuebot.App.Views.StepDetailsView"
+             x:DataType="vm:ActionsViewModel">
+  <!-- The selected step's settings, under the list and under the flowchart. -->
+  <ScrollViewer Padding="4,0,8,12"
+                IsVisible="{Binding SelectedAction?.SelectedStep, Converter={x:Static ObjectConverters.IsNotNull}}">
+    <ContentControl x:Name="StepDetails" Content="{Binding SelectedAction?.SelectedStep}">
+      <ContentControl.DataTemplates>
+        <DataTemplate DataType="vm:SubActionItemViewModel">
+          <StackPanel Spacing="12">
+            <Grid ColumnDefinitions="*,8,Auto">
+              <StackPanel>
+                <TextBlock Classes="muted" Text="{Binding Category, StringFormat='STEP · {0}'}" />
+                <TextBlock Classes="h2" Text="{Binding Title}" TextWrapping="Wrap" />
+              </StackPanel>
+              <ToggleSwitch Grid.Column="2" Classes="onOff" VerticalAlignment="Top" AutomationProperties.Name="Enabled" IsChecked="{Binding Enabled}"
+                            ToolTip.Tip="Off: this step is skipped when the action runs." />
+            </Grid>
+            <TextBlock Classes="about" Text="{Binding Description}" ToolTip.Tip="{Binding Description}" TextWrapping="Wrap" IsVisible="{Binding HasDescription}" />
+            <StackPanel Spacing="4" IsVisible="{Binding ShowsWeight}">
+              <TextBlock Text="Weight" />
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <NumericUpDown x:Name="WeightEditor" Value="{Binding Weight}" Minimum="0" Increment="1" FormatString="0.##" Width="140" />
+                <TextBlock Text="{Binding WeightLabel}" Classes="muted" VerticalAlignment="Center" />
+              </StackPanel>
+              <TextBlock Classes="muted" TextWrapping="Wrap"
+                         Text="One step of this list runs, picked at random: higher weight, higher chance. 0 = never picked." />
+            </StackPanel>
+            <ItemsControl ItemsSource="{Binding Parameters}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="12" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            </ItemsControl>
+            <Expander Header="Variables this adds for the next steps" IsVisible="{Binding HasVariables}" HorizontalAlignment="Stretch"
+                      ToolTip.Tip="Type these into any sub-action text (with the % signs) and Cuebot swaps in the real value when the action runs">
+              <ItemsControl ItemsSource="{Binding Variables}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate><SelectableTextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,2" /></DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Expander>
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="Tip: words in % signs, like %user% or %message%, are swapped for real values when the action runs. Words in ~ signs, like ~deaths~, are saved values (global variables) that last between runs." />
+          </StackPanel>
+        </DataTemplate>
+        <DataTemplate DataType="vm:BranchViewModel">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="muted" Text="BRANCH" />
+            <TextBlock Classes="h2" Text="{Binding Name}" />
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="Steps you add now go into this branch. After the branch, the action goes on with the next step." />
+          </StackPanel>
+        </DataTemplate>
+      </ContentControl.DataTemplates>
+    </ContentControl>
+  </ScrollViewer>
+</UserControl>

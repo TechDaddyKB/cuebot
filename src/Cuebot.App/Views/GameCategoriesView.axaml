@@ -5,7 +5,7 @@
              x:Class="Cuebot.App.Views.GameCategoriesView"
              x:DataType="vm:GameCategoriesViewModel">
   <ScrollViewer>
-    <StackPanel Spacing="12" Margin="0,0,0,24" MaxWidth="900" HorizontalAlignment="Left">
+    <c:PageStack Spacing="12" Margin="24,12,24,24" MaxWidth="900" HorizontalAlignment="Left">
       <c:CollapsibleCard CardId="games.detection" Title="Game detection" Hint="See which Steam game you play" Status="{Binding Playing}">
         <StackPanel Spacing="8">
           <TextBlock Classes="muted" TextWrapping="Wrap"
@@ -69,6 +69,6 @@
           <TextBlock Classes="muted" Text="{Binding Status}" TextWrapping="Wrap" />
         </StackPanel>
       </c:CollapsibleCard>
-    </StackPanel>
+    </c:PageStack>
   </ScrollViewer>
 </UserControl>

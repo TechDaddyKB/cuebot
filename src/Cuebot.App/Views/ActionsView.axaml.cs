@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
 using Avalonia.VisualTree;
 using Cuebot.App.Controls;
 using Cuebot.App.Graph;
@@ -34,22 +35,50 @@ public partial class ActionsView : UserControl
         // Right-click selects what is under the pointer first, so the context menu acts on it.
         AddHandler(PointerPressedEvent, OnPreviewPointerPressed, RoutingStrategies.Tunnel);
         AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
-        SizeChanged += (_, e) => FoldTriggerPane(e.NewSize.Width < NarrowWidth);
+        SizeChanged += (_, _) => FitPanes();
+        EditorTabs.SelectionChanged += (_, e) => { if (e.Source == EditorTabs) FitPanes(); };
         Graph.MenuTargetChanged += UpdateGraphMenu;
+        Graph.EditRequested += FocusGraphDetails;
     }
 
     /// <summary>Below this page width (about 1280 px of window) the trigger pane becomes a tab of the main pane.</summary>
     internal const double NarrowWidth = 1000;
 
+    /// <summary>Below this page height the flowchart and the settings under it have to share very little.</summary>
+    internal const double ShortHeight = 640;
+
     internal bool TriggersFolded { get; private set; }
+
+    /// <summary>
+    /// The flowchart draws the triggers itself, so it gets the trigger column's room; the settings of the selected box
+    /// go beside it, or below it when the page is narrow.
+    /// </summary>
+    private void FitPanes()
+    {
+        var narrow = Bounds.Width < NarrowWidth;
+        FoldTriggerPane(narrow);
+        ShowTriggerColumn(!narrow && !FlowchartTab.IsSelected);
+        DockPanel.SetDock(GraphDetails, narrow ? Dock.Bottom : Dock.Right);
+        GraphDetails.Width = narrow ? double.NaN : 330;
+        GraphDetails.MaxHeight = narrow ? Math.Max(135, Bounds.Height * (Bounds.Height < ShortHeight ? 0.28 : 0.4)) : double.PositiveInfinity;
+        GraphDetails.Classes.Set("short", narrow && Bounds.Height < ShortHeight);
+        // One row of buttons, so the boxes keep the room.
+        GraphArrange.IsVisible = GraphSnap.IsVisible = GraphHelp.IsVisible = !narrow;
+        GraphMore.IsVisible = narrow;
+        GraphDetails.Margin = narrow ? new Thickness(0, 8, 0, 0) : new Thickness(8, 0, 0, 0);
+    }
+
+    private void ShowTriggerColumn(bool show)
+    {
+        TriggerPane.IsVisible = show;
+        Panes.ColumnDefinitions[2].Width = new GridLength(show ? 280 : 0);
+        Panes.ColumnDefinitions[3].Width = new GridLength(show ? 12 : 0);
+    }
 
     private void FoldTriggerPane(bool fold)
     {
         if (fold == TriggersFolded) return;
         TriggersFolded = fold;
-        TriggerPane.IsVisible = !fold;
-        Panes.ColumnDefinitions[2].Width = new GridLength(fold ? 0 : 300);
-        Panes.ColumnDefinitions[3].Width = new GridLength(fold ? 0 : 12);
         TriggersTab.IsVisible = fold;
         if (!fold && TriggersTab.IsSelected) EditorTabs.SelectedIndex = 0;
     }
@@ -93,6 +122,7 @@ public partial class ActionsView : UserControl
             old.Picker.PropertyChanged -= OnPickerChanged;
             old.ActionSelectionRequested -= ShowActionSelection;
             old.StepShown -= ShowStep;
+            old.ActionCreated -= FocusName;
             // The next view may have put its own there already.
             if (ReferenceEquals(old.WriteSystemClipboard?.Target, this)) old.WriteSystemClipboard = null;
             if (ReferenceEquals(old.ReadSystemClipboard?.Target, this)) old.ReadSystemClipboard = null;
@@ -102,6 +132,7 @@ public partial class ActionsView : UserControl
         vm.Picker.PropertyChanged += OnPickerChanged;
         vm.ActionSelectionRequested += ShowActionSelection;
         vm.StepShown += ShowStep;
+        vm.ActionCreated += FocusName;
         vm.WriteSystemClipboard = WriteClipboardAsync;
         vm.ReadSystemClipboard = ReadClipboardAsync;
     }
@@ -155,6 +186,29 @@ public partial class ActionsView : UserControl
         GraphPaste.IsVisible = GraphCopyAction.IsVisible = target != FlowGraphMenuTarget.Link;
     }
 
+    /// <summary>A new action: the first thing to do is to name it.</summary>
+    private void FocusName() => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+    {
+        ActionName.Focus();
+        ActionName.SelectAll();
+    });
+
+    private void OnGraphFit(object? sender, RoutedEventArgs e) => Graph.ShowAll();
+
+    private void OnGraphDetailsClose(object? sender, RoutedEventArgs e)
+    {
+        if (ViewModel?.SelectedAction is { } action) action.Selected = null;
+        Graph.Focus();
+    }
+
+    /// <summary>Enter on a box: the cursor goes to its first setting.</summary>
+    private void FocusGraphDetails()
+    {
+        UpdateLayout();
+        GraphDetails.GetVisualDescendants().OfType<InputElement>()
+            .FirstOrDefault(c => c is TextBox or ComboBox or ToggleSwitch or NumericUpDown && c.IsEffectivelyVisible && c.IsEffectivelyEnabled)?.Focus(NavigationMethod.Tab);
+    }
+
     private void OnGraphAddStepHere(object? sender, RoutedEventArgs e) => Graph.AddStepHere();
 
     private void OnGraphDisconnect(object? sender, RoutedEventArgs e)
@@ -164,6 +218,16 @@ public partial class ActionsView : UserControl
         vm.EditStatus = count == 1
             ? $"Disconnected 1 step: it is in the switched-off group '{group.GroupName}' and does not run."
             : $"Disconnected {count} steps: they are in the switched-off group '{group.GroupName}' and do not run.";
+    }
+
+    /// <summary>Browse beside a setting that names a file or folder on this computer.</summary>
+    private async void OnBrowse(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Control { DataContext: TextParameterViewModel setting } || TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage) return;
+        IStorageItem? chosen = setting.BrowsesFolder == true
+            ? (await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = setting.Label })).FirstOrDefault()
+            : (await storage.OpenFilePickerAsync(new FilePickerOpenOptions { Title = setting.Label })).FirstOrDefault();
+        if (chosen?.TryGetLocalPath() is { } path) setting.Value = path;
     }
 
     /// <summary>Copy and Paste in the More menu close it, as menu items do.</summary>

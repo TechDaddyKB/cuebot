@@ -5,10 +5,10 @@ helped, and your actions can use the list. **Example:** at the end of the stream
 followers CozyCass and Kitsune, and to Night Owl for the raid!".
 
 !!! tip "Where to find it"
-    **Chat** (left rail) › **Credits**. The settings are in the **Collecting** part at the top. Or press ++ctrl+k++ and
+    **On stream** (left rail) › **Credits**. The settings are in the **Collecting** part at the top. Or press ++ctrl+k++ and
     type "credits".
 
-![Chat > Credits](../../assets/screens/page-credits.png)
+![On stream > Credits](../../assets/screens/page-credits.png)
 
 ## What gets collected
 

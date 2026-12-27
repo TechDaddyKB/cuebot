@@ -6,7 +6,7 @@ little game you wrote can tell Cuebot "the boss is down", and an action posts it
 their own tools. Most streamers can skip it.
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Servers** › cards **Custom WebSocket servers** and **WebSocket clients**. Or press
+    **Connect** (left rail) › **Servers** › cards **Custom WebSocket servers** and **WebSocket clients**. Or press
     ++ctrl+k++ and type "WebSocket".
 
 Each server and client has its own start or connect button. After you change one, stop and start it again.

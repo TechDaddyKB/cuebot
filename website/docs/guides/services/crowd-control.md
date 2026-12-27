@@ -5,10 +5,10 @@ give you a speed boost. Cuebot listens to your Crowd Control account, and each e
 becomes a trigger. Example: a viewer sends "Spawn Creeper", and Cuebot plays a hiss sound and thanks them in chat.
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Apps & devices** › sub-page **Apps & services** › card **Crowd Control**. Or press
+    **Connect** (left rail) › **Apps & devices** › sub-page **Apps & services** › card **Crowd Control**. Or press
     ++ctrl+k++ and type "Crowd Control".
 
-![Apps & devices, sub-page Apps & services, with its cards open](../../assets/shots/services/apps-apps-devices-apps-services.png)
+![Apps & services with Crowd Control open and the other apps listed by name](../../assets/shots/services/connect-apps-devices-apps-services.png)
 
 ## What you need
 
@@ -26,7 +26,7 @@ becomes a trigger. Example: a viewer sends "Spawn Creeper", and Cuebot plays a h
 
 **In Cuebot:**
 
-1. Click **Apps** in the left rail, then **Apps & devices**, then **Apps & services** in the list under it.
+1. Click **Connect** in the left rail, then **Apps & devices**, then **Apps & services** in the list under it.
 2. Open the **Crowd Control** card.
 3. Paste the link into **Overlay URL**. It stays hidden as dots.
 4. Tick **Connect automatically on startup** if Cuebot should connect by itself every time it starts.

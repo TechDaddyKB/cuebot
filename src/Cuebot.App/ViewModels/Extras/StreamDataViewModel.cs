@@ -39,7 +39,7 @@ public sealed class StreamEventRowViewModel(StoredStreamEvent e, bool thisStream
 /// </summary>
 public sealed partial class StreamDataViewModel : PageViewModel
 {
-    public const string PageTitle = "Stream Data";
+    public const string PageTitle = "Totals & Corrections";
     public const string Everything = "All";
     public static IReadOnlyList<string> TallyPeriods { get; } = ["This stream", "This week", "This month", "All time"];
     public static IReadOnlyList<string> BoardPeriods { get; } = ["This stream", "This week", "This month", "All time"];

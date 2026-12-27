@@ -5,6 +5,20 @@ What changed in each version of Cuebot, newest first. Each line links to the gui
 To get the newest version, see [Updating Cuebot](updating.md). For every place to download Cuebot and the phone app, see
 [Where to get Cuebot](get-cuebot.md).
 
+## Next version
+
+Cuebot is easier to find your way in. Everything you made keeps working, and nothing was taken out.
+
+- **A menu in the order you need it.** **Connect** has your platforms, OBS and your other apps. **Chat** has commands and reminders. **On stream** is what viewers see, **Audio** is what they hear. Looking for a page by its old name? Type it in the box at the top (++ctrl+k++): it still finds it. See [Finding your way around](finding-your-way.md#the-left-rail).
+- **A simple view.** A new Cuebot shows only what most streamers need. **Show … more** and the box **Show everything** bring the rest. Did you use Cuebot already? Then you go on seeing everything, until you untick that box. See [The simple view](finding-your-way.md#the-simple-view).
+- **Make an action from nothing.** A new action asks when it should run and what it should do, with the common choices one click away. This works on the **Flowchart** too, which now has its own **Add trigger** and **Add step** buttons and shows the settings of the box you click. See [Start from nothing](../actions/action-editor.md#start-from-nothing).
+- **Your first command, reminder and overlay in one step.** **Chat Commands**, **Timers** and **Overlays & Widgets** ask only what they need: the word and the answer, the reminder, or what you want on your stream.
+- **Read chat aloud** is a switch at the top of **Text to Speech**.
+- **Cards you need first are open.** A sign-in card is open until you are signed in, and folds away after that.
+- **Plainer words.** "Live readiness" is now **Ready to stream?**, sub-actions are called **steps**, "Input" is **MIDI & Controllers**, "Stream Data" is **Totals & Corrections**.
+- **A short tray menu.** The menu of the tray icon no longer lists every app and service. Want to see what is connected, or what you set up that is not? Tick it on **Settings › Settings › General**, card **Window and tray**. See [The tray icon](../help/linux.md#the-tray-icon).
+- **No more overlapping parts.** Pages keep their margins, and text no longer runs over buttons in a small window.
+
 ## 1.1.1
 
 Talk to Cuebot, give it a voice of your own, and phone apps that keep up by themselves. Update Cuebot, and update the
@@ -45,7 +59,7 @@ or did not run.
 The Dashboard and your actions:
 
 - **A setup checklist for new profiles.** The Dashboard takes you through signing in, OBS (you can skip it), a first command and an overlay. The command and its action are made together, switched off, with a preview that sends nothing. See [The Dashboard](dashboard.md#the-setup-checklist).
-- **Live readiness.** The Dashboard says whether chat arrives, OBS answers and your overlays are connected: passing, blocked, stale or unverified, with one button that helps. It never runs anything. See [Live readiness](dashboard.md#live-readiness).
+- **Live readiness.** The Dashboard says whether chat arrives, OBS answers and your overlays are connected: passing, blocked, stale or unverified, with one button that helps. It never runs anything. See [Live readiness](dashboard.md#ready-to-stream).
 - **A Dashboard you can read.** "2 of 3 you use" instead of "0 of 48", **Connect all**, one line for each event with filters and **Why?**, and pinned actions that stay in place (they replace the quick actions that moved around). See [The Dashboard](dashboard.md).
 - **Command templates.** `!uptime`, `!so`, `!followage`, `!sr`, `!points` and `!quote`, made off and previewed first. See [Start from a template](../chat/commands.md#start-from-a-template).
 - **Why did (or didn't) this run.** The [Trigger viewer](../actions/history.md#trigger-viewer) shows which actions an event started, and why the others did not run, with the values: "Minimum viewers is 10, but this event has viewers = 3". **Check trigger match** in the [Test trigger window](../actions/action-editor.md#testing-run-and-test-trigger) tells you beforehand, without running anything.
@@ -77,7 +91,7 @@ Imports and restores:
 
 Security (please read if you use overlays from files or other programs with Cuebot):
 
-- **Overlays opened from a file** (`file://`, or **Local file** in OBS) can no longer connect by themselves, because a website could pretend to be one. If yours stopped working, let Cuebot's HTTP server serve its folder, or tick **Allow file:// pages and local overlay files** on **Apps > Servers** and give the overlay the WebSocket password. See [Overlays opened from a file](../developers/servers.md#overlays-opened-from-a-file).
+- **Overlays opened from a file** (`file://`, or **Local file** in OBS) can no longer connect by themselves, because a website could pretend to be one. If yours stopped working, let Cuebot's HTTP server serve its folder, or tick **Allow file:// pages and local overlay files** on **Connect > Servers** and give the overlay the WebSocket password. See [Overlays opened from a file](../developers/servers.md#overlays-opened-from-a-file).
 - **WebSocket server passwords.** Turning on the Streamer.bot WebSocket server now makes a password. A server that was already on keeps working as before, with a warning and a **Require a password** button. If the password is gone or cannot be read, the server refuses what needs it instead of letting everyone in; a password that is gone is replaced, and the Servers page says so. Websites you allowed, and pages on other devices, need the password to run actions. See [Passwords](../developers/websocket-api.md#passwords).
 - **HTTP server.** Web pages need `Content-Type: application/json` for `DoAction` and the other requests that change something, and other devices can clear the credits only with a `POST`. See [HTTP server](../developers/http-server.md#run-an-action).
 - **Sign-ins on a Mac.** The key that locks your sign-ins moves into the Keychain by itself. If the Keychain (or the keyring on Linux) is locked, Cuebot keeps your sign-ins instead of dropping them, whatever you change meanwhile. Copying a profile, and moving older data into its first profile, wait until they can be read. See [Your data](../help/your-data.md#your-sign-ins-are-locked).

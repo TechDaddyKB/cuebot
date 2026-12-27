@@ -33,7 +33,7 @@ The assistant does not have its own AI. It borrows one you already use. Pick **o
 
 !!! note "The AI apps need Cuebot's MCP server"
     Codex, Claude Code, Grok CLI and Antigravity CLI reach Cuebot through its **MCP server** (MCP is a common way for AI
-    apps to use another program's tools). It is on from the start. If you turned it off, turn it on again: **Apps** ›
+    apps to use another program's tools). It is on from the start. If you turned it off, turn it on again: **Connect** ›
     **Servers** › card **MCP server (AI assistants)**, switch it **On**, then click **Apply and restart servers**. API
     keys and local models do not need it.
 
@@ -267,7 +267,7 @@ Rather use your favourite AI app outside Cuebot, and let it work on Cuebot? See
 | "Not signed in: use Sign in (Sign in with ChatGPT)" | Codex: click **Sign in**, then **Refresh**. |
 | "Not signed in: run claude in a terminal and sign in" (or `grok`) | Open the app in a terminal, sign in, then click **Refresh**. |
 | "Grok's sign-in needs refreshing: open grok in a terminal once, then press Refresh" | Do what it says. |
-| "Turn on the MCP server (Servers page): … reaches Cuebot through it." | **Apps** › **Servers** › card **MCP server (AI assistants)**: switch it **On** and click **Apply and restart servers**. |
+| "Turn on the MCP server (Servers page): … reaches Cuebot through it." | **Connect** › **Servers** › card **MCP server (AI assistants)**: switch it **On** and click **Apply and restart servers**. |
 | "Add an Anthropic API key (platform.claude.com)" or "Add an API key (…)" | Paste your key into **API key**. The address in brackets is where to make one. |
 | "This provider did not list any models; type a model name instead." | Type the model's name into **Model** yourself. |
 | "Stopped after too many tool calls in one answer." | One answer may use up to 30 tool steps. Ask for a smaller part of the job, then the next part. |

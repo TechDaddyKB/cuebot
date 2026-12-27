@@ -5,12 +5,12 @@ OBS events, like "scene changed", can start your actions too. For example: when 
 to your "Raid" scene and back again after 20 seconds.
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Stream apps** › sub-page **OBS & Streamlabs Desktop** › card **Connection**. Or press
+    **Connect** (left rail) › **OBS & Stream Apps** › sub-page **OBS & Streamlabs Desktop** › card **Connection**. Or press
     ++ctrl+k++ and type "OBS & Streamlabs".
 
-![The OBS & Streamlabs Desktop sub-page connected to OBS 33: the OBS (default) chip says Connected, and the Connection, Controls and Scenes and sources cards are filled in](../../assets/shots/apps/apps-stream-apps-obs-streamlabs-desktop.png)
+![OBS & Streamlabs Desktop before connecting, with Connection and Scenes and sources open](../../assets/shots/apps/connect-obs-stream-apps-obs-streamlabs-desktop.png)
 
-The sub-page names are in the list on the left, under **Stream apps**. They are not tabs along the top.
+The sub-page names are in the list on the left, under **OBS & Stream Apps**. They are not tabs along the top.
 
 ## What you need
 
@@ -38,7 +38,7 @@ on. OBS's own guide: [Remote Control Guide](https://obsproject.com/kb/remote-con
 
 ## Set it up in Cuebot
 
-1. Click **Apps** in the left rail, then **Stream apps**, then **OBS & Streamlabs Desktop** in the list on the left.
+1. Click **Connect** in the left rail, then **OBS & Stream Apps**, then **OBS & Streamlabs Desktop** in the list on the left.
 2. Click the **Connection** card to open it.
 3. Check **Host**: leave `127.0.0.1` when OBS runs on this computer.
 4. Check that **Port** is the port from **Show Connect Info**.
@@ -54,7 +54,7 @@ When OBS is closed, Cuebot tries again after 2 seconds, then waits a little long
 it finds OBS again soon after you reopen it. When you quit OBS, the **OBS is closing** trigger runs first, and the
 status says "OBS was closed. Reconnecting when it is back...".
 
-**Does it work for going live?** [Live readiness](../start/dashboard.md#live-readiness) on the Dashboard asks OBS which
+**Does it work for going live?** [Ready to stream?](../start/dashboard.md#ready-to-stream) on the Dashboard asks OBS which
 scene it shows. If OBS does not answer, it says what that stops and has a **Reconnect** button. Only streaming with
 chat? The [setup checklist](../start/dashboard.md#the-setup-checklist) lets you skip OBS.
 

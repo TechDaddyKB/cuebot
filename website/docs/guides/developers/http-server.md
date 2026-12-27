@@ -5,13 +5,13 @@ link or button, to put Cuebot's chat and event docks in OBS, to show your own fi
 [Decks](../apps/decks.md), buttons on your phone.
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Servers** › card **HTTP server**. Or press ++ctrl+k++ and type "HTTP server".
+    **Connect** (left rail) › **Servers** › card **HTTP server**. Or press ++ctrl+k++ and type "HTTP server".
 
 ![The HTTP server card with the OBS dock addresses](../../assets/screens/card-http-server.png)
 
 ## Turning it on
 
-1. Go to **Apps** › **Servers** and open the **HTTP server** card.
+1. Go to **Connect** › **Servers** and open the **HTTP server** card.
 2. Switch it **On** and click **Apply and restart servers**.
 
 It listens on `http://127.0.0.1:7474`, the same as Streamer.bot's
@@ -86,6 +86,6 @@ Handy for your own overlay pages. **Remove** stops sharing it.
 ### Deck token
 
 When you tick **Allow LAN connections**, Cuebot makes a secret deck token. Other devices then need it to open or press
-your decks; the deck links on the **Decks** page and the [phone pairing code](rest-api.md#pair-a-phone) include it,
+your decks; the deck links on the **Phone & Web Decks** page and the [phone pairing code](rest-api.md#pair-a-phone) include it,
 so you do not have to type it. Decks opened on this computer, like OBS docks, never need it. **New deck token** (in
 **Pair a phone**) cancels the old one; paired phones and deck links on other devices must then be set up again.

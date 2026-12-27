@@ -4,7 +4,7 @@ The **Charity campaign** widget shows how much you raised for a charity: the cha
 $5,000 (25%)", and the latest donation. Use it for a charity stream or a fundraiser like Extra Life.
 
 !!! tip "Where to find it"
-    **Overlays** (left rail) › **Overlays & Widgets** › your overlay's row › **Add Cuebot widget** › **Charity
+    **On stream** (left rail) › **Overlays & Widgets** › your overlay's row › **Add Cuebot widget** › **Charity
     campaign**. In the [designer](../overlay-designer.md): **+ Add** › **Charity campaign**. To change it, click
     **Edit…** on its row.
 
@@ -72,7 +72,7 @@ The **Latest** line shows the newest charity donation, in both cases, in that do
 ## Limits
 
 - **Money shows in your currency.** Without a Twitch campaign, your goal and total use the currency you set on
-  **Chat** › **Top Spenders**, section **Currency** (US dollars until you change it). Cuebot does not convert: a $5 and
+  **On stream** › **Top Spenders**, section **Currency** (US dollars until you change it). Cuebot does not convert: a $5 and
   a €5 donation make 10. A Twitch campaign shows in its own currency.
 - **The Twitch campaign is read when Twitch connects.** When Cuebot connects to Twitch, it asks Twitch for the campaign
   that is running and sends it to the widget, or tells the widget that none runs. So a campaign you started before
@@ -91,7 +91,7 @@ Twitch's charity tool is for **Partners and Affiliates** (see Twitch's
 
 Cuebot reads the campaign with the `channel:read:charity` permission (Twitch's
 [charity events](https://dev.twitch.tv/docs/eventsub/reference/charity)). If you connected Twitch to Cuebot before
-this permission was added, go to **Platforms** › **Twitch**, click **Disconnect**, then **Connect**, so Twitch asks you to allow it.
+this permission was added, go to **Connect** › **Twitch**, click **Disconnect**, then **Connect**, so Twitch asks you to allow it.
 
 ## Try it
 
@@ -109,12 +109,12 @@ It does not move the bar, because emulated events do not change your totals. The
 ## Something wrong?
 
 - **The bar stays empty.** No charity donations were counted in that period. Check that the service is connected on
-  **Apps > Donations**, and that Cuebot ran when the donations came in.
+  **Connect > Donations**, and that Cuebot ran when the donations came in.
 - **The Twitch campaign does not show.** Twitch must be connected with the charity permission (see
   [On the Twitch side](#on-the-twitch-side)), and the campaign must be running. A campaign that was already running
   shows once Cuebot has connected to Twitch.
 - **It still shows a campaign that ended.** Cuebot has not connected to Twitch since the campaign ended, or Twitch is
   connected without the charity permission. Connect Twitch again (see [On the Twitch side](#on-the-twitch-side)).
 - **The bar shows a different target.** While a Twitch campaign runs, its own target wins over **Goal**.
-- **It shows $ but I raise in euros.** Set your currency on **Chat** › **Top Spenders**, section **Currency**. See
+- **It shows $ but I raise in euros.** Set your currency on **On stream** › **Top Spenders**, section **Currency**. See
   [Limits](#limits).

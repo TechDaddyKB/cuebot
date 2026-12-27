@@ -7,8 +7,10 @@ namespace Cuebot.App.ViewModels;
 /// The Input page: MIDI and game controllers, as sub-pages in the section list (voice control has its own page under
 /// Audio, hotkeys theirs under Automation).
 /// </summary>
-public sealed class InputPageViewModel(MidiViewModel midi, ControllersViewModel controllers) : PageViewModel("Input")
+public sealed class InputPageViewModel(MidiViewModel midi, ControllersViewModel controllers) : PageViewModel(PageTitle)
 {
+    public const string PageTitle = "MIDI & Controllers";
+
     public MidiViewModel Midi { get; } = midi;
 
     public ControllersViewModel Controllers { get; } = controllers;

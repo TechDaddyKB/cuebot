@@ -5,10 +5,10 @@ and each tip becomes a trigger. Example: CozyCass tips $5 on your page, and Cueb
 alert on your overlay.
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Donations** › **Pally.gg** in the **Services** list. Or press ++ctrl+k++ and type
+    **Connect** (left rail) › **Donations** › **Pally.gg** in the **Services** list. Or press ++ctrl+k++ and type
     "donations".
 
-![Apps > Donations with Pally.gg picked: the API key box, the page slug box, Connect, Send test event and Test through Pally.gg](../../assets/shots/donations/apps-donations-pally-gg.png)
+![Connect > Donations with Pally.gg picked: the API key box, the page slug box, Connect, Send test event and Test through Pally.gg](../../assets/shots/donations/connect-donations-pally-gg.png)
 
 ## What you need
 
@@ -19,7 +19,7 @@ alert on your overlay.
 ## Set it up
 
 1. Create an API key on Pally.gg (see [On the Pally.gg side](#on-the-pallygg-side)) and copy it.
-2. In Cuebot, click **Apps** in the left rail, then **Donations**.
+2. In Cuebot, click **Connect** in the left rail, then **Donations**.
 3. Click **Pally.gg** in the **Services** list.
 4. Paste the key into **API key**. Under the box it now says **Saved token:** with dots and the last few letters.
 5. Optional: type a page slug into **Page slug (optional; empty = all your pages)** to hear only one page. The slug

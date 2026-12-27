@@ -9,7 +9,7 @@ Runs when a viewer tries a command that is still cooling down, so it did not run
 
 | Setting | What to put in |
 | --- | --- |
-| **Command** | The command's name from the Commands page. Empty means every command. |
+| **Command** | The command's name from the Chat Commands page. Empty means every command. |
 
 **Variables you get**
 
@@ -29,7 +29,7 @@ Runs when a viewer tries a command they are not allowed to use, so it did not ru
 
 | Setting | What to put in |
 | --- | --- |
-| **Command** | The command's name from the Commands page. Empty means every command. |
+| **Command** | The command's name from the Chat Commands page. Empty means every command. |
 
 **Variables you get**
 
@@ -45,11 +45,11 @@ Runs when a viewer tries a command they are not allowed to use, so it did not ru
 
 ## Command triggered
 
-Runs when a viewer uses one of your chat commands, like !hello. You make commands on the Commands page. This trigger lets any action react to a command.
+Runs when a viewer uses one of your chat commands, like !hello. You make commands on the Chat Commands page. This trigger lets any action react to a command.
 
 | Setting | What to put in |
 | --- | --- |
-| **Command** | The command's name from the Commands page. Empty means every command. |
+| **Command** | The command's name from the Chat Commands page. Empty means every command. |
 
 **Variables you get**
 

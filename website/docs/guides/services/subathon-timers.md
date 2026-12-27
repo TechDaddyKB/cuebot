@@ -7,13 +7,13 @@ It works on every platform you connected, and it remembers where it is between s
 you like, each with its own name. The same page also has [goals](goals.md): a ladder of steps that events add points to.
 
 !!! tip "Where to find it"
-    **Chat** (left rail) › **Subathon & Goals** › tab **Timers**. Or press ++ctrl+k++ and type "subathon".
+    **On stream** (left rail) › **Subathon & Goals** › tab **Timers**. Or press ++ctrl+k++ and type "subathon".
 
-![Subathon & Goals, tab Timers, with a new timer and its Settings and What events add (seconds) open](../../assets/shots/services/chat-subathon-goals.png)
+![Subathon & Goals with Settings and What events add (seconds) open under the timer](../../assets/shots/services/on-stream-subathon-goals.png)
 
 ## Make a timer
 
-1. Click **Chat** in the left rail, then **Subathon & Goals**. The tab **Timers** is open.
+1. Click **On stream** in the left rail, then **Subathon & Goals**. The tab **Timers** is open.
 2. Click **Add a timer**. A timer called **Subathon** appears, set to 4 hours. Click its name to rename it.
 3. Open **Settings**. Set the **Starting length (minutes)**, like `240` for 4 hours.
 4. Open **What events add (seconds)** and check what each event is worth (see [below](#what-events-are-worth)). A new
@@ -122,7 +122,7 @@ The **History** tab lists every change to your timers and goals, newest first. F
 - what it was, like `Wishlist gift, $10.00`
 - how much time or how many points it added
 
-![The History tab, with its filters and a list of subs added to a goal](../../assets/shots/services/chat-subathon-goals-history.png)
+![The History tab, with its filters and a list of subs added to a goal](../../assets/shots/services/on-stream-subathon-goals-history.png)
 
 ### Look at a day, a week, a month or a year
 

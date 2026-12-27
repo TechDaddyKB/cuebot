@@ -4,14 +4,14 @@ Sign Cuebot in to Twitch, and it reads your chat, sees follows, subs and raids, 
 example, change your title, start a poll or time out a spammer without opening Twitch.
 
 !!! tip "Where to find it"
-    **Platforms** (left rail) › **Twitch**. The page has seven tabs: **Accounts**, **Channel**, **Rewards**,
+    **Connect** (left rail) › **Twitch**. The page has seven tabs: **Accounts**, **Channel**, **Rewards**,
     **Power-ups**, **Polls & predictions**, **Moderation** and **Settings**. Or press ++ctrl+k++ and type "twitch".
 
-![Platforms > Twitch, tab Accounts, signed in: the Broadcaster account and the Bot account both say Connected, next to Sign in and Send a test message](../../assets/shots/platforms/platforms-twitch-accounts.png)
+![Connect > Twitch > Accounts with Sign in, Broadcaster account, Bot account and Send a test message open](../../assets/shots/platforms/connect-twitch-accounts.png)
 
 ## Signing in
 
-1. Go to **Platforms › Twitch**, tab **Accounts**.
+1. Go to **Connect › Twitch**, tab **Accounts**.
 2. Open the **Sign in** card and click **Sign in with Twitch**.
 3. Twitch opens in your browser, and Cuebot shows a code in big letters. Check that the code on the Twitch page is
    the same, then confirm it on Twitch. Closed the browser by mistake? Click **Open page again**. Changed your mind?
@@ -66,7 +66,7 @@ again once to use those features. Every permission is listed in
 
 Your stream's info, and buttons for things you do while live.
 
-![Platforms > Twitch, tab Channel: the Stream info and Quick actions cards](../../assets/shots/platforms/platforms-twitch-channel.png)
+![Connect > Twitch, tab Channel: the Stream info and Quick actions cards](../../assets/shots/platforms/connect-twitch-channel.png)
 
 **Stream info:**
 
@@ -93,7 +93,7 @@ Want Cuebot to set the category to the game you start? See [Game categories](gam
 
 Your channel point rewards.
 
-![Platforms > Twitch, tab Rewards: the reward list on the left and the editor on the right](../../assets/shots/platforms/platforms-twitch-rewards.png)
+![Twitch > Rewards with a new reward called Bonk that costs 250 points](../../assets/shots/platforms/connect-twitch-rewards.png)
 
 1. Click **Load from Twitch** to see them, or **+ Reward** to make a new one.
 2. Pick a reward and change it (see the table).
@@ -138,7 +138,7 @@ their bits price, state, limits and cooldown, and shows how many of Twitch's **5
 them needs the Community (bits) permission. The **Custom power-up redemption** trigger starts an action when one is
 used. ([Twitch: bits reference](https://dev.twitch.tv/docs/api/reference/bits))
 
-![Platforms > Twitch, tab Power-ups](../../assets/shots/platforms/platforms-twitch-power-ups.png)
+![Connect > Twitch, tab Power-ups](../../assets/shots/platforms/connect-twitch-power-ups.png)
 
 ## Polls & predictions
 
@@ -146,13 +146,13 @@ Start a Twitch poll or prediction, end it, and pick the winning outcome. A poll 
 a prediction question up to 45, and each choice or outcome up to 25. Bets stay open for 1 to 1800 seconds. See
 [Polls and predictions](../chat/polls-and-predictions.md).
 
-![Platforms > Twitch, tab Polls & predictions: the Poll and Prediction cards](../../assets/shots/platforms/platforms-twitch-polls-predictions.png)
+![Connect > Twitch, tab Polls & predictions: the Poll and Prediction cards](../../assets/shots/platforms/connect-twitch-polls-predictions.png)
 
 ## Moderation
 
 Keep your chat friendly.
 
-![Platforms > Twitch, tab Moderation: the User, Chat modes and Announcement cards](../../assets/shots/platforms/platforms-twitch-moderation.png)
+![Connect > Twitch, tab Moderation: the User, Chat modes and Announcement cards](../../assets/shots/platforms/connect-twitch-moderation.png)
 
 **User** card: type a **User name**, then:
 
@@ -184,7 +184,7 @@ suspicious chatters. See [Moderating your chat](../chat/moderation.md#twitch-hel
 
 ## Settings
 
-![Platforms > Twitch, tab Settings: Permissions (scopes), Polling, Watched channels, Sub counter and Event availability](../../assets/shots/platforms/platforms-twitch-settings.png)
+![Connect > Twitch, tab Settings: Permissions (scopes), Polling, Watched channels, Sub counter and Event availability](../../assets/shots/platforms/connect-twitch-settings.png)
 
 | Card | Setting | What it does | Default |
 | --- | --- | --- | --- |

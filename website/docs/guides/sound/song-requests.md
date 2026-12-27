@@ -5,7 +5,7 @@ paste a Spotify song link), and the song goes into your queue. You need to [sign
 your Spotify account needs **Spotify Premium**.
 
 !!! tip "Where to find it"
-    Song requests are an action you build: **Automation** (left rail) › **Commands** for the `!sr` command, and
+    Song requests are an action you build: **Chat** (left rail) › **Chat Commands** for the `!sr` command, and
     **Automation** › **Actions** for what it does. The Spotify sign-in is on **Audio** › **Music** › card **Spotify
     song requests**.
 
@@ -20,11 +20,11 @@ your Spotify account needs **Spotify Premium**.
 
 ## Make the !sr command
 
-1. Go to **Automation > Commands**, click **+**, name it `sr` and type `!sr` under **Commands**. Set a cooldown so one
+1. Go to **Chat > Chat Commands**, click **+**, name it `sr` and type `!sr` under **Commands**. Set a cooldown so one
    viewer cannot fill your queue, for example a **Per user** cooldown of 120 seconds.
 2. Go to **Automation > Actions**, make an action called `Song request` and add the trigger
    **Commands › Command triggered** with the command `sr`.
-3. Click **+ Sub-action** and pick **Spotify › Add song to Spotify queue**. Leave **Song** on `%rawInput%` (what the
+3. Click **+ Add step** and pick **Spotify › Add song to Spotify queue**. Leave **Song** on `%rawInput%` (what the
    viewer typed after `!sr`).
 4. This step has two lists: **Added** and **Not added**. Select **Added** (the word **BRANCH** shows up) and add
    **Send chat message (any platform)** with:

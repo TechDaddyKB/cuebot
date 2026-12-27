@@ -9,10 +9,10 @@ web address, so the message goes through a **relay** first. If you have not set 
 [Webhooks](webhooks.md) first; the shared relay takes one tick.
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Webhooks** › tab **Services** › card **Throne**. The address to give Throne is on tab
+    **Connect** (left rail) › **Webhooks** › tab **Services** › card **Throne**. The address to give Throne is on tab
     **Relay** › card **Webhook URLs**. Or press ++ctrl+k++ and type "throne".
 
-![The Throne card on Apps > Webhooks > Services](../../assets/screens/card-throne.png)
+![The Throne card on Connect > Webhooks > Services](../../assets/screens/card-throne.png)
 
 ## What you need
 
@@ -22,7 +22,7 @@ web address, so the message goes through a **relay** first. If you have not set 
 
 ## Set it up
 
-1. In Cuebot, open **Apps › Webhooks** and click the **Relay** tab.
+1. In Cuebot, open **Connect › Webhooks** and click the **Relay** tab.
 2. Make sure a relay is on (for example, open **The easy way: Cuebot's shared relay** and tick **Use the shared
    relay**).
 3. In the **Webhook URLs** card, click **Copy** next to **Throne**.

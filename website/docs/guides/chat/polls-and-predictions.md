@@ -5,8 +5,8 @@ happens, like "Will I beat the boss?". There are three kinds:
 
 | Kind | Works on | Votes and bets with | Where |
 | --- | --- | --- | --- |
-| [Cuebot's own](#cuebots-own-polls-and-predictions-every-platform) | Every platform at once | `!vote` and `!bet` in chat, [Cuebot points](points.md) | **Overlays** › **Overlays & Widgets** |
-| [Twitch's own](#twitchs-own-polls-and-predictions) | Twitch only | Twitch's poll and prediction boxes, Twitch channel points | **Platforms** › **Twitch** › tab **Polls & predictions** |
+| [Cuebot's own](#cuebots-own-polls-and-predictions-every-platform) | Every platform at once | `!vote` and `!bet` in chat, [Cuebot points](points.md) | **On stream** › **Overlays & Widgets** |
+| [Twitch's own](#twitchs-own-polls-and-predictions) | Twitch only | Twitch's poll and prediction boxes, Twitch channel points | **Connect** › **Twitch** › tab **Polls & predictions** |
 | [YouTube's own](#youtubes-own-polls) | YouTube only | YouTube's poll in the live chat | Actions only |
 
 Kick and Rumble have no polls for apps, so use Cuebot's own there.
@@ -14,10 +14,10 @@ Kick and Rumble have no polls for apps, so use Cuebot's own there.
 ## Cuebot's own polls and predictions (every platform)
 
 !!! tip "Where to find it"
-    **Overlays** (left rail) › **Overlays & Widgets** › the box **Chat poll and prediction (every platform)**. Click
+    **On stream** (left rail) › **Overlays & Widgets** › the box **Chat poll and prediction (every platform)**. Click
     its title to open it. ++ctrl+k++ does not find this box.
 
-![Overlays & Widgets with Chat poll and prediction (every platform) open: Poll with Question, Choices and Start poll; Prediction (Cuebot points) with Question, Outcomes, Start, Lock bets, Winner, Pay out and Cancel](../../assets/shots/chat/overlays-overlays-widgets.png)
+![Overlays & Widgets with Chat poll and prediction (every platform) open: Poll with Question, Choices and Start poll; Prediction (Cuebot points) with Question, Outcomes, Start, Lock bets, Winner, Pay out and Cancel](../../assets/shots/chat/on-stream-overlays-widgets.png)
 
 !!! warning "Cuebot's polls and predictions say nothing in chat"
     Cuebot writes **nothing** in chat for its own polls and predictions: not when they start, not for a vote or a bet,
@@ -80,7 +80,7 @@ A running poll and prediction survive a restart of Cuebot, bets included.
 ### Announce it in chat
 
 1. Go to **Automation** › **Actions** and click **+ New action**.
-2. Click **+ Trigger**, pick **Polls › Chat poll started** and click **Add**.
+2. Click **+ Add trigger**, pick **Polls › Chat poll started** and click **Add**.
 3. Add **Send chat message (any platform)**, like `Poll: vote with !vote 1, !vote 2...`.
 
 Do the same with **Chat poll ended**, **Chat prediction started**, **Chat prediction locked**, **Chat prediction
@@ -99,10 +99,10 @@ It shows Cuebot's own, Twitch's and YouTube's polls.
 ## Twitch's own polls and predictions
 
 !!! tip "Where to find it"
-    **Platforms** (left rail) › **Twitch** › tab **Polls & predictions** › cards **Poll** and **Prediction**. Or press
+    **Connect** (left rail) › **Twitch** › tab **Polls & predictions** › cards **Poll** and **Prediction**. Or press
     ++ctrl+k++ and type "prediction".
 
-![Platforms > Twitch > Polls & predictions](../../assets/screens/twitch-polls.png)
+![Connect > Twitch > Polls & predictions](../../assets/screens/twitch-polls.png)
 
 These use Twitch's built-in polls and predictions, with Twitch channel points.
 
@@ -156,7 +156,7 @@ YouTube allows a question of up to 100 characters and options of up to 35 charac
   not have the points.
 - **Your own `!vote` command answers too.** While a Cuebot poll runs, both react. Change the **Vote word**, or turn your
   command off during polls.
-- **Twitch: "Sign in to Twitch again and allow …"**: go to **Platforms** › **Twitch** › tab **Settings**, tick the poll
+- **Twitch: "Sign in to Twitch again and allow …"**: go to **Connect** › **Twitch** › tab **Settings**, tick the poll
   and prediction permissions, then sign in again on the **Accounts** tab.
 - **Twitch refuses the poll.** Your channel is not Affiliate or Partner, Channel Points are off (predictions), or
   another poll or prediction is still running.

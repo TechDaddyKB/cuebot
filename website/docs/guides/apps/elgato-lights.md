@@ -6,10 +6,10 @@ and the colour of a Light Strip. It can also start an action when someone change
 comes in, flash your Light Strip red for a few seconds.
 
 !!! tip "Where to find it"
-    **Apps** (left rail; the list then says **Integrations**) › **Apps & devices** › **Lights & cameras** (listed under
+    **Connect** (left rail) › **Apps & devices** › **Lights & cameras** (listed under
     **Apps & devices** on the left) › card **Lights (Control Center)**. Or press ++ctrl+k++ and type "lights".
 
-![Apps > Apps & devices > Lights & cameras with the Lights (Control Center) card open](../../assets/shots/devices/apps-apps-devices-lights-cameras.png)
+![Connect > Apps & devices > Lights & cameras with the Lights (Control Center) card open](../../assets/shots/devices/connect-apps-devices-lights-cameras.png)
 
 You do not need Elgato's **Control Center** app. Cuebot talks to each light straight over your network. Control Center
 can stay open next to Cuebot if you like it.
@@ -31,7 +31,7 @@ can stay open next to Cuebot if you like it.
 ## Set it up
 
 1. Switch your lights on at the wall, so they are on your network.
-2. In Cuebot click **Apps** on the left edge, then **Apps & devices**, then **Lights & cameras** in the list under it.
+2. In Cuebot click **Connect** on the left edge, then **Apps & devices**, then **Lights & cameras** in the list under it.
    Open the first card, **Lights (Control Center)**.
 3. Leave **Find lights automatically (mDNS)** ticked. (**mDNS** is the way devices on a home network say "I am here"
    to each other.)
@@ -93,7 +93,7 @@ To get it back, type its address and click **Add light**.
 
 ### Sub-actions (do this)
 
-In an action, click **+ Sub-action** and search for **Elgato Control Center**.
+In an action, click **+ Add step** and search for **Elgato Control Center**.
 
 | Sub-action | What it does | Settings (default) |
 | --- | --- | --- |
@@ -117,7 +117,7 @@ Full details: [Elgato Control Center sub-actions](../../reference/sub-actions/el
 
 ### Triggers (when this happens)
 
-In an action, click **+ Trigger** and search for **Elgato Control Center**. They run for changes made anywhere: in
+In an action, click **+ Add trigger** and search for **Elgato Control Center**. They run for changes made anywhere: in
 Cuebot, in Control Center, in Elgato's phone app or with a Stream Deck. Cuebot notices power, brightness, warmth and
 colour at the next check (every 2 seconds by default), and names and the light's own settings within about 30 seconds.
 

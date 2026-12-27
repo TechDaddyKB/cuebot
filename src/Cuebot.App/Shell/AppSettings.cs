@@ -29,6 +29,9 @@ public sealed class CardSettings
     public List<string> Expanded { get; set; } = [];
     public List<string> Collapsed { get; set; } = [];
 
+    /// <summary>Extra cards the streamer opened or folded once: the simple view keeps showing them.</summary>
+    public List<string> Used { get; set; } = [];
+
     /// <summary>Open (true), folded (false) or not remembered (null).</summary>
     public bool? Recall(string? id)
     {
@@ -58,6 +61,7 @@ public sealed class CardSettings
     {
         Expanded = Clean(Expanded);
         Collapsed = Clean(Collapsed).Except(Expanded).ToList();
+        Used = Clean(Used);
 
         static List<string> Clean(List<string>? ids) => (ids ?? []).Where(id => !string.IsNullOrWhiteSpace(id)).Distinct().TakeLast(Most).ToList();
     }
@@ -67,6 +71,12 @@ public sealed class GeneralSettings
 {
     /// <summary>Show an icon in the system tray (StatusNotifierItem on Linux).</summary>
     public bool ShowTrayIcon { get; set; } = true;
+
+    /// <summary>The tray menu lists the apps and services that are connected.</summary>
+    public bool TrayShowsConnected { get; set; }
+
+    /// <summary>The tray menu lists the apps and services that are set up but not connected.</summary>
+    public bool TrayShowsDisconnected { get; set; }
 
     /// <summary>The close button hides the window to the tray instead of quitting.</summary>
     public bool CloseToTray { get; set; }
@@ -84,6 +94,15 @@ public sealed class GeneralSettings
 
     /// <summary>Interface zoom, 0.8 to 2.0 (see <see cref="UiZoom"/>).</summary>
     public double UiScale { get; set; } = UiZoom.Default;
+
+    /// <summary>
+    /// Pages and cards most streamers never need stay behind "Show more". On for a new install; an install that was there
+    /// before this choice existed keeps showing everything. Null only until it is decided when the settings are read.
+    /// </summary>
+    public bool? SimpleView { get; set; }
+
+    /// <summary>Sections whose extra pages were asked for, by section name.</summary>
+    public List<string> MorePages { get; set; } = [];
 
     /// <summary>Tighter rows, cards and controls, at the same text size.</summary>
     public bool CompactDensity { get; set; }
@@ -174,8 +193,19 @@ public sealed class AppSettingsStore
         Path = paths.SharedFile(FileName);
         Settings = Load(Path, out var error, out var needsSave);
         LoadError = error;
-        if (needsSave) TrySave();   // move secrets still stored in app.json into the secret store
+        if (Settings.General.SimpleView is null)
+        {
+            Settings.General.SimpleView = IsNew(paths);
+            needsSave |= Settings.General.SimpleView == true;   // at the next start this is no longer a new install
+        }
+        if (needsSave) TrySave();   // also moves secrets still stored in app.json into the secret store
     }
+
+    /// <summary>Nothing was ever saved here: no settings file of any kind and no streamer profiles.</summary>
+    private static bool IsNew(AppPaths paths) =>
+        !Directory.EnumerateFiles(paths.Shared, "*.json*").Any()
+        && !Directory.Exists(System.IO.Path.Combine(paths.Shared, Cuebot.Core.Profiles.ProfileCatalog.FolderName))
+        && !Directory.EnumerateFiles(paths.Root, "*.json*").Any();
 
     public string Path { get; }
 
@@ -253,6 +283,7 @@ public sealed class AppSettingsStore
             settings.Text ??= new TextSettings();
             settings.Cards ??= new CardSettings();
             settings.Cards.Normalize();
+            settings.General.MorePages ??= [];
             settings.General.UiScale = UiZoom.Normalize(settings.General.UiScale);
             if (settings.Backups.Keep < 1) settings.Backups.Keep = BackupSettings.DefaultKeep;
             settings.Backups.GoogleDrive ??= new GoogleDriveBackupSettings();

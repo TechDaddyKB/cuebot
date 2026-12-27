@@ -4,10 +4,10 @@
 to look when an action did not do what you expected. For example: "why didn't my raid alert play?"
 
 !!! tip "Where to find it"
-    **Chat** (left rail; its page list is titled *Chat & Events*) › **History**. It is not under Automation. Or press
+    **Home** (left rail) › **History**. It is not under Automation. Or press
     ++ctrl+k++ and type "history". The page has two tabs: **Action history** and **Trigger viewer**.
 
-![The History page, Action history tab: the Pending line with Open Queues, the search box, the All runs filter, Clear history, and four completed runs](../../assets/shots/actions/chat-history.png)
+![Action history with the search box, the All runs filter and three completed runs](../../assets/shots/actions/home-history.png)
 
 ## Action history
 
@@ -24,7 +24,7 @@ The **Action history** tab lists every run: what ran, what started it and the va
 
 ### Look at one run
 
-1. Click **Chat** in the left rail, then **History**.
+1. Click **Home** in the left rail, then **History**.
 2. Click a run in the list. Its details open on the right: the steps, **Variables when queued** and **Variables after
    the run (added or changed ones are coloured)**.
 3. Use the buttons above them:
@@ -87,10 +87,10 @@ The preview is gone when you click **Close preview** or select another run.
 The **Trigger viewer** tab shows every event that comes in, like a follow, a chat message or a scene change, even when
 no action uses it.
 
-![The Trigger viewer tab: a search box, Pause and Clear, and a list of events like Twitch › Follow and Twitch › Subscription with their values](../../assets/shots/actions/chat-history-trigger-viewer.png)
+![The Trigger viewer tab: a search box, Pause and Clear, and a list of events like Twitch › Follow and Twitch › Subscription with their values](../../assets/shots/actions/home-history-trigger-viewer.png)
 
-1. Click **Chat** in the left rail, then **History**, then the **Trigger viewer** tab.
-2. Wait for the event (or make it happen, for example with **Test trigger…**).
+1. Click **Home** in the left rail, then **History**, then the **Trigger viewer** tab.
+2. Wait for the event (or make it happen, for example with **Test…**).
 3. Click the event in the list. On the right you see its **Variables** and **Why did (or didn't) this run**.
 
 **Why did (or didn't) this run** lists every action with a trigger for this event, and what happened:

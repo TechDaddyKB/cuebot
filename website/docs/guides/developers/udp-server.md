@@ -4,13 +4,13 @@ UDP sends one tiny message and does not wait for an answer. Some older tools and
 "run this action".
 
 !!! tip "Where to find it"
-    **Apps** (left rail) › **Servers** › card **UDP server**. Or press ++ctrl+k++ and type "UDP".
+    **Connect** (left rail) › **Servers** › card **UDP server**. Or press ++ctrl+k++ and type "UDP".
 
 ![The UDP server card](../../assets/screens/card-udp-server.png)
 
 ## Turning it on
 
-1. Go to **Apps** › **Servers** and open the **UDP server** card.
+1. Go to **Connect** › **Servers** and open the **UDP server** card.
 2. Switch it **On** and click **Apply and restart servers**.
 
 It listens on port 4242 on this computer, the same as Streamer.bot's

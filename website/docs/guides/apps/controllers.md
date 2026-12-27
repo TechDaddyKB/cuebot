@@ -5,21 +5,20 @@ buttons: a Stream Deck, buttons in a web page on your phone, music gear with pad
 your keyboard, and even your voice. Pick the one you have below to read how to set it up.
 
 !!! tip "Where to find it"
-    Most of them are in the **Input** section: click **Input** on the left edge (the list next to it then says
-    **Decks & Input**). It has **Decks**, **Stream Deck** and **Input**. The **Input** page has **MIDI** and **Game
-    controllers** listed under it. Keyboard shortcuts are under **Automation** › **Hotkeys**, and your voice under
-    **Audio** › **Voice Control**. Or press ++ctrl+k++ and type the name.
+    Click **Buttons** on the left. Under **Buttons & Keys** you’ll see **Phone & Web Decks**, **Stream Deck**,
+    **Hotkeys** and **MIDI & Controllers**. Pick **MIDI** or **Game controllers** under **MIDI & Controllers**.
+    For voice commands, go to **Audio** › **Voice Control**. Or press ++ctrl+k++ and type the name.
 
-![The Decks & Input section: Decks, Stream Deck, and Input with MIDI and Game controllers under it](../../assets/shots/devices/input-input-game-controllers.png)
+![Buttons > MIDI & Controllers > Game controllers with Status, Learn an input and Connected controllers](../../assets/shots/devices/buttons-midi-controllers-game-controllers.png)
 
 | Thing | What it does | Where in Cuebot | Works on | Guide |
 | --- | --- | --- | --- | --- |
-| **Stream Deck** | Elgato's button boxes: each key runs an action and can show a picture or text. | **Input** › **Stream Deck** | Windows and macOS with Elgato's Stream Deck app; Linux and macOS without it (direct USB) | [Stream Deck](stream-deck.md) |
-| **StreamController** | A Stream Deck app for Linux, with a Cuebot plugin, so your Cuebot keys sit next to your other plugins. | **Input** › **Stream Deck** | Linux | [StreamController](streamcontroller.md) |
-| **Decks** (buttons in a browser) | Your own button pages, on a phone, tablet or second screen. | **Input** › **Decks** | Any device with a web browser | [Decks](decks.md) |
-| **MIDI devices** (pads, keyboards, knob and fader boxes) | Pads and knobs start the **MIDI Message** trigger; **Learn** fills in the details for you. Actions can send MIDI back, for example to light a pad. | **Input** › **Input** › **MIDI** | Windows, Linux and macOS | [MIDI](midi.md) |
-| **Game controllers** (Xbox, PlayStation, Switch Pro, Joy-Con, joysticks) | Buttons, button combos, sticks and the D-pad become triggers. Rumble and lights on pads that have them. | **Input** › **Input** › **Game controllers** | Windows and Linux (on a Mac it has not been tried) | [Game controllers](game-controllers.md) |
-| **Keyboard shortcuts** | A key or key combination runs an action, even while another window is in front. | **Automation** › **Hotkeys** | See its guide | [Hotkeys](../actions/hotkeys.md) |
+| **Stream Deck** | Elgato's button boxes: each key runs an action and can show a picture or text. | **Buttons** › **Stream Deck** | Windows and macOS with Elgato's Stream Deck app; Linux and macOS without it (direct USB) | [Stream Deck](stream-deck.md) |
+| **StreamController** | A Stream Deck app for Linux, with a Cuebot plugin, so your Cuebot keys sit next to your other plugins. | **Buttons** › **Stream Deck** | Linux | [StreamController](streamcontroller.md) |
+| **Decks** (buttons in a browser) | Your own button pages, on a phone, tablet or second screen. | **Buttons** › **Phone & Web Decks** | Any device with a web browser | [Decks](decks.md) |
+| **MIDI devices** (pads, keyboards, knob and fader boxes) | Pads and knobs start the **MIDI Message** trigger; **Learn** fills in the details for you. Actions can send MIDI back, for example to light a pad. | **Buttons** › **MIDI & Controllers** › **MIDI** | Windows, Linux and macOS | [MIDI](midi.md) |
+| **Game controllers** (Xbox, PlayStation, Switch Pro, Joy-Con, joysticks) | Buttons, button combos, sticks and the D-pad become triggers. Rumble and lights on pads that have them. | **Buttons** › **MIDI & Controllers** › **Game controllers** | Windows and Linux (on a Mac it has not been tried) | [Game controllers](game-controllers.md) |
+| **Keyboard shortcuts** | A key or key combination runs an action, even while another window is in front. | **Buttons** › **Hotkeys** | See its guide | [Hotkeys](../actions/hotkeys.md) |
 | **Your voice** | Say "Hey Cuebot" and ask, or say a phrase and an action runs. | **Audio** › **Voice Control** | See its guide | [Voice control](../sound/voice-control.md) |
 
 A GoXLR's buttons can be hotkeys too: see [GoXLR](goxlr.md).

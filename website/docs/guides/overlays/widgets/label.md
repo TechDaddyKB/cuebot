@@ -5,7 +5,7 @@ A **Label** is one line of text that keeps itself up to date. "Latest follower: 
 things happen on stream.
 
 !!! tip "Where to find it"
-    **Overlays** (left rail) › **Overlays & Widgets** › your overlay's row › **Add Cuebot widget** › **Label**. In the
+    **On stream** (left rail) › **Overlays & Widgets** › your overlay's row › **Add Cuebot widget** › **Label**. In the
     [designer](../overlay-designer.md): **+ Add** › **Label (latest, totals, top donor)**. To change it, click
     **Edit…** on its row.
 
@@ -85,7 +85,7 @@ The label reads the **stream totals** and changes every time they change. It doe
 ## Limits
 
 - **Money shows in your currency, but is not converted.** Counts, amounts and tops of money use the currency you set
-  on **Chat** › **Top Spenders**, section **Currency** (US dollars at first). Cuebot adds amounts as they come: a 5 USD
+  on **On stream** › **Top Spenders**, section **Currency** (US dollars at first). Cuebot adds amounts as they come: a 5 USD
   tip and a 5 EUR tip make 10. **Latest name and amount** uses the tip's own currency.
 - Bits, Kicks and Jewels show as plain numbers, without a sign.
 - One label shows one value. Want several? Add several labels and line them up in the designer.
@@ -114,9 +114,9 @@ latest entry**).
 
 - **It shows the "nothing yet" text.** Nothing of that type has happened in that period. Remember that **This stream**
   started over after your last stream. With a top, check that the type has amounts (see above).
-- **The count is too low.** Only events that reach Cuebot count. A tip service must be connected (**Apps > Donations**),
+- **The count is too low.** Only events that reach Cuebot count. A tip service must be connected (**Connect > Donations**),
   and Cuebot must be running during the stream.
-- **It shows $ but I take euros.** Set your currency on **Chat** › **Top Spenders**, section **Currency** (for example
+- **It shows $ but I take euros.** Set your currency on **On stream** › **Top Spenders**, section **Currency** (for example
   `EUR`), then reload the overlay in OBS.
 - **The Show alert sub-action does not change it.** That sub-action only plays an alert; it does not add to your
   stream totals.

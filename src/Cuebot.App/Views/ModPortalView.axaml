@@ -5,9 +5,9 @@
              x:Class="Cuebot.App.Views.ModPortalView"
              x:DataType="vm:ModPortalViewModel">
   <DockPanel>
-    <c:PageMessages DockPanel.Dock="Top" Margin="0,0,0,8" Info="{Binding Message}" />
+    <c:PageMessages DockPanel.Dock="Top" Margin="24,8,24,0" Info="{Binding Message}" />
     <ScrollViewer>
-      <StackPanel Spacing="12" Margin="0,0,0,24">
+      <StackPanel Spacing="12" Margin="24,12,24,24">
         <Border Classes="card" BorderBrush="{DynamicResource CuebotWarn}" BorderThickness="2" IsVisible="{Binding !HasNoPending}">
           <StackPanel Spacing="8">
             <TextBlock Classes="h2" Text="Waiting for your approval" />

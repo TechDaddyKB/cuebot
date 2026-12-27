@@ -124,7 +124,7 @@
                         HorizontalAlignment="Stretch" ToolTip.Tip="Show all runs, or only those that finished, failed or are still going." />
               <Button x:Name="ClearHistoryButton" Grid.Column="4" Content="Clear history" Command="{Binding ClearHistoryCommand}" ToolTip.Tip="Empties this list of past runs. Runs that are still waiting or running are kept." />
             </Grid>
-            <TextBlock DockPanel.Dock="Top" Classes="muted" Text="{Binding Summary}" Margin="0,0,0,6" />
+            <TextBlock DockPanel.Dock="Top" Classes="muted" Text="{Binding Summary}" Margin="0,0,0,6" TextWrapping="Wrap" />
             <Grid DockPanel.Dock="Top" ColumnDefinitions="86,*,170,110,70,70" Margin="12,0,12,4">
               <TextBlock Classes="muted" Text="STATE" />
               <TextBlock Grid.Column="1" Classes="muted" Text="ACTION" />

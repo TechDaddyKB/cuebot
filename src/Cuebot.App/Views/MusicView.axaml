@@ -7,7 +7,7 @@
   <DockPanel>
     <c:PageMessages DockPanel.Dock="Top" Margin="24,12,24,0" Info="{Binding Info}" Error="{Binding Error}" />
     <ScrollViewer Padding="24">
-      <StackPanel MaxWidth="860" HorizontalAlignment="Left" Spacing="4">
+      <c:PageStack MaxWidth="860" HorizontalAlignment="Left" Spacing="4">
         <TextBlock Classes="h1" Text="Music" />
         <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,0,0,8"
                    Text="Show the song you are playing on stream, run actions when it changes, and let viewers request songs on Spotify. The guide &quot;Music and now playing&quot; on the Cuebot docs site walks through it step by step." />
@@ -121,7 +121,7 @@
             <TextBlock Classes="error" TextWrapping="Wrap" Text="{Binding SpotifyError}" />
           </StackPanel>
         </c:CollapsibleCard>
-      </StackPanel>
+      </c:PageStack>
     </ScrollViewer>
   </DockPanel>
 </UserControl>

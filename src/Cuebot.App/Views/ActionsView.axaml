@@ -50,7 +50,12 @@
     <DataTemplate DataType="vm:TextParameterViewModel">
       <StackPanel Spacing="4">
         <TextBlock Text="{Binding Label}" />
-        <TextBox Text="{Binding Value}" PlaceholderText="{Binding Placeholder}" IsVisible="{Binding !HasSuggestions}" ToolTip.Tip="{Binding Help}" />
+        <DockPanel IsVisible="{Binding !HasSuggestions}">
+          <Button DockPanel.Dock="Right" Content="Browse…" Margin="8,0,0,0" IsVisible="{Binding CanBrowse}" Click="OnBrowse"
+                  AutomationProperties.Name="{Binding Label, StringFormat='Browse for: {0}'}" ToolTip.Tip="Choose it on this computer" />
+          <TextBox Text="{Binding Value}" PlaceholderText="{Binding Placeholder}" ToolTip.Tip="{Binding Help}" />
+        </DockPanel>
+        <TextBlock Classes="warning" FontSize="12" Text="{Binding ToChoose}" IsVisible="{Binding ToChoose, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
         <AutoCompleteBox Text="{Binding Value}" ItemsSource="{Binding Suggestions}" FilterMode="ContainsOrdinal"
                          MinimumPrefixLength="0" IsVisible="{Binding HasSuggestions}" ToolTip.Tip="{Binding Help}" />
         <TextBlock Text="{Binding Help}" Classes="muted" TextWrapping="Wrap" IsVisible="{Binding HasHelp}" />
@@ -112,6 +117,11 @@
       <Setter Property="Background" Value="{DynamicResource CuebotAccentSoft}" />
       <Setter Property="BorderBrush" Value="{DynamicResource CuebotAccent}" />
     </Style>
+    <!-- A small window: the settings under the flowchart start at the first setting; the explanation is in the tooltip. -->
+    <Style Selector="Border.short TextBlock.about">
+      <Setter Property="MaxHeight" Value="0" />
+      <Setter Property="Margin" Value="0,-20,0,0" />
+    </Style>
     <Style Selector="Window.compact Border.actionRow">
       <Setter Property="Padding" Value="8,2" />
     </Style>
@@ -147,16 +157,16 @@
     <DataTemplate x:Key="TriggerPane" x:DataType="vm:ActionsViewModel">
       <Grid RowDefinitions="Auto,*,Auto,Auto">
         <DockPanel Margin="0,0,0,8">
-          <Button DockPanel.Dock="Right" Command="{Binding AddTriggerCommand}" ToolTip.Tip="Add a trigger" Padding="8,4"
+          <TextBlock DockPanel.Dock="Bottom" Classes="muted" FontSize="12"><Run Text="Triggers: " /><Run Text="{Binding SelectedAction?.Triggers.Count}" /></TextBlock>
+          <Button DockPanel.Dock="Right" Command="{Binding AddTriggerCommand}" ToolTip.Tip="Choose what starts this action: a follow, a chat message, a reward and hundreds more" Padding="8,4"
                   AutomationProperties.Name="Add a trigger">
             <StackPanel Orientation="Horizontal" Spacing="4">
               <controls:Icon Kind="plus" Width="13" Height="13" />
-              <TextBlock Text="Trigger" />
+              <TextBlock Text="Add trigger" />
             </StackPanel>
           </Button>
           <TextBlock VerticalAlignment="Center">
-            <Run Text="Triggers" FontWeight="SemiBold" FontSize="15" />
-            <Run Text="  " /><Run Text="{Binding SelectedAction?.Triggers.Count}" Foreground="{DynamicResource CuebotMuted}" />
+            <Run Text="When this happens" FontWeight="SemiBold" FontSize="15" />
           </TextBlock>
         </DockPanel>
         <Panel Grid.Row="1">
@@ -182,48 +192,18 @@
           </ScrollViewer>
           <TextBlock Classes="muted" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" Margin="12"
                      IsVisible="{Binding SelectedAction?.Triggers.Count, Converter={x:Static vm:EditorConverters.IsZero}}"
-                     Text="No triggers yet: the action runs only when started by hand, a command or another action." />
+                     Text="Nothing starts this action by itself yet. Add a trigger, or start it with Run, a chat command or another action." />
         </Panel>
         <Border Grid.Row="2" Height="1" Background="{DynamicResource CuebotLine}" Margin="0,8"
                 IsVisible="{Binding SelectedAction?.SelectedTrigger, Converter={x:Static ObjectConverters.IsNotNull}}" />
-        <ScrollViewer Grid.Row="3" MaxHeight="420"
-                      IsVisible="{Binding SelectedAction?.SelectedTrigger, Converter={x:Static ObjectConverters.IsNotNull}}">
-          <ContentControl Content="{Binding SelectedAction?.SelectedTrigger}">
-            <ContentControl.DataTemplates>
-                <DataTemplate DataType="vm:TriggerItemViewModel">
-                  <StackPanel Spacing="12">
-                    <StackPanel>
-                      <TextBlock Classes="muted" Text="{Binding Category, StringFormat='TRIGGER · {0}'}" />
-                      <TextBlock Classes="h2" Text="{Binding Title}" />
-                    </StackPanel>
-                    <TextBlock Text="{Binding Description}" TextWrapping="Wrap" IsVisible="{Binding HasDescription}" />
-                    <ToggleSwitch Classes="onOff" AutomationProperties.Name="Enabled" IsChecked="{Binding Enabled}" />
-                    <CheckBox Content="Always run" IsChecked="{Binding AlwaysRun}" IsVisible="{Binding IsRangeTrigger}"
-                              ToolTip.Tip="Run even when a narrower range trigger of the same type also matches the event" />
-                    <gate:LiveGateView DataContext="{Binding LiveGate}" />
-                    <ItemsControl ItemsSource="{Binding Parameters}">
-                      <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="12" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                    </ItemsControl>
-                    <Expander Header="Variables this gives your action" IsVisible="{Binding HasVariables}" HorizontalAlignment="Stretch"
-                              ToolTip.Tip="Type these into any sub-action text (with the % signs) and Cuebot swaps in the real value when the action runs">
-                      <ItemsControl ItemsSource="{Binding Variables}">
-                        <ItemsControl.ItemTemplate>
-                          <DataTemplate><SelectableTextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,2" /></DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                      </ItemsControl>
-                    </Expander>
-                  </StackPanel>
-                </DataTemplate>
-            </ContentControl.DataTemplates>
-          </ContentControl>
-        </ScrollViewer>
+        <gate:TriggerDetailsView Grid.Row="3" MaxHeight="420" />
       </Grid>
     </DataTemplate>
   </UserControl.Resources>
 
 
   <Grid>
-    <Grid x:Name="Panes" ColumnDefinitions="260,12,300,12,*" Margin="16,12,16,16">
+    <Grid x:Name="Panes" ColumnDefinitions="240,12,280,12,*" Margin="16,12,16,16">
       <!-- ===== Action tree: groups as folders, search, counts ===== -->
       <Border Classes="card" Margin="0" Padding="10,12">
         <DockPanel>
@@ -231,7 +211,10 @@
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4">
               <Button Classes="accent" Command="{Binding NewActionCommand}" ToolTip.Tip="New action" Padding="6"
                       AutomationProperties.Name="New action">
-                <controls:Icon Kind="plus" Width="14" Height="14" />
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                  <controls:Icon Kind="plus" Width="14" Height="14" />
+                  <TextBlock Text="New" />
+                </StackPanel>
               </Button>
               <Button Command="{Binding DuplicateActionCommand}" IsEnabled="{Binding HasSelection}" ToolTip.Tip="Duplicate (Ctrl+D)" Padding="6"
                       AutomationProperties.Name="Duplicate action">
@@ -343,8 +326,8 @@
         <DockPanel>
           <Border DockPanel.Dock="Top" Padding="16,12,16,8" BorderBrush="{DynamicResource CuebotLine}" BorderThickness="0,0,0,1">
             <StackPanel Spacing="8">
-              <Grid ColumnDefinitions="*,8,180,Auto">
-                <TextBox Text="{Binding SelectedAction?.Name}" FontSize="16" FontWeight="SemiBold" PlaceholderText="Action name" />
+              <Grid ColumnDefinitions="3*,8,2*,Auto">
+                <TextBox x:Name="ActionName" Text="{Binding SelectedAction?.Name}" FontSize="16" FontWeight="SemiBold" PlaceholderText="Action name" />
                 <TextBox Grid.Column="2" Text="{Binding SelectedAction?.Group}" PlaceholderText="Group" />
                 <ToggleSwitch Grid.Column="3" Classes="onOff" IsChecked="{Binding SelectedAction?.Enabled}" AutomationProperties.Name="Action on or off"
                               Margin="12,0,0,0" ToolTip.Tip="The action is on (Ctrl+O in the list)" />
@@ -356,8 +339,8 @@
                     <TextBlock Text="Run" />
                   </StackPanel>
                 </Button>
-                <Button Content="Test trigger…" Command="{Binding TestTriggerCommand}"
-                        ToolTip.Tip="Run the action as if a trigger fired, with arguments you type (F5)" />
+                <Button Content="Test…" Command="{Binding TestTriggerCommand}"
+                        ToolTip.Tip="Try the action with made-up values: see what it would do first, or run it for real (F5)" />
                 <Border Width="1" Height="22" Margin="4,0" Background="{DynamicResource CuebotLine}" VerticalAlignment="Center" />
                 <Button x:Name="UndoButton" Content="↶" AutomationProperties.Name="Undo" Command="{Binding UndoCommand}" ToolTip.Tip="Undo the last change to this action (Ctrl+Z)" />
                 <Button x:Name="RedoButton" Content="↷" AutomationProperties.Name="Redo" Command="{Binding RedoCommand}" ToolTip.Tip="Redo (Ctrl+Y or Ctrl+Shift+Z)" />
@@ -410,8 +393,9 @@
           </Border>
 
           <TabControl x:Name="EditorTabs" Margin="12,8,12,0">
-            <TabItem Header="Sub-actions">
+            <TabItem Header="Steps">
               <Grid RowDefinitions="Auto,*,Auto,Auto">
+                <gate:ActionStartGuide Grid.Row="1" />
                 <DockPanel Margin="4,0,4,6">
                   <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
                     <Button Content="↑" AutomationProperties.Name="Move up" Command="{Binding MoveUpCommand}" ToolTip.Tip="Move up (Ctrl+Up)" />
@@ -420,18 +404,18 @@
                             AutomationProperties.Name="Delete the selected trigger or sub-action">
                       <controls:Icon Kind="trash-2" Width="14" Height="14" />
                     </Button>
-                    <Button Command="{Binding AddStepCommand}" Classes="accent" ToolTip.Tip="Inserted after the selected sub-action, or into the selected branch">
+                    <Button Command="{Binding AddStepCommand}" Classes="accent" ToolTip.Tip="Adds something for this action to do, after the selected step or into the selected branch. Streamer.bot calls a step a sub-action.">
                       <StackPanel Orientation="Horizontal" Spacing="4">
                         <controls:Icon Kind="plus" Width="13" Height="13" />
-                        <TextBlock Text="Sub-action" />
+                        <TextBlock Text="Add step" />
                       </StackPanel>
                     </Button>
                   </StackPanel>
-                  <TextBlock Classes="muted" VerticalAlignment="Center" FontSize="12">
-                    <Run Text="{Binding SelectedAction?.Steps.Items.Count}" /><Run Text=" top-level" />
-                  </TextBlock>
+                  <TextBlock x:Name="StepCount" Classes="muted" VerticalAlignment="Center" FontSize="12" Text="{Binding SelectedAction?.StepCount}"
+                             ToolTip.Tip="Steps run from top to bottom. Steps inside branches are not counted." />
                 </DockPanel>
-                <ScrollViewer Grid.Row="1" x:Name="ListEditor" Padding="0,0,8,8" Background="Transparent">
+                <ScrollViewer Grid.Row="1" x:Name="ListEditor" Padding="0,0,8,8" Background="Transparent"
+                              IsVisible="{Binding SelectedAction?.HasSteps, TargetNullValue=False, FallbackValue=False}">
                   <ScrollViewer.ContextMenu>
                     <ContextMenu>
                       <MenuItem Header="Copy" InputGesture="Ctrl+C" Command="{Binding CopyItemCommand}" />
@@ -463,53 +447,7 @@
                     </WrapPanel>
                   </StackPanel>
                 </Border>
-                <ScrollViewer Grid.Row="3" MaxHeight="320" Padding="4,0,8,12"
-                              IsVisible="{Binding SelectedAction?.SelectedStep, Converter={x:Static ObjectConverters.IsNotNull}}">
-                  <ContentControl x:Name="StepDetails" Content="{Binding SelectedAction?.SelectedStep}">
-                    <ContentControl.DataTemplates>
-                      <DataTemplate DataType="vm:SubActionItemViewModel">
-                        <StackPanel Spacing="12">
-                          <StackPanel>
-                            <TextBlock Classes="muted" Text="{Binding Category, StringFormat='SUB-ACTION · {0}'}" />
-                            <TextBlock Classes="h2" Text="{Binding Title}" />
-                          </StackPanel>
-                          <TextBlock Text="{Binding Description}" TextWrapping="Wrap" IsVisible="{Binding HasDescription}" />
-                          <ToggleSwitch Classes="onOff" AutomationProperties.Name="Enabled" IsChecked="{Binding Enabled}" />
-                          <StackPanel Spacing="4" IsVisible="{Binding ShowsWeight}">
-                            <TextBlock Text="Weight" />
-                            <StackPanel Orientation="Horizontal" Spacing="10">
-                              <NumericUpDown x:Name="WeightEditor" Value="{Binding Weight}" Minimum="0" Increment="1" FormatString="0.##" Width="140" />
-                              <TextBlock Text="{Binding WeightLabel}" Classes="muted" VerticalAlignment="Center" />
-                            </StackPanel>
-                            <TextBlock Classes="muted" TextWrapping="Wrap"
-                                       Text="One sub-action of this list runs, picked at random: higher weight, higher chance. 0 = never picked." />
-                          </StackPanel>
-                          <ItemsControl ItemsSource="{Binding Parameters}">
-                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="12" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                          </ItemsControl>
-                          <Expander Header="Variables this adds for the next steps" IsVisible="{Binding HasVariables}" HorizontalAlignment="Stretch"
-                                    ToolTip.Tip="Type these into any sub-action text (with the % signs) and Cuebot swaps in the real value when the action runs">
-                            <ItemsControl ItemsSource="{Binding Variables}">
-                              <ItemsControl.ItemTemplate>
-                                <DataTemplate><SelectableTextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,2" /></DataTemplate>
-                              </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                          </Expander>
-                          <TextBlock Classes="muted" TextWrapping="Wrap"
-                                     Text="Tip: words in % signs, like %user% or %message%, are swapped for real values when the action runs. Words in ~ signs, like ~deaths~, are saved values (global variables) that last between runs." />
-                        </StackPanel>
-                      </DataTemplate>
-                      <DataTemplate DataType="vm:BranchViewModel">
-                        <StackPanel Spacing="8">
-                          <TextBlock Classes="muted" Text="BRANCH" />
-                          <TextBlock Classes="h2" Text="{Binding Name}" />
-                          <TextBlock Classes="muted" TextWrapping="Wrap"
-                                     Text="Sub-actions added now go into this branch. After the branch finishes, the action continues with the next sub-action." />
-                        </StackPanel>
-                      </DataTemplate>
-                    </ContentControl.DataTemplates>
-                  </ContentControl>
-                </ScrollViewer>
+                <gate:StepDetailsView Grid.Row="3" MaxHeight="320" />
               </Grid>
             </TabItem>
             <TabItem x:Name="TriggersTab" Header="Triggers" IsVisible="False">
@@ -517,14 +455,68 @@
             </TabItem>
             <TabItem x:Name="FlowchartTab" Header="Flowchart" IsSelected="{Binding IsGraphView}">
               <DockPanel Margin="0,0,0,12">
-                <DockPanel DockPanel.Dock="Top" Margin="4,0,4,6">
-                  <Button DockPanel.Dock="Right" Content="Auto-arrange" Command="{Binding AutoArrangeCommand}" />
-                  <CheckBox DockPanel.Dock="Right" Margin="0,0,12,0" Content="Snap to grid" IsChecked="{Binding SnapToGrid}"
+                <WrapPanel DockPanel.Dock="Top" Margin="4,0,4,6" ItemSpacing="6" LineSpacing="6">
+                  <Button x:Name="GraphAddTrigger" Command="{Binding AddTriggerCommand}" ToolTip.Tip="Choose what starts this action" AutomationProperties.Name="Add trigger">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                      <controls:Icon Kind="plus" Width="13" Height="13" />
+                      <TextBlock Text="Add trigger" />
+                    </StackPanel>
+                  </Button>
+                  <Button x:Name="GraphAddStep" Classes="accent" Command="{Binding AddStepCommand}" AutomationProperties.Name="Add step"
+                          ToolTip.Tip="Adds a box after the selected one, or at the end. To add one somewhere else, click the + there.">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                      <controls:Icon Kind="plus" Width="13" Height="13" />
+                      <TextBlock Text="Add step" />
+                    </StackPanel>
+                  </Button>
+                  <Border Width="1" Height="22" Margin="2,0" Background="{DynamicResource CuebotLine}" VerticalAlignment="Center" />
+                  <Button x:Name="GraphFit" Content="Show all" Click="OnGraphFit" ToolTip.Tip="Zooms and moves the view so every box is visible (Home). Nothing in the action changes." />
+                  <Button x:Name="GraphArrange" Content="Auto-arrange" Command="{Binding AutoArrangeCommand}" ToolTip.Tip="Puts the boxes back in tidy rows. What the action does stays the same." />
+                  <CheckBox x:Name="GraphSnap" Content="Snap to grid" IsChecked="{Binding SnapToGrid}"
                             ToolTip.Tip="Boxes you drag or add line up on the dots" />
-                  <TextBlock Classes="muted" VerticalAlignment="Center" TextWrapping="Wrap" FontSize="12"
-                             Text="+ adds a step · drag from + onto a step to connect it · right-click a line to disconnect it, or the background to add a step there · drag the background to pan · wheel zooms" />
-                </DockPanel>
-                <Border CornerRadius="6" ClipToBounds="True" Background="{DynamicResource CuebotGround}">
+                  <Button x:Name="GraphMore" Content="⋯" IsVisible="False" AutomationProperties.Name="More for the flowchart" ToolTip.Tip="Tidy up the boxes, and snap them to the grid">
+                    <Button.Flyout>
+                      <Flyout Placement="BottomEdgeAlignedRight">
+                        <StackPanel Spacing="6">
+                          <Button Content="Auto-arrange" Command="{Binding AutoArrangeCommand}" ToolTip.Tip="Puts the boxes back in tidy rows. What the action does stays the same." />
+                          <CheckBox Content="Snap to grid" IsChecked="{Binding SnapToGrid}" ToolTip.Tip="Boxes you drag or add line up on the dots" />
+                          <TextBlock Classes="muted" MaxWidth="260" TextWrapping="Wrap" Text="Click a + to add a box there. Click a box to change its settings. Drag a box onto a + to move it. Drag the background to look around." />
+                        </StackPanel>
+                      </Flyout>
+                    </Button.Flyout>
+                  </Button>
+                  <Button x:Name="GraphHelp" Content="How it works">
+                    <Button.Flyout>
+                      <Flyout Placement="BottomEdgeAlignedLeft">
+                        <StackPanel Spacing="6" MaxWidth="360">
+                          <TextBlock Classes="h2" Text="How the flowchart works" />
+                          <TextBlock TextWrapping="Wrap" Text="It runs from top to bottom: a trigger starts the action, then each box runs in turn. It is the same action as on the Steps tab." />
+                          <TextBlock TextWrapping="Wrap" Text="• Click a + to add a box right there." />
+                          <TextBlock TextWrapping="Wrap" Text="• Click a box to change its settings below. Arrow keys move between boxes, Enter goes to the settings." />
+                          <TextBlock TextWrapping="Wrap" Text="• Drag a box onto a + to move it there, or drag from a + onto a box to connect that box." />
+                          <TextBlock TextWrapping="Wrap" Text="• Right-click a line to disconnect what follows, or the background to add a step there." />
+                          <TextBlock TextWrapping="Wrap" Text="• Drag the background to look around. The wheel zooms." />
+                        </StackPanel>
+                      </Flyout>
+                    </Button.Flyout>
+                  </Button>
+                </WrapPanel>
+                <!-- The selected box's settings, so nobody has to go back to the list to fill them in. -->
+                <Border x:Name="GraphDetails" DockPanel.Dock="Bottom" Classes="card" Margin="0,8,0,0" Padding="8,8,4,0"
+                        IsVisible="{Binding SelectedAction?.Selected, Converter={x:Static ObjectConverters.IsNotNull}}">
+                  <DockPanel>
+                    <Button DockPanel.Dock="Right" VerticalAlignment="Top" Classes="flat" Click="OnGraphDetailsClose" Padding="6"
+                            AutomationProperties.Name="Close the settings" ToolTip.Tip="Closes these settings (they are saved as you type)">
+                      <controls:Icon Kind="x" Width="14" Height="14" />
+                    </Button>
+                    <Panel>
+                      <gate:StepDetailsView x:Name="GraphStepDetails" />
+                      <gate:TriggerDetailsView x:Name="GraphTriggerDetails" />
+                    </Panel>
+                  </DockPanel>
+                </Border>
+                <Border x:Name="GraphArea" CornerRadius="6" ClipToBounds="True" Background="{DynamicResource CuebotGround}">
+                  <Panel>
                   <graph:FlowGraphControl x:Name="Graph" Action="{Binding SelectedAction}" SnapToGrid="{Binding SnapToGrid}">
                     <graph:FlowGraphControl.ContextMenu>
                       <ContextMenu>
@@ -541,6 +533,8 @@
                       </ContextMenu>
                     </graph:FlowGraphControl.ContextMenu>
                   </graph:FlowGraphControl>
+                  <gate:ActionStartGuide VerticalAlignment="Bottom" />
+                  </Panel>
                 </Border>
               </DockPanel>
             </TabItem>
@@ -550,7 +544,10 @@
       <StackPanel Grid.Column="2" Grid.ColumnSpan="3" IsVisible="{Binding !HasSelection}" Spacing="8"
                   HorizontalAlignment="Center" VerticalAlignment="Center">
         <controls:Icon Kind="zap" Width="32" Height="32" Foreground="{DynamicResource CuebotMuted}" HorizontalAlignment="Center" />
-        <TextBlock Classes="muted" FontSize="14" HorizontalAlignment="Center" Text="Create or select an action" />
+        <TextBlock Classes="muted" FontSize="14" HorizontalAlignment="Center" Text="An action does something for you when something happens on your stream." />
+        <Button x:Name="FirstAction" Classes="accent" HorizontalAlignment="Center" Content="Make an action" Command="{Binding NewActionCommand}"
+                ToolTip.Tip="Adds a new action. You then choose what starts it and what it does." />
+        <TextBlock Classes="muted" HorizontalAlignment="Center" Text="or select one on the left" />
       </StackPanel>
     </Grid>
 
@@ -616,7 +613,7 @@
       <Border Classes="card" Width="560" Height="580" HorizontalAlignment="Center" VerticalAlignment="Center">
         <DockPanel>
           <TextBlock DockPanel.Dock="Top" Classes="h2" Text="{Binding Picker.Title}" />
-          <TextBox DockPanel.Dock="Top" x:Name="PickerSearch" PlaceholderText="Search (e.g. 'twitch chat', 'obs scene')"
+          <TextBox DockPanel.Dock="Top" x:Name="PickerSearch" PlaceholderText="Search, like 'follow', 'play sound' or 'obs scene'"
                    Text="{Binding Picker.Search}" Margin="0,0,0,8" KeyDown="OnPickerKeyDown" />
           <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,8,0,0">
             <Button Content="Cancel" Command="{Binding Picker.CancelCommand}" />

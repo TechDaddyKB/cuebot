@@ -1,38 +1,53 @@
 # The action editor
 
 The action editor is where you make and change actions: give them a name, pick what starts them (triggers) and list
-what they do (sub-actions). For example: a **Welcome raiders** action with a **Raid** trigger and a chat message step.
+what they do (steps; Streamer.bot calls them sub-actions). For example: a **Welcome raiders** action with a **Raid** trigger and a chat message step.
 This page walks through every part of it, step by step: the list of actions, the action's header and its **More**
-menu, the **Triggers** column, and the **Sub-actions** tab (the list editor). The **Flowchart** tab has
+menu, the **When this happens** column, and the **Steps** tab (the list editor). The **Flowchart** tab has
 [its own page](flowchart.md). New here? Do [Your first action](your-first-action.md) first.
 
 !!! tip "Where to find it"
     **Automation** (left rail) › **Actions**. Or press ++ctrl+k++ and type "actions".
 
-![The Actions page: the action list on the left, the Triggers column in the middle, the editor with the Sub-actions tab on the right](../../assets/shots/actions/automation-actions-editor-list.png)
+![The Actions page: the action list on the left, When this happens in the middle, the editor with the Steps tab on the right](../../assets/shots/actions/automation-actions-editor-list.png)
+
+## Start from nothing
+
+Click **+ New**. A new action has nothing in it yet, so the editor asks you two things:
+
+1. **When should it run?** Click one of the common ones, like **Twitch follow** or **Chat command**. **Something
+   else…** opens the search window with every trigger. You can skip this one: an action without a trigger still runs with
+   the **Run** button, from a [chat command](../chat/commands.md), a [hotkey](hotkeys.md) or another action.
+2. **What should it do?** Click **Play a sound**, **Send a chat message**, **Speak out loud**, **Switch OBS scene** or
+   **Show an alert**. **Something else…** opens the search window with every step.
+
+After that, the settings of what you picked open: choose the sound file with **Browse…**, or type the message. Give the
+action a name at the top, and click **Test…** to try it. The same two questions are on the **Flowchart** tab.
+
+## The three columns
 
 The page has three columns:
 
 | Column | What it holds |
 | --- | --- |
 | **Actions** (left) | All your actions, sorted into folders by group. |
-| **Triggers** (middle) | The triggers of the selected action, and the settings of the trigger you click. |
-| **Editor** (right) | The selected action: its name, buttons, and the **Sub-actions** and **Flowchart** tabs. |
+| **When this happens** (middle) | The triggers of the selected action, and the settings of the trigger you click. |
+| **Editor** (right) | The selected action: its name, buttons, and the **Steps** and **Flowchart** tabs. |
 
 !!! note "Narrow window"
-    When the Cuebot window is narrower than about 1280 pixels, the **Triggers** column folds away and becomes a
-    **Triggers** tab next to **Sub-actions** and **Flowchart**. Everything in it works the same.
+    When the Cuebot window is narrower than about 1280 pixels, the **When this happens** column folds away and becomes a
+    **Triggers** tab next to **Steps** and **Flowchart**. Everything in it works the same.
 
-    ![A narrow window: the Triggers column has become a tab between Sub-actions and Flowchart](../../assets/screens/actions-narrow.png)
+    ![A narrow window: the Triggers column has become a tab between Steps and Flowchart](../../assets/screens/actions-narrow.png)
 
 ## The actions list
 
-At the top you see **Actions** and how many there are, like `13 actions`. While you search it shows how many match,
-like `4 of 13`.
+At the top you see **Actions** and how many there are, like `12 actions`. While you search it shows how many match,
+like `4 of 12`.
 
 | Button | What it does |
 | --- | --- |
-| **+** (blue) | **New action**: adds an empty action called `New action` (or `New action 2`, ...) and selects it. |
+| **+ New** (blue) | Adds an empty action called `New action` (or `New action 2`, ...) and selects it. |
 | Copy icon | **Duplicate** (++ctrl+d++): makes a full copy of the selected action, called `Name (copy)`. |
 | Bin icon | **Delete**: deletes the selected action at once. |
 
@@ -43,7 +58,7 @@ like `4 of 13`.
    `alerts` shows every action in the **Alerts** folder.
 3. Clear the box to see every action again.
 
-![Typing alert in the search box: the count says 4 of 13 and only the Alerts folder is left](../../assets/shots/actions/automation-actions-search.png)
+![Typing alert in the search box: the count says 4 of 12 and only the Alerts folder is left](../../assets/shots/actions/automation-actions-search.png)
 
 ### Folders
 
@@ -122,7 +137,7 @@ At the top of the editor:
 | **Group** box | The folder it sits in. Type a new name to make a new folder. |
 | **On** / **Off** switch | The whole action on or off. An action that is off never starts from its triggers. **Run**, the **Run action** step, hotkeys and deck buttons can still start it. |
 | **Run** | Starts the action now, with no trigger values. |
-| **Test trigger…** (++f5++) | Starts it as if a trigger fired, with values you type. See [Testing](#testing-run-and-test-trigger). |
+| **Test…** (++f5++) | Starts it as if a trigger fired, with values you type. See [Testing](#testing-run-and-test-trigger). |
 | **↶** / **↷** | Undo and redo (++ctrl+z++ / ++ctrl+y++). Greyed out when there is nothing to undo or redo. |
 | **More** | Copy, paste, export and the action's settings. See below. |
 
@@ -183,7 +198,7 @@ when started by hand, a command or another action.*
 
 ### Add a trigger
 
-1. Click **+ Trigger** at the top of the column.
+1. Click **+ Add trigger** at the top of the column.
 2. The **Add trigger** window opens. Type a few words, like `twitch follow` or `obs scene`. See
    [The search window](#the-search-window).
 
@@ -235,7 +250,7 @@ actions**, not just inside one action.
   trigger, or at the end. You can paste triggers into another action, too.
 - The order of triggers does not matter: any one of them starts the action, so there is nothing to move.
 
-## The Sub-actions tab (the list editor)
+## The Steps tab (the list editor)
 
 ### The toolbar
 
@@ -245,16 +260,16 @@ On the left it counts the steps of the main list, like `2 top-level` (steps insi
 | --- | --- |
 | **↑** / **↓** | Move the selected sub-action up or down, inside its own list (++ctrl+up++ / ++ctrl+down++). |
 | Bin icon | Delete the selected sub-action, with everything inside it (++delete++). Also deletes a selected trigger. |
-| **+ Sub-action** | Opens the search window. The new step goes after the selected sub-action, or into the selected branch. |
+| **+ Add step** | Opens the search window. The new step goes after the selected sub-action, or into the selected branch. |
 
 ### Add a step
 
 1. Click the step the new one should come **after** (or a branch line like **↳ True**, see
    [Branch steps in the list](#branch-steps-in-the-list)). Click nothing to add at the end.
-2. Click **+ Sub-action**.
-3. In the **Add sub-action** window, type a few words, like `obs scene`.
+2. Click **+ Add step**.
+3. In the **Add step** window, type a few words, like `obs scene`.
 
-    ![The Add sub-action window, searching for "obs scene": every OBS step with "scene" in it, and the description of the selected one](../../assets/shots/actions/automation-actions-sub-action-picker.png)
+    ![The Add step window, searching for "obs scene": every OBS step with "scene" in it, and the description of the selected one](../../assets/shots/actions/automation-actions-step-picker.png)
 
 4. Pick a line and click **Add**. The new step is selected, and its settings open under the list.
 5. Fill in its settings. They save by themselves.
@@ -287,9 +302,9 @@ See [Branch steps in the list](#branch-steps-in-the-list).
 
 Click a step and its details open under the list:
 
-![The If step selected: under the list, SUB-ACTION · Logic, its explanation, the On switch, and the settings Value and Operator](../../assets/shots/actions/automation-actions-step-details.png)
+![The If step selected: under the list, STEP · Logic, its explanation, the On switch, and the settings Value and Operator](../../assets/shots/actions/automation-actions-step-details.png)
 
-- **SUB-ACTION · Logic** and the step's name, then a plain explanation of what it does.
+- **STEP · Logic** and the step's name, then a plain explanation of what it does.
 - **On** / **Off**: the same as the switch in the list.
 - **Weight**: only when one step of the list is picked at random. *0 = never picked.*
 - Its **settings**. There are text boxes (some suggest values as you type), bigger boxes for long text, tick boxes,
@@ -338,7 +353,7 @@ Right-click a step (it gets selected first) for:
 
 ## The search window
 
-**+ Trigger** and **+ Sub-action** open the same kind of window, titled **Add trigger** or **Add sub-action**.
+**+ Add trigger** and **+ Add step** open the same kind of window, titled **Add trigger** or **Add step**.
 
 1. Type words in the search box. **Every word must appear**, in any order: `obs scene` finds **OBS › Set scene** and
    **OBS › Create scene**. Lines whose name matches come first; after them come lines that only mention your words in
@@ -356,12 +371,12 @@ not fully tried) with the real app or service yet. Point at it to read why, or s
 
 **Run** starts the action now, without trigger values. `%user%` and friends stay empty, so text shows them as typed,
 and a step that needs a number from them (like `$math(%bits% / 10)$`) fails. So does a deck button, unless you give it
-the values under its **Variables** (for example `bits=100`). Use **Test trigger…** to try such an action.
+the values under its **Variables** (for example `bits=100`). Use **Test…** to try such an action.
 
 ### Test an action with pretend values
 
 1. Select the action.
-2. Click **Test trigger…** (or press ++f5++). The **Test trigger** window opens.
+2. Click **Test…** (or press ++f5++). The **Test trigger** window opens.
 3. Under **Run as if this trigger fired**, pick the trigger to pretend (or **Custom arguments only** at the bottom).
 4. Check the lines under **Arguments (one name=value per line)**. Change the values you care about.
 5. Click one of the buttons:
@@ -465,7 +480,7 @@ and ++ctrl+z++ work on the text as usual). They work the same in the list and on
 
 | Key | What it does |
 | --- | --- |
-| ++f5++ | **Test trigger…** for the selected action. |
+| ++f5++ | **Test…** for the selected action. |
 | ++ctrl+c++ / ++ctrl+v++ | Copy / paste (see above). |
 | ++ctrl+d++ | Duplicate the selected step or trigger (or, in the actions list, the action). |
 | ++delete++ | Delete the selected sub-action (the step list must have the focus; in the flowchart also triggers). In the actions list: delete the action, after a second press. |
@@ -503,8 +518,8 @@ How to put steps into a branch:
 
     ![The If step's True branch selected: the BRANCH panel at the bottom](../../assets/shots/actions/automation-actions-branch-selected.png)
 
-3. Click **+ Sub-action** (or paste). The step goes at the end of that branch.
-4. To add a step **after** the If (not inside it), select the If itself and click **+ Sub-action**.
+3. Click **+ Add step** (or paste). The step goes at the end of that branch.
+4. To add a step **after** the If (not inside it), select the If itself and click **+ Add step**.
 
 ![A Switch in the list: one branch line per case (red, blue|navy, ...), with the Switch's settings below](../../assets/screens/actions-switch.png)
 
@@ -518,10 +533,10 @@ What each of these steps does when it runs is on [Logic and branches](logic-and-
 
 | Problem | Fix |
 | --- | --- |
-| The action never starts by itself | Check that the action and its trigger are **On**, and that **Only while live** is not ticked while you are offline. Then open **Chat** › **History** › **Trigger viewer**, pick the event and read **Why did (or didn't) this run**. |
+| The action never starts by itself | Check that the action and its trigger are **On**, and that **Only while live** is not ticked while you are offline. Then open **Home** › **History** › **Trigger viewer**, pick the event and read **Why did (or didn't) this run**. |
 | Only one of two Cheer (or other range) actions runs | That is the [narrowest-range rule](#range-triggers-and-always-run). Tick **Always run** on the trigger that should run too. |
 | `... failed — see Dashboard log` | A step failed. **Home** › **Dashboard**, tab **Log**, says which step and why. [History](history.md) shows the run with the failed step in red. |
-| Chat shows `%user%` as a word | You used **Run**, which has no trigger values. Use **Test trigger…**. |
+| Chat shows `%user%` as a word | You used **Run**, which has no trigger values. Use **Test…**. |
 | A new step landed in the wrong place | It goes after the selected step, or into the selected branch. Drag it on the [Flowchart](flowchart.md), or cut and paste it. |
 | A deleted action is gone | Click **Undo delete** above the search box (or ++ctrl+z++ with no action selected), before you close Cuebot. |
 

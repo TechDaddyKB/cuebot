@@ -22,7 +22,7 @@
   </UserControl.Styles>
   <UserControl.DataTemplates>
     <DataTemplate DataType="vm:RunRowViewModel">
-      <Grid ColumnDefinitions="90,*,130,170,74,74,80">
+      <Grid ColumnDefinitions="80,3*,2*,2*,68,68,60">
         <TextBlock Text="{Binding StateText}" Classes="state" Classes.good="{Binding IsDone}" Classes.bad="{Binding IsFailed}"
                    Classes.active="{Binding IsActive}" />
         <TextBlock Grid.Column="1" Text="{Binding ActionName}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
@@ -98,7 +98,7 @@
         <TabItem Header="Pending">
           <DockPanel>
             <TextBlock DockPanel.Dock="Top" Classes="muted" Text="{Binding PendingSummary}" Margin="0,0,0,6" />
-            <Grid DockPanel.Dock="Top" ColumnDefinitions="90,*,130,170,74,74,80" Margin="12,0,12,4">
+            <Grid DockPanel.Dock="Top" ColumnDefinitions="80,3*,2*,2*,68,68,60" Margin="12,0,12,4">
               <TextBlock Classes="muted" Text="STATE" />
               <TextBlock Grid.Column="1" Classes="muted" Text="ACTION" />
               <TextBlock Grid.Column="2" Classes="muted" Text="QUEUE" />
@@ -116,7 +116,7 @@
               <Button DockPanel.Dock="Right" Content="Clear history" Command="{Binding ClearHistoryCommand}" ToolTip.Tip="Empties the list of past runs." />
               <TextBlock Classes="muted" Text="{Binding HistorySummary}" VerticalAlignment="Center" />
             </DockPanel>
-            <Grid DockPanel.Dock="Top" ColumnDefinitions="90,*,130,170,74,74,80" Margin="12,0,12,4">
+            <Grid DockPanel.Dock="Top" ColumnDefinitions="80,3*,2*,2*,68,68,60" Margin="12,0,12,4">
               <TextBlock Classes="muted" Text="STATE" />
               <TextBlock Grid.Column="1" Classes="muted" Text="ACTION" />
               <TextBlock Grid.Column="2" Classes="muted" Text="QUEUE" />

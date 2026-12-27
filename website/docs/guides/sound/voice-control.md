@@ -89,7 +89,7 @@ is all. If you want to say something else than its name, make a command on the *
 | --- | --- | --- |
 | **Let the assistant answer questions** | Things Cuebot can't do by itself go to your AI. The dot shows whether one is ready. | ticked |
 | **Let it do things too, not only answer** | Unticked, the AI can only look things up. Ticked, it can also run actions, start polls and more. Before something risky, like writing in chat, it asks you out loud and waits for your "yes". Once it has read something from your viewers, like chat, it asks before *everything* it does, because a viewer could try to give it orders. | unticked |
-| **Read answers out loud** | Uses the voices of the [Speech page](text-to-speech.md). Unticked, answers only show under **Try it**. | ticked |
+| **Read answers out loud** | Uses the voices of the [Text to Speech page](text-to-speech.md). Unticked, answers only show under **Try it**. | ticked |
 | **Also say so when something is done** | "Recording." after "start recording". | ticked |
 | **Voice** | Which of your voices answers. | Default voice |
 
@@ -120,7 +120,7 @@ Whisper model is downloaded once, from Hugging Face.
 4. Click the **Commands** tab and click **Add**. Type a **Name** and, under **Command**, what to say, like
    `start the countdown`.
 5. Click **Start Listening** at the top of the page.
-6. Go to **Automation > Actions**, make an action, click **+ Trigger** and pick **Voice Control › Command**. Choose your
+6. Go to **Automation > Actions**, make an action, click **+ Add trigger** and pick **Voice Control › Command**. Choose your
    voice command.
 
 Say the phrase. The action runs.
@@ -194,7 +194,7 @@ The **Log** tab shows live what the engine understood (kept in memory only). **C
 | It reacts when you did not call it | Choose a longer wake word, or raise **Confidence Threshold** on the **Settings** tab. |
 | You say "yes", but it does not count | Something was being read out at that moment. Cuebot can't tell your "yes" from one in a viewer's message, so it ignores it. Say it again when it is quiet, or click **Yes** on the card **Try it**. |
 | "I don't know that one." | Cuebot has nothing with those words, and no AI is ready. Say "what can you do" for examples, or [set up an AI](../ai/assistant.md). |
-| It answers, but you hear nothing | Is **Read answers out loud** ticked? Then check your voice on the [Speech page](text-to-speech.md). |
+| It answers, but you hear nothing | Is **Read answers out loud** ticked? Then check your voice on the [Text to Speech page](text-to-speech.md). |
 | "I can't see any scenes. Is OBS connected?" | Connect [OBS](../apps/obs.md) first. |
 | "No audio input backend is available, so voice control cannot listen." | Cuebot found no way to use a microphone on this computer. Check that a microphone is connected and allowed for apps, then restart Cuebot. |
 | "The whisper.cpp native library could not be loaded." | The rest of the message says what is missing. Windows: install the Microsoft Visual C++ 2015-2022 Redistributable (x64). Mac: Whisper needs macOS 15 or newer. Linux: it needs glibc 2.34 or newer, libstdc++ and libgomp (the `libgomp1` or `gcc-libs` package). |

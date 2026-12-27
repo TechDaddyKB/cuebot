@@ -6,7 +6,7 @@ four pages: **Speech**, **Media Requests**, **Music** and **Voice Control**.
 
 ## What's in here
 
-**Speech** (Audio > Speech)
+**Speech** (Audio > Text to Speech)
 
 - [Text-to-speech](text-to-speech.md): pick a voice engine and make your actions talk.
 - [Reading chat and events aloud](reading-chat-aloud.md): have chat messages, follows, subs and more read out, and

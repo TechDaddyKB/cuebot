@@ -198,7 +198,7 @@ public sealed class DeveloperReferenceTests : IAsyncDisposable
     // Screenshots from DocsScreenshots.cs (website/docs/assets/screens), relative to the page that shows them.
     private const string CSharpPicture = "![A Run C# code step in the action editor](../../assets/screens/actions-csharp-step.png)";
     private const string PythonPicture = "![A Run Python code step in the action editor](../../assets/screens/actions-python-step.png)";
-    private const string ServersPicture = "![Integrations > Servers, where the REST API and MCP server are turned on](../assets/screens/page-servers.png)";
+    private const string ServersPicture = "![Connect > Servers, where the REST API and MCP server are turned on](../assets/screens/page-servers.png)";
 
     private SortedDictionary<string, string> BuildPages()
     {
@@ -393,7 +393,7 @@ public sealed class DeveloperReferenceTests : IAsyncDisposable
         sb.Append("Every web address of Cuebot's **REST API**, made from the same description Cuebot serves at `/api/v1/openapi.json`. " +
                   "New to this? Read [the REST API guide](../guides/developers/rest-api.md) first: it shows how to turn the API on, " +
                   "where the token is, and how to try it.\n\n");
-        sb.Append("- **Address:** `http://127.0.0.1:7475/api/v1` (the port is on the REST API card on **Apps > Servers**).\n");
+        sb.Append("- **Address:** `http://127.0.0.1:7475/api/v1` (the port is on the **Phone app and REST API** card on **Connect > Servers**).\n");
         sb.Append("- **Token:** every request needs the header `Authorization: Bearer YOUR_TOKEN`. Without it you get `401`.\n");
         sb.Append("- **Data:** requests and answers are JSON. Errors look like `{\"error\": \"...\", \"details\": [{\"path\": \"...\", \"message\": \"...\"}]}`.\n");
         sb.Append("- **`{id}`** in an address can be the id or the name of the action, command or timer. Put `%20` for a space.\n\n");
@@ -458,7 +458,7 @@ public sealed class DeveloperReferenceTests : IAsyncDisposable
                   "for something, like \"make a !hello command\". See [Your own AI app (MCP)](../guides/ai/ai-apps.md) " +
                   "for how to connect one.\n\n");
         sb.Append("**Asks first** means the tool can delete or change something big, or send a message. While **Confirm destructive tools** is ticked " +
-                  "on **Apps > Servers**, Cuebot asks you (or makes the AI ask) before it does it. **Always** means it asks even when that box is " +
+                  "on **Connect > Servers**, Cuebot asks you (or makes the AI ask) before it does it. **Always** means it asks even when that box is " +
                   "not ticked, because it publishes something (a feature request on GitHub).\n\n");
         sb.Append($"There are {tools.Length} tools.\n\n| Tool | What it does | Only reads | Asks first |\n| --- | --- | --- | --- |\n");
         foreach (var t in tools)

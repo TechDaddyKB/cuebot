@@ -12,10 +12,17 @@
       <TabControl x:Name="Sections" Classes="subpages" SelectedIndex="{Binding SelectedTab}">
         <TabItem Header="General">
           <ScrollViewer>
-            <StackPanel MaxWidth="760" HorizontalAlignment="Left" Margin="0,12,0,24">
+            <c:PageStack MaxWidth="760" HorizontalAlignment="Left" Margin="0,12,0,24">
               <c:CollapsibleCard CardId="settings.window" Title="Window and tray" Status="Tray icon, closing and starting">
                 <StackPanel Spacing="10">
                   <CheckBox Content="Show an icon in the system tray" IsChecked="{Binding ShowTrayIcon}" ToolTip.Tip="Ticked: Cuebot shows a small icon next to your clock (the system tray), where you can open or close it." />
+                  <StackPanel Spacing="4" Margin="28,0,0,0" IsEnabled="{Binding ShowTrayIcon}">
+                    <TextBlock Classes="muted" Text="Show in the tray icon's menu:" />
+                    <CheckBox x:Name="TrayConnected" Content="Apps and services that are connected" IsChecked="{Binding TrayShowsConnected}"
+                              ToolTip.Tip="Ticked: the tray menu lists what is connected now, like Twitch: Connected." />
+                    <CheckBox x:Name="TrayDisconnected" Content="Apps and services that are not connected" IsChecked="{Binding TrayShowsDisconnected}"
+                              ToolTip.Tip="Ticked: the tray menu lists what you set up but is not connected now, like OBS: Error. What you never set up is not listed." />
+                  </StackPanel>
                   <CheckBox Content="Closing the window keeps Cuebot running in the tray" IsChecked="{Binding CloseToTray}"
                             IsEnabled="{Binding ShowTrayIcon}"
                             ToolTip.Tip="Ticked: the X button hides the window and Cuebot keeps running (and keeps your actions working). Quit it from the tray icon." />
@@ -23,7 +30,7 @@
                   <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding TrayStatus}" />
                 </StackPanel>
               </c:CollapsibleCard>
-              <c:CollapsibleCard CardId="settings.appearance" Title="Appearance" Status="Theme, zoom, density and the flowchart">
+              <c:CollapsibleCard CardId="settings.appearance" Title="Appearance" Status="Theme, zoom, and how much Cuebot shows">
                 <StackPanel Spacing="10">
                   <StackPanel Orientation="Horizontal" Spacing="12">
                     <TextBlock Text="Theme" VerticalAlignment="Center" />
@@ -47,19 +54,21 @@
                       </ItemsControl.ItemTemplate>
                     </ItemsControl>
                   </WrapPanel>
+                  <CheckBox x:Name="ShowsEverythingBox" Content="Show every page and setting" IsChecked="{Binding ShowsEverything}"
+                            ToolTip.Tip="Ticked: nothing waits behind &quot;Show more&quot;. Unticked: pages show what most streamers need, and the rest is one click away." />
                   <CheckBox x:Name="CompactDensityBox" Content="Compact layout" IsChecked="{Binding CompactDensity}"
                             ToolTip.Tip="Ticked: rows, cards and buttons take less room, so more fits on screen. Text stays the same size." />
                   <TextBlock Classes="muted" TextWrapping="Wrap" Text="Zoom scales the whole app, including its text, menus and pop-ups. The text in Chat has its own size under Chat options." />
                 </StackPanel>
               </c:CollapsibleCard>
-            </StackPanel>
+            </c:PageStack>
           </ScrollViewer>
         </TabItem>
 
         <TabItem Header="Profiles">
           <ScrollViewer>
-            <StackPanel MaxWidth="820" HorizontalAlignment="Left" Margin="0,12,0,24" DataContext="{Binding Profiles}" x:DataType="vm:ProfilesViewModel">
-              <c:CollapsibleCard CardId="settings.profiles" Title="Your profiles" Status="Switch, rename or remove a profile">
+            <c:PageStack MaxWidth="820" HorizontalAlignment="Left" Margin="0,12,0,24" DataContext="{Binding Profiles}" x:DataType="vm:ProfilesViewModel">
+              <c:CollapsibleCard CardId="settings.profiles" ExpandedByDefault="True" Title="Your profiles" Status="Switch, rename or remove a profile">
                 <StackPanel Spacing="8">
                   <TextBlock Classes="muted" TextWrapping="Wrap"
                              Text="A profile is a whole Cuebot for one persona: its own Twitch, YouTube, Kick and Rumble accounts, mods, donation services, actions, commands and overlays. Only one profile runs at a time. Switching saves everything and opens Cuebot again on the other profile." />
@@ -136,13 +145,13 @@
                 </StackPanel>
               </c:CollapsibleCard>
               <TextBlock Text="{Binding Status}" Classes="muted" TextWrapping="Wrap" Margin="4,0" />
-            </StackPanel>
+            </c:PageStack>
           </ScrollViewer>
         </TabItem>
 
         <TabItem Header="Audio &amp; text">
           <ScrollViewer>
-            <StackPanel MaxWidth="760" HorizontalAlignment="Left" Margin="0,12,0,24">
+            <c:PageStack MaxWidth="760" HorizontalAlignment="Left" Margin="0,12,0,24">
               <c:CollapsibleCard CardId="settings.audio" Title="Audio" Status="Speakers and microphones">
                 <StackPanel Spacing="10">
                   <DockPanel>
@@ -201,7 +210,7 @@
                              Text="Decides how amounts and dates look when you format them, like %amount:c2% for money, and how %date% and %time% are written. Plain numbers and yes/no values without a format are always written the same way everywhere (5.5, true)." />
                 </StackPanel>
               </c:CollapsibleCard>
-            </StackPanel>
+            </c:PageStack>
           </ScrollViewer>
         </TabItem>
 
@@ -325,7 +334,7 @@
 
         <TabItem Header="About">
           <ScrollViewer>
-            <StackPanel MaxWidth="760" HorizontalAlignment="Left" Margin="0,12,0,24">
+            <c:PageStack MaxWidth="760" HorizontalAlignment="Left" Margin="0,12,0,24">
               <c:CollapsibleCard CardId="settings.about" Title="About Cuebot" Status="{Binding Version}">
                 <Grid ColumnDefinitions="140,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto">
                   <TextBlock Classes="muted" Text="Version" Margin="0,4" />
@@ -369,7 +378,7 @@
                              Text="Ctrl+Alt shortcuts do nothing while you are typing in a text box (on some keyboards the AltGr key types letters there). Page shortcuts work when a list on that page is selected." />
                 </StackPanel>
               </c:CollapsibleCard>
-            </StackPanel>
+            </c:PageStack>
           </ScrollViewer>
         </TabItem>
       </TabControl>

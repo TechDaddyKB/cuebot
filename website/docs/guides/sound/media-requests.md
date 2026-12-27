@@ -12,7 +12,7 @@ play on your stream, one after another, in an overlay. Want Spotify songs instea
 
 ## Set it up
 
-1. Go to **Overlays > Overlays & Widgets**, open your overlay (or make one) and add the **Media request player**
+1. Go to **On stream > Overlays & Widgets**, open your overlay (or make one) and add the **Media request player**
    widget. See [Media request player](../overlays/widgets/media-player.md). The overlay must be in OBS as a browser
    source. Make the browser source at least 200 × 200 pixels: YouTube's player does not play smaller than that.
 2. Go to **Audio > Media Requests**. Open the **Settings** card and tick **Taking requests**. It starts switched off, so

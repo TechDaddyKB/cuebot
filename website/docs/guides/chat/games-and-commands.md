@@ -6,10 +6,10 @@ across platforms and play games. You do not need to make actions for any of them
 `!points` and Cuebot answers `Kitsune has 1,250 points (rank #3)`.
 
 !!! tip "Where to find it"
-    **Chat** (left rail) › **Games & Commands**, with three sub-pages listed under it: **Commands**, **Games** and
+    **Community** (left rail) › **Games & Commands**, with three sub-pages listed under it: **Commands**, **Games** and
     **Linked accounts**. Or press ++ctrl+k++ and type "gamble".
 
-![Chat > Games & Commands](../../assets/screens/page-games-commands.png)
+![Community > Games & Commands](../../assets/screens/page-games-commands.png)
 
 !!! note "Two kinds of linked accounts"
     The **Linked accounts** here (`!linktwitch`, `!linkkick`…) put a viewer's accounts in **one points wallet**. They do
@@ -75,7 +75,7 @@ leaderboards list, and **Support counts** the period the support commands add up
 
 ### Your own command wins
 
-If you make a command on **Automation > Commands** with the same word, like your own `!points`, your command runs and
+If you make a command on **Chat > Chat Commands** with the same word, like your own `!points`, your command runs and
 Cuebot stays quiet for that word. Nothing you made before stops working.
 
 ## Linking accounts for points { #linking-accounts }

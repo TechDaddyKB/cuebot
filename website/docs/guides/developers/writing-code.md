@@ -19,7 +19,7 @@ code for you.
     internet. Only paste code from people you trust, and read it first.
 
 !!! tip "Where to find it"
-    The code step: **Automation** (left rail) › **Actions** › your action › tab **Sub-actions** › **+ Sub-action** ›
+    The code step: **Automation** (left rail) › **Actions** › your action › tab **Steps** › **+ Add step** ›
     **Run C# code** or **Run Python code**. Python and its packages: **Automation** › **Scripting**. Or press
     ++ctrl+k++ and type "scripting".
 
@@ -28,10 +28,10 @@ code for you.
 ## Where the code goes
 
 1. Go to **Automation** › **Actions** and click your action (see [How actions work](../actions/how-actions-work.md)).
-2. On the **Sub-actions** tab click **+ Sub-action**.
+2. On the **Steps** tab click **+ Add step**.
 3. Type `code` in the search box, and pick **Run C# code** or **Run Python code**.
 4. Type or paste your code into the **Code** box.
-5. Click **Run** at the top of the action to try it now, or **Test trigger…** to try it with pretend variables like
+5. Click **Run** at the top of the action to try it now, or **Test…** to try it with pretend variables like
    `user=Bob`.
 
 Problems show up in the action's history and in the log. For C#, the message names the line and column, like

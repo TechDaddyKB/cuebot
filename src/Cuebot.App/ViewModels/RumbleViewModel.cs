@@ -44,6 +44,9 @@ public sealed partial class RumbleViewModel : PageViewModel
     public string StatusMessage => _rumble.StatusMessage;
     public string Channel => _rumble.ChannelName ?? "—";
     public string LiveStatus => _rumble.IsLive ? $"Live: {_rumble.CurrentStreamTitle}" : "Offline";
+    /// <summary>No stream link yet: the card where it goes stays open.</summary>
+    public bool NeedsSetup => !_rumble.IsSetUp;
+
     public bool IsSignedIn => _rumble.SignedInUser is not null;
     public string ChatAccount => _rumble.SignedInUser is { } user ? $"Sending chat as {user}" : "Not signed in (chat is read-only)";
 

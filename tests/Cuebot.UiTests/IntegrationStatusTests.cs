@@ -36,13 +36,10 @@ public sealed class IntegrationStatusTests : IAsyncDisposable
 
     private static readonly string[] OwnPages =
     [
-        "Dashboard", "Chat", "Actions", "Commands", "History", "Queues", "Timers", "Users & Groups", "Variables", "Watchers",
-        "Game categories", "Quotes", "Credits", "Top Spenders", "Stream Data", "Subathon & Goals", "Points", "Games & Commands",
-        "Giveaways & Store", "Decks", "Hotkeys", "Media Requests", "Scripting", "Settings",
+        "Dashboard", "Chat", "Actions", "Chat Commands", "History", "Queues", "Timers", "Users & Groups", "Variables", "Watchers",
+        "Game categories", "Quotes", "Credits", "Top Spenders", "Totals & Corrections", "Subathon & Goals", "Points", "Games & Commands",
+        "Giveaways & Store", "Phone & Web Decks", "Hotkeys", "Media Requests", "Scripting", "Settings",
     ];
-
-    // "StreamFog" explains that StreamFog cannot be supported; the others hold settings, not integrations.
-    private static readonly string[] OwnSubPages = ["StreamFog"];
 
     private readonly string _dataDir = Directory.CreateTempSubdirectory("cuebot-status-").FullName;
     private readonly AppHost _host;
@@ -110,6 +107,7 @@ public sealed class IntegrationStatusTests : IAsyncDisposable
     {
         TestApp.BindingErrors.Clear();
         var (window, vm) = Open();
+        vm.ShowsEverything = true;
         var problems = new List<string>();
         var shown = new Dictionary<string, HashSet<string>>();
         foreach (var page in vm.Pages)
@@ -142,8 +140,8 @@ public sealed class IntegrationStatusTests : IAsyncDisposable
             if (!mapped.Any(m => m == page.Title || m.StartsWith(page.Title + " > ", StringComparison.Ordinal)) && !OwnPages.Contains(page.Title))
                 problems.Add($"page {page.Title} has no status");
             // Sub-pages of the two integration hosts and Input are integrations each.
-            if (page.Title is "Stream apps" or "Apps & devices" or "Input")
-                problems.AddRange(page.SubPages.Where(p => !mapped.Contains($"{page.Title} > {p}") && !OwnSubPages.Contains(p))
+            if (page.Title is "OBS & Stream Apps" or "Apps & devices" or "MIDI & Controllers")
+                problems.AddRange(page.SubPages.Where(p => !mapped.Contains($"{page.Title} > {p}"))
                     .Select(p => $"sub-page {p} has no status"));
         }
         window.Close();
