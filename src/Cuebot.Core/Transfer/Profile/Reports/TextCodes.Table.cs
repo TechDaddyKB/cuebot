@@ -117,7 +117,7 @@ internal static partial class TextCodes
         userfollowyears userinchat userisfollower userismod userissubscriber userisvip userkickid userlastseenage userlastseendate
         userlastseendays userlastseenprecise userstreamgame userstreamgamename userstreamislive userstreamtitle usersubdurationmonths
         usersubmonths usersubplan usersubstreak usersubtier usertotalchatmessagessent usertwitchcolor usertwitchid userurl useryoutubeid
-        userhours userisregular usermins usertime
+        userhours userid userisregular usermins usernotes usertime usertitle
         """;
 
     private const string NotYetNames = """
@@ -148,9 +148,9 @@ internal static partial class TextCodes
         tiltifyrewardamount tiltifyrewarddescription tiltifyrewardid tiltifyrewardname timersecondsadjusted topsubgifteramount
         topsubscriberamount topsubstreakamount topsubstreaklength totalitems totalspent twitchadnextminutes twitchadnexttime
         twitchclipduration twitchcliprandom twitchclipurl useralejopronouns useraltstreamcolor useraltstreamid userbitslifetimeamount
-        userdisplayroles userfulldisplayname usergamequeueposition userid userisspecialtyexcluded userjoystickcolor
-        userjoystickid usermoderationstrikes usermodiversarymonths usernotes userpatreontier userprimaryrole userrazoid userroles
-        userstreamgameimage usersubage usersubbadge usersubdate usersubdays usersubplanname usersubpoints usertitle
+        userdisplayroles userfulldisplayname usergamequeueposition userisspecialtyexcluded userjoystickcolor
+        userjoystickid usermoderationstrikes usermodiversarymonths userpatreontier userprimaryrole userrazoid userroles
+        userstreamgameimage usersubage usersubbadge usersubdate usersubdays usersubplanname usersubpoints
         usertotalamountdonated usertotalbitscheered usertotalcommandsrun usertotalmonthssubbed usertotalstreamswatched usertotalsubsgifted
         usertotalsubsreceived usertotaltimestagged usertrovocustomroles usertrovoid userveloracolor userveloraid uservipremainingseconds
         uservpzonecolor uservpzoneid vconnectassetname vconnectassetscreenshotfilepath vconnectassetsuccess vconnectassettype

@@ -111,6 +111,10 @@ internal sealed partial class SourceTextField
         {
             case "name": return person.Login;
             case "displayname": return person.Display.Length > 0 ? person.Display : person.Login;
+            // The platform's number of the account. The source had one of its own that means nothing here.
+            case "id": return id.Length > 0 ? id : null;
+            case "title": return id.Length > 0 && run.Services.Notes is { } titles ? titles.Get(platform, id)?.Title ?? "" : null;
+            case "notes": return id.Length > 0 && run.Services.Notes is { } notes ? notes.Get(platform, id)?.Note ?? "" : null;
             case "twitchid": return IdFor("Twitch");
             case "youtubeid": return IdFor("YouTube");
             case "kickid": return IdFor("Kick");

@@ -66,6 +66,8 @@ internal static class CommandAndUserFeatures
         services.AddSingleton<IViewerDataStore>(sp => sp.GetRequiredService<GroupStore>());
         services.AddSingleton<IViewerDataStore>(sp => sp.GetRequiredService<CommandStore>());
         services.AddSingleton<IViewerDataStore>(sp => sp.GetRequiredService<AccountLinks>());
+        services.AddSingleton(sp => new ViewerNotes(sp.GetRequiredService<AppPaths>(), sp.GetRequiredService<AppLog>(), sp.GetRequiredService<AccountLinks>()));
+        services.AddSingleton<IViewerDataStore>(sp => sp.GetRequiredService<ViewerNotes>());
         services.AddSettingsFile<Users.YouTube.YouTubeViewersFile>("youtube-viewers.json");
         services.AddSingleton(sp => new Users.YouTube.YouTubeViewerKeeper(sp.GetRequiredService<Storage.JsonFile<Users.YouTube.YouTubeViewersFile>>(),
             () => sp.GetService<Users.YouTube.IYouTubeChannelLookup>(), sp.GetRequiredService<AppLog>()));

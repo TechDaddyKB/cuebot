@@ -82,11 +82,14 @@ public sealed partial class UsersViewModel : PageViewModel
     private readonly YouTubeViewerKeeper? _youTube;
     private readonly Dictionary<string, GroupRowViewModel> _groupRows = new(StringComparer.OrdinalIgnoreCase);
     private bool _usersRefreshPosted;
+    private bool _refilling;
+    private int _known;
     private bool _loading;
 
     public UsersViewModel(UserRegistry users, GroupStore groups, ViewerData? viewerData = null, string? exportFolder = null,
-        YouTubeViewerKeeper? youTube = null, Cuebot.Core.Users.WatchTime.WatchTimeService? watch = null) : base("Users & Groups")
+        YouTubeViewerKeeper? youTube = null, Cuebot.Core.Users.WatchTime.WatchTimeService? watch = null, ViewerNotes? notes = null) : base("Users & Groups")
     {
+        _notes = notes;
         _watch = watch;
         _exportFolder = exportFolder;
         _users = users;
@@ -107,6 +110,7 @@ public sealed partial class UsersViewModel : PageViewModel
         users.UserSeen += _ => OnUi(ScheduleUsersRefresh);
         groups.Changed += () => OnUi(RefreshGroups);
         if (youTube is not null) youTube.Changed += () => OnUi(RefreshYouTube);
+        if (notes is not null) notes.Changed += () => OnUi(OnNotesChanged);
         RefreshUsers();
         RefreshGroups();
     }
@@ -121,7 +125,7 @@ public sealed partial class UsersViewModel : PageViewModel
     [ObservableProperty] private UserRowViewModel? _selectedUser;
     [ObservableProperty] private string _usersStatus = "";
 
-    public string UsersSummary => $"{Users.Count} of {_users.Count} user(s)";
+    public string UsersSummary => $"{Users.Count} of {_known} user(s)";
 
     partial void OnPlatformFilterChanged(string value)
     {
@@ -137,6 +141,7 @@ public sealed partial class UsersViewModel : PageViewModel
         ExportSelectedUserCommand.NotifyCanExecuteChanged();
         IsConfirmingForget = false;
         SelectTimeOf(value);
+        SelectNoteOf(value);
     }
 
     // ---- forget a viewer ----
@@ -234,7 +239,8 @@ public sealed partial class UsersViewModel : PageViewModel
 
     internal void RefreshUsers()
     {
-        var all = _users.All();
+        var all = WithNotes(_users.All());
+        _known = all.Count;
         foreach (var platform in all.Select(u => u.Platform).Distinct(StringComparer.OrdinalIgnoreCase)
                      .Where(p => !Platforms.Contains(p, StringComparer.OrdinalIgnoreCase)).Order(StringComparer.OrdinalIgnoreCase))
             Platforms.Add(platform);
@@ -251,9 +257,12 @@ public sealed partial class UsersViewModel : PageViewModel
             .OrderByDescending(u => u.LastSeen)
             .Select(u => new UserRowViewModel(u))
             .ToArray();
+        _refilling = true;
         Users.Clear();
         foreach (var row in rows) Users.Add(row);
         SelectedUser = Users.FirstOrDefault(u => u.Key == selectedKey);
+        _refilling = false;
+        if (SelectedUser is null) SelectNoteOf(null);
         OnPropertyChanged(nameof(UsersSummary));
     }
 

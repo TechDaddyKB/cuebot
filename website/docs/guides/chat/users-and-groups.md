@@ -18,12 +18,25 @@ The list shows every viewer Cuebot has seen chat on a connected platform, with *
 - **Search name or id** narrows the list.
 - Click a viewer to see their [watch time](#watch-time-and-regulars) below the list. Type other minutes and click
   **Set time** to change it. You see this once Cuebot has counted some watch time.
+- Click a viewer to write a [title and a private note](#notes-about-a-viewer) about them.
 - **Export data** saves what Cuebot holds about the selected viewer (and accounts linked to them) as a JSON file, for
   when they ask for a copy. See [When a viewer asks what you hold](identity-links.md#when-a-viewer-asks-what-you-hold-or-to-be-forgotten).
 - **Forget viewer…** shows which accounts will go and where shared points will move. For a YouTube viewer, only
   that account goes unless you tick the box to include their other confirmed accounts. Check the names before
   you click **Forget viewer**. Active bans keep the account ID. Logs and older backups can still hold their data.
   Restoring an older backup can bring the viewer back.
+
+### Notes about a viewer
+
+Click a viewer. Type a **title** (like `Gardener`) or a **note** below the list, and click **Save note**. To remove
+them, empty both boxes and click **Save note** again.
+
+- The note is only for you. Viewers and moderators do not see it, and it is not in the Cuebot log.
+- It is one note for the whole person: accounts linked for points share it.
+- A viewer with a note is in the list even if they have not chatted yet.
+- **Forget viewer** removes the note, and **Export data** puts it in the file for the viewer.
+
+These are not the [notes for your team](identity-links.md#notes), which moderators can read.
 
 ## Groups
 

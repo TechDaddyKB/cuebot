@@ -41,7 +41,7 @@ public sealed class SourceTextWatchTimeTests : IDisposable
         _bench.Watch.SetMany([new("twitch", "1", "bo", 61), new("youtube", "UCaB", "cy $username", 600), new("twitch", "2", "di", 1)]);
         Assert.Equal("#1) cy $username - 10 Hours & 0 Mins, #2) bo - 1 Hours & 1 Mins", await _bench.Text("$top2time"));
         Assert.Equal("cy $username UCaB 10", await _bench.Text("$toptimeusername $toptimeuseryoutubeid $toptimeuserhours"));
-        Assert.Equal("$top0time $toptimeusertitle", await _bench.Text("$top0time $toptimeusertitle"));
+        Assert.Equal("$top0time $toptimeuserroles", await _bench.Text("$top0time $toptimeuserroles"));
     }
 
     [Fact]
@@ -61,7 +61,9 @@ public sealed class SourceTextWatchTimeTests : IDisposable
     [InlineData("targetuserhours", TextCodeStatus.Differs)]
     [InlineData("toptimeusername", TextCodeStatus.Differs)]
     [InlineData("randomregularuserhours", TextCodeStatus.Differs)]
-    [InlineData("usertitle", TextCodeStatus.NotYet)]
+    [InlineData("usertitle", TextCodeStatus.Differs)]
+    [InlineData("targetusernotes", TextCodeStatus.Differs)]
+    [InlineData("userid", TextCodeStatus.Differs)]
     [InlineData("userisspecialtyexcluded", TextCodeStatus.NotYet)]
     [InlineData("top10subscribers", TextCodeStatus.NotYet)]
     public void The_report_says_which_ones_work(string code, TextCodeStatus status) =>

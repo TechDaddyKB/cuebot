@@ -202,6 +202,7 @@ public sealed class SourceTextFactsTests : IDisposable
         _bench.Saw("Twitch", "Ada", "11");
         _bench.Quotes.Add("Hi");
         _bench.Watch.SetMany([new("twitch", "11", "ada", 725)]);
+        _bench.Notes.Set("twitch", "11", "ada", "Gardener", "likes tea");
         foreach (var (key, value) in new Dictionary<string, object?>
         {
             ["message"] = "$username", ["inputCount"] = 3, ["input0"] = "@ada", ["input1"] = "1234", ["input2"] = "a|| |b",
@@ -243,7 +244,7 @@ public sealed class SourceTextFactsTests : IDisposable
             ["subsgiftedamount"] = "7", ["twitchsubcount"] = "4", ["twitchsubpoints"] = "6",
             ["useraccountdate"] = "03/01/2026", ["useraccountdays"] = "3", ["useravatar"] = "pic", ["usercolor"] = "red",
             ["userfollowage"] = "1 year", ["userfollowdate"] = "03/04/2025", ["userfollowdays"] = "365", ["userfollowmonths"] = "13",
-            ["userfollowyears"] = "1", ["userisfollower"] = "True", ["userismod"] = "True", ["userissubscriber"] = "True",
+            ["userid"] = "11", ["usertitle"] = "Gardener", ["usernotes"] = "likes tea", ["userfollowyears"] = "1", ["userisfollower"] = "True", ["userismod"] = "True", ["userissubscriber"] = "True",
             ["userisvip"] = "False", ["userkickid"] = "$userkickid", ["userlastseendate"] = "03/04/2026", ["userlastseendays"] = "0",
             ["userlastseenprecise"] = "03/04/2026 05:06:07", ["userstreamgame"] = "Go", ["userstreamgamename"] = "Go",
             ["userstreamislive"] = "True", ["userstreamtitle"] = "Hello", ["usersubdurationmonths"] = "2", ["usersubmonths"] = "8",
@@ -267,6 +268,6 @@ public sealed class SourceTextFactsTests : IDisposable
     {
         string[][] lists = [[.. TextCodes.Variables.Keys], [.. TextCodes.Clock], [.. TextCodes.Runtime], [.. TextCodes.Missing]];
         Assert.Equal(lists.Sum(l => l.Length), lists.SelectMany(l => l).Distinct().Count());
-        Assert.Equal((89, 13, 91, 277), (lists[0].Length, lists[1].Length, lists[2].Length, lists[3].Length));
+        Assert.Equal((89, 13, 94, 274), (lists[0].Length, lists[1].Length, lists[2].Length, lists[3].Length));
     }
 }

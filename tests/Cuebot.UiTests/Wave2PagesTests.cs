@@ -652,6 +652,51 @@ public sealed class Wave2PagesTests : IAsyncDisposable
     }
 
     [AvaloniaFact]
+    public void A_note_about_a_viewer_is_kept_on_the_users_page()
+    {
+        var notes = _host.Get<ViewerNotes>();
+        notes.Set("kick", "77", "absent", "", "has not chatted here yet");
+        Chat("Twitch", "1", "Alice");
+        Chat("Twitch", "2", "Bob");
+        var (window, vm) = Open();
+        var page = Page<UsersViewModel>(vm);
+        vm.SelectedPage = page;
+        Assert.False(page.ShowsNote);
+        page.SelectedUser = page.Users.Single(u => u.Name == "absent");
+        Assert.Equal((true, "Kick", "has not chatted here yet"), (page.ShowsNote, page.SelectedUser.Platform, page.NoteText));
+
+        page.SelectedUser = page.Users.Single(u => u.Name == "Alice");
+        Assert.Equal(("", ""), (page.NoteTitle, page.NoteText));
+        page.NoteTitle = "Gardener";
+        page.NoteText = "likes tea";
+        Chat("Twitch", "2", "Bob");   // the list is filled again while typing
+        Pump();
+        Assert.Equal(("Alice", true, "Gardener", "likes tea"), (page.SelectedUser?.Name, page.ShowsNote, page.NoteTitle, page.NoteText));
+        Assert.Null(notes.Get("twitch", "1"));
+        page.SaveNoteCommand.Execute(null);
+        Assert.Equal(("Gardener", "likes tea"), (notes.Get("twitch", "1")!.Title, notes.Get("twitch", "1")!.Note));
+
+        page.SelectedUser = page.Users.Single(u => u.Name == "Bob");
+        Assert.Equal("", page.NoteText);
+        page.SelectedUser = page.Users.Single(u => u.Name == "Alice");
+        TestApp.BindingErrors.Clear();
+        foreach (var (theme, name) in new[] { (AppTheme.Dark, "users-note"), (AppTheme.Light, "users-note-light") })
+        {
+            vm.Settings.Theme = theme;
+            Pump();
+            Save(window, name);
+        }
+        vm.Settings.Theme = AppTheme.Dark;
+        Assert.Contains(window.GetVisualDescendants().OfType<TextBox>(), t => t.Name == "NoteText" && t.IsEffectivelyVisible && t.Text == "likes tea");
+        AssertNoBindingErrors();
+
+        (page.NoteTitle, page.NoteText) = ("", " ");
+        page.SaveNoteCommand.Execute(null);
+        Assert.Null(notes.Get("twitch", "1"));
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void Tab_reaches_the_settings_below_watch_time_in_the_smallest_window()
     {
         var (window, vm) = Open();
