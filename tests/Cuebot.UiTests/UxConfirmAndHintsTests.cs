@@ -25,6 +25,9 @@ namespace Cuebot.UiTests;
 /// </summary>
 public sealed class UxConfirmAndHintsTests : IAsyncDisposable
 {
+    private static readonly string ScreenshotDir =
+        Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "screenshots"));
+
     private readonly string _dataDir = Directory.CreateTempSubdirectory("cuebot-ui-ux-").FullName;
     private readonly AppHost _host;
 
@@ -219,8 +222,16 @@ public sealed class UxConfirmAndHintsTests : IAsyncDisposable
         rules.Routing.OwnerId = "123";
         foreach (var kind in Enum.GetValues<RequirementKind>())
         {
-            rules.Selection = (int)kind;
-            rules.AddCommand.Execute(null);
+            if (kind == RequirementKind.Unsupported)
+            {
+                Assert.DoesNotContain(CommandRulesEditor.Labels[0], CommandRulesEditor.Choices);
+                rules.Rows.Add(new(rules, new()));
+            }
+            else
+            {
+                rules.Selection = CommandRulesEditor.Choices.ToList().IndexOf(CommandRulesEditor.Labels[(int)kind]);
+                rules.AddCommand.Execute(null);
+            }
             var row = rules.Rows.Last();
             row.Rule.Name = "example";
             if (row.IsRoles) row.GroupsText = "@VIPs\n@Subscribers";
@@ -229,8 +240,18 @@ public sealed class UxConfirmAndHintsTests : IAsyncDisposable
         }
         UiPump.Pump();
         Assert.Null(store.Get(editor.Id)!.ExtraRules);
+        var nameless = window.GetVisualDescendants().OfType<Cuebot.App.Views.CommandRulesView>().Single().GetVisualDescendants().OfType<Control>()
+            .Where(c => c is TextBox or ComboBox or NumericUpDown && c.TemplatedParent is null && string.IsNullOrEmpty(Avalonia.Automation.AutomationProperties.GetName(c)));
+        Assert.Empty(nameless);
+        Shot("command-rules", 1360, 3000);
+        Shot("command-rules-small", 900, 3600);
         rules.Rows.Last().UpCommand.Execute(null);
         rules.Rows.First().RemoveCommand.Execute(null);
+        rules.Rows.Add(new(rules, new() { Kind = RequirementKind.Argument, Name = "Example " }));
+        rules.ApplyCommand.Execute(null);
+        Assert.Contains("own name", rules.Status);
+        Assert.Null(store.Get(editor.Id)!.ExtraRules);
+        rules.Rows.RemoveAt(rules.Rows.Count - 1);
         rules.ApplyCommand.Execute(null);
         UiPump.Pump();
         var saved = store.Get(editor.Id)!;
@@ -246,6 +267,13 @@ public sealed class UxConfirmAndHintsTests : IAsyncDisposable
         Assert.Null(store.Get(editor.Id)!.ExtraRules);
         AssertNoBindingErrors();
         window.Close();
+
+        void Shot(string name, double width, double height)
+        {
+            (window.Width, window.Height) = (width, height);
+            UiPump.Pump();
+            TestApp.SaveFrame(window, Path.Combine(ScreenshotDir, name + ".png"));
+        }
     }
 
     [AvaloniaFact]

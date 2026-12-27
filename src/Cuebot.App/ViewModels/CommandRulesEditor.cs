@@ -32,7 +32,9 @@ public sealed partial class CommandRulesEditor : ObservableObject
     public static IReadOnlyList<string> Scopes { get; } = ["Each rule", "Each command", "Each kind of rule", "All commands", "Stay quiet"];
     public static IReadOnlyList<string> Labels { get; } =
         ["Unsupported rule", "Allowed groups", "Cost in points", "Minimum balance", "Named rank", "Viewer target", "Word after the command", "Cooldown"];
-    [ObservableProperty] private int _selection = (int)RequirementKind.Roles;
+    /// <summary>What can be added. An unsupported rule only comes with a command from elsewhere.</summary>
+    public static IReadOnlyList<string> Choices { get; } = Labels.Skip(1).ToArray();
+    [ObservableProperty] private int _selection;
     [ObservableProperty] private bool _isExpanded;
     [ObservableProperty] private bool _oneWinner;
     [ObservableProperty] private bool _personal;
@@ -42,7 +44,7 @@ public sealed partial class CommandRulesEditor : ObservableObject
     private void Add()
     {
         if (Selection < 0) return;
-        var kind = (RequirementKind)Selection;
+        var kind = (RequirementKind)(Selection + 1);
         Rows.Add(new(this, new CommandRequirement { Kind = kind,
             Seconds = kind is RequirementKind.Cooldown or RequirementKind.Viewers ? 30 : 0,
             Amount = kind == RequirementKind.Viewers ? 2 : 0 }));
@@ -59,6 +61,12 @@ public sealed partial class CommandRulesEditor : ObservableObject
         if (Rows.Count(r => r.IsViewers) > 1)
         {
             Status = "Choose just one viewer target.";
+            return;
+        }
+        if (Rows.Where(r => r.IsArgument && !string.IsNullOrWhiteSpace(r.Rule.Name)).GroupBy(r => r.Rule.Name!.Trim(), StringComparer.OrdinalIgnoreCase)
+            .FirstOrDefault(g => g.Count() > 1) is { } same)
+        {
+            Status = $"Two words are both named {same.Key}. Give each its own name.";
             return;
         }
         foreach (var row in Rows)
@@ -85,6 +93,10 @@ public sealed partial class CommandRuleRow(CommandRulesEditor editor, CommandReq
 {
     public CommandRequirement Rule { get; } = rule;
     public string Title => Enum.IsDefined(Rule.Kind) ? CommandRulesEditor.Labels[(int)Rule.Kind] : "Unknown rule";
+    public string UpName => $"Move {Title} up";
+    public string DownName => $"Move {Title} down";
+    public string RemoveName => $"Remove {Title}";
+    public string ReplyName => $"Reply if {Title} fails";
     public bool IsRoles => Rule.Kind == RequirementKind.Roles;
     public bool IsCost => Rule.Kind == RequirementKind.Cost;
     public bool IsRank => Rule.Kind == RequirementKind.Rank;
