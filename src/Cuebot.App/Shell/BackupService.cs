@@ -145,6 +145,16 @@ public sealed class BackupService
     /// <exception cref="IOException">A file could not be read, or changed while it was.</exception>
     public BackupInfo CreateComplete(string reason) => Create(reason, prune: true, complete: true);
 
+    /// <summary>Like <see cref="Create(string)"/>, but fails when this file of the open profile is not in it: for data about to be deleted.</summary>
+    /// <exception cref="IOException">The file could not be read. The backup of everything else stays.</exception>
+    public BackupInfo CreateWith(string reason, string file, AppPaths profile)
+    {
+        var info = Create(reason);
+        var entry = Path.GetRelativePath(Root, profile.File(file)).Replace('\\', '/');
+        using var zip = ZipFile.OpenRead(info.Path);
+        return zip.GetEntry(entry) is null ? throw new IOException($"{file} could not be put in the backup {info.Name}") : info;
+    }
+
     private BackupInfo Create(string reason, bool prune, bool complete = false)
     {
         BackupInfo info;

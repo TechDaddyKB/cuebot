@@ -103,6 +103,7 @@ public sealed class AppHost : IAsyncDisposable
         // Every way to import (the page, the REST API, the Assistant's tools) backs up before it replaces anything.
         host.Get<Cuebot.Core.Transfer.TransferService>().BackupBeforeReplace =
             () => settings.Settings.Backups.BeforeImport && host.Backups.HasData ? host.Backups.Create("import").Name : null;
+        host.Get<Cuebot.Core.Points.PointsService>().BackupBeforeReset = () => host.Backups.CreateWith("points-reset", Cuebot.Core.Variables.UserVariables.FileName, paths).Name;
         return host;
     }
 
