@@ -99,7 +99,7 @@ internal sealed class SourceTextRun(SourceTextServices services)
             var raw = step.Parameters.GetValueOrDefault(d.Key, d.DefaultValue);
             if (raw.Length > SourceTextField.MaxLength) continue;
             var remaining = 1024;
-            foreach (Match match in SourceTextField.Token().Matches(raw))
+            foreach (Match match in SourceTextPieces.Token().Matches(raw))
             {
                 if (--remaining < 0) break;
                 ct.ThrowIfCancellationRequested();

@@ -34,12 +34,12 @@ internal sealed class PreviewText(PreviewRequest request, SortedSet<string> glob
         if (template.Length > PreviewLimits.Text) return Gap("text", "too long to preview");
         var text = new StringBuilder();
         string? unavailable = null;
-        foreach (var piece in SourceTextField.Pieces(template))
+        foreach (var piece in SourceTextPieces.Pieces(template))
         {
             var part = piece.Kind switch
             {
                 SourceTextPiece.Native => Resolve(piece.Text, scope),
-                SourceTextPiece.Code => Gap(piece.Text, "an old code, filled in when it runs"),
+                SourceTextPiece.Code => Gap(piece.Text, "an old code that only a run can fill in"),
                 _ => new PreviewString(piece.Text, null),
             };
             unavailable ??= part.Unavailable;

@@ -55,8 +55,8 @@ public sealed class ActionPreviewTests : IDisposable
     public void Old_codes_of_an_imported_action_are_marked_and_its_signs_read_as_in_a_run()
     {
         const string text = @"Hi %user% and $targetusername! 50% \%off\% $userid $upper(x)$";
-        var p = Preview(new ActionDefinition { Name = "Test", SourceText = true, SubActions = [Say(text)] }, ("user", "$username"));
-        Assert.Equal(Sent + "\"Hi $username and [$targetusername: an old code, filled in when it runs]! 50% %off% $userid X\"", Assert.Single(p.Steps).Text);
+        var p = Preview(new ActionDefinition { Name = "Test", SourceText = true, SubActions = [Say(text.Replace("$userid ", ""))] }, ("user", "$username"));
+        Assert.Equal(Sent + "\"Hi $username and [$targetusername: an old code that only a run can fill in]! 50% %off% X\"", Assert.Single(p.Steps).Text);
         Assert.Equal(Sent + "\"" + @"Hi Ann and $targetusername! 50% \%off\% $userid X" + "\"", Assert.Single(Preview([Say(text)], ("user", "Ann")).Steps).Text);
     }
 

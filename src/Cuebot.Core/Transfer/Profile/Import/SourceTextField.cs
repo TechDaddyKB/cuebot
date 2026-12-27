@@ -32,15 +32,12 @@ internal sealed partial class SourceTextField(SourceTextRun run, ActionRunContex
     }
     private string? Value(string key) => Arg(key) ?? run.Read(Platform, "", key);
 
-    [GeneratedRegex(@"\\[\\%~$]|%[\p{L}\p{Nd}_.\[\]]+(?::[^%\r\n]{1,100})?%|~[\p{L}\p{Nd}_.\[\]]+(?::[^~\r\n]{1,100})?~|\$\p{L}[\p{L}\p{Nd}_]*(?::[0-9]+(?:[A-Za-z][A-Za-z0-9]*)?)?", RegexOptions.CultureInvariant)]
-    internal static partial Regex Token();
-
     public string Render(string text, int depth = 0, bool math = false, bool pattern = false)
     {
         if (text.Length > MaxLength || depth > 8) throw new InvalidOperationException("The imported text is too long or nested too deeply.");
         var output = new StringBuilder(text.Length);
         var start = 0;
-        for (var token = Token().Match(text); token.Success; token = Token().Match(text, start))
+        for (var token = SourceTextPieces.Token().Match(text); token.Success; token = SourceTextPieces.Token().Match(text, start))
         {
             if (++_calls > 1024) throw new InvalidOperationException("Too many text codes in one field.");
             output.Append(text.AsSpan(start, token.Index - start));
@@ -54,7 +51,7 @@ internal sealed partial class SourceTextField(SourceTextRun run, ActionRunContex
                 answer = raw.All(char.IsAscii) ? VariableResolver.Resolve(raw, context.Args, context.Globals.Get)
                     : raw[0] == '%' ? Arg(raw[1..^1]) : context.Globals.Get(raw[1..^1]);
             }
-            else if (start < text.Length && text[start] == '(' && IsFunction(raw) &&
+            else if (start < text.Length && text[start] == '(' && SourceTextPieces.IsFunction(raw) &&
                 TryCall(text, start, raw, depth, out var result, out var end))
             {
                 answer = result;

@@ -55,7 +55,7 @@ public sealed class SourceTextConverter : ISourceTextConverter
     {
         var output = new StringBuilder(text.Length);
         var start = 0;
-        for (var token = SourceTextField.Token().Match(text); token.Success; token = SourceTextField.Token().Match(text, start))
+        for (var token = SourceTextPieces.Token().Match(text); token.Success; token = SourceTextPieces.Token().Match(text, start))
         {
             output.Append(text, start, token.Index - start);
             var written = codes.Contains(token.Index);

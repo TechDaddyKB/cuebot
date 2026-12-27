@@ -45,6 +45,7 @@ public sealed class PreviewArchitectureTests : IAsyncLifetime
         "Cuebot.Core.Variables.TextFunction", "Cuebot.Core.Variables.TextFunctionException", "Cuebot.Core.Variables.TextFunctions",
         "Cuebot.Core.Variables.TextTemplate", "Cuebot.Core.Variables.ValueFormatter", "Cuebot.Core.Variables.VariableNames",
         "Cuebot.Core.Variables.VariableValues",
+        "Cuebot.Core.Transfer.Profile.Import.SourceTextPieces", "Cuebot.Core.Transfer.Profile.Import.SourceTextPiece",
     ];
 
     /// <summary>The framework types a preview may use: values, collections, text, search patterns, a stopwatch.</summary>
