@@ -38,6 +38,8 @@ public sealed class CompanionLiveDemo
         {
             foreach (var real in s.Where(d => d.ServiceType == typeof(IConnectionStatus)).ToList()) s.Remove(real);
             foreach (var c in Connections) s.AddSingleton<IConnectionStatus>(c);
+            foreach (var real in s.Where(d => d.ServiceType == typeof(IChatSender)).ToList()) s.Remove(real);
+            foreach (var p in new[] { "Twitch", "YouTube", "Kick", "Rumble" }) s.AddSingleton<IChatSender>(new DemoSender(p));
         });
         host.Get<Cuebot.Core.Profiles.ProfileSwitcher>().Attach(profiles, profiles.Active, null, _ => { });
         try
@@ -82,6 +84,15 @@ public sealed class CompanionLiveDemo
         {
             try { Directory.Delete(data, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
         }
+    }
+
+    /// <summary>Takes messages and sends them nowhere, so the app's send box works as it does during a stream.</summary>
+    private sealed class DemoSender(string platform) : IChatSender
+    {
+        public string Platform => platform;
+        public bool CanSend => true;
+        public bool CanSendAsBot => platform is "Twitch" or "Kick";
+        public Task SendAsync(string text, CancellationToken ct = default) => Task.CompletedTask;
     }
 
     private sealed class DemoConnection(string name, ConnectionState state, bool setUp = true, string message = "") : IConnectionStatus
@@ -156,6 +167,7 @@ public sealed class CompanionLiveDemo
             {
                 ["user"] = user, ["userName"] = user.ToLowerInvariant().Replace(' ', '_'), ["userId"] = "id-" + user.ToLowerInvariant().Replace(' ', '-'),
             };
+            if (platform == "rumble") args["amountText"] = "$5.00";
             bus.Publish(new BotEvent(sample.Type, args));
         }
     }
