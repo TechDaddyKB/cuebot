@@ -26,7 +26,7 @@ The MCP server is **on from the start**. It only listens on this computer and as
 4. Keep Cuebot running while you use it.
 
 The Claude Code command and the HTTP text have your token in them. On screen the token is hidden until you click
-**Show** on the **REST API** card, but **Copy** always copies the whole text, token included. The Claude Desktop text
+**Show** on the **Phone app and REST API** card, but **Copy** always copies the whole text, token included. The Claude Desktop text
 has no token at all: the small helper it starts finds the token by itself.
 
 ## Every setting
@@ -40,13 +40,13 @@ has no token at all: the small helper it starts finds the token by itself.
 | **Claude Desktop and other apps that start an MCP process (stdio)** + **Copy** | Settings text for apps that start a program. | |
 | **Other clients with HTTP support (.mcp.json and similar)** + **Copy** | Settings text for apps that connect by web address. | |
 
-The door number (port) and the address are set on the **REST API** card: **Port (shared with MCP)**.
+The door number (port) and the address are set on the **Phone app and REST API** card: **Port (shared with MCP)**.
 
 ## The address and the token
 
 - The **MCP URL** is `http://127.0.0.1:7475/mcp`. It shares its door number (port) with the
   [REST API](../developers/rest-api.md), but has its own switch.
-- The token is the REST API's token. Open the **REST API** card: **Show** shows it, **Copy** copies it and
+- The token is the REST API's token. Open the **Phone app and REST API** card: **Show** shows it, **Copy** copies it and
   **Regenerate** makes a new one (then update your AI app too).
 - Apps that start programs themselves (like Claude Desktop) run a small helper, `Cuebot --mcp-stdio`, which connects
   to the Cuebot that is already running. So Cuebot must be open, with MCP turned on. The helper reads the address and

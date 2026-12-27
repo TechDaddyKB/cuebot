@@ -76,11 +76,11 @@ To update, close StreamController and unzip the new file over the old one.
 | **Status** | What the plugin sees right now. **Reconnect** tries again right away. | |
 
 The token is kept in StreamController's settings folder on this computer. Anyone who has it can control Cuebot, so
-do not show it on stream. If it gets out, go to **Connect › Servers** in Cuebot, open the **REST API** card, click
+do not show it on stream. If it gets out, go to **Connect › Servers** in Cuebot, open the **Phone app and REST API** card, click
 **Regenerate**, and paste the new token into the plugin.
 
 **Cuebot on another computer?** In Cuebot, go to **Connect › Servers**, allow other computers on your network on the
-**Network and security** card, and set the **REST API** card's **Address** to `0.0.0.0`. Then type that computer's IP
+**Network and security** card, and set the **Phone app and REST API** card's **Address** to `0.0.0.0`. Then type that computer's IP
 address as **Host** in the plugin.
 
 ## Add Cuebot keys

@@ -419,7 +419,7 @@ things. Its side menu (tap ☰) has:
 - **Mods**: changes your mods ask you to approve, and the mod portals you help with;
 - **Settings**.
 
-Pair it on **Connect › Servers**: open the **REST API** card, then click **Show pairing code**. See [The phone
+Pair it on **Connect › Servers**: open the **Phone app and REST API** card, then click **Show pairing code**. See [The phone
 app](../mods/phone-app.md).
 
 <div class="grid" markdown>
