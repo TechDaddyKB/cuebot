@@ -1,5 +1,8 @@
 using System.IO.Compression;
+using Avalonia.Automation;
+using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
 using Cuebot.App;
 using Cuebot.App.ViewModels;
 using Cuebot.App.ViewModels.Extras;
@@ -63,6 +66,34 @@ public sealed class ChatGamesPageTests : IAsyncDisposable
                 Assert.True(TestApp.BindingErrors.Errors.Count == 0, string.Join("\n", TestApp.BindingErrors.Errors));
             }
             Assert.Equal(5, profile.Snapshot.ChatGames.Count);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void Every_result_can_be_named_and_given_an_action_in_the_smallest_window()
+    {
+        var vm = new MainWindowViewModel(_host);
+        var window = new MainWindow { DataContext = vm };
+        (window.Width, window.Height) = (window.MinWidth, window.MinHeight);
+        window.Show();
+        try
+        {
+            var page = vm.Pages.OfType<ChatGamesViewModel>().Single();
+            vm.SelectedPage = page;
+            foreach (var kind in Enum.GetValues<ChatGameKind>())
+            {
+                page.Template = kind;
+                page.AddCommand.Execute(null);
+                Speech.UiPump.Pump();
+                foreach (var name in new[] { "Result name", "Action for this result" })
+                {
+                    var fields = window.GetVisualDescendants().OfType<Control>()
+                        .Where(c => AutomationProperties.GetName(c) == name && c.IsEffectivelyVisible).ToArray();
+                    Assert.Equal(page.Results.Length, fields.Length);
+                    Assert.All(fields, f => Assert.InRange(f.Bounds.Width, 100, 2000));
+                }
+            }
         }
         finally { window.Close(); }
     }
