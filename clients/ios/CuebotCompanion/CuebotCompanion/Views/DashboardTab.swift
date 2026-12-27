@@ -244,6 +244,19 @@ struct WrappingControls: Layout {
 
 // MARK: Subathon
 
+private struct DashboardControlStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.subheadline.weight(.medium))
+            .padding(.horizontal, 9)
+            .padding(.vertical, 6)
+            .frame(minWidth: 44, minHeight: 44)
+            .foregroundStyle(Color.accentColor)
+            .background(Color.accentColor.opacity(configuration.isPressed ? 0.25 : 0.12), in: Capsule())
+            .contentShape(Rectangle())
+    }
+}
+
 struct SubathonCard: View {
     @Environment(DashboardStore.self) private var store
     let timer: SubathonTimer
@@ -303,12 +316,11 @@ struct SubathonCard: View {
                     }
                     Button("Other multiplier…") { amount = prompt(.multiplier) }
                 } label: {
-                    Image(systemName: "ellipsis.circle").imageScale(.large).frame(minWidth: 24, minHeight: 24)
+                    Image(systemName: "ellipsis").imageScale(.large)
                 }
                 .accessibilityLabel("More timer controls")
             }
-            .buttonStyle(.bordered)
-            .controlSize(.large)
+            .buttonStyle(DashboardControlStyle())
             if store.failedControl == timer.id, let error = store.controlError {
                 Label(error, systemImage: "exclamationmark.triangle").font(.callout)
             }
@@ -405,12 +417,11 @@ struct GoalCard: View {
                     Divider()
                     Button("Reset", role: .destructive) { resetting = goal }
                 } label: {
-                    Image(systemName: "ellipsis.circle").imageScale(.large).frame(minWidth: 44, minHeight: 44)
+                    Image(systemName: "ellipsis").imageScale(.large)
                 }
                 .accessibilityLabel("More goal controls")
             }
-            .buttonStyle(.bordered)
-            .controlSize(.large)
+            .buttonStyle(DashboardControlStyle())
             if store.failedControl == goal.id, let error = store.controlError {
                 Label(error, systemImage: "exclamationmark.triangle").font(.callout)
             }
@@ -830,8 +841,12 @@ struct RelativeTime: View {
     let date: Date
 
     var body: some View {
-        TimelineView(.explicit([.now, date.addingTimeInterval(5)])) { context in
-            if context.date.timeIntervalSince(date) < 5 { Text("Just now") } else { Text(date, style: .relative) }
+        TimelineView(.periodic(from: .now, by: date.timeIntervalSinceNow > -60 ? 1 : 30)) { context in
+            if context.date.timeIntervalSince(date) < 5 {
+                Text("Just now")
+            } else {
+                Text(date.formatted(.relative(presentation: .numeric)))
+            }
         }
     }
 }

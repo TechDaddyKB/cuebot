@@ -141,30 +141,3 @@ private struct PressRecorder: ButtonStyle {
             }
     }
 }
-
-/// Stand-ins while an Iconify icon loads (or when it cannot be fetched or drawn): common Material Design names map
-/// to SF Symbols; others show the title only.
-enum DeckIcons {
-    private static let map: [String: String] = [
-        "microphone": "mic.fill", "microphone-off": "mic.slash.fill", "volume-high": "speaker.wave.3.fill",
-        "volume-off": "speaker.slash.fill", "music": "music.note", "play": "play.fill", "pause": "pause.fill",
-        "stop": "stop.fill", "skip-next": "forward.end.fill", "skip-previous": "backward.end.fill", "camera": "camera.fill",
-        "video": "video.fill", "video-off": "video.slash.fill", "record": "record.circle", "record-rec": "record.circle",
-        "broadcast": "dot.radiowaves.left.and.right", "access-point": "dot.radiowaves.left.and.right", "chat": "bubble.left.fill",
-        "message": "message.fill", "heart": "heart.fill", "star": "star.fill", "bell": "bell.fill", "timer": "timer",
-        "timer-outline": "timer", "clock": "clock.fill", "lightbulb": "lightbulb.fill", "lightbulb-on": "lightbulb.max.fill",
-        "gamepad-variant": "gamecontroller.fill", "controller": "gamecontroller.fill", "monitor": "display", "eye": "eye.fill",
-        "eye-off": "eye.slash.fill", "account": "person.fill", "account-group": "person.3.fill", "gift": "gift.fill",
-        "cash": "dollarsign.circle.fill", "currency-usd": "dollarsign.circle.fill", "trophy": "trophy.fill", "fire": "flame.fill",
-        "lightning-bolt": "bolt.fill", "flash": "bolt.fill", "home": "house.fill", "cog": "gearshape.fill", "check": "checkmark",
-        "close": "xmark", "plus": "plus", "minus": "minus", "arrow-left": "arrow.left", "arrow-right": "arrow.right",
-        "refresh": "arrow.clockwise", "twitch": "tv", "youtube": "play.rectangle.fill", "discord": "bubble.left.and.bubble.right.fill",
-        "coffee": "cup.and.saucer.fill", "skull": "exclamationmark.triangle.fill", "emoticon-happy": "face.smiling",
-    ]
-
-    static func symbol(for icon: String) -> String? {
-        guard !icon.isEmpty else { return nil }
-        let name = icon.split(separator: ":").last.map(String.init) ?? icon
-        return map[name] ?? map[name.replacingOccurrences(of: "-outline", with: "")]
-    }
-}
