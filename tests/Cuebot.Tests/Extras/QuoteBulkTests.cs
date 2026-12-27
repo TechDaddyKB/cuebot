@@ -1,9 +1,11 @@
+using System.Diagnostics;
 using System.Globalization;
 using Cuebot.Core;
 using Cuebot.Core.Events;
 using Cuebot.Core.Logging;
 using Cuebot.Core.Quotes;
 using Cuebot.Tests.Commands;
+using Xunit.Abstractions;
 
 namespace Cuebot.Tests.Extras;
 
@@ -14,9 +16,11 @@ public sealed class QuoteBulkTests : IDisposable
     private readonly EventBus _bus;
     private readonly TestClock _clock = new();
     private readonly EventRecorder _events;
+    private readonly ITestOutputHelper _output;
 
-    public QuoteBulkTests()
+    public QuoteBulkTests(ITestOutputHelper output)
     {
+        _output = output;
         _bus = new EventBus(_log);
         _events = new EventRecorder(_bus, QuoteEvents.Added);
     }
@@ -173,14 +177,19 @@ public sealed class QuoteBulkTests : IDisposable
             {
                 var changes = 0;
                 store.Changed += () => changes++;
+                var start = Stopwatch.GetTimestamp();
                 var result = store.AddNumbered(Enumerable.Range(1, 10_000).Select(i => Numbered(i * 2, "quote " + i, at)));
                 Assert.Equal(10_000, result.Added.Count);
                 Assert.Equal(1, changes);
                 Assert.Null(store.TrySave());
+                _output.WriteLine($"Bulk add and save: {Stopwatch.GetElapsedTime(start).TotalMilliseconds:F1} ms");
             }
             using var reloaded = Store();
             Assert.Equal(10_000, reloaded.Count);
-            Assert.Equal(20_000, Assert.Single(reloaded.Search("quote 10000")).Id);
+            var searchStart = Stopwatch.GetTimestamp();
+            var matches = reloaded.Search("quote 10000");
+            _output.WriteLine($"Search 10,000 quotes: {Stopwatch.GetElapsedTime(searchStart).TotalMilliseconds:F2} ms");
+            Assert.Equal(20_000, Assert.Single(matches).Id);
             Assert.Equal(20_000, reloaded.RandomQuote("quote 10000")!.Id);
             Assert.Equal(at, reloaded.Get(20_000)!.CreatedAt);
             Assert.StartsWith("2025-12-31T23:00:00", (string)QuoteStore.ToArgs(reloaded.Get(2)!)["quoteTimestamp"]!);
