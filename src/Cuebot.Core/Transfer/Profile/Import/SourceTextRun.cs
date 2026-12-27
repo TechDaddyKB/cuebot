@@ -11,7 +11,11 @@ namespace Cuebot.Core.Transfer.Profile.Import;
 
 /// <summary>Read-only services for an imported action. Created only on a marked run.</summary>
 public sealed record SourceTextServices(UserRegistry? Users = null, PointsService? Points = null, QuoteStore? Quotes = null,
-    ChatHub? Chat = null, AccountLinks? Links = null, IEnumerable<ISourceTextProvider>? Providers = null);
+    ChatHub? Chat = null, AccountLinks? Links = null, IEnumerable<ISourceTextProvider>? Providers = null)
+{
+    /// <summary>How long one question to a platform, or one large local list, may take.</summary>
+    internal TimeSpan ReadLimit { get; init; } = TimeSpan.FromSeconds(2);
+}
 
 /// <summary>Channel information a platform can supply without running an action or changing its arguments.</summary>
 public interface ISourceTextProvider
@@ -26,12 +30,21 @@ public enum SourceTextQuery { Accounts, Channel, Stream, Followers, Subscribers,
 internal sealed class SourceTextRun(SourceTextServices services)
 {
     internal SourceTextServices Services => services;
-    private readonly ConcurrentDictionary<(string Platform, SourceTextQuery Query, string User), Lazy<Task>> _reads = new();
+    private const int MaxReads = 16;
+    /// <summary>A long loop asks again after this time, and a platform that did not answer gets another chance.</summary>
+    private static readonly TimeSpan Fresh = TimeSpan.FromSeconds(30);
+
+    private sealed record Question(DateTimeOffset At, Lazy<Task> Answer);
+    private readonly ConcurrentDictionary<(string Platform, SourceTextQuery Query, string User), Question> _reads = new();
     private readonly ConcurrentDictionary<(string Platform, string User, string Key), string> _data = new();
-    internal readonly Snapshot<Quote> LastQuote = new(() => services.Quotes?.All().MaxBy(q => q.Id));
+    private readonly ConcurrentDictionary<string, DateTimeOffset> _silent = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<(string Platform, string Login), Lazy<UserRecord?>> _users = new();
-    private readonly ConcurrentDictionary<string, Snapshot<IReadOnlyList<PointsEntry>>> _boards = new(StringComparer.Ordinal);
-    internal readonly Snapshot<IReadOnlyList<UserRecord>> Present = new(() => services.Users?.PresentUsers() ?? []);
+    private readonly ConcurrentDictionary<string, (long Version, Snapshot<IReadOnlyList<PointsEntry>> List)> _boards = new(StringComparer.Ordinal);
+    private Snapshot<Quote>? _lastQuote;
+    private Snapshot<IReadOnlyList<UserRecord>>? _present;
+
+    internal Snapshot<Quote> LastQuote => _lastQuote ??= new(() => services.Quotes?.All().MaxBy(q => q.Id), services.ReadLimit);
+    internal Snapshot<IReadOnlyList<UserRecord>> Present => _present ??= new(() => services.Users?.PresentUsers() ?? [], services.ReadLimit);
     private readonly Lazy<TextCodeNames> _names = new(() =>
     {
         var names = new TextCodeNames();
@@ -50,12 +63,12 @@ internal sealed class SourceTextRun(SourceTextServices services)
         private readonly Lazy<T?> _value;
         private readonly Lazy<Task> _read;
 
-        public Snapshot(Func<T?> load)
+        public Snapshot(Func<T?> load, TimeSpan limit)
         {
             _value = new(load);
             _read = new(async () =>
             {
-                try { await Task.Run(() => _value.Value).WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false); }
+                try { await Task.Run(() => _value.Value).WaitAsync(limit).ConfigureAwait(false); }
                 catch (TimeoutException) { TimedOut = true; }
             });
         }
@@ -68,7 +81,7 @@ internal sealed class SourceTextRun(SourceTextServices services)
     internal UserRecord? Find(string platform, string login) => _users.GetOrAdd((platform, login),
         key => new(() => services.Users?.FindByName(key.Platform, key.Login))).Value;
     internal Snapshot<IReadOnlyList<PointsEntry>> Board(string currency) => _boards.GetOrAdd(currency,
-        key => new(() => services.Points?.Leaderboard(null, 0, key) ?? []));
+        key => (services.Points?.Version ?? 0, new(() => services.Points?.Leaderboard(null, 0, key) ?? [], services.ReadLimit))).List;
 
     internal TextCodeNames Names => _names.Value;
 
@@ -77,10 +90,12 @@ internal sealed class SourceTextRun(SourceTextServices services)
 
     public async Task PrepareAsync(ActionRunContext context, ISubActionHandler handler, SubActionDefinition step, CancellationToken ct)
     {
+        Forget(context.Globals.Text.Clock.GetUtcNow());
         var field = new SourceTextField(this, context);
         foreach (var d in handler.Parameters)
         {
-            if (d.Kind == ParameterKind.Code || !d.ResolveVariables && !(handler.TypeId == "core.runAction" && d.Key == "arguments")) continue;
+            // A setting of several lines that is not filled in here is filled in line by line, by the step itself.
+            if (d.Kind == ParameterKind.Code || !d.ResolveVariables && d.Kind != ParameterKind.Multiline) continue;
             var raw = step.Parameters.GetValueOrDefault(d.Key, d.DefaultValue);
             if (raw.Length > SourceTextField.MaxLength) continue;
             var remaining = 1024;
@@ -98,21 +113,42 @@ internal sealed class SourceTextRun(SourceTextServices services)
 
     internal string? Read(string platform, string user, string key) => _data.GetValueOrDefault((platform, user, key));
 
-    internal Task FetchAsync(string platform, SourceTextQuery query, string user, CancellationToken ct)
+    /// <summary>Before each step: what an earlier step or a minute of waiting may have changed is looked up again.</summary>
+    private void Forget(DateTimeOffset now)
+    {
+        _lastQuote = null;
+        _present = null;
+        _users.Clear();
+        foreach (var (currency, board) in _boards)
+            if (board.Version != services.Points?.Version) _boards.TryRemove(currency, out _);
+        foreach (var (platform, since) in _silent)
+            if (Old(since)) _silent.TryRemove(platform, out _);
+        foreach (var (key, read) in _reads)
+        {
+            if (!Old(read.At)) continue;
+            _reads.TryRemove(key, out _);
+            foreach (var old in _data.Keys.Where(k => k.Platform == key.Platform && k.User == key.User)) _data.TryRemove(old, out _);
+        }
+        bool Old(DateTimeOffset at) => (now - at).Duration() > Fresh;
+    }
+
+    internal async Task FetchAsync(ActionRunContext context, string platform, SourceTextQuery query, string user, CancellationToken ct)
     {
         var provider = services.Providers?.FirstOrDefault(p => p.Platform.Equals(platform, StringComparison.OrdinalIgnoreCase));
-        if (provider is null) return Task.CompletedTask;
+        if (provider is null || _silent.ContainsKey(platform)) return;
         var key = (platform, query, user);
-        if (_reads.Count >= 16 && !_reads.ContainsKey(key)) return Task.CompletedTask;
-        return _reads.GetOrAdd(key, _ => new Lazy<Task>(LoadAsync)).Value;
+        if (_reads.Count >= MaxReads && !_reads.ContainsKey(key)) return;
+        // The question outlives the step that asked it: another step at the same time may be waiting for it too.
+        await _reads.GetOrAdd(key, _ => new(context.Globals.Text.Clock.GetUtcNow(), new(LoadAsync))).Answer.Value.WaitAsync(ct).ConfigureAwait(false);
 
         async Task LoadAsync()
         {
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            timeout.CancelAfter(TimeSpan.FromSeconds(2));
+            using var timeout = new CancellationTokenSource(services.ReadLimit);
+            string? problem = null;
             try
             {
                 var data = await provider.ReadAsync(query, user, timeout.Token).WaitAsync(timeout.Token).ConfigureAwait(false);
+                if (data.Count == 0) problem = "nothing known (signed out?)";
                 foreach (var (name, value) in data)
                     if (value is not null)
                     {
@@ -121,10 +157,17 @@ internal sealed class SourceTextRun(SourceTextServices services)
                             _data[(platform, "id:" + id, name)] = VariableResolver.Format(value);
                     }
             }
-            catch (Exception) when (!ct.IsCancellationRequested)
+            catch (OperationCanceledException) when (timeout.IsCancellationRequested)
             {
-                // Offline, timed out or lacking permission: keep the code visible. Do not log a viewer's data.
+                _silent[platform] = context.Globals.Text.Clock.GetUtcNow(); // one wait is enough, not one for every code
+                problem = "no answer in time";
             }
+            catch (Exception ex)
+            {
+                problem = ex.GetType().Name; // the message can hold a viewer's name
+            }
+            // Offline, signed out or not allowed: the codes stay visible, and the log says why once.
+            if (problem is not null) context.Globals.Text.ReportError($"Old text codes: {platform} did not give '{query}': {problem}. The codes stay in the text.");
         }
     }
 }

@@ -22,6 +22,9 @@ public sealed class FlowStep
     public ISubActionHandler Handler { get; }
     public SubActionDefinition Definition { get; }
 
+    /// <summary>Looks up what an imported text needs, before the settings are read again (a loop's next round).</summary>
+    internal Task PrepareAsync(CancellationToken ct) => _context.Source?.PrepareAsync(_context, Handler, Definition, ct) ?? Task.CompletedTask;
+
     /// <summary>Parameter values resolved against the current arguments and globals.</summary>
     public ParameterValues ResolveParameters() => ActionEngine.ResolveParameters(Handler, Definition, _context);
 

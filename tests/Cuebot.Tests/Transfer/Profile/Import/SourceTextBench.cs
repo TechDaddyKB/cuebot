@@ -37,6 +37,22 @@ internal sealed class SourceTextBench : IDisposable
         public FeedItem? ToFeedItem(BotEvent e) => null;
     }
 
+    private sealed class DoStep(SourceTextBench bench) : ISubActionHandler
+    {
+        public string TypeId => "test.do";
+        public string Category => "Test";
+        public string DisplayName => "Do";
+        public IReadOnlyList<ParameterDescriptor> Parameters => [];
+        public Task<SubActionResult> ExecuteAsync(ActionRunContext context, ParameterValues p, CancellationToken ct)
+        {
+            bench.Do?.Invoke();
+            return Task.FromResult(SubActionResult.Next);
+        }
+    }
+
+    /// <summary>What the "test.do" step does.</summary>
+    public Action? Do { get; set; }
+
     public readonly AppLog Log = new();
     public readonly EventBus Bus;
     public readonly ProfileService Profile;
@@ -68,9 +84,9 @@ internal sealed class SourceTextBench : IDisposable
         Points.AddCurrency("Coins");
         Quotes = new(null, Log, time: env.Clock);
         var registry = new Registry([new SetArgumentSubAction(), new SetGlobalSubAction(), new RunActionSubAction(Profile), new WhileSubAction(),
-            new SwitchSubAction(), .. more], []);
+            new SwitchSubAction(), new DoStep(this), .. more], []);
         Engine = new(Bus, Profile, registry, Globals, Log, textServices: () =>
-            new(Users, Points, Quotes, Chat, Providers: [Twitch, YouTube]));
+            new(Users, Points, Quotes, Chat, Providers: [Twitch, YouTube]) { ReadLimit = TimeSpan.FromMilliseconds(40) });
         Engine.RunCompleted += run => { if (run.ActionName == "Imported") Final = run.Arguments ?? Final; };
     }
 

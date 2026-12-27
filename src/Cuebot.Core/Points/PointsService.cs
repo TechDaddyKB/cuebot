@@ -460,6 +460,9 @@ public sealed partial class PointsService : IPeriodicService, IDisposable
         return (from.NewPoints, to.NewPoints);
     }
 
+    /// <summary>Goes up whenever a balance may have changed.</summary>
+    internal long Version => _vars.Version;
+
     /// <summary>
     /// Top balances (highest first; ties by name). With a platform: what each account on it holds itself (its platform
     /// points). Without: whole wallets, so a viewer's linked accounts are one row. Count 0 = everyone.

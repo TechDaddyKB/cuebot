@@ -24,7 +24,7 @@ internal sealed partial class SourceTextField
         if (name.StartsWith("lookup", StringComparison.Ordinal) || name == "suspicioususertypes") return;
         if (name == "streamyoutubeid" && Answer(name) is null)
         {
-            await run.FetchAsync("YouTube", SourceTextQuery.Stream, "", ct).ConfigureAwait(false);
+            await run.FetchAsync(context, "YouTube", SourceTextQuery.Stream, "", ct).ConfigureAwait(false);
             return;
         }
         var at = name.IndexOf("user", StringComparison.Ordinal);
@@ -49,7 +49,7 @@ internal sealed partial class SourceTextField
                 _ when name.StartsWith("streamuptime", StringComparison.Ordinal) && Uptime is null && !Same(Live, "false") => SourceTextQuery.Stream,
                 _ => null,
             };
-            if (query.HasValue) await run.FetchAsync(Platform, query.Value, "", ct).ConfigureAwait(false);
+            if (query.HasValue) await run.FetchAsync(context, Platform, query.Value, "", ct).ConfigureAwait(false);
             return;
         }
 
@@ -58,7 +58,7 @@ internal sealed partial class SourceTextField
         if (who == "target" && Same(Arg("hasNoTarget"), "true")) return;
         if (who is "streamer" or "bot" or "latestfollower" or "latestsubscriber" && Select(who) is null)
         {
-            await run.FetchAsync(Platform, who == "latestfollower" ? SourceTextQuery.Followers : SourceTextQuery.Accounts, "", ct).ConfigureAwait(false);
+            await run.FetchAsync(context, Platform, who == "latestfollower" ? SourceTextQuery.Followers : SourceTextQuery.Accounts, "", ct).ConfigureAwait(false);
             _people.Remove(who);
         }
         if (who.StartsWith("arg", StringComparison.Ordinal) || who == "target" &&
@@ -69,7 +69,7 @@ internal sealed partial class SourceTextField
             if (word.Length is > 0 and <= 64 && word.All(c => char.IsLetterOrDigit(c) || c is '_' or '-') &&
                 !Same(run.Find(Platform, word)?.UserName, word))
             {
-                await run.FetchAsync(Platform, SourceTextQuery.User, word, ct).ConfigureAwait(false);
+                await run.FetchAsync(context, Platform, SourceTextQuery.User, word, ct).ConfigureAwait(false);
                 _people.Remove(who);
             }
         }
@@ -84,6 +84,6 @@ internal sealed partial class SourceTextField
             _ => null,
         };
         if (detail.HasValue && Select(who) is { Id.Length: > 0 } person && UserValue(name) is null)
-            await run.FetchAsync(person.Saved?.Platform ?? Platform, detail.Value, "id:" + person.Id, ct).ConfigureAwait(false);
+            await run.FetchAsync(context, person.Saved?.Platform ?? Platform, detail.Value, "id:" + person.Id, ct).ConfigureAwait(false);
     }
 }

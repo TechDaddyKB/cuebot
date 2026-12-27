@@ -80,6 +80,10 @@ public sealed class UserVariables : IViewerDataStore, IDisposable
 
     public event Action<UserVariableChange>? Changed;
 
+    /// <summary>Goes up with every change, so a list made from the values knows when it is out of date.</summary>
+    internal long Version => Interlocked.Read(ref _version);
+    private long _version;
+
     /// <summary>Raised once after <see cref="SetMany"/>, which raises no <see cref="Changed"/> per value.</summary>
     public event Action? BulkChanged;
 
@@ -95,6 +99,7 @@ public sealed class UserVariables : IViewerDataStore, IDisposable
         {
             foreach (var v in values) Store(GetOrAddUser(v.Platform, v.UserId, v.UserName), name, VariableValues.Normalize(v.Value), persist);
         }
+        Interlocked.Increment(ref _version);
         BulkChanged?.Invoke();
     }
 
@@ -400,7 +405,11 @@ public sealed class UserVariables : IViewerDataStore, IDisposable
         }
     }
 
-    private void Raise(UserVariableChange change) => Changed?.Invoke(change);
+    private void Raise(UserVariableChange change)
+    {
+        Interlocked.Increment(ref _version);
+        Changed?.Invoke(change);
+    }
 
     public void Dispose()
     {
