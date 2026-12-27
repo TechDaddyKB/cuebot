@@ -232,6 +232,8 @@ public sealed class ActionExtensionsTests : IDisposable
         Assert.False(await queued);
         Assert.False(await second);
         Assert.Equal(keep ? ["cancelled 3"] : [], _h.Calls);
+        Assert.True(await _h.Run(_h.Add("Later", Record("new run"))));
+        Assert.Equal("new run", _h.Calls.Last());
     }
 
     // ---------- If: at least, at most, AND/OR

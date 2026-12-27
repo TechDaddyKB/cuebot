@@ -240,6 +240,8 @@ public sealed class ImportStepTests : IAsyncLifetime
         Assert.Equal(("commands.setCooldown", "20"), (steps[10].Type, steps[10].Parameters["seconds"]));
         Assert.Equal("commands.setCooldown", steps[11].Type);
         Assert.Equal(("core.cancelRuns", CancelRunsSubAction.AllActions, "false"), (steps[6].Type, steps[6].Parameters["target"], steps[6].Parameters["keepThisRun"]));
+        Assert.Equal(StepRisk.ShowCritical, StepRiskCatalog.ForStep(steps[6].Type));
+        Assert.True(StepApproval.IsLocked(H.Action("Test")));
         Assert.Equal("core.setActionQueuePause", steps[13].Type);
         foreach (var index in new[] { 12, 14, 15 }) AssertPlaceholder(steps[index]);
     }

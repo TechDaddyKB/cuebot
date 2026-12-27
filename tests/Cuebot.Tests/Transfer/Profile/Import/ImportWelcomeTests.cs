@@ -17,8 +17,8 @@ public sealed class ImportWelcomeTests : IAsyncLifetime
 
     private ImportHost H => _w.Host;
 
-    private void AddWelcome() =>
-        _w.Source.AddCommand("EventCommandModel", 2, new() { ["Name"] = "Welcome", ["EventType"] = 59 }, [SourceFixture.Step("SpecialIdentifierActionModel", 12,
+    private void AddWelcome(string name = "Welcome", bool unlocked = false) =>
+        _w.Source.AddCommand("EventCommandModel", 2, new() { ["Name"] = name, ["Unlocked"] = unlocked, ["EventType"] = 59 }, [SourceFixture.Step("SpecialIdentifierActionModel", 12,
             new() { ["SpecialIdentifierName"] = "output", ["ReplacementText"] = "welcomed", ["MakeGloballyUsable"] = true })]);
 
     private void AddStep(string name, int mode) =>
@@ -91,5 +91,31 @@ public sealed class ImportWelcomeTests : IAsyncLifetime
         AddStep("Later", 11);
         await _w.ImportAsync();
         Assert.Equal("Hello", Assert.Single(H.Action("Later").SubActions).Parameters["queue"]);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Mixed_welcomes_keep_the_blocking_queue_in_either_order(bool unlockedFirst)
+    {
+        AddWelcome("First", unlockedFirst);
+        AddWelcome("Second", !unlockedFirst);
+        AddStep("Stop", 11);
+        AddStep("Resume", 7);
+        await _w.ImportAsync();
+        var engine = Enable();
+        Assert.True(engine.Queues.IsBlocking(Queue));
+        Assert.True(await engine.RunAsync(H.Action("Stop")));
+        var first = engine.RunAsync(H.Action("First"));
+        var second = engine.RunAsync(H.Action("Second"));
+        Assert.Equal(2, engine.Queues.GetPendingCount(Queue));
+        Assert.True(await engine.RunAsync(H.Action("Resume")));
+        Assert.True(await first);
+        Assert.True(await second);
+        Assert.True(await engine.RunAsync(H.Action("Stop")));
+        H.Save();
+        await _w.RestartAsync();
+        Assert.False(Enable().Queues.IsPaused(Queue));
+        Assert.Equal(Queue, H.Action("Second").Queue);
     }
 }

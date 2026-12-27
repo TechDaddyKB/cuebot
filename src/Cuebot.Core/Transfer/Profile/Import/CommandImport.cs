@@ -175,10 +175,10 @@ internal sealed class QueueImport(ProfileImportBuilder builder)
     private readonly SortedDictionary<string, string> _used = new(StringComparer.Ordinal);
     private readonly Dictionary<Guid, bool> _shows = [];
     private readonly bool _pausesWelcomes = PausesWelcomes(builder.Source);
-    private bool _welcomesWait = true;
+    private bool _welcomesWait;
 
     internal const string Welcome = "welcome";
-    internal const string WelcomeNote = "So that it can be paused, it has a queue of its own and does not wait for other commands.";
+    internal const string WelcomeNote = "Welcome commands share a separate queue so you can pause them together. If one needs to wait, they all run one at a time.";
 
     internal static bool IsWelcome(SourceCommand command) => command.Kind == "EventCommandModel" && command.EventType?.Number == 59;
 
@@ -191,8 +191,10 @@ internal sealed class QueueImport(ProfileImportBuilder builder)
     {
         if (_pausesWelcomes && IsWelcome(command))
         {
-            _welcomesWait = !(_allUnlocked || command.Unlocked || _mode == 4 || _mode == 2 && !ShowsSomething(command));
-            action.Concurrent = !_welcomesWait;
+            var waits = !(_allUnlocked || command.Unlocked || _mode == 4 || _mode == 2 && !ShowsSomething(command));
+            // All welcomes share one queue. Keep it blocking if any of them needs to wait.
+            _welcomesWait |= waits;
+            action.Concurrent = !waits;
             action.Queue = builder.IdOf(Source, Welcome).ToString("D");
             item.Note(WelcomeNote);
             return;

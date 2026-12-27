@@ -104,8 +104,10 @@ public sealed class CommandRuleDispatchTests : IDisposable
         Assert.Equal(CommandService.CooldownEvent, Assert.Single(Send()).Type);
     }
 
-    [Fact]
-    public async Task Clearing_a_pending_run_refunds_even_without_the_failure_option()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Clearing_a_pending_run_refunds_even_without_the_failure_option(bool cancelAll)
     {
         Target();
         _engine.Queues.Pause(null);
@@ -113,7 +115,7 @@ public sealed class CommandRuleDispatchTests : IDisposable
         _points.Changed += c => { if (c.Reason == "refund") refunded.TrySetResult(); };
         Send();
         Assert.Equal(6, Balance);
-        Assert.Equal(1, _engine.Queues.Clear(null));
+        Assert.Equal(1, cancelAll ? _engine.CancelAllRuns() : _engine.Queues.Clear(null));
         await refunded.Task.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Equal(10, Balance);
         _engine.Queues.Resume(null);
