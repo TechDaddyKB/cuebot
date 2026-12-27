@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Cuebot.Core;
 using Cuebot.Core.Subathon;
 
 namespace Cuebot.Server.Api;
@@ -64,6 +65,7 @@ public sealed partial class ApiOperations
                 ["name"] = c.Name,
                 ["state"] = c.State.ToString(),
                 ["status"] = c.StatusMessage,
+                ["setUp"] = c.IsSetUp || c.State != ConnectionState.Disconnected,   // the phone lists only what the streamer uses
             })]),
             ["totals"] = totals,
             ["subathon"] = subathon ?? new JsonObject { ["timers"] = new JsonArray(), ["goals"] = new JsonArray() },

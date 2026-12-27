@@ -5,6 +5,7 @@ using Cuebot.Core.Decks;
 using Cuebot.Core.Events;
 using Cuebot.Server;
 using Cuebot.Server.Api;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Cuebot.UiTests;
 
@@ -32,7 +33,13 @@ public sealed class CompanionLiveDemo
         var profiles = Cuebot.Core.Profiles.ProfileCatalog.Open(data);
         profiles.Rename(Cuebot.Core.Profiles.ProfileCatalog.FirstId, "Kitsune");
         profiles.Create("Night Owl");
-        await using var host = AppHost.Create(new AppPaths(profiles.ActiveFolder, data));
+        // A streamer with some platforms connected, one that dropped, and the rest never set up: nothing is contacted.
+        await using var host = AppHost.Create(new AppPaths(profiles.ActiveFolder, data), overrides: s =>
+        {
+            foreach (var real in s.Where(d => d.ServiceType == typeof(IConnectionStatus)).ToList()) s.Remove(real);
+            foreach (var c in Connections) s.AddSingleton<IConnectionStatus>(c);
+        });
+        host.Get<Cuebot.Core.Profiles.ProfileSwitcher>().Attach(profiles, profiles.Active, null, _ => { });
         try
         {
             DocsDemoData.Seed(host);
@@ -53,6 +60,8 @@ public sealed class CompanionLiveDemo
             await servers.RestartAsync(ServerKind.Http, timeout.Token);
             Assert.True(servers.Api?.IsRunning, $"The API server did not start (port {ApiPort} in use?)");
 
+            var subathon = host.Get<Cuebot.Core.Subathon.SubathonService>();
+            foreach (var timer in subathon.Timers()) subathon.Start(timer.Id);
             var bus = host.Get<EventBus>();
             Events(bus);
             var link = PairingLink.Build("Demo Cuebot", "127.0.0.1", ApiPort, HttpPort, token, deckToken, "demo-" + Guid.NewGuid().ToString("N")[..8]);
@@ -74,6 +83,24 @@ public sealed class CompanionLiveDemo
             try { Directory.Delete(data, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
         }
     }
+
+    private sealed class DemoConnection(string name, ConnectionState state, bool setUp = true, string message = "") : IConnectionStatus
+    {
+        public string Name => name;
+        public bool IsSetUp => setUp;
+        public ConnectionState State => state;
+        public string StatusMessage => message;
+        public event Action? StatusChanged { add { } remove { } }
+    }
+
+    private static readonly DemoConnection[] Connections =
+    [
+        new("Twitch", ConnectionState.Connected), new("OBS", ConnectionState.Error, message: "Could not reach OBS. Is it open?"),
+        new("Streamlabs Desktop", ConnectionState.Disconnected, setUp: false), new("Rumble", ConnectionState.Connected),
+        new("YouTube", ConnectionState.Connected), new("Kick", ConnectionState.Connected),
+        .. new[] { "Voice Control", "Streamlabs", "StreamElements", "TipeeeStream", "DonorDrive", "TreatStream", "Discord", "Voicemod", "VTube Studio" }
+            .Select(n => new DemoConnection(n, ConnectionState.Disconnected, setUp: false)),
+    ];
 
     private static readonly (string Platform, string User, string Text)[] Lines =
     [

@@ -49,7 +49,7 @@ internal sealed class TestBot : IAsyncDisposable
             Engine = Engine, Profile = Profile, Globals = Globals, Bus = Bus, Log = Log, UserVariables = UserVariables,
             Users = Users, Commands = Commands, Chat = Chat, CodeTriggers = CodeTriggers, Speaker = Speaker,
             Credits = Credits, Registry = Registry, Timers = Timers, Transfer = Transfer, Scripts = Api,
-            Connections = [Twitch, new FakeConnection("YouTube", ConnectionState.Disconnected), Obs],
+            Connections = [Twitch, new FakeConnection("YouTube", ConnectionState.Disconnected), new FakeConnection("Donations", ConnectionState.Disconnected, setUp: true), Obs],
             Pronouns = options.Pronouns, Emotes = options.Emotes?.Invoke(Bus, Log),
             Overlays = Overlays, OverlayAssets = OverlayAssets, OverlayFeed = OverlayFeed, SessionData = SessionData,
             Widgets = Widgets, WidgetCode = WidgetCode, WidgetStore = WidgetStore, OverlayBridge = OverlayBridge, Elements = Elements,
@@ -341,9 +341,10 @@ internal sealed class FakeSender : IChatSender
     }
 }
 
-internal sealed class FakeConnection(string name, ConnectionState state) : IConnectionStatus
+internal sealed class FakeConnection(string name, ConnectionState state, bool setUp = false) : IConnectionStatus
 {
     public string Name => name;
+    public bool IsSetUp => setUp;
     public ConnectionState State => state;
     public string StatusMessage => state.ToString();
     public event Action? StatusChanged;

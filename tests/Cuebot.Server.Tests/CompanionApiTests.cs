@@ -32,6 +32,18 @@ public sealed class CompanionApiTests : IAsyncLifetime
         Assert.IsType<JsonArray>(body["feed"]);
     }
 
+    /// <summary>The phone lists only the apps the streamer uses, so every connection says whether it is set up.</summary>
+    [Fact]
+    public async Task Dashboard_says_which_connections_are_set_up()
+    {
+        var connections = (await _host.GetAsync("/api/v1/dashboard")).Body!["connections"]!.AsArray();
+
+        bool SetUp(string name) => connections.Single(c => c!["name"]!.GetValue<string>() == name)!["setUp"]!.GetValue<bool>();
+        Assert.True(SetUp("Twitch"));
+        Assert.False(SetUp("YouTube"));   // disconnected, and nothing was ever entered for it
+        Assert.True(SetUp("Donations"));  // disconnected, but the streamer set it up
+    }
+
     [Fact]
     public async Task Decks_list_has_the_grid_size()
     {
