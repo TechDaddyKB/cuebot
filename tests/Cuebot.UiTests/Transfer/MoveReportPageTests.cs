@@ -422,11 +422,26 @@ public sealed class MoveReportPageTests : IDisposable
     {
         var count = Environment.GetEnvironmentVariable("CUEBOT_VIEWER_BENCHMARK") == "1" ? 100_000 : 100;
         var source = await Task.Run(() => ProfileMaker.Write(_f.Folder, new(ViewerCount: count)), TestContext.Current.CancellationToken);
-        var vm = new MoveReportViewModel(_f.Reader());
+        using var release = new ManualResetEventSlim();
+        var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var vm = new MoveReportViewModel(_f.Reader(running: _ =>
+        {
+            reached.TrySetResult();
+            release.Wait(TimeSpan.FromSeconds(10));
+            return false;
+        }));
         var (window, _) = Show(vm);
-        var check = vm.CheckAsync(source.BackupPath);
-        await Dispatcher.UIThread.InvokeAsync(() => Assert.True(vm.IsBusy), DispatcherPriority.Input);
-        await check;
+        var check = vm.CheckAsync(source.SettingsPath);
+        try
+        {
+            await reached.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+            await Dispatcher.UIThread.InvokeAsync(() => Assert.True(vm.IsBusy), DispatcherPriority.Input);
+        }
+        finally
+        {
+            release.Set();
+            await check;
+        }
         Pump();
         Assert.Equal(count, vm.Report!.Count(MoveGroup.Viewers));
         var viewers = vm.Rows.OfType<MoveGroupRow>().Single(r => r.Group == MoveGroup.Viewers);
