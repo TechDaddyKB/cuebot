@@ -46,7 +46,11 @@ public abstract class AutoModSubActionBase(AutoModService mod) : ISubActionHandl
     }
 
     protected abstract void Run(ActionRunContext context, ParameterValues p);
+}
 
+/// <summary>A step about one viewer.</summary>
+public abstract class AutoModViewerSubActionBase(AutoModService mod) : AutoModSubActionBase(mod)
+{
     protected static ParameterDescriptor[] User(string name = "") => PointsParameters.User(name);
 
     /// <summary>The viewer the step names; without a name or id, whoever started the action.</summary>
@@ -65,7 +69,7 @@ public abstract class AutoModSubActionBase(AutoModService mod) : ISubActionHandl
         }
         if (platform.Length > 0)
         {
-            var who = mod.Account(platform, id, name);
+            var who = Mod.Account(platform, id, name);
             // Rumble does not always give ids.
             if (who.UserId.Length > 0 || who.UserName.Length > 0 && (nameWillDo || who.Platform == "Rumble")) return (who.Platform, who.UserId, who.UserName);
         }
@@ -81,7 +85,7 @@ public abstract class AutoModSubActionBase(AutoModService mod) : ISubActionHandl
     }
 }
 
-public sealed class AddStrikeSubAction(AutoModService mod) : AutoModSubActionBase(mod)
+public sealed class AddStrikeSubAction(AutoModService mod) : AutoModViewerSubActionBase(mod)
 {
     public override string TypeId => "automod.addStrike";
     public override string DisplayName => "Give a strike";
@@ -95,7 +99,7 @@ public sealed class AddStrikeSubAction(AutoModService mod) : AutoModSubActionBas
     }
 }
 
-public sealed class RemoveStrikeSubAction(AutoModService mod) : AutoModSubActionBase(mod)
+public sealed class RemoveStrikeSubAction(AutoModService mod) : AutoModViewerSubActionBase(mod)
 {
     public override string TypeId => "automod.removeStrike";
     public override string DisplayName => "Take strikes away";
@@ -108,7 +112,7 @@ public sealed class RemoveStrikeSubAction(AutoModService mod) : AutoModSubAction
     }
 }
 
-public sealed class GetStrikesSubAction(AutoModService mod) : AutoModSubActionBase(mod)
+public sealed class GetStrikesSubAction(AutoModService mod) : AutoModViewerSubActionBase(mod)
 {
     public override string TypeId => "automod.getStrikes";
     public override string DisplayName => "Get strikes";
@@ -121,7 +125,7 @@ public sealed class GetStrikesSubAction(AutoModService mod) : AutoModSubActionBa
     }
 }
 
-public sealed class ResetStrikesSubAction(AutoModService mod) : AutoModSubActionBase(mod)
+public sealed class ResetStrikesSubAction(AutoModService mod) : AutoModViewerSubActionBase(mod)
 {
     private const string One = "One viewer";
     private const string All = "Everyone";
@@ -143,7 +147,7 @@ public sealed class ResetStrikesSubAction(AutoModService mod) : AutoModSubAction
     }
 }
 
-public sealed class PermitLinksSubAction(AutoModService mod) : AutoModSubActionBase(mod)
+public sealed class PermitLinksSubAction(AutoModService mod) : AutoModViewerSubActionBase(mod)
 {
     public override string TypeId => "automod.permit";
     public override string DisplayName => "Allow a viewer to post links";

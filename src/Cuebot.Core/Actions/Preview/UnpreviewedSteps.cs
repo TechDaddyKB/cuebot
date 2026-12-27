@@ -20,7 +20,7 @@ public static class UnpreviewedSteps
     {
         "animaze.idle", "animaze.loadAvatar", "animaze.loadScene", "animaze.pose", "animaze.quickscene", "animaze.specialAction",
         "animaze.virtualCamera",
-        "automod.permit", "automod.setMode",
+        "automod.setMode",
         "commands.resetCounters",
         "core.log", "core.setActionGroupState", "core.setActionQueueBlocking", "core.setActionQueuePause", "core.setActionState",
         "core.setTriggerState", "core.setWatcherState", "core.writeFile",

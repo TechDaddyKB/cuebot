@@ -145,6 +145,34 @@ public sealed class AutoModPipelineTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task A_locked_action_does_not_run_for_a_strike_and_the_log_says_so()
+    {
+        var action = new ActionDefinition
+        {
+            Name = "From somebody else", Review = new ActionReview(),
+            SubActions = [new SubActionDefinition { Type = "core.setGlobal", Parameters = { ["name"] = "struck", ["value"] = "yes", ["persisted"] = "false" } }],
+        };
+        _host.Get<ProfileService>().Profile.Actions.Add(action);
+        _host.Get<ProfileService>().NotifyChanged();
+        Assert.NotNull(_host.Get<ActionEngine>().WhyBlocked(action));
+        var mod = _host.Get<AutoModService>();
+        mod.UpdateSettings(s =>
+        {
+            (s.Words.Enabled, s.Words.Words) = (true, ["badword"]);
+            s.Strikes[0].ActionId = action.Id;
+        });
+        mod.SetMode(AutoModMode.WatchOnly);
+        mod.SetMode(AutoModMode.On);
+
+        Say("rumble", "7", "badword");
+        await mod.WhenIdle();
+
+        Assert.Null(_host.Get<GlobalVariables>().Get("struck"));
+        Assert.Empty(_host.Get<ActionHistory>().Entries);
+        Assert.Contains("locked", Assert.Single(mod.Log()).Note);
+    }
+
+    [Fact]
     public void A_paid_message_goes_out_whatever_it_says()
     {
         var mod = _host.Get<AutoModService>();

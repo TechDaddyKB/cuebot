@@ -222,11 +222,11 @@ public sealed partial class AutoModService
         }
     }
 
-    [GeneratedRegex("%(user|reason|strikes|platform)%", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex Placeholders();
+    // Not a generated one: those share their helpers with the patterns a preview uses, which may only reach plain code.
+    private static readonly Regex Placeholders = new("%(user|reason|strikes|platform)%", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     /// <summary>In one pass, so a name like "%reason%" stays what it is.</summary>
-    private static string Fill(string text, Plan plan) => Placeholders().Replace(text, m => m.Groups[1].Value.ToLowerInvariant() switch
+    private static string Fill(string text, Plan plan) => Placeholders.Replace(text, m => m.Groups[1].Value.ToLowerInvariant() switch
     {
         "user" => plan.Who.UserName.TrimStart('@'),
         "reason" => plan.Row.Reason,
@@ -240,6 +240,11 @@ public sealed partial class AutoModService
         if (action is null || _parts.Engine?.Invoke() is not { } engine)
         {
             notes.Add("The action of this strike does not exist any more.");
+            return;
+        }
+        if (engine.WhyBlocked(action) is { } block)
+        {
+            notes.Add(block.Message);
             return;
         }
         _ = engine.RunAsync(action, args, _stopping.Token, LogSource);
