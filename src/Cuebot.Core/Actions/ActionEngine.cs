@@ -505,6 +505,22 @@ public sealed class ActionEngine : IDisposable
                 $"'{action.Name}' exceeded the maximum nesting depth of {MaxDepth}; is an action running itself?");
         }
 
+        if (depth == 0 && _bus.IsHeld)
+        {
+            // An import is writing. It may have changed or removed the action, or locked it until it is read again.
+            var known = _profile.Snapshot.FindAction(action.Id) is not null;
+            try { await _bus.WhileHeldAsync(ct).WaitAsync(_shutdown.Token).ConfigureAwait(false); }
+            catch (OperationCanceledException) { return Dropped("cancelled"); }
+            var now = _profile.Snapshot.FindAction(action.Id);
+            if (now is null && known) return Dropped("the action was removed");
+            action = now ?? action;
+            if (newRunId is not null && !action.Enabled) return Dropped("the action was switched off");
+            if (WhyBlocked(action) is { } locked)
+            {
+                _log.Warn(Source, $"Nothing was run ({source}): {locked.Message}");
+                return Dropped(locked.Message);
+            }
+        }
         if (depth == 0 && WhyBlocked(action) is { } block)
         {
             _log.Warn(Source, $"Nothing was run ({source}): {block.Message}");
@@ -653,6 +669,17 @@ public sealed class ActionEngine : IDisposable
             });
         }
         return state == ActionRunState.Completed;
+
+        // Whoever started it may wait for its record.
+        bool Dropped(string why)
+        {
+            var at = DateTimeOffset.Now;
+            RunCompleted?.Invoke(new ActionRunRecord(action.Name, source, false, TimeSpan.Zero, why)
+            {
+                RunId = newRunId ?? Guid.NewGuid(), State = ActionRunState.Cancelled, ExcludedFromHistory = true, ActionId = action.Id, QueuedAt = at, CompletedAt = at,
+            });
+            return false;
+        }
     }
 
     private async Task RunBodyAsync(ActionRunContext context, ActionDefinition action, CancellationToken ct)
@@ -940,6 +967,7 @@ public sealed class ActionEngine : IDisposable
     private async Task<(FlowOutcome Outcome, bool EndsList)> RunStepAsync(ActionRunContext context, SubActionDefinition step, CancellationToken ct,
         IEnumerable<SubActionDefinition>? rest = null)
     {
+        if (_bus.IsHeld) await _bus.WhileHeldAsync(ct).ConfigureAwait(false);
         var end = await RunTracedStepAsync(context, step, ct).ConfigureAwait(false);
         if (end.Missed is not { } missed) return (end.Outcome, false);
         var endsList = step.AfterMiss == AfterMiss.EndList;

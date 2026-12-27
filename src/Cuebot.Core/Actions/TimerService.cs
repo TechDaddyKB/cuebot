@@ -66,6 +66,7 @@ public sealed partial class TimerService : IDisposable
     /// <summary>Fires due timers and ticks periodic services. Separate from the loop so it can be tested deterministically.</summary>
     public void Tick()
     {
+        if (_bus.IsHeld) return;   // an import is writing: what is due now fires at the first tick after it
         var now = _time.GetUtcNow();
         var due = new List<BotEvent>();
         var fired = new List<Guid>();
