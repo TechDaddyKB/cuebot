@@ -12,6 +12,30 @@ namespace Cuebot.Tests.Transfer.Profile.Import;
 public sealed class ImportBoundaryTests
 {
     [Fact]
+    public async Task Import_and_undo_leave_a_Streamer_bot_pack_with_the_same_names_intact()
+    {
+        await using var w = new ImportWorld();
+        var transfer = w.Host.Get<TransferService>();
+        await transfer.ApplyAsync(transfer.Preview("""
+            {"data":{
+                "actions":[{"name":"HELLO","group":"Chat","subActions":[{"type":"Delay","delay":500}]}],
+                "commands":[{"name":"HELLO","command":"!HELLO"}],
+                "queues":[{"name":"Chat commands (imported)"}]
+            }}
+            """));
+        var before = w.Host.State();
+        var action = w.Host.Action("HELLO");
+        var command = w.Host.Command("HELLO");
+        w.AddChat("Hello", "hello", [Say("Hi")], fields: new() { ["GroupName"] = "chat" });
+        await w.ImportAsync();
+        Assert.NotEqual(action.Id, w.Host.Action("Hello (2)").Id);
+        Assert.NotEqual(command.Id, w.Host.Command("Hello (2)").Id);
+        Assert.NotEqual("Chat", w.Host.Action("Hello (2)").Group, StringComparer.OrdinalIgnoreCase);
+        await w.Host.Import.UndoAsync();
+        Assert.Equal(before, w.Host.State());
+    }
+
+    [Fact]
     public async Task A_plan_belongs_to_the_Cuebot_profile_that_made_it()
     {
         await using var w = new ImportWorld();

@@ -10,7 +10,7 @@ namespace Cuebot.Core.Transfer.Profile.Import;
 /// <summary>
 /// Registers the import of another bot's profile. A module adds what it can bring over with an
 /// <see cref="ISourceStepTranslator"/>, an <see cref="ISourceStartTranslator"/>, an <see cref="IProfileImportPart"/> or an
-/// <see cref="IImportStore"/>; whichever is registered last for a kind is used.
+/// <see cref="IImportStore"/>. The last translator for a kind wins. Parts run in order and each store needs its own kind.
 /// </summary>
 public static class ProfileImportFeatures
 {
