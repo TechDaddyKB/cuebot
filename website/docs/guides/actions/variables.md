@@ -124,6 +124,8 @@ A **global variable** remembers a value between runs. Use it for counters and an
 
 Every `!death` adds one and chat shows the new number.
 
+Decimals work too: add `0.5` or `0.1` and the sum is exact. Type them with a point, not a comma.
+
 Settings of **Set global variable**:
 
 | Setting | What it does | Default |
@@ -158,6 +160,18 @@ To add or change one:
 
 Each row has **Delete**. **Delete all…** (above the list) deletes every variable on that tab, after asking you first.
 The list shows the **TYPE** (like `text` or `integer`) and the **LAST WRITE** time of each one.
+
+### A counter that starts over, or shows in a file
+
+On the **Saved** tab there are two extras for a variable. Both are off unless you set them, and both are saved when you
+click **Set**.
+
+- **Start at 0 each time Cuebot starts:** for counts of one stream, like deaths today.
+- **Also keep the value in a text file:** type the full path or use **Choose file…**. Cuebot writes the value into the
+  file and keeps it up to date, at most a few times a second. A text source in OBS can read it. The folder must exist,
+  and what was in the file is replaced.
+
+Deleting the variable on this page removes its extras too.
 
 ## Viewer variables
 

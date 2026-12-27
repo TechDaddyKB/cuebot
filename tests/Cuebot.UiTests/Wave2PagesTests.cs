@@ -738,6 +738,49 @@ public sealed class Wave2PagesTests : IAsyncDisposable
         window.Close();
     }
 
+    [AvaloniaFact]
+    public void Counter_extras_are_set_on_the_saved_tab_and_go_with_the_variable()
+    {
+        var globals = _host.Get<GlobalVariables>();
+        var (window, vm) = Open();
+        var page = Page<VariablesViewModel>(vm);
+        vm.SelectedPage = page;
+        var file = Path.Combine(_dataDir, "deaths.txt");
+
+        page.EditName = "deaths";
+        page.EditValue = "2";
+        page.EditResetOnStart = true;
+        page.EditTextFile = "deaths.txt";
+        page.SetCommand.Execute(null);
+        Assert.Null(globals.GetValue("deaths"));   // a file that cannot be used saves nothing
+        Assert.Contains("whole path", page.Status);
+
+        page.EditTextFile = file;
+        page.SetCommand.Execute(null);
+        Assert.Equal(new CounterOptions(true, file), globals.GetCounterOptions("deaths"));
+
+        page.NewCommand.Execute(null);
+        Assert.False(page.EditResetOnStart);
+        Assert.Equal("", page.EditTextFile);
+        page.EditName = "other";
+        Assert.Equal("", page.EditTextFile);
+        page.EditName = "deaths";
+        Assert.True(page.EditResetOnStart);
+        Assert.Equal(file, page.EditTextFile);
+
+        TestApp.BindingErrors.Clear();
+        Assert.True(page.ShowsCounterOptions);
+        Save(window, "variables-counter");
+        AssertNoBindingErrors();
+        page.SelectedTabIndex = 1;
+        Assert.False(page.ShowsCounterOptions);
+        page.SelectedTabIndex = 0;
+
+        page.DeleteCommand.Execute(page.Persisted.Single(r => r.Name == "deaths"));
+        Assert.True(globals.GetCounterOptions("deaths").IsDefault);
+        window.Close();
+    }
+
     // ---- Watchers ----
 
     [AvaloniaFact]

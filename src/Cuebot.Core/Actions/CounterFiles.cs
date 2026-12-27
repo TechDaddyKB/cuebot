@@ -45,13 +45,12 @@ internal sealed class CounterFiles : IDisposable
         }
     }
 
-    /// <summary>The counter no longer writes to this file: drop what is still waiting for it.</summary>
+    /// <summary>The counter no longer writes to this file: stop retrying one that keeps failing.</summary>
     public void Forget(string path)
     {
         lock (_gate)
         {
-            _pending.Remove(path);
-            _failing.Remove(path);
+            if (_failing.Remove(path)) _pending.Remove(path);
         }
     }
 

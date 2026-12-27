@@ -67,6 +67,28 @@ Changes a saved quote: its text, who said it, or its game. Anything you leave em
 
 <small>Type id: `quotes.edit`</small>
 
+## Get last quote
+
+Looks up the quote with the highest number, usually the newest one, and puts it in variables so you can say it in chat. Good for a !lastquote command.
+
+| Setting | What to put in |
+| --- | --- |
+| **Fire 'Quote shown' trigger** | Tick to also start actions with the "Quote shown" trigger. Untick to read the quote quietly. Starts as: `true`. |
+
+**Variables it adds**
+
+| Variable | What it holds |
+| --- | --- |
+| `%quoteFound%` | True if there is a quote |
+| `%quoteId%` | The quote's number |
+| `%quote%` | The quote's text |
+| `%quoteUser%` | Who said it |
+| `%quoteGame%` | The game or category at the time |
+| `%quoteDate%` | The date it was saved. Empty if the date is not known |
+| `%quoteCount%` | How many quotes there are |
+
+<small>Type id: `quotes.getLast`</small>
+
 ## Get quote
 
 Looks up a saved quote and puts it in variables so you can say it in chat. Give a number for a certain quote, or leave it empty for a random one.
@@ -86,7 +108,7 @@ Looks up a saved quote and puts it in variables so you can say it in chat. Give 
 | `%quote%` | The quote's text |
 | `%quoteUser%` | Who said it |
 | `%quoteGame%` | The game or category at the time |
-| `%quoteDate%` | The date it was saved |
+| `%quoteDate%` | The date it was saved. Empty if the date is not known |
 | `%quoteCount%` | How many quotes there are |
 
 <small>Type id: `quotes.get`</small>
