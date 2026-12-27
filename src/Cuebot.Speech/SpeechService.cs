@@ -743,7 +743,7 @@ public sealed class SpeechService : IAsyncDisposable
 
         var voice = explicitVoice is not null
             ? _voices.Resolve(explicitVoice)
-            : await _voices.ResolveAsync(options.Alias, Settings.Aliases.ToArray(), ct, Settings.DefaultAlias).ConfigureAwait(false);
+            : await _voices.ResolveAsync(options.Alias, Settings.Aliases.ToArray(), ct, Settings.DefaultAlias, options.ImportId).ConfigureAwait(false);
         voice = Adjust(voice, options);
         SynthesizedAudio audio;
         try
@@ -772,6 +772,7 @@ public sealed class SpeechService : IAsyncDisposable
     {
         Rate = Math.Clamp(options.Rate ?? voice.Rate, -10, 10),
         Pitch = Math.Clamp(options.Pitch ?? voice.Pitch, -10, 10),
+        Volume = Math.Clamp(options.Volume ?? voice.Volume, 0, 100),
         Style = options.Style.Trim() is { Length: > 0 } style ? style : voice.Style,
     };
 

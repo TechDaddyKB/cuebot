@@ -968,7 +968,7 @@
       "fields": {
         "path": "The file's full location, like C:\\Stream\\goal.txt. Cuebot creates the file if it is missing.",
         "content": "The text to write. You can use %variables%, like \"Latest follower: %user%\".",
-        "mode": "Append = add to the end of the file. Overwrite = erase the file and write only this text.",
+        "mode": "Append = add to the end of the file. Append on a new line = start a new line first, unless the file is empty. Overwrite = erase the file and write only this text.",
         "newLine": "Tick to finish the text with a line break, so the next write starts on a new line.",
         "createFolders": "Tick to create the folders on the way if they do not exist yet."
       },

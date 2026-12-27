@@ -11,6 +11,7 @@ A **sub-action** is one step of an action: the "then do this" part. An action ru
 | [Audio](audio.md) | 3 |
 | [Auto-moderation](auto-moderation.md) | 6 |
 | [Chat (all platforms)](chat-all-platforms.md) | 3 |
+| [Chat games](chat-games.md) | 3 |
 | [Code](code.md) | 3 |
 | [Commands](commands.md) | 7 |
 | [Core](core.md) | 19 |

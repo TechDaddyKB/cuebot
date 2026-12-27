@@ -116,6 +116,11 @@ public sealed class AccountLinks : IViewerDataStore
         get { lock (_gate) return _data.Groups.Select(Copy).ToArray(); }
     }
 
+    internal T Locked<T>(Func<T> action)
+    {
+        lock (_gate) return action();
+    }
+
     /// <summary>Validate the snapshot and commit the wallet changes before a concurrent unlink can take effect.</summary>
     internal T WhileLinked<T>(IReadOnlyList<ViewerMove> moves, Func<T> commit)
     {

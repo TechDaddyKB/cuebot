@@ -80,15 +80,18 @@ public sealed partial class CommandService
     /// knows about the viewer. A turn of a timer group has no viewer and counts as the streamer's own.
     /// </summary>
     internal async Task<RunAdmission> AdmitAsync(CommandDefinition command, ActionDefinition target,
-        IReadOnlyDictionary<string, object?> values, CancellationToken ct)
+        IReadOnlyDictionary<string, object?> values, CancellationToken ct, int? subscriptionTier = null)
     {
         var chat = new Dictionary<string, object?>(values, StringComparer.OrdinalIgnoreCase);
         if (chat.Remove(TimerService.GroupScopeArgument, out var scope) && scope is TimerService.GroupScope) chat["isBroadcaster"] = true;
-        if (!SourceMatches(command, chat)) return new("This command is not available on this platform.");
+        if (subscriptionTier is >= 1 and <= 3) chat[SubscriptionTier.Key] = new SubscriptionTier(subscriptionTier.Value);
+        // A key press or a timer belongs to no platform, so an imported command for one platform does not refuse it.
+        var everywhere = target.Review?.FromProfile == true && chat.GetBool("isBroadcaster") && chat.GetString("platform").Length == 0;
+        if (!everywhere && !SourceMatches(command, chat)) return new("This command is not available on this platform.");
         var decision = Decide(command, chat, finalAnswer: false);
         var names = (command.ExtraRules?.Requirements ?? []).Where(r => r?.Kind == RequirementKind.Roles).SelectMany(r => r.Groups ?? []).ToArray();
         var follower = decision.NeedsFollower || names.Any(BuiltInGroups.NeedsFollower);
-        var tier = decision.NeedsTier || chat.GetBool("isSubscriber") && names.Any(BuiltInGroups.NeedsTier);
+        var tier = decision.NeedsTier || subscriptionTier is null && chat.GetBool("isSubscriber") && names.Any(BuiltInGroups.NeedsTier);
         if (_status is not null && (follower || tier))
             await _status.RefreshAsync(chat.GetString("platform"), chat.GetString("userId"), follower, tier, ct).ConfigureAwait(false);
         if (!Decide(command, chat, finalAnswer: true).Allowed) return new("The viewer may not use this command.");

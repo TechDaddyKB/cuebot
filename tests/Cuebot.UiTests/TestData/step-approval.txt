@@ -18,6 +18,9 @@ automod.setMode -
 chat.moderate -
 chat.refreshEmotes -
 chat.send -
+chatGame.cancel OwnData
+chatGame.close OwnData
+chatGame.status -
 code.csharp Script
 code.csharpMethod Script
 code.python Script

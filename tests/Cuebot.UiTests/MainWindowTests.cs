@@ -115,7 +115,7 @@ public sealed class MainWindowTests : IAsyncDisposable
         {
             Assert.Equal(
                 ["Dashboard", "Chat", "Actions", "Chat Commands", "History", "Assistant", "Queues", "Timers", "Users & Groups", "Auto-moderation", "Variables", "Watchers",
-                 "Twitch", "Rumble", "Game categories", "YouTube", "Kick", "Donations", "Voice Control", "MIDI & Controllers", "Apps & devices", "Stream Deck", "Webhooks", "Quotes", "Credits", "Top Spenders", "Totals & Corrections", "Subathon & Goals", "Points", "Games & Commands", "Giveaways & Store", "Phone & Web Decks", "Hotkeys", "OBS & Stream Apps", "Text to Speech", "Media Requests", "Music", "Mod portal", "Import / Export", "Scripting", "Overlays & Widgets", "Servers", "Support", "Settings"],
+                 "Twitch", "Rumble", "Game categories", "YouTube", "Kick", "Donations", "Voice Control", "MIDI & Controllers", "Apps & devices", "Stream Deck", "Webhooks", "Quotes", "Credits", "Top Spenders", "Totals & Corrections", "Subathon & Goals", "Points", "Games & Commands", "Chat games", "Giveaways & Store", "Phone & Web Decks", "Hotkeys", "OBS & Stream Apps", "Text to Speech", "Media Requests", "Music", "Mod portal", "Import / Export", "Scripting", "Overlays & Widgets", "Servers", "Support", "Settings"],
                 vm.Pages.Select(p => p.Title));
             foreach (var (theme, suffix) in new[] { (Cuebot.App.Shell.AppTheme.Dark, ""), (Cuebot.App.Shell.AppTheme.Light, "-light") })
             {

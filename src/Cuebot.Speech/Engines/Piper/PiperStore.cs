@@ -185,6 +185,19 @@ public sealed class PiperStore
         return ParseCatalog(await File.ReadAllTextAsync(CatalogPath, ct).ConfigureAwait(false));
     }
 
+    /// <summary>The saved copy of the voice list, however old; empty when there is none. It asks nothing online.</summary>
+    internal IReadOnlyList<PiperCatalogVoice> SavedCatalog()
+    {
+        try
+        {
+            return File.Exists(CatalogPath) ? ParseCatalog(File.ReadAllText(CatalogPath)) : [];
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
+        {
+            return [];
+        }
+    }
+
     internal static IReadOnlyList<PiperCatalogVoice> ParseCatalog(string json)
     {
         using var doc = JsonDocument.Parse(json);

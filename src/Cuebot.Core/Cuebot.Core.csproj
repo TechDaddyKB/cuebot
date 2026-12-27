@@ -15,6 +15,8 @@
     <InternalsVisibleTo Include="Cuebot.Integrations.Tests" />
     <!-- The check that can keep a chat message back (EventBus.Allows). -->
     <InternalsVisibleTo Include="Cuebot.Twitch.Tests" />
+    <!-- Brings speech steps of a made-up source profile over with the real voice aliases. -->
+    <InternalsVisibleTo Include="Cuebot.Speech.Tests" />
   </ItemGroup>
   <ItemGroup>
     <!-- Widgets Cuebot ships (e.g. the chat box), as Cuebot.Core.Widgets.{Folder}.{file}. -->

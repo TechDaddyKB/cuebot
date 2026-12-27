@@ -29,7 +29,7 @@ public sealed class IntegrationStatusTests : IAsyncDisposable
     // Cuebot's own parts: nothing outside Cuebot to try them with, or (Steam games) never listed on the page.
     private static readonly string[] OwnTypes =
     [
-        "audio", "automod", "chat", "code", "command", "commands", "core", "credits", "cuebot", "custom", "decks", "desktop", "giveaways", "goals",
+        "audio", "automod", "chat", "chatGame", "code", "command", "commands", "core", "credits", "cuebot", "custom", "decks", "desktop", "giveaways", "goals",
         "groups", "hotkeys", "input", "media", "overlays", "points", "polls", "pronouns", "quotes", "requests", "speech", "spending",
         "steam", "store", "streamTotals", "subathon", "timers", "users", "variables", "websocket",
     ];
@@ -37,7 +37,7 @@ public sealed class IntegrationStatusTests : IAsyncDisposable
     private static readonly string[] OwnPages =
     [
         "Dashboard", "Chat", "Actions", "Chat Commands", "History", "Queues", "Timers", "Users & Groups", "Auto-moderation", "Variables", "Watchers",
-        "Game categories", "Quotes", "Credits", "Top Spenders", "Totals & Corrections", "Subathon & Goals", "Points", "Games & Commands",
+        "Game categories", "Quotes", "Credits", "Top Spenders", "Totals & Corrections", "Subathon & Goals", "Points", "Games & Commands", "Chat games",
         "Giveaways & Store", "Phone & Web Decks", "Hotkeys", "Media Requests", "Scripting", "Settings",
     ];
 

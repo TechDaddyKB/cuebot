@@ -6,6 +6,8 @@ public sealed record SpeakOptions
     /// <summary>Alias name; null or unknown uses the default voice.</summary>
     public string? Alias { get; init; }
 
+    internal Guid? ImportId { get; init; }
+
     /// <summary>Render the audio (and save it) without playing it; skips the queue.</summary>
     public bool Silent { get; init; }
 
@@ -21,6 +23,9 @@ public sealed record SpeakOptions
     /// <summary>Rate/pitch overrides (-10..10) replacing the alias values.</summary>
     public int? Rate { get; init; }
     public int? Pitch { get; init; }
+
+    /// <summary>Volume override (0..100) replacing the alias value.</summary>
+    public int? Volume { get; init; }
 
     /// <summary>Speaking style replacing the alias's, for voices that have styles (Azure, VoxCPM2).</summary>
     public string Style { get; init; } = "";

@@ -43,6 +43,7 @@ public static class PageSearch
         ["Voice Control"] = ["microphone", "speak", "wake word"],
         ["Points"] = ["currency", "loyalty"],
         [Extras.PointsCommandsViewModel.PageTitle] = ["gamble", "slots", "leaderboard"],
+        [Extras.ChatGamesViewModel.PageTitle] = ["heist", "steal", "duel", "slots", "spin", "bets"],
         [Extras.GiveawaysStoreViewModel.PageTitle] = ["raffle", "prize", "shop"],
         ["Phone & Web Decks"] = ["buttons", "tablet"],
         ["Hotkeys"] = ["keyboard", "shortcut", "key press"],

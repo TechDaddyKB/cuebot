@@ -59,7 +59,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         {
             SeeAlso = [new("Play a sound for follows, subs and more", "Actions")],
         },
-        new("Community", "Community", "users", ["Points", Extras.PointsCommandsViewModel.PageTitle, Extras.GiveawaysStoreViewModel.PageTitle]),
+        new("Community", "Community", "users", ["Points", Extras.PointsCommandsViewModel.PageTitle, Extras.ChatGamesViewModel.PageTitle, Extras.GiveawaysStoreViewModel.PageTitle]),
         new("Buttons & Keys", "Buttons", "layout-grid", ["Phone & Web Decks", "Stream Deck", "Hotkeys", InputPageViewModel.PageTitle])
         {
             SeeAlso = [new("Pair the Cuebot phone app", "Servers", "servers.rest")],
@@ -90,6 +90,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         [ModPortalViewModel.PageTitle] = "Let your mods manage commands, actions and alerts from their phone or browser.",
         ["Points"] = "Your channel currency.",
         [Extras.PointsCommandsViewModel.PageTitle] = "!points, leaderboards, account linking and points games in every chat.",
+        [Extras.ChatGamesViewModel.PageTitle] = "Set up Spin, Slots, Duel, Steal and Heist with your channel points.",
         [Extras.GiveawaysStoreViewModel.PageTitle] = "Giveaways and a store viewers spend their points in.",
         ["Quotes"] = "Quotes saved from your streams.",
         ["Credits"] = "End-of-stream credits.",
@@ -212,6 +213,8 @@ public sealed partial class MainWindowViewModel : ObservableObject
             new Extras.PointsViewModel(host.Get<Cuebot.Core.Points.PointsService>()),
             new Extras.PointsCommandsViewModel(host.Get<Cuebot.Core.Points.PointsChatCommands>(), host.Get<Cuebot.Core.Points.PointsService>(),
                 host.Get<Cuebot.Core.Users.AccountLinks>()),
+            new Extras.ChatGamesViewModel(host.Get<Cuebot.Core.Actions.ProfileService>(), host.Get<Cuebot.Core.Points.PointsService>(),
+                host.Get<Cuebot.Core.ChatGames.RoundCoordinator>()),
             new Extras.GiveawaysStoreViewModel(host.Get<Cuebot.Core.Giveaways.Giveaways>(), host.Get<Cuebot.Core.Store.PointsStore>()),
             new Extras.DecksViewModel(host.Get<Cuebot.Core.Decks.DeckService>(),
                 () => host.Get<Cuebot.Server.ServerManager>().DockUrls[0].Url.Replace("/feed/chat", "", StringComparison.Ordinal),

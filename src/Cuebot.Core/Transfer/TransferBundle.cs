@@ -28,9 +28,11 @@ public sealed class TransferBundle
     public List<TimerDefinition> Timers { get; set; } = [];
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<TimerGroupDefinition>? TimerGroups { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<ChatGames.ChatGame>? ChatGames { get; set; }
     public List<TransferGlobal> Globals { get; set; } = [];
 
-    public bool IsEmpty => Actions.Count + Queues.Count + Commands.Count + Timers.Count + (TimerGroups?.Count ?? 0) + Globals.Count == 0;
+    public bool IsEmpty => Actions.Count + Queues.Count + Commands.Count + Timers.Count + (TimerGroups?.Count ?? 0) + (ChatGames?.Count ?? 0) + Globals.Count == 0;
 }
 
 /// <summary>Who made a bundle and what it is for. Purely informational.</summary>

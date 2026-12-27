@@ -365,6 +365,19 @@ public sealed class CounterTests : IDisposable
         Assert.Equal("4", File.ReadAllText(Output()));
     }
 
+    [Theory]
+    [InlineData("CON")]
+    [InlineData("nul.txt")]
+    [InlineData("score.txt:x")]
+    [InlineData("score.txt.")]
+    [InlineData("folder /score.txt")]
+    public void Windows_device_names_streams_and_ambiguous_file_paths_are_rejected(string name)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        using var globals = Open();
+        Assert.Throws<ArgumentException>(() => globals.SetCounterOptions("deaths", new CounterOptions(TextFile: Output(name))));
+    }
+
     public void Dispose()
     {
         _log.Dispose();

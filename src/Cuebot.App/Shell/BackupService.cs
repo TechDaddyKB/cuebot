@@ -232,6 +232,8 @@ public sealed class BackupService
             var entry = zip.CreateEntry(Path.GetRelativePath(Root, file).Replace('\\', '/'), CompressionLevel.Optimal);
             entry.LastWriteTime = ZipTime(file);
             using var target = entry.Open();
+            if (Path.GetFileName(file) == Cuebot.Core.Variables.UserVariables.FileName &&
+                Cuebot.Core.Variables.UserVariables.CopyWithoutBets(source, target)) return true;
             for (; read > 0; read = source.Read(buffer))
             {
                 target.Write(buffer, 0, read);

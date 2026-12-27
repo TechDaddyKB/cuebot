@@ -1,4 +1,5 @@
 using System.Globalization;
+using Cuebot.Core.Actions;
 using Cuebot.Core.Transfer.Profile.Destinations;
 
 namespace Cuebot.Core.Transfer.Profile.Reports;
@@ -18,6 +19,9 @@ public sealed partial class MoveReportBuilder
         if (tier is null or < 1 or > 3) return "Cuebot does not recognise the subscriber tier for this command. It stays off.";
         return exact && tier < 3 ? "This command needs one exact subscriber tier. Cuebot would also let higher tiers in, so it stays off." : null;
     }
+
+    internal static bool BadCost(SourceFields fields) => fields["MinAmount"]?.Integer is not (>= 0 and <= int.MaxValue)
+        || fields.Choice("RequirementType")?.Number == 2 && (fields["MaxAmount"]?.Integer is not (>= 0 and <= int.MaxValue) || fields.Integer("MaxAmount") < fields.Integer("MinAmount"));
 
     private readonly Dictionary<Guid, Draft> _commands = [];
     private readonly List<(Draft Caller, Guid Called)> _calls = [];
@@ -49,6 +53,7 @@ public sealed partial class MoveReportBuilder
         if (!command.Enabled) draft.Add(MoveOutcome.StaysOff, inside, "This command was switched off. It will stay off.");
         if (!command.IsKnown) draft.Add(MoveOutcome.NeedsALook, inside, "Cuebot does not know this kind of command.");
         else Judge(draft, _catalog.Lookup(DestinationArea.RecordType, RecordPrefix + command.Kind), inside, silentWhenReady: true);
+        if (Import.CommandStarts.Problem(command) is { } startProblem) draft.Add(MoveOutcome.NeedsYou, inside + "Start", startProblem);
         if (command.Kind == "EventCommandModel")
             Judge(draft, command.EventType is { Number: >= 0 and <= int.MaxValue } start ? _catalog.LookupEvent((int)start.Number) : _catalog.Lookup(DestinationArea.Event, ""), inside + "Event");
 
@@ -58,7 +63,7 @@ public sealed partial class MoveReportBuilder
             if (rule.IsKnown) Judge(draft, _catalog.LookupRequirement(rule.Kind), where);
             else draft.Add(MoveOutcome.NeedsALook, where, "Cuebot does not know this rule. Without it, the wrong people could use the command.");
             var fields = rule.Fields;
-            if (rule.Kind == "RoleRequirementModel" && TierProblem(fields, _profile.Settings.Flag("ExplicitUserRoleRequirements")) is { } problem)
+            if (rule.Kind == "RoleRequirementModel" && TierProblem(fields, command.EventType?.Number is not (220 or 221) && _profile.Settings.Flag("ExplicitUserRoleRequirements")) is { } problem)
                 draft.Add(MoveOutcome.NeedsALook, where, problem);
             if (rule.Kind == "ThresholdRequirementModel" && fields.Integer("Amount") > 1 && fields.Flag("RunForEachUser"))
                 draft.Add(MoveOutcome.Differs, where, ViewerTargetNote);
@@ -66,7 +71,7 @@ public sealed partial class MoveReportBuilder
             {
                 "CooldownRequirementModel" => fields.Choice("Type") is null
                     || fields.Choice("Type")?.Number is 2 or 3 && string.IsNullOrWhiteSpace(fields.Text("GroupName")),
-                "CurrencyRequirementModel" => fields.Choice("RequirementType") is null || fields.Id("CurrencyID") is null,
+                "CurrencyRequirementModel" => fields.Choice("RequirementType") is null || fields.Id("CurrencyID") is null || BadCost(fields),
                 "RankRequirementModel" => fields.Choice("MatchType") is null || fields.Id("RankSystemID") is null,
                 "ArgumentsRequirementModel" => fields.List("Items").Any(i => i.Fields.Choice("Type") is null),
                 _ => false,
@@ -74,8 +79,7 @@ public sealed partial class MoveReportBuilder
             Ask(draft, fields, where);
         }
         Steps(draft, command.Steps, inside + "Step ");
-        foreach (var (_, value) in command.Fields) Codes(draft, value);
-        foreach (var rule in command.Requirements) Codes(draft, rule.Fields);
+        // Command names, rule names and reward identifiers are literals. Costs and feedback settings are numbers.
         Ask(draft, command.Fields, inside);
 
         _names.EndCommand();
@@ -96,22 +100,39 @@ public sealed partial class MoveReportBuilder
                 draft.Add(MoveOutcome.Ready, where, "Switched off in the other bot. It stays switched off and was not judged.");
                 continue;
             }
-            foreach (var entry in _steps.Find(step))
+            var spoken = Speech(draft, step, where);
+            foreach (var entry in spoken ? [] : _steps.Find(step))
             {
                 Judge(draft, entry, where);
                 // Cuebot asks for approval of these even where it has the same step.
-                if (entry.IsKnown && OutcomeOf(entry) < MoveOutcome.NeedsYou && ReviewOf(step.Risk) is { } what)
+                if (!entry.IsKnown || OutcomeOf(entry) >= MoveOutcome.NeedsYou) continue;
+                if (ReviewOf(step.Risk) is { } what)
                 {
                     draft.Add(MoveOutcome.NeedsYou, where, _catalog.FormatReason(what));
                     draft.Asks.Add(what);
                 }
+                else if (ApprovalOf(entry) is { } kind) draft.Add(MoveOutcome.NeedsYou, where, StepApproval.Reason(kind) + " Read the step and approve it.");
             }
             CheckSetup(draft, step, where);
+            foreach (var check in _steps.Checks(step))
+            {
+                draft.Add(check.Outcome, where, check.Text);
+                if (check.Outcome == MoveOutcome.NeedsYou) _tasks.Add(MoveTaskKind.Question, check.Text, draft.Name);
+            }
+            if ((Import.LocalReview.Problem(step) ?? Import.CommandStep.Problem(step, id => _own.GetValueOrDefault(id))) is { } problem) draft.Add(MoveOutcome.NeedsYou, where, problem);
+            if (step.Kind == "SoundActionModel" && step.Fields.Integer("ActionType") != 1 && NoOutput(step)) draft.Add(MoveOutcome.NeedsYou, where, Import.AudioSteps.MissingDevice);
+            if (Import.LocalReview.Difference(step) is { } note) draft.Add(MoveOutcome.Differs, where, note);
+            if (Import.LocalReview.MissingFile(step) is { } missing)
+            {
+                draft.Add(MoveOutcome.NeedsYou, where, missing);
+                _tasks.Add(MoveTaskKind.PickFile, missing, draft.Name);
+            }
             if (step.Risk.HasFlag(SourceRisk.PageCode))
                 draft.Add(MoveOutcome.Differs, where, "This overlay has its own page code. Cuebot cannot tell yet if you changed it. Your changes stay off until you read them.");
             if (step.IsKnown) _services.Add(Compact(step.Kind[..^"ActionModel".Length]));
-            Ask(draft, step.Fields, where);
-            Codes(draft, step.Fields);
+            // The speech rule asks about the service itself, once for all steps.
+            Ask(draft, step.Fields, where, spoken ? "ProviderType" : "");
+            StepCodes(draft, step);
             if (step.Kind == "CommandActionModel" && step.Fields.Choice("ActionType")?.Number == 0) Call(draft, step, where);
             Steps(draft, step.Children, number + ".");
         }
@@ -120,8 +141,6 @@ public sealed partial class MoveReportBuilder
     private void CheckSetup(Draft draft, SourceStep step, string where)
     {
         var fields = step.Fields;
-        if (step.Kind is "PlatformMessageActionModel" or "UserLookupActionModel" && fields.Choice("Platform")?.Number is not (2 or 3 or 7 or 99999))
-            draft.Add(MoveOutcome.NeedsALook, where, "Check which chat to use. Cuebot supports this on Twitch, YouTube and Kick.");
         if (step.Kind == "OverlayActionModel" && fields.Map("OverlayItemV3").Text("FilePath") is { Length: > 0 })
         {
             const string pick = "Choose the picture, video or sound again on this computer.";
@@ -131,6 +150,8 @@ public sealed partial class MoveReportBuilder
         if (step.Kind == "ConditionalActionModel" && (fields.Choice("Operator") is null || fields.List("Clauses").Count == 0
             || fields.List("Clauses").Any(c => c.Fields.Choice("ComparisionType") is null)))
             draft.Add(MoveOutcome.NeedsALook, where, "Part of the condition is missing. Check when this step should run.");
+        if (step.Kind == "ConsumablesActionModel" && fields.Id("CurrencyID") is not null && Import.ViewerSteps.LinkProblem(fields, _profile, _links) is { } link)
+            draft.Add(MoveOutcome.NeedsYou, where, link);
         if (step.Kind == "ConsumablesActionModel" && fields.Id("CurrencyID") is not null && fields.Choice("ActionType")?.Number is 3 or 5 or 6)
         {
             const string review = "Check and approve changes to many viewers’ points before running this step.";
@@ -160,6 +181,10 @@ public sealed partial class MoveReportBuilder
         draft.Add(MoveOutcome.NeedsYou, where, connect);
         _tasks.Add(MoveTaskKind.SignIn, connect, draft.Name);
     }
+
+    /// <summary>What Cuebot's own step can do that needs approval. Where there are more steps, one with a file is only made when a file is set, which the risk of the step tells.</summary>
+    private static StepApprovalKind? ApprovalOf(ProfileDestinationEntry entry) => entry.Targets.Where(t => t.Kind == DestinationKind.SubAction)
+        .Select(t => StepApproval.KindOf(t.Id)).FirstOrDefault(k => k is not null && (k != StepApprovalKind.File || entry.Targets.Count == 1));
 
     private ProfileDestinationEntry? ReviewOf(SourceRisk risk) => risk switch
     {
@@ -220,7 +245,7 @@ public sealed partial class MoveReportBuilder
     }
 
     /// <summary>Numbers that meant something else in older versions are asked, never guessed.</summary>
-    private void Ask(Draft draft, SourceFields fields, string where)
+    private void Ask(Draft draft, SourceFields fields, string where, string answered = "")
     {
         if (fields.HasUnreadDetails || fields.Kind == SourceStep.Unknown)
             draft.Add(MoveOutcome.NeedsALook, where, "Cuebot could not read all the options here. Check them in the other bot.");
@@ -228,7 +253,7 @@ public sealed partial class MoveReportBuilder
         var skipVoices = fields.Choice("ActionType") is { IsUncertain: false } && fields["RandomVoiceType"] is not null;
         foreach (var (name, value) in fields)
         {
-            if (name == "RandomVoiceType" && skipVoices) continue;
+            if (name == "RandomVoiceType" && skipVoices || name == answered) continue;
             Ask(draft, name, value, where);
         }
     }
@@ -245,6 +270,34 @@ public sealed partial class MoveReportBuilder
         }
         foreach (var item in value.Items) Ask(draft, name, item, where);
         if (value.Kind == SourceValueKind.Map) Ask(draft, value.Fields, where);
+    }
+
+    private void StepCodes(Draft draft, SourceStep step)
+    {
+        var fields = step.Fields;
+        var mode = fields.Choice("ActionType")?.Number;
+        foreach (var (name, value) in fields)
+        {
+            var resolved = step.Kind switch
+            {
+                "ChatActionModel" => name == "ChatText" || name == "WhisperUserName" && fields.Flag("IsWhisper"),
+                "CommandActionModel" => name == "Arguments" && mode is 0 or 10,
+                "CounterActionModel" => name == "Amount" && mode != 1,
+                "SpecialIdentifierActionModel" => name == "ReplacementText",
+                "SoundActionModel" => name == "FilePath" && mode is null or 0,
+                "TextToSpeechActionModel" => name == "Text",
+                "FileActionModel" => name == "FilePath" || name == "TransferText" && mode is 0 or 1 or 7 or 8 or 9
+                    || name == "LineIndex" && mode is 3 or 5 or 7 || name == "SearchText" && mode is 12 or 13,
+                "ExternalProgramActionModel" => name is "FilePath" or "Arguments",
+                "WebRequestActionModel" => name is "Url" or "CustomHeaders" || name == "RequestBody" && fields.Choice("HttpMethod")?.Number is 1 or 2,
+                "ModerationActionModel" => name == "TimeoutAmount" && mode == 0 || name == "TargetUsername" && mode is 0 or 1 or 3 or 4 or 5 or 6
+                    || name == "ModerationReason" && mode is 0 or 1 or 3 or 4,
+                "ConsumablesActionModel" => name == "Amount" && mode is >= 0 and <= 5 || name == "Username" && mode is 2 or 4,
+                "ScriptActionModel" => false, // Code is kept verbatim for review. Never substitute viewer input into code.
+                _ => name is not ("SpecialIdentifierName" or "OutputDevice"),
+            };
+            if (resolved) Codes(draft, value);
+        }
     }
 
     private void Codes(Draft draft, SourceFields fields)
