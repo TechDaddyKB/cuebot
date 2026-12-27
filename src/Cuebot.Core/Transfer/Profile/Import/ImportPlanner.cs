@@ -1,0 +1,213 @@
+using Cuebot.Core.Actions;
+using Cuebot.Core.Commands;
+using Cuebot.Core.Transfer.Profile.Reports;
+
+namespace Cuebot.Core.Transfer.Profile.Import;
+
+/// <summary>
+/// Works out what an import of a source profile would do, and changes nothing. The outcomes are those of the
+/// <see cref="MoveReport"/>; what is new, changed or edited comes from the ledger and from Cuebot as it is now.
+/// </summary>
+public sealed class ImportPlanner
+{
+    private readonly ProfileService _profile;
+    private readonly CommandStore _commands;
+    private readonly GlobalVariables _globals;
+    private readonly IReadOnlyList<IImportStore> _stores;
+    private readonly ImportLedger _ledger;
+    private readonly ImportToDoList _toDo;
+    private readonly Func<IEnumerable<IProfileImportPart>> _parts;
+    private readonly TimeProvider _time;
+
+    internal ImportPlanner(ProfileService profile, CommandStore commands, GlobalVariables globals, IReadOnlyList<IImportStore> stores, ImportLedger ledger,
+        ImportToDoList toDo, Func<IEnumerable<IProfileImportPart>> parts, TimeProvider time) =>
+        (_profile, _commands, _globals, _stores, _ledger, _toDo, _parts, _time) = (profile, commands, globals, stores, ledger, toDo, parts, time);
+
+    /// <param name="report">The report the streamer read; made here when there is none.</param>
+    public ProfileImportPlan Plan(SourceProfile source, MoveReport? report = null, ProfileImportOptions? options = null, CancellationToken cancel = default) =>
+        Plan(source, report ?? MoveReportBuilder.Build(source, cancel: cancel), options ?? new(), ViewerAccounts.Of(source, cancel));
+
+    /// <summary>The same plan for Cuebot as it is now.</summary>
+    internal ProfileImportPlan Again(ProfileImportPlan plan) => Plan(plan.Profile, plan.Report, plan.Options, plan.Accounts);
+
+    private ProfileImportPlan Plan(SourceProfile source, MoveReport report, ProfileImportOptions options, ViewerAccounts accounts)
+    {
+        var builder = new ProfileImportBuilder(source, options, _profile.Snapshot, _commands.Snapshot, _globals, _stores, _ledger, accounts);
+        foreach (var part in _parts().OrderBy(p => p.Order)) part.Plan(builder);
+
+        var drafts = builder.Drafts.ToDictionary(d => d.Source);
+        var decided = drafts.Values.ToDictionary(d => d.Source, d => Decide(d, options));
+        var written = decided.Values.SelectMany(d => d.Parts).Where(p => p.Write is not null).ToList();
+        NameTargets(written);
+
+        var items = new List<ProfileImportItem>();
+        var listed = new HashSet<SourceId>();
+        foreach (var line in report.Items)
+        {
+            var draft = line.Id is { } id && listed.Add(id) ? drafts.GetValueOrDefault(id) : null;
+            items.Add(Item(line, draft, draft is null ? null : decided[draft.Source]));
+        }
+        // What the report has no line for, such as the queues.
+        foreach (var draft in drafts.Values.Where(d => !listed.Contains(d.Source)))
+            items.Add(Item(new MoveItem { Id = draft.Source, Section = draft.Source.Section, Group = draft.Group, Name = draft.Name, Kind = draft.Kind, Outcome = MoveOutcome.Ready }, draft, decided[draft.Source]));
+
+        var tasks = report.Tasks.Concat(builder.Tasks).ToList();
+        if (items.Any(i => i.Status != ProfileImportStatus.Skipped && i.Placeholders.Count > 0))
+            tasks.Add(new(MoveTaskKind.Look, "Look at the steps that did not come over. They are notes in the imported actions.", [.. items.Where(i => i.Status != ProfileImportStatus.Skipped && i.Placeholders.Count > 0).Select(i => i.Name)]));
+        if (decided.Values.SelectMany(d => d.Parts).Any(p => p.Planned.Store.Kind == ActionStore.Id))
+            tasks.Add(new(MoveTaskKind.Review, "Read the imported actions, approve them, and switch them on.", []));
+
+        var changes = Changes(decided.Values, tasks);
+        return new ProfileImportPlan
+        {
+            Profile = source, Report = report, Options = options, Accounts = accounts, Items = items, Tasks = tasks,
+            Changes = changes, SwitchedOff = [.. SwitchedOff(items, decided, drafts)],
+            Signature = ImportJson.Hash(string.Join('\n', decided.Values.SelectMany(d => d.Parts.Select(p => $"{p.Planned.Entry:D} {d.Status} {p.Write is not null} {p.Print}")))),
+        };
+    }
+
+    /// <summary>One Cuebot item with what becomes of it.</summary>
+    private sealed class Part(ImportPart part, string? now, string print)
+    {
+        public ImportPart Planned => part;
+        public string? Now => now;
+
+        /// <summary>The print of the source's version.</summary>
+        public string Print => print;
+
+        /// <summary>What is written, or null.</summary>
+        public string? Write { get; set; }
+
+        /// <summary>It is there already but not in the ledger, for example after an older backup of Cuebot was put back.</summary>
+        public bool Adopt { get; set; }
+    }
+
+    private sealed record Decision(ProfileImportStatus Status, string Why, bool Newer, List<Part> Parts);
+
+    private Decision Decide(ProfileImportDraft draft, ProfileImportOptions options)
+    {
+        if (draft.Clashes is { } clash) return new(ProfileImportStatus.Clash, clash, false, []);
+        if (draft.Skipped is { } why) return new(ProfileImportStatus.Skipped, why, false, []);
+        if (draft.Parts.Count == 0) return new(ProfileImportStatus.Skipped, "Cuebot cannot bring this over yet.", false, []);
+
+        var parts = new List<Part>();
+        bool added = false, changed = false, edited = false, deleted = false, newer = false;
+        foreach (var part in draft.Parts)
+        {
+            var now = part.Store.Read([part.Key]).GetValueOrDefault(part.Key);
+            var state = new Part(part, now, part.Store.Print(part.Json));
+            parts.Add(state);
+            var known = _ledger.Find(part.Entry)?.Print;
+            var isNewer = known is not null && !part.Store.SamePrint(known, state.Print);
+            if (now is null)
+            {
+                deleted |= known is not null;
+                added |= known is null;
+                newer |= isNewer;
+            }
+            else if (part.Store.Print(now) is var print && part.Store.SamePrint(state.Print, print))
+            {
+                state.Adopt = known is null || isNewer;
+            }
+            else if (known is null || !part.Store.SamePrint(known, print))
+            {
+                edited = true;
+                newer |= isNewer;
+            }
+            else changed = true;
+        }
+
+        if (options.Leave.Contains(draft.Source)) return new(ProfileImportStatus.Skipped, "You left it out.", false, []);
+        var status = deleted ? ProfileImportStatus.YouDeleted : edited ? ProfileImportStatus.YouChanged
+            : changed || added && parts.Any(p => p.Now is not null) ? ProfileImportStatus.Changed : added ? ProfileImportStatus.New : ProfileImportStatus.Unchanged;
+        if ((deleted || edited) && !options.TakeBackupVersion.Contains(draft.Source))
+            return new(status, deleted ? "You deleted it in Cuebot, so it stays away." : "You changed it in Cuebot, so it stays as it is.", newer, []);
+        if (deleted || edited) status = parts.All(p => p.Now is null) ? ProfileImportStatus.New : ProfileImportStatus.Changed;
+
+        foreach (var part in parts.Where(p => p.Now is null || !p.Planned.Store.SamePrint(p.Print, p.Planned.Store.Print(p.Now))))
+            part.Write = part.Now is null ? part.Planned.Json : part.Planned.Store.Update(part.Now, part.Planned.Json, draft.KeptOff.Count == 0);
+        return new(status, "", false, parts);
+    }
+
+    /// <summary>
+    /// The import names other actions by id. In the actions that are written it says their names instead, as the editor does,
+    /// wherever a name leads to exactly that action.
+    /// </summary>
+    private void NameTargets(List<Part> written)
+    {
+        var actions = Named(_profile.Snapshot.Actions.Select(a => (a.Id, a.Name)), ActionStore.Id, json => ImportJson.Read<ActionDefinition>(json).Name);
+        var queues = Named(_profile.Snapshot.Queues.Select(q => (q.Id, q.Name)), QueueStore.Id, json => ImportJson.Read<QueueDefinition>(json).Name);
+        var single = actions.Values.GroupBy(n => n, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() == 1).Select(g => g.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var part in written.Where(p => p.Planned.Store.Kind == ActionStore.Id))
+        {
+            var action = ImportJson.Read<ActionDefinition>(part.Write!);
+            TransferReferences.Rewrite(action, (kind, value) =>
+            {
+                if (!Guid.TryParse(value, out var id)) return null;
+                if (kind == TransferKind.Queue) return queues.GetValueOrDefault(id, "");
+                return kind == TransferKind.Action && actions.TryGetValue(id, out var name) && single.Contains(name) && TransferReferences.IsLiteral(name) && !Guid.TryParse(name, out _) ? name : null;
+            });
+            part.Write = ImportJson.Write(action);
+        }
+
+        Dictionary<Guid, string> Named(IEnumerable<(Guid Id, string Name)> now, string store, Func<string, string> nameOf)
+        {
+            var names = now.DistinctBy(n => n.Id).ToDictionary(n => n.Id, n => n.Name.Trim());
+            foreach (var part in written.Where(p => p.Planned.Store.Kind == store)) names[Guid.Parse(part.Planned.Key)] = nameOf(part.Write!).Trim();
+            return names;
+        }
+    }
+
+    private List<ImportChange> Changes(IEnumerable<Decision> decisions, List<MoveTask> tasks)
+    {
+        var changes = new List<ImportChange>();
+        var at = _time.GetUtcNow();
+        foreach (var decision in decisions)
+            foreach (var part in decision.Parts)
+            {
+                // Every part of one item is undone or kept together with the others.
+                var owner = decision.Parts[0].Planned.Entry;
+                if (part.Write is { } json) changes.Add(new(part.Planned.Store, owner, new(part.Planned.Key, part.Now, json), part.Print));
+                if (part.Write is null && !part.Adopt) continue;
+                var key = part.Planned.Entry.ToString("D");
+                var entry = ImportJson.Write(new ImportLedgerEntry { Source = owner, Kind = part.Planned.Store.Kind, Print = part.Print, WasOn = part.Planned.WasOn, At = at });
+                changes.Add(new(_ledger, owner, new(key, _ledger.Read([key]).GetValueOrDefault(key), entry), _ledger.Print(entry)));
+            }
+        var list = _toDo.From(tasks);
+        var now = _toDo.Read([ImportToDoList.Key]).GetValueOrDefault(ImportToDoList.Key);
+        // The list belongs to an import that brings something, or to the first one.
+        if (list != now && (changes.Count > 0 || now is null)) changes.Add(new(_toDo, Guid.Empty, new(ImportToDoList.Key, now, list), list is null ? null : _toDo.Print(list)));
+        return changes;
+    }
+
+    private static ProfileImportItem Item(MoveItem line, ProfileImportDraft? draft, Decision? decision) => new()
+    {
+        Source = line.Id ?? new SourceId(line.Section, ""), Name = line.Name, Group = line.Group, Kind = line.Kind, Count = line.Count, Outcome = line.Outcome, Reasons = line.Reasons,
+        Status = decision?.Status ?? ProfileImportStatus.Skipped,
+        Why = decision?.Why ?? (line.Outcome == MoveOutcome.NotRead ? "It could not be read." : "It comes with a later part of the move."),
+        BackupIsNewer = decision?.Newer ?? false, WasOn = draft?.Parts.Any(p => p.WasOn) ?? false,
+        KeptOff = draft?.KeptOff ?? [], Notes = draft?.Notes ?? [], Placeholders = draft?.Placeholders ?? [],
+    };
+
+    /// <summary>What comes in switched off and may be switched on after reading it.</summary>
+    private static IEnumerable<ImportedOffItem> SwitchedOff(IEnumerable<ProfileImportItem> items, Dictionary<SourceId, Decision> decided, Dictionary<SourceId, ProfileImportDraft> drafts)
+    {
+        foreach (var item in items)
+        {
+            if (!item.IsWritten || item.KeptOff.Count > 0 || !decided.TryGetValue(item.Source, out var decision)) continue;
+            foreach (var part in decision.Parts.Where(p => p.Write is not null && p.Now is null))
+            {
+                (TransferKind Kind, bool On) made = part.Planned.Store.Kind switch
+                {
+                    ActionStore.Id => (TransferKind.Action, ImportJson.Read<ActionDefinition>(part.Write!).Enabled),
+                    ChatCommandStore.Id => (TransferKind.Command, ImportJson.Read<CommandDefinition>(part.Write!).Enabled),
+                    TimerGroupStore.Id => (TransferKind.TimerGroup, ImportJson.Read<TimerGroupDefinition>(part.Write!).Enabled),
+                    _ => (TransferKind.Global, true),
+                };
+                if (made.On) continue;
+                yield return new ImportedOffItem(made.Kind, Guid.Parse(part.Planned.Key), part.Planned.Store.Name(part.Planned.Key, part.Write!), part.Planned.WasOn,
+                    made.Kind == TransferKind.Action ? "Comes from your other bot. Read it first." : "", [.. drafts[item.Source].Notes]);
+            }
+        }
+    }
+}

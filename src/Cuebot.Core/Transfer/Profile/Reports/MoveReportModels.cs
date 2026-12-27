@@ -77,6 +77,8 @@ public sealed record MoveTextCode(string Name, TextCodeStatus Status)
 /// </summary>
 public sealed class MoveItem
 {
+    /// <summary>The row of the source it stands for; null for a line about many rows or about none.</summary>
+    public SourceId? Id { get; init; }
     public required SourceSection Section { get; init; }
     public required MoveGroup Group { get; init; }
     public required string Name { get; init; }

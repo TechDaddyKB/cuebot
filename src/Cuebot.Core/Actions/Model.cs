@@ -55,6 +55,13 @@ public sealed class ActionDefinition
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ActionReview? Review { get; set; }
 
+    /// <summary>
+    /// The action was imported and its texts still hold codes only the resolver for imported items can answer; null for
+    /// every other action. JSON: "sourceText".
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? SourceText { get; set; }
+
     public List<TriggerDefinition> Triggers { get; set; } = [];
     public List<SubActionDefinition> SubActions { get; set; } = [];
 

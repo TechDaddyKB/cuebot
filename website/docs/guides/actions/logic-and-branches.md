@@ -241,11 +241,14 @@ your alerts; change it once and every alert changes.
 | **Values to pass** | Extra variables for the other action, one `name=value` per line. | empty |
 | **Skip if the action is off** | Ticked: a switched off action is not run, and the next step goes on. | Not ticked |
 | **Use the action's queue** | Ticked: the other action waits for its turn in its own queue. Only works when **Wait for it to finish** is not ticked. | Not ticked |
+| **Words to pass** | What the other action gets as if a viewer typed it after its command, like `cozycass 50`. | empty: this action's own words |
+| **Check the rules of its command** | Ticked: the other action only runs if the viewer may use its chat command now. Groups, waiting times and points count, and the viewer pays. | Not ticked |
 
 - The other action gets a **copy** of this action's variables, so `%user%` works there too.
 - With **Values to pass** you give it more, or other, values. With `prize=%item%` and `times=3` the other action has
   `%prize%` and `%times%`. This action's own variables don't change. Text from a viewer stays plain text: a `%name%`
   in it is not filled in again.
+- With **Words to pass** the other action has them in `%rawInput%`, `%input0%`, `%input1%` and so on.
 - It starts at once: it doesn't wait in its queue, unless you tick **Use the action's queue** and don't wait for it. An
   action you wait for always runs at once, because both would wait for each other if they share a queue.
 - It runs even if that action is switched **Off**, unless you tick **Skip if the action is off**. So a helper action can

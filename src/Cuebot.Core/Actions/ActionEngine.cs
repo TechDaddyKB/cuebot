@@ -988,5 +988,5 @@ public sealed class ActionEngine : IDisposable
     internal sealed class SubActionFailedException(string message, Exception? inner = null) : InvalidOperationException(message, inner);
 
     /// <summary>Actions run each other without end; never carried on after, or every level would try again.</summary>
-    private sealed class NestingLimitException(string message) : InvalidOperationException(message);
+    internal sealed class NestingLimitException(string message) : InvalidOperationException(message);
 }
