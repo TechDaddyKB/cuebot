@@ -23,7 +23,7 @@ public sealed partial class MoveReportBuilder
     private readonly Dictionary<string, long> _kinds = new(StringComparer.Ordinal);
     private readonly HashSet<string> _services = new(StringComparer.OrdinalIgnoreCase);
     private readonly CancellationToken _cancel;
-    private bool _hasChatReplies;
+    private bool _hasChatReplies, _hasSteps;
 
     private MoveReportBuilder(SourceProfile profile, ProfileDestinationCatalog catalog, CancellationToken cancel) =>
         (_profile, _catalog, _cancel, _steps, _names) = (profile, catalog, cancel, new StepDestinations(catalog, profile.Settings.Choice("DefaultStreamingSoftware")?.Number, profile.Widgets), new TextCodeNames(profile));

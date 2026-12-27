@@ -583,6 +583,7 @@ public sealed class OverlayImportTests : IAsyncLifetime
         Assert.Equal($"subathon.control(timer={timer.Id}, mode=Pause)", Shown("pause"));
         Assert.Equal($"subathon.control(timer={timer.Id}, mode=Resume)", Shown("resume"));
         Assert.Equal($"goals.addPoints(goal={goal.Id}, points=2, useMultiplier=false)", Shown("goal"));
+        Assert.All(new[] { "add", "pause", "resume", "goal" }, name => Assert.Equal(AfterMiss.NextStep, Host.Action(name).SubActions.Single().AfterMiss));
         Assert.Equal("note", Shown("follows"));
         Assert.Equal("note", Shown("nobody"));
         foreach (var name in new[] { "follows", "nobody" })

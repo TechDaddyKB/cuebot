@@ -114,6 +114,7 @@ public sealed partial class MoveReportBuilder
             }
             if (step.Risk.HasFlag(SourceRisk.PageCode))
                 draft.Add(MoveOutcome.Differs, where, "This overlay has its own page code. Cuebot cannot tell yet if you changed it. Your changes stay off until you read them.");
+            _hasSteps |= step.IsKnown;
             if (step.IsKnown) _services.Add(Compact(step.Kind[..^"ActionModel".Length]));
             Ask(draft, step.Fields, where);
             Codes(draft, step.Fields);

@@ -148,6 +148,7 @@ internal sealed class SourceStepTranslators
     public SubActionDefinition Translate(SourceStep step, SourceStepContext context)
     {
         var result = Find(step, context);
+        CarryOnSteps.Mark(result.Steps);
         SubActionDefinition made;
         if (result.IsPlaceholder) made = Placeholder(step, result.Problem!, context);
         else if (result.Steps.Count == 0) made = context.Make(CommentSubAction.Id, ("text", $"{Title(step)}: {result.Problem}"));
