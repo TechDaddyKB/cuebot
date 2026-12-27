@@ -298,6 +298,34 @@ public sealed class ProfileDestinationCatalogTests
         }
     }
 
+    [Theory]
+    [InlineData("1:Chat/message as bot", DestinationStatus.Differs, "phase3.14")]
+    [InlineData("20:Command/1 Disable", DestinationStatus.Differs, "phase1.5")]
+    [InlineData("25:Twitch/5 Clip", DestinationStatus.Differs, "phase3.14")]
+    [InlineData("25:Twitch/26 WarnUser", DestinationStatus.NeedsYou, "phase3.14")]
+    [InlineData("18:StreamingSoftware (OBS target)/12 SaveSourceScreenshot", DestinationStatus.NeedsYou, "phase3.14")]
+    [InlineData("53:Aitum/4 GetStatus", DestinationStatus.Differs, "phase5")]
+    [InlineData("UserV2Model.OnlineViewingMinutes", DestinationStatus.Planned, "phase3.20")]
+    [InlineData("998:JavascriptScript", DestinationStatus.NeedsYou, "phase1.9")]
+    [InlineData("54:Streamfog/0 ApplyLens", DestinationStatus.Kept, "notPlanned")]
+    [InlineData("211:TwitchChannelUnfollowed", DestinationStatus.Kept, "notPlanned")]
+    [InlineData("5:Overlay/stream boss damage/heal", DestinationStatus.Kept, "phase5")]
+    public void Transfer_report_distinguishes_partial_support_from_future_work(string key, DestinationStatus status, string stage)
+    {
+        var entry = Catalog.Lookup(key);
+        Assert.Equal(status, entry.Status);
+        Assert.Equal(stage, entry.PlanStage);
+    }
+
+    [Fact]
+    public void Subtraction_clamps_at_zero_and_shared_chat_display_cannot_gate_events()
+    {
+        Assert.Equal("points.remove", Catalog.Lookup("2:Consumables/1 SubtractFromUser").Destination?.Id);
+        var shared = Catalog.LookupSetting("SettingsV3Model", "TwitchAllowSharedChatEvents");
+        Assert.Equal(DestinationStatus.Differs, shared.Status);
+        Assert.Empty(shared.Targets);
+    }
+
     [Fact]
     public void Typed_lookups_resolve_known_items()
     {
