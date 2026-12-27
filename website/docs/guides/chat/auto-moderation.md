@@ -23,6 +23,16 @@ It is **off** until you turn it on, and it works on Twitch, YouTube and Kick. On
 
 You cannot choose **On** before it has watched once. That way a mistake in a rule never hits your viewers by surprise.
 
+## Bringing rules over from another bot
+
+Imported rules start in **Only watch**. If you already set up rules here, Cuebot keeps yours. Check blocked words,
+links, capitals, symbols, emotes and who may chat. Words that used to trigger a ban go under **The worst words**.
+Choose the consequence yourself. Read and approve each strike action before switching it on.
+
+Strikes come over once per matched viewer. Cuebot keeps counts you already had or changed here. A name alone
+never gives someone a strike. Check **Strikes** before turning moderation on. Imported rules keep strikes until
+you remove them, unless the backup called for a reset at startup.
+
 ## Who is never touched
 
 - You, your moderators, your bot account, known bots and Cuebot itself. This cannot be changed.
