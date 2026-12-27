@@ -46,6 +46,11 @@ public static class ActionCodeExporter
             writer.Warn("The action carries on after a failed step. Code does not: a step that fails here ends the script, " +
                         "unless you catch the error yourself.");
         }
+        if (Flatten(steps).Any(s => s.AfterMiss is not null))
+        {
+            writer.Warn("Some steps carry on when a program is not connected, or when a scene, reward, viewer or file is not there. " +
+                        "Code does not: such a step ends the script, unless you catch the error yourself.");
+        }
         if (action.SourceText == true)
         {
             writer.Warn("The action understands old $codes, such as $targetusername. Code does not: they stay in the text as they are. " +

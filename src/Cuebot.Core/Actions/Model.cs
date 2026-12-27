@@ -116,6 +116,13 @@ public sealed class SubActionDefinition
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Guid? EditedBy { get; set; }
 
+    /// <summary>
+    /// Set by the import on steps the other bot went on after: what follows a <see cref="StepMiss"/> of this step. Null (all
+    /// other steps): a miss is a failure like any other. The run still counts as failed. JSON: "afterMiss".
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public AfterMiss? AfterMiss { get; set; }
+
     public List<SubActionDefinition> Branch(string name)
     {
         if (!Branches.TryGetValue(name, out var list)) Branches[name] = list = [];

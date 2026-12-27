@@ -189,10 +189,18 @@ internal sealed class PreviewRun
         }
         finally
         {
+            if (step.AfterMiss is not null && entry.State is PreviewState.Planned or PreviewState.NotPreviewed) entry.Note = Carries(entry.Note);
             _nesting--;
             _maybe = maybe;
             _parent = parent;
         }
+    }
+
+    /// <summary>The preview asks nobody whether a target is there, so it only says what happens when it is not.</summary>
+    private static string Carries(string? note)
+    {
+        const string text = "If its target is not there, the action carries on.";
+        return note is null ? text : $"{note} {text}";
     }
 
     /// <summary>

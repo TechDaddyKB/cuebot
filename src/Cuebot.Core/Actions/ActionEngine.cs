@@ -658,8 +658,11 @@ public sealed class ActionEngine : IDisposable
                     continue;
                 }
                 outcome = FlowOutcome.Stop;
-                outcome = await RunStepAsync(context, step, ct).ConfigureAwait(false);
+                (outcome, var endsList) = await RunStepAsync(context, step, ct, chain.Skip(next)).ConfigureAwait(false);
                 if (outcome != FlowOutcome.Completed) return outcome;
+                if (!endsList) continue;
+                for (; next < chain.Count; next++)
+                    Skipped(context, chain[next], chain[next].Enabled ? "Needs the step before it, which could not do its work" : "Turned off");
             }
             return outcome = FlowOutcome.Completed;
         }
@@ -699,7 +702,7 @@ public sealed class ActionEngine : IDisposable
         var pick = memory is null
             ? WeightedRandom.Pick(enabled, s => s.Weight, _random)
             : memory.Pick(key, enabled, s => s.Id.ToString(), s => s.Weight, _random);
-        return pick is null ? FlowOutcome.Completed : await RunListAsync(context, () => RunStepAsync(context, pick, ct), ct).ConfigureAwait(false);
+        return pick is null ? FlowOutcome.Completed : await RunListAsync(context, async () => (await RunStepAsync(context, pick, ct).ConfigureAwait(false)).Outcome, ct).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -711,7 +714,7 @@ public sealed class ActionEngine : IDisposable
         foreach (var step in steps)
             if (!step.Enabled) Skipped(context, step, "Turned off");
         return RunListAsync(context, () => RunForksAsync(context, steps.Where(s => s.Enabled).Select(step => (Func<ActionRunContext, CancellationToken, Task<FlowOutcome>>)
-            ((fork, token) => RunStepAsync(fork, step, token))).ToArray(), ct), ct);
+            (async (fork, token) => (await RunStepAsync(fork, step, token).ConfigureAwait(false)).Outcome)).ToArray(), ct), ct);
     }
 
     /// <summary>
@@ -873,16 +876,35 @@ public sealed class ActionEngine : IDisposable
     internal Task<FlowOutcome> RunStepsAsync(ActionRunContext context, IReadOnlyList<SubActionDefinition> steps, CancellationToken ct) =>
         RunChainCoreAsync(context, steps, ct);
 
-    private async Task<FlowOutcome> RunStepAsync(ActionRunContext context, SubActionDefinition step, CancellationToken ct)
+    /// <summary>How a step ended.</summary>
+    /// <param name="Missed">The text of the miss the action carries on after (<see cref="SubActionDefinition.AfterMiss"/>).</param>
+    private readonly record struct StepEnd(FlowOutcome Outcome, string? Missed = null);
+
+    /// <param name="rest">The steps after it in its list, which are skipped when it misses and they need it.</param>
+    /// <returns>How it ended, and whether the rest of its list is skipped.</returns>
+    private async Task<(FlowOutcome Outcome, bool EndsList)> RunStepAsync(ActionRunContext context, SubActionDefinition step, CancellationToken ct,
+        IEnumerable<SubActionDefinition>? rest = null)
+    {
+        var end = await RunTracedStepAsync(context, step, ct).ConfigureAwait(false);
+        if (end.Missed is not { } missed) return (end.Outcome, false);
+        var endsList = step.AfterMiss == AfterMiss.EndList;
+        StepMisses.ForgetResults(context, step, endsList && rest is not null ? rest.Where(s => s.Enabled) : []);
+        context.Failures.Add(missed);
+        if (context.Failures.IsFirstMiss(step.Id)) _log.Warn(Source, $"'{context.Action.Name}' carries on after a step that could not do its work. {missed}");
+        return (end.Outcome, endsList);
+    }
+
+    private async Task<StepEnd> RunTracedStepAsync(ActionRunContext context, SubActionDefinition step, CancellationToken ct)
     {
         if (context.Trace is not { } trace) return await RunStepCoreAsync(context, step, ct).ConfigureAwait(false);
         var parent = context.CurrentStep;
         var entry = context.CurrentStep = trace.Start(parent, context.Lane, step, StepName(step));
         try
         {
-            var outcome = await RunStepCoreAsync(context, step, ct).ConfigureAwait(false);
-            trace.End(entry, ActionStepState.Ok, note: EndNote(outcome));
-            return outcome;
+            var end = await RunStepCoreAsync(context, step, ct).ConfigureAwait(false);
+            if (end.Missed is { } missed) trace.End(entry, ActionStepState.Failed, missed, "Carried on");
+            else trace.End(entry, ActionStepState.Ok, note: EndNote(end.Outcome));
+            return end;
         }
         catch (Exception ex)
         {
@@ -895,7 +917,7 @@ public sealed class ActionEngine : IDisposable
         }
     }
 
-    private async Task<FlowOutcome> RunStepCoreAsync(ActionRunContext context, SubActionDefinition step, CancellationToken ct)
+    private async Task<StepEnd> RunStepCoreAsync(ActionRunContext context, SubActionDefinition step, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         var handler = _registry.GetSubAction(step.Type)
@@ -908,7 +930,7 @@ public sealed class ActionEngine : IDisposable
         {
             try
             {
-                return await container.ExecuteFlowAsync(context, new FlowStep(this, context, handler, step), ct).ConfigureAwait(false);
+                return new(await container.ExecuteFlowAsync(context, new FlowStep(this, context, handler, step), ct).ConfigureAwait(false));
             }
             catch (Exception ex) when (ex is not OperationCanceledException and not SubActionFailedException)
             {
@@ -923,18 +945,22 @@ public sealed class ActionEngine : IDisposable
             result = await handler.ExecuteAsync(context, values, ct).ConfigureAwait(false);
             ModInfluence.AfterStep(context, handler, step, values);
         }
+        catch (Exception ex) when (step.AfterMiss is not null && ex.Miss() is not null && !ct.IsCancellationRequested && EndsOnlyItsList(ex))
+        {
+            return new(FlowOutcome.Completed, $"{handler.DisplayName}: {ex.Message}");
+        }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             throw new SubActionFailedException($"{handler.DisplayName}: {ex.Message}", ex);
         }
 
-        if (!result.Continue) return result.ToOutcome();
+        if (!result.Continue) return new(result.ToOutcome());
         if (result.Branch is { } taken) context.Trace?.Took(context.CurrentStep, taken);
         if (result.Branch is not null && step.Branches.TryGetValue(result.Branch, out var branch))
         {
-            return await RunChainAsync(context, branch, ct).ConfigureAwait(false);
+            return new(await RunChainAsync(context, branch, ct).ConfigureAwait(false));
         }
-        return FlowOutcome.Completed;
+        return new(FlowOutcome.Completed);
     }
 
     internal static ParameterValues ResolveParameters(ISubActionHandler handler, SubActionDefinition step, ActionRunContext context)

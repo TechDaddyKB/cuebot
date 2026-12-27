@@ -191,6 +191,18 @@ public sealed class ActionExportTests : IAsyncLifetime
         Assert.Contains(ActionCodeExporter.Export(action, _bot.Registry, language).Warnings, w => w.Contains("old $codes", StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData(CodeLanguage.CSharp)]
+    [InlineData(CodeLanguage.Python)]
+    public void Code_says_that_it_does_not_carry_on_after_a_miss(CodeLanguage language)
+    {
+        var step = new SubActionDefinition { Type = "core.log", Parameters = new() { ["message"] = "hi" } };
+        var action = new ActionDefinition { Name = "Marked", SubActions = [step] };
+        Assert.DoesNotContain(ActionCodeExporter.Export(action, _bot.Registry, language).Warnings, w => w.Contains("carry on", StringComparison.Ordinal));
+        step.AfterMiss = AfterMiss.NextStep;
+        Assert.Contains(ActionCodeExporter.Export(action, _bot.Registry, language).Warnings, w => w.Contains("Some steps carry on", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void Exports_warn_about_steps_elsewhere_that_change_single_steps_and_about_left_out_ones()
     {
