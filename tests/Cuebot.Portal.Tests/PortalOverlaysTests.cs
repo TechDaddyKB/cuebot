@@ -301,6 +301,23 @@ public sealed class PortalOverlaysTests : IDisposable
     }
 
     [Fact]
+    public async Task A_mods_change_to_imported_code_ends_its_approval()
+    {
+        var lead = Member(DefaultRoles.LeadModId);
+        var layer = _library.AddCustomWidget(_overlay.Id, "Own", new WidgetCode("<p>{title}</p>", "", "", """{"title": {"type": "text", "label": "Title", "value": "Hi"}}""", "{}"), null, needsApproval: true)!;
+        Assert.True(_library.Review.Approve(layer, _library.Review.Read(layer).Hash));
+
+        // Moving the layer keeps the approval and the mark; new settings reach the code, so it waits again.
+        var overlay = await GetOverlay(lead);
+        ((JsonArray)overlay["layers"]!).Single(l => (string?)l!["name"] == "Own")!["x"] = 77;
+        Ok(await Call(lead, "overlays.save", new JsonObject { ["overlay"] = overlay }));
+        var saved = _overlays.Get(_overlay.Id)!.Layers.Single(l => l.Name == "Own");
+        Assert.Equal((77.0, true, true), (saved.X, saved.CodeNeedsApproval, _library.MayRun(saved)));
+        Ok(await Call(lead, "widgets.save", new JsonObject { ["id"] = layer.ElementId.ToString(), ["data"] = new JsonObject { ["title"] = "Yo" } }));
+        Assert.False(_library.MayRun(saved));
+    }
+
+    [Fact]
     public async Task Alert_designs_can_be_edited_but_not_when_they_are_picked()
     {
         var tech = Member(DefaultRoles.TechLeadId);

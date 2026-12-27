@@ -92,8 +92,8 @@ public sealed class OverlayPackagesTests : IDisposable
         var alert = copy.Layers[0];
         Assert.Equal(0.5, alert.Opacity);
         Assert.True(BuiltInWidgets.IsAlertBox(_elements.Get(alert.ElementId!.Value)));
-        Assert.Equal("/assets/" + sound, _library.CodeFor(alert).FieldData()["alerts"]!["sound"]!.GetValue<string>());
-        Assert.Equal("Latest: ", _library.CodeFor(copy.Layers[1]).FieldData()["prefix"]!.GetValue<string>());
+        Assert.Equal("/assets/" + sound, _library.CodeToRun(alert)!.FieldData()["alerts"]!["sound"]!.GetValue<string>());
+        Assert.Equal("Latest: ", _library.CodeToRun(copy.Layers[1])!.FieldData()["prefix"]!.GetValue<string>());
         var picture = copy.Layers[2];
         Assert.Equal(("/assets/" + image, 15.0, "fadeIn", 2.0), (picture.Settings!["url"]!.GetValue<string>(), picture.Rotation, picture.Enter.Name, picture.Enter.Duration));
     }
@@ -112,7 +112,7 @@ public sealed class OverlayPackagesTests : IDisposable
         Assert.Equal(("widget", 1, 0), (result.Kind, result.Layers, result.LeftOut.Count));
         var layer = Assert.Single(_overlays.Get(target.Id)!.Layers);
         Assert.Equal(("Bought chat", 10.0, 20.0, 300.0, 400.0), (layer.Name, layer.X, layer.Y, layer.Width, layer.Height));
-        Assert.Equal("/* paid */", _library.CodeFor(layer).Js);
+        Assert.Equal("/* paid */", _library.CodeToRun(layer)!.Js);
     }
 
     [Fact]
@@ -141,11 +141,11 @@ public sealed class OverlayPackagesTests : IDisposable
         Assert.Contains(result.LeftOut, l => l.StartsWith("file 0000", StringComparison.Ordinal));
         foreach (var layer in result.Overlay.Layers)
         {
-            var code = _library.CodeFor(layer);
+            var code = _library.CodeToRun(layer)!;
             Assert.DoesNotContain("steal()", code.Js);
         }
-        Assert.Equal(BuiltInWidgets.AlertBox().Js, _library.CodeFor(result.Overlay.Layers[0]).Js);
-        Assert.True(_library.CodeFor(result.Overlay.Layers[0]).FieldData()["alerts"]!["randomPick"]!.GetValue<bool>());   // settings kept
+        Assert.Equal(BuiltInWidgets.AlertBox().Js, _library.CodeToRun(result.Overlay.Layers[0])!.Js);
+        Assert.True(_library.CodeToRun(result.Overlay.Layers[0])!.FieldData()["alerts"]!["randomPick"]!.GetValue<bool>());   // settings kept
     }
 
     [Fact]

@@ -53,6 +53,7 @@ public sealed class OverlayServer : IAsyncDisposable
     private int _disposed;
     private Action<Guid>? _overlayChanged;
     private Action<Guid>? _codeChanged;
+    private Action<Guid>? _codeApproved;
     private Action<string, JsonNode?>? _storeChanged;
     private Action<Cuebot.Core.Actions.GlobalVariableChange>? _globalChanged;
 
@@ -121,6 +122,8 @@ public sealed class OverlayServer : IAsyncDisposable
                     feed.Publish(OverlayMessage.Command("reload", overlay.Id));
             };
             code.Changed += _codeChanged;
+            _codeApproved = _codeChanged;
+            if (_services.Widgets is { } widgets) widgets.Review.Approved += _codeApproved;
         }
         if (_services.WidgetStore is { } kv)
         {
@@ -171,7 +174,7 @@ public sealed class OverlayServer : IAsyncDisposable
         switch (segments)
         {
             case ["o", var id] when Authorize(id, request) is { } overlay:
-                await WritePageAsync(context, overlay, WidgetPort).ConfigureAwait(false);
+                await WritePageAsync(context, overlay, WidgetPort, _services.Widgets).ConfigureAwait(false);
                 return;
             case ["o", var id, "ws"] when Authorize(id, request) is { } overlay:
                 await AcceptAsync(context, overlay).ConfigureAwait(false);
@@ -183,7 +186,7 @@ public sealed class OverlayServer : IAsyncDisposable
             case ["o", var id, "layers"] when Authorize(id, request) is { } overlay:
                 response.ContentType = "application/json; charset=utf-8";
                 response.Headers.CacheControl = "no-store";
-                await response.WriteAsync(new JsonArray([.. overlay.Layers.Select(OverlayWidgetHost.LayerConfig)]).ToJsonString(), context.RequestAborted)
+                await response.WriteAsync(LayersJson(overlay, _services.Widgets).ToJsonString(), context.RequestAborted)
                     .ConfigureAwait(false);
                 return;
             case ["runtime", var file] when RuntimeFiles.Contains(file):
@@ -201,7 +204,10 @@ public sealed class OverlayServer : IAsyncDisposable
     private Overlay? Authorize(string id, HttpRequest request) =>
         Guid.TryParse(id, out var guid) ? _services.Overlays?.Authorize(guid, request.Query["token"].ToString()) : null;
 
-    private static async Task WritePageAsync(HttpContext context, Overlay overlay, int widgetPort)
+    private static JsonArray LayersJson(Overlay overlay, WidgetLibrary? widgets) =>
+        new([.. overlay.Layers.Select(l => (JsonNode)OverlayWidgetHost.LayerConfig(l, widgets))]);
+
+    private static async Task WritePageAsync(HttpContext context, Overlay overlay, int widgetPort, WidgetLibrary? widgets)
     {
         var config = new JsonObject
         {
@@ -210,7 +216,7 @@ public sealed class OverlayServer : IAsyncDisposable
             ["width"] = overlay.Width,
             ["height"] = overlay.Height,
             ["token"] = overlay.Token,
-            ["layers"] = new JsonArray([.. overlay.Layers.Select(OverlayWidgetHost.LayerConfig)]),
+            ["layers"] = LayersJson(overlay, widgets),
             ["widgetPort"] = widgetPort,
         };
         var page = Resource("overlay.html")
@@ -221,16 +227,25 @@ public sealed class OverlayServer : IAsyncDisposable
         await context.Response.WriteAsync(page, context.RequestAborted).ConfigureAwait(false);
     }
 
-    /// <summary><c>{src, fieldData, widgetDuration}</c>: the document's path on the widget port and the widget's settings.</summary>
+    /// <summary>
+    /// <c>{src, fieldData, widgetDuration}</c>: the document's path on the widget port and the widget's settings; only
+    /// <c>{needsApproval}</c> while its code waits for approval.
+    /// </summary>
     private async Task WriteLayerAsync(HttpContext context, Overlay overlay, OverlayLayer layer)
     {
-        var code = _services.Widgets?.CodeFor(layer) ?? WidgetCode.Empty;
-        var json = OverlayWidgetHost.Settings(code, BuiltInWidgets.IsAlertBox(layer.ElementId is { } id ? _services.Elements?.Get(id) : null));
-        json["src"] = $"/w/{overlay.Id:D}/{layer.Id:D}?key={OverlayWidgetHost.FrameKey(overlay.Token, layer.Id)}";
+        var json = new JsonObject { ["needsApproval"] = true };
+        if (CodeToRun(layer) is { } code)
+        {
+            json = OverlayWidgetHost.Settings(code, BuiltInWidgets.IsAlertBox(layer.ElementId is { } id ? _services.Elements?.Get(id) : null));
+            json["src"] = $"/w/{overlay.Id:D}/{layer.Id:D}?key={OverlayWidgetHost.FrameKey(overlay.Token, layer.Id)}";
+        }
         context.Response.ContentType = "application/json; charset=utf-8";
         context.Response.Headers.CacheControl = "no-store";
         await context.Response.WriteAsync(json.ToJsonString(), context.RequestAborted).ConfigureAwait(false);
     }
+
+    /// <summary>The layer's code, or null while it waits for approval. Without a library there is no code at all.</summary>
+    private WidgetCode? CodeToRun(OverlayLayer layer) => _services.Widgets is { } widgets ? widgets.CodeToRun(layer) : WidgetCode.Empty;
 
     /// <summary>The widget port: widget documents (by frame key), runtime files and assets; nothing else.</summary>
     internal async Task HandleWidgetAsync(HttpContext context)
@@ -252,10 +267,10 @@ public sealed class OverlayServer : IAsyncDisposable
                 response.Headers.CacheControl = "no-store";
                 await response.WriteAsync(draft, context.RequestAborted).ConfigureAwait(false);
                 return;
-            case ["w", var id, var layerId] when WidgetLayer(id, layerId, request.Query["key"].ToString()) is { } layer:
+            case ["w", var id, var layerId] when WidgetLayer(id, layerId, request.Query["key"].ToString()) is { } layer && CodeToRun(layer) is { } code:
                 response.ContentType = "text/html; charset=utf-8";
                 response.Headers.CacheControl = "no-store";
-                await response.WriteAsync(OverlayWidgetHost.Document(_services.Widgets?.CodeFor(layer) ?? WidgetCode.Empty), context.RequestAborted).ConfigureAwait(false);
+                await response.WriteAsync(OverlayWidgetHost.Document(code), context.RequestAborted).ConfigureAwait(false);
                 return;
             case ["runtime", var file] when RuntimeFiles.Contains(file):
                 await WriteRuntimeAsync(context, file).ConfigureAwait(false);
@@ -449,6 +464,7 @@ public sealed class OverlayServer : IAsyncDisposable
         _feed?.Dispose();
         if (_overlayChanged is not null && _services.Overlays is { } overlays) overlays.Changed -= _overlayChanged;
         if (_codeChanged is not null && _services.WidgetCode is { } code) code.Changed -= _codeChanged;
+        if (_codeApproved is not null && _services.Widgets is { } widgets) widgets.Review.Approved -= _codeApproved;
         if (_storeChanged is not null && _services.WidgetStore is { } kv) kv.Changed -= _storeChanged;
         if (_globalChanged is not null) _services.Globals.VariableChanged -= _globalChanged;
         _feed = null;

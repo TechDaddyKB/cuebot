@@ -125,6 +125,8 @@ internal sealed class OverlayDesigner(Func<ServerSettings> settings, ServerServi
             ["layers"] = JsonSerializer.SerializeToNode(overlay.Layers, Json.Options),
             ["preview"] = OverlayServer.PathFor(overlay),
         },
+        // Layers that stay empty until the streamer reads and approves their code.
+        ["needsApproval"] = new JsonArray([.. overlay.Layers.Where(l => services.Widgets?.MayRun(l) == false).Select(l => (JsonNode)l.Id.ToString("D"))]),
         ["elements"] = new JsonArray([.. (services.Widgets?.Library() ?? []).Select(entry => (JsonNode)new JsonObject
         {
             ["id"] = entry.Element.Id.ToString("D"),
@@ -175,7 +177,11 @@ internal sealed class OverlayDesigner(Func<ServerSettings> settings, ServerServi
         {
             return "The layers could not be read: " + ex.Message;
         }
-        var elements = (services.Elements?.All() ?? []).Select(e => e.Id).ToHashSet();
+        var library = services.Elements?.All() ?? [];
+        var elements = library.Select(e => e.Id).ToHashSet();
+        // Decided here, never by the page: a layer cannot be saved without the review its code needs.
+        var reviewed = library.Where(e => e.Review is not null).Select(e => e.Id)
+            .Concat(services.Overlays!.All().SelectMany(o => o.Layers).Where(l => l.CodeNeedsApproval).Select(l => l.ElementId ?? Guid.Empty)).ToHashSet();
         var clean = new List<OverlayLayer>();
         var seen = new HashSet<Guid>();
         foreach (var layer in layers)
@@ -193,6 +199,7 @@ internal sealed class OverlayDesigner(Func<ServerSettings> settings, ServerServi
             {
                 layer.ElementId = null;
             }
+            layer.CodeNeedsApproval = layer.ElementId is { } used && reviewed.Contains(used);
             layer.Name = string.IsNullOrWhiteSpace(layer.Name) ? layer.Type : layer.Name.Trim();
             layer.Width = Math.Clamp(layer.Width, 1, OverlayStore.MaxSize);
             layer.Height = Math.Clamp(layer.Height, 1, OverlayStore.MaxSize);

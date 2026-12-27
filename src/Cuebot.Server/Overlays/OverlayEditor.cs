@@ -18,7 +18,9 @@ namespace Cuebot.Server.Overlays;
 /// <item><c>GET /edit/{overlayId}/{layerId}</c>: the editor page (settings form from FIELDS, code panes, CSS override,
 /// preview and per-platform Emulate); for Cuebot's alert box the alert designer instead, unless <c>?code=1</c>.</item>
 /// <item><c>GET|POST /edit/api/{overlayId}/{layerId}</c>: the widget's code, or saving it (which reloads its overlays).</item>
-/// <item><c>POST .../preview</c>: a draft document for the preview, served briefly from the widget port at <c>/p/{id}</c>.</item>
+/// <item><c>POST .../approve</c> <c>{hash}</c>: the streamer read imported code and lets exactly that code run.</item>
+/// <item><c>POST .../preview</c>: a draft document for the preview, served briefly from the widget port at <c>/p/{id}</c>;
+/// refused while the layer's code waits for approval.</item>
 /// <item><c>POST .../request</c>: the preview's SE_API requests.</item>
 /// <item><c>POST /edit/api/emulate</c>: sample events for one platform, converted like real ones but sent nowhere.</item>
 /// <item><c>POST /edit/api/assets?name=...</c>: uploads a file for image, video and sound fields.</item>
@@ -75,8 +77,11 @@ internal sealed class OverlayEditor(Func<ServerSettings> settings, ServerService
                 if (isPost) await SaveAsync(context, layer).ConfigureAwait(false);
                 else await JsonAsync(context, CodeJson(layer)).ConfigureAwait(false);
                 return true;
+            case ["edit", "api", var o, var l, "approve"] when isPost && Find(o, l) is (_, var layer):
+                await ApproveAsync(context, layer).ConfigureAwait(false);
+                return true;
             case ["edit", "api", var o, var l, "preview"] when isPost && Find(o, l) is (_, var layer):
-                await JsonAsync(context, Preview(ReadCode(await ReadJsonAsync(context).ConfigureAwait(false)), layer)).ConfigureAwait(false);
+                await PreviewAsync(context, layer).ConfigureAwait(false);
                 return true;
             case ["edit", "api", var o, var l, "request"] when isPost && Find(o, l) is (_, var layer):
                 await AnswerAsync(context, layer).ConfigureAwait(false);
@@ -121,8 +126,9 @@ internal sealed class OverlayEditor(Func<ServerSettings> settings, ServerService
             ["emulate"] = JsonSerializer.SerializeToNode(OverlayEmulator.Kinds),
             ["voices"] = new JsonArray([.. (services.Speaker?.Aliases ?? []).Select(a => (JsonNode)a)]),
         };
+        // The alert designer has no place to read code, so code that waits for approval opens in the code editor.
         var alertBox = BuiltInWidgets.IsAlertBox(layer.ElementId is { } id ? services.Elements?.Get(id) : null)
-                       && context.Request.Query["code"] != "1";
+                       && services.Widgets?.MayRun(layer) != false && context.Request.Query["code"] != "1";
         var page = OverlayServer.Resource(alertBox ? "alerts.html" : "editor.html")
             .Replace("/*CUEBOT_EDITOR*/{}", OverlayServer.ScriptJson(config), StringComparison.Ordinal)
             .Replace("{{title}}", WebUtility.HtmlEncode(layer.Name), StringComparison.Ordinal);
@@ -136,8 +142,9 @@ internal sealed class OverlayEditor(Func<ServerSettings> settings, ServerService
 
     private JsonObject CodeJson(OverlayLayer layer)
     {
-        var code = services.Widgets?.CodeFor(layer) ?? WidgetCode.Empty;
-        return new JsonObject
+        var read = services.Widgets?.Review.Read(layer) ?? new ReviewedCode(WidgetCode.Empty, "", false);
+        var code = read.Code;
+        var json = new JsonObject
         {
             ["name"] = layer.Name,
             ["html"] = code.Html,
@@ -148,6 +155,26 @@ internal sealed class OverlayEditor(Func<ServerSettings> settings, ServerService
             ["data"] = WidgetCode.Strict(code.Data),
             ["cssOverride"] = code.CssOverride,
         };
+        if (read.NeedsApproval)
+        {
+            json["needsApproval"] = true;
+            json["hash"] = read.Hash;
+        }
+        return json;
+    }
+
+    private async Task ApproveAsync(HttpContext context, OverlayLayer layer)
+    {
+        var json = await ReadJsonAsync(context).ConfigureAwait(false);
+        var hash = json?["hash"] is JsonValue v && v.GetValueKind() == JsonValueKind.String ? v.GetValue<string>() : "";
+        if (services.Widgets?.Review.Approve(layer, hash) == true)
+        {
+            services.Log.Info("Overlays", $"The code of '{layer.Name}' was approved");
+            await JsonAsync(context, new JsonObject { ["approved"] = true }).ConfigureAwait(false);
+            return;
+        }
+        await JsonAsync(context, new JsonObject { ["error"] = "The code is not the code you read any more. Load this page again and read it." }, StatusCodes.Status409Conflict)
+            .ConfigureAwait(false);
     }
 
     private static WidgetCode ReadCode(JsonObject? json)
@@ -168,13 +195,22 @@ internal sealed class OverlayEditor(Func<ServerSettings> settings, ServerService
             await JsonAsync(context, new JsonObject { ["error"] = ex.Message }, StatusCodes.Status400BadRequest).ConfigureAwait(false);
             return;
         }
-        if (layer.ElementId is not { } element || services.WidgetCode is not { } store)
+        if (layer.ElementId is null || services.Widgets is not { } widgets)
         {
             await JsonAsync(context, new JsonObject { ["error"] = "This layer has no widget code" }, StatusCodes.Status400BadRequest).ConfigureAwait(false);
             return;
         }
-        store.Write(element, code);
+        widgets.Review.SaveOwn(layer, code);
         await JsonAsync(context, new JsonObject { ["saved"] = true }).ConfigureAwait(false);
+    }
+
+    private async Task PreviewAsync(HttpContext context, OverlayLayer layer)
+    {
+        var code = ReadCode(await ReadJsonAsync(context).ConfigureAwait(false));
+        // The text comes from the page, but it is the code the streamer has not approved yet.
+        if (services.Widgets?.MayRun(layer) == false)
+            await JsonAsync(context, new JsonObject { ["error"] = "Read and approve the code first", ["needsApproval"] = true }, StatusCodes.Status409Conflict).ConfigureAwait(false);
+        else await JsonAsync(context, Preview(code, layer)).ConfigureAwait(false);
     }
 
     /// <summary>

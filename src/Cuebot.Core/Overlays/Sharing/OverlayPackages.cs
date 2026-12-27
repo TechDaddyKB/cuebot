@@ -107,6 +107,8 @@ public sealed partial class OverlayPackages(OverlayStore overlays, ElementStore 
                     ["builtIn"] = BuiltInWidgets.KindOf(element),
                     ["cuebot"] = cuebots,
                 };
+                // Whoever opens the package approves the code for themselves, whatever was approved here.
+                if (element?.Review is not null || layer.CodeNeedsApproval) widgets[id]!["needsApproval"] = true;
                 node["widget"] = id;
                 foreach (var (_, get) in Panes) Collect(get(widget), assetNames);
             }
@@ -255,7 +257,7 @@ public sealed partial class OverlayPackages(OverlayStore overlays, ElementStore 
             }
         }
         var name = Str(info["name"]) is { Length: > 0 } n ? n : layerName;
-        return library.AddCustomWidget(overlay.Id, name, widget, settings);
+        return library.AddCustomWidget(overlay.Id, name, widget, settings, info["needsApproval"] is JsonValue v && v.TryGetValue<bool>(out var needs) && needs);
     }
 
     /// <summary>Copies a packaged layer's place, size and look onto the layer just made.</summary>

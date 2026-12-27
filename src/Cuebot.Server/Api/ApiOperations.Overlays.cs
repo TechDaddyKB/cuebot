@@ -88,7 +88,7 @@ public sealed partial class ApiOperations
     private JsonObject LayerJson(OverlayLayer l)
     {
         var element = l.ElementId is { } id ? services.Elements?.Get(id) : null;
-        return new JsonObject
+        var json = new JsonObject
         {
             ["id"] = l.Id.ToString(),
             ["name"] = l.Name,
@@ -100,6 +100,8 @@ public sealed partial class ApiOperations
             ["exit"] = new JsonObject { ["name"] = l.Exit.Name, ["duration"] = l.Exit.Duration },
             ["settings"] = OverlayLayerTypes.Static.Contains(l.Type) ? l.Settings?.DeepClone() : null,
         };
+        if (services.Widgets?.MayRun(l) == false) json["needsApproval"] = "Imported code. It does not run until the streamer reads and approves it in Cuebot's widget editor.";
+        return json;
     }
 
     private bool IsChatBox(OverlayLayer l)
