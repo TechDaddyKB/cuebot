@@ -45,6 +45,7 @@ public sealed class CompanionLiveDemo
         try
         {
             DocsDemoData.Seed(host);
+            More(host);
             Deck(host);
 
             var servers = host.Get<ServerManager>();
@@ -84,6 +85,22 @@ public sealed class CompanionLiveDemo
         {
             try { Directory.Delete(data, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
         }
+    }
+
+    /// <summary>What only the phone's pictures need: an action that asks first, and a second mod change waiting for a yes.</summary>
+    private static void More(AppHost host)
+    {
+        var actions = host.Get<Cuebot.Core.Actions.ProfileService>();
+        actions.Profile.Actions.Add(new Cuebot.Core.Actions.ActionDefinition
+        {
+            Name = "Stream ending", Group = "Stream",
+            SubActions = [new Cuebot.Core.Actions.SubActionDefinition { Type = "core.log", Parameters = { ["message"] = "Stream ending" } }],
+        });
+        actions.NotifyChanged();
+        var riley = host.Get<Cuebot.Portal.Members.PortalDirectory>().Members.First(m => m.Name == "Riley");
+        var command = new Cuebot.Core.Commands.CommandDefinition { Name = "!schedule", Commands = ["!schedule"] };
+        host.Get<Cuebot.Portal.Changes.PortalChanges>().SubmitAsync(riley, Cuebot.Portal.Changes.CommandArea.AreaName, command.Id,
+            Cuebot.Portal.Changes.PortalChanges.ToNode(command)).GetAwaiter().GetResult();
     }
 
     /// <summary>Takes messages and sends them nowhere, so the app's send box works as it does during a stream.</summary>
@@ -201,6 +218,10 @@ public sealed class CompanionLiveDemo
                         Button("Death +1", 1, 1, "Death counter (Python)", "mdi:skull", "#c62828"),
                         Button("Raid thanks", 1, 2, "Raid thank-you (C#)", "mdi:heart", "#ad1457"),
                         Button("Shout-out", 1, 3, "Thank new followers", "mdi:bullhorn", "#5d4037"),
+                        Button("Lights", 2, 0, "Light colour (!color)", "mdi:lightbulb", "#455a64"),
+                        Button("Raiders", 2, 1, "Welcome raiders", "mdi:account-group", "#283593"),
+                        Button("Entrance", 2, 2, "Big entrance", "mdi:trumpet", "#00695c"),
+                        Button("End stream", 2, 3, "Stream ending", "mdi:stop", "#37474f"),
                     ],
                 },
                 new DeckPage

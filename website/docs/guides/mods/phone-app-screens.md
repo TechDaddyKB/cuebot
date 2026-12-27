@@ -42,7 +42,7 @@ starts. A short tap in that corner still presses the button under it.
 
 <div class="grid" markdown>
 
-![Choose a deck, the first time after pairing: Stream deck 4 × 3 with 2 pages, Games 3 × 2, Moderation 2 × 2](../../assets/shots/mobile/phone/deck-choose-after-pairing.png){ width="320" }
+![Choose a deck, the first time after pairing: Stream deck 4 × 3 with 2 pages, Games 2 × 3, Moderation 2 × 2](../../assets/shots/mobile/phone/deck-choose-after-pairing.png){ width="320" }
 
 ![Stream mode on a phone: only the buttons, no bars. Hold the top-right corner to leave](../../assets/shots/mobile/phone/deck-stream-mode.png){ width="320" }
 
@@ -78,9 +78,9 @@ on a tablet or a phone held sideways.
 
 ![The top of the Dashboard: Profile Kitsune, connection chips, Quick actions, a running Subathon timer and a Sub goal](../../assets/shots/mobile/phone/dashboard-top.png){ width="320" }
 
-![Further down: the Subathon timer, the Sub goal with its steps, and Top spenders](../../assets/shots/mobile/phone/dashboard-middle.png){ width="320" }
+![Further down: Quick actions, the Subathon timer, and the Sub goal with its steps](../../assets/shots/mobile/phone/dashboard-middle.png){ width="320" }
 
-![The bottom: Top spenders for this stream, and the This stream totals](../../assets/shots/mobile/phone/dashboard-bottom.png){ width="320" }
+![Below that: Top spenders for this stream, the This stream totals and the start of Activity](../../assets/shots/mobile/phone/dashboard-bottom.png){ width="320" }
 
 </div>
 
@@ -88,7 +88,7 @@ on a tablet or a phone held sideways.
 
 ![A real setup: the Dashboard on a tablet held sideways, with Twitch, OBS, Rumble, YouTube, Kick and StreamElements connected, Top spenders and Activity](../../assets/shots/mobile/tablet/real-landscape-dashboard.png){ width="560" }
 
-![A connection chip tapped: Twitch, Disconnected: Not connected, OK](../../assets/shots/mobile/phone/dashboard-connection-dialog.png){ width="320" }
+![A connection chip tapped: OBS, Error: Could not reach OBS. Is it open?](../../assets/shots/mobile/phone/dashboard-connection-dialog.png){ width="320" }
 
 ### Quick actions
 
@@ -105,7 +105,7 @@ An action you rename in Cuebot gets its new name here, and one you delete leaves
 
 <div class="grid" markdown>
 
-![The Quick actions sheet: five pinned actions with arrows and Ask before running, and All actions below](../../assets/shots/mobile/phone/dashboard-quick-actions-editor-pinned.png){ width="320" }
+![The Quick actions sheet: four pinned actions, each with arrows, Unpin and Ask before running](../../assets/shots/mobile/phone/dashboard-quick-actions-editor-pinned.png){ width="320" }
 
 ![Run Stream ending? A pinned action with Ask before running](../../assets/shots/mobile/phone/dashboard-quick-action-confirm-dialog.png){ width="320" }
 
@@ -149,7 +149,7 @@ added and the multiplier (like **1×**).
 sample events the assistant sends. They don't count towards top spenders. The assistant's sample events *do* move
 subathon timers and goals, so you can try those out; a service's test button doesn't.
 
-![The end of the Dashboard: the This stream totals and the Activity list](../../assets/shots/mobile/phone/dashboard-end.png){ width="320" }
+![The end of the Dashboard: the Activity list](../../assets/shots/mobile/phone/dashboard-end.png){ width="320" }
 
 iPhone and iPad: the period and platform are picked with segmented buttons, and the menus and questions open as iOS
 sheets.
@@ -207,7 +207,7 @@ latest stream events in the **Events** card.
 **Moderating:** tap a message (Android: or press and hold it). The tools for that message and the person who wrote it
 open:
 
-![Tapping a chat line: the moderation tools, greyed out with Connect Kick first.](../../assets/shots/mobile/phone/chat-message-moderation-dialog.png){ width="320" }
+![Tapping a chat line: Kick isn't connected here, so the app says Connect Kick first.](../../assets/shots/mobile/phone/chat-message-moderation-dialog.png){ width="320" }
 
 | Tool | What it does |
 | --- | --- |
@@ -235,8 +235,9 @@ the amount. It is the same list as **Activity** on the Dashboard, and it updates
 - When the screen is wide enough for both (most tablets turned sideways, some big phones turned sideways), the card
   sits **beside** chat. A menu kept open counts against that width.
 - Otherwise it is a strip **above** chat that shows the newest event. Tap the strip to open the list, and tap it
-  again to close it. The app remembers whether it was open. While the keyboard is open or the screen is low, tapping it
-  opens the list over the page instead, so chat stays in view.
+  again to close it. The app remembers whether it was open.
+- On a phone turned sideways, tapping the strip opens the list **beside** chat. When there is no room for that, or the
+  keyboard is open, the list opens over the page instead.
 
 ![Chat on a tablet held sideways: chat on the left, the Events card beside it](../../assets/shots/mobile/tablet/landscape-chat.png){ width="560" }
 
@@ -262,7 +263,7 @@ Each waiting change shows who asked, what part of Cuebot it is about, and when.
 
 ## Settings
 
-![Settings on a phone: Paired Cuebots, Appearance and Menu](../../assets/shots/mobile/phone/settings-paired-top.png){ width="320" }
+![Settings on a phone: Paired Cuebots, Appearance, Menu and Chat events](../../assets/shots/mobile/phone/settings-paired-top.png){ width="320" }
 
 **Paired Cuebots:** the Cuebots this phone is paired with. The tick marks the one in use; tap another to use it.
 **Pair a Cuebot** adds one (see [Pair it with your Cuebot](phone-app.md#pair-it-with-your-cuebot)). To rename or remove
@@ -284,7 +285,7 @@ one, tap ⋮ on its row (iPhone and iPad: swipe the row left).
 
 These settings are kept on each phone or tablet separately.
 
-![Settings further down: Help and feedback with Troubleshooting, Send feedback and Share the app, and About](../../assets/shots/mobile/phone/settings-paired-bottom.png){ width="320" }
+![Settings further down: the rest of Chat events, Help and feedback with Troubleshooting, Send feedback and Share the app, and About](../../assets/shots/mobile/phone/settings-paired-bottom.png){ width="320" }
 
 **Help and feedback:**
 
