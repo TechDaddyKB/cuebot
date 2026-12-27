@@ -311,7 +311,7 @@
     {"key":"53:Aitum/16 SaveBacktrack","status":"differs","targets":[{"kind":"subAction","id":"obs.callVendorRequest"}],"reason":"action_adapted","reasonArg":"mapped to OBS steps; untested","plan":"phase5"},
     {"key":"53:Aitum/17 StartVirtualCamera","status":"differs","targets":[{"kind":"subAction","id":"obs.callVendorRequest"}],"reason":"action_adapted","reasonArg":"mapped to OBS steps; untested","plan":"phase5"},
     {"key":"53:Aitum/18 StopVirtualCamera","status":"differs","targets":[{"kind":"subAction","id":"obs.callVendorRequest"}],"reason":"action_adapted","reasonArg":"mapped to OBS steps; untested","plan":"phase5"},
-    {"key":"53:Aitum/19 UpdateStreamServer","status":"needsYou","targets":[{"kind":"subAction","id":"obs.callVendorRequest"}],"reason":"action_needs_address","reasonArg":"Aitum","plan":"phase5","sensitive":true},
+    {"key":"53:Aitum/19 UpdateStreamServer","status":"secret","reason":"secret_address","plan":"notPlanned","sensitive":true},
     {"key":"53:Aitum/2 GetCurrentScene","status":"differs","targets":[{"kind":"subAction","id":"obs.callVendorRequest"}],"reason":"action_adapted","reasonArg":"mapped to OBS steps; untested","plan":"phase5"},
     {"key":"53:Aitum/20 UpdateStreamKey","status":"secret","reason":"action_secret_stream_key","plan":"notPlanned","sensitive":true},
     {"key":"53:Aitum/21 GetOutputs","status":"differs","targets":[{"kind":"subAction","id":"obs.callVendorRequest"}],"reason":"action_adapted","reasonArg":"mapped to OBS steps; untested","plan":"phase5"},

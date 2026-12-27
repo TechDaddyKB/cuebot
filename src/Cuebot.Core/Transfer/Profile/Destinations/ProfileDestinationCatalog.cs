@@ -169,9 +169,8 @@ public sealed class ProfileDestinationCatalog
         Status = DestinationStatus.Unknown,
         Targets = [],
         Reason = UnknownReasonCode,
-        ReasonArg = key,
         PlanStage = UnknownPlanStage,
-        Sensitive = false,
+        Sensitive = true,
     };
 
     private static ProfileDestinationCatalog LoadEmbedded()

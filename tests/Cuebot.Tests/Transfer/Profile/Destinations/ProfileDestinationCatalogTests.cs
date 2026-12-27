@@ -20,8 +20,8 @@ public sealed class ProfileDestinationCatalogTests
     {
         // Expected counts from the storage, action, event, requirement, and overlay research ledgers:
         // - setting: 299 SettingsV3Model + 31 ApplicationSettingsV2Model + 1 hotfix setting (SettingsRestoreRequestID) = 331
-        // - field: 488 non-settings fields across 90 models + 11 hotfix fields (3 TwitchRewardMigrationModel + 8 RecoveryRecord) = 499
-        //   (setting + field = 818 ledger rows across 92 models + 12 hotfix members = 830)
+        // - field: 489 non-settings fields across 90 models + 11 hotfix fields (3 TwitchRewardMigrationModel + 8 RecoveryRecord) = 499
+        //   (setting + field = 819 ledger rows across 92 models + 12 hotfix members + 8 private aliases and nested fields = 839)
         // - action: 391 action type+mode rows across all 58 action types (0..57) + 5 streaming software target rows = 396
         // - event: 231 numbered event entries
         // - overlayWidget: 24 overlay item/widget kinds (0..21, 998, 999)
@@ -29,14 +29,14 @@ public sealed class ProfileDestinationCatalogTests
         // - databaseTable: 6 SQLite tables (Commands, ImportedUsers, Quotes, SettingsBackupHistory, Statistics, Users)
         // - recordType: 66 (22 command types + 18 game types + 26 stored domain record types)
         Assert.Equal(331, Catalog.ByArea[DestinationArea.Setting].Count);
-        Assert.Equal(499, Catalog.ByArea[DestinationArea.Field].Count);
+        Assert.Equal(508, Catalog.ByArea[DestinationArea.Field].Count);
         Assert.Equal(396, Catalog.ByArea[DestinationArea.Action].Count);
         Assert.Equal(231, Catalog.ByArea[DestinationArea.Event].Count);
         Assert.Equal(24, Catalog.ByArea[DestinationArea.OverlayWidget].Count);
         Assert.Equal(9, Catalog.ByArea[DestinationArea.Requirement].Count);
         Assert.Equal(6, Catalog.ByArea[DestinationArea.DatabaseTable].Count);
         Assert.Equal(66, Catalog.ByArea[DestinationArea.RecordType].Count);
-        Assert.Equal(1562, Catalog.All.Count);
+        Assert.Equal(1571, Catalog.All.Count);
 
         // Every action type number 0..57 is represented.
         for (var typeNum = 0; typeNum <= 57; typeNum++)
@@ -182,7 +182,7 @@ public sealed class ProfileDestinationCatalogTests
             Assert.True(entry.Sensitive);
         }
 
-        foreach (var field in new[] { "UserOAuthToken", "BotOAuthToken", "UserID", "BotID", "ChannelID" })
+        foreach (var field in new[] { "UserOAuthToken", "BotOAuthToken", "Type" })
         {
             var entry = Catalog.LookupField("StreamingPlatformAuthenticationSettingsModel", field);
             Assert.Equal(DestinationStatus.Secret, entry.Status);
@@ -195,6 +195,29 @@ public sealed class ProfileDestinationCatalogTests
             Assert.Equal(DestinationStatus.Secret, entry.Status);
             Assert.True(entry.Sensitive);
         }
+
+        foreach (var field in new[] { "UserID", "BotID", "ChannelID" })
+        {
+            var entry = Catalog.LookupField("StreamingPlatformAuthenticationSettingsModel", field);
+            Assert.Equal(DestinationStatus.Kept, entry.Status);
+            Assert.True(entry.Sensitive);
+        }
+
+        string[] privateFields =
+        [
+            "OAuthTokenModel.accessToken", "OAuthTokenModel.refreshToken", "OAuthTokenModel.expiresIn",
+            "OAuthTokenModel.expiresTimeStamp", "Webhook.Id", "Webhook.Secret", "WebhookCommandModel.ID",
+            "SettingsBackupHistory.SettingsJSON", "SerialDeviceModel.PortName", "53:Aitum/19 UpdateStreamServer",
+            "SettingsV3Model.OBSStudioServerIP", "SettingsV3Model.OvrStreamServerIP", "SettingsV3Model.VTubeStudioIPAddress",
+            "SettingsV3Model.VeadotubeManualAddress", "SettingsV3Model.WarudoWebSocketAddress",
+            "SettingsV3Model.MeldStudioWebSocketAddress", "SettingsV3Model.VelumStudioWebSocketAddress",
+            "SettingsV3Model.VelumAvatarsWebSocketAddress", "SettingsV3Model.DonorDriveCharityURL",
+        ];
+        foreach (var key in privateFields)
+            Assert.Equal(DestinationStatus.Secret, Catalog.Lookup(key).Status);
+
+        Assert.Equal(DestinationStatus.LeftOut, Catalog.LookupSetting("SettingsV3Model", "AdditionalSettings").Status);
+        Assert.Equal(DestinationStatus.Kept, Catalog.LookupField("YouTubeUserPlatformV2Model", "MemberLevels").Status);
 
         var historyTable = Catalog.LookupDatabaseTable("SettingsBackupHistory");
         Assert.Equal(DestinationStatus.Secret, historyTable.Status);
@@ -220,7 +243,9 @@ public sealed class ProfileDestinationCatalogTests
         Assert.Equal(DestinationStatus.Unknown, byKey.Status);
         Assert.Equal(ProfileDestinationCatalog.UnknownReasonCode, byKey.Reason);
         Assert.Equal(ProfileDestinationCatalog.UnknownPlanStage, byKey.PlanStage);
-        Assert.Contains("FutureModel.BrandNewField", Catalog.FormatReason(byKey), StringComparison.Ordinal);
+        Assert.True(byKey.Sensitive);
+        Assert.DoesNotContain(byKey.Key, Catalog.FormatReason(byKey), StringComparison.Ordinal);
+        Assert.Equal(Catalog.FormatReason(byKey), Catalog.FormatReason("unknown_code"));
 
         var byEvent = Catalog.LookupEvent(999999);
         Assert.Equal(DestinationArea.Event, byEvent.Area);
@@ -247,6 +272,30 @@ public sealed class ProfileDestinationCatalogTests
         Assert.Equal(DestinationStatus.Unknown, byReq.Status);
 
         Assert.Empty(Catalog.LookupActionsByType(9999));
+    }
+
+    [Fact]
+    public void Odd_keys_are_exact_and_unknown_values_never_reach_the_explanation()
+    {
+        var original = System.Globalization.CultureInfo.CurrentCulture;
+        try
+        {
+            System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("tr-TR");
+            Assert.Equal("-2147483648", Catalog.LookupEvent(int.MinValue).Key);
+            foreach (var key in new[] { "", " ", "Users\0", "users", "Users ", "{0}\nprivate", "Us\u0435rs" })
+            {
+                var entry = Catalog.LookupDatabaseTable(key);
+                Assert.False(entry.IsKnown);
+                Assert.True(entry.Sensitive);
+                Assert.DoesNotContain("private", Catalog.FormatReason(entry), StringComparison.Ordinal);
+            }
+            Assert.True(Catalog.LookupDatabaseTable("Users").IsKnown);
+            Assert.False(Catalog.Lookup(DestinationArea.Event, "Users").IsKnown);
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentCulture = original;
+        }
     }
 
     [Fact]
