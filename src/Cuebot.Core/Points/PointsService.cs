@@ -139,7 +139,7 @@ public static class PointsEvents
 /// Thread-safe: every balance change runs under one lock.
 /// </para>
 /// </summary>
-public sealed class PointsService : IPeriodicService, IDisposable
+public sealed partial class PointsService : IPeriodicService, IDisposable
 {
     private readonly UserVariables _vars;
     private readonly JsonFile<PointsSettings>? _file;

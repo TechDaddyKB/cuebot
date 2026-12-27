@@ -133,6 +133,7 @@ internal sealed class DispatchRecorder
 
     public void Set(int place, DispatchOutcome outcome, Guid? runId)
     {
+        if (runId is { } id) _event.RunSelected?.Invoke(id);
         if (place < 0) return;
         _decisions[place] = runId is null ? _decisions[place] with { Outcome = outcome } : _decisions[place] with { Outcome = outcome, RunId = runId };
     }

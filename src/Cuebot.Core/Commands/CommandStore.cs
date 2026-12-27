@@ -149,7 +149,9 @@ public sealed class CommandStore : Users.IViewerDataStore, IDisposable
             foreach (var command in list)
             {
                 var changed = false;
-                foreach (var groups in new[] { command.AllowedGroups, command.DeniedGroups })
+                var extra = command.ExtraRules?.Requirements?.Where(r => r.Kind == RequirementKind.Roles && r.Groups is not null)
+                    .Select(r => r.Groups!) ?? [];
+                foreach (var groups in new[] { command.AllowedGroups, command.DeniedGroups }.Concat(extra))
                     for (var i = 0; i < groups.Count; i++)
                         if (string.Equals(groups[i].Trim(), oldName, StringComparison.OrdinalIgnoreCase))
                         {
