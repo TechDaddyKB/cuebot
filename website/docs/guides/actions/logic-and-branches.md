@@ -309,13 +309,14 @@ stream runs:
 | **Clear action queue** | Cancels the runs waiting in a [queue](queues.md), or in **All** queues. Running ones go on. |
 | **Set action queue pause state** | **Pause**, **Resume** or **Toggle** a queue, or **All** queues. Tick **Also remove pending runs** to empty it too. Not saved: queues start resumed after a restart. |
 | **Set queue to one at a time** | Switches a queue's **Blocking** on or off. The change is saved. It fails on the **Default** queue, which can never block. |
-| **Cancel running actions** | Stops the runs of this action or a chosen one, including those waiting in a queue. See below. |
+| **Cancel running actions** | Stops the runs of this action, a chosen one or all actions, including those waiting in a queue. See below. |
 | **Send local signal** / **Wait for local signal** | One action waits until another one says "go". |
 | **Trigger custom event** | Fires an event with a name of your own. Actions with a **Custom code event** trigger for that name start (see [Custom triggers](../../reference/triggers/custom.md)). |
 | **Set timer state** / **Get timer state** (group **Timers**) | Switches a [timer](timers.md) on or off or changes how often it goes off, or reads how long until it goes off. Changes are not saved. |
 
 **Cancel running actions** is useful for "stop the effect" commands, or to let only the newest run of an action
-continue. Choose **This action** or **Chosen action** under **Cancel runs of**. **Also cancel queued runs** (ticked at
+continue. Choose **This action**, **Chosen action** or **All actions** under **Cancel runs of**. **All actions** is an
+emergency stop for everything that runs or waits. **Also cancel queued runs** (ticked at
 first) includes runs still waiting, and **Leave this run alone** (ticked at first) keeps the run doing the cancelling
 (and whatever started it) going. `%runsCancelled%` says how many were stopped. A run stops at its next step or wait, so
 the step it is on finishes first, and an action that is waiting for a cancelled run stops too.

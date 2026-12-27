@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Cuebot.Core.Actions;
+using Cuebot.Core.BuiltIn;
 using Cuebot.Core.Commands;
 using Cuebot.Core.Transfer;
 using Cuebot.Core.Transfer.Profile;
@@ -238,7 +239,9 @@ public sealed class ImportStepTests : IAsyncLifetime
         Assert.Equal(["core.setActionQueuePause", "core.setActionQueuePause", "core.stop"], new[] { steps[7], steps[8], steps[9] }.Select(s => s.Type));
         Assert.Equal(("commands.setCooldown", "20"), (steps[10].Type, steps[10].Parameters["seconds"]));
         Assert.Equal("commands.setCooldown", steps[11].Type);
-        foreach (var index in new[] { 6, 12, 13, 14, 15 }) AssertPlaceholder(steps[index]);
+        Assert.Equal(("core.cancelRuns", CancelRunsSubAction.AllActions, "false"), (steps[6].Type, steps[6].Parameters["target"], steps[6].Parameters["keepThisRun"]));
+        Assert.Equal("core.setActionQueuePause", steps[13].Type);
+        foreach (var index in new[] { 12, 14, 15 }) AssertPlaceholder(steps[index]);
     }
 
     [Fact]

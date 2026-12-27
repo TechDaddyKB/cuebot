@@ -23,14 +23,18 @@ internal sealed class CommandStep : ISourceStepTranslator
             case 8: return State(SetActionStateSubAction.Toggle);
             case 3: return GroupState("Disable");
             case 4: return GroupState("Enable");
-            case 5: return StepTranslation.NotYet("Cuebot cannot cancel all running commands in one step yet.");
+            case 5: return StepTranslation.Of(context.Make("core.cancelRuns", ("target", CancelRunsSubAction.AllActions), ("keepThisRun", StepTexts.No)));
             case 6: return StepTranslation.Of(context.Make("core.setActionQueuePause", ("queue", QueueChoices.All), ("state", SetActionQueuePauseSubAction.Pause)));
             case 7: return StepTranslation.Of(context.Make("core.setActionQueuePause", ("queue", QueueChoices.All), ("state", SetActionQueuePauseSubAction.Resume)));
             case 9: return StepTranslation.Of(context.Make("core.stop"));
             case 10: return Cooldown(fields, context);
-            case 11 or 12: return StepTranslation.NotYet("Cuebot cannot pause only the entrance commands yet.");
+            case 11: return PauseWelcomes(SetActionQueuePauseSubAction.Pause);
+            case 12: return PauseWelcomes(SetActionQueuePauseSubAction.Resume);
             default: return StepTranslation.NotYet("Cuebot does not know what it does to the command.");
         }
+
+        StepTranslation PauseWelcomes(string state) =>
+            StepTranslation.Of(context.Make("core.setActionQueuePause", ("queue", context.Builder.WelcomeQueue), ("state", state)));
 
         StepTranslation State(string state)
         {

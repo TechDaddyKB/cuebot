@@ -209,6 +209,31 @@ public sealed class ActionExtensionsTests : IDisposable
         Assert.False(await _h.Run(_h.Add("Stopper", CancelStep("Nope"))));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task All_actions_stops_every_run_and_can_stop_its_own(bool keep)
+    {
+        _h.AddQueue("Alerts", blocking: true);
+        var one = _h.Add("One", a => a.Queue = "Alerts", Gate("hold"), Record("not reached"));
+        var other = _h.Add("Other", Gate("hold"), Record("not reached"));
+        var running = _h.Run(one);
+        await Until(() => _h.Gates.Inside == 1, "the first run");
+        var queued = _h.Run(one);
+        await Until(() => _h.Queues.GetPendingCount("Alerts") == 1, "a queued run");
+        var second = _h.Run(other);
+        await Until(() => _h.Gates.Inside == 2, "the second run");
+
+        var stopper = _h.Add("Stopper", Step("core.cancelRuns", ("target", CancelRunsSubAction.AllActions), ("keepThisRun", keep ? "true" : "false")),
+            Record("cancelled %runsCancelled%"));
+        Assert.Equal(keep, await _h.Run(stopper));
+
+        Assert.False(await running);
+        Assert.False(await queued);
+        Assert.False(await second);
+        Assert.Equal(keep ? ["cancelled 3"] : [], _h.Calls);
+    }
+
     // ---------- If: at least, at most, AND/OR
 
     [Theory]

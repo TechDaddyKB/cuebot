@@ -87,6 +87,20 @@ public sealed class ProfileImportBuilder
         return name;
     }
 
+    private string? _welcomeQueue;
+
+    /// <summary>The name of the queue for welcome commands, which steps pause and resume by themselves.</summary>
+    internal string WelcomeQueue
+    {
+        get
+        {
+            if (_welcomeQueue is not null) return _welcomeQueue;
+            var id = IdOf(QueueImport.Source, QueueImport.Welcome);
+            // A queue from an earlier import keeps the name the streamer gave it since.
+            return _welcomeQueue = Profile.Queues.FirstOrDefault(q => q.Id == id)?.Name ?? NameFor(QueueStore.Id, id, "Welcome commands (imported)");
+        }
+    }
+
     private IEnumerable<(Guid Id, string Name)> Names(string store) => store switch
     {
         ActionStore.Id => Profile.Actions.Select(a => (a.Id, a.Name)),

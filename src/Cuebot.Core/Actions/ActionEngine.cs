@@ -461,15 +461,23 @@ public sealed class ActionEngine : IDisposable
     /// waiting in a queue. <paramref name="keep"/> is left alone together with the runs that started it, because
     /// cancelling a parent would stop it too. The caller's own run, when targeted, is cancelled last.
     /// </summary>
-    public int CancelRuns(Guid actionId, bool includePending = true, Guid? keep = null, Guid? self = null)
+    public int CancelRuns(Guid actionId, bool includePending = true, Guid? keep = null, Guid? self = null) =>
+        CancelWhere(run => run.ActionId == actionId, includePending, keep, self);
+
+    /// <summary>The same for the runs of every action.</summary>
+    public int CancelAllRuns(bool includePending = true, Guid? keep = null, Guid? self = null) =>
+        CancelWhere(_ => true, includePending, keep, self);
+
+    private int CancelWhere(Func<ActiveRun, bool> wanted, bool includePending, Guid? keep, Guid? self)
     {
         var kept = new HashSet<Guid>();
         for (var id = keep; id is { } current && kept.Add(current); id = _active.TryGetValue(current, out var run) ? run.ParentRunId : null)
         {
         }
         var targets = _active
-            .Where(r => r.Value.ActionId == actionId && !kept.Contains(r.Key) && (includePending || r.Value.Started))
+            .Where(r => wanted(r.Value) && !kept.Contains(r.Key) && (includePending || r.Value.Started))
             .OrderBy(r => r.Key == self)
+            .ThenBy(r => r.Value.Started)   // waiting runs first: a queue that becomes free must not start one of them
             .Select(r => r.Key)
             .ToArray();
         return targets.Count(Cancel);

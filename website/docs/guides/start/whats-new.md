@@ -37,6 +37,8 @@ Cuebot is easier to find your way in. Everything you made keeps working, and not
 - **A lock for actions from others.** An action can wait until you have read its risky steps and approved it. See [Locked: approve an imported action](../actions/action-editor.md#locked-approve-an-imported-action).
 - **Pin the message you just sent.** **Send chat message** on Twitch can save the id of its message in a variable, for **Pin chat message** to use. When you move from another bot, its "send and pin" step comes over this way. See [Twitch sub-actions](../../reference/sub-actions/twitch.md#send-chat-message).
 - **All counters can move from another bot.** Counters with decimals, counters that start over and counters written to a text file keep doing that. You allow each text file first. See [A counter that starts over, or shows in a file](../actions/variables.md#a-counter-that-starts-over-or-shows-in-a-file).
+- **Stop everything with one step.** **Cancel running actions** can now stop all actions, running or waiting in a queue. When you move from another bot, its "cancel all" step comes over this way. See [Logic and branches](../actions/logic-and-branches.md).
+- **Pausing the welcome command keeps working after a move.** Steps from another bot that pause or resume welcome commands come over. The welcome command then gets a queue of its own, and the steps pause and resume that queue.
 - **See what you could bring from another bot.** Choose a backup or settings folder to see what should work when the move is available. The report tells you what to check and changes nothing. See [Coming from another bot](moving-from-streamer-bot.md#coming-from-another-bot).
 
 The phone apps, for Android, iPhone and iPad:

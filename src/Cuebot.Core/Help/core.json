@@ -393,9 +393,9 @@
       }
     },
     "core.cancelRuns": {
-      "description": "Stops runs of an action that are going on right now, and the ones waiting in its queue. A run stops at its next step or wait, so a step already in progress finishes. An action that is waiting for a cancelled run stops too.",
+      "description": "Stops runs of an action, or of all actions, that are going on right now, and the ones waiting in a queue. A run stops at its next step or wait, so a step already in progress finishes. An action that is waiting for a cancelled run stops too.",
       "fields": {
-        "target": "This action, or Chosen action to name another one.",
+        "target": "This action, Chosen action to name another one, or All actions to stop everything.",
         "action": "With Chosen action: the action's name.",
         "includePending": "Tick to also cancel runs still waiting in a queue. Untick to stop only the ones already running.",
         "keepThisRun": "Tick to keep this run (and the action that started it) going. Untick to stop this run as well."
