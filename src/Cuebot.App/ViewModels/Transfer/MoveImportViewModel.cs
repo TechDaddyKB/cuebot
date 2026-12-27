@@ -216,7 +216,7 @@ public sealed partial class MoveImportViewModel : ObservableObject, IAsyncDispos
             Confirm = new("Import without a safety backup?",
                 [
                     "Cuebot could not make a backup of itself first, so nothing was imported yet.",
-                    "Best is to free some disk space, or check the backups folder under Settings > Backups, and try again.",
+                    "Best is to free some disk space, or check the backups folder under Settings > Settings > Backups, and try again.",
                     "You can still undo the import on this page. A safety backup also helps when something else goes wrong.",
                 ], "Import without a backup", () => Confirm = null, () => ImportAsync(withoutBackup: true));
         }
