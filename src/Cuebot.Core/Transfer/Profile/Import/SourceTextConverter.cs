@@ -19,6 +19,8 @@ public sealed class SourceTextConverter : ISourceTextConverter
     // Each plan owns its vocabulary. The singleton registered in the service collection stays stateless.
     internal SourceTextConverter(ProfileImportBuilder builder) => _names = new(builder.Source, builder);
 
+    internal bool Versus { get; init; }
+
     internal void BeginCommand(SourceCommand command)
     {
         _names.EndCommand();
@@ -41,7 +43,7 @@ public sealed class SourceTextConverter : ISourceTextConverter
             var code = TextCodes.Read(match, text, _names);
             if (code.Replacement is { } replacement)
             {
-                joined.Append(replacement).Append(raw.AsSpan(code.Name.Length));
+                joined.Append(Versus && code.Name == "gamepayout" ? "%bet%" : replacement).Append(raw.AsSpan(code.Name.Length));
                 resolver |= !replacement.All(char.IsAscii);
                 continue;
             }
