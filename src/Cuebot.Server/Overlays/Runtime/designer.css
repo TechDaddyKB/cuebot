@@ -130,6 +130,7 @@ main {
   user-select: none;
 }
 #layer-list li.selected { background: var(--selected); }
+#layer-list li:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 #layer-list li .lname { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #layer-list li .ltype { font-size: 11px; color: var(--muted); }
 #layer-list li .grouped { font-size: 11px; color: var(--accent); }

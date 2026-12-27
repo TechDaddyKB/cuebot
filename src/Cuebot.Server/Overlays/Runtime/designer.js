@@ -325,9 +325,11 @@
 
   function renderList() {
     var list = $("layer-list");
+    var focused = document.activeElement;
+    var focusedLayer = focused && focused.parentNode === list ? focused.dataset.layer : null;
     list.textContent = "";
     overlay.layers.slice().reverse().forEach(function (l) {
-      var item = el("li", { class: (selected.indexOf(l.id) !== -1 ? "selected" : "") + (l.visible ? "" : " hidden"), role: "option" }, [
+      var item = el("li", { class: (selected.indexOf(l.id) !== -1 ? "selected" : "") + (l.visible ? "" : " hidden"), role: "option", tabindex: 0 }, [
         el("button", {
           title: l.visible ? "Hide" : "Show", "aria-label": l.visible ? "Hide " + l.name : "Show " + l.name, text: l.visible ? "👁" : "◌",
           onclick: function (e) { e.stopPropagation(); change(function () { l.visible = !l.visible; }); }
@@ -342,9 +344,16 @@
           onclick: function (e) { e.stopPropagation(); change(function () { l.locked = !l.locked; }); }
         })
       ]);
+      item.dataset.layer = l.id;
       item.setAttribute("aria-selected", selected.indexOf(l.id) !== -1 ? "true" : "false");
       item.addEventListener("click", function (e) { select(l.id, e.shiftKey || e.ctrlKey || e.metaKey); });
+      item.addEventListener("keydown", function (e) {
+        if (e.target !== item || (e.key !== "Enter" && e.key !== " ")) return;
+        e.preventDefault();
+        select(l.id, e.shiftKey || e.ctrlKey || e.metaKey);
+      });
       list.appendChild(item);
+      if (focusedLayer === l.id) item.focus({ preventScroll: true });
     });
     var one = selected.length > 0;
     $("raise").disabled = !one;
