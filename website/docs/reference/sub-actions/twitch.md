@@ -1643,6 +1643,7 @@ Sends a message in your Twitch chat. Handy for replies, thank-yous and reminders
 | --- | --- |
 | **Message** | What to write in chat. You can use %variables%, like Thanks %user%! If it is empty nothing is sent. |
 | **Send as** | Which account writes it. Default uses your bot account if it is signed in (see the Twitch page), otherwise your own account. Or pick Bot or Broadcaster. Options: Default, Bot, Broadcaster. Starts as: `Default`. |
+| **Save the message id in** | Optional. A variable name that receives the id of the message just sent, so that a later step such as Pin chat message can use it as %thatName%. It stays empty when nothing was sent. |
 
 <small>Type id: `twitch.sendMessage`</small>
 

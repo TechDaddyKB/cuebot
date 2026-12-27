@@ -306,6 +306,55 @@ public sealed class SubActionTests : IDisposable
     };
 
     [Fact]
+    public async Task A_sent_message_id_is_saved_when_asked_and_can_be_pinned()
+    {
+        _h.On("POST /helix/chat/messages", """{"data":[{"message_id":"new-1","is_sent":true}]}""");
+
+        var (ok, args, log) = await RunAsync("twitch.sendMessage", Parse("message=rules;messageIdVariable=sent"));
+
+        Assert.True(ok, string.Join(" | ", log.Recent().Select(e => e.Message)));
+        Assert.Equal("new-1", args["sent"]);
+    }
+
+    [Theory]
+    [InlineData("message= ;messageIdVariable=sent")]
+    [InlineData("message=rules")]
+    public async Task No_message_id_is_kept_without_a_message_or_without_a_variable(string parameters)
+    {
+        var (ok, args, log) = await RunAsync("twitch.sendMessage", Parse(parameters),
+            new Dictionary<string, object?> { ["sent"] = "old-7" });
+
+        Assert.True(ok, string.Join(" | ", log.Recent().Select(e => e.Message)));
+        Assert.Equal(parameters.Contains("Variable", StringComparison.Ordinal) ? "" : "old-7", args["sent"]);
+    }
+
+    [Theory]
+    [InlineData("""{"data":[{"message_id":"new-1","is_sent":true}]}""", 1)]
+    [InlineData("""{"data":[{"message_id":"","is_sent":false,"drop_reason":{"message":"held"}}]}""", 0)]
+    public async Task Only_a_message_that_was_sent_gets_pinned(string reply, int pins)
+    {
+        _h.On("POST /helix/chat/messages", reply);
+        var services = new ServiceCollection().AddCuebotCore(new AppPaths(_root));
+        foreach (var spec in TwitchSubActions.All) services.AddSingleton<ISubActionHandler>(new TwitchSubAction(spec, () => _h.Api));
+        await using var provider = services.BuildServiceProvider();
+        var action = new ActionDefinition
+        {
+            Name = "send and pin",
+            SubActions =
+            [
+                new() { Type = "twitch.sendMessage", Parameters = Parse("message=rules;messageIdVariable=sent") },
+                new() { Type = "twitch.pinMessage", Parameters = Parse("messageId=%sent%;duration=1200") },
+            ],
+        };
+
+        await provider.GetRequiredService<ActionEngine>().RunAsync(action, new Dictionary<string, object?> { ["sent"] = "old-7", ["messageId"] = "msg-9" });
+
+        var pinned = _h.Http.Requests.Where(r => r.Path == "/helix/chat/pins").ToList();
+        Assert.Equal(pins, pinned.Count);
+        if (pins > 0) Assert.Contains("message_id=new-1&duration_seconds=1200", pinned[0].Query);
+    }
+
+    [Fact]
     public async Task Set_reward_colour_can_pick_a_random_colour()
     {
         var (ok, _, log) = await RunAsync("twitch.setRewardColor", Parse("reward=Hydrate;color=#000000;random=true"));
@@ -640,7 +689,7 @@ public sealed class SubActionTests : IDisposable
         _h.On("POST /helix/streams/markers", """{"data":[{"id":"mk1","position_seconds":125,"description":"hi"}]}""");
         var functions = TwitchSubActions.ScriptFunctions(() => _h.Api).ToDictionary(f => f.Name);
         Assert.Contains("twitch.sendMessage", functions.Keys);
-        Assert.Equal(["message", "sendAs"], functions["twitch.sendMessage"].ParameterNames);
+        Assert.Equal(["message", "sendAs", "messageIdVariable"], functions["twitch.sendMessage"].ParameterNames);
 
         var services = new ServiceCollection().AddCuebotCore(new AppPaths(_root));
         var capture = new ScriptCapture(functions["twitch.createMarker"]);

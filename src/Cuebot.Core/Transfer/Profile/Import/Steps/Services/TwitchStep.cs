@@ -44,6 +44,7 @@ internal sealed class TwitchStep() : ServiceStep("TwitchActionModel")
             25 => ChatSettings(f, context),
             26 => [Do("warn", ("user", user), ("reason", context.Text(f.Text("WarnReason")) is { } reason && reason.Trim().Length > 0 ? reason : "Please follow the rules of this chat."))],
             27 or 28 => [Do("setShieldMode", ("enabled", YesNo(mode == 27)))],
+            29 => SendAndPin(f, context),
             30 => [Do("unpinMessage")],
             31 => [Do("addSuspiciousStatus", ("user", user), ("status", f.Choice("SuspiciousUserStatus")?.Number == 1 ? "Restricted" : "Active Monitoring"))],
             32 => [Do("removeSuspiciousStatus", ("user", user))],
@@ -92,6 +93,20 @@ internal sealed class TwitchStep() : ServiceStep("TwitchActionModel")
     {
         var on = f.List("ContentClassificationLabelIDs").Select(l => l.Text).ToHashSet();
         return [.. StepChecks.ContentLabels.Select(l => make("setContentLabel", [("label", l), ("enabled", YesNo(on.Contains(l)))]))];
+    }
+
+    /// <summary>
+    /// The other bot sends the text as the streamer with Twitch's pin mark, which holds it for 20 minutes. Only the message
+    /// that was just sent is pinned: when none was, nothing happens.
+    /// </summary>
+    private static SubActionDefinition[] SendAndPin(SourceFields f, SourceStepContext context)
+    {
+        var message = context.Text(f.Text("PinMessageText"));
+        var id = context.OwnVariable("sentMessage");
+        var send = context.Make("twitch.sendMessage", ("message", message), ("sendAs", "Broadcaster"), ("messageIdVariable", id));
+        var sent = context.Make("core.if", ("left", $"%{id}%"), ("operator", "is not empty"));
+        sent.Branches[IfSubAction.True] = [context.Make("twitch.pinMessage", ("messageId", $"%{id}%"), ("duration", "1200"))];
+        return [send, sent];
     }
 
     /// <summary>A setting without a value was left as it is, and 0 switched it off.</summary>

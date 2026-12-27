@@ -105,8 +105,8 @@ internal static class StepChecks
 
     private static IEnumerable<StepCheck> TwitchStep(SourceStep step, SourceFields f, long? mode)
     {
-        foreach (var check in Filled(f, mode switch { 1 => "Username", 18 or 19 => "Text", 21 => "Message", 8 => "PollTitle", 9 => "PredictionTitle", _ => null },
-                     mode switch { 1 => "channel", 18 => "title", 19 => "category", 21 => "message", _ => "question" })) yield return check;
+        foreach (var check in Filled(f, mode switch { 1 => "Username", 18 or 19 => "Text", 21 => "Message", 8 => "PollTitle", 9 => "PredictionTitle", 29 => "PinMessageText", _ => null },
+                     mode switch { 1 => "channel", 18 => "title", 19 => "category", 21 or 29 => "message", _ => "question" })) yield return check;
         // A malformed target must not fall back to the viewer who ran the command.
         if (UsesTwitchViewer(f, mode) && f["Username"] is { Kind: not (SourceValueKind.Text or SourceValueKind.None) })
             yield return Missing("valid Twitch username");

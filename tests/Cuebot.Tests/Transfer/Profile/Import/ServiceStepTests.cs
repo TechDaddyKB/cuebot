@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Cuebot.Core.Actions;
+using Cuebot.Core.BuiltIn;
 using Cuebot.Core.Transfer.Profile;
 using Cuebot.Core.Transfer.Profile.Destinations;
 using Cuebot.Core.Transfer.Profile.Import;
@@ -89,6 +90,16 @@ public sealed class ServiceStepTests(ServiceStepWorld world) : IClassFixture<Ser
         Assert.Empty(guard.Branches["Default"]);
         var step = Assert.Single(guard.Branches["Twitch"]);
         Assert.Equal((type, value), (step.Type, step.Parameters[key]));
+    }
+
+    [Fact]
+    public void A_pinned_message_is_the_one_that_was_just_sent()
+    {
+        var steps = world.Step("Twitch 29").Branches["Steps"];
+        var pin = Assert.Single(steps[1].Branches[IfSubAction.True]);
+        Assert.Equal("twitch.pinMessage", pin.Type);
+        Assert.Equal("%" + steps[0].Parameters["messageIdVariable"] + "%", pin.Parameters["messageId"]);
+        Assert.Equal("1200", pin.Parameters["duration"]);
     }
 
     [Fact]

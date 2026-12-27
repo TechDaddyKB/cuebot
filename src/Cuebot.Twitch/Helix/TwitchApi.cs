@@ -92,17 +92,25 @@ public sealed partial class TwitchApi
     /// commands that ignore internal messages still react to it (Streamer.bot's SendMessage <c>internal: false</c>).
     /// </summary>
     public async Task<TwitchSender> SendChatMessageAsync(string message, TwitchSender sender, string? replyToMessageId,
+        bool markInternal, CancellationToken ct) =>
+        (await PostChatMessageAsync(message, sender, replyToMessageId, markInternal, ct).ConfigureAwait(false)).Sender;
+
+    /// <summary>Posts to the broadcaster's chat and returns the new message's id; "" when nothing was sent (blank text).</summary>
+    public async Task<string> SendChatMessageForIdAsync(string message, TwitchSender sender = TwitchSender.Default, CancellationToken ct = default) =>
+        (await PostChatMessageAsync(message, sender, null, markInternal: true, ct).ConfigureAwait(false)).MessageId;
+
+    private async Task<(TwitchSender Sender, string MessageId)> PostChatMessageAsync(string message, TwitchSender sender, string? replyToMessageId,
         bool markInternal, CancellationToken ct)
     {
         if (!_isConnected()) throw new InvalidOperationException("Twitch is not connected.");
-        if (string.IsNullOrWhiteSpace(message)) return sender;
+        if (string.IsNullOrWhiteSpace(message)) return (sender, "");
         CheckLength(message, MaxChatMessageLength, "Twitch chat messages");
         var chosen = Choose(sender, _settings().SendChatAsBot, TwitchScopes.WriteChat);
         var (helix, tokens) = Account(chosen);
         RequireScope(tokens, chosen, TwitchScopes.WriteChat);
         var id = await helix.SendChatMessageAsync(BroadcasterId, tokens.UserId, message, ct, replyToMessageId).ConfigureAwait(false);
         if (markInternal) _sent.Add(id);
-        return chosen;
+        return (chosen, id);
     }
 
     /// <summary>Whispers <paramref name="user"/> (login, or "id:..."). The sending account needs a verified phone number.</summary>

@@ -145,6 +145,8 @@ public static class ServiceStepTable
         Twitch(26, "'Username':'bob','WarnReason':'Be nice'", "twitch.warn(user=bob, reason=Be nice)"),
         Twitch(27, "", "twitch.setShieldMode(enabled=true)"),
         Twitch(28, "", "twitch.setShieldMode(enabled=false)"),
+        Twitch(29, "'PinMessageText':'Read the rules'", "twitch.sendMessage(message=Read the rules, sendAs=Broadcaster, messageIdVariable=sentMessage1) + core.if(left=%sentMessage1%, operator=is not empty)"),
+        Twitch(29, "'PinMessageText':' '", Note, "No message is filled in") with { Name = "Twitch 29 without words" },
         Twitch(30, "", "twitch.unpinMessage()"),
         Twitch(31, "'Username':'bob','SuspiciousUserStatus':1", "twitch.addSuspiciousStatus(user=bob, status=Restricted)"),
         Twitch(32, "'Username':'bob'", "twitch.removeSuspiciousStatus(user=bob)"),

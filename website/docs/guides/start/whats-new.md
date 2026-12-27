@@ -35,6 +35,7 @@ Cuebot is easier to find your way in. Everything you made keeps working, and not
 - **Get last quote.** A new step gives the quote with the highest number. See [Quotes](../chat/quotes.md#triggers-and-sub-actions).
 - **More for the Run action step.** Pass your own values or words to the other action, check the rules of its command first, skip it when it is switched off, or let it wait in its own queue. See [Logic and branches](../actions/logic-and-branches.md).
 - **A lock for actions from others.** An action can wait until you have read its risky steps and approved it. See [Locked: approve an imported action](../actions/action-editor.md#locked-approve-an-imported-action).
+- **Pin the message you just sent.** **Send chat message** on Twitch can save the id of its message in a variable, for **Pin chat message** to use. When you move from another bot, its "send and pin" step comes over this way. See [Twitch sub-actions](../../reference/sub-actions/twitch.md#send-chat-message).
 - **See what you could bring from another bot.** Choose a backup or settings folder to see what should work when the move is available. The report tells you what to check and changes nothing. See [Coming from another bot](moving-from-streamer-bot.md#coming-from-another-bot).
 
 The phone apps, for Android, iPhone and iPad:

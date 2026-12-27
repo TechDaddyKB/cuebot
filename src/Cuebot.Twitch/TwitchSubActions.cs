@@ -71,8 +71,7 @@ internal static partial class TwitchSubActions
     private static IReadOnlyList<TwitchSubActionSpec> Core { get; } =
     [
         // ---------------------------------------------------------------- chat
-        new("twitch.sendMessage", "Send chat message", [new("message", "Message", ParameterKind.Multiline), SendAs()],
-            (api, _, p, ct) => api.SendChatMessageAsync(p["message"], Sender(p), null, ct)),
+        new("twitch.sendMessage", "Send chat message", [new("message", "Message", ParameterKind.Multiline), SendAs(), MessageIdParam()], SendMessageAsync),
         new("twitch.replyToMessage", "Reply to message",
             [new("message", "Message", ParameterKind.Multiline), new("messageId", "Reply to message id") { DefaultValue = "%messageId%" }, SendAs()],
             (api, _, p, ct) => api.SendChatMessageAsync(p["message"], Sender(p), p["messageId"].Trim(), ct)),
@@ -833,6 +832,23 @@ internal static partial class TwitchSubActions
             (api, _, p, ct) => api.UpdateGuestStarSlotSettingsAsync(p["slot"], KeepValue(p["audio"]), KeepValue(p["video"]), KeepValue(p["live"]),
                 p.GetInt("volume", -1) >= 0 ? p.GetInt("volume", -1) : null, p["sessionId"], ct)),
     ];
+
+    private static ParameterDescriptor MessageIdParam() =>
+        new("messageIdVariable", "Save the message id in") { OmitDefault = true, Help = "Optional variable that receives the id of the sent message, for example to pin it" };
+
+    private static async Task SendMessageAsync(TwitchApi api, ActionRunContext c, ParameterValues p, CancellationToken ct)
+    {
+        var variable = p["messageIdVariable"].Trim();
+        if (variable.Length == 0)
+        {
+            await api.SendChatMessageAsync(p["message"], Sender(p), null, ct).ConfigureAwait(false);
+            return;
+        }
+        // Empty until Twitch took the message, so that a later step can never act on the id of an older one.
+        if (!VariableNames.IsValid(variable)) throw new InvalidOperationException($"Argument name '{variable}' contains spaces");
+        c.Args[variable] = "";
+        c.Args[variable] = await api.SendChatMessageForIdAsync(p["message"], Sender(p), ct).ConfigureAwait(false);
+    }
 
     private static ParameterDescriptor PinnedIdParam() =>
         new("messageId", "Pinned message id") { Help = "Leave empty for the message pinned now" };
