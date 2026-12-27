@@ -73,6 +73,40 @@ public sealed class BackupServiceTests : IDisposable
     }
 
     [Fact]
+    public void A_damaged_viewer_state_cannot_leak_private_history_or_prevent_a_backup()
+    {
+        var service = Service();
+        File.WriteAllText(Path.Combine(_root, "import-viewers.json"), "{");
+        File.WriteAllText(Path.Combine(_root, "import-viewers.json.damaged"), "previous private history");
+        var backup = service.Create("manual");
+        Assert.Contains("actions.json", Entries(backup.Path));
+        Assert.DoesNotContain(Entries(backup.Path), f => f.StartsWith("import-viewers", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Restoring_never_replays_an_import_or_leaves_undo_from_another_snapshot()
+    {
+        var service = Service();
+        string[] journals = ["import-undo.json", "import-running.json", "import-viewers-moving.json", "import-viewers-undo-1.json"];
+        var folder = Directory.CreateDirectory(Path.Combine(_root, "profiles", "second")).FullName;
+        var state = Path.Combine(folder, "import-viewers.json");
+        File.WriteAllText(state, """{"waiting":[{"minutes":33}],"given":[{"note":"previous private text"}],"undo":[{}]}""");
+        var backup = service.Create("manual");
+        File.WriteAllText(state, "later");
+        foreach (var name in journals)
+        {
+            var file = Path.Combine(folder, name);
+            File.WriteAllText(file, "old");
+            File.SetLastWriteTime(file, _now.AddDays(-10));
+        }
+        using (var archive = ZipFile.Open(backup.Path, ZipArchiveMode.Update))
+            foreach (var name in journals) archive.CreateEntry("profiles/second/" + name);
+        service.RestoreNow(backup.Path);
+        Assert.Equal("""{"waiting":[{"minutes":33}]}""", File.ReadAllText(state));
+        Assert.All(journals, name => Assert.False(File.Exists(Path.Combine(folder, name))));
+    }
+
+    [Fact]
     public void Restoring_a_backup_clears_reset_permission_for_each_profile()
     {
         var service = Service();
