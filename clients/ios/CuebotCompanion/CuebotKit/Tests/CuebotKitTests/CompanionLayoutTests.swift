@@ -73,3 +73,45 @@ final class CompanionLayoutTests: XCTestCase {
         for v in ["0", "-1", "inf", "NaN", ""] { XCTAssertNil(CompanionLayout.number(v, multiplier: true)) }
     }
 }
+
+extension CompanionLayoutTests {
+    func testColumnsHaveNoHoles() {
+        for t in 0...1 {
+            for g in 0...1 {
+                for l in 0...1 {
+                    for width: CGFloat in [375, 800, 1200] {
+                        let groups = t + g + l + 1
+                        let count = CompanionLayout.columns(width: width, groups: groups, accessible: false)
+                        let p = CompanionLayout.placement(timers: t, goals: g, leaders: l == 1, columns: count)
+                        let used = [p.timers, p.goals, p.leaders, p.totals].compactMap { $0 }
+                        XCTAssertEqual(used.count, groups)
+                        XCTAssertEqual(Set(used), Set(0..<min(count, groups)))
+                    }
+                }
+            }
+        }
+    }
+
+    func testPatchUsesCompositedContrast() throws {
+        let black = try XCTUnwrap(HexColor("#000"))
+        let white = try XCTUnwrap(HexColor("#fff"))
+        XCTAssertNil(white.titlePatch(on: black, picture: false))
+        for (ink, base, picture) in [(white, white, false), (black, black, false),
+                                      (white, white, true), (black, black, true),
+                                      (HexColor("#ffffffaa")!, HexColor("#ffffff99")!.over(black), false)] {
+            var patch = try XCTUnwrap(ink.titlePatch(on: base, picture: picture))
+            let surface = patch.over(base)
+            XCTAssertGreaterThanOrEqual(ink.over(surface).contrast(with: surface), 4.5)
+            let floor = picture ? 0.55 : 0.35
+            XCTAssertGreaterThanOrEqual(patch.alpha, floor)
+            if patch.alpha > floor {
+                patch.alpha -= 0.0001
+                let lighter = patch.over(base)
+                XCTAssertLessThan(ink.over(lighter).contrast(with: lighter), 4.5)
+            }
+        }
+        XCTAssertFalse(CompanionLayout.validMinutes(1e18, remaining: 0))
+        XCTAssertFalse(CompanionLayout.validMinutes(-1e18, remaining: 10))
+        XCTAssertTrue(CompanionLayout.validMinutes(-1, remaining: 10))
+    }
+}

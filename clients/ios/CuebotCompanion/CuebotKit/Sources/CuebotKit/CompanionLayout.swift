@@ -5,6 +5,21 @@ public enum CompanionLayout {
         accessible || width < 720 ? 1 : width >= 1100 && groups >= 3 ? 3 : 2
     }
 
+    public static func placement(timers: Int, goals: Int, leaders: Bool, columns: Int)
+        -> (timers: Int?, goals: Int?, leaders: Int?, totals: Int)
+    {
+        let last = min(columns - 1, [timers > 0, goals > 0, leaders].filter { $0 }.count)
+        let goal = columns == 3 && timers > 0 ? 1 : 0
+        let live = timers > 0 || goals > 0
+        let leader = live ? min(last, goals > 0 ? goal + 1 : 1) : 0
+        let totals = last == 2 && timers > 0 && goals > 0 && leaders ? (timers <= goals ? 0 : 1) : last
+        return (timers > 0 ? 0 : nil, goals > 0 ? goal : nil, leaders ? leader : nil, totals)
+    }
+
+    public static func validMinutes(_ minutes: Double, remaining: Double) -> Bool {
+        abs(minutes * 60) < Double(Int.max) && remaining + minutes * 60 < Double(Int.max)
+    }
+
     public static func actionColumns(width: CGFloat, padding: CGFloat = 0) -> Int {
         min(width < 600 ? 2 : width < 840 ? 3 : 4, max(1, Int((width - padding + 8) / 152)))
     }

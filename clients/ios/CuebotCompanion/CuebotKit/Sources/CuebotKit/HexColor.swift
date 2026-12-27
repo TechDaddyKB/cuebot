@@ -41,3 +41,35 @@ public struct HexColor: Hashable, Sendable {
                   alpha: hasAlpha ? Double(value & 0xff) / 255 : 1)
     }
 }
+
+extension HexColor {
+    /// Source-over blending onto an opaque sRGB surface.
+    public func over(_ background: HexColor) -> HexColor {
+        let a = min(1, max(0, alpha))
+        return HexColor(red: red * a + background.red * (1 - a),
+                        green: green * a + background.green * (1 - a),
+                        blue: blue * a + background.blue * (1 - a))
+    }
+
+    /// A picture can contain any pixel. Test against the least favourable background.
+    /// Translucent ink can make 4.5 impossible, even with a fully opaque patch.
+    public func titlePatch(on fill: HexColor, picture: Bool) -> HexColor? {
+        let black = HexColor(red: 0, green: 0, blue: 0)
+        let white = HexColor(red: 1, green: 1, blue: 1)
+        func ratio(_ bg: HexColor) -> Double { over(bg).contrast(with: bg) }
+        if !picture && ratio(fill) >= 3 { return nil }
+        let dark = ratio(black) >= ratio(white)
+        let base = picture ? (dark ? white : black) : fill
+        var patch = dark ? black : white
+        var low = picture ? 0.55 : 0.35
+        var high = 1.0
+        patch.alpha = low
+        if ratio(patch.over(base)) >= 4.5 { return patch }
+        for _ in 0..<16 {
+            patch.alpha = (low + high) / 2
+            if ratio(patch.over(base)) >= 4.5 { high = patch.alpha } else { low = patch.alpha }
+        }
+        patch.alpha = high
+        return patch
+    }
+}
