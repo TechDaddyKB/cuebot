@@ -105,7 +105,7 @@ internal sealed class SourceTextRun(SourceTextServices services)
                 ct.ThrowIfCancellationRequested();
                 if (match.Value[0] != '$') continue;
                 var code = TextCodes.Read(match.Value[1..], Names);
-                if (code.Status == TextCodeStatus.Differs && code.Replacement is null)
+                if (code.Status is TextCodeStatus.Answered or TextCodeStatus.Differs && code.Replacement is null && !TextCodes.Events.Contains(code.Name))
                     await field.PrepareAsync(code.Name, ct).ConfigureAwait(false);
             }
         }

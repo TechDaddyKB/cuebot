@@ -6,6 +6,9 @@ internal sealed partial class SourceTextField
     {
         "adnextduration" or "twitchadnextduration" => Value("adDuration"),
         "adsnoozecount" or "twitchadsnoozecount" => Value("snoozeCount"),
+        "adnexttime" or "twitchadnexttime" => Date(Value("nextAdAt"))?.ToString("t", Inv),
+        "adnextminutes" or "twitchadnextminutes" => Arg("adLength") is not null ? Arg("minutes")
+            : Date(Value("nextAdAt")) is { } next ? Math.Max(0, (int)Math.Min((next - _now).TotalMinutes, int.MaxValue)).ToString(Inv) : null,
         "streamtitle" => UpdateArg("title") ?? run.Read(Platform, "", "channelTitle"),
         "streamgame" or "streamgamename" => UpdateArg("categoryName") ?? UpdateArg("category") ?? run.Read(Platform, "", "channelGame"),
         "streamgameid" => UpdateArg("categoryId") ?? run.Read(Platform, "", "channelGameId"),
@@ -41,7 +44,8 @@ internal sealed partial class SourceTextField
             SourceTextQuery? query = name switch
             {
                 "streamtitle" or "streamgame" or "streamgamename" or "streamgameid" or "streamtwitchtags" => SourceTextQuery.Channel,
-                "adnextduration" or "adsnoozecount" or "twitchadnextduration" or "twitchadsnoozecount" => SourceTextQuery.Ads,
+                "adnextduration" or "adsnoozecount" or "twitchadnextduration" or "twitchadsnoozecount"
+                    or "adnexttime" or "twitchadnexttime" or "adnextminutes" or "twitchadnextminutes" => SourceTextQuery.Ads,
                 "streamislive" or "streamviewercount" => SourceTextQuery.Stream,
                 "streamfollowercount" => SourceTextQuery.Followers,
                 "streamsubscribercount" or "streamsubscriberpoints" or "twitchsubcount" or "twitchsubpoints" => SourceTextQuery.Subscribers,

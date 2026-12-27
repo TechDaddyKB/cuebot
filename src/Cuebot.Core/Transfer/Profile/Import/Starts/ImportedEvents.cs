@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Cuebot.Core.Actions;
+using Cuebot.Core.Chat;
 using Cuebot.Core.Commands;
 
 namespace Cuebot.Core.Transfer.Profile.Import;
@@ -28,6 +29,7 @@ internal sealed class ImportedEvents
         }
         return start.Event switch
         {
+            20 or 220 => !args.GetBool("isGift"), // a gift has a command of its own
             60 => args.GetBool("isNewUser"),
             240 => args.GetBool("isHighlighted"),
             241 => args.GetBool("isUserIntro"),
@@ -108,7 +110,7 @@ internal sealed class ImportedEvents
             var actor = args.GetString("userId");
             if (actor.Length == 0) actor = args.GetString("userName");
             lock (_seen)
-                if (!_seen.Add((match.Trigger.Id, platform.ToUpperInvariant(), actor))) return [];
+                if (!_seen.Add((match.Action.Id, platform.ToUpperInvariant(), actor))) return [];
         }
 
         if (args.TryGetValue("userInput", out var input)) args["rawInput"] = args["message"] = input;
@@ -136,6 +138,10 @@ internal sealed class ImportedEvents
             if (args.TryGetValue("tier", out var tier)) args["subTier"] = tier;
         }
         if (match.Trigger.Type.StartsWith("obs.", StringComparison.Ordinal)) args.TryAdd("obsScene", args.GetValueOrDefault("sceneName"));
+        // The event for each message keeps the platform's own values together.
+        if (args.Remove(ChatHub.PlatformArgsKey, out var own) && own is IReadOnlyDictionary<string, object?> more)
+            foreach (var (key, value) in more) args.TryAdd(key, value);
+        if (start.BodyFields is null) ImportedEventTexts.Fill(start.Event, match.Trigger.Type, args);
         if (start.BodyFields is { } fields)
         {
             // Do not let a webhook body supply viewer IDs, roles or other admission arguments.

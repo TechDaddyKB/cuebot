@@ -294,7 +294,7 @@ public sealed class MoveReportBuilderTests : IDisposable
         Chat("ranks", Text("$usercoinsrank $targetusercoinsnextrank $usercoinsnext $usercoinsnextdisplay $coinsrankcountgold"));
         var item = Item(await ReportAsync(), "ranks");
         foreach (var name in new[] { "usercoinsrank", "targetusercoinsnextrank", "usercoinsnext", "usercoinsnextdisplay" })
-            Assert.Contains(item.TextCodes, c => c.Name == name && c.Status == TextCodeStatus.Differs);
+            Assert.Contains(item.TextCodes, c => c.Name == name && c.Status == TextCodeStatus.Answered);
         Assert.Contains(item.TextCodes, c => c.Name == "coinsrankcountgold" && c.Status == TextCodeStatus.NotYet);
     }
 

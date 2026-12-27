@@ -126,6 +126,9 @@ public sealed class StreamLootsTests : IAsyncLifetime
         Assert.Equal("alert", other.Name);
         Assert.Equal("reaction", other.Args["alertType"]);
         Assert.Equal("Frank", other.Args["user"]);
+        Assert.Equal(false, other.Args["isSubscriptionAlert"]);
+        var subscription = StreamLootsProtocol.Map("""{"data":{"type":"reaction","reaction":{"isSubscriptionAlert":true},"fields":[{"name":"username","value":"Frank"}]}}""")!;
+        Assert.Equal(true, subscription.Args["isSubscriptionAlert"]);
     }
 
     [Fact]

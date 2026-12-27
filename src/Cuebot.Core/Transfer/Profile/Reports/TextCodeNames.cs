@@ -23,6 +23,7 @@ internal sealed class TextCodeNames
 
     private readonly Dictionary<string, string?> _counterNames = new(StringComparer.OrdinalIgnoreCase);
     private readonly IReadOnlyDictionary<string, string>? _shared;
+    private readonly bool _ownQuotes;
 
     public TextCodeNames(SourceProfile profile, ProfileImportBuilder? builder = null)
     {
@@ -31,6 +32,7 @@ internal sealed class TextCodeNames
             _shared = builder.SharedVariables;
             foreach (var (name, counter) in builder.Counters) _counterNames.TryAdd(SetTextStep.NameOf(name), counter.Variable);
         }
+        _ownQuotes = !string.IsNullOrWhiteSpace(profile.Settings.Text("QuotesFormat"));
         foreach (var counter in profile.Counters) Add(_counters, counter.Name);
         foreach (var currency in profile.Currencies) AddCurrency(currency.Identifier, currency.IsRankSystem);
         foreach (var inventory in profile.Inventories) Add(_extras, inventory.Identifier);
@@ -95,12 +97,16 @@ internal sealed class TextCodeNames
         var target = _counterNames.GetValueOrDefault(key, key);
         if (target is null) return new(key, TextCodeStatus.NotYet);
         return word.AsSpan(counter).StartsWith("display", StringComparison.Ordinal)
-            ? new(key + "display", TextCodeStatus.Differs, "~" + target + ":#,0.##~")
+            ? new(key + "display", TextCodeStatus.Answered, "~" + target + ":#,0.##~")
             : Bound(key, '~', target);
     }
 
     private static TextCode Bound(string key, char marker, string? target = null) =>
-        new(key, key.All(char.IsAsciiLetterOrDigit) ? TextCodeStatus.Answered : TextCodeStatus.Differs, marker + (target ?? key) + marker);
+        new(key, TextCodeStatus.Answered, marker + (target ?? key) + marker);
+
+    /// <summary>A profile can print quotes in a format of its own, which Cuebot does not use.</summary>
+    public TextCodeStatus? Quotes(string name) => _ownQuotes && name.StartsWith("quote", StringComparison.Ordinal) && name is not ("quotetotal" or "quotedatetime")
+        ? TextCodeStatus.Differs : null;
 
     public string? Currency(string rest) => Starts(_points, rest) is { } length ? rest[..length] : null;
 
@@ -113,8 +119,8 @@ internal sealed class TextCodeNames
             if (Starts(_points, rest) is { } points)
                 return rest[points..] switch
                 {
-                    "" or "display" or "position" or "next" or "nextdisplay" => TextCodeStatus.Differs,
-                    "rank" or "nextrank" => _ranked.Contains(rest[..points]) ? TextCodeStatus.Differs : TextCodeStatus.NotYet,
+                    "" or "display" or "position" or "next" or "nextdisplay" => TextCodeStatus.Answered,
+                    "rank" or "nextrank" => _ranked.Contains(rest[..points]) ? TextCodeStatus.Answered : TextCodeStatus.NotYet,
                     _ => null,
                 };
             if (Starts(_extras, rest) is not null) return TextCodeStatus.NotYet;
@@ -122,7 +128,7 @@ internal sealed class TextCodeNames
         else if (name.StartsWith("top", StringComparison.Ordinal) && name.Length > 3 && char.IsAsciiDigit(name[3]))
         {
             var rest = name[3..].TrimStart(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']);
-            if (_points.Contains(rest)) return TextCodes.Number(name[3..^rest.Length]) is >= 1 and <= 100 ? TextCodeStatus.Differs : TextCodeStatus.NotYet;
+            if (_points.Contains(rest)) return TextCodes.Number(name[3..^rest.Length]) is >= 1 and <= 100 ? TextCodeStatus.Answered : TextCodeStatus.NotYet;
             if (Starts(_extras, rest) is not null) return TextCodeStatus.NotYet;
         }
         else if (Starts(_points, name) is { } all && name[all..] is var end && (end is "alltotal" or "alltotaldisplay" || end.StartsWith("rankcount", StringComparison.Ordinal)))

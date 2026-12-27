@@ -19,6 +19,7 @@ internal sealed class TwitchSourceText(TwitchService service) : ISourceTextProvi
                 var ads = await api.GetAdScheduleAsync(ct).ConfigureAwait(false);
                 values["snoozeCount"] = ads.SnoozeCount;
                 values["adDuration"] = ads.Duration;
+                values["nextAdAt"] = ads.NextAdAt;
                 break;
             case SourceTextQuery.Accounts:
                 values["broadcastUserName"] = api.Broadcaster.Login;

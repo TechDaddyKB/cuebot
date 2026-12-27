@@ -37,7 +37,7 @@ internal sealed class ViewerSteps(IImportLinks links) : ISourceStepTranslator
         var value = dynamicAmount ? $"%{variable}%" : amount;
         var deduct = fields.Flag("DeductFromUser");
         var present = fields.Flag("UsersMustBePresent", true);
-        if (deduct && mode != 1 && (mode != 2 || present))
+        if (deduct && mode != 1 && (mode != 2 || present && !string.IsNullOrWhiteSpace(fields.Text("Username"))))
             return StepTranslation.NotYet("This step charges one viewer and changes other balances. Cuebot cannot check all recipients before charging.");
         SubActionDefinition change;
         switch (mode)
@@ -49,7 +49,8 @@ internal sealed class ViewerSteps(IImportLinks links) : ISourceStepTranslator
                 break;
             case 2 or 4:
                 var name = context.Text(fields.Text("Username"));
-                if (string.IsNullOrWhiteSpace(name)) name = "%targetUserName%";
+                // Without a name it was the viewer the command is about, or else the one who used it. Nobody asked if they are here.
+                if (string.IsNullOrWhiteSpace(name)) (name, present) = (context.Text("$targetusername"), false);
                 change = deduct ? context.Make("points.transfer", ("toUserName", name), ("amount", value), ("currency", currency))
                     : context.Make(mode == 2 ? "points.add" : "points.remove", ("userName", name), ("amount", value),
                         ("onlyIfPresent", LocalReview.Flag(present)), ("currency", currency));

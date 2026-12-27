@@ -29,9 +29,7 @@ internal sealed class CommandStarts : ISourceStartTranslator
     {
         "EventCommandModel" => command.EventType?.Number switch
         {
-            >= 1300 and <= 1320 => "Choose the vertical output and event in OBS. The backup does not tell Cuebot which vendor message to match.",
-            1094 => "The alert does not say whether it announced a subscription. Choose a more specific trigger.",
-            50 => "Cuebot sees who is in chat, but cannot tell who has never joined before.",
+            50 => ProfileDestinationCatalog.Default.FormatReason(ProfileDestinationCatalog.Default.LookupEvent(50)),
             _ => null,
         },
         "TwitchChannelPointsCommandModel" when !Guid.TryParse(command.RewardId, out var id) || id == Guid.Empty => MissingReward,
@@ -109,6 +107,8 @@ internal sealed class CommandStarts : ISourceStartTranslator
                 case "EventCommandModel":
                     if (number == 270) trigger.AlwaysRun = true;
                     if (number is 242 or 243 or 244) settings["powerUpType"] = number switch { 242 => "message_effect", 243 => "gigantify_an_emote", _ => "celebration" };
+                    if (ImportedEventTexts.Plugin(number) is { } plugin) (settings["vendor"], settings["vendorEventType"]) = plugin;
+                    if (number == 250) settings["minutes"] = ChatArgs.Invariant((int)Math.Clamp(builder.Source.Settings.Integer("TwitchUpcomingAdCommandTriggerAmount", 5), 1, 5));
                     if (number == 670) settings["status"] = "accepted";
                     if (number is 22 or 23 or 222 or 223 or 322 or 323 or 622 or 623) filter.GiftLimit = builder.Source.Settings.Integer("MassGiftedSubsFilterAmount", 1);
                     break;

@@ -16,7 +16,11 @@ internal static partial class TextCodes
         """);
     internal static readonly FrozenSet<string> Clock = Words(ClockNames);
     internal static readonly FrozenSet<string> Runtime = Words(RuntimeNames + " " + UserNames);
+    internal static readonly FrozenSet<string> Events = Words(EventNames);
     internal static readonly FrozenSet<string> Missing = Words(NotYetNames);
+
+    /// <summary>Cuebot counts these itself, from the day it started.</summary>
+    private static readonly FrozenSet<string> Counted = Words("streamchattercount userinchat userlastseenage userlastseendate userlastseendays userlastseenprecise usertotalchatmessagessent");
 
     private static FrozenSet<string> Words(string names) =>
         names.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).ToFrozenSet(StringComparer.Ordinal);
@@ -39,7 +43,7 @@ internal static partial class TextCodes
         if (own.Binding(raw.ToLowerInvariant()) is { } binding) return binding; // the profile's own $count, not the function
         if (match.Index + match.Length < text.Length && text[match.Index + match.Length] == '(' &&
             raw.ToLowerInvariant() is "count" or "urldecode" or "datefrom" or "dateto")
-            return new(raw.ToLowerInvariant(), TextCodeStatus.Differs);
+            return new(raw.ToLowerInvariant(), TextCodeStatus.Answered);
         return Read(raw, own);
     }
 
@@ -52,11 +56,11 @@ internal static partial class TextCodes
         {
             var name = word[..length];
             if (Variables.TryGetValue(name, out var variable))
-                return new(name, name is "username" or "userdisplayname" or "linebreak" ? TextCodeStatus.Answered : TextCodeStatus.Differs, "%" + variable + "%");
-            if (Clock.Contains(name)) return new(name, TextCodeStatus.Answered);
-            if (Runtime.Contains(name)) return new(name, TextCodeStatus.Differs);
+                return new(name, TextCodeStatus.Answered, "%" + variable + "%");
+            if (Clock.Contains(name) || Events.Contains(name)) return new(name, TextCodeStatus.Answered);
+            if (Runtime.Contains(name)) return new(name, own.Quotes(name) ?? Known(name));
             if (Missing.Contains(name) || Unsupported().IsMatch(name)) return new(name, TextCodeStatus.NotYet);
-            if (Numbered().Match(name) is { Success: true } match && NumberStatus(match) is { } number) return new(name, number);
+            if (Numbered().Match(name) is { Success: true } match && NumberStatus(match) is { } number) return new(name, number == TextCodeStatus.Answered ? own.Quotes(name) ?? number : number);
             if (own.Judge(name) is { } status) return new(name, status);
             var at = name.IndexOf("user", StringComparison.Ordinal);
             if (at <= 0) continue;
@@ -66,11 +70,13 @@ internal static partial class TextCodes
                 return new(name, TextCodeStatus.NotYet);
             if (!People.Contains(who) && !(who.StartsWith("arg", StringComparison.Ordinal) && Number(who[3..]) is > 0)) continue;
             if (Missing.Contains(what)) return new(name, TextCodeStatus.NotYet);
-            if (what is "username" or "userdisplayname" || Runtime.Contains(what)) return new(name, TextCodeStatus.Differs);
+            if (what is "username" or "userdisplayname" || Runtime.Contains(what)) return new(name, Known(what));
             if (own.Judge(what) is { } suffix) return new(name, suffix);
         }
         return new(raw.Length > limit ? "(long text code)" : word, TextCodeStatus.Unknown);
     }
+
+    private static TextCodeStatus Known(string name) => Counted.Contains(name) ? TextCodeStatus.Differs : TextCodeStatus.Answered;
 
     public static int? Number(string digits) => int.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : null;
 
@@ -96,6 +102,6 @@ internal static partial class TextCodes
             default:
                 return null;
         }
-        return valid ? TextCodeStatus.Differs : TextCodeStatus.NotYet;
+        return valid ? TextCodeStatus.Answered : TextCodeStatus.NotYet;
     }
 }
