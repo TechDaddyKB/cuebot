@@ -12,7 +12,7 @@ public readonly record struct CooldownResult(bool Allowed, CooldownKind Kind, Ti
 /// Global and per-user cooldowns keyed by any string (a command id, a trigger id...). Thread-safe; uses the
 /// injected <see cref="TimeProvider"/> so tests control time.
 /// </summary>
-public sealed class CooldownTracker(TimeProvider? time = null)
+public sealed partial class CooldownTracker(TimeProvider? time = null)
 {
     private const int PruneThreshold = 1000;
     private readonly TimeProvider _time = time ?? TimeProvider.System;

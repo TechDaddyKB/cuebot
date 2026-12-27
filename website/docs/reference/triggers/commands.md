@@ -5,7 +5,7 @@
 
 ## Command cooldown
 
-Runs when a viewer tries a command that is still cooling down, so it did not run. Good for a friendly reply like "wait 30 more seconds". The broadcaster is never blocked.
+Runs when a viewer tries a command that is still cooling down, so it did not run. The broadcaster skips ordinary waits. Waits in Extra rules apply to everyone.
 
 | Setting | What to put in |
 | --- | --- |
@@ -18,14 +18,14 @@ Runs when a viewer tries a command that is still cooling down, so it did not run
 | `%user%` | The viewer who tried the command |
 | `%commandName%` | The command's name |
 | `%remaining%` | How many seconds are left before it works again |
-| `%cooldownType%` | Whether the wait is for everyone (Global) or just this viewer (User) |
+| `%cooldownType%` | Who is waiting, such as everyone, one viewer or a shared group |
 | `%platform%` | The site the viewer is on, like twitch |
 
 <small>Type id: `command.cooldown`</small>
 
 ## Command denied
 
-Runs when a viewer tries a command they are not allowed to use, so it did not run. Good for a reply like "this one is for followers". It runs at most once every 5 seconds per viewer and command.
+Runs when a viewer tries a command they are not allowed to use, so it did not run. Ordinary checks wait 5 seconds between replies per viewer and command. Extra rules have their own wait.
 
 | Setting | What to put in |
 | --- | --- |
@@ -37,7 +37,7 @@ Runs when a viewer tries a command they are not allowed to use, so it did not ru
 | --- | --- |
 | `%user%` | The viewer who tried the command |
 | `%commandName%` | The command's name |
-| `%deniedReason%` | Why: role, denyList, notFollower, tier or statusUnknown (the platform could not be asked) |
+| `%deniedReason%` | Why the viewer was turned away, like a missing role or too few points |
 | `%requiredRole%` | The command's minimum role |
 | `%platform%` | The site the viewer is on, like twitch |
 
@@ -45,7 +45,7 @@ Runs when a viewer tries a command they are not allowed to use, so it did not ru
 
 ## Command triggered
 
-Runs when a viewer uses one of your chat commands, like !hello. You make commands on the Chat Commands page. This trigger lets any action react to a command.
+Runs when a viewer uses one of your chat commands, like !hello. On Chat Commands, open Extra rules to check words, groups and points before it runs.
 
 | Setting | What to put in |
 | --- | --- |

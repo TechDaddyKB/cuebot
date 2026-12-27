@@ -349,6 +349,7 @@ public class CommandPersistenceTests
             Name = "Kept", Commands = ["!kept"], PersistCounter = true, PersistUserCounter = true,
             Mode = CommandMode.Regex, Location = CommandLocation.Exact, MinimumRole = ChatPermission.Vip,
             AllowedGroups = ["Trusted"], Sources = ["Twitch"],
+            ExtraRules = new() { Requirements = [new() { Kind = RequirementKind.Roles, Groups = ["Trusted"] }] },
         };
         var lost = new CommandDefinition { Name = "Lost", Commands = ["!lost"] };
         var userKey = CommandStore.UserKey("Twitch", "1", "alice");
@@ -356,6 +357,7 @@ public class CommandPersistenceTests
         using (var store = new CommandStore(paths, log))
         {
             store.Save(kept);
+            store.RenameUserGroup("Trusted", "Friends");
             store.Save(lost);
             store.Increment(kept.Id, userKey);
             store.Increment(kept.Id, userKey);
@@ -367,7 +369,8 @@ public class CommandPersistenceTests
         var loaded = reloaded.Find("kept")!;
         Assert.Equal(CommandLocation.Exact, loaded.Location);
         Assert.Equal(ChatPermission.Vip, loaded.MinimumRole);
-        Assert.Equal(["Trusted"], loaded.AllowedGroups);
+        Assert.Equal(["Friends"], loaded.AllowedGroups);
+        Assert.Equal(["Friends"], Assert.Single(loaded.ExtraRules!.Requirements!).Groups);
         Assert.Equal(2, reloaded.GetCounter(kept.Id));
         Assert.Equal(2, reloaded.GetUserCounter(kept.Id, userKey));
         Assert.Equal(0, reloaded.GetCounter(lost.Id));

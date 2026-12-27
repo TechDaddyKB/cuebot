@@ -56,6 +56,24 @@ public sealed class UndoTests
     }
 
     [Fact]
+    public async Task Undo_restores_the_commands_extra_rules()
+    {
+        using var log = new AppLog();
+        using var profile = new ProfileService(null, log);
+        using var commands = new CommandStore(null, log);
+        var command = new CommandDefinition { ExtraRules = new()
+        {
+            Requirements = [new() { Kind = RequirementKind.Cooldown, Seconds = 17 }],
+        } };
+        commands.Save(command);
+        var before = AssistantUndo.Capture(profile, commands);
+        command.ExtraRules = null;
+        commands.Save(command);
+        await AssistantUndo.Since(before, profile, commands)!.UndoAsync();
+        Assert.Equal(17, Assert.Single(commands.Get(command.Id)!.ExtraRules!.Requirements!).Seconds);
+    }
+
+    [Fact]
     public void A_turn_that_changes_nothing_offers_no_undo()
     {
         var log = new AppLog();

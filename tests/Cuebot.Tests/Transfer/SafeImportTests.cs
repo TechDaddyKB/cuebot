@@ -23,7 +23,8 @@ public sealed class SafeImportTests : IDisposable
             p.Actions.Add(new ActionDefinition { Name = "Caller", SubActions = [new SubActionDefinition { Type = "core.runAction", Parameters = { ["action"] = "Mine" } }] });
             p.Timers.Add(new TimerDefinition { Name = "My timer" });
         });
-        _env.Commands.Save(new CommandDefinition { Name = "Hello", Commands = ["!mine"] });
+        _env.Commands.Save(new CommandDefinition { Name = "Hello", Commands = ["!mine"],
+            ExtraRules = new() { Requirements = [new() { Kind = RequirementKind.Cost, Amount = 9 }] } });
         _env.Globals.SetValue("count", 1L, persist: true);
         Flush();
     }
