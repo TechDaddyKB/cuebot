@@ -8,6 +8,7 @@ namespace Cuebot.Core.Transfer.Profile.Import;
 public sealed class ProfileImportBuilder
 {
     private readonly Dictionary<string, IImportStore> _stores;
+    private readonly Dictionary<string, Dictionary<Guid, string>> _existing = [];
     private readonly Dictionary<string, HashSet<string>> _taken = [];
     private readonly Dictionary<SourceId, ProfileImportDraft> _drafts = [];
     private readonly HashSet<(SourceId, string)> _ids = [];
@@ -68,8 +69,12 @@ public sealed class ProfileImportBuilder
     public string NameFor(string store, Guid id, string wanted)
     {
         wanted = MoveTexts.Line(wanted) is { Length: > 0 } line ? line : "(no name)";
-        if (!_taken.TryGetValue(store, out var taken)) _taken[store] = taken = Names(store).Select(n => n.Name.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        if (Names(store).FirstOrDefault(n => n.Id == id).Name is { } now && IsVersionOf(now, wanted)) return now;
+        if (!_taken.TryGetValue(store, out var taken))
+        {
+            _taken[store] = taken = Names(store).Select(n => n.Name.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            _existing[store] = Names(store).DistinctBy(n => n.Id).ToDictionary(n => n.Id, n => n.Name);
+        }
+        if (_existing[store].TryGetValue(id, out var now) && IsVersionOf(now, wanted)) return now;
         var name = BundleImporter.UniqueName(wanted, taken);
         taken.Add(name);
         return name;

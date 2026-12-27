@@ -52,7 +52,7 @@ internal sealed class CommandImport(IEnumerable<ISourceStepTranslator> translato
         var imported = builder.Source.Commands.Select(c => builder.IdOf(c.Id, CommandRole)).ToHashSet();
         var others = builder.Commands.Where(c => !imported.Contains(c.Id)).ToArray();
         // An action that runs for every command is no clash of this one.
-        var actions = builder.Profile.Actions.Where(a => !a.Triggers.Any(t => t.Type == CommandService.TriggeredEvent && string.IsNullOrWhiteSpace(t.Settings.GetValueOrDefault("command")))).ToArray();
+        var actions = builder.Profile.Actions.Where(a => a.Enabled && !a.Triggers.Any(t => t.Type == CommandService.TriggeredEvent && string.IsNullOrWhiteSpace(t.Settings.GetValueOrDefault("command")))).ToArray();
         foreach (var command in builder.Source.Commands)
         {
             var item = builder.Item(command.Id);
@@ -120,7 +120,8 @@ internal sealed class CommandImport(IEnumerable<ISourceStepTranslator> translato
             if (made.Commands.Count == 0) item.KeepOff("It has no words viewers could type.");
             if (command.Kind == "UserOnlyChatCommandModel") Owner(command, routing, item);
 
-            foreach (var clash in CommandConflicts.Find(made, others, actions.Where(a => a.Id != builder.IdOf(command.Id, ActionRole)))) item.KeepOff(clash);
+            var own = builder.IdOf(command.Id, ActionRole);
+            foreach (var clash in CommandConflicts.Find(made, others, actions.Where(a => a.Id != own))) item.KeepOff(clash);
             foreach (var off in others.Where(o => !o.Enabled && o.Commands.Any(w => made.Commands.Contains(w.Trim(), StringComparer.OrdinalIgnoreCase))))
                 item.Note($"Your command '{off.Name}', which is off, has the same words.");
         }

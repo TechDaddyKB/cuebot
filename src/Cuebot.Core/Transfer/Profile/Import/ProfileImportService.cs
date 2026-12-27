@@ -107,7 +107,8 @@ public sealed class ProfileImportService : IDisposable
     /// <exception cref="ImportFailedException">A file could not be written. It says whether everything is as it was.</exception>
     public async Task<ProfileImportResult> ApplyAsync(ProfileImportPlan plan, bool continueWithoutBackup = false)
     {
-        await _busy.WaitAsync().ConfigureAwait(false);
+        // Even an uncontended import has a plan to check and files to write. Only profile edits need the UI thread.
+        await _busy.WaitAsync().ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
         try
         {
             var open = ActiveProfile?.Invoke();
@@ -121,7 +122,8 @@ public sealed class ProfileImportService : IDisposable
             now = Again(plan);   // the backup can take a while
             ThrowIfOtherProfile(open?.Id);
             await _transaction.RunAsync(new ImportJournalFile { Id = Guid.NewGuid(), At = _time.GetUtcNow() }, now.Changes, () => ThrowIfOtherProfile(open?.Id)).ConfigureAwait(false);
-            foreach (var item in now.SwitchedOff) (item.ProfileId, item.ImportedActions) = (open?.Id, [.. now.SwitchedOff.Where(i => i.Kind == TransferKind.Action).Select(i => i.Id)]);
+            var ids = now.SwitchedOff.Where(i => i.Kind == TransferKind.Action).Select(i => i.Id).ToHashSet();
+            foreach (var item in now.SwitchedOff) (item.ProfileId, item.ImportedActions) = (open?.Id, ids);
             _log.Info("Import", $"Imported another bot's profile: {now.Count(ProfileImportStatus.New)} new, {now.Count(ProfileImportStatus.Changed)} changed, "
                 + $"{now.Count(ProfileImportStatus.Unchanged)} unchanged, {now.Count(ProfileImportStatus.YouChanged) + now.Count(ProfileImportStatus.YouDeleted)} left as you made them");
             return new ProfileImportResult { Plan = now, Backup = backup, SwitchedOff = now.SwitchedOff };
@@ -142,10 +144,11 @@ public sealed class ProfileImportService : IDisposable
     public ProfileImportUndo? PreviewUndo()
     {
         if (_journal.Undoable is not { } file) return null;
+        var current = file.Items.GroupBy(i => i.Store).ToDictionary(g => g.Key, g => _transaction.Store(g.Key).Read([.. g.Select(i => i.Key)]));
         var states = file.Items.Where(i => i.Store != ImportLedger.Id || i.Key != ImportLedger.Run).Select(i =>
         {
             var store = _transaction.Store(i.Store);
-            var now = store.Read([i.Key]).GetValueOrDefault(i.Key);
+            var now = current[i.Store].GetValueOrDefault(i.Key);
             var same = now is null ? i.Print is null : i.Print is not null && store.SamePrint(i.Print, store.Print(now));
             return (Item: i, Store: store, Now: now, Same: same, Undone: string.Equals(now, i.Before, StringComparison.Ordinal));
         }).ToList();
@@ -197,7 +200,8 @@ public sealed class ProfileImportService : IDisposable
     /// <exception cref="ImportFailedException">A file could not be written. It says whether everything is as it was.</exception>
     public async Task<ProfileImportUndo?> UndoAsync()
     {
-        await _busy.WaitAsync().ConfigureAwait(false);
+        // Even an uncontended import has a plan to check and files to write. Only profile edits need the UI thread.
+        await _busy.WaitAsync().ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
         try
         {
             var open = ActiveProfile?.Invoke();

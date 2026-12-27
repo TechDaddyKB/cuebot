@@ -23,6 +23,10 @@ public sealed class ImportPlanner
         ImportToDoList toDo, Func<IEnumerable<IProfileImportPart>> parts, TimeProvider time) =>
         (_profile, _commands, _globals, _stores, _ledger, _toDo, _parts, _time) = (profile, commands, globals, stores, ledger, toDo, parts, time);
 
+    /// <summary>For the window: read the source and plan away from the UI thread.</summary>
+    public Task<ProfileImportPlan> PlanAsync(SourceProfile source, MoveReport? report = null, ProfileImportOptions? options = null, CancellationToken cancel = default) =>
+        Task.Run(() => Plan(source, report, options, cancel), cancel);
+
     /// <param name="report">The report the streamer read; made here when there is none.</param>
     public ProfileImportPlan Plan(SourceProfile source, MoveReport? report = null, ProfileImportOptions? options = null, CancellationToken cancel = default) =>
         Plan(source, report ?? MoveReportBuilder.Build(source, cancel: cancel), options ?? new(), ViewerAccounts.Of(source, cancel));
@@ -36,7 +40,9 @@ public sealed class ImportPlanner
         foreach (var part in _parts().OrderBy(p => p.Order)) part.Plan(builder);
 
         var drafts = builder.Drafts.ToDictionary(d => d.Source);
-        var decided = drafts.Values.ToDictionary(d => d.Source, d => Decide(d, options));
+        var current = drafts.Values.SelectMany(d => d.Parts).GroupBy(p => p.Store)
+            .ToDictionary(g => g.Key, g => g.Key.Read([.. g.Select(p => p.Key)]));
+        var decided = drafts.Values.ToDictionary(d => d.Source, d => Decide(d, options, current));
         var written = decided.Values.SelectMany(d => d.Parts).Where(p => p.Write is not null).ToList();
         NameTargets(written);
 
@@ -84,7 +90,8 @@ public sealed class ImportPlanner
 
     private sealed record Decision(ProfileImportStatus Status, string Why, bool Newer, List<Part> Parts);
 
-    private Decision Decide(ProfileImportDraft draft, ProfileImportOptions options)
+    private Decision Decide(ProfileImportDraft draft, ProfileImportOptions options,
+        Dictionary<IImportStore, IReadOnlyDictionary<string, string>> current)
     {
         if (draft.Clashes is { } clash) return new(ProfileImportStatus.Clash, clash, false, []);
         if (draft.Skipped is { } why) return new(ProfileImportStatus.Skipped, why, false, []);
@@ -94,7 +101,7 @@ public sealed class ImportPlanner
         bool added = false, changed = false, edited = false, deleted = false, newer = false;
         foreach (var part in draft.Parts)
         {
-            var now = part.Store.Read([part.Key]).GetValueOrDefault(part.Key);
+            var now = current[part.Store].GetValueOrDefault(part.Key);
             var state = new Part(part, now, part.Store.Print(part.Json));
             parts.Add(state);
             var known = _ledger.Find(part.Entry)?.Print;
