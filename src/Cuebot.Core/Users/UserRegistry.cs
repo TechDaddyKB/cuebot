@@ -355,7 +355,7 @@ public sealed class UserRegistry : IPeriodicService, IViewerDataStore, IDisposab
     {
         lock (_gate)
             return _users.Values.Where(u => string.Equals(u.Platform, platform, StringComparison.OrdinalIgnoreCase))
-                .Select(u => new ViewerHolding(u.UserId, u.UserName, false, u.LastSeen) { OtherName = u.DisplayName == u.UserName ? "" : u.DisplayName })
+                .Select(u => new ViewerHolding(u.UserId, u.UserName, false, u.LastSeen == default ? u.FirstSeen : u.LastSeen) { OtherName = u.DisplayName == u.UserName ? "" : u.DisplayName })
                 .ToArray();
     }
 
@@ -384,13 +384,14 @@ public sealed class UserRegistry : IPeriodicService, IViewerDataStore, IDisposab
         lock (_gate)
         {
             var gone = _users.Where(u => match(new ViewerRef(u.Value.Platform, u.Value.UserId, u.Value.UserName))).ToList();
-            foreach (var (key, user) in gone)
+            if (gone.Count == 0) return 0;
+            foreach (var (key, _) in gone)
             {
                 _users.Remove(key);
-                _data.Users.Remove(user);
                 _spoken.Remove(key);
             }
-            if (gone.Count > 0) SaveLocked(_time.GetUtcNow());
+            _data.Users.RemoveAll(user => !_users.ContainsKey(user.Key));
+            SaveLocked(_time.GetUtcNow());
             return gone.Count;
         }
     }

@@ -93,7 +93,7 @@ Cuebot does the checking for you, so a viewer who takes a long break keeps their
 
 | Setting | What it does | Default |
 | --- | --- | --- |
-| **Keep YouTube viewers who stay away** | Cuebot asks YouTube about once a month whether these viewers still exist, and updates their names. Unticked, they are erased 30 days after you last saw them, with their points. | On |
+| **Keep YouTube viewers who stay away** | Cuebot asks YouTube about once a month whether these viewers still exist, and updates their names. Unticked, checks stop. Viewers go 30 days after their last chat or successful check, whichever came later. | On |
 | **Erase them after** … months | A viewer who has not been active for this long is erased. 12 is the most. | 12 |
 
 The line below the settings shows how many viewers are kept, when the next check is, and how many were erased and why.
@@ -101,11 +101,12 @@ The line below the settings shows how many viewers are kept, when the next check
 **Who is kept?** Viewers with something worth keeping, like points, watch time, notes, a group, a quote, a linked
 account or a voice you picked. Someone who only said hello once is erased after 30 days.
 
-**What Cuebot needs:** be signed in to YouTube, and start Cuebot now and then. If the checks cannot run, Cuebot warns you
-here and in the status bar **before** anyone is erased, and says from which day.
+Sign in to YouTube and run Cuebot regularly. Check this page for warnings about missed checks.
+If the dates were saved by a newer Cuebot, update Cuebot to resume automatic checks and erasing.
 
-- **Cuebot was closed for weeks?** It checks the late viewers first when you start it. They get 3 extra days for that, so
-  nobody is erased just because Cuebot was closed.
+- **Cuebot was closed or asleep for more than 2 days?** Viewers worth keeping who passed their deadline get
+  3 extra days from the first check after the break. Restarting does not give them more time.
+  Cuebot also gives overdue viewers these 3 days when it first finds them after an update.
 - **YouTube left a channel out?** It may be hidden. Cuebot tries again. If the channel still cannot be checked
   by the deadline, Cuebot erases the viewer.
 - **The viewer linked a Twitch or Kick account?** The points they earned on YouTube move to that account first, so the

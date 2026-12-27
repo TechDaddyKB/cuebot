@@ -12,7 +12,7 @@ namespace Cuebot.Core.Users.YouTube;
 /// <item>Only viewers with something worth keeping are checked, nearest to expiry first, from day 25 (earlier when there
 /// are very many), at most <see cref="DailyUnits"/> calls a day and never from the quota kept for reading chat.</item>
 /// <item>After Cuebot was closed, viewers whose time ran out meanwhile are checked first. They get
-/// <see cref="GraceDays"/> days for that, once, and are never erased by the first run after a start.</item>
+/// <see cref="GraceDays"/> days for that, once. Restarting does not extend the deadline.</item>
 /// <item>When the computer's clock went back, nothing is checked or erased until it is right again, or until it has
 /// stayed that way for <see cref="GraceDays"/> days.</item>
 /// </list>
@@ -49,13 +49,21 @@ public sealed class YouTubeViewerKeeper : IViewerDataStore
     private readonly SemaphoreSlim _running = new(1, 1);
     private YouTubeKeepStatus _status = new();
     private DateTimeOffset? _lastWarning;
-    private int _runs;
+
 
     public YouTubeViewerKeeper(JsonFile<YouTubeViewersFile>? file, Func<IYouTubeChannelLookup?> lookup, AppLog log, TimeProvider? time = null)
     {
         _file = file;
         _data = file?.Value ?? new YouTubeViewersFile();
-        _data.Viewers = new Dictionary<string, YouTubeViewerDates>(_data.Viewers ?? [], StringComparer.OrdinalIgnoreCase);
+        if (_data.Version != 1)
+        {
+            _status = new YouTubeKeepStatus { Problem = "Update Cuebot to read the saved YouTube viewer dates. Automatic checks and erasing are paused." };
+            log.Warn("Users", _status.Problem);
+        }
+        var dates = new Dictionary<string, YouTubeViewerDates>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (id, value) in _data.Viewers ?? [])
+            if (value is not null) dates[id] = value;
+        _data.Viewers = dates;
         _lookup = lookup;
         _log = log;
         _time = time ?? TimeProvider.System;
@@ -125,6 +133,7 @@ public sealed class YouTubeViewerKeeper : IViewerDataStore
     /// <summary>One run: check who is due, then erase whose time is up. A second call while one is running does nothing.</summary>
     public async Task<YouTubeKeepStatus> RunAsync(ViewerData viewers, CancellationToken ct = default)
     {
+        if (_data.Version != 1) return Status;
         if (!await _running.WaitAsync(0, ct).ConfigureAwait(false)) return Status;
         try
         {
@@ -137,9 +146,10 @@ public sealed class YouTubeViewerKeeper : IViewerDataStore
 
             // Read again: viewers may have chatted, or been added, while YouTube was asked.
             var end = _time.GetUtcNow();
+            // Sleep or a clock correction during a request needs a fresh pass through StartRun.
+            if (end < now - ClockSlack || end - now > ClosedAfter) return Status;
             rows = Read(viewers, end, false);
             var kept = Erase(viewers, rows, now, end, gone);
-            _runs++;
             Report(kept, end, problem);
         }
         finally
@@ -156,7 +166,7 @@ public sealed class YouTubeViewerKeeper : IViewerDataStore
         lock (_gate)
         {
             var clockSet = false;
-            if (_data.LastRun is { } last && now < last - ClockSlack)
+            if (_data.LastRun is { } last && last - now > ClockSlack)
             {
                 if (_data.ClockBackSince is not { } since || now < since)
                 {
@@ -210,8 +220,8 @@ public sealed class YouTubeViewerKeeper : IViewerDataStore
         void Add(Row row, ViewerHolding h)
         {
             row.Worth |= h.WorthKeeping;
-            row.Seen = Newest(row.Seen, h.Seen);
-            row.Written = Newest(row.Written, h.Written > now ? now : h.Written);
+            row.Seen = Newest(row.Seen, h.Seen == DateTimeOffset.MinValue ? null : h.Seen);
+            row.Written = Newest(row.Written, h.Written == DateTimeOffset.MinValue ? null : h.Written > now ? now : h.Written);
         }
 
         foreach (var h in viewers.Holdings(ViewerData.YouTube))
@@ -249,9 +259,14 @@ public sealed class YouTubeViewerKeeper : IViewerDataStore
             foreach (var (key, row) in rows)
             {
                 var d = _data.Viewers.GetValueOrDefault(key);
-                // Seen "tomorrow" was written while the clock was wrong.
+                if (d?.Checked > now + ClockSlack) d.Checked = now;
+                if (d?.Active > now + ClockSlack) d.Active = now;
+                if (d?.Noticed > now + ClockSlack) d.Noticed = now;
+                // Anchor a bad clock once, including for a viewer who only said hello.
+                var future = row.Seen > now + ClockSlack || row.Written > now + ClockSlack;
                 if (row.Seen > now + ClockSlack) row.Seen = d?.Active ?? now;
-                var isNew = d is null && row.Worth;
+                if (row.Written > now + ClockSlack) row.Written = d?.Active ?? now;
+                var isNew = d is null && (row.Worth || future);
                 if (isNew)
                 {
                     d = _data.Viewers[key] = new YouTubeViewerDates { Active = row.Seen ?? row.Written };
@@ -259,6 +274,11 @@ public sealed class YouTubeViewerKeeper : IViewerDataStore
                 }
                 if (d is null) continue;
                 d.Active = Newest(d.Active, row.Seen);
+                if (d.Active is null && d.Noticed is null)
+                {
+                    d.Active = row.Written;
+                    if (d.Active is null) d.Noticed = now;
+                }
                 row.Dates = d;
                 if (!row.Worth || (now < row.Expires && now < row.Active.AddMonths(months))) d.GraceUntil = null;
                 else if (wasClosed || isNew) d.GraceUntil ??= now + Grace;
@@ -358,7 +378,8 @@ public sealed class YouTubeViewerKeeper : IViewerDataStore
     {
         int inactive = 0, missing = 0, late = 0;
         var keep = KeepInactive;
-        var keptKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var expired = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var expiredNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var keptNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var erase = new List<ViewerRef>();
         var kept = new List<Row>();
@@ -368,14 +389,15 @@ public sealed class YouTubeViewerKeeper : IViewerDataStore
             var isInactive = keep && row.Worth && IsInactive(row, now);
             var isLate = now >= row.Expires;
             // Only viewers worth keeping get extra days; the others go after 30 days, as they always did.
-            var waits = keep && row.Worth && (now < row.Dates?.GraceUntil || (!isInactive && _runs == 0));
+            var waits = keep && row.Worth && now < row.Dates?.GraceUntil;
             if (!isGone && ((!isInactive && !isLate) || waits))
             {
-                keptKeys.Add(UserRecord.KeyOf(ViewerData.YouTube, key, ""));
                 keptNames.UnionWith(row.Names);
                 if (row.Worth) kept.Add(row);
                 continue;
             }
+            expired.Add(UserRecord.KeyOf(ViewerData.YouTube, key, ""));
+            expiredNames.UnionWith(row.Names);
             if (!row.Worth) continue;
             erase.Add(new ViewerRef(ViewerData.YouTube, row.NameOnly ? "" : row.Id, row.Names.FirstOrDefault() ?? ""));
             if (isGone) missing++;
@@ -383,20 +405,22 @@ public sealed class YouTubeViewerKeeper : IViewerDataStore
             else late++;
         }
 
-        var result = viewers.ForgetYouTube(erase, v => !keptKeys.Contains(v.Key)
-            && !(v.UserId.Length == 0 && keptNames.Contains(v.UserName)) && !viewers.SeenSince(v, started));
+        // A new viewer can arrive between the snapshot and the store visits. Only erase known expired rows.
+        expiredNames.ExceptWith(keptNames);
+        var result = expired.Count == 0 ? null : viewers.ForgetYouTube(erase, v =>
+            (v.UserId.Length == 0 ? expiredNames.Contains(v.UserName) : expired.Contains(v.Key)) && !viewers.SeenSince(v, started));
         lock (_gate)
         {
             _data.ErasedInactive += inactive;
             _data.ErasedGone += missing;
             _data.ErasedNotChecked += late;
             if (erase.Count > 0) _data.LastErased = now;
-            Save();
+            if (rows.Count > 0 || _data.Viewers.Count > 0 || (_file is not null && File.Exists(_file.FilePath))) Save();
         }
         if (erase.Count > 0)
             _log.Info("Users", $"Erased {erase.Count} YouTube viewer(s): {inactive} not active for {Months} month(s), {missing} whose channel is gone, "
                 + $"{late} that could not be checked with YouTube within {ViewerData.YouTubeRetentionDays} days");
-        else if (result.Total > 0)
+        else if (result?.Total > 0)
             _log.Info("Users", $"Forgot YouTube viewers not seen for {ViewerData.YouTubeRetentionDays} days ({result.Total} record(s))");
         return kept;
     }
@@ -422,7 +446,7 @@ public sealed class YouTubeViewerKeeper : IViewerDataStore
                 ErasedInactive = _data.ErasedInactive, ErasedGone = _data.ErasedGone, ErasedNotChecked = _data.ErasedNotChecked, LastErased = _data.LastErased,
             };
             // Not signed in needs the streamer; a used-up quota comes back by itself, so that is only said when time is short.
-            var signedOut = _lookup()?.IsSignedIn != true;
+            var signedOut = waiting > 0 && _lookup()?.IsSignedIn != true;
             if (status.Problem is not null && (signedOut || from - now < Grace) && (_lastWarning is not { } last || (now - last).Duration() >= TimeSpan.FromDays(1)))
             {
                 _lastWarning = now;
@@ -449,5 +473,8 @@ public sealed class YouTubeViewerKeeper : IViewerDataStore
 
     private static DateTimeOffset? Newest(DateTimeOffset? a, DateTimeOffset? b) => a is null ? b : b is null || a >= b ? a : b;
 
-    private void Save() => _file?.ScheduleSave();
+    private void Save()
+    {
+        if (_data.Version == 1) _file?.ScheduleSave();
+    }
 }

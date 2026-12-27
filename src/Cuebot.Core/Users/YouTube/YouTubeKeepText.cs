@@ -8,7 +8,7 @@ public static class YouTubeKeepText
     /// <summary>"1,240 YouTube viewers kept. Next check with YouTube: 14 Jan. Erased so far: 12 (...)."</summary>
     public static string Line(YouTubeKeepStatus s, bool keepInactive)
     {
-        if (!s.Known) return "Cuebot looks at this about a minute after it starts.";
+        if (!s.Known) return s.Problem ?? "Cuebot looks at this about a minute after it starts.";
         var text = s.Kept == 1 ? "1 YouTube viewer kept." : $"{Number(s.Kept)} YouTube viewers kept.";
         if (keepInactive && s.NextRefresh is { } next) text += s.Waiting > 0 ? $" {Number(s.Waiting)} due for a check with YouTube now." : $" Next check with YouTube: {Day(next)}.";
         if (s.Erased == 0) return text + " Nobody erased so far.";

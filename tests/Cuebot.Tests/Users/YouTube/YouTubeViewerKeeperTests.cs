@@ -142,7 +142,7 @@ public sealed class YouTubeViewerKeeperTests : IDisposable
     }
 
     [Fact]
-    public async Task The_extra_days_are_given_once_and_the_first_run_after_a_start_erases_nobody_unchecked()
+    public async Task The_extra_days_are_given_once_even_when_opened_once_a_week()
     {
         _h.Give(Id(1));
         await _h.Run();
@@ -151,9 +151,6 @@ public sealed class YouTubeViewerKeeperTests : IDisposable
         await _h.Run();   // three days from here
         _h.Clock.Now += TimeSpan.FromDays(7);
         _h.Restart();   // opened once a week: no new three days
-        await _h.Run();
-        Assert.Equal(100, _h.PointsOf(Id(1)));
-        _h.Clock.Now += TimeSpan.FromHours(1);
         await _h.Run();
         Assert.Equal(0, _h.PointsOf(Id(1)));
         Assert.Equal(1, _h.Keeper.Status.ErasedNotChecked);
