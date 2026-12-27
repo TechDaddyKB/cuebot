@@ -47,8 +47,12 @@ public sealed class YouTubeChannelChecker(Func<IYouTubeChannelLookup?> source)
 
     /// <param name="maxUnits">The most quota units (calls) to spend; ids beyond that are not checked.</param>
     /// <param name="answered">Called after each call with the channels found in it, so progress can be kept.</param>
-    public async Task<YouTubeCheckResult> CheckAsync(IEnumerable<string> channelIds, int maxUnits = int.MaxValue,
-        Action<IReadOnlyDictionary<string, ViewerName>>? answered = null, CancellationToken ct = default)
+    public Task<YouTubeCheckResult> CheckAsync(IEnumerable<string> channelIds, int maxUnits = int.MaxValue,
+        Action<IReadOnlyDictionary<string, ViewerName>>? answered = null, CancellationToken ct = default) =>
+        CheckPagesAsync(channelIds, maxUnits, answered, null, ct);
+
+    internal async Task<YouTubeCheckResult> CheckPagesAsync(IEnumerable<string> channelIds, int maxUnits,
+        Action<IReadOnlyDictionary<string, ViewerName>>? answered, Func<bool>? reserve, CancellationToken ct)
     {
         var all = channelIds.Distinct(StringComparer.Ordinal).ToArray();
         var exists = new Dictionary<string, ViewerName>(StringComparer.Ordinal);
@@ -65,6 +69,12 @@ public sealed class YouTubeChannelChecker(Func<IYouTubeChannelLookup?> source)
             problem = lookup.WhyNot();
             if (problem is not null) break;
             if (lookup.AccountId != account) break;
+            ct.ThrowIfCancellationRequested();
+            if (reserve is not null && !reserve())
+            {
+                problem = "Cuebot could not save today's YouTube usage. It will try again later.";
+                break;
+            }
             units++;
             var answer = await lookup.AskAsync(batch, ct).ConfigureAwait(false);
             if (!lookup.IsSignedIn || lookup.AccountId != account)

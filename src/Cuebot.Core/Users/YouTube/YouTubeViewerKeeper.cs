@@ -153,12 +153,20 @@ public sealed class YouTubeViewerKeeper : IViewerDataStore
             }
             if (left <= 0) return NotNow("Cuebot reached its own daily limit for these checks. It goes on tomorrow.");
             var active = viewers.GroupBy(v => v.ChannelId, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Max(v => v.LastActive), StringComparer.Ordinal);
-            var result = await Checker.CheckAsync(all, left, page =>
+            return await Checker.CheckPagesAsync(all, left,
+                page => Record(page.Keys.Select(id => (id, active[id], (DateTimeOffset?)now))), Reserve, ct).ConfigureAwait(false);
+
+            // A canceled or interrupted request can still cost a unit. Save the charge before sending it.
+            bool Reserve()
             {
-                lock (_gate) (_data.Units, _data.ImportUnits) = (_data.Units + 1, _data.ImportUnits + 1);
-                Record(page.Keys.Select(id => (id, active[id], (DateTimeOffset?)now)));
-            }, ct).ConfigureAwait(false);
-            return result;
+                lock (_gate)
+                {
+                    _data.Units++;
+                    _data.ImportUnits++;
+                    Save();
+                    return _file?.TrySave() is null;
+                }
+            }
         }
         finally
         {
