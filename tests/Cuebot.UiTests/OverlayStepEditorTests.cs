@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -69,6 +70,20 @@ public sealed class OverlayStepEditorTests
                     kind.Selected = "Video";
                     Assert.True(step.EditorParameters.OfType<TextParameterViewModel>().Single(p => p.Descriptor.Key == "media").CanBrowse);
                     kind.Selected = "Text";
+                }
+                // Changing what the form shows keeps the keyboard where it was, and the list on screen in step.
+                Dispatcher.UIThread.RunJobs();
+                var chooser = Assert.IsType<ChoiceParameterViewModel>(step.Parameters[1]);
+                var box = window.GetVisualDescendants().OfType<ComboBox>().Single(c => c.DataContext == chooser);
+                Assert.True(box.Focus(NavigationMethod.Tab));
+                var was = chooser.Selected;
+                foreach (var choice in chooser.Choices.Append(was))
+                {
+                    chooser.Selected = choice;
+                    Dispatcher.UIThread.RunJobs();
+                    Assert.Same(box, window.FocusManager!.GetFocusedElement());
+                    Assert.Equal(step.EditorParameters.Select(p => p.Descriptor.Key), box.FindAncestorOfType<ItemsControl>()!
+                        .GetRealizedContainers().Select(c => ((ParameterViewModel)c.DataContext!).Descriptor.Key));
                 }
                 if (Environment.GetEnvironmentVariable("CUEBOT_OVERLAY_SHOTS") is not { Length: > 0 } shots) continue;
                 Directory.CreateDirectory(shots);

@@ -1,10 +1,14 @@
+using System.Collections.ObjectModel;
 using Cuebot.Core.Overlays;
 
 namespace Cuebot.App.ViewModels.Actions;
 
 public sealed partial class SubActionItemViewModel
 {
-    // Re-read the design list on selection, including layers created while this action was open.
+    private readonly ObservableCollection<ParameterViewModel> _shown = [];
+
+    // Re-read the design list on selection, including layers created while this action was open. The list on screen
+    // changes in place, so the setting being used keeps the keyboard.
     public IReadOnlyList<ParameterViewModel> EditorParameters
     {
         get
@@ -12,9 +16,21 @@ public sealed partial class SubActionItemViewModel
             if (Handler is not OverlayStep step) return Parameters;
             var settings = Definition.Parameters;
             var target = Parameters[0].Descriptor;
-            var picker = step.Picker(target, settings.GetValueOrDefault(target.Key, ""));
-            return [ParameterViewModel.Create(picker, settings, OnParameterChanged),
-                .. Parameters.Skip(1).Where(p => ShowSetting(p.Descriptor.Key))];
+            var picker = ParameterViewModel.Create(step.Picker(target, settings.GetValueOrDefault(target.Key, "")), settings, OnParameterChanged);
+            if (_shown.Count == 0) _shown.Add(picker);
+            else if (!((ChoiceParameterViewModel)_shown[0]).Options.SequenceEqual(((ChoiceParameterViewModel)picker).Options)) _shown[0] = picker;
+            var at = 1;
+            foreach (var p in Parameters.Skip(1))
+            {
+                var shown = at < _shown.Count && _shown[at] == p;
+                if (ShowSetting(p.Descriptor.Key))
+                {
+                    if (!shown) _shown.Insert(at, p);
+                    at++;
+                }
+                else if (shown) _shown.RemoveAt(at);
+            }
+            return _shown;
         }
     }
 
