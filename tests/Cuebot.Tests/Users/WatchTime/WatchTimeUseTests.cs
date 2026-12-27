@@ -134,6 +134,31 @@ public sealed class WatchTimeUseTests : IDisposable
     }
 
     [Fact]
+    public async Task A_shared_name_cannot_choose_whose_time_to_change()
+    {
+        _h.Chat("3", "Ann");
+        var set = new SetWatchTimeSubAction(_h.Watch);
+        Assert.False((await Run(set, new() { ["userName"] = "ann", ["minutes"] = "90" })).Success);
+        Assert.Equal((725L, 0L), (_h.Of("1"), _h.Of("3")));
+        _h.Chat("1", "ann");
+        Assert.Null(_h.Watch.FindUserId("twitch", "ann"));
+        Assert.True((await Run(set, new() { ["userId"] = "3", ["minutes"] = "90" })).Success);
+        Assert.Equal((725L, 90L), (_h.Of("1"), _h.Of("3")));
+    }
+
+    [Fact]
+    public async Task Extreme_amounts_do_not_wrap_or_pay_an_unknown_name()
+    {
+        var add = new AddWatchTimeSubAction(_h.Watch);
+        foreach (var bad in new[] { "", "1.5", "1e999", "9223372036854775808" })
+            Assert.False((await Run(add, new() { ["minutes"] = bad })).Success);
+        Assert.False((await Run(add, new() { ["userName"] = "nobody", ["minutes"] = "60" })).Success);
+        Assert.Equal(725L, _h.Of("1"));
+        Assert.Equal(1_000_000_000L, (await Run(add, new() { ["minutes"] = "9223372036854775807" })).Args["watchMinutes"]);
+        Assert.Equal(0L, (await Run(add, new() { ["minutes"] = "-9223372036854775808" })).Args["watchMinutes"]);
+    }
+
+    [Fact]
     public async Task Adds_and_sets_and_makes_a_regular()
     {
         Assert.Equal(60L, (await Run(new AddWatchTimeSubAction(_h.Watch), new() { ["userName"] = "bob", ["minutes"] = "1" })).Args["watchMinutes"]);

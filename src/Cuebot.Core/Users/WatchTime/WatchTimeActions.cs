@@ -46,7 +46,7 @@ public abstract class WatchTimeSubActionBase(WatchTimeService watch) : ISubActio
         if (id.Length == 0 && name.Length > 0 && platform.Length > 0) id = watch.FindUserId(platform, name) ?? "";
         if (id.Length > 0 && platform.Length > 0) return (platform, id, name);
         throw new InvalidOperationException(name.Length > 0
-            ? $"Unknown user '{name}': they need to chat first"
+            ? "No unique viewer found. Check their chat name or use their user ID."
             : "No user: set the platform and user name, or run from a trigger that provides platform and userId");
     }
 }

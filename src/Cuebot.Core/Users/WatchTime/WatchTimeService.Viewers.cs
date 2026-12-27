@@ -40,13 +40,18 @@ public sealed partial class WatchTimeService
         lock (_gate) return _store.Get(Account(platform, userId, "").Key);
     }
 
-    /// <summary>The user id of somebody with minutes, by name; null when there is none.</summary>
+    /// <summary>The unique id for a chat or saved name. Null if missing or ambiguous.</summary>
     public string? FindUserId(string platform, string name)
     {
         platform = UserVariables.NormalizePlatform(platform);
         name = CleanName(name);
-        if (_users?.FindByName(platform, name) is { UserId.Length: > 0 } user) return user.UserId;
-        lock (_gate) return _store.All.FirstOrDefault(e => e.Platform == platform && string.Equals(e.UserName, name, StringComparison.OrdinalIgnoreCase))?.UserId;
+        if (name.Length == 0) return null;
+        var known = _users?.MatchingIds(platform, name) ?? [];
+        lock (_gate)
+        {
+            var saved = _store.All.Where(e => e.Platform == platform && string.Equals(e.UserName, name, StringComparison.OrdinalIgnoreCase));
+            return known.Concat(saved.Select(e => e.UserId)).Distinct(StringComparer.Ordinal).Take(2).ToArray() is [var id] ? id : null;
+        }
     }
 
     /// <summary>Adds minutes to a person (negative takes some away, never below 0). Can make them a regular.</summary>

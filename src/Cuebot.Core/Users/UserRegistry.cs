@@ -169,6 +169,16 @@ public sealed class UserRegistry : IPeriodicService, IViewerDataStore, IDisposab
         }
     }
 
+    /// <summary>At most two distinct ids, so a watch-time edit can reject a shared display name.</summary>
+    internal string[] MatchingIds(string platform, string name)
+    {
+        lock (_gate)
+            return _users.Values.Where(u => u.UserId.Length > 0 && string.Equals(u.Platform, platform, StringComparison.OrdinalIgnoreCase)
+                && (string.Equals(u.UserName, name, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(u.DisplayName, name, StringComparison.OrdinalIgnoreCase)))
+                .Select(u => u.UserId).Distinct(StringComparer.Ordinal).Take(2).ToArray();
+    }
+
     /// <summary>True when the user has chatted since the first-words cache was last cleared.</summary>
     public bool HasSpoken(string platform, string userId, string userName = "")
     {

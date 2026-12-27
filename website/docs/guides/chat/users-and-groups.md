@@ -133,6 +133,8 @@ You are always left out yourself.
   **User in group**.
 - `@Regulars` is not the same as a group you made yourself and called `Regulars`. You can have both. The **Regular** box for text to speech is separate. It only affects speech permissions.
 
+When two viewers share a name, use the **User id** field in watch time steps to pick the right account.
+
 **Show it in chat:** make a command `!watchtime` with the step **Get watch time**, and then send
 `%watchUser% watched %watchTime%`. **Get watch time leaderboard** lists who watched longest. The trigger
 **Became a regular** runs when someone reaches your hours, handy for a thank-you. It does not run when linking two
