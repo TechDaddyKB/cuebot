@@ -22,7 +22,9 @@
     "action_secret_stream_key": "Stream keys are left out. Enter yours directly in your streaming app.",
     "aitum": "This needs a custom OBS request. Test it first and check how later steps use the result.",
     "avatar_failure": "A failed state change can stop the rest of the steps in Cuebot.",
+    "badge": "Badge details stay for reference. They cannot give anyone a role.",
     "chat_sender": "Cuebot uses the sending account set up for each chat. Check which account will speak.",
+    "check_mode": "Check the individual steps. Each choice has its own transfer rules.",
     "clip_chat": "Cuebot makes the clip. Posting its link in chat takes another step.",
     "command_cancel": "Cuebot cancels runs by action. There is no single step to cancel everything.",
     "command_exit": "Stopping a command in Cuebot also stops its loops immediately.",
@@ -72,6 +74,7 @@
     "kept_chat": "Kept for reference. Cuebot handles these chat options separately.",
     "kept_disabled": "Kept for reference. Cuebot leaves this switched off.",
     "kept_event": "Cuebot has no matching trigger. The command stays saved and switched off.",
+    "kept_identity": "Saved for reference. Check current details with the service before using them.",
     "kept_rule": "Kept for reference. Commands that depend on this rule need review before use.",
     "kept_setting": "Kept for reference. Cuebot does not use this setting.",
     "kept_step": "Cuebot has no matching step. Your settings stay saved and switched off.",
@@ -100,6 +103,7 @@
     "overlay_widget_settings_differ": "Stock widget maps to Cuebot's built-in widget, though some layout options differ.",
     "points_reset": "Cuebot can reset points. Inventory items and stream passes stay unchanged.",
     "points_rules": "Cuebot can change points. Check who is excluded and which balance limits apply.",
+    "private_text": "Review this before use. Cuebot checks for private details but can miss keys in text.",
     "profile_start": "Cuebot also runs this when you start a different profile.",
     "record_command_game_phase4": "Planned: {0} arrives with the Phase 4 game engine and safe wager refunds.",
     "record_command_game_phase5": "Stored safely for later; {0} is planned on demand after the first five games.",
@@ -180,6 +184,7 @@
     "unknown_item": "Cuebot does not recognise this item. Its value is left out.",
     "voice_version": "Check the voice service before use. Older profiles used the same number for another service.",
     "warning_reason": "Enter a reason for the warning. Cuebot requires one.",
-    "warudo_message": "Check the message before enabling it. Quotes in viewer text can change its meaning."
+    "warudo_message": "Check the message before enabling it. Quotes in viewer text can change its meaning.",
+    "widget_pane": "Only your edits are kept. Review the code before turning it on."
   }
 }

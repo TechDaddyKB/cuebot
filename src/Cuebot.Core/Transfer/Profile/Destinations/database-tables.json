@@ -1,7 +1,7 @@
 {
   "area": "databaseTable",
   "entries": [
-    {"key":"Commands","status":"planned","targets":[{"kind":"store","id":"CommandStore"},{"kind":"store","id":"ProfileService"}],"reason":"table_commands_imported","plan":"phase3.14"},
+    {"key":"Commands","status":"planned","targets":[{"kind":"store","id":"CommandStore"},{"kind":"store","id":"ProfileService"}],"reason":"table_commands_imported","plan":"phase3.14","sensitive":true},
     {"key":"ImportedUsers","status":"planned","targets":[{"kind":"store","id":"UserRegistry"}],"reason":"table_pending_viewers","plan":"phase3.20","sensitive":true},
     {"key":"Quotes","status":"planned","targets":[{"kind":"store","id":"QuoteStore"}],"reason":"table_quotes_preserved","plan":"phase3.19","sensitive":true},
     {"key":"SettingsBackupHistory","status":"secret","reason":"secret_backup_history","plan":"notPlanned","sensitive":true},
