@@ -299,7 +299,7 @@
                     </ComboBox>
                   </StackPanel>
                   <TextBlock Classes="muted" TextWrapping="Wrap"
-                             Text="The broadcaster can always run a command. Deny lists win over everything else; allow lists let people below the minimum role in. To restrict a command to listed people only, set the minimum role to Broadcaster. Groups starting with @ are built in: @Followers and the sub tiers are checked with Twitch when needed. A Command denied trigger can answer people who are turned away." />
+                             Text="The broadcaster skips these permissions. Extra rules still apply. Deny lists win over everything else; allow lists let people below the minimum role in. To restrict a command to listed people only, set the minimum role to Broadcaster. Groups starting with @ are built in: @Followers and the sub tiers are checked with Twitch when needed. A Command denied trigger can answer people who are turned away." />
                   <Grid ColumnDefinitions="*,12,*">
                     <StackPanel Spacing="4">
                       <TextBlock Text="Allowed users (name or id, one per line)" />
@@ -330,6 +330,8 @@
                              Text="Create your own groups on the Users &amp; Groups page." />
                 </StackPanel>
               </Border>
+
+              <gate:CommandRulesView DataContext="{Binding ExtraRules}" />
 
               <Border Classes="card">
                 <StackPanel Spacing="10">

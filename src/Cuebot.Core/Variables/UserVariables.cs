@@ -124,6 +124,23 @@ public sealed class UserVariables : IViewerDataStore, IDisposable
         Raise(change);
     }
 
+    // A points transaction reads the linked accounts and applies the whole batch under the same lock.
+    // Notify only after the wallet and command timers have both committed.
+    internal T Locked<T>(Func<T> action)
+    {
+        lock (_gate) return action();
+    }
+
+    internal Action SetBalances(IReadOnlyList<(string Platform, string Id, string? User, string Name, long Value)> writes)
+    {
+        foreach (var w in writes) Validate(w.Platform, w.Id, w.Name);
+        var changes = writes.Select(w => Store(GetOrAddUser(w.Platform, w.Id, w.User), w.Name, w.Value, true)).ToArray();
+        return () =>
+        {
+            foreach (var change in changes) Raise(change);
+        };
+    }
+
     /// <summary>Atomically adds <paramref name="amount"/> (negative to decrement); missing starts at 0. Returns the new value.</summary>
     /// <exception cref="InvalidOperationException">The current value is not a number.</exception>
     public object Increment(string platform, string userId, string? userName, string name, decimal amount, bool persist)

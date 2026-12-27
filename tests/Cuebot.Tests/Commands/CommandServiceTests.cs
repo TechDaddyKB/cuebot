@@ -339,6 +339,22 @@ public class CommandServiceTests : IDisposable
 public class CommandPersistenceTests
 {
     [Fact]
+    public void A_rule_from_a_newer_version_blocks_its_command_and_spares_the_others()
+    {
+        using var dir = new TempDir();
+        using var log = new AppLog();
+        var paths = new AppPaths(dir.Path);
+        File.WriteAllText(paths.File("commands.json"), """
+            { "commands": [ { "name": "Old", "commands": ["!old"] },
+              { "name": "New", "commands": ["!new"], "extraRules": { "later": 1, "requirements": [ { "kind": "Backpack", "name": "key", "size": 3 } ] } } ] }
+            """);
+        using var store = new CommandStore(paths, log);
+        Assert.Equal(2, store.Snapshot.Count);
+        var refused = new CommandRequirements().CheckAndCharge(store.Find("New")!, Chat.Message("!new").Args, new("!new", "", []));
+        Assert.Contains("key", refused.Failure!.Reason);
+    }
+
+    [Fact]
     public void Commands_and_only_persisted_counters_survive_restart()
     {
         using var dir = new TempDir();
@@ -349,6 +365,7 @@ public class CommandPersistenceTests
             Name = "Kept", Commands = ["!kept"], PersistCounter = true, PersistUserCounter = true,
             Mode = CommandMode.Regex, Location = CommandLocation.Exact, MinimumRole = ChatPermission.Vip,
             AllowedGroups = ["Trusted"], Sources = ["Twitch"],
+            ExtraRules = new() { Requirements = [new() { Kind = RequirementKind.Roles, Groups = ["Trusted"] }] },
         };
         var lost = new CommandDefinition { Name = "Lost", Commands = ["!lost"] };
         var userKey = CommandStore.UserKey("Twitch", "1", "alice");
@@ -356,6 +373,7 @@ public class CommandPersistenceTests
         using (var store = new CommandStore(paths, log))
         {
             store.Save(kept);
+            store.RenameUserGroup("Trusted", "Friends");
             store.Save(lost);
             store.Increment(kept.Id, userKey);
             store.Increment(kept.Id, userKey);
@@ -367,7 +385,8 @@ public class CommandPersistenceTests
         var loaded = reloaded.Find("kept")!;
         Assert.Equal(CommandLocation.Exact, loaded.Location);
         Assert.Equal(ChatPermission.Vip, loaded.MinimumRole);
-        Assert.Equal(["Trusted"], loaded.AllowedGroups);
+        Assert.Equal(["Friends"], loaded.AllowedGroups);
+        Assert.Equal(["Friends"], Assert.Single(loaded.ExtraRules!.Requirements!).Groups);
         Assert.Equal(2, reloaded.GetCounter(kept.Id));
         Assert.Equal(2, reloaded.GetUserCounter(kept.Id, userKey));
         Assert.Equal(0, reloaded.GetCounter(lost.Id));

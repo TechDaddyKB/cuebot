@@ -20,6 +20,7 @@ Cuebot is easier to find your way in. Everything you made keeps working, and not
 - **Cards you need first are open.** A sign-in card is open until you are signed in, and folds away after that.
 - **Plainer words.** "Live readiness" is now **Ready to stream?**, sub-actions are called **steps**, "Input" is **MIDI & Controllers**, "Stream Data" is **Totals & Corrections**.
 - **A short tray menu.** The menu of the tray icon no longer lists every app and service. Want to see what is connected, or what you set up that is not? Tick it on **Settings › Settings › General**, card **Window and tray**. See [The tray icon](../help/linux.md#the-tray-icon).
+- **Extra rules for chat commands.** Charge points, share a wait, check words or let several viewers start an action together. See [Extra rules](../chat/commands.md#extra-rules).
 - **Top spenders for the dates you choose.** Pick **Since date** or **Date range** and a calendar opens, on the computer and in the phone apps. See [Choose the dates yourself](../chat/top-spenders.md#choose-the-dates-yourself).
 - **Points are saved during busy streams too.** Changes to points and viewer variables reach the disk within about five seconds, even when
   chat never goes quiet, and Cuebot no longer pauses them while it saves.

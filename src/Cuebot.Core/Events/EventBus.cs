@@ -28,6 +28,11 @@ public sealed class BotEvent
 
     public DateTimeOffset Time { get; } = DateTimeOffset.Now;
 
+    // Optional delivery receipts, never copied into action arguments or replayed.
+    internal Action<Guid>? RunSelected { get; set; }
+    internal string? FailureReply { get; init; }
+    internal Task<bool>? Reply { get; set; }
+
     /// <summary>
     /// The event this one was published for, while that was being handled: "chat.message" for a platform's chat message,
     /// "command.triggered" for both. Null for events that came from outside, or from work started by an event.

@@ -117,6 +117,7 @@ public sealed partial class CommandEditorViewModel : ObservableObject
         _groups = groups;
         _findDuplicates = findDuplicates ?? (_ => "");
         _c = command;
+        ExtraRules = CreateRulesEditor();
         _aliasesText = string.Join('\n', command.Commands);
         _sourcesText = string.Join('\n', command.Sources);
         _allowedUsersText = string.Join('\n', command.AllowedUsers);
@@ -125,6 +126,14 @@ public sealed partial class CommandEditorViewModel : ObservableObject
         RebuildGroupChoices();
         Validate();
     }
+
+    public CommandRulesEditor ExtraRules { get; private set; }
+
+    private CommandRulesEditor CreateRulesEditor() => new(_c.ExtraRules, rules =>
+    {
+        Save(() => _c.ExtraRules = rules, nameof(ExtraRules));
+        RefreshDuplicates();
+    });
 
     public Guid Id => _c.Id;
     public string IdText => _c.Id.ToString();
@@ -164,6 +173,7 @@ public sealed partial class CommandEditorViewModel : ObservableObject
     {
         if (JsonSerializer.Serialize(stored, Json.Options) == JsonSerializer.Serialize(_c, Json.Options)) return;
         _c = stored;
+        ExtraRules = CreateRulesEditor();
         _aliasesText = string.Join('\n', stored.Commands);
         _sourcesText = string.Join('\n', stored.Sources);
         _allowedUsersText = string.Join('\n', stored.AllowedUsers);

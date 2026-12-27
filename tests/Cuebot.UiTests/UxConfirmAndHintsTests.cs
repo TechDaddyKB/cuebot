@@ -25,6 +25,9 @@ namespace Cuebot.UiTests;
 /// </summary>
 public sealed class UxConfirmAndHintsTests : IAsyncDisposable
 {
+    private static readonly string ScreenshotDir =
+        Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "screenshots"));
+
     private readonly string _dataDir = Directory.CreateTempSubdirectory("cuebot-ui-ux-").FullName;
     private readonly AppHost _host;
 
@@ -198,6 +201,79 @@ public sealed class UxConfirmAndHintsTests : IAsyncDisposable
 
         AssertNoBindingErrors();
         window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Command_rules_open_when_used_and_apply_as_one_edit()
+    {
+        TestApp.BindingErrors.Clear();
+        var store = _host.Get<CommandStore>();
+        var groups = _host.Get<GroupStore>();
+        var page = new CommandsViewModel(store, groups);
+        var window = Show(new Cuebot.App.Views.CommandsView(), page);
+        page.NewCommandCommand.Execute(null);
+        UiPump.Pump();
+        var editor = page.Editor!;
+        var rules = editor.ExtraRules;
+        Assert.False(rules.IsExpanded);
+        rules.IsExpanded = true;
+        rules.OneWinner = rules.Personal = true;
+        rules.Routing.OwnerPlatform = "Twitch";
+        rules.Routing.OwnerId = "123";
+        foreach (var kind in Enum.GetValues<RequirementKind>())
+        {
+            if (kind == RequirementKind.Unsupported)
+            {
+                Assert.DoesNotContain(CommandRulesEditor.Labels[0], CommandRulesEditor.Choices);
+                rules.Rows.Add(new(rules, new()));
+            }
+            else
+            {
+                rules.Selection = CommandRulesEditor.Choices.ToList().IndexOf(CommandRulesEditor.Labels[(int)kind]);
+                rules.AddCommand.Execute(null);
+            }
+            var row = rules.Rows.Last();
+            row.Rule.Name = "example";
+            if (row.IsRoles) row.GroupsText = "@VIPs\n@Subscribers";
+            if (row.IsCost) row.Rule.Amount = 8;
+            if (row.IsCooldown) row.Cooldown = (int)CommandCooldown.PersonInGroup;
+        }
+        UiPump.Pump();
+        Assert.Null(store.Get(editor.Id)!.ExtraRules);
+        var nameless = window.GetVisualDescendants().OfType<Cuebot.App.Views.CommandRulesView>().Single().GetVisualDescendants().OfType<Control>()
+            .Where(c => c is TextBox or ComboBox or NumericUpDown && c.TemplatedParent is null && string.IsNullOrEmpty(Avalonia.Automation.AutomationProperties.GetName(c)));
+        Assert.Empty(nameless);
+        Shot("command-rules", 1360, 3000);
+        Shot("command-rules-small", 900, 3600);
+        rules.Rows.Last().UpCommand.Execute(null);
+        rules.Rows.First().RemoveCommand.Execute(null);
+        rules.Rows.Add(new(rules, new() { Kind = RequirementKind.Argument, Name = "Example " }));
+        rules.ApplyCommand.Execute(null);
+        Assert.Contains("own name", rules.Status);
+        Assert.Null(store.Get(editor.Id)!.ExtraRules);
+        rules.Rows.RemoveAt(rules.Rows.Count - 1);
+        rules.ApplyCommand.Execute(null);
+        UiPump.Pump();
+        var saved = store.Get(editor.Id)!;
+        Assert.Equal("123", saved.ExtraRules!.Routing!.OwnerId);
+        var reopened = new CommandEditorViewModel(store, groups, saved).ExtraRules;
+        Assert.True(reopened.IsExpanded);
+        Assert.Equal(8, reopened.Rows.Single(r => r.IsCost).Rule.Amount);
+        Assert.True(reopened.Rows[^2].IsCooldown);
+        Assert.Equal("@VIPs\n@Subscribers", reopened.Rows[0].GroupsText);
+        reopened.Rows.Clear();
+        reopened.OneWinner = false;
+        reopened.ApplyCommand.Execute(null);
+        Assert.Null(store.Get(editor.Id)!.ExtraRules);
+        AssertNoBindingErrors();
+        window.Close();
+
+        void Shot(string name, double width, double height)
+        {
+            (window.Width, window.Height) = (width, height);
+            UiPump.Pump();
+            TestApp.SaveFrame(window, Path.Combine(ScreenshotDir, name + ".png"));
+        }
     }
 
     [AvaloniaFact]

@@ -161,6 +161,31 @@ public sealed class BundleTransferTests : IDisposable
     }
 
     [Fact]
+    public async Task Command_rules_are_opt_in_and_survive_store_and_bundle_copies()
+    {
+        var command = _source.Commands.Get(_commandId)!;
+        Assert.DoesNotContain("extraRules", TransferTestEnv.Canon(command));
+        command.ExtraRules = new()
+        {
+            Routing = new() { OwnerId = "42", OwnerPlatform = "Twitch" },
+            Requirements =
+            [
+                new() { Kind = RequirementKind.Cost, Currency = "coins", Amount = 8 },
+                new() { Kind = RequirementKind.Cooldown, Cooldown = CommandCooldown.PersonInGroup, Name = "fun", Seconds = 5 },
+                new() { Kind = RequirementKind.Cost, Currency = "stars", Amount = 1 },
+                new() { Kind = RequirementKind.Unsupported, Name = "pass" },
+            ],
+            RefundOnFailure = true,
+        };
+        _source.Commands.Save(command);
+        var expected = TransferTestEnv.Canon(command.ExtraRules);
+        command.ExtraRules.Requirements.Clear();
+        var plan = _target.Service.Preview(_source.Service.ExportString(SelectMain()));
+        await _target.Service.ApplyAsync(plan);
+        Assert.Equal(expected, TransferTestEnv.Canon(_target.Commands.Get(_commandId)!.ExtraRules));
+    }
+
+    [Fact]
     public void File_form_is_plain_json_and_reads_back()
     {
         var bundle = _source.Service.Export(SelectMain());
