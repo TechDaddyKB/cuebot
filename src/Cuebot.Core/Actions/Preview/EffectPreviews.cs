@@ -124,6 +124,12 @@ internal static class EffectPreviews
 
     public static IReadOnlyList<EffectPreview> All { get; } =
     [
+        new("chatGame.close", "Close chat game {game}, round {round}", new("game"), new("round"))
+            { Fills = ["success", "roundId", "players", "pot"], Note = "Preview only. No bets change." },
+        new("chatGame.cancel", "Cancel chat game {game}, round {round}", new("game"), new("round"))
+            { Fills = ["success", "roundId", "players", "pot"], Note = "Preview only. No bets change." },
+        new("chatGame.status", "Check chat game {game}, round {round}", new("game"), new("round"))
+            { Fills = ["success", "roundId", "players", "pot"], Note = "Preview only. No bets change." },
         // ---- chat ----
         new("chat.send", "", new("platform", "All") { OpenList = true }, Message, new("sameAsTrigger", "false")) { Say = SendTo, Fills = ["sentTo"] },
         new("twitch.sendMessage", "Send to Twitch chat: {message}", Message, SendAs),

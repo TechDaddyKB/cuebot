@@ -27,6 +27,7 @@ public sealed class BotEvent
     public IReadOnlyDictionary<string, object?> Args { get; }
 
     public DateTimeOffset Time { get; } = DateTimeOffset.Now;
+    internal Chat.ChatMessage? ChatSource { get; init; }
 
     // Optional delivery receipts, never copied into action arguments or replayed.
     internal Action<Guid>? RunSelected { get; set; }

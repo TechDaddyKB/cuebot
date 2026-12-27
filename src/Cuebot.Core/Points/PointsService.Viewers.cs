@@ -56,7 +56,7 @@ public sealed partial class PointsService
                     foreach (var c in All(_settings))
                     {
                         var share = group.Sum(m => ReadOwn(c, m.From.Platform, m.From.UserId));
-                        if (share == 0) continue;
+                        if (share == 0 && !group.Any(m => _vars.Held(m.From.Platform, m.From.UserId, c.VariableName) > 0)) continue;
                         writes.Add((to.Platform, to.UserId, to.UserName, c.VariableName, checked(ReadOwn(c, to.Platform, to.UserId) + share)));
                     }
                 }

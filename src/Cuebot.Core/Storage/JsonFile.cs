@@ -59,6 +59,21 @@ public sealed class JsonFile<T> : IDisposable where T : class, new()
     /// <summary>This file's secrets are stored but cannot be read until Cuebot starts again (see <see cref="SecretStore.IsLocked"/>).</summary>
     public bool SecretsLocked => SecretJson.IsLocked(_path);
 
+    // A failed transaction must never be retried by the debounce timer. Keep any earlier pending save.
+    internal void ReplaceNow(T value)
+    {
+        lock (_gate)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            var temp = _path + ".tmp";
+            using (var stream = File.Create(temp)) JsonSerializer.Serialize(stream, value, Json.Options);
+            File.Move(temp, _path, overwrite: true);
+            Value = value;
+            _pending = null;
+            _retryDelay = TimeSpan.Zero;
+        }
+    }
+
     public void ScheduleSave()
     {
         var text = SecretJson.Serialize(Value, _path);

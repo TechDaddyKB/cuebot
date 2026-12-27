@@ -179,6 +179,9 @@ public sealed class BotProfile
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<TimerGroupDefinition>? TimerGroups { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<ChatGames.ChatGame>? ChatGames { get; set; }
+
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool TimerGroupsPaused { get; set; }
 

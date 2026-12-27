@@ -303,7 +303,8 @@ public sealed partial class PointsViewModel : PageViewModel
     private void RemoveCurrency()
     {
         if (SelectedCurrency is not { IsDefault: false } option) return;
-        if (!_points.RemoveCurrency(option.Key)) return;
+        try { if (!_points.RemoveCurrency(option.Key)) return; }
+        catch (InvalidOperationException ex) { Status = ex.Message; return; }
         Currencies.Remove(option);
         SelectedCurrency = Currencies[0];
         Status = $"Removed {option.Name}. Balances stay in the user variable '{option.Key}'.";
