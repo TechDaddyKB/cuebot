@@ -347,7 +347,7 @@ started**, **Speech finished** and **Speech state changed** are in [Speech trigg
 
 ## Voices from another bot
 
-The [report about another bot](../start/moving-from-streamer-bot.md#coming-from-another-bot) says which voice will
+The [report about another bot](../start/moving-from-mix-it-up.md) says which voice will
 speak for each of your old voices.
 
 - Steps that used the same voice share one voice alias, named **Imported ...**. Change the alias, and they all change.

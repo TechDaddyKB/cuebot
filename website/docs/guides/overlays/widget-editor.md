@@ -238,7 +238,7 @@ browser asks whether you really want to leave. Choose to stay, then click **Save
 
 ## Approve imported code
 
-When you [bring your setup over from another bot](../start/moving-from-streamer-bot.md#coming-from-another-bot), your own
+When you [bring your setup over from another bot](../start/moving-from-mix-it-up.md), your own
 HTML, CSS and JavaScript comes along. Cuebot does not run that code until you have read it. Until then the layer stays
 empty: on your overlay, in the designer and in the preview, even when the layer is shown.
 
