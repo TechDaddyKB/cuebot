@@ -49,16 +49,25 @@ public sealed class ImportPlanner
 
         var items = new List<ProfileImportItem>();
         var listed = new HashSet<SourceId>();
+        var counted = drafts.Values.Where(d => d.Counted is not null).GroupBy(d => (d.Source.Section, d.Name)).ToDictionary(g => g.Key, g => g.ToList());
         foreach (var line in report.Items)
         {
+            // Rows that could not be read stay with the report: the import never sees them.
+            if (line.Id is null && line.Outcome != MoveOutcome.NotRead && builder.Replaced.Contains(line.Section))
+            {
+                if (counted.Remove((line.Section, line.Name), out var rows)) items.AddRange(Count(rows));
+                continue;
+            }
             var draft = line.Id is { } id && listed.Add(id) ? drafts.GetValueOrDefault(id) : null;
             items.Add(Item(line, draft, draft is null ? null : decided[draft.Source]));
         }
         // What the report has no line for, such as the queues.
-        foreach (var draft in drafts.Values.Where(d => !listed.Contains(d.Source)))
+        foreach (var draft in drafts.Values.Where(d => d.Counted is null && !listed.Contains(d.Source)))
             items.Add(Item(new MoveItem { Id = draft.Source, Section = draft.Source.Section, Group = draft.Group, Name = draft.Name, Kind = draft.Kind, Outcome = MoveOutcome.Ready }, draft, decided[draft.Source]));
 
-        var tasks = report.Tasks.Concat(builder.Tasks).ToList();
+        items.AddRange(counted.Values.SelectMany(Count));
+
+        var tasks = report.Tasks.Where(t => !builder.Answered.Contains(t.Text)).Concat(builder.Tasks).ToList();
         if (items.Any(i => i.Status != ProfileImportStatus.Skipped && i.Placeholders.Count > 0))
             tasks.Add(new(MoveTaskKind.Look, "Look at the steps that did not come over. They are notes in the imported actions.", [.. items.Where(i => i.Status != ProfileImportStatus.Skipped && i.Placeholders.Count > 0).Select(i => i.Name)]));
         if (decided.Values.SelectMany(d => d.Parts).Any(p => p.Planned.Store.Kind == ActionStore.Id))
@@ -71,6 +80,15 @@ public sealed class ImportPlanner
             Changes = changes, SwitchedOff = [.. SwitchedOff(items, decided, drafts)],
             Signature = ImportJson.Hash(string.Join('\n', decided.Values.SelectMany(d => d.Parts.Select(p => $"{p.Planned.Entry:D} {d.Status} {p.Write is not null} {p.Print} {(p.Now is null ? "-" : ImportJson.Hash(p.Now))}")))),
         };
+
+        // One line for all rows that share their fate.
+        IEnumerable<ProfileImportItem> Count(IEnumerable<ProfileImportDraft> rows) => rows
+            .GroupBy(d => (d.Source.Section, d.Group, d.Name, d.Kind, Reason: d.Counted!, decided[d.Source].Status, decided[d.Source].Why, decided[d.Source].Newer))
+            .Select(g => new ProfileImportItem
+            {
+                Source = new SourceId(g.Key.Section, ""), Name = g.Key.Name, Group = g.Key.Group, Kind = g.Key.Kind, Count = g.LongCount(), Outcome = g.Key.Reason.Outcome,
+                Reasons = g.Key.Reason.Text.Length > 0 ? [g.Key.Reason] : [], Status = g.Key.Status, Why = g.Key.Why, BackupIsNewer = g.Key.Newer,
+            });
     }
 
     /// <summary>One Cuebot item with what becomes of it.</summary>

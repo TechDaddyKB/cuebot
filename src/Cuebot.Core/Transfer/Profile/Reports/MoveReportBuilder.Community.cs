@@ -76,28 +76,13 @@ public sealed partial class MoveReportBuilder
 
     private void Quotes()
     {
-        var hidden = _profile.Report.Redactions.Where(r => r.Item.Section == SourceSection.Quotes).Select(r => r.Item).ToHashSet();
         var entry = _catalog.LookupDatabaseTable("Quotes");
-        foreach (var group in _profile.Quotes.GroupBy(q => (Hidden: hidden.Contains(q.Id), q.DateStatus)).OrderBy(g => g.Key))
+        foreach (var group in QuoteRules.Of(_profile).GroupBy(q => (q.IsHidden, q.Outcome, q.Name, q.Why)).OrderBy(g => g.Key.IsHidden).ThenBy(g => g.Key.Outcome).ThenBy(g => g.Key.Name, StringComparer.Ordinal))
         {
-            var (isHidden, date) = group.Key;
-            var draft = Counted(SourceSection.Quotes, MoveGroup.Quotes, date switch
-            {
-                SourceDateStatus.Unclear => "Quotes with an unclear date",
-                SourceDateStatus.Unreadable => "Quotes with an unreadable date",
-                SourceDateStatus.None => "Quotes without a date",
-                _ => "Quotes",
-            } + (isHidden ? ", with hidden text" : ""), group.LongCount(), entry)!;
-            if (date == SourceDateStatus.Unclear)
-            {
-                const string question = "Were your quote dates saved as day-month or month-day? The backup does not say.";
-                draft.Add(MoveOutcome.NeedsYou, "", question);
-                _tasks.Add(MoveTaskKind.Question, question, "Quotes");
-            }
-            else if (date == SourceDateStatus.Unreadable)
-            {
-                draft.Add(MoveOutcome.Differs, "", "The quote moves without its date.");
-            }
+            var (isHidden, outcome, name, why) = group.Key;
+            var draft = Counted(SourceSection.Quotes, MoveGroup.Quotes, name, group.LongCount(), entry)!;
+            if (why.Length > 0) draft.Add(outcome, "", why);
+            if (outcome == MoveOutcome.NeedsYou) _tasks.Add(MoveTaskKind.Question, why, "Quotes");
             if (isHidden) Hide(draft);
         }
     }

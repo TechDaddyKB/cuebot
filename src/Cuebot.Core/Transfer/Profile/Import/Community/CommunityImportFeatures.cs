@@ -1,4 +1,5 @@
 using Cuebot.Core.Points;
+using Cuebot.Core.Quotes;
 using Cuebot.Core.Users.WatchTime;
 using Cuebot.Core.Variables;
 using Microsoft.Extensions.DependencyInjection;
@@ -16,6 +17,8 @@ internal static class CommunityImportFeatures
         services.AddSingleton<IImportStore>(sp => new CurrencyStore(sp.GetRequiredService<PointsService>()));
         services.AddSingleton<IProfileImportPart, RegularHoursImport>();
         services.AddSingleton<IImportStore>(sp => new RegularHoursStore(sp.GetRequiredService<WatchTimeService>()));
+        services.AddSingleton<IProfileImportPart, QuoteImport>();
+        services.AddSingleton<IImportStore>(sp => new QuoteImportStore(sp.GetRequiredService<QuoteStore>()));
         return services;
     }
 }

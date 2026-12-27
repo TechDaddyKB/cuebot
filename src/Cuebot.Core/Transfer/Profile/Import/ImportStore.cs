@@ -48,6 +48,9 @@ public interface IImportStore
     /// </summary>
     string Restore(string now, string before) => before;
 
+    /// <summary>False for something that goes along with other items and is no item to the streamer, so it is not counted.</summary>
+    bool Counts(string key) => true;
+
     /// <summary>What the streamer calls the item, for lists on the screen.</summary>
     string Name(string key, string json);
 

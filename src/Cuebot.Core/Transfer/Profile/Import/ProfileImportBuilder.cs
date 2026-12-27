@@ -59,6 +59,22 @@ public sealed class ProfileImportBuilder
         return draft;
     }
 
+    /// <summary>The plan of a row that is counted with others like it, and never listed by itself.</summary>
+    internal ProfileImportDraft CountedItem(SourceId source, string name, MoveGroup group, string kind, MoveOutcome outcome, string why)
+    {
+        if (!_drafts.TryGetValue(source, out var draft))
+            _drafts[source] = draft = new ProfileImportDraft(this, source) { Name = name, Group = group, Kind = kind, Counted = new(outcome, "", why) };
+        return draft;
+    }
+
+    /// <summary>The import counts the rows of this section itself, with what becomes of them, in place of the lines of the report.</summary>
+    internal void ReplaceLines(SourceSection section) => Replaced.Add(section);
+
+    internal HashSet<SourceSection> Replaced { get; } = [];
+
+    /// <summary>Questions of the report that the streamer has answered.</summary>
+    internal HashSet<string> Answered { get; } = new(StringComparer.Ordinal);
+
     /// <summary>The command other items mean with this id.</summary>
     public SourceCommand? FindCommand(Guid id) => _commands.GetValueOrDefault(id);
 

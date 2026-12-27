@@ -46,6 +46,9 @@ public sealed class ProfileImportDraft
     internal MoveGroup Group { get; init; }
     internal string Kind { get; init; } = "";
 
+    /// <summary>Set for a row that is counted with others of the same name, reason and status.</summary>
+    internal MoveReason? Counted { get; init; }
+
     internal List<ImportPart> Parts { get; } = [];
     internal string? Skipped { get; private set; }
     internal string? Clashes { get; private set; }

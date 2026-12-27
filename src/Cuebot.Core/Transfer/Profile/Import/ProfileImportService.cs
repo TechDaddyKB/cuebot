@@ -165,7 +165,7 @@ public sealed class ProfileImportService : IDisposable
             var before = item.Before is { } old && now is not null ? store.Restore(now, old) : item.Before;
             if (!string.Equals(now, before, StringComparison.Ordinal)) changes.Add(new(store, item.Owner, new(item.Key, now, before), before is null ? null : store.Print(before)));
         }
-        var things = changes.Where(c => c.Store != _ledger && c.Store != _toDo).ToList();
+        var things = changes.Where(c => c.Store != _ledger && c.Store != _toDo && c.Store.Counts(c.Write.Key)).ToList();
         var gone = things.Where(c => c.Write.After is null).Select(c => c.Write.Key).ToHashSet(StringComparer.Ordinal);
         return new ProfileImportUndo
         {

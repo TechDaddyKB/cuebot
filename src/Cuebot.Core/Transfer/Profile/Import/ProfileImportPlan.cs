@@ -78,6 +78,12 @@ public sealed record ProfileImportOptions
     /// <summary>Items to take from the backup even though the file is older or they were changed or deleted in Cuebot.</summary>
     public IReadOnlySet<SourceId> TakeBackupVersion { get; init; } = new HashSet<SourceId>();
 
+    /// <summary>
+    /// How the other bot saved the dates of quotes, when the backup does not say. While it is unclear, such a quote comes
+    /// over without its date and gets it in a later import with the answer.
+    /// </summary>
+    public SourceDateOrder QuoteDates { get; init; }
+
     /// <summary>Go on when the backup of Cuebot's own data fails. Only after asking the streamer.</summary>
     public bool ContinueWithoutBackup { get; init; }
 }
