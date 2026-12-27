@@ -29,7 +29,50 @@ public sealed class SourceProfileReader(AppPaths paths, AppLog? log = null)
     internal Func<TimeSpan, CancellationToken, Task> Wait { get; init; } = Task.Delay;
 
     /// <summary>The profiles in a folder of the other bot, newest first. Give the path of one to <see cref="ReadAsync"/>.</summary>
-    public IReadOnlyList<SourceProfileChoice> Find(string folder) => SourceFiles.Find(folder);
+    public IReadOnlyList<SourceProfileChoice> Find(string folder, CancellationToken cancel = default)
+    {
+        var choices = SourceFiles.Find(folder).ToArray();
+        // Only small, complete settings files. Never open the databases to build a list of choices.
+        long budget = 8 * SourceFiles.CopyBytes;
+        for (var i = 0; i < choices.Length; i++)
+        {
+            cancel.ThrowIfCancellationRequested();
+            var choice = choices[i];
+            if (choice.Bytes is <= 0 or > SourceFiles.CopyBytes || choice.Bytes > budget || choice.Bytes > Limits.SettingsBytes) continue;
+            budget -= choice.Bytes;
+            var bytes = new byte[choice.Bytes];
+            try
+            {
+                if (File.GetAttributes(choice.Path).HasFlag(FileAttributes.ReparsePoint)) continue;
+                using var stream = SourceFiles.Open(choice.Path);
+                stream.ReadExactly(bytes);
+                if (stream.Length != choice.Bytes) continue;
+                using var json = ParseSettings(bytes);
+                var root = json.RootElement;
+                if (!SourceSettingsReader.IsSettings(root) || !root.GetProperty("ID").TryGetGuidLoose(out var id)) continue;
+                var secrets = new HashSet<string>(StringComparer.Ordinal);
+                var webhooks = new Dictionary<Guid, Guid>();
+                SourceCommandReader.Collect(root, secrets, webhooks, id.ToString("D"));
+                var scanner = Scanner(secrets, webhooks);
+                var name = SourceCleaner.Property(root, "Name");
+                if (name is not { ValueKind: JsonValueKind.String } || SourceCleaner.String(name.Value) is not { Length: > 0 and <= 256 } text) continue;
+                if (scanner.Clean(text, SecretTextKind.Plain, _ => 1) == text && !SecretScanner.LooksRandom(text))
+                    choices[i] = choice with { Name = Reports.MoveTexts.Line(text) };
+            }
+            catch (Exception ex) when (ex is SourceProfileException or IOException or UnauthorizedAccessException or InvalidOperationException)
+            {
+                // A locked or damaged file is still a choice. Give the full explanation if it is selected.
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(bytes);
+            }
+        }
+        return choices;
+    }
+
+    private static SecretScanner Scanner(HashSet<string> secrets, IReadOnlyDictionary<Guid, Guid> webhooks) =>
+        new(secrets, webhooks.Keys.SelectMany(w => new[] { w.ToString("D"), w.ToString("N") }));
 
     /// <summary>Deletes working copies left behind by a crash. Copies still in use stay. Never throws.</summary>
     public int CleanUp()
@@ -101,7 +144,7 @@ public sealed class SourceProfileReader(AppPaths paths, AppLog? log = null)
         var secrets = new HashSet<string>(StringComparer.Ordinal);
         var commands = new SourceCommandReader(database, report, Limits, id.ToString("D"));
         var webhooks = commands.Prepare(root, secrets, cancel);
-        var scanner = new SecretScanner(secrets, webhooks.Keys.SelectMany(w => new[] { w.ToString("D"), w.ToString("N") }));
+        var scanner = Scanner(secrets, webhooks);
         var cleaner = new SourceCleaner(scanner, webhooks, report, Limits);
         settings.Cleaner = cleaner;
 

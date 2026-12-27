@@ -17,7 +17,8 @@ public sealed class MoveProfileChoice(SourceProfileChoice choice, Func<string, T
 {
     public string Title { get; } = $"Changed {choice.Changed.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)}, {Math.Max(1, choice.Bytes / 1024).ToString("N0", CultureInfo.CurrentCulture)} KB";
     public string FileName => choice.FileName;
-    public string Spoken => $"Check the profile {FileName}. {Title}";
+    public string Label => string.IsNullOrEmpty(choice.Name) ? FileName : $"{choice.Name} · {FileName}";
+    public string Spoken => $"Check the profile {Label}. {Title}";
     public IAsyncRelayCommand CheckCommand { get; } = new AsyncRelayCommand(() => check(choice.Path));
 }
 

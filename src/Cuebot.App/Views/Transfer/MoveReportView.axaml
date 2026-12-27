@@ -29,12 +29,13 @@
           <TextBlock Classes="error" Text="{Binding Error}" AutomationProperties.LiveSetting="Assertive" />
           <TextBlock Text="{Binding Advice}" TextWrapping="Wrap" />
         </StackPanel>
+        <TextBlock Classes="h2" Text="Which profile do you want to check?" IsVisible="{Binding HasChoices}" Margin="0,6,0,0" />
         <ItemsControl x:Name="ProfileChoices" ItemsSource="{Binding Choices}" IsVisible="{Binding HasChoices}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:MoveProfileChoice">
-              <Button Command="{Binding CheckCommand}" AutomationProperties.Name="{Binding Spoken}" Margin="0,0,0,6" ToolTip.Tip="Checks this profile. If you are not sure which one is yours, take the newest.">
+              <Button Command="{Binding CheckCommand}" AutomationProperties.Name="{Binding Spoken}" Margin="0,0,0,6" ToolTip.Tip="Checks this profile. Use the profile name and date to choose.">
                 <StackPanel>
-                  <TextBlock Text="{Binding FileName}" TextWrapping="Wrap" />
+                  <TextBlock Text="{Binding Label}" TextWrapping="Wrap" />
                   <TextBlock Classes="muted" Text="{Binding Title}" TextWrapping="Wrap" />
                 </StackPanel>
               </Button>

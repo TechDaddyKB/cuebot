@@ -234,11 +234,14 @@ public sealed class MoveReportPageTests : IDisposable
         Assert.True(view.FindControl<Button>("ChooseFile")!.IsEffectivelyVisible);
         Save(window, "error");
 
-        File.Copy(_f.SettingsPath, Path.Combine(_f.Folder, "a1a1a1a1-0000-4000-8000-000000000002.miu3"));
+        _f.Json["Name"] = "Weekend stream";
+        File.WriteAllText(Path.Combine(_f.Folder, "a1a1a1a1-0000-4000-8000-000000000002.miu3"), _f.Json.ToJsonString());
         File.Copy(_f.DatabasePath, Path.Combine(_f.Folder, "a1a1a1a1-0000-4000-8000-000000000002.db3"));
         await vm.CheckAsync(_f.Folder);
         Pump();
         Assert.Equal(2, vm.Choices.Count);
+        Assert.Contains(vm.Choices, c => c.Spoken.Contains("Weekend stream", StringComparison.Ordinal));
+        Assert.Contains(vm.Choices, c => c.Spoken.Contains("Garden stream", StringComparison.Ordinal));
         Save(window, "choose");
         await vm.Choices.Single(c => c.FileName == Path.GetFileName(_f.SettingsPath)).CheckCommand.ExecuteAsync(null);
         Assert.True(vm.IsResult, vm.Error);
