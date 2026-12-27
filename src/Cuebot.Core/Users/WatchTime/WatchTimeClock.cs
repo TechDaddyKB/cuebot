@@ -25,10 +25,10 @@ internal sealed class WatchTimeClock(TimeProvider time)
         if (_started)
         {
             step = time.GetElapsedTime(_steady, steady);
-            if (wall - _wall > step + Drift) step = wall - _wall;
+            // Age the chat list across sleep, but never pay for a change to the wall clock.
+            Now += wall - _wall > step + Drift ? wall - _wall : step;
         }
         (_steady, _wall, _started) = (steady, wall, true);
-        Now += step;
         return step;
     }
 }

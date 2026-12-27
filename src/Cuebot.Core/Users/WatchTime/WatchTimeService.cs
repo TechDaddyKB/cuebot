@@ -124,6 +124,7 @@ public sealed partial class WatchTimeService : IPeriodicService, IViewerDataStor
 
     private void Count(List<BotEvent> regulars)
     {
+        var previous = _clock.Now;
         var step = _clock.Step();
         if (!_counting)
         {
@@ -132,7 +133,7 @@ public sealed partial class WatchTimeService : IPeriodicService, IViewerDataStor
             Seed();
             return;
         }
-        if (step > LongestStep)   // the computer slept: nobody knows who watched
+        if (_clock.Now - previous > LongestStep)   // the computer slept: nobody knows who watched
         {
             _elapsed = TimeSpan.Zero;
             return;

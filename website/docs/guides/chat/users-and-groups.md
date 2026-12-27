@@ -125,7 +125,7 @@ You are always left out yourself.
 
 - [Linked accounts](identity-links.md) are one person. Their time is added up, and being in two chats at once counts once.
 - Live on two sites? Each viewer still gets one minute per minute.
-- Time while your computer sleeps or Cuebot is closed is not counted. After a crash, the last minute or two can be
+- Moving the clock forward gives no extra minutes. Long breaks while your computer sleeps or Cuebot is closed do not count. After a crash, the last minute or two can be
   missing.
 - If Twitch sends no list for a moment, Cuebot goes on with the last one.
 - **Regulars get no moderator rights.** `@Regulars` is only a group. Use it for
