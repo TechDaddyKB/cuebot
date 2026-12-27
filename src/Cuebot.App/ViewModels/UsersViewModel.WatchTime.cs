@@ -41,17 +41,18 @@ public sealed partial class UsersViewModel
         }
     }
 
+    /// <summary>Called while <see cref="_loading"/> is set, so nothing is saved back.</summary>
     private void LoadWatchTime()
     {
         if (_watch is null) return;
         var s = _watch.Settings;
-        _countWatchTime = s.Enabled;
-        _regularHours = s.RegularHours;
-        _watchChatMinutes = s.ChatMinutes;
-        _countOfflineTime = s.CountOffline;
-        _leaveOutBots = s.IgnoreBots;
-        _leftOutNames = string.Join(", ", s.IgnoredUsers);
-        _leftOutGroups = string.Join(", ", s.IgnoredGroups);
+        CountWatchTime = s.Enabled;
+        RegularHours = s.RegularHours;
+        WatchChatMinutes = s.ChatMinutes;
+        CountOfflineTime = s.CountOffline;
+        LeaveOutBots = s.IgnoreBots;
+        LeftOutNames = string.Join(", ", s.IgnoredUsers);
+        LeftOutGroups = string.Join(", ", s.IgnoredGroups);
         _watch.Changed += () => OnUi(RefreshSelectedTime);
     }
 
