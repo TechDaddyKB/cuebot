@@ -348,7 +348,7 @@ started**, **Speech finished** and **Speech state changed** are in [Speech trigg
 ## Voices from another bot
 
 The [report about another bot](../start/moving-from-streamer-bot.md#coming-from-another-bot) says which voice will
-speak for each of your old voices. The move itself comes in a later version.
+speak for each of your old voices.
 
 - Steps that used the same voice share one voice alias, named **Imported ...**. Change the alias, and they all change.
 - Renaming an imported alias keeps its steps linked. If you delete it, those steps stop speaking until you choose another voice. They never switch to your default voice on their own.
