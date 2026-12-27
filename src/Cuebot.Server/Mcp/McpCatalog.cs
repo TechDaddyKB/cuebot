@@ -221,8 +221,7 @@ public sealed class McpCatalog(ApiOperations ops, ServerServices services)
         Inline functions run after variables, innermost first: `$math(expression)$`, `$length(text)$`, `$upper(text)$`,
         `$lower(text)$`, `$trim(text)$`, `$urlencode(text)$`, `$replace(text,find,replacement)$`,
         `$substring(text,start[,length])$`, `$pick(a,b,c...)$`, `$parse(variableName)$` (look up a variable whose name is
-        built at run time), `$count(text,find)$`, `$urldecode(text)$`, `$datefrom(date)$` and `$dateto(date)$` (time
-        since or until a year-month-day date).
+        built at run time).
 
         ## Code
         C# and Python code sub-actions are not templated: they read arguments with `Args["name"]` and call host functions

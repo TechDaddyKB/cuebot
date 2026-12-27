@@ -200,10 +200,6 @@ A function does a small job with text or numbers. Write a `$`, the function name
 | `$substring(%user%,0,4)$` | the first 4 letters: `Cozy`. A start below 0 counts from the end. |
 | `$pick(Heads,Tails)$` | one of them, at random |
 | `$urlencode(%input%)$` | text made safe to put in a web link |
-| `$urldecode(%input%)$` | the reverse: `%20` in a link becomes a space again |
-| `$count(%message%,a)$` | how often `a` is in the message. Capital letters matter. |
-| `$dateto(2027-12-24 18:00)$` | the time left until then, like `3 days, 2 hours` |
-| `$datefrom(2020-05-01)$` | the time since then, like `6 years, 7 months, 26 days`. Write dates as year-month-day. A date on the wrong side of now leaves the function in the text. |
 | `$parse(line%i%)$` | the value of the variable whose name is built while running, like `%line2%`. Write `$parse(%name%)$` or `$parse(~name~)$` to look only at run variables or only at globals. |
 
 **Example: a coin flip.** Make a `!flip` command and send: `%user% flips a coin... $pick(Heads,Tails)$!`

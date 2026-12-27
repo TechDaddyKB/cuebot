@@ -132,8 +132,6 @@ internal sealed class PreviewText(PreviewRequest request, SortedSet<string> glob
                         : new PreviewString($"[one of: {string.Join(" / ", values)}]", IsRandom);
                 case "parse":
                     return Parse(values[0], written, scope);
-                case "datefrom" or "dateto":
-                    return Gap(written, "depends on the time of the run");
                 case "replace" when values[1].Length > 0 && (long)(values[0].Length / values[1].Length + 1) * values[2].Length > PreviewLimits.Text:
                     return Gap("$replace$", "too long to preview");
                 default:
