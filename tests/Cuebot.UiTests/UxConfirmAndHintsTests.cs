@@ -201,6 +201,54 @@ public sealed class UxConfirmAndHintsTests : IAsyncDisposable
     }
 
     [AvaloniaFact]
+    public void Command_rules_open_when_used_and_apply_as_one_edit()
+    {
+        TestApp.BindingErrors.Clear();
+        var store = _host.Get<CommandStore>();
+        var groups = _host.Get<GroupStore>();
+        var page = new CommandsViewModel(store, groups);
+        var window = Show(new Cuebot.App.Views.CommandsView(), page);
+        page.NewCommandCommand.Execute(null);
+        UiPump.Pump();
+        var editor = page.Editor!;
+        var rules = editor.ExtraRules;
+        Assert.False(rules.IsExpanded);
+        rules.IsExpanded = true;
+        rules.OneWinner = rules.Personal = true;
+        rules.Routing.OwnerPlatform = "Twitch";
+        rules.Routing.OwnerId = "123";
+        foreach (var kind in Enum.GetValues<RequirementKind>())
+        {
+            rules.Selection = (int)kind;
+            rules.AddCommand.Execute(null);
+            var row = rules.Rows.Last();
+            row.Rule.Name = "example";
+            if (row.IsRoles) row.GroupsText = "@VIPs\n@Subscribers";
+            if (row.IsCost) row.Rule.Amount = 8;
+            if (row.IsCooldown) row.Cooldown = (int)CommandCooldown.PersonInGroup;
+        }
+        UiPump.Pump();
+        Assert.Null(store.Get(editor.Id)!.ExtraRules);
+        rules.Rows.Last().UpCommand.Execute(null);
+        rules.Rows.First().RemoveCommand.Execute(null);
+        rules.ApplyCommand.Execute(null);
+        UiPump.Pump();
+        var saved = store.Get(editor.Id)!;
+        Assert.Equal("123", saved.ExtraRules!.Routing!.OwnerId);
+        var reopened = new CommandEditorViewModel(store, groups, saved).ExtraRules;
+        Assert.True(reopened.IsExpanded);
+        Assert.Equal(8, reopened.Rows.Single(r => r.IsCost).Rule.Amount);
+        Assert.True(reopened.Rows[^2].IsCooldown);
+        Assert.Equal("@VIPs\n@Subscribers", reopened.Rows[0].GroupsText);
+        reopened.Rows.Clear();
+        reopened.OneWinner = false;
+        reopened.ApplyCommand.Execute(null);
+        Assert.Null(store.Get(editor.Id)!.ExtraRules);
+        AssertNoBindingErrors();
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void Chat_mode_ticks_that_were_not_applied_say_so()
     {
         TestApp.BindingErrors.Clear();

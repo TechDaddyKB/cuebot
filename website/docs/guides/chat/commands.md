@@ -151,7 +151,7 @@ A cooldown is a wait time, so one viewer cannot spam a command.
 - **Global**: after anyone uses it, *nobody* can use it again for this many seconds.
 - **Per user**: after Bob uses it, *Bob* has to wait this many seconds. Others can still use it.
 
-`0` means no wait. You, the broadcaster, never wait, and your own uses never start a cooldown.
+`0` means no wait. The broadcaster skips these two waits. [Extra rules](#extra-rules) can give everyone a wait.
 
 Want to answer "slow down!" when someone is too quick? Make an action with the **Command cooldown** trigger and a chat
 message like `Slow down %user%, wait %cooldownLeft% s`. It gives:
@@ -171,7 +171,7 @@ message like `Slow down %user%, wait %cooldownLeft% s`. It gives:
   line: a name (`bob` or `@bob`), a user id, or `Platform:name` (like `Kick:bob`) for one platform only. Groups are a
   list of tick boxes.
 - **Denied users** / **Denied groups**: people who may never use it. A deny always wins.
-- You, the broadcaster, can always use every command, and skip its cooldowns.
+- The broadcaster skips these permissions. Extra rules still apply.
 
 Groups come from **Chat** › **Users & Groups** (see [Users and groups](users-and-groups.md)). Example: make a group `Regulars`, then allow it on your `!clip` command.
 
@@ -200,6 +200,52 @@ a member of those groups there. If Twitch cannot be asked, the command is denied
 To answer people who are turned away, make an action with the **Command denied** trigger. `%deniedReason%` says why:
 `role`, `denyList`, `notFollower`, `tier` or `statusUnknown`. `%requiredRole%` is the **Minimum role**. It runs at most
 once every 5 seconds per viewer and command.
+
+### Extra rules
+
+Open **Extra rules** on a command when you want to set a price, check what people type or share a wait
+between commands. Pick a check and click **Add rule**. Use **Up** and **Down** to put the checks in order.
+Click **Apply extra rules** before you leave the command. The section opens on its own next time.
+
+For example, let three viewers start a dance together. Give `!dance` a reply or an action. Add **Cost in points**
+with a fixed amount of 5, then a **Viewer target** of 3 and a time of 30 seconds. The first two viewers pay
+nothing while they wait. When the third joins, Cuebot checks everyone again. If all three qualify, each pays 5,
+the waits start and the command runs once for the last viewer. Tick **Run once for each viewer in turn** to
+run it three times instead. Repeating the command updates that viewer's entry. Linked accounts count once.
+Zero seconds lets people join until the target is met. Closing Cuebot clears the waiting list and cooldowns.
+
+- **Allowed groups** accepts any one of the groups you list. For subscribers only, leave **Minimum role** at
+  **Everyone** and put `@Subscribers` here. Being a VIP alone won't count. Use `@Broadcasters` to include yourself.
+  For a group you made, Cuebot checks the viewer's platform and ID.
+- **Word after the command** checks one word at a time, in order. Choose text, a whole number, a decimal like
+  `1.5` or a viewer (an `@name` or someone active in that chat). Name a word `size` to use `%size%` in the reply.
+  An optional word may be missing. If someone types it, it must still pass the check.
+- **Cost in points** takes a fixed price or the amount a viewer picks, with a minimum and an optional maximum.
+  For `!play 25` use word 1. Word 0 tries the first two words and uses the minimum if there are no words.
+  Leave the points name empty for your main points. Add another cost to charge two kinds of points together.
+  **Minimum balance** only checks how much the viewer has.
+- **Cooldown** can cover the whole command or each viewer separately. To share a wait, give commands the same
+  group name and choose **Shared group** or **Each viewer in a shared group**. The command that runs sets the wait.
+- **Named rank** needs a rank list. Until that is available, the command stays blocked. An **Unsupported rule**
+  also blocks a command, for example if it needs an item in a viewer's inventory.
+
+The first failed check stops the command. Nobody pays and no wait starts. Leave the reply empty for a short
+explanation, write your own for each check or choose **Stay quiet**. The default is one reply per rule every
+10 seconds. You can share that limit across a command, a kind of rule or all commands.
+If the command never starts, Cuebot gives the points back and clears its waits. Tick **Also refund** to do
+that when a run starts and then fails. A refund cannot undo things an action has already done.
+
+#### Pick one winner
+
+Tick **Pick one winning command per message** on the commands that should compete. Other commands still
+run as usual. A personal command needs a platform and viewer ID and takes priority for that viewer.
+Within each set, **Start** and **Exact** come before **Anywhere**. The longest matching phrase wins,
+with **Exact** winning a tie. For `!play` to beat `!play music`, tick **Prefer the shortest phrase** on both.
+For identical words the last command wins. A failed check stops there.
+
+**Add !** lets you enter `play` and listen for `!play`. Leave it off to use exactly the words you enter.
+**Anywhere** looks for a phrase between spaces or at the edges, ignoring capital letters. It uses the first
+match, leaves punctuation alone and takes only the words after the phrase. It never adds a `!`.
 
 ### Counters
 
