@@ -256,7 +256,7 @@ and points wait until it is done. **Cancel** puts everything back. If Cuebot clo
 right the next time it starts.
 
 If you or your backup changed something since the list was made, Cuebot looks again and shows you the new list first.
-While a chat game has open bets, the import waits for you: end the game, then try again.
+Wait for chat bets, prize wheel spins and viewer queue payments to finish before importing, undoing, finishing or changing the waiting list.
 
 ### After the import
 

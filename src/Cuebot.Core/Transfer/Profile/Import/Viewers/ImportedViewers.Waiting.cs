@@ -22,6 +22,8 @@ public sealed partial class ImportedViewers
     private volatile Dictionary<string, Guid> _claimable = [];
     private Task _giving = Task.CompletedTask;
 
+    internal Func<Func<bool>, Task<bool>> ChangeWaiting { get; set; } = change => Task.Run(change);
+
     public int WaitingCount => _state.Waiting.Count;
 
     /// <summary>The viewers who wait, in the order of the other bot.</summary>
@@ -54,7 +56,7 @@ public sealed partial class ImportedViewers
     {
         account = account with { Platform = account.Platform.Trim().ToLowerInvariant(), UserId = account.UserId.Trim() };
         if (!ViewerPeople.IsId(account.Platform, account.UserId)) return Task.FromResult(false);
-        return Task.Run(() =>
+        return ChangeWaiting(() =>
         {
             lock (_writing)
             {
@@ -72,7 +74,7 @@ public sealed partial class ImportedViewers
     /// The streamer leaves a waiting viewer out for good: what they had in the other bot is deleted here, and a later import does not
     /// bring it back. False when they are no longer waiting, or are in Cuebot and only a link waits.
     /// </summary>
-    public Task<bool> LeaveOutAsync(Guid waiting) => Task.Run(() =>
+    public Task<bool> LeaveOutAsync(Guid waiting) => ChangeWaiting(() =>
     {
         lock (_writing)
         {
@@ -156,7 +158,7 @@ public sealed partial class ImportedViewers
         get { lock (_here) return _giving; }
     }
 
-    private void GiveToWhoIsHere()
+    private async Task GiveToWhoIsHere()
     {
         while (true)
         {
@@ -171,23 +173,26 @@ public sealed partial class ImportedViewers
                     return;
                 }
             }
-            if (!TryGive(keys)) return;   // their next message tries again
+            if (!await TryGiveAsync(keys).ConfigureAwait(false)) return;   // their next message tries again
         }
     }
 
-    private bool TryGive(IReadOnlyCollection<string> keys)
+    private async Task<bool> TryGiveAsync(IReadOnlyCollection<string> keys)
     {
         try
         {
-            lock (_writing)
+            return await ChangeWaiting(() =>
             {
-                var gifts = Gifts(keys);
-                if (gifts.Count == 0) return true;
-                Give(gifts, known: false);
-                _log.Info("Import", gifts.Count == 1 ? "1 waiting viewer got their things from the other bot" : $"{gifts.Count} waiting viewers got their things from the other bot");
-            }
-            Changed?.Invoke();
-            return true;
+                lock (_writing)
+                {
+                    var gifts = Gifts(keys);
+                    if (gifts.Count == 0) return true;
+                    Give(gifts, known: false);
+                    _log.Info("Import", gifts.Count == 1 ? "1 waiting viewer got their things from the other bot" : $"{gifts.Count} waiting viewers got their things from the other bot");
+                }
+                Changed?.Invoke();
+                return true;
+            }).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -294,7 +299,8 @@ public sealed partial class ImportedViewers
         if (due.Length == 0) return new(0, 0, 0, null);
         var (result, missing) = await AskAsync([.. due.Take(calls * YouTubeChannelChecker.IdsPerCall)], calls, cancel).ConfigureAwait(false);
         if (missing.Length > 0) Miss(missing.Select(c => ViewerMove.Key(ViewerData.YouTube, c)).ToHashSet(StringComparer.Ordinal));
-        if (result.Exists.Count > 0) TryGive([.. result.Exists.Keys.Select(c => ViewerMove.Key(ViewerData.YouTube, c))]);
+        if (result.Exists.Count > 0 && !await TryGiveAsync([.. result.Exists.Keys.Select(c => ViewerMove.Key(ViewerData.YouTube, c))]).ConfigureAwait(false))
+            return new(0, missing.Length, due.Length - missing.Length, "The viewers still wait. Try again when no game or import is running.");
         return new(result.Exists.Count, missing.Length, due.Length - result.Exists.Count - missing.Length, result.Problem);
     }
 

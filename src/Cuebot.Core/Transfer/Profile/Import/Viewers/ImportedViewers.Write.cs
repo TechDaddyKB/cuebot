@@ -170,6 +170,7 @@ public sealed partial class ImportedViewers
         after.Salt = state.Salt;
         after.Erased = state.Erased;
         after.LeftOut = state.LeftOut;
+        if (after.LeftOut is { Count: > 0 } left) after.Waiting.RemoveAll(w => left.Contains(w.Id));
         after.ErasureKeyId = state.ErasureKeyId;
         after.ErasureKey = state.ErasureKey;
         after.Undo = [.. after.Undo, new(change.Record.Run, state.Token)];

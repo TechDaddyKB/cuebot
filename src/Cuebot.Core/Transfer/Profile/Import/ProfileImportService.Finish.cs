@@ -64,10 +64,14 @@ public sealed partial class ProfileImportService
             var open = ActiveProfile?.Invoke();
             ThrowIfOtherProfile(open?.Id);
             using var lease = _journal.Acquire();
+            using var held = Hold is null ? null : await Hold().ConfigureAwait(false);
+            ThrowIfPlaying();
+            ThrowIfOtherProfile(open?.Id);
             await RecoverAllAsync().ConfigureAwait(false);
             if (PreviewFinish() is not { } finish) return null;
             try
             {
+                ThrowIfOtherProfile(open?.Id);
                 _journal.BeginFinish(_time.GetUtcNow());
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

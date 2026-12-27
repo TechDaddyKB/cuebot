@@ -109,7 +109,7 @@ public sealed class ImportPlanner
             ProfileId = _profileId(), Profile = source, Report = report, Options = options, Accounts = accounts, Items = items, Tasks = tasks,
             Questions = ImportQuestions.Of(source, voices, options.Speech, age, cancel),
             Prepared = builder.Viewers, Changes = changes, SwitchedOff = [.. SwitchedOff(items, decided, drafts)],
-            Signature = ImportJson.Hash(string.Join('\n', decided.Values.SelectMany(d => d.Parts.Select(p => $"{p.Planned.Entry:D} {d.Status} {p.Write is not null} {p.Print} {(p.Now is null ? "-" : ImportJson.Hash(p.Now))}")))),
+            Signature = ImportJson.Hash($"{builder.Viewers?.BalanceStamp:X8} " + string.Join('\n', decided.Values.SelectMany(d => d.Parts.Select(p => $"{p.Planned.Entry:D} {d.Status} {p.Write is not null} {p.Print} {(p.Now is null ? "-" : ImportJson.Hash(p.Now))}")))),
         };
 
         // One line for all rows that share their fate.

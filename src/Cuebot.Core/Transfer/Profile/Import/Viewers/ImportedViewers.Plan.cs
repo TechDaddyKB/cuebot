@@ -28,6 +28,7 @@ internal sealed class PreparedViewers
     public required ViewerColumn[] Columns { get; init; }
     public required List<ViewerDecision> Decisions { get; init; }
     public bool Notes { get; init; }
+    public int BalanceStamp { get; set; }
     public string Token { get; set; } = "";
     public ViewerImportPreview Preview { get; set; } = new();
 }

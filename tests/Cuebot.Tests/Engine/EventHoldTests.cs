@@ -154,4 +154,27 @@ public sealed class EventHoldTests : IDisposable
         timers.Tick();
         Assert.Equal(1, fired);
     }
+
+    [Fact]
+    public async Task A_second_import_waits_for_a_replayed_event_and_keeps_the_rest_in_order()
+    {
+        var first = await _h.Bus.HoldAsync();
+        Task<IDisposable>? second = null;
+        var seen = new List<string>();
+        var waited = false;
+        _h.Bus.Subscribe(e =>
+        {
+            seen.Add(e.Type);
+            if (e.Type != "a") return;
+            second = _h.Bus.HoldAsync();
+            waited = !second.IsCompleted;
+        });
+        _h.Bus.Publish(Event("a"));
+        _h.Bus.Publish(Event("b"));
+        first.Dispose();
+        Assert.Equal(["a"], seen);
+        using (await second!.WaitAsync(TestTimeout)) _h.Bus.Publish(Event("c"));
+        Assert.Equal(["a", "b", "c"], seen);
+        Assert.True(waited);
+    }
 }

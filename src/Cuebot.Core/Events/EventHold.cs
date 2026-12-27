@@ -4,7 +4,7 @@ namespace Cuebot.Core.Events;
 
 /// <summary>
 /// While an import or its undo writes, events wait here in their order and actions pause before their next step, so
-/// nobody earns points and nothing starts from half an import. Nothing is lost: all of it goes on afterwards.
+/// nobody earns points and nothing starts from half an import. The log reports how many events exceeded the limit.
 /// </summary>
 internal sealed class EventHold(AppLog log, Action<BotEvent> deliver)
 {
@@ -81,10 +81,12 @@ internal sealed class EventHold(AppLog log, Action<BotEvent> deliver)
                 if (_holders > 0) return;   // the next hold keeps the rest
                 (dropped, _dropped) = (_waiting.Count == 0 ? _dropped : 0, _waiting.Count == 0 ? 0 : _dropped);
                 if (!_waiting.TryDequeue(out next)) _keeps = false;
+                else Interlocked.Increment(ref _running);   // a new hold must wait for replay, too
             }
             if (dropped > 0) log.Warn("Events", $"{dropped} events came while an import was writing and were too many to keep");
             if (next is null) return;
-            deliver(next);
+            try { deliver(next); }
+            finally { Leave(); }
         }
     }
 

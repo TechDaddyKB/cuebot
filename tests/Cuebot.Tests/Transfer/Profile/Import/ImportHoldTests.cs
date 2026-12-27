@@ -98,4 +98,48 @@ public sealed class ImportHoldTests : IAsyncDisposable
     }
 
     private void Bet() => _w.Variables.WithBetLock(() => _w.Variables.CommitBets([new(Guid.NewGuid(), "twitch", "9", "points", 30)], [("twitch", "9", null, "points", 70)]));
+
+    [Fact]
+    public async Task A_payment_stops_finish_give_and_leave_out()
+    {
+        var id = Guid.Parse(_w.Add("Kick:", 50, name: "bob"));
+        await _w.ImportAsync();
+        Bet();
+        await Assert.ThrowsAsync<ImportFailedException>(() => H.Import.FinishAsync());
+        await Assert.ThrowsAsync<ImportFailedException>(() => _w.Viewers.GiveAsync(id, new("twitch", "77", "bob")));
+        await Assert.ThrowsAsync<ImportFailedException>(() => _w.Viewers.LeaveOutAsync(id));
+        Assert.Equal(1, _w.Viewers.WaitingCount);
+        Assert.False(H.Bus.IsHeld);
+    }
+
+    [Fact]
+    public async Task Waiting_list_changes_refuse_a_switch_and_hold_chat_while_saving()
+    {
+        var id = Guid.Parse(_w.Add("Kick:", 50, name: "bob"));
+        var second = Guid.Parse(_w.Add("Kick:", 9, name: "ada"));
+        await _w.ImportAsync();
+        H.Import.ActiveProfile = () => ("next", true);
+        await Assert.ThrowsAsync<ImportProfileChangedException>(() => _w.Viewers.GiveAsync(id, new("twitch", "77", "bob")));
+        await Assert.ThrowsAsync<ImportProfileChangedException>(() => _w.Viewers.LeaveOutAsync(second));
+        H.Import.ActiveProfile = null;
+        var saves = 0;
+        _w.Viewers.Files.Writing = _ => { Assert.True(H.Bus.IsHeld); saves++; };
+        Assert.True(await _w.Viewers.GiveAsync(id, new("twitch", "77", "bob")));
+        var before = saves;
+        Assert.True(await _w.Viewers.LeaveOutAsync(second));
+        Assert.True(saves > before && before > 0);
+        Assert.False(H.Bus.IsHeld);
+    }
+
+    [Fact]
+    public async Task Earnings_after_the_preview_of_a_new_backup_need_a_new_warning()
+    {
+        var id = _w.Add("Twitch:1", 100);
+        await _w.ImportAsync();
+        _w.Change(id, 150);
+        var plan = await _w.PlanAsync();
+        _w.Earn("twitch", "1", 7);
+        await Assert.ThrowsAsync<ImportStaleException>(() => H.Import.ApplyAsync(plan));
+        Assert.Equal(107, _w.Own("twitch", "1"));
+    }
 }

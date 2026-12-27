@@ -106,4 +106,18 @@ public sealed class ViewerWaitingListTests : IAsyncDisposable
         Assert.True(clock.ElapsedMilliseconds < 3000, $"{clock.ElapsedMilliseconds} ms");
         await Task.CompletedTask;
     }
+
+    [Fact]
+    public async Task Undoing_a_repeat_does_not_restore_a_viewer_left_out_since()
+    {
+        var id = _w.Add("Kick:", 50, name: "bob");
+        await _w.ImportAsync();
+        _w.Change(id, 75);
+        await _w.ImportAsync();
+        Assert.True(await _w.Viewers.LeaveOutAsync(Guid.Parse(id)));
+        await _w.Host.Import.UndoAsync();
+        await _w.World.RestartAsync();
+        Assert.Empty(_w.Viewers.Waiting());
+        Assert.False(await _w.Viewers.GiveAsync(Guid.Parse(id), new("twitch", "77", "bob")));
+    }
 }

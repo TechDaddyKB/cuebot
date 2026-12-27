@@ -1,6 +1,7 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Cuebot.Core.Transfer;
 using Cuebot.Core.Transfer.Profile.Import;
 using Cuebot.Core.Users;
 using Cuebot.Core.Users.WatchTime;
@@ -253,6 +254,14 @@ public sealed class MoveWaitingViewModel : ObservableObject, IAsyncDisposable
         try
         {
             await Work.RunAsync("Saving", "", false, async (_, _) => done = await change().ConfigureAwait(false));
+        }
+        catch (ImportFailedException ex)
+        {
+            Message = ex.Message;
+        }
+        catch (Exception ex) when (ex is ImportStaleException or ImportProfileChangedException)
+        {
+            Message = "Your profile changed. Open the waiting list again.";
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {

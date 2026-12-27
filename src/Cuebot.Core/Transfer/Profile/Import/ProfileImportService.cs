@@ -74,6 +74,7 @@ public sealed partial class ProfileImportService : IDisposable
         _journal = new ImportJournal(paths, log);
         // Actions name queues, commands and timers name actions. The ledger is last: it says that all of it is there.
         _stores = [new QueueStore(profile), new ActionStore(profile), new ChatCommandStore(commands), new TimerGroupStore(profile), new GlobalStore(globals), .. moreStores ?? [], _toDo, _ledger];
+        foreach (var viewers in _stores.OfType<ImportedViewers>()) viewers.ChangeWaiting = ChangeWaitingAsync;
         _transaction = new ImportTransaction(_stores, _ledger, _journal, log);
         Planner = new ImportPlanner(profile, commands, globals, _stores, _ledger, _toDo, parts, _time, () => ActiveProfile?.Invoke().Id, voices ?? (() => null)) { Links = links };
     }
@@ -106,6 +107,28 @@ public sealed partial class ProfileImportService : IDisposable
             : null;
         if (message is null) return;
         throw new ImportFailedException(message, true, new InvalidOperationException(message));
+    }
+
+    // Do not let a claim slip between the viewer write and a rollback, or into a finish.
+    private async Task<bool> ChangeWaitingAsync(Func<bool> change)
+    {
+        var open = ActiveProfile?.Invoke();
+        ThrowIfOtherProfile(open?.Id);
+        await _busy.WaitAsync().ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
+        try
+        {
+            using var lease = _journal.Acquire();
+            using var held = Hold is null ? null : await Hold().ConfigureAwait(false);
+            ThrowIfOtherProfile(open?.Id);
+            ThrowIfPlaying();
+            if (_journal.IsFinishing || _journal.NeedsRecovery) throw new ImportStaleException();
+            _ledger.CheckCurrent();
+            return change();
+        }
+        finally
+        {
+            _busy.Release();
+        }
     }
 
     internal ImportTransaction Transaction => _transaction;
@@ -256,7 +279,9 @@ public sealed partial class ProfileImportService : IDisposable
 
     /// <summary>Takes the last import back, except what was edited since. Null when there is none to undo.</summary>
     /// <exception cref="ImportFailedException">A file could not be written. It says whether everything is as it was.</exception>
-    public async Task<ProfileImportUndo?> UndoAsync(IProgress<ProfileImportProgress>? progress = null)
+    public Task<ProfileImportUndo?> UndoAsync() => UndoAsync(null);
+
+    public async Task<ProfileImportUndo?> UndoAsync(IProgress<ProfileImportProgress>? progress)
     {
         // Even an uncontended import has a plan to check and files to write. Only profile edits need the UI thread.
         await _busy.WaitAsync().ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
@@ -269,6 +294,7 @@ public sealed partial class ProfileImportService : IDisposable
             await RecoverAllAsync().ConfigureAwait(false);
             using var held = Hold is null ? null : await Hold().ConfigureAwait(false);
             ThrowIfPlaying();
+            ThrowIfOtherProfile(open?.Id);
             if (PreviewUndo() is not { } undo) return null;
             await _transaction.RunAsync(new ImportJournalFile { Id = Guid.NewGuid(), At = _time.GetUtcNow(), Undo = true }, undo.Changes, () => ThrowIfOtherProfile(open?.Id), progress: progress).ConfigureAwait(false);
             _log.Info("Import", $"Took the last import back: {undo.Removed} removed, {undo.PutBack} put back, {undo.Kept.Count} kept because they were changed");
