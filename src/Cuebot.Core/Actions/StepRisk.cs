@@ -80,7 +80,7 @@ public static class StepRiskCatalog
         ["core.getUserVariable"] = L4, ["core.setUserVariable"] = L4, ["core.deleteUserVariable"] = L4,
         ["core.clearTemporaryUserVariables"] = L4, ["core.setArgument"] = L4,
         // Files, programs, the desktop: never.
-        ["core.deleteFile"] = No, ["core.fileExists"] = No, ["core.readFile"] = No, ["core.readLines"] = No,
+        ["core.deleteFile"] = No, ["core.editFileLines"] = No, ["core.fileExists"] = No, ["core.readFile"] = No, ["core.readLines"] = No,
         ["core.readRandomLine"] = No, ["core.readSpecificLine"] = No, ["core.writeFile"] = No, ["core.runProgram"] = No,
         ["core.setWatcherState"] = No, ["core.switchProfile"] = No, ["code.*"] = No, ["desktop.getClipboard"] = No, ["desktop.setClipboard"] = No,
         ["input.*"] = No, ["desktop.showNotification"] = L1,

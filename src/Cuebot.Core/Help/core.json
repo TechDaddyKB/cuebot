@@ -1152,6 +1152,25 @@
       "variables": {
         "commandEnabled": "True if the command is on now"
       }
+    },
+    "core.editFileLines": {
+      "description": "Adds, inserts, replaces or removes lines of a text file, for lists, raffles and saved names. The file is written safely, so a failure never leaves half a file. It only changes text files up to 5 MB. To read a line, use \"Read specific line\" or \"Read random line\".",
+      "fields": {
+        "path": "Full path of the file. Adding or inserting creates it when it is missing.",
+        "action": "What to do with the file.",
+        "where": "Which line to insert at, replace or remove. Insert works with a line number or a random line. Matching by text ignores capital letters.",
+        "lineNumber": "The line, counting from 1. Insert also accepts one past the last line.",
+        "find": "The text to look for, when you match by text. It is used as typed, so viewer text is safe here.",
+        "every": "Tick to change every line that matches. Untick for only the first.",
+        "content": "The new line, like %user%. Line breaks become spaces, so it stays one line. Not used when removing."
+      },
+      "variables": {
+        "fileFound": "True when the file was there",
+        "fileChanged": "True when the file was changed",
+        "lineCount": "How many lines the file has now",
+        "lineNumber": "The line that was changed, counting from 1 (0 when none)",
+        "removedLine": "The line that was replaced or removed"
+      }
     }
   }
 }
