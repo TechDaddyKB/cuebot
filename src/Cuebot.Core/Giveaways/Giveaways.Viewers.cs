@@ -42,6 +42,7 @@ public sealed partial class Giveaways
         lock (_gate)
         {
             if (Doc.Current is not { Status: OpenStatus or ClosedStatus } run) return;
+            var changed = false;
             var to = moves.ToDictionary(m => m.From.Key, m => m.To);
             foreach (var (key, e) in run.Entrants.ToArray())
             {
@@ -53,8 +54,10 @@ public sealed partial class Giveaways
                 {
                     Platform = other.Platform, UserId = other.UserId, UserName = other.UserName, Tickets = e.Tickets, Subscriber = e.Subscriber,
                 };
-                Save();
+                changed = true;
             }
+            if (changed) Save();
+            if (_file?.TrySave() is { } error) throw new IOException("Could not save the new refund account.", error);
         }
     }
 

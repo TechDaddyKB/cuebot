@@ -907,6 +907,16 @@ public sealed class IdentityLinks : IPersonDataStore, IDisposable
         foreach (var a in accounts.Where(a => a.UserId.Length > 0))
         {
             var platform = LinkPlatforms.Canon(a.Platform);
+            lock (_codeGate)
+            {
+                foreach (var code in _codes.Where(c => c.Value.Account.Platform == platform && c.Value.Account.UserId == a.UserId)
+                             .Select(c => c.Key).ToArray())
+                {
+                    _codes.Remove(code);
+                    _codeActors.Remove(code);
+                    changed++;
+                }
+            }
             changed += _log.DeleteNotes(platform: platform, userId: a.UserId);
             changed += _log.DeleteRejections(DateTimeOffset.MaxValue, platform, a.UserId);
             if (_log.PersonByAccount(platform, a.UserId) is { } person && person.Account(platform, a.UserId) is { } account)

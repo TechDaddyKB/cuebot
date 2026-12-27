@@ -116,6 +116,21 @@ public sealed class AccountLinks : IViewerDataStore
         get { lock (_gate) return _data.Groups.Select(Copy).ToArray(); }
     }
 
+    /// <summary>Validate the snapshot and commit the wallet changes before a concurrent unlink can take effect.</summary>
+    internal T WhileLinked<T>(IReadOnlyList<ViewerMove> moves, Func<T> commit)
+    {
+        lock (_gate)
+        {
+            var groups = _data.Groups.SelectMany(g => g.Accounts.Select(a => (a.Key, Group: g)))
+                .ToDictionary(x => x.Key, x => x.Group, StringComparer.Ordinal);
+            foreach (var (from, to) in moves)
+                if (!groups.TryGetValue(from.Platform + ":" + from.UserId, out var source)
+                    || groups.GetValueOrDefault(to.Platform + ":" + to.UserId) != source)
+                    throw new InvalidOperationException("A points link changed during the move.");
+            return commit();
+        }
+    }
+
     /// <summary>The accounts sharing a wallet with this one (itself first). Just itself when it is not linked.</summary>
     public IReadOnlyList<LinkedAccount> LinkedTo(string platform, string userId)
     {
@@ -226,7 +241,7 @@ public sealed class AccountLinks : IViewerDataStore
         lock (_gate)
         {
             foreach (var group in _data.Groups) removed += group.Accounts.RemoveAll(Matches);
-            var asked = _pending.RemoveAll(p => Matches(p.From));
+            var asked = _pending.RemoveAll(p => Matches(p.From) || match(new ViewerRef(p.Platform, "", p.Name)));
             if (removed == 0) return asked;
             _data.Groups.RemoveAll(g => g.Accounts.Count < 2);
             Save();

@@ -37,14 +37,18 @@ public sealed partial class PointsStore
     {
         lock (_gate)
         {
+            var changed = false;
             var to = moves.ToDictionary(m => m.From.Key, m => m.To);
             var theirs = Doc.Pending.Where(r => to.ContainsKey(UserRecord.KeyOf(r.Platform, r.UserId, r.UserName))).ToList();
             foreach (var r in theirs)
             {
+                changed = true;
+                r.Input = "";
                 var other = to[UserRecord.KeyOf(r.Platform, r.UserId, r.UserName)];
                 (r.Platform, r.UserId, r.UserName) = (other.Platform, other.UserId, other.UserName);
             }
-            if (theirs.Count > 0) Save();
+            if (changed) Save();
+            if (_file?.TrySave() is { } error) throw new IOException("Could not save the new refund account.", error);
         }
     }
 

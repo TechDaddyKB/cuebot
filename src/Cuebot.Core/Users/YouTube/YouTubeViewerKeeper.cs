@@ -409,6 +409,11 @@ public sealed class YouTubeViewerKeeper : IViewerDataStore
         expiredNames.ExceptWith(keptNames);
         var result = expired.Count == 0 ? null : viewers.ForgetYouTube(erase, v =>
             (v.UserId.Length == 0 ? expiredNames.Contains(v.UserName) : expired.Contains(v.Key)) && !viewers.SeenSince(v, started));
+        if (result?.Incomplete == true)
+        {
+            kept.AddRange(rows.Values.Where(r => r.Worth && expired.Contains(UserRecord.KeyOf(ViewerData.YouTube, r.Id, ""))));
+            return kept;
+        }
         lock (_gate)
         {
             _data.ErasedInactive += inactive;

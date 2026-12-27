@@ -43,24 +43,27 @@ public sealed partial class PointsService
     /// </summary>
     void IViewerDataStore.MoveTo(IReadOnlyList<ViewerMove> moves)
     {
+        if (_links is null) throw new InvalidOperationException("Cannot verify the points links.");
         Action raise;
         lock (_gate)
         {
-            raise = _vars.Locked(() =>
+            raise = _vars.Locked(() => _links.WhileLinked(moves, () =>
             {
                 var writes = new List<(string Platform, string Id, string? User, string Name, long Value)>();
-                foreach (var (from, to) in moves)
+                foreach (var group in moves.GroupBy(m => (m.To.Platform, m.To.UserId)))
+                {
+                    var to = group.First().To;
                     foreach (var c in All(_settings))
                     {
-                        var share = ReadOwn(c, from.Platform, from.UserId);
+                        var share = group.Sum(m => ReadOwn(c, m.From.Platform, m.From.UserId));
                         if (share == 0) continue;
                         writes.Add((to.Platform, to.UserId, to.UserName, c.VariableName, checked(ReadOwn(c, to.Platform, to.UserId) + share)));
-                        writes.Add((from.Platform, from.UserId, null, c.VariableName, 0));
                     }
-                return _vars.SetBalances(writes);
-            });
+                }
+                return _vars.MoveBalances(writes, moves);
+            }));
         }
+        _vars.SaveMovedBalances();
         raise();
-        _vars.Flush();
     }
 }

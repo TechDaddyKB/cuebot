@@ -36,13 +36,16 @@ public sealed partial class MediaRequests
     {
         lock (_gate)
         {
+            var changed = false;
             var to = moves.ToDictionary(m => m.From.Key, m => m.To);
             foreach (var i in Doc.Queue)
             {
                 if (!to.TryGetValue(UserRecord.KeyOf(i.Platform, i.UserId, i.UserName), out var other)) continue;
                 (i.Platform, i.UserId, i.UserName) = (other.Platform, other.UserId, other.UserName);
-                Save();
+                changed = true;
             }
+            if (changed) Save();
+            if (_file?.TrySave() is { } error) throw new IOException("Could not save the new refund account.", error);
         }
     }
 

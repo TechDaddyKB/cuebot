@@ -58,6 +58,7 @@ public sealed partial class ChatPolls
         lock (_gate)
         {
             if (Doc.Prediction is not { } prediction) return;
+            var changed = false;
             var to = moves.ToDictionary(m => m.From.Key, m => m.To);
             foreach (var (key, bet) in prediction.Bets.ToArray())
             {
@@ -68,8 +69,10 @@ public sealed partial class ChatPolls
                 if (!prediction.Bets.TryGetValue(otherKey, out var theirs)) prediction.Bets[otherKey] = bet;
                 else if (theirs.Outcome == bet.Outcome) theirs.Amount += bet.Amount;
                 else prediction.Bets[otherKey + "#2"] = bet;   // the two accounts bet on different outcomes: both bets stand
-                Save();
+                changed = true;
             }
+            if (changed) Save();
+            if (_file?.TrySave() is { } error) throw new IOException("Could not save the new refund account.", error);
         }
     }
 

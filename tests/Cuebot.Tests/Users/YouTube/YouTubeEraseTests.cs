@@ -190,6 +190,40 @@ public sealed class YouTubeEraseTests : IDisposable
     }
 
     [Fact]
+    public async Task Outstanding_refunds_are_saved_before_removing_the_link_without_the_viewers_private_input()
+    {
+        var s = await FillAll();
+        _h.Links.Link(new LinkedAccount("youtube", Channel, Name), new LinkedAccount("twitch", "7", "Other"));
+        _h.Viewers.Forget("youtube", Channel, Name);
+        Assert.Empty(s.Store.Pending.Single(r => r.UserName == "Other").Input);
+        foreach (var file in new[] { "store.json", "giveaways.json", "media-requests.json", "chat-polls.json" })
+        {
+            var text = File.ReadAllText(_h.PathOf(file));
+            Assert.Contains("twitch", text);
+            if (file == "media-requests.json") Assert.Contains("Other", text);
+            else if (file == "chat-polls.json") Assert.DoesNotContain(Channel, JsonNode.Parse(text)!["prediction"]!.ToJsonString());
+            else Assert.DoesNotContain(Channel, text);
+        }
+    }
+
+    [Fact]
+    public async Task A_pending_link_and_a_verification_code_cannot_bring_back_a_forgotten_viewer()
+    {
+        using var log = new ModLog(_h.PathOf("modlog.db"), _h.Clock);
+        var settings = new ModerationSettings { IdentityLinksEnabled = true };
+        using var links = new IdentityLinks(log, () => settings, users: _h.Users, time: _h.Clock, youTube: _h.Keeper);
+        _h.Persons.Add(links);
+        _h.Rebuild();
+        _h.See(Channel, Name);
+        _h.Links.Request(new LinkedAccount("twitch", "7", "Other"), "youtube", Name);
+        var code = await links.StartVerificationAsync(new ViewerRef("YouTube", Channel, Name), ModActor.Streamer);
+        Assert.NotNull(code.Verification);
+        _h.Viewers.Forget("youtube", Channel, Name);
+        Assert.Empty(links.OpenVerifications);
+        Assert.Empty(_h.Links.Pending);
+    }
+
+    [Fact]
     public void When_the_points_cannot_be_moved_the_viewer_is_not_erased()
     {
         _h.Give(Channel, long.MaxValue);

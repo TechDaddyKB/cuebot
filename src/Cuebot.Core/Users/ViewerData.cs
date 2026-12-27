@@ -7,6 +7,7 @@ namespace Cuebot.Core.Users;
 /// <summary>What <see cref="ViewerData"/> removed, per store.</summary>
 public sealed record ForgetResult(IReadOnlyDictionary<string, int> PerStore)
 {
+    public bool Incomplete { get; init; }
     public int Total => PerStore.Values.Sum();
 }
 
@@ -59,36 +60,40 @@ public sealed class ViewerData(IEnumerable<IViewerDataStore> stores, UserRegistr
     /// </summary>
     internal ForgetResult ForgetYouTube(IReadOnlyCollection<ViewerRef> viewers, Func<ViewerRef, bool> match)
     {
-        var stay = MoveShared(viewers);
-        var result = ForgetWhere(v => IsYouTube(v.Platform) && !stay.Contains(v.Key) && match(v));
-        var gone = viewers.Where(v => v.UserId.Length > 0 && !stay.Contains(v.Key)).ToArray();
+        var gone = viewers.Where(v => v.UserId.Length > 0 && match(v)).ToArray();
+        if (!MoveShared(gone, out var moved)) return new ForgetResult(new Dictionary<string, int>()) { Incomplete = true };
+        var result = ForgetWhere(v => IsYouTube(v.Platform) && match(v), moved);
         if (gone.Length > 0)
-            foreach (var store in _persons) Try(store.Name, "forget viewers in", () => store.Erase(gone));
+            foreach (var store in _persons)
+                if (!Try(store.Name, "forget viewers in", () => store.Erase(gone))) result = result with { Incomplete = true };
         return result;
     }
 
     /// <summary>
     /// Moves what YouTube accounts share to another linked account (Twitch first, then Kick) that is not being forgotten
-    /// too. Returns the accounts it could not do this for: those must not be erased, or points would be lost.
+    /// too. Stop before removing links if the balance or any outstanding refund could not be saved.
     /// </summary>
-    private HashSet<string> MoveShared(IReadOnlyCollection<ViewerRef> viewers)
+    private bool MoveShared(IReadOnlyCollection<ViewerRef> viewers, out HashSet<string> moved)
     {
-        var failed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        moved = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var leaving = viewers.Where(v => v.UserId.Length > 0).Select(v => v.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        if (links is null || leaving.Count == 0) return failed;
+        if (links is null || leaving.Count == 0) return true;
         var moves = new List<ViewerMove>();
         foreach (var group in links.Groups)
         {
-            if (group.Accounts.FirstOrDefault(a => IsYouTube(a.Platform) && leaving.Contains(Ref(a).Key)) is not { } from) continue;
             var to = group.Accounts.Where(a => !IsYouTube(a.Platform) && !leaving.Contains(Ref(a).Key))
                 .OrderBy(a => a.Platform switch { "twitch" => 0, "kick" => 1, _ => 2 }).FirstOrDefault();
-            if (to is not null) moves.Add(new ViewerMove(Ref(from), Ref(to)));
+            if (to is null) continue;
+            foreach (var from in group.Accounts.Where(a => IsYouTube(a.Platform) && leaving.Contains(Ref(a).Key)))
+                moves.Add(new ViewerMove(Ref(from), Ref(to)));
         }
-        if (moves.Count == 0) return failed;
+        if (moves.Count == 0) return true;
+        if (stores.OfType<Points.PointsService>().FirstOrDefault() is not IViewerDataStore wallet) return false;
+        if (!Try(wallet.Name, "move shared points in", () => wallet.MoveTo(moves))) return false;
+        moved.UnionWith(moves.Select(m => m.From.Key));
         foreach (var store in stores)
-            if (!Try(store.Name, "move shared points in", () => store.MoveTo(moves)))
-                failed.UnionWith(moves.Select(m => m.From.Key));
-        return failed;
+            if (store != wallet && !Try(store.Name, "move shared points in", () => store.MoveTo(moves))) return false;
+        return true;
 
         static ViewerRef Ref(LinkedAccount a) => new(a.Platform, a.UserId, a.UserName);
     }
@@ -137,9 +142,8 @@ public sealed class ViewerData(IEnumerable<IViewerDataStore> stores, UserRegistr
     {
         var accounts = AccountsOf(platform, userId, userName);
         // The other accounts are being forgotten too, so only an account linked for points alone can keep the points.
-        var stay = MoveShared(accounts);
-        accounts = accounts.Where(a => !stay.Contains(a.Key)).ToArray();
-        var result = ForgetWhere(v => accounts.Any(a => Same(v, a.Platform, a.UserId, a.UserName)));
+        if (!MoveShared(accounts, out var moved)) return new ForgetResult(new Dictionary<string, int>()) { Incomplete = true };
+        var result = ForgetWhere(v => accounts.Any(a => Same(v, a.Platform, a.UserId, a.UserName)), moved);
         var counts = new Dictionary<string, int>(result.PerStore, StringComparer.Ordinal);
         foreach (var store in _persons)
         {
@@ -150,10 +154,11 @@ public sealed class ViewerData(IEnumerable<IViewerDataStore> stores, UserRegistr
             }
             catch (Exception ex)
             {
+                result = result with { Incomplete = true };
                 log.Error("Users", $"Could not forget viewers in {store.Name}", ex);
             }
         }
-        result = new ForgetResult(counts);
+        result = result with { PerStore = counts };
         log.Info("Users", $"Forgot a {platform} viewer on {accounts.Count} account(s) ({result.Total} record(s) removed)");
         return result;
     }
@@ -189,22 +194,29 @@ public sealed class ViewerData(IEnumerable<IViewerDataStore> stores, UserRegistr
         return result;
     }
 
-    public ForgetResult ForgetWhere(Func<ViewerRef, bool> match)
+    public ForgetResult ForgetWhere(Func<ViewerRef, bool> match) => ForgetWhere(match, null);
+
+    private ForgetResult ForgetWhere(Func<ViewerRef, bool> match, HashSet<string>? moved)
     {
+        var incomplete = false;
         var counts = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var store in stores)
         {
             try
             {
-                var n = store.Forget(match);
+                // The wallet transaction already removed those variables. Anything there now is newer.
+                var n = store is Variables.UserVariables && moved is { Count: > 0 }
+                    ? store.Forget(v => !moved.Contains(v.Key) && match(v))
+                    : store.Forget(match);
                 if (n > 0) counts[store.Name] = n;
             }
             catch (Exception ex)
             {
+                incomplete = true;
                 log.Error("Users", $"Could not forget viewers in {store.Name}", ex);
             }
         }
-        return new ForgetResult(counts);
+        return new ForgetResult(counts) { Incomplete = incomplete };
     }
 
     /// <summary>Forgets YouTube viewers not seen in chat within <see cref="YouTubeRetentionDays"/> days.</summary>

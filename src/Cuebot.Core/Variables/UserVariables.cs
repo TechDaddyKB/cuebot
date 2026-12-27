@@ -159,6 +159,32 @@ public sealed class UserVariables : IViewerDataStore, IDisposable
         };
     }
 
+    // Under Locked: the credited wallets and the removal of the old accounts belong to one file snapshot.
+    // A chat earning after this point starts a fresh account and must survive the other stores' cleanup.
+    internal Action MoveBalances(IReadOnlyList<(string Platform, string Id, string? User, string Name, long Value)> writes,
+        IReadOnlyList<ViewerMove> moves)
+    {
+        var notify = SetBalances(writes);
+        var removed = new List<UserVariableChange>();
+        foreach (var (from, _) in moves)
+        {
+            if (!_users.Remove(Key(from.Platform, from.UserId), out var user)) continue;
+            removed.AddRange(user.Vars.Values.Select(e => Deleted(user, e)));
+            MarkDirty();
+        }
+        return () =>
+        {
+            notify();
+            foreach (var change in removed) Raise(change);
+        };
+    }
+
+    internal void SaveMovedBalances()
+    {
+        Save();
+        if (_file?.TrySave() is { } error) throw new IOException("Could not save moved balances.", error);
+    }
+
     /// <summary>Atomically adds <paramref name="amount"/> (negative to decrement); missing starts at 0. Returns the new value.</summary>
     /// <exception cref="InvalidOperationException">The current value is not a number.</exception>
     public object Increment(string platform, string userId, string? userName, string name, decimal amount, bool persist)
