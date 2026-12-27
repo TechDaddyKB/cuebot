@@ -37,14 +37,19 @@ public sealed class WheelStep(WheelService service, string type, string title) :
             }
             catch
             {
-                context.Failures.RefundCommand = true;
+                context.Turns.Refuse();
                 throw;
             }
             args["spinId"] = ticket.Id.ToString("D");
+            // The spin outlives this run: it still gives its prize when the run is stopped or a later step fails.
+            context.Turns.Accept();
             if (p.GetBool("wait"))
             {
-                var result = await ticket.Completion.WaitAsync(ct).ConfigureAwait(false)
-                    ?? throw new InvalidOperationException("This waiting spin was cancelled.");
+                if (await ticket.Completion.WaitAsync(ct).ConfigureAwait(false) is not { } result)
+                {
+                    context.Turns.TakeBack();
+                    throw new InvalidOperationException("This waiting spin was cancelled.");
+                }
                 args["prize"] = result.Prize;
                 args["chance"] = result.Chance;
                 args["wheel"] = result.Wheel;

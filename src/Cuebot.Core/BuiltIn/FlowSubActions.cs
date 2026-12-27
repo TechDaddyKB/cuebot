@@ -136,8 +136,9 @@ public sealed class RunActionSubAction(ProfileService profile, IRunActionCheck? 
 
         // Waiting for a run that itself waits in a queue could never end (this run may hold that queue), so it runs at once.
         var wait = p.GetBool("wait", true);
-        var run = context.Engine.RunNestedAsync(context, target, $"Run from '{context.Action.Name}'", ct, args, useQueue: !wait && p.GetBool("useQueue"));
-        if (admission.Ended is { } ended) run = TellEnd(run, ended);
+        var turns = new PaidTurns(context.Turns);
+        var run = context.Engine.RunNestedAsync(context, target, $"Run from '{context.Action.Name}'", ct, args, useQueue: !wait && p.GetBool("useQueue"), turns);
+        if (admission.Ended is { } ended) run = TellEnd(run, ended, turns);
         if (!wait) _ = LogFailureAsync(run, target.Name, context);
         else if (!await run.ConfigureAwait(false))
         {
@@ -155,7 +156,7 @@ public sealed class RunActionSubAction(ProfileService profile, IRunActionCheck? 
         return SubActionResult.Next;
     }
 
-    private static async Task<bool> TellEnd(Task<bool> run, Action<bool, bool> ended)
+    private static async Task<bool> TellEnd(Task<bool> run, Action<bool, bool> ended, PaidTurns turns)
     {
         var (started, ok) = (true, false);
         try
@@ -169,6 +170,7 @@ public sealed class RunActionSubAction(ProfileService profile, IRunActionCheck? 
         }
         finally
         {
+            (started, ok) = turns.End(started, ok);
             ended(started, ok);
         }
     }
