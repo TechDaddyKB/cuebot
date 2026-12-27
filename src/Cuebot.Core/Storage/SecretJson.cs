@@ -53,6 +53,7 @@ public static class SecretJson
         }
     }
 
+    private static readonly JsonSerializerOptions ReadOptions = new(Json.Options) { ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
     internal static readonly JsonSerializerOptions SnapshotOptions = new(WriteOptions) { Converters = { new Timestamp() } };
 
     internal static bool CanStream<T>(T snapshot, string path)
@@ -75,13 +76,13 @@ public static class SecretJson
         if (PlainMinutes && typeof(T) == typeof(WatchTimeFile))
         {
             using var file = File.OpenRead(path);
-            var minutes = JsonSerializer.Deserialize<WatchTimeFile>(file, Json.Options);
+            var minutes = JsonSerializer.Deserialize<WatchTimeFile>(file, ReadOptions);
             if (minutes?.Viewers is null || minutes.Viewers.Any(e => e is null || Reference(e.UserName) || Reference(e.Platform) || Reference(e.UserId))) return null;
             return minutes as T;
         }
         if (!PlainViewers || typeof(T) != typeof(UserVariablesDocument)) return null;
         using var stream = File.OpenRead(path);
-        var document = JsonSerializer.Deserialize<UserVariablesDocument>(stream, Json.Options);
+        var document = JsonSerializer.Deserialize<UserVariablesDocument>(stream, ReadOptions);
         if (document?.Users is null) return null;
         foreach (var user in document.Users)
         {

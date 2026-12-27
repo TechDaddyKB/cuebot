@@ -18,6 +18,16 @@ public sealed class UserVariablesSavingTests : IDisposable
     public void Dispose() => Directory.Delete(_folder, recursive: true);
 
     [Fact]
+    public void Viewer_files_with_comments_and_trailing_commas_still_load()
+    {
+        File.WriteAllText(_paths.File(UserVariables.FileName), """
+            { /* viewer */ "users": [{"platform":"kick","userId":"7","variables":{"coins":54,}},], }
+            """);
+        using var users = new UserVariables(_paths, new AppLog(), new ManualClock());
+        Assert.Equal(54L, users.Get("kick", "7", "coins"));
+    }
+
+    [Fact]
     public void Watch_time_snapshots_keep_fractional_seconds_and_offset_escaping()
     {
         var path = _paths.File(WatchTimeStore.FileName);
