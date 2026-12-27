@@ -6,6 +6,21 @@ namespace Cuebot.Core.ViewerQueues;
 /// <summary>What the queue keeps about viewers: forgetting, linked accounts, names and the copy a viewer can ask for.</summary>
 public sealed partial class ViewerQueue
 {
+    private void OnUserSeen(UserRecord user)
+    {
+        if (user.UserId.Length == 0 || user.UserName.Length == 0) return;
+        lock (_gate)
+        {
+            var viewer = _data.Viewers.Find(v => v.UserId == user.UserId && Same(v.Platform, user.Platform));
+            if (viewer is null) return;
+            var login = user.UserName.TrimStart('@');
+            if (viewer.UserName == login && viewer.DisplayName == user.DisplayName && viewer.Roles == user.Roles) return;
+            (viewer.UserName, viewer.DisplayName, viewer.Roles) = (login, user.DisplayName, user.Roles);
+            Save();
+        }
+        Tell();
+    }
+
     string IViewerDataStore.Name => "viewer queue";
 
     int IViewerDataStore.Forget(Func<ViewerRef, bool> match)
@@ -42,12 +57,13 @@ public sealed partial class ViewerQueue
                 changed = true;
                 var place = _data.Viewers[at];
                 var target = QueuedViewer.Of(to.Platform, to.UserId, to.UserName);
-                if (_data.Viewers.Exists(v => v.Key == target.Key))
+                if (!OwnAccounts(place).Contains(target.Key) || _data.Viewers.Exists(v => v.Key == target.Key))
                 {
                     _data.Viewers.RemoveAt(at);
                     continue;
                 }
-                (target.Id, target.Roles, target.Input, target.Front, target.JoinedAt) = (place.Id, place.Roles, place.Input, place.Front, place.JoinedAt);
+                // The other platform has its own roles. The erased account’s words go with it.
+                (target.Id, target.Front, target.JoinedAt) = (place.Id, place.Front, place.JoinedAt);
                 _data.Viewers[at] = target;
             }
             if (!changed) return;

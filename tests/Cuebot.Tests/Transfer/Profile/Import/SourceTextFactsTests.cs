@@ -275,6 +275,6 @@ public sealed class SourceTextFactsTests : IDisposable
     {
         string[][] lists = [[.. TextCodes.Variables.Keys], [.. TextCodes.Clock], [.. TextCodes.Runtime], [.. TextCodes.Missing], [.. TextCodes.Events]];
         Assert.Equal(lists.Sum(l => l.Length), lists.SelectMany(l => l).Distinct().Count());
-        Assert.Equal((85, 13, 107, 220, 44), (lists[0].Length, lists[1].Length, lists[2].Length, lists[3].Length, lists[4].Length));
+        Assert.Equal((85, 13, 108, 220, 44), (lists[0].Length, lists[1].Length, lists[2].Length, lists[3].Length, lists[4].Length));
     }
 }

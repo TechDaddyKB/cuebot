@@ -9,11 +9,11 @@ namespace Cuebot.Core.ViewerQueues;
 public sealed class QueueRoles(GroupStore? groups = null, ViewerStatusCache? status = null, WatchTimeService? watch = null,
     UserRegistry? users = null, AccountStandings? standings = null)
 {
-    private const int MostLookups = 50;
     public const string Everyone = "@Everyone";
     public const string Broadcasters = "@Broadcasters";
 
     internal GroupStore? Groups => groups;
+    internal UserRegistry? Users => users;
 
     /// <summary>The groups to choose from.</summary>
     public IReadOnlyList<string> Choices =>
@@ -27,18 +27,19 @@ public sealed class QueueRoles(GroupStore? groups = null, ViewerStatusCache? sta
         ? [text.Trim()]
         : text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
-    /// <summary>Asks the platform what these groups need to know. Never throws.</summary>
-    internal async Task LookUpAsync(string who, IEnumerable<QueuedViewer> viewers, CancellationToken ct)
+    /// <summary>Asks the platform what these groups need to know. A random draw needs all eligible viewers.</summary>
+    internal async Task LookUpAsync(string who, IEnumerable<QueuedViewer> viewers, CancellationToken ct, bool firstOnly = true)
     {
         if (status is null) return;
         var names = Split(who).Where(n => groups?.Exists(n) != true).ToArray();
         var follower = names.Any(BuiltInGroups.NeedsFollower);
         var tier = names.Any(BuiltInGroups.NeedsTier);
         if (!follower && !tier) return;
-        foreach (var v in viewers.Take(MostLookups))
+        foreach (var v in viewers)
         {
+            ct.ThrowIfCancellationRequested();
             await status.RefreshAsync(v.Platform, v.UserId, follower, tier, ct).ConfigureAwait(false);
-            if (IsAny(who, v)) return;   // the first one is enough, so a long queue does not ask for everybody
+            if (firstOnly && IsAny(who, v)) return;   // the first one is enough, so a long queue does not ask for everybody
         }
     }
 
@@ -66,7 +67,7 @@ public sealed class QueueRoles(GroupStore? groups = null, ViewerStatusCache? sta
             "@SUBSCRIBERS T2+" => roles.HasFlag(ChatRoles.Subscriber) && status?.TierAtLeast(v.Platform, v.UserId, 2) == ViewerFact.Yes,
             "@SUBSCRIBERS T3" => roles.HasFlag(ChatRoles.Subscriber) && status?.TierAtLeast(v.Platform, v.UserId, 3) == ViewerFact.Yes,
             "@FOLLOWERS" => status?.Follower(v.Platform, v.UserId) == ViewerFact.Yes,
-            "@REGULARS" => watch?.IsRegular(v.Platform, v.UserId) == true,
+            "@REGULARS" => watch?.IsRegularForAccess(v.Platform, v.UserId) == true,
             _ => false,
         };
     }

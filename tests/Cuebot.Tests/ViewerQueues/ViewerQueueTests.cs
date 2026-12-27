@@ -7,6 +7,7 @@ using Cuebot.Core.Logging;
 using Cuebot.Core.Overlays;
 using Cuebot.Core.Users;
 using Cuebot.Core.ViewerQueues;
+using Cuebot.Core.Users.WatchTime;
 using Cuebot.Tests.Commands;
 using Cuebot.Tests.Moderation;
 using Cuebot.Tests.Users.WatchTime;
@@ -314,6 +315,7 @@ public sealed class ViewerQueueTests : IDisposable
         Assert.Equal("banned", _events.Events[^1].Args["queueReason"]);
         Assert.Equal(QueueJoinOutcome.NotAllowed, (await queue.JoinAsync(V("ann"))).Outcome);
         Assert.Equal(QueueJoinOutcome.NotAllowed, (await queue.JoinAsync(V("nightbot"))).Outcome);
+        Assert.Equal(QueueJoinOutcome.NotAllowed, (await queue.JoinAsync(V("ann"), ignoreRules: true)).Outcome);
     }
 
     [Fact]
@@ -352,6 +354,7 @@ public sealed class ViewerQueueTests : IDisposable
         Assert.Null(store.Export([new("Kick", "id-ann", "somebody")]));
 
         // The place goes to the linked account, and only the name of that one is left in the file.
+        _links.Link(new("youtube", "id-ann", "Annie"), new("twitch", "id-annt", "ann_t"));
         store.MoveTo([new(new("youtube", "id-ann", "Annie"), new("twitch", "id-annt", "ann_t"))]);
         Assert.Equal("ann_t bob", Line(queue));
         Assert.DoesNotContain("nnie", await File.ReadAllTextAsync(Path.Combine(_dir.Path, "viewer-queue.json")));
@@ -362,5 +365,152 @@ public sealed class ViewerQueueTests : IDisposable
         Assert.Equal(1, store.Forget(v => v.UserId == "id-bob"));
         Assert.DoesNotContain("bob", await File.ReadAllTextAsync(Path.Combine(_dir.Path, "viewer-queue.json")));
         Assert.Equal(0, _sent[^1]["event"]!["total"]!.GetValue<int>());
+    }
+
+    [Fact]
+    public async Task Imported_wallet_links_never_identify_or_control_another_place()
+    {
+        var group = new AccountLinkGroup { Accounts = [new("twitch", "id-ann", "ann"), new("kick", "id-alt", "alt") { Imported = true }] };
+        _links.Replace(new Dictionary<string, AccountLinkGroup?> { [group.Id] = group });
+        var queue = Create();
+        await Fill(queue, "ann");
+        var alt = V("alt", platform: "Kick");
+        Assert.Equal((0, null, 0), (queue.PositionOf(alt), queue.IdOf(alt), queue.Leave(alt)));
+        Assert.True((await queue.JoinAsync(alt)).Joined);
+        Assert.Equal(1, queue.Leave(V("ann")));
+        Assert.Equal(0, queue.PositionOf(V("ann")));
+    }
+
+    [Fact]
+    public async Task Transferring_a_place_does_not_give_away_roles_or_private_words()
+    {
+        var queue = Create();
+        await queue.JoinAsync(V("ann", ChatRoles.Moderator, "YouTube", "private"));
+        _links.Link(new("youtube", "id-ann", "ann"), new("twitch", "other", "another"));
+        ((IViewerDataStore)queue).MoveTo([new(new("youtube", "id-ann", "ann"), new("twitch", "other", "another"))]);
+        Assert.Null(await queue.TakeAsync(who: "@Moderators", strict: true));
+        Assert.Null(Assert.Single(queue.Viewers).Input);
+        Assert.DoesNotContain("private", await File.ReadAllTextAsync(Path.Combine(_dir.Path, "viewer-queue.json")));
+    }
+
+    [Fact]
+    public async Task Random_selection_checks_more_than_the_first_follower()
+    {
+        var queue = Create(random: 1, status: new Status("id-ann", "id-cat"));
+        await Fill(queue, "ann", "bob", "cat");
+        Assert.Equal("cat", (await queue.TakeAsync(QueuePick.Random, "@Followers", strict: true))?.Viewer.UserName);
+    }
+
+    [Fact]
+    public async Task Cancellation_does_not_change_the_line()
+    {
+        var queue = Create();
+        await Fill(queue, "ann");
+        var stopped = new CancellationToken(true);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => queue.JoinAsync(V("bob"), ct: stopped));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => queue.TakeAsync(ct: stopped));
+        Assert.Equal("ann", Line(queue));
+    }
+
+    [Fact]
+    public async Task An_imported_link_grants_neither_regular_access_nor_a_place_on_removal()
+    {
+        var group = new AccountLinkGroup { Accounts = [new("youtube", "id-ann", "ann") { Imported = true }, new("kick", "id-alt", "alt")] };
+        using var watch = new WatchTimeService(null, _bus, _log, _users, _links, time: _clock);
+        watch.UpdateSettings(s => s.RegularHours = 1);
+        watch.Add("youtube", "id-ann", "ann", 90);
+        _links.Replace(new Dictionary<string, AccountLinkGroup?> { [group.Id] = group });
+        var queue = Create();
+        await queue.JoinAsync(V("ann", platform: "YouTube"));
+        ((IViewerDataStore)queue).MoveTo([new(new("youtube", "id-ann", "ann"), new("kick", "id-alt", "alt"))]);
+        Assert.Empty(queue.Viewers);
+        Assert.False(new QueueRoles(watch: watch).IsAny("@Regulars", V("alt", platform: "Kick")));
+    }
+
+    private sealed class PendingStatus : IViewerStatusSource
+    {
+        public string Platform => "Twitch";
+        public TaskCompletionSource<bool> Answer { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public Task<bool> IsFollowerAsync(string userId, CancellationToken ct) => Answer.Task;
+        public Task<int> SubTierAsync(string userId, CancellationToken ct) => Task.FromResult(0);
+    }
+
+    [Fact]
+    public async Task A_rule_change_during_a_lookup_applies_before_joining()
+    {
+        var status = new PendingStatus();
+        var queue = Create(status: status);
+        queue.UpdateSettings(s => s.Who = "@Followers");
+        var join = queue.JoinAsync(V("ann"));
+        Assert.False(join.IsCompleted);
+        queue.UpdateSettings(s => s.Who = "@Subscribers");
+        status.Answer.SetResult(true);
+        Assert.Equal(QueueJoinOutcome.NotAllowed, (await join).Outcome);
+    }
+
+    [Fact]
+    public async Task A_take_in_progress_cannot_take_a_new_arrival_after_a_clear()
+    {
+        var status = new PendingStatus();
+        var queue = Create(status: status);
+        await Fill(queue, "ann");
+        var take = queue.TakeAsync(who: "@Followers");
+        Assert.False(take.IsCompleted);
+        queue.Clear();
+        await Fill(queue, "bob");
+        status.Answer.SetResult(true);
+        Assert.Null(await take);
+        Assert.Equal("bob", Line(queue));
+    }
+
+    [Fact]
+    public async Task A_burst_of_joins_never_overfills_or_duplicates_a_place()
+    {
+        var queue = Create();
+        queue.UpdateSettings(s => s.MaxSize = 50);
+        var joins = await Task.WhenAll(Enumerable.Range(0, 200).Select(i => Task.Run(() => queue.JoinAsync(V("v" + (i % 80))))));
+        Assert.Equal(50, queue.Viewers.Select(v => v.UserId).Distinct().Count());
+        Assert.Equal(Enumerable.Range(1, 50), joins.Where(j => j.Joined).Select(j => j.Position).Order());
+        Assert.Equal(50, _events.OfType(ViewerQueueEvents.Joined).Count);
+    }
+
+    [Fact]
+    public async Task Returning_with_the_same_account_does_not_reuse_the_old_place()
+    {
+        var viewer = V("ann");
+        var queue = Create();
+        await queue.JoinAsync(viewer);
+        var old = queue.IdOf(viewer)!;
+        queue.Clear();
+        await queue.JoinAsync(viewer);
+        Assert.Null(queue.Take(old));
+        Assert.Equal(1, queue.Total);
+    }
+
+    [Fact]
+    public async Task An_unlinked_account_cannot_inherit_a_place_from_an_old_move()
+    {
+        var queue = Create();
+        await queue.JoinAsync(V("ann", platform: "YouTube"));
+        ((IViewerDataStore)queue).MoveTo([new(new("youtube", "id-ann", "ann"), new("kick", "id-alt", "alt"))]);
+        Assert.Empty(queue.Viewers);
+    }
+
+    [Fact]
+    public async Task A_paid_place_that_could_not_be_saved_stays_out_of_the_line_and_its_next_save()
+    {
+        var queue = Create();
+        Assert.Null(queue.TrySave());
+        var obstacle = Path.Combine(_dir.Path, "viewer-queue.json.tmp");
+        Directory.CreateDirectory(obstacle);
+        try
+        {
+            await Assert.ThrowsAsync<IOException>(() => queue.JoinAsync(V("ann"), false, false, default, () => Assert.Fail("No place was saved.")));
+            Assert.Empty(queue.Viewers);
+            Assert.Empty(_events.OfType(ViewerQueueEvents.Joined));
+        }
+        finally { Directory.Delete(obstacle); }
+        Assert.Null(queue.TrySave());
+        Assert.Empty(Create(open: false).Viewers);
     }
 }

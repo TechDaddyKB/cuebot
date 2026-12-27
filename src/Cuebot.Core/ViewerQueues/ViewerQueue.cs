@@ -60,6 +60,7 @@ public sealed partial class ViewerQueue : IPeriodicService, IViewerDataStore, ID
         // A restart in the middle of a stream is no new stream.
         _streams = new StreamStartDetector(_time, lastLive: _data.LastLive);
         if (_roles.Groups is { } groups) groups.Renamed += OnGroupRenamed;
+        if (_roles.Users is { } users) users.UserSeen += OnUserSeen;
         _subscription = bus.Subscribe(OnEvent);
     }
 
@@ -151,18 +152,22 @@ public sealed partial class ViewerQueue : IPeriodicService, IViewerDataStore, ID
     /// <paramref name="front"/>. Somebody who is in already keeps the place they have.
     /// </summary>
     /// <param name="ignoreRules">Let them in when the queue is closed, full or not for them.</param>
-    public async Task<QueueJoin> JoinAsync(QueuedViewer viewer, bool front = false, bool ignoreRules = false, CancellationToken ct = default)
+    public Task<QueueJoin> JoinAsync(QueuedViewer viewer, bool front = false, bool ignoreRules = false, CancellationToken ct = default) =>
+        JoinAsync(viewer, front, ignoreRules, ct, null);
+
+    internal async Task<QueueJoin> JoinAsync(QueuedViewer viewer, bool front, bool ignoreRules, CancellationToken ct, Action? keepPrice)
     {
         if (viewer.UserId.Length == 0 || viewer.Platform.Length == 0) throw new ArgumentException("No viewer given");
+        ct.ThrowIfCancellationRequested();
         var who = ignoreRules ? "" : Settings.Who;
         await _roles.LookUpAsync(who, [viewer], ct).ConfigureAwait(false);
         var own = OwnAccounts(viewer);
         var found = AccountsModsFound(viewer);
-        var allowed = ignoreRules || !_roles.IsShutOut(viewer) && (_roles.RolesOf(viewer).HasFlag(ChatRoles.Broadcaster) || _roles.IsAny(who, viewer));
         Dictionary<string, object?> args;
         QueueJoin result;
         lock (_gate)
         {
+            ct.ThrowIfCancellationRequested();
             var line = _data.Viewers;
             var settings = _data.Settings;
             QueueJoin No(QueueJoinOutcome why, int position = 0) => new(why, position, line.Count);
@@ -171,12 +176,16 @@ public sealed partial class ViewerQueue : IPeriodicService, IViewerDataStore, ID
             var at = line.FindIndex(v => v.Key == viewer.Key);
             if (at < 0 && settings.OnePlacePerPerson) at = line.FindIndex(v => own.Contains(v.Key));
             if (at >= 0) return No(QueueJoinOutcome.AlreadyIn, at + 1);
+            // The streamer may have changed the rules while the platform was answering.
+            var allowed = !_roles.IsShutOut(viewer)
+                && (ignoreRules || _roles.RolesOf(viewer).HasFlag(ChatRoles.Broadcaster) || _roles.IsAny(settings.Who, viewer));
             // Only the mods know these accounts belong together, so the answer must not give it away.
             if (!allowed || settings.OnePlacePerPerson && line.Exists(v => found.Contains(v.Key))) return No(QueueJoinOutcome.NotAllowed);
             var most = settings.MaxSize > 0 && !ignoreRules ? settings.MaxSize : MostViewers;
             if (line.Count >= most) return No(QueueJoinOutcome.Full);
 
             var entry = viewer.Copy();
+            entry.Id = Guid.NewGuid().ToString("N");
             entry.Roles = _roles.RolesOf(viewer);
             entry.Front = front;
             entry.JoinedAt = _time.GetUtcNow();
@@ -185,9 +194,16 @@ public sealed partial class ViewerQueue : IPeriodicService, IViewerDataStore, ID
                 : line.Count;
             line.Insert(at, entry);
             Save();
+            if (keepPrice is not null && _file?.TrySave() is { } error)
+            {
+                line.RemoveAt(at);
+                Save(); // replace the failed snapshot before the retry
+                throw new IOException("Could not save the place in the viewer queue.", error);
+            }
             result = new(QueueJoinOutcome.Joined, at + 1, line.Count);
             args = Args(entry, at + 1, line.Count);
         }
+        keepPrice?.Invoke();
         Tell();
         _bus.Publish(new BotEvent(ViewerQueueEvents.Joined, args));
         return result;
@@ -220,11 +236,17 @@ public sealed partial class ViewerQueue : IPeriodicService, IViewerDataStore, ID
     /// </summary>
     public async Task<QueueTurn?> TakeAsync(QueuePick pick = QueuePick.First, string who = "", bool strict = false, CancellationToken ct = default)
     {
-        await _roles.LookUpAsync(who, Viewers, ct).ConfigureAwait(false);
+        ct.ThrowIfCancellationRequested();
+        var candidates = Viewers;
+        await _roles.LookUpAsync(who, candidates, ct, firstOnly: pick == QueuePick.First).ConfigureAwait(false);
+        var places = candidates.Select(v => v.Id).ToHashSet(StringComparer.Ordinal);
         return TakeOut(line =>
         {
-            var able = Enumerable.Range(0, line.Count).Where(i => _roles.IsAny(who, line[i])).ToArray();
-            if (able.Length == 0 && !strict) able = [.. Enumerable.Range(0, line.Count)];
+            ct.ThrowIfCancellationRequested();
+            // A pending pick must not cross a clear, even when new viewers joined during the lookup.
+            var waiting = Enumerable.Range(0, line.Count).Where(i => places.Contains(line[i].Id));
+            var able = waiting.Where(i => _roles.IsAny(who, line[i])).ToArray();
+            if (able.Length == 0 && !strict) able = [.. waiting];
             return able.Length == 0 ? -1 : able[pick == QueuePick.Random ? _random.Next(able.Length) : 0];
         }, ViewerQueueEvents.Taken);
     }
@@ -332,7 +354,7 @@ public sealed partial class ViewerQueue : IPeriodicService, IViewerDataStore, ID
         _data.Viewers.FindIndex(v => v.Key == viewer.Key) is >= 0 and var at ? at : _data.Viewers.FindIndex(v => own.Contains(v.Key));
 
     private HashSet<string> OwnAccounts(QueuedViewer v) =>
-        (_links?.LinkedTo(v.Platform, v.UserId) ?? []).Select(a => ViewerMove.Key(a.Platform, a.UserId)).ToHashSet(StringComparer.Ordinal);
+        (_links?.ForAccess(v.Platform, v.UserId) ?? []).Select(a => ViewerMove.Key(a.Platform, a.UserId)).ToHashSet(StringComparer.Ordinal);
 
     private HashSet<string> AccountsModsFound(QueuedViewer v) =>
         (_people is { Enabled: true } ? _people.LinkedAccounts(v.Platform, v.UserId, v.UserName) : []).Select(a => ViewerMove.Key(a.Platform, a.UserId))
@@ -391,6 +413,7 @@ public sealed partial class ViewerQueue : IPeriodicService, IViewerDataStore, ID
     public void Dispose()
     {
         if (_roles.Groups is { } groups) groups.Renamed -= OnGroupRenamed;
+        if (_roles.Users is { } users) users.UserSeen -= OnUserSeen;
         _subscription.Dispose();
         _file?.Dispose();
     }

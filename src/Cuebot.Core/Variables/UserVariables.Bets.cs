@@ -8,6 +8,7 @@ namespace Cuebot.Core.Variables;
 /// <summary>One share of an open bet. No player names, outcomes or instructions to pay a prize.</summary>
 public sealed record OpenStake(Guid Round, string Platform, string Id, string Variable, long Amount)
 {
+    [JsonIgnore] internal bool QueuePrice { get; init; }
     [JsonIgnore] internal long Limit { get; init; } = long.MaxValue;
     [JsonIgnore] internal string Key => ViewerMove.Key(Platform, Id);
 }
@@ -22,6 +23,16 @@ public sealed partial class UserVariables
         lock (_gate)
             return _bets.Count == 0 ? 0 : _bets.Where(b => b.Key == ViewerMove.Key(platform, id) &&
                 string.Equals(b.Variable, name, StringComparison.OrdinalIgnoreCase)).Sum(b => b.Amount);
+    }
+
+    // Under Locked. An unanswered queue charge and its debit must reach the same snapshot.
+    internal void HoldQueuePrice(IEnumerable<OpenStake> shares) => _bets.AddRange(shares);
+
+    internal bool ReleaseQueuePrice(Guid receipt)
+    {
+        if (_bets.RemoveAll(b => b.Round == receipt) == 0) return false;
+        MarkDirty();
+        return true;
     }
 
     private bool DropBets(UserEntry user, string? name = null) =>

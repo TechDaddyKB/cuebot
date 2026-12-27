@@ -210,4 +210,120 @@ public sealed class QueueStepTests : IAsyncDisposable
         Assert.Contains("giveaway", Assert.Single(Get<CommandStarters>().Conflicts(join)));
         Assert.Empty(Get<CommandStarters>().Conflicts(join, "!play"));
     }
+
+    [Theory]
+    [InlineData("closed", 0)]
+    [InlineData("not allowed", 0)]
+    [InlineData("full", 0)]
+    [InlineData("already in", 0)]
+    [InlineData("second refused", 1)]
+    [InlineData("later failure", 1)]
+    [InlineData("cancel after join", 1)]
+    public async Task One_price_for_a_place_in_a_waited_for_action(string scenario, int paid)
+    {
+        await MakeCommands();
+        var starter = QueueStarters.List[0];
+        var command = Get<CommandStore>().Get(starter.CommandId)!;
+        command.ExtraRules = new CommandRules
+        {
+            Requirements = [new() { Kind = RequirementKind.Cost, Amount = 40 }],
+            RefundOnFailure = scenario is "later failure" or "cancel after join",
+        };
+        Get<CommandStore>().Save(command);
+        Queue.SetOpen(scenario != "closed");
+        if (scenario == "not allowed") Queue.UpdateSettings(s => s.Who = "@Subscribers");
+        if (scenario == "full")
+        {
+            Queue.UpdateSettings(s => s.MaxSize = 1);
+            await Queue.JoinAsync(QueuedViewer.Of("Twitch", "2", "bob"));
+        }
+        if (scenario == "already in") await Queue.JoinAsync(QueuedViewer.Of("Twitch", "1", "ann"));
+        var inner = new ActionDefinition { Name = "Try joining", SubActions = [new() { Type = "viewerQueue.join" }] };
+        await Get<ProfileService>().EditAsync(p =>
+        {
+            p.Actions.Add(inner);
+            var action = p.Actions.Single(a => a.Id == starter.ActionId);
+            action.SubActions = [new() { Type = "core.runAction", Parameters = { ["action"] = inner.Name, ["wait"] = "true" } }];
+            if (scenario == "second refused") action.SubActions.Add(new() { Type = "viewerQueue.join" });
+            if (scenario == "later failure") action.SubActions.Add(new() { Type = "test.missing" });
+            if (scenario == "cancel after join") action.SubActions.Add(new() { Type = "core.delay", Parameters = { ["milliseconds"] = "60000" } });
+        });
+        var points = Get<PointsService>();
+        points.Set("Twitch", "1", "ann", 100);
+        var refunds = 0;
+        points.Changed += change => { if (change.Reason == "refund") Interlocked.Increment(ref refunds); };
+        var engine = Get<ActionEngine>();
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        engine.RunCompleted += r => { if (r.ActionName != inner.Name) done.TrySetResult(); };
+        Say("!join");
+        if (scenario == "cancel after join") engine.CancelRuns(starter.ActionId);
+        await done.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Get<CommandService>().Dispose(); // wait for all receipts
+        Assert.Equal((100L - 40 * paid, 1 - paid), (points.Get("Twitch", "1"), refunds));
+        Assert.Equal(scenario == "already in" || paid == 1, Queue.Viewers.Any(v => v.UserId == "1"));
+    }
+
+    [Fact]
+    public async Task A_name_or_a_trigger_id_does_not_cross_platforms()
+    {
+        Queue.SetOpen(true);
+        await Queue.JoinAsync(QueuedViewer.Of("Kick", "1", "ann"));
+        Assert.Equal(0, (await Run("viewerQueue.leave", new() { ["userName"] = "ann" }, From("Mod", "9")))["queuePosition"]);
+        Assert.Equal(0, (await Run("viewerQueue.leave", new() { ["platform"] = "Kick" }, From("Ann", "1")))["queuePosition"]);
+        await Queue.JoinAsync(QueuedViewer.Of("Twitch", "2", "ann"));
+        Assert.Equal(2, (await Run("viewerQueue.leave", new() { ["userName"] = "ann" }, From("Mod", "9")))["queuePosition"]);
+        Assert.Equal("kick", Assert.Single(Queue.Viewers).Platform);
+    }
+
+    [Fact]
+    public async Task Chat_updates_the_waiting_name_by_id_and_a_new_owner_cannot_use_the_old_name()
+    {
+        Queue.SetOpen(true);
+        await Queue.JoinAsync(QueuedViewer.Of("Twitch", "1", "ann", "Ann", ChatRoles.Moderator));
+        Say("hi", "Nova", "1");
+        Say("hi", "Ann", "2");
+        Assert.Equal("Nova", Assert.Single(Queue.Viewers).ShownName);
+        Assert.Equal(0, (await Run("viewerQueue.leave", new() { ["userName"] = "ann" }, From("Mod", "9")))["queuePosition"]);
+        var turn = await Queue.TakeAsync();
+        Assert.Equal(("nova", ChatRoles.None), (turn!.Viewer.UserName, turn.Viewer.Roles));
+    }
+
+    [Fact]
+    public async Task Repeated_queue_reads_do_not_reuse_a_name_after_it_is_forgotten()
+    {
+        Queue.SetOpen(true);
+        await Queue.JoinAsync(QueuedViewer.Of("Twitch", "1", "ann"));
+        var args = await Run("viewerQueue.get");
+        Assert.Equal("ann", args["queueUser1"]);
+        var viewers = Get<ViewerData>();
+        Assert.NotNull(viewers.Export("Twitch", "1", "ann")["viewer queue"]);
+        Assert.False(viewers.Forget("Twitch", "1", "ann").Incomplete);
+        Assert.Null(viewers.Export("Twitch", "1", "ann")["viewer queue"]);
+        Assert.DoesNotContain("ann", Queue.Snapshot().ToJsonString());
+        Assert.False((await Run("viewerQueue.get", args: args)).ContainsKey("queueUser1"));
+    }
+
+    [Fact]
+    public async Task A_called_action_that_checks_its_own_price_returns_a_refused_join_once()
+    {
+        await MakeCommands();
+        var starter = QueueStarters.List[0];
+        var command = Get<CommandStore>().Get(starter.CommandId)!;
+        command.ExtraRules = new CommandRules { Requirements = [new() { Kind = RequirementKind.Cost, Amount = 40 }] };
+        Get<CommandStore>().Save(command);
+        var points = Get<PointsService>();
+        points.Set("Twitch", "1", "ann", 100);
+        var refunds = 0;
+        points.Changed += change => { if (change.Reason == "refund") refunds++; };
+        var call = new ActionDefinition
+        {
+            Name = "Pay in the child",
+            SubActions = [new() { Type = "core.runAction", Parameters = { ["action"] = starter.ActionId.ToString(), ["checkRules"] = "true" } }],
+        };
+        await Get<ActionEngine>().RunAsync(call, From("Ann", "1"));
+        Assert.Equal((100L, 1), (points.Get("Twitch", "1"), refunds));
+        Queue.SetOpen(true);
+        await Get<ActionEngine>().RunAsync(call, From("Ann", "1"));
+        Assert.Equal((60L, 1), (points.Get("Twitch", "1"), refunds));
+    }
 }

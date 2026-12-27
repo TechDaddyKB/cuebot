@@ -36,9 +36,12 @@ use them or the wait on **Chat › Chat Commands**.
 ### Ask points for a place
 
 Add a **Cost in points** to your join command. See [Extra rules](commands.md#extra-rules). A viewer who does not get a
-place gets the points back, for example when the queue is full or they already wait. This works for the **Join the viewer
-queue** step in the command's own action. It does not work when that step is in another action, started with **Run action**.
-Someone who has a place and leaves does not get points back.
+place gets the points back, for example when the queue is full or they already wait. If **Run action** calls the action
+that gives the place, leave **Wait for it to finish** on. Give the action a fixed name so Cuebot can keep track of the
+price if it closes during the command.
+
+Once the viewer has a place, they have paid for it. Leaving, stopping the action or a later step failing does not
+give those points back. Wait for a paid join to finish before you import a profile or undo an import.
 
 ## Pick who plays
 

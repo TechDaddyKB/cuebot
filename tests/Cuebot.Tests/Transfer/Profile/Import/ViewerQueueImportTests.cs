@@ -1,5 +1,8 @@
 using System.Text.Json.Nodes;
 using Cuebot.Core.Actions;
+using Cuebot.Core.Commands;
+using Cuebot.Core.Transfer;
+using Cuebot.Core.Variables;
 using Cuebot.Core.Transfer.Profile.Import;
 using Cuebot.Core.Transfer.Profile.Reports;
 using Cuebot.Core.Users;
@@ -196,5 +199,67 @@ public sealed class ViewerQueueImportTests : IAsyncLifetime
     {
         using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(10));
         while (!done()) await Task.Delay(10, limit.Token);
+    }
+
+    [Theory]
+    [InlineData("GameQueueUserJoinedCommandID", "Command for joining the viewer queue")]
+    [InlineData("GameQueueUserSelectedCommandID", "Command for being picked from the viewer queue")]
+    public async Task A_missing_queue_command_is_not_reported_as_ready(string key, string title)
+    {
+        _w.Source.Json[key] = Guid.NewGuid();
+        var plan = (await _w.ImportAsync()).Plan;
+        Assert.Contains(plan.Report.Items, i => i.Name == title && i.Outcome == MoveOutcome.NeedsYou);
+        Assert.Contains(plan.Items, i => i.Name == title && i.Outcome == MoveOutcome.NeedsYou);
+    }
+
+    [Theory]
+    [InlineData("before", 100)]
+    [InlineData("refused", 100)]
+    [InlineData("joined", 60)]
+    public async Task A_crash_during_a_paid_join_recovers_only_unspent_points(string stage, int expected)
+    {
+        await _w.ImportAsync();
+        Queue.SetOpen(stage != "refused");
+        var inner = new ActionDefinition { Name = "Inner", SubActions = [new() { Type = "viewerQueue.join" }] };
+        var action = new ActionDefinition
+        {
+            Name = "Join", Triggers = [new() { Type = CommandService.TriggeredEvent, Settings = { ["command"] = "Enter" } }],
+            SubActions = [new() { Type = "core.runAction", Parameters = { ["action"] = inner.Name } }],
+        };
+        action.SubActions.Insert(stage == "before" ? 0 : 1, new() { Type = "core.delay", Parameters = { ["milliseconds"] = "60000" } });
+        H.Edit(p => p.Actions.AddRange([action, inner]));
+        H.Commands.Save(new()
+        {
+            Name = "Enter", Commands = ["!enter"],
+            ExtraRules = new() { Requirements = [new() { Kind = RequirementKind.Cost, Amount = 40 }] },
+        });
+        var engine = H.Get<ActionEngine>();
+        engine.Start();
+        H.Points.Set("Twitch", "1", "alice", 100);
+        var commands = H.Get<CommandService>();
+        try
+        {
+            commands.Handle(Chat.Message("!enter"));
+            Assert.Equal(60, H.Points.Get("Twitch", "1"));
+            H.Get<UserVariables>().Flush();
+            var copy = _w.Copy("stopped");
+            Assert.Equal(expected, _w.Open(copy).Points.Get("Twitch", "1"));
+            Assert.Equal(expected, _w.Open(copy).Points.Get("Twitch", "1")); // no second refund
+            if (stage == "joined") Assert.Equal(1, _w.Open(copy).Get<ViewerQueue>().Total);
+            else
+            {
+                var undo = await Assert.ThrowsAsync<ImportFailedException>(() => H.Import.UndoAsync());
+                Assert.Contains("queue", undo.Message, StringComparison.OrdinalIgnoreCase);
+                await Assert.ThrowsAsync<ImportFailedException>(() => _w.ImportAsync());
+            }
+        }
+        finally
+        {
+            engine.CancelRuns(action.Id);
+            commands.Dispose();
+        }
+        Assert.Equal(expected, H.Points.Get("Twitch", "1"));
+        Assert.Empty(H.Get<UserVariables>().Bets);
+        await H.Import.UndoAsync();
     }
 }

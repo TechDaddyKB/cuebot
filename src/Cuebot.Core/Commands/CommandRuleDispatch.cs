@@ -107,8 +107,9 @@ public sealed partial class CommandService
         foreach (var other in admission.Runs.Where(r => r != own)) admission.Refund(other);
         return new(null, own.Inputs, (started, ok) =>
         {
-            if (!started || !ok && command.ExtraRules?.RefundOnFailure == true) admission.Refund(own);
-        });
+            if (!started || !ok && (command.ExtraRules?.RefundOnFailure == true || own.KeepQueuePrice is not null)) admission.Refund(own);
+            else own.KeepQueuePrice?.Invoke();
+        }) { KeepQueuePrice = own.KeepQueuePrice };
     }
 
     // Dispatch is synchronous, but a selected run may wait in a queue or finish before Publish returns.
@@ -127,9 +128,11 @@ public sealed partial class CommandService
             for (var i = 0; i < events.Length && !_closing; i++)
             {
                 var (e, started, failed, keep, refund) = (events[i], false, false, false, false);
+                var participant = admission.Runs[i];
+                e.KeepQueuePrice = participant.KeepQueuePrice;
                 e.RunSelected = id => runs[id] = new(TaskCreationOptions.RunContinuationsAsynchronously);
                 try { _bus.Publish(e); }
-                finally { e.RunSelected = null; }
+                finally { e.RunSelected = null; e.KeepQueuePrice = null; }
                 if (e.Reply is { } sent)
                 {
                     var ok = await sent.ConfigureAwait(false);
@@ -144,10 +147,10 @@ public sealed partial class CommandService
                     refund |= record.Turns?.Refund == true;
                     started |= record.StartedAt.HasValue;
                     failed |= !record.Success;
-                    refund |= record.GiveBackCost;
                 }
                 runs.Clear();
-                if (!keep && (!started || refund || failed && refundOnFailure)) admission.Refund(admission.Runs[i]);
+                if (!keep && (!started || refund || failed && (refundOnFailure || participant.KeepQueuePrice is not null))) admission.Refund(participant);
+                else participant.KeepQueuePrice?.Invoke();
                 delivered = i + 1;
             }
         }

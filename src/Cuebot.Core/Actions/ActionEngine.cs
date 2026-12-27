@@ -31,9 +31,6 @@ public sealed record ActionRunRecord(string ActionName, string Source, bool Succ
 
     /// <summary>The run's arguments when it finished (a copy).</summary>
     public IReadOnlyDictionary<string, object?>? Arguments { get; init; }
-
-    /// <inheritdoc cref="RunFailures.GiveBackCost"/>
-    internal bool GiveBackCost { get; init; }
 }
 
 /// <summary>A run is starting (after any queue wait). <see cref="Args"/> is the live dictionary: copy it before leaving the handler.</summary>
@@ -193,7 +190,8 @@ public sealed class ActionEngine : IDisposable
         {
             TriggerArgs.AddDerived(m.Args);
             AddTriggerArgs(m.Args, m.Type, m.Trigger, e.Type);
-            started.Add(RunAsync(m.Action, m.Args, depth: 0, m.Type.DisplayName, CancellationToken.None, newRunId: runId, imported: m.Trigger.Imported));
+            started.Add(RunAsync(m.Action, m.Args, depth: 0, m.Type.DisplayName, CancellationToken.None, newRunId: runId, imported: m.Trigger.Imported,
+                turns: e.KeepQueuePrice is null ? null : new PaidTurns(keepQueuePrice: e.KeepQueuePrice)));
         }
         return started;
     }
@@ -584,9 +582,8 @@ public sealed class ActionEngine : IDisposable
         var watch = new Stopwatch();
         string? error = null;
         var state = ActionRunState.Failed;
-        turns ??= new();
+        turns ??= new(keepQueuePrice: admission?.KeepQueuePrice);
         DateTimeOffset? startedAtValue = null;
-        RunFailures? failures = null;
         try
         {
             if (depth == 0 || useQueue)
@@ -605,7 +602,6 @@ public sealed class ActionEngine : IDisposable
             }
             RunStarted?.Invoke(new ActionRunStart(runId, action, source, depth, queuedAt, startedAt, runArgs));
             var context = new ActionRunContext(action, runArgs, this, _globals, _log, depth) { RunId = runId, Trace = trace, Turns = turns };
-            failures = context.Failures;
             trace?.Begin();
             await RunBodyAsync(context, action, linked.Token).ConfigureAwait(false);
             error = context.Failures.Summary;   // it carried on, but it did not succeed
@@ -631,10 +627,9 @@ public sealed class ActionEngine : IDisposable
         }
         finally
         {
-            var giveBack = failures?.GiveBackCost == true;
             if (admission?.Ended is { } ended)
             {
-                var (started, ok) = turns.End(startedAtValue.HasValue && !giveBack, state == ActionRunState.Completed);
+                var (started, ok) = turns.End(startedAtValue.HasValue, state == ActionRunState.Completed);
                 ended(started, ok);
             }
             watch.Stop();
@@ -665,7 +660,6 @@ public sealed class ActionEngine : IDisposable
                 Turns = turns,
                 CompletedAt = completedAt,
                 Arguments = after,
-                GiveBackCost = giveBack,
             });
         }
         return state == ActionRunState.Completed;

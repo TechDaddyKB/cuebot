@@ -34,21 +34,21 @@ public abstract class QueueStepBase(ViewerQueue queue) : ISubActionHandler
     protected QueuedViewer? Viewer(ActionRunContext context, ParameterValues p, UserRegistry? users)
     {
         var args = (IReadOnlyDictionary<string, object?>)context.Args;
-        var platform = ExtrasText.Clean(p["platform"]);
+        var platform = UserVariables.NormalizePlatform(ExtrasText.Clean(p["platform"]));
         var id = ExtrasText.Clean(p["userId"]);
         var name = ExtrasText.Clean(p["userName"]).TrimStart('@');
         var here = UserVariables.PlatformFromArgs(args) ?? "";
+        if (platform.Length == 0) platform = here;
         if (id.Length == 0 && name.Length == 0)
         {
             id = args.GetString("userId");
             var login = args.GetString("userName") is { Length: > 0 } n ? n : args.GetString("user");
-            if (id.Length == 0 || login.Length == 0) return null;
+            if (id.Length == 0 || login.Length == 0 || here.Length == 0 || platform != here) return null;
             var input = args.GetString("rawInput");
-            return QueuedViewer.Of(platform.Length > 0 ? platform : here, id, login, args.GetString("user"), ChatArgs.RolesOf(args),
+            return QueuedViewer.Of(platform, id, login, args.GetString("user"), ChatArgs.RolesOf(args),
                 input.Length > LongestInput ? input[..LongestInput] : input);
         }
         if (id.Length == 0 && queue.FindByName(platform, name) is { } waiting) return waiting;
-        if (platform.Length == 0) platform = here;
         if (platform.Length == 0) return null;
         if (id.Length == 0) id = users?.MatchingIds(platform, name) is [var one] ? one : "";
         if (id.Length == 0) return null;
@@ -68,6 +68,26 @@ public sealed class JoinQueueStep(ViewerQueue queue, UserRegistry? users = null)
     internal const string Back = "At the end";
     internal const string Front = "At the front";
 
+    // Check before charging so that even a crash in a step before the join leaves a refundable receipt.
+    internal static bool CanRun(IEnumerable<ActionDefinition> targets, ProfileSnapshot? profile)
+    {
+        var pending = new Stack<ActionDefinition>(targets);
+        var seen = new HashSet<Guid>();
+        while (pending.TryPop(out var action))
+        {
+            if (!seen.Add(action.Id)) continue;
+            foreach (var step in BuiltIn.ActionPaths.Flatten(action.SubActions).Where(s => s.Enabled))
+            {
+                if (string.Equals(step.Type, "viewerQueue.join", StringComparison.OrdinalIgnoreCase)) return true;
+                if (string.Equals(step.Type, "core.runAction", StringComparison.OrdinalIgnoreCase)
+                    && !string.Equals(step.Parameters.GetValueOrDefault("wait"), "false", StringComparison.OrdinalIgnoreCase)
+                    && step.Parameters.TryGetValue("action", out var name) && profile?.FindAction(name) is { } nested)
+                    pending.Push(nested);
+            }
+        }
+        return false;
+    }
+
     public override string TypeId => "viewerQueue.join";
     public override string DisplayName => "Join the viewer queue";
     public override IReadOnlyList<string> Branches { get; } = [Joined, NotJoined];
@@ -83,9 +103,18 @@ public sealed class JoinQueueStep(ViewerQueue queue, UserRegistry? users = null)
 
     public override async Task<SubActionResult> ExecuteAsync(ActionRunContext context, ParameterValues p, CancellationToken ct)
     {
-        var viewer = Viewer(context, p, users);
-        var join = viewer is null ? null : await Queue.JoinAsync(viewer, p["place"] == Front, p.GetBool("ignoreRules"), ct).ConfigureAwait(false);
-        if (join is not { Joined: true }) context.GiveBackCost();
+        QueueJoin? join = null;
+        try
+        {
+            if (Viewer(context, p, users) is { } viewer)
+                join = await Queue.JoinAsync(viewer, p["place"] == Front, p.GetBool("ignoreRules"), ct, context.Turns.KeepQueuePrice).ConfigureAwait(false);
+        }
+        finally
+        {
+            // A place outlives this action, even when a later step fails or the streamer stops the run.
+            if (join is { Joined: true }) context.Turns.Accept();
+            else context.Turns.Refuse();
+        }
         return Result(context, join?.Position ?? 0, join?.Reason ?? UnknownViewer, join is { Joined: true } ? Joined : NotJoined);
     }
 }
@@ -144,6 +173,7 @@ public sealed class GetQueueStep(ViewerQueue queue) : QueueStepBase(queue)
         context.Args["queueList"] = string.Join(", ", shown.Select((v, i) => $"{ChatArgs.Invariant(i + 1)}. {v.ShownName}"));
         context.Args["queueUsers"] = Mentions(shown);
         for (var i = 0; i < shown.Length; i++) context.Args["queueUser" + ChatArgs.Invariant(i + 1)] = shown[i].ShownName;
+        for (var i = shown.Length + 1; i <= ViewerQueue.MostShown; i++) context.Args.Remove("queueUser" + ChatArgs.Invariant(i));
         return Task.FromResult(Result(context, 0, "", shown.Length > 0 ? Somebody : Nobody));
     }
 

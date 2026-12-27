@@ -5,8 +5,11 @@ namespace Cuebot.Core.Actions;
 /// accepted turn keeps the price, even when a later step fails. A turn that was refused or taken back returns it.
 /// Runs started from inside a run tell the outer one as well. Thread-safe.
 /// </summary>
-internal sealed class PaidTurns(PaidTurns? outer = null)
+internal sealed class PaidTurns(PaidTurns? outer = null, Action? keepQueuePrice = null)
 {
+    // A join can finish before the run does. Confirm the price as soon as the place is saved.
+    internal Action? KeepQueuePrice { get; } = outer?.KeepQueuePrice + keepQueuePrice;
+
     private int _accepted;
     private volatile bool _refused;
 
