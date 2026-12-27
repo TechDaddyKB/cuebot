@@ -78,7 +78,7 @@ public sealed class MoveReportBuilderTests : IDisposable
         var report = await ReportAsync();
         foreach (var name in new[] { "unknown rules", "no mode", "wrong chat" })
             Assert.Equal(MoveOutcome.NeedsALook, Item(report, name).Outcome);
-        Assert.Equal(MoveOutcome.NeedsYou, Item(report, "image").Outcome);
+        Assert.Equal(MoveOutcome.Later, Item(report, "image").Outcome);   // Cuebot cannot show it for a moment yet
         Assert.DoesNotContain(report.Kinds, k => k.Key.Contains("File/0 Save", StringComparison.Ordinal));
     }
 
@@ -135,7 +135,7 @@ public sealed class MoveReportBuilderTests : IDisposable
     public async Task New_steps_keep_their_limits_and_connections_files_and_bulk_changes_need_attention()
     {
         Chat("edit", Step("FileActionModel", 13, new() { ["ActionType"] = 7, ["FilePath"] = "Z:\\old.txt" }));
-        Chat("post", Step("DiscordActionModel", 14, new() { ["ActionType"] = 0, ["FilePath"] = "Z:\\old.txt" }));
+        Chat("post", Step("DiscordActionModel", 14, new() { ["ActionType"] = 0, ["ChannelID"] = "1", ["FilePath"] = "Z:\\old.txt" }));
         Chat("wheel", Step("StreamlabsActionModel", 19, new() { ["ActionType"] = 0 }));
         Chat("bulk", Step("ConsumablesActionModel", 2, new() { ["ActionType"] = 3, ["CurrencyID"] = Coins }));
         Chat("purge", Step("ModerationActionModel", 22, new() { ["ActionType"] = 1 }));

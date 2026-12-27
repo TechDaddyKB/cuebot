@@ -7,6 +7,7 @@ using Cuebot.Core.Actions;
 using Cuebot.Core.Transfer;
 using Cuebot.Core.Transfer.Profile.Import;
 using Cuebot.Tests.Transfer.Profile;
+using Cuebot.Tests.Transfer.Profile.Import;
 using static Cuebot.Tests.Transfer.Profile.SourceFixture;
 
 namespace Cuebot.UiTests.Transfer;
@@ -53,6 +54,7 @@ public sealed class ProfileImportAppTests : IDisposable
             steps.Add(Step("CommandActionModel", 20, new() { ["ActionType"] = mode, ["CommandID"] = target, ["CommandGroupName"] = "g", ["Arguments"] = mode == 10 ? "5" : "a" }));
         steps.Add(Step("CommandActionModel", 20, new() { ["ActionType"] = 10, ["CommandID"] = target }));
         _source.AddCommand("ChatCommandModel", 1, new() { ["Name"] = "All", ["Triggers"] = new JsonArray("all") }, steps);
+        _source.AddCommand("ChatCommandModel", 1, new() { ["Name"] = "Services", ["Triggers"] = new JsonArray("services") }, [.. ServiceStepTable.Rows.Select(r => r.Step())]);
         _source.AddCommand("TimerCommandModel", 3, new() { ["Name"] = "Timer" });
     }
 
@@ -67,8 +69,8 @@ public sealed class ProfileImportAppTests : IDisposable
 
         Assert.Contains(host.Backups.List(), b => Path.GetFileName(b.Name) == Path.GetFileName(result.Backup));
         var registry = host.Get<Registry>();
-        var steps = result.SwitchedOff.Where(i => i.Kind == TransferKind.Action).SelectMany(i => TransferReferences.Walk(host.Get<ProfileService>().Snapshot.FindAction(i.Id)!.SubActions)).ToList();
-        Assert.True(steps.Select(s => s.Type).Distinct().Count() >= 18, string.Join(' ', steps.Select(s => s.Type).Distinct()));
+        var steps = host.Get<ProfileService>().Snapshot.Actions.SelectMany(a => TransferReferences.Walk(a.SubActions)).ToList();
+        Assert.True(steps.Select(s => s.Type).Distinct().Count() >= 100, string.Join(' ', steps.Select(s => s.Type).Distinct()));
         foreach (var step in steps.Where(s => !BundleImporter.IsPlaceholder(s)))
         {
             var handler = registry.GetSubAction(step.Type);
