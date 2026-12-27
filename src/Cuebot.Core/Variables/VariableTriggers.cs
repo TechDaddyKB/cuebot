@@ -81,6 +81,7 @@ public sealed class VariableTriggers : ITriggerProvider, IDisposable
 
     private void OnGlobal(GlobalVariableChange c)
     {
+        if (c.Quiet) return;
         var type = c.Kind switch
         {
             VariableChangeKind.Created => VariableEvents.GlobalCreated,
