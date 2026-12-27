@@ -82,6 +82,13 @@ internal sealed class ImportWorld : IAsyncDisposable
     public SourceFixture Source { get; } = new();
     public ImportHost Host { get; private set; }
 
+    public static string ReadShared(string path)
+    {
+        using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var reader = new StreamReader(file);
+        return reader.ReadToEnd();
+    }
+
     public ImportHost Open(string name)
     {
         var host = new ImportHost(Path.Combine(_root.Path, name), _more);

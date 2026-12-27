@@ -61,7 +61,7 @@ public sealed class OverlayImportTests : IAsyncLifetime
         await Host.ImportAsync(source);
         var texts = new List<string> { Host.State(), MoveReportText.Text(report), MoveReportText.Html(report), MoveReportText.Anonymous(report) };
         texts.AddRange(Host.Log.Recent().Select(e => e.ToString()));
-        texts.AddRange(Directory.GetFiles(Host.Folder, "*", SearchOption.AllDirectories).Select(File.ReadAllText));
+        texts.AddRange(Directory.GetFiles(Host.Folder, "*", SearchOption.AllDirectories).Select(ImportWorld.ReadShared));
         using var file = new MemoryStream();
         Host.Get<Cuebot.Core.Overlays.Sharing.OverlayPackages>().ExportOverlay(Overlay.Id, file, includeCustomCode: true);
         using var package = new System.IO.Compression.ZipArchive(file, System.IO.Compression.ZipArchiveMode.Read);

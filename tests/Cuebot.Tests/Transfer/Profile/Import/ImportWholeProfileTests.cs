@@ -61,7 +61,7 @@ public sealed class ImportWholeProfileTests : IDisposable
         await host.ImportAsync(source, new() { TakeBackupVersion = plan.Items.Select(i => i.Source).ToHashSet() });
         host.Save();
 
-        var files = Directory.GetFiles(_dir.Path, "*", SearchOption.AllDirectories).ToDictionary(p => Path.GetRelativePath(_dir.Path, p), ReadShared);
+        var files = Directory.GetFiles(_dir.Path, "*", SearchOption.AllDirectories).ToDictionary(p => Path.GetRelativePath(_dir.Path, p), ImportWorld.ReadShared);
         files["log"] = string.Join('\n', host.Log.Recent());
         Assert.Contains(ImportLedger.FileName, files.Keys);
         Assert.Contains(ImportJournal.UndoName, files.Keys);
@@ -83,11 +83,5 @@ public sealed class ImportWholeProfileTests : IDisposable
             Assert.DoesNotContain($"\"{name}\"", files[ImportToDoList.FileName], StringComparison.OrdinalIgnoreCase);
         }
         Assert.DoesNotContain(source.Info.Id.ToString(), files[ImportLedger.FileName], StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static string ReadShared(string path)
-    {
-        using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        return new StreamReader(file).ReadToEnd();
     }
 }
