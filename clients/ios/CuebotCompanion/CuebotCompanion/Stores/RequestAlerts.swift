@@ -12,6 +12,7 @@ import UserNotifications
 @MainActor @Observable
 final class RequestAlerts {
     /// Goes up each time a notification is tapped: the root view then opens the Mods page.
+    private(set) var openApprovals = false
     private(set) var openModsCount = 0
 
     private let defaults: UserDefaults
@@ -23,7 +24,10 @@ final class RequestAlerts {
         self.defaults = defaults
         self.enabled = enabled
         guard enabled else { return }
-        let delegate = NotificationDelegate { [weak self] in self?.openModsCount += 1 }
+        let delegate = NotificationDelegate { [weak self] key in
+            self?.openApprovals = key.hasPrefix("request-") || key.hasPrefix("change-")
+            self?.openModsCount += 1
+        }
         self.delegate = delegate
         UNUserNotificationCenter.current().delegate = delegate   // the center keeps it weakly
     }
@@ -64,9 +68,9 @@ final class RequestAlerts {
 /// Shows the notifications while the app is in front too, and reports taps. Not tied to the main actor: iOS calls it
 /// from its own queue.
 private final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate, Sendable {
-    private let onTap: @MainActor @Sendable () -> Void
+    private let onTap: @MainActor @Sendable (String) -> Void
 
-    init(onTap: @escaping @MainActor @Sendable () -> Void) {
+    init(onTap: @escaping @MainActor @Sendable (String) -> Void) {
         self.onTap = onTap
     }
 
@@ -75,7 +79,7 @@ private final class NotificationDelegate: NSObject, UNUserNotificationCenterDele
         [.banner, .list, .sound]
     }
 
-    func userNotificationCenter(_: UNUserNotificationCenter, didReceive _: UNNotificationResponse) async {
-        await onTap()
+    func userNotificationCenter(_: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        await onTap(response.notification.request.identifier)
     }
 }

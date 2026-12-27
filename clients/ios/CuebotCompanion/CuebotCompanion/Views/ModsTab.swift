@@ -26,72 +26,41 @@ private struct ModsHome: View {
     @Environment(ModStore.self) private var store
     @Environment(ConnectionStore.self) private var connection
     @Environment(ApprovalsStore.self) private var approvals
+    @Environment(PairedCuebots.self) private var paired
+    @Environment(\.dynamicTypeSize) private var type
     @State private var joining = false
+    @State private var forgetting: Membership?
     @State private var renaming: Membership?
     @State private var newName = ""
 
     var body: some View {
-        @Bindable var store = store
-        List {
-            Group {
-                if let notice = store.notice {
-                    Section {
-                        HStack(alignment: .top) {
-                            Text(notice).font(.callout)
-                            Spacer()
-                            Button { store.notice = nil } label: { Image(systemName: "xmark") }.accessibilityLabel("Dismiss")
-                        }
-                    }
-                }
-                if connection.client != nil && !approvals.pending.isEmpty {
-                    Section {
-                        if let message = approvals.message {
-                            Text(message).font(.footnote).foregroundStyle(Color.cuebotMuted).accessibilityIdentifier("approvals-message")
-                        }
-                        ForEach(approvals.pending) { change in ChangeRow(change: change) }
-                    } header: {
-                        Text("Waiting for your OK")
-                    } footer: {
-                        Text("Your mods' changes that need your OK, on the Cuebot this phone is paired with. Unanswered changes expire after 7 days.")
-                    }
-                } else if let message = approvals.message {
-                    Section { Text(message).font(.footnote).foregroundStyle(Color.cuebotMuted).accessibilityIdentifier("approvals-message") }
-                }
-                Section {
-                    ForEach(store.memberships.all) { m in
-                        Button { store.resume(m) } label: {
-                            VStack(alignment: .leading) {
-                                Text(m.name).foregroundStyle(.primary)
-                                Text(m.signedInAs).font(.footnote).foregroundStyle(Color.cuebotMuted)
-                            }
-                        }
-                        .swipeActions {
-                            Button("Forget", role: .destructive) { store.forget(m) }
-                            Button("Rename") { newName = m.name; renaming = m }
-                        }
-                        .contextMenu {
-                            Button("Rename") { newName = m.name; renaming = m }
-                            Button("Forget on this phone", role: .destructive) { store.forget(m) }
-                        }
-                        .accessibilityIdentifier("membership-\(m.id)")
-                    }
-                    Button { joining = true } label: { Label("Join with an invite", systemImage: "person.badge.plus") }
-                        .accessibilityIdentifier("join-invite")
-                } header: {
-                    Text("Streamers you mod for")
-                } footer: {
-                    Text(store.memberships.all.isEmpty
-                         ? "When a streamer invites you to help with their stream, scan the invite's QR code or paste its link here. You sign in with Google, Twitch or Discord so their Cuebot knows it's you."
-                         : "Tap one to open that streamer's mod portal. Swipe to rename or forget one on this phone.")
-                }
+        GeometryReader { geo in
+            let wide = geo.size.width >= 1000 && !type.isAccessibilitySize
+            if wide && !approvals.pending.isEmpty && !store.memberships.all.isEmpty {
+                HStack(alignment: .top, spacing: 16) {
+                    List { requests.listRowBackground(Color.cuebotCard) }
+                    List { memberships.listRowBackground(Color.cuebotCard) }
+                }.frame(maxWidth: 1120).frame(maxWidth: .infinity)
+            } else {
+                List {
+                    Group {
+                        requests; memberships
+                    }.listRowBackground(Color.cuebotCard)
+                }.frame(maxWidth: wide ? 600 : 640).frame(maxWidth: .infinity)
             }
-            .listRowBackground(Color.cuebotCard)
         }
         .scrollContentBackground(.hidden)
         .navigationTitle("Mods")
         .sideMenuButton()
         .toolbarBackground(Color.cuebotGround, for: .navigationBar)
         .sheet(isPresented: $joining) { JoinSheet() }
+        .alert(
+            "Forget \(forgetting?.name ?? "streamer") on this phone?",
+            isPresented: Binding(get: { forgetting != nil }, set: { if !$0 { forgetting = nil } })
+        ) {
+            Button("Forget on this phone", role: .destructive) { if let forgetting { store.forget(forgetting) } }
+            Button("Cancel", role: .cancel) {}
+        }
         .alert("Rename", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField("Name", text: $newName)
             Button("Save") { if let renaming { store.rename(renaming, to: newName) } }
@@ -99,7 +68,85 @@ private struct ModsHome: View {
         } message: {
             Text("What to call this streamer's portal on this phone, for example their channel name.")
         }
-        // The queue is checked by RootView while the app is in front, so the menu's badge is current on every page.
+    }
+
+    @ViewBuilder private var requests: some View {
+        if let notice = store.notice {
+            Section {
+                HStack(alignment: .top) {
+                    Text(notice).font(.callout)
+                    Spacer()
+                    Button {
+                        store.notice = nil
+                    } label: {
+                        Image(systemName: "xmark")
+                    }.accessibilityLabel("Dismiss")
+                }
+            }
+        }
+        Section {
+            if paired.active == nil {
+                Text("Pair your own Cuebot to review requests.")
+            } else if connection.client == nil {
+                Text("Can’t check requests right now.")
+            } else if let reason = approvals.unavailable {
+                Text(reason)
+            } else if !approvals.loaded {
+                ProgressView("Checking requests…")
+            } else if approvals.pending.isEmpty {
+                Text("Nothing waiting")
+            }
+            if let message = approvals.message {
+                Text(message).font(.footnote).foregroundStyle(Color.cuebotMuted).accessibilityIdentifier("approvals-message")
+            }
+            if connection.client != nil && approvals.unavailable == nil {
+                ForEach(approvals.pending) { change in ChangeRow(change: change) }
+            }
+        } header: {
+            Text("Waiting for your OK" + (paired.active.map { " · " + $0.name } ?? ""))
+        } footer: {
+            if approvals.pending.contains(where: { !$0.isRequest }) {
+                Text("Unanswered mod changes expire after 7 days.")
+            }
+        }
+    }
+
+    @ViewBuilder private var memberships: some View {
+        Section {
+            ForEach(store.memberships.all) { m in
+                Button {
+                    store.resume(m)
+                } label: {
+                    VStack(alignment: .leading) {
+                        Text(m.name).foregroundStyle(.primary)
+                        Text(m.signedInAs).font(.footnote).foregroundStyle(Color.cuebotMuted)
+                    }
+                }
+                .swipeActions(allowsFullSwipe: false) {
+                    Button("Forget on this phone", role: .destructive) { forgetting = m }
+                    Button("Rename") {
+                        newName = m.name; renaming = m
+                    }
+                }
+                .contextMenu {
+                    Button("Rename") {
+                        newName = m.name; renaming = m
+                    }
+                    Button("Forget on this phone", role: .destructive) { forgetting = m }
+                }
+                .accessibilityIdentifier("membership-\(m.id)")
+            }
+            Button {
+                joining = true
+            } label: {
+                Label("Join with an invite", systemImage: "person.badge.plus")
+            }
+            .accessibilityIdentifier("join-invite")
+        } header: {
+            Text("Streamers you mod for")
+        } footer: {
+            Text("Scan the streamer’s invite or paste their link. No pairing needed.")
+        }
     }
 }
 
@@ -112,26 +159,34 @@ private struct ChangeRow: View {
         let conflict = approvals.conflicts.contains(change.id)
         VStack(alignment: .leading, spacing: 6) {
             Text(change.summary).font(.body.weight(.medium))
-            Text([change.member, change.area].filter { !$0.isEmpty }.joined(separator: " · ")).font(.footnote).foregroundStyle(Color.cuebotMuted)
+            Text(change.isRequest ? "Cuebot question" : "Mod change").font(.caption.bold())
+            if change.at > 0 { RelativeTime(date: Date(timeIntervalSince1970: change.at / 1000)).font(.caption) }
+            Text([change.member, change.area, change.target].filter { !$0.isEmpty }.joined(separator: " · ")).font(.footnote).foregroundStyle(
+                Color.cuebotMuted)
             if conflict {
-                Text("'\(change.target)' changed since \(change.member) asked. Approve again to use their version anyway.")
+                Text("'\(change.target)' changed since \(change.member) asked. Approve anyway replaces your version.")
                     .font(.footnote).foregroundStyle(Color.cuebotWarn)
             }
-            HStack {
-                Button(conflict ? "Approve anyway" : "Approve") { Task { await approvals.decide(change, approve: true, connection) } }
+            WrappingControls {
+                Button { Task { await approvals.decide(change, approve: true, connection) } } label: {
+                    Text(conflict ? "Approve anyway" : "Approve").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                }
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("approve-\(change.id)")
-                Button("Reject") { Task { await approvals.decide(change, approve: false, connection) } }
+                Button { Task { await approvals.decide(change, approve: false, connection) } } label: {
+                    Text("Reject").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                }
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("reject-\(change.id)")
             }
         }
+        .disabled(approvals.deciding.contains(change.id))
         .padding(.vertical, 4)
     }
 }
 
 /// Join by the invite's QR code (camera or a picture of it) or by pasting its link.
-private struct JoinSheet: View {
+struct JoinSheet: View {
     @Environment(ModStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var error: String?
@@ -139,33 +194,25 @@ private struct JoinSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Group {
-                    if QRScannerView.isAvailable {
-                        Section {
-                            QRScannerView { open($0) }.frame(height: 280).listRowInsets(EdgeInsets())
-                        } footer: {
-                            Text("Point the camera at the invite's QR code.")
-                        }
-                    }
-                    Section {
-                        // PasteButton: iOS hands it the clipboard without asking "Allow Paste?" first.
-                        PasteButton(payloadType: String.self) { texts in
-                            Task { @MainActor in paste(texts) }
-                        }
-                        .labelStyle(.titleAndIcon)
-                        .buttonBorderShape(.capsule)
-                        .accessibilityIdentifier("join-paste")
-                        PhotosPicker(selection: $photo, matching: .images) {
-                            Label("Choose a picture of the QR code", systemImage: "photo")
-                        }
-                    } footer: {
-                        Text("Copy the invite link the streamer sent, then paste it here. The streamer makes invites on Cuebot's Mod portal page; an invite works once, for one account.")
-                    }
-                    if let error { Section { Text(error).foregroundStyle(Color.cuebotBad).accessibilityIdentifier("join-error") } }
+            SetupColumns {
+                if let error { Text(error).foregroundStyle(Color.cuebotBad).accessibilityIdentifier("join-error") }
+                if QRScannerView.isAvailable {
+                    Scanner(height: 200, accepts: { PortalTarget.parse($0) != nil }) { open($0) }
+                } else {
+                    Text("Camera access is off. Choose a picture or paste a link.")
                 }
-                .listRowBackground(Color.cuebotCard)
+            } help: {
+                Text("Copy the invite link the streamer sent, then tap Paste.")
+                PasteButton(payloadType: String.self) { texts in Task { @MainActor in paste(texts) } }
+                    .labelStyle(.titleAndIcon).accessibilityIdentifier("join-paste")
+                PhotosPicker(selection: $photo, matching: .images) {
+                    Label("Choose a picture", systemImage: "photo")
+                }.buttonStyle(.bordered)
+                Text("Scan the streamer’s invite or paste their link. No pairing needed.")
+                Text("On the computer, open Chat › Mod portal › Invite a mod › Make invite link. Each invite works once for one account.").font(
+                    .callout)
             }
+            .onChange(of: error) { _, value in if let value { AccessibilityNotification.Announcement(value).post() } }
             .scrollContentBackground(.hidden)
             .background(Color.cuebotGround)
             .navigationTitle("Join with an invite")
@@ -178,7 +225,7 @@ private struct JoinSheet: View {
                     guard let data = try? await item.loadTransferable(type: Data.self) else { error = "That image could not be opened."; return }
                     let codes = QRImageReader.codes(in: data)
                     guard let code = codes.first(where: { PortalTarget.parse($0) != nil }) ?? codes.first else {
-                        error = "No QR code was found in that image."
+                        error = "No QR code found. Choose a picture that shows the whole code."
                         return
                     }
                     open(code)
@@ -187,9 +234,11 @@ private struct JoinSheet: View {
         }
     }
 
+    @Environment(SideMenu.self) private var menu
     private func open(_ link: String) {
+        if link.lowercased().hasPrefix("cuebot://pair") { error = "That’s a pairing code. Ask the streamer for a mod invite."; return }
         error = store.openInvite(link)
-        if error == nil { dismiss() }
+        if error == nil { dismiss(); menu.destination = .mods }
     }
 
     private func paste(_ texts: [String]) {
@@ -211,13 +260,18 @@ private struct ModFlowView: View {
             VStack(alignment: .leading, spacing: 16) {
                 switch store.state {
                 case .busy(_, let text):
-                    HStack(spacing: 12) { ProgressView(); Text(text) }
+                    HStack(spacing: 12) {
+                        ProgressView(); Text(text)
+                    }
                 case .providers(let target, let providers):
-                    Text(target.invite != nil
-                         ? "The streamer invited you to help with their stream. Sign in so their Cuebot knows it's you. Your account is only used to recognise you; Cuebot does not post or read anything with it."
-                         : "This phone's sign-in has expired. Sign in with the same account as before.")
+                    Text(
+                        target.invite != nil
+                            ? "The streamer invited you to help with their stream. Sign in so their Cuebot knows it's you. Your account is only used to recognise you; Cuebot does not post or read anything with it."
+                            : "This phone's sign-in has expired. Sign in with the same account as before.")
                     ForEach(providers) { p in
-                        Button { store.signIn(target, p, session: webAuthenticationSession) } label: {
+                        Button {
+                            store.signIn(target, p, session: webAuthenticationSession)
+                        } label: {
                             Text("Sign in with \(p.name)").frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.bordered)
@@ -243,7 +297,11 @@ private struct ModFlowView: View {
         .navigationBarBackButtonHidden()
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
-                Button { store.home() } label: { Label("Back", systemImage: "chevron.backward") }
+                Button {
+                    store.home()
+                } label: {
+                    Label("Back", systemImage: "chevron.backward")
+                }
             }
         }
     }
@@ -293,12 +351,18 @@ private struct PortalScreen: View {
         .toolbarBackground(Color.cuebotGround, for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
-                Button { store.home() } label: { Label("Leave the portal", systemImage: "chevron.backward") }
+                Button {
+                    store.home()
+                } label: {
+                    Label("Leave the portal", systemImage: "chevron.backward")
+                }
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     Button("Sign out on this phone", role: .destructive) { store.signOut() }
-                } label: { Label("More", systemImage: "ellipsis.circle") }
+                } label: {
+                    Label("More", systemImage: "ellipsis.circle")
+                }
             }
         }
     }

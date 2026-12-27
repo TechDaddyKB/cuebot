@@ -16,8 +16,6 @@ struct CuebotCompanionApp: App {
     @State private var pairingError: String?
     /// A cuebot://pair link that was opened, waiting for the user to say yes (a link can come from anywhere).
     @State private var pendingPairing: CuebotEndpoint?
-    /// The Appearance setting; `-appearance dark` on the command line sets it too (UI tests, screenshots).
-    @AppStorage(AppAppearance.storageKey) private var appearance = AppAppearance.system.rawValue
 
     init() {
         let paired = PairedCuebots()
@@ -33,7 +31,6 @@ struct CuebotCompanionApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
-                .preferredColorScheme(AppAppearance(rawValue: appearance)?.colorScheme)
                 .environment(paired)
                 .environment(connection)
                 .environment(deck)
@@ -56,7 +53,7 @@ struct CuebotCompanionApp: App {
                     }
                         .accessibilityIdentifier("link-cancel")
                 } message: { endpoint in
-                    Text(verbatim: "Cuebot Companion will control the Cuebot at \(endpoint.host):\(endpoint.apiPort). Only pair with your own computer.")
+                    Text(verbatim: "Cuebot Companion will control the Cuebot at \(endpoint.host):\(endpoint.apiPort). Pair only with your own Cuebot. A paired device has full control.")
                 }
                 .alert("Could not pair", isPresented: Binding(get: { pairingError != nil }, set: { if !$0 { pairingError = nil } })) {
                     Button("OK", role: .cancel) {
@@ -115,6 +112,11 @@ enum UITestSupport {
 
     @MainActor static func applyLaunchArguments(to paired: PairedCuebots) {
         let args = ProcessInfo.processInfo.arguments
+        #if DEBUG
+        if args.contains("-saveMenuOff") { UserDefaults.standard.set(false, forKey: SideMenu.pinnedKey) }
+        if args.contains("-resetMenuChoice") { UserDefaults.standard.removeObject(forKey: SideMenu.pinnedKey) }
+        if args.contains("-resetEventsChoice") { UserDefaults.standard.removeObject(forKey: EventsCardSettings.visibleKey) }
+        #endif
         if args.contains("-resetPairing") { for entry in paired.all { paired.remove(entry.id) } }
         if let index = args.firstIndex(of: "-pair"), index + 1 < args.count, let endpoint = try? PairingLink.parse(args[index + 1]) {
             paired.pair(endpoint)

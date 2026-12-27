@@ -1,8 +1,10 @@
 @preconcurrency import AVFoundation
 import SwiftUI
+import CuebotKit
 
-/// The camera, reporting the first QR code it reads.
+/// The camera, reporting a usable QR code first.
 struct QRScannerView: UIViewControllerRepresentable {
+    let accepts: (String) -> Bool
     let onCode: (String) -> Void
 
     static var isAvailable: Bool { AVCaptureDevice.default(for: .video) != nil }
@@ -10,12 +12,14 @@ struct QRScannerView: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> ScannerController {
         let controller = ScannerController()
         controller.onCode = onCode
+        controller.accepts = accepts
         return controller
     }
 
     func updateUIViewController(_ controller: ScannerController, context: Context) {}
 
     final class ScannerController: UIViewController, AVCaptureMetadataOutputObjectsDelegate {
+        var accepts: ((String) -> Bool)?
         var onCode: ((String) -> Void)?
         private let session = AVCaptureSession()
         private var preview: AVCaptureVideoPreviewLayer?
@@ -55,12 +59,31 @@ struct QRScannerView: UIViewControllerRepresentable {
         }
 
         nonisolated func metadataOutput(_ output: AVCaptureMetadataOutput, didOutput objects: [AVMetadataObject], from connection: AVCaptureConnection) {
-            let code = (objects.first as? AVMetadataMachineReadableCodeObject)?.stringValue
+            let codes = objects.compactMap { ($0 as? AVMetadataMachineReadableCodeObject)?.stringValue }
             MainActor.assumeIsolated {
-                guard !reported, let code else { return }
+                guard !reported, let code = codes.first(where: { accepts?($0) == true }) ?? codes.first else { return }
                 reported = true
                 onCode?(code)
+                Task { @MainActor [weak self] in
+                    try? await Task.sleep(for: .seconds(2))
+                    self?.reported = false
+                }
             }
         }
+    }
+}
+
+struct Scanner: View {
+    let height: CGFloat
+    let accepts: (String) -> Bool
+    let onCode: (String) -> Void
+    @State private var permitted: Bool?
+
+    var body: some View {
+        Group {
+            if permitted == true { QRScannerView(accepts: accepts, onCode: onCode).frame(height: height) }
+            else if permitted == false { Text("Camera access is off. Choose a picture, paste a link or enter the details.") }
+            else { ProgressView("Checking camera…") }
+        }.task { permitted = await AVCaptureDevice.requestAccess(for: .video) }
     }
 }

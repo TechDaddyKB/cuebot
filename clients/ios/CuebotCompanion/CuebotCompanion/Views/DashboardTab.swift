@@ -7,9 +7,14 @@ struct DashboardTab: View {
     @Environment(DashboardStore.self) private var store
     @Environment(ConnectionStore.self) private var connection
     @Environment(ProfileStore.self) private var profiles
+    @State private var amount: NumberPrompt?
+    @State private var resetting: PointsGoal?
+    @State private var period = "stream"
+    @State private var platform = "all"
     @State private var editingActions = false
 
-    private let columns = [GridItem(.adaptive(minimum: 340), spacing: 16, alignment: .top)]
+    @Environment(\.dynamicTypeSize) private var type
+    @Environment(\.horizontalSizeClass) private var size
 
     var body: some View {
         NavigationStack {
@@ -23,8 +28,20 @@ struct DashboardTab: View {
             .sideMenuButton()
             .toolbarBackground(Color.cuebotGround, for: .navigationBar)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { editingActions = true } label: { Label("Quick actions", systemImage: "bolt.badge.clock") }
+                if connection.status != nil {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            editingActions = true
+                        } label: {
+                            if size == .regular {
+                                HStack {
+                                    Image(systemName: "bolt.badge.clock").accessibilityHidden(true); Text("Quick actions")
+                                }
+                            } else {
+                                Label("Quick actions", systemImage: "bolt.badge.clock")
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -36,38 +53,69 @@ struct DashboardTab: View {
             ContentUnavailableView {
                 Label("Update Cuebot", systemImage: "arrow.down.circle")
             } description: {
-                Text("This Cuebot is too old for the Dashboard. The Deck tab still works; update Cuebot on your computer to see timers, goals, top spenders and the feed here.")
+                Text("Update Cuebot on your computer to use Dashboard.")
             }
         } else if let dashboard = store.dashboard {
-            ScrollView {
-                VStack(spacing: 0) {
-                    if store.isReconnecting { ReconnectingBar() }
-                    VStack(alignment: .leading, spacing: 16) {
-                        if profiles.isShown { ProfileRow() }
-                        ConnectionsStrip(connections: dashboard.connections)
-                        if let error = store.controlError {
-                            Label(error, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(Color.cuebotBad)
-                        }
-                        LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
-                            QuickActionsCard(editing: $editingActions)
-                            ForEach(dashboard.subathon.timers) { SubathonCard(timer: $0) }
-                            ForEach(dashboard.subathon.goals) { GoalCard(goal: $0) }
-                            if !dashboard.topSpenders.periodKeys.isEmpty { TopSpendersCard(spenders: dashboard.topSpenders) }
-                            TotalsCard(totals: dashboard.totals)
+            GeometryReader { geo in
+                let timers = dashboard.subathon.timers
+                let goals = dashboard.subathon.goals
+                let leaders = !dashboard.topSpenders.periodKeys.isEmpty
+                let groups = [!timers.isEmpty, !goals.isEmpty, leaders, true].filter { $0 }.count
+                let count = CompanionLayout.columns(width: geo.size.width, groups: groups, accessible: type.isAccessibilitySize)
+                let placement = CompanionLayout.placement(timers: timers.count, goals: goals.count, leaders: leaders, columns: count)
+                ScrollView {
+                    VStack(spacing: 0) {
+                        if store.isReconnecting { ReconnectingBar() }
+                        VStack(alignment: .leading, spacing: 16) {
+                            if profiles.isShown { ProfileRow() }
+                            ConnectionsStrip(connections: dashboard.connections)
+                            if let error = store.controlError {
+                                Label(error, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(Color.cuebotBad)
+                            }
+                            QuickActionsCard(editing: $editingActions, width: geo.size.width)
+                            HStack(alignment: .top, spacing: 16) {
+                                ForEach(0..<min(count, groups), id: \.self) { column in
+                                    VStack(spacing: 16) {
+                                        if placement.timers == column {
+                                            ForEach(timers) { SubathonCard(timer: $0, amount: $amount) }
+                                        }
+                                        if placement.goals == column {
+                                            ForEach(goals) { GoalCard(goal: $0, amount: $amount, resetting: $resetting) }
+                                        }
+                                        if placement.leaders == column {
+                                            TopSpendersCard(spenders: dashboard.topSpenders, period: $period, platform: $platform)
+                                        }
+                                        if placement.totals == column { TotalsCard(totals: dashboard.totals) }
+                                    }.frame(maxWidth: .infinity)
+                                }
+                            }
                             FeedCard(feed: dashboard.feed)
                         }
+                        .padding(CompanionLayout.inset(geo.size.width))
                     }
-                    .padding()
                 }
             }
             .background(Color.cuebotGround)
+            .sheet(item: $amount) { NumberEntry(prompt: $0) }
+            .confirmationDialog("Reset \(resetting?.name ?? "")?", isPresented: Binding(
+                get: { resetting != nil }, set: { if !$0 { resetting = nil } }
+            ), titleVisibility: .visible, presenting: resetting) { goal in
+                Button("Cancel", role: .cancel) {}
+                Button("Reset to 0", role: .destructive) { Task { await store.reset(goal) } }
+            } message: { _ in Text("This sets points to 0 and starts the steps over.") }
             .refreshable {
                 async let board: Void = store.refresh()
                 async let personas: Void = profiles.refresh()
                 _ = await (board, personas)
             }
         } else if let error = store.error {
-            ContentUnavailableView("Dashboard unavailable", systemImage: "exclamationmark.triangle", description: Text(error))
+            ContentUnavailableView {
+                Label("Dashboard unavailable", systemImage: "exclamationmark.triangle")
+            } description: {
+                Text(error)
+            } actions: {
+                Button("Retry") { Task { await store.refresh() } }
+            }
         } else {
             ProgressView("Loading the dashboard…")
         }
@@ -78,14 +126,18 @@ struct DashboardTab: View {
 struct Card<Content: View>: View {
     let title: String
     var systemImage: String?
+    var edit: (() -> Void)? = nil
     @ViewBuilder var content: () -> Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label {
-                Text(title).font(.headline)
-            } icon: {
-                if let systemImage { Image(systemName: systemImage).foregroundStyle(.tint) }
+            HStack {
+                Label {
+                    Text(title).font(.headline)
+                } icon: {
+                    if let systemImage { Image(systemName: systemImage).foregroundStyle(.tint) }
+                }
+                if let edit { Spacer(); Button("Edit", action: edit).frame(minWidth: 44, minHeight: 44) }
             }
             content()
         }
@@ -100,24 +152,41 @@ struct Card<Content: View>: View {
 
 struct ConnectionsStrip: View {
     let connections: [ConnectionInfo]
+    @State private var all = false
     @State private var shown: ConnectionInfo?
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        let hidden = connections.filter { $0.setUp == false }.count
+        if hidden == connections.count && hidden > 0 {
+            Text("No apps connected yet. Set them up in Cuebot on your computer.").font(.footnote)
+        }
+        ScrollView(.horizontal) {
             HStack(spacing: 8) {
-                ForEach(connections) { item in
-                    Button { shown = item } label: {
+                ForEach(CompanionLayout.connections(connections, all: all)) { item in
+                    Button {
+                        shown = item
+                    } label: {
                         HStack(spacing: 6) {
-                            Circle().fill(item.state.color).frame(width: 9, height: 9)
+                            Image(
+                                systemName: item.state == .error
+                                    ? "exclamationmark.triangle.fill"
+                                    : item.state == .disconnected
+                                        ? "minus.circle" : item.state == .connected ? "checkmark.circle.fill" : "circle.dotted"
+                            )
+                            .foregroundStyle(item.state.color)
                             Text(item.name).font(.footnote.weight(.medium))
                         }
                         .padding(.horizontal, 10)
                         .padding(.vertical, 6)
                         .background(Color.cuebotCard, in: Capsule())
                         .overlay(Capsule().strokeBorder(Color.cuebotLine, lineWidth: 0.5))
+                        .frame(minHeight: 44).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("\(item.name), \(item.state.rawValue)")
+                }
+                if hidden > 0 {
+                    Button(all ? "Show fewer" : "Show all (\(hidden))") { all.toggle() }.frame(minHeight: 44)
                 }
             }
         }
@@ -140,12 +209,45 @@ extension ConnectionState {
     }
 }
 
+/// Measure the native controls at their ideal sizes before breaking the row.
+struct WrappingControls: Layout {
+    private func arrange(_ width: CGFloat, _ views: Subviews, at origin: CGPoint? = nil) -> CGSize {
+        var x: CGFloat = 0, y: CGFloat = 0, height: CGFloat = 0
+        for view in views {
+            let ideal = view.sizeThatFits(.unspecified)
+            let proposal = ProposedViewSize(width: min(width, ideal.width), height: nil)
+            let size = view.sizeThatFits(proposal)
+            if x > 0 && x + size.width > width {
+                x = 0
+                y += height + 6
+                height = 0
+            }
+            height = max(height, size.height, 44)
+            if let origin {
+                view.place(
+                    at: CGPoint(x: origin.x + x, y: origin.y + y + max(44, size.height) / 2),
+                    anchor: .leading, proposal: proposal)
+            }
+            x += max(44, size.width) + 8
+        }
+        return CGSize(width: width, height: y + height)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        arrange(proposal.replacingUnspecifiedDimensions().width, subviews)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        _ = arrange(bounds.width, subviews, at: bounds.origin)
+    }
+}
+
 // MARK: Subathon
 
 struct SubathonCard: View {
     @Environment(DashboardStore.self) private var store
     let timer: SubathonTimer
-    @State private var asking: Ask?
+    @Binding var amount: NumberPrompt?
 
     enum Ask: Identifiable { case minutes, multiplier; var id: Self { self } }
 
@@ -159,52 +261,72 @@ struct SubathonCard: View {
                     .frame(maxWidth: .infinity, alignment: .center)
                     .accessibilityLabel("Time left")
             }
-            HStack {
+            WrappingControls {
                 Text(timer.state.label).font(.caption.weight(.semibold))
                     .padding(.horizontal, 8).padding(.vertical, 3)
                     .background(timer.state.color.opacity(0.2), in: Capsule())
                     .foregroundStyle(timer.state.color)
-                Spacer()
                 Text("Added \(SubathonTimer.format(timer.added))").font(.caption).foregroundStyle(Color.cuebotMuted)
                 Text(Self.multiplierText(timer.multiplier)).font(.caption.weight(.bold)).foregroundStyle(Color.cuebotMuted)
             }
-            HStack(spacing: 8) {
+            WrappingControls {
                 Group {
-                switch timer.state {
-                case .running:
-                    Button { Task { await store.subathon(timer, .pause) } } label: { Label("Pause", systemImage: "pause.fill") }
-                case .paused:
-                    Button { Task { await store.subathon(timer, .resume) } } label: { Label("Resume", systemImage: "play.fill") }
-                default:
-                    Button { Task { await store.subathon(timer, .start) } } label: { Label("Start", systemImage: "play.fill") }
-                }
+                    switch timer.state {
+                    case .running:
+                        Button {
+                            Task { await store.subathon(timer, .pause) }
+                        } label: {
+                            Label("Pause", systemImage: "pause.fill")
+                        }
+                    case .paused:
+                        Button {
+                            Task { await store.subathon(timer, .resume) }
+                        } label: {
+                            Label("Resume", systemImage: "play.fill")
+                        }
+                    default:
+                        Button {
+                            Task { await store.subathon(timer, .start) }
+                        } label: {
+                            Label("Start", systemImage: "play.fill")
+                        }
+                    }
                 }
                 .fixedSize()
-                Spacer()
                 Button("+1 min") { Task { await store.addTime(timer, seconds: 60) } }
                 Button("+5 min") { Task { await store.addTime(timer, seconds: 300) } }
                 Menu {
-                    Button("Add or remove minutes…") { asking = .minutes }
+                    Button("Add or remove minutes…") { amount = prompt(.minutes) }
                     Divider()
                     ForEach([0.5, 1, 2], id: \.self) { value in
                         Button(Self.multiplierText(value)) { Task { await store.setMultiplier(timer, value) } }
                     }
-                    Button("Other multiplier…") { asking = .multiplier }
+                    Button("Other multiplier…") { amount = prompt(.multiplier) }
                 } label: {
-                    Image(systemName: "ellipsis.circle").imageScale(.large)
+                    Image(systemName: "ellipsis.circle").imageScale(.large).frame(minWidth: 24, minHeight: 24)
                 }
                 .accessibilityLabel("More timer controls")
             }
             .buttonStyle(.bordered)
+            .controlSize(.large)
+            if store.failedControl == timer.id, let error = store.controlError {
+                Label(error, systemImage: "exclamationmark.triangle").font(.callout)
+            }
         }
-        .numberPrompt(item: $asking) { ask in
-            switch ask {
-            case .minutes: NumberPrompt(title: "Change the time", message: "Minutes to add (negative takes time off).", placeholder: "10") { value in
+    }
+
+    private func prompt(_ ask: Ask) -> NumberPrompt {
+        switch ask {
+        case .minutes:
+            NumberPrompt(id: "timer:\(timer.id)",
+                title: "Add time", message: "Minutes to add (negative takes time off).", placeholder: "10",
+                remaining: timer.remaining(at: .now)
+            ) { value in
                 Task { await store.addTime(timer, seconds: value * 60) }
             }
-            case .multiplier: NumberPrompt(title: "Multiplier", message: "How much each event adds, e.g. 1.5.", placeholder: "1.5") { value in
+        case .multiplier:
+            NumberPrompt(id: "timer:\(timer.id)", title: "Set multiplier", message: "How much each event adds, e.g. 1.5.", placeholder: "1.5") { value in
                 if value > 0 { Task { await store.setMultiplier(timer, value) } }
-            }
             }
         }
     }
@@ -237,8 +359,8 @@ extension SubathonTimer.State {
 struct GoalCard: View {
     @Environment(DashboardStore.self) private var store
     let goal: PointsGoal
-    @State private var asking: Ask?
-    @State private var confirmReset = false
+    @Binding var amount: NumberPrompt?
+    @Binding var resetting: PointsGoal?
 
     enum Ask: Identifiable { case add, set, multiplier; var id: Self { self } }
 
@@ -248,7 +370,9 @@ struct GoalCard: View {
                 Text(goal.points.formatted()).font(.system(size: 34, weight: .bold, design: .rounded).monospacedDigit())
                 Text("points").foregroundStyle(Color.cuebotMuted)
                 Spacer()
-                if goal.multiplier != 1 { Text(SubathonCard.multiplierText(goal.multiplier)).font(.caption.weight(.bold)).foregroundStyle(Color.cuebotMuted) }
+                if goal.multiplier != 1 {
+                    Text(SubathonCard.multiplierText(goal.multiplier)).font(.caption.weight(.bold)).foregroundStyle(Color.cuebotMuted)
+                }
             }
             ProgressView(value: goal.progressToNext)
                 .accessibilityLabel(goal.next.map { "Progress to \($0.name)" } ?? "All steps reached")
@@ -270,37 +394,43 @@ struct GoalCard: View {
                     }
                 }
             }
-            HStack(spacing: 8) {
+            WrappingControls {
                 Button("+1") { Task { await store.addPoints(goal, 1) } }
                 Button("+5") { Task { await store.addPoints(goal, 5) } }
                 Button("+10") { Task { await store.addPoints(goal, 10) } }
-                Spacer()
                 Menu {
-                    Button("Add points…") { asking = .add }
-                    Button("Set points…") { asking = .set }
-                    Button("Multiplier…") { asking = .multiplier }
+                    Button("Add points…") { amount = prompt(.add) }
+                    Button("Set points…") { amount = prompt(.set) }
+                    Button("Multiplier…") { amount = prompt(.multiplier) }
                     Divider()
-                    Button("Reset", role: .destructive) { confirmReset = true }
+                    Button("Reset", role: .destructive) { resetting = goal }
                 } label: {
-                    Image(systemName: "ellipsis.circle").imageScale(.large)
+                    Image(systemName: "ellipsis.circle").imageScale(.large).frame(minWidth: 44, minHeight: 44)
                 }
                 .accessibilityLabel("More goal controls")
             }
             .buttonStyle(.bordered)
+            .controlSize(.large)
+            if store.failedControl == goal.id, let error = store.controlError {
+                Label(error, systemImage: "exclamationmark.triangle").font(.callout)
+            }
         }
-        .numberPrompt(item: $asking) { ask in
-            switch ask {
-            case .add: NumberPrompt(title: "Add points", message: "Negative takes points off.", placeholder: "25") { value in Task { await store.addPoints(goal, value) } }
-            case .set: NumberPrompt(title: "Set points", message: "The goal's new total.", placeholder: "100") { value in Task { await store.setPoints(goal, value) } }
-            case .multiplier: NumberPrompt(title: "Multiplier", message: "How much each event counts, e.g. 2.", placeholder: "2") { value in
+    }
+
+    private func prompt(_ ask: Ask) -> NumberPrompt {
+        switch ask {
+        case .add:
+            NumberPrompt(id: "goal:\(goal.id)", title: "Add points", message: "Negative takes points off.", placeholder: "25") { value in
+                Task { await store.addPoints(goal, value) }
+            }
+        case .set:
+            NumberPrompt(id: "goal:\(goal.id)", title: "Set points", message: "The goal's new total.", placeholder: "100") { value in
+                Task { await store.setPoints(goal, value) }
+            }
+        case .multiplier:
+            NumberPrompt(id: "goal:\(goal.id)", title: "Set multiplier", message: "How much each event counts, e.g. 2.", placeholder: "2") { value in
                 if value > 0 { Task { await store.setMultiplier(goal, value) } }
             }
-            }
-        }
-        .confirmationDialog("Reset \(goal.name)?", isPresented: $confirmReset, titleVisibility: .visible) {
-            Button("Reset to 0", role: .destructive) { Task { await store.reset(goal) } }
-        } message: {
-            Text("The points go back to 0 and the steps start over.")
         }
     }
 }
@@ -309,8 +439,8 @@ struct GoalCard: View {
 
 struct TopSpendersCard: View {
     let spenders: TopSpenders
-    @State private var period = "stream"
-    @State private var platform = "all"
+    @Binding var period: String
+    @Binding var platform: String
 
     var body: some View {
         let periods = spenders.periodKeys
@@ -322,14 +452,16 @@ struct TopSpendersCard: View {
             Picker("Period", selection: $period) {
                 ForEach(periods, id: \.self) { Text(Self.periodName($0)).tag($0) }
             }
-            .pickerStyle(.segmented)
+            .pickerStyle(.menu)
             if platforms.count > 1 {
                 Picker("Platform", selection: $platform) {
-                    ForEach(platforms, id: \.self) { Text($0 == "all" ? "All platforms" : $0.capitalized).tag($0) }
+                    ForEach(platforms, id: \.self) {
+                        Text($0 == "all" ? "All platforms" : $0.lowercased() == "youtube" ? "YouTube" : $0.capitalized).tag($0)
+                    }
                 }
             }
             if board.spenders.isEmpty {
-                Text("Nobody yet").foregroundStyle(Color.cuebotMuted)
+                Text("No spenders for this period.").foregroundStyle(Color.cuebotMuted)
             } else {
                 ForEach(board.spenders.prefix(5)) { spender in
                     HStack {
@@ -364,15 +496,19 @@ struct TopSpendersCard: View {
 // MARK: Totals
 
 struct TotalsCard: View {
+    @Environment(\.dynamicTypeSize) private var type
     let totals: [String: JSONValue]
 
     var body: some View {
         let rows = StreamTotals.rows(totals)
-        Card(title: "This stream", systemImage: "chart.bar") {
-            if rows.isEmpty {
-                Text("Nothing counted yet this stream").foregroundStyle(Color.cuebotMuted)
-            } else {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), alignment: .leading)], alignment: .leading, spacing: 12) {
+        if rows.isEmpty {
+            Text("This stream · Nothing counted yet").foregroundStyle(Color.cuebotMuted)
+        } else {
+            Card(title: "This stream", systemImage: "chart.bar") {
+                LazyVGrid(
+                    columns: [GridItem(.adaptive(minimum: type.isAccessibilitySize ? 240 : 110), alignment: .leading)], alignment: .leading,
+                    spacing: 12
+                ) {
                     ForEach(rows) { row in
                         VStack(alignment: .leading, spacing: 2) {
                             Text(row.value).font(.title2.weight(.bold).monospacedDigit())
@@ -390,15 +526,19 @@ struct TotalsCard: View {
 // MARK: Feed
 
 struct FeedCard: View {
+    @Environment(\.dynamicTypeSize) private var type
     let feed: [FeedItem]
 
     var body: some View {
-        Card(title: "Activity", systemImage: "list.bullet.rectangle") {
-            if feed.isEmpty {
-                Text("No events yet").foregroundStyle(Color.cuebotMuted)
-            } else {
+        if feed.isEmpty {
+            Text("Activity · No events yet").foregroundStyle(Color.cuebotMuted)
+        } else {
+            Card(title: "Activity", systemImage: "list.bullet.rectangle") {
                 ForEach(Array(feed.prefix(50).enumerated()), id: \.offset) { _, item in
-                    HStack(alignment: .top, spacing: 10) {
+                    let layout =
+                        type.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(alignment: .top, spacing: 10))
+                    layout {
                         PlatformIcon(platform: item.platform)
                         VStack(alignment: .leading, spacing: 2) {
                             HStack(spacing: 6) {
@@ -413,7 +553,7 @@ struct FeedCard: View {
                         Spacer(minLength: 4)
                         VStack(alignment: .trailing, spacing: 2) {
                             if !item.amount.isEmpty { Text(item.amount).font(.footnote.weight(.semibold)) }
-                            if let date = Self.date(item.time) { Text(date, style: .relative).font(.caption2).foregroundStyle(Color.cuebotMuted) }
+                            if let date = Self.date(item.time) { RelativeTime(date: date).font(.caption2).foregroundStyle(Color.cuebotMuted) }
                         }
                     }
                     .accessibilityElement(children: .combine)
@@ -436,15 +576,19 @@ struct PlatformIcon: View {
     let platform: String
 
     var body: some View {
-        let symbol = switch platform.lowercased() {
-        case "twitch": "tv.fill"
-        case "youtube": "play.rectangle.fill"
-        case "kick": "k.circle.fill"
-        case "rumble": "r.circle.fill"
-        case "": "circle.fill"
-        default: "dollarsign.circle.fill"
-        }
-        let color = platform.isEmpty ? Color.cuebotMuted : ["twitch", "youtube", "kick", "rumble"].contains(platform.lowercased()) ? Color.platform(platform) : .accentColor
+        let symbol =
+            switch platform.lowercased() {
+            case "twitch": "tv.fill"
+            case "youtube": "play.rectangle.fill"
+            case "kick": "k.circle.fill"
+            case "rumble": "r.circle.fill"
+            case "": "circle.fill"
+            default: "dollarsign.circle.fill"
+            }
+        let color =
+            platform.isEmpty
+            ? Color.cuebotMuted
+            : ["twitch", "youtube", "kick", "rumble"].contains(platform.lowercased()) ? Color.platform(platform) : .accentColor
         Image(systemName: symbol).foregroundStyle(color).frame(width: 22).accessibilityLabel(platform)
     }
 }
@@ -454,29 +598,45 @@ struct PlatformIcon: View {
 struct QuickActionsCard: View {
     @Environment(QuickActionsStore.self) private var actions
     @Binding var editing: Bool
+    let width: CGFloat
+    @Environment(\.dynamicTypeSize) private var type
     @State private var confirming: QuickActionsStore.Pinned?
     @State private var result: (id: String, result: QuickActionsStore.RunResult)?
     @State private var tick = 0
 
     var body: some View {
-        Card(title: "Quick actions", systemImage: "bolt.fill") {
+        Group {
             if actions.pinned.isEmpty {
-                Button("Pin actions to run from here…") { editing = true }
+                Button {
+                    editing = true
+                } label: {
+                    Label("Pin quick actions", systemImage: "pin").frame(minHeight: 44)
+                }
             } else {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), spacing: 8)], spacing: 8) {
-                    ForEach(actions.pinned) { pinned in
-                        Button {
-                            if pinned.askFirst { confirming = pinned } else { run(pinned) }
-                        } label: {
-                            Text(pinned.name)
+                Card(title: "Quick actions", systemImage: "bolt.fill", edit: { editing = true }) {
+                    let count =
+                        type.isAccessibilitySize ? 1 : CompanionLayout.actionColumns(width: width, padding: CompanionLayout.inset(width) * 2 + 32)
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: count), spacing: 8) {
+                        ForEach(actions.pinned) { pinned in
+                            Button {
+                                if pinned.askFirst { confirming = pinned } else { run(pinned) }
+                            } label: {
+                                HStack {
+                                    if pinned.askFirst { Image(systemName: "checkmark.shield").accessibilityLabel("Asks first") }
+                                    Text(pinned.name)
+                                }
                                 .font(.subheadline.weight(.semibold))
-                                .lineLimit(2)
+                                .fixedSize(horizontal: false, vertical: true)
                                 .frame(maxWidth: .infinity, minHeight: 44)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(tint(for: pinned))
                         }
-                        .buttonStyle(.borderedProminent)
-                        .tint(tint(for: pinned))
                     }
                 }
+            }
+            if case .started? = result?.result, let name = actions.pinned.first(where: { $0.id == result?.id })?.name {
+                Text("Started \(name)").font(.footnote)
             }
             if case .failed(let message)? = result?.result { Text(message).font(.footnote).foregroundStyle(Color.cuebotBad) }
         }
@@ -484,9 +644,12 @@ struct QuickActionsCard: View {
             if case .failed? = result?.result { return .error }
             return .success
         }
-        .confirmationDialog("Run \(confirming?.name ?? "")?", isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }),
-                            titleVisibility: .visible) {
-            Button("Run") { if let confirming { run(confirming) } }
+        .confirmationDialog(
+            "Run \(confirming?.name ?? "")?", isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }),
+            titleVisibility: .visible, presenting: confirming
+        ) { action in
+            Button("Cancel", role: .cancel) {}
+            Button("Run") { run(action) }
         }
     }
 
@@ -510,43 +673,80 @@ struct QuickActionsCard: View {
 struct QuickActionsEditor: View {
     @Environment(QuickActionsStore.self) private var actions
     @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+    @State private var loading = true
+
+    private func reload() async {
+        loading = true
+        await actions.fetchActions()
+        loading = false
+    }
+
+    private func move(_ id: String, by delta: Int) {
+        guard let i = actions.pinned.firstIndex(where: { $0.id == id }), actions.pinned.indices.contains(i + delta) else { return }
+        actions.move(from: IndexSet(integer: i), to: delta > 0 ? i + 2 : i - 1)
+    }
 
     var body: some View {
         NavigationStack {
             List {
                 Group {
-                if !actions.pinned.isEmpty {
-                    Section {
-                        ForEach(actions.pinned) { pinned in
-                            Toggle(isOn: Binding(get: { pinned.askFirst }, set: { actions.setAskFirst(pinned.id, $0) })) {
-                                VStack(alignment: .leading) {
-                                    Text(pinned.name)
-                                    Text("Ask before running").font(.caption).foregroundStyle(Color.cuebotMuted)
+                    if !actions.pinned.isEmpty {
+                        Section {
+                            ForEach(actions.pinned) { pinned in
+                                Toggle(isOn: Binding(get: { pinned.askFirst }, set: { actions.setAskFirst(pinned.id, $0) })) {
+                                    VStack(alignment: .leading) {
+                                        Text(pinned.name)
+                                        Text("Ask before running").font(.caption).foregroundStyle(Color.cuebotMuted)
+                                    }
+                                }
+                                .swipeActions(allowsFullSwipe: false) {
+                                    Button("Unpin") { actions.unpin(pinned.id) }
+                                }
+                                .accessibilityAction(named: "Move up") { move(pinned.id, by: -1) }
+                                .accessibilityAction(named: "Move down") { move(pinned.id, by: 1) }
+                            }
+                            .onMove { actions.move(from: $0, to: $1) }
+                        } header: {
+                            Text("Pinned")
+                        } footer: {
+                            Text("Turn this on for actions like ending a stream.")
+                        }
+                    }
+                    Section("All actions") {
+                        let enabled = actions.available.filter(\.enabled)
+                        if loading {
+                            ProgressView("Loading actions…")
+                        } else if let error = actions.loadError {
+                            Text(error).foregroundStyle(Color.cuebotBad)
+                            Button("Retry") { Task { await reload() } }
+                        } else if enabled.isEmpty {
+                            Text("No enabled actions. On your computer, open Automation › Actions.")
+                        }
+                        let matches = enabled.filter {
+                            enabled.count <= 20 || query.isEmpty || $0.name.localizedCaseInsensitiveContains(query)
+                                || $0.group.localizedCaseInsensitiveContains(query)
+                        }
+                        if enabled.count > 20 {
+                            TextField("Find an action", text: $query)
+                            if matches.isEmpty { Text("No matching actions") }
+                            if !query.isEmpty { Button("Clear search") { query = "" } }
+                        }
+                        ForEach(matches) { action in
+                            Button {
+                                actions.toggle(action)
+                            } label: {
+                                HStack {
+                                    VStack(alignment: .leading) {
+                                        Text(action.name).foregroundStyle(.primary)
+                                        if !action.group.isEmpty { Text(action.group).font(.caption).foregroundStyle(Color.cuebotMuted) }
+                                    }
+                                    Spacer()
+                                    Text(actions.isPinned(action.id) ? "Unpin" : "Pin").fixedSize()
                                 }
                             }
                         }
-                        .onMove { actions.move(from: $0, to: $1) }
-                    } header: {
-                        Text("Pinned")
-                    } footer: {
-                        Text("Turn on \"Ask before running\" for actions that can't be undone.")
                     }
-                }
-                Section("All actions") {
-                    if let error = actions.loadError { Text(error).foregroundStyle(Color.cuebotBad) }
-                    ForEach(actions.available.filter(\.enabled)) { action in
-                        Button { actions.toggle(action) } label: {
-                            HStack {
-                                VStack(alignment: .leading) {
-                                    Text(action.name).foregroundStyle(.primary)
-                                    if !action.group.isEmpty { Text(action.group).font(.caption).foregroundStyle(Color.cuebotMuted) }
-                                }
-                                Spacer()
-                                Image(systemName: actions.isPinned(action.id) ? "pin.fill" : "pin").foregroundStyle(.tint)
-                            }
-                        }
-                    }
-                }
                 }
                 .listRowBackground(Color.cuebotCard)
             }
@@ -558,43 +758,80 @@ struct QuickActionsEditor: View {
                 ToolbarItem(placement: .topBarLeading) { EditButton() }
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
-            .task { await actions.fetchActions() }
+            .task { await reload() }
         }
     }
 }
 
 // MARK: Number prompt
 
-/// An alert asking for one number.
-struct NumberPrompt {
+/// A validated, signed amount.
+struct NumberPrompt: Identifiable {
+    let id: String
     var title: String
     var message: String
     var placeholder: String
+    var remaining: Double? = nil
     var done: (Double) -> Void
 }
 
-private struct NumberPromptModifier<Item: Identifiable>: ViewModifier {
-    @Binding var item: Item?
-    let prompt: (Item) -> NumberPrompt
+private struct NumberEntry: View {
+    let prompt: NumberPrompt
+    @Environment(\.verticalSizeClass) private var vertical
+    @Environment(\.dismiss) private var dismiss
     @State private var text = ""
+    @FocusState private var focused: Bool
 
-    func body(content: Content) -> some View {
-        let current = item.map(prompt)
-        content.alert(current?.title ?? "", isPresented: Binding(get: { item != nil }, set: { if !$0 { item = nil; text = "" } })) {
-            TextField(current?.placeholder ?? "", text: $text).keyboardType(.numbersAndPunctuation)
-            Button("OK") {
-                if let value = Double(text.replacingOccurrences(of: ",", with: ".")) { current?.done(value) }
-                text = ""
+    var body: some View {
+        let multiplier = prompt.title == "Set multiplier"
+        let value = CompanionLayout.number(text, multiplier: multiplier)
+        let tooLarge = prompt.remaining.map { remaining in
+            value.map { !CompanionLayout.validMinutes($0, remaining: remaining) } ?? false
+        } ?? false
+        let warning = tooLarge ? "Enter a smaller number." : value == nil && !text.isEmpty
+            ? (multiplier ? "Enter a multiplier greater than 0." : "Enter a number.") : nil
+        NavigationStack {
+            Form {
+                HStack {
+                    TextField(prompt.placeholder, text: $text).keyboardType(.numbersAndPunctuation).focused($focused)
+                    if !multiplier {
+                        Button("±") { text = text.hasPrefix("-") ? String(text.dropFirst()) : "-" + text }
+                            .accessibilityLabel("Change sign").buttonStyle(.bordered)
+                    }
+                }
+                if let warning {
+                    if vertical != .compact { Text(warning).foregroundStyle(Color.cuebotBad) }
+                } else if let remaining = prompt.remaining, let value {
+                    Text("Time left: " + SubathonTimer.format(max(0, remaining + value * 60)))
+                }
+                Text(prompt.message).font(.footnote)
             }
-            Button("Cancel", role: .cancel) { text = "" }
-        } message: {
-            Text(current?.message ?? "")
+            .onAppear { focused = true }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                if vertical == .compact, let warning {
+                    ToolbarItem(placement: .principal) {
+                        Text(warning).font(.callout).foregroundStyle(Color.cuebotBad)
+                    }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(prompt.title) {
+                        guard let value, !tooLarge else { return }
+                        prompt.done(value)
+                        dismiss()
+                    }.disabled(value == nil || tooLarge)
+                }
+            }
         }
     }
 }
 
-extension View {
-    func numberPrompt<Item: Identifiable>(item: Binding<Item?>, prompt: @escaping (Item) -> NumberPrompt) -> some View {
-        modifier(NumberPromptModifier(item: item, prompt: prompt))
+struct RelativeTime: View {
+    let date: Date
+
+    var body: some View {
+        TimelineView(.explicit([.now, date.addingTimeInterval(5)])) { context in
+            if context.date.timeIntervalSince(date) < 5 { Text("Just now") } else { Text(date, style: .relative) }
+        }
     }
 }

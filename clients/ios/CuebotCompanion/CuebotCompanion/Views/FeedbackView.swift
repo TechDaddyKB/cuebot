@@ -12,6 +12,8 @@ struct FeedbackView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
+    @Environment(\.verticalSizeClass) private var vertical
+    @State private var reviewing = false
     @State private var kind = FeedbackKind.problem
     @State private var title = ""
     @State private var details = ""
@@ -40,25 +42,32 @@ struct FeedbackView: View {
             .background(Color.cuebotGround)
             .navigationTitle("Send feedback")
             .navigationBarTitleDisplayMode(.inline)
+            .scrollDismissesKeyboard(.interactively)
             .interactiveDismissDisabled(sending)
+            .alert("Send publicly?", isPresented: $reviewing) {
+                Button("Cancel", role: .cancel) {}
+                Button("Send publicly") { Task { await send() } }
+            } message: {
+                Text("This is posted publicly on Cuebot’s GitHub issues.\n\nAlso included\n" +
+                    context.rows.map { "\($0.name): \($0.value)" }.joined(separator: "\n"))
+            }
             .toolbar {
+                if vertical == .compact && sent == nil {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Send publicly") { reviewing = true }
+                            .disabled(!canSend)
+                    }
+                }
                 ToolbarItem(placement: .cancellationAction) {
                     Button(sent == nil ? "Cancel" : "Done") { dismiss() }.disabled(sending)
                 }
-                if sent == nil {
-                    ToolbarItem(placement: .confirmationAction) {
-                        if sending {
-                            ProgressView()
-                        } else {
-                            Button("Send") { Task { await send() } }
-                                .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).count < 3
-                                          || details.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                                .accessibilityIdentifier("feedback-send")
-                        }
-                    }
-                }
             }
         }
+    }
+
+    private var canSend: Bool {
+        !sending && title.trimmingCharacters(in: .whitespacesAndNewlines).count >= 3
+            && !details.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     @ViewBuilder private var form: some View {
@@ -75,11 +84,20 @@ struct FeedbackView: View {
                 .accessibilityIdentifier("feedback-details")
                 .onChange(of: details) { _, new in if new.count > FeedbackText.maxDetails { details = String(new.prefix(FeedbackText.maxDetails)) } }
         } footer: {
-            Text("This is posted publicly on Cuebot's GitHub issues. Links, email addresses, IP addresses and tokens we recognize are removed, but check your message and don't include personal or private details.")
+            Text("Links, email addresses, IP addresses and tokens we recognize are removed, but check your message and don't include personal or private details.")
         }
         Section("Also included") {
             ForEach(context.rows, id: \.name) { row in
                 LabeledContent(row.name, value: row.value).font(.footnote)
+            }
+        }
+        Section {
+            Text("This is posted publicly on Cuebot’s GitHub issues.").font(.callout.bold())
+            if sending { ProgressView() }
+            else {
+                Button("Send publicly") { Task { await send() } }
+                    .disabled(!canSend)
+                    .accessibilityIdentifier("feedback-send")
             }
         }
         if let error {
@@ -131,6 +149,7 @@ struct FeedbackView: View {
     }
 
     private func send() async {
+        guard !sending, sent == nil else { return }
         sending = true
         error = nil
         let result = await FeedbackReporter().send(kind: kind, title: title, details: details, context: context, installId: installId())
