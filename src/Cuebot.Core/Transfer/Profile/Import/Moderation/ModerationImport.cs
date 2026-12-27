@@ -76,8 +76,11 @@ internal sealed class ModerationImport(ImportedViewers viewers) : IProfileImport
             case 20: who.SubscribersOnly = true; break;
             default: note("Cuebot cannot check this condition for joining chat. Who may chat stays off."); break;
         }
+        // Regulars, VIPs and subscribers stood above followers there, so this never held them back.
+        string[] above = who.FollowersOnly && !fields.Flag("ExplicitUserRoleRequirements") ? [BuiltInGroups.Regulars, BuiltInGroups.Vips, BuiltInGroups.Subscribers] : [];
         who.Enabled = who.AccountHours > 0 || who.WatchMinutes > 0 || who.FollowersOnly || who.SubscribersOnly;
         Roles(participation, who);
+        who.Exempt = [.. who.Exempt.Union(above, StringComparer.OrdinalIgnoreCase)];
         settings.Normalize();
         return settings;
 
@@ -94,7 +97,8 @@ internal sealed class ModerationImport(ImportedViewers viewers) : IProfileImport
         {
             var name = "Moderation" + part + "Block";
             rule.IsPercent = fields.Flag(name + "IsPercentage", true);
-            rule.MinLength = 0;
+            // It never took a share of messages under five characters.
+            rule.MinLength = rule.IsPercent ? 5 : 0;
             var value = fields[name + "Count"];
             var limit = value?.Integer ?? (value is null ? 0 : -1);
             if (limit < 0 || limit > (rule.IsPercent ? 100 : 500))
@@ -102,7 +106,9 @@ internal sealed class ModerationImport(ImportedViewers viewers) : IProfileImport
                 note($"Check the {part} limit. It is outside Cuebot’s range, so the rule stays off.");
                 limit = 0;
             }
-            rule.Enabled = (rule.Limit = (int)limit) > 0;
+            // It stopped a message that reached the number. Cuebot stops one that goes over it.
+            rule.Enabled = limit > 0;
+            rule.Limit = Math.Max(0, (int)limit - 1);
         }
 
         void Roles(string part, params AutoModRule[] rules)
@@ -110,15 +116,21 @@ internal sealed class ModerationImport(ImportedViewers viewers) : IProfileImport
             var name = "Moderation" + part;
             var role = fields[name + "ExcemptUserRole"];
             var number = role?.Integer ?? (role is null ? 800 : -1);
+            // "This role and the ones above it", or with the other setting only this role. VIP was below subscriber.
+            var only = fields.Flag("ExplicitUserRoleRequirements");
             string[]? groups = number switch
             {
                 100 or >= 800 => [],
-                300 or 301 => [BuiltInGroups.Followers, BuiltInGroups.Subscribers, BuiltInGroups.Vips, BuiltInGroups.Moderators],
+                300 when only => [BuiltInGroups.Followers],
+                400 when only => [BuiltInGroups.Regulars],
+                500 when only => [BuiltInGroups.Vips],
+                300 => [BuiltInGroups.Followers, BuiltInGroups.Regulars, BuiltInGroups.Vips, BuiltInGroups.Subscribers],
                 400 => [BuiltInGroups.Regulars, BuiltInGroups.Vips, BuiltInGroups.Subscribers],
-                500 or 501 => [BuiltInGroups.Vips, BuiltInGroups.Subscribers],
+                500 => [BuiltInGroups.Vips, BuiltInGroups.Subscribers],
                 600 or 601 => [BuiltInGroups.Subscribers],
                 _ => null,
             };
+            if (number > 800 && rules.Any(r => r.Enabled)) note($"Moderators were not exempt from {MoveTexts.Words(part)}. Cuebot never checks what moderators write.");
             if (groups is null) note($"Choose who is exempt from {MoveTexts.Words(part)}. The rule stays off until you check.");
             foreach (var rule in rules)
             {

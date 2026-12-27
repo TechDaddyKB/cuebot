@@ -48,8 +48,8 @@ public sealed class ImportModerationTests
         Assert.Equal(["pe*r", "fruit"], rules.Words.Words);
         Assert.Equal(["blocked"], rules.SevereWords.Words);
         Assert.Equal(AutoModAction.HideOnly, rules.SevereWords.Action);
-        Assert.Equal((70, true, 0), (rules.Capitals.Limit, rules.Capitals.IsPercent, rules.Capitals.MinLength));
-        Assert.Equal((3, false, 3), (rules.Symbols.Limit, rules.Symbols.IsPercent, rules.Emotes.Limit));
+        Assert.Equal((69, true, 5), (rules.Capitals.Limit, rules.Capitals.IsPercent, rules.Capitals.MinLength));
+        Assert.Equal((2, false, 2), (rules.Symbols.Limit, rules.Symbols.IsPercent, rules.Emotes.Limit));
         Assert.Equal(60, rules.WhoMayChat.WatchMinutes);
         Assert.Empty(rules.Links.Allowed);
         Assert.All(new AutoModRule[] { rules.Words, rules.SevereWords, rules.Capitals, rules.Symbols, rules.Emotes, rules.Links, rules.WhoMayChat }, rule =>
@@ -81,6 +81,63 @@ public sealed class ImportModerationTests
         Assert.Equal(ImportJson.Write(new AutoModSettings()), ImportJson.Write(mod.Settings));
 
         static JsonObject Strike(int mode) => SourceFixture.Step("ModerationActionModel", 22, new() { ["ActionType"] = mode });
+    }
+
+    /// <summary>The source stopped a message that reached the number, and never took a share of a very short one.</summary>
+    [Theory]
+    [InlineData(3, false, "AAb", "AAA")]
+    [InlineData(1, false, "abc", "Abc")]
+    [InlineData(100, true, "AAAAb", "AAAAA")]
+    [InlineData(50, true, "AAbbb", "AAAbbb")]
+    [InlineData(50, true, "OK", "AAAAA")]
+    public async Task Limits_stop_the_same_messages(int limit, bool share, string passes, string stopped)
+    {
+        await using var w = new ImportWorld();
+        (w.Source.Json["ModerationCapsBlockCount"], w.Source.Json["ModerationCapsBlockIsPercentage"]) = (limit, share);
+        await w.ImportAsync();
+        var mod = w.Host.Get<AutoModService>();
+        Assert.Empty(mod.Try(passes));
+        Assert.Equal(AutoModRuleIds.Capitals, Assert.Single(mod.Try(stopped)).Rule);
+    }
+
+    [Theory]
+    [InlineData(false, 300, "@Followers @Regulars @VIPs @Subscribers", true)]
+    [InlineData(false, 400, "@Regulars @VIPs @Subscribers", true)]
+    [InlineData(false, 500, "@VIPs @Subscribers", true)]
+    [InlineData(false, 600, "@Subscribers", true)]
+    [InlineData(false, 601, "@Subscribers", true)]
+    [InlineData(false, 800, "", true)]
+    [InlineData(false, 900, "", true)]
+    [InlineData(false, 100, "", false)]
+    [InlineData(false, 301, "", false)]
+    [InlineData(false, 501, "", false)]
+    [InlineData(true, 300, "@Followers", true)]
+    [InlineData(true, 400, "@Regulars", true)]
+    [InlineData(true, 500, "@VIPs", true)]
+    [InlineData(true, 600, "@Subscribers", true)]
+    [InlineData(true, 800, "", true)]
+    public async Task Only_the_viewers_who_were_exempt_stay_exempt(bool only, int role, string groups, bool on)
+    {
+        await using var w = new ImportWorld();
+        w.Source.Json["ExplicitUserRoleRequirements"] = only;
+        w.Source.Json["ModerationBlockLinks"] = true;
+        w.Source.Json["ModerationBlockLinksExcemptUserRole"] = role;
+        var issues = new List<string>();
+        var rule = ModerationImport.Read((await w.ReadAsync()).Settings, null, _ => null, issues.Add).Links;
+        Assert.Equal((on, groups), (rule.Enabled, string.Join(' ', rule.Exempt)));
+        Assert.Equal(role is 301 or 501 or 900, issues.Count > 0);
+    }
+
+    [Theory]
+    [InlineData(false, "@Regulars @VIPs @Subscribers")]
+    [InlineData(true, "")]
+    public async Task Followers_only_lets_the_roles_above_followers_write(bool only, string groups)
+    {
+        await using var w = new ImportWorld();
+        w.Source.Json["ExplicitUserRoleRequirements"] = only;
+        w.Source.Json["ModerationChatInteractiveParticipation"] = 19;
+        var rule = ModerationImport.Read((await w.ReadAsync()).Settings, null, _ => null, _ => { }).WhoMayChat;
+        Assert.Equal((true, true, groups), (rule.Enabled, rule.FollowersOnly, string.Join(' ', rule.Exempt)));
     }
 
     [Fact]
