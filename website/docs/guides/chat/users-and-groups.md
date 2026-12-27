@@ -18,8 +18,10 @@ The list shows every viewer Cuebot has seen chat on a connected platform, with *
 - **Search name or id** narrows the list.
 - **Export data** saves what Cuebot holds about the selected viewer (and accounts linked to them) as a JSON file, for
   when they ask for a copy. See [When a viewer asks what you hold](identity-links.md#when-a-viewer-asks-what-you-hold-or-to-be-forgotten).
-- **Forget viewer…** deletes everything Cuebot saved about the selected viewer, for example when they ask you to
-  delete their data. Cuebot asks you to confirm first (**Forget viewer** or **Cancel**). It cannot be undone.
+- **Forget viewer…** shows which accounts will go and where shared points will move. For a YouTube viewer, only
+  that account goes unless you tick the box to include their other confirmed accounts. Check the names before
+  you click **Forget viewer**. Active bans keep the account ID. Logs and older backups can still hold their data.
+  Restoring an older backup can bring the viewer back.
 
 ## Groups
 
@@ -86,6 +88,37 @@ give them points for watching.
     connected to your chat, lurkers included. It is set on **Connect** › **Twitch** › tab **Settings**. See
     [Twitch triggers](../../reference/triggers/twitch.md).
 
+## YouTube viewers who stay away
+
+YouTube has a rule: 30 days after Cuebot last heard about a viewer from YouTube, it must check them again or erase them.
+Cuebot does the checking for you, so a viewer who takes a long break keeps their points.
+
+| Setting | What it does | Default |
+| --- | --- | --- |
+| **Keep YouTube viewers who stay away** | Cuebot asks YouTube about once a month whether these viewers still exist, and updates their names. Unticked, checks stop. Viewers go 30 days after their last chat or successful check, whichever came later. | On |
+| **Erase them after** … months | A viewer who has not been active for this long is erased. 12 is the most. | 12 |
+
+The line below the settings shows how many viewers are kept, when the next check is, and how many were erased and why.
+
+**Who is kept?** Viewers with something worth keeping, like points, watch time, notes, a group, a quote, a linked
+account or a voice you picked. Someone who only said hello once is erased after 30 days.
+
+Sign in to YouTube and run Cuebot regularly. Check this page for warnings about missed checks.
+If the dates were saved by a newer Cuebot, update Cuebot to resume automatic checks and erasing.
+
+- **Cuebot was closed or asleep for more than 2 days?** Viewers worth keeping who passed their deadline get
+  3 extra days from the first check after the break. Restarting does not give them more time.
+  Cuebot also gives overdue viewers these 3 days when it first finds them after an update.
+- **YouTube left a channel out?** It may be hidden. Cuebot tries again. If the channel still cannot be checked
+  by the deadline, Cuebot erases the viewer.
+- **The viewer shares points with another account?** Cuebot saves their points and pending refunds on the other
+  account before removing the link. It tries Twitch first, then Kick. Private text from store orders is removed.
+  If the move fails, Cuebot keeps the link so you can try again.
+- **Your computer's clock went back?** Cuebot waits with checking and erasing until it is right again, 3 days at most.
+
+The checks are cheap: about 24 units of your [YouTube quota](../platforms/youtube.md#quota-youtubes-daily-limit) a month for
+1,000 viewers. Twitch and Kick viewers are not checked and not erased.
+
 ## Triggers and sub-actions
 
 - Triggers: **First words** and **People in chat (every few minutes)**. See
@@ -95,6 +128,7 @@ give them points for watching.
 
 ## Something wrong?
 
-- **A viewer is missing.** They show up once they chatted on a connected platform.
+- **A viewer is missing.** They show up once they chatted on a connected platform. YouTube viewers are erased after a
+  while: see [YouTube viewers who stay away](#youtube-viewers-who-stay-away).
 - **Everyone got welcomed again.** Cuebot was restarted, or **Reset first words now** was clicked.
 - **A group member's command stops working after they changed their name.** Add them again with their **User id**.

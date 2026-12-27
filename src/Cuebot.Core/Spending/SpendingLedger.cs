@@ -33,7 +33,7 @@ public static class SpendingEvents
 /// spending.json; thread-safe. Ignored names are still recorded (and announced, so anonymous gifts add subathon
 /// time); they are only left out of the lists.
 /// </summary>
-public sealed class SpendingLedger : IPeriodicService, IDisposable
+public sealed class SpendingLedger : IPeriodicService, Users.IViewerDataStore, IDisposable
 {
     /// <summary>Going live again within this long after going offline continues the same stream.</summary>
     public static readonly TimeSpan RestartGap = TimeSpan.FromMinutes(15);
@@ -489,7 +489,8 @@ public sealed class SpendingLedger : IPeriodicService, IDisposable
             .ThenBy(g => g.First)   // ties: whoever got there first
             .ToList();
         var total = Math.Round(groups.Sum(g => g.Total), 2);
-        var spenders = groups.Take(Math.Max(0, count))
+        // Erased viewers have no name: they count in the total only.
+        var spenders = groups.Where(g => g.User.Length > 0).Take(Math.Max(0, count))
             .Select((g, i) => new TopSpender(i + 1, g.User, g.Platform, g.Total, g.Count, g.Breakdown))
             .ToList();
         return new SpendingList(period, platform, currency, total, spenders) { Pending = pending, Days = days };
@@ -627,6 +628,32 @@ public sealed class SpendingLedger : IPeriodicService, IDisposable
         code?.Trim().ToUpperInvariant() is { Length: 3 } c && c.All(char.IsAsciiLetterUpper) ? c : "USD";
 
     private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+
+    string Users.IViewerDataStore.Name => "top spenders";
+
+    /// <summary>What someone spent is worth keeping them for. Only names are known here.</summary>
+    IEnumerable<Users.ViewerHolding> Users.IViewerDataStore.Holdings(string platform)
+    {
+        lock (_gate)
+            return Data.Entries.Where(e => e.User.Length > 0 && Same(e.Platform, platform)).GroupBy(e => e.User, StringComparer.OrdinalIgnoreCase)
+                .Select(g => new Users.ViewerHolding("", g.Key, true, Written: g.Max(e => e.Time))).ToArray();
+    }
+
+    /// <summary>The purchases stay in the totals without a name; the lists leave them out.</summary>
+    int Users.IViewerDataStore.Forget(Func<Users.ViewerRef, bool> match)
+    {
+        int count;
+        lock (_gate)
+        {
+            var theirs = Data.Entries.Where(e => e.User.Length > 0).GroupBy(e => (Platform: e.Platform.ToLowerInvariant(), User: e.User.ToLowerInvariant()))
+                .Where(g => match(new Users.ViewerRef(g.Key.Platform, "", g.First().User))).ToList();
+            foreach (var e in theirs.SelectMany(g => g)) e.User = "";
+            count = theirs.Count;
+            if (count > 0) Save();
+        }
+        if (count > 0) Changed?.Invoke();
+        return count;
+    }
 
     private void Save() => _file?.ScheduleSave();
 

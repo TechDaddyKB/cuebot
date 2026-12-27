@@ -87,6 +87,15 @@ itself is "Cuebot" and its version number. To turn it off, untick **Check for up
 
 The [privacy policy](https://techdaddydigital.com/privacy/) lists exactly what goes where.
 
+## How long viewers are kept
+
+- **YouTube** viewers with points, notes or other saved details are checked about once a month for up to
+  12 months after their last activity. After a break of more than 2 days, overdue viewers get 3 extra days once.
+  You can shorten the time or turn off checks. See
+  [YouTube viewers who stay away](../chat/users-and-groups.md#youtube-viewers-who-stay-away). For the check, Cuebot sends
+  YouTube the channel ids of those viewers and nothing else about them.
+- **Twitch, Kick and others**: until you forget them.
+
 ## When a viewer asks what you hold about them
 
 When a viewer asks what you hold about them, or to be forgotten:
@@ -96,5 +105,7 @@ When a viewer asks what you hold about them, or to be forgotten:
 3. Click **Export data** to save everything Cuebot holds about them, or **Forget viewer…** and then **Forget viewer**
    to delete it. Forgetting cannot be undone.
 
-With [linked accounts](../chat/identity-links.md#when-a-viewer-asks-what-you-hold-or-to-be-forgotten) this covers every
-account confirmed as the same person, and the mod log.
+For [linked accounts](../chat/identity-links.md#when-a-viewer-asks-what-you-hold-or-to-be-forgotten), read the names
+before you confirm. When you select YouTube, the other accounts stay unless you tick the box to include them.
+Shared points move to an account that stays. Active bans keep the account ID. Logs, exports and older backups may
+still contain viewer data. If you restore an older backup, repeat the deletion.

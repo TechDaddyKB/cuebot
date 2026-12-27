@@ -15,7 +15,7 @@ internal sealed class YouTubeApiClient(HttpClient http, Uri apiBase, QuotaTracke
     public QuotaTracker Quota => quota;
 
     public async Task<JsonElement> SendAsync(AccountTokens account, HttpMethod method, string resource,
-        IEnumerable<KeyValuePair<string, string?>> query, object? body, int cost, CancellationToken ct)
+        IEnumerable<KeyValuePair<string, string?>> query, object? body, int cost, CancellationToken ct, int? viewerLimit = null)
     {
         var uri = BuildUri(resource, query);
         var json = body is null ? null : JsonSerializer.Serialize(body);
@@ -25,16 +25,19 @@ internal sealed class YouTubeApiClient(HttpClient http, Uri apiBase, QuotaTracke
             using var request = new HttpRequestMessage(method, uri);
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             if (json is not null) request.Content = new StringContent(json, Encoding.UTF8, "application/json");
+            if (!quota.TrySpend(cost, viewerLimit))
+                throw new InvalidOperationException("YouTube quota is low. The rest is kept for reading chat.");
             using var response = await http.SendAsync(request, ct).ConfigureAwait(false);
             var text = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
             if (response.StatusCode == HttpStatusCode.Unauthorized && attempt == 0)
             {
                 await account.RefreshAsync(token, ct).ConfigureAwait(false);
+                // A viewer check has a one-unit budget. Try again on the next scheduled pass.
+                if (viewerLimit is not null) throw new InvalidOperationException("YouTube asked Cuebot to sign in again.");
                 token = await account.GetAccessTokenAsync(ct).ConfigureAwait(false);
                 continue;
             }
 
-            quota.Spend(cost);
             var parsed = JsonElementExtensions.Parse(text);
             if (response.IsSuccessStatusCode) return parsed;
 

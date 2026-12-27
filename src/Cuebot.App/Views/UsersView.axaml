@@ -11,6 +11,7 @@
         <DockPanel Margin="0,8,0,0">
           <!-- Settings -->
           <Border DockPanel.Dock="Right" Classes="card" Width="320" Margin="12,0,0,0" VerticalAlignment="Top">
+            <ScrollViewer>
             <StackPanel Spacing="10">
               <TextBlock Classes="h2" Text="First words" />
               <TextBlock Classes="muted" TextWrapping="Wrap"
@@ -30,7 +31,24 @@
                 <TextBlock Text="min" Classes="muted" VerticalAlignment="Center" />
               </StackPanel>
               <TextBlock Classes="muted" TextWrapping="Wrap" Text="0 turns the 'People in chat (every few minutes)' trigger off." />
+              <StackPanel Spacing="10" IsVisible="{Binding HasYouTubeKeeper}">
+                <TextBlock Classes="h2" Text="YouTube viewers" Margin="0,8,0,0" />
+                <TextBlock Classes="muted" TextWrapping="Wrap"
+                           Text="Cuebot checks viewers with points or notes every 30 days or erases them. After a break over 2 days, overdue viewers get 3 extra days once." />
+                <CheckBox Content="Keep YouTube viewers who stay away" IsChecked="{Binding KeepYouTubeViewers}"
+                          ToolTip.Tip="Untick to stop checks. Viewers go 30 days after their last chat or successful check, whichever came later." />
+                <StackPanel Orientation="Horizontal" Spacing="8" IsEnabled="{Binding KeepYouTubeViewers}">
+                  <TextBlock Text="Erase them after" VerticalAlignment="Center" TextWrapping="Wrap" Width="110" />
+                  <NumericUpDown Value="{Binding KeepYouTubeMonths}" Minimum="1" Maximum="12" Increment="1" FormatString="0" Width="110"
+                                 ToolTip.Tip="A YouTube viewer who has not been active for this many months is erased. 12 is the most." />
+                  <TextBlock Text="months" Classes="muted" VerticalAlignment="Center" />
+                </StackPanel>
+                <TextBlock x:Name="YouTubeViewersLine" Classes="muted" TextWrapping="Wrap" Text="{Binding YouTubeViewersLine}" />
+                <TextBlock x:Name="YouTubeViewersWarning" TextWrapping="Wrap" Text="{Binding YouTubeViewersWarning}"
+                           IsVisible="{Binding YouTubeViewersWarning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              </StackPanel>
             </StackPanel>
+            </ScrollViewer>
           </Border>
 
           <Grid DockPanel.Dock="Top" ColumnDefinitions="160,8,*,8,Auto,8,160,8,Auto" Margin="0,0,0,8">
@@ -51,16 +69,18 @@
           </Grid>
           <Border DockPanel.Dock="Top" Classes="card" Margin="0,0,0,8" IsVisible="{Binding IsConfirmingForget}">
             <StackPanel Spacing="8">
+              <CheckBox IsVisible="{Binding CanIncludeLinked}" IsChecked="{Binding IncludeLinked}"
+                        Content="Also forget their confirmed accounts on other platforms" />
               <TextBlock Text="{Binding ForgetPrompt}" TextWrapping="Wrap" />
               <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button Content="Forget viewer" Classes="accent" Command="{Binding ConfirmForgetCommand}" ToolTip.Tip="Deletes everything Cuebot saved about this viewer. This cannot be undone." />
+                <Button Content="Forget viewer" Classes="accent" Command="{Binding ConfirmForgetCommand}" ToolTip.Tip="Forgets the accounts listed above. This cannot be undone." />
                 <Button Content="Cancel" Command="{Binding CancelForgetCommand}" ToolTip.Tip="Keeps the viewer. Nothing is deleted." />
               </StackPanel>
             </StackPanel>
           </Border>
           <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
             <Button DockPanel.Dock="Right" Content="Forget viewer…" Command="{Binding ForgetSelectedUserCommand}" Margin="8,0,0,0"
-                    ToolTip.Tip="Deletes everything Cuebot saved about the selected viewer, for example when they ask you to delete their data. You are asked to confirm first." />
+                    ToolTip.Tip="Shows which accounts and points will be affected before you confirm." />
             <Button DockPanel.Dock="Right" Content="Export data" Command="{Binding ExportSelectedUserCommand}" Margin="8,0,0,0"
                     ToolTip.Tip="Saves what Cuebot holds about the selected viewer (and accounts linked to them) as a JSON file, for when they ask for a copy." />
             <TextBlock DockPanel.Dock="Right" Text="{Binding UsersStatus}" Classes="muted" VerticalAlignment="Center" />

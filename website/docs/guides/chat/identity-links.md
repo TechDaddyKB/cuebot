@@ -213,14 +213,17 @@ them. You can make them shorter (never longer) in `moderation.json` in your data
 | Who was linked, in the mod log | While linked, then 24 months | `BanMonthsAfterEnd` |
 | A link marked wrong | 24 months | `BanMonthsAfterEnd` |
 | A note | 24 months after its last edit | `NoteMonthsAfterEdit` |
-| A **YouTube** account in a link | Refreshed every 30 days (seeing them in chat counts), or removed | |
+| A **YouTube** account in a link or with a note | Checked with YouTube at least every 30 days (seeing them in chat counts), or removed. Erased after 12 months without activity | **Users & Groups** › **YouTube viewers** |
 
 Why the YouTube row? YouTube's rules allow keeping data from YouTube only while it is refreshed at least every 30 days.
 So:
 
-- Cuebot reads a linked YouTube account again after 25 days (1 quota unit).
-- It removes the account from the link if YouTube no longer has it, or if it could not be refreshed within 30 days.
-- Notes on YouTube accounts that are in no link go when the viewer has not chatted for 30 days.
+- Cuebot checks a linked YouTube account again after about 25 days, together with your other YouTube viewers.
+- It removes the account from the link, with its notes, if it could not be checked in
+  time. Points earned on YouTube move to the linked Twitch or Kick account first.
+- You choose how long viewers who stay away are kept: see
+  [YouTube viewers who stay away](users-and-groups.md#youtube-viewers-who-stay-away). If you turn that off, notes on YouTube
+  accounts that are in no link go when the viewer has not chatted for 30 days.
 
 ## Privacy
 
@@ -251,8 +254,9 @@ This section is part of what the reviewer is checking. Not legal advice.
 2. If they asked for a copy, click **Export data**. Cuebot saves a file in the `exports` folder of your data folder
    with their accounts, links, notes and mod log rows, for every account **confirmed or verified** as the same person.
    Send it to them privately, then delete the file.
-3. Click **Forget viewer…** and confirm. Cuebot removes their points, variables, groups and so on from every linked
-   account, deletes their links and notes, and blanks their names and message text in the mod log. **An active ban
+3. Click **Forget viewer…** and read the list of accounts. When you start from YouTube, tick **Also forget their
+   confirmed accounts on other platforms** to include those accounts. Otherwise they keep their points.
+   Confirm to remove the listed accounts, their links and notes, and their names and messages in the mod log. **An active ban
    stays**: its row and the platform user id are kept so the ban keeps working, and the platform's own ban is not
    touched. Suggested links are not followed, so a wrong guess never erases someone else's data.
 4. Reply within a month (YouTube asks for 7 days for its data). Daily logs and older backups keep what they already

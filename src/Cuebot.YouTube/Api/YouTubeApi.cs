@@ -32,6 +32,29 @@ internal sealed class YouTubeApi(YouTubeApiClient client)
         return body.Items().Select(YouTubeChannel.Parse).FirstOrDefault();
     }
 
+    /// <summary>Current names of up to 50 channels. Only ids returned with a name count as checked.</summary>
+    public async Task<Cuebot.Core.Users.YouTube.YouTubeChannelAnswer> GetChannelNamesAsync(AccountTokens account,
+        IReadOnlyCollection<string> ids, int viewerLimit, CancellationToken ct)
+    {
+        var body = await client.SendAsync(account, HttpMethod.Get, "channels",
+            [Q("part", "snippet"), Q("id", string.Join(',', ids)), Q("maxResults", "50")], null, QuotaCosts.ChannelsList, ct, viewerLimit)
+            .ConfigureAwait(false);
+        if (body.Str("kind") != "youtube#channelListResponse" || body.TryGetProperty("error", out _)
+            || body.Prop("items").ValueKind != JsonValueKind.Array)
+            return Cuebot.Core.Users.YouTube.YouTubeChannelAnswer.Failed("YouTube sent an empty or unreadable answer.");
+        var found = new Dictionary<string, Cuebot.Core.Users.ViewerName>(StringComparer.Ordinal);
+        foreach (var item in body.Items())
+        {
+            var id = item.Str("id");
+            var snippet = item.Prop("snippet");
+            var title = snippet.Str("title");
+            if (id.Length == 0 || string.IsNullOrWhiteSpace(title)
+                || !found.TryAdd(id, new(title, snippet.Str("customUrl") is ['@', ..] handle ? handle : "")))
+                return Cuebot.Core.Users.YouTube.YouTubeChannelAnswer.Failed("YouTube sent incomplete or repeated channel details.");
+        }
+        return new Cuebot.Core.Users.YouTube.YouTubeChannelAnswer(found, ids.All(found.ContainsKey));
+    }
+
     /// <summary>Looks a channel up by its @handle.</summary>
     public async Task<YouTubeChannel?> GetChannelByHandleAsync(AccountTokens account, string handle, CancellationToken ct)
     {

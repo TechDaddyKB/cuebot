@@ -10,7 +10,7 @@ namespace Cuebot.Core.Chat;
 /// platform-neutral events ("chat.message", "chat.activity") for any-platform triggers, and sends chat to
 /// one platform or all of them.
 /// </summary>
-public sealed class ChatHub : IDisposable
+public sealed class ChatHub : IDisposable, Users.IViewerDataStore
 {
     public const string MessageEvent = "chat.message";
     public const string ActivityEvent = "chat.activity";
@@ -52,6 +52,40 @@ public sealed class ChatHub : IDisposable
         _adapters = adapters.ToArray();
         _senders = senders.ToArray();
         _subscription = bus.Subscribe(OnEvent);
+    }
+
+    /// <summary>Chat and activity rows removed from the running session by Forget viewer.</summary>
+    public event Action<IReadOnlySet<ChatMessage>, IReadOnlySet<FeedItem>>? HistoryRemoved;
+
+    string Users.IViewerDataStore.Name => "recent chat";
+
+    int Users.IViewerDataStore.Forget(Func<Users.ViewerRef, bool> match)
+    {
+        HashSet<ChatMessage> messages;
+        HashSet<FeedItem> feed;
+        int notices;
+        lock (_gate)
+        {
+            messages = _messages.Where(m => match(new(m.Platform, m.UserId, m.User))).ToHashSet();
+            feed = _feed.Where(f => match(new(f.Platform, "", f.User))).ToHashSet();
+            foreach (var m in messages) _deleted.Remove(Key(m.Platform, m.Id));
+            Remove(_messages, messages.Contains);
+            Remove(_feed, feed.Contains);
+            notices = Remove(_moderation, n => match(new(n.Platform, n.UserId, n.User)));
+        }
+        if (messages.Count + feed.Count > 0) HistoryRemoved?.Invoke(messages, feed);
+        return messages.Count + feed.Count + notices;
+
+        static int Remove<T>(Queue<T> queue, Func<T, bool> remove)
+        {
+            var count = queue.Count;
+            for (var i = 0; i < count; i++)
+            {
+                var item = queue.Dequeue();
+                if (!remove(item)) queue.Enqueue(item);
+            }
+            return count - queue.Count;
+        }
     }
 
     public event Action<ChatMessage>? MessageReceived;

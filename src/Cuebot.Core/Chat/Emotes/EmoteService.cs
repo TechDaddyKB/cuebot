@@ -9,7 +9,7 @@ namespace Cuebot.Core.Chat.Emotes;
 /// with expiry, refreshed when a stream goes live or on demand), and finds emotes in messages: platform-reported Twitch
 /// ranges ("emotes" argument), Kick inline tokens, structured "emoteList" arguments, then third-party words.
 /// </summary>
-public sealed class EmoteService : IDisposable
+public sealed class EmoteService : IDisposable, Users.IViewerDataStore
 {
     /// <summary>Published after a refresh changed a set (args: provider, platform, scope, added, removed, count).</summary>
     public const string SetsChangedEvent = "chat.emotesChanged";
@@ -40,6 +40,7 @@ public sealed class EmoteService : IDisposable
     private readonly object _indexGate = new();
     private readonly Dictionary<string, IReadOnlyDictionary<string, object?>> _index = new(StringComparer.Ordinal);
     private readonly Queue<string> _indexOrder = new();
+    private readonly Dictionary<string, string> _platformByMessage = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _refreshGate = new(1, 1);
     private readonly CancellationTokenSource _stopping = new();
     private int _started;
@@ -344,10 +345,43 @@ public sealed class EmoteService : IDisposable
         {
             lock (_indexGate)
             {
-                if (_index.TryAdd(messageId, e.Args)) _indexOrder.Enqueue(messageId);
-                while (_indexOrder.Count > IndexSize) _index.Remove(_indexOrder.Dequeue());
+                if (_index.TryAdd(messageId, e.Args))
+                {
+                    _indexOrder.Enqueue(messageId);
+                    // First words can be indexed before the original platform event.
+                    if ((platform ?? e.Args.GetValueOrDefault("platform") as string) is { } source) _platformByMessage[messageId] = source;
+                }
+                while (_indexOrder.Count > IndexSize)
+                {
+                    var oldest = _indexOrder.Dequeue();
+                    _index.Remove(oldest);
+                    _platformByMessage.Remove(oldest);
+                }
             }
             if (platform is not null) EnsureStarted();
+        }
+    }
+
+    string Users.IViewerDataStore.Name => "recent chat details";
+
+    int Users.IViewerDataStore.Forget(Func<Users.ViewerRef, bool> match)
+    {
+        lock (_indexGate)
+        {
+            var count = _indexOrder.Count;
+            for (var i = 0; i < count; i++)
+            {
+                var id = _indexOrder.Dequeue();
+                var args = _index[id];
+                if (_platformByMessage.TryGetValue(id, out var platform)
+                    && match(new(platform, args.GetValueOrDefault("userId") as string ?? "", args.GetValueOrDefault("user") as string ?? "")))
+                {
+                    _index.Remove(id);
+                    _platformByMessage.Remove(id);
+                }
+                else _indexOrder.Enqueue(id);
+            }
+            return count - _indexOrder.Count;
         }
     }
 

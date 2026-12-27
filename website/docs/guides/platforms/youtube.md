@@ -61,6 +61,10 @@ streaming. Google's own numbers are in [YouTube: quota costs](https://developers
 for example, sending or deleting a chat message costs 20 units, a ban or timeout 200, and changing the title or
 category 50.
 
+Cuebot also checks once a month whether [YouTube viewers who stay away](../chat/users-and-groups.md#youtube-viewers-who-stay-away)
+still exist: about 24 units a month for 1,000 viewers and 240 for 10,000. It normally uses at most 100 units a day for this,
+and up to 700 when viewers are late because Cuebot was closed. It never touches the units kept for reading chat.
+
 If you stream a lot and run out, make your own Google Cloud project (below). That gives you your own allowance.
 
 ## Your own Google Cloud project

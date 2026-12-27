@@ -33,6 +33,8 @@ public static class ChatExtrasFeatures
                 sp.GetServices<IEmoteProvider>(),
                 sp.GetServices<IEmoteChannelSource>());
         });
+        services.AddSingleton<Users.IViewerDataStore>(sp => sp.GetRequiredService<ChatHub>());
+        services.AddSingleton<Users.IViewerDataStore>(sp => sp.GetRequiredService<EmoteService>());
         services.AddSingleton<ISubActionHandler, RefreshEmotesSubAction>();
         services.AddSingleton<ITriggerProvider, EmoteTriggers>();
         services.AddSingleton<IScriptFunctionProvider, EmoteScriptFunctions>();
@@ -51,7 +53,7 @@ public static class ChatExtrasFeatures
             var settings = sp.GetRequiredService<JsonFile<ModerationSettings>>();
             return new Users.IdentityLinks(sp.GetRequiredService<ModLog>(), () => settings.Value, sp.GetServices<IProtectedAccounts>(),
                 sp.GetServices<IChannelRoles>(), sp.GetService<Users.UserRegistry>(), sp.GetService<ChatHub>(), sp.GetServices<Users.IAccountLookup>(),
-                sp.GetRequiredService<AppLog>());
+                sp.GetRequiredService<AppLog>(), youTube: sp.GetService<Users.YouTube.YouTubeViewerKeeper>());
         });
         services.AddSingleton<Users.IPersonDataStore>(sp => sp.GetRequiredService<Users.IdentityLinks>());
         services.AddSingleton(sp =>
