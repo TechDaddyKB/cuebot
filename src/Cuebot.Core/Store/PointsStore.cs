@@ -91,7 +91,7 @@ public static class StoreEvents
 /// "Store item redeemed" trigger (link an action to it) and shows on overlays as a <c>redemption-latest</c> alert with
 /// <c>store: true</c>. Items, pending redemptions and the history are kept in store.json.
 /// </summary>
-public sealed class PointsStore : IDisposable
+public sealed partial class PointsStore : Users.IViewerDataStore, IDisposable
 {
     public const int HistorySize = 100;
 
@@ -315,7 +315,8 @@ public sealed class PointsStore : IDisposable
             Finish(redemption, StoreRedemption.Rejected);
             Save();
         }
-        _points.Add(redemption.Platform, redemption.UserId, redemption.UserName, redemption.Cost, "store refund", Currency(redemption.Currency));
+        if (redemption.UserId.Length > 0)   // empty: the viewer was erased
+            _points.Add(redemption.Platform, redemption.UserId, redemption.UserName, redemption.Cost, "store refund", Currency(redemption.Currency));
         Changed?.Invoke();
         _bus.Publish(new BotEvent(StoreEvents.Rejected, Args(redemption)));
         return true;

@@ -87,6 +87,14 @@ itself is "Cuebot" and its version number. To turn it off, untick **Check for up
 
 The [privacy policy](https://techdaddydigital.com/privacy/) lists exactly what goes where.
 
+## How long viewers are kept
+
+- **YouTube**: Cuebot checks a viewer with YouTube at least every 30 days, or erases them. Viewers who stay away are kept
+  for 12 months at most. You can make that shorter or turn it off: see
+  [YouTube viewers who stay away](../chat/users-and-groups.md#youtube-viewers-who-stay-away). For the check, Cuebot sends
+  YouTube the channel ids of those viewers and nothing else about them.
+- **Twitch, Kick and others**: until you forget them.
+
 ## When a viewer asks what you hold about them
 
 When a viewer asks what you hold about them, or to be forgotten:

@@ -41,6 +41,7 @@ public static class OverlayFeatures
         services.AddSingleton(sp => new SessionDataStore(sp.GetRequiredService<AppPaths>(), sp.GetRequiredService<AppLog>(),
             sp.GetRequiredService<EventBus>(), sp.GetRequiredService<OverlayFeed>(), sp.GetRequiredService<OverlayEventBridge>(),
             sources: sp.GetServices<ISessionDataSource>()));
+        services.AddSingleton<Users.IViewerDataStore>(sp => sp.GetRequiredService<SessionDataStore>());
         services.AddSingleton<IPeriodicService>(sp => sp.GetRequiredService<SessionDataStore>());
         services.AddSingleton<ISubActionHandler, StreamTotalsGetSubAction>();
         services.AddSingleton<ISubActionHandler, StreamTotalsResetSubAction>();

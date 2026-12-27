@@ -235,6 +235,28 @@ public sealed class GroupStore : IViewerDataStore, IDisposable
 
     string IViewerDataStore.Name => "groups";
 
+    IEnumerable<ViewerHolding> IViewerDataStore.Holdings(string platform)
+    {
+        lock (_gate)
+            return _groups.SelectMany(g => g.Users).Where(m => string.Equals(m.Platform, platform, StringComparison.OrdinalIgnoreCase))
+                .Select(m => new ViewerHolding(m.UserId, m.UserName, true)).ToArray();
+    }
+
+    void IViewerDataStore.Rename(string platform, IReadOnlyDictionary<string, ViewerName> names)
+    {
+        lock (_gate)
+        {
+            var changed = false;
+            foreach (var m in _groups.SelectMany(g => g.Users).Where(m => string.Equals(m.Platform, platform, StringComparison.OrdinalIgnoreCase)))
+            {
+                if (!names.TryGetValue(m.UserId, out var name)) continue;
+                m.UserName = name.Replace(m.UserName);
+                changed = true;
+            }
+            if (changed) Save();
+        }
+    }
+
     int IViewerDataStore.Forget(Func<ViewerRef, bool> match)
     {
         lock (_gate)

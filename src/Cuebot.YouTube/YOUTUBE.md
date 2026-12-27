@@ -38,6 +38,7 @@ Tokens and the client secret are stored in `youtube.json` in the data folder and
 | `videos.list` (statistics, title, end) | 1 | every *statistics* interval (default 60 s) while live |
 | `subscriptions.list` (myRecentSubscribers) | 1 | every *subscriber* interval (default 300 s), optional |
 | `channels.list` | 1 | on connect/sign-in, and resolving an `@handle` |
+| `channels.list` (50 ids) | 1 | monthly check of viewers worth keeping: about 24 a month per 1,000 viewers, at most 100 a day (700 when viewers are overdue), never from the moderation reserve |
 | `liveChatMessages.insert` / `.delete`, poll create/end | 20 each | on demand (sending, deleting, polls) |
 | `liveChatBans.insert` / `.delete`, `liveChatModerators.insert` / `.delete` | 200 each | on demand (bans, timeouts, unbans, moderators) |
 | `liveChatModerators.list` | 50 | removing a moderator |

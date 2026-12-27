@@ -1,23 +1,8 @@
 using System.Text.Json.Nodes;
 using Cuebot.Core.Logging;
+using Cuebot.Core.Users.YouTube;
 
 namespace Cuebot.Core.Users;
-
-/// <summary>One viewer as a store knows them.</summary>
-public sealed record ViewerRef(string Platform, string UserId, string UserName)
-{
-    public string Key => UserRecord.KeyOf(Platform, UserId, UserName);
-}
-
-/// <summary>A store that keeps data about viewers and can forget some of them.</summary>
-public interface IViewerDataStore
-{
-    /// <summary>Shown in results, e.g. "user variables".</summary>
-    string Name { get; }
-
-    /// <summary>Removes (or anonymizes) every viewer the predicate matches; returns how many viewers were affected.</summary>
-    int Forget(Func<ViewerRef, bool> match);
-}
 
 /// <summary>What <see cref="ViewerData"/> removed, per store.</summary>
 public sealed record ForgetResult(IReadOnlyDictionary<string, int> PerStore)
@@ -29,25 +14,98 @@ public sealed record ForgetResult(IReadOnlyDictionary<string, int> PerStore)
 /// Forgets viewers across every store that keeps data about them (users, variables, groups, command counters,
 /// quotes, voice settings, ...), on request (a viewer asks to be deleted) and for YouTube on a schedule: YouTube's
 /// developer policies allow keeping API data only while it is refreshed, so YouTube viewers not seen in chat for
-/// <see cref="YouTubeRetentionDays"/> days are forgotten. Daily logs and backups are not touched. Stores whose data spans
+/// <see cref="YouTubeRetentionDays"/> days are forgotten, unless <see cref="YouTubeViewerKeeper"/> checked them with
+/// YouTube. A forgotten YouTube account that shares a wallet with another account leaves its points there. Daily logs and backups are not touched. Stores whose data spans
 /// linked accounts (<see cref="IPersonDataStore"/>: identity links, notes and the mod log) make "forget this viewer"
 /// reach every account confirmed or verified as the same person, and can export what they hold first.
 /// </summary>
 public sealed class ViewerData(IEnumerable<IViewerDataStore> stores, UserRegistry users, AppLog log, TimeProvider? time = null,
-    IEnumerable<IPersonDataStore>? persons = null) : IDisposable
+    IEnumerable<IPersonDataStore>? persons = null, AccountLinks? links = null, YouTubeViewerKeeper? youTube = null) : IDisposable
 {
     private readonly IReadOnlyList<IPersonDataStore> _persons = persons?.ToArray() ?? [];
 
     public const int YouTubeRetentionDays = 30;
     public const string YouTube = "youtube";
     private static readonly TimeSpan RetentionInterval = TimeSpan.FromHours(6);
+    private static readonly TimeSpan KeeperInterval = TimeSpan.FromHours(1);
 
     private readonly TimeProvider _time = time ?? TimeProvider.System;
+    private readonly CancellationTokenSource _stopping = new();
     private ITimer? _timer;
 
     /// <summary>Starts the YouTube retention check: shortly after start, then every few hours.</summary>
     public void Start() =>
-        _timer ??= _time.CreateTimer(_ => RunRetention(), null, TimeSpan.FromMinutes(1), RetentionInterval);
+        _timer ??= _time.CreateTimer(_ => _ = RunRetentionAsync(), null, TimeSpan.FromMinutes(1), youTube is null ? RetentionInterval : KeeperInterval);
+
+    /// <summary>What every store holds about the viewers of a platform.</summary>
+    internal IEnumerable<ViewerHolding> Holdings(string platform) =>
+        stores.SelectMany(s => s.Holdings(platform)).Concat(_persons.SelectMany(p => p.Holdings(platform)))
+            .Where(h => h.UserId.Length > 0 || h.UserName.Length > 0);   // what is left of someone erased has neither
+
+    /// <summary>Puts current names, by user id, in every store.</summary>
+    internal void Rename(string platform, IReadOnlyDictionary<string, ViewerName> names)
+    {
+        foreach (var store in stores) Try(store.Name, "rename viewers in", () => store.Rename(platform, names));
+        foreach (var store in _persons) Try(store.Name, "rename viewers in", () => store.Rename(platform, names));
+    }
+
+    /// <summary>A date in the future was written while the clock was wrong, and does not count.</summary>
+    internal bool SeenSince(ViewerRef viewer, DateTimeOffset since) =>
+        users.LastSeen(viewer.Key) is { } seen && seen >= since && seen <= _time.GetUtcNow().AddDays(1);
+
+    /// <summary>
+    /// Forgets YouTube viewers on schedule: the ones in <paramref name="viewers"/> also in the notes, links and mod log, and
+    /// with their shared points moved to a linked account first. Only the YouTube account goes, never a linked one.
+    /// </summary>
+    internal ForgetResult ForgetYouTube(IReadOnlyCollection<ViewerRef> viewers, Func<ViewerRef, bool> match)
+    {
+        var stay = MoveShared(viewers);
+        var result = ForgetWhere(v => IsYouTube(v.Platform) && !stay.Contains(v.Key) && match(v));
+        var gone = viewers.Where(v => v.UserId.Length > 0 && !stay.Contains(v.Key)).ToArray();
+        if (gone.Length > 0)
+            foreach (var store in _persons) Try(store.Name, "forget viewers in", () => store.Erase(gone));
+        return result;
+    }
+
+    /// <summary>
+    /// Moves what YouTube accounts share to another linked account (Twitch first, then Kick) that is not being forgotten
+    /// too. Returns the accounts it could not do this for: those must not be erased, or points would be lost.
+    /// </summary>
+    private HashSet<string> MoveShared(IReadOnlyCollection<ViewerRef> viewers)
+    {
+        var failed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var leaving = viewers.Where(v => v.UserId.Length > 0).Select(v => v.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (links is null || leaving.Count == 0) return failed;
+        var moves = new List<ViewerMove>();
+        foreach (var group in links.Groups)
+        {
+            if (group.Accounts.FirstOrDefault(a => IsYouTube(a.Platform) && leaving.Contains(Ref(a).Key)) is not { } from) continue;
+            var to = group.Accounts.Where(a => !IsYouTube(a.Platform) && !leaving.Contains(Ref(a).Key))
+                .OrderBy(a => a.Platform switch { "twitch" => 0, "kick" => 1, _ => 2 }).FirstOrDefault();
+            if (to is not null) moves.Add(new ViewerMove(Ref(from), Ref(to)));
+        }
+        if (moves.Count == 0) return failed;
+        foreach (var store in stores)
+            if (!Try(store.Name, "move shared points in", () => store.MoveTo(moves)))
+                failed.UnionWith(moves.Select(m => m.From.Key));
+        return failed;
+
+        static ViewerRef Ref(LinkedAccount a) => new(a.Platform, a.UserId, a.UserName);
+    }
+
+    private bool Try(string store, string what, Action action)
+    {
+        try
+        {
+            action();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            log.Error("Users", $"Could not {what} {store}", ex);
+            return false;
+        }
+    }
 
     /// <summary>
     /// The viewer's accounts: this one, and those confirmed or verified as the same person by an identity link (suggested
@@ -78,6 +136,9 @@ public sealed class ViewerData(IEnumerable<IViewerDataStore> stores, UserRegistr
     public ForgetResult Forget(string platform, string userId, string userName)
     {
         var accounts = AccountsOf(platform, userId, userName);
+        // The other accounts are being forgotten too, so only an account linked for points alone can keep the points.
+        var stay = MoveShared(accounts);
+        accounts = accounts.Where(a => !stay.Contains(a.Key)).ToArray();
         var result = ForgetWhere(v => accounts.Any(a => Same(v, a.Platform, a.UserId, a.UserName)));
         var counts = new Dictionary<string, int>(result.PerStore, StringComparer.Ordinal);
         foreach (var store in _persons)
@@ -160,9 +221,15 @@ public sealed class ViewerData(IEnumerable<IViewerDataStore> stores, UserRegistr
         return result;
     }
 
-    private void RunRetention()
+    /// <summary>One clean-up run; never throws.</summary>
+    internal async Task RunRetentionAsync()
     {
-        try { ApplyYouTubeRetention(_time.GetUtcNow()); }
+        try
+        {
+            if (youTube is null) ApplyYouTubeRetention(_time.GetUtcNow());
+            else await youTube.RunAsync(this, _stopping.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (_stopping.IsCancellationRequested) { }
         catch (Exception ex) { log.Error("Users", "YouTube data retention failed", ex); }
     }
 
@@ -174,5 +241,9 @@ public sealed class ViewerData(IEnumerable<IViewerDataStore> stores, UserRegistr
             ? string.Equals(v.UserId, userId, StringComparison.OrdinalIgnoreCase)
             : string.Equals(v.UserName, userName, StringComparison.OrdinalIgnoreCase));
 
-    public void Dispose() => _timer?.Dispose();
+    public void Dispose()
+    {
+        _stopping.Cancel();
+        _timer?.Dispose();
+    }
 }

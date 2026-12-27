@@ -21,6 +21,7 @@ public static class PollFeatures
             sp.GetServices<IPollAdapter>(), sp.GetRequiredService<AppLog>()));
         services.AddSingleton(sp => new ChatPolls(sp.GetRequiredService<AppPaths>(), sp.GetRequiredService<AppLog>(),
             sp.GetRequiredService<EventBus>(), sp.GetRequiredService<PollTracker>(), sp.GetService<PointsService>()));
+        services.AddSingleton<Users.IViewerDataStore>(sp => sp.GetRequiredService<ChatPolls>());
         services.AddSingleton<IPeriodicService>(sp => sp.GetRequiredService<ChatPolls>());
         services.AddSingleton<ISubActionHandler, StartChatPollSubAction>();
         services.AddSingleton<ISubActionHandler, EndChatPollSubAction>();

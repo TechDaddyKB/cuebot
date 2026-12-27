@@ -93,7 +93,7 @@ public static class GiveawayEvents
 /// tickets (and luck), never the same viewer twice; a redraw adds one more; cancelling refunds every ticket. The
 /// running giveaway is kept in giveaways.json. States go to overlay pages as <c>cuebot-giveaway</c>.
 /// </summary>
-public sealed class Giveaways : IPeriodicService, IDisposable
+public sealed partial class Giveaways : IPeriodicService, Users.IViewerDataStore, IDisposable
 {
     public const string OpenStatus = "open";
     public const string ClosedStatus = "closed";

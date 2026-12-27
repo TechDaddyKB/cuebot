@@ -35,7 +35,7 @@ public static class SubathonEvents
 /// <see cref="NewStreamGap"/> or more after the last platform went offline). Persisted in subathon.json; thread-safe.
 /// </para>
 /// </summary>
-public sealed class SubathonService : IPeriodicService, IDisposable
+public sealed class SubathonService : IPeriodicService, Users.IViewerDataStore, IDisposable
 {
     public static readonly TimeSpan NewStreamGap = TimeSpan.FromMinutes(15);
     public static readonly TimeSpan SaveEvery = TimeSpan.FromSeconds(10);
@@ -979,6 +979,31 @@ public sealed class SubathonService : IPeriodicService, IDisposable
         }
         if (changed || events.Length > 0) Changed?.Invoke();
         foreach (var e in events) _bus.Publish(e);
+    }
+
+    string Users.IViewerDataStore.Name => "subathon history";
+
+    IEnumerable<Users.ViewerHolding> Users.IViewerDataStore.Holdings(string platform)
+    {
+        lock (_gate)
+            return Log.Where(e => e.User.Length > 0 && string.Equals(e.Source, platform, StringComparison.OrdinalIgnoreCase))
+                .GroupBy(e => e.User, StringComparer.OrdinalIgnoreCase).Select(g => new Users.ViewerHolding("", g.Key, false, Written: g.Max(e => e.Time))).ToArray();
+    }
+
+    /// <summary>What was added to the timer or goal stays; the name goes.</summary>
+    int Users.IViewerDataStore.Forget(Func<Users.ViewerRef, bool> match)
+    {
+        int count;
+        lock (_gate)
+        {
+            var theirs = Log.Where(e => e.User.Length > 0 && e.Source.Length > 0).GroupBy(e => (Source: e.Source.ToLowerInvariant(), User: e.User.ToLowerInvariant()))
+                .Where(g => match(new Users.ViewerRef(g.Key.Source, "", g.First().User))).ToList();
+            foreach (var e in theirs.SelectMany(g => g)) e.User = "";
+            count = theirs.Count;
+            if (count > 0) SaveHistory();
+        }
+        if (count > 0) Changed?.Invoke();
+        return count;
     }
 
     private void Save() => _file?.ScheduleSave();

@@ -86,6 +86,14 @@ public interface IPersonDataStore
 
     /// <summary>Erases what it holds about the accounts; returns how many records changed.</summary>
     int Erase(IReadOnlyList<ViewerRef> accounts);
+
+    /// <inheritdoc cref="IViewerDataStore.Holdings"/>
+    IEnumerable<ViewerHolding> Holdings(string platform) => [];
+
+    /// <inheritdoc cref="IViewerDataStore.Rename"/>
+    void Rename(string platform, IReadOnlyDictionary<string, ViewerName> names)
+    {
+    }
 }
 
 /// <summary>
@@ -119,6 +127,7 @@ public sealed class IdentityLinks : IPersonDataStore, IDisposable
     private readonly ChatHub? _hub;
     private readonly AppLog? _appLog;
     private readonly TimeProvider _time;
+    private readonly YouTube.YouTubeViewerKeeper? _youTube;
     private readonly object _codeGate = new();
     private readonly Dictionary<string, LinkVerification> _codes = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ModActor> _codeActors = new(StringComparer.Ordinal);
@@ -127,8 +136,9 @@ public sealed class IdentityLinks : IPersonDataStore, IDisposable
 
     public IdentityLinks(ModLog log, Func<ModerationSettings>? settings = null, IEnumerable<IProtectedAccounts>? protectedAccounts = null,
         IEnumerable<IChannelRoles>? roles = null, UserRegistry? users = null, ChatHub? hub = null, IEnumerable<IAccountLookup>? lookups = null,
-        AppLog? appLog = null, TimeProvider? time = null)
+        AppLog? appLog = null, TimeProvider? time = null, YouTube.YouTubeViewerKeeper? youTube = null)
     {
+        _youTube = youTube;
         _log = log;
         var defaults = new ModerationSettings();
         _settings = settings ?? (() => defaults);
@@ -773,14 +783,16 @@ public sealed class IdentityLinks : IPersonDataStore, IDisposable
         if (stale.Count > 0) removed += RemoveSilently(stale);
         removed += _log.DeleteRejections(now.AddMonths(-r.LinkMonthsAfterEnd));
         removed += _log.DeleteNotes(editedBefore: now.AddMonths(-r.NoteMonthsAfterEdit));
-        if (_users is not null)
+        // With "keep viewers who stay away" on, YouTubeViewerKeeper checks these accounts and erases their notes.
+        if (_users is not null && _youTube?.KeepInactive != true)
         {
             // YouTube's 30-day rule for notes on accounts in no link: kept while the viewer is seen in chat.
             var cutoff = now.AddDays(-IdentityRetention.YouTubeRefreshDays);
             var linked = _log.AccountsWhere(null, null, null, "YouTube").Select(a => a.UserId).ToHashSet(StringComparer.Ordinal);
             var seen = _users.All().Where(u => LinkPlatforms.IsYouTube(u.Platform) && u.LastSeen >= cutoff).Select(u => u.UserId)
                 .ToHashSet(StringComparer.Ordinal);
-            foreach (var note in _log.NotesForPlatform("YouTube").Where(n => !linked.Contains(n.UserId) && !seen.Contains(n.UserId)))
+            foreach (var note in _log.NotesForPlatform("YouTube").Where(n => !linked.Contains(n.UserId) && !seen.Contains(n.UserId)
+                         && !(_youTube?.LastChecked(n.UserId) >= cutoff)))
                 removed += _log.DeleteNotes(note.Id);
         }
         if (removed > 0)
@@ -795,9 +807,11 @@ public sealed class IdentityLinks : IPersonDataStore, IDisposable
     /// YouTube's 30-day rule for links (section 9.3): a YouTube account in a link whose data is older than 25 days is read
     /// again from YouTube (<see cref="IAccountLookup"/>, 1 quota unit), which refreshes its name. One that is gone, or that
     /// could not be refreshed within 30 days, is dropped from its person. Seeing the account in chat also refreshes it.
+    /// Does nothing while <see cref="YouTube.YouTubeViewerKeeper"/> checks these accounts together with all others.
     /// </summary>
     public async Task<int> RefreshYouTubeAsync(DateTimeOffset now, CancellationToken ct = default)
     {
+        if (_youTube?.KeepInactive == true) return 0;
         var lookup = _lookups.FirstOrDefault(l => LinkPlatforms.IsYouTube(l.Platform));
         var due = _log.AccountsWhere(null, null, now.AddDays(-IdentityRetention.YouTubeRefreshStartDays), "YouTube");
         var dropped = new List<IdentityAccount>();
@@ -908,6 +922,18 @@ public sealed class IdentityLinks : IPersonDataStore, IDisposable
         }
         if (changed > 0) OnChanged(new IdentityLinkChange(IdentityLinkChange.Erased, null, []));
         return changed;
+    }
+
+    /// <summary>Linked accounts and accounts with notes.</summary>
+    public IEnumerable<ViewerHolding> Holdings(string platform) =>
+        _log.AccountsWhere(null, null, null, platform).Select(a => new ViewerHolding(a.UserId, a.Name, true, Written: a.LastRefreshed))
+            .Concat(_log.NotesForPlatform(platform).Select(n => new ViewerHolding(n.UserId, "", true, Written: n.EditedAt)));
+
+    public void Rename(string platform, IReadOnlyDictionary<string, ViewerName> names)
+    {
+        var now = _time.GetUtcNow();
+        foreach (var a in _log.AccountsWhere(null, null, null, platform))
+            if (names.TryGetValue(a.UserId, out var name)) _log.TouchAccount(a.Platform, a.UserId, name.Replace(a.Name), now);
     }
 
     private ITimer? _timer;

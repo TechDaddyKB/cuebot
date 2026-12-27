@@ -178,7 +178,7 @@ Your chat, and everything Cuebot says in it.
 - **Quotes** ([Quotes](../chat/quotes.md)): quotes saved from your streams. Buttons **Import…**, **Replace all**,
   **Export JSON…**, **Export CSV…**, **Re-index**; no cards.
 - **Users & Groups** ([Users and groups](../chat/users-and-groups.md)): viewers Cuebot has seen, and groups of them.
-    - Tabs **Users** (with **Forget viewer…** and **Export data**) | **Groups**.
+    - Tabs **Users** (with **Forget viewer…**, **Export data** and how long **YouTube viewers** are kept) | **Groups**.
 - **Mod portal** ([The mod portal](../mods/mod-portal.md)): let your mods help from their phone or browser.
     - Cards **Let your mods help from anywhere**, **Invite a mod**, **Mods**, **Recent changes by mods**, **Roles**.
 
