@@ -62,7 +62,7 @@ public sealed class SourceTextWatchTimeTests : IDisposable
     [InlineData("toptimeusername", TextCodeStatus.Differs)]
     [InlineData("randomregularuserhours", TextCodeStatus.Answered)]
     [InlineData("usertitle", TextCodeStatus.Answered)]
-    [InlineData("targetusernotes", TextCodeStatus.Answered)]
+    [InlineData("targetusernotes", TextCodeStatus.NotYet)]
     [InlineData("userid", TextCodeStatus.Answered)]
     [InlineData("userisspecialtyexcluded", TextCodeStatus.NotYet)]
     [InlineData("top10subscribers", TextCodeStatus.NotYet)]

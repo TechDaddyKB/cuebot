@@ -16,22 +16,22 @@ public sealed class SourceTextNotesTests : IDisposable
     public void Dispose() => _bench.Dispose();
 
     [Fact]
-    public async Task They_answer_what_the_streamer_keeps_about_the_viewer()
+    public async Task Only_the_title_and_id_can_appear_in_a_reply()
     {
         _bench.Notes.Set("twitch", "7", "ana", "Gardener", "likes tea");
-        Assert.Equal("7 Gardener likes tea", await _bench.Text("$userid $usertitle $usernotes"));
+        Assert.Equal("7 Gardener $usernotes", await _bench.Text("$userid $usertitle $usernotes"));
     }
 
     [Fact]
     public async Task A_viewer_without_any_gets_empty_text() =>
-        Assert.Equal("[][]", await _bench.Text("[$usertitle][$usernotes]"));
+        Assert.Equal("[][$usernotes]", await _bench.Text("[$usertitle][$usernotes]"));
 
     [Fact]
-    public async Task A_linked_account_has_the_same_note()
+    public async Task A_linked_account_cannot_publish_a_private_note()
     {
         _bench.Links.Link(new("twitch", "7", "ana"), new("kick", "8", "ana_k"));
         _bench.Notes.Set("kick", "8", "ana_k", "", "from kick");
-        Assert.Equal("from kick", await _bench.Text("$usernotes"));
+        Assert.Equal("$usernotes", await _bench.Text("$usernotes"));
     }
 
     [Fact]
@@ -39,7 +39,7 @@ public sealed class SourceTextNotesTests : IDisposable
     {
         const string note = "$username %userName% ~secret~ $math(1+1)$";
         _bench.Notes.Set("twitch", "7", "ana", note, note);
-        Assert.Equal(note + "|" + note, await _bench.Text("$usertitle|$usernotes"));
+        Assert.Equal(note + "|$usernotes", await _bench.Text("$usertitle|$usernotes"));
     }
 
     [Fact]

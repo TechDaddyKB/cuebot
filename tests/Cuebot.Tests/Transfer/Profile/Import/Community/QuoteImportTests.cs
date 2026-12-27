@@ -21,6 +21,21 @@ public sealed class QuoteImportTests : IAsyncLifetime
     private string File() => ImportJson.Write(Quotes.State()) + Quotes.TrySave() + System.IO.File.ReadAllText(Path.Combine(Host.Folder, "quotes.json"));
 
     [Fact]
+    public async Task A_quote_is_plain_text_even_after_an_undo_and_a_restart()
+    {
+        const string text = "<b>$username</b> %userName% ~var~ $math(1+1)$";
+        Source.Add((7, text + new string('x', 4000), "$game", null));
+        await _w.ImportAsync();
+        await _w.RestartAsync();
+        var saved = Quotes.Get(7)!;
+        Assert.Equal(text + new string('x', 4000), saved.Text);
+        Assert.Equal("$game", saved.Game);
+        Assert.Empty(saved.UserId);
+        await Host.Import.UndoAsync();
+        Assert.Null(Quotes.Get(7));
+    }
+
+    [Fact]
     public async Task Numbers_gaps_games_and_missing_dates_are_kept_after_a_restart_too()
     {
         Source.Add((3, " \"Never again\" - Ada ", "Chess", "2024-05-06 07:08:09 +02:00"));

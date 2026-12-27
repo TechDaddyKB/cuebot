@@ -245,7 +245,7 @@ public sealed class SourceTextFactsTests : IDisposable
             ["subsgiftedamount"] = "7", ["twitchsubcount"] = "4", ["twitchsubpoints"] = "6",
             ["useraccountdate"] = "03/01/2026", ["useraccountdays"] = "3", ["useravatar"] = "pic", ["usercolor"] = "red",
             ["userfollowage"] = "1 year", ["userfollowdate"] = "03/04/2025", ["userfollowdays"] = "365", ["userfollowmonths"] = "13",
-            ["userid"] = "11", ["usertitle"] = "Gardener", ["usernotes"] = "likes tea", ["userfollowyears"] = "1", ["userisfollower"] = "True", ["userismod"] = "True", ["userissubscriber"] = "True",
+            ["userid"] = "11", ["usertitle"] = "Gardener", ["userfollowyears"] = "1", ["userisfollower"] = "True", ["userismod"] = "True", ["userissubscriber"] = "True",
             ["userisvip"] = "False", ["userkickid"] = "$userkickid", ["userlastseendate"] = "03/04/2026", ["userlastseendays"] = "0",
             ["userlastseenprecise"] = "03/04/2026 05:06:07", ["userstreamgame"] = "Go", ["userstreamgamename"] = "Go",
             ["userstreamislive"] = "True", ["userstreamtitle"] = "Hello", ["usersubdurationmonths"] = "2", ["usersubmonths"] = "8",
@@ -272,6 +272,6 @@ public sealed class SourceTextFactsTests : IDisposable
     {
         string[][] lists = [[.. TextCodes.Variables.Keys], [.. TextCodes.Clock], [.. TextCodes.Runtime], [.. TextCodes.Missing], [.. TextCodes.Events]];
         Assert.Equal(lists.Sum(l => l.Length), lists.SelectMany(l => l).Distinct().Count());
-        Assert.Equal((84, 13, 106, 223, 44), (lists[0].Length, lists[1].Length, lists[2].Length, lists[3].Length, lists[4].Length));
+        Assert.Equal((84, 13, 105, 224, 44), (lists[0].Length, lists[1].Length, lists[2].Length, lists[3].Length, lists[4].Length));
     }
 }

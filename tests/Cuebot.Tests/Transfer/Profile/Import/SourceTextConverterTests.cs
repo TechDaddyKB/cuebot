@@ -12,7 +12,7 @@ public sealed class SourceTextConverterTests
     [InlineData("$$username $5", "$%userName% $5", false, "")]
     [InlineData("$dateyearx $targetusername $arg2:9text", "$dateyearx $targetusername $arg2:9text", true, "")]
     [InlineData("$userroles $usersubdate $oops", "$userroles $usersubdate $oops", false, "userroles usersubdate oops")]
-    [InlineData("$userid $usertitle $targetusernotes", "$userid $usertitle $targetusernotes", true, "")]
+    [InlineData("$userid $usertitle $targetusernotes", "$userid $usertitle $targetusernotes", true, "targetusernotes")]
     [InlineData("$arg3:2text $unicode65536", "$arg3:2text $unicode65536", false, "arg3:2text unicode65536")]
     [InlineData("%user% ~secret~ $math(2)$", @"\%user% \~secret~ \$math(2)$", true, "")]
     // Nothing here could be read as a Cuebot variable, so it stays exactly as the streamer wrote it.

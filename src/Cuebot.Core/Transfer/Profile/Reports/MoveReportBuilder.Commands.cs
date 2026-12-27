@@ -319,7 +319,8 @@ public sealed partial class MoveReportBuilder
                         draft.Add(MoveOutcome.Differs, "$" + name, "Cuebot has this text code in another form. Check what it says.");
                         break;
                     case TextCodeStatus.NotYet:
-                        draft.Add(MoveOutcome.Later, "$" + name, "Cuebot cannot answer this text code yet.");
+                        draft.Add(MoveOutcome.Later, "$" + name, name.EndsWith("usernotes", StringComparison.Ordinal)
+                            ? "Viewer notes are private. Cuebot leaves this code as text." : "Cuebot cannot answer this text code yet.");
                         break;
                     case TextCodeStatus.Unknown:
                         draft.Add(MoveOutcome.NeedsALook, "$" + name, "Cuebot does not know this text code. It may be ordinary text.");
