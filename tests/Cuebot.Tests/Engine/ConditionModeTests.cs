@@ -65,4 +65,19 @@ public class ConditionModeTests
         parameters["caseSensitive"] = "true";
         Assert.False(await Check(parameters));
     }
+
+    [Fact]
+    public void Decimal_ranges_and_empty_lists_are_independent_of_the_current_culture()
+    {
+        var before = System.Globalization.CultureInfo.CurrentCulture;
+        try
+        {
+            System.Globalization.CultureInfo.CurrentCulture = new("de-DE");
+            Assert.True(Conditions.Evaluate("1.5", "between", "1.4..1.6"));
+            Assert.False(Conditions.Evaluate("1,5", "between", "1.4..1.6"));
+            Assert.False(Conditions.Evaluate("", "contains any", " | | "));
+            Assert.True(Conditions.Evaluate("", "is not one of", " | | "));
+        }
+        finally { System.Globalization.CultureInfo.CurrentCulture = before; }
+    }
 }

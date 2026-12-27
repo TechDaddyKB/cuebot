@@ -65,4 +65,18 @@ public sealed class RandomNoRepeatTests : IDisposable
         Assert.Equal(["x", "x", "y", "z"], _engine.Calls.Take(4).Order());
         Assert.Equal(["x", "x", "y", "z"], _engine.Calls.Skip(4).Order());
     }
+
+    [Fact]
+    public async Task Parallel_picks_share_a_round_and_a_new_profile_starts_fresh()
+    {
+        var memory = new RoundMemory();
+        var items = new[] { "a", "b", "c", "d" };
+        string? Pick(RoundMemory rounds, string[] choices) =>
+            rounds.Pick("key", choices, x => x, _ => 1, new SequenceRandom(0));
+        var picks = await Task.WhenAll(items.Select(_ => Task.Run(() => Pick(memory, items))));
+        Assert.Equal(items, picks.Order());
+        Assert.Equal("a", Pick(new RoundMemory(), items));
+        Assert.Equal("a", Pick(memory, ["a"]));
+        Assert.Equal("a", Pick(memory, ["a"]));
+    }
 }
