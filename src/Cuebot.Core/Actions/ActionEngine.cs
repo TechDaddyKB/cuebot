@@ -634,10 +634,13 @@ public sealed class ActionEngine : IDisposable
     }
 
     /// <summary>Runs ONE enabled step of <paramref name="candidates"/>, picked by weight.</summary>
-    internal async Task<FlowOutcome> RunRandomAsync(ActionRunContext context, IReadOnlyList<SubActionDefinition> candidates, CancellationToken ct)
+    internal async Task<FlowOutcome> RunRandomAsync(ActionRunContext context, IReadOnlyList<SubActionDefinition> candidates, CancellationToken ct,
+        RoundMemory? memory = null, string key = "")
     {
         var enabled = candidates.Where(s => s.Enabled).ToArray();
-        var pick = WeightedRandom.Pick(enabled, s => s.Weight, _random);
+        var pick = memory is null
+            ? WeightedRandom.Pick(enabled, s => s.Weight, _random)
+            : memory.Pick(key, enabled, s => s.Id.ToString(), s => s.Weight, _random);
         return pick is null ? FlowOutcome.Completed : await RunStepAsync(context, pick, ct).ConfigureAwait(false);
     }
 

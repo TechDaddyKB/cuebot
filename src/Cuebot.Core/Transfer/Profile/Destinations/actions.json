@@ -209,7 +209,7 @@
     {"key":"35:MusicPlayer/9 ShuffleOn","status":"kept","reason":"kept_feature","reasonArg":"local music player","plan":"phase5"},
     {"key":"36:LumiaStream/0 TriggerCommand","status":"works","targets":[{"kind":"subAction","id":"lumia.sendCommand"}],"reason":"exact_match","plan":"done"},
     {"key":"36:LumiaStream/1 SetLightsColor","status":"differs","targets":[{"kind":"subAction","id":"lumia.setColor"}],"reason":"light_time","plan":"phase3.14"},
-    {"key":"37:Random/pick N","status":"planned","targets":[{"kind":"subAction","id":"core.group"}],"reason":"action_planned_small_step","reasonArg":"random without repeats","plan":"phase1.8"},
+    {"key":"37:Random/pick N","status":"differs","targets":[{"kind":"subAction","id":"core.group"}],"reason":"action_adapted","reasonArg":"one pick per group; use one group for each extra pick","plan":"done"},
     {"key":"38:Script/0 CSharp","status":"needsYou","targets":[{"kind":"subAction","id":"code.csharp"}],"reason":"action_needs_review","reasonArg":"C# script","plan":"phase1.9","sensitive":true},
     {"key":"38:Script/1 Python","status":"needsYou","targets":[{"kind":"subAction","id":"code.python"}],"reason":"action_needs_review","reasonArg":"Python script","plan":"phase1.9","sensitive":true},
     {"key":"38:Script/2 Javascript","status":"kept","reason":"kept_disabled","plan":"phase5","sensitive":true},

@@ -13,6 +13,7 @@ internal static class EngineFeatures
         services.AddSingleton(_ => new ActionHistory());
         services.AddSingleton<IRandomSource>(SystemRandomSource.Instance);
         services.AddSingleton<SignalService>();
+        services.AddSingleton<RoundMemory>();
 
         services.AddSingleton<ISubActionHandler, DelaySubAction>();
         services.AddSingleton<ISubActionHandler, LogSubAction>();

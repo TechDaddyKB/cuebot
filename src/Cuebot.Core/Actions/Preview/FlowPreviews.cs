@@ -265,7 +265,7 @@ internal sealed class ParallelPreview : IStepPreview
 internal sealed class GroupPreview : IStepPreview
 {
     public string TypeId => GroupSubAction.Id;
-    public IReadOnlyList<PreviewSetting> Settings { get; } = [new("name", "Group"), new("random", "false"), new("color")];
+    public IReadOnlyList<PreviewSetting> Settings { get; } = [new("name", "Group"), new("random", "false"), new("noRepeat", "false"), new("color")];
 
     public PreviewFlow Preview(PreviewCall call)
     {

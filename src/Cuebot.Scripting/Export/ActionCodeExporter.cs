@@ -216,7 +216,9 @@ public static class ActionCodeExporter
             var children = step.Branches.GetValueOrDefault(GroupSubAction.Steps) ?? [];
             if (string.Equals(step.Parameters.GetValueOrDefault("random"), "true", StringComparison.OrdinalIgnoreCase))
             {
-                RandomPick(children, comment: $"Group \"{OneLine(name)}\": runs ONE of its steps at random, picked by weight.");
+                var norepeat = string.Equals(step.Parameters.GetValueOrDefault("noRepeat"), "true", StringComparison.OrdinalIgnoreCase)
+                    ? " The script can repeat a step before the others ran: it does not remember earlier runs." : "";
+                RandomPick(children, comment: $"Group \"{OneLine(name)}\": runs ONE of its steps at random, picked by weight.{norepeat}");
                 return;
             }
             Line(Comment($"Group \"{OneLine(name)}\""));

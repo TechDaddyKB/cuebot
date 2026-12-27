@@ -435,6 +435,7 @@
       "fields": {
         "name": "A name for the group so you can see what is inside, like \"Greetings\". Only for you.",
         "random": "Tick to run only ONE step inside, picked at random, instead of all of them. Each step's weight makes it more or less likely.",
+        "noRepeat": "With one random step: tick to run every step once before any step runs again. New steps join the current round. Cuebot forgets the round when it closes.",
         "color": "A color for the group in the editor, like #3A7BD5. Empty uses the normal color. It only changes how it looks."
       },
       "variables": {}
@@ -877,6 +878,7 @@
         "variable": "The variable that receives the line, without % signs. The default randomLine means you use %randomLine%.",
         "skipEmpty": "Tick to never pick an empty line.",
         "count": "How many different lines to pick. With more than 1, the extra ones go in randomLine1, randomLine2, and so on.",
+        "noRepeat": "Tick to read every line once before any line comes again, per file. Edited or new lines count as not read. Cuebot forgets the round when it closes.",
         "parseVariables": "Tick to replace any %variables% written inside the line with their values.",
         "autoType": "Tick so a line that holds a number is stored as a real number. Untick if unsure."
       },

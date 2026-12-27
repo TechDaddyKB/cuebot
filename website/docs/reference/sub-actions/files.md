@@ -87,6 +87,7 @@ Picks a random line from a text file and saves it in a variable. Great for a lis
 | **Save in variable** | The variable that receives the line, without % signs. The default randomLine means you use %randomLine%. Starts as: `randomLine`. |
 | **Skip empty lines** | Tick to never pick an empty line. Starts as: `true`. |
 | **How many lines** | How many different lines to pick. With more than 1, the extra ones go in randomLine1, randomLine2, and so on. Starts as: `1`. |
+| **Use every line once before repeating** | Tick to read every line once before any line comes again, per file. Edited or new lines count as not read. Cuebot forgets the round when it closes. Starts as: `false`. |
 | **Parse variables** | Tick to replace any %variables% written inside the line with their values. Starts as: `false`. |
 | **Attempt auto-typing** | Tick so a line that holds a number is stored as a real number. Untick if unsure. Starts as: `false`. |
 
