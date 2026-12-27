@@ -28,6 +28,7 @@
   var tab = "settings";
   var dirty = false;
   var badData = false;   // the saved Data is not a JSON object: the Settings form must not overwrite it with {}
+  var review = null;     // {hash} while imported code waits for approval; it is only shown as text then
   var previewTimer = null;
   var previewDoc = null;
 
@@ -57,6 +58,7 @@
   function changed() {
     dirty = true;
     $("save").disabled = false;
+    updateApprove();
     status("Unsaved changes");
     schedulePreview();
   }
@@ -171,7 +173,7 @@
           file.value = "";
         });
         var parts = [url, pick, file];
-        if (type === "image-input" && !multiple && value) parts.push(el("img", { class: "thumb", src: value, alt: "" }));
+        if (type === "image-input" && !multiple && value && !review) parts.push(el("img", { class: "thumb", src: value, alt: "" }));
         return el("div", { class: "row" }, parts);
       default:
         var input = el("input", { type: "text", id: id });
@@ -246,6 +248,45 @@
     return true;
   }
 
+  // ---- Approval of imported code ----------------------------------------------------------------------------------
+
+  /** Shows the approval in place of the preview while the saved code waits, with that code as plain text. */
+  function showReview(code) {
+    review = code.needsApproval ? { hash: code.hash } : null;
+    $("review").hidden = !review;
+    $("preview-side").classList.toggle("locked", !!review);
+    $("review-read").checked = false;
+    var box = $("review-code");
+    box.textContent = "";
+    if (review) {
+      Object.keys(PANES).forEach(function (k) {
+        var text = String(code[k] || "").trim();
+        if (!text || text === "{}") return;
+        box.appendChild(el("h3", { text: PANES[k] }));
+        box.appendChild(el("pre", { text: code[k] }));
+      });
+    }
+    updateApprove();
+  }
+
+  function updateApprove() {
+    $("approve").disabled = !review || dirty || !$("review-read").checked;
+    $("review-hint").textContent = dirty ? "Save your changes first, then read and approve what you saved." : "";
+  }
+
+  function approve() {
+    $("approve").disabled = true;
+    post(api + "/approve?" + auth, { hash: review.hash }).then(function () {
+      showReview({});
+      renderForm();
+      refreshPreview();
+      status("Approved. This code can run now.");
+    }).catch(function (e) {
+      updateApprove();
+      status("Not approved: " + e.message, true);
+    });
+  }
+
   // ---- Preview ----------------------------------------------------------------------------------------------------
 
   function schedulePreview() {
@@ -254,7 +295,7 @@
   }
 
   function refreshPreview() {
-    if (!commitCode()) return;
+    if (review || !commitCode()) return;
     post(api + "/preview?" + auth, state).then(function (doc) {
       previewDoc = doc;
       preview.show(doc.src);
@@ -312,7 +353,15 @@
     status("Saving…");
     post(api + "?" + auth, state).then(function () {
       dirty = false;
-      status("Saved. Overlays using this widget reload now.");
+      if (!review) {
+        status("Saved. Overlays using this widget reload now.");
+        return;
+      }
+      // The approval is for what is saved now, so show that.
+      return fetch(api + "?" + auth, { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (code) {
+        showReview(code);
+        status("Saved. Read and approve the code before it can run.");
+      });
     }).catch(function (e) {
       $("save").disabled = false;
       status("Could not save: " + e.message, true);
@@ -328,6 +377,7 @@
       var savedData = parseObject(state.data);
       badData = savedData === null;
       data = savedData || {};
+      showReview(code);
       renderForm();
       refreshPreview();
       status(badData ? "Data is not a JSON object. Fix it in the Data tab before changing settings." : "", badData);
@@ -350,6 +400,8 @@
     t.dispatchEvent(new Event("input"));
   });
   $("save").addEventListener("click", save);
+  $("review-read").addEventListener("change", updateApprove);
+  $("approve").addEventListener("click", approve);
   // Reset: the preview starts over without what pretend events and test buttons stored (hype cup balls, boss HP).
   $("emulate-clear").addEventListener("click", function () { previewStore = {}; refreshPreview(); });
   common.bindPage(save, function () { return dirty; }, preview.fit);

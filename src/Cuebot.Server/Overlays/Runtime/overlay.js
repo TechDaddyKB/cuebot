@@ -189,6 +189,7 @@
         staticLayer(box, layer);
         return;
       }
+      if (layer.needsApproval) return;   // imported code the streamer has not approved: the layer stays empty
 
       var frame = document.createElement("iframe");
       // Scripts on the widget's own origin; no popups, forms or navigating the overlay page.
@@ -203,6 +204,7 @@
       fetch(base() + "/l/" + encodeURIComponent(layer.id) + "?" + token(), { cache: "no-store" })
         .then(function (r) { return r.json(); })
         .then(function (doc) {
+          if (doc.needsApproval || !doc.src) return;
           entry.doc = doc;
           frame.addEventListener("load", function () {
             entry.frameReady = true;
