@@ -108,7 +108,15 @@ public sealed class GlobalVariables : IDisposable
 
     /// <summary>Sets the extras of a counter, by variable name. Setting a path here approves it on this computer.</summary>
     /// <exception cref="ArgumentException">The text file cannot be used (see <see cref="TextFileProblem"/>).</exception>
-    public void SetCounterOptions(string name, CounterOptions options)
+    public void SetCounterOptions(string name, CounterOptions options) => Change(name, options, approve: true);
+
+    /// <summary>
+    /// Sets the extras without permission to write the text file, for an import and its undo: only the streamer gives that.
+    /// A path that was allowed before and stays the same keeps its permission.
+    /// </summary>
+    internal void PutCounterOptions(string name, CounterOptions options) => Change(name, options, approve: false);
+
+    private void Change(string name, CounterOptions options, bool approve)
     {
         name = name.Trim();
         ArgumentException.ThrowIfNullOrEmpty(name);
@@ -116,14 +124,15 @@ public sealed class GlobalVariables : IDisposable
         options = options with { TextFile = path };
         lock (_gate)
         {
-            if (path is not null && TextFileProblem(path, name) is { } problem) throw new ArgumentException(problem);
+            if (approve && path is not null && TextFileProblem(path, name) is { } problem) throw new ArgumentException(problem);
             var old = _counters.GetValueOrDefault(name);
             var approved = _approvedPaths.GetValueOrDefault(name);
-            if (approved != path)
+            var allowed = approve || approved == path ? path : null;
+            if (approved != allowed)
             {
                 if (approved is not null) _textFiles?.Forget(Path.GetFullPath(approved));
-                if (path is null) _approvedPaths.Remove(name);
-                else _approvedPaths[name] = path;
+                if (allowed is null) _approvedPaths.Remove(name);
+                else _approvedPaths[name] = allowed;
                 if (_counterApprovals is not null)
                 {
                     _counterApprovals.Value.Clear();
@@ -133,7 +142,7 @@ public sealed class GlobalVariables : IDisposable
             }
             if (old == options || (old is null && options.IsDefault))
             {
-                if (approved != path) WriteTextFile(name);
+                if (approved != allowed) WriteTextFile(name);
                 return;
             }
             if (options.IsDefault) _counters.Remove(name);
@@ -416,6 +425,9 @@ public sealed class GlobalVariables : IDisposable
 
     /// <summary>Writes pending changes to disk now; returns why that failed, or null.</summary>
     public Exception? TrySave() => _file?.TrySave();
+
+    /// <summary>The same for the counters' extras and the permissions for their files.</summary>
+    internal Exception? TrySaveCounters() => _countersFile?.TrySave() ?? _counterApprovals?.TrySave();
 
     private GlobalVariableChange Store(string name, object? value, bool persist)
     {

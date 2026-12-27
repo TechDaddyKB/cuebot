@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Cuebot.Core.Actions;
 using Cuebot.Core.Commands;
 using Cuebot.Core.Variables;
@@ -244,7 +245,20 @@ internal sealed class ChatCommandStore(CommandStore commands) : IImportStore, IO
 }
 
 /// <summary>A global variable as import data.</summary>
-internal sealed record ImportedGlobal(object? Value, bool Persisted);
+internal sealed record ImportedGlobal(object? Value, bool Persisted)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ResetOnStart { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? TextFile { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Decimals { get; init; }
+
+    [JsonIgnore]
+    public CounterOptions Options => new(ResetOnStart, TextFile, Decimals);
+}
 
 /// <summary>Global variables, by name.</summary>
 internal sealed class GlobalStore(GlobalVariables globals) : IImportStore
@@ -257,7 +271,14 @@ internal sealed class GlobalStore(GlobalVariables globals) : IImportStore
     {
         var found = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var key in keys)
-            if (globals.TryGetValue(key, out var value)) found[key] = ImportJson.Write(new ImportedGlobal(value, globals.IsPersisted(key)));
+        {
+            if (!globals.TryGetValue(key, out var value)) continue;
+            var counter = globals.GetCounterOptions(key);
+            found[key] = ImportJson.Write(new ImportedGlobal(value, globals.IsPersisted(key))
+            {
+                ResetOnStart = counter.ResetOnStart, TextFile = counter.TextFile, Decimals = counter.Decimals,
+            });
+        }
         return found;
     }
 
@@ -270,11 +291,13 @@ internal sealed class GlobalStore(GlobalVariables globals) : IImportStore
         ImportJson.ThrowIfStale(writes, Read([.. writes.Select(w => w.Key)]));
         foreach (var (name, saved) in values)
         {
+            // Before the value: a file that is no longer allowed must not get the new number.
+            globals.PutCounterOptions(name, saved?.Options ?? new CounterOptions());
             if (saved is null) globals.Remove(name, quiet: true);
             else globals.SetValue(name, VariableValues.Normalize(saved.Value), saved.Persisted, quiet: true);
         }
         return Task.CompletedTask;
     }
 
-    public Exception? TrySave() => globals.TrySave();
+    public Exception? TrySave() => globals.TrySaveCounters() ?? globals.TrySave();
 }

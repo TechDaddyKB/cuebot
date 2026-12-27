@@ -108,7 +108,7 @@ public sealed class ImportStepTests : IAsyncLifetime
         var steps = await StepsAsync(Count(), Count("1.5"), Count(name: "gone"),
             Step("SpecialIdentifierActionModel", 12, new() { ["SpecialIdentifierName"] = "wins", ["ReplacementText"] = "1", ["MakeGloballyUsable"] = true }));
         Assert.Equal("wins2", steps[0].Parameters["name"]);
-        AssertPlaceholder(steps[1]);
+        Assert.Equal(("wins2", "1.5"), (steps[1].Parameters["name"], steps[1].Parameters["value"]));
         Assert.Equal("core.comment", steps[2].Type);
         Assert.Equal("wins3", steps[3].Parameters["name"]);
         Assert.Equal(100, await RunAsync());

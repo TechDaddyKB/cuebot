@@ -104,4 +104,5 @@ public sealed class ProfileImportBuilder
 /// <summary>A counter of the source.</summary>
 /// <param name="Variable">The global variable that holds it, or null.</param>
 /// <param name="Problem">Why there is none.</param>
-internal sealed record ImportedCounter(string? Variable, string? Problem);
+/// <param name="Decimals">It counts in fractions.</param>
+internal sealed record ImportedCounter(string? Variable, string? Problem, bool Decimals = false);

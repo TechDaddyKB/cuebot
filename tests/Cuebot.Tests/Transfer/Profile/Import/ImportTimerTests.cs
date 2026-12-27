@@ -68,21 +68,24 @@ public sealed class ImportTimerTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Counters_with_whole_numbers_come_over_and_the_others_are_listed()
+    public async Task Counters_come_over_and_those_without_a_usable_number_or_name_are_listed()
     {
         JsonObject Counter(string name, JsonNode? amount, bool reset = false) => new() { ["Name"] = name, ["Amount"] = amount, ["ResetOnLoad"] = reset };
         _w.Source.Json["Counters"] = new JsonObject
         {
-            ["wins"] = Counter("wins", -3), ["my deaths"] = Counter("my deaths", 4.0), ["half"] = Counter("half", 2.5),
+            ["wins"] = Counter("wins", -3), ["my deaths"] = Counter("my deaths", 4.0), ["half"] = Counter("half", 2.5), ["huge"] = Counter("huge", 1e20),
             ["today"] = Counter("today", 9, reset: true), ["mydeaths"] = Counter("mydeaths", 1),
         };
         var plan = (await _w.ImportAsync()).Plan;
         Assert.Equal((-3L, 4L, 0L), (H.Globals.GetValue("wins"), H.Globals.GetValue("mydeaths"), H.Globals.GetValue("today")));
-        Assert.False(H.Globals.Contains("half"));
+        Assert.Equal(2.5m, H.Globals.GetValue("half"));
+        Assert.False(H.Globals.Contains("huge"));
         ProfileImportItem Item(string name) => plan.Items.Single(i => i.Name == name);
-        Assert.Equal(ProfileImportStatus.Skipped, Item("half").Status);
-        Assert.Contains("decimals", Item("half").Why);
-        Assert.Contains(Item("today").Notes, n => n.Contains("set it back to 0"));
+        Assert.Equal(ProfileImportStatus.Skipped, Item("huge").Status);
+        Assert.Contains("too large", Item("huge").Why);
+        Assert.True(H.Globals.GetCounterOptions("today").ResetOnStart);
+        Assert.True(H.Globals.GetCounterOptions("half").Decimals);
+        Assert.True(H.Globals.GetCounterOptions("wins").IsDefault);
         Assert.Equal(ProfileImportStatus.Skipped, Item("mydeaths").Status);
     }
 }

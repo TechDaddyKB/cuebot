@@ -47,7 +47,6 @@ internal static class LocalReview
         "ConsumablesActionModel" or "ModerationActionModel" => ViewerSteps.Problem(step),
         "RandomActionModel" or "RepeatActionModel" => ContainerSteps.Problem(step),
         "WaitActionModel" => WaitStep.Problem(step),
-        "CounterActionModel" => CounterStep.Problem(step),
         _ => null,
     };
 

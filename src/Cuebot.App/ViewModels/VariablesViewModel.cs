@@ -219,7 +219,7 @@ public sealed partial class VariablesViewModel : PageViewModel
             _viewer.SetGlobal(name, EditValue, EditPersisted, AutoType);
             if (counter)
             {
-                _viewer.SetCounterOptions(name, new CounterOptions(EditResetOnStart, path.Length > 0 ? path : null));
+                _viewer.SetCounterOptions(name, _viewer.CounterOptions(name) with { ResetOnStart = EditResetOnStart, TextFile = path.Length > 0 ? path : null });
                 Show(_viewer.CounterOptions(name));
             }
             Status = $"Set ~{name}~ ({(EditPersisted ? "persisted" : "temporary")}).";

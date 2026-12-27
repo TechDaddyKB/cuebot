@@ -177,6 +177,10 @@ click **Set**.
 
 Deleting the variable on this page removes its extras too.
 
+**Counters you move from another bot** keep these extras. For a counter that wrote to a text file, Cuebot puts the path of
+a new file in your documents folder, in **Cuebot counters**. Nothing is written until you select the counter here and click
+**Set**. Then point your text source in OBS at the new file.
+
 ## Viewer variables
 
 A **user variable** belongs to one viewer. "CozyCass has 3 hugs, Kitsune has 7." They are not written with signs in
