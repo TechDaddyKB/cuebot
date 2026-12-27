@@ -101,8 +101,8 @@ internal sealed class ContainerSteps : ISourceStepTranslator
         if (!random) return Repeat(times, amount, context, () => context.Steps(step.Children));
 
         var (once, remember) = (step.Fields.Flag("NoDuplicates"), step.Fields.Flag("PersistNoDuplicates"));
-        if (times == 1) return StepTranslation.Of(Group(step, context, remember));
-        if (once || remember) return StepTranslation.NotYet("Cuebot cannot pick several different steps at random yet.");
+        if (times == 1) return StepTranslation.Of(Group(step, context, once && remember));
+        if (once) return StepTranslation.NotYet("Cuebot cannot pick several different steps at random yet.");
         return Repeat(times, amount, context, () => [Group(step, context, false)]);
     }
 

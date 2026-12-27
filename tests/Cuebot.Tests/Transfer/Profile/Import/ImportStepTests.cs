@@ -128,6 +128,17 @@ public sealed class ImportStepTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Random_memory_only_applies_when_duplicates_are_forbidden()
+    {
+        var steps = await StepsAsync(Step("RandomActionModel", 37, new()
+        {
+            ["Amount"] = "1", ["PersistNoDuplicates"] = true, ["NoDuplicates"] = false,
+            ["Actions"] = new JsonArray(Count(), Count()),
+        }));
+        Assert.False(steps.Single().Parameters.ContainsKey("noRepeat"));
+    }
+
+    [Fact]
     public async Task Groups_and_random_picks_run_what_is_in_them()
     {
         var steps = await StepsAsync(
@@ -294,6 +305,33 @@ public sealed class ImportStepTests : IAsyncLifetime
         public IReadOnlyCollection<string> Kinds { get; } = ["InputActionModel", "WaitActionModel"];
         public StepTranslation Translate(SourceStep step, SourceStepContext context) =>
             StepTranslation.Of(context.Make("core.comment", ("text", context.Text("a"))), context.Make("core.comment", ("text", "b")));
+    }
+
+    [Fact]
+    public async Task An_imported_cycle_stops_at_the_engine_limit()
+    {
+        JsonObject Call(string target) => Command(0, target, new() { ["WaitForCommandToFinish"] = true, ["IgnoreUsageRequirements"] = true });
+        var a = Guid.NewGuid().ToString();
+        var b = _w.AddChat("Other", "other", [Call(a)]);
+        _w.AddChat("Test", "test", [Call(b)], id: a);
+        await _w.ImportAsync();
+        await RunAsync();
+        var runs = H.Get<ActionEngine>().History.Entries;
+        Assert.Equal(ActionEngine.MaxDepth + 1, runs.Count);
+        Assert.All(runs, run => Assert.Equal(ActionRunState.Failed, run.State));
+    }
+
+    [Fact]
+    public async Task Failed_step_ends_only_its_own_branch_inside_nested_conditions()
+    {
+        var fail = Step("WaitActionModel", 7, new() { ["Amount"] = "1" });
+        var inner = If(0, "a", "b", "", 1, fail, Count("100"));
+        inner["Clauses"]!.AsArray().Add(new JsonObject { ["ComparisionType"] = 0, ["Value1"] = "a", ["Value2"] = "a" });
+        var outer = If(0, "1", "1", "", 0, inner, Count("10"));
+        outer["Clauses"]!.AsArray().Add(new JsonObject { ["ComparisionType"] = 0, ["Value1"] = "b", ["Value2"] = "b" });
+        await StepsAsync(outer, Count());
+        H.Edit(p => TransferReferences.Walk(p.Actions.Single().SubActions).Single(s => s.Type == "core.delay").Type = "test.missing");
+        Assert.Equal(18, await RunAsync());
     }
 
     [Fact]
