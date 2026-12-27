@@ -5,8 +5,6 @@ namespace Cuebot.Core.Transfer.Profile.Import;
 /// <summary>Counters become global variables with the same name.</summary>
 internal sealed class CounterImport : IProfileImportPart
 {
-    private const string Role = "global";
-
     public int Order => 10;
 
     public void Plan(ProfileImportBuilder builder)
@@ -22,7 +20,9 @@ internal sealed class CounterImport : IProfileImportPart
                 builder.Counters.TryAdd(counter.Name, new ImportedCounter(null, problem));
                 continue;
             }
-            if (!builder.IsKnown(counter.Id, Role) && builder.Globals.Contains(name))
+            // A source row can keep its key while changing the destination variable. Ownership is per variable.
+            var role = "global/" + name.ToUpperInvariant();
+            if (!builder.IsKnown(counter.Id, role) && builder.Globals.Contains(name))
             {
                 var clash = $"Cuebot already has a variable called \"{name}\". It was not touched.";
                 item.Clash(clash);
@@ -33,7 +33,7 @@ internal sealed class CounterImport : IProfileImportPart
             if (name != counter.Name) item.Note($"In Cuebot it is called \"{name}\".");
             if (counter.ResetOnStart) item.Note("The other bot set it back to 0 at every start. Cuebot keeps the number, so it starts at 0 once.");
             if (counter.SaveToFile) item.Note("The other bot wrote it to a text file. Cuebot does not do that yet.");
-            item.Put(GlobalStore.Id, Role, new ImportedGlobal(counter.ResetOnStart ? 0L : (long)counter.Amount!.Value, true), key: name);
+            item.Put(GlobalStore.Id, role, new ImportedGlobal(counter.ResetOnStart ? 0L : (long)counter.Amount!.Value, true), key: name);
 
             string? Problem()
             {

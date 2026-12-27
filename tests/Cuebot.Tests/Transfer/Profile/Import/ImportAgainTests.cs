@@ -162,6 +162,30 @@ public sealed class ImportAgainTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_renamed_source_counter_cannot_claim_an_equal_global()
+    {
+        H.Globals.SetValue("mine", 7L, persist: true);
+        await _w.ImportAsync();
+        var counter = _w.Source.Json["Counters"]!["wins"]!;
+        counter["Name"] = "MINE";
+        counter["Amount"] = 99;
+        var newer = await _w.ImportAsync();
+        Assert.Equal(7L, H.Globals.GetValue("mine"));
+        Assert.Contains(newer.Plan.Items, i => i.Status == ProfileImportStatus.Clash);
+    }
+
+    [Fact]
+    public async Task Undo_reports_a_deleted_action_and_keeps_its_other_half()
+    {
+        await _w.ImportAsync();
+        H.Edit(p => p.Actions.RemoveAll(a => a.Name == "Hello"));
+        Assert.Contains(H.Import.PreviewUndo()!.Kept, k => k.Kind == "actions");
+        await H.Import.UndoAsync();
+        Assert.NotNull(H.Command("Hello"));
+        Assert.Equal(ProfileImportStatus.YouDeleted, Item(await PlanAsync(), "Hello").Status);
+    }
+
+    [Fact]
     public async Task A_deleted_item_does_not_come_back_by_itself()
     {
         await _w.ImportAsync();

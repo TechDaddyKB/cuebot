@@ -154,7 +154,7 @@ public sealed class ProfileImportService : IDisposable
         }).ToList();
 
         // Parts of one item stay together. The records of an item follow the item.
-        var edited = states.Where(s => s is { Same: false, Undone: false } && s.Store != _toDo).ToList();
+        var edited = states.Where(s => !s.Same && (!s.Undone || s.Now is null) && s.Store != _toDo).ToList();
         var keep = edited.Select(s => s.Item.Owner).ToHashSet();
         var leaving = states.Where(s => !keep.Contains(s.Item.Owner)).ToList();
         KeepUsedQueues();
