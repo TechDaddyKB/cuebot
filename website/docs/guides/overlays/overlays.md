@@ -195,6 +195,7 @@ Under each overlay, every widget and layer has its own row: its name and buttons
 | **W** | How wide it is, in pixels. |
 | **H** | How tall it is, in pixels. |
 | **Edit…** | Opens the widget in the [widget editor](widget-editor.md) (or the [alert designer](alerts.md) for an alert box) in your web browser: settings, code and a preview with pretend events. Only widgets have it: text, picture, video and slideshow layers are changed with **Design…**. |
+| **Read and approve…** | In place of **Edit…** while code from an import waits for you. See [Approve imported code](widget-editor.md#approve-imported-code). |
 | **Share** | Saves just this widget (for example an alert box with all its designs) as one file. The menu has one choice: **Export package…** for Cuebot's own widgets, or **Export with its code (I own the rights to share it)…** for a widget with custom code. |
 | **Remove** | Takes the layer off this overlay. A widget stays in your widget library, so you can add it again. A text, picture, video or slideshow layer is gone for good (only the designer has **Undo**). |
 

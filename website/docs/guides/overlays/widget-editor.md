@@ -236,6 +236,27 @@ If saving fails, the status says "Could not save:" and why, and **Save** stays l
 Nothing is kept until you click **Save**. If you close the tab or go to another page with unsaved changes, your
 browser asks whether you really want to leave. Choose to stay, then click **Save**.
 
+## Approve imported code
+
+When you [bring your setup over from another bot](../start/moving-from-streamer-bot.md#coming-from-another-bot), your own
+HTML, CSS and JavaScript comes along. Cuebot does not run that code until you have read it. Until then the layer stays
+empty: on your overlay, in the designer and in the preview, even when the layer is shown.
+
+1. On **On stream > Overlays & Widgets**, click **Read and approve…** on the widget's row. In the designer, select the
+   widget and click **Read and approve…** in **Properties**.
+2. Read the code on the right. Code can load things from the internet and use everything a widget can use. If you do not
+   know what it does, ask someone you trust.
+3. Tick **I have read this code** and click **Approve**.
+
+The code runs from then on. If the layer is hidden, show it in the designer.
+
+- **You change the code here and save:** approved code stays approved. Code you have not approved still waits.
+- **The code changes in another way** (a new import, a file changed outside Cuebot, a mod or an AI app that changes the
+  widget): it waits again until you read it.
+- **Copies and shared files:** a copy of imported code needs its own approval, also on someone else's computer.
+
+Widgets you made in Cuebot never ask this.
+
 ## Mods and the widget editor
 
 The [mod portal](../mods/mod-portal.md) lets mods you trust change a widget's settings from their phone or browser.
@@ -249,6 +270,7 @@ They only see the settings, never the code tabs: a widget's HTML, CSS and JavaSc
 | "Preview failed: …" | The preview could not be built, usually because the overlay server stopped. |
 | "Emulate failed: …" | Same: the pretend event could not be made. |
 | "Upload failed: …" | The file is too big (over 200 MB) or a type overlays cannot use. |
+| "Locked: read this imported code first" | The code came from another bot. See [Approve imported code](#approve-imported-code). |
 | The preview is empty | Some widgets only show something after an event: click an **Emulate** button. A label or goal shows real totals, which may be 0 at the start. |
 | The preview looks right but OBS does not | Did you click **Save**? Until then, only the preview has your changes. |
 | "Fields is not a JSON object…" or "Data is not a JSON object…" | The text on that tab has a mistake, often a missing comma or quote. Fix it; you cannot leave the tab or save until you do. |
