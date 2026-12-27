@@ -691,6 +691,7 @@ twitch.searchChannels -
 twitch.sendAnnouncement -
 twitch.sendGuestStarInvite -
 twitch.sendMessage -
+twitch.sendPinnedMessage -
 twitch.sendShoutout -
 twitch.sendWhisper -
 twitch.setAutomodLevel -
