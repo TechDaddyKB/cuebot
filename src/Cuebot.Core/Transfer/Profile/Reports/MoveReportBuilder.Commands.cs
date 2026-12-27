@@ -20,13 +20,19 @@ public sealed partial class MoveReportBuilder
             {
                 Section = SourceSection.Commands, Group = GroupOf(command), Name = Named(command.Name), Kind = KindOf(command), Detail = DetailOf(command),
             }, command.Id);
-            if (command.OwnId is { } own) _commands.TryAdd(own, draft);
+            if (command.OwnId is { } own && !_commands.TryAdd(own, draft))
+            {
+                const string duplicate = "Two commands have the same ID. Check which one should run.";
+                draft.Add(MoveOutcome.NeedsALook, "", duplicate);
+                _commands[own].Add(MoveOutcome.NeedsALook, "", duplicate);
+            }
             Command(draft, command, "");
         }
     }
 
     private void Command(Draft draft, SourceCommand command, string inside)
     {
+        if (!command.Enabled) draft.Add(MoveOutcome.StaysOff, inside, "This command was switched off. It will stay off.");
         if (!command.IsKnown) draft.Add(MoveOutcome.NeedsALook, inside, "Cuebot does not know this kind of command.");
         else Judge(draft, _catalog.Lookup(DestinationArea.RecordType, RecordPrefix + command.Kind), inside, silentWhenReady: true);
         if (command.Kind == "EventCommandModel")
@@ -37,7 +43,17 @@ public sealed partial class MoveReportBuilder
             var where = inside + (rule.IsKnown ? $"Rule ({MoveTexts.Words(rule.Kind.Replace("RequirementModel", "", StringComparison.Ordinal))})" : "Rule");
             if (rule.IsKnown) Judge(draft, _catalog.LookupRequirement(rule.Kind), where);
             else draft.Add(MoveOutcome.NeedsALook, where, "Cuebot does not know this rule. Without it, the wrong people could use the command.");
-            Ask(draft, rule.Fields, where);
+            var fields = rule.Fields;
+            if (rule.Kind switch
+            {
+                "CooldownRequirementModel" => fields.Choice("Type") is null
+                    || fields.Choice("Type")?.Number is 2 or 3 && string.IsNullOrWhiteSpace(fields.Text("GroupName")),
+                "CurrencyRequirementModel" => fields.Choice("RequirementType") is null || fields.Id("CurrencyID") is null,
+                "RankRequirementModel" => fields.Choice("MatchType") is null || fields.Id("RankSystemID") is null,
+                "ArgumentsRequirementModel" => fields.List("Items").Any(i => i.Fields.Choice("Type") is null),
+                _ => false,
+            }) draft.Add(MoveOutcome.NeedsALook, where, "Part of this rule is missing. Check who can use the command and what it costs.");
+            Ask(draft, fields, where);
         }
         Steps(draft, command.Steps, inside + "Step ");
         foreach (var (_, value) in command.Fields) Codes(draft, value);
@@ -66,8 +82,12 @@ public sealed partial class MoveReportBuilder
                 Judge(draft, entry, where);
                 // Cuebot asks for approval of these even where it has the same step.
                 if (entry.IsKnown && OutcomeOf(entry) < MoveOutcome.NeedsYou && ReviewOf(step.Risk) is { } what)
-                    Judge(draft, what, where);
+                {
+                    draft.Add(MoveOutcome.NeedsYou, where, _catalog.FormatReason(what));
+                    draft.Asks.Add(what);
+                }
             }
+            CheckSetup(draft, step, where);
             if (step.Risk.HasFlag(SourceRisk.PageCode))
                 draft.Add(MoveOutcome.Differs, where, "This overlay has its own page code. Cuebot cannot tell yet if you changed it. Your changes stay off until you read them.");
             if (step.IsKnown) _services.Add(Compact(step.Kind[..^"ActionModel".Length]));
@@ -76,6 +96,50 @@ public sealed partial class MoveReportBuilder
             if (step.Kind == "CommandActionModel" && step.Fields.Choice("ActionType")?.Number == 0) Call(draft, step, where);
             Steps(draft, step.Children, number + ".");
         }
+    }
+
+    private void CheckSetup(Draft draft, SourceStep step, string where)
+    {
+        var fields = step.Fields;
+        if (step.Kind is "PlatformMessageActionModel" or "UserLookupActionModel" && fields.Choice("Platform")?.Number is not (2 or 3 or 7 or 99999))
+            draft.Add(MoveOutcome.NeedsALook, where, "Check which chat to use. Cuebot supports this on Twitch, YouTube and Kick.");
+        if (step.Kind == "OverlayActionModel" && fields.Map("OverlayItemV3").Text("FilePath") is { Length: > 0 })
+        {
+            const string pick = "Choose the picture, video or sound again on this computer.";
+            draft.Add(MoveOutcome.NeedsYou, where, pick);
+            _tasks.Add(MoveTaskKind.PickFile, pick, draft.Name);
+        }
+        if (step.Kind == "ConditionalActionModel" && (fields.Choice("Operator") is null || fields.List("Clauses").Count == 0
+            || fields.List("Clauses").Any(c => c.Fields.Choice("ComparisionType") is null)))
+            draft.Add(MoveOutcome.NeedsALook, where, "Part of the condition is missing. Check when this step should run.");
+        if (step.Kind == "ConsumablesActionModel" && fields.Id("CurrencyID") is not null && fields.Choice("ActionType")?.Number is 3 or 5 or 6)
+        {
+            const string review = "Check and approve changes to many viewers’ points before running this step.";
+            draft.Add(MoveOutcome.NeedsYou, where, review);
+            _tasks.Add(MoveTaskKind.Review, review, draft.Name);
+        }
+
+        var service = step.Kind switch
+        {
+            "StreamlabsActionModel" => "Streamlabs",
+            "DiscordActionModel" when fields.Choice("ActionType")?.Number is 0 or 3 => "Discord",
+            "VTubeStudioActionModel" => "VTube Studio",
+            "LumiaStreamActionModel" => "Lumia Stream",
+            "MeldStudioActionModel" => "Meld Studio",
+            "PolyPopActionModel" => "PolyPop",
+            "TITSActionModel" => "T.I.T.S.",
+            "VeadotubeActionModel" => "Veadotube",
+            "StreamingSoftwareActionModel" => fields.Choice("StreamingSoftwareType")?.Number switch
+            {
+                1 => "OBS", 3 => "Streamlabs Desktop", 4 => "Meld Studio", _ => null,
+            },
+            _ => null,
+        };
+        if (service is null) return;
+        _services.Add(Compact(service));
+        var connect = MoveTasks.Connect(service);
+        draft.Add(MoveOutcome.NeedsYou, where, connect);
+        _tasks.Add(MoveTaskKind.SignIn, connect, draft.Name);
     }
 
     private ProfileDestinationEntry? ReviewOf(SourceRisk risk) => risk switch
@@ -98,6 +162,8 @@ public sealed partial class MoveReportBuilder
         var callers = _calls.Where(c => _commands.ContainsKey(c.Called)).ToLookup(c => _commands[c.Called], c => c.Caller);
         foreach (var (caller, called) in _calls)
             if (!_commands.ContainsKey(called)) caller.Add(MoveOutcome.NeedsALook, "", "It runs a command that is no longer in this backup.");
+        if (_calls.Count == 0) return;
+        CheckChains(callers);
         var own = _drafts.ToDictionary(d => d, d => d.Outcome);
         var changed = new Queue<Draft>(_commands.Values.Where(d => d.Outcome > MoveOutcome.Ready));
         while (changed.TryDequeue(out var called))
@@ -112,9 +178,33 @@ public sealed partial class MoveReportBuilder
                 caller.Add(called.Outcome, "", $"It runs \"{called.Name}\", and for that one the answer is: {MoveTexts.Title(called.Outcome)}.");
     }
 
+    // Work backwards from commands that call nobody. Anything left calls into a loop.
+    private void CheckChains(ILookup<Draft, Draft> callers)
+    {
+        var pending = _calls.Where(c => _commands.ContainsKey(c.Called)).CountBy(c => c.Caller).ToDictionary();
+        var depth = new Dictionary<Draft, int>();
+        var leaves = new Queue<Draft>(_commands.Values.Where(d => !pending.ContainsKey(d)));
+        while (leaves.TryDequeue(out var target))
+        {
+            _cancel.ThrowIfCancellationRequested();
+            foreach (var caller in callers[target])
+            {
+                depth[caller] = Math.Max(depth.GetValueOrDefault(caller), depth.GetValueOrDefault(target) + 1);
+                if (--pending[caller] != 0) continue;
+                if (depth[caller] > Actions.ActionEngine.MaxDepth)
+                    caller.Add(MoveOutcome.NeedsALook, "", "This chain of commands is too long. Cuebot may stop before it finishes.");
+                leaves.Enqueue(caller);
+            }
+        }
+        foreach (var (caller, remaining) in pending)
+            if (remaining > 0) caller.Add(MoveOutcome.NeedsALook, "", "These commands can call each other in a loop. Check where the loop should stop.");
+    }
+
     /// <summary>Numbers that meant something else in older versions are asked, never guessed.</summary>
     private void Ask(Draft draft, SourceFields fields, string where)
     {
+        if (fields.HasUnreadDetails || fields.Kind == SourceStep.Unknown)
+            draft.Add(MoveOutcome.NeedsALook, where, "Cuebot could not read all the options here. Check them in the other bot.");
         // A mode that has no random voice does not use this list.
         var skipVoices = fields.Choice("ActionType") is { IsUncertain: false } && fields["RandomVoiceType"] is not null;
         foreach (var (name, value) in fields)
@@ -126,6 +216,8 @@ public sealed partial class MoveReportBuilder
 
     private void Ask(Draft draft, string name, SourceValue value, string where)
     {
+        if (value.Choice is { Name: null, IsUncertain: false })
+            draft.Add(MoveOutcome.NeedsALook, where, "Cuebot does not recognise one of the choices saved here.");
         if (value.Choice is { IsUncertain: true } choice)
         {
             var question = $"What did you choose for \"{MoveTexts.Words(name)}\": {string.Join(" or ", choice.Meanings.Select(MoveTexts.Words))}? The backup does not say which.";

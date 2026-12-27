@@ -48,7 +48,10 @@ internal static partial class TextCodes
     {
         if (!text.Contains('$', StringComparison.Ordinal)) yield break;
         foreach (Match match in Code().Matches(text))
-            if (match.Groups[1].Value.TrimEnd('_').ToLowerInvariant() is { Length: > 1 and <= 80 } name) yield return name;
+        {
+            var name = match.Groups[1].Value;
+            yield return name.Length > 80 ? "(long text code)" : name.ToLowerInvariant();
+        }
     }
 
     public static TextCodeStatus Judge(string name, TextCodeNames own)
@@ -112,7 +115,7 @@ internal sealed class TextCodeNames
     private static void Add(HashSet<string> names, string? name)
     {
         var word = string.Concat((name ?? "").Where(char.IsLetterOrDigit)).ToLowerInvariant();
-        if (word.Length > 1) names.Add(word);
+        if (word.Length > 0) names.Add(word);
     }
 
     /// <summary>"topcoins" before "username".</summary>

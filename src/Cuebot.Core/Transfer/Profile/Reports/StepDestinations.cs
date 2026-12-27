@@ -73,15 +73,15 @@ internal sealed class StepDestinations
     private IReadOnlyList<ProfileDestinationEntry> Software(Mode[] modes, SourceFields f)
     {
         var mode = Numbered([.. modes.Where(m => m.Obs)], f.Choice("ActionType"));
-        if (f.Choice("StreamingSoftwareType") is not { } program) return [Unknown()];
+        if (!mode.IsKnown || f.Choice("StreamingSoftwareType") is not { } program) return [Unknown()];
         if (program.Number == 1) return [mode];
         var target = modes.FirstOrDefault(m => !m.Obs && m.Text.StartsWith($"target:{program.Number.ToString(CultureInfo.InvariantCulture)}:", StringComparison.Ordinal))?.Entry ?? Unknown();
         return program.Number switch
         {
             0 => [target, mode],
             // Position, pictures, media and screenshots have no step there, and the list has one rule for all of them.
-            3 when f.Choice("ActionType")?.Number is not (4 or 10 or 11 or 12) => [target],
-            3 => [Unknown()],
+            3 when f.Choice("ActionType")?.Number is 4 or 10 or 11 or 12 or 17 => [target, Unknown()],
+            4 when f.Choice("ActionType")?.Number is not (0 or 1 or 5 or 6 or 9 or 13) => [Unknown()],
             _ => [target],
         };
     }

@@ -107,6 +107,7 @@ public sealed class SourceFields : IReadOnlyCollection<KeyValuePair<string, Sour
 
     /// <summary>The short type name of the object these fields come from, or null for a plain map.</summary>
     public string? Kind { get; }
+    internal bool HasUnreadDetails { get; init; }
     public int Count => _items.Length;
 
     public SourceValue? this[string name]

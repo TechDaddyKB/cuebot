@@ -26,6 +26,94 @@ public sealed class MoveReportBuilderTests : IDisposable
     private static MoveItem Item(MoveReport report, string name) => Assert.Single(report.Items, i => i.Name == name);
 
     [Fact]
+    public async Task Missing_rules_platforms_and_media_need_a_decision_and_file_review_is_not_an_extra_step()
+    {
+        _f.AddCommand("ChatCommandModel", 1, new() { ["Name"] = "unknown rules", ["Requirements"] = new JsonObject { ["FutureRules"] = 1 } });
+        _f.AddCommand("ChatCommandModel", 1, new() { ["Name"] = "no mode", ["Requirements"] = new JsonObject
+        {
+            ["Requirements"] = new JsonArray(new JsonObject { ["$type"] = "CooldownRequirementModel" }),
+        } });
+        Chat("wrong chat", Step("PlatformMessageActionModel", 47, new() { ["Platform"] = 8 }));
+        Chat("image", Step("OverlayActionModel", 5, new() { ["OverlayItemV3"] = new JsonObject
+            { ["$type"] = "OverlayImageV3Model", ["Type"] = 1, ["FilePath"] = "Z:\\flowers.png" } }));
+        Chat("post", Step("DiscordActionModel", 14, new() { ["ActionType"] = 0, ["FilePath"] = "Z:\\file.txt" }));
+        var report = await ReportAsync();
+        foreach (var name in new[] { "unknown rules", "no mode", "wrong chat" })
+            Assert.Equal(MoveOutcome.NeedsALook, Item(report, name).Outcome);
+        Assert.Equal(MoveOutcome.NeedsYou, Item(report, "image").Outcome);
+        Assert.DoesNotContain(report.Kinds, k => k.Key.Contains("File/0 Save", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Loops_disabled_targets_and_unknown_fields_do_not_promise_a_working_command()
+    {
+        JsonObject Run(string id) => Step("CommandActionModel", 20, new() { ["ActionType"] = 0, ["CommandID"] = id });
+        const string a = "e0000000-0000-4000-8000-00000000000a", b = "e0000000-0000-4000-8000-00000000000b";
+        _f.AddCommand("ChatCommandModel", 1, new() { ["Name"] = "a" }, [Run(b)], a);
+        _f.AddCommand("ChatCommandModel", 1, new() { ["Name"] = "b" }, [Run(a)], b);
+        Chat("caller", Run(a));
+        _f.AddCommand("ChatCommandModel", 1, new() { ["Name"] = "self" }, [Run(Coins)], Coins);
+        var off = _f.AddCommand("ChatCommandModel", 1, new() { ["Name"] = "off", ["IsEnabled"] = false }, [Text("hi")]);
+        Chat("calls off", Run(off));
+        Chat("nested", Step("GroupActionModel", 39, new() { ["Actions"] = new JsonArray(Step("ChatActionModel", 1, new() { ["FutureOption"] = true })) }));
+        _f.AddCommand("ChatCommandModel", 1, new() { ["Name"] = "unknown", ["FutureOption"] = "private" });
+        var report = await ReportAsync();
+        Assert.Equal(8, report.Commands());
+        Assert.All(report.Items.Where(i => MoveReport.IsCommand(i.Group)), i => Assert.True(i.Outcome >= MoveOutcome.NeedsALook, i.Name));
+        Assert.DoesNotContain("FutureOption", MoveReportText.Text(report));
+    }
+
+    [Fact]
+    public async Task Unknown_comparisons_and_unknown_rule_numbers_are_not_guessed()
+    {
+        Chat("condition", Step("ConditionalActionModel", 17, new()
+        {
+            ["Operator"] = 0, ["Clauses"] = new JsonArray(new JsonObject { ["ComparisionType"] = 500 }),
+        }));
+        _f.AddCommand("ChatCommandModel", 1, new() { ["Name"] = "role", ["Requirements"] = new JsonObject
+        {
+            ["Requirements"] = new JsonArray(new JsonObject { ["$type"] = "RoleRequirementModel", ["UserRole"] = 91234 }),
+        } });
+        Assert.Equal(2, (await ReportAsync()).Commands(MoveOutcome.NeedsALook));
+    }
+
+    [Fact]
+    public async Task A_long_chain_a_broken_group_and_a_missing_mode_are_not_safe_to_run()
+    {
+        var next = Chat("last", Text("hello"));
+        for (var i = 0; i < 20; i++) next = Chat("link" + i, Step("CommandActionModel", 20, new() { ["ActionType"] = 0, ["CommandID"] = next }));
+        Chat("bad group", Step("GroupActionModel", 39, new() { ["Actions"] = "lost" }));
+        Chat("no mode", Step("StreamingSoftwareActionModel", 18, new() { ["StreamingSoftwareType"] = 4 }));
+        Chat("missing comparison", Step("ConditionalActionModel", 17, new() { ["Clauses"] = new JsonArray(new JsonObject()) }));
+        Chat("odd token", Text("$x"));
+        Chat("outside", Text("$" + new string('z', 90)));
+        var report = await ReportAsync();
+        Assert.Equal(MoveOutcome.Ready, Item(report, "link0").Outcome);
+        foreach (var name in new[] { "link19", "bad group", "no mode", "missing comparison", "odd token", "outside" })
+            Assert.Equal(MoveOutcome.NeedsALook, Item(report, name).Outcome);
+    }
+
+    [Fact]
+    public async Task New_steps_keep_their_limits_and_connections_files_and_bulk_changes_need_attention()
+    {
+        Chat("edit", Step("FileActionModel", 13, new() { ["ActionType"] = 7, ["FilePath"] = "Z:\\old.txt" }));
+        Chat("post", Step("DiscordActionModel", 14, new() { ["ActionType"] = 0, ["FilePath"] = "Z:\\old.txt" }));
+        Chat("wheel", Step("StreamlabsActionModel", 19, new() { ["ActionType"] = 0 }));
+        Chat("bulk", Step("ConsumablesActionModel", 2, new() { ["ActionType"] = 3, ["CurrencyID"] = Coins }));
+        Chat("purge", Step("ModerationActionModel", 22, new() { ["ActionType"] = 1 }));
+        Chat("reset", Step("CommandActionModel", 20, new() { ["ActionType"] = 10 }));
+        Chat("random", Step("RandomActionModel", 37, new() { ["NoDuplicates"] = true, ["Amount"] = "2" }));
+        Chat("if", Step("ConditionalActionModel", 17, new() { ["Operator"] = 2, ["Clauses"] = new JsonArray(new JsonObject { ["ComparisionType"] = 9 }) }));
+        var report = await ReportAsync();
+        foreach (var name in new[] { "edit", "post", "wheel", "bulk" })
+            Assert.Equal(MoveOutcome.NeedsYou, Item(report, name).Outcome);
+        foreach (var name in new[] { "purge", "reset", "random", "if" })
+            Assert.Equal(MoveOutcome.Differs, Item(report, name).Outcome);
+        Assert.Contains(report.Tasks, t => t.Kind == MoveTaskKind.SignIn && t.Text.Contains("Streamlabs"));
+        Assert.DoesNotContain("old.txt", MoveReportText.Text(report));
+    }
+
+    [Fact]
     public async Task Public_replies_share_one_note_but_whispers_and_other_differences_still_count()
     {
         var streamer = Text("hello");
