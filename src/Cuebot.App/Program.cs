@@ -245,7 +245,7 @@ internal static class Program
             if (profiles.Find(wanted) is { } chosen) profiles.SetActive(chosen.Id);
             else notes.Add((LogLevel.Warning, $"There is no profile '{wanted}' (--profile); opened {profiles.Active.Name}"));
         }
-        var profilePaths = new AppPaths(profiles.ActiveFolder, paths.Root);
+        var profilePaths = new AppPaths(profiles.ActiveFolder, paths.Root) { IsProfileSwitch = switching };
 
         var ctx = new ShellContext { Options = options, Paths = profilePaths, Settings = settings, Instance = instance, Profiles = profiles, OpenProfile = profiles.Active,
             PreviousProfile = switching ? profiles.Find(switchedFrom!) : null, Notes = notes };

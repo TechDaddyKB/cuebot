@@ -32,6 +32,9 @@ public sealed class AppPaths
     public static string DefaultRoot(bool isMacOS, Func<Environment.SpecialFolder, string> getFolder) =>
         Path.Combine(getFolder(isMacOS ? Environment.SpecialFolder.LocalApplicationData : Environment.SpecialFolder.ApplicationData), "Cuebot");
 
+    /// <summary>True when the app relaunched to open another profile in the same session.</summary>
+    public bool IsProfileSwitch { get; init; }
+
     public string Logs => Path.Combine(Shared, "logs");
 
     public string File(string name) => Path.Combine(Root, name);

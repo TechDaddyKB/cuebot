@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Cuebot.Core.Commands;
 using Cuebot.Core.Events;
 using Cuebot.Core.Logging;
@@ -8,7 +9,7 @@ namespace Cuebot.Core.Quotes;
 /// <summary>One saved quote.</summary>
 public sealed class Quote
 {
-    /// <summary>Number shown to viewers ("quote #12"). Unique; never reused unless the quotes are re-indexed.</summary>
+    /// <summary>Number shown to viewers ("quote #12"). Unique within the list.</summary>
     public int Id { get; set; }
 
     public string Text { get; set; } = "";
@@ -22,8 +23,29 @@ public sealed class Quote
     /// <summary>Game / category being streamed when the quote was added.</summary>
     public string Game { get; set; } = "";
 
+    [JsonIgnore]
     public DateTimeOffset CreatedAt { get; set; }
+
+    [JsonInclude, JsonPropertyName("createdAt"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    private DateTimeOffset? SavedDate
+    {
+        get => DateUnknown ? null : CreatedAt;
+        set => CreatedAt = value ?? default;
+    }
+
+    /// <summary>
+    /// The day this was said is not known (a quote moved from another bot). Its dates are then empty everywhere.
+    /// JSON: "dateUnknown", written only when true.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool DateUnknown { get; set; }
 }
+
+/// <summary>What <see cref="QuoteStore.AddNumbered"/> did with the quotes it was given.</summary>
+/// <param name="Added">The numbers that were added.</param>
+/// <param name="Clashes">Left out because their number was taken, by a saved quote or an earlier one of the same call.</param>
+/// <param name="Unusable">Left out because they have no text, or their number is not between 1 and 2147483646.</param>
+public sealed record NumberedQuotesResult(IReadOnlyList<int> Added, IReadOnlyList<Quote> Clashes, IReadOnlyList<Quote> Unusable);
 
 /// <summary>quotes.json.</summary>
 public sealed class QuotesFile
@@ -31,6 +53,9 @@ public sealed class QuotesFile
     public int Version { get; set; } = 1;
     public int NextId { get; set; } = 1;
     public List<Quote> Quotes { get; set; } = [];
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool NumberFromHighest { get; set; }
 }
 
 public static class QuoteEvents
@@ -74,7 +99,8 @@ public sealed class QuoteStore : Users.IViewerDataStore, IDisposable
             _data = new QuotesFile();
         }
         _data.Quotes.Sort((a, b) => a.Id.CompareTo(b.Id));
-        _data.NextId = Math.Max(_data.NextId, _data.Quotes.Count == 0 ? 1 : _data.Quotes.Max(q => q.Id) + 1);
+        var next = NextAfterHighest();
+        _data.NextId = _data.NumberFromHighest ? next : Math.Max(_data.NextId, next);
         _subscription = bus?.Subscribe(OnEvent);
     }
 
@@ -132,9 +158,11 @@ public sealed class QuoteStore : Users.IViewerDataStore, IDisposable
         Quote copy;
         lock (_gate)
         {
+            if (_data.NextId == int.MaxValue && _data.Quotes.Any(q => q.Id == int.MaxValue))
+                throw new InvalidOperationException("There are no quote numbers left. Delete the highest quote or re-index the list.");
             var quote = new Quote
             {
-                Id = _data.NextId++,
+                Id = TakeNextNumber(),
                 Text = text,
                 User = user.Trim().TrimStart('@'),
                 UserId = userId.Trim(),
@@ -167,7 +195,11 @@ public sealed class QuoteStore : Users.IViewerDataStore, IDisposable
             if (user is not null) quote.User = user.Trim().TrimStart('@');
             if (game is not null) quote.Game = game.Trim();
             if (platform is not null) quote.Platform = platform.Trim();
-            if (createdAt is { } at) quote.CreatedAt = at;
+            if (createdAt is { } at)
+            {
+                quote.CreatedAt = at;
+                quote.DateUnknown = false;
+            }
             copy = Json.Clone(quote);
             Save();
         }
@@ -184,6 +216,7 @@ public sealed class QuoteStore : Users.IViewerDataStore, IDisposable
             removed = _data.Quotes.FirstOrDefault(q => q.Id == id);
             if (removed is null) return null;
             _data.Quotes.Remove(removed);
+            if (_data.NumberFromHighest) _data.NextId = NextAfterHighest();
             Save();
         }
         Raise(QuoteEvents.Removed, removed);
@@ -230,13 +263,16 @@ public sealed class QuoteStore : Users.IViewerDataStore, IDisposable
             }
             else
             {
-                foreach (var q in incoming) q.Id = _data.NextId++;
+                if (_data.NumberFromHighest && incoming.Count > 0
+                    && (incoming.Count - 1L + _data.NextId > int.MaxValue || _data.Quotes.Any(q => q.Id == int.MaxValue)))
+                    throw new InvalidOperationException("There are no quote numbers left for this import. Delete the highest quote or re-index the list.");
+                foreach (var q in incoming) q.Id = _data.NumberFromHighest ? TakeNextNumber() : _data.NextId++;
             }
             var now = _time.GetUtcNow();
             foreach (var q in incoming)
             {
                 q.Text = q.Text.Trim();
-                if (q.CreatedAt == default) q.CreatedAt = now;
+                if (q.CreatedAt == default && !q.DateUnknown) q.CreatedAt = now;
                 _data.Quotes.Add(q);
             }
             _data.Quotes.Sort((a, b) => a.Id.CompareTo(b.Id));
@@ -244,6 +280,53 @@ public sealed class QuoteStore : Users.IViewerDataStore, IDisposable
         }
         Changed?.Invoke();
         return incoming.Count;
+    }
+
+    /// <summary>
+    /// Adds quotes that already have their numbers, keeping gaps and whatever is missing: no date, game or user is
+    /// filled in (a quote without a date is marked <see cref="Quote.DateUnknown"/>). One save and one
+    /// <see cref="Changed"/>; no quote triggers fire. A taken number is never overwritten or changed: the quote comes
+    /// back instead. Afterwards the next new quote gets the highest number plus one, as the other bot numbers them.
+    /// </summary>
+    public NumberedQuotesResult AddNumbered(IEnumerable<Quote> quotes)
+    {
+        var incoming = quotes.Select(Json.Clone).ToList();
+        var added = new List<int>();
+        var clashes = new List<Quote>();
+        var unusable = new List<Quote>();
+        lock (_gate)
+        {
+            var used = _data.Quotes.Select(q => q.Id).ToHashSet();
+            foreach (var q in incoming)
+            {
+                if (q.Id <= 0 || q.Id == int.MaxValue || string.IsNullOrWhiteSpace(q.Text)) unusable.Add(q);
+                else if (!used.Add(q.Id)) clashes.Add(q);
+                else
+                {
+                    q.Text = q.Text.Trim();
+                    q.User = q.User.Trim().TrimStart('@');
+                    q.Game = q.Game.Trim();
+                    q.DateUnknown = q.CreatedAt == default;
+                    _data.Quotes.Add(q);
+                    added.Add(q.Id);
+                }
+            }
+            if (added.Count > 0)
+            {
+                _data.Quotes.Sort((a, b) => a.Id.CompareTo(b.Id));
+                _data.NumberFromHighest = true;
+                _data.NextId = NextAfterHighest();
+                Save();
+            }
+        }
+        if (added.Count > 0) Changed?.Invoke();
+        return new NumberedQuotesResult(added, clashes, unusable);
+    }
+
+    /// <summary>The quote with the highest number, or null when there are none.</summary>
+    public Quote? Last()
+    {
+        lock (_gate) return _data.Quotes.Count == 0 ? null : Json.Clone(_data.Quotes.MaxBy(q => q.Id)!);
     }
 
     /// <summary>Publishes quotes.shown for a quote a sub-action or script displayed.</summary>
@@ -258,9 +341,9 @@ public sealed class QuoteStore : Users.IViewerDataStore, IDisposable
         ["quoteUserId"] = quote.UserId,
         ["quotePlatform"] = quote.Platform,
         ["quoteGame"] = quote.Game,
-        ["quoteDate"] = quote.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd", ExtrasText.Inv),
-        ["quoteTimestamp"] = quote.CreatedAt.ToString("o", ExtrasText.Inv),
-        ["quoteTime"] = quote.CreatedAt.LocalDateTime,
+        ["quoteDate"] = quote.DateUnknown ? "" : quote.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd", ExtrasText.Inv),
+        ["quoteTimestamp"] = quote.DateUnknown ? "" : quote.CreatedAt.ToString("o", ExtrasText.Inv),
+        ["quoteTime"] = quote.DateUnknown ? "" : quote.CreatedAt.LocalDateTime,
     };
 
     /// <summary>Parses "12" or "#12"; 0 when not a positive number.</summary>
@@ -271,6 +354,9 @@ public sealed class QuoteStore : Users.IViewerDataStore, IDisposable
     }
 
     public void Flush() => _file?.Flush();
+
+    /// <summary>Writes pending changes to disk now; returns why that failed, or null.</summary>
+    public Exception? TrySave() => _file?.TrySave();
 
     private static bool Matches(Quote q, string query) =>
         q.Text.Contains(query, StringComparison.OrdinalIgnoreCase)
@@ -329,6 +415,16 @@ public sealed class QuoteStore : Users.IViewerDataStore, IDisposable
             if (quotes.Count > 0) Save();
             return quotes.Count;
         }
+    }
+
+    private int NextAfterHighest() => _data.Quotes.Count == 0 ? 1
+        : (int)Math.Min((long)_data.Quotes[^1].Id + 1, int.MaxValue);
+
+    private int TakeNextNumber()
+    {
+        var id = _data.NextId;
+        if (id < int.MaxValue) _data.NextId++;
+        return id;
     }
 
     private void Save() => _file?.ScheduleSave();

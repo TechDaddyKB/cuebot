@@ -460,7 +460,22 @@
         "quote": "The quote's text",
         "quoteUser": "Who said it",
         "quoteGame": "The game or category at the time",
-        "quoteDate": "The date it was saved",
+        "quoteDate": "The date it was saved. Empty if the date is not known",
+        "quoteCount": "How many quotes there are"
+      }
+    },
+    "quotes.getLast": {
+      "description": "Looks up the quote with the highest number, usually the newest one, and puts it in variables so you can say it in chat. Good for a !lastquote command.",
+      "fields": {
+        "fireShown": "Tick to also start actions with the \"Quote shown\" trigger. Untick to read the quote quietly."
+      },
+      "variables": {
+        "quoteFound": "True if there is a quote",
+        "quoteId": "The quote's number",
+        "quote": "The quote's text",
+        "quoteUser": "Who said it",
+        "quoteGame": "The game or category at the time",
+        "quoteDate": "The date it was saved. Empty if the date is not known",
         "quoteCount": "How many quotes there are"
       }
     },

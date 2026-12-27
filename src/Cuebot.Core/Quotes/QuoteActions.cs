@@ -18,6 +18,7 @@ public static class QuoteFeatures
         services.AddSingleton<ITriggerProvider, QuoteTriggers>();
         services.AddSingleton<ISubActionHandler, AddQuoteSubAction>();
         services.AddSingleton<ISubActionHandler, GetQuoteSubAction>();
+        services.AddSingleton<ISubActionHandler, GetLastQuoteSubAction>();
         services.AddSingleton<ISubActionHandler, EditQuoteSubAction>();
         services.AddSingleton<ISubActionHandler, DeleteQuoteSubAction>();
         services.AddSingleton<ISubActionHandler, GetQuoteCountSubAction>();
@@ -122,6 +123,34 @@ public sealed class GetQuoteSubAction(QuoteStore quotes) : ISubActionHandler
     {
         var id = QuoteStore.ParseId(p["id"]);
         var quote = id > 0 ? quotes.Get(id) : quotes.RandomQuote(ExtrasText.Clean(p["search"]));
+        context.Args["quoteFound"] = quote is not null;
+        context.Args["success"] = quote is not null;
+        context.Args["quoteCount"] = quotes.Count;
+        if (quote is null)
+        {
+            foreach (var key in QuoteStore.ToArgs(new Quote()).Keys) context.Args[key] = "";
+            return Task.FromResult(SubActionResult.Next);
+        }
+        QuoteParameters.Store(context, quote);
+        if (p.GetBool("fireShown", true)) quotes.MarkShown(quote);
+        return Task.FromResult(SubActionResult.Next);
+    }
+}
+
+/// <summary>Gets the quote with the highest number into arguments; fires "Quote shown".</summary>
+public sealed class GetLastQuoteSubAction(QuoteStore quotes) : ISubActionHandler
+{
+    public string TypeId => "quotes.getLast";
+    public string Category => ExtrasCategories.Quotes;
+    public string DisplayName => "Get last quote";
+    public IReadOnlyList<ParameterDescriptor> Parameters { get; } =
+    [
+        new("fireShown", "Fire 'Quote shown' trigger", ParameterKind.Boolean) { DefaultValue = "true" },
+    ];
+
+    public Task<SubActionResult> ExecuteAsync(ActionRunContext context, ParameterValues p, CancellationToken ct)
+    {
+        var quote = quotes.Last();
         context.Args["quoteFound"] = quote is not null;
         context.Args["success"] = quote is not null;
         context.Args["quoteCount"] = quotes.Count;
@@ -247,6 +276,6 @@ public sealed class QuoteScriptFunctions(QuoteStore quotes) : IScriptFunctionPro
         ["userId"] = q.UserId,
         ["platform"] = q.Platform,
         ["game"] = q.Game,
-        ["createdAt"] = q.CreatedAt.ToString("o", ExtrasText.Inv),
+        ["createdAt"] = q.DateUnknown ? "" : q.CreatedAt.ToString("o", ExtrasText.Inv),
     };
 }

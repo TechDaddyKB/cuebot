@@ -56,6 +56,25 @@ public sealed class BackupServiceTests : IDisposable
     }
 
     [Fact]
+    public void Counter_options_travel_with_a_backup_but_local_approval_stays_on_this_computer()
+    {
+        var profile = Path.Combine(_root, "profiles", "demo");
+        Directory.CreateDirectory(profile);
+        var options = Path.Combine(profile, "counters.json");
+        var local = Path.Combine(profile, Cuebot.Core.Actions.GlobalVariables.CounterApprovalsFileName);
+        File.WriteAllText(options, "{}");
+        File.WriteAllText(local, "{}");
+
+        var service = Service();
+        var backup = service.Create("manual");
+        Assert.Contains("profiles/demo/counters.json", Entries(backup.Path));
+        Assert.DoesNotContain(Entries(backup.Path), name => name.EndsWith(Path.GetFileName(local), StringComparison.Ordinal));
+        File.WriteAllText(local, """{"count":"my file"}""");
+        service.RestoreNow(backup.Path);
+        Assert.Equal("""{"count":"my file"}""", File.ReadAllText(local));
+    }
+
+    [Fact]
     public void Imported_voices_are_backed_up_and_downloaded_ones_are_not()
     {
         void Write(string relative, string text = "model")

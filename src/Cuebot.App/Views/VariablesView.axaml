@@ -38,6 +38,15 @@
               <Button Grid.Column="8" Content="Set" Classes="accent" Command="{Binding SetCommand}" ToolTip.Tip="Saves the variable with this name and value. If the name already exists, its value is replaced." />
               <Button Grid.Column="10" Content="New" Command="{Binding NewCommand}" ToolTip.Tip="Empties the boxes so you can type a new variable. Nothing is deleted." />
             </Grid>
+            <Grid ColumnDefinitions="Auto,12,*,8,Auto" IsVisible="{Binding ShowsCounterOptions}">
+              <CheckBox Content="Start at 0 each time Cuebot starts" IsChecked="{Binding EditResetOnStart}"
+                        ToolTip.Tip="For counts of one stream, like deaths today. The value becomes 0 when Cuebot starts. Press Set to save this." />
+              <TextBox Grid.Column="2" Text="{Binding EditTextFile}" PlaceholderText="Also keep the value in a text file (optional)"
+                       ToolTip.Tip="The full path of a text file that always holds the value, for example for a text source in OBS. Press Set to save this." />
+              <Button Grid.Column="4" Content="Choose file…" Click="OnChooseTextFile" ToolTip.Tip="Picks where the text file goes. Press Set afterwards to save it." />
+            </Grid>
+            <TextBlock Classes="muted" Text="{Binding CounterFileNotice}" TextWrapping="Wrap"
+                       IsVisible="{Binding CounterFileNotice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             <Grid ColumnDefinitions="120,12,*,12,*" IsVisible="{Binding IsUsersTab}">
               <AutoCompleteBox Text="{Binding EditPlatform}" ItemsSource="{Binding Platforms}" MinimumPrefixLength="0"
                                FilterMode="ContainsOrdinal" PlaceholderText="Platform" ToolTip.Tip="The platform the viewer chats on, like Twitch or YouTube." />

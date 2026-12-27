@@ -64,7 +64,19 @@ public sealed partial class VariablesViewModel : PageViewModel
     [ObservableProperty] private string _status = "";
     [ObservableProperty] private bool _isConfirmingDeleteAll;
 
+    // Counter extras of a saved variable
+    [ObservableProperty] private bool _editResetOnStart;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CounterFileNotice))]
+    private string _editTextFile = "";
+    private CounterOptions _loadedCounter = new();
+
     public VariableTab Tab => (VariableTab)Math.Clamp(SelectedTabIndex, 0, 2);
+    public bool ShowsCounterOptions => Tab == VariableTab.Persisted && EditPersisted;
+    public string CounterFileNotice => ShowsCounterOptions && EditTextFile == _loadedCounter.TextFile && _viewer.CounterFileNeedsApproval(EditName)
+        ? "Check the file path. Press Set to let Cuebot write to it on this computer."
+        : "";
+
     public bool IsUsersTab => Tab == VariableTab.Users;
 
     public string DeleteAllText => Tab switch
@@ -76,8 +88,32 @@ public sealed partial class VariablesViewModel : PageViewModel
             : $"Delete every user variable on {PlatformFilter}?",
     };
 
+    partial void OnEditPersistedChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowsCounterOptions));
+        OnPropertyChanged(nameof(CounterFileNotice));
+    }
+
+    /// <summary>Shows the extras of the named counter, unless the streamer already typed others.</summary>
+    partial void OnEditNameChanged(string value)
+    {
+        var saved = value.Trim().Length == 0 ? new CounterOptions() : _viewer.CounterOptions(value);
+        var untouched = EditResetOnStart == _loadedCounter.ResetOnStart && EditTextFile == (_loadedCounter.TextFile ?? "");
+        if (untouched || !saved.IsDefault) Show(saved);
+    }
+
+    private void Show(CounterOptions options)
+    {
+        _loadedCounter = options;
+        EditResetOnStart = options.ResetOnStart;
+        EditTextFile = options.TextFile ?? "";
+        OnPropertyChanged(nameof(CounterFileNotice));
+    }
+
     partial void OnSelectedTabIndexChanged(int value)
     {
+        OnPropertyChanged(nameof(ShowsCounterOptions));
+        OnPropertyChanged(nameof(CounterFileNotice));
         IsConfirmingDeleteAll = false;
         if (Tab != VariableTab.Users) EditPersisted = Tab == VariableTab.Persisted;
     }
@@ -173,7 +209,19 @@ public sealed partial class VariablesViewModel : PageViewModel
         }
         else
         {
+            var counter = ShowsCounterOptions;
+            var path = EditTextFile.Trim();
+            if (counter && path.Length > 0 && _viewer.TextFileProblem(path, name) is { } problem)
+            {
+                Status = problem;
+                return;
+            }
             _viewer.SetGlobal(name, EditValue, EditPersisted, AutoType);
+            if (counter)
+            {
+                _viewer.SetCounterOptions(name, new CounterOptions(EditResetOnStart, path.Length > 0 ? path : null));
+                Show(_viewer.CounterOptions(name));
+            }
             Status = $"Set ~{name}~ ({(EditPersisted ? "persisted" : "temporary")}).";
         }
         Refresh();
@@ -183,6 +231,7 @@ public sealed partial class VariablesViewModel : PageViewModel
     private void New()
     {
         EditName = EditValue = "";
+        Show(new CounterOptions());
         EditPersisted = Tab != VariableTab.Temporary;
         SelectedPersisted = SelectedTemporary = SelectedUserVariable = null;
         Status = "";

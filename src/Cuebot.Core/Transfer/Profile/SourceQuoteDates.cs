@@ -29,8 +29,8 @@ public static partial class SourceQuoteDates
         foreach (var text in texts)
         {
             if (Match(text) is not { } m || m.YearFirst) continue;
-            if (m.A > 12 && m.B <= 12) day = true;
-            if (m.B > 12 && m.A <= 12) month = true;
+            if (m.A > 12 && Read(m, SourceDateOrder.DayFirst).Date is not null) day = true;
+            if (m.B > 12 && Read(m, SourceDateOrder.MonthFirst).Date is not null) month = true;
         }
         return day == month ? SourceDateOrder.Unclear : day ? SourceDateOrder.DayFirst : SourceDateOrder.MonthFirst;
     }
@@ -40,6 +40,11 @@ public static partial class SourceQuoteDates
     {
         if (string.IsNullOrWhiteSpace(text)) return (null, SourceDateStatus.None);
         if (Match(text) is not { } m) return (null, SourceDateStatus.Unreadable);
+        return Read(m, order);
+    }
+
+    private static (DateTimeOffset? Date, SourceDateStatus Status) Read(Parts m, SourceDateOrder order)
+    {
         if (m.Year == 1) return (null, SourceDateStatus.None);   // never set
         if (m.Year < FirstYear || m.Year > DateTime.UtcNow.Year + 1) return (null, SourceDateStatus.Unreadable);   // another calendar
         var (monthNumber, dayNumber) = m.YearFirst ? (m.A, m.B)
@@ -66,9 +71,11 @@ public static partial class SourceQuoteDates
         var yearFirst = first.Length > 2;
         if (yearFirst == last.Length > 2) return null;   // a year of two digits could be the day
         var hour = Number(m.Groups[5]);
-        if (HalfDay(m.Groups[4].Value + m.Groups[8].Value) is not { } half || (half != 0 && hour is < 1 or > 12)) return null;
+        if (HalfDay(m.Groups[4].Value.TrimStart('日', '일') + m.Groups[8].Value) is not { } half || (half != 0 && hour is < 1 or > 12)) return null;
         if (half != 0) hour = (hour % 12) + (half == 2 ? 12 : 0);
-        var offset = new TimeSpan(Number(m.Groups[10]), Number(m.Groups[11]), 0);
+        var offsetMinutes = Number(m.Groups[11]);
+        if (offsetMinutes >= 60) return null;
+        var offset = new TimeSpan(Number(m.Groups[10]), offsetMinutes, 0);
         return new Parts(yearFirst, yearFirst ? Number(m.Groups[1]) : Number(m.Groups[3]), yearFirst ? Number(m.Groups[2]) : Number(m.Groups[1]),
             yearFirst ? Number(m.Groups[3]) : Number(m.Groups[2]), hour, Number(m.Groups[6]), m.Groups[7].Success ? Number(m.Groups[7]) : 0,
             m.Groups[9].Value == "+" ? offset : -offset);

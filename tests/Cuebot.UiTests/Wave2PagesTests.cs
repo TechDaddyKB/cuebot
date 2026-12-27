@@ -1,6 +1,8 @@
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Input.Raw;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Cuebot.App;
@@ -818,6 +820,76 @@ public sealed class Wave2PagesTests : IAsyncDisposable
         page.SelectedTabIndex = 1;
         page.DeleteCommand.Execute(page.Temporary.Single(r => r.Name == "code"));
         Assert.Null(globals.GetValue("code"));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Counter_extras_are_set_on_the_saved_tab_and_go_with_the_variable()
+    {
+        var globals = _host.Get<GlobalVariables>();
+        var (window, vm) = Open();
+        var page = Page<VariablesViewModel>(vm);
+        vm.SelectedPage = page;
+        var output = Directory.CreateTempSubdirectory("cuebot-counter-");
+        var file = Path.Combine(output.FullName, "deaths.txt");
+
+        page.EditName = "deaths";
+        page.EditValue = "2";
+        page.EditResetOnStart = true;
+        page.EditTextFile = "deaths.txt";
+        page.SetCommand.Execute(null);
+        Assert.Null(globals.GetValue("deaths"));   // a file that cannot be used saves nothing
+        Assert.Contains("whole path", page.Status);
+
+        page.EditTextFile = file;
+        Pump();
+        var reset = window.GetVisualDescendants().OfType<CheckBox>().Single(c => c.Content?.ToString() == "Start at 0 each time Cuebot starts");
+        Assert.True(reset.Focus());
+        window.KeyPressQwerty(PhysicalKey.Space, RawInputModifiers.None);
+        window.KeyReleaseQwerty(PhysicalKey.Space, RawInputModifiers.None);
+        Pump();
+        Assert.False(page.EditResetOnStart);
+        window.KeyPressQwerty(PhysicalKey.Space, RawInputModifiers.None);
+        window.KeyReleaseQwerty(PhysicalKey.Space, RawInputModifiers.None);
+        Pump();
+        Assert.True(page.EditResetOnStart);
+        var set = window.GetVisualDescendants().OfType<Button>().Single(c => c.Content?.ToString() == "Set");
+        Assert.True(set.Focus());
+        window.KeyPressQwerty(PhysicalKey.Space, RawInputModifiers.None);
+        window.KeyReleaseQwerty(PhysicalKey.Space, RawInputModifiers.None);
+        Pump();
+        Assert.Equal(new CounterOptions(true, file), globals.GetCounterOptions("deaths"));
+
+        page.NewCommand.Execute(null);
+        Assert.False(page.EditResetOnStart);
+        Assert.Equal("", page.EditTextFile);
+        page.EditName = "other";
+        Assert.Equal("", page.EditTextFile);
+        page.EditName = "deaths";
+        Assert.True(page.EditResetOnStart);
+        Assert.Equal(file, page.EditTextFile);
+
+        TestApp.BindingErrors.Clear();
+        Assert.True(page.ShowsCounterOptions);
+        var app = Avalonia.Application.Current!;
+        var theme = app.RequestedThemeVariant;
+        try
+        {
+            app.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Light;
+            Save(window, "variables-counter-light");
+            app.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark;
+            Save(window, "variables-counter-dark");
+        }
+        finally { app.RequestedThemeVariant = theme; }
+        AssertNoBindingErrors();
+        page.SelectedTabIndex = 1;
+        Assert.False(page.ShowsCounterOptions);
+        page.SelectedTabIndex = 0;
+
+        page.DeleteCommand.Execute(page.Persisted.Single(r => r.Name == "deaths"));
+        Assert.True(globals.GetCounterOptions("deaths").IsDefault);
+        globals.Flush();
+        output.Delete(recursive: true);
         window.Close();
     }
 
