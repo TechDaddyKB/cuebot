@@ -43,11 +43,11 @@ public sealed class ActionReviewTests : IAsyncDisposable
     }
 
     /// <summary>A locked import with a file step and a web request, and an action that runs it.</summary>
-    private (Window Window, ActionsViewModel Actions, ActionItemViewModel Item) Open()
+    private (Window Window, ActionsViewModel Actions, ActionItemViewModel Item) Open(bool? sourceText = null)
     {
         Profile.Profile.Actions.Add(new ActionDefinition
         {
-            Name = "Imported", Review = new ActionReview(),
+            Name = "Imported", Review = new ActionReview(), SourceText = sourceText,
             SubActions = [Step("core.fileExists", ("path", "none.txt")), Step("core.setArgument", ("name", "v"), ("value", "1")), Step("core.httpRequest", ("url", "https://example.com"))],
         });
         Profile.Profile.Actions.Add(new ActionDefinition { Name = "Caller", SubActions = [Step("core.runAction", ("action", "Imported"))] });
@@ -99,6 +99,18 @@ public sealed class ActionReviewTests : IAsyncDisposable
             option.IsChecked = false;
         }
         Assert.Equal(["action", "wait"], settings.Keys);
+    }
+
+    [AvaloniaFact]
+    public void Only_the_marked_action_shows_the_note_about_dollar_codes()
+    {
+        var (window, actions, _) = Open(sourceText: true);
+        var hint = Named<TextBlock>(window, "SourceTextHint");
+        Assert.True(hint.IsEffectivelyVisible);
+        actions.SelectedAction = actions.Actions.Single(a => a.Name == "Caller");
+        Pump();
+        Assert.False(hint.IsEffectivelyVisible);
+        window.Close();
     }
 
     [AvaloniaFact]
