@@ -55,6 +55,10 @@ public sealed class ActionDefinition
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ActionReview? Review { get; set; }
 
+    /// <summary>This imported action also reads dollar codes in its text.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? SourceText { get; set; }
+
     public List<TriggerDefinition> Triggers { get; set; } = [];
     public List<SubActionDefinition> SubActions { get; set; } = [];
 

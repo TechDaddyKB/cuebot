@@ -5,6 +5,7 @@ using Cuebot.Core.Logging;
 using Cuebot.Core.Overlays;
 using Cuebot.Core.Profiles;
 using Cuebot.Core.Scripting;
+using Cuebot.Core.Transfer.Profile.Import;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Cuebot.Core.Transfer;
@@ -23,6 +24,9 @@ public static class TransferFeatures
         {
             ActiveProfile = () => sp.GetService<ProfileSwitcher>() is { } switcher ? (switcher.Current?.Id, switcher.IsSwitching) : (null, false),
         });
+        services.AddSingleton<Func<SourceTextServices>>(sp => () => new(
+            sp.GetService<Users.UserRegistry>(), sp.GetService<Points.PointsService>(), sp.GetService<Quotes.QuoteStore>(),
+            sp.GetService<Chat.ChatHub>(), sp.GetService<Users.AccountLinks>(), sp.GetServices<ISourceTextProvider>()));
         services.AddSingleton(sp => new Profile.SourceProfileReader(sp.GetRequiredService<AppPaths>(), sp.GetService<AppLog>()));
         services.AddSingleton<IImportDependencySource>(sp => new CoreDependencySource(sp.GetServices<ImportAccount>, sp.GetServices<IConnectionStatus>,
             sp.GetService<OverlayStore>, sp.GetService<ElementStore>));
