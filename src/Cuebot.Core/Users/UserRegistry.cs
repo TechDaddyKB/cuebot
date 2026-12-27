@@ -137,6 +137,12 @@ public sealed class UserRegistry : IPeriodicService, IViewerDataStore, IDisposab
         lock (_gate) return _users.TryGetValue(UserRecord.KeyOf(platform, userId, ""), out var u) ? Json.Clone(u) : null;
     }
 
+    /// <summary>When the user with this <see cref="UserRecord.Key"/> was last seen; null when unknown.</summary>
+    internal DateTimeOffset? LastSeen(string key)
+    {
+        lock (_gate) return _users.TryGetValue(key, out var u) ? u.LastSeen : null;
+    }
+
     /// <summary>Finds by user name or display name on a platform (case-insensitive, leading '@' ignored).</summary>
     public UserRecord? FindByName(string platform, string name)
     {
@@ -343,6 +349,35 @@ public sealed class UserRegistry : IPeriodicService, IViewerDataStore, IDisposab
     }
 
     string IViewerDataStore.Name => "users";
+
+    /// <summary>Being on the list alone (names, message count) is not worth keeping someone for.</summary>
+    IEnumerable<ViewerHolding> IViewerDataStore.Holdings(string platform)
+    {
+        lock (_gate)
+            return _users.Values.Where(u => string.Equals(u.Platform, platform, StringComparison.OrdinalIgnoreCase))
+                .Select(u => new ViewerHolding(u.UserId, u.UserName, false, u.LastSeen) { OtherName = u.DisplayName == u.UserName ? "" : u.DisplayName })
+                .ToArray();
+    }
+
+    /// <summary>
+    /// Names only; "last seen" stays. The platform does not say again whether an absent viewer is still a member or
+    /// moderator, so for them that is dropped until their next message.
+    /// </summary>
+    void IViewerDataStore.Rename(string platform, IReadOnlyDictionary<string, ViewerName> names)
+    {
+        lock (_gate)
+        {
+            var stale = _time.GetUtcNow() - TimeSpan.FromDays(ViewerData.YouTubeRetentionDays - YouTube.YouTubeViewerKeeper.LeadDays);
+            foreach (var (id, name) in names)
+            {
+                if (!_users.TryGetValue(UserRecord.KeyOf(platform, id, ""), out var u)) continue;
+                u.UserName = name.Replace(u.UserName);
+                u.DisplayName = name.Replace(u.DisplayName);
+                if (u.LastSeen < stale) u.Roles = ChatRoles.None;
+                MarkDirty();
+            }
+        }
+    }
 
     int IViewerDataStore.Forget(Func<ViewerRef, bool> match)
     {

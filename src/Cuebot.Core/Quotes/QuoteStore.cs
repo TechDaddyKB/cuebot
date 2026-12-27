@@ -291,6 +291,30 @@ public sealed class QuoteStore : Users.IViewerDataStore, IDisposable
 
     string Users.IViewerDataStore.Name => "quotes";
 
+    IEnumerable<Users.ViewerHolding> Users.IViewerDataStore.Holdings(string platform)
+    {
+        lock (_gate)
+            return _data.Quotes.Where(q => IsOn(q, platform) && (q.UserId.Length > 0 || q.User.Length > 0))
+                .Select(q => new Users.ViewerHolding(q.UserId, q.User, true, Written: q.CreatedAt == default ? null : q.CreatedAt)).ToArray();
+    }
+
+    void Users.IViewerDataStore.Rename(string platform, IReadOnlyDictionary<string, Users.ViewerName> names)
+    {
+        lock (_gate)
+        {
+            var changed = false;
+            foreach (var q in _data.Quotes.Where(q => IsOn(q, platform)))
+            {
+                if (!names.TryGetValue(q.UserId, out var name)) continue;
+                q.User = name.Replace(q.User);
+                changed = true;
+            }
+            if (changed) Save();
+        }
+    }
+
+    private static bool IsOn(Quote q, string platform) => string.Equals(q.Platform, platform, StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Keeps the quotes (the stream's content) but removes who said or added them.</summary>
     int Users.IViewerDataStore.Forget(Func<Users.ViewerRef, bool> match)
     {
