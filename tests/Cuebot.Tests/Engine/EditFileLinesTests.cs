@@ -93,6 +93,41 @@ public sealed class EditFileLinesTests : IDisposable
     }
 
     [Fact]
+    public async Task Simultaneous_edits_through_a_directory_alias_lose_no_lines()
+    {
+        var target = Directory.CreateDirectory(Path.Combine(_dir.Path, "target")).FullName;
+        var alias = Path.Combine(_dir.Path, "alias");
+        if (OperatingSystem.IsWindows())
+        {
+            using var junction = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe",
+                $"/d /c mklink /j \"{alias}\" \"{target}\"") { CreateNoWindow = true })!;
+            await junction.WaitForExitAsync();
+            Assert.Equal(0, junction.ExitCode);
+        }
+        else
+        {
+            Directory.CreateSymbolicLink(alias, target);
+        }
+
+        try
+        {
+            var first = Path.Combine(target, "nested", "list.txt");
+            var second = Path.Combine(alias, "nested", "list.txt");
+            Directory.CreateDirectory(Path.GetDirectoryName(first)!);
+            File.WriteAllText(first, new string('a', 100_000) + "\n");
+            var actions = new[] { first, second }.Select((path, i) => _engine.Add($"edit {i}",
+                EngineHarness.Step(EditFileLinesSubAction.Id, ("path", path), ("content", "new")))).ToArray();
+            var results = await Task.WhenAll(Enumerable.Range(0, 20).Select(i => Task.Run(() => _engine.Run(actions[i % actions.Length]))));
+            Assert.All(results, Assert.True);
+            Assert.Equal(21, File.ReadAllLines(first).Length);
+        }
+        finally
+        {
+            Directory.Delete(alias);
+        }
+    }
+
+    [Fact]
     public async Task A_viewer_cannot_supply_the_path_and_read_only_files_stay_untouched()
     {
         File.WriteAllText(File_, "original");

@@ -56,6 +56,9 @@ public sealed class EditFileLinesSubAction(Random? random = null) : ISubActionHa
                 throw new IOException("The file link has no target.");
             path = target.FullName;
         }
+        // The same file can also be reached through a directory symlink or a Windows junction.
+        if (Path.GetDirectoryName(path) is { } directory)
+            path = Path.Combine(ResolveDirectory(directory), Path.GetFileName(path));
         var gate = Locks.GetOrAdd(path, _ => new SemaphoreSlim(1, 1));
         await gate.WaitAsync(ct).ConfigureAwait(false);
         try
@@ -67,6 +70,18 @@ public sealed class EditFileLinesSubAction(Random? random = null) : ISubActionHa
             gate.Release();
         }
         return SubActionResult.Next;
+    }
+
+    private static string ResolveDirectory(string path)
+    {
+        var parent = Path.GetDirectoryName(path);
+        if (parent is null) return path;
+
+        path = Path.Combine(ResolveDirectory(parent), Path.GetFileName(path));
+        var directory = new DirectoryInfo(path);
+        return directory.LinkTarget is not null && directory.ResolveLinkTarget(returnFinalTarget: true) is { Exists: true } target
+            ? ResolveDirectory(target.FullName)
+            : path;
     }
 
     private async Task EditAsync(ActionRunContext context, ParameterValues p, string path, CancellationToken ct)
