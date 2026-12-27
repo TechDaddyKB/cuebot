@@ -20,7 +20,7 @@ public sealed class SendFileTests : IAsyncDisposable
             Type = DiscordSubActions.SendFile,
             Parameters = new() { ["channel"] = Ids.General, ["path"] = path, ["text"] = text },
         };
-        return await engine.RunAsync(new ActionDefinition { Name = "Send", SubActions = [step] });
+        return await engine.RunAsync(new ActionDefinition { Name = "Send", SubActions = [step] }, new Dictionary<string, object?> { ["message"] = "note.txt" });
     }
 
     [Fact]
@@ -41,10 +41,12 @@ public sealed class SendFileTests : IAsyncDisposable
     [Theory]
     [InlineData("")]
     [InlineData("missing.txt")]
+    [InlineData("%message%")]
     [InlineData("big.bin")]
     public async Task A_missing_or_huge_file_sends_nothing(string name)
     {
         var path = name.Length == 0 ? "" : Path.Combine(_env.Dir, name);
+        if (name == "%message%") await File.WriteAllTextAsync(Path.Combine(_env.Dir, "note.txt"), "private");
         if (name == "big.bin")
         {
             await using var file = File.Create(path);

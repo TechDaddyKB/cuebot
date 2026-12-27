@@ -33,7 +33,7 @@ public sealed class EditFileLinesSubAction(Random? random = null) : ISubActionHa
     public string DisplayName => "Change lines in a file";
     public IReadOnlyList<ParameterDescriptor> Parameters { get; } =
     [
-        FileSteps.Path,
+        FileSteps.Path with { ResolveVariables = false },
         new("action", "Do", ParameterKind.Choice) { DefaultValue = Add, Choices = [Add, Insert, Replace, Remove] },
         new("where", "Which line", ParameterKind.Choice) { DefaultValue = AtNumber, Choices = [AtNumber, AtRandom, Containing, Equal] },
         new("lineNumber", "Line number (from 1)", ParameterKind.Number) { DefaultValue = "1" },
@@ -44,9 +44,16 @@ public sealed class EditFileLinesSubAction(Random? random = null) : ISubActionHa
 
     public async Task<SubActionResult> ExecuteAsync(ActionRunContext context, ParameterValues p, CancellationToken ct)
     {
-        var path = System.IO.Path.GetFullPath(FileSteps.RequirePath(p));
+        var path = FileSteps.RequirePath(p);
+        if (!Path.IsPathFullyQualified(path)) throw new ArgumentException("Give the full path of the file.");
+        path = Path.GetFullPath(path);
         // Writing through a link must change the file it points to, not replace the link.
-        if (File.Exists(path) && File.ResolveLinkTarget(path, returnFinalTarget: true) is { } target) path = target.FullName;
+        if (new FileInfo(path).LinkTarget is not null)
+        {
+            if (File.ResolveLinkTarget(path, returnFinalTarget: true) is not { Exists: true } target)
+                throw new IOException("The file link has no target.");
+            path = target.FullName;
+        }
         var gate = Locks.GetOrAdd(path, _ => new SemaphoreSlim(1, 1));
         await gate.WaitAsync(ct).ConfigureAwait(false);
         try
@@ -77,6 +84,8 @@ public sealed class EditFileLinesSubAction(Random? random = null) : ISubActionHa
             return;
         }
 
+        if (exists && File.GetAttributes(path).HasFlag(FileAttributes.ReadOnly))
+            throw new IOException("The file is read-only.");
         var (lines, encoding, newLine, endsWithNewLine) = await ReadAsync(path, exists, ct).ConfigureAwait(false);
         // One line stays one line, whatever the viewer typed.
         var content = p["content"].ReplaceLineEndings(" ");

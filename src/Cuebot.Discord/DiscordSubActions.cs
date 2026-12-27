@@ -112,7 +112,7 @@ public static class DiscordSubActions
                     Sent(ctx, v, channel, id);
                 }),
             new DiscordSubAction(SendFile, "Send a file (bot)", [Channel(),
-                    new("path", "File") { Help = "A picture, sound, video or other file on this computer" },
+                    new("path", "File") { ResolveVariables = false, Help = "A picture, sound, video or other file on this computer" },
                     Text("Text (optional)"), .. Embed(), RememberAs()],
                 async (ctx, v, ct) =>
                 {

@@ -257,6 +257,8 @@ public sealed class ActionReviewTests : IDisposable
     [InlineData("core.runProgram", StepApprovalKind.Program)]
     [InlineData("input.hotkey", StepApprovalKind.Input)]
     [InlineData("core.readLines", StepApprovalKind.File)]
+    [InlineData("core.editFileLines", StepApprovalKind.File)]
+    [InlineData("discord.sendFile", StepApprovalKind.File)]
     [InlineData("desktop.getClipboard", StepApprovalKind.File)]
     [InlineData("core.httpRequest", StepApprovalKind.WebRequest)]
     [InlineData("discord.basicWebhook", StepApprovalKind.WebRequest)]

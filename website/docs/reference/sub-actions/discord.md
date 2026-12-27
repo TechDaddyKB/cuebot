@@ -139,7 +139,7 @@ Posts a picture, sound, video or other file from this computer in a Discord chan
 | Setting | What to put in |
 | --- | --- |
 | **Channel** | The channel to post in. Pick it from the list (it shows your bot's servers), or type its name like #announcements. |
-| **File** | The file on this computer. Everyone who can see the channel can download it, so do not let chat text choose it. Cuebot sends at most 25 MB; Discord often allows less. |
+| **File** | Choose a file on this computer. Variables in the path stay as typed. Everyone in the channel can download it. Cuebot sends up to 25 MB. Discord may allow less. |
 | **Text (optional)** | A message to send with the file. Can be left empty. |
 | **Embed title** | The embed's title, like "I'm live!". Leave every embed box empty for a plain message. |
 | **Embed text** | The text inside the embed. Can be long (up to 4096 characters). |

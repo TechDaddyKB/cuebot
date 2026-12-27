@@ -78,4 +78,43 @@ public sealed class EditFileLinesTests : IDisposable
         await Task.WhenAll(Enumerable.Range(0, 20).Select(_ => Task.Run(() => _engine.Run(action))));
         Assert.Equal(20, File.ReadAllLines(File_).Length);
     }
+
+    [Fact]
+    public async Task A_viewer_cannot_supply_the_path_and_read_only_files_stay_untouched()
+    {
+        File.WriteAllText(File_, "original");
+        var action = _engine.Add("edit", EngineHarness.Step(EditFileLinesSubAction.Id, ("path", "%message%"), ("content", "new")));
+        Assert.False(await _engine.Run(action, new Dictionary<string, object?>() { ["message"] = File_ }));
+        File.SetAttributes(File_, FileAttributes.ReadOnly);
+        try { Assert.False(await Edit(("content", "new"))); }
+        finally { File.SetAttributes(File_, FileAttributes.Normal); }
+        Assert.Equal("original", File.ReadAllText(File_));
+    }
+
+    [Fact]
+    public async Task Parallel_edits_keep_utf16_and_an_unterminated_last_line()
+    {
+        var encoding = new UnicodeEncoding(true, true);
+        File.WriteAllText(File_, "one\ntwo", encoding);
+        var results = await Task.WhenAll(Enumerable.Range(1, 2).Select(i => Edit(("action", EditFileLinesSubAction.Replace),
+            ("lineNumber", i.ToString(System.Globalization.CultureInfo.InvariantCulture)), ("content", "é"))));
+        Assert.All(results, Assert.True);
+        Assert.Equal(encoding.GetPreamble().Concat(encoding.GetBytes("é\né")), File.ReadAllBytes(File_));
+    }
+
+    [Fact]
+    public async Task A_locked_file_is_unchanged_and_a_link_still_points_to_the_edited_file()
+    {
+        File.WriteAllText(File_, "start\n");
+        using (File.Open(File_, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            Assert.False(await Edit(("content", "locked")));
+        Assert.Equal("start\n", File.ReadAllText(File_));
+        if (OperatingSystem.IsWindows()) return; // Creating links can require a privilege.
+        var target = File_ + ".target";
+        File.Move(File_, target);
+        File.CreateSymbolicLink(File_, target);
+        Assert.True(await Edit(("content", "end")));
+        Assert.Equal(target, new FileInfo(File_).LinkTarget);
+        Assert.Equal("start\nend\n", File.ReadAllText(target));
+    }
 }

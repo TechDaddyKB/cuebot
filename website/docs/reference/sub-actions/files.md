@@ -9,7 +9,7 @@ Adds, inserts, replaces or removes lines of a text file, for lists, raffles and 
 
 | Setting | What to put in |
 | --- | --- |
-| **File** | Full path of the file. Adding or inserting creates it when it is missing. |
+| **File** | Give the full path. Variables in it stay as typed. Adding or inserting creates a missing file. |
 | **Do** | What to do with the file. Options: Add a line at the end, Insert a line, Replace lines, Remove lines. Starts as: `Add a line at the end`. |
 | **Which line** | Which line to insert at, replace or remove. Insert works with a line number or a random line. Matching by text ignores capital letters. Options: Line number, Random line, Lines containing text, Lines equal to text. Starts as: `Line number`. |
 | **Line number (from 1)** | The line, counting from 1. Insert also accepts one past the last line. Starts as: `1`. |
