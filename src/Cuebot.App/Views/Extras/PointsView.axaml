@@ -192,8 +192,8 @@
     <!-- Adjust -->
     <Border DockPanel.Dock="Top" Classes="card" Margin="0,0,0,8">
       <WrapPanel ItemSpacing="8" LineSpacing="8">
-        <ComboBox Width="100" ItemsSource="{Binding AdjustPlatforms}" SelectedItem="{Binding AdjustPlatform}" ToolTip.Tip="The platform the person is on." />
-        <TextBox Width="114" Text="{Binding AdjustUser}" PlaceholderText="User name" ToolTip.Tip="The viewer who should get or lose points." />
+        <ComboBox Width="94" ItemsSource="{Binding AdjustPlatforms}" SelectedItem="{Binding AdjustPlatform}" ToolTip.Tip="The platform the person is on." />
+        <TextBox Width="120" Text="{Binding AdjustUser}" PlaceholderText="User name" ToolTip.Tip="The viewer who should get or lose points." />
         <NumericUpDown Width="88" Value="{Binding AdjustAmount}" Minimum="0" Increment="10" FormatString="0" ToolTip.Tip="How many points to give or take." />
         <Button Content="Give" Classes="accent" Command="{Binding GiveCommand}" ToolTip.Tip="Adds this many points to that viewer." />
         <Button Content="Take" Command="{Binding TakeCommand}" ToolTip.Tip="Removes this many points from that viewer." />
