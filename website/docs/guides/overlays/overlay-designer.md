@@ -103,7 +103,7 @@ The menu has five parts.
 
 **Cuebot widgets:** **Label (latest, totals, top donor)**, **Goal bar**, **Event list**, **Credits roll**, **Top
 spenders**, **Subathon timer**, **Goal ladder**, **Countdown**, **Emote rain**, **Hype cup**, **Hype boss**, **Poll
-and prediction**, **Giveaway**, **Media request player**, **Charity campaign**, **Product showcase** and **Seasonal
+and prediction**, **Giveaway**, **Viewer queue**, **Media request player**, **Charity campaign**, **Product showcase** and **Seasonal
 effects**. Each one is explained in [Widgets](widgets/index.md). Cuebot places each in a sensible spot for its kind,
 scaled to the canvas.
 

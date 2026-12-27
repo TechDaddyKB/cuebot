@@ -15,6 +15,7 @@ polls and save funny quotes. They work on **every platform** at once.
 - [Points](points.md): your own channel money that viewers earn by watching and chatting.
 - [Games and commands](games-and-commands.md): `!points`, leaderboards, linking accounts for points, and games like
   `!gamble`, all answered by Cuebot itself.
+- [Viewer queue](viewer-queue.md): let viewers line up to play with you.
 - [Giveaways](giveaways.md): let viewers enter in chat and draw a winner.
 - [The store](store.md): let viewers spend points on things you offer.
 - [Polls and predictions](polls-and-predictions.md): let chat vote, or bet points on what happens.

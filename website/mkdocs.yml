@@ -158,6 +158,7 @@ nav:
           - Points: guides/chat/points.md
           - Games and commands: guides/chat/games-and-commands.md
           - Chat games: guides/chat/chat-games.md
+          - Viewer queue: guides/chat/viewer-queue.md
           - Giveaways: guides/chat/giveaways.md
           - The store: guides/chat/store.md
           - Quotes: guides/chat/quotes.md
@@ -214,6 +215,7 @@ nav:
               - Hype boss: guides/overlays/widgets/hype-boss.md
               - Poll and prediction: guides/overlays/widgets/poll.md
               - Giveaway: guides/overlays/widgets/giveaway.md
+              - Viewer queue: guides/overlays/widgets/viewer-queue.md
               - Media request player: guides/overlays/widgets/media-player.md
               - Charity campaign: guides/overlays/widgets/charity.md
               - Product showcase: guides/overlays/widgets/product-showcase.md

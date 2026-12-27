@@ -86,6 +86,7 @@ The **Reacts to** column says what makes a widget change. It matters when you te
 | [Hype boss](hype-boss.md) | Support hits a "boss"; whoever lands the final hit becomes the next boss | Alerts |
 | [Poll and prediction](poll.md) | Live results of a poll or prediction | Its own data (polls and predictions) |
 | [Giveaway](giveaway.md) | Your giveaway: the prize, how to enter, and a spinning winner reveal | Its own data (Community > Giveaways & Store) |
+| [Viewer queue](viewer-queue.md) | Who waits to play with you, and who is next | Its own data (Community > Viewer queue) |
 | [Media request player](media-player.md) | Plays the YouTube videos viewers asked for in chat | Its own data (Audio > Media Requests) |
 | [Charity campaign](charity.md) | Progress of a charity drive | A Twitch charity campaign, or stream totals |
 | [Product showcase](product-showcase.md) | Your merch, one product at a time, and who just bought something | Your products, and merch alerts |
@@ -110,6 +111,7 @@ to fit. You can move and resize it afterwards.
 | Hype boss | 640 × 140 | Top centre |
 | Poll and prediction | 560 × 380 | Left, half way down |
 | Giveaway | 600 × 280 | Bottom centre |
+| Viewer queue | 380 × 300 | Right, under the event list |
 | Media request player | 640 × 420 | Bottom right |
 | Charity campaign | 700 × 150 | Top centre |
 | Product showcase | 560 × 180 | Bottom left |
