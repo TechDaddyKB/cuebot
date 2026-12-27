@@ -9,8 +9,7 @@ struct DashboardTab: View {
     @Environment(ProfileStore.self) private var profiles
     @State private var amount: NumberPrompt?
     @State private var resetting: PointsGoal?
-    @State private var period = "stream"
-    @State private var platform = "all"
+    @State private var editingDays: SpendingMode?
     @State private var editingActions = false
 
     @Environment(\.dynamicTypeSize) private var type
@@ -44,6 +43,10 @@ struct DashboardTab: View {
                     }
                 }
             }
+        }
+        .sheet(item: $editingDays) { mode in
+            SpendingCalendar(mode: mode, store: store.spendingDays)
+                .presentationSizing(.form)
         }
         .sheet(isPresented: $editingActions) { QuickActionsEditor() }
     }
@@ -83,7 +86,7 @@ struct DashboardTab: View {
                                             ForEach(goals) { GoalCard(goal: $0, amount: $amount, resetting: $resetting) }
                                         }
                                         if placement.leaders == column {
-                                            TopSpendersCard(spenders: dashboard.topSpenders, period: $period, platform: $platform)
+                                            TopSpendersCard(spenders: dashboard.topSpenders, store: store.spendingDays, editing: $editingDays)
                                         }
                                         if placement.totals == column { TotalsCard(totals: dashboard.totals) }
                                     }.frame(maxWidth: .infinity)
@@ -447,62 +450,6 @@ struct GoalCard: View {
 }
 
 // MARK: Top spenders
-
-struct TopSpendersCard: View {
-    let spenders: TopSpenders
-    @Binding var period: String
-    @Binding var platform: String
-
-    var body: some View {
-        let periods = spenders.periodKeys
-        let current = periods.contains(period) ? period : periods.first ?? "stream"
-        let platforms = spenders.platformKeys(period: current)
-        let shownPlatform = platforms.contains(platform) ? platform : "all"
-        let board = spenders.board(period: current, platform: shownPlatform)
-        Card(title: "Top spenders", systemImage: "crown") {
-            Picker("Period", selection: $period) {
-                ForEach(periods, id: \.self) { Text(Self.periodName($0)).tag($0) }
-            }
-            .pickerStyle(.menu)
-            if platforms.count > 1 {
-                Picker("Platform", selection: $platform) {
-                    ForEach(platforms, id: \.self) {
-                        Text($0 == "all" ? "All platforms" : $0.lowercased() == "youtube" ? "YouTube" : $0.capitalized).tag($0)
-                    }
-                }
-            }
-            if board.spenders.isEmpty {
-                Text("No spenders for this period.").foregroundStyle(Color.cuebotMuted)
-            } else {
-                ForEach(board.spenders.prefix(5)) { spender in
-                    HStack {
-                        Text("\(spender.rank)").font(.headline.monospacedDigit()).frame(width: 24)
-                        PlatformIcon(platform: spender.platform)
-                        Text(spender.name).lineLimit(1)
-                        Spacer()
-                        Text(spender.formatted).font(.body.monospacedDigit().weight(.semibold))
-                    }
-                    .accessibilityElement(children: .combine)
-                }
-            }
-            if !board.formattedTotal.isEmpty {
-                Text("Total \(board.formattedTotal)").font(.caption).foregroundStyle(Color.cuebotMuted)
-            }
-        }
-    }
-
-    static func periodName(_ key: String) -> String {
-        switch key {
-        case "stream": "Stream"
-        case "day": "Day"
-        case "week": "Week"
-        case "month": "Month"
-        case "year": "Year"
-        case "alltime", "all": "All time"
-        default: key.capitalized
-        }
-    }
-}
 
 // MARK: Totals
 

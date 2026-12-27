@@ -8,6 +8,7 @@ import Observation
 @MainActor @Observable
 final class DashboardStore {
     private(set) var dashboard: Dashboard?
+    let spendingDays = SpendingDaysStore()
     /// Cuebot answered 404: it is older than the dashboard endpoint (the Deck tab still works).
     private(set) var tooOld = false
     private(set) var error: String?
@@ -34,7 +35,7 @@ final class DashboardStore {
         return false
     }
 
-    func load(client: CuebotClient?) async {
+    func load(client: CuebotClient?, computer: String? = nil) async {
         stop()
         generation += 1
         fetching = false
@@ -44,7 +45,11 @@ final class DashboardStore {
         dashboard = nil
         tooOld = false
         error = nil
-        guard client != nil else { return }
+        guard let client else {
+            spendingDays.beginSession(computer: computer, fetch: nil)
+            return
+        }
+        spendingDays.beginSession(computer: computer) { try await client.spenders($0) }
         let mine = generation
         await refresh()
         if generation == mine && !tooOld && streamTask == nil { startStream() }
@@ -65,7 +70,10 @@ final class DashboardStore {
             do {
                 let snapshot = try await client.dashboard()
                 guard generation == mine else { return }
-                if snapshot.revision >= (dashboard?.revision ?? .min) || snapshot.instanceId != dashboard?.instanceId { dashboard = snapshot }
+                if snapshot.revision >= (dashboard?.revision ?? .min) || snapshot.instanceId != dashboard?.instanceId {
+                    dashboard = snapshot
+                    spendingDays.dashboardUpdated(snapshot.topSpenders)
+                }
                 error = nil
             } catch .notFound {
                 if generation == mine { tooOld = true }

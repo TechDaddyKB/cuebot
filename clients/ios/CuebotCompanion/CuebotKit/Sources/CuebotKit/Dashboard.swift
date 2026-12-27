@@ -202,8 +202,9 @@ public struct SpenderBoard: Codable, Hashable, Sendable {
 public struct TopSpenders: Codable, Hashable, Sendable {
     public var currency = ""
     public var periods: [String: [String: SpenderBoard]] = [:]
+    public var canPickDays = false
 
-    private enum CodingKeys: String, CodingKey { case currency, periods }
+    private enum CodingKeys: String, CodingKey { case currency, periods, canPickDays }
 
     public init() {}
 
@@ -211,6 +212,7 @@ public struct TopSpenders: Codable, Hashable, Sendable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         currency = c.value(.currency, "")
         periods = c.value(.periods, [:])
+        canPickDays = c.value(.canPickDays, false)
     }
 
     private static let periodOrder = ["stream", "day", "week", "month", "year", "all", "alltime"]

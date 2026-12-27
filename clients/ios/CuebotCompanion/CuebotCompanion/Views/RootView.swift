@@ -109,7 +109,7 @@ struct RootView: View {
             dashboard.onActionsChanged = { [quickActions] fresh in await quickActions.sync(fresh: fresh) }
             dashboard.onProfilesChanged = { [profiles] in await profiles.refresh() }
             async let decks: Void = deck.load(client: connection.client, computer: paired.activeId)
-            async let board: Void = dashboard.load(client: connection.client)
+            async let board: Void = dashboard.load(client: connection.client, computer: paired.activeId)
             async let personas: Void = profiles.load(client: connection.client)
             async let chatLines: Void = chat.load(client: connection.client, computer: paired.activeId)
             _ = await (decks, board, personas, chatLines)

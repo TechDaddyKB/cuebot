@@ -32,6 +32,13 @@ public actor CuebotClient {
 
     public func dashboard() async throws(CuebotError) -> Dashboard { try await get(api("/api/v1/dashboard")) }
 
+    public func spenders(_ days: SpendingDays) async throws(CuebotError) -> SpendingReport {
+        var query = [URLQueryItem(name: "from", value: days.from.iso)]
+        if let to = days.to { query.append(URLQueryItem(name: "to", value: to.iso)) }
+        query.append(URLQueryItem(name: "limit", value: "10"))
+        return try await get(Self.apiRequest(endpoint, "/api/v1/spenders", query: query))
+    }
+
     public func actions() async throws(CuebotError) -> [ActionSummary] {
         let list: Listed<ActionSummary> = try await get(api("/api/v1/actions"))
         return list.items(key: "actions")
