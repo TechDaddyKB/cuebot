@@ -23,7 +23,18 @@ internal sealed class OverlayStepPlan
     public static OverlayStepPlan For(SourceFields step, IReadOnlyList<SourceWidget> widgets, IReadOnlyList<SourceOverlayPage> pages)
     {
         var plan = new OverlayStepPlan();
-        if (step.Id("WidgetID") is { } id)
+        if (step.Id("WheelID") is { } wheel)
+        {
+            var found = widgets.Where(w => w.Id.Section == SourceSection.Widgets && w.OwnId == wheel).Take(2).ToArray();
+            if (found.Length != 1 || WidgetPlan.For(found[0]).PrizeWheel is null)
+                plan.Block("This spin has no single matching wheel. Choose a wheel in Cuebot.");
+            else
+            {
+                plan.Widget = found[0];
+                plan.Page = found[0].PageId ?? Guid.Empty;
+            }
+        }
+        else if (step.Id("WidgetID") is { } id)
         {
             var found = widgets.Where(w => w.Id.Section == SourceSection.Widgets && w.OwnId == id).Take(2).ToList();
             if (found.Count != 1 || WidgetPlan.For(found[0]).Target is "" or WidgetPlan.Code)
@@ -55,6 +66,8 @@ internal sealed class OverlayStepPlan
         var id = context.Builder.IdOf(page, OverlayImport.PageRole);
         if (context.Builder.Options.Leave.Contains(page) || Widget is not null && context.Builder.Options.Leave.Contains(Widget.Id))
             context.Item.KeepOff("You left out the overlay or widget this step uses.");
+        if (Widget?.Type?.Number == 17 && _settings.Count == 0)
+            return [("wheel", context.Builder.IdOf(Widget.Id, OverlayImport.WidgetRole).ToString("D"))];
         var target = Widget is null ? ("overlay", id.ToString("D")) :
             ("layer", OverlayLive.Target(id, context.Builder.IdOf(Widget.Id, OverlayImport.WidgetRole), OverlayImport.LayerName(Widget)));
         return [target, .. _settings.Select(p => (p.Key, p.Key is "text" or "youtube" or "start" or "seconds" or "x" or "y" &&
