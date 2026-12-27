@@ -4,6 +4,7 @@ using Cuebot.Core;
 using Cuebot.Core.Events;
 using Cuebot.Core.Logging;
 using Cuebot.Core.Users.WatchTime;
+using Cuebot.Core.ViewerQueues;
 
 namespace Cuebot.UiTests;
 
@@ -39,6 +40,27 @@ public sealed class BackupServiceTests : IDisposable
     {
         using var archive = ZipFile.OpenRead(zip);
         return archive.Entries.Select(e => e.FullName).Order(StringComparer.Ordinal).ToArray();
+    }
+
+    [Fact]
+    public async Task The_viewer_queue_comes_back_with_a_backup()
+    {
+        using var log = new AppLog();
+        var bus = new EventBus(log);
+        string backup;
+        using (var queue = new ViewerQueue(_paths, log, bus))
+        {
+            queue.UpdateSettings(s => s.MaxSize = 3);
+            queue.SetOpen(true);
+            await queue.JoinAsync(QueuedViewer.Of("twitch", "7", "Bird"));
+            Assert.Null(queue.TrySave());
+            backup = Service().Create("manual").Path;
+            queue.UpdateSettings(s => s.MaxSize = 0);
+            queue.SetOpen(false, clear: true);
+        }
+        Service().RestoreNow(backup);
+        using var restored = new ViewerQueue(_paths, log, bus);
+        Assert.Equal((true, 3, "7"), (restored.IsOpen, restored.Settings.MaxSize, Assert.Single(restored.Viewers).UserId));
     }
 
     [Fact]
