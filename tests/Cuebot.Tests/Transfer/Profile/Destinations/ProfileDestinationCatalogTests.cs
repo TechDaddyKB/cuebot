@@ -1,0 +1,294 @@
+using System.Text.RegularExpressions;
+using Cuebot.Core.Transfer.Profile.Destinations;
+
+namespace Cuebot.Tests.Transfer.Profile.Destinations;
+
+public sealed class ProfileDestinationCatalogTests
+{
+    private static readonly ProfileDestinationCatalog Catalog = ProfileDestinationCatalog.Default;
+
+    private static readonly Regex ForbiddenNamePattern = new(
+        string.Join('|',
+            string.Concat("mi", "x ?i", "t ?u", "p"),
+            string.Concat("mi", "xi", "tu", "p"),
+            string.Concat(@"\b", "mi", "u\b"),
+            string.Concat("storage/", "mi", "u")),
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+
+    [Fact]
+    public void Completeness_counts_match_research_ledgers_per_area()
+    {
+        // Expected counts from the storage, action, event, requirement, and overlay research ledgers:
+        // - setting: 299 SettingsV3Model + 31 ApplicationSettingsV2Model + 1 hotfix setting (SettingsRestoreRequestID) = 331
+        // - field: 488 non-settings fields across 90 models + 11 hotfix fields (3 TwitchRewardMigrationModel + 8 RecoveryRecord) = 499
+        //   (setting + field = 818 ledger rows across 92 models + 12 hotfix members = 830)
+        // - action: 391 action type+mode rows across all 58 action types (0..57) + 5 streaming software target rows = 396
+        // - event: 231 numbered event entries
+        // - overlayWidget: 24 overlay item/widget kinds (0..21, 998, 999)
+        // - requirement: 9 (8 concrete requirement kinds + RequirementsSetModel container)
+        // - databaseTable: 6 SQLite tables (Commands, ImportedUsers, Quotes, SettingsBackupHistory, Statistics, Users)
+        // - recordType: 66 (22 command types + 18 game types + 26 stored domain record types)
+        Assert.Equal(331, Catalog.ByArea[DestinationArea.Setting].Count);
+        Assert.Equal(499, Catalog.ByArea[DestinationArea.Field].Count);
+        Assert.Equal(396, Catalog.ByArea[DestinationArea.Action].Count);
+        Assert.Equal(231, Catalog.ByArea[DestinationArea.Event].Count);
+        Assert.Equal(24, Catalog.ByArea[DestinationArea.OverlayWidget].Count);
+        Assert.Equal(9, Catalog.ByArea[DestinationArea.Requirement].Count);
+        Assert.Equal(6, Catalog.ByArea[DestinationArea.DatabaseTable].Count);
+        Assert.Equal(66, Catalog.ByArea[DestinationArea.RecordType].Count);
+        Assert.Equal(1562, Catalog.All.Count);
+
+        // Every action type number 0..57 is represented.
+        for (var typeNum = 0; typeNum <= 57; typeNum++)
+            Assert.NotEmpty(Catalog.LookupActionsByType(typeNum));
+    }
+
+    [Fact]
+    public void Every_key_is_unique_and_sorted_within_each_area()
+    {
+        var allKeys = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var entry in Catalog.All)
+            Assert.True(allKeys.Add(entry.Key), $"Duplicate key '{entry.Key}'");
+
+        foreach (var (area, entries) in Catalog.ByArea)
+        {
+            for (var i = 1; i < entries.Count; i++)
+            {
+                Assert.True(
+                    StringComparer.Ordinal.Compare(entries[i - 1].Key, entries[i].Key) < 0,
+                    $"Area {area} is not sorted at index {i}: '{entries[i - 1].Key}' vs '{entries[i].Key}'");
+            }
+        }
+    }
+
+    [Fact]
+    public void Every_reason_code_has_text_and_every_text_is_used()
+    {
+        var used = new HashSet<string>(StringComparer.Ordinal) { ProfileDestinationCatalog.UnknownReasonCode };
+
+        foreach (var entry in Catalog.All)
+        {
+            Assert.False(string.IsNullOrWhiteSpace(entry.Reason), $"{entry.Key}: empty reason code");
+            Assert.True(Catalog.ReasonTexts.TryGetValue(entry.Reason, out var template),
+                $"{entry.Key}: reason code '{entry.Reason}' is missing from reasons.json");
+            Assert.False(string.IsNullOrWhiteSpace(template), $"Empty text for reason '{entry.Reason}'");
+
+            var expectsArg = template.Contains("{0}", StringComparison.Ordinal);
+            if (expectsArg)
+                Assert.False(string.IsNullOrWhiteSpace(entry.ReasonArg), $"{entry.Key}: reason '{entry.Reason}' expects a ReasonArg");
+            else
+                Assert.Null(entry.ReasonArg);
+
+            var formatted = Catalog.FormatReason(entry);
+            Assert.False(string.IsNullOrWhiteSpace(formatted), $"{entry.Key}: formatted reason is empty");
+            Assert.DoesNotContain("{0}", formatted, StringComparison.Ordinal);
+            used.Add(entry.Reason);
+        }
+
+        foreach (var code in Catalog.ReasonTexts.Keys)
+            Assert.True(used.Contains(code), $"Unused reason code '{code}' in reasons.json");
+    }
+
+    [Fact]
+    public void Status_and_plan_stage_invariants_hold()
+    {
+        var validStagePrefix = new[] { "done", "phase1.", "phase2.", "phase3.", "phase4.", "phase5", "notPlanned" };
+
+        foreach (var entry in Catalog.All)
+        {
+            Assert.NotEqual(DestinationStatus.Unknown, entry.Status);
+            Assert.True(
+                validStagePrefix.Any(p => entry.PlanStage.StartsWith(p, StringComparison.Ordinal)),
+                $"{entry.Key}: unexpected PlanStage '{entry.PlanStage}'");
+
+            if (entry.Status == DestinationStatus.Secret)
+            {
+                Assert.True(entry.Sensitive, $"{entry.Key}: secret entry must also be marked sensitive");
+                Assert.Empty(entry.Targets);
+            }
+
+            if (entry.Status == DestinationStatus.Works)
+            {
+                Assert.NotEmpty(entry.Targets);
+                Assert.Equal("done", entry.PlanStage);
+            }
+
+            if (entry.Status == DestinationStatus.Planned)
+            {
+                Assert.StartsWith("phase", entry.PlanStage, StringComparison.Ordinal);
+            }
+        }
+    }
+
+    [Fact]
+    public void All_secret_fields_and_tables_from_format_and_package_specs_are_marked_secret()
+    {
+        string[] secretSettings =
+        [
+            "TelemetryUserID",
+            "StreamingPlatformAuthentications",
+            "TwitchAuthenticationMigration",
+            "StreamlabsOAuthToken",
+            "StreamElementsOAuthToken",
+            "DiscordOAuthToken",
+            "TiltifyOAuthToken",
+            "TipeeeStreamOAuthToken",
+            "TreatStreamOAuthToken",
+            "PatreonOAuthToken",
+            "IFTTTOAuthToken",
+            "StreamlootsOAuthToken",
+            "RainMakerOAuthToken",
+            "PixelChatOAuthToken",
+            "VTubeStudioOAuthToken",
+            "InfiniteAlbumOAuthToken",
+            "TITSOAuthToken",
+            "LumiaStreamOAuthToken",
+            "PulsoidOAuthToken",
+            "PallyOAuthToken",
+            "TTSMonsterOAuthToken",
+            "TTSMonsterAPIOAuthToken",
+            "OBSStudioServerPassword",
+            "DiscordCustomClientID",
+            "DiscordCustomClientSecret",
+            "DiscordCustomBotToken",
+            "StreamfogRemoteKey",
+            "SAMMIAPIPassword",
+            "AmazonPollyCustomAccessKey",
+            "AmazonPollyCustomSecretKey",
+            "MicrosoftAzureSpeechCustomSubscriptionKey",
+            "ElevenLabsAPIKey",
+            "UberduckAPIKey",
+            "UberduckAPISecret",
+            "VelumStudioToken",
+            "VelumStudioCertificateFingerprint",
+            "VelumAvatarsToken",
+            "VelumAvatarsCertificateFingerprint",
+            "GoogleCloudTTSCustomKey",
+            "ResponsiveVoiceCustomAPIKey",
+        ];
+
+        foreach (var name in secretSettings)
+        {
+            var entry = Catalog.LookupSetting("SettingsV3Model", name);
+            Assert.Equal(DestinationStatus.Secret, entry.Status);
+            Assert.True(entry.Sensitive, $"SettingsV3Model.{name} must be sensitive");
+        }
+
+        string[] oauthFields = ["clientID", "clientSecret", "refresh_token", "access_token", "expires_in", "redirectUrl", "AcquiredDateTime", "ScopeList"];
+        foreach (var field in oauthFields)
+        {
+            var entry = Catalog.LookupField("OAuthTokenModel", field);
+            Assert.Equal(DestinationStatus.Secret, entry.Status);
+            Assert.True(entry.Sensitive);
+        }
+
+        foreach (var field in new[] { "UserOAuthToken", "BotOAuthToken", "UserID", "BotID", "ChannelID" })
+        {
+            var entry = Catalog.LookupField("StreamingPlatformAuthenticationSettingsModel", field);
+            Assert.Equal(DestinationStatus.Secret, entry.Status);
+            Assert.True(entry.Sensitive);
+        }
+
+        foreach (var field in new[] { "NewUserToken", "NewBotToken" })
+        {
+            var entry = Catalog.LookupField("TwitchAuthenticationMigrationModel", field);
+            Assert.Equal(DestinationStatus.Secret, entry.Status);
+            Assert.True(entry.Sensitive);
+        }
+
+        var historyTable = Catalog.LookupDatabaseTable("SettingsBackupHistory");
+        Assert.Equal(DestinationStatus.Secret, historyTable.Status);
+        Assert.True(historyTable.Sensitive);
+
+        var aitumStreamKey = Catalog.Lookup(DestinationArea.Action, "53:Aitum/20 UpdateStreamKey");
+        Assert.Equal(DestinationStatus.Secret, aitumStreamKey.Status);
+        Assert.True(aitumStreamKey.Sensitive);
+
+        foreach (var rec in new[] { "Record:OAuthTokenModel", "Record:StreamingPlatformAuthenticationSettingsModel", "Record:TwitchAuthenticationMigrationModel" })
+        {
+            var entry = Catalog.Lookup(DestinationArea.RecordType, rec);
+            Assert.Equal(DestinationStatus.Secret, entry.Status);
+            Assert.True(entry.Sensitive);
+        }
+    }
+
+    [Fact]
+    public void Unknown_lookups_return_clear_unknown_status_and_reason()
+    {
+        var byKey = Catalog.Lookup("FutureModel.BrandNewField");
+        Assert.False(byKey.IsKnown);
+        Assert.Equal(DestinationStatus.Unknown, byKey.Status);
+        Assert.Equal(ProfileDestinationCatalog.UnknownReasonCode, byKey.Reason);
+        Assert.Equal(ProfileDestinationCatalog.UnknownPlanStage, byKey.PlanStage);
+        Assert.Contains("FutureModel.BrandNewField", Catalog.FormatReason(byKey), StringComparison.Ordinal);
+
+        var byEvent = Catalog.LookupEvent(999999);
+        Assert.Equal(DestinationArea.Event, byEvent.Area);
+        Assert.Equal(DestinationStatus.Unknown, byEvent.Status);
+
+        var byWidget = Catalog.LookupOverlayWidget(777);
+        Assert.Equal(DestinationArea.OverlayWidget, byWidget.Area);
+        Assert.Equal(DestinationStatus.Unknown, byWidget.Status);
+
+        var byCmd = Catalog.LookupCommandType(777);
+        Assert.Equal(DestinationArea.RecordType, byCmd.Area);
+        Assert.Equal(DestinationStatus.Unknown, byCmd.Status);
+
+        var byGame = Catalog.LookupGameType(777);
+        Assert.Equal(DestinationArea.RecordType, byGame.Area);
+        Assert.Equal(DestinationStatus.Unknown, byGame.Status);
+
+        var byTable = Catalog.LookupDatabaseTable("NoSuchTable");
+        Assert.Equal(DestinationArea.DatabaseTable, byTable.Area);
+        Assert.Equal(DestinationStatus.Unknown, byTable.Status);
+
+        var byReq = Catalog.LookupRequirement("FutureRequirementModel");
+        Assert.Equal(DestinationArea.Requirement, byReq.Area);
+        Assert.Equal(DestinationStatus.Unknown, byReq.Status);
+
+        Assert.Empty(Catalog.LookupActionsByType(9999));
+    }
+
+    [Fact]
+    public void Typed_lookups_resolve_known_items()
+    {
+        var follow = Catalog.LookupEvent(210);
+        Assert.True(follow.IsKnown);
+        Assert.Equal(DestinationStatus.Works, follow.Status);
+        Assert.Equal("twitch.follow", follow.Destination?.Id);
+
+        var wheel = Catalog.LookupOverlayWidget(17);
+        Assert.True(wheel.IsKnown);
+        Assert.Equal(DestinationStatus.Planned, wheel.Status);
+        Assert.Equal("phase4.25", wheel.PlanStage);
+
+        var webhook = Catalog.LookupCommandType(10);
+        Assert.Equal(DestinationStatus.NeedsYou, webhook.Status);
+        Assert.True(webhook.Sensitive);
+
+        var heist = Catalog.LookupGameType(5);
+        Assert.Equal(DestinationStatus.Planned, heist.Status);
+        Assert.Equal("phase4.26", heist.PlanStage);
+
+        Assert.Equal(36, Catalog.LookupActionsByType(25).Count);
+    }
+
+    [Fact]
+    public void No_forbidden_name_appears_in_any_embedded_destination_resource()
+    {
+        var assembly = typeof(ProfileDestinationCatalog).Assembly;
+        var resources = assembly.GetManifestResourceNames()
+            .Where(n => n.StartsWith("Cuebot.Core.Transfer.Profile.Destinations.", StringComparison.Ordinal))
+            .ToArray();
+
+        Assert.Equal(9, resources.Length);
+        foreach (var resource in resources)
+        {
+            using var stream = assembly.GetManifestResourceStream(resource)!;
+            using var reader = new StreamReader(stream);
+            var text = reader.ReadToEnd();
+            var match = ForbiddenNamePattern.Match(text);
+            Assert.False(match.Success, $"Forbidden text '{match.Value}' found in embedded resource '{resource}'.");
+        }
+    }
+}

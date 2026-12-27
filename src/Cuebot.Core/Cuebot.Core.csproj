@@ -21,6 +21,8 @@
     <EmbeddedResource Include="Help\*.json" LogicalName="Cuebot.Core.Help.%(Filename)%(Extension)" />
     <!-- What was tried with the real thing (IntegrationStatuses); the docs build reads the same file. -->
     <EmbeddedResource Include="Status\integrations-status.json" LogicalName="Cuebot.Core.Status.integrations-status.json" />
+    <!-- Destination tables for profile transfer (ProfileDestinationCatalog). -->
+    <EmbeddedResource Include="Transfer\Profile\Destinations\*.json" LogicalName="Cuebot.Core.Transfer.Profile.Destinations.%(Filename)%(Extension)" />
   </ItemGroup>
 
   <!--
