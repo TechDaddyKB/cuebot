@@ -14,6 +14,9 @@ public static class QuoteTransfer
 {
     public static readonly string[] CsvColumns = ["id", "text", "user", "userId", "platform", "game", "createdAt"];
 
+    /// <summary>The CSV date of a quote whose day is not known; an empty cell means "now", as before.</summary>
+    private const string UnknownDate = "unknown";
+
     public static string ToJson(IEnumerable<Quote> quotes) => JsonSerializer.Serialize(quotes.ToList(), Json.Options);
 
     /// <exception cref="FormatException">The text is not a quote array or quotes document.</exception>
@@ -44,7 +47,7 @@ public static class QuoteTransfer
             string[] cells =
             [
                 q.Id.ToString(CultureInfo.InvariantCulture), q.Text, q.User, q.UserId, q.Platform, q.Game,
-                q.CreatedAt == default ? "" : q.CreatedAt.ToString("o", CultureInfo.InvariantCulture),
+                q.DateUnknown ? UnknownDate : q.CreatedAt == default ? "" : q.CreatedAt.ToString("o", CultureInfo.InvariantCulture),
             ];
             sb.Append(string.Join(',', cells.Select(Escape))).Append("\r\n");
         }
@@ -79,6 +82,7 @@ public static class QuoteTransfer
                 Game = Cell(row, game).Trim(),
                 CreatedAt = DateTimeOffset.TryParse(Cell(row, created), CultureInfo.InvariantCulture,
                     DateTimeStyles.AssumeUniversal, out var at) ? at : default,
+                DateUnknown = string.Equals(Cell(row, created).Trim(), UnknownDate, StringComparison.OrdinalIgnoreCase),
             });
         }
         return quotes;

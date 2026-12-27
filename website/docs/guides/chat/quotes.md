@@ -23,7 +23,8 @@ later `!quote 12` writes it in chat.
 - **Re-index** numbers the quotes 1, 2, 3… again, closing the gaps left by deleted quotes. Quote numbers people
   remember will change.
 
-The list shows **ID**, **QUOTE**, **USER**, **GAME / CATEGORY**, **DATE** and **PLATFORM**.
+The list shows **ID**, **QUOTE**, **USER**, **GAME / CATEGORY**, **DATE** and **PLATFORM**. A quote moved from
+another bot can have no date: the list says **unknown**, and `%quoteDate%` is empty.
 
 ## Move quotes in and out
 
@@ -56,7 +57,7 @@ See [Start from a template](commands.md#start-from-a-template).
 ## Triggers and sub-actions
 
 - Sub-actions: **Add quote**, **Get quote** (by number, or a random one, also a random one that contains a word),
-  **Edit quote**, **Delete quote** and **Get quote count**. See [Quotes sub-actions](../../reference/sub-actions/quotes.md).
+  **Get last quote** (the one with the highest number), **Edit quote**, **Delete quote** and **Get quote count**. See [Quotes sub-actions](../../reference/sub-actions/quotes.md).
 - Triggers: **Quote added**, **Quote shown**, **Quote edited** and **Quote removed**. See
   [Quotes triggers](../../reference/triggers/quotes.md).
 

@@ -23,7 +23,7 @@ public sealed class QuoteRowViewModel : ObservableObject
 
     public int Id => quote.Id;
     public string IdText => "#" + quote.Id.ToString(CultureInfo.InvariantCulture);
-    public string Date => quote.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    public string Date => quote.DateUnknown ? "unknown" : quote.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
     public string Platform => quote.Platform;
     public IRelayCommand DeleteCommand { get; }
 
