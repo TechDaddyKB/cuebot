@@ -466,7 +466,8 @@ public sealed partial class ActionItemViewModel : ObservableObject
     public SubActionItemViewModel AddStep(ISubActionHandler handler, StepInsertTarget target)
     {
         var definition = new SubActionDefinition { Type = handler.TypeId };
-        foreach (var p in handler.Parameters) definition.Parameters[p.Key] = p.DefaultValue;
+        foreach (var p in handler.Parameters)
+            if (!p.OmitDefault) definition.Parameters[p.Key] = p.DefaultValue;
         foreach (var branch in SubActionBranches.For(handler, definition)) definition.Branch(branch);
         definition.Layout = target.Layout;
         var item = target.List.Insert(target.Index, definition);

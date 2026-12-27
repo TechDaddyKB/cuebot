@@ -77,6 +77,26 @@ public sealed class ActionReviewTests : IAsyncDisposable
 
     private static T Named<T>(Window window, string name) where T : Control => window.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
 
+    [Fact]
+    public void A_new_run_action_stores_only_the_options_that_are_set()
+    {
+        var item = new ActionItemViewModel(new ActionDefinition(), _host.Get<Registry>(), Profile);
+        var step = item.AddStep(item.Registry.GetSubAction("core.runAction")!, item.DefaultInsertTarget());
+        var settings = step.Definition.Parameters;
+        Assert.Equal(["action", "wait"], settings.Keys);
+        var values = step.Parameters.OfType<MultilineParameterViewModel>().Single();
+        values.Value = "gift=hat";
+        Assert.Equal("gift=hat", settings["arguments"]);
+        values.Value = "";
+        foreach (var option in step.Parameters.OfType<BoolParameterViewModel>().Where(p => p.Descriptor.Key != "wait"))
+        {
+            option.IsChecked = true;
+            Assert.Equal("true", settings[option.Descriptor.Key]);
+            option.IsChecked = false;
+        }
+        Assert.Equal(["action", "wait"], settings.Keys);
+    }
+
     [AvaloniaFact]
     public async Task A_locked_action_shows_why_and_opens_after_each_risky_step_was_read()
     {

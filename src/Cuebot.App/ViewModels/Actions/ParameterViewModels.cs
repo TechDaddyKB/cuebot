@@ -81,7 +81,8 @@ public abstract partial class ParameterViewModel : ObservableObject
         set
         {
             if (RawValue == value) return;
-            _store[Descriptor.Key] = value;
+            if (Descriptor.OmitDefault && value == Descriptor.DefaultValue) _store.Remove(Descriptor.Key);
+            else _store[Descriptor.Key] = value;
             OnPropertyChanged(string.Empty);
             _changed();
         }

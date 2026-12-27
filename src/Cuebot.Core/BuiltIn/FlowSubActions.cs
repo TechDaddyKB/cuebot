@@ -93,10 +93,10 @@ public sealed class RunActionSubAction(ProfileService profile, IRunActionCheck? 
         {
             Help = "One name=value per line",
             // Filled in line by line, so a line break in a viewer's text cannot add a value of its own.
-            ResolveVariables = false,
+            ResolveVariables = false, OmitDefault = true,
         },
-        new("skipDisabled", "Skip if the action is off", ParameterKind.Boolean) { DefaultValue = "false" },
-        new("useQueue", "Use the action's queue", ParameterKind.Boolean) { DefaultValue = "false", Help = "Only when it does not wait for it to finish" },
+        new("skipDisabled", "Skip if the action is off", ParameterKind.Boolean) { DefaultValue = "false", OmitDefault = true },
+        new("useQueue", "Use the action's queue", ParameterKind.Boolean) { DefaultValue = "false", OmitDefault = true, Help = "Only when it does not wait for it to finish" },
     ];
     private IReadOnlyList<ParameterDescriptor>? _parameters;
 
