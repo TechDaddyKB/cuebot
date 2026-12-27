@@ -51,8 +51,10 @@ internal static class StepChecks
             "VeadotubeActionModel" => mode is 0 or 1 or 2 or 3 && Empty(f, "StateName") ? Filled(f, "StateID", "avatar state") : [],
             "RahiTuberActionModel" => mode is 0 or 1 ? Filled(f, "State", "avatar state") : [],
             "AitumActionModel" => Aitum(f, mode),
-            "WarudoActionModel" => mode == 0 ? Filled(f, "Message", "message") : [],
-            "OverlayActionModel" => f.Map("OverlayItemV3").Choice("Type")?.Number == 7 && Empty(f.Map("OverlayItemV3"), "FilePath") ? [Missing("sound file")] : [],
+            "WarudoActionModel" when mode == 0 => HasCode(f.Text("Message"))
+                ? [Blocked("Replace the text codes in the Warudo message. Viewer text could change its meaning.")]
+                : Filled(f, "Message", "message"),
+            "OverlayActionModel" when f.Map("OverlayItemV3").Choice("Type")?.Number == 7 => Sound(f.Map("OverlayItemV3")),
             _ => [],
         };
     }
@@ -165,8 +167,31 @@ internal static class StepChecks
     private static IEnumerable<StepCheck> Tags(SourceFields f) =>
         f["CustomTags"]?.Kind != SourceValueKind.List || f.List("CustomTags").Any(t => string.IsNullOrWhiteSpace(t.Text)) ? [Missing("valid tag list")] : [];
 
-    private static IEnumerable<StepCheck> Reward(SourceFields f) =>
-        Empty(f, "ChannelPointRewardName") && Empty(f, "ChannelPointRewardID") ? [Missing("reward")] : [];
+    private static IEnumerable<StepCheck> Sound(SourceFields item)
+    {
+        var path = item.Text("FilePath");
+        if (string.IsNullOrWhiteSpace(path)) return [Missing("sound file")];
+        if (path.Contains("://", StringComparison.Ordinal) || path.Contains('|') || path.Contains("[[redacted:", StringComparison.Ordinal))
+            return [Blocked("Choose one sound file on this computer.", MoveOutcome.NeedsYou)];
+        return [];
+    }
+
+    private static IEnumerable<StepCheck> Reward(SourceFields f)
+    {
+        if (string.IsNullOrWhiteSpace(f.Text("ChannelPointRewardName")))
+            yield return Empty(f, "ChannelPointRewardID") ? Missing("reward")
+                : Blocked("The old reward ID belongs to another app. Recreate it and choose the new reward.", MoveOutcome.NeedsYou);
+        if (!f.Flag("ChannelPointRewardUpdateCooldownsAndLimits")) yield break;
+        foreach (var field in new[] { "MaxPerStream", "MaxPerUser", "GlobalCooldown" })
+        {
+            var key = "ChannelPointReward" + field;
+            var amount = Words(f, key + "String");
+            if (string.IsNullOrWhiteSpace(amount)) amount = Words(f, key);
+            if (amount.Length == 0 || HasCode(amount)) continue;
+            if (!int.TryParse(amount, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) || field == "GlobalCooldown" && n > int.MaxValue / 60)
+                yield return Blocked("Check the reward limits and cooldown. Use whole numbers.", MoveOutcome.NeedsALook);
+        }
+    }
 
     private static IEnumerable<StepCheck> Discord(SourceFields f, bool embed)
     {

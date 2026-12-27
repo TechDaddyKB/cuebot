@@ -111,6 +111,8 @@ public static class ServiceStepTable
         Twitch(4, "'AdLength':'bad'", Note) with { Name = "Unreadable ad length" },
         Twitch(5, "'ClipTitle':'Wow','ShowInfoInChat':true", "twitch.createClip(title=Wow) + twitch.sendMessage(message=New clip: %clipUrl%)", "with its own words"),
         Twitch(6, "'StreamMarkerDescription':'Here'", "twitch.createMarker(description=Here)", NoAnswer),
+        Twitch(7, "'ChannelPointRewardID':'obsolete'", Note, "choose the new reward") with { Name = "Old Twitch reward ID" },
+        Twitch(7, "'ChannelPointRewardName':'Stretch','ChannelPointRewardUpdateCooldownsAndLimits':true,'ChannelPointRewardGlobalCooldownString':'9999999999'", Note) with { Name = "Impossible reward cooldown" },
         Twitch(7, "'ChannelPointRewardID':'r1','ChannelPointRewardName':'Hydrate','ChannelPointRewardDescription':'Drink','ChannelPointRewardState':true,'ChannelPointRewardPaused':false,'ChannelPointRewardBackgroundColor':'#112233','ChannelPointRewardCostString':'250','ChannelPointRewardUpdateCooldownsAndLimits':true,'ChannelPointRewardMaxPerStreamString':'5','ChannelPointRewardMaxPerUserString':'2','ChannelPointRewardGlobalCooldownString':'3'",
             "twitch.setRewardEnabled(reward=Hydrate, enabled=true) + twitch.setRewardPaused(reward=Hydrate, paused=false) + twitch.updateReward(reward=Hydrate, prompt=Drink, cost=250) + twitch.setRewardColor(reward=Hydrate, color=#112233)" +
             " + twitch.setRewardMaxPerStream(reward=Hydrate, max=5) + twitch.setRewardMaxPerUser(reward=Hydrate, max=2) + twitch.setRewardCooldown(reward=Hydrate, seconds=180)", RewardAgain),
@@ -151,6 +153,7 @@ public static class ServiceStepTable
         Row("Kick", 44, 1, "'Text':'Chess'", "kick.setCategory(category=Chess)", KickNoAnswer),
         Row("Kick", 44, 2, "'CustomTags':['cozy','english']", "kick.setTags(tags=cozy, english)", KickNoAnswer),
         Row("Kick", 44, 2, "'CustomTags':[]", "kick.setTags(tags=)", KickNoAnswer) with { Name = "Remove Kick tags" },
+        Row("Kick", 44, 3, "'ChannelPointRewardID':'old'", Note, "choose the new reward") with { Name = "Old Kick reward ID" },
         Row("Kick", 44, 3, "'ChannelPointRewardID':'r1','ChannelPointRewardName':'Hydrate','ChannelPointRewardDescription':'Drink','ChannelPointRewardState':true,'ChannelPointRewardPaused':true,'ChannelPointRewardBackgroundColor':'#112233','ChannelPointRewardCostString':'250'",
             "kick.setRewardEnabled(reward=Hydrate, enabled=true) + kick.setRewardPaused(reward=Hydrate, paused=true) + kick.setRewardDescription(reward=Hydrate, description=Drink) + kick.setRewardCost(reward=Hydrate, cost=250) + kick.setRewardColor(reward=Hydrate, color=#112233)", KickAgain),
         new("A message to YouTube", "PlatformMessage", 47, "'ChatText':'Hi','Platform':3", "chat.send(platform=YouTube, message=Hi)"),
@@ -229,6 +232,7 @@ public static class ServiceStepTable
             "mtion.sendTrigger(trigger=t1, parameters=0=a/2=3)", "right clubhouse is open"),
         Row("TITS", 34, 0, "'ThrowItemID':'i1','ThrowDelayTime':0.25,'ThrowAmount':'5'", "tits.throwItem(item=i1, delay=0.25, amount=5)"),
         Row("TITS", 34, 1, "'TriggerID':'t1'", "tits.activateTrigger(trigger=t1)"),
+        Row("Warudo", 55, 0, "'Message':'$message'", Note) with { Name = "Viewer text in Warudo" },
         Row("Warudo", 55, 0, "'Message':'{}'", "warudo.webSocketMessage(message={})", "Check the message before enabling it"),
 
         // Avatars and voices
@@ -252,6 +256,7 @@ public static class ServiceStepTable
 
         // The overlay
         new("Fractional sound volume", "Overlay", 5, "'OverlayItemV3':{'$type':'OverlaySoundV3Model','Type':7,'FilePath':'ding.wav','Volume':0.333}", "audio.playSound(file=ding.wav, volume=33, wait=false)", "not in the overlay"),
+        new("Remote overlay sound", "Overlay", 5, "'OverlayItemV3':{'$type':'OverlaySoundV3Model','Type':7,'FilePath':'https://example.invalid/sound.mp3'}", Note),
         new("An overlay sound", "Overlay", 5, "'OverlayItemV3':{'$type':'OverlaySoundV3Model','Type':7,'FilePath':'Z:\\\\a.mp3','Volume':0.4}", "audio.playSound(file=Z:\\a.mp3, volume=40, wait=false)", "not in the overlay"),
     ];
 

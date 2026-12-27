@@ -118,8 +118,7 @@ internal sealed class TwitchStep() : ServiceStep("TwitchActionModel")
     private static List<SubActionDefinition> Reward(SourceFields f, SourceStepContext context)
     {
         // Cuebot has to make the reward again, and that gives it a new id. Its name stays.
-        var name = context.Text(f.Text("ChannelPointRewardName"));
-        var reward = name.Trim().Length > 0 ? name : f.Text("ChannelPointRewardID") ?? "";
+        var reward = context.Text(f.Text("ChannelPointRewardName"));
         var (prompt, cost) = (context.Text(f.Text("ChannelPointRewardDescription")), Price(f, context));
         var color = context.Text(f.Text("ChannelPointRewardBackgroundColor"));
         var steps = new List<SubActionDefinition>
