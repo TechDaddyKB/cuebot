@@ -33,7 +33,10 @@ public enum StepApprovalKind { Script, Program, Input, File, WebRequest, Device,
 
 /// <summary>A step that has to be read before the action may run.</summary>
 /// <param name="Hash">Stands for the step as it is now; approving it approves nothing else.</param>
-public sealed record StepToApprove(Guid StepId, string Type, StepApprovalKind Kind, string Hash);
+public sealed record StepToApprove(Guid StepId, string Type, StepApprovalKind Kind, string Hash)
+{
+    public string? LayerMode { get; init; }
+}
 
 /// <summary>
 /// Which steps of a reviewed action need their own approval, and whether they have it. Built on <see cref="StepRiskCatalog"/>:
@@ -106,7 +109,7 @@ public static class StepApproval
     }
 
     /// <summary>What such a step can do, in a short sentence.</summary>
-    public static string Reason(StepApprovalKind kind) => kind switch
+    public static string Reason(StepApprovalKind kind, string? layerMode = null) => kind switch
     {
         StepApprovalKind.Script => "Runs script code on your computer.",
         StepApprovalKind.Program => "Runs a program on your computer.",
@@ -114,7 +117,17 @@ public static class StepApproval
         StepApprovalKind.File => "Reads or changes files or the clipboard on your computer.",
         StepApprovalKind.WebRequest => "Sends requests to the internet or to devices on your network.",
         StepApprovalKind.Device => "Controls a device or another app.",
-        StepApprovalKind.WidgetCode => "Brings its own widget code.",
+        StepApprovalKind.WidgetCode => layerMode switch
+        {
+            "Hide" => "Hides an overlay layer.",
+            "Show" => "Shows an overlay layer. Imported code needs separate approval.",
+            "Toggle" => "Shows or hides an overlay layer.",
+            "Move or resize" => "Moves or resizes an overlay layer.",
+            "Read" => "Checks whether an overlay layer is shown.",
+            "Reset" => "Restores an overlay layer to its saved design.",
+            "Image" or "Video" => "Changes the media on an overlay layer. It can load a web link.",
+            _ => "Changes an overlay layer.",
+        },
         StepApprovalKind.RawRequest => "Sends raw requests to another app, which can do anything that app can.",
         StepApprovalKind.PrivateData => "Reads OBS settings, which can hold your stream key or other logins.",
         StepApprovalKind.OwnData => "Can change or clear a lot of what Cuebot has saved, all at once.",
@@ -146,7 +159,11 @@ public static class StepApproval
         foreach (var step in steps ?? [])
         {
             if (step is null) continue;
-            if (KindOf(step.Type) is { } kind) yield return new StepToApprove(step.Id, step.Type ?? "", kind, HashOf(step));
+            if (KindOf(step.Type) is { } kind)
+                yield return new StepToApprove(step.Id, step.Type ?? "", kind, HashOf(step))
+                {
+                    LayerMode = kind == StepApprovalKind.WidgetCode ? step.Parameters?.GetValueOrDefault("mode", "Show") : null,
+                };
             foreach (var inner in (step.Branches ?? []).Values.SelectMany(Risky)) yield return inner;
         }
     }

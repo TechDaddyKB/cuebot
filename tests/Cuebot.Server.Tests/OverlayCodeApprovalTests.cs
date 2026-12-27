@@ -91,8 +91,19 @@ public sealed class OverlayCodeApprovalTests : IAsyncLifetime
         await ApproveAsync();
         Assert.Equal("reload", (await client.NextAsync(m => m["type"]?.GetValue<string>() == "command"))["command"]!.GetValue<string>());
         Assert.True(await Runs());
-        Assert.Contains("/p/", (await Post($"{Api}/preview?{Auth}", new JsonObject { ["html"] = "draft" })).Text);
+        var doc = JsonNode.Parse((await Post($"{Api}/preview?{Auth}", new JsonObject { ["html"] = "draft" })).Text)!;
+        Assert.Contains(Marker, await _frames.GetStringAsync(doc["src"]!.GetValue<string>()));
         Assert.Null((await Json($"{Api}?{Auth}"))["needsApproval"]);
+    }
+
+    [Fact]
+    public async Task An_open_review_does_not_approve_a_subsequent_save()
+    {
+        var reviewed = await Json($"{Api}?{Auth}");
+        Assert.Equal(HttpStatusCode.OK, (await Post($"{Api}?{Auth}", new JsonObject { ["html"] = "Second version" })).Status);
+        var old = new JsonObject { ["hash"] = reviewed["hash"]!.GetValue<string>() };
+        Assert.Equal(HttpStatusCode.Conflict, (await Post($"{Api}/approve?{Auth}", old)).Status);
+        Assert.False(await Runs());
     }
 
     [Fact]
@@ -110,7 +121,7 @@ public sealed class OverlayCodeApprovalTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Saving_in_the_editor_keeps_an_approval_and_a_change_from_elsewhere_ends_it()
+    public async Task Changed_imported_code_needs_approval_after_any_save()
     {
         var mine = new JsonObject { ["html"] = $"<i>{Marker}</i>", ["fields"] = "{}", ["data"] = "{}" };
         Assert.Equal(HttpStatusCode.OK, (await Post($"{Api}?{Auth}", mine)).Status);
@@ -118,6 +129,8 @@ public sealed class OverlayCodeApprovalTests : IAsyncLifetime
         await ApproveAsync();
         mine["html"] = $"<u>{Marker}</u>";
         Assert.Equal(HttpStatusCode.OK, (await Post($"{Api}?{Auth}", mine)).Status);
+        Assert.False(await Runs());
+        await ApproveAsync();
         Assert.True(await Runs());
         Assert.Contains("<u>", await _frames.GetStringAsync(Frame));
 

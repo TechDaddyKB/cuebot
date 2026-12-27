@@ -151,10 +151,11 @@ internal sealed class OverlayEditor(Func<ServerSettings> settings, ServerService
             ["css"] = code.Css,
             ["js"] = code.Js,
             // Older imports may have comments or trailing commas; the editor reads these with JSON.parse.
-            ["fields"] = WidgetCode.Strict(code.Fields),
-            ["data"] = WidgetCode.Strict(code.Data),
+            ["fields"] = read.NeedsApproval ? code.Fields : WidgetCode.Strict(code.Fields),
+            ["data"] = read.NeedsApproval ? code.Data : WidgetCode.Strict(code.Data),
             ["cssOverride"] = code.CssOverride,
         };
+        if (read.Hash.Length > 0) json["reviewedWidget"] = true;
         if (read.NeedsApproval)
         {
             json["needsApproval"] = true;
@@ -201,16 +202,20 @@ internal sealed class OverlayEditor(Func<ServerSettings> settings, ServerService
             return;
         }
         widgets.Review.SaveOwn(layer, code);
-        await JsonAsync(context, new JsonObject { ["saved"] = true }).ConfigureAwait(false);
+        await JsonAsync(context, new JsonObject { ["saved"] = true, ["needsApproval"] = !widgets.MayRun(layer) }).ConfigureAwait(false);
     }
 
     private async Task PreviewAsync(HttpContext context, OverlayLayer layer)
     {
-        var code = ReadCode(await ReadJsonAsync(context).ConfigureAwait(false));
-        // The text comes from the page, but it is the code the streamer has not approved yet.
-        if (services.Widgets?.MayRun(layer) == false)
+        var draft = await ReadJsonAsync(context).ConfigureAwait(false);
+        var read = services.Widgets?.Review.Read(layer);
+        if (read is null || read.NeedsApproval)
+        {
             await JsonAsync(context, new JsonObject { ["error"] = "Read and approve the code first", ["needsApproval"] = true }, StatusCodes.Status409Conflict).ConfigureAwait(false);
-        else await JsonAsync(context, Preview(code, layer)).ConfigureAwait(false);
+            return;
+        }
+        // Only ordinary widgets preview unsaved drafts. Imported widgets preview exactly the approved snapshot.
+        await JsonAsync(context, Preview(read.Hash.Length > 0 ? read.Code : ReadCode(draft), layer)).ConfigureAwait(false);
     }
 
     /// <summary>

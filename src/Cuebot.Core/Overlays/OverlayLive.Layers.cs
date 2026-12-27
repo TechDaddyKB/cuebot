@@ -12,9 +12,15 @@ public sealed partial class OverlayLive
         public bool Matches(Overlay page, Guid id) =>
             page.Layers.Any(l => l.Id == id && l.Name == Name && l.Type == Type && l.ElementId == Element);
 
-        public void Apply(OverlayLayer layer)
+        public bool Hides { get; set; }
+
+        public bool Apply(OverlayLayer layer, bool approved)
         {
-            foreach (var set in Fields.Values) set(layer);
+            if (approved)
+                foreach (var set in Fields.Values) set(layer);
+            else if (Hides) layer.Visible = false;
+            else return false;
+            return true;
         }
     }
 
@@ -28,17 +34,20 @@ public sealed partial class OverlayLive
     public bool Change(ParameterValues p, AssetStore assets)
     {
         var target = p["layer"];
-        if (!Guid.TryParse(target.Split('/', 2)[0], out var page)) throw new ArgumentException("Choose a layer first.");
+        var parts = target.Split('/', 3);
+        if (parts.Length != 3 || !Guid.TryParse(parts[0], out var page) || !Guid.TryParse(parts[1], out _))
+            throw new ArgumentException("Choose a layer first.");
         lock (_gate)
         {
             Limit();
             var design = _store.Get(page);
             const string gone = "That overlay layer was deleted or renamed. Choose it again.";
-            if (design is null || Find(design, target) is not { } layer) throw new InvalidOperationException(gone);
+            if (design is null || Find(design, target) is not { } layer) throw new InvalidOperationException(gone).AsMiss(StepMiss.TargetNotFound);
             var key = (page, layer.Id);
             var edit = _edits.GetValueOrDefault(key) ?? new Edit(layer.Name, layer.Type, layer.ElementId);
             var original = layer.Visible;
-            if (edit.Matches(design, layer.Id) && MayRunCode(layer)) edit.Apply(layer);
+            var approved = p["mode"] != "Hide" && _widgets.MayRun(layer);
+            if (edit.Matches(design, layer.Id)) edit.Apply(layer, approved);
             else edit = new Edit(layer.Name, layer.Type, layer.ElementId);
             if (p["mode"] == "Read") return layer.Visible;
             if (p["mode"] == "Reset")
@@ -47,28 +56,31 @@ public sealed partial class OverlayLive
                 Changed?.Invoke(page);
                 return original;
             }
-            if (!MayRunCode(layer))
+            var hiding = p["mode"] == "Hide" || p["mode"] == "Toggle" && layer.Visible;
+            if (!hiding && !approved)
                 throw new InvalidOperationException("A step cannot change imported widget code that needs review.");
             var fields = Changes(p, assets, layer);
             if (p.GetBool("save"))
             {
                 if (!_store.Update(page, o =>
                 {
-                    if (!edit.Matches(o, layer.Id) || Find(o, target) is not { } saved) throw new InvalidOperationException(gone);
-                    if (!MayRunCode(saved))
+                    if (!edit.Matches(o, layer.Id) || Find(o, target) is not { } saved) throw new InvalidOperationException(gone).AsMiss(StepMiss.TargetNotFound);
+                    if (!hiding && !_widgets.MayRun(saved))
                         throw new InvalidOperationException("Review this widget in the overlay designer first.");
                     foreach (var (name, set) in fields)
                     {
                         set(saved);
                         edit.Fields.Remove(name);
+                        if (name == "visible") edit.Hides = false;
                     }
-                })) throw new InvalidOperationException(gone);
+                })) throw new InvalidOperationException(gone).AsMiss(StepMiss.TargetNotFound);
                 if (edit.Fields.Count == 0) _edits.Remove(key);
             }
             else
             {
                 if (_edits.Count >= 128 && !_edits.ContainsKey(key)) throw new InvalidOperationException("Reset a live layer before changing another.");
                 foreach (var (name, set) in fields) edit.Fields[name] = set;
+                if (fields.ContainsKey("visible")) edit.Hides = hiding;
                 _edits[key] = edit;
             }
             foreach (var set in fields.Values) set(layer);
@@ -76,9 +88,6 @@ public sealed partial class OverlayLive
             return layer.Visible;
         }
     }
-
-    private bool MayRunCode(OverlayLayer layer) => layer.Type != OverlayLayerTypes.Custom ||
-        layer.ElementId is { } id && _elements.Get(id) is { } element && !element.Settings.ContainsKey("reviewBeforeShow");
 
     private static Dictionary<string, Action<OverlayLayer>> Changes(ParameterValues p, AssetStore assets, OverlayLayer layer)
     {
@@ -130,9 +139,7 @@ public sealed partial class OverlayLive
             foreach (var layer in design.Layers)
             {
                 if (!_edits.TryGetValue((design.Id, layer.Id), out var edit) || !edit.Matches(design, layer.Id)) continue;
-                if (!MayRunCode(layer)) continue;
-                edit.Apply(layer);
-                result.Add(layer);
+                if (edit.Apply(layer, _widgets.MayRun(layer))) result.Add(layer);
             }
             return result;
         }

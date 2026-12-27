@@ -38,11 +38,11 @@ public sealed class OverlayCodeArchitectureTests
         ["Cuebot.Server.Overlays.OverlayServer -> WidgetLibrary.CodeToRun"] = "gate: overlay page, layer data and widget document",
         ["Cuebot.Server.Overlays.OverlayServer -> OverlayWidgetHost.Settings"] = "gate: only with code from CodeToRun",
         ["Cuebot.Server.Overlays.OverlayServer -> OverlayWidgetHost.Document"] = "gate: only with code from CodeToRun",
-        ["Cuebot.Server.Overlays.OverlayEditor -> OverlayWidgetHost.Settings"] = "gate: the draft preview asks MayRun first",
-        ["Cuebot.Server.Overlays.OverlayEditor -> OverlayWidgetHost.Document"] = "gate: the draft preview asks MayRun first",
+        ["Cuebot.Server.Overlays.OverlayEditor -> OverlayWidgetHost.Settings"] = "gate: imported previews use only the approved snapshot",
+        ["Cuebot.Server.Overlays.OverlayEditor -> OverlayWidgetHost.Document"] = "gate: imported previews use only the approved snapshot",
 
         // The editor, the only place that approves.
-        ["Cuebot.Server.Overlays.OverlayEditor -> LayerCodeReview.Read"] = "text: the code panes, with needsApproval",
+        ["Cuebot.Server.Overlays.OverlayEditor -> LayerCodeReview.Read"] = "code panes as text and the approved preview snapshot",
         ["Cuebot.Server.Overlays.OverlayEditor -> LayerCodeReview.Approve"] = "the Approve button",
         ["Cuebot.Server.Overlays.OverlayEditor -> LayerCodeReview.SaveOwn"] = "the Save button",
 

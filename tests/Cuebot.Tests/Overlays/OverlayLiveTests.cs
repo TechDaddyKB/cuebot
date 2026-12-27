@@ -3,6 +3,7 @@ using Cuebot.Core.Chat;
 using Cuebot.Core.Events;
 using Cuebot.Core.Logging;
 using Cuebot.Core.Overlays;
+using Cuebot.Core.Overlays.Widgets;
 using Cuebot.Tests.Engine;
 using static Cuebot.Tests.Engine.EngineHarness;
 
@@ -16,6 +17,8 @@ public sealed class OverlayLiveTests : IDisposable
     private readonly EventBus _bus;
     private readonly OverlayStore _store;
     private readonly ElementStore _elements;
+    private readonly WidgetCodeStore _code = new(null);
+    private readonly WidgetLibrary _widgets;
     private readonly OverlayLive _live;
     private readonly Overlay _page;
     private readonly OverlayLayer _title;
@@ -28,7 +31,8 @@ public sealed class OverlayLiveTests : IDisposable
         _store = new(null, _log);
         _elements = new(null, _log);
         _bus = new(_log);
-        _live = new(_store, _elements, _bus, _time);
+        _widgets = new(_store, _elements, _code);
+        _live = new(_store, _widgets, _bus, _time);
         _show = new(_live, _store, _assets);
         _layer = new(_live, _store, _assets);
         _page = _store.Create("Stage");
@@ -73,7 +77,7 @@ public sealed class OverlayLiveTests : IDisposable
         Assert.False(Change("Toggle", ("save", "True")));
         Assert.False(Change("Reset"));
         Assert.Empty(_live.Overrides(Saved));
-        using var restarted = new OverlayLive(_store, _elements, _bus, _time);
+        using var restarted = new OverlayLive(_store, _widgets, _bus, _time);
         Assert.Empty(restarted.Overrides(Saved));
         Assert.False(Saved.Layers[0].Visible);
     }
@@ -92,16 +96,20 @@ public sealed class OverlayLiveTests : IDisposable
     [Fact]
     public void A_hidden_import_needs_design_review_even_for_an_approved_action()
     {
-        var element = _elements.Add(new OverlayElement { Settings = new() { ["reviewBeforeShow"] = true } });
+        var element = _elements.Add(new OverlayElement { Review = new CodeReview() });
         var custom = new OverlayLayer { Type = "custom", ElementId = element.Id, Visible = false };
         var target = OverlayLive.Target(_page.Id, custom.Id, custom.Name);
         _store.Update(_page.Id, o => o.Layers.Add(custom));
-        foreach (var mode in new[] { "Show", "Toggle", "Hide", "Move or resize" })
+        foreach (var mode in new[] { "Show", "Toggle", "Move or resize" })
             foreach (var save in new[] { "true", "false" })
                 Assert.Throws<InvalidOperationException>(() => Change(mode, ("layer", target), ("save", save)));
         Assert.False(Saved.Layers.Last().Visible);
         _store.Update(_page.Id, o => o.Layers.Last().Visible = true);
         Assert.True(Change("Read", ("layer", target)));
+        Assert.False(Change("Toggle", ("layer", target)));
+        Assert.False(Assert.Single(_live.Overrides(Saved)).Visible);
+        Assert.False(Change("Hide", ("layer", target), ("save", "true")));
+        Assert.False(Saved.Layers.Last().Visible);
         Assert.Throws<InvalidOperationException>(() => Change("Show", ("layer", target)));
     }
 
@@ -236,6 +244,15 @@ public sealed class OverlayLiveTests : IDisposable
         Assert.Throws<ArgumentException>(() => Show(("kind", "Image"), ("media", path)));
 
     [Fact]
+    public void An_oversized_file_is_an_error_even_when_a_missing_file_is_expected()
+    {
+        var name = new string('a', 64) + ".wav";
+        using (var file = File.Create(Path.Combine(_assets.Folder, name))) file.SetLength(AssetStore.MaxBytes + 1);
+        var error = Assert.Throws<InvalidDataException>(() => Show(("kind", "Sound"), ("media", "/assets/" + name)));
+        Assert.Null(error.Miss());
+    }
+
+    [Fact]
     public async Task Local_assets_are_typed_and_live_media_does_not_change_the_design()
     {
         foreach (var (kind, file) in new[] { ("Image", "a.png"), ("Video", "a.webm") })
@@ -272,6 +289,7 @@ public sealed class OverlayLiveTests : IDisposable
     {
         _live.Dispose();
         _store.Dispose();
+        _code.Dispose();
         _elements.Dispose();
         _assets.Dispose();
         _log.Dispose();

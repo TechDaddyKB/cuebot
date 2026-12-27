@@ -152,19 +152,21 @@ details.group[open] > summary { margin-bottom: 6px; }
 #preview { border: 0; width: 100%; height: 100%; background: transparent; color-scheme: normal; }
 
 /* Imported code waits here until the streamer read and approved it; the preview would run it, so it is not there yet. */
-.review { display: flex; flex-direction: column; gap: 8px; min-height: 0; flex: 1; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); padding: 12px; }
+.review { overflow: auto; display: flex; flex-direction: column; gap: 8px; min-height: 0; flex: 1; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); padding: 12px; }
 .review[hidden] { display: none; }
 .review p, .review ul { margin: 0; }
 .review li { color: var(--error); }
 .review .check { display: flex; gap: 8px; align-items: center; }
-.review-actions { display: flex; gap: 10px; align-items: center; }
+.review-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 #review-code { flex: 1; min-height: 120px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; background: var(--input); padding: 8px; }
 #review-code h3 { margin: 0 0 4px; font-size: 13px; }
 #review-code pre { margin: 0 0 12px; font: 12px/1.5 ui-monospace, "Cascadia Code", Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
 .preview.locked > :not(.review) { display: none; }
 
 @media (max-width: 800px) {
-  main { grid-template-columns: 1fr; grid-template-rows: auto 1fr; height: auto; }
+  .bar { flex-wrap: wrap; }
+  #review-code { max-height: 50vh; }
+  main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; height: auto; }
   .side { border-right: 0; border-bottom: 1px solid var(--border); max-height: 60vh; }
   #stage-wrap { min-height: 360px; }
 }

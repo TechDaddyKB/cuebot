@@ -34,6 +34,15 @@ public sealed partial class LayerRowViewModel(Guid overlayId, OverlayLayer layer
     public bool NeedsApproval => owner.NeedsApproval(layer);
 
     public string EditText => NeedsApproval ? "Read and approve…" : "Edit…";
+    public string EditName => NeedsApproval ? $"Read and approve {Name}" : $"Edit {Name}";
+
+    internal void CodeChanged(Guid id)
+    {
+        if (layer.ElementId != id) return;
+        OnPropertyChanged(nameof(NeedsApproval));
+        OnPropertyChanged(nameof(EditText));
+        OnPropertyChanged(nameof(EditName));
+    }
 
     public decimal X { get => (decimal)layer.X; set { layer.X = (double)value; Save(); } }
     public decimal Y { get => (decimal)layer.Y; set { layer.Y = (double)value; Save(); } }
@@ -218,7 +227,15 @@ public sealed partial class OverlaysViewModel : PageViewModel
         if (alerts is not null)
             alerts.Changed += () => OnUi(() => { OnPropertyChanged(nameof(AlertsPaused)); OnPropertyChanged(nameof(AlertsMuted)); });
         store.Changed += _ => OnUi(() => { if (!_editing) Refresh(); });
-        if (widgets is not null) widgets.Review.Approved += _ => OnUi(() => { if (!_editing) Refresh(); });
+        if (widgets is not null)
+        {
+            void UpdateCode(Guid id) => OnUi(() =>
+            {
+                foreach (var row in Overlays.SelectMany(o => o.Layers)) row.CodeChanged(id);
+            });
+            widgets.Review.Approved += UpdateCode;
+            widgets.CodeChanged += UpdateCode;
+        }
         servers.StatusChanged += () => OnUi(OnServerChanged);
         Refresh();
     }
@@ -593,9 +610,9 @@ public sealed partial class OverlaysViewModel : PageViewModel
         {
             var code = WidgetImport.FromZip(zip);
             var name = Path.GetFileNameWithoutExtension(fileName).Replace('_', ' ').Trim();
-            Edit(() => _widgets.AddCustomWidget(overlayId, name.Length > 0 ? name : "Widget", code));
+            Edit(() => _widgets.AddCustomWidget(overlayId, name.Length > 0 ? name : "Widget", code, needsApproval: true));
             Refresh();
-            Status = $"Added \"{name}\". It covers the whole canvas; change its position and size below if needed.";
+            Status = $"Added \"{name}\". Read and approve its code before it can run.";
         }
         catch (InvalidDataException ex)
         {

@@ -89,6 +89,8 @@ public sealed class StreamElementsOverlayImportTests : IDisposable
         var (_, overlay) = Run();
         var layer = overlay.Layers[0];
         Assert.Equal((27.6, 27.18, 464.99, 597.93, 12.5), (layer.X, layer.Y, layer.Width, layer.Height, layer.Rotation));
+        Assert.False(_library.MayRun(layer));
+        Assert.True(_library.Review.Approve(layer, _library.Review.Read(layer).Hash));
         var code = _library.CodeToRun(layer)!;
         Assert.Equal("<div class='c'>{title}</div>", code.Html);
         var data = code.FieldData();

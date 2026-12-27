@@ -29,6 +29,7 @@
   var dirty = false;
   var badData = false;   // the saved Data is not a JSON object: the Settings form must not overwrite it with {}
   var review = null;     // {hash} while imported code waits for approval; it is only shown as text then
+  var reviewedWidget = false;
   var previewTimer = null;
   var previewDoc = null;
 
@@ -59,7 +60,7 @@
     dirty = true;
     $("save").disabled = false;
     updateApprove();
-    status("Unsaved changes");
+    status(reviewedWidget ? "Save and approve your changes to preview them." : "Unsaved changes");
     schedulePreview();
   }
 
@@ -260,8 +261,7 @@
     box.textContent = "";
     if (review) {
       Object.keys(PANES).forEach(function (k) {
-        var text = String(code[k] || "").trim();
-        if (!text || text === "{}") return;
+        if (!code[k]) return;
         box.appendChild(el("h3", { text: PANES[k] }));
         box.appendChild(el("pre", { text: code[k] }));
       });
@@ -295,7 +295,7 @@
   }
 
   function refreshPreview() {
-    if (review || !commitCode()) return;
+    if (review || (reviewedWidget && dirty) || !commitCode()) return;
     post(api + "/preview?" + auth, state).then(function (doc) {
       previewDoc = doc;
       preview.show(doc.src);
@@ -351,15 +351,16 @@
     if (!commitCode()) return;
     $("save").disabled = true;
     status("Saving…");
-    post(api + "?" + auth, state).then(function () {
+    post(api + "?" + auth, state).then(function (saved) {
       dirty = false;
-      if (!review) {
+      if (!review && !saved.needsApproval) {
         status("Saved. Overlays using this widget reload now.");
         return;
       }
       // The approval is for what is saved now, so show that.
       return fetch(api + "?" + auth, { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (code) {
         showReview(code);
+        renderForm();
         status("Saved. Read and approve the code before it can run.");
       });
     }).catch(function (e) {
@@ -372,6 +373,7 @@
     $("widget-name").textContent = cfg.name || "Widget";
     $("overlay-name").textContent = cfg.overlayName ? "on " + cfg.overlayName : "";
     fetch(api + "?" + auth, { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (code) {
+      reviewedWidget = !!(code.reviewedWidget || code.needsApproval);
       Object.keys(state).forEach(function (k) { state[k] = code[k] || (k === "fields" || k === "data" ? "{}" : ""); });
       fields = parseObject(state.fields) || {};
       var savedData = parseObject(state.data);
@@ -392,7 +394,7 @@
     changed();
   });
   $("code").addEventListener("keydown", function (e) {
-    if (e.key !== "Tab") return;
+    if (e.key !== "Tab" || e.shiftKey || reviewedWidget) return;
     e.preventDefault();
     var t = e.target;
     var start = t.selectionStart;

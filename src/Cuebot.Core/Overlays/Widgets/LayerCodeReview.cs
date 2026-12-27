@@ -6,7 +6,7 @@ namespace Cuebot.Core.Overlays.Widgets;
 
 /// <summary>
 /// The saved review of a widget whose code came with an import. Its code does not run until the streamer approves it, and
-/// not again when it is changed outside Cuebot's editor after that. Widgets without one are never locked.
+/// not again when it is changed after that. Widgets without one are never locked.
 /// </summary>
 public sealed class CodeReview
 {
@@ -63,34 +63,11 @@ public sealed class LayerCodeReview(ElementStore elements, WidgetCodeStore code)
         }
     }
 
-    /// <summary>
-    /// The streamer's own save in Cuebot's editor. Code that was approved stays approved as it is now; code that waits keeps
-    /// waiting. Every other writer uses <see cref="WidgetCodeStore.Write"/>, after which reviewed code waits again.
-    /// </summary>
+    /// <summary>Saving changes the panes only. An approval always stays with the exact version the streamer read.</summary>
     public void SaveOwn(OverlayLayer layer, WidgetCode panes)
     {
-        if (layer.ElementId is not { } id) return;
-        lock (_gate)
-        {
-            var before = elements.Get(id);
-            if (before?.Review is null || Read(layer).NeedsApproval)
-            {
-                code.Write(id, panes);
-                return;
-            }
-            // The approval goes first: until the last pane is written the code does not match it, so nothing half-saved runs.
-            elements.Update(id, e => e.Review = new CodeReview { Approved = HashOf(e, panes) });
-            try
-            {
-                code.Write(id, panes);
-            }
-            catch
-            {
-                elements.Update(id, e => e.Review = before.Review);
-                throw;
-            }
-            elements.TrySave();
-        }
+        if (layer.ElementId is { } id)
+            lock (_gate) code.Write(id, panes);
     }
 
     /// <summary>A hash of everything that decides what the code does: every pane, and the library item's own settings.</summary>
@@ -100,8 +77,7 @@ public sealed class LayerCodeReview(ElementStore elements, WidgetCodeStore code)
         Span<byte> length = stackalloc byte[sizeof(int)];
         foreach (var part in new[] { panes.Html, panes.Css, panes.Js, panes.Fields, panes.Data, panes.CssOverride, element?.Settings?.ToJsonString() ?? "{}" })
         {
-            // Reading a file drops the mark some editors put at its start.
-            var bytes = Encoding.UTF8.GetBytes(part.TrimStart('\uFEFF'));
+            var bytes = Encoding.UTF8.GetBytes(part);
             BinaryPrimitives.WriteInt32LittleEndian(length, bytes.Length);
             hash.AppendData(length);
             hash.AppendData(bytes);

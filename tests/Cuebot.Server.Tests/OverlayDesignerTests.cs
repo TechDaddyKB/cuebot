@@ -91,6 +91,8 @@ public sealed class OverlayDesignerTests : IAsyncLifetime
             layers.Skip(7).Take(18).Select(l => l.Name));
         Assert.Equal(_widget.ElementId, layers[25].ElementId);   // the library widget is shared, not copied
         Assert.Equal("cool widget", layers[26].Name);
+        Assert.False(_bot.Widgets.MayRun(layers[26]));
+        Assert.All(layers.Take(26), l => Assert.True(_bot.Widgets.MayRun(l)));
     }
 
     [Fact]

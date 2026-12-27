@@ -250,6 +250,9 @@ After adding a widget, click **Edit…** on its row to choose what it shows and 
 
 ### Widgets from files
 
+Custom widgets from files and StreamElements wait for you to [read and approve their code](widget-editor.md#approve-imported-code).
+You can still place them on the canvas while they wait.
+
 **Add widget…** on an overlay's row opens a file:
 
 - A StreamElements or Streamlabs custom widget `.zip` (the file picker calls it "StreamElements or Streamlabs widget
@@ -307,8 +310,9 @@ Live changes and temporary items go away when you switch profiles or Cuebot rest
 streaming platform went offline. A short drop during your stream changes nothing. If Cuebot closes, OBS keeps the
 layers as they are until Cuebot is back.
 
-Tick **Save in the design** to keep just the change you are making. A step cannot change a layer that needs a code
-review. Showing the layer yourself does not approve its code.
+Tick **Save in the design** to keep just the change you are making. A step can always hide a layer.
+Before a step can show or change a layer with imported code, [approve the code](widget-editor.md#approve-imported-code).
+Approving the action leaves the code locked.
 
 When you move a profile, steps can switch a matching widget on or off and show temporary items on their
 original overlay. Pick local files again. The move report lists differences in text styles and animations.

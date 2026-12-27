@@ -112,7 +112,8 @@ public sealed class OverlayPackagesTests : IDisposable
         Assert.Equal(("widget", 1, 0), (result.Kind, result.Layers, result.LeftOut.Count));
         var layer = Assert.Single(_overlays.Get(target.Id)!.Layers);
         Assert.Equal(("Bought chat", 10.0, 20.0, 300.0, 400.0), (layer.Name, layer.X, layer.Y, layer.Width, layer.Height));
-        Assert.Equal("/* paid */", _library.CodeToRun(layer)!.Js);
+        Assert.False(_library.MayRun(layer));
+        Assert.Equal("/* paid */", _library.Review.Read(layer).Code.Js);
     }
 
     [Fact]

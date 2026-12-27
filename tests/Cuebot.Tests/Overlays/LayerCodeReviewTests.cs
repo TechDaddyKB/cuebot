@@ -146,7 +146,7 @@ public sealed class LayerCodeReviewTests : IDisposable
     }
 
     [Fact]
-    public void A_save_in_the_editor_keeps_an_approval_but_does_not_give_one()
+    public void Editing_imported_code_in_the_editor_requires_approval_again()
     {
         var layer = Add();
         Review.SaveOwn(layer, Panes with { Js = "mine()" });
@@ -154,12 +154,14 @@ public sealed class LayerCodeReviewTests : IDisposable
         Assert.False(_s.Library.MayRun(layer));
 
         Assert.True(Review.Approve(layer, Review.Read(layer).Hash));
-        // The overlay reloads when the code is written, and must find it approved.
+        // The overlay reloads when the code is written, and must wait for approval.
         var runs = new List<bool>();
         _s.Code.Changed += _ => runs.Add(_s.Library.MayRun(layer));
         Review.SaveOwn(layer, Panes with { Js = "mine(2)" });
-        Assert.Equal([true], runs);
+        Assert.Equal([false], runs);
         Restart();
+        Assert.False(_s.Library.MayRun(Layer));
+        Assert.True(Review.Approve(Layer, Review.Read(Layer).Hash));
         Assert.Equal("mine(2)", _s.Library.CodeToRun(Layer)!.Js);
 
         // Changed from outside, so what is saved over it is not a change to approved code.
@@ -232,7 +234,7 @@ public sealed class LayerCodeReviewTests : IDisposable
                 Assert.Equal(needs, JsonNode.Parse(reader.ReadToEnd())!["widgets"]!["w1"]!.AsObject().ContainsKey("needsApproval"));
             file.Position = 0;
             var made = Assert.Single((await packages.ImportAsync(file)).Overlay.Layers);
-            Assert.Equal(!needs, _s.Library.MayRun(made));
+            Assert.False(_s.Library.MayRun(made));
             Assert.Equal(Panes, Review.Read(made).Code);
         }
     }

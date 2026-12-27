@@ -218,6 +218,7 @@
     var changes = new Map(state.layers.map(function (layer) { return [layer.id, layer]; }));
     (config.layers || []).forEach(function (saved, index) {
       var layer = changes.get(saved.id) || saved;
+      if (layer.needsApproval) { removeLayer(layer.id); return; }
       if (!layer.visible) { hideLayer(layer); return; }
       var old = mounted.get(layer.id);
       if (old && !old.leaving && JSON.stringify(old.layer.settings) === JSON.stringify(layer.settings)) {
@@ -236,7 +237,6 @@
         staticLayer(box, layer);
         return;
       }
-      if (layer.needsApproval) return;   // imported code the streamer has not approved: the layer stays empty
 
       var frame = document.createElement("iframe");
       // Scripts on the widget's own origin; no popups, forms or navigating the overlay page.

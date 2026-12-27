@@ -58,6 +58,12 @@ public sealed class WidgetLibrary(OverlayStore overlays, ElementStore elements, 
     /// <summary>Whether a layer's code may run, and its approval.</summary>
     public LayerCodeReview Review { get; } = new(elements, code);
 
+    public event Action<Guid> CodeChanged
+    {
+        add => code.Changed += value;
+        remove => code.Changed -= value;
+    }
+
     /// <summary>
     /// Whether this layer's code may run (true for layers without code). Showing a layer does not change this: a layer that
     /// is visible and may not run stays empty on the overlay.

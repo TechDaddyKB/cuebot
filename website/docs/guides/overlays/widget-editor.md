@@ -250,12 +250,12 @@ empty: on your overlay, in the designer and in the preview, even when the layer 
 
 The code runs from then on. If the layer is hidden, show it in the designer.
 
-- **You change the code here and save:** approved code stays approved. Code you have not approved still waits.
-- **The code changes in another way** (a new import, a file changed outside Cuebot, a mod or an AI app that changes the
-  widget): it waits again until you read it.
-- **Copies and shared files:** a copy of imported code needs its own approval, also on someone else's computer.
+If you edit imported code or its settings, save and approve the new version before you preview it.
+A new import or a change made outside the editor also needs your approval if the contents change.
 
-Widgets you made in Cuebot never ask this.
+Layers that share one library widget share its approval. A duplicate needs its own approval.
+When you open a shared overlay package, check and approve any custom code on this computer.
+Widgets you make in Cuebot and its unchanged built-in widgets keep working as before.
 
 ## Mods and the widget editor
 

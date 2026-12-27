@@ -28,8 +28,10 @@ internal static class OverlayInputs
         {
             var name = url[8..];
             if (!AssetStore.IsAssetName(name)) throw new ArgumentException("Choose a file from the overlay library.");
-            if (assets.PathOf(name) is not { } path || new FileInfo(path).Length > AssetStore.MaxBytes)
-                throw new FileNotFoundException("This overlay file is missing. Choose the file again.");
+            if (assets.PathOf(name) is not { } path)
+                throw new FileNotFoundException("This overlay file is missing. Choose the file again.").AsMiss(StepMiss.InputFileMissing);
+            if (new FileInfo(path).Length > AssetStore.MaxBytes)
+                throw new InvalidDataException($"Files for overlays can be at most {AssetStore.MaxBytes / (1024 * 1024)} MB");
             var ok = AssetStore.ExtensionOf(name) switch
             {
                 "png" or "jpg" or "jpeg" or "gif" or "webp" or "avif" or "apng" => kind == "Image",

@@ -111,7 +111,11 @@ public sealed partial class MoveReportBuilder
                     draft.Add(MoveOutcome.NeedsYou, where, _catalog.FormatReason(what));
                     draft.Asks.Add(what);
                 }
-                else if (ApprovalOf(entry) is { } kind) draft.Add(MoveOutcome.NeedsYou, where, StepApproval.Reason(kind) + " Read the step and approve it.");
+                else if (ApprovalOf(entry) is { } kind)
+                {
+                    var mode = step.Fields["ShowWidget"]?.Flag switch { true => "Show", false => "Hide", _ => null };
+                    draft.Add(MoveOutcome.NeedsYou, where, StepApproval.Reason(kind, mode) + " Read the step and approve it.");
+                }
             }
             CheckSetup(draft, step, where);
             foreach (var check in _steps.Checks(step))

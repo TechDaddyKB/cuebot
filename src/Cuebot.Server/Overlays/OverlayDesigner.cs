@@ -303,7 +303,7 @@ internal sealed class OverlayDesigner(Func<ServerSettings> settings, ServerServi
             copy.Position = 0;
             var code = WidgetImport.FromZip(copy);
             var name = Path.GetFileNameWithoutExtension(context.Request.Query["name"].ToString()).Replace('_', ' ').Trim();
-            var layer = services.Widgets?.AddCustomWidget(overlay.Id, name.Length > 0 ? name : "Widget", code);
+            var layer = services.Widgets?.AddCustomWidget(overlay.Id, name.Length > 0 ? name : "Widget", code, needsApproval: true);
             await OverlayEditor.JsonAsync(context, new JsonObject
             {
                 ["layer"] = layer?.Id.ToString("D"),

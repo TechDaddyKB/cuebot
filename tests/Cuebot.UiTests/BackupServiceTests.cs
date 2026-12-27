@@ -3,6 +3,8 @@ using Cuebot.App.Shell;
 using Cuebot.Core;
 using Cuebot.Core.Events;
 using Cuebot.Core.Logging;
+using Cuebot.Core.Overlays;
+using Cuebot.Core.Overlays.Widgets;
 using Cuebot.Core.Users.WatchTime;
 
 namespace Cuebot.UiTests;
@@ -39,6 +41,36 @@ public sealed class BackupServiceTests : IDisposable
     {
         using var archive = ZipFile.OpenRead(zip);
         return archive.Entries.Select(e => e.FullName).Order(StringComparer.Ordinal).ToArray();
+    }
+
+    [Fact]
+    public void Restoring_widgets_keeps_only_approvals_that_match_the_saved_panes()
+    {
+        using var log = new AppLog();
+        using (var overlays = new OverlayStore(_paths, log))
+        using (var elements = new ElementStore(_paths, log))
+        using (var code = new WidgetCodeStore(_paths))
+        {
+            var library = new WidgetLibrary(overlays, elements, code);
+            var page = overlays.Create("Stage");
+            foreach (var name in new[] { "Approved", "Waiting", "Edited" })
+            {
+                var layer = library.AddCustomWidget(page.Id, name, WidgetCode.Empty with { Html = name }, needsApproval: true)!;
+                if (name != "Waiting") Assert.True(library.Review.Approve(layer, library.Review.Read(layer).Hash));
+                if (name == "Edited") code.Write(layer.ElementId!.Value, WidgetCode.Empty with { Html = "New" });
+            }
+        }
+
+        var backup = Service().Create("manual");
+        File.Delete(_paths.File("elements.json"));
+        Service().RestoreNow(backup.Path);
+        using var restored = new OverlayStore(_paths, log);
+        using var items = new ElementStore(_paths, log);
+        using var files = new WidgetCodeStore(_paths);
+        var widgets = new WidgetLibrary(restored, items, files);
+        var layers = Assert.Single(restored.All()).Layers;
+        Assert.Equal(["Approved", "Waiting", "New"], layers.Select(l => widgets.Review.Read(l).Code.Html));
+        Assert.Equal([true, false, false], layers.Select(widgets.MayRun));
     }
 
     [Fact]
