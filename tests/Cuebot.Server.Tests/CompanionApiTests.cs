@@ -45,6 +45,42 @@ public sealed class CompanionApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Spenders_are_listed_for_the_days_the_phone_picks()
+    {
+        void Buy(string platform, string user, double amount, int day) => Bot.Spending.Record(
+            new Cuebot.Core.Chat.FeedItem(platform, Cuebot.Core.Chat.FeedKind.Tip, user, "", new DateTimeOffset(new DateTime(2026, 3, day, 12, 0, 0, DateTimeKind.Local)))
+            { Spend = Cuebot.Core.Chat.FeedSpend.Money(amount, "USD", "Tip") });
+        Buy("Twitch", "Ann", 5, 2);
+        Buy("Kick", "Ben", 7, 4);
+        Buy("Twitch", "Cat", 9, 6);
+
+        string[] Names(JsonNode? list) => [.. list!["spenders"]!.AsArray().Select(s => s!["name"]!.GetValue<string>())];
+
+        var (status, body) = await _host.GetAsync("/api/v1/spenders?from=2026-03-02&to=2026-03-04");
+        Assert.Equal(200, status);
+        Assert.Equal(["Ben", "Ann"], Names(body!["platforms"]!["all"]));
+        Assert.Equal(["Ann"], Names(body["platforms"]!["twitch"]));
+        Assert.Equal("$12.00", body["platforms"]!["all"]!["formattedTotal"]!.GetValue<string>());
+        Assert.Equal(("USD", "2026-03-02", "2026-03-04"), (body["currency"]!.GetValue<string>(), body["from"]!.GetValue<string>(), body["to"]!.GetValue<string>()));
+
+        (_, body) = await _host.GetAsync("/api/v1/spenders?from=2026-03-04&limit=1");
+        Assert.Equal(["Cat"], Names(body!["platforms"]!["all"]));
+        Assert.Null(body["to"]);
+
+        // The phone offers the calendar only when Cuebot says it can.
+        Assert.True((await _host.GetAsync("/api/v1/dashboard")).Body!["topSpenders"]!["canPickDays"]!.GetValue<bool>());
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("?from=yesterday")]
+    [InlineData("?from=2026-02-30")]
+    [InlineData("?from=2026-03-04&to=soon")]
+    [InlineData("?from=2026-03-04&to=2026-03-03")]
+    public async Task Spenders_need_real_days_in_order(string query) =>
+        Assert.Equal(400, (await _host.GetAsync("/api/v1/spenders" + query)).Status);
+
+    [Fact]
     public async Task Decks_list_has_the_grid_size()
     {
         Bot.Decks.Save(new Cuebot.Core.Decks.DeckDefinition { Name = "Stream", Rows = 2, Columns = 4 });

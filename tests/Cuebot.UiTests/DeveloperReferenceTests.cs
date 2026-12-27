@@ -412,7 +412,7 @@ public sealed class DeveloperReferenceTests : IAsyncDisposable
                 {
                     sb.Append("| In the address | What it is |\n| --- | --- |\n");
                     foreach (var p in op.Parameters)
-                        sb.Append($"| `{Str(p, "name")}` ({(Str(p, "in") == "path" ? "required, in the path" : "optional, after ?")}) | {Cell(Str(p, "description"))} |\n");
+                        sb.Append($"| `{Str(p, "name")}` ({(Str(p, "in") == "path" ? "required, in the path" : p["required"]?.GetValue<bool>() == true ? "required, after ?" : "optional, after ?")}) | {Cell(Str(p, "description"))} |\n");
                     sb.Append('\n');
                 }
                 if (op.Body is { } body)
@@ -429,7 +429,7 @@ public sealed class DeveloperReferenceTests : IAsyncDisposable
                 if (op.Op["responses"] is JsonObject responses)
                     sb.Append("**Answers:** ").Append(string.Join("; ", responses.Select(r => $"`{r.Key}` {Str(r.Value as JsonObject, "description")}"))).Append(".\n\n");
                 var example = op.Body is null ? null : entry?["example"]?.DeepClone() ?? Sample(Resolve(op.Body, schemas), schemas, 0);
-                sb.Append("```bash\n").Append(Curl(server, op.Method, op.Path, example)).Append("\n```\n");
+                sb.Append("```bash\n").Append(Curl(server, op.Method, op.Path + Str(entry, "query"), example)).Append("\n```\n");
             }
         }
 

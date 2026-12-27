@@ -295,14 +295,18 @@ internal sealed class SpendingSessionData : ISessionDataSource
         var currency = _ledger.Settings.Currency;
         foreach (var period in Enum.GetValues<SpendingPeriod>())
         {
-            var lists = new JsonObject { ["all"] = ToJson(_ledger.Top(period, "", Size)) };
-            foreach (var platform in platforms) lists[platform.ToLowerInvariant()] = ToJson(_ledger.Top(period, platform, Size));
+            var lists = new JsonObject { ["all"] = TopSpendersJson.List(_ledger.Top(period, "", Size)) };
+            foreach (var platform in platforms) lists[platform.ToLowerInvariant()] = TopSpendersJson.List(_ledger.Top(period, platform, Size));
             periods[period.ToString().ToLowerInvariant()] = lists;
         }
         data[Key] = new JsonObject { ["currency"] = currency, ["periods"] = periods };
     }
+}
 
-    private static JsonObject ToJson(SpendingList list) => new()
+/// <summary>A top-spenders list as overlays and the phone app read it.</summary>
+public static class TopSpendersJson
+{
+    public static JsonObject List(SpendingList list) => new()
     {
         ["total"] = list.Total,
         ["formattedTotal"] = SpendingText.Money(list.Total, list.Currency),

@@ -51,6 +51,7 @@ public sealed partial class ApiOperations
         var session = services.SessionData?.Snapshot() ?? new JsonObject();
         var subathon = session[SubathonKey]?.DeepClone();
         var topSpenders = session[TopSpendersKey]?.DeepClone();
+        if (topSpenders is JsonObject spenders) spenders["canPickDays"] = true;   // GET /spenders; older Cuebots lack it
         var totals = new JsonObject();
         foreach (var (key, value) in session)
             if (!key.StartsWith("cuebot-", StringComparison.Ordinal)) totals[key] = value?.DeepClone();
@@ -82,6 +83,38 @@ public sealed partial class ApiOperations
                 ["isTest"] = i.IsTest,
             })]),
         };
+    }
+
+    /// <summary>
+    /// The top spenders since a day, or from one day to another (both included), as calendar days on this computer:
+    /// <c>{currency, from, to, platforms: {all|&lt;platform&gt;: {total, formattedTotal, spenders}}}</c>.
+    /// </summary>
+    public JsonObject Spenders(string? from, string? to, int limit)
+    {
+        if (services.Spending is not { } ledger) throw ApiException.NotFound("Top spenders are not available");
+        if (!Day(from, out var first)) throw ApiException.BadRequest("Give the first day as from=YYYY-MM-DD");
+        DateOnly? last = null;
+        if (!string.IsNullOrWhiteSpace(to))
+        {
+            if (!Day(to, out var day)) throw ApiException.BadRequest("Give the last day as to=YYYY-MM-DD, or leave it out for everything since the first day");
+            if (day < first) throw ApiException.BadRequest("The last day is before the first day");
+            last = day;
+        }
+        var days = new Cuebot.Core.Spending.SpendingDays(first, last);
+        var size = Math.Clamp(limit, 1, 100);
+        var platforms = new JsonObject { ["all"] = Cuebot.Core.Spending.TopSpendersJson.List(ledger.Top(days, "", size)) };
+        foreach (var platform in ledger.Platforms())
+            platforms[platform.ToLowerInvariant()] = Cuebot.Core.Spending.TopSpendersJson.List(ledger.Top(days, platform, size));
+        return new JsonObject
+        {
+            ["currency"] = ledger.Settings.Currency,
+            ["from"] = first.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+            ["to"] = last?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+            ["platforms"] = platforms,
+        };
+
+        static bool Day(string? text, out DateOnly day) =>
+            DateOnly.TryParseExact(text?.Trim(), "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out day);
     }
 
     // ---- Subathon timers and goals ---------------------------------------------------------------------------------

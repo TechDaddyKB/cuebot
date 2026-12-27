@@ -154,12 +154,18 @@ public sealed class SpendingLedger : IPeriodicService, IDisposable
     }
 
     /// <summary>Removes everything a person bought in a period (a refund, a chargeback, a test).</summary>
-    public int RemoveUser(string platform, string user, SpendingPeriod period = SpendingPeriod.AllTime)
+    public int RemoveUser(string platform, string user, SpendingPeriod period = SpendingPeriod.AllTime) =>
+        RemoveUser(platform, user, () => InPeriod(period));
+
+    /// <summary>Removes everything a person bought on the given days.</summary>
+    public int RemoveUser(string platform, string user, SpendingDays days) => RemoveUser(platform, user, () => InDays(days));
+
+    private int RemoveUser(string platform, string user, Func<Func<SpendRecord, bool>> when)
     {
         int removed;
         lock (_gate)
         {
-            var inPeriod = InPeriod(period);
+            var inPeriod = when();
             removed = Data.Entries.RemoveAll(e => inPeriod(e) && Same(e.User, user.Trim().TrimStart('@'))
                                                  && (platform.Trim().Length == 0 || Same(e.Platform, platform.Trim())));
             if (removed > 0) Save();
@@ -199,6 +205,13 @@ public sealed class SpendingLedger : IPeriodicService, IDisposable
     {
         var links = combineLinked && platform.Trim().Length == 0 ? LinkKeys() : null;
         lock (_gate) return TopCore(period, platform.Trim(), count, links);
+    }
+
+    /// <summary>The same list for the days somebody picked: since a day, or from one day to another.</summary>
+    public SpendingList Top(SpendingDays days, string platform = "", int count = 10, bool combineLinked = false)
+    {
+        var links = combineLinked && platform.Trim().Length == 0 ? LinkKeys() : null;
+        lock (_gate) return TopCore(SpendingPeriod.AllTime, platform.Trim(), count, links, days);
     }
 
     /// <summary>
@@ -452,10 +465,10 @@ public sealed class SpendingLedger : IPeriodicService, IDisposable
 
     // ---------------------------------------------------------------- lists
 
-    private SpendingList TopCore(SpendingPeriod period, string platform, int count, Dictionary<string, string>? links = null)
+    private SpendingList TopCore(SpendingPeriod period, string platform, int count, Dictionary<string, string>? links = null, SpendingDays? days = null)
     {
         var currency = Data.Settings.Currency;
-        var inPeriod = InPeriod(period);
+        var inPeriod = days is { } picked ? InDays(picked) : InPeriod(period);
         var ignored = new HashSet<string>(Data.Settings.IgnoredUsers.Select(u => u.Trim().TrimStart('@')), StringComparer.OrdinalIgnoreCase);
         var entries = Data.Entries.Where(e => inPeriod(e) && (platform.Length == 0 || Same(e.Platform, platform)) && !ignored.Contains(e.User)).ToList();
         var pending = entries.Count(e => e.Value is null);
@@ -479,7 +492,7 @@ public sealed class SpendingLedger : IPeriodicService, IDisposable
         var spenders = groups.Take(Math.Max(0, count))
             .Select((g, i) => new TopSpender(i + 1, g.User, g.Platform, g.Total, g.Count, g.Breakdown))
             .ToList();
-        return new SpendingList(period, platform, currency, total, spenders) { Pending = pending };
+        return new SpendingList(period, platform, currency, total, spenders) { Pending = pending, Days = days };
     }
 
     private Func<SpendRecord, bool> InPeriod(SpendingPeriod period)
@@ -492,6 +505,20 @@ public sealed class SpendingLedger : IPeriodicService, IDisposable
         if (period == SpendingPeriod.AllTime) return _ => true;
         var start = PeriodStart(period, _time.GetLocalNow(), Data.Settings.WeekStart, _time.LocalTimeZone);
         return e => e.Time >= start;
+    }
+
+    /// <summary>Whole local days: a day that is 23 or 25 hours long (the clock changes) counts in full.</summary>
+    private Func<SpendRecord, bool> InDays(SpendingDays days)
+    {
+        var start = Midnight(days.From);
+        if (days.To is not { } to || to == DateOnly.MaxValue) return e => e.Time >= start;
+        var end = Midnight(to.AddDays(1));
+        return e => e.Time >= start && e.Time < end;
+
+        // Far-off years cannot carry a time zone offset; nothing was bought then anyway.
+        DateTimeOffset Midnight(DateOnly day) => day.Year is < 2 or > 9998
+            ? new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero)
+            : new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue), _time.LocalTimeZone.GetUtcOffset(day.ToDateTime(TimeOnly.MinValue)));
     }
 
     /// <summary>When the calendar day, week, month or year containing <paramref name="now"/> (local time) began.</summary>

@@ -19,12 +19,14 @@ public sealed class TopSpenderRowViewModel(TopSpender spender, string currency)
         .Select(b => $"{b.Key} {SpendingText.Money(b.Value, currency)}"));
 }
 
-/// <summary>Top spenders per stream, day, week, month, year or all time, per platform, and the spending settings.</summary>
+/// <summary>Top spenders per stream, day, week, month, year or all time, or for days you pick, per platform, and the spending settings.</summary>
 public sealed partial class TopSpendersViewModel : PageViewModel
 {
     public const string PageTitle = "Top Spenders";
     public const string AllPlatforms = "All platforms";
-    public static IReadOnlyList<string> Periods => SpendingPeriods.Choices;
+    public const string SinceDay = "Since a day";
+    public const string DateRange = "Date range";
+    public static IReadOnlyList<string> Periods { get; } = [.. SpendingPeriods.Choices, SinceDay, DateRange];
     public static IReadOnlyList<DayOfWeek> WeekDays { get; } = [DayOfWeek.Monday, DayOfWeek.Sunday, DayOfWeek.Saturday];
 
     private readonly SpendingLedger _ledger;
@@ -49,6 +51,9 @@ public sealed partial class TopSpendersViewModel : PageViewModel
         IgnoredUsers = string.Join(", ", s.IgnoredUsers);
         WeekStart = s.WeekStart;
         _loading = false;
+        // A useful start: the last seven days, today included.
+        _to = DateTime.Today;
+        _from = DateTime.Today.AddDays(-6);
         ledger.Changed += () => OnUi(Refresh);
         Refresh();
     }
@@ -58,6 +63,12 @@ public sealed partial class TopSpendersViewModel : PageViewModel
 
     [ObservableProperty] private string _period = SpendingPeriods.Choices[0];
     [ObservableProperty] private string _platform = AllPlatforms;
+
+    /// <summary>The first day of <see cref="SinceDay"/> and <see cref="DateRange"/>.</summary>
+    [ObservableProperty] private DateTime? _from;
+
+    /// <summary>The last day of <see cref="DateRange"/>, itself included.</summary>
+    [ObservableProperty] private DateTime? _to;
 
     /// <summary>Count a viewer's linked accounts (Games &amp; Commands) as one person in "All platforms".</summary>
     [ObservableProperty] private bool _combineLinked;
@@ -83,8 +94,43 @@ public sealed partial class TopSpendersViewModel : PageViewModel
 
     public bool IsEmpty => Rows.Count == 0;
     public bool HasSelection => Selected is not null && !CombineLinked;
+    public bool PicksFrom => Period is SinceDay or DateRange;
+    public bool PicksTo => Period == DateRange;
 
-    partial void OnPeriodChanged(string value) => Refresh();
+    partial void OnPeriodChanged(string value)
+    {
+        OnPropertyChanged(nameof(PicksFrom));
+        OnPropertyChanged(nameof(PicksTo));
+        KeepOrder(movedFrom: true);
+        Refresh();
+    }
+
+    partial void OnFromChanged(DateTime? value)
+    {
+        KeepOrder(movedFrom: true);
+        if (PicksFrom) Refresh();
+    }
+
+    partial void OnToChanged(DateTime? value)
+    {
+        KeepOrder(movedFrom: false);
+        if (PicksTo) Refresh();
+    }
+
+    /// <summary>A range never ends before it starts: the day you just picked stays, the other one follows.</summary>
+    private void KeepOrder(bool movedFrom)
+    {
+        if (!PicksTo || From is not { } from || To is not { } to || from.Date <= to.Date) return;
+        if (movedFrom) To = from; else From = to;
+    }
+
+    /// <summary>The picked days; null when a calendar period is chosen or a day is still missing.</summary>
+    private SpendingDays? Days =>
+        !PicksFrom || From is not { } from ? null
+        : !PicksTo ? new SpendingDays(DateOnly.FromDateTime(from))
+        : To is { } to ? new SpendingDays(DateOnly.FromDateTime(from), DateOnly.FromDateTime(to)) : null;
+
+    private bool MissesDay => PicksFrom && Days is null;
     partial void OnPlatformChanged(string value) => Refresh();
     partial void OnCombineLinkedChanged(bool value)
     {
@@ -140,13 +186,15 @@ public sealed partial class TopSpendersViewModel : PageViewModel
     {
         foreach (var p in _ledger.Platforms())
             if (!Platforms.Contains(p, StringComparer.OrdinalIgnoreCase)) Platforms.Add(p);
-        var period = SpendingPeriods.Parse(Period);
-        var list = _ledger.Top(period, Platform == AllPlatforms ? "" : Platform, 50, CombineLinked);
+        var platform = Platform == AllPlatforms ? "" : Platform;
+        var list = Days is { } days ? _ledger.Top(days, platform, 50, CombineLinked)
+            : _ledger.Top(SpendingPeriods.Parse(Period), platform, MissesDay ? 0 : 50, CombineLinked);
+        var when = Days is { } picked ? Describe(picked) : Describe(SpendingPeriods.Parse(Period));
         Rows.Clear();
         foreach (var s in list.Spenders) Rows.Add(new TopSpenderRowViewModel(s, list.Currency));
-        Summary = list.Spenders.Count == 0
-            ? $"Nobody has spent anything {Describe(period)} yet."
-            : $"{list.Spenders.Count} spender(s) {Describe(period)}, {SpendingText.Money(list.Total, list.Currency)} in all."
+        Summary = MissesDay ? "Pick a day in the calendar."
+            : list.Spenders.Count == 0 ? Days is null ? $"Nobody has spent anything {when} yet." : $"Nobody spent anything {when}."
+            : $"{list.Spenders.Count} spender(s) {when}, {SpendingText.Money(list.Total, list.Currency)} in all."
               + (list.Pending > 0 ? $" {list.Pending} purchase(s) are waiting for exchange rates." : "");
         var stream = _ledger.CurrentSession;
         RatesText = stream is null
@@ -167,6 +215,13 @@ public sealed partial class TopSpendersViewModel : PageViewModel
         _ => "so far",
     };
 
+    private static string Describe(SpendingDays days) =>
+        days.To is not { } to ? $"since {Text(days.From)}"
+        : to == days.From ? $"on {Text(to)}"
+        : $"from {Text(days.From)} to {Text(to)}";
+
+    private static string Text(DateOnly day) => day.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
+
     private static string Local(DateTimeOffset time) => time.ToLocalTime().ToString("ddd d MMM HH:mm", CultureInfo.InvariantCulture);
 
     [RelayCommand]
@@ -175,8 +230,9 @@ public sealed partial class TopSpendersViewModel : PageViewModel
     [RelayCommand]
     private void RemoveSelected()
     {
-        if (Selected is not { } row) return;
-        _ledger.RemoveUser(row.Platform, row.User, SpendingPeriods.Parse(Period));
+        if (Selected is not { } row || MissesDay) return;   // never fall back to a period nobody chose
+        if (Days is { } days) _ledger.RemoveUser(row.Platform, row.User, days);
+        else _ledger.RemoveUser(row.Platform, row.User, SpendingPeriods.Parse(Period));
         Selected = null;
     }
 

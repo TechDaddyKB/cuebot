@@ -1020,6 +1020,23 @@ curl -H "Authorization: Bearer YOUR_TOKEN" \
   "http://127.0.0.1:7475/api/v1/dashboard"
 ```
 
+### GET /spenders
+
+Gives you the top spenders for the days you pick, highest first, in your chosen currency. ?from=2026-12-01 is everything since that day; add &to=2026-12-24 to stop at a day. Both days count in full, on the calendar of the computer Cuebot runs on. platforms has one list for all platforms together (all) and one per platform. Add ?limit=50 for more than 10 people. For this stream, today, this week, month, year or all time, see GET /dashboard.
+
+| In the address | What it is |
+| --- | --- |
+| `from` (required, after ?) | The first day, as YYYY-MM-DD |
+| `to` (optional, after ?) | The last day, as YYYY-MM-DD (leave out: until now) |
+| `limit` (optional, after ?) | Maximum people per list (default 10) |
+
+**Answers:** `200` OK; `400` Invalid request (details lists each problem); `401` Missing or wrong token; `403` Origin not allowed; `503` That part of Cuebot is not available (its module is not loaded or not ready).
+
+```bash
+curl -H "Authorization: Bearer YOUR_TOKEN" \
+  "http://127.0.0.1:7475/api/v1/spenders?from=2026-12-01&to=2026-12-24"
+```
+
 ### GET /decks
 
 Lists your Cuebot Decks with their id, name, whether they are on, their grid size and how many pages they have. The decks themselves (their buttons, presses and live updates) are on the HTTP server at /deck/{id}. revision goes up when a deck is added, removed, renamed, turned on or off or resized; GET /events sends decks.changed with the new revision, so an app can keep its list of decks current.

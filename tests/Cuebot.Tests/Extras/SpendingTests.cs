@@ -223,6 +223,58 @@ public sealed class SpendingTests : IDisposable
     }
 
     [Fact]
+    public async Task Picked_days_count_from_midnight_to_midnight_with_both_days_included()
+    {
+        using var ledger = Ledger();
+        Live(ledger);
+        await Settled(ledger);
+        void Buy(string user, double amount, string time) =>
+            ledger.Record(new FeedItem("Twitch", FeedKind.Tip, user, "", DateTimeOffset.Parse(time, System.Globalization.CultureInfo.InvariantCulture)) { Spend = Money(amount, "USD") });
+        Buy("Before", 50, "2026-11-01T23:59:59Z");
+        Buy("Early", 5, "2026-11-02T00:00:00Z");
+        Buy("Late", 7, "2026-11-04T23:59:59Z");
+        Buy("After", 60, "2026-11-05T00:00:00Z");
+        Buy("Early", 4, "2026-11-05T09:00:00Z");
+
+        var range = ledger.Top(new SpendingDays(new(2026, 11, 2), new(2026, 11, 4)));
+        Assert.Equal([("Late", 7.0), ("Early", 5.0)], range.Spenders.Select(s => (s.User, s.Total)));
+        Assert.Equal(12, range.Total);
+        Assert.Equal(new SpendingDays(new(2026, 11, 2), new(2026, 11, 4)), range.Days);
+
+        Assert.Equal([("After", 60.0), ("Early", 9.0), ("Late", 7.0)],
+            ledger.Top(new SpendingDays(new(2026, 11, 2))).Spenders.Select(s => (s.User, s.Total)));
+        Assert.Equal(["Early"], ledger.Top(new SpendingDays(new(2026, 11, 2), new(2026, 11, 2))).Spenders.Select(s => s.User));
+        Assert.Empty(ledger.Top(new SpendingDays(new(2026, 11, 2)), "Kick").Spenders);
+        Assert.Equal(5, ledger.Top(new SpendingDays(DateOnly.MinValue, DateOnly.MaxValue)).Spenders.Sum(s => s.Count));
+
+        // Removing somebody's purchases in a range leaves their other days alone.
+        Assert.Equal(1, ledger.RemoveUser("Twitch", "Early", new SpendingDays(new(2026, 11, 2), new(2026, 11, 4))));
+        Assert.Equal(4, ledger.Top(SpendingPeriod.AllTime).Spenders.Single(s => s.User == "Early").Total);
+    }
+
+    [Fact]
+    public async Task Picked_days_follow_the_local_clock_also_when_it_changes()
+    {
+        // Two hours ahead of UTC until 25 October at 01:00 UTC, one hour ahead after it: that day is 25 hours long.
+        var toWinter = TimeZoneInfo.TransitionTime.CreateFixedDateRule(new DateTime(1, 1, 1, 3, 0, 0), 10, 25);
+        var toSummer = TimeZoneInfo.TransitionTime.CreateFixedDateRule(new DateTime(1, 1, 1, 2, 0, 0), 3, 29);
+        _clock.Zone = TimeZoneInfo.CreateCustomTimeZone("Test", TimeSpan.FromHours(1), "Test", "Test", "Test summer",
+            [TimeZoneInfo.AdjustmentRule.CreateAdjustmentRule(DateTime.MinValue.Date, DateTime.MaxValue.Date, TimeSpan.FromHours(1), toSummer, toWinter)]);
+        using var ledger = Ledger();
+        Live(ledger);
+        await Settled(ledger);
+        void Buy(string user, string time) =>
+            ledger.Record(new FeedItem("Twitch", FeedKind.Tip, user, "", DateTimeOffset.Parse(time, System.Globalization.CultureInfo.InvariantCulture)) { Spend = Money(1, "USD") });
+        Buy("DayBefore", "2026-10-24T21:59:00Z");   // 23:59 on the 24th
+        Buy("First", "2026-10-24T22:00:00Z");       // 00:00 on the 25th
+        Buy("Last", "2026-10-25T22:59:00Z");        // 23:59 on the 25th
+        Buy("DayAfter", "2026-10-25T23:00:00Z");    // 00:00 on the 26th
+
+        var day = new SpendingDays(new(2026, 10, 25), new(2026, 10, 25));
+        Assert.Equal(["First", "Last"], ledger.Top(day).Spenders.Select(s => s.User));
+    }
+
+    [Fact]
     public async Task Ignored_names_are_announced_but_never_listed()
     {
         var recorded = new List<BotEvent>();
@@ -421,7 +473,8 @@ public sealed class SpendingTests : IDisposable
     {
         public DateTimeOffset Now { get; set; } = new(2026, 11, 1, 18, 0, 0, TimeSpan.Zero);
         public override DateTimeOffset GetUtcNow() => Now;
-        public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
+        public TimeZoneInfo Zone { get; set; } = TimeZoneInfo.Utc;
+        public override TimeZoneInfo LocalTimeZone => Zone;
         public void Advance(TimeSpan by) => Now += by;
     }
 

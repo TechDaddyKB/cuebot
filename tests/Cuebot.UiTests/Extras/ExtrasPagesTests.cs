@@ -606,6 +606,64 @@ public sealed class ExtrasPagesTests : IAsyncDisposable
     }
 
     [AvaloniaFact]
+    public async Task Top_spenders_page_counts_the_days_picked_in_the_calendar()
+    {
+        using var ledger = new Cuebot.Core.Spending.SpendingLedger(new AppPaths(_dataDir), null, Bus, Get<Cuebot.Core.Logging.AppLog>(), new FixedRates());
+        var vm = new TopSpendersViewModel(ledger);
+        var window = Open(new TopSpendersView(), vm);
+        var from = window.GetVisualDescendants().OfType<CalendarDatePicker>().Single(p => p.Name == "FromDay");
+        var to = window.GetVisualDescendants().OfType<CalendarDatePicker>().Single(p => p.Name == "ToDay");
+        Assert.False(from.IsEffectivelyVisible || to.IsEffectivelyVisible);   // the calendar shows only when it is asked for
+
+        DateTimeOffset Noon(int day) => new(new DateTime(2026, 3, day, 12, 0, 0, DateTimeKind.Local));
+        void Buy(string user, double amount, int day) =>
+            ledger.Record(new FeedItem("Twitch", FeedKind.Tip, user, "", Noon(day)) { Spend = FeedSpend.Money(amount, "USD", "Tip") });
+        Buy("Ann", 5, 2);
+        Buy("Ben", 7, 4);
+        Buy("Cat", 9, 6);
+        Buy("Ann", 1, 6);
+        await ledger.RatesTask;
+
+        vm.Period = TopSpendersViewModel.SinceDay;
+        Pump();
+        Assert.True(from.IsEffectivelyVisible);
+        Assert.False(to.IsEffectivelyVisible);
+        from.SelectedDate = new DateTime(2026, 3, 4);
+        Pump();
+        Assert.Equal(["Cat", "Ben", "Ann"], vm.Rows.Select(r => r.User));
+        Assert.Equal("3 spender(s) since 4 Mar 2026, $17.00 in all.", vm.Summary);
+
+        vm.Period = TopSpendersViewModel.DateRange;
+        Pump();
+        Assert.True(from.IsEffectivelyVisible && to.IsEffectivelyVisible);
+        from.SelectedDate = new DateTime(2026, 3, 2);
+        to.SelectedDate = new DateTime(2026, 3, 4);
+        Pump();
+        Assert.Equal(["Ben", "Ann"], vm.Rows.Select(r => r.User));
+        Assert.Contains("from 2 Mar 2026 to 4 Mar 2026", vm.Summary);
+        SaveBothThemes(window, "top-spenders-range");
+
+        // Removing only touches the days on screen.
+        vm.Selected = vm.Rows[1];
+        vm.RemoveSelectedCommand.Execute(null);
+        Pump();
+        Assert.Equal(["Ben"], vm.Rows.Select(r => r.User));
+        Assert.Equal(1, ledger.Top(SpendingPeriod.AllTime).Spenders.Single(s => s.User == "Ann").Total);
+
+        to.SelectedDate = new DateTime(2026, 3, 1);   // before the first day: that one follows
+        Pump();
+        Assert.Equal(new DateTime(2026, 3, 1), from.SelectedDate);
+        Assert.Equal("Nobody spent anything on 1 Mar 2026.", vm.Summary);
+
+        from.SelectedDate = null;
+        Pump();
+        Assert.True(vm.IsEmpty);
+        Assert.Equal("Pick a day in the calendar.", vm.Summary);
+        AssertNoBindingErrors();
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public async Task Top_spenders_page_lists_spenders_per_period_and_platform_and_saves_settings()
     {
         var rates = new FixedRates();
