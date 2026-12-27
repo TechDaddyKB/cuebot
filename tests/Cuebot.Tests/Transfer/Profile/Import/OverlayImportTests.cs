@@ -221,6 +221,117 @@ public sealed class OverlayImportTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Imported_code_waits_for_approval_and_approving_is_not_an_edit()
+    {
+        var widget = Add("Custom", 999, "'Javascript':'first()'", "Own", 10);
+        Add("Chat", 12, Style, "Chat", 11);
+        await _w.ImportAsync();
+        var library = Host.Get<WidgetLibrary>();
+        var own = Overlay.Layers.Single(l => l.Name == "Own");
+        Assert.True(own.CodeNeedsApproval);
+        Assert.NotNull(Host.Get<ElementStore>().Get(own.ElementId!.Value)!.Review);
+        var chat = Overlay.Layers.Single(l => l.Name == "Chat");
+        Assert.False(chat.CodeNeedsApproval);
+        Assert.Null(Host.Get<ElementStore>().Get(chat.ElementId!.Value)!.Review);
+        Assert.True(library.MayRun(chat));
+
+        // Showing it approves nothing.
+        Overlays.Update(Overlay.Id, o => o.Layers.Single(l => l.Name == "Own").Visible = true);
+        own = Overlay.Layers.Single(l => l.Name == "Own");
+        Assert.False(library.MayRun(own));
+        Assert.True(library.Review.Approve(own, library.Review.Read(own).Hash));
+
+        // The same backup again: nothing to do, and the approval stays.
+        Assert.False((await _w.ImportAsync()).Plan.HasChanges);
+        Assert.True(library.MayRun(Overlay.Layers.Single(l => l.Name == "Own")));
+
+        // Other code from a new backup waits again, and so does the old code after an undo that brings it back.
+        widget["Javascript"] = "second()";
+        await _w.ImportAsync();
+        own = Overlay.Layers.Single(l => l.Name == "Own");
+        Assert.Equal("second()", library.Review.Read(own).Code.Js);
+        Assert.False(library.MayRun(own));
+    }
+
+    [Fact]
+    public async Task An_undo_brings_back_the_approval_of_exactly_the_code_it_brings_back()
+    {
+        var widget = Add("Custom", 999, "'Javascript':'first()'", "Own", 10);
+        await _w.ImportAsync();
+        var library = Host.Get<WidgetLibrary>();
+        Assert.True(library.Review.Approve(Overlay.Layers.Single(), library.Review.Read(Overlay.Layers.Single()).Hash));
+        widget["Javascript"] = "second()";
+        await _w.ImportAsync();
+        Assert.False(library.MayRun(Overlay.Layers.Single()));
+        await Host.Import.UndoAsync();
+        Assert.Equal("first()", library.CodeToRun(Overlay.Layers.Single())?.Js);
+    }
+
+    [Fact]
+    public async Task A_layer_from_an_import_before_approvals_existed_is_locked_by_the_next_import()
+    {
+        Add("Custom", 999, "'Javascript':'first()'", "Own", 10);
+        await _w.ImportAsync();
+        var store = Host.Get<IEnumerable<IImportStore>>().Single(s => s.Kind == "overlay");
+        var key = "layer/" + Overlay.Layers.Single().Id.ToString("D");
+        string Print() => store.Print(store.Read([key])[key]);
+        var locked = Print();
+        Host.Get<ElementStore>().Update(Overlay.Layers.Single().ElementId!.Value, e => e.Review = null);
+        Overlays.Update(Overlay.Id, o => o.Layers.Single().CodeNeedsApproval = false);
+        Assert.Null(Overlays.TrySave() ?? Host.Get<ElementStore>().TrySave());
+        CopyWithCode("older");
+        // The import records of that time know the layer without the lock.
+        var ledger = Path.Combine(Path.GetDirectoryName(Host.Folder)!, "older", "import-ledger.json");
+        Assert.Contains(locked, File.ReadAllText(ledger));
+        File.WriteAllText(ledger, File.ReadAllText(ledger).Replace(locked, Print(), StringComparison.Ordinal));
+
+        var older = _w.Open("older");
+        OverlayLayer Layer() => Assert.Single(Assert.Single(older.Get<OverlayStore>().All()).Layers);
+        Assert.True(older.Get<WidgetLibrary>().MayRun(Layer()));
+        await older.ImportAsync(await _w.ReadAsync());
+        Assert.False(older.Get<WidgetLibrary>().MayRun(Layer()));
+    }
+
+    [Fact]
+    public async Task After_a_restart_the_approval_still_stands_and_changed_code_still_waits()
+    {
+        Add("Custom", 999, "'Javascript':'first()'", "Own", 10);
+        Add("Custom", 999, "'Javascript':'other()'", "Other", 11);
+        await _w.ImportAsync();
+        var library = Host.Get<WidgetLibrary>();
+        var own = Overlay.Layers.Single(l => l.Name == "Own");
+        Assert.True(library.Review.Approve(own, library.Review.Read(own).Hash));
+        CopyWithCode("again");
+        CopyWithCode("changed");
+        File.WriteAllText(Directory.GetFiles(CodeFolder("changed"), "*.js", SearchOption.AllDirectories).Single(f => File.ReadAllText(f) == "first()"), "changed()");
+
+        var same = _w.Open("again");
+        var layers = Assert.Single(same.Get<OverlayStore>().All()).Layers.ToDictionary(l => l.Name);
+        Assert.Equal("first()", same.Get<WidgetLibrary>().CodeToRun(layers["Own"])?.Js);
+        Assert.False(same.Get<WidgetLibrary>().MayRun(layers["Other"]));
+
+        var changed = _w.Open("changed");
+        layers = Assert.Single(changed.Get<OverlayStore>().All()).Layers.ToDictionary(l => l.Name);
+        Assert.False(changed.Get<WidgetLibrary>().MayRun(layers["Own"]));
+        Assert.Equal("changed()", changed.Get<WidgetLibrary>().Review.Read(layers["Own"]).Code.Js);
+    }
+
+    private string CodeFolder(string name) =>
+        Path.Combine(Path.GetDirectoryName(Host.Folder)!, name, Path.GetRelativePath(Host.Folder, Host.Get<WidgetCodeStore>().Folder));
+
+    private void CopyWithCode(string name)
+    {
+        _w.Copy(name);
+        var from = Host.Get<WidgetCodeStore>().Folder;
+        foreach (var file in Directory.GetFiles(from, "*", SearchOption.AllDirectories))
+        {
+            var copy = Path.Combine(CodeFolder(name), Path.GetRelativePath(from, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+            File.Copy(file, copy, overwrite: true);
+        }
+    }
+
+    [Fact]
     public async Task New_code_cannot_run_on_a_layer_the_streamer_added_from_the_library()
     {
         var widget = Add("Custom", 999, "'Javascript':'first()'");
@@ -539,15 +650,7 @@ public sealed class OverlayImportTests : IAsyncLifetime
         Host.Import.Transaction.Written = step =>
         {
             if (step != at) return;
-            _w.Copy("crashed");
-            var from = Host.Get<WidgetCodeStore>().Folder;
-            var to = Path.Combine(Path.GetDirectoryName(Host.Folder)!, "crashed", Path.GetRelativePath(Host.Folder, from));
-            foreach (var file in Directory.GetFiles(from, "*", SearchOption.AllDirectories))
-            {
-                var copy = Path.Combine(to, Path.GetRelativePath(from, file));
-                Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
-                File.Copy(file, copy);
-            }
+            CopyWithCode("crashed");
         };
         await _w.ImportAsync();
         var other = _w.Open("crashed");

@@ -56,11 +56,18 @@ internal sealed class OverlayImportStore(Func<OverlayStore> allOverlays, Func<El
         return found;
     }
 
-    public string Print(string json) => ImportJson.Hash(IsLayer(json) ? Shown(json, _ => true) : json);
+    // Showing a layer or approving its code is not a change to what was imported.
+    public string Print(string json) => ImportJson.Hash(IsLayer(json) ? Shown(json, _ => true, _ => null) : json);
 
-    public string Update(string now, string imported, bool mayBeOn) => IsLayer(imported) ? Shown(imported, _ => mayBeOn && IsShown(now)) : imported;
+    public string Update(string now, string imported, bool mayBeOn)
+    {
+        if (!IsLayer(imported)) return imported;
+        var old = ImportJson.Read<ImportedLayer>(now).Element;
+        // An approval stands for exact code, so it stays only with the same version.
+        return Shown(imported, _ => mayBeOn && IsShown(now), item => item.Id == old?.Id ? old.Review?.Approved : null);
+    }
 
-    public string Restore(string now, string before) => IsLayer(before) ? Shown(before, shown => shown && IsShown(now)) : before;
+    public string Restore(string now, string before) => IsLayer(before) ? Shown(before, shown => shown && IsShown(now), item => item.Review?.Approved) : before;
 
     public string Name(string key, string json) => IsPage(key) ? ImportJson.Read<ImportedOverlay>(json).Name : ImportJson.Read<ImportedLayer>(json).Layer.Name;
 
@@ -151,11 +158,12 @@ internal sealed class OverlayImportStore(Func<OverlayStore> allOverlays, Func<El
             {
                 // Undo can point back at a version that another layer still uses. Leave the streamer's edits alone.
                 if (Code.Read(element.Id) != panes) throw new ImportStaleException();
+                if (element.Review is not null) Elements.Update(element.Id, e => e.Review ??= new CodeReview());
             }
             else
             {
                 Code.Write(element.Id, panes);
-                if (!Elements.Update(element.Id, e => (e.Name, e.Type, e.Settings) = (element.Name, element.Type, element.Settings))) Elements.Add(element);
+                if (!Elements.Update(element.Id, e => (e.Name, e.Type, e.Settings, e.Review) = (element.Name, element.Type, element.Settings, element.Review))) Elements.Add(element);
             }
         }
         if (!Overlays.Update(item.Overlay, o =>
@@ -166,10 +174,11 @@ internal sealed class OverlayImportStore(Func<OverlayStore> allOverlays, Func<El
         })) throw new InvalidOperationException("The overlay of a layer is gone.");
     }
 
-    private static string Shown(string json, Func<bool, bool> visible)
+    private static string Shown(string json, Func<bool, bool> visible, Func<OverlayElement, string?> approved)
     {
         var item = ImportJson.Read<ImportedLayer>(json);
         item.Layer.Visible = visible(item.Layer.Visible);
+        if (item.Element is { Review: not null } element) element.Review = new CodeReview { Approved = approved(element) };
         return ImportJson.Write(item);
     }
 
