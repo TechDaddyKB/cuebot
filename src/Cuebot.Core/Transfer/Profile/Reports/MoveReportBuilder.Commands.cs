@@ -110,7 +110,8 @@ public sealed partial class MoveReportBuilder
                 }
             }
             CheckSetup(draft, step, where);
-            if (Import.LocalReview.Problem(step) is { } problem) draft.Add(MoveOutcome.NeedsYou, where, problem);
+            if ((Import.LocalReview.Problem(step) ?? Import.CommandStep.Problem(step, id => _own.GetValueOrDefault(id))) is { } problem) draft.Add(MoveOutcome.NeedsYou, where, problem);
+            if (_audio is not null && Import.AudioSteps.DeviceProblem(step, _profile.Settings, () => _outputs ??= _audio.Devices()) is { } output) draft.Add(MoveOutcome.NeedsYou, where, output);
             if (Import.LocalReview.Difference(step) is { } note) draft.Add(MoveOutcome.Differs, where, note);
             if (Import.LocalReview.MissingFile(step) is { } missing)
             {

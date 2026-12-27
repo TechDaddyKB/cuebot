@@ -38,6 +38,7 @@ public sealed class MoveReportViewModel : ObservableObject, IAsyncDisposable
     private readonly SourceProfileReader _reader;
     private readonly IClipboardService? _clipboard;
     private readonly IImportLinks? _links;
+    private readonly IImportAudio? _audio;
     private readonly CancellationTokenSource _shutdown = new();
     private CancellationTokenSource? _cancel;
     private Task _reading = Task.CompletedTask;
@@ -51,11 +52,12 @@ public sealed class MoveReportViewModel : ObservableObject, IAsyncDisposable
     private bool _progressIsKnown;
     private MoveFilter _filter;
 
-    public MoveReportViewModel(SourceProfileReader reader, IClipboardService? clipboard = null, IImportLinks? links = null)
+    public MoveReportViewModel(SourceProfileReader reader, IClipboardService? clipboard = null, IImportLinks? links = null, IImportAudio? audio = null)
     {
         _reader = reader;
         _clipboard = clipboard;
         _links = links;
+        _audio = audio;
         _filter = Filters[0];
         CancelCommand = new RelayCommand(() => _cancel?.Cancel());
         CloseCommand = new RelayCommand(Close);
@@ -198,7 +200,7 @@ public sealed class MoveReportViewModel : ObservableObject, IAsyncDisposable
                 cancel.Token.ThrowIfCancellationRequested();
                 using var profile = await _reader.ReadAsync(path, progress, cancel.Token).ConfigureAwait(false);
                 var viewers = profile.Report[SourceSection.Viewers].Read;
-                return MoveReportBuilder.Build(profile, new ViewerProgress(progress, viewers), _links, cancel.Token);
+                return MoveReportBuilder.Build(profile, new ViewerProgress(progress, viewers), _links, _audio, cancel.Token);
             });
             _reading = read;
             var report = await read;

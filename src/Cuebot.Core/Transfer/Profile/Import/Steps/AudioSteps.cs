@@ -61,15 +61,28 @@ internal sealed class AudioSteps(IImportAudio? audio = null) : ISourceStepTransl
 
     private string Device(string? name, SourceStepContext context)
     {
-        if (string.IsNullOrWhiteSpace(name)) name = context.Settings.Text("DefaultAudioOutput");
+        if (Match(name, context.Settings, () => context.Builder.AudioDevices ??= audio?.Devices() ?? []) is { } id) return id;
+        context.Item.KeepOff(OtherOutput);
+        return "";
+    }
+
+    private const string OtherOutput = "Cuebot could not match the audio output to one device. Choose the output again.";
+
+    internal static string? DeviceProblem(SourceStep step, SourceFields settings, Func<IReadOnlyList<(string Id, string Name)>> outputs) =>
+        step.Kind == "TextToSpeechActionModel" && step.Fields.Choice("ProviderType")?.Number is 0 or 2 or 3 or 4 or 10
+        || step.Kind == "SoundActionModel" && step.Fields.Integer("ActionType") != 1
+            ? Match(step.Fields.Text("OutputDevice"), settings, outputs) is null ? OtherOutput : null : null;
+
+    /// <summary>The device's ID, nothing for the usual output, or null when no device or more than one has the name.</summary>
+    private static string? Match(string? name, SourceFields settings, Func<IReadOnlyList<(string Id, string Name)>> outputs)
+    {
+        if (string.IsNullOrWhiteSpace(name)) name = settings.Text("DefaultAudioOutput");
         if (string.IsNullOrWhiteSpace(name)) return "";
-        var devices = context.Builder.AudioDevices ??= audio?.Devices() ?? [];
+        var devices = outputs();
         var matches = devices.Where(d => string.Equals(name, d.Name, StringComparison.OrdinalIgnoreCase)).ToArray();
         if (matches.Length == 0 && name.Length == 31)
             matches = devices.Where(d => d.Name.StartsWith(name, StringComparison.OrdinalIgnoreCase)).ToArray();
-        if (matches.Length == 1) return matches[0].Id;
-        context.Item.KeepOff("Cuebot could not match the audio output to one device. Choose the output again.");
-        return "";
+        return matches.Length == 1 ? matches[0].Id : null;
     }
 
     private StepTranslation Speak(SourceFields fields, SourceStepContext context, string device, string wait, int volume)

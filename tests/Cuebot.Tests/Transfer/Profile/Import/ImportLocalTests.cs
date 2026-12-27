@@ -261,7 +261,7 @@ public sealed class ImportLocalTests
         w.AddChat("Play", "play", [Say(), Say(), Step("SoundActionModel", 6, new() { ["FilePath"] = "first.wav|second.wav", ["OutputDevice"] = "Long output name cut at thirty one characters"[..31], ["WaitForFinish"] = true }),
             Step("SoundActionModel", 6, new() { ["ActionType"] = 1 })]);
         var plan = w.Host.Import.Planner.Plan(await w.ReadAsync());
-        Assert.Equal(1, audio.Reads);
+        Assert.Equal(2, audio.Reads); // the report and the import
         await w.Host.Import.ApplyAsync(plan);
         var voice = Assert.Single(audio.Voices);
         Assert.Equal(new ImportedVoice("windows", "Test", 35, 10, -3, "id1"), voice.Value);

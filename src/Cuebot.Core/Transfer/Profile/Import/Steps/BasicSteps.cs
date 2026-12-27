@@ -58,22 +58,28 @@ internal sealed class WaitStep : ISourceStepTranslator
 {
     public IReadOnlyCollection<string> Kinds { get; } = ["WaitActionModel"];
 
+    private static string AmountOf(SourceFields fields) =>
+        fields.Text("Amount") ?? (fields["Amount"]?.Number is { } saved ? saved.ToString(CultureInfo.InvariantCulture) : "");
+
+    internal static string? Problem(SourceStep step)
+    {
+        var amount = AmountOf(step.Fields);
+        if (string.IsNullOrWhiteSpace(amount)) return null; // it never waited
+        if (StepTexts.TryNumber(amount, out var seconds)) return seconds > int.MaxValue / 1000 ? "This wait is longer than Cuebot can wait." : null;
+        return !StepTexts.IsFixed(amount) || amount.All(c => char.IsAsciiDigit(c) || " .+-*/()".Contains(c)) ? null : "Its time is not a number.";
+    }
+
     public StepTranslation Translate(SourceStep step, SourceStepContext context)
     {
-        var amount = context.Text(step.Fields.Text("Amount") ?? (step.Fields["Amount"]?.Number is { } saved ? saved.ToString(CultureInfo.InvariantCulture) : ""));
+        var amount = context.Text(AmountOf(step.Fields));
         if (string.IsNullOrWhiteSpace(amount)) return StepTranslation.Nothing("It has no time.");
         string milliseconds;
         if (StepTexts.TryNumber(amount, out var seconds))
         {
             if (seconds <= 0) return StepTranslation.Nothing("Its time is 0.");
-            if (seconds > int.MaxValue / 1000) return StepTranslation.NotYet("This wait is longer than Cuebot can wait.");
             milliseconds = decimal.Round(seconds * 1000).ToString("0", CultureInfo.InvariantCulture);
         }
-        else if (amount.Contains('$') || !StepTexts.IsFixed(amount) || amount.All(c => char.IsAsciiDigit(c) || " .+-*/()".Contains(c)))
-        {
-            milliseconds = $"$math(round(({amount})*1000))$";
-        }
-        else return StepTranslation.NotYet("Its time is not a number.");
+        else milliseconds = $"$math(round(({amount})*1000))$";
         return StepTranslation.Of(context.Make("core.delay", ("milliseconds", milliseconds)));
     }
 }

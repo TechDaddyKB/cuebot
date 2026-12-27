@@ -139,7 +139,7 @@ public sealed class MoveReportBuilderTests : IDisposable
         Chat("wheel", Step("StreamlabsActionModel", 19, new() { ["ActionType"] = 0 }));
         Chat("bulk", Step("ConsumablesActionModel", 2, new() { ["ActionType"] = 3, ["CurrencyID"] = Coins }));
         Chat("purge", Step("ModerationActionModel", 22, new() { ["ActionType"] = 1 }));
-        Chat("reset", Step("CommandActionModel", 20, new() { ["ActionType"] = 10 }));
+        Chat("reset", Step("CommandActionModel", 20, new() { ["ActionType"] = 10, ["CommandID"] = Chat("other") }));
         Chat("random", Step("RandomActionModel", 37, new() { ["NoDuplicates"] = true, ["Amount"] = "2" }));
         Chat("if", Step("ConditionalActionModel", 17, new() { ["Operator"] = 2, ["Clauses"] = new JsonArray(new JsonObject { ["ComparisionType"] = 9 }) }));
         var report = await ReportAsync();

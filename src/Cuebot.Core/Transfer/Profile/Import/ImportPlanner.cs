@@ -22,6 +22,7 @@ public sealed class ImportPlanner
 
     /// <summary>What the parts know about currencies, for the report.</summary>
     internal IImportLinks? Links { get; init; }
+    internal IImportAudio? Audio { get; init; }
 
     internal ImportPlanner(ProfileService profile, CommandStore commands, GlobalVariables globals, IReadOnlyList<IImportStore> stores, ImportLedger ledger,
         ImportToDoList toDo, Func<IEnumerable<IProfileImportPart>> parts, TimeProvider time, Func<string?> profileId) =>
@@ -33,7 +34,7 @@ public sealed class ImportPlanner
 
     /// <param name="report">The report the streamer read; made here when there is none.</param>
     public ProfileImportPlan Plan(SourceProfile source, MoveReport? report = null, ProfileImportOptions? options = null, CancellationToken cancel = default) =>
-        Plan(source, report ?? MoveReportBuilder.Build(source, links: Links, cancel: cancel), options ?? new(), ViewerAccounts.Of(source, cancel));
+        Plan(source, report ?? MoveReportBuilder.Build(source, links: Links, audio: Audio, cancel: cancel), options ?? new(), ViewerAccounts.Of(source, cancel));
 
     /// <summary>The same plan for Cuebot as it is now.</summary>
     internal ProfileImportPlan Again(ProfileImportPlan plan) => Plan(plan.Profile, plan.Report, plan.Options, plan.Accounts);

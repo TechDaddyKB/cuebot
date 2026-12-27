@@ -33,6 +33,7 @@ internal static class LocalReview
         "ExternalProgramActionModel" or "ScriptActionModel" or "InputActionModel" or "WebRequestActionModel" => SystemSteps.Problem(step),
         "ConsumablesActionModel" or "ModerationActionModel" => ViewerSteps.Problem(step),
         "RandomActionModel" or "RepeatActionModel" => ContainerSteps.Problem(step),
+        "WaitActionModel" => WaitStep.Problem(step),
         "CounterActionModel" => CounterStep.Problem(step),
         _ => null,
     };

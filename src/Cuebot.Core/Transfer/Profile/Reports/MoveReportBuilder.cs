@@ -23,16 +23,24 @@ public sealed partial class MoveReportBuilder
     private readonly Dictionary<string, long> _kinds = new(StringComparer.Ordinal);
     private readonly HashSet<string> _services = new(StringComparer.OrdinalIgnoreCase);
     private readonly Import.IImportLinks _links;
+    private readonly Import.IImportAudio? _audio;
+    private IReadOnlyList<(string Id, string Name)>? _outputs;
+    private readonly Dictionary<Guid, SourceCommand> _own = [];
     private readonly CancellationToken _cancel;
     private bool _hasChatReplies;
 
-    private MoveReportBuilder(SourceProfile profile, ProfileDestinationCatalog catalog, Import.IImportLinks links, CancellationToken cancel) =>
-        (_profile, _catalog, _links, _cancel, _steps, _names) = (profile, catalog, links, cancel, new StepDestinations(catalog, profile.Settings.Choice("DefaultStreamingSoftware")?.Number), new TextCodeNames(profile));
+    private MoveReportBuilder(SourceProfile profile, ProfileDestinationCatalog catalog, Import.IImportLinks links, Import.IImportAudio? audio, CancellationToken cancel)
+    {
+        (_profile, _catalog, _links, _audio, _cancel, _steps, _names) = (profile, catalog, links, audio, cancel, new StepDestinations(catalog, profile.Settings.Choice("DefaultStreamingSoftware")?.Number), new TextCodeNames(profile));
+        foreach (var command in profile.Commands)
+            if (command.OwnId is { } id) _own.TryAdd(id, command);
+    }
 
     /// <param name="viewers">Told now and then how many viewers were looked at.</param>
     /// <param name="links">What the import knows about currencies. Without it none has a place yet.</param>
-    public static MoveReport Build(SourceProfile profile, IProgress<long>? viewers = null, Import.IImportLinks? links = null, CancellationToken cancel = default) =>
-        new MoveReportBuilder(profile, ProfileDestinationCatalog.Default, links ?? new Import.NoImportLinks(), cancel).Build(viewers);
+    /// <param name="audio">The audio outputs of this computer. Without it they are not checked.</param>
+    public static MoveReport Build(SourceProfile profile, IProgress<long>? viewers = null, Import.IImportLinks? links = null, Import.IImportAudio? audio = null, CancellationToken cancel = default) =>
+        new MoveReportBuilder(profile, ProfileDestinationCatalog.Default, links ?? new Import.NoImportLinks(), audio, cancel).Build(viewers);
 
     private MoveReport Build(IProgress<long>? viewers)
     {

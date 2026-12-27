@@ -49,6 +49,16 @@ internal sealed class CommandStep : ISourceStepTranslator
             : StepTranslation.NotYet("Cuebot could not find this group among the imported commands.");
     }
 
+    /// <summary>The same question for the report. A step that runs a command follows it there.</summary>
+    internal static string? Problem(SourceStep step, Func<Guid, SourceCommand?> find)
+    {
+        if (step.Kind != "CommandActionModel" || step.Fields.Choice("ActionType")?.Number is not (1 or 2 or 8 or 10)) return null;
+        return step.Fields.Id("CommandID") is not { } id ? NotChosen(step.Fields) : find(id) is not { } target ? Gone : CommandImport.HasAction(target) ? null : NotHere;
+    }
+
+    private static string NotChosen(SourceFields fields) =>
+        string.IsNullOrEmpty(fields.Text("PreMadeType")) ? "No command is chosen in this step." : "It is about a built-in command of the other bot.";
+
     private static Guid? Target(SourceFields fields, SourceStepContext context, out string problem)
     {
         problem = "";
@@ -57,7 +67,7 @@ internal sealed class CommandStep : ISourceStepTranslator
             if (context.Action(id) is not null) return id;
             problem = context.Builder.FindCommand(id) is null ? Gone : NotHere;
         }
-        else problem = string.IsNullOrEmpty(fields.Text("PreMadeType")) ? "No command is chosen in this step." : "It is about a built-in command of the other bot.";
+        else problem = NotChosen(fields);
         return null;
     }
 
