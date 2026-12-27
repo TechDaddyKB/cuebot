@@ -380,6 +380,8 @@
                                   ToolTip.Tip="Start even while the action's queue is paused" />
                         <CheckBox Content="Exclude from history" IsChecked="{Binding SelectedAction?.ExcludeFromHistory}"
                                   ToolTip.Tip="Keep runs out of the Pending and History lists" />
+                        <CheckBox x:Name="CarryOn" Content="Carry on after a failed step" IsChecked="{Binding SelectedAction?.ContinueAfterFailure}"
+                                  ToolTip.Tip="A step that fails ends only the list it is in, like one branch or one group. The steps after that list still run. History still shows the run as failed." />
                       </StackPanel>
                     </Flyout>
                   </DropDownButton.Flyout>

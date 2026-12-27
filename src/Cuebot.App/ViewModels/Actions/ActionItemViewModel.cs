@@ -302,6 +302,13 @@ public sealed partial class ActionItemViewModel : ObservableObject
         set => Set(Definition.ExcludeFromHistory, value, v => Definition.ExcludeFromHistory = v);
     }
 
+    /// <summary>A failed step ends only its own list of steps.</summary>
+    public bool ContinueAfterFailure
+    {
+        get => Definition.ContinueAfterFailure;
+        set => Set(Definition.ContinueAfterFailure, value, v => Definition.ContinueAfterFailure = v);
+    }
+
     /// <summary>Short description of how the action runs, for the graph's entry node.</summary>
     public string RunSummary
     {
@@ -311,6 +318,7 @@ public sealed partial class ActionItemViewModel : ObservableObject
             if (RandomAction) parts.Add("one random step");
             else if (ConcurrentSubActions) parts.Add("steps in parallel");
             if (AlwaysRun) parts.Add("always runs");
+            if (ContinueAfterFailure) parts.Add("carries on after a failed step");
             return string.Join(" · ", parts);
         }
     }

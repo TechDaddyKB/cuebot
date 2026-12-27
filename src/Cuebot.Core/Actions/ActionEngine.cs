@@ -455,7 +455,7 @@ public sealed class ActionEngine : IDisposable
     {
         if (depth > MaxDepth)
         {
-            throw new InvalidOperationException(
+            throw new NestingLimitException(
                 $"'{action.Name}' exceeded the maximum nesting depth of {MaxDepth}; is an action running itself?");
         }
 
@@ -522,7 +522,8 @@ public sealed class ActionEngine : IDisposable
             var context = new ActionRunContext(action, runArgs, this, _globals, _log, depth) { RunId = runId, Trace = trace };
             trace?.Begin();
             await RunBodyAsync(context, action, linked.Token).ConfigureAwait(false);
-            state = ActionRunState.Completed;
+            error = context.Failures.Summary;   // it carried on, but it did not succeed
+            state = error is null ? ActionRunState.Completed : ActionRunState.Failed;
         }
         catch (Exception ex) when (depth > 0)
         {
@@ -584,8 +585,42 @@ public sealed class ActionEngine : IDisposable
         else await RunChainAsync(context, action.SubActions, ct).ConfigureAwait(false);
     }
 
+    /// <summary>Failures written to the log per run that carries on: a loop could fail in every round.</summary>
+    private const int LoggedFailures = 10;
+
+    /// <summary>
+    /// Runs one list of steps. In an action that carries on after a failure
+    /// (<see cref="ActionDefinition.ContinueAfterFailure"/>) a failed step ends this list only: it is noted, and the
+    /// caller goes on as if the list had come to its end. Stop, loop signals and cancellation pass through.
+    /// </summary>
+    private async Task<FlowOutcome> RunListAsync(ActionRunContext context, Func<Task<FlowOutcome>> list, CancellationToken ct)
+    {
+        try
+        {
+            return await list().ConfigureAwait(false);
+        }
+        catch (Exception ex) when (context.Action.ContinueAfterFailure && !ct.IsCancellationRequested && EndsOnlyItsList(ex))
+        {
+            var count = context.Failures.Add(ex.Message);
+            if (count <= LoggedFailures) _log.Error(Source, $"A step of '{context.Action.Name}' failed; the action carries on after that list of steps", ex);
+            if (count == LoggedFailures) _log.Warn(Source, $"More failures in this run of '{context.Action.Name}' are not logged");
+            return FlowOutcome.Completed;
+        }
+    }
+
+    /// <summary>A cancelled step ends the run as ever, and so does an action that keeps running itself.</summary>
+    private static bool EndsOnlyItsList(Exception ex)
+    {
+        for (var e = ex; e is not null; e = e.InnerException)
+            if (e is OperationCanceledException or NestingLimitException) return false;
+        return true;
+    }
+
     /// <summary>Runs a chain in order until it ends or a step stops it / signals a loop.</summary>
-    internal async Task<FlowOutcome> RunChainAsync(ActionRunContext context, IReadOnlyList<SubActionDefinition> chain, CancellationToken ct)
+    internal Task<FlowOutcome> RunChainAsync(ActionRunContext context, IReadOnlyList<SubActionDefinition> chain, CancellationToken ct) =>
+        RunListAsync(context, () => RunChainCoreAsync(context, chain, ct), ct);
+
+    private async Task<FlowOutcome> RunChainCoreAsync(ActionRunContext context, IReadOnlyList<SubActionDefinition> chain, CancellationToken ct)
     {
         var next = 0;
         var outcome = FlowOutcome.Stop;   // what a step that throws amounts to
@@ -638,7 +673,7 @@ public sealed class ActionEngine : IDisposable
     {
         var enabled = candidates.Where(s => s.Enabled).ToArray();
         var pick = WeightedRandom.Pick(enabled, s => s.Weight, _random);
-        return pick is null ? FlowOutcome.Completed : await RunStepAsync(context, pick, ct).ConfigureAwait(false);
+        return pick is null ? FlowOutcome.Completed : await RunListAsync(context, () => RunStepAsync(context, pick, ct), ct).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -649,8 +684,8 @@ public sealed class ActionEngine : IDisposable
     {
         foreach (var step in steps)
             if (!step.Enabled) Skipped(context, step, "Turned off");
-        return RunForksAsync(context, steps.Where(s => s.Enabled).Select(step => (Func<ActionRunContext, CancellationToken, Task<FlowOutcome>>)
-            ((fork, token) => RunStepAsync(fork, step, token))).ToArray(), ct);
+        return RunListAsync(context, () => RunForksAsync(context, steps.Where(s => s.Enabled).Select(step => (Func<ActionRunContext, CancellationToken, Task<FlowOutcome>>)
+            ((fork, token) => RunStepAsync(fork, step, token))).ToArray(), ct), ct);
     }
 
     /// <summary>
@@ -804,9 +839,12 @@ public sealed class ActionEngine : IDisposable
         return result.Continue ? (FlowOutcome.Completed, result.Branch) : (result.ToOutcome(), null);
     }
 
-    /// <summary>Runs steps (with their branches) in order inside a run, exactly as the action editor would.</summary>
+    /// <summary>
+    /// Runs steps (with their branches) in order inside a run, exactly as the action editor would. A failure in this list
+    /// itself always reaches the code that asked for it, which decides what to do.
+    /// </summary>
     internal Task<FlowOutcome> RunStepsAsync(ActionRunContext context, IReadOnlyList<SubActionDefinition> steps, CancellationToken ct) =>
-        RunChainAsync(context, steps, ct);
+        RunChainCoreAsync(context, steps, ct);
 
     private async Task<FlowOutcome> RunStepAsync(ActionRunContext context, SubActionDefinition step, CancellationToken ct)
     {
@@ -927,4 +965,7 @@ public sealed class ActionEngine : IDisposable
 
     /// <summary>A sub-action failed; carries "Display name: message" and is not re-wrapped by enclosing containers.</summary>
     internal sealed class SubActionFailedException(string message, Exception? inner = null) : InvalidOperationException(message, inner);
+
+    /// <summary>Actions run each other without end; never carried on after, or every level would try again.</summary>
+    private sealed class NestingLimitException(string message) : InvalidOperationException(message);
 }

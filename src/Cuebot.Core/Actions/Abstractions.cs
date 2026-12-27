@@ -175,6 +175,9 @@ public sealed class ActionRunContext
     /// <summary>The step running now, which the steps and runs it starts belong to.</summary>
     internal RunTrace.Step? CurrentStep { get; set; }
 
+    /// <summary>The failures this run carried on after (<see cref="ActionDefinition.ContinueAfterFailure"/>); shared by its forks.</summary>
+    internal RunFailures Failures { get; private init; } = new();
+
     /// <summary>The lane (1, 2...) when this is one of several running at the same time.</summary>
     internal int? Lane { get; init; }
 
@@ -184,6 +187,6 @@ public sealed class ActionRunContext
     internal ActionRunContext Fork(int? lane = null) =>
         new(Action, new Dictionary<string, object?>(Args, StringComparer.OrdinalIgnoreCase), Engine, Globals, Log, Depth)
         {
-            RunId = RunId, Trace = Trace, CurrentStep = CurrentStep, Lane = lane ?? Lane,
+            RunId = RunId, Trace = Trace, CurrentStep = CurrentStep, Lane = lane ?? Lane, Failures = Failures,
         };
 }

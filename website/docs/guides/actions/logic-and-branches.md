@@ -247,6 +247,17 @@ that step** and the run is marked failed. The line under the **Run** button says
 (after a test: `Test of 'Name' failed or was cancelled — see Dashboard log`), and the log on **Home** › **Dashboard**
 says which step failed and why. The [History](history.md) page lists the run as failed, with the error.
 
+Do you want the rest to run anyway? Tick **Carry on after a failed step** under **More**. Then a failed step ends only
+**the list it is in**:
+
+- Inside a branch or a group: the rest of that branch or group is skipped, and the steps below it still run.
+- Inside a **While** loop: that round ends, and the next round starts.
+- In the action's main list: the action ends there, as always. Put steps that may fail in a **Group** to protect the
+  steps below them.
+
+**Stop action** and cancelling a run still end everything. [History](history.md) still shows the run as failed, with the
+failed step in red, so you never miss it.
+
 Some steps report a problem without failing: they set a variable like `%success%` to `false` instead (look under
 **Variables this adds for the next steps**). Check it with an **If** to react to it.
 

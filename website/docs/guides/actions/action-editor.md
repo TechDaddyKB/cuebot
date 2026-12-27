@@ -169,9 +169,11 @@ The **More** menu holds the action's own settings: which queue it waits in, and 
 | **Concurrent sub-actions** | Runs all top-level sub-actions at the same time instead of one after another. Greyed out (and ignored) while **Random action** is ticked. | Off |
 | **Always run** | Starts even while the action's queue is paused. It does not jump the line of a busy **Blocking** queue. | Off |
 | **Exclude from history** | Keeps runs out of the **Pending** and **History** lists. Handy for actions that run very often, like a chat logger. | Off |
+| **Carry on after a failed step** | A step that fails ends only the list it is in, like one branch or one group. The steps after that list still run. See [When a step fails](logic-and-branches.md#when-a-step-fails). | Off |
 
 The **ACTION** box on the [flowchart](flowchart.md) sums these up in small text, like `Runs queued`,
-`Runs concurrently`, `Queue: Alerts`, `· one random step`, `· steps in parallel` or `· always runs`.
+`Runs concurrently`, `Queue: Alerts`, `· one random step`, `· steps in parallel`, `· always runs` or
+`· carries on after a failed step`.
 
 ### Random action and weights
 

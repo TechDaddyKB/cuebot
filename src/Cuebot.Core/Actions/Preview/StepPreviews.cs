@@ -82,6 +82,15 @@ internal sealed class PreviewFlow
         return this;
     }
 
+    /// <summary>The same, for a list that carries on after a failure: failing is one more way to come to its end.</summary>
+    public PreviewFlow CarriedOn()
+    {
+        if (this[End.Fail] is not { } failed) return this;
+        var flow = new PreviewFlow();
+        for (var end = End.Completed; end < End.Fail; end++) flow.Add(end, this[end]);
+        return flow.Add(End.Completed, failed);
+    }
+
     /// <summary>The variables however it ended; null when it has no end.</summary>
     public PreviewScope? Any()
     {

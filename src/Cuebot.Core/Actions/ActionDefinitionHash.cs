@@ -31,6 +31,7 @@ public static class ActionDefinitionHash
             writer.Write(action.RandomAction);
             writer.Write(action.ConcurrentSubActions);
             Write(writer, action.SubActions);
+            if (action.ContinueAfterFailure) writer.Write("continueAfterFailure");
         }
         return Convert.ToHexStringLower(SHA256.HashData(buffer.GetBuffer().AsSpan(0, (int)buffer.Length)));
     }

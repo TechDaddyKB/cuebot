@@ -41,6 +41,11 @@ public static class ActionCodeExporter
         else if (action.ConcurrentSubActions) writer.TopLevelTogether(steps);
         else writer.Chain(steps);
         writer.Footer();
+        if (action.ContinueAfterFailure)
+        {
+            writer.Warn("The action carries on after a failed step. Code does not: a step that fails here ends the script, " +
+                        "unless you catch the error yourself.");
+        }
 
         foreach (var other in otherActions ?? [])
         {
