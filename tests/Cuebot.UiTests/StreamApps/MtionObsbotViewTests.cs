@@ -18,13 +18,13 @@ using Cuebot.UiTests.Speech;
 namespace Cuebot.UiTests.StreamApps;
 
 /// <summary>
-/// The OBSBOT, mtion and StreamFog tabs render without binding errors in both themes; the mtion tab lists the open
+/// The OBSBOT and mtion tabs render without binding errors in both themes; the mtion tab lists the open
 /// clubhouse's triggers (from an in-memory mtion API) and fires one from its button
 /// (screenshots tests/Cuebot.UiTests/screenshots/streamapps-*.png).
 /// </summary>
-public sealed class FogMtionObsbotViewTests : IDisposable
+public sealed class MtionObsbotViewTests : IDisposable
 {
-    private readonly string _dir = Directory.CreateTempSubdirectory("cuebot-ui-fog-mtion-obsbot-").FullName;
+    private readonly string _dir = Directory.CreateTempSubdirectory("cuebot-ui-mtion-obsbot-").FullName;
 
     [AvaloniaFact]
     public async Task Tabs_render_and_mtion_fires_a_trigger_in_both_themes()
@@ -48,7 +48,6 @@ public sealed class FogMtionObsbotViewTests : IDisposable
                 {
                     new TabItem { Header = "OBSBOT", Content = new ObsbotView { DataContext = obsbotVm } },
                     new TabItem { Header = "mtion", Content = new MtionView { DataContext = mtionVm } },
-                    new TabItem { Header = "StreamFog", Content = new StreamFogView() },
                 },
             };
             var window = new Window
@@ -85,7 +84,7 @@ public sealed class FogMtionObsbotViewTests : IDisposable
             foreach (var (theme, name) in new[] { (ThemeVariant.Dark, "dark"), (ThemeVariant.Light, "light") })
             {
                 app.RequestedThemeVariant = theme;
-                foreach (var (index, tab) in new[] { (0, "obsbot"), (1, "mtion"), (2, "streamfog") })
+                foreach (var (index, tab) in new[] { (0, "obsbot"), (1, "mtion") })
                 {
                     tabs.SelectedIndex = index;
                     UiPump.Pump();

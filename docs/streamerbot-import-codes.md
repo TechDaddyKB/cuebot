@@ -488,21 +488,21 @@ These import as disabled placeholders with their original JSON.
 | 14311 | Elgato > Camera Hub > Webcam > Set Noise Reduction | verified (Streamer.bot UI) | Cuebot's direct (UVC) webcam control has no noise reduction setting |
 | 14310 | Elgato > Camera Hub > Webcam > Set White Balance Tint | certain | Cuebot's direct (UVC) webcam control has no tint setting |
 | 14701 | Elgato > Stream Deck > Execute MCP Action | verified (Streamer.bot UI) | Cuebot's Stream Deck plugin has no MCP actions |
-| 37014 | Integrations > Streamfog > Backgrounds > Play Video Background | certain | Cuebot has no Streamfog connection |
-| 37015 | Integrations > Streamfog > Backgrounds > Play Video Background by Name | certain | Cuebot has no Streamfog connection |
-| 37001 | Integrations > Streamfog > Lenses > Activate Lens | certain | Cuebot has no Streamfog connection |
-| 37004 | Integrations > Streamfog > Lenses > Activate Lens by Name | certain | Cuebot has no Streamfog connection |
-| 37002 | Integrations > Streamfog > Lenses > Deactivate Lens | certain | Cuebot has no Streamfog connection |
-| 37011 | Integrations > Streamfog > Outfits > Activate Outfit | certain | Cuebot has no Streamfog connection |
-| 37013 | Integrations > Streamfog > Outfits > Activate Outfit by Name | certain | Cuebot has no Streamfog connection |
-| 37012 | Integrations > Streamfog > Outfits > Reset Look | certain | Cuebot has no Streamfog connection |
+| 37014 | Integrations > Streamfog > Backgrounds > Play Video Background | certain | the app is not compatible with Cuebot |
+| 37015 | Integrations > Streamfog > Backgrounds > Play Video Background by Name | certain | the app is not compatible with Cuebot |
+| 37001 | Integrations > Streamfog > Lenses > Activate Lens | certain | the app is not compatible with Cuebot |
+| 37004 | Integrations > Streamfog > Lenses > Activate Lens by Name | certain | the app is not compatible with Cuebot |
+| 37002 | Integrations > Streamfog > Lenses > Deactivate Lens | certain | the app is not compatible with Cuebot |
+| 37011 | Integrations > Streamfog > Outfits > Activate Outfit | certain | the app is not compatible with Cuebot |
+| 37013 | Integrations > Streamfog > Outfits > Activate Outfit by Name | certain | the app is not compatible with Cuebot |
+| 37012 | Integrations > Streamfog > Outfits > Reset Look | certain | the app is not compatible with Cuebot |
 | 44001 | Integrations > Streamlabs > Spin Wheel | verified (Streamer.bot UI) | Streamlabs' wheel endpoint needs a REST API (OAuth) token; Cuebot connects with the Socket API token only |
 | 41012 | Meld Studio > Layers > Set Text | certain | Meld's WebChannel API documents no text property for text layers |
 | 20001 | Streamer.bot > Remote > Send Remote Trigger | certain | Cuebot's remote link sends signals only |
 
 Gaps by integration: Camera Hub Prompter (16) and EpocCam (4) need a Camera Hub connection Cuebot does not have, and
 three webcam settings (white balance tint, noise reduction, dynamic range) are not in Cuebot's direct UVC control;
-Streamfog (8) has no Cuebot connection; Meld Studio's text layers have no property in Meld's documented WebChannel
+Streamfog (8) is not compatible with Cuebot; Meld Studio's text layers have no property in Meld's documented WebChannel
 API (its image and media layers do: `source`, `mediaSource`); Streamlabs' spin wheel is a REST call that needs an
 OAuth app token, while Cuebot's Streamlabs connection uses the Socket API token; Stream Deck MCP actions are not in
 Cuebot's Stream Deck plugin, and Streamer.bot Remote triggers are Streamer.bot's own instance-to-instance protocol

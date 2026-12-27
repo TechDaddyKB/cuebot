@@ -41,9 +41,6 @@ public sealed class IntegrationStatusTests : IAsyncDisposable
         "Giveaways & Store", "Phone & Web Decks", "Hotkeys", "Media Requests", "Scripting", "Settings",
     ];
 
-    // "StreamFog" explains that StreamFog cannot be supported; the others hold settings, not integrations.
-    private static readonly string[] OwnSubPages = ["StreamFog"];
-
     private readonly string _dataDir = Directory.CreateTempSubdirectory("cuebot-status-").FullName;
     private readonly AppHost _host;
 
@@ -144,7 +141,7 @@ public sealed class IntegrationStatusTests : IAsyncDisposable
                 problems.Add($"page {page.Title} has no status");
             // Sub-pages of the two integration hosts and Input are integrations each.
             if (page.Title is "OBS & Stream Apps" or "Apps & devices" or "MIDI & Controllers")
-                problems.AddRange(page.SubPages.Where(p => !mapped.Contains($"{page.Title} > {p}") && !OwnSubPages.Contains(p))
+                problems.AddRange(page.SubPages.Where(p => !mapped.Contains($"{page.Title} > {p}"))
                     .Select(p => $"sub-page {p} has no status"));
         }
         window.Close();

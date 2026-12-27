@@ -74,7 +74,7 @@ public sealed partial class StreamerBotMappingTable
                      ("37012", "Reset Look"), ("37013", "Activate Outfit by Name"), ("37014", "Play Video Background"),
                      ("37015", "Play Video Background by Name"),
                  })
-            gaps[code] = $"Streamfog {name}: Cuebot has no Streamfog connection";
+            gaps[code] = $"{name}: the app this step controls is not compatible with Cuebot";
         return gaps;
     }
 

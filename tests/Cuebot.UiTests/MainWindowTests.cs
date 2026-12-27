@@ -241,10 +241,10 @@ public sealed class MainWindowTests : IAsyncDisposable
         var (window, vm) = Open();
         var apps = vm.Pages.OfType<Cuebot.App.ViewModels.StreamApps.StreamAppsPageViewModel>().Single();
         Assert.Equal("OBS & Streamlabs Desktop", apps.SubPages[0]);
-        Assert.Equal("StreamFog", apps.SubPages[^1]);
+        Assert.Equal("VTuber apps", apps.SubPages[^1]);
         apps.SubPageIndex = apps.SubPages.Count - 1;
         Assert.Equal(6, apps.SelectedTab);             // the last tab, whatever optional apps this host shows
-        Assert.Equal("StreamFog", apps.SubPageTitle);
+        Assert.Equal("VTuber apps", apps.SubPageTitle);
 
         var devices = vm.Pages.OfType<Cuebot.App.ViewModels.Integrations.IntegrationsPageViewModel>().Single();
         Assert.Equal(["Apps & services", "Lights & cameras", "Wave Link", "GoXLR", "Discord bot"], devices.SubPages);
@@ -257,7 +257,8 @@ public sealed class MainWindowTests : IAsyncDisposable
         Save(window, "apps-devices-wave-link");
         vm.SelectedPage = apps;
         Pump();
-        Save(window, "stream-apps-streamfog");
+        Assert.True(window.GetVisualDescendants().OfType<Cuebot.App.Views.StreamApps.VtuberAppsView>().Single().IsEffectivelyVisible);
+        Save(window, "stream-apps-vtuber");
         Assert.True(TestApp.BindingErrors.Errors.Count == 0, string.Join("\n", TestApp.BindingErrors.Errors));
         window.Close();
     }

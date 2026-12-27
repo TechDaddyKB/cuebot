@@ -1,6 +1,6 @@
-# Stream apps: Meld Studio, PolyPop, T.I.T.S., Lumia Stream, OBSBOT, mtion studio, VTuber apps (and StreamFog)
+# Stream apps: Meld Studio, PolyPop, T.I.T.S., Lumia Stream, OBSBOT, mtion studio, VTuber apps
 
-`Cuebot.StreamApps` connects Cuebot to **Meld Studio**, **PolyPop**, **T.I.T.S.**, **Lumia Stream**, **OBSBOT** and **mtion studio** (StreamFog has no public API; see its section). Settings live in `streamapps.json`.
+`Cuebot.StreamApps` connects Cuebot to **Meld Studio**, **PolyPop**, **T.I.T.S.**, **Lumia Stream**, **OBSBOT** and **mtion studio**. Settings live in `streamapps.json`.
 Both services implement `IConnectionStatus`, start only when their auto-connect/auto-start box is ticked, and retry
 with exponential backoff (2 s doubling to 30 s). Clean-room: wire formats come from the apps' own documentation and
 from open-source clients (read for the format only, no code copied); Streamer.bot's public docs gave the names of
@@ -600,15 +600,9 @@ error statuses other than 404 and the error body format; whether the Host header
 or the listener IPv4 or IPv6; whether the API still exists unchanged in "mtion worlds"; how Streamer.bot fills trigger
 parameters.
 
-## StreamFog: not supported
+## StreamFog: not compatible
 
-StreamFog (AR lenses, outfits, video backgrounds) publishes no API, SDK or protocol documentation (streamfog.com/help
-has none). Streamer.bot's integration (docs.streamer.bot/guide/integrations/streamfog: a per-user "Remote Key" copied
-from StreamFog's Streamer.bot page; sub-actions Activate Lens, Activate Lens by Name, Deactivate Lens, Activate Outfit,
-Activate Outfit by Name, Deactivate Outfit / Reset Look, Play Video Background, Play Video Background by Name; mostly
-marked "wip") is a private partnership whose wire protocol is not public. Reverse-engineering it would break the
-clean-room rule, so Cuebot implements nothing and the StreamFog tab says why. Users can still show or hide StreamFog's
-OBS browser source with the OBS sub-actions.
+StreamFog has no public API, so Cuebot has no connection to it.
 
 ## VTuber apps: veadotube, VNyan, VRChat, Warudo
 

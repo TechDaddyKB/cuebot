@@ -60,8 +60,7 @@ page name, in the page list**, a little indented. These guides call them **sub-p
 - **Settings** (General, Profiles, Audio & text, Backups, Google Drive, About);
 - **Text to Speech** (Overview, Engines, Voice aliases, Users, Chat & commands, Filters, Events, VoiceGate & queue);
 - **MIDI & Controllers** (MIDI, Game controllers);
-- **OBS & Stream Apps** (OBS & Streamlabs Desktop, Meld & PolyPop, T.I.T.S., Lumia Stream, OBSBOT, mtion, VTuber apps,
-  StreamFog);
+- **OBS & Stream Apps** (OBS & Streamlabs Desktop, Meld & PolyPop, T.I.T.S., Lumia Stream, OBSBOT, mtion, VTuber apps);
 - **Apps & devices** (Apps & services, Lights & cameras, Wave Link, GoXLR, Discord bot);
 - **Games & Commands** (Commands, Games, Linked accounts).
 

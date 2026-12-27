@@ -94,7 +94,6 @@ Everything Cuebot talks to: your platforms, OBS, your other apps and the service
       ([Warudo](../apps/vtuber/warudo.md)), **nizima LIVE** ([nizima LIVE](../apps/vtuber/nizima-live.md)),
       **Animaze** ([Animaze](../apps/vtuber/animaze.md)), **VMC (VSeeFace, VMagicMirror and other 3D apps)**
       ([VMC](../apps/vtuber/vmc.md)).
-    - **StreamFog** ([StreamFog](../apps/streamfog.md)).
 - **Apps & devices** ([Lights, mixers and other apps](../apps/lights-and-mixers.md)): VTube Studio, lights, mixers,
   Discord and other apps. Sub-pages:
     - **Apps & services**: cards **VTube Studio** ([VTube Studio](../apps/vtuber/vtube-studio.md)), **Voicemod**

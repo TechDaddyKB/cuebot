@@ -12,12 +12,12 @@ Nothing connects by itself until you set it up, and most pages have a box to con
     These live in two places in the app:
 
     - **Connect** (left rail) › **OBS & Stream Apps**: OBS, Streamlabs Desktop, Meld, PolyPop, T.I.T.S., Lumia Stream, OBSBOT,
-      mtion, VTuber apps and StreamFog. Each app is a sub-page in the list under **OBS & Stream Apps**.
+      mtion and VTuber apps. Each app is a sub-page in the list under **OBS & Stream Apps**.
     - **Buttons** (left rail) › **Phone & Web Decks**, **Stream Deck** and **MIDI & Controllers** (MIDI and game controllers).
 
     Or press ++ctrl+k++ and type the page or card name, like "stream apps" or "stream deck".
 
-![The Stream apps page: the list on the left shows OBS & Streamlabs Desktop, Meld & PolyPop, T.I.T.S., Lumia Stream, OBSBOT, mtion, VTuber apps and StreamFog](../../assets/shots/apps/apps-stream-apps-obs-streamlabs-desktop.png)
+![The Stream apps page: the list on the left shows OBS & Streamlabs Desktop, Meld & PolyPop, T.I.T.S., Lumia Stream, OBSBOT, mtion and VTuber apps](../../assets/shots/apps/apps-stream-apps-obs-streamlabs-desktop.png)
 
 ## What's in here
 
@@ -26,11 +26,11 @@ Nothing connects by itself until you set it up, and most pages have a box to con
 - [OBS Studio](obs.md): connect OBS, switch scenes and react to stream events.
 - [Other stream apps](other-stream-apps.md): an overview of the rest.
   - [Streamlabs Desktop](streamlabs-desktop.md), [Meld Studio](meld-studio.md), [PolyPop](polypop.md),
-    [T.I.T.S.](tits.md), [Lumia Stream](lumia-stream.md), [OBSBOT cameras](obsbot.md), [mtion studio](mtion-studio.md)
-    and [StreamFog](streamfog.md).
+    [T.I.T.S.](tits.md), [Lumia Stream](lumia-stream.md), [OBSBOT cameras](obsbot.md) and
+    [mtion studio](mtion-studio.md).
 - [VTuber apps](vtuber/index.md): make your avatar react, in veadotube, VNyan, VRChat, Warudo and others.
 
-**On Input**
+**On Buttons**
 
 - [Stream Deck](stream-deck.md): run actions from an Elgato Stream Deck.
   - [StreamController](streamcontroller.md): Cuebot keys in StreamController on Linux.

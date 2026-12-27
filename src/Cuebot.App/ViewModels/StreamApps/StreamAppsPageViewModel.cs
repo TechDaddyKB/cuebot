@@ -2,7 +2,7 @@ namespace Cuebot.App.ViewModels.StreamApps;
 
 /// <summary>
 /// The Stream apps page: OBS Studio and Streamlabs Desktop, Meld Studio and PolyPop, T.I.T.S., Lumia Stream, OBSBOT,
-/// mtion, the VTuber apps and StreamFog, as sub-pages in the section list.
+/// mtion and the VTuber apps, as sub-pages in the section list.
 /// </summary>
 public sealed class StreamAppsPageViewModel(ObsViewModel obs, StreamAppsViewModel apps) : PageViewModel("OBS & Stream Apps")
 {
@@ -50,8 +50,7 @@ public sealed class StreamAppsPageViewModel(ObsViewModel obs, StreamAppsViewMode
         .. Lumia is null ? [] : new[] { ("Lumia Stream", 3) },
         .. Obsbot is null ? [] : new[] { ("OBSBOT", 4) },
         .. Mtion is null ? [] : new[] { ("mtion", 5) },
-        .. Vtuber is null ? [] : new[] { ("VTuber apps", 7) },
-        ("StreamFog", 6),
+        .. Vtuber is null ? [] : new[] { ("VTuber apps", 6) },
     ];
 
     public override IReadOnlyList<string> SubPages => Tabs.Select(t => t.Name).ToArray();
