@@ -98,7 +98,7 @@ the HTTP server…" or "Set the … address to 0.0.0.0…".
 
 No camera, or the camera is not allowed? Under the camera there are other ways:
 
-- **Choose an image of the code** (iPhone: **Choose a photo of the code**): a screenshot or photo of the QR code,
+- **Choose an image of the code** (iPhone and iPad: **Choose a picture**): a screenshot or photo of the QR code,
   for example one you sent yourself from the computer.
 - **Paste a pairing link**: copy the link from Cuebot, then tap this.
 - **Enter the details instead**: type the **Computer address** (e.g. 192.168.1.20), **API port** (7475),
@@ -134,8 +134,7 @@ The menu button (☰, on a tablet with the word **Menu**) sits at the top left o
 section, and the menu closes again. To close it without choosing, tap beside it (Android: also Back, or swipe it to the
 left).
 
-When changes from your mods are waiting, a number shows next to **Mods** in the menu, and on Android a dot sits on the
-menu button.
+When changes from your mods are waiting, a number shows next to **Mods** in the menu, and a dot sits on the menu button.
 
 ![The side menu on a phone: Deck, Dashboard, Chat, Mods (2 waiting) and Settings](../../assets/shots/mobile/phone/menu-drawer-paired-badge.png){ width="320" }
 
@@ -218,10 +217,10 @@ Send the link privately, or let your mod scan the code. See [Invites](mod-portal
 **Mod**, in the app:
 
 1. Open **Mods** and tap **Join with an invite**.
-2. Scan the invite's QR code, tap **Choose a picture of the QR code**, or copy the link and tap
+2. Scan the invite's QR code, tap **Choose a picture of the QR code** (iPhone: **Choose a picture**), or copy the link and tap
    **Paste the invite link** (iPhone: **Paste**). An invite works once, for one account.
-3. Tap **Sign in with** Google, Twitch or Discord. The sign-in opens in your browser and comes back to the app when
-   it is done. Your account is only used to recognise you.
+3. Tap **Sign in with** Google, Twitch or Discord. The sign-in opens in your browser (iPhone: in a sheet) and comes
+   back to the app when it is done. Your account is only used to recognise you.
 4. The streamer's mod portal opens, with the same pages as in a browser.
 
 ![Join with an invite: the camera, Paste the invite link and Choose a picture of the QR code](../../assets/shots/mobile/phone/mods-join-invite-dialog.png){ width="320" }
@@ -233,7 +232,7 @@ The app remembers each streamer you mod for, under **Streamers you mod for**: ta
 again without signing in.
 
 - **Rename** gives it the streamer's name, and **Forget on this phone** removes it. On Android, use ⋮ on the row. On
-  iPhone and iPad, swipe the row (**Rename**, **Forget**) or press and hold it.
+  iPhone and iPad, swipe the row or press and hold it.
 - **Sign out on this phone** removes you from this phone: in the portal, under ⋮ on Android, or the **More** button
   at the top right on iPhone and iPad.
 

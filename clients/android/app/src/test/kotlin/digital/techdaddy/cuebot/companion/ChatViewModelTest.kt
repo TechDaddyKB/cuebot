@@ -117,7 +117,7 @@ class ChatViewModelTest {
         val answer = java.util.concurrent.CountDownLatch(1)
         cuebot.route("POST /api/v1/chat/send") {
             arrived.countDown()
-            answer.await(5, java.util.concurrent.TimeUnit.SECONDS)
+            check(answer.await(5, java.util.concurrent.TimeUnit.SECONDS)) { "the test never answered" }
             json("""{"sent":true,"platforms":["Twitch"],"as":"broadcaster"}""")
         }
         val vm = viewModel()

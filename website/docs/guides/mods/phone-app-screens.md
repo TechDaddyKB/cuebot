@@ -98,7 +98,7 @@ Pin the actions you want one tap away:
 2. Under **All actions**, tap **Pin** next to an action. It moves up to **Pinned**. Many actions? Type a word in
    **Find an action**.
 3. Under **Pinned**, use the arrows to change the order, and switch on **Ask before running** for actions that can't be
-   undone (like ending the stream).
+   undone (like ending the stream). (iPhone and iPad: tap **Edit** and drag to change the order.)
 
 Tap a pinned action on the card to run it. **Edit** on the card opens the list again. With **Ask before running**, the app asks "Run Stream ending?" first.
 An action you rename in Cuebot gets its new name here, and one you delete leaves the card.
@@ -151,8 +151,7 @@ subathon timers and goals, so you can try those out; a service's test button doe
 
 ![The end of the Dashboard: the Activity list](../../assets/shots/mobile/phone/dashboard-end.png){ width="320" }
 
-iPhone and iPad: the period and platform are picked with segmented buttons, and the menus and questions open as iOS
-sheets.
+iPhone and iPad: the period and the platform are two small menus, and the questions open as iOS sheets.
 
 ### Switching persona
 
@@ -267,7 +266,7 @@ Each waiting change shows who asked, what part of Cuebot it is about, and when.
 
 **Paired Cuebots:** the Cuebots this phone is paired with. The tick marks the one in use; tap another to use it.
 **Pair a Cuebot** adds one (see [Pair it with your Cuebot](phone-app.md#pair-it-with-your-cuebot)). To rename or remove
-one, tap ⋮ on its row (iPhone and iPad: swipe the row left).
+one, tap ⋮ on its row (iPhone and iPad: ⋯, or swipe the row left).
 
 ![The ⋮ menu on a paired Cuebot: Rename and Remove](../../assets/shots/mobile/phone/settings-cuebot-more-menu.png){ width="320" }
 
