@@ -1,5 +1,13 @@
 package digital.techdaddy.cuebot.companion.ui.deck
 
+import digital.techdaddy.cuebot.companion.ui.margin
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.animation.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -79,8 +87,8 @@ data class DeckLayout(val cellWidth: Float, val cellHeight: Float, val originX: 
             val c = max(1, columns).toFloat()
             val w = max(0f, (width - 2 * padding - gap * (c - 1)) / c)
             val h = max(0f, (height - 2 * padding - gap * (r - 1)) / r)
-            val side = min(w, h * 1.25f)
-            val cellHeight = min(h, side)
+            val side = min(w, h * 1.6f)
+            val cellHeight = min(h, w * 1.6f)
             val usedWidth = side * c + gap * (c - 1)
             val usedHeight = cellHeight * r + gap * (r - 1)
             return DeckLayout(side, cellHeight, (width - usedWidth) / 2, (height - usedHeight) / 2, gap)
@@ -92,7 +100,7 @@ data class DeckLayout(val cellWidth: Float, val cellHeight: Float, val originX: 
 @Composable
 fun DeckGrid(vm: DeckViewModel, container: AppContainer, view: DeckView, streamMode: Boolean, modifier: Modifier = Modifier) {
     BoxWithConstraints(modifier) {
-        val layout = DeckLayout.of(maxWidth.value, maxHeight.value, view.rows, view.columns, view.gap.toFloat(), if (streamMode) 8f else 16f)
+        val layout = DeckLayout.of(maxWidth.value, maxHeight.value, view.rows, view.columns, view.gap.toFloat(), if (streamMode) 8f else margin(maxWidth).value)
         view.items.filter { it.row < view.rows && it.column < view.columns }.forEach { item ->
             DeckButton(
                 vm, container, item, layout.cellWidth.dp, layout.cellHeight.dp,
@@ -115,6 +123,39 @@ private fun DeckButton(vm: DeckViewModel, container: AppContainer, item: DeckIte
     val shape = RoundedCornerShape((side * 0.14f).dp)
     val titleColor = cuebotColor(item.titleColor, colors.text)
     val base = container.connection.endpoint?.httpBase
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val background = cuebotColor(item.background, colors.raised)
+    val light = maxOf(background.luminance(), titleColor.luminance())
+    val dark = minOf(background.luminance(), titleColor.luminance())
+    val backing = when {
+        item.backgroundImage.isEmpty() && (light + 0.05f) / (dark + 0.05f) >= 4.5f -> Color.Transparent
+        titleColor.luminance() > 0.18f -> Color.Black
+        else -> Color.White
+    }
+    val iconUrl = RemoteImages.url(item.iconUrl, base)
+    val iconSize = side * when {
+        iconUrl != null -> 0.38f
+        item.icon.isEmpty() -> 0f
+        item.title.isEmpty() -> 0.5f
+        else -> 0.34f
+    }
+    val (font, showIcon) = remember(item.title, width, height, iconSize, measurer, density) {
+        with(density) {
+            val room = Constraints(maxWidth = (width - 12.dp).roundToPx().coerceAtLeast(1))
+            val largest = max(10, (side * 0.15f).toInt())
+            fun fits(size: Int, icon: Float): Boolean {
+                val style = TextStyle(fontSize = size.sp, lineHeight = (size * 1.15f).sp, fontWeight = FontWeight.SemiBold)
+                val result = measurer.measure(item.title, style, constraints = room)
+                return result.size.height <= (height - (16 + icon).dp).roundToPx() &&
+                    item.title.split(' ').all { measurer.measure(it, style).size.width <= room.maxWidth }
+            }
+            val withIcon = (largest downTo 10).firstOrNull { fits(it, iconSize) }
+            val size = withIcon ?: (largest downTo 10).firstOrNull { fits(it, 0f) } ?: 10
+            size to (withIcon != null || item.title.isEmpty())
+        }
+    }
+    var spoken by remember(item.id) { mutableStateOf("") }
 
     Box(
         modifier
@@ -125,6 +166,7 @@ private fun DeckButton(vm: DeckViewModel, container: AppContainer, item: DeckIte
             .clickable(interactionSource = interaction, indication = null) {
                 scope.launch {
                     val result = vm.press(item)
+                    spoken = if (result == DeckViewModel.PressResult.Ok) "Pressed ${item.accessibilityName}" else "Couldn’t confirm ${item.accessibilityName}. Check before trying again."
                     haptics.performHapticFeedback(if (result == DeckViewModel.PressResult.Ok) HapticFeedbackType.Confirm else HapticFeedbackType.Reject)
                     if (result == DeckViewModel.PressResult.Failed) {
                         flash.animateTo(colors.bad.copy(alpha = 0.55f), tween(150))
@@ -134,16 +176,16 @@ private fun DeckButton(vm: DeckViewModel, container: AppContainer, item: DeckIte
             }
             .semantics(mergeDescendants = true) {
                 contentDescription = item.accessibilityName
-                if (item.value.isNotEmpty()) stateDescription = item.value
+                liveRegion = LiveRegionMode.Polite
+                stateDescription = listOf(item.value, spoken).filter { it.isNotBlank() }.joinToString(", ")
             }
             .testTag("deck-button-${item.id}"),
     ) {
         RemoteImages.url(item.backgroundImage, base)?.let { RemoteImage(container, it, ContentScale.Crop, Modifier.fillMaxSize()) }
         Column(Modifier.fillMaxSize().padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center) {
-            val iconUrl = RemoteImages.url(item.iconUrl, base)
-            if (iconUrl != null) {
+            if (showIcon && iconUrl != null) {
                 RemoteImage(container, iconUrl, ContentScale.Fit, Modifier.size((side * 0.38f).dp))
-            } else if (item.icon.isNotEmpty()) {
+            } else if (showIcon && item.icon.isNotEmpty()) {
                 DeckIcon(container, item.icon, cuebotColor(item.iconColor, titleColor), (side * if (item.title.isEmpty()) 0.5f else 0.34f).dp)
             }
             if (item.title.isNotEmpty()) {
@@ -151,11 +193,11 @@ private fun DeckButton(vm: DeckViewModel, container: AppContainer, item: DeckIte
                 Text(
                     item.title,
                     color = titleColor,
-                    fontSize = max(10f, side * 0.15f).sp,
-                    lineHeight = (max(10f, side * 0.15f) * 1.1f).sp,
+                    modifier = Modifier.background(backing),
+                    fontSize = font.sp,
+                    lineHeight = (font * 1.15f).sp,
                     fontWeight = FontWeight.SemiBold,
                     textAlign = TextAlign.Center,
-                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -164,7 +206,7 @@ private fun DeckButton(vm: DeckViewModel, container: AppContainer, item: DeckIte
             Text(
                 item.value,
                 color = Color.White,
-                fontSize = max(9f, side * 0.12f).sp,
+                fontSize = max(10f, side * 0.12f).sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 modifier = Modifier.align(Alignment.TopEnd).padding(5.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.45f))

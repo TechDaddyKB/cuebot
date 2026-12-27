@@ -1,5 +1,21 @@
 package digital.techdaddy.cuebot.companion.ui.deck
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.filled.FullscreenExit
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalConfiguration
+import digital.techdaddy.cuebot.companion.data.ConnectionStatus
+import digital.techdaddy.cuebot.companion.ui.LocalPair
+import digital.techdaddy.cuebot.companion.ui.LocalNavigate
+import digital.techdaddy.cuebot.companion.ui.Tab
+import kotlinx.coroutines.delay
 import digital.techdaddy.cuebot.companion.ui.MenuButton
 import android.app.Activity
 import androidx.activity.compose.BackHandler
@@ -85,7 +101,10 @@ import kotlin.math.abs
 @Composable
 fun DeckScreen(vm: DeckViewModel, container: AppContainer, streamMode: Boolean, onStreamMode: (Boolean) -> Unit, goToSettings: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
-    val view = state.view
+    val status by container.connection.status.collectAsStateWithLifecycle()
+    val view = state.view.takeIf { status is ConnectionStatus.Online || status == ConnectionStatus.Checking }
+    val short = LocalConfiguration.current.screenHeightDp < 480
+    LaunchedEffect(view == null, streamMode) { if (streamMode && view == null) onStreamMode(false) }
     StreamModeEffects(streamMode)
     StatusBarIcons(view?.background?.let(HexColor::parse)?.isDark)
     if (streamMode) BackHandler { onStreamMode(false) }
@@ -94,32 +113,51 @@ fun DeckScreen(vm: DeckViewModel, container: AppContainer, streamMode: Boolean, 
     val deckDark = view?.background?.let(HexColor::parse)?.isDark
     val body: @Composable () -> Unit = {
         val colors = LocalCuebotColors.current
-        Column(Modifier.fillMaxSize().background(view?.let { cuebotColor(it.background, colors.ground) } ?: colors.ground)) {
+        Column(Modifier.fillMaxSize().background(view?.let { cuebotColor(it.background, colors.ground) } ?: colors.ground)
+            .then(if (streamMode) Modifier else Modifier.navigationBarsPadding())) {
             if (!streamMode) {
-                TopAppBar(
-                    title = { Text(view?.name?.takeIf { it.isNotEmpty() } ?: "Deck", maxLines = 1) },
-                    navigationIcon = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            MenuButton()
-                            if (state.decks.size > 1) DeckMenu(state, vm)
-                        }
-                    },
-                    actions = {
-                        IconButton(onClick = { onStreamMode(true) }, enabled = view != null, modifier = Modifier.testTag("stream-mode")) {
+                val large = LocalDensity.current.fontScale >= 1.5f
+                val title = view?.name?.takeIf { it.isNotEmpty() } ?: "Deck"
+                val controls: @Composable () -> Unit = {
+                    if (view != null) {
+                        if (short && view.pageCount > 1) Box(Modifier.width(204.dp)) { PageBar(view, vm) }
+                        TextButton(onClick = { onStreamMode(true) }, modifier = Modifier.testTag("stream-mode")) {
+                            if (!short || large) Text("Stream mode")
                             Icon(Icons.Filled.Fullscreen, contentDescription = "Stream mode")
                         }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
-                )
+                    }
+                }
+                Row(Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = if (short) 48.dp else 64.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    MenuButton()
+                    Box(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+                        if (state.decks.size > 1) DeckMenu(state, vm, title)
+                        else Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    }
+                    if (!large) controls()
+                }
+                if (large) androidx.compose.foundation.layout.FlowRow { controls() }
             }
             ConnectionGate(container, goToSettings) {
                 when {
                     view != null -> DeckContent(vm, container, view, state, streamMode, onStreamMode)
-                    state.decksError != null -> Unavailable(Icons.Filled.GridView, "No deck", state.decksError!!)
-                    state.deckError != null -> Unavailable(Icons.Filled.GridView, "Can't open the deck", state.deckError!!,
+                    state.decksError != null -> Unavailable(Icons.Filled.GridView,
+                        if (state.noDecks) "No deck turned on" else "Can’t load decks", state.decksError!!) {
+                        val navigate = LocalNavigate.current
+                        if (!state.noDecks) Button(onClick = vm::refreshDecks) { Text("Retry") }
+                        TextButton(onClick = { navigate(Tab.Dashboard) }) { Text("Dashboard") }
+                        TextButton(onClick = { navigate(Tab.Chat) }) { Text("Chat") }
+                    }
+                    state.deckError != null -> Unavailable(Icons.Filled.GridView, "Can’t open the deck", state.deckError!!) {
                         if (state.deckNeedsPairing) {
-                            { Button(onClick = goToSettings, modifier = Modifier.testTag("deck-pair-again")) { Text("Pair again") } }
-                        } else null)
+                            Button(onClick = LocalPair.current, modifier = Modifier.testTag("deck-pair-again")) { Text("Pair again") }
+                            TextButton(onClick = goToSettings) { Text("Paired Cuebots") }
+                        } else {
+                            Button(onClick = { state.deckId?.let(vm::open) }) { Text("Retry") }
+                            if (state.decks.size > 1) DeckMenu(state, vm, "Choose deck")
+                        }
+                    }
                     state.needsChoice -> DeckChooser(state, vm)
                     else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -144,7 +182,41 @@ fun DeckScreen(vm: DeckViewModel, container: AppContainer, streamMode: Boolean, 
 @Composable
 private fun DeckContent(vm: DeckViewModel, container: AppContainer, view: DeckView, state: DeckViewModel.UiState, streamMode: Boolean, onStreamMode: (Boolean) -> Unit) {
     val swipe = with(LocalDensity.current) { 40.dp.toPx() }
-    Box(Modifier.fillMaxSize()) {
+    var hints by remember(streamMode) { mutableStateOf(0) }
+    var hint by remember(streamMode) { mutableStateOf(false) }
+    LaunchedEffect(streamMode, hints) {
+        if (!streamMode) return@LaunchedEffect
+        if (hints == 0) delay(3_500) // Let Android finish its immersive-mode notice.
+        hint = true
+        delay(4_000)
+        hint = false
+    }
+    // Observe down before the keys. A key or banner consumes its tap. Only consume a completed hold.
+    Box(Modifier.fillMaxSize().pointerInput(streamMode) {
+        if (!streamMode) return@pointerInput
+        awaitEachGesture {
+            val down = awaitFirstDown(false, PointerEventPass.Initial)
+            if (down.position.x < size.width - 64.dp.toPx() || down.position.y > 64.dp.toPx()) return@awaitEachGesture
+            val ended = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                while (true) {
+                    val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                    if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) break
+                    if (!change.pressed) {
+                        if (!change.isConsumed) hints++
+                        break
+                    }
+                }
+                true
+            }
+            if (ended == null) {
+                onStreamMode(false)
+                do {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    event.changes.forEach { it.consume() }
+                } while (event.changes.any { it.pressed })
+            }
+        }
+    }) {
         Column(Modifier.fillMaxSize()) {
             if (state.isReconnecting) ReconnectingBar()
             var dragged = 0f
@@ -157,25 +229,32 @@ private fun DeckContent(vm: DeckViewModel, container: AppContainer, view: DeckVi
                     ) { _, amount -> dragged += amount }
                 },
             )
-            if (!streamMode && view.pageCount > 1) PageBar(view, vm)
+            if (!streamMode && LocalConfiguration.current.screenHeightDp >= 480 && view.pageCount > 1) PageBar(view, vm)
         }
         NotificationBanner(state, vm, Modifier.align(Alignment.TopCenter))
         if (streamMode) {
-            // Press and hold the top-right corner to leave stream mode (Back works too).
-            Box(
-                Modifier.align(Alignment.TopEnd).size(64.dp)
+            Icon(Icons.Filled.FullscreenExit, null, tint = LocalContentColor.current.copy(alpha = 0.5f),
+                modifier = Modifier.align(Alignment.TopEnd).size(64.dp)
                     .semantics { contentDescription = "Leave stream mode"; role = Role.Button; onClick { onStreamMode(false); true } }
-                    .pointerInput(Unit) { detectTapGestures(onLongPress = { onStreamMode(false) }) }
-                    .testTag("leave-stream-mode"),
-            )
+                    .testTag("leave-stream-mode").padding(20.dp))
+            if (hint && state.notification == null) Surface(Modifier.align(Alignment.TopCenter).padding(horizontal = 48.dp),
+                shape = RoundedCornerShape(12.dp)) {
+                Text("Hold the top-right corner to leave or press Back" + if (view.pageCount > 1) " · Swipe to change pages" else "",
+                    modifier = Modifier.padding(8.dp))
+            }
         }
     }
 }
 
 @Composable
-private fun DeckMenu(state: DeckViewModel.UiState, vm: DeckViewModel) {
+private fun DeckMenu(state: DeckViewModel.UiState, vm: DeckViewModel, title: String) {
     var open by remember { mutableStateOf(false) }
-    IconButton(onClick = { open = true }) { Icon(Icons.Filled.Layers, contentDescription = "Choose deck") }
+    Row(Modifier.heightIn(min = 48.dp).clickable { open = true }, verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Filled.Layers, contentDescription = "Choose deck")
+        Text(title, modifier = Modifier.weight(1f, fill = false).padding(start = 4.dp), maxLines = 1,
+            style = MaterialTheme.typography.titleMedium, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Text(" ▾")
+    }
     DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
         state.decks.forEach { d ->
             DropdownMenuItem(
@@ -190,7 +269,8 @@ private fun DeckMenu(state: DeckViewModel.UiState, vm: DeckViewModel) {
 @Composable
 private fun DeckChooser(state: DeckViewModel.UiState, vm: DeckViewModel) {
     val colors = LocalCuebotColors.current
-    Column {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    Column(Modifier.widthIn(max = 600.dp)) {
         Text("Choose a deck", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(16.dp))
         LazyColumn {
             items(state.decks, key = { it.id }) { d ->
@@ -203,6 +283,7 @@ private fun DeckChooser(state: DeckViewModel.UiState, vm: DeckViewModel) {
             }
         }
     }
+    }
 }
 
 @Composable
@@ -211,7 +292,7 @@ private fun PageBar(view: DeckView, vm: DeckViewModel) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { vm.page(-1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Previous page") }
             Text(
-                if (view.pageName.isEmpty()) "Page ${view.page + 1} of ${view.pageCount}" else "${view.pageName} · ${view.page + 1}/${view.pageCount}",
+                if (view.pageName.isEmpty()) "Page ${view.page + 1} of ${view.pageCount}" else "${view.pageName} · ${view.page + 1} of ${view.pageCount}",
                 style = MaterialTheme.typography.labelLarge,
                 modifier = Modifier.weight(1f).testTag("page-label"),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -270,6 +351,10 @@ private fun StatusBarIcons(deckDark: Boolean?) {
         val window = (view.context as? Activity)?.window
         val insets = window?.let { WindowCompat.getInsetsController(it, view) }
         insets?.isAppearanceLightStatusBars = !(deckDark ?: appDark)
-        onDispose { insets?.isAppearanceLightStatusBars = !appDark }
+        insets?.isAppearanceLightNavigationBars = !(deckDark ?: appDark)
+        onDispose {
+            insets?.isAppearanceLightStatusBars = !appDark
+            insets?.isAppearanceLightNavigationBars = !appDark
+        }
     }
 }
