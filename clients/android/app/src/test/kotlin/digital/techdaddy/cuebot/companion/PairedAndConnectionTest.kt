@@ -1,5 +1,7 @@
 package digital.techdaddy.cuebot.companion
 
+import digital.techdaddy.cuebot.companion.data.Membership
+import digital.techdaddy.cuebot.core.portal.PortalTarget
 import digital.techdaddy.cuebot.companion.FakeCuebot.Companion.json
 import digital.techdaddy.cuebot.companion.data.ConnectionStatus
 import digital.techdaddy.cuebot.companion.data.MemoryKeyValueStore
@@ -92,5 +94,41 @@ class ConnectionTest {
         cuebot.server.close()
         cuebot.pair()
         eventually("unreachable") { cuebot.connection.status.value is ConnectionStatus.Unreachable }
+    }
+}
+
+class MenuDefaultTest {
+    @get:Rule val server = FakeCuebot()
+
+    private fun tablet(store: MemoryKeyValueStore) = AppContainer(
+        store, ReversingCipher, java.io.File("."), digital.techdaddy.cuebot.companion.data.MemoryDeviceKeys(), server.scope,
+    ).also { it.initializeMenu(tablet = true) }
+
+    @Test fun membershipCanBeFirstAndAnExplicitOffWins() {
+        val stream = Membership(PortalTarget("relay", "fingerprint", "https://example.org"), member = "Sam",
+            role = "Mod", keyAlias = "device", at = 1)
+        val fresh = tablet(MemoryKeyValueStore())
+        fresh.memberships.save(stream)
+        eventually { fresh.store["menu.pinned"] == "true" }
+        val manual = tablet(MemoryKeyValueStore())
+        manual.store.put("menu.pinned", "false")
+        manual.memberships.save(stream)
+        eventually { manual.store["menu.firstSetup"] == null }
+        assertEquals("false", manual.store["menu.pinned"])
+    }
+
+    @Test fun onlyNewTabletsPinOnceAfterSetup() {
+        val fresh = tablet(MemoryKeyValueStore())
+        assertNull(fresh.store["menu.pinned"])
+        fresh.paired.pair(server.endpoint())
+        eventually { fresh.store["menu.pinned"] == "true" }
+        fresh.store.put("menu.pinned", "false")
+        fresh.initializeMenu(tablet = true)
+        fresh.paired.pair(server.endpoint())
+        assertEquals("false", fresh.store["menu.pinned"])
+        val upgraded = tablet(MemoryKeyValueStore(mapOf("appearance" to "light")))
+        upgraded.paired.pair(server.endpoint())
+        assertNull(upgraded.store["menu.firstSetup"])
+        assertNull(upgraded.store["menu.pinned"])
     }
 }

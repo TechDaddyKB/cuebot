@@ -58,6 +58,25 @@ class DeckViewModelTest {
         assertEquals(DeckViewModel.PressResult.Failed, vm.press(vm.state.value.view!!.items.single()))
     }
 
+    @Test fun staleSavedIdOffersAChoice() {
+        cuebot.store.put("deckId", "gone")
+        cuebot.route("GET /api/v1/decks", json("""[{"id":"a"},{"id":"b"}]"""))
+        val vm = viewModel()
+        cuebot.pair()
+        eventually("chooser") { vm.state.value.needsChoice }
+        assertNull(vm.state.value.deckId)
+        assertEquals(0, cuebot.requested("GET /deck/gone/events"))
+    }
+
+    @Test fun disabledSavedIdOpensOnlyEnabledDeck() {
+        cuebot.store.put("deckId", "d2")
+        oneDeck()
+        val vm = viewModel()
+        cuebot.pair()
+        eventually("replacement") { vm.state.value.view?.id == "d1" }
+        assertEquals("d1", cuebot.store["deckId"])
+    }
+
     @Test fun severalDecksWaitForAChoice() {
         cuebot.route("GET /api/v1/decks", json("""[{"id":"d1","name":"One"},{"id":"d2","name":"Two"}]"""))
         cuebot.route("GET /deck/d2/events", sse("event: state\ndata: {\"id\":\"d2\",\"name\":\"Two\"}\n\n"))
@@ -93,7 +112,7 @@ class DeckViewModelTest {
         cuebot.route("GET /api/v1/decks", json("""{"decks":[]}"""))
         val vm = viewModel()
         cuebot.pair()
-        eventually("error") { vm.state.value.decksError?.contains("Input > Decks") == true }
+        eventually("error") { vm.state.value.decksError?.contains("Buttons › Phone & Web Decks") == true }
     }
 
     @Test fun theDecksLoadOnceCuebotCanBeReachedAgain() {
@@ -113,14 +132,37 @@ class DeckViewModelTest {
         cuebot.route("GET /deck/d1/events", json("Deck token required", 401))
         val vm = viewModel()
         cuebot.pair()
-        eventually("pair again") { cuebot.connection.status.value == ConnectionStatus.Unauthorized }
+        eventually("deck alone refused") { vm.state.value.deckNeedsPairing && cuebot.connection.status.value is ConnectionStatus.Online }
         assertNull(vm.state.value.view)
         // The API token still works, so the next connection check says "online" again: the Deck tab itself must keep
         // saying why it cannot show the deck instead of loading for ever.
         cuebot.connection.check()
         eventually("online again") { cuebot.connection.status.value is ConnectionStatus.Online }
-        assertTrue(vm.state.value.deckError?.contains("deck token") == true)
+        assertEquals("The deck code changed. Pair again with a fresh code.", vm.state.value.deckError)
         assertTrue(vm.state.value.deckNeedsPairing)
+    }
+
+    @Test fun retryFromTheDeckCardStartsLiveUpdatesWithoutChangingTheSession() {
+        cuebot.route("GET /api/v1/decks", json("busy", 503))
+        val vm = viewModel()
+        cuebot.pair()
+        eventually { vm.state.value.decksError != null && cuebot.connection.status.value is ConnectionStatus.Online }
+        val session = cuebot.connection.session.value
+        oneDeck()
+        vm.refreshDecks()
+        eventually { vm.state.value.view?.id == "d1" }
+        assertTrue(session === cuebot.connection.session.value)
+    }
+
+    @Test fun failedPageChangeDoesNotReplay() {
+        oneDeck()
+        cuebot.route("POST /deck/d1/page", json("busy", 500))
+        val vm = viewModel()
+        cuebot.pair()
+        eventually { vm.state.value.view != null }
+        vm.page(1)
+        eventually { vm.state.value.notification?.title == "Couldn’t change page. Try again." }
+        assertEquals(1, cuebot.requested("POST /deck/d1/page"))
     }
 
     @Test fun theStreamClosesInTheBackground() {
@@ -140,16 +182,16 @@ class DeckLayoutTest {
     @Test fun cellsFitAndCentre() {
         val l = DeckLayout.of(width = 400f, height = 800f, rows = 3, columns = 5, gap = 8f, padding = 16f)
         assertEquals((400f - 32f - 32f) / 5, l.cellWidth, 0.01f)
-        assertEquals(l.cellWidth, l.cellHeight, 0.01f)
+        assertEquals(1.6f * l.cellWidth, l.cellHeight, 0.01f)
         assertEquals(16f, l.x(0), 0.01f)
         assertEquals(400f - 16f, l.x(4) + l.cellWidth, 0.01f)
         assertEquals((800f - (3 * l.cellHeight + 16f)) / 2, l.y(0), 0.01f)
     }
 
-    @Test fun wideScreensKeepCellsNearlySquare() {
+    @Test fun wideScreensCapCellAspectRatio() {
         val l = DeckLayout.of(width = 2000f, height = 400f, rows = 2, columns = 2, gap = 0f, padding = 0f)
         assertEquals(200f, l.cellHeight, 0.01f)
-        assertEquals(250f, l.cellWidth, 0.01f)
+        assertEquals(320f, l.cellWidth, 0.01f)
     }
 
     @Test fun degenerateSizesStayAtZero() {

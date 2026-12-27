@@ -146,3 +146,13 @@ class ModelTest {
         assertEquals(0xFF0B1120.toInt(), HexColor.parse("#0B1120")!!.argb)
     }
 }
+
+class CompanionFieldsTest {
+    @Test fun unknownSetupAndMissingSendersStayUnknown() {
+        val data = parseJson("""{"connections":[{},{"setUp":null},{"setUp":"false"},{"setUp":false},{"setUp":true}]}""")
+        assertEquals(listOf(null, null, null, false, true), Dashboard.from(data).connections.map { it.setUp })
+        assertFalse(ChatSnapshot.from(data).sendersKnown)
+        assertFalse(ChatSnapshot.from(parseJson("""{"sendablePlatforms":false}""")).sendersKnown)
+        assertTrue(ChatSnapshot.from(parseJson("""{"sendablePlatforms":[]}""")).sendersKnown)
+    }
+}

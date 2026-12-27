@@ -1,6 +1,21 @@
 package digital.techdaddy.cuebot.companion.ui
 
-import android.Manifest
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalConfiguration
+import digital.techdaddy.cuebot.companion.ui.mod.InviteDialog
+import digital.techdaddy.cuebot.companion.ui.settings.PairingScreen
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -17,7 +32,6 @@ import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.PermanentDrawerSheet
-import androidx.compose.material3.PermanentNavigationDrawer
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
@@ -46,12 +60,10 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Lan
 import androidx.compose.material.icons.filled.PanTool
-import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Wifi
-import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material.icons.filled.KeyOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
@@ -116,7 +128,9 @@ enum class Tab(val label: String, val icon: ImageVector) {
 private const val LOCAL_NETWORK_SDK = 37
 
 @Composable
-fun RootScreen(container: AppContainer, startTab: Tab, pendingLink: String?, onLinkHandled: () -> Unit) {
+fun RootScreen(container: AppContainer, startTab: Tab, pendingLink: String?, onLinkHandled: () -> Unit,
+    openMods: Boolean = false, onModsHandled: () -> Unit = {},
+) {
     var tab by rememberSaveable { mutableStateOf(startTab) }
     var streamMode by rememberSaveable { mutableStateOf(false) }
     val deck: DeckViewModel = viewModel(factory = viewModelFactory { initializer { DeckViewModel(container.connection, container.store, container.foreground) } })
@@ -135,6 +149,7 @@ fun RootScreen(container: AppContainer, startTab: Tab, pendingLink: String?, onL
     val modLink = pendingLink?.takeIf { it.startsWith("${PortalSignIn.RETURN_SCHEME}:") }
     LaunchedEffect(modLink) {
         if (modLink == null) return@LaunchedEffect
+        streamMode = false
         tab = Tab.Mods
         mods.finishSignIn(modLink)
         onLinkHandled()
@@ -143,45 +158,79 @@ fun RootScreen(container: AppContainer, startTab: Tab, pendingLink: String?, onL
     // The side menu (issue #45): a hamburger opens it and choosing a section closes it; "Keep menu open" in Settings
     // pins it beside the content on wide screens. Stream mode hides it with everything else.
     val values by container.store.values.collectAsStateWithLifecycle()
+    val computers by container.paired.state.collectAsStateWithLifecycle()
     val waiting = approvals.state.collectAsStateWithLifecycle().value.pending.size
     val board by dashboard.state.collectAsStateWithLifecycle()
     val drawer = rememberDrawerState(DrawerValue.Closed)
+    val focus = remember { FocusRequester() }
+    var restoreFocus by remember { mutableStateOf(false) }
+    LaunchedEffect(drawer.isOpen) {
+        if (drawer.isOpen) restoreFocus = true
+        else if (restoreFocus) {
+            restoreFocus = false
+            runCatching { focus.requestFocus() }
+        }
+    }
     val scope = rememberCoroutineScope()
+    var pairing by rememberSaveable { mutableStateOf(false) }
+    var joining by rememberSaveable { mutableStateOf(false) }
+    val navigate: (Tab) -> Unit = {
+        streamMode = false
+        tab = it
+        scope.launch { drawer.close() }
+    }
+    LaunchedEffect(openMods) {
+        if (openMods) {
+            pairing = false
+            joining = false
+            navigate(Tab.Mods)
+            onModsHandled()
+        }
+    }
+    if (pairing) PairingScreen(settings, close = { pairing = false })
+    if (joining) InviteDialog(open = { link ->
+        mods.openInvite(link).also { if (it == null) { joining = false; navigate(Tab.Mods) } }
+    }, close = { joining = false })
     BackHandler(enabled = drawer.isOpen) { scope.launch { drawer.close() } }
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(colors.ground)) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(colors.ground)
+        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
         val pinned = !streamMode && values[MENU_PINNED_KEY] == "true" && maxWidth >= PINNED_MENU_MIN_WIDTH
-        val choose: (Tab) -> Unit = { t ->
-            tab = t
-            scope.launch { drawer.close() }
-        }
+        val rail = maxWidth < 840.dp
+        val drawerWidth = minOf(320.dp, maxWidth - 48.dp)
+        LaunchedEffect(pinned, streamMode) { if (pinned || streamMode) drawer.snapTo(DrawerValue.Closed) }
         val openMenu: (() -> Unit)? = if (pinned || streamMode) null else ({ scope.launch { drawer.open() } })
         val body: @Composable () -> Unit = {
-            CompositionLocalProvider(LocalOpenMenu provides openMenu, LocalMenuBadge provides waiting) {
+            CompositionLocalProvider(LocalOpenMenu provides openMenu, LocalMenuBadge provides waiting, LocalMenuFocus provides focus,
+                LocalNavigate provides navigate, LocalPair provides { pairing = true }, LocalJoin provides { joining = true }) {
                 Scaffold(containerColor = colors.ground, contentColor = colors.text) { padding ->
-                    Box(Modifier.fillMaxSize().padding(bottom = if (streamMode) 0.dp else padding.calculateBottomPadding())) {
+                    val bottom = if (tab == Tab.Deck) 0.dp else padding.calculateBottomPadding()
+                    Box(Modifier.fillMaxSize().padding(bottom = bottom).consumeWindowInsets(PaddingValues(bottom = bottom))) {
                         when (tab) {
                             Tab.Deck -> DeckScreen(deck, container, streamMode, onStreamMode = { streamMode = it }, goToSettings = { tab = Tab.Settings })
                             Tab.Dashboard -> DashboardScreen(dashboard, container, goToSettings = { tab = Tab.Settings })
-                            Tab.Chat -> ChatScreen(chat, container, board.dashboard?.feed ?: emptyList(), goToSettings = { tab = Tab.Settings })
-                            Tab.Mods -> ModScreen(mods, approvals)
+                            Tab.Chat -> ChatScreen(chat, container, board, goToSettings = { tab = Tab.Settings })
+                            Tab.Mods -> ModScreen(mods, approvals, computers.active?.name)
                             Tab.Settings -> SettingsScreen(settings)
                         }
                     }
                 }
             }
         }
-        if (pinned) {
-            PermanentNavigationDrawer(drawerContent = {
-                PermanentDrawerSheet(Modifier.width(240.dp), drawerContainerColor = colors.card) { MenuItems(tab, waiting, choose) }
-            }) { body() }
-        } else {
-            ModalNavigationDrawer(
-                drawerState = drawer,
-                // Swiping only closes it: the deck and the mod portal use horizontal swipes themselves.
-                gesturesEnabled = drawer.isOpen,
-                drawerContent = { ModalDrawerSheet(drawerContainerColor = colors.card) { MenuItems(tab, waiting, choose) } },
-            ) { body() }
+        ModalNavigationDrawer(
+            drawerState = drawer, gesturesEnabled = drawer.isOpen && !pinned,
+            drawerContent = {
+                ModalDrawerSheet(Modifier.width(drawerWidth), drawerContainerColor = colors.card) {
+                    if (!pinned && !streamMode) MenuItems(tab, waiting, navigate)
+                }
+            },
+        ) {
+            Row {
+                if (pinned) PermanentDrawerSheet(Modifier.width(if (rail) 112.dp else 220.dp), drawerContainerColor = colors.card) {
+                    MenuItems(tab, waiting, navigate, rail)
+                }
+                body()
+            }
         }
     }
 
@@ -191,9 +240,9 @@ fun RootScreen(container: AppContainer, startTab: Tab, pendingLink: String?, onL
             AlertDialog(
                 onDismissRequest = onLinkHandled,
                 title = { Text("Pair with ${e.name}?") },
-                text = { Text("Cuebot Companion will control the Cuebot at ${e.host}:${e.apiPort}. Only pair with your own computer.") },
+                text = { Text("${e.host}:${e.apiPort}\n\n$PAIR_WARNING") },
                 confirmButton = {
-                    TextButton(onClick = { settings.pair(pendingLink); onLinkHandled(); tab = Tab.Deck }, modifier = Modifier.testTag("link-pair")) { Text("Pair") }
+                    TextButton(onClick = { settings.pair(pendingLink); onLinkHandled(); navigate(Tab.Deck) }, modifier = Modifier.testTag("link-pair")) { Text("Pair") }
                 },
                 dismissButton = { TextButton(onClick = onLinkHandled) { Text("Cancel") } },
             )
@@ -215,30 +264,63 @@ const val MENU_PINNED_KEY = "menu.pinned"
 val PINNED_MENU_MIN_WIDTH = 600.dp
 
 /** Opens the side menu; null where there is no hamburger (the menu is pinned open, or stream mode). */
+internal val LocalPair = compositionLocalOf<() -> Unit> { {} }
+internal val LocalJoin = compositionLocalOf<() -> Unit> { {} }
+internal val LocalNavigate = compositionLocalOf<(Tab) -> Unit> { {} }
+private val LocalMenuFocus = compositionLocalOf { FocusRequester() }
 val LocalOpenMenu = compositionLocalOf<(() -> Unit)?> { null }
 
 /** How many mod changes wait for the streamer's OK: a dot on the hamburger, a count beside Mods. */
 val LocalMenuBadge = compositionLocalOf { 0 }
+
+@Composable
+internal fun shortWindow(): Boolean {
+    val density = LocalDensity.current
+    val bars = WindowInsets.systemBars
+    val usable = LocalWindowInfo.current.containerSize.height - bars.getTop(density) - bars.getBottom(density)
+    return with(density) { usable.toDp() < 480.dp }
+}
 
 /** The hamburger for a section's top bar; nothing where the menu is pinned open. */
 @Composable
 fun MenuButton() {
     val open = LocalOpenMenu.current ?: return
     val waiting = LocalMenuBadge.current
-    IconButton(onClick = open, modifier = Modifier.testTag("menu-button")) {
-        if (waiting > 0) BadgedBox(badge = { Badge() }) { Icon(Icons.Filled.Menu, contentDescription = "Menu, $waiting waiting") }
-        else Icon(Icons.Filled.Menu, contentDescription = "Menu")
+    val description = if (waiting > 0) "Menu, $waiting waiting in Mods" else "Menu"
+    val symbol: @Composable () -> Unit = {
+        BadgedBox(badge = { if (waiting > 0) Badge() }) { Icon(Icons.Filled.Menu, description) }
     }
+    if (LocalConfiguration.current.smallestScreenWidthDp >= 600 && LocalDensity.current.fontScale < 1.5f) {
+        TextButton(onClick = open, modifier = Modifier.focusRequester(LocalMenuFocus.current).testTag("menu-button")) { symbol(); Text(" Menu") }
+    } else IconButton(onClick = open, modifier = Modifier.focusRequester(LocalMenuFocus.current).testTag("menu-button"), content = symbol)
 }
 
 /** The sections, as the side menu lists them. Each keeps the test tag the bottom bar used ("tab-deck"...). */
 @Composable
-private fun MenuItems(selected: Tab, waiting: Int, choose: (Tab) -> Unit) {
-    Column(Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp).testTag("side-menu")) {
-        Text("Cuebot Companion", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 20.dp))
+private fun MenuItems(selected: Tab, waiting: Int, choose: (Tab) -> Unit, rail: Boolean = false) {
+    val short = shortWindow()
+    Column(Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = if (rail) 4.dp else 12.dp).testTag("side-menu")) {
+        if (!rail) Text("Cuebot Companion", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = if (short) 4.dp else 20.dp))
         Tab.entries.forEach { t ->
-            NavigationDrawerItem(
+            if (short && !rail) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    .background(if (selected == t) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+                    .selectable(selected == t, onClick = { choose(t) }).padding(horizontal = 12.dp)
+                    .testTag("tab-${t.name.lowercase()}"), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(t.icon, null)
+                    Text(t.label, modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
+                    if (t == Tab.Mods && waiting > 0) Badge { Text("$waiting") }
+                }
+            } else if (rail || LocalDensity.current.fontScale >= 1.5f) {
+                Column(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    .background(if (selected == t) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+                    .selectable(selected == t, onClick = { choose(t) }).padding(vertical = 8.dp)
+                    .testTag("tab-${t.name.lowercase()}"), horizontalAlignment = Alignment.CenterHorizontally) {
+                    BadgedBox(badge = { if (t == Tab.Mods && waiting > 0) Badge { Text("$waiting") } }) { Icon(t.icon, null) }
+                    Text(t.label, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+                }
+            } else NavigationDrawerItem(
                 label = { Text(t.label) },
                 icon = { Icon(t.icon, contentDescription = null) },
                 selected = selected == t,
@@ -274,25 +356,45 @@ private const val GET_CUEBOT_URL = "https://techdaddydigital.com/cuebot/"
 @Composable
 fun ConnectionGate(container: AppContainer, goToSettings: () -> Unit, content: @Composable () -> Unit) {
     val status by container.connection.status.collectAsStateWithLifecycle()
+    val navigate = LocalNavigate.current
+    val pair = LocalPair.current
     when (val s = status) {
-        ConnectionStatus.Unpaired -> Unavailable(
-            Icons.Filled.QrCodeScanner, "Pair with Cuebot",
-            "Cuebot Companion is a remote for Cuebot, the free stream automation app for your computer.\n\n" +
-                "In Cuebot, open the Servers page and tick \"Show pairing code\" under \"Pair a phone\" in the REST API card. Then scan the code from the Settings tab here.",
-        ) {
+        ConnectionStatus.Unpaired -> AdaptivePage(480.dp, 880.dp, setup = true, first = { _, _ ->
             val uri = LocalUriHandler.current
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = goToSettings, modifier = Modifier.testTag("gate-pair")) { Text("Pair a Cuebot") }
-                OutlinedButton(onClick = { uri.openUri(DEMO_URL) }, modifier = Modifier.testTag("gate-demo")) { Text("Try a demo Cuebot") }
+            val memberships by container.memberships.all.collectAsStateWithLifecycle()
+            Text("Use your phone as a remote", style = MaterialTheme.typography.headlineSmall)
+            Text(PAIR_WARNING)
+            Button(onClick = pair, modifier = Modifier.testTag("gate-pair")) { Text("Pair a Cuebot") }
+            Text("Helping a streamer? Use their invite.")
+            OutlinedButton(onClick = LocalJoin.current, modifier = Modifier.testTag("gate-join")) { Text("Join with an invite") }
+            if (memberships.isNotEmpty()) TextButton(onClick = { navigate(Tab.Mods) }) { Text("Open my streams") }
+            androidx.compose.foundation.layout.FlowRow {
+                TextButton(onClick = { uri.openUri(DEMO_URL) }, modifier = Modifier.testTag("gate-demo")) { Text("Try a demo Cuebot") }
                 TextButton(onClick = { uri.openUri(GET_CUEBOT_URL) }, modifier = Modifier.testTag("gate-get-cuebot")) { Text("Get Cuebot") }
             }
+        }) { PairHelp() }
+        ConnectionStatus.Unauthorized -> Unavailable(Icons.Filled.KeyOff, "Pair again",
+            "${container.connection.endpoint?.name ?: "Cuebot"} no longer accepts this pairing. Scan a fresh code from your computer.") {
+            Button(onClick = pair) { Text("Pair again") }
+            TextButton(onClick = goToSettings) { Text("Paired Cuebots") }
         }
-        ConnectionStatus.Unauthorized -> Unavailable(
-            Icons.Filled.KeyOff, "Pair again",
-            "Cuebot did not accept this phone's token (it may have been changed). Scan the pairing code again in Settings.",
-        ) { Button(onClick = goToSettings) { Text("Open Settings") } }
-        is ConnectionStatus.Unreachable -> UnreachableCard(container, s.message)
-        ConnectionStatus.Checking, is ConnectionStatus.Online -> content()
+        is ConnectionStatus.Unreachable -> UnreachableCard(container, s.message, goToSettings)
+        ConnectionStatus.Checking -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Checking connection…") }
+        is ConnectionStatus.Online -> content()
+    }
+}
+
+private const val PAIR_WARNING = "Pair only with your own Cuebot. A paired device has full control."
+
+@Composable
+internal fun PairHelp() {
+    var more by rememberSaveable { mutableStateOf(false) }
+    Text("On your computer, open Buttons › Pair the Cuebot phone app. Under Phone app and REST API › Pair a phone, turn on Show pairing code. Scan it here. Keep the code off stream.")
+    Text("Use the same home network as your computer.")
+    TextButton(onClick = { more = !more }) { Text("Can’t find the code?") }
+    if (more) {
+        Text("Open Connect › Servers. If Servers is hidden, click Show 1 more. Open Phone app and REST API. Older versions call it REST API. Choose your home network under Address or click Refresh. Follow any orange instructions.")
+        NetworkChecks()
     }
 }
 
@@ -317,29 +419,31 @@ fun Unavailable(icon: ImageVector, title: String, message: String, action: (@Com
 }
 
 @Composable
-private fun UnreachableCard(container: AppContainer, message: String) {
-    val colors = LocalCuebotColors.current
+private fun UnreachableCard(container: AppContainer, message: String, settings: () -> Unit) {
     val context = LocalContext.current
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp).widthIn(max = 560.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.WifiOff, contentDescription = null, tint = colors.bad)
-            Spacer(Modifier.size(10.dp))
-            Text("Can't reach Cuebot", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.testTag("unreachable"))
-        }
-        container.connection.endpoint?.let { Text("Tried ${it.apiBase}", fontFamily = FontFamily.Monospace, color = colors.muted, style = MaterialTheme.typography.bodySmall) }
-        Text(message, color = colors.muted, style = MaterialTheme.typography.bodyMedium)
-        Check(Icons.Filled.Computer, "Is Cuebot running on your computer?")
-        Check(Icons.Filled.Lan, "Is \"Allow LAN\" on in Cuebot (Servers page)?")
-        Check(Icons.Filled.Wifi, "Are the phone and the computer on the same Wi-Fi?")
-        Check(Icons.Filled.Security, "Does the computer's firewall let in Cuebot's REST API and HTTP server ports (7475 and 7474 at the start)?")
-        if (Build.VERSION.SDK_INT >= LOCAL_NETWORK_SDK) Check(Icons.Filled.PanTool, "Is local network access allowed for Cuebot Companion (Nearby devices)?")
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(onClick = { container.connection.check() }, modifier = Modifier.testTag("retry")) { Text("Retry") }
-            OutlinedButton(onClick = {
-                context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
-            }) { Text("App settings") }
-        }
-    }
+    val endpoint = container.connection.endpoint
+    AdaptivePage(560.dp, 940.dp, setup = true, first = { _, _ ->
+        Text("Can’t reach ${endpoint?.name ?: "Cuebot"}", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.testTag("unreachable"))
+        endpoint?.let { Text("Tried ${it.apiBase}", fontFamily = FontFamily.Monospace) }
+        Text("The connection to your computer failed.")
+        Button(onClick = { container.connection.check() }, modifier = Modifier.testTag("retry")) { Text("Retry") }
+        OutlinedButton(onClick = settings) { Text("Paired Cuebots") }
+        TextButton(onClick = {
+            context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
+        }) { Text("Device settings") }
+        Text(message, style = MaterialTheme.typography.bodySmall)
+    }) { NetworkChecks(endpoint?.apiPort ?: 7475, endpoint?.httpPort ?: 7474) }
+}
+
+@Composable
+private fun NetworkChecks(api: Int = 7475, deck: Int = 7474) {
+    val uri = LocalUriHandler.current
+    Check(Icons.Filled.Computer, "Open Cuebot on your computer. Connect both devices to the same home network.")
+    if (Build.VERSION.SDK_INT >= LOCAL_NETWORK_SDK) Check(Icons.Filled.PanTool, "Allow Nearby devices for Cuebot Companion.")
+    Check(Icons.Filled.Lan, "On a trusted network, open Connect › Servers › Network and security. Turn on Allow LAN connections. If Servers is hidden, click Show 1 more.")
+    Check(Icons.Filled.Wifi, "Turn on Phone app and REST API and HTTP server. If HTTP server is hidden, click Show … more settings. Check both Address fields. 127.0.0.1 only works on the computer. Use the computer’s home network address or 0.0.0.0 for all interfaces. Click Apply and restart servers. This briefly interrupts connected tools.")
+    Check(Icons.Filled.Security, "Check that the firewall allows the API and deck ports ($api and $deck) on your home network. The defaults are 7475 and 7474.")
+    TextButton(onClick = { uri.openUri("https://techdaddykb.github.io/cuebot/guides/help/troubleshooting/") }) { Text("Troubleshooting") }
 }
 
 @Composable
@@ -353,7 +457,7 @@ private fun Check(icon: ImageVector, text: String) {
 
 /** The thin "Reconnecting…" bar over a live view. */
 @Composable
-fun ReconnectingBar() {
+fun ReconnectingBar(busy: Boolean = false) {
     Row(
         Modifier.fillMaxWidth().background(LocalCuebotColors.current.warn).padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.Center,
@@ -362,6 +466,6 @@ fun ReconnectingBar() {
         CircularProgressIndicator(Modifier.size(12.dp), color = Color.Black, strokeWidth = 2.dp)
         Spacer(Modifier.size(8.dp))
         // Black on Cuebot's amber reads in light and dark.
-        Text("Reconnecting…", color = Color.Black, style = MaterialTheme.typography.labelMedium, modifier = Modifier.testTag("reconnecting"))
+        Text(if (busy) "Cuebot is busy. Reconnecting…" else "Reconnecting…", color = Color.Black, style = MaterialTheme.typography.labelMedium, modifier = Modifier.testTag("reconnecting"))
     }
 }

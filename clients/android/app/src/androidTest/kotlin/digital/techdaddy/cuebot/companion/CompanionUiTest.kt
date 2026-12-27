@@ -155,9 +155,9 @@ class CompanionUiTest {
 
     @Test fun unpairedLeadsToPairingByHand() {
         launch()
-        compose.waitUntilExactlyOneExists(hasText("Pair with Cuebot"), 10_000)
+        compose.waitUntilExactlyOneExists(hasText("Use your phone as a remote"), 10_000)
         compose.onNodeWithTag("gate-pair").performClick()
-        compose.onNodeWithTag("pair-button").performClick()
+        compose.onNodeWithTag("qr-scanner").assertExists()
         compose.onNodeWithText("Enter the details instead").performClick()
         compose.onNodeWithTag("pair-host").performTextInput(server.hostName)
         compose.onNodeWithTag("pair-api-port").performTextClearance()
@@ -172,6 +172,13 @@ class CompanionUiTest {
         // Paired: the deck loads from the stand-in.
         openTab("deck")
         compose.waitUntilExactlyOneExists(hasTestTag("deck-button-i1"), 10_000)
+    }
+
+    @Test fun settingsStillOpensTheScanner() {
+        launch()
+        openTab("settings")
+        compose.onNodeWithTag("pair-button").performClick()
+        compose.waitUntilExactlyOneExists(hasTestTag("qr-scanner"), 10_000)
     }
 
     @Test fun feedbackShowsWhatIsIncludedBeforeSending() {
@@ -248,6 +255,8 @@ class CompanionUiTest {
         compose.waitUntil(5_000) { count("POST /api/v1/chat/send") == 1 }
         assertTrue(requests.last { it.url.encodedPath == "/api/v1/chat/send" }.body!!.utf8().contains("\"as\":\"bot\""))
 
+        compose.waitUntilExactlyOneExists(hasText("Sent to Twitch"), 5_000)
+
         // Moderate (by the line's click action, once the keyboard from sending is gone): warn is greyed with its reason; a 10 minute timeout goes to Cuebot.
         showChatLine("chat-line-m1")
         compose.onNodeWithTag("chat-line-m1").performSemanticsAction(SemanticsActions.OnClick)
@@ -288,7 +297,8 @@ class CompanionUiTest {
         container.paired.pair(CuebotEndpoint("Gone", "127.0.0.1", gone, gone, "t"))
         launch()
         compose.waitUntilExactlyOneExists(hasTestTag("unreachable"), 15_000)
-        compose.onNodeWithText("Is \"Allow LAN\" on in Cuebot (Servers page)?").assertExists()
+        compose.onNodeWithText("Connect › Servers › Network and security. Turn on Allow LAN connections.", substring = true).assertExists()
+        compose.onNodeWithTag("retry").assertExists()
         assertTrue(requests.isEmpty())
     }
 
@@ -318,7 +328,7 @@ class CompanionUiTest {
         compose.onNodeWithTag("events-group-tips").performClick()
         compose.waitUntil(2_000) { container.store[EventsCardSettings.GROUPS_KEY] == "follows,subs,raids" }
         openTab("chat")
-        compose.waitUntilExactlyOneExists(hasText("None yet"), 10_000)
+        compose.waitUntilExactlyOneExists(hasText("No events yet"), 10_000)
 
         openTab("settings")
         compose.onNodeWithTag("settings").performScrollToNode(hasTestTag("events-visible"))

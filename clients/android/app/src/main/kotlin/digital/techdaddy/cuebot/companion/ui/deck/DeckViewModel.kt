@@ -1,9 +1,10 @@
 package digital.techdaddy.cuebot.companion.ui.deck
 
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import digital.techdaddy.cuebot.companion.data.Connection
-import digital.techdaddy.cuebot.companion.data.ConnectionStatus
 import digital.techdaddy.cuebot.companion.data.KeyValueStore
 import digital.techdaddy.cuebot.companion.data.Session
 import digital.techdaddy.cuebot.core.CuebotException
@@ -21,7 +22,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -37,6 +37,7 @@ class DeckViewModel(
 
     data class UiState(
         val decks: List<DeckSummary> = emptyList(),
+        val noDecks: Boolean = false,
         val decksError: String? = null,
         /** Why the chosen deck cannot be shown (a deck token Cuebot no longer accepts, a deck that is gone). */
         val deckError: String? = null,
@@ -55,6 +56,7 @@ class DeckViewModel(
     private val _state = MutableStateFlow(UiState(deckId = store[DECK_KEY]))
     val state: StateFlow<UiState> = _state
     private val chosen = MutableStateFlow(store[DECK_KEY])
+    private val retries = MutableStateFlow(0)
     private var session: Session? = null
     private var notificationJob: Job? = null
 
@@ -71,10 +73,16 @@ class DeckViewModel(
                     // Without a deck to show (Cuebot was unreachable, or has no decks yet), try again as soon as the
                     // connection check passes again (Retry, or coming back online) and every RETRY_MS meanwhile; the
                     // session stays the same through all of that, so nothing else would reload the list.
-                    while (!loadDecks(s)) {
-                        withTimeoutOrNull(RETRY_MS) { connection.status.drop(1).first { it is ConnectionStatus.Online } }
+                    launch {
+                        while (true) {
+                            val before = connection.successfulChecks.value
+                            if (loadDecks(s)) break
+                            withTimeoutOrNull(RETRY_MS) { connection.successfulChecks.first { it != before } }
+                        }
                     }
-                    chosen.collectLatest { id -> if (id != null) stream(s, id) }
+                    combine(chosen, retries, _state.map { it.decks }.distinctUntilChanged()) { id, retry, decks ->
+                        id?.takeIf { decks.any { deck -> deck.id == id } } to retry
+                    }.distinctUntilChanged().collectLatest { (id, _) -> if (id != null) stream(s, id) }
                 }
             }
         }
@@ -84,9 +92,10 @@ class DeckViewModel(
     private suspend fun loadDecks(s: Session): Boolean {
         return try {
             val decks = s.client.decks().filter { it.enabled }
+            if (session !== s) return false
             _state.update {
-                it.copy(decks = decks, loaded = true,
-                    decksError = if (decks.isEmpty()) "Cuebot has no enabled decks. Make one in Cuebot under Input > Decks." else null)
+                it.copy(decks = decks, loaded = true, noDecks = decks.isEmpty(),
+                    decksError = if (decks.isEmpty()) "On your computer, open Buttons › Phone & Web Decks. Click + Deck or turn on a deck." else null)
             }
             val id = chosen.value
             when {
@@ -96,8 +105,9 @@ class DeckViewModel(
             }
             decks.isNotEmpty()
         } catch (e: CuebotException) {
+            if (session !== s) return false
             connection.report(e)
-            _state.update { it.copy(decks = emptyList(), loaded = true, decksError = e.message) }
+            _state.update { it.copy(noDecks = false, loaded = true, decksError = e.message) }
             false
         }
     }
@@ -137,21 +147,34 @@ class DeckViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: CuebotException) {
-            connection.report(e)
-            // The stream only gives up on a 401 or 404, which retrying cannot fix: say so instead of loading for ever.
-            val why = when (e) {
-                CuebotException.Unauthorized -> "Cuebot did not accept this device's deck token. It changes when someone makes a " +
-                    "new one on Cuebot's Servers page. Pair again with a fresh code."
-                CuebotException.NotFound -> "Cuebot no longer has this deck, or it is turned off."
-                else -> e.message ?: e.toString()
-            }
-            _state.update { it.copy(streamState = StreamState.Reconnecting(0.0, e.message ?: ""), deckError = why,
-                deckNeedsPairing = e == CuebotException.Unauthorized) }
+            // The HTTP deck token is independent of the API pairing.
+            if (e is CuebotException.NotFound) loadDecks(s)
+            if (chosen.value == id && session === s) deckFailure(e)
         }
     }
 
+    private fun deckFailure(e: CuebotException) {
+        val why = when (e) {
+            CuebotException.Unauthorized -> "The deck code changed. Pair again with a fresh code."
+            CuebotException.NotFound -> "This deck is off or was removed."
+            else -> return
+        }
+        _state.update { it.copy(view = null, deckError = why, deckNeedsPairing = e is CuebotException.Unauthorized) }
+    }
+
+    fun retryStream() = retries.update { it + 1 }
+
+    fun refreshDecks() {
+        session?.let { current -> viewModelScope.launch { loadDecks(current) } }
+    }
+
     /** Opens a deck (and remembers it). */
-    fun open(id: String) = choose(id)
+    fun open(id: String) {
+        if (id == chosen.value && _state.value.deckError != null) {
+            _state.update { it.copy(deckError = null) }
+            retries.update { it + 1 }
+        } else choose(id)
+    }
 
     private fun choose(id: String?) {
         if (chosen.value == id) return
@@ -167,7 +190,11 @@ class DeckViewModel(
             s.client.press(deck, item.id)
             PressResult.Ok
         } catch (e: CuebotException) {
-            connection.report(e)
+            if (session === s && chosen.value == deck) {
+                deckFailure(e)
+                if (e is CuebotException.NotFound) refreshDecks()
+                if (e is CuebotException.Unreachable) show(DeckNotification("Couldn’t confirm ${item.accessibilityName}. Check before trying again."))
+            }
             PressResult.Failed
         }
     }
@@ -176,7 +203,16 @@ class DeckViewModel(
         val s = session ?: return
         val view = _state.value.view ?: return
         if (view.pageCount <= 1) return
-        viewModelScope.launch { runCatching { s.client.page(view.id, delta) } }
+        viewModelScope.launch {
+            try {
+                s.client.page(view.id, delta)
+            } catch (e: CuebotException) {
+                if (session === s && chosen.value == view.id) {
+                    deckFailure(e)
+                    show(DeckNotification("Couldn’t change page. Try again."))
+                }
+            }
+        }
     }
 
     fun dismissNotification() = _state.update { it.copy(notification = null) }

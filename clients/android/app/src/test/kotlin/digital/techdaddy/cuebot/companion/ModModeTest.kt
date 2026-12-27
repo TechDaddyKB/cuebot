@@ -254,6 +254,7 @@ class ModViewModelTest {
         vm.join()
         vm.home()
         assertNull(memberships.pending)
+        assertEquals("That’s a pairing code. Ask the streamer for a mod invite.", vm.openInvite("cuebot://pair?v=1"))
         assertEquals("That is not a mod portal invite. Ask the streamer for the invite link or its QR code.", vm.openInvite("https://example.com/"))
     }
 
@@ -356,6 +357,17 @@ class ApprovalsViewModelTest {
         Thread.sleep(400)
         assertEquals("only the first load and the event", 2, cuebot.requested("GET /api/v1/portal/changes"))
         assertEquals("approvals.changed", cuebot.requests.first { it.url.encodedPath == "/api/v1/events" }.url.queryParameter("types"))
+    }
+
+    @Test fun `unconfigured and failed queues are distinct from a supported empty queue`() {
+        cuebot.route("GET /api/v1/portal/changes", json("", 503))
+        val vm = cuebot.viewModel { ApprovalsViewModel(cuebot.connection, MutableStateFlow(true), interval = 100) }
+        cuebot.pair()
+        eventually { vm.state.value.unavailable == "Mod portal isn’t set up." }
+        cuebot.route("GET /api/v1/portal/changes", json("", 500))
+        eventually { vm.state.value.unavailable == "Couldn’t check what’s waiting." }
+        cuebot.route("GET /api/v1/portal/changes", json("""{"changes":[]}"""))
+        eventually { vm.state.value.loaded && vm.state.value.unavailable == null && vm.state.value.pending.isEmpty() }
     }
 
     @Test fun `an older Cuebot says so`() {

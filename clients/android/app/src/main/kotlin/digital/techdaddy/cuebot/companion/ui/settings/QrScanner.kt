@@ -39,15 +39,20 @@ fun QrScanner(onCode: (String) -> Unit, modifier: Modifier = Modifier) {
     DisposableEffect(lifecycle) {
         val scanner = qrScanner()
         val executor = Executors.newSingleThreadExecutor()
-        val found = AtomicBoolean(false)
+        var lastCode: String? = null
+        val disposed = AtomicBoolean(false)
         val providerFuture = ProcessCameraProvider.getInstance(context)
         var provider: ProcessCameraProvider? = null
         providerFuture.addListener({
+            if (disposed.get()) return@addListener
             val p = providerFuture.get().also { provider = it }
             val preview = Preview.Builder().build().also { it.surfaceProvider = previewView.surfaceProvider }
             val analysis = ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
             analysis.setAnalyzer(executor, Analyzer(scanner) { code ->
-                if (found.compareAndSet(false, true)) ContextCompat.getMainExecutor(context).execute { onCode(code) }
+                ContextCompat.getMainExecutor(context).execute {
+                    if (!disposed.get() && code != lastCode) onCode(code)
+                    lastCode = code
+                }
             })
             runCatching {
                 p.unbindAll()
@@ -57,6 +62,7 @@ fun QrScanner(onCode: (String) -> Unit, modifier: Modifier = Modifier) {
             }
         }, ContextCompat.getMainExecutor(context))
         onDispose {
+            disposed.set(true)
             provider?.unbindAll()
             scanner.close()
             executor.shutdown()
@@ -71,7 +77,7 @@ private class Analyzer(private val scanner: BarcodeScanner, private val found: (
         val image = proxy.image ?: return proxy.close()
         scanner.process(InputImage.fromMediaImage(image, proxy.imageInfo.rotationDegrees))
             .addOnSuccessListener { codes ->
-                codes.mapNotNull { it.rawValue }.firstOrNull { it.trim().lowercase().startsWith("cuebot://") }?.let(found)
+                codes.mapNotNull { it.rawValue }.firstOrNull()?.let(found)
             }
             .addOnCompleteListener { proxy.close() }
     }
