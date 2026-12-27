@@ -435,14 +435,16 @@ public sealed partial class PointsService : IPeriodicService, IViewerDataStore, 
         Add(platform, userId, userName, amount, reason, currency, ranks: true);
 
     /// <param name="ranks">False for one step that pays many viewers: their ranks move without a trigger for each.</param>
-    private long Add(string platform, string userId, string? userName, long amount, string reason, string? currency, bool ranks)
+    private long Add(string platform, string userId, string? userName, long amount, string reason, string? currency, bool ranks, bool capAddition = false)
     {
         PointsChange change;
         PointsCurrency c;
         lock (_gate)
         {
             c = Resolve(currency);
-            change = Write(c, platform, userId, userName, Read(c, platform, userId) + amount, reason);
+            var old = Read(c, platform, userId);
+            var value = capAddition && old > 0 && amount > long.MaxValue - old ? long.MaxValue : old + amount;
+            change = Write(c, platform, userId, userName, value, reason, ranks: ranks);
         }
         Publish(change, c, ranks);
         return change.NewPoints;
@@ -777,22 +779,21 @@ public sealed partial class PointsService : IPeriodicService, IViewerDataStore, 
     /// <summary>Deletes one user's balance record (Streamer.bot "Delete Points"). Returns false when they had none.</summary>
     public bool Delete(string platform, string userId, string? currency = null)
     {
-        PointsCurrency c;
-        long old, left;
-        string? saved;
-        bool removed;
+        PointsChange change;
         lock (_gate)
         {
-            c = Resolve(currency);
-            old = Read(c, platform, userId);
-            saved = _vars.Snapshot(platform, userId).FirstOrDefault()?.UserName;
-            removed = _vars.Delete(platform, userId, c.VariableName);
-            left = Read(c, platform, userId);   // what linked accounts still hold
+            var c = Resolve(currency);
+            var old = Read(c, platform, userId);
+            change = new PointsChange(UserVariables.NormalizePlatform(platform), userId, "", old, 0, "delete", c.Name);
+            if (c.Ranks is not null && _vars.TryGet(platform, userId, c.VariableName, out var own))
+            {
+                var name = _vars.Snapshot(platform, userId).FirstOrDefault()?.UserName;
+                QueueRank(change with { UserName = name ?? userId, NewPoints = old - ToLong(own) }, c);
+            }
+            if (!_vars.Delete(platform, userId, c.VariableName)) return false;
         }
-        if (!removed) return false;
-        var change = new PointsChange(UserVariables.NormalizePlatform(platform), userId, "", old, 0, "delete", c.Name);
-        Changed?.Invoke(change);
-        PublishRank(change with { UserName = saved ?? userId, NewPoints = left }, c);
+        try { Changed?.Invoke(change); }
+        finally { PublishRanks(); }
         return true;
     }
 
@@ -1082,8 +1083,9 @@ public sealed partial class PointsService : IPeriodicService, IViewerDataStore, 
         _links?.LinkedTo(platform, userId) ?? [new LinkedAccount(platform, userId, "")];
 
     private PointsChange Write(PointsCurrency c, string platform, string userId, string? userName, long value, string reason,
-        Action<string, string, string?, long>? store = null, IReadOnlyList<LinkedAccount>? wallet = null)
+        Action<string, string, string?, long>? store = null, IReadOnlyList<LinkedAccount>? wallet = null, bool ranks = true)
     {
+        var announce = ranks && store is null;
         store ??= (p, id, name, balance) => _vars.Set(p, id, name, c.VariableName, balance, persist: true);
         if (string.IsNullOrWhiteSpace(platform)) throw new InvalidOperationException("No platform for the points user");
         if (string.IsNullOrEmpty(userId)) throw new InvalidOperationException("No user id for the points user");
@@ -1091,6 +1093,9 @@ public sealed partial class PointsService : IPeriodicService, IViewerDataStore, 
         var old = wallet.Sum(a => ReadOwn(c, a.Platform, a.UserId));
         if (value < 0) value = 0;
         if (c.MaxBalance > 0 && value > c.MaxBalance) value = c.MaxBalance;
+        var name = string.IsNullOrWhiteSpace(userName) ? userId : userName;
+        var change = new PointsChange(UserVariables.NormalizePlatform(platform), userId, name, old, value, reason, c.Name);
+        if (announce) QueueRank(change, c);
         var delta = value - old;
         if (delta >= 0 || wallet.Count == 1)
         {
@@ -1112,15 +1117,17 @@ public sealed partial class PointsService : IPeriodicService, IViewerDataStore, 
                 owed -= take;
             }
         }
-        var name = string.IsNullOrWhiteSpace(userName) ? userId : userName;
-        return new PointsChange(UserVariables.NormalizePlatform(platform), userId, name, old, value, reason, c.Name);
+        return change;
     }
 
     private void Publish(PointsChange change, PointsCurrency c, bool ranks = true)
     {
-        Changed?.Invoke(change);
-        PublishThresholds(change, c);
-        if (ranks) PublishRank(change, c);
+        try
+        {
+            Changed?.Invoke(change);
+            PublishThresholds(change, c);
+        }
+        finally { if (ranks) PublishRanks(); }
     }
 
     private void PublishThresholds(PointsChange change, PointsCurrency c)

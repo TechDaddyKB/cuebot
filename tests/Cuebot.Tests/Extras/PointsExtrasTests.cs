@@ -22,8 +22,11 @@ public sealed class PointsExtrasTests : IDisposable
     private readonly ViewerStatusCache _status;
     private readonly PointsService _points;
 
-    public PointsExtrasTests()
+    private readonly Xunit.Abstractions.ITestOutputHelper _output;
+
+    public PointsExtrasTests(Xunit.Abstractions.ITestOutputHelper output)
     {
+        _output = output;
         _bus = new EventBus(_log);
         _vars = new UserVariables(null, _log, _clock);
         _users = new UserRegistry(null, _bus, _log, _clock);
@@ -148,6 +151,56 @@ public sealed class PointsExtrasTests : IDisposable
         _clock.Advance(30 * 60);
         await PayAsync();
         Assert.Equal((10L, 0L), (Balance("1"), _points.Get("Twitch", "1", "gems")));
+    }
+
+    [Fact]
+    public async Task A_large_extra_stops_at_the_cap_instead_of_wrapping_to_zero()
+    {
+        _points.UpdateSettings(s => { s.MaxBalance = 100; s.GroupExtras = new() { ["@VIPs"] = long.MaxValue }; });
+        Say("1", ChatRoles.Vip);
+        _points.Set("Twitch", "1", "v1", 50);
+        await PayAsync();
+        Assert.Equal(100, Balance("1"));
+    }
+
+    [Fact]
+    public async Task Removed_groups_and_offline_viewers_stop_getting_extras()
+    {
+        _points.UpdateSettings(s => s.GroupExtras = new() { ["team"] = 5 });
+        _groups.AddUser("team", "Twitch", "1", "v1", createGroup: true);
+        Say("1");
+        await PayAsync();
+        Assert.Equal(15, Balance("1"));
+        _groups.Remove("team");
+        await PayAsync();
+        Assert.Equal(25, Balance("1"));
+        _points.UpdateSettings(s => s.OnlyWhileLive = true);
+        await PayAsync();
+        Assert.Equal(25, Balance("1"));
+    }
+
+    [Fact]
+    public void Measure_a_tick_with_a_hundred_thousand_active_viewers()
+    {
+        if (Environment.GetEnvironmentVariable("CUEBOT_POINTS_BENCHMARK") != "1") return;
+        _points.UpdateSettings(s =>
+        {
+            s.Ranks = [new("New", 0), new("Gold", 100)];
+            s.GroupExtras = new() { ["@VIPs"] = 4 };
+        });
+        for (var i = 1; i <= 100_000; i++) Say(i.ToString(System.Globalization.CultureInfo.InvariantCulture), ChatRoles.Vip);
+        _points.Tick(_clock.Now);
+        _clock.Advance(60);
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        _points.Tick(_clock.Now);
+        _output.WriteLine($"Tick: {timer.Elapsed.TotalMilliseconds:F1} ms");
+        Assert.Equal(14, Balance("100000"));
+        timer.Restart();
+        Assert.Equal(1, _points.Rank("twitch", "50000"));
+        _output.WriteLine($"Place: {timer.Elapsed.TotalMilliseconds:F1} ms");
+        timer.Restart();
+        for (var i = 0; i < 10000; i++) _points.GetRank("twitch", "50000");
+        _output.WriteLine($"10,000 named ranks: {timer.Elapsed.TotalMilliseconds:F1} ms");
     }
 
     [Fact]

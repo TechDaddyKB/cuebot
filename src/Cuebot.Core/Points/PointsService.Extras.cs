@@ -44,8 +44,12 @@ public sealed partial class PointsService
 
         void Pay(long more)
         {
-            var paid = Multiplied(amount, user.Platform, user.UserId, name, currency);
-            if (amount > 0 || more > 0) Add(user.Platform, user.UserId, name, paid + more, "present", currency);
+            if (amount == 0 && more == 0) return;
+            var factor = Multiplier(user.Platform, user.UserId, name, currency);
+            var paid = amount > 0 && factor >= (decimal)long.MaxValue / amount ? long.MaxValue
+                : (long)Math.Round(amount * factor, MidpointRounding.AwayFromZero);
+            var total = paid + Math.Min(more, long.MaxValue - paid);
+            Add(user.Platform, user.UserId, name, total, "present", currency, ranks: true, capAddition: true);
         }
     }
 

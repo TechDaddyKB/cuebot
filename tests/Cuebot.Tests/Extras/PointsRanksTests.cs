@@ -96,6 +96,49 @@ public sealed class PointsRanksTests : IDisposable
     }
 
     [Fact]
+    public async Task Concurrent_changes_publish_in_balance_order_even_if_the_first_listener_is_busy()
+    {
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _points.Changed += change =>
+        {
+            if (change.NewPoints != 100) return;
+            entered.SetResult();
+            release.Task.GetAwaiter().GetResult();
+        };
+        var first = Task.Run(() => _points.Add("Twitch", "1", "Alice", 100));
+        await entered.Task;
+        try { _points.Add("Twitch", "1", "Alice", 400); }
+        finally { release.SetResult(); }
+        await first;
+        Assert.Equal(["Bronze", "Silver"], _up.Events.Select(e => e.Args["rankName"]));
+    }
+
+    [Fact]
+    public void A_variable_listener_that_also_earns_points_cannot_reverse_rank_order()
+    {
+        _vars.Changed += change =>
+        {
+            if (change.NewValue is 100L) _points.Add("Twitch", "1", "Alice", 400);
+        };
+        _points.Add("Twitch", "1", "Alice", 100);
+        Assert.Equal(["Bronze", "Silver"], _up.Events.Select(e => e.Args["rankName"]));
+    }
+
+    [Fact]
+    public void A_rank_reward_can_reach_another_rank_and_stops_at_the_top()
+    {
+        _points.UpdateSettings(s => s.Ranks = [new("New", 0), new("Bronze", 1), new("Gold", 2)]);
+        using var sub = _bus.Subscribe(e =>
+        {
+            if (e.Type == PointsEvents.RankUp) _points.Add("Twitch", "1", "Alice", 1);
+        });
+        _points.Add("Twitch", "1", "Alice", 1);
+        Assert.Equal(3, _points.Get("Twitch", "1"));
+        Assert.Equal(["Bronze", "Gold"], _up.Events.Select(e => e.Args["rankName"]));
+    }
+
+    [Fact]
     public void Deleting_one_viewers_points_is_a_real_change()
     {
         _points.Set("Twitch", "1", "Alice", 600);

@@ -82,6 +82,7 @@ public sealed partial class PointsService
                 return (d.Platform, d.Id, d.User, d.Variable, value);
             }).ToArray();
             var notify = points._vars.SetBalances(writes);
+            foreach (var (change, currency) in changes.Values) points.QueueRank(change, currency);
             return () =>
             {
                 try { notify(); }

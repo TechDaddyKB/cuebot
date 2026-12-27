@@ -133,19 +133,15 @@ public sealed partial class PointsService
         return new(c.Name, balance, low > 0 ? ranks[low - 1] : null, low < ranks.Count ? ranks[low] : null);
     }
 
-    /// <summary>One event when a change moved the viewer to another rank, naming the rank they end on.</summary>
-    private void PublishRank(PointsChange change, PointsCurrency c)
+    private readonly Queue<BotEvent> _rankEvents = new();
+    private bool _publishingRanks;
+
+    // Capture the rank table and order while holding the balance lock, before a listener can earn more.
+    private void QueueRank(PointsChange change, PointsCurrency c)
     {
-        PointsStanding before, after;
-        string formatted;
-        lock (_gate)
-        {
-            c = Find(c.VariableName) ?? c;   // edited since the change was made
-            if (c.Ranks is null) return;
-            before = Standing(c, change.OldPoints);
-            after = Standing(c, change.NewPoints);
-            formatted = FormatWith(c, change.NewPoints);
-        }
+        if (c.Ranks is null) return;
+        var before = Standing(c, change.OldPoints);
+        var after = Standing(c, change.NewPoints);
         if (before.Rank == after.Rank) return;
         var args = new Dictionary<string, object?>
         {
@@ -158,10 +154,35 @@ public sealed partial class PointsService
             ["previousPoints"] = change.OldPoints,
             ["pointsName"] = after.Currency,
             ["currency"] = after.Currency,
-            ["pointsFormatted"] = formatted,
+            ["pointsFormatted"] = FormatWith(c, change.NewPoints),
         };
         StoreRank(args, after);
-        _bus.Publish(new BotEvent(change.NewPoints > change.OldPoints ? PointsEvents.RankUp : PointsEvents.RankDown, args));
+        _rankEvents.Enqueue(new BotEvent(change.NewPoints > change.OldPoints ? PointsEvents.RankUp : PointsEvents.RankDown, args));
+    }
+
+    // A single publisher drains the queue outside the lock, including rewards added by a rank listener.
+    private void PublishRanks()
+    {
+        if (Monitor.IsEntered(_gate)) return;
+        lock (_gate)
+        {
+            if (_publishingRanks || _rankEvents.Count == 0) return;
+            _publishingRanks = true;
+        }
+        while (true)
+        {
+            BotEvent next;
+            lock (_gate)
+            {
+                if (_rankEvents.Count == 0)
+                {
+                    _publishingRanks = false;
+                    return;
+                }
+                next = _rankEvents.Dequeue();
+            }
+            _bus.Publish(next);
+        }
     }
 
     /// <summary>Unused options go back to null, so they stay out of the file.</summary>
