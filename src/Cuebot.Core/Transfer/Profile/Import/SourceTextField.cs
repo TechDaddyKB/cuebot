@@ -106,6 +106,7 @@ internal sealed partial class SourceTextField(SourceTextRun run, ActionRunContex
             };
         }
         if (name == "suspicioususertypes") return Arg("types") is { } types ? string.Join(", ", types.Split(',', StringSplitOptions.TrimEntries)) : null;
+        if (TextCodes.QueueUsers().Match(name) is { Success: true } waiting) return QueueUsers(TextCodes.Number(waiting.Groups[1].Value));
         if (name.Contains("user", StringComparison.Ordinal)) return UserValue(name);
         if (TextCodes.TimeLeaders().Match(name) is { Success: true } top) return TimeLeaders(TextCodes.Number(top.Groups[1].Value));
         if (name.StartsWith("top", StringComparison.Ordinal)) return Leaders(name);
@@ -128,6 +129,7 @@ internal sealed partial class SourceTextField(SourceTextRun run, ActionRunContex
             "messagesourcechannel" => Arg("sourceBroadcasterUserName") ?? InMessage(""),
             "messagesourcechannelid" => Arg("sourceBroadcasterId") ?? InMessage(""),
             "isanonymous" => Flag(Arg("isAnonymous")),
+            "gamequeuetotal" => run.Services.Queue?.Total.ToString(Inv),
             "goalachieved" => Flag(Arg("isAchieved")),
             "gifthasvisualeffect" => Flag(Arg("gift.hasVisualEffect")),
             "obssourcevisible" => Flag(Arg("visible")),

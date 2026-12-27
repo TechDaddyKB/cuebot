@@ -7,13 +7,14 @@ using Cuebot.Core.Quotes;
 using Cuebot.Core.Transfer.Profile.Reports;
 using Cuebot.Core.Users;
 using Cuebot.Core.Users.WatchTime;
+using Cuebot.Core.ViewerQueues;
 
 namespace Cuebot.Core.Transfer.Profile.Import;
 
 /// <summary>Read-only services for an imported action. Created only on a marked run.</summary>
 public sealed record SourceTextServices(UserRegistry? Users = null, PointsService? Points = null, QuoteStore? Quotes = null,
     ChatHub? Chat = null, AccountLinks? Links = null, IEnumerable<ISourceTextProvider>? Providers = null,
-    WatchTimeService? Watch = null, ViewerNotes? Notes = null)
+    WatchTimeService? Watch = null, ViewerNotes? Notes = null, ViewerQueue? Queue = null)
 {
     /// <summary>How long one question to a platform, or one large local list, may take.</summary>
     internal TimeSpan ReadLimit { get; init; } = TimeSpan.FromSeconds(2);

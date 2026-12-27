@@ -243,6 +243,7 @@ window.addEventListener("onEventReceived", function (obj) {
   overlay: { isEditorMode: false, muted: false, paused: false },
   polls: [ /* the latest poll and prediction from each place */ ],              // Cuebot only
   giveaway: null,                                                                // Cuebot only: the giveaway, or null
+  queue: null,                                                                   // Cuebot only: the viewer queue, like cuebot-queue below
   media: null,                                                                   // Cuebot only: media requests
   emulated: false                                                                // true in the editor preview
 }
@@ -335,6 +336,7 @@ These are the `listener` names that come with `onEventReceived`.
 | `widget-button` | The same click, in the form StreamElements' documentation shows: `{ field, value }`. | No |
 | `cuebot-poll` | A poll or prediction changed (Cuebot only). | No |
 | `cuebot-giveaway` | A giveaway changed (Cuebot only). | No |
+| `cuebot-queue` | The [viewer queue](../chat/viewer-queue.md) changed (Cuebot only): `{ open, total, viewers }`. Each viewer has an `id`, `name` and `platform`, the next one first. At most 100 are sent. | No |
 | `cuebot-media` | The media request list changed (Cuebot only). | No |
 | `cuebot-charity` | A charity campaign started, moved or ended (Cuebot only): `{ campaignId, charity, description, logo, website, raised, target, currency, status, service }`. A raw `event` follows it. | No |
 

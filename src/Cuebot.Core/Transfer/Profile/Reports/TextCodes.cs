@@ -31,11 +31,14 @@ internal static partial class TextCodes
     [GeneratedRegex(@"^(argdelimited|arg|quote|randomnumber|unicode)([0-9]+)(?::([0-9]+))?(text|numberdisplay)?$", RegexOptions.CultureInvariant)]
     internal static partial Regex Numbered();
 
-    [GeneratedRegex(@"^(?:top[0-9]+(?:bitscheered(?:day|week|month|year|all)?|subscribers|subgifters|substreaks|kicksgifted(?:lifetime|month|week)?)|topbitscheered(?:day|week|month|year|all)?amount|gameanswer[0-9]+|gamequeueusers[0-9]+|vconnectmessageargument[0-9]+)$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(?:top[0-9]+(?:bitscheered(?:day|week|month|year|all)?|subscribers|subgifters|substreaks|kicksgifted(?:lifetime|month|week)?)|topbitscheered(?:day|week|month|year|all)?amount|gameanswer[0-9]+|vconnectmessageargument[0-9]+)$", RegexOptions.CultureInvariant)]
     private static partial Regex Unsupported();
 
     [GeneratedRegex(@"^top([0-9]+)time$", RegexOptions.CultureInvariant)]
     internal static partial Regex TimeLeaders();
+
+    [GeneratedRegex(@"^gamequeueusers([0-9]+)$", RegexOptions.CultureInvariant)]
+    internal static partial Regex QueueUsers();
 
     [GeneratedRegex(@"^(?:topbitscheered(?:day|week|month|year|all)?|streamtogetherparticipant[0-9]+)$", RegexOptions.CultureInvariant)]
     private static partial Regex UnsupportedPerson();
@@ -63,6 +66,7 @@ internal static partial class TextCodes
             if (Clock.Contains(name) || Events.Contains(name)) return new(name, TextCodeStatus.Answered);
             if (Runtime.Contains(name)) return new(name, own.Quotes(name) ?? Known(name));
             if (TimeLeaders().IsMatch(name)) return new(name, TextCodeStatus.Differs);
+            if (QueueUsers().Match(name) is { Success: true } queue) return new(name, Number(queue.Groups[1].Value) is null ? TextCodeStatus.NotYet : TextCodeStatus.Answered);
             if (Missing.Contains(name) || Unsupported().IsMatch(name)) return new(name, TextCodeStatus.NotYet);
             if (Numbered().Match(name) is { Success: true } match && NumberStatus(match) is { } number) return new(name, number == TextCodeStatus.Answered ? own.Quotes(name) ?? number : number);
             if (own.Judge(name) is { } status) return new(name, status);

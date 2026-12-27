@@ -126,9 +126,9 @@ public sealed partial class MoveReportBuilder
                 draft.Add(check.Outcome, where, check.Text);
                 if (check.Outcome == MoveOutcome.NeedsYou) _tasks.Add(check.Task, check.Text, draft.Name);
             }
-            if ((Import.LocalReview.Problem(step) ?? Import.CommandStep.Problem(step, id => _own.GetValueOrDefault(id))) is { } problem) draft.Add(MoveOutcome.NeedsYou, where, problem);
+            if ((Import.LocalReview.Problem(step) ?? Import.CommandStep.Problem(step, _profile, id => _own.GetValueOrDefault(id))) is { } problem) draft.Add(MoveOutcome.NeedsYou, where, problem);
             if (step.Kind == "SoundActionModel" && step.Fields.Integer("ActionType") != 1 && NoOutput(step)) draft.Add(MoveOutcome.NeedsYou, where, Import.AudioSteps.MissingDevice);
-            if (Import.LocalReview.Difference(step) is { } note) draft.Add(MoveOutcome.Differs, where, note);
+            if ((Import.LocalReview.Difference(step) ?? Import.QueueSteps.Difference(step, _profile.Settings)) is { } note) draft.Add(MoveOutcome.Differs, where, note);
             if (Import.LocalReview.MissingFile(step) is { } missing)
             {
                 draft.Add(MoveOutcome.NeedsYou, where, missing);

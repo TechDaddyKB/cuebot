@@ -75,6 +75,7 @@
       polls: (hello && hello.polls) || [],   // Cuebot: the latest poll and prediction per source
       giveaway: (hello && hello.giveaway) || null,   // Cuebot: the current giveaway
       media: (hello && hello.media) || null,         // Cuebot: media requests
+      queue: (hello && hello.queue) || null,         // Cuebot: the viewer queue
       ...(wheel ? { wheel } : {}),
       emulated: false
     };
@@ -320,6 +321,7 @@
         }
         if (message.listener === "cuebot-giveaway" && hello) hello.giveaway = message.event;
         if (message.listener === "cuebot-media" && hello) hello.media = message.event;
+        if (message.listener === "cuebot-queue" && hello) hello.queue = message.event;
         broadcast({ type: "event", listener: message.listener, event: message.event });
         break;
       case "session":

@@ -234,6 +234,7 @@ Use Edit… to design each alert.`
 | **Poll and prediction** | Live results of a poll or prediction | [Poll and prediction](widgets/poll.md) |
 | **Wheel** | Spin for a prize and run an action when it lands | [Prize wheel](#prize-wheel) |
 | **Giveaway** | Your giveaway, how to enter, and a spinning winner reveal | [Giveaway](widgets/giveaway.md) |
+| **Viewer queue** | Who waits to play with you, and who is next | [Viewer queue](widgets/viewer-queue.md) |
 | **Media request player** | Plays the videos viewers asked for | [Media request player](widgets/media-player.md) |
 | **Charity campaign** | Progress of a charity drive | [Charity campaign](widgets/charity.md) |
 | **Product showcase** | Your merch, and merch purchases | [Product showcase](widgets/product-showcase.md) |

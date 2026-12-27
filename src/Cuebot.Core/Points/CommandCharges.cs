@@ -49,13 +49,36 @@ public sealed partial class PointsService
 
         public (Action Notify, Action Refund) Commit()
         {
+            var paid = Commit(queue: false);
+            return (paid.Notify, paid.Refund);
+        }
+
+        public (Action Notify, Action Refund, Action? Keep) Commit(bool queue)
+        {
             var notify = Apply(refund: false);
+            Guid? receipt = null;
+            if (queue && _debits.Count != 0)
+            {
+                var id = Guid.NewGuid();
+                receipt = id;
+                points._vars.HoldQueuePrice(_debits.Values.Select(d => new OpenStake(id, d.Platform, d.Id, d.Variable, d.Amount) { QueuePrice = true }));
+            }
             return (notify, () =>
             {
                 Action publish;
-                lock (points._gate) publish = points._vars.Locked(() => Apply(refund: true));
+                lock (points._gate) publish = points._vars.Locked<Action>(() =>
+                {
+                    if (receipt is { } id && !points._vars.ReleaseQueuePrice(id)) return () => { };
+                    return Apply(refund: true);
+                });
                 publish();
-            });
+            }, receipt is not null ? Keep : null);
+
+            void Keep()
+            {
+                if (receipt is { } id && points._vars.Locked(() => points._vars.ReleaseQueuePrice(id)))
+                    points._vars.Flush();
+            }
         }
 
         private Action Apply(bool refund)

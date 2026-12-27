@@ -90,6 +90,7 @@ public interface IRunActionCheck
 /// <param name="Ended">Told once when an admitted run is over: whether it started at all, and whether it went well.</param>
 public sealed record RunAdmission(string? WhyNot, IReadOnlyDictionary<string, object?>? Values = null, Action<bool, bool>? Ended = null)
 {
+    internal Action? KeepQueuePrice { get; init; }
     public static RunAdmission Free { get; } = new((string?)null);
 }
 
@@ -136,7 +137,7 @@ public sealed class RunActionSubAction(ProfileService profile, IRunActionCheck? 
 
         // Waiting for a run that itself waits in a queue could never end (this run may hold that queue), so it runs at once.
         var wait = p.GetBool("wait", true);
-        var turns = new PaidTurns(context.Turns);
+        var turns = new PaidTurns(context.Turns, admission.KeepQueuePrice);
         var run = context.Engine.RunNestedAsync(context, target, $"Run from '{context.Action.Name}'", ct, args, useQueue: !wait && p.GetBool("useQueue"), turns);
         if (admission.Ended is { } ended) run = TellEnd(run, ended, turns);
         if (!wait) _ = LogFailureAsync(run, target.Name, context);

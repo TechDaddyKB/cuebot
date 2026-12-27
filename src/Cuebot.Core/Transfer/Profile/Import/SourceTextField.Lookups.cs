@@ -26,7 +26,7 @@ internal sealed partial class SourceTextField
     // Read only data used by this step, after the preceding steps have supplied their arguments.
     internal async Task PrepareAsync(string name, CancellationToken ct)
     {
-        if (name.StartsWith("lookup", StringComparison.Ordinal) || name == "suspicioususertypes") return;
+        if (name.StartsWith("lookup", StringComparison.Ordinal) || name == "suspicioususertypes" || name.StartsWith("gamequeue", StringComparison.Ordinal)) return;
         if (name == "streamyoutubeid" && Answer(name) is null)
         {
             await run.FetchAsync(context, "YouTube", SourceTextQuery.Stream, "", ct).ConfigureAwait(false);

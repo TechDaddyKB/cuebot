@@ -826,7 +826,7 @@ public sealed class DashboardTests : IAsyncDisposable
             {
                 var type = registry.GetSubAction(step.Type)!;
                 Assert.All(step.Parameters.Keys, key => Assert.Contains(type.Parameters, p => p.Key == key));
-                if (step.Branches.Count > 0) Assert.Equal(step.Branches.Keys.Order(), type.Branches.Order());
+                if (step.Branches.Count > 0) Assert.Equal(step.Branches.Keys.Order(), SubActionBranches.For(type, step).Order());
             }
             // Every variable in what it writes has a made-up value.
             Assert.All(starters.Preview(starter), line => Assert.False(line.Text.Contains('%') || line.Text.Contains('$'), $"{starter.Word}: {line.Text}"));

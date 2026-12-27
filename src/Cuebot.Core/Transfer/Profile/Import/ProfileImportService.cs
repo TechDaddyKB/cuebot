@@ -78,6 +78,8 @@ public sealed class ProfileImportService : IDisposable
     /// <summary>The open profile, and whether Cuebot is switching to another one. Null without profiles.</summary>
     public Func<(string? Id, bool Switching)>? ActiveProfile { get; set; }
 
+    internal Func<bool>? QueueIsJoining { get; init; }
+
     /// <summary>A chat game holds points of viewers right now.</summary>
     internal Func<bool>? GameIsOpen { get; init; }
 
@@ -88,7 +90,8 @@ public sealed class ProfileImportService : IDisposable
     // The same is true of the price of a waiting spin, and the wheel and its prize actions must not change under it.
     private void ThrowIfPlaying()
     {
-        var message = GameIsOpen?.Invoke() == true ? "A chat game has open bets. Wait until it ends or cancel it, then try again. Nothing was changed."
+        var message = QueueIsJoining?.Invoke() == true ? "A paid viewer queue command is still running. Wait for it to finish and try again. Nothing was changed."
+            : GameIsOpen?.Invoke() == true ? "A chat game has open bets. Wait until it ends or cancel it, then try again. Nothing was changed."
             : WheelIsOpen?.Invoke() == true ? "A prize wheel is spinning or has spins waiting. Wait until it stops or cancel the waiting spins, then try again. Nothing was changed."
             : null;
         if (message is null) return;

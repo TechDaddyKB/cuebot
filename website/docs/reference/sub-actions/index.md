@@ -74,6 +74,7 @@ A **sub-action** is one step of an action: the "then do this" part. An action ru
 | [Users](users.md) | 7 |
 | [Variables](variables.md) | 11 |
 | [veadotube](veadotube.md) | 6 |
+| [Viewer queue](viewer-queue.md) | 8 |
 | [VMC (3D avatars)](vmc-3d-avatars.md) | 2 |
 | [VNyan](vnyan.md) | 5 |
 | [Voice Control](voice-control.md) | 5 |

@@ -34,6 +34,7 @@ public sealed class BotEvent
     // Optional delivery receipts, never copied into action arguments or replayed.
     // A wheel dispatches its pinned prize separately, even if the same action listens for all results.
     internal Guid? ReservedAction { get; init; }
+    internal Action? KeepQueuePrice { get; set; }
     internal Action<Guid>? RunSelected { get; set; }
     internal string? FailureReply { get; init; }
     internal Task<bool>? Reply { get; set; }

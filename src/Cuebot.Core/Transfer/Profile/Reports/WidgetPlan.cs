@@ -17,7 +17,7 @@ internal sealed partial class WidgetPlan
     public const string Code = "code";
 
     private const int Text = 0, Image = 1, Video = 2, Html = 4, PersistentTimer = 8, Label = 9, StreamBoss = 10, Goal = 11, Chat = 12, Credits = 13,
-        EventList = 15, Leaderboard = 16, PersistentEmotes = 19, Poll = 20, Script = 998, Custom = 999;
+        Queue = 14, EventList = 15, Leaderboard = 16, PersistentEmotes = 19, Poll = 20, Script = 998, Custom = 999;
 
     private readonly SourceFields _item;
 
@@ -82,6 +82,7 @@ internal sealed partial class WidgetPlan
             case Leaderboard: LeaderWidget(); break;
             case PersistentEmotes: EmoteWidget(); break;
             case Poll: PollWidget(); break;
+            case Queue: QueueWidget(); break;
         }
     }
 
@@ -453,6 +454,25 @@ internal sealed partial class WidgetPlan
         if (_item.Flag("UseWithTriviaGameCommand") || _item.Flag("UseWithBetGameCommand")) Differs("It does not show trivia and bets.");
     }
 
+    /// <summary>The other bot showed names only, each in a box of the saved size.</summary>
+    internal static double QueueRows(SourceFields item) => Math.Floor(Clamp(item.Number("TotalToShow"), 1, 50, 5));
+
+    private void QueueWidget()
+    {
+        Target = "viewerqueue";
+        foreach (var text in new[] { "title", "joinText", "closedText", "moreText" }) Settings[text] = "";
+        foreach (var extra in new[] { "showNumbers", "showTotal", "showPlatform" }) Settings[extra] = false;
+        Settings["maxItems"] = QueueRows(_item);
+        Style("textSize", "textColor", 10, 120);
+        Settings["bold"] = _item.Flag("Bold");
+        Settings["align"] = Align();
+        Settings["radius"] = 0;
+        Paint("ShadowColor", "shadowColor");
+        Paint("BackgroundColor", "background");
+        Paint("BorderColor", "borderColor");
+        Differs("The names are in one box, without pictures of the viewers.");
+    }
+
     // ---- settings that many share ------------------------------------------------------------------------------------
 
     private void Style(string? size, string colour, int least, int most)
@@ -567,12 +587,15 @@ internal sealed record WidgetPlace(double X, double Y, double Width, double Heig
             "subathon" => (640, 200),
             "hypeboss" => (640, 140),
             "poll" => (560, 380),
+            "viewerqueue" => (380, 60),
             "chatbox" => (480, 600),
             OverlayLayerTypes.Video => (640, 360),
             OverlayLayerTypes.Image => (400, 300),
             _ => (600, 120),
         };
         double w = Size("Width", width), h = Size("Height", height), x = At("XPosition"), y = At("YPosition");
+        // The saved height is that of one name.
+        if (target == "viewerqueue") h = Math.Min(h * WidgetPlan.QueueRows(item), OverlayStore.MaxSize);
         if (target == "wheel") w = h = Size("Size", 720);
         if (IsCentred(item)) return new(Math.Round(CanvasWidth * x / 100 - w / 2), Math.Round(CanvasHeight * y / 100 - h / 2), w, h, null);
         var random = item.Choice("PositionType")!.Number == Random;

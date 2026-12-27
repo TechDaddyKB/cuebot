@@ -34,7 +34,13 @@ public sealed partial class MoveReportBuilder
                 continue;
             }
             var draft = Add(new Draft { Section = SourceSection.Settings, Group = MoveGroup.Settings, Name = SettingName(name, entry), Kind = "Setting" }, name == RegularHoursImport.Setting ? new SourceId(SourceSection.Settings, name) : null);
-            if (entry.Reason == "setting_service_port_reconnect" && !_services.Contains(Compact(entry.ReasonArg ?? "")))
+            if (name is "GameQueueUserJoinedCommandID" or "GameQueueUserSelectedCommandID"
+                && (_profile.Settings.Id(name) is not { } id || !_own.TryGetValue(id, out var command) || !ViewerQueueImport.TriggersOf(command, _profile).Any()))
+            {
+                CountKind(entry);
+                draft.Add(MoveOutcome.NeedsYou, "", "Cuebot could not find the queue command in this backup. Choose an action for this trigger.");
+            }
+            else if (entry.Reason == "setting_service_port_reconnect" && !_services.Contains(Compact(entry.ReasonArg ?? "")))
             {
                 // Every backup has a port for these programs, used or not.
                 CountKind(entry);
@@ -70,6 +76,9 @@ public sealed partial class MoveReportBuilder
         "DefaultStreamingSoftware" => "Your usual streaming app",
         "ExplicitUserRoleRequirements" => "Who can use each command",
         "DelimitedArgumentsSeparator" => "How to split a list in a command",
+        "GameQueueSubPriority" => "Subscribers first in the viewer queue",
+        "GameQueueUserJoinedCommandID" => "Command for joining the viewer queue",
+        "GameQueueUserSelectedCommandID" => "Command for being picked from the viewer queue",
         "LatestSpecialIdentifiersData" => "Recent values used in messages",
         "TwitchAuthenticationMigration" => "Old Twitch sign-in details",
         "SettingsBackupLocation" => "Where backups are saved",

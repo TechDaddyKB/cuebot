@@ -33,6 +33,7 @@ public sealed record CommandParticipant(IReadOnlyDictionary<string, object?> Cha
 
     /// <summary>From the first rank rule. A typed word with the same name wins.</summary>
     internal IReadOnlyDictionary<string, object?>? Rank { get; set; }
+    internal Action? KeepQueuePrice { get; set; }
     internal string Platform => Chat.GetString("platform");
     internal string Id => Chat.GetString("userId");
     internal string User => Chat.GetString("userName") is { Length: > 0 } name ? name : Chat.GetString("user");
@@ -93,7 +94,7 @@ public sealed class CommandAdmission
 public sealed partial class CommandRequirements(PointsService? points = null, TimeProvider? time = null,
     GroupStore? groups = null, UserRegistry? users = null, AccountLinks? links = null, ViewerStatusCache? status = null,
     ICommandRanks? ranks = null, ICommandActionReadiness? readiness = null, CooldownTracker? cooldowns = null,
-    WatchTimeService? watch = null)
+    WatchTimeService? watch = null, ProfileService? profile = null)
 {
     private readonly TimeProvider _time = time ?? TimeProvider.System;
     public CooldownTracker Cooldowns { get; } = cooldowns ?? new(time);
@@ -118,6 +119,8 @@ public sealed partial class CommandRequirements(PointsService? points = null, Ti
             return new(new("This command isn't available to you."));
         if (targets.Any(a => !a.Enabled || readiness?.CanStart(a) == false))
             return new(new("This action isn't ready to run."));
+        var queue = command.ExtraRules?.Requirements?.Any(r => r?.Kind == RequirementKind.Cost) == true
+            && ViewerQueues.JoinQueueStep.CanRun(targets, profile?.Snapshot);
         var notify = new List<Action>();
         var result = Cooldowns.Locked(() => points is null ? Admit() : points.WithCommandCharges(Admit));
         foreach (var publish in notify) publish();
@@ -162,13 +165,16 @@ public sealed partial class CommandRequirements(PointsService? points = null, Ti
             bills.Add(viewer);
             var shared = Cooldowns.StartChecked(bills.SelectMany(b => b.Timers).Where(t => t.Person is null));
             var receipts = bills.Select(b => (b.Viewer, Refund: Pay(b))).ToArray();
+            if (!each)
+                foreach (var other in bills.Where(b => b != viewer)) viewer.Viewer.KeepQueuePrice += other.Viewer.KeepQueuePrice;
             return new(each ? receipts : [(viewer.Viewer, () => { foreach (var r in receipts) r.Refund(); })], shared);
         }
 
         Action Pay(Bill bill)
         {
             var clear = Cooldowns.StartChecked(bill.Timers.Where(t => t.Person is not null));
-            if (bill.Charges?.Commit() is not { } paid) return clear;
+            if (bill.Charges?.Commit(queue) is not { } paid) return clear;
+            bill.Viewer.KeepQueuePrice = paid.Keep;
             notify.Add(paid.Notify);
             return () =>
             {

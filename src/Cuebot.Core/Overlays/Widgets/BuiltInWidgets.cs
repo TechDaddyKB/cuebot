@@ -47,6 +47,7 @@ public static class BuiltInWidgets
         new("wheel", "Wheel", "Wheel"),
         new("poll", "Poll and prediction", "Poll"),
         new("giveaway", "Giveaway", "Giveaway"),
+        new("viewerqueue", "Viewer queue", "ViewerQueue"),
         new("media", "Media request player", "MediaPlayer"),
         new("charity", "Charity campaign", "Charity"),
         new("products", "Product showcase", "Products"),

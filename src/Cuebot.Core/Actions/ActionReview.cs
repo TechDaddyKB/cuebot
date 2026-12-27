@@ -74,6 +74,7 @@ public static class StepApproval
         ["kofi.clearCommissions"] = StepApprovalKind.OwnData, ["spending.newStream"] = StepApprovalKind.OwnData,
         ["wheel.spin"] = StepApprovalKind.OwnData, ["wheel.cancelPending"] = StepApprovalKind.OwnData, ["wheel.resetOdds"] = StepApprovalKind.OwnData,
         ["chatGame.close"] = StepApprovalKind.OwnData, ["chatGame.cancel"] = StepApprovalKind.OwnData,
+        ["viewerQueue.clear"] = StepApprovalKind.OwnData, ["viewerQueue.open"] = StepApprovalKind.OwnData,
         ["points.changeMany"] = StepApprovalKind.OwnData, ["points.resetAll"] = StepApprovalKind.OwnData,
         ["users.resetWatchTime"] = StepApprovalKind.OwnData, ["automod.resetStrikes"] = StepApprovalKind.OwnData,
         ["automod.setMode"] = StepApprovalKind.Moderation, ["automod.permit"] = StepApprovalKind.Moderation,

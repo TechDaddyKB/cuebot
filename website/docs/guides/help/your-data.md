@@ -85,6 +85,19 @@ Cuebot checks a fingerprint of the platform message ID for five minutes to ignor
 The next save clears expired fingerprints. They stay out of backups.
 Game exports contain rules only. Cuebot keeps no separate game statistics. Old backups and chat messages remain.
 
+## Viewer queue
+
+For each viewer who waits in the [viewer queue](../chat/viewer-queue.md), Cuebot saves the name, user ID, platform, roles,
+place, the words they typed after the command and when they joined. This stays on your computer and in backups until
+they play, leave or you empty the queue. Cuebot keeps no list of who played. Restoring an older backup brings its queue back.
+
+The viewer export includes their place. Forgetting a viewer or banning them takes them out. When a YouTube account is
+removed, its place can move to an account the viewer linked in Cuebot. The words they typed and their YouTube roles
+go away. A link from an imported profile does not give anyone access to another account’s place.
+If another account of the same person already waits, a new one cannot join. When only your mods linked those accounts, the
+answer does not say so. Overlays get the first 100 names and their platform, without the typed words or user IDs.
+The commands and your own actions can say names and typed words in chat. Old chat messages and logs remain.
+
 ## Profiles from another bot
 
 Keep the original backup private. It can contain passwords, viewer names and notes. Cuebot reads a private copy

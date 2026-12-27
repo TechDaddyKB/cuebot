@@ -534,6 +534,7 @@ public sealed class OverlayImportTests : IAsyncLifetime
     [InlineData("PersistentEmoteEffect", 19, "'AnimationType':1,'PerEmoteShown':4,'EmoteWidth':50,'Duration':8", "emoterain", "{'style':'float','perMessage':4,'size':50,'duration':8,'command':'','alertBursts':false}")]
     [InlineData("PersistentEmoteEffect", 19, "'AnimationType':4", "emoterain", "{'style':'rain'}", "fall like rain")]
     [InlineData("Poll", 20, "'UseWithTwitchPolls':true,'BarColor':'#abcdef'", "poll", "{'show':'poll','source':'twitch','barColor':'#abcdef','textSize':40}")]
+    [InlineData("GameQueue", 14, "'TotalToShow':1,'BackgroundColor':'#000000','BorderColor':'red'", "viewerqueue", "{'title':'','joinText':'','maxItems':1,'showNumbers':false,'textSize':40,'textColor':'#112233','bold':true,'align':'left','background':'#000000','borderColor':'red'}", "in one box")]
     [InlineData("PersistentTimer", 8, "'InitialAmount':3600", "subathon", "{'timer':'Mine','timeSize':40,'timeColor':'#112233'}", "waits until you start it")]
     public async Task A_widget_becomes_the_widget_of_Cuebot(string type, int number, string fields, string kind, string settings, params string[] told)
     {
@@ -550,6 +551,19 @@ public sealed class OverlayImportTests : IAsyncLifetime
         Assert.All(data, d => Assert.Contains($"\"{d.Key}\"", Host.Get<WidgetCodeStore>().Read(layer.ElementId.Value).Fields));
         Assert.NotEmpty(known);
         Told(item, told);
+    }
+
+    [Theory]
+    [InlineData("'TotalToShow':3,", 3)]
+    [InlineData("", 5)]
+    public async Task The_queue_is_as_high_as_all_its_names(string fields, int count)
+    {
+        System.Globalization.CultureInfo.CurrentCulture = new("de-DE");
+        Add("GameQueue", 14, fields + Place);
+        await _w.ImportAsync();
+        var layer = Assert.Single(Overlay.Layers);
+        Assert.Equal((500, 80 * count), (layer.Width, layer.Height));
+        Assert.True(Host.Get<WidgetLibrary>().MayRun(layer));
     }
 
     [Theory]
@@ -582,7 +596,6 @@ public sealed class OverlayImportTests : IAsyncLifetime
 
     [Theory]
     [InlineData("YouTube", 3, "'VideoID':'x'")]
-    [InlineData("GameQueue", 14, "'TotalToShow':1")]
     [InlineData("Wheel", 17, "'Size':1")]
     [InlineData("DiscordReactiveVoice", 21, "'UserWidth':1")]
     [InlineData("Label", 9, "'Displays':{'100':{'Type':100,'IsEnabled':true}}")]

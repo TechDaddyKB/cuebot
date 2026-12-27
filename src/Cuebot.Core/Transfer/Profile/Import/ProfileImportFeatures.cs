@@ -29,11 +29,13 @@ public static class ProfileImportFeatures
         services.AddSingleton<ISourceStepTranslator, FileStep>();
         services.AddSingleton<ISourceStepTranslator, ViewerSteps>();
         services.AddSingleton<ISourceStepTranslator, AudioSteps>();
+        services.AddSingleton<ISourceStepTranslator, QueueSteps>();
         services.AddSingleton<ISourceStartTranslator, CommandStarts>();
         services.AddSingleton<IImportStore, HotkeyImportStore>();
         services.AddSingleton<Func<CommandService>>(sp => sp.GetRequiredService<CommandService>);
         services.AddServiceSteps();
         OverlayImport.Register(services);
+        ViewerQueueImport.Register(services);
         services.AddSingleton<IProfileImportPart, CounterImport>();
         services.AddSingleton<IProfileImportPart>(sp => new CommandImport(sp.GetServices<ISourceStepTranslator>(), sp.GetServices<ISourceStartTranslator>(),
             sp.GetRequiredService<ISourceTextConverter>(), sp.GetRequiredService<IImportLinks>()));
@@ -42,6 +44,7 @@ public static class ProfileImportFeatures
             sp.GetRequiredService<GlobalVariables>(), sp.GetRequiredService<AppPaths>(), sp.GetRequiredService<AppLog>(),
             sp.GetServices<IProfileImportPart>, sp.GetServices<IImportStore>(), links: sp.GetRequiredService<IImportLinks>(), voices: () => sp.GetService<IImportAudio>()?.Inventory())
         {
+            QueueIsJoining = () => sp.GetService<Variables.UserVariables>() is { } balances && balances.Locked(() => balances.Bets.Any(b => b.QueuePrice)),
             GameIsOpen = () => sp.GetService<Variables.UserVariables>() is { } variables && variables.Locked(() => variables.Bets.Count > 0),
             WheelIsOpen = () => sp.GetService<Overlays.Wheels.WheelService>()?.IsOpen == true,
             ActiveProfile = () => sp.GetService<ProfileSwitcher>() is { } switcher ? (switcher.Current?.Id, switcher.IsSwitching) : (null, false),

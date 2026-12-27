@@ -318,6 +318,7 @@
         polls: previewDoc.polls || [],
         giveaway: previewDoc.giveaway || null,
         media: previewDoc.media || null,
+        queue: previewDoc.queue || null,
         emulated: true
       }
     });

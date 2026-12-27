@@ -190,7 +190,8 @@ public sealed class ActionEngine : IDisposable
         {
             TriggerArgs.AddDerived(m.Args);
             AddTriggerArgs(m.Args, m.Type, m.Trigger, e.Type);
-            started.Add(RunAsync(m.Action, m.Args, depth: 0, m.Type.DisplayName, CancellationToken.None, newRunId: runId, imported: m.Trigger.Imported));
+            started.Add(RunAsync(m.Action, m.Args, depth: 0, m.Type.DisplayName, CancellationToken.None, newRunId: runId, imported: m.Trigger.Imported,
+                turns: e.KeepQueuePrice is null ? null : new PaidTurns(keepQueuePrice: e.KeepQueuePrice)));
         }
         return started;
     }
@@ -581,7 +582,7 @@ public sealed class ActionEngine : IDisposable
         var watch = new Stopwatch();
         string? error = null;
         var state = ActionRunState.Failed;
-        turns ??= new();
+        turns ??= new(keepQueuePrice: admission?.KeepQueuePrice);
         DateTimeOffset? startedAtValue = null;
         try
         {
