@@ -23,6 +23,16 @@ helps find it in the log.
 - [ ] Optional: run the automated tests for what you will use on stream (see [Running](#running)), for example
       `tools/run-live-tests.sh Kick`. Leave `CUEBOT_LIVE_STREAM` unset so nothing goes live.
 
+**The new menu** (new in the version after 1.1.1)
+
+- [ ] After the update, with your own settings: every page is still there and **Show everything** is ticked. Untick it:
+      each section shows its main pages and **Show … more**. Tick it again.
+- [ ] Type an old page name in the box at the top (Ctrl+K), such as "Live readiness": it finds the page.
+- [ ] The tray menu lists no apps or services. Tick both boxes on **Settings > Settings > General**, card **Window and
+      tray**: it lists what is connected, and of what is not connected only what you set up.
+- [ ] **On stream > Top Spenders**: pick **Since date** and **Date range**. The totals match what you know of those days,
+      also in the phone app.
+
 **Twitch rewards** (Connect > Twitch)
 
 - [ ] **Rewards** tab: **Load from Twitch** lists your rewards, and "N of 50 rewards used" matches your Twitch

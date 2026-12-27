@@ -69,7 +69,20 @@
     </Border>
 
     <WrapPanel x:Name="Filters" DockPanel.Dock="Top" ItemSpacing="8" LineSpacing="6" Margin="0,0,0,8">
-      <ComboBox ItemsSource="{x:Static vm:TopSpendersViewModel.Periods}" SelectedItem="{Binding Period}" Width="150" />
+      <ComboBox x:Name="PeriodBox" ItemsSource="{x:Static vm:TopSpendersViewModel.Periods}" SelectedItem="{Binding Period}" Width="150"
+                ToolTip.Tip="How far back to count. 'Since date' and 'Date range' let you choose the dates in a calendar." />
+      <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding PicksFrom}">
+        <TextBlock Text="From" VerticalAlignment="Center" IsVisible="{Binding PicksTo}" />
+        <CalendarDatePicker x:Name="FromDay" SelectedDate="{Binding From}" DisplayDateEnd="{Binding Today}" FirstDayOfWeek="{Binding WeekStart}" Width="150"
+                            SelectedDateFormat="Custom" CustomDateFormatString="d MMM yyyy" AutomationProperties.Name="First date"
+                            ToolTip.Tip="The first day to count, from midnight." />
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding PicksTo}">
+        <TextBlock Text="To" VerticalAlignment="Center" />
+        <CalendarDatePicker x:Name="ToDay" SelectedDate="{Binding To}" DisplayDateEnd="{Binding Today}" FirstDayOfWeek="{Binding WeekStart}" Width="150"
+                            SelectedDateFormat="Custom" CustomDateFormatString="d MMM yyyy" AutomationProperties.Name="Last date"
+                            ToolTip.Tip="The last day to count. That whole day counts too." />
+      </StackPanel>
       <ComboBox ItemsSource="{Binding Platforms}" SelectedItem="{Binding Platform}" Width="170" />
       <CheckBox Content="Count linked accounts as one" IsChecked="{Binding CombineLinked}" VerticalAlignment="Center"
                 ToolTip.Tip="With All platforms: a viewer who linked their accounts (Games &amp; Commands) is one row with all their support. Removing purchases works with this off." />

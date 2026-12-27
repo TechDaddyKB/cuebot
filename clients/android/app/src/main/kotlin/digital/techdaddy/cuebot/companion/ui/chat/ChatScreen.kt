@@ -1,5 +1,28 @@
 package digital.techdaddy.cuebot.companion.ui.chat
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.layout.Layout
+import digital.techdaddy.cuebot.companion.ui.shortWindow
+import digital.techdaddy.cuebot.core.StreamState
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
+import digital.techdaddy.cuebot.companion.ui.dashboard.DashboardViewModel
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -13,6 +36,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -32,15 +56,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.interaction.DragInteraction
@@ -64,17 +82,18 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import digital.techdaddy.cuebot.companion.AppContainer
 import digital.techdaddy.cuebot.companion.ui.ConnectionGate
+import digital.techdaddy.cuebot.companion.ui.LocalOpenMenu
 import digital.techdaddy.cuebot.companion.ui.MenuButton
 import digital.techdaddy.cuebot.companion.ui.ReconnectingBar
 import digital.techdaddy.cuebot.companion.ui.Unavailable
 import digital.techdaddy.cuebot.companion.ui.theme.LocalCuebotColors
 import digital.techdaddy.cuebot.core.ChatLine
 import digital.techdaddy.cuebot.core.EventsCardSettings
-import digital.techdaddy.cuebot.core.FeedItem
 import digital.techdaddy.cuebot.core.ModAction
 import digital.techdaddy.cuebot.core.PlatformCapabilities
 import digital.techdaddy.cuebot.core.SendAs
@@ -83,93 +102,140 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ChatScreen(vm: ChatViewModel, container: AppContainer, events: List<FeedItem>, goToSettings: () -> Unit) {
+fun ChatScreen(vm: ChatViewModel, container: AppContainer, board: DashboardViewModel.UiState, goToSettings: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     val values by container.store.values.collectAsStateWithLifecycle()
     val card = EventsCardSettings.from(values)
-    Column(Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = { Text("Chat") },
-            navigationIcon = { MenuButton() },
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = LocalCuebotColors.current.ground),
-        )
-        ConnectionGate(container, goToSettings) {
-            // The events card (issue #45): beside chat when both fit, a strip above it otherwise; hidden in Settings.
-            BoxWithConstraints(Modifier.fillMaxSize()) {
-                val shown = card.filter(events)
-                when {
-                    !card.visible -> Content(vm, state)
-                    maxWidth >= WIDE_CHAT -> Row(Modifier.fillMaxSize()) {
-                        Box(Modifier.weight(1f)) { Content(vm, state) }
-                        EventsPanel(shown)
-                    }
-                    else -> Column(Modifier.fillMaxSize()) {
-                        EventsStrip(shown, card.expanded) { container.store.put(EventsCardSettings.EXPANDED_KEY, (!card.expanded).toString()) }
-                        Box(Modifier.weight(1f)) { Content(vm, state) }
-                    }
-                }
+    val density = LocalDensity.current
+    val keyboard = WindowInsets.ime.getBottom(density) > 0
+    val constrained = keyboard && shortWindow()
+    var sheet by rememberSaveable { mutableStateOf(false) }
+    var acting by remember { mutableStateOf<ChatLine?>(null) }
+    val dismissHint = { container.store.put("chat.moderationHintDismissed", "true") }
+    Column(Modifier.fillMaxSize().imePadding()) {
+        if (!constrained) Row(Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+            MenuButton()
+            Text("Chat", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = if (LocalOpenMenu.current == null) 16.dp else 8.dp, end = 8.dp))
+            if (!keyboard && state.rows.isNotEmpty() && values["chat.moderationHintDismissed"] != "true") {
+                Text("Tap a message to moderate", style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f, fill = false))
+                IconButton(onClick = dismissHint) { Icon(Icons.Filled.Close, "Dismiss hint") }
             }
         }
-    }
-}
-
-/**
- * From this width the events card sits beside chat instead of above it: only when chat still gets [CHAT_MIN_WIDTH]
- * next to the card (a tablet in landscape, a large tablet upright). A 600dp tablet held upright gets the strip above
- * chat, or chat and its "Send as" row would be squeezed into half the screen.
- */
-private val CHAT_MIN_WIDTH = 480.dp
-private val WIDE_CHAT = EventsPanelWidth + CHAT_MIN_WIDTH
-
-@Composable
-private fun Content(vm: ChatViewModel, state: ChatViewModel.UiState) {
-    var acting by remember { mutableStateOf<ChatLine?>(null) }
-    when {
-        state.tooOld -> Unavailable(
-            Icons.Filled.SystemUpdate, "Update Cuebot",
-            "This Cuebot is too old for the Chat tab. Update Cuebot on your computer to read and moderate chat here.",
-        )
-        else -> Column(Modifier.fillMaxSize().imePadding()) {
-            if (state.isReconnecting) ReconnectingBar()
-            PlatformFilter(state, vm::showPlatform)
-            Messages(state, Modifier.weight(1f)) { acting = it }
-            state.error?.let { Text(it, color = LocalCuebotColors.current.bad, modifier = Modifier.padding(horizontal = 12.dp)) }
-            OutcomeLine(state.outcome, vm::dismissOutcome)
-            HorizontalDivider(color = LocalCuebotColors.current.line)
-            SendBox(vm, state)
+        ConnectionGate(container, goToSettings) {
+            if (state.tooOld) {
+                Unavailable(Icons.Filled.SystemUpdate, "Update Cuebot", "Update Cuebot on your computer to use Chat.")
+                return@ConnectionGate
+            }
+            BoxWithConstraints(Modifier.fillMaxSize().then(if (constrained) Modifier.statusBarsPadding() else Modifier)) {
+                val shown = card.filter(board.dashboard?.feed.orEmpty())
+                val settings = goToSettings.takeIf { card.groups.isEmpty() }
+                val empty = when {
+                    settings != null -> "No event types selected"
+                    board.tooOld || board.error != null -> "Events unavailable"
+                    board.dashboard == null -> "Loading events…"
+                    else -> "No events yet"
+                }
+                val layout = eventLayout(maxWidth.value, maxHeight.value, density.fontScale, keyboard)
+                val panel = card.visible && layout.panel
+                val compact = layout.compact
+                val limit = layout.listHeight.dp
+                val filters = state.filters(board.dashboard?.connections.orEmpty())
+                // A low, wide window (a phone held sideways) opens the events next to the messages, so chat stays in view.
+                val beside = compact && !keyboard && !panel && maxWidth >= 520.dp
+                val strip: @Composable () -> Unit = {
+                    if (card.visible && !panel) EventsStrip(shown, card.expanded && (beside || !compact), limit, empty, settings, list = !beside) {
+                        if (compact && !beside) sheet = true
+                        else container.store.put(EventsCardSettings.EXPANDED_KEY, (!card.expanded).toString())
+                    }
+                }
+                val sharedRow = compact && maxWidth >= 520.dp && card.visible && !panel
+                Row(Modifier.fillMaxSize()) {
+                    Column(Modifier.weight(1f)) {
+                        // Keep input reachable even when the keyboard leaves only a couple of rows.
+                        Column(Modifier.weight(1f)) {
+                            if (state.isReconnecting) ReconnectingBar((state.streamState as? StreamState.Reconnecting)?.busy == true)
+                            if (constrained) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    MenuButton()
+                                    Box(Modifier.weight(1f)) { strip() }
+                                    Box(Modifier.weight(1f)) { PlatformFilter(filters, state, vm::showPlatform) }
+                                }
+                            } else if (sharedRow) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(Modifier.weight(1f)) { strip() }
+                                    Box(Modifier.weight(1f)) { PlatformFilter(filters, state, vm::showPlatform) }
+                                }
+                            } else {
+                                strip()
+                                if (!keyboard || this@BoxWithConstraints.maxHeight >= 420.dp) PlatformFilter(filters, state, vm::showPlatform)
+                            }
+                            if (!state.loaded) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                            else if (state.error != null && state.rows.isEmpty()) {
+                                Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                                    Text(state.error.orEmpty())
+                                    TextButton(onClick = vm::retry) { Text("Retry") }
+                                }
+                            } else {
+                                Row(Modifier.weight(1f)) {
+                                    Messages(state, Modifier.weight(1f), { vm.showPlatform(null) }) { dismissHint(); acting = it }
+                                    if (beside && card.visible && card.expanded)
+                                        EventList(shown, Modifier.width(240.dp).fillMaxHeight().padding(horizontal = 8.dp), empty, settings)
+                                }
+                                if (state.error != null) TextButton(onClick = vm::retry) { Text("${state.error} · Retry") }
+                            }
+                            OutcomeLine(state.outcome, vm::dismissOutcome)
+                        }
+                        HorizontalDivider(color = LocalCuebotColors.current.line)
+                        SendBox(vm, state, compact)
+                    }
+                    if (panel) EventsPanel(shown, empty, settings)
+                }
+                if (sheet && card.visible) ModalBottomSheet(onDismissRequest = { sheet = false },
+                    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+                    Text("Events", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 12.dp))
+                    EventList(shown, Modifier.fillMaxWidth().padding(12.dp), empty, settings)
+                }
+            }
         }
     }
     acting?.let { line -> ModerationDialog(line, state.capabilities(line.platform), vm, onClose = { acting = null }) }
 }
 
 @Composable
-private fun PlatformFilter(state: ChatViewModel.UiState, choose: (String?) -> Unit) {
-    if (state.platforms.size < 2) return
-    LazyRow(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        item {
-            FilterChip(selected = state.filter == null, onClick = { choose(null) }, label = { Text("All") }, modifier = Modifier.testTag("chat-filter-all"))
+private fun PlatformFilter(platforms: List<String>, state: ChatViewModel.UiState, choose: (String?) -> Unit) {
+    if (platforms.size < 2 && state.filter == null) return
+    val list = rememberLazyListState()
+    LaunchedEffect(state.filter) { list.scrollToItem(0) }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("Show ", style = MaterialTheme.typography.labelMedium)
+        LazyRow(Modifier.weight(1f), state = list, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            item {
+                FilterChip(selected = state.filter == null, onClick = { choose(null) }, label = { Text("All") }, modifier = Modifier.testTag("chat-filter-all"))
+            }
+            items(platforms, key = { it }) { p ->
+                FilterChip(selected = state.filter == p, onClick = { choose(p) }, label = { Text(p) }, modifier = Modifier.testTag("chat-filter-$p"))
+            }
         }
-        items(state.platforms) { p ->
-            FilterChip(selected = state.filter == p, onClick = { choose(p) }, label = { Text(p) }, modifier = Modifier.testTag("chat-filter-$p"))
-        }
+        if (list.canScrollForward) Text("›")
     }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Messages(state: ChatViewModel.UiState, modifier: Modifier, onAct: (ChatLine) -> Unit) {
+private fun Messages(state: ChatViewModel.UiState, modifier: Modifier, showAll: () -> Unit, onAct: (ChatLine) -> Unit) {
     val colors = LocalCuebotColors.current
     val rows = state.visibleRows
     val list = rememberLazyListState()
     // Follow new lines while the list is at (or near) the bottom. Whether it follows is decided by the reader's own
     // scrolling, not by what is on screen, so a list that is laid out afresh (turning the device, the events card
     // moving between beside and above chat) opens at the newest line instead of the oldest.
-    var follow by rememberSaveable { mutableStateOf(true) }
+    var follow by rememberSaveable(state.filter) { mutableStateOf(true) }
     var dragged by remember { mutableStateOf(false) }
+    LaunchedEffect(state.filter) { if (follow && rows.isNotEmpty()) list.requestScrollToItem(rows.lastIndex) }
     LaunchedEffect(list) {
-        list.interactionSource.interactions.collect { if (it is DragInteraction.Start) dragged = true }
+        list.interactionSource.interactions.collect { if (it is DragInteraction.Start) { dragged = true; follow = false } }
     }
-    LaunchedEffect(list) {
+    LaunchedEffect(list, state.filter) {
         // When a scroll the reader started comes to rest: follow again only if they left it at the bottom.
         snapshotFlow { list.isScrollInProgress }.collect { scrolling ->
             if (!scrolling && dragged) {
@@ -179,16 +245,21 @@ private fun Messages(state: ChatViewModel.UiState, modifier: Modifier, onAct: (C
         }
     }
     val count by rememberUpdatedState(rows.size)
-    LaunchedEffect(list) {
+    val newest by rememberUpdatedState(rows.lastOrNull()?.key)
+    LaunchedEffect(list, state.filter) {
         // New lines, or a new height (turning the device, the keyboard): stay on the newest line while following.
         // requestScrollToItem, not scrollToItem: the viewport height changes during layout, and this can run before
         // that layout pass ends; scrollToItem forces a remeasure then and Compose throws ("performMeasureAndLayout
         // called during measure layout"). The request is applied on the next measure instead.
-        snapshotFlow { count to list.layoutInfo.viewportSize.height }.collect { (n, _) -> if (n > 0 && follow) list.requestScrollToItem(n - 1) }
+        snapshotFlow { Triple(count, list.layoutInfo.viewportSize.height, newest) }.collect { (n, _, _) -> if (n > 0 && follow) list.requestScrollToItem(n - 1) }
     }
     if (state.loaded && rows.isEmpty()) {
         Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Text("No chat yet. Messages from every connected platform show up here.", color = colors.muted, modifier = Modifier.padding(24.dp).testTag("chat-empty"))
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(state.filter?.let { "No messages from $it yet." } ?: "No chat yet. New messages will appear here.",
+                    color = colors.muted, modifier = Modifier.padding(12.dp).testTag("chat-empty"))
+                if (state.filter != null) TextButton(onClick = showAll) { Text("Show all") }
+            }
         }
         return
     }
@@ -215,7 +286,7 @@ private fun Messages(state: ChatViewModel.UiState, modifier: Modifier, onAct: (C
                     Text(
                         text,
                         style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                             .combinedClickable(onClick = { onAct(line) }, onLongClick = { onAct(line) }, onClickLabel = "Moderate")
                             .padding(horizontal = 12.dp, vertical = 4.dp)
                             .testTag("chat-line-${line.id}"),
@@ -224,6 +295,10 @@ private fun Messages(state: ChatViewModel.UiState, modifier: Modifier, onAct: (C
             }
         }
     }
+    if (!follow && list.canScrollForward) TextButton(onClick = {
+        follow = true
+        list.requestScrollToItem(rows.lastIndex)
+    }) { Text("Jump to latest") }
 }
 
 @Composable
@@ -233,7 +308,7 @@ private fun OutcomeLine(outcome: ChatViewModel.Outcome?, dismiss: () -> Unit) {
     val uri = LocalUriHandler.current
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(outcome.text, color = if (outcome.ok) colors.good else colors.warn, style = MaterialTheme.typography.bodySmall,
-            modifier = Modifier.weight(1f).testTag("chat-outcome"))
+            modifier = Modifier.weight(1f).testTag("chat-outcome").semantics { liveRegion = LiveRegionMode.Polite })
         if (outcome.websiteUrl.startsWith("https://")) TextButton(onClick = { runCatching { uri.openUri(outcome.websiteUrl) } }) { Text("On the website") }
         TextButton(onClick = dismiss) { Text("OK") }
     }
@@ -241,46 +316,103 @@ private fun OutcomeLine(outcome: ChatViewModel.Outcome?, dismiss: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SendBox(vm: ChatViewModel, state: ChatViewModel.UiState) {
-    var text by rememberSaveable { mutableStateOf("") }
+private fun SendBox(vm: ChatViewModel, state: ChatViewModel.UiState, compact: Boolean) {
     var picking by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box {
-                OutlinedButton(onClick = { picking = true }, modifier = Modifier.testTag("chat-send-to")) {
-                    Text(state.sendTo)
-                    Icon(Icons.Filled.ArrowDropDown, contentDescription = "Choose where to send")
-                }
-                DropdownMenu(expanded = picking, onDismissRequest = { picking = false }) {
-                    state.sendTargets.forEach { p ->
-                        DropdownMenuItem(text = { Text(p) }, onClick = { vm.sendTo(p); picking = false }, modifier = Modifier.testTag("chat-send-to-$p"))
-                    }
-                }
+    val enabled = state.draft.isNotBlank() && state.canSubmit
+    fun submit() {
+        if (enabled) scope.launch { vm.send(state.draft) }
+    }
+    val target: @Composable (Boolean) -> Unit = { brief ->
+        Box {
+            TextButton(onClick = { picking = true }, contentPadding = androidx.compose.foundation.layout.PaddingValues(4.dp),
+                modifier = Modifier.testTag("chat-send-to")) {
+                Text(if (state.sendTo != ChatViewModel.ALL) "To: ${state.sendTo}" else if (brief) "To: All" else "To: All platforms",
+                    maxLines = 1, softWrap = false)
+                Icon(Icons.Filled.ArrowDropDown, contentDescription = "Choose where to send")
             }
-            Text("Send as", style = MaterialTheme.typography.labelMedium)
-            SingleChoiceSegmentedButtonRow {
-                val options = if (state.canSendAsBot) listOf(SendAs.Broadcaster, SendAs.Bot) else listOf(SendAs.Broadcaster)
-                options.forEachIndexed { i, option ->
-                    SegmentedButton(
-                        selected = state.sendAs == option || (option == SendAs.Broadcaster && state.sendAs == SendAs.Default),
-                        onClick = { vm.sendAs(option) },
-                        shape = SegmentedButtonDefaults.itemShape(i, options.size),
-                        modifier = Modifier.testTag("chat-as-${option.wire}"),
-                    ) { Text(if (option == SendAs.Bot) "Bot" else "Broadcaster", maxLines = 1, softWrap = false) }
+            DropdownMenu(expanded = picking, onDismissRequest = { picking = false }) {
+                state.sendTargets.forEach { p ->
+                    DropdownMenuItem(text = { Text(if (p == ChatViewModel.ALL) "All platforms" else p) },
+                        onClick = { vm.sendTo(p); picking = false }, modifier = Modifier.testTag("chat-send-to-$p"))
                 }
             }
         }
+    }
+    // Where room is short the label is too, so the choices stay on one row and chat gets the room.
+    val room = LocalConfiguration.current.screenWidthDp / LocalDensity.current.fontScale
+    val narrow = room < 400
+    val sender: @Composable (Boolean) -> Unit = { brief ->
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(if (brief) "As" else "Send as", style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.semantics { contentDescription = "Send as" })
+            val options = if (state.canSendAsBot) listOf(SendAs.Broadcaster, SendAs.Bot) else listOf(SendAs.Broadcaster)
+            options.forEach { option ->
+                FilterChip(selected = state.sendAs == option || (option == SendAs.Broadcaster && state.sendAs == SendAs.Default),
+                    onClick = { vm.sendAs(option) }, modifier = Modifier.testTag("chat-as-${option.wire}"),
+                    label = { Text(if (option == SendAs.Bot) "Bot" else "Broadcaster") })
+            }
+        }
+    }
+    val input: @Composable () -> Unit = {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = text, onValueChange = { text = it }, placeholder = { Text("Send a message") }, singleLine = true,
-                modifier = Modifier.weight(1f).testTag("chat-input"),
-            )
-            IconButton(
-                onClick = { scope.launch { if (vm.send(text)) text = "" } },
-                enabled = text.isNotBlank() && !state.sending,
-                modifier = Modifier.testTag("chat-send"),
-            ) { Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send") }
+            OutlinedTextField(value = state.draft, onValueChange = vm::draft, placeholder = { Text("Send a message", maxLines = 1, overflow = TextOverflow.Ellipsis) }, singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { submit() }),
+                modifier = Modifier.weight(1f).testTag("chat-input"))
+            IconButton(onClick = ::submit, enabled = enabled, modifier = Modifier.testTag("chat-send")) {
+                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send")
+            }
+        }
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp)) {
+        val inline = compact && maxWidth >= 480.dp
+        Column {
+            when {
+                state.sendTargets.isEmpty() -> Text("No platform can send right now.")
+                !state.validTarget -> Text("Choose where to send.")
+                !state.validSender -> Text("Choose who to send as.")
+                state.filter != null && state.sendTo == ChatViewModel.ALL -> Text("Sending to all platforms", style = MaterialTheme.typography.labelSmall)
+            }
+            // One layout for both arrangements: the opening keyboard changes the arrangement, and a field that moved to
+            // another place in the tree would lose the focus and close the keyboard again.
+            BesideOrBelow(inline, controls = {
+                val scroll = rememberScrollState()
+                if (inline || compact) Row(verticalAlignment = Alignment.CenterVertically) {
+                    val brief = this@BoxWithConstraints.maxWidth < 640.dp
+                    Row(Modifier.weight(1f, fill = false).horizontalScroll(scroll), verticalAlignment = Alignment.CenterVertically) {
+                        target(if (inline) brief else room < 300)
+                        sender(if (inline) brief else narrow)
+                    }
+                    if (scroll.canScrollForward) Text("›")
+                } else FlowRow { target(room < 300); sender(narrow) }
+            }, input = input)
+        }
+    }
+}
+
+/** The send controls with the message field beside them ([inline]) or below them, without ever recreating the field. */
+@Composable
+private fun BesideOrBelow(inline: Boolean, controls: @Composable () -> Unit, input: @Composable () -> Unit) {
+    Layout(content = { Box { controls() }; Box { input() } }) { children, constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val width = constraints.maxWidth
+        if (inline) {
+            val first = children[0].measure(loose.copy(maxWidth = width * 6 / 10))
+            val gap = 8.dp.roundToPx()
+            val field = (width - first.width - gap).coerceAtLeast(0)
+            val second = children[1].measure(loose.copy(minWidth = field, maxWidth = field))
+            val height = maxOf(first.height, second.height)
+            layout(width, height) {
+                first.placeRelative(0, (height - first.height) / 2)
+                second.placeRelative(first.width + gap, (height - second.height) / 2)
+            }
+        } else {
+            val first = children[0].measure(loose)
+            val second = children[1].measure(loose.copy(minWidth = width))
+            layout(width, first.height + second.height) {
+                first.placeRelative(0, 0)
+                second.placeRelative(0, first.height)
+            }
         }
     }
 }
@@ -293,14 +425,19 @@ private fun ModerationDialog(line: ChatLine, caps: PlatformCapabilities, vm: Cha
     var confirmBan by remember { mutableStateOf(false) }
     var warning by remember { mutableStateOf<String?>(null) }
 
+    val shared = ModAction.entries.map(caps::tool).filter { !it.canRun && it.note.isNotBlank() }
+        .groupBy { Triple(it.state, it.note, it.websiteUrl) }.maxByOrNull { it.value.size }
+        ?.takeIf { it.value.size >= 3 }?.key
+
     @Composable
     fun Tool(action: ModAction, label: String = action.label, tag: String = "mod-${action.wire}", enabled: Boolean = true, note: String? = null, run: () -> Unit) {
         val tool = caps.tool(action)
+        if (!tool.canRun && shared == Triple(tool.state, tool.note, tool.websiteUrl) && note == null) return
         val canRun = tool.canRun && enabled
         Column(Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = run, enabled = canRun, modifier = Modifier.testTag(tag)) { Text(label) }
-                if (tool.state == ToolCapability.State.OnWebsite && tool.websiteUrl.startsWith("https://")) {
+                if (shared?.third != tool.websiteUrl && tool.state == ToolCapability.State.OnWebsite && tool.websiteUrl.startsWith("https://")) {
                     TextButton(onClick = { runCatching { uri.openUri(tool.websiteUrl) } }, modifier = Modifier.testTag("$tag-website")) { Text("On the website") }
                 }
             }
@@ -316,6 +453,12 @@ private fun ModerationDialog(line: ChatLine, caps: PlatformCapabilities, vm: Cha
             Column(Modifier.verticalScroll(rememberScrollState()).testTag("mod-dialog")) {
                 Text("${line.platform} · ${line.userId}", color = colors.muted, style = MaterialTheme.typography.bodySmall)
                 Text(line.text, modifier = Modifier.padding(vertical = 6.dp))
+                shared?.let { (state, reason, url) ->
+                    Text(reason)
+                    if (state == ToolCapability.State.OnWebsite && url.startsWith("https://")) {
+                        TextButton(onClick = { runCatching { uri.openUri(url) } }) { Text("On the website") }
+                    }
+                }
                 Tool(ModAction.Delete, enabled = line.canDelete && !line.deleted,
                     note = if (!line.canDelete) "${line.platform} gave this message no id, so it cannot be deleted." else null) {
                     vm.moderate(line, ModAction.Delete); onClose()
@@ -326,9 +469,10 @@ private fun ModerationDialog(line: ChatLine, caps: PlatformCapabilities, vm: Cha
                     Tool(ModAction.Timeout, "Timeout ${preset.label}", "mod-timeout-${preset.requestedSeconds}",
                         note = preset.note.ifEmpty { null }) { vm.moderate(line, ModAction.Timeout, preset.requestedSeconds); onClose() }
                 }
-                Tool(ModAction.Ban) { confirmBan = true }
                 Tool(ModAction.Unban) { vm.moderate(line, ModAction.Unban); onClose() }
                 Tool(ModAction.Warn) { warning = "" }
+                HorizontalDivider()
+                Tool(ModAction.Ban) { confirmBan = true }
             }
         },
         confirmButton = { TextButton(onClick = onClose) { Text("Close") } },
@@ -338,7 +482,7 @@ private fun ModerationDialog(line: ChatLine, caps: PlatformCapabilities, vm: Cha
         AlertDialog(
             onDismissRequest = { confirmBan = false },
             title = { Text("Ban ${line.user}?") },
-            text = { Text("${line.user} can no longer chat on ${line.platform} until you unban them.") },
+            text = { Text("They won’t be able to chat on ${line.platform} until you unban them.") },
             confirmButton = {
                 TextButton(onClick = { vm.moderate(line, ModAction.Ban); confirmBan = false; onClose() }, modifier = Modifier.testTag("mod-ban-confirm")) {
                     Text("Ban", color = colors.bad)

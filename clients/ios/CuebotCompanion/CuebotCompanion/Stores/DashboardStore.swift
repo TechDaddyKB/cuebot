@@ -8,11 +8,13 @@ import Observation
 @MainActor @Observable
 final class DashboardStore {
     private(set) var dashboard: Dashboard?
+    let spendingDays = SpendingDaysStore()
     /// Cuebot answered 404: it is older than the dashboard endpoint (the Deck tab still works).
     private(set) var tooOld = false
     private(set) var error: String?
     private(set) var streamState: StreamState = .connecting
     /// The last control that failed, shown under the cards for a few seconds.
+    private(set) var failedControl: String?
     private(set) var controlError: String?
 
     /// Called on `actions.changed`, and with `fresh` true each time the event stream (re)connects, when an action
@@ -33,17 +35,24 @@ final class DashboardStore {
         return false
     }
 
-    func load(client: CuebotClient?) async {
+    func load(client: CuebotClient?, computer: String? = nil) async {
         stop()
         generation += 1
         fetching = false
+        controlError = nil
+        failedControl = nil
         self.client = client
         dashboard = nil
         tooOld = false
         error = nil
-        guard client != nil else { return }
+        guard let client else {
+            spendingDays.beginSession(computer: computer, fetch: nil)
+            return
+        }
+        spendingDays.beginSession(computer: computer) { try await client.spenders($0) }
+        let mine = generation
         await refresh()
-        if !tooOld { startStream() }
+        if generation == mine && !tooOld && streamTask == nil { startStream() }
     }
 
     /// Fetches the snapshot; calls that arrive while a fetch runs are folded into one more fetch afterwards.
@@ -61,24 +70,28 @@ final class DashboardStore {
             do {
                 let snapshot = try await client.dashboard()
                 guard generation == mine else { return }
-                if snapshot.revision >= (dashboard?.revision ?? .min) || snapshot.instanceId != dashboard?.instanceId { dashboard = snapshot }
+                if snapshot.revision >= (dashboard?.revision ?? .min) || snapshot.instanceId != dashboard?.instanceId {
+                    dashboard = snapshot
+                    spendingDays.dashboardUpdated(snapshot.topSpenders)
+                }
                 error = nil
             } catch .notFound {
                 if generation == mine { tooOld = true }
             } catch {
                 guard generation == mine, !Task.isCancelled else { return }   // a cancelled load is not an error
-                self.error = ConnectionStore.describe(error)
+                self.error = ConnectionMessage.describe(error)
             }
         } while fetchAgain && generation == mine
     }
 
     private func startStream() {
         guard let client else { return }
+        let mine = generation
         streamTask = Task { [weak self] in
             let types = ["dashboard.changed", CuebotClient.actionsChanged, CuebotClient.profilesChanged]
             let events = client.apiEvents(types: types) { state in
                 Task { @MainActor in
-                    guard let self else { return }
+                    guard let self, self.generation == mine else { return }
                     let wasReconnecting = self.isReconnecting
                     self.streamState = state
                     guard state == .connected else { return }
@@ -91,7 +104,7 @@ final class DashboardStore {
             }
             do {
                 for try await event in events {
-                    guard let self else { return }
+                    guard let self, self.generation == mine else { return }
                     switch event.apiEvent.type {
                     case CuebotClient.actionsChanged:
                         await self.onActionsChanged?(false)
@@ -103,7 +116,8 @@ final class DashboardStore {
                     }
                 }
             } catch {
-                self?.error = ConnectionStore.describe(error as? CuebotError ?? .unreachable("\(error)"))
+                guard let self, self.generation == mine, !Task.isCancelled else { return }
+                self.error = ConnectionMessage.describe(error as? CuebotError ?? .unreachable("\(error)"))
             }
         }
     }
@@ -115,8 +129,10 @@ final class DashboardStore {
 
     func resume() {
         guard streamTask == nil, client != nil, !tooOld else { return }
+        let mine = generation
         Task {
             await refresh()
+            guard generation == mine, streamTask == nil else { return }
             startStream()
         }
     }
@@ -124,41 +140,46 @@ final class DashboardStore {
     // MARK: Controls
 
     func subathon(_ timer: SubathonTimer, _ command: CuebotClient.SubathonCommand) async {
-        await control { try await $0.subathon(timer.id, command) }
+        await control(timer.id) { try await $0.subathon(timer.id, command) }
     }
 
     func addTime(_ timer: SubathonTimer, seconds: Double) async {
-        await control { try await $0.subathonTime(timer.id, add: seconds) }
+        await control(timer.id) { try await $0.subathonTime(timer.id, add: seconds) }
     }
 
     func setMultiplier(_ timer: SubathonTimer, _ value: Double) async {
-        await control { try await $0.subathonMultiplier(timer.id, value) }
+        await control(timer.id) { try await $0.subathonMultiplier(timer.id, value) }
     }
 
     func addPoints(_ goal: PointsGoal, _ points: Double) async {
-        await control { try await $0.goalPoints(goal.id, add: points) }
+        await control(goal.id) { try await $0.goalPoints(goal.id, add: points) }
     }
 
     func setPoints(_ goal: PointsGoal, _ points: Double) async {
-        await control { try await $0.goalPoints(goal.id, set: points) }
+        await control(goal.id) { try await $0.goalPoints(goal.id, set: points) }
     }
 
     func setMultiplier(_ goal: PointsGoal, _ value: Double) async {
-        await control { try await $0.goalMultiplier(goal.id, value) }
+        await control(goal.id) { try await $0.goalMultiplier(goal.id, value) }
     }
 
     func reset(_ goal: PointsGoal) async {
-        await control { try await $0.goalReset(goal.id) }
+        await control(goal.id) { try await $0.goalReset(goal.id) }
     }
 
-    private func control(_ call: (CuebotClient) async throws -> SubathonState) async {
+    private func control(_ id: String, _ call: (CuebotClient) async throws -> SubathonState) async {
         guard let client else { return }
+        let mine = generation
         do {
             let state = try await call(client)
+            guard generation == mine else { return }
+            failedControl = nil
             if !state.timers.isEmpty || !state.goals.isEmpty { dashboard?.subathon = state }
             controlError = nil
         } catch {
-            controlError = ConnectionStore.describe(error as? CuebotError ?? .unreachable(error.localizedDescription))
+            guard generation == mine else { return }
+            failedControl = id
+            controlError = ConnectionMessage.describe(error as? CuebotError ?? .unreachable(error.localizedDescription))
         }
     }
 }

@@ -49,13 +49,14 @@ data class ModerationNotice(
 data class ChatSnapshot(
     val messages: List<ChatLine> = emptyList(), val moderation: List<ModerationNotice> = emptyList(),
     val platforms: List<String> = emptyList(), val sendablePlatforms: List<String> = emptyList(), val botPlatforms: List<String> = emptyList(),
+    val sendersKnown: Boolean = false,
 ) {
     companion object {
         fun from(e: JsonElement?): ChatSnapshot {
             val o = e.obj() ?: return ChatSnapshot()
             return ChatSnapshot(
                 o.list("messages", ChatLine::from), o.list("moderation", ModerationNotice::from),
-                o.strings("platforms"), o.strings("sendablePlatforms"), o.strings("botPlatforms"),
+                o.strings("platforms"), o.strings("sendablePlatforms"), o.strings("botPlatforms"), o["sendablePlatforms"] is JsonArray,
             )
         }
     }

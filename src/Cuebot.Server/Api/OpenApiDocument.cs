@@ -309,6 +309,12 @@ public static class OpenApiDocument
                         ("totals", new JsonObject { ["type"] = TypeObject }), ("subathon", Obj(("timers", Arr(new JsonObject { ["type"] = TypeObject })), ("goals", Arr(new JsonObject { ["type"] = TypeObject })))),
                         ("topSpenders", new JsonObject { ["type"] = TypeObject }), ("feed", Arr(new JsonObject { ["type"] = TypeObject }))))),
             },
+            ["/spenders"] = new JsonObject
+            {
+                ["get"] = Op("getSpenders", "Companion", "The top spenders since a day, or from one day to another (calendar days on Cuebot's computer, both included)",
+                    [Query("from", "The first day, as YYYY-MM-DD", required: true), Query("to", "The last day, as YYYY-MM-DD (leave out: until now)"), Query("limit", "Maximum people per list (default 10)", Int())],
+                    responses: Responses(("200", "OK", Obj(("currency", Str()), ("from", Str()), ("to", Str()), ("platforms", new JsonObject { ["type"] = TypeObject }))), Bad())),
+            },
             ["/decks"] = new JsonObject
             {
                 ["get"] = Op("listDecks", "Companion", "Your Cuebot Decks with their grid size and page count (the decks themselves are on the HTTP server at /deck/{id})",
@@ -537,9 +543,9 @@ public static class OpenApiDocument
         ["name"] = name, ["in"] = "path", ["required"] = true, [KeyDescription] = description, ["schema"] = Str(),
     };
 
-    private static JsonObject Query(string name, string description, JsonObject? schema = null) => new()
+    private static JsonObject Query(string name, string description, JsonObject? schema = null, bool required = false) => new()
     {
-        ["name"] = name, ["in"] = "query", ["required"] = false, [KeyDescription] = description, ["schema"] = schema ?? Str(),
+        ["name"] = name, ["in"] = "query", ["required"] = required, [KeyDescription] = description, ["schema"] = schema ?? Str(),
     };
 
     private static JsonObject Ref(string name) => new() { ["$ref"] = $"#/components/schemas/{name}" };

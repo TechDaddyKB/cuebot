@@ -64,7 +64,7 @@ final class CompanionGapsTests: XCTestCase {
         app.launch()
         let mods = SideMenuHelper.section(app, "Mods", wait: wait)
         XCTAssertTrue(mods.waitForExistence(timeout: wait))
-        expectation(for: NSPredicate(format: "label CONTAINS %@", "1"), evaluatedWith: mods)
+        expectation(for: NSPredicate(format: "label CONTAINS %@", "1 waiting"), evaluatedWith: mods)
         waitForExpectations(timeout: wait)
     }
 }

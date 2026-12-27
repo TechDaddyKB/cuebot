@@ -5,6 +5,11 @@ namespace Cuebot.Core.Spending;
 /// <summary>The time spans a top-spenders list can cover. Day, week, month and year are calendar periods in local time.</summary>
 public enum SpendingPeriod { Stream, Day, Week, Month, Year, AllTime }
 
+/// <summary>
+/// Whole calendar days in local time, both included. Without a <see cref="To"/> it runs from <see cref="From"/> until now.
+/// </summary>
+public readonly record struct SpendingDays(DateOnly From, DateOnly? To = null);
+
 /// <summary>What the platform units are worth, in US dollars (what a viewer pays for them, roughly), and other choices.</summary>
 public sealed class SpendingSettings
 {
@@ -104,6 +109,9 @@ public sealed record SupportTally(string Currency, double Total, IReadOnlyList<S
 /// <summary>A top-spenders list: who, for which period and platform, in which currency.</summary>
 public sealed record SpendingList(SpendingPeriod Period, string Platform, string Currency, double Total, IReadOnlyList<TopSpender> Spenders)
 {
+    /// <summary>The days the list covers when they were picked by hand; <see cref="Period"/> then says nothing.</summary>
+    public SpendingDays? Days { get; init; }
+
     /// <summary>Purchases left out because their stream's exchange rates have not arrived yet.</summary>
     public int Pending { get; init; }
 }

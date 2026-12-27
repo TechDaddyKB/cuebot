@@ -104,7 +104,7 @@ by 3D VTuber apps, is built on it.
 **Overlay**: A see-through layer on top of your stream, like a chat box or alerts. See [Overlays](../overlays/overlays.md).
 
 **Pairing**: Linking the phone app to your Cuebot once, by scanning the code on **Connect › Servers**: open the
-**REST API** card and click **Show pairing code**. See [The phone app](../mods/phone-app.md).
+**Phone app and REST API** card and click **Show pairing code**. See [The phone app](../mods/phone-app.md).
 
 **Phone app** (**Cuebot Companion**): Cuebot's app for phones and tablets (Android, iPhone and iPad). It shows your decks, a dashboard
 and your mods' changes. See [The phone app](../mods/phone-app.md).
@@ -185,7 +185,7 @@ the [sub-action reference](../../reference/sub-actions/index.md).
 **Timer**: Starts actions on a clock, like every 15 minutes. See [Timers](../actions/timers.md).
 
 **Top spenders**: The viewers who spent the most money (bits, subs, tips and more) this stream, today, this week,
-month, year or all time. See [Top spenders](../chat/top-spenders.md).
+month, year, all time, or between dates you choose. See [Top spenders](../chat/top-spenders.md).
 
 **Trigger**: What starts an action, like "someone followed" or "someone typed `!hello`". Every trigger is listed in
 the [trigger reference](../../reference/triggers/index.md).

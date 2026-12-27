@@ -7,6 +7,8 @@ To get the newest version, see [Updating Cuebot](updating.md). For every place t
 
 ## Next version
 
+Not out yet: it comes soon. The other guides already describe it.
+
 Cuebot is easier to find your way in. Everything you made keeps working, and nothing was taken out.
 
 - **A menu in the order you need it.** **Connect** has your platforms, OBS and your other apps. **Chat** has commands and reminders. **On stream** is what viewers see, **Audio** is what they hear. Looking for a page by its old name? Type it in the box at the top (++ctrl+k++): it still finds it. See [Finding your way around](finding-your-way.md#the-left-rail).
@@ -17,7 +19,16 @@ Cuebot is easier to find your way in. Everything you made keeps working, and not
 - **Cards you need first are open.** A sign-in card is open until you are signed in, and folds away after that.
 - **Plainer words.** "Live readiness" is now **Ready to stream?**, sub-actions are called **steps**, "Input" is **MIDI & Controllers**, "Stream Data" is **Totals & Corrections**.
 - **A short tray menu.** The menu of the tray icon no longer lists every app and service. Want to see what is connected, or what you set up that is not? Tick it on **Settings › Settings › General**, card **Window and tray**. See [The tray icon](../help/linux.md#the-tray-icon).
+- **Top spenders for the dates you choose.** Pick **Since date** or **Date range** and a calendar opens, on the computer and in the phone apps. See [Choose the dates yourself](../chat/top-spenders.md#choose-the-dates-yourself).
 - **No more overlapping parts.** Pages keep their margins, and text no longer runs over buttons in a small window.
+
+The phone apps, for Android, iPhone and iPad:
+
+- **Made for every screen.** Each page now fits a small phone, a big phone and a tablet, held upright or sideways. A tablet you set up new keeps the menu open beside the page. See [On a tablet](../mods/phone-app-screens.md#on-a-tablet-the-menu-kept-open-and-sideways).
+- **Only what you use.** The Dashboard shows the platforms and apps you set up, with problems first. **Show all** brings the rest. See [Dashboard](../mods/phone-app-screens.md#dashboard).
+- **A clear start.** Your own Cuebot? **Pair a Cuebot**. Helping a streamer? **Join with an invite**. Can't connect? The app says what to check, with the names you see in Cuebot. See [Phone app](../mods/phone-app.md).
+- **Chat without surprises.** What you read (**Show**) and where you send (**To:**) are apart, and the app says where your message went. See [Chat](../mods/phone-app-screens.md#chat).
+- **Deck buttons you can read.** Long names get smaller letters instead of being cut off, and buttons use the room there is.
 
 ## 1.1.1
 

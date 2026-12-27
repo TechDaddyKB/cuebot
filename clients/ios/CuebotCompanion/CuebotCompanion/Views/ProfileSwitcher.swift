@@ -106,7 +106,7 @@ private struct ProfilePicker: View {
             Button("Switch") { start(profile, force: false) }.accessibilityIdentifier("profile-switch-confirm")
             Button("Cancel", role: .cancel) {}
         } message: { _ in
-            Text("Cuebot restarts on that profile; it takes a few seconds.")
+            Text("Cuebot restarts with this profile’s accounts, mods and actions. This takes a few seconds.")
         }
         .alert(forcing?.question ?? "", isPresented: Binding(get: { forcing != nil }, set: { if !$0 { forcing = nil } }),
                presenting: forcing) { ask in

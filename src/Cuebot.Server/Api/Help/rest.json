@@ -365,6 +365,10 @@
     "GET /dashboard": {
       "description": "Everything a companion app's dashboard shows, in one answer: which platforms are connected, this stream's totals, your subathon timers and points goals, your top spenders, and the latest 50 activity items (newest first). revision goes up whenever any of it changes; GET /events sends dashboard.changed with the new revision, so an app only fetches this again when it needs to."
     },
+    "GET /spenders": {
+      "description": "Gives you the top spenders for the days you pick, highest first, in your chosen currency. ?from=2026-12-01 is everything since that day; add &to=2026-12-24 to stop at a day. Both days count in full, on the calendar of the computer Cuebot runs on. platforms has one list for all platforms together (all) and one per platform. Add ?limit=50 for more than 10 people. For this stream, today, this week, month, year or all time, see GET /dashboard.",
+      "query": "?from=2026-12-01&to=2026-12-24"
+    },
     "GET /decks": {
       "description": "Lists your Cuebot Decks with their id, name, whether they are on, their grid size and how many pages they have. The decks themselves (their buttons, presses and live updates) are on the HTTP server at /deck/{id}. revision goes up when a deck is added, removed, renamed, turned on or off or resized; GET /events sends decks.changed with the new revision, so an app can keep its list of decks current."
     },

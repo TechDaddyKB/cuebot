@@ -73,17 +73,17 @@ that computer's address as **Host** and allow the port through its firewall. See
 The phone app shows this checklist. Go through it on your computer:
 
 1. **Is Cuebot running on your computer?**
-2. **Is "Allow LAN" on?** Go to **Connect** (left rail) › **Servers** › card **Network and security**, tick **Allow LAN
+2. **May other devices connect?** Go to **Connect** (left rail) › **Servers** › card **Network and security**, tick **Allow LAN
    connections (servers may listen on 0.0.0.0 or a LAN address)**, then click **Apply and restart servers** at the top.
 3. **Are the phone and the computer on the same Wi-Fi?** A phone on mobile data, or on a guest Wi-Fi, cannot reach your
    computer.
 4. **Does the computer's firewall let Cuebot in?** It needs the REST API port (7475 at first) for the phone app and the
    HTTP server port (7474 at first) for decks.
 5. **Does the phone allow it?** On Android, allow **Nearby devices** (local network access) for Cuebot Companion: tap
-   **App settings** on that screen. On iPhone and iPad, turn on **Local Network** for Cuebot Companion: tap **Open
-   Settings**.
+   **Device settings** on that screen. On iPhone and iPad, turn on **Local Network** for Cuebot Companion: tap
+   **Device settings**.
 
-Then tap **Retry**. Still nothing? Pair again: **Connect** › **Servers** › card **REST API** › **Show pairing code**. See
+Then tap **Retry**. Still nothing? Pair again: **Buttons** › **Pair the Cuebot phone app** › **Show pairing code**. See
 [The phone app](../mods/phone-app.md).
 
 ![The phone app's "Can't reach Cuebot" screen with its checklist and Retry button](../../assets/shots/mobile/phone-error-cant-reach-cuebot.png){ width="320" }

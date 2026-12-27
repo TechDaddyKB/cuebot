@@ -20,6 +20,9 @@ It works with **Twitch, YouTube, Kick and Rumble**, and runs on **Windows, Linux
     something doesn't work the way these pages say, please
     [tell us about it](https://github.com/TechDaddyKB/cuebot/issues/new/choose).
 
+    **Coming next:** a menu that is easier to find your way in, and phone apps made for every phone and tablet. See
+    [Next version](guides/start/whats-new.md#next-version).
+
 ## Who it is for
 
 - **Streamers** who want chat commands, alerts and thank-you messages without writing code.

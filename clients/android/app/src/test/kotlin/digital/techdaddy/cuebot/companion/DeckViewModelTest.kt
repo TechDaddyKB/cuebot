@@ -1,10 +1,15 @@
 package digital.techdaddy.cuebot.companion
 
+import mockwebserver3.SocketEffect
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.Color
 import digital.techdaddy.cuebot.companion.FakeCuebot.Companion.json
 import digital.techdaddy.cuebot.companion.FakeCuebot.Companion.sse
 import digital.techdaddy.cuebot.companion.data.ConnectionStatus
 import digital.techdaddy.cuebot.companion.ui.deck.DeckLayout
 import digital.techdaddy.cuebot.companion.ui.deck.DeckViewModel
+import digital.techdaddy.cuebot.companion.ui.deck.titleBacking
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
 import java.util.concurrent.TimeUnit
@@ -58,6 +63,25 @@ class DeckViewModelTest {
         assertEquals(DeckViewModel.PressResult.Failed, vm.press(vm.state.value.view!!.items.single()))
     }
 
+    @Test fun staleSavedIdOffersAChoice() {
+        cuebot.store.put("deckId", "gone")
+        cuebot.route("GET /api/v1/decks", json("""[{"id":"a"},{"id":"b"}]"""))
+        val vm = viewModel()
+        cuebot.pair()
+        eventually("chooser") { vm.state.value.needsChoice }
+        assertNull(vm.state.value.deckId)
+        assertEquals(0, cuebot.requested("GET /deck/gone/events"))
+    }
+
+    @Test fun disabledSavedIdOpensOnlyEnabledDeck() {
+        cuebot.store.put("deckId", "d2")
+        oneDeck()
+        val vm = viewModel()
+        cuebot.pair()
+        eventually("replacement") { vm.state.value.view?.id == "d1" }
+        assertEquals("d1", cuebot.store["deckId"])
+    }
+
     @Test fun severalDecksWaitForAChoice() {
         cuebot.route("GET /api/v1/decks", json("""[{"id":"d1","name":"One"},{"id":"d2","name":"Two"}]"""))
         cuebot.route("GET /deck/d2/events", sse("event: state\ndata: {\"id\":\"d2\",\"name\":\"Two\"}\n\n"))
@@ -93,7 +117,7 @@ class DeckViewModelTest {
         cuebot.route("GET /api/v1/decks", json("""{"decks":[]}"""))
         val vm = viewModel()
         cuebot.pair()
-        eventually("error") { vm.state.value.decksError?.contains("Input > Decks") == true }
+        eventually("error") { vm.state.value.decksError?.contains("Buttons › Phone & Web Decks") == true }
     }
 
     @Test fun theDecksLoadOnceCuebotCanBeReachedAgain() {
@@ -113,14 +137,73 @@ class DeckViewModelTest {
         cuebot.route("GET /deck/d1/events", json("Deck token required", 401))
         val vm = viewModel()
         cuebot.pair()
-        eventually("pair again") { cuebot.connection.status.value == ConnectionStatus.Unauthorized }
+        eventually("deck alone refused") { vm.state.value.deckNeedsPairing && cuebot.connection.status.value is ConnectionStatus.Online }
         assertNull(vm.state.value.view)
         // The API token still works, so the next connection check says "online" again: the Deck tab itself must keep
         // saying why it cannot show the deck instead of loading for ever.
         cuebot.connection.check()
         eventually("online again") { cuebot.connection.status.value is ConnectionStatus.Online }
-        assertTrue(vm.state.value.deckError?.contains("deck token") == true)
+        assertEquals("The deck code changed. Pair again with a fresh code.", vm.state.value.deckError)
         assertTrue(vm.state.value.deckNeedsPairing)
+    }
+
+    @Test fun retryFromTheDeckCardStartsLiveUpdatesWithoutChangingTheSession() {
+        cuebot.route("GET /api/v1/decks", json("busy", 503))
+        val vm = viewModel()
+        cuebot.pair()
+        eventually { vm.state.value.decksError != null && cuebot.connection.status.value is ConnectionStatus.Online }
+        val session = cuebot.connection.session.value
+        oneDeck()
+        vm.refreshDecks()
+        eventually { vm.state.value.view?.id == "d1" }
+        assertTrue(session === cuebot.connection.session.value)
+    }
+
+    @Test fun aButtonRemovedInCuebotDoesNotCloseTheDeck() = runBlocking {
+        oneDeck()
+        cuebot.route("POST /deck/d1/press", json("""{"error":"not found"}""", 404))
+        val vm = viewModel()
+        cuebot.pair()
+        eventually { vm.state.value.view != null }
+        assertEquals(DeckViewModel.PressResult.Failed, vm.press(vm.state.value.view!!.items.single()))
+        eventually("says which button") { vm.state.value.notification?.title?.endsWith("is no longer on this deck.") == true }
+        assertEquals("d1", vm.state.value.view?.id)
+        assertNull(vm.state.value.deckError)
+    }
+
+    @Test fun pressingOnARemovedDeckSaysSo() = runBlocking {
+        oneDeck()
+        val vm = viewModel()
+        cuebot.pair()
+        eventually { vm.state.value.view != null }
+        cuebot.route("POST /deck/d1/press", json("""{"error":"not found"}""", 404))
+        cuebot.route("GET /api/v1/decks", json("""{"decks":[]}"""))
+        assertEquals(DeckViewModel.PressResult.Failed, vm.press(vm.state.value.view!!.items.single()))
+        eventually("deck gone") { vm.state.value.noDecks && vm.state.value.view == null }
+        eventually { vm.state.value.notification?.title == "This deck is off or was removed." }
+    }
+
+    @Test fun aPageChangeCutOffAfterItArrivedIsNotSentAgain() {
+        oneDeck()
+        cuebot.route("POST /deck/d1/page", MockResponse.Builder().onResponseStart(SocketEffect.ShutdownConnection).build())
+        val vm = viewModel()
+        cuebot.pair()
+        eventually { vm.state.value.view != null }
+        vm.page(1)
+        eventually { vm.state.value.notification?.title == "Couldn’t change page. Try again." }
+        Thread.sleep(500)
+        assertEquals(1, cuebot.requested("POST /deck/d1/page"))
+    }
+
+    @Test fun failedPageChangeDoesNotReplay() {
+        oneDeck()
+        cuebot.route("POST /deck/d1/page", json("busy", 500))
+        val vm = viewModel()
+        cuebot.pair()
+        eventually { vm.state.value.view != null }
+        vm.page(1)
+        eventually { vm.state.value.notification?.title == "Couldn’t change page. Try again." }
+        assertEquals(1, cuebot.requested("POST /deck/d1/page"))
     }
 
     @Test fun theStreamClosesInTheBackground() {
@@ -140,16 +223,41 @@ class DeckLayoutTest {
     @Test fun cellsFitAndCentre() {
         val l = DeckLayout.of(width = 400f, height = 800f, rows = 3, columns = 5, gap = 8f, padding = 16f)
         assertEquals((400f - 32f - 32f) / 5, l.cellWidth, 0.01f)
-        assertEquals(l.cellWidth, l.cellHeight, 0.01f)
+        assertEquals(1.6f * l.cellWidth, l.cellHeight, 0.01f)
         assertEquals(16f, l.x(0), 0.01f)
         assertEquals(400f - 16f, l.x(4) + l.cellWidth, 0.01f)
         assertEquals((800f - (3 * l.cellHeight + 16f)) / 2, l.y(0), 0.01f)
     }
 
-    @Test fun wideScreensKeepCellsNearlySquare() {
+    @Test fun wideScreensCapCellAspectRatio() {
         val l = DeckLayout.of(width = 2000f, height = 400f, rows = 2, columns = 2, gap = 0f, padding = 0f)
         assertEquals(200f, l.cellHeight, 0.01f)
-        assertEquals(250f, l.cellWidth, 0.01f)
+        assertEquals(320f, l.cellWidth, 0.01f)
+    }
+
+    @Test fun onlyHardToReadTitlesGetAPatch() {
+        assertEquals(0f, titleBacking(Color.White, Color(0xFF1565C0), picture = false), 0f)
+        assertEquals(0f, titleBacking(Color.Black, Color.White, picture = false), 0f)
+        assertTrue(titleBacking(Color.White, Color(0xFFEF6C00), picture = false) == 0f || contrastOn(Color.White, Color(0xFFEF6C00)) >= 4.5f)
+        assertTrue(titleBacking(Color.White, Color.Black, picture = true) >= 0.55f)
+    }
+
+    @Test fun aPatchIsStrongEnoughToReadTheTitle() {
+        val hard = listOf(Color.White to Color(0xFFFFB300), Color.White to Color.White, Color.Black to Color.Black,
+            Color(0xFF808080) to Color(0xFF808080), Color(0xFF909090) to Color(0xFFB0B0B0), Color.Yellow to Color.White)
+        for ((title, background) in hard) {
+            val backing = titleBacking(title, background, picture = false)
+            assertTrue("$title on $background has no patch", backing > 0f)
+            assertTrue("$title on $background reads at ${contrastOn(title, background)}", contrastOn(title, background) >= 4.5f)
+        }
+    }
+
+    /** The contrast between a title and what is behind it once its patch is drawn. */
+    private fun contrastOn(title: Color, background: Color): Float {
+        val behind = if (title.luminance() > 0.18f) Color.Black else Color.White
+        val seen = lerp(background, behind, titleBacking(title, background, picture = false)).luminance() + 0.05f
+        val own = title.luminance() + 0.05f
+        return maxOf(seen, own) / minOf(seen, own)
     }
 
     @Test fun degenerateSizesStayAtZero() {

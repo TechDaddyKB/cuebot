@@ -532,6 +532,15 @@ public sealed class GuideShots
             Shot("start/on-stream-credits");
             Page("Top Spenders");
             Shot("overlays/on-stream-top-spenders");
+            var spenders = (Cuebot.App.ViewModels.Extras.TopSpendersViewModel)vm.SelectedPage!;
+            spenders.Period = Cuebot.App.ViewModels.Extras.TopSpendersViewModel.DateRange;
+            Pump();
+            var first = window.GetVisualDescendants().OfType<CalendarDatePicker>().Single(p => p.Name == "FromDay");
+            first.IsDropDownOpen = true;
+            Shot("overlays/top-spenders-date-range");
+            first.IsDropDownOpen = false;
+            spenders.Period = Cuebot.App.ViewModels.Extras.TopSpendersViewModel.Periods[0];
+            Pump();
             Page("Game categories", null, "games.detection", "games.category");
             Shot("platforms/on-stream-game-categories");
             Page("Subathon & Goals", "Timers");

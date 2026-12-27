@@ -13,6 +13,8 @@ import digital.techdaddy.cuebot.core.PointsGoal
 import digital.techdaddy.cuebot.core.ProfileInfo
 import digital.techdaddy.cuebot.core.ProfileSwitch
 import digital.techdaddy.cuebot.core.Profiles
+import digital.techdaddy.cuebot.core.SpenderBoard
+import digital.techdaddy.cuebot.core.SpenderDays
 import digital.techdaddy.cuebot.core.StreamState
 import digital.techdaddy.cuebot.core.SubathonState
 import digital.techdaddy.cuebot.core.SubathonTimer
@@ -48,6 +50,9 @@ class DashboardViewModel(
     @Serializable
     data class Pinned(val id: String, val name: String, val askFirst: Boolean = false)
 
+    /** What Cuebot answered for [days]: null [boards] until the first answer; [failed] when the last question got none. */
+    data class PickedSpenders(val days: SpenderDays, val boards: Map<String, SpenderBoard>? = null, val failed: Boolean = false)
+
     sealed interface RunResult {
         data object Started : RunResult
         data class Failed(val message: String) : RunResult
@@ -64,11 +69,18 @@ class DashboardViewModel(
         val controlError: String? = null,
         val pinned: List<Pinned> = emptyList(),
         val available: List<ActionSummary> = emptyList(),
+        val actionsLoading: Boolean = false,
+        val controlTarget: String? = null,
         val actionsError: String? = null,
         /** The streamer profiles (personas), when Cuebot has them. */
         val profiles: Profiles? = null,
         /** A switch this phone asked for, until Cuebot is back on that profile. */
         val switchingTo: ProfileInfo? = null,
+        /** The top spenders for days picked in the calendar; null while a fixed period shows. */
+        val picked: PickedSpenders? = null,
+        /** The dates last shown for "Since date" and for "Date range", so the calendar opens on them again. */
+        val lastSince: SpenderDays? = null,
+        val lastRange: SpenderDays? = null,
     ) {
         /** The profile row shows once there is more than one profile to switch between. */
         val showsProfiles: Boolean get() = (profiles?.profiles?.size ?: 0) > 1
@@ -110,7 +122,7 @@ class DashboardViewModel(
                 val was = _state.value.isReconnecting
                 _state.update { it.copy(streamState = st) }
                 if (st == StreamState.Connected) {
-                    if (was) requests.trySend(Unit)   // catch up on what was missed
+                    if (was || _state.value.dashboard == null) requests.trySend(Unit)   // catch up on what was missed
                     // A fresh start for "which pinned actions were deleted": a deletion is only seen while connected,
                     // and after a profile switch Cuebot lists the other profile's actions.
                     knownActions = null
@@ -147,8 +159,10 @@ class DashboardViewModel(
             _state.update { st ->
                 val old = st.dashboard
                 val newer = old == null || snapshot.revision >= old.revision || snapshot.instanceId != old.instanceId
-                st.copy(dashboard = if (newer) snapshot else old, error = null)
+                // Another profile, or an older Cuebot, may not know picked days.
+                st.copy(dashboard = if (newer) snapshot else old, error = null, picked = st.picked.takeIf { snapshot.topSpenders.canPickDays })
             }
+            fetchPicked(s)
         } catch (e: CuebotException.NotFound) {
             _state.update { it.copy(tooOld = true) }
         } catch (e: CuebotException) {
@@ -156,6 +170,42 @@ class DashboardViewModel(
             _state.update { it.copy(error = e.message) }
         } finally {
             _state.update { it.copy(refreshing = false) }
+        }
+    }
+
+    /** Counts top spenders for [days] from now on; null goes back to the fixed periods. */
+    fun pickDays(days: SpenderDays?) {
+        _state.update { st ->
+            when {
+                days == null -> st.copy(picked = null)
+                // The same dates again (Try again): what is on screen may stay until the answer.
+                days == st.picked?.days -> st.copy(picked = st.picked.copy(failed = false))
+                else -> st.copy(picked = PickedSpenders(days))
+            }.let { if (days == null) it else if (days.to == null) it.copy(lastSince = days) else it.copy(lastRange = days) }
+        }
+        val s = session ?: return
+        if (days != null) viewModelScope.launch { fetchPicked(s, days) }
+    }
+
+    /** Answers can overtake each other; only a newer request than the one on screen may replace it. */
+    private var pickedAsked = 0
+    private var pickedShown = 0
+
+    private suspend fun fetchPicked(s: Session, days: SpenderDays? = _state.value.picked?.days) {
+        if (days == null || days != _state.value.picked?.days) return   // other days were picked before this began
+        val request = ++pickedAsked
+        val boards = try {
+            s.client.spenders(days)
+        } catch (e: CuebotException) {
+            connection.report(e)
+            null
+        }
+        if (session !== s || request < pickedShown) return
+        pickedShown = request
+        _state.update { st ->
+            val now = st.picked
+            if (now?.days != days) st   // other days were picked meanwhile
+            else st.copy(picked = if (boards != null) PickedSpenders(days, boards) else now.copy(failed = true))
         }
     }
 
@@ -223,19 +273,20 @@ class DashboardViewModel(
 
     // Controls
 
-    fun subathon(timer: SubathonTimer, command: CuebotClient.SubathonCommand) = control { it.subathon(timer.id, command) }
-    fun addTime(timer: SubathonTimer, seconds: Double) = control { it.subathonTime(timer.id, add = seconds) }
-    fun setMultiplier(timer: SubathonTimer, value: Double) = control { it.subathonMultiplier(timer.id, value) }
-    fun addPoints(goal: PointsGoal, points: Double) = control { it.goalPoints(goal.id, add = points) }
-    fun setPoints(goal: PointsGoal, points: Double) = control { it.goalPoints(goal.id, set = points) }
-    fun setMultiplier(goal: PointsGoal, value: Double) = control { it.goalMultiplier(goal.id, value) }
-    fun reset(goal: PointsGoal) = control { it.goalReset(goal.id) }
+    fun subathon(timer: SubathonTimer, command: CuebotClient.SubathonCommand) = control("timer-${timer.id}") { it.subathon(timer.id, command) }
+    fun addTime(timer: SubathonTimer, seconds: Double) = control("timer-${timer.id}") { it.subathonTime(timer.id, add = seconds) }
+    fun setMultiplier(timer: SubathonTimer, value: Double) = control("timer-${timer.id}") { it.subathonMultiplier(timer.id, value) }
+    fun addPoints(goal: PointsGoal, points: Double) = control("goal-${goal.id}") { it.goalPoints(goal.id, add = points) }
+    fun setPoints(goal: PointsGoal, points: Double) = control("goal-${goal.id}") { it.goalPoints(goal.id, set = points) }
+    fun setMultiplier(goal: PointsGoal, value: Double) = control("goal-${goal.id}") { it.goalMultiplier(goal.id, value) }
+    fun reset(goal: PointsGoal) = control("goal-${goal.id}") { it.goalReset(goal.id) }
 
-    private fun control(call: suspend (CuebotClient) -> SubathonState) {
+    private fun control(target: String, call: suspend (CuebotClient) -> SubathonState) {
         val s = session ?: return
         viewModelScope.launch {
             try {
                 val subathon = call(s.client)
+                if (session !== s) return@launch
                 _state.update { st ->
                     val board = st.dashboard
                     val apply = board != null && (subathon.timers.isNotEmpty() || subathon.goals.isNotEmpty())
@@ -243,7 +294,7 @@ class DashboardViewModel(
                 }
             } catch (e: CuebotException) {
                 connection.report(e)
-                _state.update { it.copy(controlError = e.message) }
+                if (session === s) _state.update { it.copy(controlError = e.message, controlTarget = target) }
             }
         }
     }
@@ -253,11 +304,14 @@ class DashboardViewModel(
     /** The Cuebot's actions, for choosing which to pin. */
     fun fetchActions() {
         val s = session ?: return
+        _state.update { it.copy(actionsLoading = true, actionsError = null) }
         viewModelScope.launch {
             try {
                 loadActions(s)
             } catch (e: CuebotException) {
-                _state.update { it.copy(actionsError = e.message) }
+                if (s === session) _state.update { it.copy(actionsError = e.message) }
+            } finally {
+                if (s === session) _state.update { it.copy(actionsLoading = false) }
             }
         }
     }
@@ -301,6 +355,8 @@ class DashboardViewModel(
     }
 
     fun isPinned(id: String) = _state.value.pinned.any { it.id == id }
+
+    fun unpin(id: String) = updatePinned { list -> list.filterNot { it.id == id } }
 
     fun toggle(action: ActionSummary) = updatePinned { list ->
         if (list.any { it.id == action.id }) list.filter { it.id != action.id } else list + Pinned(action.id, action.name)

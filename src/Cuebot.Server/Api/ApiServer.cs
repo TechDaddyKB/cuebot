@@ -340,6 +340,7 @@ public sealed class ApiServer : IAsyncDisposable
                 result = await ops.ModerateChatAsync(await BodyAsync(context).ConfigureAwait(false) as JsonObject ?? [], ct).ConfigureAwait(false);
                 break;
             case "dashboard" when s.Length == 1 && method == "GET": result = ops.Dashboard(); break;
+            case "spenders" when s.Length == 1 && method == "GET": result = ops.Spenders(Q("from"), Q("to"), QInt("limit", 10)); break;
             case "decks" when s.Length == 1 && method == "GET": result = ops.Decks(); break;
             case "subathon" when s.Length == 3 && method == "POST":
                 result = ops.SubathonCommand(s[1], s[2].ToLowerInvariant(), await BodyAsync(context).ConfigureAwait(false) as JsonObject);
@@ -389,7 +390,7 @@ public sealed class ApiServer : IAsyncDisposable
     }
 
     private static readonly HashSet<string> Resources = new(
-        ["status", "openapi.json", "actions", "triggers", "subactions", "scriptfunctions", "commands", "timers", "globals", "history", "media", "giveaway", "store", "portal", "profiles", "polls", "predictions", "speech", "alerts", "chat", "import", "export", "events", "dashboard", "decks", "subathon", "goals"],
+        ["status", "openapi.json", "actions", "triggers", "subactions", "scriptfunctions", "commands", "timers", "globals", "history", "media", "giveaway", "store", "portal", "profiles", "polls", "predictions", "speech", "alerts", "chat", "import", "export", "events", "dashboard", "spenders", "decks", "subathon", "goals"],
         StringComparer.OrdinalIgnoreCase);
 
     private static bool IsKnownResource(string[] segments) => segments.Length is > 0 and <= 3 && Resources.Contains(segments[0]);

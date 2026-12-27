@@ -49,9 +49,9 @@ internal sealed class TestBot : IAsyncDisposable
             Engine = Engine, Profile = Profile, Globals = Globals, Bus = Bus, Log = Log, UserVariables = UserVariables,
             Users = Users, Commands = Commands, Chat = Chat, CodeTriggers = CodeTriggers, Speaker = Speaker,
             Credits = Credits, Registry = Registry, Timers = Timers, Transfer = Transfer, Scripts = Api,
-            Connections = [Twitch, new FakeConnection("YouTube", ConnectionState.Disconnected), Obs],
+            Connections = [Twitch, new FakeConnection("YouTube", ConnectionState.Disconnected), new FakeConnection("Donations", ConnectionState.Disconnected, setUp: true), Obs],
             Pronouns = options.Pronouns, Emotes = options.Emotes?.Invoke(Bus, Log),
-            Overlays = Overlays, OverlayAssets = OverlayAssets, OverlayFeed = OverlayFeed, SessionData = SessionData,
+            Overlays = Overlays, OverlayAssets = OverlayAssets, OverlayFeed = OverlayFeed, SessionData = SessionData, Spending = Spending,
             Widgets = Widgets, WidgetCode = WidgetCode, WidgetStore = WidgetStore, OverlayBridge = OverlayBridge, Elements = Elements,
             AlertQueue = AlertQueue, Polls = Polls, ChatPolls = ChatPolls, Giveaways = Giveaways, Store = Store, Media = Media,
             Quotes = Quotes, Points = Points, Groups = Groups, Packages = Packages, Gallery = Gallery, StreamElementsOverlays = StreamElements,
@@ -139,7 +139,17 @@ internal sealed class TestBot : IAsyncDisposable
     public Cuebot.Core.Overlays.OverlayFeed OverlayFeed => _overlayFeed ??= new Cuebot.Core.Overlays.OverlayFeed(Log);
     private Cuebot.Core.Overlays.OverlayFeed? _overlayFeed;
     public Cuebot.Core.Overlays.Session.SessionDataStore SessionData => _sessionData ??= new(null, Log, Bus, OverlayFeed, null,
-        sources: [new Cuebot.Core.Subathon.SubathonSessionData(Subathon, TimeProvider.System)]);
+        sources: [new Cuebot.Core.Subathon.SubathonSessionData(Subathon, TimeProvider.System), new Cuebot.Core.Spending.SpendingSessionData(Spending)]);
+
+    /// <summary>Purchases kept in memory; exchange rates never answer (US dollars need none).</summary>
+    public Cuebot.Core.Spending.SpendingLedger Spending => _spending ??= new(null, null, Bus, Log, new NoRates());
+    private Cuebot.Core.Spending.SpendingLedger? _spending;
+    private sealed class NoRates : Cuebot.Core.Spending.IExchangeRateSource
+    {
+        public Task<Cuebot.Core.Spending.ExchangeRateTable?> FetchAsync(string baseCurrency, CancellationToken ct) =>
+            Task.FromResult<Cuebot.Core.Spending.ExchangeRateTable?>(null);
+    }
+
     public Cuebot.Core.Subathon.SubathonService Subathon => _subathon ??= new(null, Chat, Bus, Log);
     private Cuebot.Core.Subathon.SubathonService? _subathon;
     private Cuebot.Core.Overlays.Session.SessionDataStore? _sessionData;
@@ -341,9 +351,10 @@ internal sealed class FakeSender : IChatSender
     }
 }
 
-internal sealed class FakeConnection(string name, ConnectionState state) : IConnectionStatus
+internal sealed class FakeConnection(string name, ConnectionState state, bool setUp = false) : IConnectionStatus
 {
     public string Name => name;
+    public bool IsSetUp => setUp;
     public ConnectionState State => state;
     public string StatusMessage => state.ToString();
     public event Action? StatusChanged;

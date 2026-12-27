@@ -97,6 +97,7 @@ class ModViewModel(
 
     /** Opens an invite (or portal) link; the reason when it is not one. */
     fun openInvite(link: String): String? {
+        if (link.trim().startsWith("cuebot://pair", ignoreCase = true)) return "That’s a pairing code. Ask the streamer for a mod invite."
         val target = PortalTarget.parse(link) ?: return "That is not a mod portal invite. Ask the streamer for the invite link or its QR code."
         if (target.invite == null) {
             memberships.find(target.relay)?.let { resume(it); return null }
@@ -279,6 +280,12 @@ class ModViewModel(
     fun home() {
         (_state.value as? ModState.Portal)?.link?.close()
         if (_state.value is ModState.InBrowser) memberships.pending = null
+        _state.value = ModState.Home
+    }
+
+    /** The Mods page itself, for a tapped "waiting for you" notification. A sign-in still open in the browser can finish. */
+    fun showApprovals() {
+        (_state.value as? ModState.Portal)?.link?.close()
         _state.value = ModState.Home
     }
 

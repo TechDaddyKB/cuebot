@@ -1,5 +1,9 @@
 package digital.techdaddy.cuebot.companion
 
+import digital.techdaddy.cuebot.companion.ui.MENU_PINNED_KEY
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import android.app.Application
 import android.content.Context
 import androidx.datastore.preferences.preferencesDataStore
@@ -58,6 +62,20 @@ class AppContainer(
     }
 }
 
+/** Record eligibility before any permission prompts write preferences. Never infer it from a resize. */
+internal fun AppContainer.initializeMenu(tablet: Boolean) {
+    val pending = "menu.firstSetup"
+    if (tablet && store.values.value.isEmpty()) store.put(pending, "true")
+    if (store[pending] != "true") return
+    scope.launch {
+        combine(paired.state, memberships.all) { computers, streams ->
+            computers.all.isNotEmpty() || streams.isNotEmpty()
+        }.first { it }
+        if (tablet && store[MENU_PINNED_KEY] == null) store.put(MENU_PINNED_KEY, "true")
+        store.put(pending, null)
+    }
+}
+
 class CuebotApp : Application() {
     lateinit var container: AppContainer
         private set
@@ -68,6 +86,7 @@ class CuebotApp : Application() {
         val alerts = AndroidAlerts(this)
         container = AppContainer(DataStoreKeyValueStore(settings, scope), KeystoreTokenCipher(), File(cacheDir, "IconifyIcons"), KeystoreDeviceKeys(), scope,
             alerts::show)
+        container.initializeMenu(resources.configuration.smallestScreenWidthDp >= 600)
     }
 }
 

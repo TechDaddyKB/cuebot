@@ -54,6 +54,7 @@ sealed class CuebotException(message: String) : Exception(message) {
  */
 class CuebotClient(val endpoint: CuebotEndpoint, client: OkHttpClient = defaultHttp) {
     private val http = client
+    private val commands = client.newBuilder().retryOnConnectionFailure(false).build()
     private val streamHttp = client.newBuilder().readTimeout(0, TimeUnit.MILLISECONDS).build()   // idle between events is normal
 
     // REST API
@@ -61,6 +62,14 @@ class CuebotClient(val endpoint: CuebotEndpoint, client: OkHttpClient = defaultH
     suspend fun status(): StatusResponse = StatusResponse.from(getJson(api("/api/v1/status")))
 
     suspend fun dashboard(): Dashboard = Dashboard.from(getJson(api("/api/v1/dashboard")))
+
+    /** The top spenders for the days somebody picked, one board per platform ("all" and lowercase names). */
+    suspend fun spenders(days: SpenderDays, limit: Int = 10): Map<String, SpenderBoard> {
+        // LocalDate prints as YYYY-MM-DD in every language and calendar.
+        val query = listOfNotNull("from" to "${days.from}", days.to?.let { "to" to "$it" }, "limit" to "$limit")
+        val answer = getJson(api("/api/v1/spenders", *query.toTypedArray())).obj()
+        return TopSpenders.boards(answer?.get("platforms").obj() ?: throw CuebotException.InvalidResponse("no spenders"))
+    }
 
     suspend fun actions(): List<ActionSummary> = listed(getJson(api("/api/v1/actions")), "actions").map(ActionSummary::from)
 
@@ -221,9 +230,10 @@ class CuebotClient(val endpoint: CuebotEndpoint, client: OkHttpClient = defaultH
         SubathonState.from(parseJson(send(b, body).ifEmpty { "{}" }))
 
     private suspend fun perform(request: Request): String = withContext(Dispatchers.IO) {
-        val response = try { http.newCall(request).await() } catch (e: IOException) { throw CuebotException.Unreachable(e.message ?: e.toString()) }
+        val transport = if (request.method == "POST") commands else http
+        val response = try { transport.newCall(request).await() } catch (e: IOException) { throw CuebotException.Unreachable(e.message ?: e.toString()) }
         response.use {
-            val text = it.body.string()
+            val text = try { it.body.string() } catch (e: IOException) { throw CuebotException.Unreachable("The connection closed before Cuebot finished answering.") }
             CuebotException.forStatus(it.code, text)?.let { error -> throw error }
             text
         }

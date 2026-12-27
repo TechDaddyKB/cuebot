@@ -17,6 +17,47 @@ final class ProfileSwitchTests: XCTestCase {
     }
 
     @MainActor
+    func testSpendingCalendarAvailabilityAndLayout() throws {
+        let device = XCUIDevice.shared
+        let original = device.orientation
+        defer { device.orientation = original }
+        for available in [false, true] {
+            let capability = available ? #","canPickDays":true"# : ""
+            let server = try FakeProfilesCuebot(spenders: #"{"periods":{"stream":{"all":{}},"alltime":{"all":{}}}\#(capability)}"#)
+            defer { server.stop() }
+            let app = launch(server)
+            defer { app.terminate() }
+            let period = app.buttons["spenders-period"]
+            XCTAssertTrue(period.waitForExistence(timeout: wait))
+            if !period.isHittable { app.swipeUp() }
+            period.tap()
+            XCTAssertTrue(app.buttons["All time"].waitForExistence(timeout: wait))
+            XCTAssertEqual(app.buttons["Since date"].exists, available)
+            XCTAssertEqual(app.buttons["Date range"].exists, available)
+            guard available else { continue }
+            app.buttons["Date range"].tap()
+            let show = app.buttons["Show"]
+            let cancel = app.buttons["Cancel"]
+            XCTAssertTrue(show.waitForExistence(timeout: wait))
+            XCTAssertTrue(cancel.isHittable)
+            XCTAssertTrue(app.datePickers.firstMatch.exists)
+            device.orientation = .landscapeLeft
+            XCTAssertTrue(show.wait(for: \.isHittable, toEqual: true, timeout: wait))
+            XCTAssertTrue(cancel.wait(for: \.isHittable, toEqual: true, timeout: wait))
+            XCTAssertTrue(app.datePickers.firstMatch.wait(for: \.isHittable, toEqual: true, timeout: wait))
+            cancel.tap()
+            XCTAssertTrue(cancel.waitForNonExistence(timeout: wait))
+            XCTAssertFalse(app.buttons["spenders-dates"].exists)
+            device.orientation = .portrait
+            period.tap()
+            app.buttons["Since date"].tap()
+            show.tap()
+            XCTAssertTrue(app.staticTexts["No spenders for these dates."].waitForExistence(timeout: wait))
+            XCTAssertTrue(app.buttons["spenders-dates"].exists)
+        }
+    }
+
+    @MainActor
     func testSwitchingWhileLiveAsksTwiceThenReconnectsOnTheOtherProfile() throws {
         let server = try FakeProfilesCuebot(live: ["Twitch"])
         defer { server.stop() }
@@ -34,7 +75,7 @@ final class ProfileSwitchTests: XCTestCase {
 
         let confirm = app.alerts["Switch to Night Owl?"]
         XCTAssertTrue(confirm.waitForExistence(timeout: wait))
-        XCTAssertTrue(confirm.staticTexts["Cuebot restarts on that profile; it takes a few seconds."].exists)
+        XCTAssertTrue(confirm.staticTexts["Cuebot restarts with this profile’s accounts, mods and actions. This takes a few seconds."].exists)
         confirm.buttons["profile-switch-confirm"].firstMatch.tap()
 
         let force = app.alerts["You are live on Twitch. Switch anyway?"]
@@ -57,7 +98,7 @@ final class ProfileSwitchTests: XCTestCase {
         for server in [try FakeProfilesCuebot(profileCount: 1), try FakeProfilesCuebot(unavailable: true)] {
             defer { server.stop() }
             let app = launch(server)
-            XCTAssertTrue(app.staticTexts["Quick actions"].waitForExistence(timeout: wait))
+            XCTAssertTrue(app.buttons["Pin quick actions"].waitForExistence(timeout: wait))
             XCTAssertTrue(server.profileFetches > 0)
             XCTAssertFalse(app.buttons["profile-row"].exists)
             app.terminate()
@@ -78,6 +119,19 @@ final class FakeProfilesCuebot: @unchecked Sendable {
     private let live: [String]
     private let profiles: [(id: String, name: String, color: String)]
     private let unavailable: Bool
+    private var chat: String?
+    private let spenders: String
+    private var decks = "[]"
+    private var held: [(NWConnection, Data)] = []
+    func setChat(_ json: String?) { queue.sync { chat = json } }
+    func setDecks(_ json: String) { queue.sync { decks = json } }
+    var pendingRequest: Data? { queue.sync { held.first?.1 } }
+    func finish(_ status: Int, _ body: String) {
+        queue.sync {
+            let (connection, _) = held.removeFirst()
+            reply(connection, status, body)
+        }
+    }
     private let feed: String
     private let changes: String
     private var _activations: [String] = []
@@ -90,7 +144,9 @@ final class FakeProfilesCuebot: @unchecked Sendable {
     func dashboardFetches(for profile: String) -> Int { queue.sync { _dashboardFetches[profile] ?? 0 } }
 
     /// `changes`: the approval queue (GET /api/v1/portal/changes) as a JSON array.
-    init(live: [String] = [], profileCount: Int = 2, unavailable: Bool = false, feed: String = "[]", changes: String = "[]") throws {
+    init(spenders: String = "{}", live: [String] = [], profileCount: Int = 2, unavailable: Bool = false, feed: String = "[]", changes: String = "[]", chat: String? = nil) throws {
+        self.chat = chat
+        self.spenders = spenders
         self.live = live
         self.feed = feed
         self.changes = changes
@@ -151,9 +207,18 @@ final class FakeProfilesCuebot: @unchecked Sendable {
             return
         case ("GET", "/api/v1/status"):
             reply(connection, 200, #"{"app":{"instanceId":"i-\#(open)"},"connections":[]}"#)
+        case ("POST", "/api/v1/chat/send"), ("POST", "/api/v1/subathon/live/time"):
+            held.append((connection, body))
+        case ("GET", "/deck/slow/events"):
+            streams.append(connection)
+        case ("GET", "/api/v1/chat"):
+            if let chat { reply(connection, 200, chat) }
+            else { reply(connection, 404, "{}") }
+        case ("GET", "/api/v1/spenders"):
+            reply(connection, 200, #"{"currency":"USD","from":"2026-12-05","to":null,"platforms":{"all":{}}}"#)
         case ("GET", "/api/v1/dashboard"):
             _dashboardFetches[open, default: 0] += 1
-            reply(connection, 200, #"{"instanceId":"i-\#(open)","revision":1,"connections":[],"feed":\#(feed)}"#)
+            reply(connection, 200, #"{"instanceId":"i-\#(open)","revision":1,"connections":[],"topSpenders":\#(spenders),"feed":\#(feed)}"#)
         case ("GET", "/api/v1/profiles"):
             _profileFetches += 1
             if unavailable { reply(connection, 503, #"{"error":"Profiles are not available"}"#); return }
@@ -175,7 +240,9 @@ final class FakeProfilesCuebot: @unchecked Sendable {
             streams = []
         case ("GET", Self.portalChangesPath):
             reply(connection, 200, #"{"changes":\#(changes),"revision":1}"#)
-        case ("GET", "/api/v1/decks"), ("GET", "/api/v1/actions"):
+        case ("GET", "/api/v1/decks"):
+            reply(connection, 200, decks)
+        case ("GET", "/api/v1/actions"):
             reply(connection, 200, "[]")
         default:
             reply(connection, 404, #"{"error":"Not found"}"#)

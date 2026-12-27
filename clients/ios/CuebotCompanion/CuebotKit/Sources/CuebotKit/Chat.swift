@@ -71,6 +71,7 @@ public struct ChatSnapshot: Decodable, Hashable, Sendable {
     public var messages: [ChatLine] = []
     public var moderation: [ModerationNotice] = []
     public var platforms: [String] = []
+    public var sendersKnown = false
     public var sendablePlatforms: [String] = []
     public var botPlatforms: [String] = []
 
@@ -83,6 +84,7 @@ public struct ChatSnapshot: Decodable, Hashable, Sendable {
         messages = c.value(.messages, [])
         moderation = c.value(.moderation, [])
         platforms = c.value(.platforms, [])
+        sendersKnown = (try? c.decode([String].self, forKey: .sendablePlatforms)) != nil
         sendablePlatforms = c.value(.sendablePlatforms, [])
         botPlatforms = c.value(.botPlatforms, [])
     }
@@ -169,6 +171,25 @@ public struct PlatformCapabilities: Decodable, Hashable, Sendable {
         canSendAsBot = c.value(.canSendAsBot, false)
         actions = c.value(.actions, [])
         timeoutPresets = c.value(.timeoutPresets, [])
+    }
+
+    /// Combine only identical unavailable reasons. Different destinations (e.g. Rumble's
+    /// muted users page) and adjusted timeout presets still need their own rows.
+    public var sharedRestriction: [ModAction] {
+        let blocked = ModAction.allCases.filter { action in
+            let capability = tool(action)
+            return !capability.canRun && !capability.note.isEmpty
+        }
+        var largest: [ModAction] = []
+        for action in blocked {
+            let first = tool(action)
+            let group = blocked.filter { other in
+                let next = tool(other)
+                return first.state == next.state && first.note == next.note && first.websiteUrl == next.websiteUrl
+            }
+            if group.count > largest.count { largest = group }
+        }
+        return largest.count > 1 ? largest : []
     }
 
     /// The tool, or "not available" when Cuebot did not list it.

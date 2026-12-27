@@ -16,6 +16,8 @@ final class ApprovalsStore {
     private(set) var tooOld = false
     /// Changes that changed since the mod asked: the next approve uses the mod's version anyway.
     private(set) var conflicts: Set<String> = []
+    private(set) var unavailable: String?
+    private(set) var deciding = Set<String>()
     var message: String?
 
     /// Cuebot sends `approvals.changed` (its queue has a revision), so polling can be slow.
@@ -43,7 +45,7 @@ final class ApprovalsStore {
     private func watch(_ connection: ConnectionStore) async {
         guard let client = connection.client else { return }
         dropped = false
-        let events = client.apiEvents(types: [CuebotClient.approvalsChanged]) { state in
+        let events = client.apiEvents(types: [CuebotClient.approvalsChanged]) { [weak self] state in
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 if case .reconnecting = state { self.dropped = true }
@@ -67,6 +69,8 @@ final class ApprovalsStore {
         }
         do {
             let queue = try await client.portalQueue()
+            guard client === connection.client else { return }
+            unavailable = nil
             pending = queue.changes
             live = queue.live
             alerts?.announce(pending, memory: "approvals", id: \.id) { change in
@@ -76,31 +80,40 @@ final class ApprovalsStore {
             conflicts = conflicts.filter { id in pending.contains { $0.id == id } }
             (loaded, tooOld) = (true, false)
         } catch .notFound {
+            unavailable = "Update Cuebot on your computer to see requests."
             (pending, loaded, tooOld) = ([], true, true)
         } catch .http(status: 503, _) {
+            unavailable = "The mod portal isn’t set up on this Cuebot."
             (pending, loaded) = ([], true)   // the mod portal is not set up on that Cuebot: nothing to approve
         } catch {
             if Task.isCancelled { return }
+            unavailable = "Can’t check requests right now."
             connection.report(error)
         }
     }
 
     func decide(_ change: PendingChange, approve: Bool, _ connection: ConnectionStore) async {
         guard let client = connection.client else { return }
+        guard deciding.insert(change.id).inserted else { return }
+        defer { deciding.remove(change.id) }
+        let stale = change.expires > 0 && change.expires <= Date.now.timeIntervalSince1970 * 1000
+            ? "This request expired." : "This request was already decided."
         let force = approve && conflicts.contains(change.id)
         do {
             let d = try await client.decideChange(change.id, approve: approve, force: force)
+            guard client === connection.client else { return }
             message = switch d.result {
             case .applied: "Approved: it is live now."
             case .rejected: "Rejected. Nothing changed."
-            case .conflict: "'\(change.target)' changed since \(change.member) asked. Approve again to use their version anyway."
-            case .notPending: "That change was already decided, or it expired."
+            case .conflict: "'\(change.target)' changed since \(change.member) asked. Approve anyway replaces your version."
+            case .notPending: stale
+            case .failed: "Cuebot couldn’t carry out this request."
             }
             if d.result == .conflict { conflicts.insert(change.id) } else { conflicts.remove(change.id) }
             pending = d.pending
         } catch {
             connection.report(error)
-            message = error == .notFound ? "That change was already decided, or it expired." : ConnectionStore.describe(error)
+            message = error == .notFound ? stale : ConnectionStore.describe(error)
             await refresh(connection)
         }
     }

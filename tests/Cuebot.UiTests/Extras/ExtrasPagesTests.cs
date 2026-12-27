@@ -606,6 +606,124 @@ public sealed class ExtrasPagesTests : IAsyncDisposable
     }
 
     [AvaloniaFact]
+    public void Top_spenders_calendar_knows_the_day_after_a_night_with_Cuebot_open()
+    {
+        using var ledger = new Cuebot.Core.Spending.SpendingLedger(new AppPaths(_dataDir), null, Bus, Get<Cuebot.Core.Logging.AppLog>(), new FixedRates());
+        var today = new DateTime(2026, 3, 10);
+        var vm = new TopSpendersViewModel(ledger, () => today);
+        var window = Open(new TopSpendersView(), vm);
+        var from = window.GetVisualDescendants().OfType<CalendarDatePicker>().Single(p => p.Name == "FromDay");
+
+        today = new DateTime(2026, 3, 11);   // past midnight before the first use
+        vm.Period = TopSpendersViewModel.DateRange;
+        Assert.Equal((new DateTime(2026, 3, 5), new DateTime(2026, 3, 11)), (vm.From, vm.To));
+
+        today = new DateTime(2026, 3, 12);   // and again, with the page left on the range
+        from.IsDropDownOpen = true;
+        Pump();
+        Assert.Equal(new DateTime(2026, 3, 12), from.DisplayDateEnd);
+        from.IsDropDownOpen = false;
+        vm.To = new DateTime(2026, 3, 12);
+        Assert.StartsWith("Nobody spent anything from 5 Mar 2026", vm.Summary);
+
+        vm.Period = TopSpendersViewModel.SinceDate;   // not used before: the last seven days as of now
+        Assert.Equal(new DateTime(2026, 3, 6), vm.From);
+        vm.Period = TopSpendersViewModel.DateRange;   // used before: as it was left
+        Assert.Equal((new DateTime(2026, 3, 5), new DateTime(2026, 3, 12)), (vm.From, vm.To));
+        AssertNoBindingErrors();
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task Top_spenders_page_counts_the_days_picked_in_the_calendar()
+    {
+        using var ledger = new Cuebot.Core.Spending.SpendingLedger(new AppPaths(_dataDir), null, Bus, Get<Cuebot.Core.Logging.AppLog>(), new FixedRates());
+        var vm = new TopSpendersViewModel(ledger);
+        var window = Open(new TopSpendersView(), vm);
+        var from = window.GetVisualDescendants().OfType<CalendarDatePicker>().Single(p => p.Name == "FromDay");
+        var to = window.GetVisualDescendants().OfType<CalendarDatePicker>().Single(p => p.Name == "ToDay");
+        Assert.False(from.IsEffectivelyVisible || to.IsEffectivelyVisible);   // the calendar shows only when it is asked for
+
+        DateTimeOffset Noon(int day) => new(new DateTime(2026, 3, day, 12, 0, 0, DateTimeKind.Local));
+        void Buy(string user, double amount, int day) =>
+            ledger.Record(new FeedItem("Twitch", FeedKind.Tip, user, "", Noon(day)) { Spend = FeedSpend.Money(amount, "USD", "Tip") });
+        Buy("Ann", 5, 2);
+        Buy("Ben", 7, 4);
+        Buy("Cat", 9, 6);
+        Buy("Ann", 1, 6);
+        await ledger.RatesTask;
+
+        vm.Period = TopSpendersViewModel.SinceDate;
+        Pump();
+        Assert.True(from.IsEffectivelyVisible);
+        Assert.False(to.IsEffectivelyVisible);
+        from.SelectedDate = new DateTime(2026, 3, 4);
+        Pump();
+        Assert.Equal(["Cat", "Ben", "Ann"], vm.Rows.Select(r => r.User));
+        Assert.Equal("3 spender(s) since 4 Mar 2026, $17.00 in all.", vm.Summary);
+
+        vm.Period = TopSpendersViewModel.DateRange;
+        Pump();
+        Assert.True(from.IsEffectivelyVisible && to.IsEffectivelyVisible);
+        Assert.Equal(DateTime.Today.AddDays(-6), from.SelectedDate);   // the range has its own dates, at first the last seven days
+        Assert.Equal(DateTime.Today, to.SelectedDate);
+        from.SelectedDate = new DateTime(2026, 3, 2);
+        to.SelectedDate = new DateTime(2026, 3, 4);
+        Pump();
+        Assert.Equal(["Ben", "Ann"], vm.Rows.Select(r => r.User));
+        Assert.Contains("from 2 Mar 2026 to 4 Mar 2026", vm.Summary);
+        SaveBothThemes(window, "top-spenders-range");
+
+        // Removing only touches the days on screen.
+        vm.Selected = vm.Rows[1];
+        vm.RemoveSelectedCommand.Execute(null);
+        Pump();
+        Assert.Equal(["Ben"], vm.Rows.Select(r => r.User));
+        Assert.Equal(1, ledger.Top(SpendingPeriod.AllTime).Spenders.Single(s => s.User == "Ann").Total);
+
+        to.SelectedDate = new DateTime(2026, 3, 1);   // before the first day: that one follows
+        Pump();
+        Assert.Equal(new DateTime(2026, 3, 1), from.SelectedDate);
+        Assert.Equal("Nobody spent anything on 1 Mar 2026.", vm.Summary);
+
+        vm.Period = TopSpendersViewModel.SinceDate;
+        Assert.Equal(new DateTime(2026, 3, 4), vm.From);   // what was picked before
+        vm.Period = TopSpendersViewModel.DateRange;
+        Assert.Equal((new DateTime(2026, 3, 1), new DateTime(2026, 3, 1)), (vm.From, vm.To));
+
+        Assert.Equal(DateTime.Today, to.DisplayDateEnd);
+        vm.To = DateTime.Today.AddDays(1);
+        Assert.True(vm.IsEmpty);
+        Assert.Equal("Choose today or an earlier date.", vm.Summary);
+        vm.To = new DateTime(2026, 3, 6);
+        Assert.False(vm.IsEmpty);
+        vm.Selected = vm.Rows[0];
+        from.SelectedDate = null;
+        Pump();
+        Assert.True(vm.IsEmpty);
+        Assert.Equal("Choose a date.", vm.Summary);
+        vm.RemoveSelectedCommand.Execute(null);   // without dates nothing is removed
+        Assert.Equal(3, ledger.Top(SpendingPeriod.AllTime).Spenders.Count);
+
+        // Chosen from the list, the calendar opens by itself; stepping through with the arrow keys leaves it closed.
+        from.SelectedDate = new DateTime(2026, 3, 1);
+        var periods = window.GetVisualDescendants().OfType<ComboBox>().Single(c => c.Name == "PeriodBox");
+        vm.Period = TopSpendersViewModel.Periods[0];
+        Pump();
+        Assert.False(from.IsDropDownOpen);
+        periods.IsDropDownOpen = true;
+        Pump();
+        periods.SelectedItem = TopSpendersViewModel.DateRange;
+        periods.IsDropDownOpen = false;
+        Pump();
+        Assert.True(from.IsDropDownOpen);
+        SaveBothThemes(window, "top-spenders-calendar");
+        from.IsDropDownOpen = false;
+        AssertNoBindingErrors();
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public async Task Top_spenders_page_lists_spenders_per_period_and_platform_and_saves_settings()
     {
         var rates = new FixedRates();

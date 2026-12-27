@@ -1,8 +1,19 @@
 package digital.techdaddy.cuebot.companion.ui.dashboard
 
+import androidx.compose.runtime.key
+import digital.techdaddy.cuebot.core.SpenderBoard
+import digital.techdaddy.cuebot.core.StreamState
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.ui.platform.LocalDensity
+import digital.techdaddy.cuebot.companion.ui.margin
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import digital.techdaddy.cuebot.companion.ui.MenuButton
 import android.text.format.DateUtils
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -44,12 +55,10 @@ import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -130,18 +139,26 @@ import java.time.OffsetDateTime
 fun DashboardScreen(vm: DashboardViewModel, container: AppContainer, goToSettings: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     var editing by rememberSaveable { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = { Text("Dashboard") },
-            navigationIcon = { MenuButton() },
-            actions = {
-                IconButton(onClick = { editing = true }, modifier = Modifier.testTag("edit-quick-actions")) {
-                    Icon(Icons.Filled.Bolt, contentDescription = "Quick actions")
-                }
-            },
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = LocalCuebotColors.current.ground),
-        )
-        ConnectionGate(container, goToSettings) { Content(vm, state) { editing = true } }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val showLabel = maxWidth >= 600.dp && LocalDensity.current.fontScale < 1.5f
+        Column(Modifier.fillMaxSize()) {
+            TopAppBar(
+                title = { Text("Dashboard") },
+                navigationIcon = { MenuButton() },
+                actions = {
+                    if (showLabel) {
+                        TextButton(onClick = { editing = true }, modifier = Modifier.testTag("edit-quick-actions")) {
+                            Icon(Icons.Filled.Bolt, null)
+                            Text("Quick actions")
+                        }
+                    } else IconButton(onClick = { editing = true }, modifier = Modifier.testTag("edit-quick-actions")) {
+                        Icon(Icons.Filled.Bolt, contentDescription = "Quick actions")
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = LocalCuebotColors.current.ground),
+            )
+            ConnectionGate(container, goToSettings) { Content(vm, state) { editing = true } }
+        }
     }
     if (editing) QuickActionsEditor(vm, state) { editing = false }
 }
@@ -153,39 +170,67 @@ private fun Content(vm: DashboardViewModel, state: DashboardViewModel.UiState, e
     when {
         state.tooOld -> Unavailable(
             Icons.Filled.SystemUpdate, "Update Cuebot",
-            "This Cuebot is too old for the Dashboard. The Deck tab still works; update Cuebot on your computer to see timers, goals, top spenders and the feed here.",
+            "Update Cuebot on your computer to use Dashboard.",
         )
         dashboard != null -> Column {
-            if (state.isReconnecting) ReconnectingBar()
+            if (state.isReconnecting) ReconnectingBar((state.streamState as? StreamState.Reconnecting)?.busy == true)
             PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = vm::refresh, modifier = Modifier.fillMaxSize()) {
-                LazyVerticalStaggeredGrid(
-                    columns = StaggeredGridCells.Adaptive(340.dp),
-                    contentPadding = PaddingValues(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    verticalItemSpacing = 16.dp,
-                    modifier = Modifier.fillMaxSize().testTag("dashboard"),
-                ) {
-                    if (state.showsProfiles) item(span = StaggeredGridItemSpan.FullLine) { ProfileCard(vm, state) }
-                    item(span = StaggeredGridItemSpan.FullLine) { ConnectionsStrip(dashboard.connections) }
-                    state.controlError?.let { error ->
-                        item(span = StaggeredGridItemSpan.FullLine) {
-                            Row(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Filled.Warning, contentDescription = null, tint = LocalCuebotColors.current.bad, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text(error, color = LocalCuebotColors.current.bad, style = MaterialTheme.typography.bodySmall)
+                BoxWithConstraints {
+                    val width = maxWidth.value.toInt()
+                    val groups = listOf(dashboard.subathon.timers.isNotEmpty(), dashboard.subathon.goals.isNotEmpty(),
+                        dashboard.topSpenders.periodKeys.isNotEmpty(), dashboard.totals.isNotEmpty()).count { it }
+                    val columns = dashboardColumns(width, LocalDensity.current.fontScale, groups)
+                    LazyVerticalStaggeredGrid(
+                        columns = StaggeredGridCells.Fixed(columns),
+                        contentPadding = PaddingValues(margin(maxWidth)),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalItemSpacing = 16.dp,
+                        modifier = Modifier.fillMaxSize().testTag("dashboard"),
+                    ) {
+                        if (state.showsProfiles) item(key = "profile", span = StaggeredGridItemSpan.FullLine) { ProfileCard(vm, state) }
+                        if (dashboard.connections.isNotEmpty()) item(key = "connections", span = StaggeredGridItemSpan.FullLine) {
+                            ConnectionsStrip(dashboard.connections)
+                        }
+                        state.controlError?.let { error ->
+                            item(key = "error", span = StaggeredGridItemSpan.FullLine) {
+                                Row(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Filled.Warning, contentDescription = null, tint = LocalCuebotColors.current.bad, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(error, color = LocalCuebotColors.current.bad, style = MaterialTheme.typography.bodySmall)
+                                }
                             }
                         }
+                        item(key = "quick", span = StaggeredGridItemSpan.FullLine) { QuickActionsCard(vm, state, width, edit) }
+                        val timers = dashboard.subathon.timers
+                        val goals = dashboard.subathon.goals
+                        val spenders = dashboard.topSpenders
+                        if (columns == 2 && (timers.isNotEmpty() || goals.isNotEmpty())) {
+                            item(key = "controls") {
+                                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    timers.forEach { key("timer-${it.id}") { SubathonCard(vm, it) } }
+                                    goals.forEach { key("goal-${it.id}") { GoalCard(vm, it) } }
+                                }
+                            }
+                            item(key = "numbers") {
+                                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    if (spenders.periodKeys.isNotEmpty()) TopSpendersCard(vm, state, spenders)
+                                    TotalsCard(dashboard.totals)
+                                }
+                            }
+                        } else {
+                            items(timers.size, key = { "timer-${timers[it].id}" }) { SubathonCard(vm, timers[it]) }
+                            items(goals.size, key = { "goal-${goals[it].id}" }) { GoalCard(vm, goals[it]) }
+                            if (spenders.periodKeys.isNotEmpty()) item(key = "spenders") { TopSpendersCard(vm, state, spenders) }
+                            item(key = "totals") { TotalsCard(dashboard.totals) }
+                        }
+                        item(key = "feed", span = StaggeredGridItemSpan.FullLine) { FeedCard(dashboard.feed) }
                     }
-                    item { QuickActionsCard(vm, state, edit) }
-                    items(dashboard.subathon.timers.size) { SubathonCard(vm, dashboard.subathon.timers[it]) }
-                    items(dashboard.subathon.goals.size) { GoalCard(vm, dashboard.subathon.goals[it]) }
-                    if (dashboard.topSpenders.periodKeys.isNotEmpty()) item { TopSpendersCard(dashboard.topSpenders) }
-                    item { TotalsCard(dashboard.totals) }
-                    item { FeedCard(dashboard.feed) }
                 }
             }
         }
-        state.error != null -> Unavailable(Icons.Filled.Warning, "Dashboard unavailable", state.error)
+        state.error != null -> Unavailable(Icons.Filled.Warning, "Dashboard unavailable", state.error) {
+            Button(onClick = vm::refresh) { Text("Retry") }
+        }
         else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 CircularProgressIndicator()
@@ -198,7 +243,7 @@ private fun Content(vm: DashboardViewModel, state: DashboardViewModel.UiState, e
 
 /** A card: a titled, rounded group. */
 @Composable
-fun Card(title: String, icon: ImageVector, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun Card(title: String, icon: ImageVector, modifier: Modifier = Modifier, edit: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val colors = LocalCuebotColors.current
     Column(
         modifier.fillMaxWidth().background(colors.card, RoundedCornerShape(16.dp)).border(0.5.dp, colors.line, RoundedCornerShape(16.dp)).padding(16.dp),
@@ -207,7 +252,8 @@ fun Card(title: String, icon: ImageVector, modifier: Modifier = Modifier, conten
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            if (edit != null) TextButton(onClick = edit) { Text("Edit") }
         }
         content()
     }
@@ -233,7 +279,10 @@ private fun ProfileCard(vm: DashboardViewModel, state: DashboardViewModel.UiStat
     var confirming by remember { mutableStateOf<ProfileInfo?>(null) }
     var live by remember { mutableStateOf<Pair<ProfileInfo, String>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var submitting by remember { mutableStateOf(false) }
     fun switch(profile: ProfileInfo, force: Boolean) {
+        if (submitting) return
+        submitting = true
         scope.launch {
             error = null
             vm.switchProfile(profile, force)
@@ -245,6 +294,7 @@ private fun ProfileCard(vm: DashboardViewModel, state: DashboardViewModel.UiStat
                     }
                 }
                 .onFailure { error = it.message }
+            submitting = false
         }
     }
     Row(
@@ -263,14 +313,14 @@ private fun ProfileCard(vm: DashboardViewModel, state: DashboardViewModel.UiStat
             )
             error?.let { Text(it, color = colors.bad, style = MaterialTheme.typography.bodySmall) }
         }
-        TextButton(onClick = { picking = true }, enabled = state.switchingTo == null, modifier = Modifier.testTag("profile-switch")) { Text("Switch") }
+        TextButton(onClick = { picking = true }, enabled = !submitting && state.switchingTo == null, modifier = Modifier.testTag("profile-switch")) { Text("Switch") }
     }
     if (picking) {
         AlertDialog(
             onDismissRequest = { picking = false },
             title = { Text("Switch profile") },
             text = {
-                Column {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
                     profiles.profiles.forEach { p ->
                         Row(
                             Modifier.fillMaxWidth().heightIn(min = 48.dp)
@@ -292,7 +342,7 @@ private fun ProfileCard(vm: DashboardViewModel, state: DashboardViewModel.UiStat
         AlertDialog(
             onDismissRequest = { confirming = null },
             title = { Text("Switch to ${p.name}?") },
-            text = { Text("Cuebot restarts on that profile, with its own accounts, mods and actions. It takes a few seconds.") },
+            text = { Text("Cuebot restarts with this profile’s accounts, mods and actions. This takes a few seconds.") },
             confirmButton = { TextButton(onClick = { confirming = null; switch(p, force = false) }, modifier = Modifier.testTag("profile-confirm")) { Text("Switch") } },
             dismissButton = { TextButton(onClick = { confirming = null }) { Text("Cancel") } },
         )
@@ -300,7 +350,7 @@ private fun ProfileCard(vm: DashboardViewModel, state: DashboardViewModel.UiStat
     live?.let { (p, message) ->
         AlertDialog(
             onDismissRequest = { live = null },
-            title = { Text("You are live") },
+            title = { Text(if (profiles.live.isEmpty()) "You are live" else "You are live on ${profiles.live.joinToString()}") },
             text = { Text("$message. Switching to ${p.name} now changes your accounts and actions mid-stream.") },
             confirmButton = { TextButton(onClick = { live = null; switch(p, force = true) }, modifier = Modifier.testTag("profile-force")) { Text("Switch anyway") } },
             dismissButton = { TextButton(onClick = { live = null }) { Text("Cancel") } },
@@ -314,19 +364,35 @@ private fun ProfileCard(vm: DashboardViewModel, state: DashboardViewModel.UiStat
 private fun ConnectionsStrip(connections: List<ConnectionInfo>) {
     val colors = LocalCuebotColors.current
     var shown by remember { mutableStateOf<ConnectionInfo?>(null) }
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        connections.forEach { item ->
-            Row(
-                Modifier.clip(CircleShape).background(colors.card, CircleShape).border(0.5.dp, colors.line, CircleShape).clickable { shown = item }
-                    .padding(horizontal = 10.dp, vertical = 6.dp)
-                    .semantics(mergeDescendants = true) { contentDescription = "${item.name}, ${item.state.label}" },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.size(9.dp).background(stateColor(item.state), CircleShape))
-                Spacer(Modifier.width(6.dp))
-                Text(item.name, style = MaterialTheme.typography.labelMedium)
+    var all by rememberSaveable { mutableStateOf(false) }
+    val hidden = connections.count { it.setUp == false }
+    val scroll = rememberScrollState()
+    val ordered = visibleConnections(connections, all)
+    var stable by remember { mutableStateOf(ordered) }
+    LaunchedEffect(ordered, shown, scroll.isScrollInProgress) {
+        if (shown == null && !scroll.isScrollInProgress) stable = ordered
+    }
+    val visible = stable
+    if (visible.isEmpty()) Text("No apps connected yet. Set them up in Cuebot on your computer.")
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f).horizontalScroll(scroll), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            visible.forEach { item ->
+                Row(
+                    Modifier.heightIn(min = 48.dp).clip(CircleShape).background(colors.card, CircleShape).border(0.5.dp, colors.line, CircleShape).clickable { shown = item }
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                        .semantics(mergeDescendants = true) { contentDescription = "${item.name}, ${item.state.label}" },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(9.dp).background(stateColor(item.state), CircleShape))
+                    Spacer(Modifier.width(6.dp))
+                    val label = if (item.state == ConnectionState.Error || item.state == ConnectionState.Disconnected)
+                        "${item.name} · ${item.state.label}" else item.name
+                    Text(label, style = MaterialTheme.typography.labelMedium)
+                }
             }
+            if (hidden > 0) TextButton(onClick = { all = !all }) { Text(if (all) "Show fewer" else "Show all ($hidden)") }
         }
+        if (scroll.canScrollForward) Text("›")
     }
     shown?.let { item ->
         AlertDialog(
@@ -367,6 +433,8 @@ private fun SubathonCard(vm: DashboardViewModel, timer: SubathonTimer) {
         }
     }
     Card(timer.name.ifEmpty { "Subathon" }, Icons.Filled.Timer, Modifier.testTag("subathon-${timer.id}")) {
+        val board by vm.state.collectAsStateWithLifecycle()
+        if (board.controlTarget == "timer-${timer.id}") board.controlError?.let { Text(it, color = colors.bad) }
         Text(
             SubathonTimer.format(timer.remainingAt(now)),
             fontSize = 44.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace,
@@ -386,7 +454,7 @@ private fun SubathonCard(vm: DashboardViewModel, timer: SubathonTimer) {
             Spacer(Modifier.width(8.dp))
             Text(multiplierText(timer.multiplier), color = colors.muted, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             when (timer.state) {
                 SubathonTimer.State.Running -> ControlButton("Pause", Icons.Filled.Pause) { vm.subathon(timer, CuebotClient.SubathonCommand.pause) }
                 SubathonTimer.State.Paused -> ControlButton("Resume", Icons.Filled.PlayArrow) { vm.subathon(timer, CuebotClient.SubathonCommand.resume) }
@@ -409,8 +477,8 @@ private fun SubathonCard(vm: DashboardViewModel, timer: SubathonTimer) {
         }
     }
     when (asking) {
-        TimerAsk.Minutes -> NumberPrompt("Change the time", "Minutes to add (negative takes time off).", "10", { asking = null }) { vm.addTime(timer, it * 60) }
-        TimerAsk.Multiplier -> NumberPrompt("Multiplier", "How much each event adds, e.g. 1.5.", "1.5", { asking = null }) { if (it > 0) vm.setMultiplier(timer, it) }
+        TimerAsk.Minutes -> NumberPrompt("Add time", "Minutes to add (negative takes time off).", "10", { asking = null }) { vm.addTime(timer, it * 60) }
+        TimerAsk.Multiplier -> NumberPrompt("Set multiplier", "How much each event adds, e.g. 1.5.", "1.5", { asking = null }) { if (it > 0) vm.setMultiplier(timer, it) }
         null -> {}
     }
 }
@@ -439,6 +507,8 @@ private fun GoalCard(vm: DashboardViewModel, goal: PointsGoal) {
     var menu by remember { mutableStateOf(false) }
     var confirmReset by remember { mutableStateOf(false) }
     Card(goal.name.ifEmpty { "Goal" }, Icons.Filled.Flag, Modifier.testTag("goal-${goal.id}")) {
+        val board by vm.state.collectAsStateWithLifecycle()
+        if (board.controlTarget == "goal-${goal.id}") board.controlError?.let { Text(it, color = colors.bad) }
         Row(verticalAlignment = Alignment.Bottom) {
             Text(points(goal.points), fontSize = 34.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, modifier = Modifier.testTag("goal-points"))
             Spacer(Modifier.width(6.dp))
@@ -463,7 +533,7 @@ private fun GoalCard(vm: DashboardViewModel, goal: PointsGoal) {
                 }
             }
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(1.0, 5.0, 10.0).forEach { n ->
                 OutlinedButton(onClick = { vm.addPoints(goal, n) }, contentPadding = PaddingValues(horizontal = 10.dp), modifier = Modifier.testTag("goal-add-${n.toInt()}")) { Text("+${n.toInt()}") }
             }
@@ -483,15 +553,15 @@ private fun GoalCard(vm: DashboardViewModel, goal: PointsGoal) {
     when (asking) {
         GoalAsk.Add -> NumberPrompt("Add points", "Negative takes points off.", "25", { asking = null }) { vm.addPoints(goal, it) }
         GoalAsk.Set -> NumberPrompt("Set points", "The goal's new total.", "100", { asking = null }) { vm.setPoints(goal, it) }
-        GoalAsk.Multiplier -> NumberPrompt("Multiplier", "How much each event counts, e.g. 2.", "2", { asking = null }) { if (it > 0) vm.setMultiplier(goal, it) }
+        GoalAsk.Multiplier -> NumberPrompt("Set multiplier", "How much each event counts, e.g. 2.", "2", { asking = null }) { if (it > 0) vm.setMultiplier(goal, it) }
         null -> {}
     }
     if (confirmReset) {
         AlertDialog(
             onDismissRequest = { confirmReset = false },
             title = { Text("Reset ${goal.name}?") },
-            text = { Text("The points go back to 0 and the steps start over.") },
-            confirmButton = { TextButton(onClick = { confirmReset = false; vm.reset(goal) }) { Text("Reset to 0", color = colors.bad) } },
+            text = { Text("This sets points to 0 and starts the steps over.") },
+            confirmButton = { TextButton(onClick = { if (confirmReset) { confirmReset = false; vm.reset(goal) } }) { Text("Reset to 0", color = colors.bad) } },
             dismissButton = { TextButton(onClick = { confirmReset = false }) { Text("Cancel") } },
         )
     }
@@ -501,30 +571,49 @@ private fun GoalCard(vm: DashboardViewModel, goal: PointsGoal) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TopSpendersCard(spenders: TopSpenders) {
+private fun TopSpendersCard(vm: DashboardViewModel, state: DashboardViewModel.UiState, spenders: TopSpenders) {
     val colors = LocalCuebotColors.current
     var period by rememberSaveable { mutableStateOf("stream") }
     var platform by rememberSaveable { mutableStateOf("all") }
     val periods = spenders.periodKeys
     val current = if (period in periods) period else periods.firstOrNull() ?: "stream"
-    val platforms = spenders.platformKeys(current)
+    val picked = state.picked
+    var choosing by rememberSaveable { mutableStateOf<DateChoice?>(null) }
+    val platforms = if (picked == null) spenders.platformKeys(current) else TopSpenders.platformOrder(picked.boards?.keys ?: emptySet())
     val shownPlatform = if (platform in platforms) platform else "all"
-    val board = spenders.board(current, shownPlatform)
+    val board = if (picked == null) spenders.board(current, shownPlatform) else picked.boards?.let { it[shownPlatform] ?: SpenderBoard() }
     Card("Top spenders", Icons.Filled.EmojiEvents, Modifier.testTag("top-spenders")) {
-        // Up to six periods: chips that scroll sideways fit a phone where segments would cut the names off.
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            periods.forEach { key -> FilterChip(selected = key == current, onClick = { period = key }, label = { Text(periodName(key)) }) }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            periods.forEach { key ->
+                FilterChip(selected = picked == null && key == current, onClick = { period = key; vm.pickDays(null) }, label = { Text(periodName(key)) })
+            }
+            if (spenders.canPickDays) DateChoice.entries.forEach { choice ->
+                FilterChip(selected = picked != null && DateChoice.of(picked.days) == choice, onClick = { choosing = choice }, label = { Text(choice.title) },
+                    modifier = Modifier.testTag("spenders-${choice.name}"))
+            }
+        }
+        if (picked != null) TextButton(onClick = { choosing = DateChoice.of(picked.days) }, modifier = Modifier.testTag("spenders-dates")) {
+            Icon(Icons.Filled.CalendarMonth, contentDescription = "Change dates", modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(picked.days.text())
         }
         if (platforms.size > 1) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 platforms.forEach { key ->
                     FilterChip(selected = key == shownPlatform, onClick = { platform = key },
-                        label = { Text(if (key == "all") "All platforms" else key.replaceFirstChar { it.uppercase() }) })
+                        label = { Text(if (key == "all") "All platforms" else if (key.equals("youtube", true)) "YouTube" else key.replaceFirstChar { it.uppercase() }) })
                 }
             }
         }
-        if (board.spenders.isEmpty()) {
-            Text("Nobody yet", color = colors.muted, modifier = Modifier.testTag("spenders-empty"))
+        if (board == null) {
+            if (picked!!.failed) SpendersFailed("Couldn't load these dates.") { vm.pickDays(picked.days) }
+            else Row(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.width(10.dp))
+                Text("Loading spenders…", color = colors.muted)
+            }
+        } else if (board.spenders.isEmpty()) {
+            Text(if (picked == null) "No spenders for this period." else "No spenders for these dates.", color = colors.muted, modifier = Modifier.testTag("spenders-empty"))
         } else {
             board.spenders.take(5).forEach { s ->
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics(mergeDescendants = true) {}) {
@@ -536,7 +625,23 @@ private fun TopSpendersCard(spenders: TopSpenders) {
                 }
             }
         }
-        if (board.formattedTotal.isNotEmpty()) Text("Total ${board.formattedTotal}", color = colors.muted, style = MaterialTheme.typography.labelSmall)
+        if (!board?.formattedTotal.isNullOrEmpty()) Text("Total ${board.formattedTotal}", color = colors.muted, style = MaterialTheme.typography.labelSmall)
+        if (board != null && picked?.failed == true) SpendersFailed("Couldn't refresh.") { vm.pickDays(picked.days) }
+    }
+    choosing?.let { choice ->
+        SpenderDaysPicker(choice, if (choice == DateChoice.Since) state.lastSince else state.lastRange, onCancel = { choosing = null }) { days ->
+            choosing = null
+            vm.pickDays(days)
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SpendersFailed(text: String, retry: () -> Unit) {
+    FlowRow(verticalArrangement = Arrangement.Center, itemVerticalAlignment = Alignment.CenterVertically) {
+        Text(text, color = LocalCuebotColors.current.bad, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        TextButton(onClick = retry) { Text("Try again") }
     }
 }
 
@@ -557,10 +662,12 @@ private fun periodName(key: String) = when (key) {
 private fun TotalsCard(totals: Map<String, JsonElement>) {
     val colors = LocalCuebotColors.current
     val rows = StreamTotals.rows(totals)
+    if (rows.isEmpty()) {
+        Text("This stream · Nothing counted yet", modifier = Modifier.testTag("totals"))
+        return
+    }
     Card("This stream", Icons.Filled.BarChart, Modifier.testTag("totals")) {
-        if (rows.isEmpty()) {
-            Text("Nothing counted yet this stream", color = colors.muted)
-        } else {
+        Column {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 rows.forEach { row ->
                     Column(Modifier.widthIn(min = 100.dp).semantics(mergeDescendants = true) {}) {
@@ -579,10 +686,12 @@ private fun TotalsCard(totals: Map<String, JsonElement>) {
 @Composable
 private fun FeedCard(feed: List<FeedItem>) {
     val colors = LocalCuebotColors.current
+    if (feed.isEmpty()) {
+        Text("Activity · No events yet", modifier = Modifier.testTag("feed"))
+        return
+    }
     Card("Activity", Icons.AutoMirrored.Filled.List, Modifier.testTag("feed")) {
-        if (feed.isEmpty()) {
-            Text("No events yet", color = colors.muted)
-        } else {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             feed.take(50).forEach { item ->
                 Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.Top) {
                     PlatformIcon(item.platform)
@@ -613,7 +722,9 @@ private fun FeedCard(feed: List<FeedItem>) {
 
 internal fun relativeTime(text: String): String? = runCatching {
     val millis = OffsetDateTime.parse(text).toInstant().toEpochMilli()
-    DateUtils.getRelativeTimeSpanString(millis, System.currentTimeMillis(), DateUtils.SECOND_IN_MILLIS).toString()
+    val now = System.currentTimeMillis()
+    // The computer's clock can run a little ahead of the phone's: never "In 2 seconds".
+    if (now - millis < 5_000) "Just now" else DateUtils.getRelativeTimeSpanString(millis, now, DateUtils.SECOND_IN_MILLIS).toString()
 }.getOrNull()
 
 /** A small round badge in the platform's colour with its initial ($ for donation services, a dot for none). */
@@ -642,7 +753,7 @@ fun PlatformIcon(platform: String) {
 // Quick actions
 
 @Composable
-private fun QuickActionsCard(vm: DashboardViewModel, state: DashboardViewModel.UiState, edit: () -> Unit) {
+private fun QuickActionsCard(vm: DashboardViewModel, state: DashboardViewModel.UiState, width: Int, edit: () -> Unit) {
     val colors = LocalCuebotColors.current
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
@@ -657,28 +768,39 @@ private fun QuickActionsCard(vm: DashboardViewModel, state: DashboardViewModel.U
             if (result?.first == p.id && outcome == DashboardViewModel.RunResult.Started) result = null
         }
     }
-    Card("Quick actions", Icons.Filled.Bolt, Modifier.testTag("quick-actions")) {
-        if (state.pinned.isEmpty()) {
-            TextButton(onClick = edit) { Text("Pin actions to run from here…") }
-        } else {
-            state.pinned.chunked(2).forEach { pair ->
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    pair.forEach { p ->
-                        val tint = when (result?.takeIf { it.first == p.id }?.second) {
-                            null -> MaterialTheme.colorScheme.primary
-                            is DashboardViewModel.RunResult.Failed -> colors.bad
-                            DashboardViewModel.RunResult.Started -> colors.good
+    if (state.pinned.isEmpty()) {
+        TextButton(onClick = edit, modifier = Modifier.fillMaxWidth().testTag("quick-actions")) { Text("Pin quick actions") }
+        return
+    }
+    Card("Quick actions", Icons.Filled.Bolt, Modifier.testTag("quick-actions"), edit) {
+        BoxWithConstraints {
+            val count = actionColumns(width, maxWidth.value.toInt())
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                state.pinned.chunked(count).forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        pair.forEach { p ->
+                            val tint = when (result?.takeIf { it.first == p.id }?.second) {
+                                null -> MaterialTheme.colorScheme.primary
+                                is DashboardViewModel.RunResult.Failed -> colors.bad
+                                DashboardViewModel.RunResult.Started -> colors.good
+                            }
+                            Button(
+                                onClick = { if (p.askFirst) confirming = p else run(p) },
+                                colors = ButtonDefaults.buttonColors(containerColor = tint),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("quick-action-${p.id}"),
+                            ) {
+                                if (p.askFirst) Icon(Icons.Filled.Shield, "Asks first", modifier = Modifier.size(18.dp))
+                                Text(p.name, textAlign = TextAlign.Center, fontWeight = FontWeight.SemiBold)
+                            }
                         }
-                        Button(
-                            onClick = { if (p.askFirst) confirming = p else run(p) },
-                            colors = ButtonDefaults.buttonColors(containerColor = tint),
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("quick-action-${p.id}"),
-                        ) { Text(p.name, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, fontWeight = FontWeight.SemiBold) }
+                        repeat(count - pair.size) { Spacer(Modifier.weight(1f)) }
                     }
-                    if (pair.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
+        }
+        if (result?.second == DashboardViewModel.RunResult.Started) {
+            state.pinned.firstOrNull { it.id == result?.first }?.let { Text("Started ${it.name}", Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
         }
         (result?.second as? DashboardViewModel.RunResult.Failed)?.let { Text(it.message, color = colors.bad, style = MaterialTheme.typography.bodySmall) }
     }
@@ -686,7 +808,7 @@ private fun QuickActionsCard(vm: DashboardViewModel, state: DashboardViewModel.U
         AlertDialog(
             onDismissRequest = { confirming = null },
             title = { Text("Run ${p.name}?") },
-            confirmButton = { TextButton(onClick = { confirming = null; run(p) }) { Text("Run") } },
+            confirmButton = { TextButton(onClick = { if (confirming == p) { confirming = null; run(p) } }) { Text("Run") } },
             dismissButton = { TextButton(onClick = { confirming = null }) { Text("Cancel") } },
         )
     }
@@ -697,35 +819,60 @@ private fun QuickActionsCard(vm: DashboardViewModel, state: DashboardViewModel.U
 private fun QuickActionsEditor(vm: DashboardViewModel, state: DashboardViewModel.UiState, close: () -> Unit) {
     val colors = LocalCuebotColors.current
     LaunchedEffect(Unit) { vm.fetchActions() }
-    ModalBottomSheet(onDismissRequest = close, containerColor = colors.ground, contentColor = colors.text) {
-        Text("Quick actions", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 16.dp))
+    var query by rememberSaveable { mutableStateOf("") }
+    val enabled = state.available.filter { it.enabled }
+    val search = enabled.size > 20
+    val matches = matchingActions(enabled, if (search) query else "")
+    ModalBottomSheet(onDismissRequest = close, sheetMaxWidth = 600.dp,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = colors.ground, contentColor = colors.text) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Quick actions", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).padding(horizontal = 16.dp))
+            TextButton(onClick = close) { Text("Done") }
+        }
         LazyColumn(Modifier.fillMaxWidth().testTag("quick-actions-editor")) {
             if (state.pinned.isNotEmpty()) {
                 item { SectionHeader("Pinned") }
                 items(state.pinned, key = { "p-" + it.id }) { p ->
                     ListItem(
                         headlineContent = { Text(p.name) },
-                        supportingContent = { Text("Ask before running", color = colors.muted) },
-                        leadingContent = {
-                            Row {
+                        supportingContent = {
+                            FlowRow {
                                 IconButton(onClick = { vm.move(p.id, -1) }) { Icon(Icons.Filled.ArrowUpward, contentDescription = "Move up") }
                                 IconButton(onClick = { vm.move(p.id, 1) }) { Icon(Icons.Filled.ArrowDownward, contentDescription = "Move down") }
+                                TextButton(onClick = { vm.unpin(p.id) }) { Text("Unpin") }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("Ask before running", Modifier.weight(1f))
+                                    Switch(checked = p.askFirst, onCheckedChange = { vm.setAskFirst(p.id, it) },
+                                        modifier = Modifier.semantics { contentDescription = "Ask before running ${p.name}" })
+                                }
                             }
                         },
-                        trailingContent = { Switch(checked = p.askFirst, onCheckedChange = { vm.setAskFirst(p.id, it) }) },
                         colors = ListItemDefaults.colors(containerColor = colors.card),
                     )
                 }
-                item { Text("Turn on \"Ask before running\" for actions that can't be undone.", color = colors.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(16.dp)) }
+                item { Text("Turn this on for actions like ending a stream.", color = colors.muted, modifier = Modifier.padding(16.dp)) }
+            }
+            if (search) item {
+                OutlinedTextField(query, { query = it }, label = { Text("Find an action") }, singleLine = true,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+                if (query.isNotEmpty()) TextButton(onClick = { query = "" }) { Text("Clear search") }
             }
             item { SectionHeader("All actions") }
-            state.actionsError?.let { item { Text(it, color = colors.bad, modifier = Modifier.padding(16.dp)) } }
-            items(state.available.filter { it.enabled }, key = { "a-" + it.id }) { action ->
+            when {
+                state.actionsLoading -> item { Text("Loading actions…") }
+                state.actionsError != null -> item {
+                    Text(state.actionsError, color = colors.bad, modifier = Modifier.padding(16.dp))
+                    TextButton(onClick = vm::fetchActions) { Text("Retry") }
+                }
+                enabled.isEmpty() -> item { Text("No enabled actions. On your computer, open Automation › Actions.") }
+                matches.isEmpty() -> item { Text("No matching actions") }
+            }
+            items(matches, key = { "a-" + it.id }) { action ->
                 val pinned = state.pinned.any { it.id == action.id }
                 ListItem(
                     headlineContent = { Text(action.name) },
                     supportingContent = if (action.group.isNotEmpty()) ({ Text(action.group, color = colors.muted) }) else null,
-                    trailingContent = { Icon(if (pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin, contentDescription = if (pinned) "Pinned" else "Not pinned", tint = MaterialTheme.colorScheme.primary) },
+                    trailingContent = { Text(if (pinned) "Unpin" else "Pin", color = MaterialTheme.colorScheme.primary) },
                     colors = ListItemDefaults.colors(containerColor = colors.card),
                     modifier = Modifier.clickable { vm.toggle(action) }.testTag("action-${action.id}"),
                 )
@@ -743,23 +890,38 @@ private fun SectionHeader(text: String) {
 /** A dialog asking for one number. */
 @Composable
 fun NumberPrompt(title: String, message: String, placeholder: String, dismiss: () -> Unit, done: (Double) -> Unit) {
-    var text by remember { mutableStateOf("") }
+    var text by rememberSaveable { mutableStateOf("") }
+    var invalid by rememberSaveable { mutableStateOf(false) }
+    var submitted by remember { mutableStateOf(false) }
+    val multiplier = title == "Set multiplier"
+    val focus = remember { FocusRequester() }
     AlertDialog(
         onDismissRequest = dismiss,
         title = { Text(title) },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(message)
                 Spacer(Modifier.size(8.dp))
-                OutlinedTextField(text, { text = it }, placeholder = { Text(placeholder) }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.testTag("number-field"))
+                OutlinedTextField(text, { text = it; invalid = false }, isError = invalid, placeholder = { Text(placeholder) }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.focusRequester(focus).testTag("number-field"))
+                if (invalid) Text(if (multiplier) "Enter a multiplier greater than 0." else "Enter a number.", color = MaterialTheme.colorScheme.error)
+                if (!multiplier) TextButton(onClick = {
+                    text = if (text.startsWith("-")) text.drop(1) else "-$text"
+                }, modifier = Modifier.semantics { contentDescription = "Change sign" }) { Text("±") }
             }
         },
         confirmButton = {
             TextButton(onClick = {
-                text.replace(',', '.').trim().toDoubleOrNull()?.let(done)
-                dismiss()
-            }, modifier = Modifier.testTag("number-ok")) { Text("OK") }
+                val number = numberInput(text, multiplier)
+                if (number == null || title == "Add time" && !(number * 60).isFinite()) {
+                    invalid = true
+                    focus.requestFocus()
+                } else if (!submitted) {
+                    submitted = true
+                    done(number)
+                    dismiss()
+                }
+            }, modifier = Modifier.testTag("number-ok")) { Text(title) }
         },
         dismissButton = { TextButton(onClick = dismiss) { Text("Cancel") } },
     )

@@ -1,5 +1,9 @@
 package digital.techdaddy.cuebot.companion.ui.chat
 
+import kotlinx.coroutines.async
+import digital.techdaddy.cuebot.core.ConnectionInfo
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import digital.techdaddy.cuebot.companion.data.Connection
@@ -67,6 +71,8 @@ class ChatViewModel(
         val sendTo: String = ALL,
         val sendAs: SendAs = SendAs.Broadcaster,
         val sending: Boolean = false,
+        val sendersKnown: Boolean = false,
+        val draft: String = "",
         val outcome: Outcome? = null,
         val streamState: StreamState = StreamState.Connecting,
         val loaded: Boolean = false,
@@ -80,7 +86,24 @@ class ChatViewModel(
         val canSendAsBot: Boolean get() =
             if (sendTo == ALL) botPlatforms.isNotEmpty() else botPlatforms.any { it.equals(sendTo, ignoreCase = true) }
 
-        val sendTargets: List<String> get() = if (sendablePlatforms.size > 1) listOf(ALL) + sendablePlatforms else sendablePlatforms.ifEmpty { listOf(ALL) }
+        val sendTargets: List<String> get() = when {
+            sendersKnown && sendablePlatforms.isEmpty() -> emptyList()
+            sendablePlatforms.size > 1 -> listOf(ALL) + sendablePlatforms
+            else -> sendablePlatforms.ifEmpty { listOf(ALL) }
+        }
+        val validTarget: Boolean get() = sendTargets.isNotEmpty() &&
+            (sendTo == ALL || sendablePlatforms.any { it.equals(sendTo, true) })
+        val validSender: Boolean get() = sendAs != SendAs.Bot || canSendAsBot
+        val canSubmit: Boolean get() = validTarget && validSender && !sending
+
+        fun filters(connections: List<ConnectionInfo>): List<String> {
+            val legacy = connections.none { it.setUp != null }
+            val observed = rows.map { it.platform } + sendablePlatforms
+            return (listOfNotNull(filter) + platforms + observed).filter { name ->
+                name.isNotBlank() && (legacy || name.equals(filter, true) || observed.any { it.equals(name, true) } ||
+                    connections.any { it.name.equals(name, true) && it.setUp != false })
+            }.distinctBy { it.lowercase() }
+        }
 
         fun capabilities(platform: String): PlatformCapabilities = capabilities.of(platform) ?: PlatformCapabilities(platform)
 
@@ -91,10 +114,13 @@ class ChatViewModel(
     val state: StateFlow<UiState> = _state
     private var session: Session? = null
     private var noticeCount = 0
+    private val retries = MutableStateFlow(0)
+    fun retry() = retries.update { it + 1 }
+    fun draft(value: String) = _state.update { it.copy(draft = value) }
 
     init {
         viewModelScope.launch {
-            combine(connection.session, foreground) { s, fg -> s to fg }.collectLatest { (s, fg) ->
+            combine(connection.session, foreground, retries) { s, fg, _ -> s to fg }.collectLatest { (s, fg) ->
                 if (s !== session) {
                     session = s
                     _state.value = UiState()
@@ -106,7 +132,12 @@ class ChatViewModel(
     }
 
     private suspend fun live(s: Session) = coroutineScope {
-        if (!load(s)) return@coroutineScope
+        while (true) {
+            val before = connection.successfulChecks.value
+            if (load(s)) break
+            if (_state.value.tooOld) return@coroutineScope
+            withTimeoutOrNull(15_000) { connection.successfulChecks.first { it != before } }
+        }
         // A platform connected or disconnected, or a bot account signed in or out: conflated, so a burst is one reload.
         val capabilityReloads = Channel<Unit>(Channel.CONFLATED)
         launch { for (unused in capabilityReloads) reloadCapabilities(s) }
@@ -140,7 +171,7 @@ class ChatViewModel(
             val capabilities = capabilities(s)
             val rows = snapshot.messages.map { Row.Message(it) } + snapshot.moderation.mapNotNull(::noticeRow)
             _state.update { st ->
-                st.copy(rows = rows.sortedBy { it.time }.takeLast(MAX_ROWS), loaded = true, error = null).withPlatforms(snapshot, capabilities)
+                st.copy(rows = rows.sortedBy { it.time }.takeLast(MAX_ROWS), loaded = true, tooOld = false, error = null).withPlatforms(snapshot, capabilities)
             }
             return true
         } catch (e: CancellationException) {
@@ -178,11 +209,12 @@ class ChatViewModel(
     }
 
     private fun UiState.withPlatforms(snapshot: ChatSnapshot, capabilities: ChatCapabilities): UiState {
-        val sendTo = if (sendTo == ALL || snapshot.sendablePlatforms.any { it.equals(sendTo, ignoreCase = true) }) sendTo else ALL
+        val sendTo = if (draft.isNotEmpty() || sendTo == ALL || snapshot.sendablePlatforms.any { it.equals(sendTo, ignoreCase = true) }) sendTo else ALL
         return copy(
-            platforms = snapshot.platforms, sendablePlatforms = snapshot.sendablePlatforms, botPlatforms = snapshot.botPlatforms,
+            platforms = snapshot.platforms, sendersKnown = snapshot.sendersKnown,
+            sendablePlatforms = snapshot.sendablePlatforms.distinctBy { it.lowercase() }, botPlatforms = snapshot.botPlatforms,
             capabilities = capabilities, sendTo = sendTo,
-        ).fixSendAs()
+        ).let { if (draft.isEmpty()) it.fixSendAs() else it }
     }
 
     private fun add(line: ChatLine) {
@@ -219,7 +251,7 @@ class ChatViewModel(
 
     fun showPlatform(platform: String?) = _state.update { it.copy(filter = platform) }
 
-    fun sendTo(platform: String) = _state.update { it.copy(sendTo = platform).fixSendAs() }
+    fun sendTo(platform: String) = _state.update { it.copy(sendTo = platform).let { next -> if (next.draft.isEmpty()) next.fixSendAs() else next } }
 
     fun sendAs(sendAs: SendAs) = _state.update { if (sendAs == SendAs.Bot && !it.canSendAsBot) it else it.copy(sendAs = sendAs) }
 
@@ -231,23 +263,28 @@ class ChatViewModel(
     // Sending
 
     /** Sends [text]; true when Cuebot took it (the box can be cleared). */
-    suspend fun send(text: String): Boolean {
+    suspend fun send(text: String): Boolean = viewModelScope.async { sendNow(text) }.await()
+
+    private suspend fun sendNow(text: String): Boolean {
         val s = session ?: return false
         if (text.isBlank()) return false
         val st = _state.value
-        _state.update { it.copy(sending = true) }
+        if (!st.canSubmit || !_state.compareAndSet(st, st.copy(sending = true))) return false
         return try {
-            s.client.sendChat(st.sendTo, text.trim(), st.sendAs)
-            _state.update { it.copy(outcome = null) }
+            val sent = s.client.sendChat(st.sendTo, text.trim(), st.sendAs)
+            val message = if (sent.isEmpty()) "Message accepted" else "Sent to ${sent.joinToString()}"
+            if (session === s) _state.update { it.copy(outcome = Outcome(message, true), draft = if (it.draft == text) "" else it.draft) }
             true
         } catch (e: CancellationException) {
             throw e
         } catch (e: CuebotException) {
+            if (session !== s) return false
             connection.report(e)
-            _state.update { it.copy(outcome = Outcome(errorText(e), ok = false)) }
+            val reason = if (e is CuebotException.Unreachable) "Couldn’t confirm the message. Check before trying again." else errorText(e)
+            _state.update { it.copy(outcome = Outcome(reason, ok = false)) }
             false
         } finally {
-            _state.update { it.copy(sending = false) }
+            if (session === s) _state.update { it.copy(sending = false) }
         }
     }
 

@@ -249,8 +249,8 @@ What your viewers see.
 - **Subathon & Goals** ([Subathon timers](../services/subathon-timers.md), [Goals](../services/goals.md)): subathon
   timers that events add time to, and points goals with steps.
     - Tabs **Timers** | **Goals** | **History**.
-- **Top Spenders** ([Top spenders](../chat/top-spenders.md)): who spent the most this stream, day, week, month, year
-  or all time. Parts **Currency**, **What things are worth (US dollars)**, **Counting**; no cards.
+- **Top Spenders** ([Top spenders](../chat/top-spenders.md)): who spent the most this stream, day, week, month, year,
+  all time, or between dates you choose. Parts **Currency**, **What things are worth (US dollars)**, **Counting**; no cards.
 - **Credits** ([Credits](../chat/credits.md)): end-of-stream credits. Parts **Collecting** and **Overlay JSON**; no
   cards.
 - **Game categories** ([Game categories](../platforms/game-categories.md)): switch your stream category to the game
@@ -419,7 +419,7 @@ things. Its side menu (tap ☰) has:
 - **Mods**: changes your mods ask you to approve, and the mod portals you help with;
 - **Settings**.
 
-Pair it on **Connect › Servers**: open the **REST API** card, then click **Show pairing code**. See [The phone
+Pair it on **Connect › Servers**: open the **Phone app and REST API** card, then click **Show pairing code**. See [The phone
 app](../mods/phone-app.md).
 
 <div class="grid" markdown>

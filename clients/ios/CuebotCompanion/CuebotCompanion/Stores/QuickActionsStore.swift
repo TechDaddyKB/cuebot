@@ -79,6 +79,11 @@ final class QuickActionsStore {
 
     func isPinned(_ id: String) -> Bool { pinned.contains { $0.id == id } }
 
+    func unpin(_ id: String) {
+        pinned.removeAll { $0.id == id }
+        save()
+    }
+
     func toggle(_ action: ActionSummary) {
         if let index = pinned.firstIndex(where: { $0.id == action.id }) { pinned.remove(at: index) }
         else { pinned.append(Pinned(id: action.id, name: action.name, askFirst: false)) }

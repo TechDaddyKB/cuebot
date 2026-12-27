@@ -19,6 +19,7 @@ copyright: Cuebot is free and open source (MIT licence).
 
 theme:
   name: material
+  custom_dir: overrides
   logo: assets/cuebot.png
   favicon: assets/cuebot.png
   palette:
@@ -41,6 +42,11 @@ theme:
     - search.highlight
     - content.action.edit
     - toc.follow
+
+extra:
+  # The newest release, while the guides describe the version after it: every page then says so at its top. Empty it when that
+  # version is released.
+  guides_ahead_of_release: "1.1.1"
 
 extra_css:
   - stylesheets/extra.css

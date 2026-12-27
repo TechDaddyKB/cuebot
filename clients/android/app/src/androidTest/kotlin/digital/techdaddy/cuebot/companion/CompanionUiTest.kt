@@ -1,11 +1,12 @@
 package digital.techdaddy.cuebot.companion
 
+import androidx.compose.ui.test.assertIsFocused
 import android.Manifest
 import android.os.Build
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.assertIsEnabled
@@ -79,7 +80,7 @@ class CompanionUiTest {
         "totals":{"cheer-session":{"count":2,"amount":600},"raid-session":{"count":1,"amount":1},"raid-latest":{"name":"bob","amount":42}},
         "subathon":{"timers":[{"id":"main","name":"Subathon","state":"paused","remaining":3600,"added":0,"multiplier":1}],
                     "goals":[{"id":"subgoal","name":"Sub goal","points":12,"steps":[{"name":"Emote","points":10},{"name":"Cosplay","points":25}]}]},
-        "topSpenders":{"currency":"USD","periods":{"stream":{"all":{"total":0,"spenders":[]}}}},
+        "topSpenders":{"currency":"USD","canPickDays":true,"periods":{"stream":{"all":{"total":0,"spenders":[]}}}},
         "feed":[{"platform":"Twitch","kind":"Cheer","user":"ann","title":"ann cheered 500 bits","isTest":true}]}""".replace("\n", "")
 
     private val chat = """{"messages":[{"platform":"Twitch","id":"m1","user":"Ann","userId":"u1","text":"hello from chat","time":"2026-11-16T10:00:00+00:00"},
@@ -93,6 +94,7 @@ class CompanionUiTest {
 
     private val change = """{"id":"c1","member":"Sam","area":"command","kind":"update","target":"!hello","summary":"Sam changed the command '!hello'","at":1,"expires":2}"""
     @Volatile private var approved = false
+    @Volatile private var spendersFail = false
 
     @Before fun setUp() {
         server.dispatcher = object : Dispatcher() {
@@ -104,6 +106,8 @@ class CompanionUiTest {
                     "GET /deck/d1/events" -> sse("event: state\ndata: $deck\n\n")
                     "POST /deck/d1/press", "POST /deck/d1/page" -> json("{}")
                     "GET /api/v1/dashboard" -> json(dashboard)
+                    "GET /api/v1/spenders" -> if (spendersFail) json("boom", 500) else json("""{"platforms":{"all":{"total":7,"formattedTotal":"$7.00",
+                        "spenders":[{"rank":1,"name":"Zoe","platform":"Kick","amount":7,"formatted":"$7.00","count":1}]},"kick":{"total":7,"formattedTotal":"$7.00","spenders":[]}}}""")
                     "GET /api/v1/events" -> sse(": connected\n\n")
                     "GET /api/v1/portal/changes" -> json(if (approved) """{"changes":[]}""" else """{"changes":[$change]}""")
                     "POST /api/v1/portal/changes/c1/approve" -> { approved = true; json("""{"result":"applied","changes":[]}""") }
@@ -155,9 +159,9 @@ class CompanionUiTest {
 
     @Test fun unpairedLeadsToPairingByHand() {
         launch()
-        compose.waitUntilExactlyOneExists(hasText("Pair with Cuebot"), 10_000)
+        compose.waitUntilExactlyOneExists(hasText("Use your phone as a remote"), 10_000)
         compose.onNodeWithTag("gate-pair").performClick()
-        compose.onNodeWithTag("pair-button").performClick()
+        compose.onNodeWithTag("qr-scanner").assertExists()
         compose.onNodeWithText("Enter the details instead").performClick()
         compose.onNodeWithTag("pair-host").performTextInput(server.hostName)
         compose.onNodeWithTag("pair-api-port").performTextClearance()
@@ -172,6 +176,13 @@ class CompanionUiTest {
         // Paired: the deck loads from the stand-in.
         openTab("deck")
         compose.waitUntilExactlyOneExists(hasTestTag("deck-button-i1"), 10_000)
+    }
+
+    @Test fun settingsStillOpensTheScanner() {
+        launch()
+        openTab("settings")
+        compose.onNodeWithTag("pair-button").performClick()
+        compose.waitUntilExactlyOneExists(hasTestTag("qr-scanner"), 10_000)
     }
 
     @Test fun feedbackShowsWhatIsIncludedBeforeSending() {
@@ -220,6 +231,43 @@ class CompanionUiTest {
         compose.onNodeWithTag("test-badge", useUnmergedTree = true).assertExists()
     }
 
+    /** The calendar opens for both choices, Cancel changes nothing, Show asks Cuebot for the dates, a fixed period goes back. */
+    @Test fun topSpendersCanBeCountedForChosenDates() {
+        fun last() = requests.last { it.url.encodedPath == "/api/v1/spenders" }.url
+        pairWithServer()
+        launch()
+        openTab("dashboard")
+        compose.waitUntilExactlyOneExists(hasTestTag("subathon-main"), 10_000)
+        compose.onNodeWithTag("dashboard").performScrollToNode(hasTestTag("top-spenders"))
+        compose.onNodeWithTag("spenders-Range").performScrollTo().performClick()
+        compose.waitUntilExactlyOneExists(hasTestTag("date-picker"), 5_000)
+        compose.onNodeWithText("Cancel").performClick()
+        compose.waitUntilDoesNotExist(hasTestTag("date-picker"), 5_000)
+        assertEquals(0, count("GET /api/v1/spenders"))
+        compose.onNodeWithTag("spenders-dates").assertDoesNotExist()
+
+        spendersFail = true
+        compose.onNodeWithTag("spenders-Range").performScrollTo().performClick()
+        compose.waitUntilExactlyOneExists(hasTestTag("date-picker"), 5_000)
+        compose.onNodeWithTag("show-dates").assertIsDisplayed().performClick()   // the last seven days, ready to use
+        compose.waitUntilExactlyOneExists(hasText("Couldn't load these dates."), 5_000)
+        val today = java.time.LocalDate.now()
+        assertEquals("from=${today.minusDays(6)}&to=$today&limit=10", last().query)
+        spendersFail = false
+        compose.onNodeWithText("Try again").performScrollTo().performClick()
+        compose.waitUntilExactlyOneExists(hasText("Zoe"), 5_000)
+
+        compose.onNodeWithTag("spenders-Since").performScrollTo().performClick()
+        compose.waitUntilExactlyOneExists(hasTestTag("date-picker"), 5_000)
+        compose.onNodeWithTag("show-dates").assertIsDisplayed().performClick()
+        compose.waitUntil(5_000) { last().query == "from=${today.minusDays(6)}&limit=10" }
+        compose.waitUntilExactlyOneExists(hasText("Since", substring = true) and hasTestTag("spenders-dates"), 5_000)
+
+        compose.onNodeWithText("Stream").performScrollTo().performClick()
+        compose.waitUntilDoesNotExist(hasTestTag("spenders-dates"), 5_000)
+        compose.onNodeWithTag("spenders-empty").assertExists()
+    }
+
     @Test fun chatShowsMessagesSendsAsTheBotAndModerates() {
         pairWithServer()
         launch()
@@ -229,12 +277,22 @@ class CompanionUiTest {
 
         // The events card: a strip above chat on a phone, the newest event in one line; a tap opens the list.
         compose.waitUntilExactlyOneExists(hasText("ann cheered 500 bits"), 10_000)
-        compose.onNodeWithTag("events-toggle").performClick()
-        compose.waitUntilExactlyOneExists(hasTestTag("event-0"), 5_000)
-        compose.onNodeWithText("Twitch · Cheer · test", useUnmergedTree = true).assertExists()
-        compose.waitUntil(2_000) { container.store[EventsCardSettings.EXPANDED_KEY] == "true" }
-        compose.onNodeWithTag("events-toggle").performClick()
-        compose.waitUntilDoesNotExist(hasTestTag("event-0"), 5_000)
+        // On a big tablet the list is always open beside chat instead, without a toggle: 800 dp next to the menu, when that is kept open.
+        val width = ApplicationProvider.getApplicationContext<CuebotApp>().resources.configuration.screenWidthDp
+        val menuOpen = compose.onAllNodesWithTag("menu-button").fetchSemanticsNodes().isEmpty()
+        val wide = width >= if (menuOpen) 1100 else 800
+        if (wide) {
+            compose.onNodeWithTag("events-toggle").assertDoesNotExist()
+            compose.onNodeWithTag("event-0").assertIsDisplayed()
+            compose.onNodeWithText("Twitch · Cheer · test", useUnmergedTree = true).assertExists()
+        } else {
+            compose.onNodeWithTag("events-toggle").performClick()
+            compose.waitUntilExactlyOneExists(hasTestTag("event-0"), 5_000)
+            compose.onNodeWithText("Twitch · Cheer · test", useUnmergedTree = true).assertExists()
+            compose.waitUntil(2_000) { container.store[EventsCardSettings.EXPANDED_KEY] == "true" }
+            compose.onNodeWithTag("events-toggle").performClick()
+            compose.waitUntilDoesNotExist(hasTestTag("event-0"), 5_000)
+        }
 
         // Bot only where a bot account is signed in: Twitch here, not Kick.
         compose.onNodeWithTag("chat-send-to").performClick()
@@ -247,6 +305,8 @@ class CompanionUiTest {
         compose.onNodeWithTag("chat-send").performClick()
         compose.waitUntil(5_000) { count("POST /api/v1/chat/send") == 1 }
         assertTrue(requests.last { it.url.encodedPath == "/api/v1/chat/send" }.body!!.utf8().contains("\"as\":\"bot\""))
+
+        compose.waitUntilExactlyOneExists(hasText("Sent to Twitch"), 5_000)
 
         // Moderate (by the line's click action, once the keyboard from sending is gone): warn is greyed with its reason; a 10 minute timeout goes to Cuebot.
         showChatLine("chat-line-m1")
@@ -269,6 +329,45 @@ class CompanionUiTest {
         compose.waitUntil(5_000) { count("POST /api/v1/chat/moderate") == 2 }
     }
 
+    /** On wide windows the keyboard changes the layout; the field must keep its focus, and the events card its setting. */
+    @Test fun theMessageFieldKeepsFocusWhenTheKeyboardOpens() {
+        container.store.put(EventsCardSettings.EXPANDED_KEY, "true")
+        pairWithServer()
+        launch()
+        openTab("chat")
+        compose.waitUntilExactlyOneExists(hasTestTag("chat-line-m1"), 10_000)
+        compose.onNodeWithTag("chat-input").performClick()
+        compose.waitUntil(10_000) { keyboardShown() }
+        compose.waitForIdle()
+        compose.onNodeWithTag("chat-input").assertIsFocused()
+        compose.onNodeWithTag("chat-input").performTextInput("still here")
+        compose.onNodeWithTag("chat-input").assertIsFocused()
+        assertTrue(keyboardShown())
+        assertEquals("true", container.store[EventsCardSettings.EXPANDED_KEY])
+    }
+
+    private fun keyboardShown(): Boolean {
+        var shown = false
+        scenario!!.onActivity {
+            shown = androidx.core.view.ViewCompat.getRootWindowInsets(it.window.decorView)?.isVisible(WindowInsetsCompat.Type.ime()) == true
+        }
+        return shown
+    }
+
+    @Test fun aTappedNotificationShowsTheApprovalsAndLeavesOtherTapsAlone() {
+        pairWithServer()
+        launch()
+        openTab("chat")
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        assertEquals("approvals", Alert("change-1", "", "").opens)
+        assertEquals("mods", Alert("mod-request-1", "", "").opens)
+        scenario!!.onActivity {
+            it.startActivity(android.content.Intent(context, MainActivity::class.java)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("tab", "mods").putExtra("open", "approvals"))
+        }
+        compose.waitUntilExactlyOneExists(hasText("Sam changed the command '!hello'"), 10_000)
+    }
+
     @Test fun settingsListsTheCuebotAndChangesAppearance() {
         pairWithServer()
         launch()
@@ -288,7 +387,8 @@ class CompanionUiTest {
         container.paired.pair(CuebotEndpoint("Gone", "127.0.0.1", gone, gone, "t"))
         launch()
         compose.waitUntilExactlyOneExists(hasTestTag("unreachable"), 15_000)
-        compose.onNodeWithText("Is \"Allow LAN\" on in Cuebot (Servers page)?").assertExists()
+        compose.onNodeWithText("Connect › Servers › Network and security. Turn on Allow LAN connections.", substring = true).assertExists()
+        compose.onNodeWithTag("retry").assertExists()
         assertTrue(requests.isEmpty())
     }
 
@@ -318,7 +418,7 @@ class CompanionUiTest {
         compose.onNodeWithTag("events-group-tips").performClick()
         compose.waitUntil(2_000) { container.store[EventsCardSettings.GROUPS_KEY] == "follows,subs,raids" }
         openTab("chat")
-        compose.waitUntilExactlyOneExists(hasText("None yet"), 10_000)
+        compose.waitUntilExactlyOneExists(hasText("No events yet"), 10_000)
 
         openTab("settings")
         compose.onNodeWithTag("settings").performScrollToNode(hasTestTag("events-visible"))
