@@ -5,6 +5,10 @@ using Cuebot.Core.Transfer.Profile.Voices;
 
 namespace Cuebot.Core.Transfer.Profile.Import;
 
+/// <summary>How far an import or undo is.</summary>
+/// <param name="Saving">What is being saved ("actions"), or "" while the backup is made.</param>
+public sealed record ProfileImportProgress(string Saving, int Done, int Total);
+
 /// <summary>What an import did.</summary>
 public sealed class ProfileImportResult
 {
@@ -36,6 +40,9 @@ public sealed class ProfileImportUndo
 
     /// <summary>Other items that use something the undo takes away.</summary>
     public IReadOnlyList<ImportKeptItem> StillUsing { get; init; } = [];
+
+    /// <summary>The numbers and notes of viewers go back too.</summary>
+    public bool RestoresViewers => Changes.Any(c => c.Store.Kind == ImportedViewers.Id);
     internal ImportJournalFile File { get; init; } = new();
     internal IReadOnlyList<ImportChange> Changes { get; init; } = [];
 }
@@ -95,6 +102,9 @@ public sealed partial class ProfileImportService : IDisposable
 
     internal ImportTransaction Transaction => _transaction;
 
+    /// <summary>There was an import before, and it was not taken back.</summary>
+    public bool HasImported => _ledger.HasItems;
+
     /// <summary>What to do after the last import.</summary>
     public IReadOnlyList<ImportToDoItem> ToDo => _toDo.Items;
 
@@ -127,7 +137,8 @@ public sealed partial class ProfileImportService : IDisposable
     /// <exception cref="ImportBackupException">The backup failed. Nothing was changed. Ask, then set <see cref="ProfileImportOptions.ContinueWithoutBackup"/>.</exception>
     /// <exception cref="ImportFailedException">A file could not be written. It says whether everything is as it was.</exception>
     /// <exception cref="OperationCanceledException">It was cancelled. Everything is as it was.</exception>
-    public async Task<ProfileImportResult> ApplyAsync(ProfileImportPlan plan, bool continueWithoutBackup = false, CancellationToken cancel = default)
+    public async Task<ProfileImportResult> ApplyAsync(ProfileImportPlan plan, bool continueWithoutBackup = false, CancellationToken cancel = default,
+        IProgress<ProfileImportProgress>? progress = null)
     {
         // Even an uncontended import has a plan to check and files to write. Only profile edits need the UI thread.
         await _busy.WaitAsync(cancel).ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
@@ -140,13 +151,14 @@ public sealed partial class ProfileImportService : IDisposable
             var now = Again(plan);
             if (!now.HasChanges) return new ProfileImportResult { Plan = now };
 
+            progress?.Report(new("", 0, 0));
             var backup = continueWithoutBackup || plan.Options.ContinueWithoutBackup ? null : await BackUpAsync().ConfigureAwait(false);
             // The backup can take a while.
             using var held = Hold is null ? null : await Hold().ConfigureAwait(false);
             ThrowIfGameIsOpen();
             now = Again(plan);
             ThrowIfOtherProfile(plan.ProfileId);
-            await _transaction.RunAsync(new ImportJournalFile { Id = Guid.NewGuid(), At = _time.GetUtcNow() }, now.Changes, () => ThrowIfOtherProfile(plan.ProfileId), cancel).ConfigureAwait(false);
+            await _transaction.RunAsync(new ImportJournalFile { Id = Guid.NewGuid(), At = _time.GetUtcNow() }, now.Changes, () => ThrowIfOtherProfile(plan.ProfileId), cancel, progress).ConfigureAwait(false);
             var ids = now.SwitchedOff.Where(i => i.Kind == TransferKind.Action).Select(i => i.Id).ToHashSet();
             foreach (var item in now.SwitchedOff) (item.ProfileId, item.ImportedActions) = (plan.ProfileId, ids);
             _log.Info("Import", $"Imported another bot's profile: {now.Count(ProfileImportStatus.New)} new, {now.Count(ProfileImportStatus.Changed)} changed, "
@@ -236,7 +248,7 @@ public sealed partial class ProfileImportService : IDisposable
 
     /// <summary>Takes the last import back, except what was edited since. Null when there is none to undo.</summary>
     /// <exception cref="ImportFailedException">A file could not be written. It says whether everything is as it was.</exception>
-    public async Task<ProfileImportUndo?> UndoAsync()
+    public async Task<ProfileImportUndo?> UndoAsync(IProgress<ProfileImportProgress>? progress = null)
     {
         // Even an uncontended import has a plan to check and files to write. Only profile edits need the UI thread.
         await _busy.WaitAsync().ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
@@ -250,7 +262,7 @@ public sealed partial class ProfileImportService : IDisposable
             using var held = Hold is null ? null : await Hold().ConfigureAwait(false);
             ThrowIfGameIsOpen();
             if (PreviewUndo() is not { } undo) return null;
-            await _transaction.RunAsync(new ImportJournalFile { Id = Guid.NewGuid(), At = _time.GetUtcNow(), Undo = true }, undo.Changes, () => ThrowIfOtherProfile(open?.Id)).ConfigureAwait(false);
+            await _transaction.RunAsync(new ImportJournalFile { Id = Guid.NewGuid(), At = _time.GetUtcNow(), Undo = true }, undo.Changes, () => ThrowIfOtherProfile(open?.Id), progress: progress).ConfigureAwait(false);
             _log.Info("Import", $"Took the last import back: {undo.Removed} removed, {undo.PutBack} put back, {undo.Kept.Count} kept because they were changed");
             return undo;
         }

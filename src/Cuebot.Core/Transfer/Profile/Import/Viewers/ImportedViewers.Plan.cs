@@ -144,7 +144,8 @@ public sealed partial class ImportedViewers
         }
     }
 
-    internal static string WhyWaiting(ViewerWaitReason reason) => reason switch
+    /// <summary>One sentence for the streamer.</summary>
+    public static string WhyWaiting(ViewerWaitReason reason) => reason switch
     {
         ViewerWaitReason.NotChecked => "They wait until YouTube confirms that the channel exists, or until they chat.",
         ViewerWaitReason.NotFound => "YouTube does not know the channel now. Cuebot asks again later.",

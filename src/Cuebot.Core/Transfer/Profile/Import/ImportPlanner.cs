@@ -34,13 +34,14 @@ public sealed class ImportPlanner
         Task.Run(() => Plan(source, report, options, cancel), cancel);
 
     /// <param name="report">The report the streamer read; made here when there is none.</param>
-    public ProfileImportPlan Plan(SourceProfile source, MoveReport? report = null, ProfileImportOptions? options = null, CancellationToken cancel = default)
+    /// <param name="viewers">Told how many viewers the report has counted.</param>
+    public ProfileImportPlan Plan(SourceProfile source, MoveReport? report = null, ProfileImportOptions? options = null, CancellationToken cancel = default, IProgress<long>? viewers = null)
     {
         options ??= new();
         var voices = _voices();
         // Answers, voices, output devices or alias names may have changed since the report was shown.
         if (report is not null && (report.SpeechChoices != options.Speech || report.VoiceNames?.Voices != voices)) report = null;
-        return Plan(source, report, options, ViewerAccounts.Of(source, cancel), report is not null ? report.VoiceNames : voices is null ? null : new VoiceNames(source.Info.Id, voices), cancel);
+        return Plan(source, report, options, ViewerAccounts.Of(source, cancel), report is not null ? report.VoiceNames : voices is null ? null : new VoiceNames(source.Info.Id, voices), cancel, viewers);
     }
 
     /// <summary>
@@ -57,7 +58,7 @@ public sealed class ImportPlanner
     /// <summary>The same plan for Cuebot as it is now.</summary>
     internal ProfileImportPlan Again(ProfileImportPlan plan, CancellationToken cancel = default) => Plan(plan.Profile, plan.Report, plan.Options, plan.Accounts, plan.Report.VoiceNames, cancel);
 
-    private ProfileImportPlan Plan(SourceProfile source, MoveReport? report, ProfileImportOptions options, ViewerAccounts accounts, VoiceNames? voices, CancellationToken cancel)
+    private ProfileImportPlan Plan(SourceProfile source, MoveReport? report, ProfileImportOptions options, ViewerAccounts accounts, VoiceNames? voices, CancellationToken cancel, IProgress<long>? viewers = null)
     {
         var builder = new ProfileImportBuilder(source, options, _profile.Snapshot, _commands.Snapshot, _globals, _stores, _ledger, accounts, cancel)
         {
@@ -66,7 +67,7 @@ public sealed class ImportPlanner
         foreach (var part in _parts().OrderBy(p => p.Order)) part.Plan(builder);
 
         // The currency part has now resolved names and the streamer's choices for this plan.
-        report ??= MoveReportBuilder.Build(source, voices, options.Speech, Links, cancel);
+        report ??= MoveReportBuilder.Build(source, voices, options.Speech, Links, cancel, viewers);
         var drafts = builder.Drafts.ToDictionary(d => d.Source);
         var current = drafts.Values.SelectMany(d => d.Parts).GroupBy(p => p.Store)
             .ToDictionary(g => g.Key, g => g.Key.Read([.. g.Select(p => p.Key)]));

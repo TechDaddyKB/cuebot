@@ -25,7 +25,7 @@ internal sealed class ImportTransaction(IReadOnlyList<IImportStore> stores, Impo
 
     /// <exception cref="ImportFailedException">It did not work. It says whether everything is as it was.</exception>
     /// <exception cref="ImportStaleException">Something changed meanwhile. Everything is as it was.</exception>
-    public async Task RunAsync(ImportJournalFile file, IReadOnlyList<ImportChange> changes, Action checkProfile, CancellationToken cancel = default)
+    public async Task RunAsync(ImportJournalFile file, IReadOnlyList<ImportChange> changes, Action checkProfile, CancellationToken cancel = default, IProgress<ProfileImportProgress>? progress = null)
     {
         var positions = changes.Where(c => c.Write.After is null).Select(c => c.Store).OfType<IOrderedImportStore>().Distinct()
             .ToDictionary(s => s, s => s.OrderedIds.Select((id, index) => (id, index)).ToDictionary(p => p.id.ToString("D"), p => p.index));
@@ -44,6 +44,7 @@ internal sealed class ImportTransaction(IReadOnlyList<IImportStore> stores, Impo
         Written?.Invoke("begin");
 
         var current = "";
+        var (part, parts) = (0, changes.Select(c => c.Store).Distinct().Count());
         try
         {
             foreach (var store in stores)
@@ -53,6 +54,7 @@ internal sealed class ImportTransaction(IReadOnlyList<IImportStore> stores, Impo
                 checkProfile();
                 cancel.ThrowIfCancellationRequested();
                 current = store.Title;
+                progress?.Report(new(current, part++, parts));
                 await store.WriteAsync(writes, cancel).ConfigureAwait(false);
                 if (store.TrySave() is { } unsaved) throw new IOException(unsaved.Message, unsaved);
                 Written?.Invoke(store.Kind);
