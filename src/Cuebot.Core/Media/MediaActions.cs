@@ -19,6 +19,7 @@ public static class MediaFeatures
         services.AddSingleton(sp => new MediaRequests(sp.GetRequiredService<AppPaths>(), sp.GetRequiredService<AppLog>(),
             sp.GetRequiredService<EventBus>(), sp.GetRequiredService<OverlayFeed>(), sp.GetRequiredService<IMediaLookup>(),
             sp.GetService<PointsService>(), sp.GetService<ChatHub>()));
+        services.AddSingleton<Users.IViewerDataStore>(sp => sp.GetRequiredService<MediaRequests>());
         services.AddSingleton<ISubActionHandler, AddMediaRequestSubAction>();
         services.AddSingleton<ISubActionHandler, MediaControlSubAction>();
         services.AddSingleton<ITriggerProvider, MediaTriggers>();

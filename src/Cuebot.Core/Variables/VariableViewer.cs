@@ -41,9 +41,28 @@ public sealed class VariableViewer : IDisposable
     public void SetGlobal(string name, string value, bool persisted, bool autoType = true) =>
         _globals.SetValue(name.Trim(), autoType ? VariableValues.AutoType(value) : value, persisted);
 
-    public bool DeleteGlobal(string name) => _globals.Remove(name);
+    /// <summary>Deletes a global, and its counter extras with it.</summary>
+    public bool DeleteGlobal(string name)
+    {
+        if (!_globals.Remove(name)) return false;
+        _globals.SetCounterOptions(name, new CounterOptions());
+        return true;
+    }
 
-    public int DeleteAllGlobals(bool persisted) => _globals.Clear(persisted);
+    public int DeleteAllGlobals(bool persisted)
+    {
+        var names = _globals.Snapshot(persisted).Select(v => v.Name).ToArray();
+        var count = _globals.Clear(persisted);
+        foreach (var name in names) _globals.SetCounterOptions(name, new CounterOptions());
+        return count;
+    }
+
+    public CounterOptions CounterOptions(string name) => _globals.GetCounterOptions(name);
+
+    /// <summary>Why this path cannot be a counter's text file; null when it can.</summary>
+    public string? TextFileProblem(string path) => _globals.TextFileProblem(path);
+
+    public void SetCounterOptions(string name, CounterOptions options) => _globals.SetCounterOptions(name, options);
 
     public void SetUserVariable(string platform, string userId, string? userName, string name, string value, bool persisted, bool autoType = true) =>
         _users.Set(platform, userId, userName, name.Trim(), autoType ? VariableValues.AutoType(value) : value, persisted);

@@ -129,6 +129,29 @@ public sealed class SpeechUserDirectory : Cuebot.Core.Users.IViewerDataStore
 
     string Cuebot.Core.Users.IViewerDataStore.Name => "voice settings";
 
+    /// <summary>Worth keeping: anything somebody chose. A voice picked at random is not.</summary>
+    IEnumerable<Cuebot.Core.Users.ViewerHolding> Cuebot.Core.Users.IViewerDataStore.Holdings(string platform)
+    {
+        lock (_gate)
+            return _store.Users.Where(u => string.Equals(u.Platform, platform, StringComparison.OrdinalIgnoreCase))
+                .Select(u => new Cuebot.Core.Users.ViewerHolding(u.UserId, u.UserName,
+                    u.Alias.Length > 0 || u.Nickname.Length > 0 || u.Rate is not null || u.Pitch is not null || u.Ignored || u.OptedOut || u.Forced || u.Regular,
+                    u.LastSeen == default ? null : u.LastSeen)).ToArray();
+    }
+
+    void Cuebot.Core.Users.IViewerDataStore.Rename(string platform, IReadOnlyDictionary<string, Cuebot.Core.Users.ViewerName> names)
+    {
+        var changed = false;
+        lock (_gate)
+            foreach (var u in _store.Users.Where(u => string.Equals(u.Platform, platform, StringComparison.OrdinalIgnoreCase)))
+            {
+                if (!names.TryGetValue(u.UserId, out var name)) continue;
+                u.UserName = name.Replace(u.UserName);
+                changed = true;
+            }
+        if (changed) Save();
+    }
+
     int Cuebot.Core.Users.IViewerDataStore.Forget(Func<Cuebot.Core.Users.ViewerRef, bool> match)
     {
         int removed;

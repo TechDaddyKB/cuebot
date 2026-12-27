@@ -49,7 +49,7 @@ A **sub-action** is one step of an action: the "then do this" part. An action ru
 | [Polls](polls.md) | 4 |
 | [PolyPop](polypop.md) | 1 |
 | [Pronouns](pronouns.md) | 1 |
-| [Quotes](quotes.md) | 5 |
+| [Quotes](quotes.md) | 6 |
 | [RahiTuber](rahituber.md) | 1 |
 | [Remote](remote.md) | 2 |
 | [Rumble](rumble.md) | 1 |

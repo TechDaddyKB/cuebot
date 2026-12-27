@@ -71,7 +71,8 @@ Paths are relative to the repository root.
   webhooks plus the unofficial realtime socket; Rumble the **unofficial** chat stream (`web7.rumble.com`), with the
   official Live Stream API polled only for follows, subs and rants.
 - `src/Cuebot.Core/Users/UserRegistry.cs` stores one record per `platform:userId` in `users.json`. `ViewerData`
-  handles "forget this viewer" and a 30-day YouTube retention rule. **There is no cross-platform identity.**
+  handles "forget this viewer" and the YouTube retention rule (`YouTubeViewerKeeper`: checked again or erased within 30
+  days, kept for 12 months without activity at most). **There is no cross-platform identity.**
 
 ### Mod portal
 - One Cloudflare Worker (`services/portal/worker`) with one Durable Object per relay ID. No D1, KV or R2. It forwards

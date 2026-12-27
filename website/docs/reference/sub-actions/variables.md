@@ -115,7 +115,7 @@ Picks a random number, like rolling a dice, and saves it in a variable. Good for
 
 ## Set global variable
 
-Saves a value that every action can read later as ~name~, like a death counter. It can set it or count up and down. Kept after a restart by default.
+Saves a value that every action can read later as ~name~, like a death counter. It can set it or count up and down, with decimals such as 0.5 too. Kept after a restart by default. On the Variables page, a saved value can also start at 0 each time Cuebot starts, or be kept in a text file.
 
 | Setting | What to put in |
 | --- | --- |

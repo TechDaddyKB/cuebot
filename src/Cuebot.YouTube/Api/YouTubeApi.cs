@@ -32,6 +32,27 @@ internal sealed class YouTubeApi(YouTubeApiClient client)
         return body.Items().Select(YouTubeChannel.Parse).FirstOrDefault();
     }
 
+    /// <summary>
+    /// Current names of up to 50 channels (one unit). <see cref="Cuebot.Core.Users.YouTube.YouTubeChannelAnswer.Complete"/> only for a whole
+    /// channelListResponse: the right kind, as many items as it says there are, and no further page.
+    /// </summary>
+    public async Task<Cuebot.Core.Users.YouTube.YouTubeChannelAnswer> GetChannelNamesAsync(AccountTokens account, IReadOnlyCollection<string> ids, CancellationToken ct)
+    {
+        var body = await Get(account, "channels", [Q("part", "snippet"), Q("id", string.Join(',', ids)), Q("maxResults", "50")], QuotaCosts.ChannelsList, ct)
+            .ConfigureAwait(false);
+        if (body.Str("kind") != "youtube#channelListResponse")
+            return Cuebot.Core.Users.YouTube.YouTubeChannelAnswer.Failed("YouTube sent an empty or unreadable answer.");
+        var items = body.Items().ToArray();
+        var found = new Dictionary<string, Cuebot.Core.Users.ViewerName>(StringComparer.Ordinal);
+        foreach (var item in items)
+            if (item.Str("id") is { Length: > 0 } id && item.Prop("snippet") is var s && s.Str("title") is { Length: > 0 } title)
+                found[id] = new Cuebot.Core.Users.ViewerName(title, s.Str("customUrl") is ['@', ..] handle ? handle : "");
+        var total = body.Prop("pageInfo").Prop("totalResults");
+        var complete = found.Count == items.Length && body.Str("nextPageToken").Length == 0
+            && total.ValueKind == JsonValueKind.Number && total.TryGetInt32(out var count) && count == items.Length;
+        return new Cuebot.Core.Users.YouTube.YouTubeChannelAnswer(found, complete);
+    }
+
     /// <summary>Looks a channel up by its @handle.</summary>
     public async Task<YouTubeChannel?> GetChannelByHandleAsync(AccountTokens account, string handle, CancellationToken ct)
     {

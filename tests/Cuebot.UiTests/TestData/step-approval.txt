@@ -453,6 +453,7 @@ quotes.count -
 quotes.delete -
 quotes.edit -
 quotes.get -
+quotes.getLast -
 rahituber.state Device
 remote.sendSignal WebRequest
 remote.waitForSignal WebRequest

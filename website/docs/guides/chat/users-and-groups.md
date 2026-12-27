@@ -86,6 +86,35 @@ give them points for watching.
     connected to your chat, lurkers included. It is set on **Connect** › **Twitch** › tab **Settings**. See
     [Twitch triggers](../../reference/triggers/twitch.md).
 
+## YouTube viewers who stay away
+
+YouTube has a rule: 30 days after Cuebot last heard about a viewer from YouTube, it must check them again or erase them.
+Cuebot does the checking for you, so a viewer who takes a long break keeps their points.
+
+| Setting | What it does | Default |
+| --- | --- | --- |
+| **Keep YouTube viewers who stay away** | Cuebot asks YouTube about once a month whether these viewers still exist, and updates their names. Unticked, they are erased 30 days after you last saw them, with their points. | On |
+| **Erase them after** … months | A viewer who has not been active for this long is erased. 12 is the most. | 12 |
+
+The line below the settings shows how many viewers are kept, when the next check is, and how many were erased and why.
+
+**Who is kept?** Viewers with something worth keeping, like points, watch time, notes, a group, a quote, a linked
+account or a voice you picked. Someone who only said hello once is erased after 30 days.
+
+**What Cuebot needs:** be signed in to YouTube, and start Cuebot now and then. If the checks cannot run, Cuebot warns you
+here and in the status bar **before** anyone is erased, and says from which day.
+
+- **Cuebot was closed for weeks?** It checks the late viewers first when you start it. They get 3 extra days for that, so
+  nobody is erased just because Cuebot was closed.
+- **A channel was deleted?** Cuebot erases that viewer, but only after YouTube said so twice. An error or an empty answer
+  never erases anyone.
+- **The viewer linked a Twitch or Kick account?** The points they earned on YouTube move to that account first, so the
+  total they see stays the same. This also happens when you use **Forget viewer…** on their YouTube account.
+- **Your computer's clock went back?** Cuebot waits with checking and erasing until it is right again, 3 days at most.
+
+The checks are cheap: about 24 units of your [YouTube quota](../platforms/youtube.md#quota-youtubes-daily-limit) a month for
+1,000 viewers. Twitch and Kick viewers are not checked and not erased.
+
 ## Triggers and sub-actions
 
 - Triggers: **First words** and **People in chat (every few minutes)**. See
@@ -95,6 +124,7 @@ give them points for watching.
 
 ## Something wrong?
 
-- **A viewer is missing.** They show up once they chatted on a connected platform.
+- **A viewer is missing.** They show up once they chatted on a connected platform. YouTube viewers are erased after a
+  while: see [YouTube viewers who stay away](#youtube-viewers-who-stay-away).
 - **Everyone got welcomed again.** Cuebot was restarted, or **Reset first words now** was clicked.
 - **A group member's command stops working after they changed their name.** Add them again with their **User id**.

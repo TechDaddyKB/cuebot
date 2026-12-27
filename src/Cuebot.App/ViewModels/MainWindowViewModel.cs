@@ -169,7 +169,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             queues,
             new TimersViewModel(host.Get<ProfileService>(), host.Get<TimerService>()),
             new UsersViewModel(host.Get<Cuebot.Core.Users.UserRegistry>(), host.Get<Cuebot.Core.Users.GroupStore>(), host.Get<Cuebot.Core.Users.ViewerData>(),
-                Path.Combine(host.Get<Cuebot.Core.AppPaths>().Root, "exports")),
+                Path.Combine(host.Get<Cuebot.Core.AppPaths>().Root, "exports"), host.Get<Cuebot.Core.Users.YouTube.YouTubeViewerKeeper>()),
             new VariablesViewModel(host.Get<Cuebot.Core.Variables.VariableViewer>()),
             new WatchersViewModel(host.Get<Cuebot.Core.SystemTools.WatcherService>()),
             new TwitchViewModel(host.Get<TwitchService>()),

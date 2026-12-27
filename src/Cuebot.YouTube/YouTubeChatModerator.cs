@@ -190,5 +190,12 @@ internal sealed class YouTubeAccountLookup(YouTubeService youtube) : Cuebot.Core
 {
     public string Platform => YouTubeChatAdapter.PlatformName;
 
-    public Task<string?> CurrentNameAsync(string userId, CancellationToken ct = default) => youtube.ChannelTitleAsync(userId, ct);
+    private readonly Cuebot.Core.Users.YouTube.YouTubeChannelChecker _checker = new(() => new YouTubeChannelLookup(youtube));
+
+    public async Task<string?> CurrentNameAsync(string userId, CancellationToken ct = default)
+    {
+        var result = await _checker.CheckAsync([userId], ct: ct).ConfigureAwait(false);
+        if (result.Exists.TryGetValue(userId, out var name)) return name.Title;
+        return result.Gone.Count > 0 ? null : throw new InvalidOperationException(result.Problem ?? "YouTube gave no clear answer.");
+    }
 }
