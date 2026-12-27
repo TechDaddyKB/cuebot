@@ -20,6 +20,33 @@ public sealed class YouTubeWalletTests : IDisposable
     }
 
     [Fact]
+    public async Task A_YouTube_only_confirmation_preserves_a_confirmed_Twitch_identity_and_its_wallet()
+    {
+        Link();
+        using var identity = new Moderation.LinkHarness();
+        _h.Persons.Add(identity.Links);
+        _h.Rebuild();
+        _h.See("7", "Other", "twitch");
+        await identity.LinkAsync(new("YouTube", Id(1), "Viewer"), new("Twitch", "7", "Other"));
+        var plan = _h.Viewers.PreviewForget(new("youtube", Id(1), "Viewer"), includeLinked: false);
+        Assert.Single(plan.Accounts);
+        Assert.Single(plan.Moves);
+        Assert.False(_h.Viewers.Forget(plan).Incomplete);
+        Assert.NotNull(_h.Users.Get("twitch", "7"));
+        Assert.Equal(50, _h.PointsOf("7", "twitch"));
+    }
+
+    [Fact]
+    public void Unlinking_while_the_confirmation_is_open_cancels_the_erase()
+    {
+        Link();
+        var plan = _h.Viewers.PreviewForget(new("youtube", Id(1), "Viewer"), includeLinked: false);
+        _h.Links.Unlink("twitch", "7");
+        Assert.True(_h.Viewers.Forget(plan).Incomplete);
+        Assert.Equal(40, _h.PointsOf(Id(1)));
+    }
+
+    [Fact]
     public void A_second_YouTube_link_is_refused_but_a_saved_group_with_two_keeps_both_shares()
     {
         Link();

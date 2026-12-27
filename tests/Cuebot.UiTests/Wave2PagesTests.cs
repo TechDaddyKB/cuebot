@@ -566,6 +566,7 @@ public sealed class Wave2PagesTests : IAsyncDisposable
     public async Task Keeping_youtube_viewers_is_set_and_explained_on_the_users_page()
     {
         var keeper = _host.Get<Cuebot.Core.Users.YouTube.YouTubeViewerKeeper>();
+        Chat("YouTube", "UC0000000000000000000001", "Ytviewer");
         _host.Get<Cuebot.Core.Variables.UserVariables>().Set("youtube", "UC0000000000000000000001", "Ytviewer", "points", 5, true);
         var (window, vm) = Open();
         var page = Page<UsersViewModel>(vm);
@@ -582,7 +583,12 @@ public sealed class Wave2PagesTests : IAsyncDisposable
         Assert.Equal("", page.YouTubeViewersWarning);
 
         TestApp.BindingErrors.Clear();
+        vm.Settings.Theme = AppTheme.Dark;
         Save(window, "users-youtube");
+        vm.Settings.Theme = AppTheme.Light;
+        Save(window, "users-youtube-light");
+        vm.Settings.Theme = AppTheme.Dark;
+        Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), t => t.Text?.Contains("3 extra days") == true);
         Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), t => t.Name == "YouTubeViewersLine" && t.Text == page.YouTubeViewersLine);
         AssertNoBindingErrors();
 
@@ -592,6 +598,83 @@ public sealed class Wave2PagesTests : IAsyncDisposable
         page.KeepYouTubeMonths = null;   // emptied while typing
         page.KeepYouTubeViewers = true;
         Assert.Equal((true, 6), (keeper.KeepInactive, keeper.Months));
+    }
+
+    [AvaloniaFact]
+    public async Task Forget_says_where_YouTube_points_go_and_clears_recent_chat()
+    {
+        const string id = "UC0000000000000000000001";
+        var chat = _host.Get<ChatHub>();
+        _ = _host.Get<UserRegistry>();
+        var emotes = _host.Get<Cuebot.Core.Chat.Emotes.EmoteService>();
+        _host.Get<EventBus>().Publish(new BotEvent(YouTube.YouTubeEventTypes.SuperChat, new Dictionary<string, object?>
+        {
+            ["userId"] = id, ["user"] = "Robin", ["message"] = "hello", ["messageId"] = "m1",
+        }));
+        Assert.Single(chat.RecentMessages());
+        Assert.Single(chat.RecentFeed());
+        _host.Get<AccountLinks>().Link(new LinkedAccount("youtube", id, "Robin"), new LinkedAccount("twitch", "7", "Bird"));
+        _host.Get<UserVariables>().Set("youtube", id, "Robin", "points", 5L, true);
+        var (window, vm) = Open();
+        var page = Page<UsersViewModel>(vm);
+        vm.SelectedPage = page;
+        page.SelectedUser = page.Users.Single(u => u.User.UserId == id);
+        page.ForgetSelectedUserCommand.Execute(null);
+        Save(window, "users-youtube-forget");
+        Assert.Contains("Twitch", page.ForgetPrompt);
+        Assert.Contains("Bird", page.ForgetPrompt);
+        Assert.Contains("backups", page.ForgetPrompt);
+        await page.ConfirmForgetCommand.ExecuteAsync(null);
+        Pump();
+        Assert.Empty(chat.RecentMessages());
+        Assert.Empty(chat.RecentFeed());
+        Assert.Null(emotes.ArgsFor("m1"));
+        Assert.Empty(Page<ChatViewModel>(vm).Messages);
+        Assert.Empty(Page<ChatViewModel>(vm).Feed);
+        Assert.Equal(5L, _host.Get<UserVariables>().Get("twitch", "7", "points"));
+        Assert.Empty(page.Users);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task YouTube_cleanup_processes_input_with_a_saved_viewer_list()
+    {
+        var count = Environment.GetEnvironmentVariable("CUEBOT_VIEWER_BENCHMARK") == "1" ? 100_000 : 100;
+        var folder = Directory.CreateDirectory(Path.Combine(_dataDir, "viewer-check")).FullName;
+        var seen = DateTimeOffset.UtcNow.AddDays(-29);
+        var viewers = Enumerable.Range(1, count).Select(i => new UserRecord
+        {
+            Platform = "youtube", UserId = "UC" + i.ToString("D22", System.Globalization.CultureInfo.InvariantCulture),
+            UserName = "Viewer" + i, LastSeen = seen, FirstSeen = seen, MessageCount = 1,
+        }).ToList();
+        File.WriteAllText(Path.Combine(folder, "users.json"), System.Text.Json.JsonSerializer.Serialize(new UsersFile { Users = viewers }));
+        var balances = viewers.Select(v => new UserVariablesRecord
+        {
+            Platform = v.Platform, UserId = v.UserId, UserName = v.UserName, Variables = { ["points"] = 5L },
+        }).ToList();
+        File.WriteAllText(Path.Combine(folder, UserVariables.FileName),
+            System.Text.Json.JsonSerializer.Serialize(new UserVariablesDocument { Users = balances }));
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        await using var host = AppHost.Create(new AppPaths(folder));
+        var vm = new MainWindowViewModel(host);
+        var window = new MainWindow { DataContext = vm, Width = 1360, Height = 860 };
+        var page = Page<UsersViewModel>(vm);
+        vm.SelectedPage = page;
+        window.Show();
+        Pump();
+        var opened = timer.ElapsedMilliseconds;
+        Assert.Equal(count, page.Users.Count);
+        var keeper = host.Get<Cuebot.Core.Users.YouTube.YouTubeViewerKeeper>();
+        var data = host.Get<ViewerData>();
+        timer.Restart();
+        var check = Task.Run(() => keeper.RunAsync(data, TestContext.Current.CancellationToken), TestContext.Current.CancellationToken);
+        await Dispatcher.UIThread.InvokeAsync(() => page.PresentMinutes = 17, DispatcherPriority.Input);
+        var input = timer.ElapsedMilliseconds;
+        Assert.Equal(17, host.Get<UserRegistry>().Settings.PresentMinutes);
+        var status = await check;
+        Assert.Equal(count, status.Kept);
+        TestContext.Current.TestOutputHelper?.WriteLine($"Viewers {count}, open {opened} ms, input {input} ms, check {timer.ElapsedMilliseconds} ms");
+        window.Close();
     }
 
     [AvaloniaFact]

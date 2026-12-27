@@ -18,8 +18,10 @@ The list shows every viewer Cuebot has seen chat on a connected platform, with *
 - **Search name or id** narrows the list.
 - **Export data** saves what Cuebot holds about the selected viewer (and accounts linked to them) as a JSON file, for
   when they ask for a copy. See [When a viewer asks what you hold](identity-links.md#when-a-viewer-asks-what-you-hold-or-to-be-forgotten).
-- **Forget viewer…** deletes everything Cuebot saved about the selected viewer, for example when they ask you to
-  delete their data. Cuebot asks you to confirm first (**Forget viewer** or **Cancel**). It cannot be undone.
+- **Forget viewer…** shows which accounts will go and where shared points will move. For a YouTube viewer, only
+  that account goes unless you tick the box to include their other confirmed accounts. Check the names before
+  you click **Forget viewer**. Active bans keep the account ID. Logs and older backups can still hold their data.
+  Restoring an older backup can bring the viewer back.
 
 ## Groups
 

@@ -141,12 +141,26 @@ public sealed partial class UsersViewModel : PageViewModel
     /// <summary>True while the "Forget viewer" confirmation is shown.</summary>
     [ObservableProperty] private bool _isConfirmingForget;
 
-    public string ForgetPrompt => SelectedUser is { } u
-        ? $"Forget {u.Name} ({u.Platform}) everywhere? This removes their stored points and other values, group memberships, command counts and voice settings, their name from quotes, and what they bought, asked for or entered. " +
-          "The points of a YouTube viewer who linked a Twitch or Kick account move to that account. " +
-          "With identity links it does the same for every account confirmed or verified as the same person, deletes their links and notes, and blanks their names and messages in the mod log (an active ban keeps its row and the platform user id, so the ban still works). " +
-          "It cannot be undone; daily logs and older backups keep what they already have. Export their data first if they asked for a copy."
-        : "";
+    private ViewerForgetPlan? _forget;
+    [ObservableProperty] private bool _canIncludeLinked;
+    [ObservableProperty] private bool _includeLinked;
+    [ObservableProperty] private string _forgetPrompt = "";
+
+    partial void OnIncludeLinkedChanged(bool value) => PreviewForget();
+
+    private void PreviewForget()
+    {
+        if (SelectedUser is not { } row || _viewerData is null) return;
+        var viewer = new ViewerRef(row.User.Platform, row.User.UserId, row.User.UserName);
+        _forget = _viewerData.PreviewForget(viewer, IncludeLinked);
+        static string Label(ViewerRef v) => $"{(v.UserName.Length > 0 ? v.UserName : v.UserId)} ({AccountLinks.DisplayName(v.Platform)})";
+        var names = string.Join(", ", _forget.Accounts.Select(Label));
+        var points = _forget.Moves.Count == 0 ? "Their points will be deleted. "
+            : string.Join(" ", _forget.Moves.Select(m => $"YouTube points and refunds move to {Label(m.To)}.")) + (_forget.Accounts.Count > 1 ? " Other points on the listed accounts are deleted. " : " ");
+        ForgetPrompt = $"Forget {names}? " + points
+            + "Cuebot removes their saved details, links and notes. Active bans keep the account ID. "
+            + "Logs and older backups can still contain their data. Restoring a backup can bring it back. You cannot undo this.";
+    }
 
     private bool CanExportSelectedUser() => SelectedUser is not null && _viewerData is not null && _exportFolder is not null;
 
@@ -180,7 +194,11 @@ public sealed partial class UsersViewModel : PageViewModel
     [RelayCommand(CanExecute = nameof(CanForgetSelectedUser))]
     private void ForgetSelectedUser()
     {
-        OnPropertyChanged(nameof(ForgetPrompt));
+        if (SelectedUser is not { } row || _viewerData is null) return;
+        var youtube = string.Equals(row.Platform, ViewerData.YouTube, StringComparison.OrdinalIgnoreCase);
+        CanIncludeLinked = youtube && _viewerData.AccountsOf(row.Platform, row.User.UserId, row.User.UserName).Count > 1;
+        IncludeLinked = !youtube;
+        PreviewForget();
         IsConfirmingForget = true;
     }
 
@@ -188,12 +206,14 @@ public sealed partial class UsersViewModel : PageViewModel
     private void CancelForget() => IsConfirmingForget = false;
 
     [RelayCommand]
-    private void ConfirmForget()
+    private async Task ConfirmForget()
     {
+        if (!IsConfirmingForget || SelectedUser is not { } row || _viewerData is null || _forget is not { } plan) return;
         IsConfirmingForget = false;
-        if (SelectedUser is not { } row || _viewerData is null) return;
-        var result = _viewerData.Forget(row.User.Platform, row.User.UserId, row.User.UserName);
-        UsersStatus = $"Forgot {row.Name} ({result.Total} record(s) removed).";
+        _forget = null;
+        ForgetPrompt = "";
+        var result = await Task.Run(() => _viewerData.Forget(plan));
+        UsersStatus = result.Incomplete ? "Could not finish. Check links and saves, then retry." : $"Forgot {row.Name}.";
         RefreshUsers();
     }
 

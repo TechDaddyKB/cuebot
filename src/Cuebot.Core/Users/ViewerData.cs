@@ -4,6 +4,9 @@ using Cuebot.Core.Users.YouTube;
 
 namespace Cuebot.Core.Users;
 
+/// <summary>The exact accounts and wallet transfers shown in the confirmation.</summary>
+public sealed record ViewerForgetPlan(IReadOnlyList<ViewerRef> Accounts, IReadOnlyList<ViewerMove> Moves, bool IncludeLinked);
+
 /// <summary>What <see cref="ViewerData"/> removed, per store.</summary>
 public sealed record ForgetResult(IReadOnlyDictionary<string, int> PerStore)
 {
@@ -61,7 +64,7 @@ public sealed class ViewerData(IEnumerable<IViewerDataStore> stores, UserRegistr
     internal ForgetResult ForgetYouTube(IReadOnlyCollection<ViewerRef> viewers, Func<ViewerRef, bool> match)
     {
         var gone = viewers.Where(v => v.UserId.Length > 0 && match(v)).ToArray();
-        if (!MoveShared(gone, out var moved)) return new ForgetResult(new Dictionary<string, int>()) { Incomplete = true };
+        if (!MoveShared(MovesFor(gone), out var moved)) return new ForgetResult(new Dictionary<string, int>()) { Incomplete = true };
         var result = ForgetWhere(v => IsYouTube(v.Platform) && match(v), moved);
         if (gone.Length > 0)
             foreach (var store in _persons)
@@ -69,15 +72,10 @@ public sealed class ViewerData(IEnumerable<IViewerDataStore> stores, UserRegistr
         return result;
     }
 
-    /// <summary>
-    /// Moves what YouTube accounts share to another linked account (Twitch first, then Kick) that is not being forgotten
-    /// too. Stop before removing links if the balance or any outstanding refund could not be saved.
-    /// </summary>
-    private bool MoveShared(IReadOnlyCollection<ViewerRef> viewers, out HashSet<string> moved)
+    private IReadOnlyList<ViewerMove> MovesFor(IReadOnlyCollection<ViewerRef> viewers)
     {
-        moved = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var leaving = viewers.Where(v => v.UserId.Length > 0).Select(v => v.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        if (links is null || leaving.Count == 0) return true;
+        if (links is null || leaving.Count == 0) return [];
         var moves = new List<ViewerMove>();
         foreach (var group in links.Groups)
         {
@@ -87,6 +85,15 @@ public sealed class ViewerData(IEnumerable<IViewerDataStore> stores, UserRegistr
             foreach (var from in group.Accounts.Where(a => IsYouTube(a.Platform) && leaving.Contains(Ref(a).Key)))
                 moves.Add(new ViewerMove(Ref(from), Ref(to)));
         }
+        return moves;
+
+        static ViewerRef Ref(LinkedAccount a) => new(a.Platform, a.UserId, a.UserName);
+    }
+
+    // Stop before removing links if a balance or an outstanding refund could not be saved.
+    private bool MoveShared(IReadOnlyList<ViewerMove> moves, out HashSet<string> moved)
+    {
+        moved = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (moves.Count == 0) return true;
         if (stores.OfType<Points.PointsService>().FirstOrDefault() is not IViewerDataStore wallet) return false;
         if (!Try(wallet.Name, "move shared points in", () => wallet.MoveTo(moves))) return false;
@@ -94,8 +101,6 @@ public sealed class ViewerData(IEnumerable<IViewerDataStore> stores, UserRegistr
         foreach (var store in stores)
             if (store != wallet && !Try(store.Name, "move shared points in", () => store.MoveTo(moves))) return false;
         return true;
-
-        static ViewerRef Ref(LinkedAccount a) => new(a.Platform, a.UserId, a.UserName);
     }
 
     private bool Try(string store, string what, Action action)
@@ -138,11 +143,28 @@ public sealed class ViewerData(IEnumerable<IViewerDataStore> stores, UserRegistr
     /// Forgets one viewer everywhere, on every linked account (<see cref="AccountsOf"/>). Matches by user id when known,
     /// otherwise by user name. The mod log keeps active bans (the row and the platform user id), so they still work.
     /// </summary>
-    public ForgetResult Forget(string platform, string userId, string userName)
+    public ForgetResult Forget(string platform, string userId, string userName) =>
+        ForgetAccounts(PreviewForget(new ViewerRef(platform, userId, userName), includeLinked: true));
+
+    public ViewerForgetPlan PreviewForget(ViewerRef viewer, bool includeLinked)
     {
-        var accounts = AccountsOf(platform, userId, userName);
-        // The other accounts are being forgotten too, so only an account linked for points alone can keep the points.
-        if (!MoveShared(accounts, out var moved)) return new ForgetResult(new Dictionary<string, int>()) { Incomplete = true };
+        IReadOnlyList<ViewerRef> accounts = includeLinked ? AccountsOf(viewer.Platform, viewer.UserId, viewer.UserName) : [viewer];
+        return new ViewerForgetPlan(accounts, MovesFor(accounts), includeLinked);
+    }
+
+    public ForgetResult Forget(ViewerForgetPlan confirmed)
+    {
+        var current = PreviewForget(confirmed.Accounts[0], confirmed.IncludeLinked);
+        if (!current.Accounts.SequenceEqual(confirmed.Accounts) || !current.Moves.SequenceEqual(confirmed.Moves))
+            return new ForgetResult(new Dictionary<string, int>()) { Incomplete = true };
+        return ForgetAccounts(current);
+    }
+
+    private ForgetResult ForgetAccounts(ViewerForgetPlan plan)
+    {
+        var accounts = plan.Accounts;
+        var platform = accounts[0].Platform;
+        if (!MoveShared(plan.Moves, out var moved)) return new ForgetResult(new Dictionary<string, int>()) { Incomplete = true };
         var result = ForgetWhere(v => accounts.Any(a => Same(v, a.Platform, a.UserId, a.UserName)), moved);
         var counts = new Dictionary<string, int>(result.PerStore, StringComparer.Ordinal);
         foreach (var store in _persons)
