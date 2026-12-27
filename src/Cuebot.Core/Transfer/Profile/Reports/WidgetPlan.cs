@@ -76,7 +76,6 @@ internal sealed partial class WidgetPlan
             case Leaderboard: LeaderWidget(); break;
             case PersistentEmotes: EmoteWidget(); break;
             case Poll: PollWidget(); break;
-            case 5 or 7 or 18: None("Cuebot shows or plays this only when an action does it, not as a widget that stays."); break;
         }
     }
 
