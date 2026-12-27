@@ -254,6 +254,23 @@ public sealed class OverlayImportTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Undo_preserves_the_streamers_goal_progress_and_manual_time_changes()
+    {
+        Add("PersistentTimer", 8, "'InitialAmount':60", "Timer", 10);
+        Add("Goal", 11, "'Segments':[{'Name':'Finish','Amount':10}]", "Goal", 11);
+        await _w.ImportAsync();
+        var service = Host.Get<SubathonService>();
+        service.SetTime(service.Timers().Single().Id, 120);
+        service.AddPoints(service.Goals().Single().Id, 3);
+        Assert.Equal(2, service.History(new()).Count);
+        await Host.Import.UndoAsync();
+        Assert.Equal(2, service.History(new()).Count);
+        Assert.Equal(3, Assert.Single(service.Goals()).Points);
+        Assert.Equal(120, Assert.Single(service.Timers()).RemainingSeconds);
+        Assert.Equal(2, Overlay.Layers.Count);
+    }
+
+    [Fact]
     public async Task Very_large_widget_code_is_reported_and_never_written()
     {
         Add("Custom", 999, "")["HTML"] = new string('a', WidgetCode.MaxBytes + 1);
