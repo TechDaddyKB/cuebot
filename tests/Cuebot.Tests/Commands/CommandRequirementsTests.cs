@@ -64,6 +64,23 @@ public sealed class CommandRequirementsTests : IDisposable
     }
 
     [Fact]
+    public void Repeated_costs_notify_once_per_wallet_using_the_balance_at_refund_time()
+    {
+        Rules.Add(new() { Kind = RequirementKind.Cost, Amount = 4 });
+        Rules.Add(new() { Kind = RequirementKind.Cost, Amount = 6, Currency = "point" });
+        var changes = new List<PointsChange>();
+        _points.Changed += changes.Add;
+        var paid = Admit();
+        var spend = Assert.Single(changes);
+        Assert.Equal((10L, 0L), (spend.OldPoints, spend.NewPoints));
+        _points.Add("Twitch", "1", "alice", 3);
+        changes.Clear();
+        paid.Refund();
+        var refund = Assert.Single(changes);
+        Assert.Equal((3L, 13L), (refund.OldPoints, refund.NewPoints));
+    }
+
+    [Fact]
     public async Task Concurrent_commands_cannot_spend_a_balance_twice()
     {
         _points.Set("Twitch", "1", "alice", 10, "stars");
