@@ -17,7 +17,7 @@ internal static class StepChecks
 
     /// <summary>The Twitch content labels Cuebot can switch.</summary>
     public static readonly IReadOnlyList<string> ContentLabels = ["DrugsIntoxication", "SexualThemes", "ViolentGraphic", "Gambling", "ProfanityVulgarity"];
-    private static readonly int[] AdLengths = [30, 60, 90, 120, 150, 180];
+    private static readonly long[] AdLengths = [30, 60, 90, 120, 150, 180];
 
     /// <param name="software">The streaming program the step is for (<see cref="StepDestinations.SoftwareTarget"/>).</param>
     public static IEnumerable<StepCheck> For(SourceStep step, long? software)
@@ -28,7 +28,7 @@ internal static class StepChecks
         {
             "StreamingSoftwareActionModel" => Software(f, mode, software),
             "TwitchActionModel" => TwitchStep(step, f, mode),
-            "KickActionModel" => mode == 3 ? Reward(f) : Filled(f, mode == 2 ? "CustomTags" : "Text", mode switch { 0 => "title", 1 => "category", _ => "tags" }),
+            "KickActionModel" => mode == 3 ? Reward(f) : mode == 2 ? Tags(f) : Filled(f, "Text", mode == 0 ? "title" : "category"),
             "YouTubeActionModel" => mode == 0 ? Filled(f, "Title", "title") : [],
             "DiscordActionModel" => mode is 0 or 3 ? Discord(f, mode == 3) : [],
             "IFTTTActionModel" => Ifttt(f),
@@ -36,6 +36,8 @@ internal static class StepChecks
             "UserLookupActionModel" => [.. Filled(f, "UsernameOrID", "viewer"), .. Lookup(f)],
             "LumiaStreamActionModel" when mode == 0 => [.. Filled(f, "CommandName", "command"),
                 .. f.Choice("CommandType")?.Number is 0 or 1 or 2 ? Array.Empty<StepCheck>() : [Blocked("Lumia Stream commands for this platform no longer exist.")]],
+            "LumiaStreamActionModel" when mode == 1 && new[] { "ColorDuration", "ColorTransition" }.Any(key =>
+                f[key] is { } value && value.Number is not (>= 0 and <= int.MaxValue / 1000d)) => [Missing("valid light duration")],
             "MeldStudioActionModel" => Filled(f, mode switch { 0 => "SceneName", 1 => "LayerName", 2 => "EffectName", 3 or 4 or 5 => "AudioTrackName", _ => null }, mode switch { 0 => "scene", 1 => "layer", 2 => "effect", _ => "audio track" }),
             "PolyPopActionModel" => [.. Filled(f, "AlertName", "alert"), .. Lines(f.Map("Variables"))],
             "MtionStudioActionModel" => [.. Filled(f, "TriggerID", "trigger"),
@@ -83,20 +85,28 @@ internal static class StepChecks
         if (software == 4 && mode is 2 or 3 or 4 or 7 or 8 or 10 or 11 or 12 or 14 or 15 or 16) yield return Blocked("The other bot could not do this in Meld Studio either.");
         if (software is not (1 or 3 or 4)) yield break;
         if (mode is not (5 or 6 or 9 or 17) && Empty(f, "ItemName")) yield return Missing(mode == 0 ? "scene" : "source");
+        if (mode is 1 or 2 or 3 or 4 or 8 or 10 or 11 && f["Visible"] is { Flag: null }) yield return Missing("visibility setting");
+        if (mode == 4 && software == 1 && (f.Map("SourceDimensions").Count == 0 || f.Map("SourceDimensions").Any(v => v.Value.Number is null)))
+            yield return Missing("valid source position or size");
         if (mode == 8 && Empty(f, "ParentName")) yield return Missing("source");
         if (mode == 12 && (Empty(f, "ImageFilePath") || Empty(f, "ImageFormat"))) yield return Missing("picture file");
     }
 
+    public static bool UsesTwitchViewer(SourceFields f, long? mode) =>
+        mode is 2 or 3 or 22 or 26 or 31 or 32 or 33 or 34 && string.IsNullOrWhiteSpace(f.Text("Username"));
+
     private static IEnumerable<StepCheck> TwitchStep(SourceStep step, SourceFields f, long? mode)
     {
-        foreach (var check in Filled(f, mode switch { 1 => "Username", 18 or 19 => "Text", 20 => "CustomTags", 21 => "Message", 8 => "PollTitle", 9 => "PredictionTitle", _ => null },
-                     mode switch { 1 => "channel", 18 => "title", 19 => "category", 20 => "tags", 21 => "message", _ => "question" })) yield return check;
+        foreach (var check in Filled(f, mode switch { 1 => "Username", 18 or 19 => "Text", 21 => "Message", 8 => "PollTitle", 9 => "PredictionTitle", _ => null },
+                     mode switch { 1 => "channel", 18 => "title", 19 => "category", 21 => "message", _ => "question" })) yield return check;
+        if (UsesTwitchViewer(f, mode))
+            yield return Differs("This step only runs for a Twitch viewer. Other chats use different viewer IDs.");
         switch (mode)
         {
             case 2 when f.Map("VIPUserAutomaticRemovalDurationSpan").Integer("Amount") > 0:
                 yield return Differs("Cuebot does not take the VIP status away again after some time.");
                 break;
-            case 4 when !AdLengths.Contains((int)f.Integer("AdLength", 30)):
+            case 4 when f["AdLength"] is { } length && (length.Integer is not { } seconds || !AdLengths.Contains(seconds)):
                 yield return Blocked("The length of the ad is not one Twitch offers.", MoveOutcome.NeedsALook);
                 break;
             case 5 when f.Flag("ShowInfoInChat"):
@@ -107,6 +117,10 @@ internal static class StepChecks
                 break;
             case 8 or 9:
                 var options = f.List(mode == 8 ? "PollChoices" : "PredictionOutcomes").Select(o => o.Text ?? "").Where(o => o.Trim().Length > 0).ToList();
+                var duration = f[mode == 8 ? "PollDurationSeconds" : "PredictionDurationSeconds"];
+                if (duration is not null && (duration.Integer is not { } time || time < (mode == 8 ? 15 : 1) || time > 1800))
+                    yield return Blocked(mode == 8 ? "Choose a poll length from 15 to 1800 seconds." : "Choose a prediction window from 1 to 1800 seconds.", MoveOutcome.NeedsALook);
+                if (options.Count > (mode == 8 ? 5 : 10)) yield return Blocked(mode == 8 ? "A poll can have up to 5 answers." : "A prediction can have up to 10 outcomes.");
                 if (options.Count < 2) yield return Missing("list of answers");
                 else if (options.Any(o => o.Contains('|') || IsManyLines(o))) yield return Blocked("One of the answers holds a sign Cuebot uses to separate them.", MoveOutcome.NeedsALook);
                 if (mode == 8 && f.Integer("PollBitsCost") > 0) yield return Differs("Viewers cannot vote with Bits in polls Cuebot starts.");
@@ -114,8 +128,21 @@ internal static class StepChecks
                     yield return Differs(mode == 8 ? "The steps for the end of the poll come over switched off. Move them to an action that starts when a poll ends."
                         : "The steps for the end of the prediction come over switched off. Move them to an action that starts when a prediction ends.");
                 break;
+            case 20:
+                foreach (var check in Tags(f)) yield return check;
+                break;
+            case 21 when f["SendAnnouncementAsStreamer"]?.Flag == false:
+                yield return Differs("Cuebot posts announcements as the streamer.");
+                break;
+            case 23 when f["ContentClassificationLabelIDs"]?.Kind != SourceValueKind.List || f.List("ContentClassificationLabelIDs").Any(l => string.IsNullOrWhiteSpace(l.Text)):
+                yield return Missing("list of content labels");
+                break;
             case 23 when f.List("ContentClassificationLabelIDs").Any(l => !ContentLabels.Contains(l.Text ?? "")):
                 yield return Differs("One of the content labels is not in Cuebot. It is left out.");
+                break;
+            case 25 when f["ChatSettingsSlowModeDuration"]?.Integer is null && f["ChatSettingsFollowerModeDuration"]?.Integer is null
+                && f["ChatSettingsSubscriberMode"]?.Flag is null && f["ChatSettingsEmoteMode"]?.Flag is null && f["ChatSettingsUniqueChatMode"]?.Flag is null:
+                yield return Blocked("This step has no chat setting Cuebot can change. Set the chat delay on Twitch.");
                 break;
             case 25 when f["ChatSettingsNonModeratorChatDuration"]?.Integer is not null:
                 yield return Differs("Cuebot cannot change the chat delay for viewers who are not moderators.");
@@ -134,6 +161,9 @@ internal static class StepChecks
                 break;
         }
     }
+
+    private static IEnumerable<StepCheck> Tags(SourceFields f) =>
+        f["CustomTags"]?.Kind != SourceValueKind.List || f.List("CustomTags").Any(t => string.IsNullOrWhiteSpace(t.Text)) ? [Missing("valid tag list")] : [];
 
     private static IEnumerable<StepCheck> Reward(SourceFields f) =>
         Empty(f, "ChannelPointRewardName") && Empty(f, "ChannelPointRewardID") ? [Missing("reward")] : [];

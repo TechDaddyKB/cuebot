@@ -14,12 +14,12 @@ internal sealed class TwitchStep() : ServiceStep("TwitchActionModel")
         SubActionDefinition Do(string type, params (string, string)[] settings) => context.Make("twitch." + type, settings);
         var user = context.Text(f.Text("Username"));   // no name means the viewer who started it, in both bots
         var text = context.Text(f.Text("Text"));
-        return mode switch
+        IReadOnlyList<SubActionDefinition>? steps = mode switch
         {
             1 => [Do("startRaid", ("user", user))],
             2 => [Do("addVip", ("user", user))],
             3 => [Do("removeVip", ("user", user))],
-            4 => [Do("runAd", ("length", Commands.ChatArgs.Invariant((int)f.Integer("AdLength", 30))))],
+            4 => [Do("runAd", ("length", Commands.ChatArgs.Invariant((int)f.Integer("AdLength", 60))))],
             5 => Clip(f, context),
             6 => [Do("createMarker", ("description", context.Text(f.Text("StreamMarkerDescription"))))],
             7 => Reward(f, context),
@@ -35,6 +35,7 @@ internal sealed class TwitchStep() : ServiceStep("TwitchActionModel")
             16 or 17 => [Do("subscriberMode", ("enabled", YesNo(mode == 16)))],
             18 => [Do("setTitle", ("title", text))],
             19 => [Do("setGame", ("game", text))],
+            20 when f.List("CustomTags").Count == 0 => [Do("clearTags")],
             20 => [Do("setTags", ("tags", Tags(f, context)))],
             21 => [Do("sendAnnouncement", ("message", context.Text(f.Text("Message"))), ("color", Color(f)))],
             22 => [Do("sendShoutout", ("user", user))],
@@ -51,6 +52,12 @@ internal sealed class TwitchStep() : ServiceStep("TwitchActionModel")
             35 => [Do("updateRedemption", ("status", f.Choice("RedemptionStatus")?.Number == 1 ? "Cancel" : "Fulfil"))],
             _ => null,
         };
+        // The fallback userId and redemptionId belong to the platform that started this action.
+        if (steps is null || mode != 35 && !StepChecks.UsesTwitchViewer(f, mode)) return steps;
+        var guard = context.Make(SwitchSubAction.Id, ("input", "%platform%"), ("cases", "Twitch"));
+        guard.Branches["Twitch"] = [.. steps];
+        guard.Branches[SwitchSubAction.Default] = [];
+        return [guard];
     }
 
     public static string Tags(SourceFields f, SourceStepContext context) =>

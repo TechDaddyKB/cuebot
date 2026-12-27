@@ -113,7 +113,7 @@
     {"key":"25:Twitch/19 SetGame","status":"works","targets":[{"kind":"subAction","id":"twitch.setGame"}],"reason":"exact_match","plan":"done"},
     {"key":"25:Twitch/2 VIPUser","status":"works","targets":[{"kind":"subAction","id":"twitch.addVip"}],"reason":"exact_match","plan":"done"},
     {"key":"25:Twitch/20 SetCustomTags","status":"works","targets":[{"kind":"subAction","id":"twitch.setTags"}],"reason":"exact_match","plan":"done"},
-    {"key":"25:Twitch/21 SendChatAnnouncement","status":"differs","targets":[{"kind":"subAction","id":"twitch.sendAnnouncement"}],"reason":"action_partial_gap","reasonArg":"uses the default sender","plan":"done"},
+    {"key":"25:Twitch/21 SendChatAnnouncement","status":"works","targets":[{"kind":"subAction","id":"twitch.sendAnnouncement"}],"reason":"exact_match","plan":"done"},
     {"key":"25:Twitch/22 SendShoutout","status":"works","targets":[{"kind":"subAction","id":"twitch.sendShoutout"}],"reason":"exact_match","plan":"done"},
     {"key":"25:Twitch/23 SetContentClassificationLabels","status":"works","targets":[{"kind":"subAction","id":"twitch.setContentLabel"}],"reason":"exact_match","plan":"done"},
     {"key":"25:Twitch/24 SnoozeNextAd","status":"works","targets":[{"kind":"subAction","id":"twitch.snoozeAd"}],"reason":"exact_match","plan":"done"},
