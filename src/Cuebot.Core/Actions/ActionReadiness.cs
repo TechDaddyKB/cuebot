@@ -34,7 +34,7 @@ public static class ActionReadiness
     public static ActionBlock? Of(ProfileSnapshot profile, ActionDefinition action)
     {
         var blocks = Cache.GetValue(profile, static p => new Blocks(p));
-        return blocks.Actions.GetValueOrDefault(action) ?? blocks.Find(action);
+        return blocks.Actions.TryGetValue(action, out var block) ? block : blocks.Find(action);
     }
 
     /// <summary>
@@ -51,31 +51,51 @@ public static class ActionReadiness
     private sealed class Blocks
     {
         private readonly ProfileSnapshot _profile;
+        private readonly bool _hasLocks;
 
         public Blocks(ProfileSnapshot profile)
         {
             _profile = profile;
+            var pending = new Queue<ActionDefinition>();
             foreach (var action in profile.Actions)
-                if (Own(action) is { } own) Actions[action] = own;
-            if (Actions.Count == 0) return;
-            for (var changed = true; changed;)
             {
-                changed = false;
-                foreach (var action in profile.Actions)
+                if (action.Review is null) continue;
+                Actions[action] = Own(action);
+                if (Actions[action] is not null) pending.Enqueue(action);
+            }
+            if (pending.Count == 0) return;
+            _hasLocks = true;
+
+            // Follow the callers once, even for long chains and cycles. Cache the clear results too.
+            var callers = new Dictionary<ActionDefinition, List<ActionDefinition>>();
+            foreach (var action in profile.Actions)
+            {
+                if (Actions.GetValueOrDefault(action) is not null) continue;
+                Actions[action] = null;
+                foreach (var target in Targets(action.SubActions))
                 {
-                    if (Actions.ContainsKey(action) || Find(action) is not { } block) continue;
-                    Actions[action] = block;
-                    changed = true;
+                    if (!callers.TryGetValue(target, out var list)) callers[target] = list = [];
+                    list.Add(action);
                 }
             }
-            foreach (var (action, block) in Actions)
+            while (pending.TryDequeue(out var action))
+            {
+                var block = Actions[action]!;
                 if (action.Enabled)
                     foreach (var trigger in action.Triggers)
                         if (trigger.Enabled && string.Equals(trigger.Type, CommandService.TriggeredEvent, StringComparison.OrdinalIgnoreCase)
                             && trigger.Settings.GetValueOrDefault("command")?.Trim() is { Length: > 0 } command) Commands.TryAdd(command, block);
+                if (!callers.TryGetValue(action, out var parents)) continue;
+                foreach (var parent in parents)
+                {
+                    if (Actions[parent] is not null) continue;
+                    Actions[parent] = block with { ActionId = parent.Id, ActionName = parent.Name };
+                    pending.Enqueue(parent);
+                }
+            }
         }
 
-        public Dictionary<ActionDefinition, ActionBlock> Actions { get; } = new(ReferenceEqualityComparer.Instance);
+        public Dictionary<ActionDefinition, ActionBlock?> Actions { get; } = new(ReferenceEqualityComparer.Instance);
 
         /// <summary>Command name or id → why it is held back.</summary>
         public Dictionary<string, ActionBlock> Commands { get; } = new(StringComparer.OrdinalIgnoreCase);
@@ -84,9 +104,9 @@ public static class ActionReadiness
         public ActionBlock? Find(ActionDefinition action)
         {
             if (Own(action) is { } own) return own;
-            if (Actions.Count == 0) return null;
+            if (!_hasLocks) return null;
             foreach (var target in Targets(action.SubActions))
-                if (Actions.TryGetValue(target, out var block))
+                if (Actions.GetValueOrDefault(target) is { } block)
                     return block with { ActionId = action.Id, ActionName = action.Name };
             return null;
         }

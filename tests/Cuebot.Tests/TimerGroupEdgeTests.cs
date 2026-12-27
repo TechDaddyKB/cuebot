@@ -9,6 +9,30 @@ namespace Cuebot.Tests;
 public sealed partial class TimerGroupTests
 {
     [Fact]
+    public async Task A_locked_action_uses_only_its_turn()
+    {
+        using var h = new Harness();
+        var action = new ActionDefinition
+        {
+            Name = "Imported", Review = new ActionReview(),
+            SubActions = [new() { Type = "chat.send", Parameters = { ["message"] = "first" } }],
+        };
+        h.Profile.Profile.Actions.Add(action);
+        h.Group("second").Members.Insert(0, new TimerGroupMember { ActionId = action.Id });
+        h.Profile.NotifyChanged();
+        await h.Tick();
+        await h.Tick(10);
+        Assert.Empty(h.Engine.History.Entries);
+        Assert.Empty(h.Twitch.Messages);
+        await h.Tick(10);
+        Assert.Equal(["second"], h.Twitch.Messages);
+        StepApproval.Approve(action, []);
+        h.Profile.NotifyChanged();
+        await h.Tick(10);
+        Assert.Equal(["second", "first"], h.Twitch.Messages);
+    }
+
+    [Fact]
     public async Task Ordered_rotation_follows_edits_made_between_turns()
     {
         using var h = new Harness();

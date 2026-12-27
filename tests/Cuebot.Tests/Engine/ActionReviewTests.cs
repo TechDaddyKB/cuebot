@@ -270,6 +270,46 @@ public sealed class ActionReviewTests : IDisposable
     [InlineData("core.runAction", null)]
     public void Risky_steps_have_a_kind(string type, StepApprovalKind? kind) => Assert.Equal(kind, StepApproval.KindOf(type));
 
+    [Fact]
+    public void An_approved_snapshot_needs_no_more_work_per_event()
+    {
+        Imported("A", Record("one"));
+        Approve("A");
+        Imported("B");
+        var profile = _h.Profile.Snapshot;
+        var action = profile.FindAction("A")!;
+        Assert.Null(ActionReadiness.Of(profile, action));
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var i = 0; i < 100; i++) ActionReadiness.Of(profile, action);
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        var edited = Json.Clone(action);
+        edited.SubActions[0].Parameters["text"] = "two";
+        Assert.NotNull(ActionReadiness.Of(profile, edited));
+    }
+
+    [Fact]
+    public void An_old_action_file_round_trips_byte_for_byte()
+    {
+        var old = new
+        {
+            version = 1,
+            actions = new[]
+            {
+                new
+                {
+                    id = Guid.Empty, name = "Old", group = "", enabled = true, concurrent = false, queue = "",
+                    randomAction = false, concurrentSubActions = false, alwaysRun = false, excludeFromHistory = false,
+                    triggers = Array.Empty<TriggerDefinition>(), subActions = new[] { Step("core.runAction", ("action", "Other")) },
+                    layout = (NodeLayout?)null,
+                },
+            },
+            timers = Array.Empty<TimerDefinition>(), queues = Array.Empty<QueueDefinition>(),
+        };
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(old, Json.Options);
+        var profile = JsonSerializer.Deserialize<BotProfile>(bytes, Json.Options);
+        Assert.Equal(bytes, JsonSerializer.SerializeToUtf8Bytes(profile, Json.Options));
+    }
+
     // ---- saved state ----
 
     [Fact]
