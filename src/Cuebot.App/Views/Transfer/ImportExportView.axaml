@@ -1,12 +1,13 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Cuebot.App.ViewModels.Transfer"
+             xmlns:tv="using:Cuebot.App.Views.Transfer"
              x:Class="Cuebot.App.Views.Transfer.ImportExportView"
              x:DataType="vm:ImportExportViewModel">
   <Grid RowDefinitions="Auto,*" Margin="24,24,24,8">
     <StackPanel>
       <TextBlock Classes="h1" Text="Import / Export" />
-      <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,0,0,8"
+      <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,0,0,8" IsVisible="{Binding ShowsIntro}"
                  Text="Share your actions (with their steps, triggers and queues), commands, timers and global variables with friends, or load theirs. You can import a Cuebot code (starts with CUEBOT1:), a .cuebot file or a Streamer.bot import code. Nothing is run while importing, and everything that could start by itself comes in switched off." />
     </StackPanel>
     <TabControl Grid.Row="1" x:Name="Tabs" SelectedIndex="{Binding SelectedTab}">
@@ -264,6 +265,9 @@
                      PlaceholderText="The import string appears here" />
           </StackPanel>
         </Grid>
+      </TabItem>
+      <TabItem Header="Import from another bot" IsVisible="{Binding OtherBot, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <tv:MoveReportView DataContext="{Binding OtherBot}" />
       </TabItem>
     </TabControl>
   </Grid>

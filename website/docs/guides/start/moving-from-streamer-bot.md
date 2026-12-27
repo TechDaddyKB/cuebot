@@ -181,3 +181,34 @@ needs; **Check again** looks again. It can have three more lists:
    a **Version (optional)** and a **Description** too.
 4. Click **Build string**. You get a code that starts with `CUEBOT1:`.
 5. Click **Copy** to share it, or **Save file…** for a `.cuebot` file.
+
+## Coming from another bot
+
+!!! tip "Where to find it"
+    **Settings** › **Import / Export** › tab **Import from another bot**.
+
+Cuebot can read the backup of one more bot: a `.miubackup` file, or a folder with a `.miu3` and a `.db3` file. For now it
+**only looks**. It shows what would work in Cuebot, and changes nothing. The move itself comes in a later version, so
+keep your backup and keep using your other bot.
+
+1. In the other bot, make a backup of your settings.
+2. In Cuebot, click **Choose a backup file…** and pick it. Or click **Choose a folder…**; close the other bot first.
+3. Wait a moment. **Cancel** stops it at any time.
+
+The report starts with big numbers for your commands, timers and events. Click a number to see only those.
+
+- **Will work**: nothing to do.
+- **Works a little differently**: it works, but not exactly as before. Open it to read how.
+- **Needs you**: pick a file, sign in, or answer a question.
+- **Needs a look**: Cuebot cannot tell. Check it yourself.
+- **Waits for a later version**: a part is still missing in Cuebot.
+- **Stays off**: Cuebot has nothing for it. It is kept, but does not run.
+
+An item gets the answer of its worst part. If one step of a command cannot work, the whole command says so.
+
+**To do** lists what only you can do, each thing once. Below it is everything Cuebot found. Click a line to see why, or
+search for a name.
+
+**Save report…** makes a web page or text file for you. It has the names of your commands in it, so do not share it.
+**Copy anonymous summary…** shows only counts and your Cuebot version. You read it first, then you can copy it. Cuebot
+sends nothing.

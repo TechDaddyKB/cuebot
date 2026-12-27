@@ -26,5 +26,5 @@ internal static class SourceProfileText
     }
 
     public static TransferFormatException NotHere() => new(
-        "This is a profile or backup of another bot, not a Cuebot or Streamer.bot export. It cannot be imported here. Nothing was changed.");
+        "This is a profile or backup of another bot, not a Cuebot or Streamer.bot export. Open the \"Import from another bot\" tab to see what would move. Nothing was changed.");
 }
