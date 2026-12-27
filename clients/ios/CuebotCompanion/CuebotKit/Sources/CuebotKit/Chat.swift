@@ -71,6 +71,7 @@ public struct ChatSnapshot: Decodable, Hashable, Sendable {
     public var messages: [ChatLine] = []
     public var moderation: [ModerationNotice] = []
     public var platforms: [String] = []
+    public var sendersKnown = false
     public var sendablePlatforms: [String] = []
     public var botPlatforms: [String] = []
 
@@ -83,6 +84,7 @@ public struct ChatSnapshot: Decodable, Hashable, Sendable {
         messages = c.value(.messages, [])
         moderation = c.value(.moderation, [])
         platforms = c.value(.platforms, [])
+        sendersKnown = (try? c.decode([String].self, forKey: .sendablePlatforms)) != nil
         sendablePlatforms = c.value(.sendablePlatforms, [])
         botPlatforms = c.value(.botPlatforms, [])
     }

@@ -9,9 +9,16 @@ public struct HexColor: Hashable, Sendable {
     }
 
     /// True for colors where white text reads better than black (relative luminance below 0.4).
-    public var isDark: Bool {
+    public var isDark: Bool { luminance < 0.4 }
+
+    public var luminance: Double {
         func linear(_ c: Double) -> Double { c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
-        return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue) < 0.4
+        return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
+    }
+
+    public func contrast(with other: HexColor) -> Double {
+        let a = luminance, b = other.luminance
+        return (max(a, b) + 0.05) / (min(a, b) + 0.05)
     }
 
     public init?(_ text: String) {

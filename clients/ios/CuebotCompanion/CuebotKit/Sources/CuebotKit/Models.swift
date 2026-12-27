@@ -14,6 +14,7 @@ public enum ConnectionState: String, Codable, Hashable, Sendable {
 public struct ConnectionInfo: Codable, Hashable, Sendable, Identifiable {
     public var name: String
     public var state: ConnectionState
+    public var setUp: Bool?
     public var status: String
     public var id: String { name }
 
@@ -23,12 +24,13 @@ public struct ConnectionInfo: Codable, Hashable, Sendable, Identifiable {
         self.status = status
     }
 
-    private enum CodingKeys: String, CodingKey { case name, state, status }
+    private enum CodingKeys: String, CodingKey { case name, state, status, setUp }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         name = c.value(.name, "")
         state = c.value(.state, .unknown)
+        setUp = try? c.decode(Bool.self, forKey: .setUp)
         status = c.value(.status, "")
     }
 }

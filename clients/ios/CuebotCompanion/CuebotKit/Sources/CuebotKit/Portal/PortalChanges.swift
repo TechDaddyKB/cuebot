@@ -41,6 +41,7 @@ public struct ChangeDecision: Decodable, Sendable {
         case applied, rejected
         /// The thing changed since the mod asked: nothing was applied; approving with force uses the mod's version.
         case conflict
+        case failed
         /// Someone decided it already, or it expired.
         case notPending
     }
