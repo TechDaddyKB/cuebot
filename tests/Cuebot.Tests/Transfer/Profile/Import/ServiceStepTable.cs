@@ -251,6 +251,7 @@ public static class ServiceStepTable
         Row("VTSPog", 41, 2, "'AudioFilePath':'Z:\\\\a.mp3'", "audio.playSound(file=Z:\\a.mp3, wait=false)", "output through the pet"),
 
         // The overlay
+        new("Fractional sound volume", "Overlay", 5, "'OverlayItemV3':{'$type':'OverlaySoundV3Model','Type':7,'FilePath':'ding.wav','Volume':0.333}", "audio.playSound(file=ding.wav, volume=33, wait=false)", "not in the overlay"),
         new("An overlay sound", "Overlay", 5, "'OverlayItemV3':{'$type':'OverlaySoundV3Model','Type':7,'FilePath':'Z:\\\\a.mp3','Volume':0.4}", "audio.playSound(file=Z:\\a.mp3, volume=40, wait=false)", "not in the overlay"),
     ];
 
