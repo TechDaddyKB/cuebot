@@ -35,7 +35,7 @@
 
   function socketUrl() {
     var scheme = location.protocol === "https:" ? "wss:" : "ws:";
-    return scheme + "//" + location.host + base() + "/ws?" + token();
+    return scheme + "//" + location.host + base() + "/ws?" + token() + (config.live ? "&live=1" : "");
   }
 
   function send(message) {
@@ -170,7 +170,7 @@
           return el;
         });
         if (slides.length > 1) {
-          setInterval(function () {
+          box.slides = setInterval(function () {
             slides[index].classList.remove("shown");
             index = (index + 1) % slides.length;
             slides[index].classList.add("shown");
@@ -180,10 +180,39 @@
     }
   }
 
-  function buildLayers(stage) {
-    (config.layers || []).forEach(function (layer) {
-      if (!layer.visible) return;
+  var stage, latest;
+  var mounted = new Map();
+
+  function removeLayer(id) {
+    var old = mounted.get(id);
+    if (!old) return;
+    clearInterval(old.box.slides);
+    old.box.querySelectorAll("video").forEach(function (video) { video.pause(); });
+    old.box.remove();
+    mounted.delete(id);
+    delete layers[id];
+  }
+
+  function render(state) {
+    latest = state;
+    if (!stage) return;
+    if (state.version && state.version !== config.version) { reloadWithExits(); return; }
+    var changes = new Map(state.layers.map(function (layer) { return [layer.id, layer]; }));
+    (config.layers || []).forEach(function (saved, index) {
+      var layer = changes.get(saved.id) || saved;
+      if (!layer.visible) { removeLayer(layer.id); return; }
+      var old = mounted.get(layer.id);
+      if (old && JSON.stringify(old.layer.settings) === JSON.stringify(layer.settings)) {
+        old.box.style.left = layer.x + "px";
+        old.box.style.top = layer.y + "px";
+        old.box.style.width = layer.width + "px";
+        old.box.style.height = layer.height + "px";
+        return;
+      }
+      removeLayer(layer.id);
       var box = layerBox(layer);
+      box.style.zIndex = index;
+      mounted.set(layer.id, { box: box, layer: layer });
       stage.appendChild(box);
       if (layer.type !== "custom") {
         staticLayer(box, layer);
@@ -203,6 +232,7 @@
       fetch(base() + "/l/" + encodeURIComponent(layer.id) + "?" + token(), { cache: "no-store" })
         .then(function (r) { return r.json(); })
         .then(function (doc) {
+          if (layers[layer.id] !== entry) return;
           entry.doc = doc;
           frame.addEventListener("load", function () {
             entry.frameReady = true;
@@ -212,6 +242,7 @@
         })
         .catch(function (e) { console.error("[Cuebot] could not load layer " + layer.name, e); });
     });
+    if (config.live) window.cuebotItems(stage, state.items, state.audio, send);
   }
 
   // Requests from widgets (SE_API) go to Cuebot, tagged with the layer that asked.
@@ -227,6 +258,9 @@
 
   function onMessage(message) {
     switch (message.type) {
+      case "render":
+        render(message);
+        return;
       case "hello":
         hello = message;
         if (message.alerts) {
@@ -327,6 +361,11 @@
     socket.onclose = function () {
       clearInterval(pingTimer);
       socket = null;
+      if (config.live) {
+        latest = null;
+        window.cuebotItems(stage, [], false, send);
+        mounted.forEach(function (_, id) { removeLayer(id); });
+      }
       setTimeout(connect, retryMs);
       retryMs = Math.min(retryMs * 2, 30000);
     };
@@ -347,11 +386,12 @@
   };
 
   document.addEventListener("DOMContentLoaded", function () {
-    var stage = document.getElementById("cuebot-stage");
+    stage = document.getElementById("cuebot-stage");
     if (!stage) return;
     stage.style.width = config.width + "px";
     stage.style.height = config.height + "px";
-    buildLayers(stage);
+    if (!config.live) render({ layers: [] });
+    else if (latest) render(latest);
   });
 
   connect();
