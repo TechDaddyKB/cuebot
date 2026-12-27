@@ -180,6 +180,17 @@ public sealed class ActionExportTests : IAsyncLifetime
         Assert.Contains(breaking.Warnings, w => w.Contains("cannot leave a C# lane", StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData(CodeLanguage.CSharp)]
+    [InlineData(CodeLanguage.Python)]
+    public void Exports_of_an_imported_action_say_that_its_old_codes_stay_behind(CodeLanguage language)
+    {
+        var action = Action(Record("$targetusername"));
+        Assert.DoesNotContain(ActionCodeExporter.Export(action, _bot.Registry, language).Warnings, w => w.Contains("$codes", StringComparison.Ordinal));
+        action.SourceText = true;
+        Assert.Contains(ActionCodeExporter.Export(action, _bot.Registry, language).Warnings, w => w.Contains("old $codes", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void Exports_warn_about_steps_elsewhere_that_change_single_steps_and_about_left_out_ones()
     {

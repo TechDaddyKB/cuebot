@@ -299,6 +299,7 @@ public sealed class WhileSubAction : IFlowContainerHandler
         {
             ct.ThrowIfCancellationRequested();
             context.Args[IterationArg] = i;
+            if (i > 0) await step.PrepareAsync(ct).ConfigureAwait(false);
             var p = step.ResolveParameters();
             var max = p.GetInt("maxIterations", 10000);
             if (max > 0 && i >= max)

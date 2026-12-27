@@ -1,0 +1,119 @@
+namespace Cuebot.Core.Transfer.Profile.Reports;
+
+/// <summary>The words of one profile that its text codes are made of: counters, points, and values its steps set.</summary>
+internal sealed class TextCodeNames
+{
+    public TextCodeNames() { }
+
+    public void AddCurrency(string name) => Add(_points, name);
+
+    private readonly HashSet<string> _globals = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _values = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _counters = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _points = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _extras = new(StringComparer.Ordinal);
+
+    public TextCodeNames(SourceProfile profile)
+    {
+        foreach (var counter in profile.Counters) Add(_counters, counter.Name);
+        foreach (var currency in profile.Currencies) Add(_points, currency.Identifier);
+        foreach (var inventory in profile.Inventories) Add(_extras, inventory.Identifier);
+        foreach (var pass in profile.StreamPasses) Add(_extras, pass.Fields.Text("SpecialIdentifier"));
+        foreach (var command in profile.Commands.Where(c => c.Enabled))
+            foreach (var step in Enabled(command.Steps).Where(s => s.Fields.Flag("MakeGloballyUsable")))
+                Add(_globals, step.Fields.Text("SpecialIdentifierName"));
+    }
+
+    private static IEnumerable<SourceStep> Enabled(IReadOnlyList<SourceStep> steps)
+    {
+        foreach (var step in steps.Where(s => s.Enabled))
+        {
+            yield return step;
+            foreach (var child in Enabled(step.Children)) yield return child;
+        }
+    }
+
+    public void BeginCommand(SourceCommand command)
+    {
+        foreach (var rule in command.Requirements)
+            foreach (var item in rule.Fields.List("Items")) Add(_values, item.Fields.Text("Name"));
+        foreach (var value in command.Fields.List("JSONParameters")) Add(_values, value.Fields.Text("SpecialIdentifierName"));
+        foreach (var step in Enabled(command.Steps))
+        {
+            if (!step.Fields.Flag("MakeGloballyUsable")) Add(_values, step.Fields.Text("SpecialIdentifierName"));
+            // Reading from a file keeps the text under this name; when saving to one it is the text itself.
+            if (step.Kind == "FileActionModel" && step.Fields.Choice("ActionType")?.Number is >= 2 and not (5 or 6 or 7 or 8 or 9)) Add(_values, step.Fields.Text("TransferText"));
+            foreach (var (_, name) in step.Fields.Map("JSONToSpecialIdentifiers")) Add(_values, name.Text);
+        }
+    }
+
+    public void EndCommand() => _values.Clear();
+
+    /// <summary>The other bot keeps only letters and digits of a name.</summary>
+    private static void Add(HashSet<string> names, string? name)
+    {
+        var word = string.Concat((name ?? "").Where(char.IsLetterOrDigit)).ToLowerInvariant();
+        if (word.Length > 0) names.Add(word);
+    }
+
+    /// <summary>"topcoins" before "username".</summary>
+    public bool IsLeader(string prefix) => prefix.StartsWith("top", StringComparison.Ordinal) && _points.Contains(prefix[3..]);
+
+    // Longest name within a scope. A local value can hide a longer global name.
+    public TextCode? Binding(string word)
+    {
+        if (Starts(_values, word) is { } local) return Bound(word[..local], '%');
+        if (Starts(_globals, word) is { } global) return Bound(word[..global], '~');
+        if (Starts(_counters, word) is not { } counter) return null;
+        var key = word[..counter];
+        return word.AsSpan(counter).StartsWith("display", StringComparison.Ordinal)
+            ? new(key + "display", TextCodeStatus.Differs, "~" + key + ":#,0.##~")
+            : Bound(key, '~');
+    }
+
+    private static TextCode Bound(string key, char marker) =>
+        new(key, key.All(char.IsAsciiLetterOrDigit) ? TextCodeStatus.Answered : TextCodeStatus.Differs, marker + key + marker);
+
+    public string? Currency(string rest) => Starts(_points, rest) is { } length ? rest[..length] : null;
+
+    /// <summary>A code made of one of the profile's own names and an ending; null when it has none of them.</summary>
+    public TextCodeStatus? Judge(string name)
+    {
+        if (name.StartsWith("user", StringComparison.Ordinal))
+        {
+            var rest = name[4..];
+            if (Starts(_points, rest) is { } points)
+                return rest[points..] switch
+                {
+                    "" or "display" or "position" or "next" or "nextdisplay" => TextCodeStatus.Differs,
+                    "rank" or "nextrank" => TextCodeStatus.NotYet,
+                    _ => null,
+                };
+            if (Starts(_extras, rest) is not null) return TextCodeStatus.NotYet;
+        }
+        else if (name.StartsWith("top", StringComparison.Ordinal) && name.Length > 3 && char.IsAsciiDigit(name[3]))
+        {
+            var rest = name[3..].TrimStart(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']);
+            if (_points.Contains(rest)) return TextCodes.Number(name[3..^rest.Length]) is >= 1 and <= 100 ? TextCodeStatus.Differs : TextCodeStatus.NotYet;
+            if (Starts(_extras, rest) is not null) return TextCodeStatus.NotYet;
+        }
+        else if (Starts(_points, name) is { } all && name[all..] is var end && (end is "alltotal" or "alltotaldisplay" || end.StartsWith("rankcount", StringComparison.Ordinal)))
+        {
+            return TextCodeStatus.NotYet;
+        }
+        else if (Starts(_extras, name) is not null)
+        {
+            return TextCodeStatus.NotYet;
+        }
+        return null;
+    }
+
+    /// <summary>The length of the longest of these names the text starts with, or null.</summary>
+    private static int? Starts(HashSet<string> names, string text)
+    {
+        if (names.Count == 0) return null;
+        for (var length = text.Length; length > 0; length--)
+            if (names.GetAlternateLookup<ReadOnlySpan<char>>().Contains(text.AsSpan(0, length))) return length;
+        return null;
+    }
+}

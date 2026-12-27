@@ -330,6 +330,9 @@
         <DockPanel>
           <Border DockPanel.Dock="Top" Padding="16,12,16,8" BorderBrush="{DynamicResource CuebotLine}" BorderThickness="0,0,0,1">
             <StackPanel Spacing="8">
+              <TextBlock x:Name="SourceTextHint" Classes="muted" TextWrapping="Wrap"
+                         Text="This action understands old $codes like $targetusername."
+                         IsVisible="{Binding SelectedAction?.Definition.SourceText, TargetNullValue=False, FallbackValue=False}" />
               <Grid ColumnDefinitions="3*,8,2*,Auto">
                 <TextBox x:Name="ActionName" Text="{Binding SelectedAction?.Name}" FontSize="16" FontWeight="SemiBold" PlaceholderText="Action name" />
                 <TextBox Grid.Column="2" Text="{Binding SelectedAction?.Group}" PlaceholderText="Group" />

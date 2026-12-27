@@ -91,6 +91,33 @@ public sealed class SubActionTests : IDisposable
         return (capture.Args is not null, capture.Args ?? [], provider.GetRequiredService<AppLog>());
     }
 
+    [Fact]
+    public async Task Imported_text_uses_one_channel_read_and_keeps_the_result_out_of_arguments()
+    {
+        var services = new ServiceCollection().AddCuebotCore(new AppPaths(_root)).AddTwitch();
+        services.AddSingleton(_h.Settings);
+        using var client = new HttpClient(_h.Http, disposeHandler: false);
+        services.AddSingleton(client);
+        await using var provider = services.BuildServiceProvider();
+        var engine = provider.GetRequiredService<ActionEngine>();
+        IReadOnlyDictionary<string, object?>? args = null;
+        engine.RunCompleted += run => args = run.Arguments;
+        var action = new ActionDefinition
+        {
+            SourceText = true,
+            SubActions =
+            [
+                new() { Type = "core.setArgument", Parameters = { ["name"] = "a", ["value"] = "$streamtitle ($streamgame)" } },
+                new() { Type = "core.setArgument", Parameters = { ["name"] = "b", ["value"] = "$streamerusername $streamtwitchtags" } },
+            ],
+        };
+        Assert.True(await engine.RunAsync(action, new Dictionary<string, object?> { ["platform"] = "Twitch" }));
+        Assert.Equal("Old (Art)", args!["a"]);
+        Assert.Equal("streamer Cozy, English", args["b"]);
+        Assert.False(args.ContainsKey("channelTitle"));
+        Assert.Equal("/helix/channels", Assert.Single(_h.Http.Requests).Path);
+    }
+
     public static TheoryData<string, string, string, string, string, string> HelixCases => new()
     {
         // type, parameters (k=v;k=v), method, path, query, body checks (path=json;...)

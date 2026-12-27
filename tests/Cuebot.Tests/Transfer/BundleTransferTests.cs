@@ -134,6 +134,16 @@ public sealed class BundleTransferTests : IDisposable
     }
 
     [Fact]
+    public async Task An_imported_action_still_understands_its_old_codes_after_a_round_trip()
+    {
+        _source.Edit(p => p.Actions.Single(a => a.Id == _mainId).SourceText = true);
+        var text = _source.Service.ExportString(SelectMain());
+        await _target.Service.ApplyAsync(_target.Service.Preview(text));
+        Assert.True(_target.Profile.Snapshot.FindAction("Main")!.SourceText);
+        Assert.Null(_target.Profile.Snapshot.FindAction("Helper")!.SourceText);
+    }
+
+    [Fact]
     public async Task Round_trip_into_a_fresh_profile_equals_the_original()
     {
         var text = _source.Service.ExportString(SelectMain());

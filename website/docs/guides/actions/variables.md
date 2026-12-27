@@ -214,6 +214,22 @@ type is never run as a function. If a viewer writes `$math(1+1)$` in chat, it st
 To write a function name as plain text, put a `\` in front: `\$math(` stays `$math(`. Inside a function, `\,`, `\(`
 and `\)` write a comma or a bracket that is not part of the function.
 
+## Old codes in imported actions
+
+If the action editor says it understands old `$codes`, you can keep using them in that action.
+For example, `$targetusername` gives the name of the person you picked and `$arg1text` gives the first word after a command.
+Chat messages stay plain text, even when someone types a code.
+
+Cuebot changes matching codes like `$username` to `%userName%` when it brings the action over.
+In a text like `%off%`, Cuebot puts a backslash before the first sign, so the word is not read as a variable.
+You can use `%variables%` and Cuebot's own functions, like `$upper(...)$`, in the same action.
+Check the move report for codes that need a different trigger or that Cuebot cannot fill in yet.
+If a lookup fails, the code stays in the text and the log says why once (**Home** › **Dashboard**, tab **Log**).
+
+A copy of the whole action still understands old codes.
+If you paste only its steps into another action, the codes stay as plain text there. Cuebot tells you when that happens.
+The same goes for **Export to code**, and for an older Cuebot that opens the action.
+
 ## Something wrong?
 
 | Problem | Fix |
