@@ -36,7 +36,7 @@ internal sealed class TestBot : IAsyncDisposable
 
         Api = new ScriptApi([new CoreScriptFunctions(), new VariableScriptFunctions(UserVariables), Functions, .. options.Functions]);
         Scripts = new CSharpScriptEngine(Api, new CphServices(new LateProvider(this)));
-        Registry = new Registry([Capture, new CSharpCodeSubAction(Scripts), new LogSubAction(), new IfSubAction(), new DelaySubAction()],
+        Registry = new Registry([Capture, new CSharpCodeSubAction(Scripts), new LogSubAction(), new IfSubAction(), new DelaySubAction(), new RunActionSubAction(Profile)],
             [.. PlatformTriggers, .. options.Triggers], [new CodeTriggerProvider(CodeTriggers), new CommandTriggers(Commands), new CoreTriggers(Profile)]);
         Timers = new TimerService(Profile, Bus);
         Transfer = new Cuebot.Core.Transfer.TransferService(Profile, Commands, Globals, () => Registry);
@@ -129,7 +129,7 @@ internal sealed class TestBot : IAsyncDisposable
     private Cuebot.Core.Points.PointsService? _points;
     public Cuebot.Core.Giveaways.Giveaways Giveaways => _giveaways ??= new(null, Log, Bus, OverlayFeed, Points);
     private Cuebot.Core.Giveaways.Giveaways? _giveaways;
-    public Cuebot.Core.Store.PointsStore Store => _store ??= new(null, Log, Bus, Points, OverlayFeed);
+    public Cuebot.Core.Store.PointsStore Store => _store ??= new(null, Log, Bus, Points, OverlayFeed, profile: Profile);
 
     /// <summary>Media requests; video ids starting with "ok" exist (titled "Video " + id), any other is refused.</summary>
     public Cuebot.Core.Media.MediaRequests Media => _media ??= new(null, Log, Bus, OverlayFeed, new FakeMediaLookup(), Points);

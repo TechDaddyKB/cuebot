@@ -24,6 +24,7 @@
     <None Include="..\Cuebot.Tests\TestData\streamerbot-1.0.7-trigger-defaults.json" Link="TestData\streamerbot-1.0.7-trigger-defaults.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Cuebot.Tests\TestData\streamerbot-1.0.7-subaction-defaults.json" Link="TestData\streamerbot-1.0.7-subaction-defaults.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="TestData\streamerbot-exported-setup.sb" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="TestData\step-approval.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <!-- The platform fakes of the module test projects, for the end-to-end Streamer.bot setup test. -->
   <ItemGroup>

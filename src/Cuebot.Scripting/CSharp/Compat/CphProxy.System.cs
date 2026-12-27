@@ -60,10 +60,13 @@ public sealed partial class CphProxy
         var host = _inline ?? throw Unsupported("no C# code host is available");
         var context = RequireContext();
         if (string.IsNullOrWhiteSpace(codeName) || string.IsNullOrWhiteSpace(methodName)) return false;
-        var step = InlineCodeFinder.Find(Profile(nameof(ExecuteMethod)).Snapshot.Actions, codeName);
+        var snapshot = Profile(nameof(ExecuteMethod)).Snapshot;
+        var step = InlineCodeFinder.Find(snapshot.Actions, codeName, out var locked);
         if (step is null)
         {
-            LogWarn($"ExecuteMethod: no C# code (CPHInline class) named '{codeName}'");
+            LogWarn(locked is null
+                ? $"ExecuteMethod: no C# code (CPHInline class) named '{codeName}'"
+                : $"ExecuteMethod: {ActionReadiness.Of(snapshot, locked)!.Message}");
             return false;
         }
         var result = host.InvokeMethod(step.Parameters["code"], methodName.Trim(), this, context.Args, CSharpCodeSubAction.References(step));

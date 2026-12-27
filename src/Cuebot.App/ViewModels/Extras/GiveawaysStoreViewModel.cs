@@ -53,12 +53,16 @@ public sealed class StoreItemRowViewModel : ObservableObject
 }
 
 /// <summary>A redemption waiting for approval.</summary>
-public sealed class PendingRedemptionViewModel(StoreRedemption redemption, PointsStore store)
+public sealed class PendingRedemptionViewModel(StoreRedemption redemption, PointsStore store, Action<string> status)
 {
     public string Text { get; } = $"{redemption.UserName} ({redemption.Platform}) wants {redemption.ItemName}" +
                                   (redemption.Input.Length > 0 ? $": {redemption.Input}" : "");
     public string When { get; } = redemption.Time.ToLocalTime().ToString("HH:mm", CultureInfo.CurrentCulture);
-    public IRelayCommand ApproveCommand { get; } = new RelayCommand(() => store.Approve(redemption.Id));
+    public IRelayCommand ApproveCommand { get; } = new RelayCommand(() =>
+    {
+        if (store.HeldBack(redemption.Id) is { } block) status(block.Message);
+        else store.Approve(redemption.Id);
+    });
     public IRelayCommand RejectCommand { get; } = new RelayCommand(() => store.Reject(redemption.Id));
 }
 
@@ -200,7 +204,7 @@ public sealed partial class GiveawaysStoreViewModel : PageViewModel
             foreach (var item in items) Items.Add(new StoreItemRowViewModel(item, _store, s => Status = s));
         }
         Pending.Clear();
-        foreach (var r in _store.Pending) Pending.Add(new PendingRedemptionViewModel(r, _store));
+        foreach (var r in _store.Pending) Pending.Add(new PendingRedemptionViewModel(r, _store, message => Status = message));
         Recent.Clear();
         foreach (var r in _store.History.Take(15))
             Recent.Add($"{r.Time.ToLocalTime():HH:mm}  {r.UserName} ({r.Platform}): {r.ItemName}{(r.Input.Length > 0 ? " — " + r.Input : "")}" +

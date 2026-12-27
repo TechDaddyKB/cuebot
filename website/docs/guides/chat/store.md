@@ -39,6 +39,9 @@ Viewers type the redeem command, then the item name: `!redeem Hydrate`. Capital 
 
 The points are taken **when the viewer buys**, also for items that need approval.
 
+An item whose action is [locked](../actions/action-editor.md#locked-approve-an-imported-action) is not sold, and a
+purchase already waiting can only be rejected (which refunds it) until you approve the action.
+
 ## Approving purchases
 
 Items with **Needs approval** wait under **Waiting for approval**:

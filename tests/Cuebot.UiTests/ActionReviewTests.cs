@@ -166,6 +166,47 @@ public sealed class ActionReviewTests : IAsyncDisposable
     }
 
     [AvaloniaFact]
+    public void A_step_says_in_plain_words_what_cannot_be_read_off_it()
+    {
+        Profile.Profile.Actions.Add(new ActionDefinition
+        {
+            Name = "Built from chat", Review = new ActionReview(),
+            SubActions =
+            [
+                Step("core.runProgram", ("path", "%rawInput%"), ("arguments", "--to ~target~")),
+                Step("core.httpRequest", ("url", "https://example.com/%message%"), ("body", "100% sure, 100% done")),
+                Step("core.httpRequest", ("url", "https://example.com/a%20b%20c")),
+                Step("core.readFile", ("path", "notes.txt")),
+                Step("code.csharp", ("code", "var x = \"%rawInput%\";")),
+            ],
+        });
+        Profile.NotifyChanged();
+        TestApp.BindingErrors.Clear();
+        var vm = new MainWindowViewModel(_host);
+        var window = new MainWindow { DataContext = vm, Width = 1360, Height = 860 };
+        window.Show();
+        var actions = vm.Pages.OfType<ActionsViewModel>().Single();
+        vm.SelectedPage = actions;
+        actions.SelectedAction = actions.Actions.Single(a => a.Name == "Built from chat");
+        Pump();
+
+        var notes = actions.SelectedAction.Review.Steps.Select(s => s.Unseen).ToArray();
+        Assert.Equal(5, notes.Length);
+        Assert.Contains("%rawInput%, ~target~", notes[0]);
+        Assert.Contains("viewer", notes[0]);
+        Assert.Contains("can change after you approve", notes[0]);
+        Assert.Contains("%message%", notes[1]);
+        Assert.DoesNotContain("sure", notes[1]);
+        Assert.Equal("", notes[2]);
+        Assert.Contains("can change after you approve", notes[3]);
+        Assert.DoesNotContain("viewer", notes[3]);
+        Assert.Equal("", notes[4]);   // code reads values itself; "runs script code" says it
+        Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == notes[0] && t.IsEffectivelyVisible);
+        Assert.True(TestApp.BindingErrors.Errors.Count == 0, string.Join("\n", TestApp.BindingErrors.Errors));
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void An_action_that_runs_it_leads_to_the_one_to_approve()
     {
         var (window, actions, item) = Open();

@@ -760,7 +760,7 @@ public sealed partial class ApiOperations(ServerServices services, Func<IReadOnl
         var store = services.Store ?? throw ApiException.Unavailable("The store is not available");
         var done = command switch
         {
-            "approve" => store.Approve(id),
+            "approve" => store.HeldBack(id) is { } block ? throw ApiException.Conflict(block.Message) : store.Approve(id),
             "reject" => store.Reject(id),
             _ => throw ApiException.NotFound($"Unknown command '{command}' (approve or reject)"),
         };

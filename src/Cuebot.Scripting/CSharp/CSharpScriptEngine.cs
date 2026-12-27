@@ -64,8 +64,10 @@ public sealed class CSharpScriptEngine(ScriptApi api, CphServices? cph = null, F
         CancellationToken ct)
     {
         var profile = _cph.Profile ?? throw new ScriptException("Run C# method: the action list is not available");
-        var step = InlineCodeFinder.Find(profile.Snapshot.Actions, codeName)
-                   ?? throw new ScriptException($"Run C# method: no C# code (CPHInline class) is named '{codeName.Trim()}'");
+        var snapshot = profile.Snapshot;
+        var step = InlineCodeFinder.Find(snapshot.Actions, codeName, out var locked);
+        if (step is null && locked is not null) throw new ActionLockedException(ActionReadiness.Of(snapshot, locked)!);
+        if (step is null) throw new ScriptException($"Run C# method: no C# code (CPHInline class) is named '{codeName.Trim()}'");
         var code = step.Parameters["code"];
         var references = CSharpCodeSubAction.References(step);
         await Task.Run(() => _inline.Get(code, references), ct).ConfigureAwait(false);

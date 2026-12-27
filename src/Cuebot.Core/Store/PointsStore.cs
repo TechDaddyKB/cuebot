@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
+using Cuebot.Core.Actions;
 using Cuebot.Core.Chat;
 using Cuebot.Core.Commands;
 using Cuebot.Core.Events;
@@ -101,12 +102,18 @@ public sealed class PointsStore : IDisposable
     private readonly OverlayFeed? _feed;
     private readonly PointsService _points;
     private readonly TimeProvider _time;
+    private readonly AppLog _log;
+    private readonly ProfileService? _profile;
     private readonly IDisposable _subscription;
     private readonly Dictionary<string, DateTimeOffset> _lastByItem = [];
     private readonly Dictionary<string, DateTimeOffset> _lastByUser = [];
 
-    public PointsStore(AppPaths? paths, AppLog log, EventBus bus, PointsService points, OverlayFeed? feed = null, TimeProvider? time = null)
+    /// <param name="profile">The actions that answer a purchase: an item is not sold while its action waits for approval.</param>
+    public PointsStore(AppPaths? paths, AppLog log, EventBus bus, PointsService points, OverlayFeed? feed = null, TimeProvider? time = null,
+        ProfileService? profile = null)
     {
+        _log = log;
+        _profile = profile;
         _bus = bus;
         _points = points;
         _feed = feed;
@@ -213,7 +220,7 @@ public sealed class PointsStore : IDisposable
     // ---- Redeeming --------------------------------------------------------------------------------------------------
 
     /// <summary>Why a redemption did not go through.</summary>
-    public enum Refusal { None, NoSuchItem, Disabled, SoldOut, Cooldown, SubscribersOnly, NotEnoughPoints }
+    public enum Refusal { None, NoSuchItem, Disabled, SoldOut, Cooldown, SubscribersOnly, NotEnoughPoints, Locked }
 
     /// <summary>
     /// Buys an item for a viewer (what the redeem command does): checks it, takes the points and completes it, or puts it
@@ -224,6 +231,7 @@ public sealed class PointsStore : IDisposable
     {
         StoreRedemption redemption;
         bool pending;
+        var actions = _profile?.Snapshot;
         lock (_gate)
         {
             var item = Doc.Items.FirstOrDefault(i => i.Name.Equals(itemName.Trim(), StringComparison.OrdinalIgnoreCase));
@@ -235,6 +243,11 @@ public sealed class PointsStore : IDisposable
             var userKey = $"{item.Id}:{platform.ToLowerInvariant()}:{userId}";
             if (_lastByItem.TryGetValue(item.Id, out var lastAny) && now - lastAny < TimeSpan.FromSeconds(item.GlobalCooldownSeconds)) return (null, Refusal.Cooldown);
             if (_lastByUser.TryGetValue(userKey, out var lastMine) && now - lastMine < TimeSpan.FromSeconds(item.UserCooldownSeconds)) return (null, Refusal.Cooldown);
+            if (actions is not null && ActionReadiness.OfPurchase(actions, item.Name, item.NeedsApproval) is { } block)
+            {
+                _log.Warn("Store", $"'{item.Name}' was not sold to {userName}. {block.Message}");
+                return (null, Refusal.Locked);
+            }
             if (!_points.TrySpend(platform, userId, userName, item.Cost, out _, Currency(item.Currency))) return (null, Refusal.NotEnoughPoints);
             _lastByItem[item.Id] = now;
             _lastByUser[userKey] = now;
@@ -255,9 +268,26 @@ public sealed class PointsStore : IDisposable
         return (redemption, Refusal.None);
     }
 
-    /// <summary>Approves a pending redemption (it completes as if it had needed none); false when it is not pending.</summary>
+    /// <summary>Why a pending redemption cannot be approved now (its action waits for approval), or null.</summary>
+    public ActionBlock? HeldBack(string redemptionId)
+    {
+        if (_profile?.Snapshot is not { } actions) return null;
+        string? item;
+        lock (_gate) item = Doc.Pending.FirstOrDefault(r => r.Id == redemptionId)?.ItemName;
+        return item is null ? null : ActionReadiness.OfPurchase(actions, item, needsApproval: false);
+    }
+
+    /// <summary>
+    /// Approves a pending redemption (it completes as if it had needed none); false when it is not pending, or while its
+    /// action is locked (<see cref="HeldBack"/>): it stays pending.
+    /// </summary>
     public bool Approve(string redemptionId)
     {
+        if (HeldBack(redemptionId) is { } block)
+        {
+            _log.Warn("Store", $"A purchase stays waiting. {block.Message}");
+            return false;
+        }
         StoreRedemption? redemption;
         lock (_gate)
         {

@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Text.RegularExpressions;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Cuebot.Core.Actions;
@@ -6,11 +7,16 @@ using Cuebot.Core.Actions;
 namespace Cuebot.App.ViewModels.Actions;
 
 /// <summary>One risky step the streamer has to read and tick before the action can be approved.</summary>
-public sealed partial class StepApprovalViewModel(StepToApprove step, string name, ActionReviewViewModel owner) : ObservableObject
+public sealed partial class StepApprovalViewModel(StepToApprove step, string name, string unseen, ActionReviewViewModel owner) : ObservableObject
 {
     public StepToApprove Step { get; } = step;
     public string Name { get; } = name;
     public string Reason { get; } = StepApproval.Reason(step.Kind);
+
+    /// <summary>What reading the step cannot tell (a value filled in when it runs, a file outside Cuebot); empty when nothing.</summary>
+    public string Unseen { get; } = unseen;
+
+    public bool HasUnseen => Unseen.Length > 0;
     public string ReadName => $"I have read {Name}";
     public string ShowName => $"Show {Name}";
 
@@ -28,6 +34,8 @@ public sealed partial class StepApprovalViewModel(StepToApprove step, string nam
 /// </summary>
 public sealed partial class ActionReviewViewModel(ActionDefinition definition, Registry registry, ProfileService profile) : ObservableObject
 {
+    [GeneratedRegex(@"%[A-Za-z_~][^%\r\n]*%|~[A-Za-z_][^~\r\n]*~")]
+    private static partial Regex Variable();
     private ActionBlock? _block;
 
     /// <summary>A view should bring this step into view.</summary>
@@ -88,9 +96,36 @@ public sealed partial class ActionReviewViewModel(ActionDefinition definition, R
         var read = Steps.Where(s => s.IsRead).Select(s => (s.Step.StepId, s.Step.Hash)).ToHashSet();
         Steps.Clear();
         foreach (var step in pending)
-            Steps.Add(new StepApprovalViewModel(step, registry.GetSubAction(step.Type)?.DisplayName ?? step.Type, this) { IsRead = read.Contains((step.StepId, step.Hash)) });
+            Steps.Add(new StepApprovalViewModel(step, registry.GetSubAction(step.Type)?.DisplayName ?? step.Type, Unseen(step), this)
+            {
+                IsRead = read.Contains((step.StepId, step.Hash)),
+            });
         OnPropertyChanged(string.Empty);   // everything here follows from the block
         ApproveCommand.NotifyCanExecuteChanged();
+    }
+
+    private string Unseen(StepToApprove step)
+    {
+        if (Find(definition.SubActions, step.StepId) is not { } found || registry.GetSubAction(step.Type) is not { } handler) return "";
+        var values = handler.Parameters.Where(p => p.ResolveVariables && p.Kind != ParameterKind.Code)
+            .Select(p => found.Parameters.GetValueOrDefault(p.Key) ?? p.DefaultValue);
+        var names = values.SelectMany(v => Variable().Matches(v ?? "").Select(m => m.Value)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        var notes = new List<string>();
+        if (names.Length > 0)
+            notes.Add($"Filled in only when it runs: {string.Join(", ", names)}. It may come from a viewer, so you cannot see here what it will be.");
+        if (step.Kind is StepApprovalKind.Program or StepApprovalKind.File || found.Parameters.GetValueOrDefault("references") is { Length: > 0 })
+            notes.Add("The file or program is outside Cuebot: what is in it can change after you approve.");
+        return string.Join(" ", notes);
+
+        static SubActionDefinition? Find(IEnumerable<SubActionDefinition> steps, Guid id)
+        {
+            foreach (var candidate in steps)
+            {
+                if (candidate.Id == id) return candidate;
+                if (Find(candidate.Branches.Values.SelectMany(b => b), id) is { } inner) return inner;
+            }
+            return null;
+        }
     }
 
     private bool CanApprove => IsLocked && Steps.All(s => s.IsRead);

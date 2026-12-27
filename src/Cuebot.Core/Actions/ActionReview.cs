@@ -24,7 +24,7 @@ public sealed class ActionReview
 }
 
 /// <summary>Why a step has to be approved by itself.</summary>
-public enum StepApprovalKind { Script, Program, Input, File, WebRequest, Device, WidgetCode, RawRequest, Other }
+public enum StepApprovalKind { Script, Program, Input, File, WebRequest, Device, WidgetCode, RawRequest, Other, PrivateData, OwnData }
 
 /// <summary>A step that has to be read before the action may run.</summary>
 /// <param name="Hash">Stands for the step as it is now; approving it approves nothing else.</param>
@@ -37,10 +37,39 @@ public sealed record StepToApprove(Guid StepId, string Type, StepApprovalKind Ki
 /// </summary>
 public static class StepApproval
 {
-    /// <summary>The kind of a step type, or null when it needs no approval of its own (chat, sounds, scenes, logic, points...).</summary>
+    /// <summary>Steps named one by one: nothing about their module or portal level says what they can reach.</summary>
+    private static readonly Dictionary<string, StepApprovalKind> Named = new(StringComparer.OrdinalIgnoreCase)
+    {
+        // The action chooses a file.
+        ["audio.playSound"] = StepApprovalKind.File, ["audio.playSoundFromFolder"] = StepApprovalKind.File,
+        ["meldstudio.setLayerSource"] = StepApprovalKind.File,
+        // Settings typed as they are, which can name files, addresses and plugins.
+        ["meldstudio.setProperty"] = StepApprovalKind.RawRequest, ["obs.createFilter"] = StepApprovalKind.RawRequest,
+        ["obs.setFilterSettings"] = StepApprovalKind.RawRequest, ["obs.setTransitionSettings"] = StepApprovalKind.RawRequest,
+        // An address that gets loaded.
+        ["decks.itemSetIcon"] = StepApprovalKind.WebRequest, ["decks.itemSetBackground"] = StepApprovalKind.WebRequest,
+        ["streamlabs.createAlert"] = StepApprovalKind.WebRequest,
+        // The microphone.
+        ["voiceControl.setInput"] = StepApprovalKind.Device, ["voiceControl.setListening"] = StepApprovalKind.Device,
+        ["voiceControl.listenForRequest"] = StepApprovalKind.Device,
+        // Settings and stored values of OBS: stream key, account tokens, addresses with keys in them.
+        ["obs.getStreamService"] = StepApprovalKind.PrivateData, ["obs.getProfileParameter"] = StepApprovalKind.PrivateData,
+        ["obs.getInputSettings"] = StepApprovalKind.PrivateData, ["obs.getOutputSettings"] = StepApprovalKind.PrivateData,
+        ["obs.getPersistentData"] = StepApprovalKind.PrivateData,
+        // Many of Cuebot's own records or settings at once. Points stay with the action's approval.
+        ["core.setActionGroupState"] = StepApprovalKind.OwnData, ["core.clearTemporaryGlobals"] = StepApprovalKind.OwnData,
+        ["core.clearTemporaryUserVariables"] = StepApprovalKind.OwnData, ["core.deleteUserVariable"] = StepApprovalKind.OwnData,
+        ["commands.resetCounters"] = StepApprovalKind.OwnData, ["commands.setGroupState"] = StepApprovalKind.OwnData,
+        ["groups.clear"] = StepApprovalKind.OwnData, ["credits.reset"] = StepApprovalKind.OwnData,
+        ["kofi.clearCommissions"] = StepApprovalKind.OwnData, ["spending.newStream"] = StepApprovalKind.OwnData,
+        ["streamTotals.reset"] = StepApprovalKind.OwnData, ["streamTotals.removeEvents"] = StepApprovalKind.OwnData,
+    };
+
+    /// <summary>The kind of a step type, or null when it needs no approval of its own (chat, scenes, logic, points...).</summary>
     public static StepApprovalKind? KindOf(string? typeId)
     {
         var type = typeId ?? "";
+        if (Named.TryGetValue(type, out var named)) return named;
         bool Is(string id) => type.Equals(id, StringComparison.OrdinalIgnoreCase);
         bool In(string module) => type.StartsWith(module, StringComparison.OrdinalIgnoreCase);
 
@@ -60,7 +89,7 @@ public static class StepApproval
         return StepRiskCatalog.ForStep(type) switch
         {
             StepRisk.Never => StepApprovalKind.Other,
-            // What is left at this level in Cuebot itself (variables, running actions, decks, listening) stays inside Cuebot.
+            // What is left at this level in Cuebot itself (variables, running actions, decks, voice commands) stays inside Cuebot.
             StepRisk.TrustedTech when !In("core.") && !In("decks.") && !In("voiceControl.") => StepApprovalKind.Device,
             _ => null,
         };
@@ -77,6 +106,8 @@ public static class StepApproval
         StepApprovalKind.Device => "Controls a device or another app.",
         StepApprovalKind.WidgetCode => "Brings its own widget code.",
         StepApprovalKind.RawRequest => "Sends raw requests to another app, which can do anything that app can.",
+        StepApprovalKind.PrivateData => "Reads OBS settings, which can hold your stream key or other logins.",
+        StepApprovalKind.OwnData => "Can change or clear a lot of what Cuebot has saved, all at once.",
         _ => "Changes things on your computer that Cuebot cannot check.",
     };
 
