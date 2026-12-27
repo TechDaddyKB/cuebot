@@ -74,7 +74,23 @@ internal sealed class OverlayImportStore(Func<OverlayStore> allOverlays, Func<El
             var done = 0;
             try
             {
-                for (; done < steps.Count; done++) Apply(steps[done].Key, steps[done].Before, steps[done].After);
+                for (; done < steps.Count; done++)
+                {
+                    if (NewStatic(steps[done]) is not { } first)
+                    {
+                        Apply(steps[done].Key, steps[done].Before, steps[done].After);
+                        continue;
+                    }
+                    // Each update saves the whole page. Add neighbouring static layers in drawing order in one edit.
+                    var layers = new List<OverlayLayer> { first.Layer };
+                    while (done + 1 < steps.Count && NewStatic(steps[done + 1]) is { } next && next.Overlay == first.Overlay)
+                    {
+                        layers.Add(next.Layer);
+                        done++;
+                    }
+                    if (!Overlays.Update(first.Overlay, o => o.Layers.AddRange(layers)))
+                        throw new InvalidOperationException("The overlay of a layer is gone.");
+                }
             }
             catch
             {
@@ -85,6 +101,10 @@ internal sealed class OverlayImportStore(Func<OverlayStore> allOverlays, Func<El
         }
         return Task.CompletedTask;
     }
+
+    private static ImportedLayer? NewStatic(ImportWrite write) =>
+        write.Before is null && write.After is not null && !IsPage(write.Key) &&
+        ImportJson.Read<ImportedLayer>(write.After) is { Element: null, Layer.ElementId: null } item ? item : null;
 
     public Exception? TrySave() => Elements.TrySave() ?? Overlays.TrySave();
 

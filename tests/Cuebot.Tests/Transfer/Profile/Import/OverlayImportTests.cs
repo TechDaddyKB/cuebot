@@ -78,12 +78,18 @@ public sealed class OverlayImportTests : IAsyncLifetime
     [Fact]
     public async Task Thousands_of_widgets_are_imported_in_layer_order_and_do_not_change_on_repeat()
     {
-        for (var i = 0; i < 2000; i++) Add("Text", 0, "'Text':'A'", "Text", i + 10)["Layer"] = 2000 - i;
+        var updates = 0;
+        Overlays.Changed += _ => updates++;
+        for (var i = 0; i < 2000; i++) Add("Text", 0, $"'Text':'{i}'", "Text", i + 10)["Layer"] = 2000 - i;
         var source = await _w.ReadAsync();
         var plan = Host.Import.Planner.Plan(source);
         Assert.Equal(2000, plan.Items.Count(i => i.Kind == "Widget" && i.IsWritten));
         await Host.Import.ApplyAsync(plan);
-        Assert.Equal(2000, Overlay.Layers.Count);
+        var layers = Overlay.Layers;
+        Assert.Equal(2000, layers.Count);
+        Assert.Equal("1999", layers[0].Settings!["text"]!.ToString());
+        Assert.Equal("0", layers[^1].Settings!["text"]!.ToString());
+        Assert.InRange(updates, 1, 2);
         Assert.False(Host.Import.Planner.Plan(source).HasChanges);
     }
 
@@ -512,6 +518,7 @@ public sealed class OverlayImportTests : IAsyncLifetime
     public async Task A_crash_in_the_middle_leaves_nothing_behind(string at)
     {
         Add("PersistentTimer", 8, "'InitialAmount':60", "Marathon", 10);
+        Add("Goal", 11, "'Segments':[{'Name':'Finish','Amount':10}]", "Goal", 11);
         Host.Import.Transaction.Written = step =>
         {
             if (step != at) return;
@@ -528,9 +535,11 @@ public sealed class OverlayImportTests : IAsyncLifetime
         await _w.ImportAsync();
         var other = _w.Open("crashed");
         Assert.Single(other.Get<SubathonService>().Timers());
+        Assert.Single(other.Get<SubathonService>().Goals());
         Assert.Equal(at == "overlay" ? 1 : 0, other.Get<OverlayStore>().All().Count);
         Assert.False(other.Import.Recover()!.Finished);
         Assert.Empty(other.Get<SubathonService>().Timers());
+        Assert.Empty(other.Get<SubathonService>().Goals());
         Assert.Empty(other.Get<OverlayStore>().All());
     }
 
