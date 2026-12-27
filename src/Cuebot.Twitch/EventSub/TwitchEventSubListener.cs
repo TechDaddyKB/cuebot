@@ -279,9 +279,10 @@ internal sealed class TwitchEventSubListener(
 
     private void Publish(EventSubNotification notification)
     {
-        var events = router.Route(notification.SubscriptionType, notification.Event, account.IsBot);
+        var defer = bus.FiltersChat;
+        var events = router.Route(notification.SubscriptionType, notification.Event, account.IsBot, defer);
         if (events.Count == 0) log.Debug("Twitch", $"Ignoring notification of type {notification.SubscriptionType}");
-        TwitchService.PublishRouted(bus, events);
+        TwitchService.PublishRouted(bus, events, defer ? router : null, notification.Timestamp);
     }
 
     private readonly HashSet<string> _revocationsLogged = new(StringComparer.Ordinal);

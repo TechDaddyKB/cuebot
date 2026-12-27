@@ -520,16 +520,22 @@ public sealed class TwitchService : IConnectable, IAsyncDisposable, Cuebot.Core.
     {
         if (e.Type == TwitchEventTypes.StreamOnline) SetStreamLive(true);
         else if (e.Type == TwitchEventTypes.StreamOffline) SetStreamLive(false);
-        var routedEvents = _router.Route(e);   // first, so a session that just ended forgets its channels before the lookup below
+        var defer = _bus.FiltersChat;
+        var routedEvents = _router.Route(e, deferChat: defer);   // first, so a session that just ended forgets its channels before the lookup below
         LookUpSharedChatUsers(e);
-        PublishRouted(_bus, routedEvents);
+        PublishRouted(_bus, routedEvents, defer ? _router : null);
     }
 
     /// <summary>What was made from a chat message (a pyramid) does not go out when auto-moderation kept the message back.</summary>
-    internal static void PublishRouted(EventBus bus, IReadOnlyList<BotEvent> events)
+    internal static void PublishRouted(EventBus bus, IReadOnlyList<BotEvent> events, TwitchEventRouter? deferred = null, DateTimeOffset? sentAt = null)
     {
         foreach (var e in events)
-            if (!bus.TryPublish(e) && e.Type == TwitchEventTypes.ChatMessage) return;
+        {
+            if (e.Type != TwitchEventTypes.ChatMessage) { bus.Publish(e); continue; }
+            var message = deferred is not null && sentAt.HasValue ? new BotEvent(e.Type, e.Args) { MessageSentAt = sentAt } : e;
+            if (!bus.TryPublish(message)) return;
+            deferred?.AcceptedChat(bus, message);
+        }
     }
 
     /// <summary>Fetches the name and picture of shared chat channels Cuebot has not seen, without holding up the event.</summary>

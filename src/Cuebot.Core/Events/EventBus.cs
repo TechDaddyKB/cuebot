@@ -27,6 +27,8 @@ public sealed class BotEvent
     public IReadOnlyDictionary<string, object?> Args { get; }
 
     public DateTimeOffset Time { get; } = DateTimeOffset.Now;
+    /// <summary>The platform's timestamp, when available. Kept out of action arguments.</summary>
+    public DateTimeOffset? MessageSentAt { get; init; }
     internal Chat.ChatMessage? ChatSource { get; init; }
 
     // Optional delivery receipts, never copied into action arguments or replayed.
@@ -71,6 +73,9 @@ public sealed class EventBus(AppLog log)
         get => _allows;
         set => _allows = value;
     }
+
+    /// <summary>While a filter is present, derive chat events only from messages that passed it.</summary>
+    public bool FiltersChat => _allows is not null;
 
     private bool IsAllowed(BotEvent e)
     {

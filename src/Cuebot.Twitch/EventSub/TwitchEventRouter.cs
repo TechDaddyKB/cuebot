@@ -162,13 +162,13 @@ internal sealed class TwitchEventRouter(
         lock (_gate) return gameId.Length == 0 || _boxArt.ContainsKey(gameId);
     }
 
-    public IReadOnlyList<BotEvent> Route(string subscriptionType, JsonElement payload, bool botSession = false)
+    public IReadOnlyList<BotEvent> Route(string subscriptionType, JsonElement payload, bool botSession = false, bool deferChat = false)
     {
         var primary = EventSubMapper.Map(subscriptionType, payload, broadcasterId());
         // channel.moderate reports every action with the moderator's name: the mod log takes it from there.
         var logged = subscriptionType == "channel.moderate" ? EventSubMapper.ModerationAction(payload) : null;
         if (primary is null) return logged is null ? [] : [logged];
-        var events = Route(primary, botSession);
+        var events = Route(primary, botSession, deferChat);
         return logged is null ? events : [.. events, logged];
     }
 
@@ -176,11 +176,11 @@ internal sealed class TwitchEventRouter(
     /// The events to publish for <paramref name="primary"/>, each with Streamer.bot's argument names added
     /// (see <see cref="StreamerBotVariables"/>).
     /// </summary>
-    internal IReadOnlyList<BotEvent> Route(BotEvent primary, bool botSession = false)
+    internal IReadOnlyList<BotEvent> Route(BotEvent primary, bool botSession = false, bool deferChat = false)
     {
-        primary = Remember(primary);
+        primary = Remember(primary, deferChat);
         var broadcaster = Broadcaster();
-        return RouteCore(primary, botSession)
+        return RouteCore(primary, botSession, deferChat)
             .Select(e => e.Type.StartsWith("twitch.", StringComparison.Ordinal) ? StreamerBotVariables.Apply(e, broadcaster, Roles) : e)
             .ToList();
     }
@@ -210,7 +210,7 @@ internal sealed class TwitchEventRouter(
     }
 
     /// <summary>Values Streamer.bot reports that need memory across events: reward settings, old title, raid target...</summary>
-    private BotEvent Remember(BotEvent e)
+    private BotEvent Remember(BotEvent e, bool deferChat)
     {
         lock (_gate)
         {
@@ -221,13 +221,7 @@ internal sealed class TwitchEventRouter(
                     var source = Str(e, "sourceBroadcasterId");
                     if (source.Length == 0 || source == broadcasterId())
                         RememberRoles(Str(e, "userId"), _ => new TwitchUserRoles(Bool(e, "isModerator"), Bool(e, "isVip"), Bool(e, "isSubscriber")));
-                    var id = Str(e, "messageId");
-                    if (id.Length > 0 && !_messages.ContainsKey(id))
-                    {
-                        _messages[id] = Str(e, "message");
-                        _messageOrder.Enqueue(id);
-                        if (_messageOrder.Count > RememberedMessages) _messages.Remove(_messageOrder.Dequeue());
-                    }
+                    if (!deferChat) RememberText(e);
                     var inSharedChat = _sharedChatHost is not null;
                     var sourceUser = Bool(e, "isSharedChat") ? _sharedChatUsers.GetValueOrDefault(source) : null;
                     return Retype(e, e.Type, a =>
@@ -349,7 +343,7 @@ internal sealed class TwitchEventRouter(
         }
     }
 
-    private List<BotEvent> RouteCore(BotEvent primary, bool botSession)
+    private List<BotEvent> RouteCore(BotEvent primary, bool botSession, bool deferChat)
     {
         var events = new List<BotEvent>();
         switch (primary.Type)
@@ -366,7 +360,7 @@ internal sealed class TwitchEventRouter(
                     a["isInternal"] = sent.Contains(Str(primary, "messageId"));
                 });
                 events.Add(message);
-                if (message.Args.GetValueOrDefault("isSharedChat") is not true) events.AddRange(Pyramids(message));
+                if (!deferChat && message.Args.GetValueOrDefault("isSharedChat") is not true) events.AddRange(Pyramids(message));
                 break;
             case TwitchEventTypes.UserTimedOut:
                 events.Add(primary);
@@ -493,6 +487,23 @@ internal sealed class TwitchEventRouter(
         var (state, rollover) = counters.CountSub(isResub, isGift);
         yield return state is null ? sub : Retype(sub, sub.Type, a => a["subCounter"] = state.Count);
         if (rollover is not null) yield return rollover;
+    }
+
+    private void RememberText(BotEvent e)
+    {
+        var id = Str(e, "messageId");
+        if (id.Length == 0 || _messages.ContainsKey(id)) return;
+        _messages[id] = Str(e, "message");
+        _messageOrder.Enqueue(id);
+        if (_messageOrder.Count > RememberedMessages) _messages.Remove(_messageOrder.Dequeue());
+    }
+
+    /// <summary>Only messages Cuebot accepted may turn up again in a later deletion or pyramid.</summary>
+    internal void AcceptedChat(EventBus bus, BotEvent message)
+    {
+        lock (_gate) RememberText(message);
+        if (message.Args.GetValueOrDefault("isSharedChat") is true) return;
+        foreach (var e in Pyramids(message)) bus.Publish(StreamerBotVariables.Apply(e, Broadcaster(), Roles));
     }
 
     private IEnumerable<BotEvent> Pyramids(BotEvent message)

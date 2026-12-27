@@ -183,6 +183,23 @@ public sealed class TwitchEventRouterTests
     }
 
     [Fact]
+    public void Blocked_chat_cannot_reappear_in_a_later_pyramid_or_deletion()
+    {
+        using var log = new AppLog();
+        var bus = new EventBus(log) { Allows = e => e.Args.GetValueOrDefault("messageId") as string != "hidden" };
+        var seen = new List<BotEvent>();
+        using var subscription = bus.Subscribe(seen.Add);
+        var listener = new TwitchEventSubListener(new HelixClient(new HttpClient(), new Uri("https://api.test/helix/"), new TwitchEventSubListenerTests.StaticTokens()),
+            new EventSubAccount("Twitch", () => "1337", () => "streamer", () => [], []), _router, bus, log, (_, _) => { });
+        string[] build = ["Kappa", "Kappa Kappa", "Kappa Kappa Kappa", "Kappa Kappa", "Kappa"];
+        for (var i = 0; i < build.Length; i++)
+            listener.OnNotification(new($"n{i}", "channel.chat.message", JsonSerializer.Deserialize<JsonElement>(Chat("5", i == 2 ? "hidden" : $"m{i}", build[i]))));
+        Assert.DoesNotContain(seen, e => e.Type == TwitchEventTypes.Pyramid);
+        var deleted = Route("channel.chat.message_delete", """{"broadcaster_user_id":"1337","target_user_id":"5","message_id":"hidden"}""");
+        Assert.DoesNotContain(deleted, e => e.Args.GetValueOrDefault("message") as string == build[2]);
+    }
+
+    [Fact]
     public void Small_pyramids_do_not_count()
     {
         string[] build = ["a", "a a", "a"];
@@ -405,7 +422,7 @@ public sealed class TwitchEventSubListenerTests
         Assert.Equal(TwitchScopes.All.Count, TwitchScopes.All.Distinct().Count());
     }
 
-    private sealed class StaticTokens : Cuebot.Twitch.Auth.ITwitchTokenSource
+    internal sealed class StaticTokens : Cuebot.Twitch.Auth.ITwitchTokenSource
     {
         public string ClientId => "client";
         public string AccessToken => "token";
