@@ -39,7 +39,7 @@ public sealed partial class OverlayServer : IAsyncDisposable
 
     /// <summary>Runtime files served at /runtime (embedded resources "Cuebot.Server.Overlays.{name}").</summary>
     private static readonly HashSet<string> RuntimeFiles = new(
-        ["overlay.js", "once.js", "overlay.css", "se-widget.js", "sl-widget.js", "jquery-3.7.1.min.js", "editor.js", "editor.css", "designer.js", "designer.css", "alerts.js", "alerts.css", "common.js", .. Cuebot.Core.Overlays.Events.BuiltInBadges.Names.Select(n => $"badge-{n}.svg")], StringComparer.Ordinal);
+        ["overlay.js", "once.js", "overlay.css", "se-widget.js", "sl-widget.js", "jquery-3.7.1.min.js", "editor.js", "editor.css", "designer.js", "designer.css", "alerts.js", "alerts.css", "wheel.js", "wheel.css", "wheel-draw.js", "common.js", .. Cuebot.Core.Overlays.Events.BuiltInBadges.Names.Select(n => $"badge-{n}.svg")], StringComparer.Ordinal);
 
     private readonly Func<ServerSettings> _settings;
     private readonly ServerServices _services;
@@ -155,6 +155,12 @@ public sealed partial class OverlayServer : IAsyncDisposable
 
     private void Deliver(OverlayMessage message)
     {
+        if (message.WheelChanged is { } wheel)
+        {
+            foreach (var id in _clients.Values.Select(c => c.OverlayId).Distinct())
+                if (_services.Overlays?.Get(id)?.Layers.Any(l => l.ElementId == wheel) == true) RenderPage(id);
+            return;
+        }
         foreach (var client in _clients.Values)
         {
             if (message.OverlayId is null || message.OverlayId == client.OverlayId) client.Outbox.Enqueue(message);
@@ -319,7 +325,7 @@ public sealed partial class OverlayServer : IAsyncDisposable
             _ => "text/css; charset=utf-8",
         };
         context.Response.Headers.CacheControl = "no-cache";
-        await context.Response.WriteAsync(Resource(file), context.RequestAborted).ConfigureAwait(false);
+        await context.Response.WriteAsync(file == "wheel-draw.js" ? BuiltInWidgets.For("wheel")!.Js : Resource(file), context.RequestAborted).ConfigureAwait(false);
     }
 
     private static async Task WriteAssetAsync(HttpContext context, string path)
@@ -390,9 +396,9 @@ public sealed partial class OverlayServer : IAsyncDisposable
     /// requests (<c>media</c>) and the viewer queue (<c>queue</c>), and the streamer's currency (<c>currency {code, name, symbol}</c>, from the Spending
     /// settings) that widgets show money in. Totals are added up as they arrive, without converting between currencies.
     /// </summary>
-    private static OverlayMessage Hello(Overlay overlay, Cuebot.Core.Overlays.Session.SessionDataStore? session,
+    private OverlayMessage Hello(Overlay overlay, Cuebot.Core.Overlays.Session.SessionDataStore? session,
         OverlayAlertQueue? alerts, Cuebot.Core.Polls.PollTracker? polls, Cuebot.Core.Giveaways.Giveaways? giveaways,
-        Cuebot.Core.Media.MediaRequests? media, Cuebot.Core.ViewerQueues.ViewerQueue? queue, JsonObject currency) => new(new JsonObject
+        Cuebot.Core.Media.MediaRequests? media, Cuebot.Core.ViewerQueues.ViewerQueue? queue, JsonObject currency) => HelloMessage(overlay, new JsonObject
     {
         ["type"] = "hello",
         ["overlay"] = new JsonObject
@@ -410,7 +416,7 @@ public sealed partial class OverlayServer : IAsyncDisposable
         ["media"] = media?.Snapshot(),
         ["queue"] = queue?.Snapshot(),
         ["currency"] = currency,
-    }.ToJsonString(), overlay.Id);
+    });
 
     /// <summary>
     /// StreamElements' <c>currency {code, name, symbol}</c> for an ISO code ("EUR" → Euro, €); US dollars when the code

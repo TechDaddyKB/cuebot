@@ -4,6 +4,7 @@ using Cuebot.Core.Actions;
 using Cuebot.Core.Overlays;
 using Cuebot.Core.Overlays.Widgets;
 using Cuebot.Core.Subathon;
+using Cuebot.Core.Transfer;
 using Cuebot.Core.Transfer.Profile;
 using Cuebot.Core.Transfer.Profile.Destinations;
 using Cuebot.Core.Transfer.Profile.Import;
@@ -170,6 +171,96 @@ public sealed class OverlayImportTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Wheel_maps_prize_and_fallback_to_locked_actions_and_discards_page_code()
+    {
+        var prize = _w.Source.AddCommand("CustomCommandModel", 0, new() { ["Name"] = "Prize", ["IsEmbedded"] = true }, [ImportWorld.Say("$outcomename")]);
+        var other = _w.AddChat("Other", "other", [ImportWorld.Say("Hello")]);
+        Add("Wheel", 17, $"'Size':650,'EqualProbabilityForOutcomes':true,'Javascript':'doNotLoad()', 'DefaultOutcomeCommand':'{other}'," +
+            $"'Outcomes':[{{'Name':'A','Color':'#112233','CommandID':'{prize}'}},{{'Name':'B'}},{{'Name':'C'}}]");
+        _w.AddChat("Spin", "spin", [Step("OverlayActionModel", 5, new() { ["WheelID"] = Id(10) })]);
+        var source = await _w.ReadAsync();
+        var plan = (await Host.ImportAsync(source)).Plan;
+        var layer = Assert.Single(Overlay.Layers);
+        Assert.Equal(650, layer.Width);
+        var wheel = Cuebot.Core.Overlays.Wheels.Wheel.From(Host.Get<ElementStore>().Get(layer.ElementId!.Value))!;
+        Assert.Equal([33.34m, 33.33m, 33.33m], wheel.Prizes.Select(p => p.Chance));
+        Assert.Equal(Host.Action("Prize").Id, wheel.Prizes[0].Action);
+        Assert.Equal(Host.Action("Other").Id, wheel.Fallback);
+        Assert.False(Host.Action("Prize").Enabled);
+        Assert.True(Host.Action("Prize").Review!.FromProfile);
+        var spin = Assert.Single(Host.Action("Spin").SubActions);
+        Assert.Equal("wheel.spin", spin.Type);
+        Assert.Equal(layer.ElementId.ToString(), spin.Parameters["wheel"]);
+        Assert.DoesNotContain("doNotLoad", Host.Get<WidgetCodeStore>().Read(layer.ElementId.Value).Js);
+        Assert.Contains(plan.Items.Single(i => i.Kind == "Widget").Notes, note => note.Contains("changed page code"));
+        Assert.False(Host.Import.Planner.Plan(source).HasChanges);
+    }
+
+    [Fact]
+    public async Task Import_and_undo_wait_until_nobody_has_a_spin_open()
+    {
+        Add("Wheel", 17, "'EqualProbabilityForOutcomes':true,'Outcomes':[{'Name':'A'},{'Name':'B'}]");
+        var source = await _w.ReadAsync();
+        await Host.ImportAsync(source);
+        var wheels = Host.Get<Cuebot.Core.Overlays.Wheels.WheelService>();
+        var id = Assert.Single(Overlay.Layers).ElementId!.Value;
+        wheels.SpinWheel(id, new("twitch", "1", "Ann"));
+        _w.AddChat("Later", "later", [ImportWorld.Say("Hi")]);
+        var newer = Host.Import.Planner.Plan(await _w.ReadAsync());
+        var before = Host.State();
+        var refused = await Assert.ThrowsAsync<ImportFailedException>(() => Host.Import.ApplyAsync(newer));
+        Assert.Contains("prize wheel", refused.Message);
+        Assert.Contains("prize wheel", (await Assert.ThrowsAsync<ImportFailedException>(Host.Import.UndoAsync)).Message);
+        Assert.Equal(before, Host.State());
+        Host.Get<ElementStore>().Delete(id);   // the spin on screen still counts
+        Assert.True(wheels.IsOpen);
+    }
+
+    [Theory]
+    [InlineData("'Outcomes':[{'Name':'A','Probability':50},{'Name':'B','Probability':40}]")]
+    [InlineData("'Outcomes':[{'Name':'A','Probability':-10},{'Name':'B','Probability':110}]")]
+    [InlineData("'Outcomes':[{'Name':'A','Probability':'NaN'},{'Name':'B','Probability':100}]")]
+    [InlineData("'Outcomes':[{'Name':'A','Probability':33.333},{'Name':'B','Probability':66.667}]")]
+    [InlineData("'Outcomes':[{'Name':'A','Probability':1e300},{'Name':'B','Probability':0}]")]
+    [InlineData("'Outcomes':[{'Name':'A','Probability':50,'Modifier':-5},{'Name':'B','Probability':50}]")]
+    [InlineData("'Outcomes':[{'Name':'A','Probability':100}]")]
+    public async Task A_wheel_whose_chances_do_not_fit_stays_behind_and_the_report_says_the_same(string fields)
+    {
+        Add("Wheel", 17, fields);
+        _w.AddChat("Spin", "spin", [Step("OverlayActionModel", 5, new() { ["WheelID"] = Id(10) })]);
+        var source = await _w.ReadAsync();
+        var report = MoveReportText.Text(MoveReportBuilder.Build(source));
+        var plan = (await Host.ImportAsync(source)).Plan;
+        var item = plan.Items.Single(i => i.Kind == "Widget");
+        Assert.Equal(ProfileImportStatus.Skipped, item.Status);
+        Assert.False(string.IsNullOrWhiteSpace(item.Why));
+        Assert.Contains(item.Why!, report);
+        Assert.False(Host.Action("Spin").Enabled);
+        Assert.DoesNotContain(Host.Action("Spin").SubActions, s => s.Type == "wheel.spin");
+    }
+
+    [Fact]
+    public async Task A_missing_prize_keeps_the_wheel_off_and_cannot_select_the_fallback()
+    {
+        var fallback = _w.AddChat("Other", "other", [ImportWorld.Say("Hello")]);
+        Add("Wheel", 17, $"'DefaultOutcomeCommand':'{fallback}','Outcomes':[" +
+            $"{{'Name':'First','Probability':60,'Modifier':-5,'CommandID':'{Id(99)}'}}," +
+            "{'Name':'Second','Probability':40,'Modifier':5}]");
+        var source = await _w.ReadAsync();
+        var report = MoveReportText.Text(MoveReportBuilder.Build(source));
+        var item = (await Host.ImportAsync(source)).Plan.Items.Single(i => i.Kind == "Widget");
+        var warning = Assert.Single(item.KeptOff, text => text.Contains("prize action is missing"));
+        Assert.Contains(warning, report);
+        var layer = Assert.Single(Overlay.Layers);
+        Assert.False(layer.Visible);
+        var wheel = Cuebot.Core.Overlays.Wheels.Wheel.From(Host.Get<ElementStore>().Get(layer.ElementId!.Value))!;
+        Assert.Equal([60m, 40m], wheel.Prizes.Select(p => p.Chance));
+        Assert.Equal([-5m, 5m], wheel.Prizes.Select(p => p.Change));
+        Assert.Equal(Guid.Empty, wheel.Prizes[0].Action);
+        Assert.Equal(Host.Action("Other").Id, wheel.Fallback);
+    }
+
+    [Fact]
     public async Task Every_widget_kind_has_a_matching_report_and_import_decision()
     {
         var entries = ProfileDestinationCatalog.Default.ByArea[DestinationArea.OverlayWidget];
@@ -186,6 +277,7 @@ public sealed class OverlayImportTests : IAsyncLifetime
                 9 => "'Displays':{'2':{'Type':2,'IsEnabled':true}}",
                 11 => "'Segments':[{'Name':'Finish','Amount':10}]",
                 16 => "'LeaderboardType':2",
+                17 => "'EqualProbabilityForOutcomes':true,'Outcomes':[{'Name':'A'},{'Name':'B'}]",
                 20 => "'UseWithTwitchPolls':true",
                 _ => "",
             };

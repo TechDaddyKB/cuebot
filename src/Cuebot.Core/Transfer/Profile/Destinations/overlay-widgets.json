@@ -9,7 +9,7 @@
     {"key":"14:GameQueue","status":"differs","targets":[{"kind":"widget","id":"viewerqueue"}],"reason":"overlay_widget_settings_differ","plan":"done"},
     {"key":"15:EventList","status":"differs","targets":[{"kind":"widget","id":"eventlist"}],"reason":"overlay_widget_settings_differ","plan":"done"},
     {"key":"16:Leaderboard","status":"differs","targets":[{"kind":"widget","id":"topspenders"}],"reason":"overlay_leaderboard_extras","plan":"done"},
-    {"key":"17:Wheel","status":"planned","reason":"action_planned_wheel","plan":"phase4.25"},
+    {"key":"17:Wheel","status":"differs","targets":[{"kind":"widget","id":"wheel"}],"reason":"overlay_wheel","plan":"done"},
     {"key":"18:EmoteEffect","status":"kept","reason":"overlay_action_only","plan":"notPlanned"},
     {"key":"19:PersistentEmoteEffect","status":"differs","targets":[{"kind":"widget","id":"emoterain"}],"reason":"overlay_emote_styles_differ","plan":"done"},
     {"key":"1:Image","status":"differs","targets":[{"kind":"store","id":"OverlayStore"}],"reason":"overlay_widget_settings_differ","plan":"done","sensitive":true},

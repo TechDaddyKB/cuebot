@@ -360,8 +360,8 @@ public sealed class ProfileDestinationCatalogTests
 
         var wheel = Catalog.LookupOverlayWidget(17);
         Assert.True(wheel.IsKnown);
-        Assert.Equal(DestinationStatus.Planned, wheel.Status);
-        Assert.Equal("phase4.25", wheel.PlanStage);
+        Assert.Equal(DestinationStatus.Differs, wheel.Status);
+        Assert.Equal("done", wheel.PlanStage);
 
         var webhook = Catalog.LookupCommandType(10);
         Assert.Equal(DestinationStatus.NeedsYou, webhook.Status);

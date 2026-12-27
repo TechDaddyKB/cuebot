@@ -377,7 +377,7 @@
     {"key":"5:Overlay/stream boss damage/heal","status":"kept","reason":"kept_step","plan":"phase5"},
     {"key":"5:Overlay/timer add time","status":"differs","targets":[{"kind":"subAction","id":"subathon.addTime"}],"reason":"action_adapted","reasonArg":"timer imported as a subathon timer","plan":"done"},
     {"key":"5:Overlay/timer pause/unpause","status":"differs","targets":[{"kind":"subAction","id":"subathon.control"}],"reason":"action_adapted","reasonArg":"timer imported as a subathon timer","plan":"done"},
-    {"key":"5:Overlay/wheel spin","status":"planned","reason":"action_planned_wheel","plan":"phase4.25"},
+    {"key":"5:Overlay/wheel spin","status":"differs","targets":[{"kind":"subAction","id":"wheel.spin"}],"reason":"overlay_wheel","plan":"done"},
     {"key":"5:Overlay/widget on/off","status":"differs","targets":[{"kind":"subAction","id":"overlays.layer"}],"reason":"action_adapted","reasonArg":"visibility resets at stream end or restart. Timers and counters keep going","plan":"done","sensitive":true},
     {"key":"6:Sound/0 PlaySound","status":"needsYou","targets":[{"kind":"subAction","id":"audio.playSound"}],"reason":"action_sound","plan":"done","sensitive":true},
     {"key":"6:Sound/1 StopAllSounds","status":"works","targets":[{"kind":"subAction","id":"audio.stopSounds"},{"kind":"subAction","id":"speech.skip"},{"kind":"subAction","id":"speech.clearQueue"}],"reason":"exact_match","plan":"done"},

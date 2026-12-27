@@ -10,6 +10,9 @@ namespace Cuebot.Core.Overlays;
 /// </summary>
 public sealed record OverlayMessage(string Json, Guid? OverlayId = null, bool Droppable = false)
 {
+    /// <summary>Internal invalidation only. The server sends a fresh view only to the matching layers.</summary>
+    public Guid? WheelChanged { get; init; }
+
     /// <summary>An event in StreamElements' shape: <c>{"type":"event","listener":...,"event":...}</c>. Chat is droppable.</summary>
     public static OverlayMessage Event(string listener, JsonNode? data, Guid? overlayId = null) =>
         new(new JsonObject { ["type"] = "event", ["listener"] = listener, ["event"] = data?.DeepClone() }.ToJsonString(),

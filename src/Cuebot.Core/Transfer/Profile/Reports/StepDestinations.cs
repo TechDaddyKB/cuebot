@@ -119,7 +119,7 @@ internal sealed class StepDestinations
         if (step.Kind != "OverlayActionModel") return checks;
         if (Find(step).Count > 1)
             return [new(MoveOutcome.NeedsALook, "This step names several overlay items. Choose which one it should change.", true)];
-        if (step.Fields.Id("WidgetID") is not null || OverlayStepPlan.Temporary(step.Fields.Map("OverlayItemV3")))
+        if (step.Fields.Id("WheelID") is not null || step.Fields.Id("WidgetID") is not null || OverlayStepPlan.Temporary(step.Fields.Map("OverlayItemV3")))
             return checks.Concat(OverlayPlan(step.Fields).Checks);
         if (step.Fields.Id("PersistentTimerID") is not null && Timer(step.Fields) is null) checks = checks.Append(new(MoveOutcome.NeedsYou, "The timer of this step did not come over.", true));
         if (step.Fields.Id("GoalID") is not null && Goal(step.Fields) is null) checks = checks.Append(new(MoveOutcome.NeedsYou, "Cuebot counts this goal by itself, or it did not come over, so a step cannot add to it.", true));

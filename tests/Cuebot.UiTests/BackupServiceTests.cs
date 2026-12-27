@@ -161,6 +161,19 @@ public sealed class BackupServiceTests : IDisposable
     }
 
     [Fact]
+    public void Restoring_a_backup_cannot_replay_spins_or_restore_their_viewers()
+    {
+        var service = Service();
+        var profile = Directory.CreateDirectory(Path.Combine(_root, "profiles", "second")).FullName;
+        foreach (var folder in new[] { _root, profile })
+            File.WriteAllText(Path.Combine(folder, "wheel-spins.json"), "private");
+        var backup = service.Create("manual");
+        Assert.DoesNotContain(Entries(backup.Path), entry => entry.EndsWith("wheel-spins.json", StringComparison.Ordinal));
+        service.RestoreNow(backup.Path);
+        Assert.Empty(Directory.GetFiles(_root, "wheel-spins.json", SearchOption.AllDirectories));
+    }
+
+    [Fact]
     public void Restoring_a_backup_clears_reset_permission_for_each_profile()
     {
         var service = Service();

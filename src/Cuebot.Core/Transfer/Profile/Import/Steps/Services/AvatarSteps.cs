@@ -56,7 +56,7 @@ internal sealed class OverlayStep() : ServiceStep("OverlayActionModel")
         if (context.Rules.Goal(f) is { } goal)
             return [context.Make("goals.addPoints", ("goal", OverlayImport.TimerId(context.Builder, goal)), ("points", Text(f, "GoalAmount", context)), ("useMultiplier", StepTexts.No))];
         var plan = context.Rules.OverlayPlan(f);
-        if (plan.Widget is not null) return [context.Make("overlays.layer", plan.Settings(context))];
+        if (plan.Widget is not null) return [context.Make(f.Id("WheelID") is not null ? "wheel.spin" : "overlays.layer", plan.Settings(context))];
         return OverlayStepPlan.Temporary(f.Map("OverlayItemV3")) ? [context.Make("overlays.showOnce", plan.Settings(context))] : null;
     }
 }

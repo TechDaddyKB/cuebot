@@ -44,6 +44,7 @@ public static class BuiltInWidgets
         new("emoterain", "Emote rain", "EmoteRain"),
         new("hypecup", "Hype cup", "HypeCup"),
         new("hypeboss", "Hype boss", "HypeBoss"),
+        new("wheel", "Wheel", "Wheel"),
         new("poll", "Poll and prediction", "Poll"),
         new("giveaway", "Giveaway", "Giveaway"),
         new("viewerqueue", "Viewer queue", "ViewerQueue"),

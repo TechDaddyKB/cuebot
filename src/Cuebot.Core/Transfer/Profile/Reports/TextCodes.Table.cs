@@ -100,7 +100,7 @@ internal static partial class TextCodes
 
     private const string RuntimeNames = """
         adisautomatic adnextduration adnextminutes adnexttime adsnoozecount allargs amountnumberdigits argcount argdelimitedcount
-        commandname donationamount donationamountnumberdigits gamequeuetotal gifthasvisualeffect goalachieved isanonymous lookupavatarurl lookupdisplayname
+        outcomename commandname donationamount donationamountnumberdigits gamequeuetotal gifthasvisualeffect goalachieved isanonymous lookupavatarurl lookupdisplayname
         lookupid lookupsuccess lookupusername message messageemotecount messageemotes messageinmychannel messageissharedchat
         messagenocheermotes messagenoemotes messagesourcechannel messagesourcechannelid obsfiltervisible obssourcevisible quotedatetime
         quotelatest quoterandom quotetotal streamchattercount streamcurrentscene streamfollowercount streamgame streamgameid streamgamename
@@ -142,7 +142,7 @@ internal static partial class TextCodes
         goalnextsegmentamount goalnextsegmentname goalprogressamount goalprogressremaining goalsegmentamount goalsegmentname
         goaltotalamount itemcost itemname itemtotal joysticktokens latestbitscheeredamount latestdonationamount latestraidviewercount
         latestsubscribersubmonths messageemoteurls messageid moderationreason musicplayeralbumart musicplayeralbumcover musicplayerartist
-        musicplayerdisplay musicplayerduration musicplayerlength musicplayerstate musicplayertitle outcomename patreontieramount
+        musicplayerdisplay musicplayerduration musicplayerlength musicplayerstate musicplayertitle patreontieramount
         patreontierimage pixelsamount rahituberstatestatus razoboostminutes razoeventid razogift razosamount razotest
         redemptionid result resultlinenumber rewardid scriptresult shoutouttarget spellname spellquantity spellvalue spellvaluetotal
         spellvaluetype streambossdamage streambosshealing streambosshealth streamdescription streamfogactivelensid streamfogbeautyon

@@ -1,0 +1,53 @@
+{
+  "triggers": {
+    "wheel.result": {
+      "description": "Runs when the wheel stops on a prize. Use it to tell chat who won. Test spins do not count.",
+      "fields": { "wheel": "Choose a wheel, like Friday prizes. Leave empty for any wheel." },
+      "variables": {
+        "wheel": "The wheel's name",
+        "prize": "The prize it landed on",
+        "chance": "The chance of that prize, in percent, on this spin",
+        "user": "Who spun the wheel, if known",
+        "userId": "The viewer's ID on their platform",
+        "platform": "Where the viewer spun the wheel",
+        "spinId": "The ID of this spin"
+      }
+    }
+  },
+  "subActions": {
+    "wheel.spin": {
+      "description": "Spins a prize wheel. If it is busy, up to 25 spins can wait. Cuebot runs the prize action when the wheel stops, even with no overlay open.",
+      "fields": {
+        "wheel": "Use the wheel name you saved under Overlays & Widgets, like Friday prizes.",
+        "wait": "Tick to wait for your turn and get the prize and its chance before the next step runs."
+      },
+      "variables": {
+        "spinId": "The ID of this spin",
+        "wheel": "The name of the wheel, if you waited",
+        "prize": "What the viewer won, if you waited",
+        "chance": "The chance of this prize in percent, if you waited"
+      }
+    },
+    "wheel.get": {
+      "description": "Checks whether a wheel is spinning and lists its current chances.",
+      "fields": { "wheel": "Choose a wheel by its saved name, like Friday prizes." },
+      "variables": {
+        "wheel": "The wheel's name",
+        "spinning": "Whether the wheel is turning",
+        "queueDepth": "How many spins are waiting",
+        "chances": "The prizes and their chances in percent",
+        "needsReset": "Whether a chance went out of range and the wheel needs a reset"
+      }
+    },
+    "wheel.resetOdds": {
+      "description": "Puts the chances back to the ones you saved. Wait for the wheel to stop first. Waiting spins can then continue.",
+      "fields": { "wheel": "Choose the wheel to reset, like Friday prizes." },
+      "variables": { "chances": "The prizes and their chances in percent" }
+    },
+    "wheel.cancelPending": {
+      "description": "Cancels all waiting spins. The spin you see still finishes and gives its prize. A command that waits for the result returns its points. Other accepted spins do not.",
+      "fields": { "wheel": "Choose the wheel whose waiting list you want to clear." },
+      "variables": { "queueDepth": "How many spins are still waiting" }
+    }
+  }
+}

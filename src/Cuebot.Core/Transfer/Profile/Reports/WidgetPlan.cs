@@ -52,7 +52,7 @@ internal sealed partial class WidgetPlan
             return plan;
         }
         plan.HasOwnCode = StandardWidgetCode.Own(widget).Count > 0;
-        if (plan.HasOwnCode && TooLarge(plan._item, plan.OwnValues().ToJsonString()))
+        if (plan.HasOwnCode && type.Number != 17 && TooLarge(plan._item, plan.OwnValues().ToJsonString()))
         {
             plan.None(TooMuchCode);
             return plan;
@@ -78,6 +78,7 @@ internal sealed partial class WidgetPlan
             case Chat: ChatWidget(); break;
             case Credits: CreditsWidget(); break;
             case EventList: EventWidget(); break;
+            case 17: WheelWidget(); break;
             case Leaderboard: LeaderWidget(); break;
             case PersistentEmotes: EmoteWidget(); break;
             case Poll: PollWidget(); break;
@@ -593,6 +594,7 @@ internal sealed record WidgetPlace(double X, double Y, double Width, double Heig
         double w = Size("Width", width), h = Size("Height", height), x = At("XPosition"), y = At("YPosition");
         // The saved height is that of one name.
         if (target == "viewerqueue") h = Math.Min(h * Math.Clamp(Math.Floor(item.Number("TotalToShow")), 1, 50), OverlayStore.MaxSize);
+        if (target == "wheel") w = h = Size("Size", 720);
         if (IsCentred(item)) return new(Math.Round(CanvasWidth * x / 100 - w / 2), Math.Round(CanvasHeight * y / 100 - h / 2), w, h, null);
         var random = item.Choice("PositionType")!.Number == Random;
         return new(x, y, w, h, random ? "It was somewhere else each time. In Cuebot it stays in one place." : null);
