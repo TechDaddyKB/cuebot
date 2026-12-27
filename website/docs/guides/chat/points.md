@@ -86,7 +86,7 @@ The card **Extra points for groups** adds a fixed number of points each time wat
 - Multipliers do not change the extra. It is added after them.
 - It counts for watching only, not for chat messages or bonuses.
 - For your own groups, use **User groups (group=points)**, like `Regulars=2, Supporters=5`.
-- **Followers** works on Twitch only. Cuebot looks up who follows, so a follower may miss the extra the first time.
+- **Followers** works on Twitch only. Cuebot may wait for Twitch to answer before paying. If Twitch cannot say, the viewer still gets the other points they earned.
 
 Everything is 0 at first, which means no extra.
 
@@ -94,9 +94,9 @@ Everything is 0 at first, which means no extra.
 
 Some accounts sit in chat all stream and would end up at the top. These settings are at the bottom of the **Earning**
 card. The accounts keep whatever they have, but they are left off every leaderboard (the Points page, `!top`, the
-leaderboard sub-action and widgets) and get no rank:
+leaderboard sub-action and widgets). They can still have a named rank based on their balance.
 
-- **Ignored users** never earn points by themselves and are never ranked. Use it for a test account or anyone else.
+- **Ignored users** never earn points by themselves and have no place on the leaderboard. Use it for a test account or anyone else.
 - **Hide the broadcaster from leaderboards** (on by default): your own accounts on every platform. Cuebot knows them
   once you have chatted from them.
 - **Hide bots from leaderboards** (on by default): Cuebot's own bot account, plus the bots in the list below the box.
@@ -125,6 +125,11 @@ What you can do with ranks:
 - **Show a rank.** The **Get rank** sub-action gives you the rank, the next rank, how many points are missing and the
   place on the leaderboard. **Example** for a `!rank` command: "%user% is %rankName%, %pointsToNextRank% points to go
   for %nextRankName%."
+
+For actions from another bot, the move report recognises rank names and amounts. For example, with ranks for
+**Coins**, `$usercoinsrank` gives the current name and `$usercoinsnextrank` gives the next one. `$usercoinsnext`
+gives the full amount needed for that next rank. At the top, the next name is "No rank" and the amount is 0.
+Counts of viewers in a rank still need checking.
 
 ## Automatic reset
 

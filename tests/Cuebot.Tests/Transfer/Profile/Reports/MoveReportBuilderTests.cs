@@ -288,6 +288,17 @@ public sealed class MoveReportBuilderTests : IDisposable
     }
 
     [Fact]
+    public async Task A_ranked_currency_reports_the_same_codes_the_action_can_answer()
+    {
+        _f.Json["Currency"]![Coins]!["Ranks"] = new JsonArray(new JsonObject { ["Name"] = "Gold", ["Amount"] = 100 });
+        Chat("ranks", Text("$usercoinsrank $targetusercoinsnextrank $usercoinsnext $usercoinsnextdisplay $coinsrankcountgold"));
+        var item = Item(await ReportAsync(), "ranks");
+        foreach (var name in new[] { "usercoinsrank", "targetusercoinsnextrank", "usercoinsnext", "usercoinsnextdisplay" })
+            Assert.Contains(item.TextCodes, c => c.Name == name && c.Status == TextCodeStatus.Differs);
+        Assert.Contains(item.TextCodes, c => c.Name == "coinsrankcountgold" && c.Status == TextCodeStatus.NotYet);
+    }
+
+    [Fact]
     public async Task Unsupported_names_and_ranks_cannot_hide_behind_a_shorter_working_code()
     {
         Chat("check", Text("$usernamex $usercoinsrank $userid $musicplayertitle $arg0text"));

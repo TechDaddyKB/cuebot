@@ -5,18 +5,23 @@ internal sealed class TextCodeNames
 {
     public TextCodeNames() { }
 
-    public void AddCurrency(string name) => Add(_points, name);
+    public void AddCurrency(string name, bool ranked = false)
+    {
+        Add(_points, name);
+        if (ranked) Add(_ranked, name);
+    }
 
     private readonly HashSet<string> _globals = new(StringComparer.Ordinal);
     private readonly HashSet<string> _values = new(StringComparer.Ordinal);
     private readonly HashSet<string> _counters = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _ranked = new(StringComparer.Ordinal);
     private readonly HashSet<string> _points = new(StringComparer.Ordinal);
     private readonly HashSet<string> _extras = new(StringComparer.Ordinal);
 
     public TextCodeNames(SourceProfile profile)
     {
         foreach (var counter in profile.Counters) Add(_counters, counter.Name);
-        foreach (var currency in profile.Currencies) Add(_points, currency.Identifier);
+        foreach (var currency in profile.Currencies) AddCurrency(currency.Identifier, currency.IsRankSystem);
         foreach (var inventory in profile.Inventories) Add(_extras, inventory.Identifier);
         foreach (var pass in profile.StreamPasses) Add(_extras, pass.Fields.Text("SpecialIdentifier"));
         foreach (var command in profile.Commands.Where(c => c.Enabled))
@@ -86,7 +91,7 @@ internal sealed class TextCodeNames
                 return rest[points..] switch
                 {
                     "" or "display" or "position" or "next" or "nextdisplay" => TextCodeStatus.Differs,
-                    "rank" or "nextrank" => TextCodeStatus.NotYet,
+                    "rank" or "nextrank" => _ranked.Contains(rest[..points]) ? TextCodeStatus.Differs : TextCodeStatus.NotYet,
                     _ => null,
                 };
             if (Starts(_extras, rest) is not null) return TextCodeStatus.NotYet;
