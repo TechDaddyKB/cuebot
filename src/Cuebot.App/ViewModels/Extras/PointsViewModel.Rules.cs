@@ -76,7 +76,10 @@ public sealed partial class PointsViewModel
             var next = CanTurnOnReset ? picked.NextAfter(_points.Today) : SavedReset?.Next;
             if (next is not { } day) return "";
             var every = ResetChoices[ResetEvery].ToLowerInvariant();
-            return $"{(CanTurnOnReset ? "Not on yet. " : "")}Everyone's {CurrencyName.Trim()} go back to zero on "
+            var warning = !CanTurnOnReset ? "" : SavedReset?.Next is { } current
+                ? $"The old schedule is still on. It resets balances on {current.ToString("d MMMM yyyy", CultureInfo.InvariantCulture)}. Here’s what you’re about to confirm. "
+                : "Not on yet. ";
+            return warning + $"Everyone's {CurrencyName.Trim()} go back to zero on "
                 + $"{day.ToString("dddd d MMMM yyyy", CultureInfo.InvariantCulture)}, and then {every}. Ranks start again too.";
         }
     }
@@ -172,7 +175,8 @@ public sealed partial class PointsViewModel
     private void TurnOnReset()
     {
         if (!ResetIsOn) return;
-        _points.ScheduleReset(Currency, (PointsResetEvery)ResetEvery, PickedFirst);
+        try { _points.ScheduleReset(Currency, (PointsResetEvery)ResetEvery, PickedFirst); }
+        catch (InvalidOperationException ex) { Status = ex.Message; return; }
         ResetFirst = SavedReset?.First?.ToDateTime(TimeOnly.MinValue);
         RefreshReset();
     }

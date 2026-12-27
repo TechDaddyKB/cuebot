@@ -170,7 +170,7 @@
         <c:CollapsibleCard CardId="points.reset" Title="Automatic reset" Status="{Binding ResetStatus}">
           <StackPanel Spacing="8">
             <TextBlock Classes="muted" TextWrapping="Wrap"
-                       Text="Lets everyone start again from zero, for example every month. It happens at midnight on this computer, or when you next open Cuebot. Cuebot makes a backup first." />
+                       Text="This deletes every viewer’s balance for this currency, including linked accounts. Cuebot makes a backup first. It runs at midnight here or when you next open Cuebot. Choose Never to stop it." />
             <Grid ColumnDefinitions="*,8,170" RowDefinitions="Auto,6,Auto">
               <TextBlock Text="Back to zero" VerticalAlignment="Center" />
               <ComboBox Grid.Column="2" ItemsSource="{x:Static vm:PointsViewModel.ResetChoices}" SelectedIndex="{Binding ResetEvery}" HorizontalAlignment="Stretch"
@@ -189,13 +189,17 @@
 
     <!-- Adjust -->
     <Border DockPanel.Dock="Top" Classes="card" Margin="0,0,0,8">
-      <Grid ColumnDefinitions="110,8,*,8,120,8,Auto,8,Auto">
-        <ComboBox ItemsSource="{Binding AdjustPlatforms}" SelectedItem="{Binding AdjustPlatform}" HorizontalAlignment="Stretch" ToolTip.Tip="The platform the person is on." />
-        <TextBox Grid.Column="2" Text="{Binding AdjustUser}" PlaceholderText="User name" ToolTip.Tip="The viewer who should get or lose points." />
-        <NumericUpDown Grid.Column="4" Value="{Binding AdjustAmount}" Minimum="0" Increment="10" FormatString="0" ToolTip.Tip="How many points to give or take." />
-        <Button Grid.Column="6" Content="Give" Classes="accent" Command="{Binding GiveCommand}" ToolTip.Tip="Adds this many points to that viewer." />
-        <Button Grid.Column="8" Content="Take" Command="{Binding TakeCommand}" ToolTip.Tip="Removes this many points from that viewer." />
-      </Grid>
+      <WrapPanel ItemSpacing="8" LineSpacing="8">
+        <Grid ColumnDefinitions="110,8,190">
+          <ComboBox ItemsSource="{Binding AdjustPlatforms}" SelectedItem="{Binding AdjustPlatform}" HorizontalAlignment="Stretch" ToolTip.Tip="The platform the person is on." />
+          <TextBox Grid.Column="2" Text="{Binding AdjustUser}" PlaceholderText="User name" ToolTip.Tip="The viewer who should get or lose points." />
+        </Grid>
+        <Grid ColumnDefinitions="120,8,Auto,8,Auto">
+          <NumericUpDown Value="{Binding AdjustAmount}" Minimum="0" Increment="10" FormatString="0" ToolTip.Tip="How many points to give or take." />
+          <Button Grid.Column="2" Content="Give" Classes="accent" Command="{Binding GiveCommand}" ToolTip.Tip="Adds this many points to that viewer." />
+          <Button Grid.Column="4" Content="Take" Command="{Binding TakeCommand}" ToolTip.Tip="Removes this many points from that viewer." />
+        </Grid>
+      </WrapPanel>
     </Border>
     <Grid DockPanel.Dock="Top" ColumnDefinitions="140,8,Auto,8,Auto,12,*" Margin="0,0,0,6">
       <ComboBox ItemsSource="{Binding Platforms}" SelectedItem="{Binding PlatformFilter}" HorizontalAlignment="Stretch" ToolTip.Tip="Show the list for one platform only, or for all of them." />

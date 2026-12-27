@@ -387,6 +387,7 @@ public sealed class ExtrasPagesTests : IAsyncDisposable
         Assert.True(vm.CanTurnOnReset);
         Assert.Null(points.Settings.Reset);   // only a proposal until the button is clicked
         Assert.StartsWith("Not on yet", vm.ResetText);
+        Assert.Contains("zero", vm.ResetText);
         vm.TurnOnResetCommand.Execute(null);
         Assert.Equal((PointsResetEvery.Month, true, false), (points.Settings.Reset!.Every, points.Settings.Reset.Confirmed, vm.CanTurnOnReset));
         Assert.StartsWith("Next: ", vm.ResetStatus);
@@ -401,6 +402,16 @@ public sealed class ExtrasPagesTests : IAsyncDisposable
         SaveBothThemes(window, "points-ranks");
         scroll.ScrollToEnd();
         SaveBothThemes(window, "points-reset");
+        vm.ResetEvery = 2;
+        Assert.Contains("still on", vm.ResetText);
+        window.Width = 850;
+        Pump();
+        scroll.ScrollToHome();
+        var nameBox = window.GetVisualDescendants().OfType<TextBox>().Single(b => b.PlaceholderText == "User name");
+        Assert.True(nameBox.Bounds.Width >= 120);
+        SaveBothThemes(window, "points-ranks-narrow");
+        scroll.ScrollToEnd();
+        SaveBothThemes(window, "points-reset-narrow");
 
         vm.NewCurrencyName = "gems";
         vm.AddCurrencyCommand.Execute(null);
