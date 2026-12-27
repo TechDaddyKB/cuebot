@@ -154,7 +154,7 @@ public sealed class ImportStartRulesTests
         for (var i = 0; i < gifts; i++)
             ran += engine.Dispatch(Event("twitch.subGift", ("communityGiftId", "g"), ("subBombCount", gifts), ("userId", "1"), ("recipientUserName", "v" + i))).Count;
         Assert.Equal(singles, ran);
-        Assert.Single(engine.Dispatch(Event("twitch.subGift", ("communityGiftId", ""), ("subBombCount", 0), ("userId", "1"), ("recipientUserName", "one"))));
+        Assert.True(await Assert.Single(engine.Dispatch(Event("twitch.subGift", ("communityGiftId", ""), ("subBombCount", 0), ("userId", "1"), ("recipientUserName", "one")))));
     }
 
     [Theory]
