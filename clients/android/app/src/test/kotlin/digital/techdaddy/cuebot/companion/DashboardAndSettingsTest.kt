@@ -120,7 +120,7 @@ class DashboardViewModelTest {
         val slow = CountDownLatch(1)
         val answered = CountDownLatch(1)
         cuebot.route("GET /api/v1/spenders") { r ->
-            if (r.url.queryParameter("to") != null) { slow.await(5, TimeUnit.SECONDS); answered.countDown(); spenders("$1") } else spenders("$2")
+            if (r.url.queryParameter("to") != null) { check(slow.await(5, TimeUnit.SECONDS)); answered.countDown(); spenders("$1") } else spenders("$2")
         }
         val vm = viewModel()
         cuebot.pair()
