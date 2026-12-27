@@ -51,8 +51,14 @@ internal static class CommandAndUserFeatures
         services.AddSingleton<IViewerDataStore>(sp => sp.GetRequiredService<UserRegistry>());
         services.AddSingleton<IViewerDataStore>(sp => sp.GetRequiredService<GroupStore>());
         services.AddSingleton<IViewerDataStore>(sp => sp.GetRequiredService<CommandStore>());
+        services.AddSingleton<IViewerDataStore>(sp => sp.GetRequiredService<AccountLinks>());
+        services.AddSettingsFile<Users.YouTube.YouTubeViewersFile>("youtube-viewers.json");
+        services.AddSingleton(sp => new Users.YouTube.YouTubeViewerKeeper(sp.GetRequiredService<Storage.JsonFile<Users.YouTube.YouTubeViewersFile>>(),
+            () => sp.GetService<Users.YouTube.IYouTubeChannelLookup>(), sp.GetRequiredService<AppLog>()));
+        services.AddSingleton<IViewerDataStore>(sp => sp.GetRequiredService<Users.YouTube.YouTubeViewerKeeper>());
         services.AddSingleton(sp => new ViewerData(sp.GetServices<IViewerDataStore>(), sp.GetRequiredService<UserRegistry>(),
-            sp.GetRequiredService<AppLog>(), persons: sp.GetServices<IPersonDataStore>()));
+            sp.GetRequiredService<AppLog>(), persons: sp.GetServices<IPersonDataStore>(), links: sp.GetRequiredService<AccountLinks>(),
+            youTube: sp.GetRequiredService<Users.YouTube.YouTubeViewerKeeper>()));
         services.AddSingleton<IPeriodicService>(sp => sp.GetRequiredService<CommandService>());
         services.AddSingleton<IPeriodicService>(sp => new Timers.CronClock(sp.GetRequiredService<EventBus>(), sp.GetRequiredService<ProfileService>()));
         services.AddSingleton<ITriggerProvider, Timers.CronTriggers>();
