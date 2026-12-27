@@ -170,6 +170,8 @@ public sealed class GlobalVariables : IDisposable
         if (!Path.IsPathFullyQualified(path)) return "Give the whole path of the file, starting from the drive or the top folder.";
         try
         {
+            if (OperatingSystem.IsWindows() && IsWindowsFileAlias(path))
+                return "Windows cannot use that name. Avoid names like CON or NUL, a colon, and a dot or space at the end.";
             var full = FullCounterPath(path);
             var key = CounterPathKey(full);
             if (_dataFolder.Length > 0 && (string.Equals(key, _dataFolder, StringComparison.OrdinalIgnoreCase)
@@ -205,6 +207,26 @@ public sealed class GlobalVariables : IDisposable
         (path == alias || path.StartsWith(alias + "/", StringComparison.Ordinal))
         && new DirectoryInfo(alias).LinkTarget is { } target
         && (target == "private" + alias || target == "/private" + alias);
+
+    private static bool IsWindowsFileAlias(string path)
+    {
+        path = path.Replace('/', '\\');
+        if (path.StartsWith(@"\\?\", StringComparison.Ordinal) || path.StartsWith(@"\\.\", StringComparison.Ordinal))
+            return true;
+
+        var rootLength = Path.GetPathRoot(path)!.Length;
+        if (path.AsSpan(rootLength).Contains(':')) return true;
+        foreach (var part in path[rootLength..].Split('\\', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (part is "." or "..") continue;
+            if (part.EndsWith('.') || part.EndsWith(' ')) return true;
+            var name = part.Split('.', 2)[0].TrimEnd().ToUpperInvariant();
+            if (name is "CON" or "PRN" or "AUX" or "NUL" or "CONIN$" or "CONOUT$") return true;
+            if (name.Length == 4 && (name.StartsWith("COM", StringComparison.Ordinal) || name.StartsWith("LPT", StringComparison.Ordinal))
+                && name[3] is (>= '1' and <= '9') or '¹' or '²' or '³') return true;
+        }
+        return false;
+    }
 
     private void WriteTextFile(string name)
     {

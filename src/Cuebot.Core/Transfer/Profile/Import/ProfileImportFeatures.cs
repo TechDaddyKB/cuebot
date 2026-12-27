@@ -32,6 +32,8 @@ public static class ProfileImportFeatures
         services.AddSingleton<ISourceStartTranslator, CommandStarts>();
         services.AddSingleton<IImportStore, HotkeyImportStore>();
         services.AddSingleton<Func<CommandService>>(sp => sp.GetRequiredService<CommandService>);
+        services.AddServiceSteps();
+        OverlayImport.Register(services);
         services.AddSingleton<IProfileImportPart, CounterImport>();
         services.AddSingleton<IProfileImportPart>(sp => new CommandImport(sp.GetServices<ISourceStepTranslator>(), sp.GetServices<ISourceStartTranslator>(),
             sp.GetRequiredService<ISourceTextConverter>(), sp.GetRequiredService<IImportLinks>()));

@@ -60,6 +60,7 @@ public sealed class SourceStepContext
 
     /// <summary>The step being translated and all steps around it were switched on in the other bot.</summary>
     internal bool Enabled => _enabled;
+    internal StepDestinations Rules => _translators.Rules;
 
     /// <summary>A text holds codes only the resolver for imported items can answer.</summary>
     internal bool NeedsResolver { get; private set; }
@@ -151,12 +152,14 @@ internal sealed class SourceStepTranslators
     private readonly StepDestinations _rules;
     private readonly Destinations.ProfileDestinationCatalog _catalog = Destinations.ProfileDestinationCatalog.Default;
 
+    internal StepDestinations Rules => _rules;
+
     /// <param name="translators">A later one for the same kind replaces an earlier one.</param>
     public SourceStepTranslators(IEnumerable<ISourceStepTranslator> translators, SourceProfile profile)
     {
         foreach (var translator in translators)
             foreach (var kind in translator.Kinds) _byKind[kind] = translator;
-        _rules = new StepDestinations(_catalog, profile.Settings.Choice("DefaultStreamingSoftware")?.Number);
+        _rules = new StepDestinations(_catalog, profile.Settings.Choice("DefaultStreamingSoftware")?.Number, profile.Widgets);
     }
 
     public SubActionDefinition Translate(SourceStep step, SourceStepContext context)
@@ -182,8 +185,7 @@ internal sealed class SourceStepTranslators
         if (!step.IsKnown) return StepTranslation.NotYet("Cuebot does not know this step.");
         // Speech has its own rule for every service, the same one the report uses.
         if (step.Kind == "TextToSpeechActionModel" && _byKind.TryGetValue(step.Kind, out var speech)) return speech.Translate(step, context);
-        if (step.Fields.Choice("ProviderType")?.IsUncertain == true || step.Fields.Choice("ActionType")?.IsUncertain == true)
-            return StepTranslation.NotYet("This number meant different things in different versions. Choose the setting again.");
+        if (_rules.Checks(step).FirstOrDefault(c => c.Blocks) is { } check) return StepTranslation.NotYet(check.Text);
         // The report's rules decide what cannot come over, so that the report and the import never disagree.
         foreach (var rule in _rules.Find(step))
             if (!rule.IsKnown) return StepTranslation.NotYet("Cuebot cannot tell what this step does.");

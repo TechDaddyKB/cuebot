@@ -221,6 +221,11 @@ Link each currency before moving points steps. Check who counts as present and a
 **Voices** lists each voice your speech steps used, how many steps use it, and what will speak instead. Click
 **Listen** to hear it. See [Voices from another bot](../sound/text-to-speech.md#voices-from-another-bot).
 
+If a step has only an old reward ID, recreate the reward and select it in Cuebot.
+Twitch announcements come from the streamer. Twitch steps that take a viewer from the event, fill in a username from text codes or update a redemption only run for Twitch events.
+For overlays, check the timer and goal names. If two have the same name, Cuebot adds a number to the second one so each layer shows its own progress. Undo keeps timers and goals with a record of changes to their time or points.
+Code from a widget or overlay page stays hidden. Read it before showing the layer. A changed script gets its own copy, so another layer using the old copy keeps it. Cuebot leaves out code larger than 5 MB.
+
 **To do** lists what only you can do, each thing once. Below it is everything Cuebot found. Click a line to see why, or
 search for a name.
 
