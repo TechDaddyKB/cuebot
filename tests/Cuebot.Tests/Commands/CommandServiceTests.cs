@@ -339,6 +339,22 @@ public class CommandServiceTests : IDisposable
 public class CommandPersistenceTests
 {
     [Fact]
+    public void A_rule_from_a_newer_version_blocks_its_command_and_spares_the_others()
+    {
+        using var dir = new TempDir();
+        using var log = new AppLog();
+        var paths = new AppPaths(dir.Path);
+        File.WriteAllText(paths.File("commands.json"), """
+            { "commands": [ { "name": "Old", "commands": ["!old"] },
+              { "name": "New", "commands": ["!new"], "extraRules": { "later": 1, "requirements": [ { "kind": "Backpack", "name": "key", "size": 3 } ] } } ] }
+            """);
+        using var store = new CommandStore(paths, log);
+        Assert.Equal(2, store.Snapshot.Count);
+        var refused = new CommandRequirements().CheckAndCharge(store.Find("New")!, Chat.Message("!new").Args, new("!new", "", []));
+        Assert.Contains("key", refused.Failure!.Reason);
+    }
+
+    [Fact]
     public void Commands_and_only_persisted_counters_survive_restart()
     {
         using var dir = new TempDir();

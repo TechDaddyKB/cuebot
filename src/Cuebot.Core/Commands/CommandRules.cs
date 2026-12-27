@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace Cuebot.Core.Commands;
@@ -47,9 +48,25 @@ public enum RankComparison { AtLeast, Equal, AtMost }
 public enum CommandInput { Text, WholeNumber, Decimal, Viewer }
 public enum CommandCooldown { Command, Person, Group, PersonInGroup }
 
+/// <summary>A kind this version does not know loads as Unsupported: it blocks its command instead of spoiling the whole file.</summary>
+internal sealed class RequirementKindConverter : JsonConverter<RequirementKind>
+{
+    public override RequirementKind Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.String && Enum.TryParse<RequirementKind>(reader.GetString(), true, out var kind)
+            && Enum.IsDefined(kind)) return kind;
+        reader.Skip();
+        return RequirementKind.Unsupported;
+    }
+
+    public override void Write(Utf8JsonWriter writer, RequirementKind value, JsonSerializerOptions options) =>
+        writer.WriteStringValue(value.ToString());
+}
+
 /// <summary>One ordered check. Name holds an argument, rank, cooldown group or unsupported feature name.</summary>
 public sealed class CommandRequirement
 {
+    [JsonConverter(typeof(RequirementKindConverter))]
     public RequirementKind Kind { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Name { get; set; }
