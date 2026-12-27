@@ -9,7 +9,8 @@
       <Setter Property="HorizontalContentAlignment" Value="Stretch" />
       <Setter Property="AutomationProperties.Name" Value="{Binding Spoken}" />
     </Style>
-    <Style Selector="ListBox#ReportRows ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Style Selector="ListBox#ReportRows ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter,
+                     ListBox#ReportRows ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="Transparent" />
     </Style>
   </UserControl.Styles>
@@ -19,8 +20,8 @@
     <ScrollViewer x:Name="StartPanel" IsVisible="{Binding IsStart}">
       <StackPanel Spacing="12" MaxWidth="760" HorizontalAlignment="Left" Margin="0,0,12,0">
         <TextBlock Classes="h2" Text="See what you can bring from another bot" Margin="0" />
-        <TextBlock TextWrapping="Wrap" Text="Cuebot reads a backup of the other bot and shows what will work, what needs you and what is missing. It only looks: nothing in your Cuebot is changed and nothing is sent anywhere. The move itself comes in a later version." />
-        <TextBlock Classes="hint" Text="In the other bot, make a backup of your settings. Choose that file here: it ends in .miubackup. You can also choose the folder that has the .miu3 and .db3 files; close the other bot first." />
+        <TextBlock TextWrapping="Wrap" Text="See what should work when the move is available, what you’ll need to do and what’s missing. For now Cuebot only reads your backup. Nothing changes and nothing is sent anywhere." />
+        <TextBlock Classes="hint" Text="Make a backup in the other bot, then choose the .miubackup file here. To use a folder instead, close the other bot first and choose the folder with its .miu3 and .db3 files." />
         <WrapPanel ItemSpacing="8" LineSpacing="8">
           <Button x:Name="ChooseFile" Content="Choose a backup file…" Classes="accent" Click="OnChooseFile" ToolTip.Tip="Opens a backup of the other bot (.miubackup) or its settings file (.miu3). The file is only read." />
           <Button x:Name="ChooseFolder" Content="Choose a folder…" Click="OnChooseFolder" ToolTip.Tip="Looks for the other bot's files in a folder. They are only read." />
@@ -51,7 +52,7 @@
       <TextBlock Classes="h2" Text="Looking at your backup" Margin="0" />
       <TextBlock Text="{Binding ProgressText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
       <ProgressBar Minimum="0" Maximum="100" Value="{Binding Progress, Mode=OneWay}" IsIndeterminate="{Binding !ProgressIsKnown}" Height="8" MinWidth="300" AutomationProperties.Name="{Binding ProgressText}" />
-      <TextBlock Classes="hint" Text="You can go on using Cuebot meanwhile." />
+      <TextBlock Classes="hint" Text="Leaving this tab stops the check." />
       <Button x:Name="CancelRead" Content="Cancel" Command="{Binding CancelCommand}" HorizontalAlignment="Left" ToolTip.Tip="Stops reading. Nothing in your Cuebot has been changed." />
     </StackPanel>
 

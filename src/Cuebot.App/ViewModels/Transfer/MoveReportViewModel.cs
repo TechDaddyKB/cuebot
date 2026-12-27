@@ -246,6 +246,26 @@ public sealed class MoveReportViewModel : ObservableObject, IAsyncDisposable
     /// <summary>The report as a file for the streamer: a web page or plain text.</summary>
     public string? FileContent(bool html) => _report is { } report ? html ? MoveReportText.Html(report) : MoveReportText.Text(report) : null;
 
+    internal async Task SaveAsync(Func<Task<Stream>> open, bool html)
+    {
+        if (FileContent(html) is not { } content) return;
+        try
+        {
+            await using (var stream = await open())
+            {
+                if (stream.CanSeek) stream.SetLength(0);
+                await using var writer = new StreamWriter(stream, new System.Text.UTF8Encoding(false));
+                await writer.WriteAsync(content);
+            }
+            Status = "Report saved. It includes your command names, so keep it private.";
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            Status = "Could not save the report. Choose a folder you can write to and try again.";
+        }
+    }
+
     /// <summary>Opens or closes a section, an item or a task.</summary>
     public void Toggle(MoveRow row)
     {
@@ -363,7 +383,8 @@ public sealed class MoveReportViewModel : ObservableObject, IAsyncDisposable
             await _clipboard.SetTextAsync(AnonymousSummary);
             Status = "Copied. It was not sent anywhere.";
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (OperationCanceledException) { }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             Status = "Could not copy. Select the text and copy it yourself.";
         }

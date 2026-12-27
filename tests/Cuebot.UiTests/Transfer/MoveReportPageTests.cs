@@ -45,8 +45,10 @@ public sealed class MoveReportPageTests : IDisposable
     {
         public string? Text { get; private set; }
         public bool IsAvailable => true;
+        public bool Fail { get; set; }
         public Task SetTextAsync(string text, CancellationToken ct = default)
         {
+            if (Fail) throw new IOException("private-marker");
             Text = text;
             return Task.CompletedTask;
         }
@@ -122,7 +124,6 @@ public sealed class MoveReportPageTests : IDisposable
         var vm = new MoveReportViewModel(_f.Reader(), _clipboard);
         var (window, view) = Show(vm);
         Assert.True(view.FindControl<Button>("ChooseFile")!.IsEffectivelyVisible);
-        Save(window, "start");
         var folder = Snapshot();
 
         await vm.CheckAsync(backup);
@@ -132,7 +133,6 @@ public sealed class MoveReportPageTests : IDisposable
         Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), t => t.IsEffectivelyVisible && t.Text == "This shows what will move. Nothing in your Cuebot has been changed.");
         Assert.Equal(0, vm.Report!.NotAccountedFor);
         Assert.Contains(vm.Report.Tasks, t => t.Kind == MoveTaskKind.PickFile && t.Items.Count == 2);
-        Save(window, "result");
         var html = vm.FileContent(html: true)!;
         var plain = vm.FileContent(html: false);
         File.WriteAllText(Path.Combine(ScreenshotDir, "move-report.html"), html);
@@ -166,7 +166,6 @@ public sealed class MoveReportPageTests : IDisposable
         Assert.Contains("Step 2 (Sound)", horn.Spoken);
         list.ScrollIntoView(vm.Rows.Count - 1);
         Pump();
-        Save(window, "opened");
         vm.Toggle(commands);
         Assert.DoesNotContain(vm.Rows, r => r is MoveItemRow);
 
@@ -177,7 +176,6 @@ public sealed class MoveReportPageTests : IDisposable
         vm.Filter = vm.Filters.Single(x => x.Outcome == MoveOutcome.NeedsYou);
         Pump();
         Assert.All(vm.Rows.OfType<MoveItemRow>(), r => Assert.Equal(MoveOutcome.NeedsYou, r.Item.Outcome));
-        Save(window, "filtered");
         vm.Search = "horn";
         Assert.Equal(["horn"], vm.Rows.OfType<MoveItemRow>().Select(r => r.Name));
         Assert.Equal(plain, vm.FileContent(html: false));
@@ -190,10 +188,10 @@ public sealed class MoveReportPageTests : IDisposable
         // The summary is on the screen in full before anything is copied.
         vm.ShowAnonymousCommand.Execute(null);
         Pump();
+        Assert.True(view.FindControl<TextBox>("AnonymousText")!.IsFocused);
         Assert.Null(_clipboard.Text);
         Assert.Equal(vm.AnonymousSummary, view.FindControl<TextBox>("AnonymousText")!.Text);
         Assert.DoesNotContain("horn", vm.AnonymousSummary, StringComparison.OrdinalIgnoreCase);
-        Save(window, "anonymous");
         await vm.CopyAnonymousCommand.ExecuteAsync(null);
         Assert.Equal(vm.AnonymousSummary, _clipboard.Text);
 
@@ -225,7 +223,7 @@ public sealed class MoveReportPageTests : IDisposable
         Pump();
         Assert.True(vm.IsBusy);
         Assert.True(view.FindControl<Button>("CancelRead")!.IsEffectivelyVisible);
-        Save(window, "progress");
+        Assert.True(view.FindControl<Button>("CancelRead")!.IsFocused);
         vm.CancelCommand.Execute(null);
         gate.Set();
         await check;
@@ -250,7 +248,6 @@ public sealed class MoveReportPageTests : IDisposable
         Assert.True(vm.HasError);
         Assert.Contains("Nothing in your Cuebot has been changed.", vm.Advice);
         Assert.True(view.FindControl<Button>("ChooseFile")!.IsEffectivelyVisible);
-        Save(window, "error");
 
         _f.Json["Name"] = "Weekend stream";
         File.WriteAllText(Path.Combine(_f.Folder, "a1a1a1a1-0000-4000-8000-000000000002.miu3"), _f.Json.ToJsonString());
@@ -260,7 +257,6 @@ public sealed class MoveReportPageTests : IDisposable
         Assert.Equal(2, vm.Choices.Count);
         Assert.Contains(vm.Choices, c => c.Spoken.Contains("Weekend stream", StringComparison.Ordinal));
         Assert.Contains(vm.Choices, c => c.Spoken.Contains("Garden stream", StringComparison.Ordinal));
-        Save(window, "choose");
         await vm.Choices.Single(c => c.FileName == Path.GetFileName(_f.SettingsPath)).CheckCommand.ExecuteAsync(null);
         Assert.True(vm.IsResult, vm.Error);
         window.Close();
@@ -380,6 +376,44 @@ public sealed class MoveReportPageTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task Saving_and_copying_never_echo_private_errors_or_leave_old_text()
+    {
+        var vm = new MoveReportViewModel(_f.Reader(), _clipboard);
+        await vm.CheckAsync(Garden());
+        await vm.SaveAsync(() => throw new UnauthorizedAccessException("private-marker"), html: true);
+        Assert.Contains("Could not save", vm.Status);
+        Assert.DoesNotContain("private-marker", vm.Status);
+        var stream = new MemoryStream();
+        stream.Write(new byte[100_000]);
+        stream.Position = 0;
+        await vm.SaveAsync(() => Task.FromResult<Stream>(stream), html: true);
+        Assert.Equal(vm.FileContent(true), System.Text.Encoding.UTF8.GetString(stream.ToArray()));
+        vm.ShowAnonymousCommand.Execute(null);
+        _clipboard.Fail = true;
+        await vm.CopyAnonymousCommand.ExecuteAsync(null);
+        Assert.DoesNotContain("private-marker", vm.Status);
+        Assert.Null(_clipboard.Text);
+    }
+
+    [AvaloniaFact]
+    public async Task Viewer_rows_are_bounded_and_the_window_keeps_processing_input()
+    {
+        var count = Environment.GetEnvironmentVariable("CUEBOT_VIEWER_BENCHMARK") == "1" ? 100_000 : 100;
+        var source = await Task.Run(() => ProfileMaker.Write(_f.Folder, new(ViewerCount: count)), TestContext.Current.CancellationToken);
+        var vm = new MoveReportViewModel(_f.Reader());
+        var (window, _) = Show(vm);
+        var check = vm.CheckAsync(source.BackupPath);
+        await Dispatcher.UIThread.InvokeAsync(() => Assert.True(vm.IsBusy), DispatcherPriority.Input);
+        await check;
+        Pump();
+        Assert.Equal(count, vm.Report!.Count(MoveGroup.Viewers));
+        var viewers = vm.Rows.OfType<MoveGroupRow>().Single(r => r.Group == MoveGroup.Viewers);
+        Assert.InRange(viewers.Items.Count, 1, 7);
+        _f.AssertNothingLeft();
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public async Task A_long_report_makes_only_the_lines_on_the_screen()
     {
         for (var i = 0; i < 3000; i++) _f.AddCommand("ChatCommandModel", 1, new() { ["Name"] = "command " + i });
@@ -395,13 +429,23 @@ public sealed class MoveReportPageTests : IDisposable
         window.Close();
     }
 
-    [AvaloniaFact]
-    public async Task The_page_fits_the_smallest_window_and_the_old_import_points_to_it()
+    [AvaloniaTheory]
+    [InlineData(1280, 850, "")]
+    [InlineData(960, 600, "-960")]
+    public async Task The_page_fits_the_smallest_window_and_the_old_import_points_to_it(int width, int height, string suffix)
     {
         var backup = Garden();
-        await using var host = AppHost.Create(_f.Paths);
+        using var gate = new ManualResetEventSlim();
+        var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reader = _f.Reader(running: _ =>
+        {
+            reached.TrySetResult();
+            gate.Wait(TimeSpan.FromSeconds(10));
+            return false;
+        });
+        await using var host = AppHost.Create(_f.Paths, overrides: s => s.AddSingleton(reader));
         var main = new MainWindowViewModel(host);
-        var window = new MainWindow { DataContext = main, Width = 960, Height = 600 };
+        var window = new MainWindow { DataContext = main, Width = width, Height = height };
         window.Show();
         var page = main.Pages.OfType<ImportExportViewModel>().Single();
         main.SelectedPage = page;
@@ -410,18 +454,55 @@ public sealed class MoveReportPageTests : IDisposable
         Assert.Contains("\"Import from another bot\"", page.ImportStatus);
         page.SelectedTab = ImportExportViewModel.OtherBotTab;
         Pump();
-        Save(window, "start-960");
+        Save(window, "start" + suffix);
+        var vm = page.OtherBot!;
+        var check = vm.CheckAsync(_f.Folder);
+        await reached.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        Save(window, "progress" + suffix);
+        vm.CancelCommand.Execute(null);
+        gate.Set();
+        await check;
         await page.OtherBot!.CheckAsync(backup);
         Pump();
         Assert.True(page.OtherBot.IsResult, page.OtherBot.Error);
-        Save(window, "result-960");
+        Save(window, "result" + suffix);
         var view = window.GetVisualDescendants().OfType<MoveReportView>().Single();
         foreach (var button in view.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible && b.TemplatedParent is null))
         {
             var left = button.TranslatePoint(default, window)!.Value.X;
-            Assert.True(left >= 0 && left + button.Bounds.Width <= 960, $"{button.Name} sticks out");
+            Assert.True(left >= 0 && left + button.Bounds.Width <= width, $"{button.Name} sticks out");
         }
-        Assert.True(view.FindControl<ListBox>("ReportRows")!.Bounds.Height > 200);
+        var list = view.FindControl<ListBox>("ReportRows")!;
+        Assert.True(list.Bounds.Height > 200);
+        var commands = vm.Rows.OfType<MoveGroupRow>().First(r => r.Group == MoveGroup.ChatCommands);
+        vm.Toggle(commands);
+        var horn = vm.Rows.OfType<MoveItemRow>().Single(r => r.Name == "horn");
+        vm.Toggle(horn);
+        Pump();
+        list.ScrollIntoView(vm.Rows.Count - 1);
+        Pump();
+        Save(window, "totals" + suffix);
+        list.ScrollIntoView(commands);
+        Pump();
+        Save(window, "opened" + suffix);
+        vm.Filter = vm.Filters.Single(f => f.Outcome == MoveOutcome.NeedsYou);
+        Pump();
+        Save(window, "filtered" + suffix);
+        vm.ShowAllCommand.Execute(null);
+        vm.ShowAnonymousCommand.Execute(null);
+        Pump();
+        Save(window, "anonymous" + suffix);
+        vm.CloseCommand.Execute(null);
+        await vm.CheckAsync(Path.Combine(_f.Folder, "missing.miubackup"));
+        Pump();
+        Save(window, "error" + suffix);
+        _f.Json["Name"] = "Weekend stream";
+        File.WriteAllText(Path.Combine(_f.Folder, "a1a1a1a1-0000-4000-8000-000000000002.miu3"), _f.Json.ToJsonString());
+        await vm.CheckAsync(_f.Folder);
+        Pump();
+        Save(window, "choose" + suffix);
+        Assert.True(vm.HasChoices);
+        _f.AssertNothingLeft();
         window.Close();
     }
 

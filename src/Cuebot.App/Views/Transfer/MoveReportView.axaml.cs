@@ -1,8 +1,8 @@
-using System.Text;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Cuebot.App.ViewModels.Transfer;
 
@@ -17,8 +17,20 @@ public partial class MoveReportView : UserControl
     public MoveReportView()
     {
         InitializeComponent();
+        BusyPanel.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty && BusyPanel.IsVisible) FocusWhenShown(CancelRead); };
+        StartPanel.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty && StartPanel.IsVisible) FocusWhenShown(ChooseFile); };
+        ResultPanel.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty && ResultPanel.IsVisible) FocusWhenShown(SearchBox); };
+        AnonymousPanel.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsVisibleProperty) FocusWhenShown(AnonymousPanel.IsVisible ? AnonymousText : ShowAnonymous);
+        };
         ReportRows.AddHandler(KeyDownEvent, OnRowKey, RoutingStrategies.Tunnel);   // the list itself takes Enter to select
     }
+
+    private static void FocusWhenShown(Control control) => Dispatcher.UIThread.Post(() =>
+    {
+        if (control.IsEffectivelyVisible) control.Focus(NavigationMethod.Tab);
+    });
 
     private MoveReportViewModel? Vm => DataContext as MoveReportViewModel;
 
@@ -46,21 +58,25 @@ public partial class MoveReportView : UserControl
     private async void OnSave(object? sender, RoutedEventArgs e)
     {
         if (Vm is not { } vm || TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage) return;
-        var file = await storage.SaveFilePickerAsync(new FilePickerSaveOptions
-        {
-            Title = "Save report", SuggestedFileName = "Cuebot move report.html", FileTypeChoices = [WebPage, PlainText], DefaultExtension = "html",
-        });
-        if (file is null || vm.FileContent(html: !file.Name.EndsWith(".txt", StringComparison.OrdinalIgnoreCase)) is not { } content) return;
         try
         {
-            await using var stream = await file.OpenWriteAsync();
-            await using var writer = new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
-            await writer.WriteAsync(content);
-            vm.Status = $"Saved {file.Name}. It has the names of your commands in it, so keep it to yourself.";
+            var file = await storage.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = "Save report", SuggestedFileName = "Cuebot move report.html", FileTypeChoices = [WebPage, PlainText], DefaultExtension = "html",
+            });
+            if (file is null) return;
+            var text = file.Name.EndsWith(".txt", StringComparison.OrdinalIgnoreCase);
+            if (!text && !file.Name.EndsWith(".html", StringComparison.OrdinalIgnoreCase))
+            {
+                vm.Status = "Choose a name ending in .html or .txt for the report.";
+                return;
+            }
+            await vm.SaveAsync(file.OpenWriteAsync, html: !text);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (OperationCanceledException) { }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            vm.Status = "Could not save the report: " + ex.Message;
+            vm.Status = "Could not open the save window. Try again.";
         }
     }
 
