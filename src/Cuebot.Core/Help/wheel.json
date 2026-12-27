@@ -45,7 +45,7 @@
       "variables": { "chances": "The prizes and their chances in percent" }
     },
     "wheel.cancelPending": {
-      "description": "Cancels all waiting spins. The spin you see still finishes and gives its prize. This does not return points for accepted spins.",
+      "description": "Cancels all waiting spins. The spin you see still finishes and gives its prize. A command that waits for the result returns its points. Other accepted spins do not.",
       "fields": { "wheel": "Choose the wheel whose waiting list you want to clear." },
       "variables": { "queueDepth": "How many spins are still waiting" }
     }

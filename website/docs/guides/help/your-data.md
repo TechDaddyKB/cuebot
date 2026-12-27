@@ -70,8 +70,9 @@ Sign-ins and keys are **never** put in backups. If you restore a [backup](backup
 
 A [wheel](../overlays/overlays.md#prize-wheel) saves the viewer’s name, platform and ID while their turn
 is waiting or spinning. The viewer export includes these turns. **Forget viewer** removes the name and IDs
-without cancelling the spin. The wheel clears them when it stops. Messages and actions can still mention the winner.
-Backups keep the wheel design. Restoring a backup clears waiting and active spins and resets the chances
+without cancelling the spin. The wheel clears them when the prize is given. A prize you still have to check
+keeps them until you settle it. Messages and actions can still mention the winner. Backups keep the wheel design.
+Restoring a backup clears waiting and active spins and prizes to check. It also resets the chances
 so an old prize cannot be given twice.
 
 ## Chat games

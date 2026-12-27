@@ -5,7 +5,7 @@
 
 ## Cancel waiting spins
 
-Cancels all waiting spins. The spin you see still finishes and gives its prize. This does not return points for accepted spins.
+Cancels all waiting spins. The spin you see still finishes and gives its prize. A command that waits for the result returns its points. Other accepted spins do not.
 
 | Setting | What to put in |
 | --- | --- |

@@ -256,12 +256,14 @@ After adding a widget, click **Edit…** on its row to choose what it shows and 
 3. Give each prize a short name, a colour and a chance. Use **Split chances equally** to start over with equal
    chances and no changes. The first prize gets any leftover hundredths. Chances must add up to 100%.
 4. Choose an action beside each prize you want to do something. The action below the list runs for prizes
-   with **None**. An action that is off, locked, missing or changed during the spin is skipped.
+   with **None**. If an action is off, locked, missing or changed during the spin, Cuebot asks you to
+   [check the prize](#check-a-prize).
 5. Try **Test spin** or **Simulate 1,000 spins**. Only you see the tests. They use the settings on screen,
    run no actions and leave the live chances alone. Click **Save wheel** when ready.
 6. In an action, add **Overlays › Spin a wheel** and choose your wheel. Tick **Wait for the result** to use
    `%prize%` and `%chance%` in the next step. To charge for a spin, use the [command's rules](../chat/commands.md#extra-rules).
-   If the wheel refuses a spin, the command returns the points.
+   If the wheel refuses a spin, the command returns the points. Once a spin is accepted the price stays paid,
+   even if a later step fails. If a **Run action** step starts the spin, let it wait for that action to finish.
 
 Use the **Wheel result** trigger to announce wins. Try `%user% spun %wheel% and won %prize% (%chance%%)!`
 The prize action also gets these values. If it listens for the same result, Cuebot runs it once.
@@ -269,10 +271,17 @@ A result cannot start another spin. Cuebot picks the winner. A page opened halfw
 Even if no page is open, the prize action runs when the time is up.
 
 **Read a wheel** tells you the chances, whether the wheel is spinning and how many spins are waiting.
-Up to 25 spins wait their turn. **Cancel waiting spins** leaves the current spin alone. Cancelling a turn you
-already accepted does not give points back. Finish or cancel waiting turns before editing the wheel.
-Spins and chances survive a restart. Cuebot records that it is giving a prize before it starts the action.
-If Cuebot closes just then, check the prize yourself. Cuebot will not try the action a second time.
+Up to 25 spins wait their turn. **Cancel waiting spins** leaves the current spin alone. Cancelling a turn gives
+the points back only if the command's action ticks **Wait for the result**. Finish or cancel waiting turns before editing the wheel.
+If you delete a wheel, the spin on screen still gives its prize and the waiting turns are cancelled. An import or its
+undo waits until no turns are open. Spins and chances survive a restart.
+
+#### Check a prize
+
+Cuebot never gives a prize twice by itself. If it closes before a prize action is done, or the action was off or had
+a problem, it cannot be sure what the viewer got. The log then shows a warning. Open the wheel with **Edit…** and
+look under **Live wheel › Prizes to check**. It names the prize and the viewer. Find out what they got, then click
+**Give again** to run the prize action or **Tick off** if nothing is left to do.
 
 #### Change the chances after a spin
 

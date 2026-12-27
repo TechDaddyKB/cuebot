@@ -4,6 +4,7 @@
   const url = "/edit/api/" + cfg.overlayId + "/" + cfg.layerId + "/wheel?editor=" + encodeURIComponent(cfg.editor);
   const $ = id => document.getElementById(id);
   const { post, status } = window.CuebotCommon;
+  const fail = e => status(e.message, true, "light-dark(#a62633, #ffacac)");
   const rows = () => Array.from($("prizes").children);
   let actions, timer, shownChecks = "[]", dirty = false;
   $("page").textContent = cfg.overlayName;
@@ -121,7 +122,7 @@
         if (mode === "save") { dirty = false; update(); }
         status({ save: "Saved", reset: "Chances reset", cancel: "Waiting spins cancelled", give: "Prize action started", done: "Ticked off" }[mode]);
       }
-    } catch (e) { status(e.message, true); }
+    } catch (e) { fail(e); }
   }
 
   async function start() {
@@ -158,5 +159,5 @@
       } catch { $("live").textContent = "Waiting for Cuebot"; }
     }, 2000);
   }
-  start().catch(e => status(e.message, true));
+  start().catch(fail);
 })();
