@@ -44,18 +44,24 @@ internal sealed class CommandImport(IEnumerable<ISourceStepTranslator> translato
 
     public static string GroupOf(SourceCommand command) => MoveTexts.Line(command.Group) is { Length: > 0 } group ? group : DefaultGroup;
 
+    internal const string Unlinked = "No supported feature uses this command. It stays in your original backup.";
+
+    internal static Func<SourceCommand, bool> LinkedCommands(SourceProfile source, Func<SourceCommand, bool> personal)
+    {
+        var ids = WidgetPlan.WheelCommands(source);
+        ids.UnionWith(ModerationImport.Commands(source.Settings));
+        return c => c.Kind == "CustomCommandModel" && (personal(c) || c.OwnId is { } id && ids.Contains(id));
+    }
+
     public void Plan(ProfileImportBuilder builder)
     {
-        var prizes = WidgetPlan.WheelCommands(builder.Source);
-        bool IsPrize(SourceCommand c) => c is { IsKnown: true, Kind: "CustomCommandModel", OwnId: { } id } && prizes.Contains(id);
         var steps = new SourceStepTranslators(translators, builder.Source);
         var converter = texts is SourceTextConverter ? new SourceTextConverter(builder) : texts;
         var hotkeys = builder.Source.HotKeys.ToLookup(k => k.CommandId);
         var queues = new QueueImport(builder);
         var welcomes = ViewerPeople.Of(builder.Source, cancel: builder.Cancel).Welcomes;
-        var strikes = ModerationImport.Commands(builder.Source.Settings).ToHashSet();
         bool Personal(SourceCommand c) => c.OwnId is { } id && welcomes.Contains(id) && builder.FindCommand(id) == c;
-        bool Linked(SourceCommand c) => c.Kind == "CustomCommandModel" && (Personal(c) || c.OwnId is { } id && strikes.Contains(id));
+        var linked = LinkedCommands(builder.Source, Personal);
         var byKind = new Dictionary<string, ISourceStartTranslator>(StringComparer.Ordinal);
         foreach (var start in starts)
             foreach (var kind in start.Kinds) byKind[kind] = start;
@@ -68,7 +74,7 @@ internal sealed class CommandImport(IEnumerable<ISourceStepTranslator> translato
         var ownActions = builder.Source.Commands.Select(c => builder.IdOf(c.Id, ActionRole)).ToHashSet();
         var taken = others.Select(c => c.Group).Concat(builder.Profile.Actions.Where(a => !ownActions.Contains(a.Id)).Select(a => a.Group))
             .Select(g => g.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        foreach (var group in builder.Source.Commands.Where(c => HasAction(c, builder.Source) || IsPrize(c) || Linked(c)).Select(GroupOf).Distinct(StringComparer.OrdinalIgnoreCase))
+        foreach (var group in builder.Source.Commands.Where(c => HasAction(c, builder.Source) || linked(c)).Select(GroupOf).Distinct(StringComparer.OrdinalIgnoreCase))
         {
             var name = BundleImporter.UniqueName(group, taken);
             builder.CommandGroups[group] = name;
@@ -82,7 +88,7 @@ internal sealed class CommandImport(IEnumerable<ISourceStepTranslator> translato
             if (!builder.IsFirst(command.Id, ActionRole)) item.Note("The backup has two commands with this ID. Only the first one comes over.");
             else if (!command.IsKnown) item.Skip("Cuebot does not know this kind of command.");
             else if (GameMapping.IsGame(command)) GameImport.Add(builder, command, item, steps, reserved);
-            else if (!HasAction(command, builder.Source) && !IsPrize(command) && !Linked(command)) item.Skip("It belongs to another item, which comes with a later part of the move.");
+            else if (!HasAction(command, builder.Source) && !linked(command)) item.Skip(Unlinked);
             else Add(command, item);
         }
         queues.Finish();
@@ -129,7 +135,7 @@ internal sealed class CommandImport(IEnumerable<ISourceStepTranslator> translato
             if (byKind.TryGetValue(command.Kind, out var start)) start.Start(command, action, item, builder);
             else if (ViewerQueueImport.TriggersOf(command, builder.Source).ToArray() is { Length: > 0 } own)
                 action.Triggers.AddRange(own.Select(type => new TriggerDefinition { Id = builder.IdOf(command.Id, type), Type = type }));
-            else if (!chat && !IsPrize(command) && !Linked(command) && command.Kind is not (TimerKind or GroupKind)) item.KeepOff("What starts it comes with a later part of the move.");
+            else if (!chat && !linked(command) && command.Kind is not (TimerKind or GroupKind)) item.KeepOff("Cuebot has no matching trigger. Choose one before switching this action on.");
             if (command.OwnId is { } ownId)
                 foreach (var hotkey in hotkeys[ownId]) HotkeyImport.Attach(hotkey, action, builder);
             if (context.NeedsResolver) action.SourceText = true;

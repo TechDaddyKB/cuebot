@@ -34,7 +34,7 @@ public sealed class ImportGameTests
     private static JsonObject Cost(int type = 2) => Rule("CurrencyRequirementModel", new()
         { ["CurrencyID"] = SourceFixture.Coins, ["RequirementType"] = type, ["MinAmount"] = 5, ["MaxAmount"] = 50 });
 
-    private static JsonObject Fields(int type, int bet = 2)
+    internal static JsonObject Fields(int type, int bet = 2)
     {
         var f = new JsonObject
         {

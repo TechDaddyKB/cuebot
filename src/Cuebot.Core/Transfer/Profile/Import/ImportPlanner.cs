@@ -281,7 +281,7 @@ public sealed class ImportPlanner
     {
         Source = line.Id ?? new SourceId(line.Section, ""), Name = line.Name, Group = line.Group, Kind = line.Kind, Count = line.Count, Outcome = Held(line.Outcome, draft), Reasons = line.Reasons,
         Status = decision?.Status ?? ProfileImportStatus.Skipped,
-        Why = decision?.Why ?? (line.Outcome == MoveOutcome.NotRead ? "It could not be read." : "It comes with a later part of the move."),
+        Why = decision?.Why ?? (line.Outcome == MoveOutcome.NotRead ? "It could not be read." : line.Reasons.FirstOrDefault()?.Text ?? "There is no separate item to import."),
         BackupIsNewer = decision?.Newer ?? false, WasOn = draft?.Parts.FirstOrDefault(p => p.Store.Kind == GameStore.Id)?.WasOn ?? draft?.Parts.Any(p => p.WasOn) ?? false,
         KeptOff = draft?.KeptOff ?? [], Notes = draft?.Notes ?? [], Placeholders = draft?.Placeholders ?? [],
     };

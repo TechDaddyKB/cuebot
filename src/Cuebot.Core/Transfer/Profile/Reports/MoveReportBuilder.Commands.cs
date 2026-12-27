@@ -30,6 +30,7 @@ public sealed partial class MoveReportBuilder
     private void Commands()
     {
         var viewers = Import.ViewerPeople.Of(_profile, cancel: _cancel);
+        var linked = Import.CommandImport.LinkedCommands(_profile, c => c.OwnId is { } id && viewers.Welcomes.Contains(id) && _own.GetValueOrDefault(id) == c);
         if (viewers.ConflictingWelcomes > 0 || viewers.Welcomes.Any(id => !_own.TryGetValue(id, out var c) || !Import.CommandImport.CanLink(c)))
             _tasks.Add(MoveTaskKind.Review, "Check personal welcomes. Some viewers have conflicting commands or a missing action.", "Viewers");
         foreach (var command in _profile.Commands)
@@ -39,6 +40,8 @@ public sealed partial class MoveReportBuilder
             {
                 Section = SourceSection.Commands, Group = GroupOf(command), Name = Named(command.Name), Kind = KindOf(command), Detail = DetailOf(command),
             }, command.Id);
+            if (command is { IsKnown: true, Kind: "CustomCommandModel" } && !Import.CommandImport.HasAction(command, _profile) && !linked(command))
+                draft.Add(MoveOutcome.StaysOff, "", Import.CommandImport.Unlinked);
             if (command.OwnId is { } own && !_commands.TryAdd(own, draft))
             {
                 const string duplicate = "Two commands have the same ID. Check which one should run.";

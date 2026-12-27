@@ -163,6 +163,21 @@ public sealed class ImportCommandTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Unlinked_points_and_ranks_explain_why_the_command_is_blocked()
+    {
+        await using var w = new ImportWorld(s => s.AddSingleton<IImportLinks, NoImportLinks>());
+        w.Source.Json["Currency"]![SourceFixture.Coins]!["Ranks"] = new JsonArray(new JsonObject { ["Name"] = "Bud", ["Amount"] = 1 });
+        w.AddChat("Test", "test", rules:
+        [
+            Rule("CurrencyRequirementModel", new() { ["CurrencyID"] = SourceFixture.Coins, ["RequirementType"] = 0, ["MinAmount"] = 5 }),
+            Rule("RankRequirementModel", new() { ["RankSystemID"] = SourceFixture.Coins, ["RankName"] = "Bud", ["MatchType"] = 1 }),
+        ]);
+        var item = (await w.ImportAsync()).Plan.Items.Single(i => i.Name == "Test");
+        Assert.Contains(item.KeptOff, s => s.Contains("could not link the points", StringComparison.Ordinal));
+        Assert.Contains(item.KeptOff, s => s.Contains("could not link the rank", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Prices_ranks_viewers_and_words_become_rules_in_order()
     {
         await using var w = new ImportWorld(s => s.AddSingleton<IImportLinks, Links>());
