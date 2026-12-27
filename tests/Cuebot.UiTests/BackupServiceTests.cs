@@ -152,6 +152,15 @@ public sealed class BackupServiceTests : IDisposable
     }
 
     [Fact]
+    public void The_private_copy_of_a_profile_being_read_is_in_no_backup()
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(Cuebot.Core.Transfer.Profile.SourceWorkFolder.RootOf(_paths), "one")).FullName;
+        File.WriteAllText(Path.Combine(folder, "settings.json"), "{}");
+        using var archive = ZipFile.OpenRead(Service().Create("startup").Path);
+        Assert.DoesNotContain(archive.Entries, e => e.FullName.Contains(Cuebot.Core.Transfer.Profile.SourceWorkFolder.FolderName, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Nothing_pending_means_nothing_happens()
     {
         Assert.Null(Service().ApplyPendingRestore());

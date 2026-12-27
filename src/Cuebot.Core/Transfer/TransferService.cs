@@ -31,7 +31,9 @@ public sealed class TransferService(ProfileService profile, CommandStore command
     /// <summary>Decodes a pasted string or file content and builds the preview. Throws <see cref="TransferFormatException"/>.</summary>
     public ImportPlan Preview(string text)
     {
+        if (Profile.SourceProfileText.IsBackup(text)) throw Profile.SourceProfileText.NotHere();
         var payload = TransferCodec.Decode(text);
+        if (payload.Kind == PayloadKind.StreamerBot && Profile.SourceProfileText.IsSettings(payload.Json)) throw Profile.SourceProfileText.NotHere();
         TransferBundle bundle;
         ImportReport report;
         if (payload.Kind == PayloadKind.Cuebot)
