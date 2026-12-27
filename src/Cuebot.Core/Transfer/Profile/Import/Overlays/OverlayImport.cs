@@ -21,9 +21,9 @@ internal sealed class OverlayImport(OverlayStore overlays, SubathonService subat
     {
         services.AddSingleton<IProfileImportPart>(sp => new OverlayImport(sp.GetRequiredService<OverlayStore>(), sp.GetRequiredService<SubathonService>()));
         // Timers and goals first: the widgets show them.
-        services.AddSingleton<IImportStore>(sp => new SubathonImportStore(sp.GetRequiredService<SubathonService>()));
-        services.AddSingleton<IImportStore>(sp => new OverlayImportStore(sp.GetRequiredService<OverlayStore>(), sp.GetRequiredService<ElementStore>(),
-            sp.GetRequiredService<WidgetCodeStore>(), sp.GetRequiredService<WidgetLibrary>()));
+        services.AddSingleton<IImportStore>(sp => new SubathonImportStore(sp.GetRequiredService<SubathonService>));
+        services.AddSingleton<IImportStore>(sp => new OverlayImportStore(sp.GetRequiredService<OverlayStore>, sp.GetRequiredService<ElementStore>,
+            sp.GetRequiredService<WidgetCodeStore>, sp.GetRequiredService<WidgetLibrary>));
     }
 
     /// <summary>What the steps of actions call an imported timer or goal: its id, which stays the same when it gets another name.</summary>

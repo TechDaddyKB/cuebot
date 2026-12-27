@@ -7,6 +7,7 @@ using Cuebot.Core.Subathon;
 using Cuebot.Core.Transfer.Profile;
 using Cuebot.Core.Transfer.Profile.Import;
 using Cuebot.Core.Transfer.Profile.Reports;
+using Microsoft.Extensions.DependencyInjection;
 using static Cuebot.Tests.Transfer.Profile.SourceFixture;
 using TimerState = Cuebot.Core.Subathon.TimerState;
 
@@ -284,6 +285,21 @@ public sealed class OverlayImportTests : IAsyncLifetime
         Assert.False(other.Import.Recover()!.Finished);
         Assert.Empty(other.Get<SubathonService>().Timers());
         Assert.Empty(other.Get<OverlayStore>().All());
+    }
+
+    [Fact]
+    public async Task The_start_of_Cuebot_does_not_wake_the_services_an_import_writes_to()
+    {
+        var made = 0;
+        await using var w = new ImportWorld(s => s.AddSingleton(sp =>
+        {
+            made++;
+            return new SubathonService(null, null, sp.GetRequiredService<Cuebot.Core.Events.EventBus>(), sp.GetRequiredService<Cuebot.Core.Logging.AppLog>());
+        }));
+        w.Host.Import.Recover();
+        Assert.Equal(0, made);
+        await w.ImportAsync();
+        Assert.Equal(1, made);
     }
 
     [Fact]

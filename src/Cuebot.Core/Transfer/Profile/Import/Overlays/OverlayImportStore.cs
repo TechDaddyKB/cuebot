@@ -13,11 +13,17 @@ internal sealed record ImportedLayer(Guid Overlay, OverlayLayer Layer, OverlayEl
 /// Overlays and the layers an import puts on them. They share one store, because a layer needs its overlay: "page/id" is an
 /// overlay, "layer/id" a layer. A layer and its library item have the same id.
 /// </summary>
-internal sealed class OverlayImportStore(OverlayStore overlays, ElementStore elements, WidgetCodeStore code, WidgetLibrary library) : IImportStore
+internal sealed class OverlayImportStore(Func<OverlayStore> allOverlays, Func<ElementStore> allElements, Func<WidgetCodeStore> allCode, Func<WidgetLibrary> allItems) : IImportStore
 {
     public const string Id = "overlay";
     private const string Page = "page/", LayerPart = "layer/";
     private readonly Lock _gate = new();
+
+    // Asked for when an import needs them: the stores of an import are made at the start of Cuebot.
+    private OverlayStore Overlays => allOverlays();
+    private ElementStore Elements => allElements();
+    private WidgetCodeStore Code => allCode();
+    private WidgetLibrary Library => allItems();
 
     public static string PageKey(Guid id) => Page + id.ToString("D");
     public static string LayerKey(Guid id) => LayerPart + id.ToString("D");
@@ -29,7 +35,7 @@ internal sealed class OverlayImportStore(OverlayStore overlays, ElementStore ele
     {
         var found = new Dictionary<string, string>(StringComparer.Ordinal);
         if (keys.Count == 0) return found;
-        var all = overlays.All();
+        var all = Overlays.All();
         var layers = all.SelectMany(o => o.Layers.Select(l => (Overlay: o.Id, Layer: l))).DistinctBy(l => l.Layer.Id).ToDictionary(l => l.Layer.Id);
         foreach (var key in keys)
         {
@@ -40,11 +46,11 @@ internal sealed class OverlayImportStore(OverlayStore overlays, ElementStore ele
             }
             else if (layers.TryGetValue(id, out var at))
             {
-                var element = at.Layer.ElementId is { } used ? elements.Get(used) : null;
+                var element = at.Layer.ElementId is { } used ? Elements.Get(used) : null;
                 if (at.Layer.ElementId is not null && element is null) continue;
                 // The stores set these times themselves.
                 if (element is not null) element.Created = element.Modified = default;
-                found[key] = ImportJson.Write(new ImportedLayer(at.Overlay, at.Layer, element, element is null ? null : code.Read(element.Id)));
+                found[key] = ImportJson.Write(new ImportedLayer(at.Overlay, at.Layer, element, element is null ? null : Code.Read(element.Id)));
             }
         }
         return found;
@@ -80,7 +86,7 @@ internal sealed class OverlayImportStore(OverlayStore overlays, ElementStore ele
         return Task.CompletedTask;
     }
 
-    public Exception? TrySave() => elements.TrySave() ?? overlays.TrySave();
+    public Exception? TrySave() => Elements.TrySave() ?? Overlays.TrySave();
 
     private void Apply(string key, string? json)
     {
@@ -95,23 +101,23 @@ internal sealed class OverlayImportStore(OverlayStore overlays, ElementStore ele
         if (page is null)
         {
             // What is still on it is the streamer's own, or was changed by them.
-            if (overlays.Get(id) is { Layers.Count: 0 }) overlays.Delete(id);
+            if (Overlays.Get(id) is { Layers.Count: 0 }) Overlays.Delete(id);
         }
-        else if (!overlays.Update(id, o => (o.Name, o.Width, o.Height) = (page.Name, page.Width, page.Height)))
-            overlays.Put(new Overlay { Id = id, Name = page.Name, Width = page.Width, Height = page.Height });
+        else if (!Overlays.Update(id, o => (o.Name, o.Width, o.Height) = (page.Name, page.Width, page.Height)))
+            Overlays.Put(new Overlay { Id = id, Name = page.Name, Width = page.Width, Height = page.Height });
     }
 
     private void Put(ImportedLayer item)
     {
-        if (overlays.Get(item.Overlay) is null) throw new InvalidOperationException("The overlay of a layer is gone.");
+        if (Overlays.Get(item.Overlay) is null) throw new InvalidOperationException("The overlay of a layer is gone.");
         if (item is { Element: { } element, Code: { } panes })
         {
-            code.Write(element.Id, panes);
-            if (!elements.Update(element.Id, e => (e.Name, e.Type, e.Settings) = (element.Name, element.Type, element.Settings))) elements.Add(element);
+            Code.Write(element.Id, panes);
+            if (!Elements.Update(element.Id, e => (e.Name, e.Type, e.Settings) = (element.Name, element.Type, element.Settings))) Elements.Add(element);
         }
-        foreach (var other in overlays.All().Where(o => o.Id != item.Overlay && o.Layers.Any(l => l.Id == item.Layer.Id)))
-            overlays.Update(other.Id, o => o.Layers.RemoveAll(l => l.Id == item.Layer.Id));
-        overlays.Update(item.Overlay, o =>
+        foreach (var other in Overlays.All().Where(o => o.Id != item.Overlay && o.Layers.Any(l => l.Id == item.Layer.Id)))
+            Overlays.Update(other.Id, o => o.Layers.RemoveAll(l => l.Id == item.Layer.Id));
+        Overlays.Update(item.Overlay, o =>
         {
             var at = o.Layers.FindIndex(l => l.Id == item.Layer.Id);
             if (at < 0) o.Layers.Add(item.Layer);
@@ -121,8 +127,8 @@ internal sealed class OverlayImportStore(OverlayStore overlays, ElementStore ele
 
     private void Remove(Guid id)
     {
-        foreach (var overlay in overlays.All().Where(o => o.Layers.Any(l => l.Id == id))) library.RemoveLayer(overlay.Id, id);
-        library.Delete(id);   // stays when the streamer uses it on another layer
+        foreach (var overlay in Overlays.All().Where(o => o.Layers.Any(l => l.Id == id))) Library.RemoveLayer(overlay.Id, id);
+        Library.Delete(id);   // stays when the streamer uses it on another layer
     }
 
     private static string Shown(string json, Func<bool, bool> visible)

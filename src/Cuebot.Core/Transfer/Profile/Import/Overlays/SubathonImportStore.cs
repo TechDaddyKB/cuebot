@@ -7,7 +7,8 @@ namespace Cuebot.Core.Transfer.Profile.Import;
 internal sealed record ImportedSubathon(SubathonTimer? Timer, GoalLadder? Goal, bool InUse = false);
 
 /// <summary>Subathon timers and goals, by id. An import only writes their settings: the time left and the points stay as they are.</summary>
-internal sealed class SubathonImportStore(SubathonService subathon) : IImportStore
+/// <param name="service">Asked for when an import needs it: the stores are made at the start, and must not wake other services.</param>
+internal sealed class SubathonImportStore(Func<SubathonService> service) : IImportStore
 {
     public const string Id = "subathon";
     public string Kind => Id;
@@ -16,8 +17,8 @@ internal sealed class SubathonImportStore(SubathonService subathon) : IImportSto
     public IReadOnlyDictionary<string, string> Read(IReadOnlyCollection<string> keys)
     {
         var found = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var timer in subathon.Timers().Where(t => keys.Contains(t.Id))) found[timer.Id] = ImportJson.Write(Settings(new(timer, null, timer.State != TimerState.Stopped)));
-        foreach (var goal in subathon.Goals().Where(g => keys.Contains(g.Id))) found[goal.Id] = ImportJson.Write(Settings(new(null, goal)));
+        foreach (var timer in service().Timers().Where(t => keys.Contains(t.Id))) found[timer.Id] = ImportJson.Write(Settings(new(timer, null, timer.State != TimerState.Stopped)));
+        foreach (var goal in service().Goals().Where(g => keys.Contains(g.Id))) found[goal.Id] = ImportJson.Write(Settings(new(null, goal)));
         return found;
     }
 
@@ -29,7 +30,7 @@ internal sealed class SubathonImportStore(SubathonService subathon) : IImportSto
     {
         var items = writes.Where(w => w.After is not null).Select(w => ImportJson.Read<ImportedSubathon>(w.After!)).ToList();
         ImportJson.ThrowIfStale(writes, Read([.. writes.Select(w => w.Key)]));
-        subathon.Import((timers, goals) =>
+        service().Import((timers, goals) =>
         {
             foreach (var item in items)
             {
@@ -38,11 +39,11 @@ internal sealed class SubathonImportStore(SubathonService subathon) : IImportSto
             }
         });
         foreach (var write in writes.Where(w => w.After is null))
-            if (!subathon.RemoveTimer(write.Key)) subathon.RemoveGoal(write.Key);
+            if (!service().RemoveTimer(write.Key)) service().RemoveGoal(write.Key);
         return Task.CompletedTask;
     }
 
-    public Exception? TrySave() => subathon.TrySave();
+    public Exception? TrySave() => service().TrySave();
 
     private static void Put<T>(List<T> list, T item, Predicate<T> same, Action<T> keep)
     {
