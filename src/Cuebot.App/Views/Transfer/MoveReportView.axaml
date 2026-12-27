@@ -1,8 +1,10 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Cuebot.App.ViewModels.Transfer"
+             xmlns:tv="using:Cuebot.App.Views.Transfer"
              x:Class="Cuebot.App.Views.Transfer.MoveReportView"
-             x:DataType="vm:MoveReportViewModel">
+             x:DataType="vm:MoveReportViewModel"
+             DragDrop.AllowDrop="True">
   <UserControl.Styles>
     <Style Selector="ListBox#ReportRows ListBoxItem" x:DataType="vm:MoveRow">
       <Setter Property="Padding" Value="6,3" />
@@ -14,14 +16,22 @@
       <Setter Property="Background" Value="Transparent" />
     </Style>
   </UserControl.Styles>
-  <Panel Margin="0,8,0,0">
+  <Panel Margin="0,8,0,0" Background="Transparent">
 
     <!-- Before: what this is, and what to choose. -->
     <ScrollViewer x:Name="StartPanel" IsVisible="{Binding IsStart}">
       <StackPanel Spacing="12" MaxWidth="760" HorizontalAlignment="Left" Margin="0,0,12,0">
+        <Border x:Name="EarlierImport" Classes="card" DataContext="{Binding After}" IsVisible="{Binding HasImport, FallbackValue=False}">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="h2" Text="Your last import" Margin="0" />
+            <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" />
+            <TextBlock Classes="warning" Text="{Binding Notice}" TextWrapping="Wrap" IsVisible="{Binding HasNotice, FallbackValue=False}" />
+            <Button x:Name="ShowEarlier" Content="Show it" Command="{Binding $parent[tv:MoveReportView].((vm:MoveReportViewModel)DataContext).ShowAfterCommand}" ToolTip.Tip="Opens your to-do list and the viewers who wait. There you can also undo or finish the import." />
+          </StackPanel>
+        </Border>
         <TextBlock Classes="h2" Text="See what you can bring from another bot" Margin="0" />
-        <TextBlock TextWrapping="Wrap" Text="See what should work when the move is available, what you’ll need to do and what’s missing. For now Cuebot only reads your backup. Nothing changes and nothing is sent anywhere." />
-        <TextBlock Classes="hint" Text="Make a backup in the other bot, then choose the .miubackup file here. To use a folder instead, close the other bot first and choose the folder with its .miu3 and .db3 files." />
+        <TextBlock TextWrapping="Wrap" Text="First you see what works in Cuebot, what you’ll need to do and what’s missing. Cuebot only reads your backup for that. Nothing changes before you press Import, and nothing is sent anywhere." />
+        <TextBlock Classes="hint" Text="Make a backup in the other bot, then choose the .miubackup file or drop it here. To use a folder instead, close the other bot first and choose the folder with its .miu3 and .db3 files." />
         <WrapPanel ItemSpacing="8" LineSpacing="8">
           <Button x:Name="ChooseFile" Content="Choose a backup file…" Classes="accent" Click="OnChooseFile" ToolTip.Tip="Opens a backup of the other bot (.miubackup) or its settings file (.miu3). The file is only read." />
           <Button x:Name="ChooseFolder" Content="Choose a folder…" Click="OnChooseFolder" ToolTip.Tip="Looks for the other bot's files in a folder. They are only read." />
@@ -62,6 +72,7 @@
         <TextBox x:Name="SearchBox" Text="{Binding Search}" Width="220" PlaceholderText="Search the report" AutomationProperties.Name="Search the report" ToolTip.Tip="Type a name, a step or a word like $username to show only what fits." />
         <ComboBox x:Name="FilterBox" ItemsSource="{Binding Filters}" SelectedItem="{Binding Filter}" MinWidth="190" AutomationProperties.Name="Show" ToolTip.Tip="Shows only things with this answer, from all sections." />
         <Button x:Name="ShowAll" Content="Show all" Command="{Binding ShowAllCommand}" IsVisible="{Binding IsFiltered}" ToolTip.Tip="Clears the search and shows the whole report again." />
+        <Button x:Name="NextStep" Content="Next: import…" Classes="accent" Command="{Binding NextCommand}" IsVisible="{Binding Import, Converter={x:Static ObjectConverters.IsNotNull}}" ToolTip.Tip="Shows exactly what would come in and asks what it needs to know. Nothing is imported yet." />
         <Button x:Name="SaveReport" Content="Save report…" Click="OnSave" ToolTip.Tip="Saves the whole report as a web page or a text file for yourself. It has the names of your commands in it, so do not share it." />
         <Button x:Name="ShowAnonymous" Content="Copy anonymous summary…" Command="{Binding ShowAnonymousCommand}" ToolTip.Tip="Shows a summary with only counts and Cuebot's version, no names or texts. You read it first, then copy it. Nothing is sent." />
         <Button x:Name="CloseReport" Content="Close report" Command="{Binding CloseCommand}" ToolTip.Tip="Closes the report, so you can check another backup. Nothing in your Cuebot has been changed." />
@@ -167,5 +178,8 @@
         </ListBox.DataTemplates>
       </ListBox>
     </Grid>
+
+    <tv:MoveImportView x:Name="ImportPanel" DataContext="{Binding Import}" IsVisible="{Binding $parent[tv:MoveReportView].((vm:MoveReportViewModel)DataContext).IsImport, FallbackValue=False}" />
+    <tv:MoveAfterView x:Name="AfterPanel" DataContext="{Binding After}" IsVisible="{Binding $parent[tv:MoveReportView].((vm:MoveReportViewModel)DataContext).IsAfter, FallbackValue=False}" />
   </Panel>
 </UserControl>

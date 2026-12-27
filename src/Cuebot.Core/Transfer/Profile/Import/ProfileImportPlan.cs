@@ -82,6 +82,9 @@ public sealed record ProfileImportOptions
     /// <summary>Items to take from the backup even though the file is older or they were changed or deleted in Cuebot.</summary>
     public IReadOnlySet<SourceId> TakeBackupVersion { get; init; } = new HashSet<SourceId>();
 
+    /// <summary>Take the items of a file that is older than the last one used, or does not say how old it is. What was changed or deleted in Cuebot stays.</summary>
+    public bool UseOlderBackup { get; init; }
+
     /// <summary>The answers about speech services and voices with an account.</summary>
     public SpeechChoices Speech { get; init; } = new();
 
@@ -114,6 +117,9 @@ public sealed class ProfileImportPlan
 
     /// <summary>The viewers in numbers, or null when the source has none. When they are left out, this is what would come over.</summary>
     public ViewerImportPreview? Viewers => Prepared?.Preview;
+
+    /// <summary>What to ask the streamer about this source. The same whatever was answered.</summary>
+    public ImportQuestions Questions { get; init; } = new();
 
     /// <summary>An import would write something.</summary>
     public bool HasChanges => Changes.Count > 0;

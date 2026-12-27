@@ -35,6 +35,9 @@ internal sealed record SpeechPlan
     /// <summary>The service whose key has to be entered in Cuebot.</summary>
     public string Key { get; init; } = "";
 
+    /// <summary>The voice of this computer that could speak until the key is there, when nobody said yes to that; or "".</summary>
+    public string CouldSpeak { get; init; } = "";
+
     /// <summary>What speaks in Cuebot, in words.</summary>
     public string Speaks { get; init; } = "";
 
@@ -66,6 +69,9 @@ internal sealed record SpeechPlan
         ["Uberduck"] = new("Uberduck", "Uberduck", "uberduck"),
         ["ElevenLabs"] = new("ElevenLabs", "ElevenLabs", "elevenlabs"),
     };
+
+    /// <summary>What a streamer calls a service of the other bot.</summary>
+    public static string TitleOf(string service) => Kinds.GetValueOrDefault(service)?.Title ?? service;
 
     public static SpeechPlan For(SourceStep step, VoiceNames names, SpeechChoices choices)
     {
@@ -122,7 +128,7 @@ internal sealed record SpeechPlan
             {
                 Voice = new(engine, saved, volume, rate, pitch, "", standIn?.Engine ?? "", standIn?.Id ?? "") { ImportId = id },
                 Speaks = ready ? $"the same {kind.Title} voice, with your key" : $"the same {kind.Title} voice, once you enter your key",
-                KeepOff = keep, Silent = silent, Key = ready ? "" : kind.Title,
+                KeepOff = keep, Silent = silent, CouldSpeak = saved.Length > 0 && !ready && standIn is null && !silent ? local?.Name ?? "" : "", Key = ready ? "" : kind.Title,
                 Sample = standIn is null ? null : new(standIn.Engine, standIn.Id, volume, rate, pitch, ""),
             };
         }

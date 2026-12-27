@@ -169,6 +169,7 @@ public sealed partial class ImportedViewers
         after.Run = change.After.Run;
         after.Salt = state.Salt;
         after.Erased = state.Erased;
+        after.LeftOut = state.LeftOut;
         after.ErasureKeyId = state.ErasureKeyId;
         after.ErasureKey = state.ErasureKey;
         after.Undo = [.. after.Undo, new(change.Record.Run, state.Token)];

@@ -72,6 +72,12 @@ internal sealed class ImportLedger : IImportStore, IDisposable
         get { lock (_gate) return _file.Value.LastRun; }
     }
 
+    /// <summary>Something of an import is in Cuebot, or was and the streamer deleted it.</summary>
+    public bool HasItems
+    {
+        get { lock (_gate) return _file.Value.Items.Count > 0; }
+    }
+
     // Called under the import lock. A second host may have loaded these stores before the first one committed.
     public void CheckCurrent()
     {

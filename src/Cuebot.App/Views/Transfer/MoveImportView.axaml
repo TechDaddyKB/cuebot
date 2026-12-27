@@ -1,0 +1,106 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Cuebot.App.ViewModels.Transfer"
+             xmlns:tv="using:Cuebot.App.Views.Transfer"
+             x:Class="Cuebot.App.Views.Transfer.MoveImportView"
+             x:DataType="vm:MoveImportViewModel">
+  <Panel>
+    <tv:MoveWorkView x:Name="WorkPanel" DataContext="{Binding Work}" IsVisible="{Binding IsOn}" />
+    <Panel IsVisible="{Binding HasConfirm}">
+      <tv:MoveConfirmView x:Name="ConfirmPanel" DataContext="{Binding Confirm}" />
+    </Panel>
+
+    <Grid x:Name="OpenPanel" RowDefinitions="*,Auto" IsVisible="{Binding IsOpen}">
+      <ScrollViewer x:Name="ImportScroll">
+        <StackPanel Spacing="10" MaxWidth="820" HorizontalAlignment="Left" Margin="0,0,12,0">
+          <TextBlock x:Name="ImportHeadline" Classes="h2" Text="{Binding Headline}" TextWrapping="Wrap" Margin="0" />
+          <TextBlock x:Name="ImportNotice" Classes="warning" Text="{Binding Notice}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" IsVisible="{Binding Notice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <StackPanel Spacing="4" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+            <TextBlock x:Name="ImportError" Classes="error" Text="{Binding Error}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
+            <TextBlock Text="{Binding Advice}" TextWrapping="Wrap" IsVisible="{Binding Advice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          </StackPanel>
+          <TextBlock Text="{Binding AgainText}" TextWrapping="Wrap" />
+
+          <!-- Only the questions this backup needs. -->
+          <Border x:Name="QuestionsCard" Classes="card" IsVisible="{Binding HasQuestions}">
+            <StackPanel Spacing="14">
+              <TextBlock Classes="h2" Text="Before you import" Margin="0" />
+              <StackPanel Spacing="4" IsVisible="{Binding AsksOlder}">
+                <TextBlock Text="{Binding OlderText}" TextWrapping="Wrap" />
+                <CheckBox x:Name="UseOlder" IsChecked="{Binding UseOlder}" AutomationProperties.HelpText="{Binding OlderText}">
+                  <TextBlock Text="{Binding OlderLabel}" TextWrapping="Wrap" />
+                </CheckBox>
+              </StackPanel>
+              <StackPanel Spacing="4" IsVisible="{Binding AsksVoices}">
+                <TextBlock Text="{Binding VoicesText}" TextWrapping="Wrap" />
+                <CheckBox x:Name="UseLocalVoices" IsChecked="{Binding UseLocalVoices}" AutomationProperties.HelpText="{Binding VoicesText}">
+                  <TextBlock Text="{Binding VoicesLabel}" TextWrapping="Wrap" />
+                </CheckBox>
+              </StackPanel>
+              <ItemsControl x:Name="SpeechQuestions" ItemsSource="{Binding SpeechQuestions}" IsVisible="{Binding SpeechQuestions.Count}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:MoveSpeechQuestion">
+                    <StackPanel Spacing="4" Margin="0,0,0,8">
+                      <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                      <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Selected}" MinWidth="280" AutomationProperties.Name="{Binding Text}" ToolTip.Tip="Steps that are left out stay in their action as a note, so you can add them yourself." />
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <StackPanel Spacing="4" IsVisible="{Binding AsksDates}">
+                <TextBlock Text="{Binding DatesText}" TextWrapping="Wrap" />
+                <ComboBox x:Name="QuoteDates" ItemsSource="{Binding DateChoices}" SelectedItem="{Binding QuoteDates}" MinWidth="280" AutomationProperties.Name="{Binding DatesText}" ToolTip.Tip="Used for all quotes with a date like this. The quotes themselves always come in." />
+              </StackPanel>
+              <CheckBox x:Name="BringNotes" IsChecked="{Binding BringNotes}" IsVisible="{Binding AsksNotes}">
+                <TextBlock Text="{Binding NotesLabel}" TextWrapping="Wrap" />
+              </CheckBox>
+              <StackPanel Spacing="6" IsVisible="{Binding AsksCounterFiles}">
+                <TextBlock Text="{Binding CounterFilesText}" TextWrapping="Wrap" />
+                <SelectableTextBlock x:Name="CounterFolder" Text="{Binding CounterFolder}" TextWrapping="Wrap" AutomationProperties.Name="{Binding CounterFolder, StringFormat='Folder for counter files: {0}'}" />
+                <WrapPanel ItemSpacing="8" LineSpacing="8">
+                  <Button x:Name="ChooseCounterFolder" Content="Choose another folder…" Click="OnChooseCounterFolder" ToolTip.Tip="Your streaming program can read the numbers from the files in this folder." />
+                  <Button Content="Use the suggested folder" Command="{Binding UseSuggestedFolderCommand}" IsVisible="{Binding HasOwnCounterFolder}" ToolTip.Tip="Goes back to the folder Cuebot suggested." />
+                </WrapPanel>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <Border x:Name="ViewersCard" Classes="card" IsVisible="{Binding HasViewers}">
+            <StackPanel Spacing="6">
+              <TextBlock Classes="h2" Text="Your viewers" Margin="0" />
+              <ItemsControl ItemsSource="{Binding ViewerLines}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,0,0,3" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <StackPanel Spacing="6" IsVisible="{Binding CanCheckYouTube}">
+                <TextBlock Text="{Binding YouTubeText}" TextWrapping="Wrap" />
+                <Button x:Name="CheckYouTube" Content="Ask YouTube now" Command="{Binding CheckYouTubeCommand}" ToolTip.Tip="Sends only the channel IDs to YouTube, with the account you connected to Cuebot. Nothing is imported yet." />
+              </StackPanel>
+              <TextBlock Classes="muted" Text="{Binding YouTubeResult}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" IsVisible="{Binding YouTubeResult, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            </StackPanel>
+          </Border>
+
+          <TextBlock Classes="h2" Text="What happens" Margin="0,4,0,0" />
+          <ItemsControl x:Name="ImportRows" ItemsSource="{Binding Rows}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:MoveStatusRow">
+                <tv:MoveStatusRowView />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </ScrollViewer>
+      <StackPanel Grid.Row="1" Spacing="6" Margin="0,8,0,4">
+        <TextBlock Classes="hint" Text="Cuebot makes a backup of itself first. Everything that could start by itself comes in switched off." />
+        <WrapPanel ItemSpacing="8" LineSpacing="8">
+          <Button x:Name="ImportButton" Content="Import" Classes="accent" Command="{Binding ImportCommand}" AutomationProperties.HelpText="{Binding Headline}" ToolTip.Tip="Brings in what the list shows. You can undo it later on this page." />
+          <Button x:Name="BackButton" Content="Back to the report" Command="{Binding BackCommand}" ToolTip.Tip="Goes back to the report. Nothing is imported." />
+          <TextBlock x:Name="Planning" Classes="muted" Text="Looking again…" VerticalAlignment="Center" IsVisible="{Binding IsPlanning}" AutomationProperties.LiveSetting="Polite" />
+        </WrapPanel>
+      </StackPanel>
+    </Grid>
+  </Panel>
+</UserControl>

@@ -34,19 +34,31 @@ public sealed class ImportPlanner
         Task.Run(() => Plan(source, report, options, cancel), cancel);
 
     /// <param name="report">The report the streamer read; made here when there is none.</param>
-    public ProfileImportPlan Plan(SourceProfile source, MoveReport? report = null, ProfileImportOptions? options = null, CancellationToken cancel = default)
+    /// <param name="viewers">Told how many viewers the report has counted.</param>
+    public ProfileImportPlan Plan(SourceProfile source, MoveReport? report = null, ProfileImportOptions? options = null, CancellationToken cancel = default, IProgress<long>? viewers = null)
     {
         options ??= new();
         var voices = _voices();
         // Answers, voices, output devices or alias names may have changed since the report was shown.
         if (report is not null && (report.SpeechChoices != options.Speech || report.VoiceNames?.Voices != voices)) report = null;
-        return Plan(source, report, options, ViewerAccounts.Of(source, cancel), report is not null ? report.VoiceNames : voices is null ? null : new VoiceNames(source.Info.Id, voices), cancel);
+        return Plan(source, report, options, ViewerAccounts.Of(source, cancel), report is not null ? report.VoiceNames : voices is null ? null : new VoiceNames(source.Info.Id, voices), cancel, viewers);
     }
+
+    /// <summary>
+    /// The same source with other answers, for Cuebot as it is now. The source may be closed: what an import needs of it was read
+    /// for the first plan.
+    /// </summary>
+    public Task<ProfileImportPlan> PlanAgainAsync(ProfileImportPlan plan, ProfileImportOptions options, CancellationToken cancel = default) => Task.Run(() =>
+    {
+        var voices = _voices();
+        var same = plan.Report.SpeechChoices == options.Speech && plan.Report.VoiceNames?.Voices == voices;
+        return Plan(plan.Profile, same ? plan.Report : null, options, plan.Accounts, same ? plan.Report.VoiceNames : voices is null ? null : new VoiceNames(plan.Profile.Info.Id, voices), cancel);
+    }, cancel);
 
     /// <summary>The same plan for Cuebot as it is now.</summary>
     internal ProfileImportPlan Again(ProfileImportPlan plan, CancellationToken cancel = default) => Plan(plan.Profile, plan.Report, plan.Options, plan.Accounts, plan.Report.VoiceNames, cancel);
 
-    private ProfileImportPlan Plan(SourceProfile source, MoveReport? report, ProfileImportOptions options, ViewerAccounts accounts, VoiceNames? voices, CancellationToken cancel)
+    private ProfileImportPlan Plan(SourceProfile source, MoveReport? report, ProfileImportOptions options, ViewerAccounts accounts, VoiceNames? voices, CancellationToken cancel, IProgress<long>? viewers = null)
     {
         var builder = new ProfileImportBuilder(source, options, _profile.Snapshot, _commands.Snapshot, _globals, _stores, _ledger, accounts, cancel)
         {
@@ -55,7 +67,7 @@ public sealed class ImportPlanner
         foreach (var part in _parts().OrderBy(p => p.Order)) part.Plan(builder);
 
         // The currency part has now resolved names and the streamer's choices for this plan.
-        report ??= MoveReportBuilder.Build(source, voices, options.Speech, Links, cancel);
+        report ??= MoveReportBuilder.Build(source, voices, options.Speech, Links, cancel, viewers);
         var drafts = builder.Drafts.ToDictionary(d => d.Source);
         var current = drafts.Values.SelectMany(d => d.Parts).GroupBy(p => p.Store)
             .ToDictionary(g => g.Key, g => g.Key.Read([.. g.Select(p => p.Key)]));
@@ -91,9 +103,11 @@ public sealed class ImportPlanner
             tasks.Add(new(MoveTaskKind.Review, "Read the imported actions, approve them, and switch them on.", []));
 
         var changes = Changes(decided.Values, tasks, source.Info.Saved);
+        var age = !decided.Values.Any(d => d.Older) ? ImportSourceAge.Newer : source.Info.Saved is null ? ImportSourceAge.Unknown : ImportSourceAge.Older;
         return new ProfileImportPlan
         {
             ProfileId = _profileId(), Profile = source, Report = report, Options = options, Accounts = accounts, Items = items, Tasks = tasks,
+            Questions = ImportQuestions.Of(source, voices, options.Speech, age, cancel),
             Prepared = builder.Viewers, Changes = changes, SwitchedOff = [.. SwitchedOff(items, decided, drafts)],
             Signature = ImportJson.Hash(string.Join('\n', decided.Values.SelectMany(d => d.Parts.Select(p => $"{p.Planned.Entry:D} {d.Status} {p.Write is not null} {p.Print} {(p.Now is null ? "-" : ImportJson.Hash(p.Now))}")))),
         };
@@ -136,7 +150,8 @@ public sealed class ImportPlanner
         public bool SwitchChanged { get; set; }
     }
 
-    private sealed record Decision(ProfileImportStatus Status, string Why, bool Newer, List<Part> Parts);
+    /// <param name="Older">The file is older than the last one used, or does not say how old it is, whatever was answered about that.</param>
+    private sealed record Decision(ProfileImportStatus Status, string Why, bool Newer, List<Part> Parts, bool Older = false);
 
     private Decision Decide(ProfileImportDraft draft, ProfileImportOptions options,
         Dictionary<IImportStore, IReadOnlyDictionary<string, string>> current, DateTimeOffset? saved)
@@ -183,8 +198,9 @@ public sealed class ImportPlanner
             : changed || added && parts.Any(p => p.Now is not null) ? ProfileImportStatus.Changed : added ? ProfileImportStatus.New : ProfileImportStatus.Unchanged;
         if ((deleted || edited) && !options.TakeBackupVersion.Contains(draft.Source))
             return new(status, deleted ? "You deleted it in Cuebot, so it stays away." : "You changed it in Cuebot, so it stays as it is.", newer, []);
-        if (older && !options.TakeBackupVersion.Contains(draft.Source))
-            return new(ProfileImportStatus.Skipped, (saved is null ? "This file does not say when it was made, so it may be older than the last one." : "This file is older than the last one used for this item.") + " Choose its version to replace the current one.", false, []);
+        older &= !deleted && !edited;
+        if (older && !options.UseOlderBackup && !options.TakeBackupVersion.Contains(draft.Source))
+            return new(ProfileImportStatus.Skipped, (saved is null ? "This file does not say when it was made, so it may be older than the last one." : "This file is older than the last one used for this item.") + " Choose its version to replace the current one.", false, [], true);
         if (deleted || edited) status = parts.All(p => p.Now is null) ? ProfileImportStatus.New : ProfileImportStatus.Changed;
 
         foreach (var part in parts.Where(p => p.SwitchChanged || p.Now is null || !p.Planned.Store.SamePrint(p.Print, p.Planned.Store.Print(p.Now))))
@@ -193,7 +209,7 @@ public sealed class ImportPlanner
         if (parts.Any(p => p.Planned.Store.Kind == ChatCommandStore.Id && p.Write is not null))
             foreach (var action in parts.Where(p => p.Planned.Store.Kind == ActionStore.Id && p.Write is null && p.Now is not null))
                 action.Write = ActionStore.Lock(action.Now!);
-        return new(status, "", false, parts);
+        return new(status, "", false, parts, older);
     }
 
     /// <summary>

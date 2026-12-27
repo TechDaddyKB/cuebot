@@ -80,6 +80,17 @@ public interface IImportStore
     {
     }
 
+    /// <summary>The store keeps data of its own about an import, beside the items themselves.</summary>
+    bool HasImportData => false;
+
+    /// <summary>
+    /// The streamer keeps the import for good: what only served to undo or repeat it is deleted, copies of the other bot's data
+    /// first of all. Throws when that is not possible; it is called again then, also after a restart.
+    /// </summary>
+    void Finish(DateTimeOffset at)
+    {
+    }
+
     /// <summary>Puts everything on the disk now; returns why that failed, or null.</summary>
     Exception? TrySave();
 }

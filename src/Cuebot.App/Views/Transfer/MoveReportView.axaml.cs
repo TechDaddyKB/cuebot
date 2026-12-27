@@ -17,20 +17,33 @@ public partial class MoveReportView : UserControl
     public MoveReportView()
     {
         InitializeComponent();
-        BusyPanel.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty && BusyPanel.IsVisible) FocusWhenShown(CancelRead); };
-        StartPanel.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty && StartPanel.IsVisible) FocusWhenShown(ChooseFile); };
-        ResultPanel.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty && ResultPanel.IsVisible) FocusWhenShown(SearchBox); };
+        BusyPanel.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty && BusyPanel.IsVisible) CancelRead.FocusWhenShown(); };
+        StartPanel.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty && StartPanel.IsVisible) ChooseFile.FocusWhenShown(); };
+        ResultPanel.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty && ResultPanel.IsVisible) SearchBox.FocusWhenShown(); };
         AnonymousPanel.PropertyChanged += (_, e) =>
         {
-            if (e.Property == IsVisibleProperty) FocusWhenShown(AnonymousPanel.IsVisible ? AnonymousText : ShowAnonymous);
+            if (e.Property == IsVisibleProperty) (AnonymousPanel.IsVisible ? AnonymousText : (Control)ShowAnonymous).FocusWhenShown();
         };
         ReportRows.AddHandler(KeyDownEvent, OnRowKey, RoutingStrategies.Tunnel);   // the list itself takes Enter to select
+        AddHandler(DragDrop.DragOverEvent, OnDragOver);
+        AddHandler(DragDrop.DropEvent, OnDrop);
+        // Something may have been approved or connected meanwhile.
+        AttachedToVisualTree += (_, _) => Dispatcher.UIThread.Post(() => _ = Vm?.RefreshAsync());
     }
 
-    private static void FocusWhenShown(Control control) => Dispatcher.UIThread.Post(() =>
+    private void OnDragOver(object? sender, DragEventArgs e)
     {
-        if (control.IsEffectivelyVisible) control.Focus(NavigationMethod.Tab);
-    });
+        if (Vm is not { CanDrop: true } || e.DataTransfer.TryGetFiles() is not { Length: > 0 }) e.DragEffects = DragDropEffects.None;
+        else e.DragEffects = DragDropEffects.Copy;
+        e.Handled = true;
+    }
+
+    private async void OnDrop(object? sender, DragEventArgs e)
+    {
+        if (Vm is not { } vm || e.DataTransfer.TryGetFiles() is not { Length: > 0 } files) return;
+        e.Handled = true;
+        await vm.DropAsync([.. files.Select(f => f.TryGetLocalPath())]);
+    }
 
     private MoveReportViewModel? Vm => DataContext as MoveReportViewModel;
 

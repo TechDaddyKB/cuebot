@@ -44,8 +44,8 @@ public sealed partial class MoveReportBuilder
         new MoveReportBuilder(profile, ProfileDestinationCatalog.Default, voices is null ? null : new VoiceNames(profile.Info.Id, voices), speech ?? new(), links ?? new Import.NoImportLinks(), cancel).Build(viewers);
 
     /// <summary>For a plan: the report and the import name the voices together.</summary>
-    internal static MoveReport Build(SourceProfile profile, VoiceNames? voices, SpeechChoices speech, Import.IImportLinks? links, CancellationToken cancel) =>
-        new MoveReportBuilder(profile, ProfileDestinationCatalog.Default, voices, speech, links ?? new Import.NoImportLinks(), cancel).Build(null);
+    internal static MoveReport Build(SourceProfile profile, VoiceNames? voices, SpeechChoices speech, Import.IImportLinks? links, CancellationToken cancel, IProgress<long>? viewers = null) =>
+        new MoveReportBuilder(profile, ProfileDestinationCatalog.Default, voices, speech, links ?? new Import.NoImportLinks(), cancel).Build(viewers);
 
     private MoveReport Build(IProgress<long>? viewers)
     {
