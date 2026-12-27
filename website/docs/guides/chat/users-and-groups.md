@@ -161,7 +161,7 @@ If the dates were saved by a newer Cuebot, update Cuebot to resume automatic che
   Cuebot also gives overdue viewers these 3 days when it first finds them after an update.
 - **YouTube left a channel out?** It may be hidden. Cuebot tries again. If the channel still cannot be checked
   by the deadline, Cuebot erases the viewer.
-- **The viewer shares points with another account?** Cuebot saves their points and pending refunds on the other
+- **The viewer shares points with another account?** Cuebot saves their points, watch time and pending refunds on the other
   account before removing the link. It tries Twitch first, then Kick. Private text from store orders is removed.
   If the move fails, Cuebot keeps the link so you can try again.
 - **Your computer's clock went back?** Cuebot waits with checking and erasing until it is right again, 3 days at most.

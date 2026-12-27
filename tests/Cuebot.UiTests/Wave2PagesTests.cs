@@ -665,6 +665,8 @@ public sealed class Wave2PagesTests : IAsyncDisposable
         Assert.Single(chat.RecentFeed());
         _host.Get<AccountLinks>().Link(new LinkedAccount("youtube", id, "Robin"), new LinkedAccount("twitch", "7", "Bird"));
         _host.Get<UserVariables>().Set("youtube", id, "Robin", "points", 5L, true);
+        var watch = _host.Get<Cuebot.Core.Users.WatchTime.WatchTimeService>();
+        watch.SetMany([new("youtube", id, "Robin", 65, 2)]);
         var (window, vm) = Open();
         var page = Page<UsersViewModel>(vm);
         vm.SelectedPage = page;
@@ -673,6 +675,7 @@ public sealed class Wave2PagesTests : IAsyncDisposable
         Save(window, "users-youtube-forget");
         Assert.Contains("Twitch", page.ForgetPrompt);
         Assert.Contains("Bird", page.ForgetPrompt);
+        Assert.Contains("watch time", page.ForgetPrompt);
         Assert.Contains("backups", page.ForgetPrompt);
         await page.ConfirmForgetCommand.ExecuteAsync(null);
         Pump();
@@ -682,6 +685,9 @@ public sealed class Wave2PagesTests : IAsyncDisposable
         Assert.Empty(Page<ChatViewModel>(vm).Messages);
         Assert.Empty(Page<ChatViewModel>(vm).Feed);
         Assert.Equal(5L, _host.Get<UserVariables>().Get("twitch", "7", "points"));
+        Assert.Null(watch.SavedFor("youtube", id));
+        var kept = watch.SavedFor("twitch", "7")!;
+        Assert.Equal((65L, 2L), (kept.Minutes, kept.OfflineMinutes));
         Assert.Empty(page.Users);
         window.Close();
     }

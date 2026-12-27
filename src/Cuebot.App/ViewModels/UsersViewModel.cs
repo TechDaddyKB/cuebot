@@ -158,8 +158,8 @@ public sealed partial class UsersViewModel : PageViewModel
         _forget = _viewerData.PreviewForget(viewer, IncludeLinked);
         static string Label(ViewerRef v) => $"{(v.UserName.Length > 0 ? v.UserName : v.UserId)} ({AccountLinks.DisplayName(v.Platform)})";
         var names = string.Join(", ", _forget.Accounts.Select(Label));
-        var points = _forget.Moves.Count == 0 ? "Their points will be deleted. "
-            : string.Join(" ", _forget.Moves.Select(m => $"YouTube points and refunds move to {Label(m.To)}.")) + (_forget.Accounts.Count > 1 ? " Other points on the listed accounts are deleted. " : " ");
+        var points = _forget.Moves.Count == 0 ? "Their points and watch time will be deleted. "
+            : string.Join(" ", _forget.Moves.Select(m => $"YouTube points, refunds and watch time move to {Label(m.To)}.")) + (_forget.Accounts.Count > 1 ? " Other points and watch time on the listed accounts are deleted. " : " ");
         ForgetPrompt = $"Forget {names}? " + points
             + "Cuebot removes their saved details, links and notes. Active bans keep the account ID. "
             + "Logs and older backups can still contain their data. Restoring a backup can bring it back. You cannot undo this.";
