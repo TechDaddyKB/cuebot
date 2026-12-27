@@ -26,8 +26,12 @@ public sealed class ImportTextJoinTests
         Assert.Contains(plan.Items.Single(i => i.Name == "Read").KeptOff, r => r.Contains("$local"));
         Assert.Contains(plan.Report.Items.Single(i => i.Name == "Read").TextCodes, c => c.Name == "local" && c.Status == TextCodeStatus.Unknown);
         Assert.False(world.Host.Action("Read").Enabled);
-        await world.ImportAsync();
+        world.Host.Globals.Set("color2", "red", persist: false);
+        Assert.False((await world.ImportAsync()).Plan.HasChanges);
         Assert.False(world.Host.Globals.Contains("wins3"));
+        world.Host.Globals.Set("color2", "mine as well", persist: true);
+        var updated = world.Host.Import.Planner.Plan(await world.ReadAsync());
+        Assert.Contains(updated.Items.Single(i => i.Name == "Set").Notes, n => n.Contains("color3"));
     }
 
     [Fact]

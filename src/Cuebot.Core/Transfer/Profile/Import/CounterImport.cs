@@ -50,8 +50,20 @@ internal sealed class CounterImport : IProfileImportPart
                 return Math.Abs(amount) > 1e15 ? "Its number is too large." : null;
             }
         }
+        if (shared.Length == 0) return;
+        // Running an imported command creates its temporary variable. It must keep that name on the next import.
+        var previous = builder.Source.Commands.Where(c => builder.IsKnown(c.Id, CommandImport.ActionRole))
+            .Select(c => builder.IdOf(c.Id, CommandImport.ActionRole)).ToHashSet();
+        var owned = builder.Profile.Actions.Where(a => a.Review?.FromProfile == true && previous.Contains(a.Id))
+            .SelectMany(a => TransferReferences.Walk(a.SubActions))
+            .Where(s => s.Type == "core.setGlobal" && s.Parameters.GetValueOrDefault("persisted") == StepTexts.No)
+            .ToLookup(s => s.Parameters.GetValueOrDefault("storeIn") ?? "", s => s.Parameters.GetValueOrDefault("name"), StringComparer.OrdinalIgnoreCase);
         foreach (var name in shared)
-            builder.SharedVariables[name] = free.Contains(name) || builder.Globals.Contains(name) ? Alternate(name, builder.Globals.Contains) : name;
+        {
+            bool Taken(string key) => builder.Globals.Contains(key) &&
+                (builder.Globals.IsPersisted(key) || !owned[name].Contains(key, StringComparer.OrdinalIgnoreCase));
+            builder.SharedVariables[name] = free.Contains(name) || Taken(name) ? Alternate(name, Taken) : name;
+        }
 
         string Alternate(string stem, Func<string, bool> taken)
         {
