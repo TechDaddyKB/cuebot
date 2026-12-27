@@ -53,6 +53,10 @@ internal sealed class ImportedEvents
     public static bool ById(TriggerMatch match) =>
         match.Trigger.Imported is { RewardId: not null } start && !Chosen(match.Trigger.Settings) && SameReward(start, match.Args);
 
+    /// <summary>A viewer with a welcome of their own did not also get the one for everybody.</summary>
+    public static bool IsWelcome(TriggerMatch match, bool personal) =>
+        match.Trigger.Imported?.Event == 59 && string.IsNullOrWhiteSpace(match.Trigger.Settings.GetValueOrDefault("welcome")) != personal;
+
     /// <summary>How many amounts a trigger answers to. Only the one with the fewest runs. Zero is no maximum.</summary>
     public static long Width(TriggerDefinition trigger)
     {
@@ -102,7 +106,7 @@ internal sealed class ImportedEvents
         }
     }
 
-    public IReadOnlyList<Dictionary<string, object?>> Runs(TriggerMatch match)
+    public IReadOnlyList<Dictionary<string, object?>> Runs(TriggerMatch match, SourceTextServices? services = null)
     {
         var start = match.Trigger.Imported!;
         var args = match.Args;
@@ -120,9 +124,16 @@ internal sealed class ImportedEvents
             or 300 or 301 or 320 or 321 or 600 or 601 or 610 or 620 or 621)
         {
             var actor = args.GetString("userId");
+            var id = actor;
             if (actor.Length == 0) actor = args.GetString("userName");
+            if (IsWelcome(match, personal: false) && services?.LeftOut?.Invoke(platform, id, args.GetString("userName")) == true) return [];
+            // The other bot welcomed a person once, whichever of their accounts they wrote with.
+            var others = start.Event == 59 && id.Length > 0 && services?.Links is { } links ? links.LinkedTo(platform, id) : [];
             lock (_seen)
+            {
+                if (others.Any(o => _seen.Contains((match.Action.Id, o.Platform.ToUpperInvariant(), o.UserId)))) return [];
                 if (!_seen.Add((match.Action.Id, platform.ToUpperInvariant(), actor))) return [];
+            }
         }
 
         if (args.TryGetValue("userInput", out var input)) args["rawInput"] = args["message"] = input;

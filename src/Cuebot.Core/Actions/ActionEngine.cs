@@ -171,7 +171,7 @@ public sealed class ActionEngine : IDisposable
             if (m.Trigger.Imported is null) Select(m);
             else
             {
-                var runs = _importedEvents.Runs(m);
+                var runs = _importedEvents.Runs(m, m.Trigger.Imported.Event == 59 ? TextServices?.Invoke() : null);
                 if (runs.Count == 0) record?.Set(m.Place, DispatchOutcome.HeldBack, null);
                 foreach (var args in runs) Select(m with { Args = args });
             }

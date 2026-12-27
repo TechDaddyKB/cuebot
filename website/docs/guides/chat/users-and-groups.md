@@ -45,6 +45,9 @@ An imported personal welcome uses **First words**. Keep the **Imported welcome I
 only for accounts linked to that welcome. Clearing it lets the trigger match everyone. A name alone never matches.
 Read and approve the action before switching it on. Personal and general welcomes share one queue and run one at a time.
 
+A viewer whose personal welcome is on gets only that one, not the imported general welcome too. Viewers you left out
+in the other bot never get the imported general welcome.
+
 ### Notes about a viewer
 
 Click a viewer. Type a **title** (like `Gardener`) or a **note** below the list, and click **Save note**. To remove

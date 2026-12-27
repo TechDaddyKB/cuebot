@@ -295,6 +295,49 @@ public sealed class ImportModerationTests
     }
 
     [Fact]
+    public async Task A_viewer_gets_one_welcome_and_left_out_viewers_only_their_own()
+    {
+        await using var w = new ViewerWorld();
+        var own = w.Source.AddCommand("CustomCommandModel", 0, new() { ["Name"] = "Own" }, [Say("Hello")]);
+        w.Source.AddCommand("EventCommandModel", 2, new() { ["EventType"] = 59, ["Name"] = "General" }, [Say("Hi")]);
+        w.Source.AddViewer("1", "own", fields: new() { ["EntranceCommandID"] = own });
+        w.Source.AddViewer("2", "bot", fields: new() { ["IsSpecialtyExcluded"] = true });
+        w.Source.AddViewer("3", "both", fields: new() { ["IsSpecialtyExcluded"] = true, ["EntranceCommandID"] = own });
+        await w.ImportAsync();
+        w.Links.Link(new("Twitch", "4", "four"), new("Kick", "5", "five"));
+        w.Host.Edit(p =>
+        {
+            p.Actions.Add(new() { Name = "Mine", Triggers = [new() { Type = "users.firstWords" }] });
+            foreach (var a in p.Actions)
+            {
+                a.Enabled = true;
+                StepApproval.Approve(a, StepApproval.Pending(a).Select(s => s.Hash));
+            }
+        });
+        var engine = w.Host.Get<ActionEngine>();
+        Assert.Equal("Own Mine", await Greets("Twitch", "1"));
+        Assert.Equal("Mine", await Greets("Twitch", "1"));
+        Assert.Equal("Mine", await Greets("Twitch", "2"));
+        Assert.Equal("Own Mine", await Greets("Twitch", "3"));
+        Assert.Equal("General Mine", await Greets("Twitch", "4"));
+        Assert.Equal("Mine", await Greets("Kick", "5"));
+        Assert.Equal("General Mine", await Greets("Kick", "1"));
+        // A personal welcome that is off made room for the one for everybody.
+        w.Host.Edit(p => p.Actions.Single(a => a.Name == "Own").Enabled = false);
+        Assert.Equal("General Mine", await Greets("Twitch", "1"));
+
+        async Task<string> Greets(string platform, string id)
+        {
+            var ran = new List<string>();
+            void Note(ActionRunStart run) { lock (ran) ran.Add(run.Action.Name); }
+            engine.RunStarted += Note;
+            await Task.WhenAll(engine.Dispatch(new BotEvent("users.firstWords", new Dictionary<string, object?> { ["platform"] = platform, ["userId"] = id, ["userName"] = "x" + id })));
+            engine.RunStarted -= Note;
+            return string.Join(' ', ran.OrderBy(n => n == "Mine"));
+        }
+    }
+
+    [Fact]
     public async Task Strikes_and_welcomes_are_exported_forgotten_and_follow_a_linked_account()
     {
         await using var w = new ViewerWorld();
