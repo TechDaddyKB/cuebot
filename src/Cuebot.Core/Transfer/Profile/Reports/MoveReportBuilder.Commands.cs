@@ -110,6 +110,7 @@ public sealed partial class MoveReportBuilder
                 }
             }
             CheckSetup(draft, step, where);
+            if (Import.AudioSteps.Problem(step) is { } voice) draft.Add(MoveOutcome.NeedsYou, where, voice);
             if (Import.LocalReview.Difference(step) is { } note) draft.Add(MoveOutcome.Differs, where, note);
             if (Import.LocalReview.MissingFile(step) is { } missing)
             {

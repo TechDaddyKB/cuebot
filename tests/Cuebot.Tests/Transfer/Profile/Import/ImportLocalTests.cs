@@ -57,9 +57,17 @@ public sealed class ImportLocalTests
     [InlineData("Consumables", 2, """{"ActionType":5,"Amount":"4"}""", "points.changeMany", "change", "Remove", "currency")]
     [InlineData("Consumables", 2, """{"ActionType":6}""", "points.resetAll", "currency", "Stars", "currency")]
     [InlineData("Consumables", 2, """{"ActionType":7}""", "points.resetUser", "currency", "Stars", "currency")]
+    [InlineData("Sound", 6, """{"ActionType":0,"VolumeScale":37,"FilePath":"x.wav"}""", "audio.playSound", "volume", "37", "audio device")]
+    [InlineData("Sound", 6, """{"FilePath":"x.wav"}""", "audio.playSound", "wait", "false", "audio device")]
+    [InlineData("Sound", 6, """{"ActionType":1}""", "audio.stopSounds", "tag", "", "")]
+    [InlineData("TextToSpeech", 10, """{"ProviderType":0,"Voice":"Local","Text":"$username"}""", "speech.speak", "text", "%userName%", "voice")]
+    [InlineData("TextToSpeech", 10, """{"ProviderType":2,"Voice":"Demo","Text":"hey"}""", "speech.speak", "wait", "false", "voice")]
+    [InlineData("TextToSpeech", 10, """{"ProviderType":3,"Voice":"Example:neural","WaitForFinish":true}""", "speech.speak", "wait", "true", "voice")]
+    [InlineData("TextToSpeech", 10, """{"ProviderType":4,"Text":"example"}""", "speech.speak", "badWordFilter", "false", "voice")]
+    [InlineData("TextToSpeech", 10, """{"ProviderType":10,"Voice":"Demo","Text":"hi"}""", "speech.speak", "text", "hi", "voice")]
     public async Task Local_step_and_report_agree(string kind, int number, string json, string type, string key, string expected, string difference)
     {
-        await using var w = new ImportWorld(s => s.AddSingleton<IImportLinks, Links>());
+        await using var w = new ImportWorld(s => s.AddSingleton<IImportLinks, Links>().AddSingleton<IImportAudio>(new Audio()));
         var fields = JsonNode.Parse(json)!.AsObject();
         if (kind == "Consumables") fields["CurrencyID"] = Coins;
         w.AddChat("Local", "local", [Step(kind + "ActionModel", number, fields)]);
@@ -73,7 +81,7 @@ public sealed class ImportLocalTests
         Assert.Equal(report.Outcome, item.Outcome);
         Assert.Empty(item.Placeholders);
         if (difference.Length > 0) Assert.Contains(report.Reasons, r => r.Text.Contains(difference) && item.Notes.Contains(r.Text));
-        if (kind is "File" or "ExternalProgram" or "Script" or "Input" or "WebRequest" or "Sound")
+        if (kind is "File" or "ExternalProgram" or "Script" or "Input" or "WebRequest" || type == "audio.playSound")
         {
             Assert.Equal(MoveOutcome.NeedsYou, item.Outcome);
             Assert.NotEmpty(StepApproval.Pending(action));
@@ -154,5 +162,107 @@ public sealed class ImportLocalTests
         var context = new ActionRunContext(action, new() { ["input0"] = "5", ["userInput"] = "5" }, w.Host.Get<ActionEngine>(), w.Host.Globals, w.Host.Log, 0);
         var handler = w.Host.Get<IEnumerable<ISubActionHandler>>().Single(h => h.TypeId == set.Type);
         Assert.Equal("2", ActionEngine.ResolveParameters(handler, set, context)["value"]);
+    }
+
+    private sealed class Audio : IImportAudio
+    {
+        public int Reads { get; private set; }
+        public Dictionary<string, ImportedVoice> Voices { get; } = [];
+        public IReadOnlyList<(string Id, string Name)> Devices()
+        {
+            Reads++;
+            return [("id1", "Output"), ("id2", "Long output name cut at thirty one characters"), ("id3", "Other"), ("id4", "Other")];
+        }
+        public void AddVoice(ProfileImportDraft item, string name, ImportedVoice voice) => Voices[name] = voice;
+    }
+
+    [Fact]
+    public async Task Sound_and_speech_share_the_device_list_and_equal_voices_share_one_alias()
+    {
+        var audio = new Audio();
+        await using var w = new ImportWorld(s => s.AddSingleton<IImportAudio>(audio));
+        w.Source.Json["DefaultAudioOutput"] = "Output";
+        JsonObject Say() => Step("TextToSpeechActionModel", 10, new() { ["ProviderType"] = 0, ["Text"] = "hi", ["Voice"] = "Test", ["Volume"] = 35, ["Pitch"] = -3, ["Rate"] = 10 });
+        w.AddChat("Play", "play", [Say(), Say(), Step("SoundActionModel", 6, new() { ["FilePath"] = "first.wav|second.wav", ["OutputDevice"] = "Long output name cut at thirty one characters"[..31], ["WaitForFinish"] = true }),
+            Step("SoundActionModel", 6, new() { ["ActionType"] = 1 })]);
+        var plan = w.Host.Import.Planner.Plan(await w.ReadAsync());
+        Assert.Equal(1, audio.Reads);
+        await w.Host.Import.ApplyAsync(plan);
+        var voice = Assert.Single(audio.Voices);
+        Assert.Equal(new ImportedVoice("windows", "Test", 35, 10, -3, "id1"), voice.Value);
+        var steps = TransferReferences.Walk(w.Host.Action("Play").SubActions).ToList();
+        Assert.Equal([voice.Key, voice.Key], steps.Where(s => s.Type == "speech.speak").Select(s => s.Parameters["alias"]));
+        Assert.Equal(["first.wav", "second.wav"], steps.Where(s => s.Type == "audio.playSound").Select(s => s.Parameters["file"]));
+        Assert.All(steps.Where(s => s.Type == "audio.playSound"), s =>
+        {
+            Assert.Equal("true", s.Parameters["wait"]);
+            Assert.Equal("id2", s.Parameters["device"]);
+        });
+        Assert.Contains(steps, s => s.Type == "speech.skip");
+        Assert.Contains(steps, s => s.Type == "speech.clearQueue");
+    }
+
+    [Theory]
+    [InlineData("TextToSpeech", 10, "ProviderType", 1)]
+    [InlineData("TextToSpeech", 10, "ProviderType", 5)]
+    [InlineData("TextToSpeech", 10, "ProviderType", 6)]
+    [InlineData("TextToSpeech", 10, "ProviderType", 7)]
+    [InlineData("TextToSpeech", 10, "ProviderType", 8)]
+    [InlineData("TextToSpeech", 10, "ProviderType", 9)]
+    [InlineData("Voicemod", 28, "ActionType", 2)]
+    [InlineData("Voicemod", 28, "ActionType", 3)]
+    [InlineData("Voicemod", 28, "ActionType", 4)]
+    [InlineData("Voicemod", 28, "ActionType", 5)]
+    [InlineData("Voicemod", 28, "ActionType", 6)]
+    [InlineData("Voicemod", 28, "ActionType", 7)]
+    [InlineData("Input", 4, "Mouse", 1)]
+    [InlineData("Input", 4, "ActionType", 2)]
+    [InlineData("Script", 38, "ActionType", 2)]
+    [InlineData("Moderation", 22, "ActionType", 7)]
+    [InlineData("Moderation", 22, "ActionType", 8)]
+    [InlineData("Moderation", 22, "ActionType", 9)]
+    [InlineData("Moderation", 22, "ActionType", 10)]
+    [InlineData("Moderation", 22, "ActionType", 11)]
+    public async Task Unsupported_or_ambiguous_choice_only_makes_a_disabled_note(string kind, int number, string field, int choice)
+    {
+        var audio = new Audio();
+        await using var w = new ImportWorld(s => s.AddSingleton<IImportAudio>(audio));
+        var settings = new JsonObject { [field] = choice };
+        if (field == "Mouse") settings["ActionType"] = 0;
+        w.AddChat("Check", "check", [Step(kind + "ActionModel", number, settings)]);
+        var plan = (await w.ImportAsync()).Plan;
+        var item = plan.Items.Single(i => i.Name == "Check");
+        var report = plan.Report.Items.Single(i => i.Name == "Check");
+        Assert.Equal(report.Outcome, item.Outcome);
+        Assert.True(report.Outcome >= MoveOutcome.NeedsYou);
+        Assert.Single(item.Placeholders);
+        Assert.False(Assert.Single(w.Host.Action("Check").SubActions).Enabled);
+        Assert.Empty(audio.Voices);
+    }
+
+    [Theory]
+    [InlineData("Sound", 6, """{"ActionType":0,"FilePath":"https://example.invalid/sample.wav"}""", "web address")]
+    [InlineData("Sound", 6, """{"ActionType":0,"FilePath":"file.wav","VolumeScale":101}""", "volume")]
+    [InlineData("TextToSpeech", 10, """{"ProviderType":0,"Rate":11}""", "pitch")]
+    [InlineData("TextToSpeech", 10, """{"ProviderType":0,"SSML":true}""", "plain text")]
+    [InlineData("TextToSpeech", 10, """{"ProviderType":0,"Voice":"__ANY_RANDOM_VOICE__"}""", "random")]
+    public async Task Audio_settings_that_cannot_be_kept_get_the_same_explanation(string kind, int number, string json, string reason)
+    {
+        await using var w = new ImportWorld(s => s.AddSingleton<IImportAudio>(new Audio()));
+        w.AddChat("Audio", "audio", [Step(kind + "ActionModel", number, JsonNode.Parse(json)!.AsObject())]);
+        var plan = (await w.ImportAsync()).Plan;
+        var note = Assert.Single(plan.Items.Single(i => i.Name == "Audio").Placeholders);
+        var report = plan.Report.Items.Single(i => i.Name == "Audio");
+        Assert.Contains(report.Reasons, r => r.Text.Contains(reason) && note.Contains(r.Text));
+    }
+
+    [Fact]
+    public async Task Two_devices_with_the_same_name_need_a_choice()
+    {
+        await using var w = new ImportWorld(s => s.AddSingleton<IImportAudio>(new Audio()));
+        w.AddChat("Audio", "audio", [Step("SoundActionModel", 6, new() { ["FilePath"] = "file.wav", ["OutputDevice"] = "Other" })]);
+        var plan = (await w.ImportAsync()).Plan;
+        Assert.Contains(plan.Items.Single(i => i.Name == "Audio").KeptOff, r => r.Contains("one device"));
+        Assert.Equal("", Assert.Single(w.Host.Action("Audio").SubActions).Parameters["device"]);
     }
 }

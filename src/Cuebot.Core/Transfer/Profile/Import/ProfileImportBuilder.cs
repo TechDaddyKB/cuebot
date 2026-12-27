@@ -41,6 +41,7 @@ public sealed class ProfileImportBuilder
     internal Dictionary<string, string> CommandGroups { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     internal HashSet<int> EventNumbers { get; } = [];
+    internal IReadOnlyList<(string Id, string Name)>? AudioDevices { get; set; }
 
     internal Dictionary<string, string> SharedVariables { get; } = new(StringComparer.OrdinalIgnoreCase);
 

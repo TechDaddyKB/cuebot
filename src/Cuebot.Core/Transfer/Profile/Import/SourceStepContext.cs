@@ -166,6 +166,8 @@ internal sealed class SourceStepTranslators
     private StepTranslation Find(SourceStep step, SourceStepContext context)
     {
         if (!step.IsKnown) return StepTranslation.NotYet("Cuebot does not know this step.");
+        if (step.Fields.Choice("ProviderType")?.IsUncertain == true || step.Fields.Choice("ActionType")?.IsUncertain == true)
+            return StepTranslation.NotYet("This number meant different things in different versions. Choose the setting again.");
         // The report's rules decide what cannot come over, so that the report and the import never disagree.
         foreach (var rule in _rules.Find(step))
             if (!rule.IsKnown) return StepTranslation.NotYet("Cuebot cannot tell what this step does.");
