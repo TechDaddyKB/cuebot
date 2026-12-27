@@ -1,4 +1,6 @@
+using System.Runtime.InteropServices;
 using Microsoft.Data.Sqlite;
+using Microsoft.Win32.SafeHandles;
 
 namespace Cuebot.Tests.Transfer.Profile;
 
@@ -51,9 +53,24 @@ internal sealed partial class SourceProfile
     /// <summary>Reads a file SQLite has open (Windows needs the sharing to be said).</summary>
     private static byte[] ReadShared(string path)
     {
-        using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var handle = OperatingSystem.IsMacOS() ? OpenMacSnapshot(path)
+            : File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var file = new FileStream(handle, FileAccess.Read);
         var bytes = new byte[file.Length];
         file.ReadExactly(bytes);
         return bytes;
     }
+
+    private static SafeFileHandle OpenMacSnapshot(string path)
+    {
+        // SQLite holds an exclusive lock during cache spill. Open read-only without FileStream's share lock.
+        const int closeOnExec = 0x01000000;
+        var handle = Open(path, closeOnExec);
+        if (handle.IsInvalid)
+            throw new IOException($"Could not open the SQLite fixture '{path}' (errno {Marshal.GetLastPInvokeError()}).");
+        return handle;
+    }
+
+    [DllImport("libSystem.B.dylib", EntryPoint = "open", SetLastError = true)]
+    private static extern SafeFileHandle Open([MarshalAs(UnmanagedType.LPUTF8Str)] string path, int flags);
 }
