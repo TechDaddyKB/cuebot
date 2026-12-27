@@ -37,10 +37,10 @@ public sealed partial class MediaRequests
         lock (_gate)
         {
             var changed = false;
-            var to = moves.ToDictionary(m => m.From.Key, m => m.To);
+            var to = moves.ToDictionary(m => m.SourceKey, m => m.To);
             foreach (var i in Doc.Queue)
             {
-                if (!to.TryGetValue(UserRecord.KeyOf(i.Platform, i.UserId, i.UserName), out var other)) continue;
+                if (!to.TryGetValue(ViewerMove.Key(i.Platform, i.UserId), out var other)) continue;
                 (i.Platform, i.UserId, i.UserName) = (other.Platform, other.UserId, other.UserName);
                 changed = true;
             }

@@ -59,10 +59,10 @@ public sealed partial class ChatPolls
         {
             if (Doc.Prediction is not { } prediction) return;
             var changed = false;
-            var to = moves.ToDictionary(m => m.From.Key, m => m.To);
+            var to = moves.ToDictionary(m => m.SourceKey, m => m.To);
             foreach (var (key, bet) in prediction.Bets.ToArray())
             {
-                if (bet.UserId.Length == 0 || !to.TryGetValue(UserRecord.KeyOf(bet.Platform, bet.UserId, bet.UserName), out var other)) continue;
+                if (bet.UserId.Length == 0 || !to.TryGetValue(ViewerMove.Key(bet.Platform, bet.UserId), out var other)) continue;
                 prediction.Bets.Remove(key);
                 (bet.Platform, bet.UserId, bet.UserName) = (other.Platform, other.UserId, other.UserName);
                 var otherKey = $"{other.Platform.ToLowerInvariant()}:{other.UserId}";

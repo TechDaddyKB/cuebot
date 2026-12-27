@@ -37,6 +37,29 @@ public sealed class YouTubeWalletTests : IDisposable
     }
 
     [Fact]
+    public async Task Two_channel_ids_differing_in_case_cannot_erase_each_others_wallet()
+    {
+        var first = Id(1)[..^1] + "A";
+        var second = Id(1)[..^1] + "a";
+        _h.Give(first, 40);
+        await _h.Run();
+        _h.Clock.Now = Start.AddDays(29);
+        _h.YouTube.IsSignedIn = false;
+        _h.Give(second, 70);
+        await _h.Run();
+        _h.Restart();
+        await _h.Days(1);
+        Assert.Equal(0, _h.PointsOf(first));
+        Assert.Equal(70, _h.PointsOf(second));
+        _h.Give(first, 40);
+        _h.Links.Link(new LinkedAccount("youtube", second, "Another"), _twitch);
+        _h.Viewers.Forget("youtube", first, "Viewer");
+        Assert.True(_h.Links.IsLinked("youtube", second));
+        Assert.Equal(70, _h.PointsOf(second));
+        Assert.Equal(0, _h.PointsOf("7", "twitch"));
+    }
+
+    [Fact]
     public void Unlinking_while_the_confirmation_is_open_cancels_the_erase()
     {
         Link();

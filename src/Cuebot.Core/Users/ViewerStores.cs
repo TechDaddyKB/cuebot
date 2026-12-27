@@ -18,7 +18,12 @@ public sealed record ViewerHolding(string UserId, string UserName, bool WorthKee
 }
 
 /// <summary>A viewer's shared things go to another of their linked accounts before this one is erased.</summary>
-public sealed record ViewerMove(ViewerRef From, ViewerRef To);
+public sealed record ViewerMove(ViewerRef From, ViewerRef To)
+{
+    // Wallets keep the original case of the channel id, unlike the old chat counters.
+    internal static string Key(string platform, string userId) => platform.ToLowerInvariant() + ":" + userId;
+    internal string SourceKey => Key(From.Platform, From.UserId);
+}
 
 /// <summary>A viewer's current name on the platform.</summary>
 /// <param name="Handle">With its '@', or empty.</param>

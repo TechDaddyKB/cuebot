@@ -25,9 +25,12 @@ public static class SecretJson
     /// </summary>
     private static readonly ConditionalWeakTable<object, ConcurrentDictionary<(string Path, string Name), Origin>> Origins = new();
 
+    // Match JsonNode.Parse on read. Dictionary keys such as YouTube channel ids can differ only in case.
+    private static readonly JsonSerializerOptions WriteOptions = new(Json.Options) { PropertyNameCaseInsensitive = false };
+
     public static string Serialize<T>(T value, string path)
     {
-        var node = JsonSerializer.SerializeToNode(value, Json.Options);
+        var node = JsonSerializer.SerializeToNode(value, WriteOptions);
         var found = new List<Found>();
         Collect(value, node, "", true, found);
         if (found.Exists(f => f.Value.Length > 0) || HasStore(path))

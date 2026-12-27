@@ -43,10 +43,10 @@ public sealed partial class Giveaways
         {
             if (Doc.Current is not { Status: OpenStatus or ClosedStatus } run) return;
             var changed = false;
-            var to = moves.ToDictionary(m => m.From.Key, m => m.To);
+            var to = moves.ToDictionary(m => m.SourceKey, m => m.To);
             foreach (var (key, e) in run.Entrants.ToArray())
             {
-                if (!to.TryGetValue(UserRecord.KeyOf(e.Platform, e.UserId, e.UserName), out var other)) continue;
+                if (!to.TryGetValue(ViewerMove.Key(e.Platform, e.UserId), out var other)) continue;
                 run.Entrants.Remove(key);
                 var otherKey = $"{other.Platform.ToLowerInvariant()}:{other.UserId}";
                 if (run.Entrants.TryGetValue(otherKey, out var theirs)) theirs.Tickets += e.Tickets;

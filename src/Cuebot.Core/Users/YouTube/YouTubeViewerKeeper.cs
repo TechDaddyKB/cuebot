@@ -60,7 +60,7 @@ public sealed class YouTubeViewerKeeper : IViewerDataStore
             _status = new YouTubeKeepStatus { Problem = "Update Cuebot to read the saved YouTube viewer dates. Automatic checks and erasing are paused." };
             log.Warn("Users", _status.Problem);
         }
-        var dates = new Dictionary<string, YouTubeViewerDates>(StringComparer.OrdinalIgnoreCase);
+        var dates = new Dictionary<string, YouTubeViewerDates>(StringComparer.Ordinal);
         foreach (var (id, value) in _data.Viewers ?? [])
             if (value is not null) dates[id] = value;
         _data.Viewers = dates;
@@ -140,7 +140,7 @@ public sealed class YouTubeViewerKeeper : IViewerDataStore
             var now = _time.GetUtcNow();
             if (StartRun(now) is not { } wasClosed) return Status;
             var rows = Read(viewers, now, wasClosed);
-            var gone = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var gone = new HashSet<string>(StringComparer.Ordinal);
             string? problem = null;
             if (KeepInactive) problem = await RefreshAsync(viewers, rows, now, gone, ct).ConfigureAwait(false);
 
@@ -213,7 +213,7 @@ public sealed class YouTubeViewerKeeper : IViewerDataStore
     /// <summary>Everyone any store knows on YouTube, with their dates; viewers worth keeping get dates when they have none.</summary>
     private Dictionary<string, Row> Read(ViewerData viewers, DateTimeOffset now, bool wasClosed)
     {
-        var rows = new Dictionary<string, Row>(StringComparer.OrdinalIgnoreCase);
+        var rows = new Dictionary<string, Row>(StringComparer.Ordinal);
         var byName = new Dictionary<string, Row?>(StringComparer.OrdinalIgnoreCase);
         var nameOnly = new List<ViewerHolding>();
 
@@ -224,6 +224,9 @@ public sealed class YouTubeViewerKeeper : IViewerDataStore
             row.Written = Newest(row.Written, h.Written == DateTimeOffset.MinValue ? null : h.Written > now ? now : h.Written);
         }
 
+        // A few old stores only have a lower-case id. Join those to an unambiguous channel,
+        // but never join two different channel ids just because their lower-case forms match.
+        var legacy = new List<ViewerHolding>();
         foreach (var h in viewers.Holdings(ViewerData.YouTube))
         {
             if (h.UserId.Length == 0)
@@ -231,8 +234,25 @@ public sealed class YouTubeViewerKeeper : IViewerDataStore
                 nameOnly.Add(h);
                 continue;
             }
-            if (!rows.TryGetValue(h.UserId, out var row)) rows[h.UserId] = row = new Row(h.UserId);
-            else if (!row.CanCheck && YouTubeChannelChecker.IsChannelId(h.UserId)) row.Id = h.UserId;   // some stores keep ids in lower case
+            if (h.UserId.Length == 24 && h.UserId.StartsWith("uc", StringComparison.Ordinal))
+            {
+                legacy.Add(h);
+                continue;
+            }
+            AddAccount(h, h.UserId);
+        }
+        if (legacy.Count > 0)
+        {
+            var ids = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+            foreach (var key in rows.Keys.Where(YouTubeChannelChecker.IsChannelId))
+                if (!ids.TryAdd(key, key)) ids[key] = null;
+            foreach (var h in legacy)
+                if (!ids.TryGetValue(h.UserId, out var id) || id is not null) AddAccount(h, id ?? h.UserId);
+        }
+
+        void AddAccount(ViewerHolding h, string id)
+        {
+            if (!rows.TryGetValue(id, out var row)) rows[id] = row = new Row(id);
             Add(row, h);
             foreach (var name in new[] { h.UserName, h.OtherName })
             {
@@ -329,7 +349,7 @@ public sealed class YouTubeViewerKeeper : IViewerDataStore
         // A call costs the same for 1 id as for 50, so the last one is filled up with the next in line.
         var fill = now + Retention - TimeSpan.FromDays(10);
         var ids = all.Take(calls * YouTubeChannelChecker.IdsPerCall).TakeWhile(r => r.Expires <= fill).Select(r => r.Id).ToArray();
-        var found = new Dictionary<string, ViewerName>(StringComparer.OrdinalIgnoreCase);
+        var found = new Dictionary<string, ViewerName>(StringComparer.Ordinal);
         var unsaved = 0;
         var perSave = Math.Max(CallsPerSave, calls / 20);
 
@@ -378,7 +398,8 @@ public sealed class YouTubeViewerKeeper : IViewerDataStore
     {
         int inactive = 0, missing = 0, late = 0;
         var keep = KeepInactive;
-        var expired = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var expired = new HashSet<string>(StringComparer.Ordinal);
+        var legacyExpired = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var expiredNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var keptNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var erase = new List<ViewerRef>();
@@ -396,7 +417,8 @@ public sealed class YouTubeViewerKeeper : IViewerDataStore
                 if (row.Worth) kept.Add(row);
                 continue;
             }
-            expired.Add(UserRecord.KeyOf(ViewerData.YouTube, key, ""));
+            expired.Add(key);
+            if (row.CanCheck) legacyExpired.Add(key);
             expiredNames.UnionWith(row.Names);
             if (!row.Worth) continue;
             erase.Add(new ViewerRef(ViewerData.YouTube, row.NameOnly ? "" : row.Id, row.Names.FirstOrDefault() ?? ""));
@@ -407,11 +429,13 @@ public sealed class YouTubeViewerKeeper : IViewerDataStore
 
         // A new viewer can arrive between the snapshot and the store visits. Only erase known expired rows.
         expiredNames.ExceptWith(keptNames);
+        legacyExpired.ExceptWith(rows.Keys.Where(id => !expired.Contains(id)));
         var result = expired.Count == 0 ? null : viewers.ForgetYouTube(erase, v =>
-            (v.UserId.Length == 0 ? expiredNames.Contains(v.UserName) : expired.Contains(v.Key)) && !viewers.SeenSince(v, started));
+            (v.UserId.Length == 0 ? expiredNames.Contains(v.UserName) : expired.Contains(v.UserId)
+                || (v.UserId.StartsWith("uc", StringComparison.Ordinal) && legacyExpired.Contains(v.UserId))) && !viewers.SeenSince(v, started));
         if (result?.Incomplete == true)
         {
-            kept.AddRange(rows.Values.Where(r => r.Worth && expired.Contains(UserRecord.KeyOf(ViewerData.YouTube, r.Id, ""))));
+            kept.AddRange(rows.Values.Where(r => r.Worth && expired.Contains(r.Id)));
             return kept;
         }
         lock (_gate)

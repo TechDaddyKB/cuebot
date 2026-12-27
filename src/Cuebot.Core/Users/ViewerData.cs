@@ -74,15 +74,15 @@ public sealed class ViewerData(IEnumerable<IViewerDataStore> stores, UserRegistr
 
     private IReadOnlyList<ViewerMove> MovesFor(IReadOnlyCollection<ViewerRef> viewers)
     {
-        var leaving = viewers.Where(v => v.UserId.Length > 0).Select(v => v.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var leaving = viewers.Where(v => v.UserId.Length > 0).Select(v => ViewerMove.Key(v.Platform, v.UserId)).ToHashSet(StringComparer.Ordinal);
         if (links is null || leaving.Count == 0) return [];
         var moves = new List<ViewerMove>();
         foreach (var group in links.Groups)
         {
-            var to = group.Accounts.Where(a => !IsYouTube(a.Platform) && !leaving.Contains(Ref(a).Key))
+            var to = group.Accounts.Where(a => !IsYouTube(a.Platform) && !leaving.Contains(a.Key))
                 .OrderBy(a => a.Platform switch { "twitch" => 0, "kick" => 1, _ => 2 }).FirstOrDefault();
             if (to is null) continue;
-            foreach (var from in group.Accounts.Where(a => IsYouTube(a.Platform) && leaving.Contains(Ref(a).Key)))
+            foreach (var from in group.Accounts.Where(a => IsYouTube(a.Platform) && leaving.Contains(a.Key)))
                 moves.Add(new ViewerMove(Ref(from), Ref(to)));
         }
         return moves;
@@ -93,11 +93,11 @@ public sealed class ViewerData(IEnumerable<IViewerDataStore> stores, UserRegistr
     // Stop before removing links if a balance or an outstanding refund could not be saved.
     private bool MoveShared(IReadOnlyList<ViewerMove> moves, out HashSet<string> moved)
     {
-        moved = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        moved = new HashSet<string>(StringComparer.Ordinal);
         if (moves.Count == 0) return true;
         if (stores.OfType<Points.PointsService>().FirstOrDefault() is not IViewerDataStore wallet) return false;
         if (!Try(wallet.Name, "move shared points in", () => wallet.MoveTo(moves))) return false;
-        moved.UnionWith(moves.Select(m => m.From.Key));
+        moved.UnionWith(moves.Select(m => m.SourceKey));
         foreach (var store in stores)
             if (store != wallet && !Try(store.Name, "move shared points in", () => store.MoveTo(moves))) return false;
         return true;
@@ -228,7 +228,7 @@ public sealed class ViewerData(IEnumerable<IViewerDataStore> stores, UserRegistr
             {
                 // The wallet transaction already removed those variables. Anything there now is newer.
                 var n = store is Variables.UserVariables && moved is { Count: > 0 }
-                    ? store.Forget(v => !moved.Contains(v.Key) && match(v))
+                    ? store.Forget(v => !moved.Contains(ViewerMove.Key(v.Platform, v.UserId)) && match(v))
                     : store.Forget(match);
                 if (n > 0) counts[store.Name] = n;
             }
@@ -272,7 +272,8 @@ public sealed class ViewerData(IEnumerable<IViewerDataStore> stores, UserRegistr
     public static bool Same(ViewerRef v, string platform, string userId, string userName) =>
         string.Equals(v.Platform, platform, StringComparison.OrdinalIgnoreCase)
         && (!string.IsNullOrEmpty(userId) && !string.IsNullOrEmpty(v.UserId)
-            ? string.Equals(v.UserId, userId, StringComparison.OrdinalIgnoreCase)
+            ? string.Equals(v.UserId, userId, IsYouTube(platform) && YouTubeChannelChecker.IsChannelId(v.UserId)
+                && YouTubeChannelChecker.IsChannelId(userId) ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase)
             : string.Equals(v.UserName, userName, StringComparison.OrdinalIgnoreCase));
 
     public void Dispose()
