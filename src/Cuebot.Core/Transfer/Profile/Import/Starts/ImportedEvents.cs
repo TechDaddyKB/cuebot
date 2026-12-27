@@ -9,19 +9,20 @@ namespace Cuebot.Core.Transfer.Profile.Import;
 internal sealed class ImportedEvents
 {
     private readonly HashSet<(Guid, string, string)> _seen = [];
+    private readonly Dictionary<string, long> _bundles = new(StringComparer.Ordinal);
     private readonly Dictionary<(Guid, string), Dictionary<string, IReadOnlyDictionary<string, object?>>> _present = [];
 
-    public static bool Matches(ImportedStart start, string type, Dictionary<string, object?> args)
+    public static bool Matches(ImportedStart start, IReadOnlyDictionary<string, string> settings, Dictionary<string, object?> args)
     {
-        if (start.RewardId is { } reward && !string.Equals(reward, args.GetString("rewardId"), StringComparison.OrdinalIgnoreCase)) return false;
-        if (start.Minimum is { } min && (!Number(args, type == "twitch.cheer" ? "bits" : "kicks", out var amount)
-            || amount < min || amount > start.Maximum)) return false;
+        // A reward chosen in the trigger takes the place of the ID that came with the import.
+        if (start.RewardId is { } reward && string.IsNullOrWhiteSpace(settings.GetValueOrDefault("rewardTitle")) && string.IsNullOrWhiteSpace(settings.GetValueOrDefault("reward"))
+            && !string.Equals(reward, args.GetString("rewardId"), StringComparison.OrdinalIgnoreCase)) return false;
         if (start.GiftLimit is > 0 and var limit)
         {
             if (start.Event is 22 or 222 or 322 or 622)
             {
-                if (Number(args, "gifts", out var gifts) && gifts > limit) return false;
-                if (limit == 1 && args.GetString("communityGiftId").Length > 0) return false;
+                // Each platform says in its own way how many gifts belong together.
+                if (Number(args, "gifts", out var gifts) && gifts > limit || Number(args, "subBombCount", out gifts) && gifts > limit) return false;
             }
             else if ((Number(args, "total", out var total) || Number(args, "gifts", out total)) && total <= limit) return false;
         }
@@ -38,13 +39,62 @@ internal sealed class ImportedEvents
         };
     }
 
+    /// <summary>How many amounts a trigger answers to. Only the one with the fewest runs. Zero is no maximum.</summary>
+    public static long Width(TriggerDefinition trigger)
+    {
+        long Setting(string name) => trigger.Settings.Where(s => s.Key.StartsWith(name, StringComparison.Ordinal))
+            .Select(s => long.TryParse(s.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : 0).FirstOrDefault();
+        var (min, max) = (Setting("min"), Setting("max"));
+        return max <= 0 || max < min ? long.MaxValue : max - Math.Max(0, min);
+    }
+
+    /// <summary>Nobody in chat caused it. The other bot then ran the command as the streamer.</summary>
+    public static bool IsStreamersOwn(ImportedStart start, IReadOnlyDictionary<string, object?> args) => start.Event is not 56
+        && !args.GetBool("isAnonymous") && new[] { "userId", "userName", "user", "name", "from" }.All(k => args.GetString(k).Length == 0);
+
+    public static async Task<IReadOnlyDictionary<string, object?>> AsStreamerAsync(IReadOnlyDictionary<string, object?> args, SourceTextServices? services, CancellationToken ct)
+    {
+        var own = new Dictionary<string, object?>(args, StringComparer.OrdinalIgnoreCase) { ["isBroadcaster"] = true };
+        var platform = args.GetString("platform");
+        foreach (var provider in services?.Providers?.Where(p => platform.Length == 0 || p.Platform.Equals(platform, StringComparison.OrdinalIgnoreCase)) ?? [])
+        {
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            limit.CancelAfter(services!.ReadLimit);
+            try
+            {
+                var data = await provider.ReadAsync(SourceTextQuery.Accounts, "", limit.Token).WaitAsync(limit.Token).ConfigureAwait(false);
+                var login = data.GetString("broadcastUserName");
+                var name = data.GetString("broadcastUser");
+                if (login.Length + name.Length == 0) continue;
+                (own["userName"], own["user"], own["userId"]) = (login.Length > 0 ? login : name, name.Length > 0 ? name : login, data.GetString("broadcastUserId"));
+                break;
+            }
+            catch (Exception) when (!ct.IsCancellationRequested) { } // Signed out. The command still runs, without a name.
+        }
+        return own;
+    }
+
     private static bool Number(IReadOnlyDictionary<string, object?> args, string key, out long number) =>
         long.TryParse(args.GetString(key), NumberStyles.Integer, CultureInfo.InvariantCulture, out number);
+
+    /// <summary>YouTube tells about a gift of memberships first, and then about each viewer who got one.</summary>
+    public void Remember(string type, IReadOnlyDictionary<string, object?> args)
+    {
+        if (type != "youtube.membershipGift" || args.GetString("messageId") is not { Length: > 0 } id || !Number(args, "total", out var total)) return;
+        lock (_seen)
+        {
+            if (_bundles.Count > 100) _bundles.Clear();
+            _bundles[id] = total;
+        }
+    }
 
     public IReadOnlyList<Dictionary<string, object?>> Runs(TriggerMatch match)
     {
         var start = match.Trigger.Imported!;
         var args = match.Args;
+        if (match.Trigger.Type == "youtube.giftMembershipReceived")
+            lock (_seen)
+                if (_bundles.TryGetValue(args.GetString("giftId"), out var bundle) && bundle > (start.GiftLimit ?? 0)) return [];
         var platform = args.GetString("platform");
         if (platform.Length == 0)
         {
@@ -69,6 +119,9 @@ internal sealed class ImportedEvents
             args["targetUser"] = args.GetValueOrDefault("recipientUser") ?? recipient;
             args["rawInput"] = recipient;
         }
+        if (match.Trigger.Type is "twitch.resub" or "twitch.cheer") args.TryAdd("rawInput", args.GetValueOrDefault("message"));
+        if (match.Trigger.Type == "kick.massGiftSubscription") args["rawInput"] = args.GetString("recipients").Replace(",", "", StringComparison.Ordinal);
+        Affected(start.Event, match.Trigger.Type, args);
         if (match.Trigger.Type == "youtube.giftMembershipReceived")
         {
             args["rawInput"] = args["targetUserName"] = args.GetValueOrDefault("userName");
@@ -108,6 +161,31 @@ internal sealed class ImportedEvents
             catch (JsonException) { } // A hook without JSON still starts its command.
         }
         return [args];
+    }
+
+    /// <summary>
+    /// Cuebot names the viewer something happened to. The other bot called that viewer the target, and the user was who did
+    /// it, or the streamer when the platform did not say.
+    /// </summary>
+    private static void Affected(int number, string type, Dictionary<string, object?> args)
+    {
+        if (type == "youtube.messageDeleted")
+        {
+            args["user"] = args["userName"] = args.GetValueOrDefault("targetUser");
+            args["userId"] = args.GetValueOrDefault("targetUserId");
+            args["message"] = args.GetValueOrDefault("targetMessage");
+        }
+        if (number is not (51 or 52 or 56 or 57 or 204 or 290 or 292)) return;
+        var login = args.GetString("userName") is { Length: > 0 } name ? name : args.GetString("user");
+        if (login.Length == 0) return;
+        (args["targetUserName"], args["targetUser"], args["targetUserId"]) = (login, args.GetValueOrDefault("user"), args.GetValueOrDefault("userId"));
+        args["rawInput"] = number is 56 or 204 ? login : "@" + login;
+        if (number == 56) return; // here it is the writer who also counts as the user
+        foreach (var key in args.Keys.Where(k => k.StartsWith("user", StringComparison.OrdinalIgnoreCase)
+            || k is "isModerator" or "isVip" or "isSubscriber" or "isSubscribed" or "isBroadcaster" or "isFollowing").ToArray()) args.Remove(key);
+        if (number is not (290 or 292)) return;
+        (args["user"], args["userName"], args["userId"], args["isModerator"]) = (args.GetValueOrDefault("moderator"),
+            args.GetValueOrDefault("moderatorUserName"), args.GetValueOrDefault("moderatorUserId"), true);
     }
 
     private List<Dictionary<string, object?>> Presence(Guid id, string platform, bool joining, Dictionary<string, object?> args)

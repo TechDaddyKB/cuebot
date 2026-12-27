@@ -10,8 +10,9 @@ public sealed class ImportedStart
     public int Event { get; set; }
     public Guid? Rules { get; set; }
     public string? RewardId { get; set; }
-    public int? Minimum { get; set; }
-    public int? Maximum { get; set; }
+
+    /// <summary>Of the triggers whose amounts fit, only the one with the smallest range runs. The amounts are ordinary settings.</summary>
+    public bool? SmallestRange { get; set; }
     public Dictionary<string, string>? BodyFields { get; set; }
     public long? GiftLimit { get; set; }
 }
@@ -37,7 +38,7 @@ internal sealed class CommandStarts : ISourceStartTranslator
         "KickChannelPointsCommandModel" when string.IsNullOrWhiteSpace(command.RewardId) => MissingReward,
         "TwitchCustomPowerUpCommandModel" when string.IsNullOrWhiteSpace(command.Fields.Text("CustomPowerUpID")) => MissingReward,
         "TwitchBitsCommandModel" or "KickKicksCommandModel" when command.Fields["StartingAmount"]?.Integer is not (>= 0 and <= int.MaxValue)
-            || command.Fields["EndingAmount"]?.Integer is not (>= 0 and <= int.MaxValue)
+            || command.Fields["EndingAmount"]?.Integer is not (>= 1 and <= int.MaxValue)
             || command.Fields.Integer("EndingAmount") < command.Fields.Integer("StartingAmount") => "Check the lowest and highest amounts for this command.",
         "StreamlootsCardCommandModel" when string.IsNullOrWhiteSpace(command.Name) || command.Name.Contains(',') => "Choose the card that runs this command.",
         "CrowdControlEffectCommandModel" when string.IsNullOrWhiteSpace(command.Fields.Text("EffectID")) => "Choose the effect that runs this command.",
@@ -81,16 +82,15 @@ internal sealed class CommandStarts : ISourceStartTranslator
             {
                 case "TwitchBitsCommandModel" or "KickKicksCommandModel":
                     var unit = target.Id == "twitch.cheer" ? "Bits" : "Kicks";
-                    filter.Minimum = (int)command.Fields.Integer("StartingAmount");
-                    filter.Maximum = (int)command.Fields.Integer("EndingAmount");
-                    settings["min" + unit] = ChatArgs.Invariant(filter.Minimum.Value);
-                    settings["max" + unit] = ChatArgs.Invariant(filter.Maximum.Value);
+                    filter.SmallestRange = true;
+                    settings["min" + unit] = ChatArgs.Invariant((int)command.Fields.Integer("StartingAmount"));
+                    settings["max" + unit] = ChatArgs.Invariant((int)command.Fields.Integer("EndingAmount"));
                     break;
                 case "TwitchChannelPointsCommandModel" or "KickChannelPointsCommandModel" or "TwitchCustomPowerUpCommandModel":
-                    filter.RewardId = command.RewardId ?? command.Fields.Text("CustomPowerUpID");
+                    if (target.Id == "twitch.customPowerUpRedemption") settings["powerUp"] = command.Fields.Text("CustomPowerUpID")!;
+                    else filter.RewardId = command.RewardId;
                     if (target.Id == "kick.rewardRedemption") settings["status"] = "accepted";
-                    if (target.Id == "twitch.customPowerUpRedemption") settings["powerUp"] = filter.RewardId!;
-                    item.Note("This matches the reward ID. If the other bot created the reward, recreate it and link the new ID before switching it on.");
+                    item.Note("It runs for the same reward as before. If you ever make that reward again, choose the new one in the trigger.");
                     break;
                 case "StreamlootsCardCommandModel": settings["cardName"] = command.Name; break;
                 case "CrowdControlEffectCommandModel": settings["effectName"] = command.Fields.Text("EffectID")!; break;

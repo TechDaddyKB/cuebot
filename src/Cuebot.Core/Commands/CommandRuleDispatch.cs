@@ -85,7 +85,9 @@ public sealed partial class CommandService
         var chat = new Dictionary<string, object?>(values, StringComparer.OrdinalIgnoreCase);
         if (chat.Remove(TimerService.GroupScopeArgument, out var scope) && scope is TimerService.GroupScope) chat["isBroadcaster"] = true;
         if (subscriptionTier is >= 1 and <= 3) chat[SubscriptionTier.Key] = new SubscriptionTier(subscriptionTier.Value);
-        if (!SourceMatches(command, chat)) return new("This command is not available on this platform.");
+        // A key press or a timer belongs to no platform, so an imported command for one platform does not refuse it.
+        var everywhere = target.Review?.FromProfile == true && chat.GetBool("isBroadcaster") && chat.GetString("platform").Length == 0;
+        if (!everywhere && !SourceMatches(command, chat)) return new("This command is not available on this platform.");
         var decision = Decide(command, chat, finalAnswer: false);
         var names = (command.ExtraRules?.Requirements ?? []).Where(r => r?.Kind == RequirementKind.Roles).SelectMany(r => r.Groups ?? []).ToArray();
         var follower = decision.NeedsFollower || names.Any(BuiltInGroups.NeedsFollower);

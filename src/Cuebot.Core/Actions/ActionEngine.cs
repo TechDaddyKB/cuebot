@@ -134,6 +134,7 @@ public sealed class ActionEngine : IDisposable
     {
         var matches = new List<TriggerMatch>();
         DispatchRecorder? record = null;
+        _importedEvents.Remember(e.Type, e.Args);
         var profile = _profile.Snapshot;
         foreach (var action in profile.Actions)
         {
@@ -507,11 +508,14 @@ public sealed class ActionEngine : IDisposable
             if (!int.TryParse(args?.GetString("duration"), out var seconds) || seconds is <= 0 or > 86400) return false;
             try { await Task.Delay(TimeSpan.FromSeconds(seconds), _globals.Text.Clock, _shutdown.Token).ConfigureAwait(false); }
             catch (OperationCanceledException) { return false; }
-            if (_profile.Snapshot.FindAction(action.Id) is not { Enabled: true } current || current != action || WhyBlocked(action) is not null) return false;
+            // Something else in Cuebot may have been edited meanwhile, so the snapshot is another one.
+            if (_profile.Snapshot.FindAction(action.Id) is not { Enabled: true } current || !Storage.Json.Same(current, action) || WhyBlocked(current) is not null) return false;
         }
         var rules = imported?.Rules;
-        if (depth == 0 && action.Review?.FromProfile == true && args?.GetValueOrDefault(TimerService.GroupScopeArgument) is TimerService.GroupScope)
-            rules = CommandStarts.Rules(action);
+        var turn = depth == 0 && action.Review?.FromProfile == true && args?.GetValueOrDefault(TimerService.GroupScopeArgument) is TimerService.GroupScope;
+        if (turn) rules = CommandStarts.Rules(action);
+        if (args is not null && (turn || imported is not null && ImportedEvents.IsStreamersOwn(imported, args)))
+            args = await ImportedEvents.AsStreamerAsync(args, TextServices?.Invoke(), ct).ConfigureAwait(false);
         RunAdmission? admission = null;
         if (rules is { } id)
         {

@@ -58,6 +58,8 @@ public sealed class TriggerTests
         var small = new BotEvent(KickEventTypes.KicksGifted, new Dictionary<string, object?> { ["kicks"] = 50L });
         Assert.False(Matches(kicks, small, new() { ["minKicks"] = "100" }));
         Assert.True(Matches(kicks, small, new() { ["minKicks"] = "10" }));
+        Assert.True(Matches(kicks, small, new() { ["minKicks"] = "10", ["maxKicks"] = "0" }));
+        Assert.False(Matches(kicks, small, new() { ["maxKicks"] = "1" }));
 
         var reward = Get(KickEventTypes.RewardRedemption);
         var hydrate = new BotEvent(KickEventTypes.RewardRedemption, new Dictionary<string, object?> { ["rewardTitle"] = "Hydrate", ["status"] = "pending" });

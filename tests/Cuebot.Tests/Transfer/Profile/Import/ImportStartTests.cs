@@ -34,8 +34,10 @@ public sealed class ImportStartTests
 
     private sealed class Events : ITriggerProvider
     {
-        public IEnumerable<ITriggerType> GetTriggers() => new[] { "twitch.sub", "twitch.follow", "twitch.rewardRedemption", "kick.kicksGifted", "webhook.custom" }
-            .Select(id => new EventTriggerType(id, "Test", id, id));
+        public IEnumerable<ITriggerType> GetTriggers() => new[] { "twitch.sub", "twitch.follow", "twitch.rewardRedemption", "webhook.custom" }
+            .Select(id => new EventTriggerType(id, "Test", id, id)).Append(new("kick.kicksGifted", "Test", "Kicks", "kick.kicksGifted",
+                [new("minKicks", "Minimum", ParameterKind.Number), new("maxKicks", "Maximum", ParameterKind.Number)],
+                (e, s, _) => e.Args["kicks"] is int kicks && kicks >= s.GetDouble("minKicks") && kicks <= s.GetDouble("maxKicks")));
     }
 
     private static ActionEngine Enable(ImportWorld w)
@@ -115,8 +117,8 @@ public sealed class ImportStartTests
     public void A_shared_trigger_requires_the_right_flag(int number, string flag)
     {
         var start = new ImportedStart { Event = number };
-        Assert.False(ImportedEvents.Matches(start, "", new() { [flag] = false }));
-        Assert.True(ImportedEvents.Matches(start, "", new() { [flag] = true }));
+        Assert.False(ImportedEvents.Matches(start, new Dictionary<string, string>(), new() { [flag] = false }));
+        Assert.True(ImportedEvents.Matches(start, new Dictionary<string, string>(), new() { [flag] = true }));
     }
 
     [Fact]
@@ -176,8 +178,25 @@ public sealed class ImportStartTests
         var service = w.Host.Get<HotkeyService>();
         var hotkey = Assert.Single(service.Hotkeys);
         Assert.Equal(("Ctrl+Shift+F1", false), (hotkey.Gesture, hotkey.Enabled));
+        // Using it as the note says is no edit: a newer backup leaves it on, and an undo takes it away.
+        hotkey.Enabled = true;
+        await service.SaveAsync(hotkey);
+        Assert.False((await w.ImportAsync()).Plan.HasChanges);
+        Assert.True(Assert.Single(service.Hotkeys).Enabled);
         Assert.Equal(hotkey.Id.ToString(), w.Host.Action("Keys").Triggers.Single(t => t.Type == HotkeyEvents.Pressed).Settings["hotkey"]);
         await w.Host.Import.UndoAsync();
         Assert.Empty(service.Hotkeys);
+    }
+
+    [Fact]
+    public async Task Undo_keeps_the_hotkey_of_an_action_that_stays()
+    {
+        await using var w = new ImportWorld();
+        var command = w.AddChat("Keys", "keys", [Say("hi")]);
+        w.Source.Json["HotKeys"] = new JsonObject { ["Keys"] = new JsonObject { ["CommandID"] = command, ["Trigger"] = 0, ["VirtualKey"] = 112, ["Modifiers"] = 6 } };
+        await w.ImportAsync();
+        w.Host.Edit(p => p.Actions.Single().Name = "My keys");
+        await w.Host.Import.UndoAsync();
+        Assert.Single(w.Host.Get<HotkeyService>().Hotkeys);
     }
 }
