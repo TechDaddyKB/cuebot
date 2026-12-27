@@ -11,6 +11,7 @@ public sealed class ExportSelection
     public HashSet<Guid> ActionIds { get; } = [];
     public HashSet<Guid> CommandIds { get; } = [];
     public HashSet<Guid> TimerIds { get; } = [];
+    public HashSet<Guid> ChatGameIds { get; } = [];
     public HashSet<Guid> TimerGroupIds { get; } = [];
 
     /// <summary>Global variables to include (by name).</summary>
@@ -35,6 +36,7 @@ public static class BundleExporter
         var commandIds = new HashSet<Guid>(selection.CommandIds);
         var timerIds = new HashSet<Guid>(selection.TimerIds);
         var queues = new List<QueueDefinition>();
+        var games = profile.ChatGames.Where(g => selection.ChatGameIds.Contains(g.Id)).ToList();
         var groups = profile.TimerGroups.Where(g => selection.TimerGroupIds.Contains(g.Id)).ToList();
 
         if (selection.IncludeDependencies)
@@ -47,6 +49,12 @@ public static class BundleExporter
                         actions.Add(action);
             }
 
+            void AddReplies(ChatGames.ChatGame game)
+            {
+                foreach (var reply in game.Replies())
+                    if (reply.ActionId is Guid id && profile.FindAction(id) is { } action && seen.Add(id)) actions.Add(action);
+            }
+            foreach (var game in games) AddReplies(game);
             foreach (var group in groups) AddMembers(group);
             for (var i = 0; i < actions.Count; i++)
             {
@@ -65,6 +73,14 @@ public static class BundleExporter
                             break;
                         case TransferKind.Timer:
                             if (FindTimer(profile.Timers, value) is { } timer) timerIds.Add(timer.Id);
+                            break;
+                        case TransferKind.ChatGame:
+                            if (profile.ChatGames.FirstOrDefault(g => string.Equals(g.Name, value, StringComparison.OrdinalIgnoreCase))
+                                is { } game && !games.Contains(game))
+                            {
+                                games.Add(game);
+                                AddReplies(game);
+                            }
                             break;
                         case TransferKind.TimerGroup:
                             if (TimerGroupDefinition.Find(profile.TimerGroups, value) is { } group && !groups.Contains(group))
@@ -91,6 +107,7 @@ public static class BundleExporter
             Queues = queues.Select(Json.Clone).ToList(),
             Commands = commands.Where(c => commandIds.Contains(c.Id)).Select(Json.Clone).ToList(),
             Timers = profile.Timers.Where(t => timerIds.Contains(t.Id)).Select(Json.Clone).ToList(),
+            ChatGames = games.Count > 0 ? games.Select(Json.Clone).ToList() : null,
             TimerGroups = groups.Count > 0 ? groups.Select(Json.Clone).ToList() : null,
             Globals = globals.Where(g => selection.GlobalNames.Contains(g.Name))
                 .Select(g => new TransferGlobal { Name = g.Name, Value = JsonSerializer.SerializeToElement(g.Value, Json.Options), Persisted = g.Persisted })

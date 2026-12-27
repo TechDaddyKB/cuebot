@@ -66,6 +66,16 @@ moved into its first profile yet.
 
 Sign-ins and keys are **never** put in backups. If you restore a [backup](backups.md) on a **new** computer, sign in again.
 
+## Chat games
+
+[Chat games](../chat/chat-games.md) keep recent speakers in memory and save open bets with the player’s points.
+The viewer export includes open bets. Forgetting a player cancels the round and erases their entry.
+When Cuebot moves a YouTube balance to a linked account, the refund goes with it.
+Backups include the points with open bets already returned, so restoring a backup cannot pay a bet again.
+Cuebot checks a fingerprint of the platform message ID for five minutes to ignore repeats after a restart.
+The next save clears expired fingerprints. They stay out of backups.
+Game exports contain rules only. Cuebot keeps no separate game statistics. Old backups and chat messages remain.
+
 ## Profiles from another bot
 
 Keep the original backup private. It can contain passwords, viewer names and notes. Cuebot reads a private copy

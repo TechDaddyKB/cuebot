@@ -22,6 +22,12 @@ public sealed record UserVariableChange(
 public sealed class UserVariablesDocument
 {
     public int Version { get; set; } = 1;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<OpenStake>? OpenBets { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<string, DateTimeOffset>? RecentGameMessages { get; set; }
+
     public List<UserVariablesRecord> Users { get; set; } = [];
 }
 
@@ -44,7 +50,7 @@ public sealed class UserVariablesRecord
 /// display and lookups. Persisted values go to user-variables.json; temporary ones last until restart or
 /// <see cref="ClearTemporary"/>. Saves are debounced and done off the calling thread.
 /// </summary>
-public sealed class UserVariables : IViewerDataStore, IDisposable
+public sealed partial class UserVariables : IViewerDataStore, IDisposable
 {
     public const string FileName = "user-variables.json";
     private static readonly TimeSpan SaveDelay = TimeSpan.FromMilliseconds(500);
@@ -67,6 +73,7 @@ public sealed class UserVariables : IViewerDataStore, IDisposable
         if (paths is null) return;
         _file = new JsonFile<UserVariablesDocument>(paths.File(FileName), log);
         _saveTimer = _clock.CreateTimer(_ => Save(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        var recovered = ReturnBets(_file.Value);
         foreach (var record in _file.Value.Users)
         {
             if (string.IsNullOrWhiteSpace(record.Platform) || string.IsNullOrEmpty(record.UserId)) continue;
@@ -76,6 +83,7 @@ public sealed class UserVariables : IViewerDataStore, IDisposable
                 user.Vars[name] = new Entry(name, VariableValues.Normalize(value), true, record.LastWrite);
             }
         }
+        if (recovered) _file.SaveNow();
     }
 
     public event Action<UserVariableChange>? Changed;
@@ -135,6 +143,7 @@ public sealed class UserVariables : IViewerDataStore, IDisposable
             foreach (var user in _users.Values.ToArray())
             {
                 if (!user.Vars.Remove(name, out var old)) continue;
+                DropBets(user, name);
                 count++;
                 if (old.Persisted) MarkDirty();
                 RemoveIfEmpty(user);
@@ -211,6 +220,10 @@ public sealed class UserVariables : IViewerDataStore, IDisposable
     internal Action MoveBalances(IReadOnlyList<(string Platform, string Id, string? User, string Name, long Value)> writes,
         IReadOnlyList<ViewerMove> moves)
     {
+        foreach (var move in moves)
+            for (var i = 0; i < _bets.Count; i++)
+                if (_bets[i].Key == move.SourceKey)
+                    _bets[i] = _bets[i] with { Platform = move.To.Platform, Id = move.To.UserId };
         var notify = SetBalances(writes);
         var removed = new List<UserVariableChange>();
         foreach (var (from, _) in moves)
@@ -260,16 +273,19 @@ public sealed class UserVariables : IViewerDataStore, IDisposable
     public bool Delete(string platform, string userId, string name)
     {
         UserVariableChange? change = null;
+        var erasedBet = false;
         lock (_gate)
         {
             if (_users.TryGetValue(Key(platform, userId), out var user) && user.Vars.Remove(name, out var old))
             {
+                erasedBet = DropBets(user, name);
                 change = Deleted(user, old);
                 if (old.Persisted) MarkDirty();
                 RemoveIfEmpty(user);
             }
         }
         if (change is null) return false;
+        if (erasedBet) FlushChecked();
         Raise(change);
         return true;
     }
@@ -372,6 +388,13 @@ public sealed class UserVariables : IViewerDataStore, IDisposable
 
     private UserVariableChange Store(UserEntry user, string name, object? value, bool persist)
     {
+        if (_bets.Count > 0 && Held(user.Platform, user.UserId, name) is > 0 and var reserved)
+        {
+            var limit = _bets.Where(b => b.Key == ViewerMove.Key(user.Platform, user.UserId) &&
+                string.Equals(b.Variable, name, StringComparison.OrdinalIgnoreCase)).Min(b => b.Limit);
+            if (!persist || !VariableValues.TryGetNumber(value, out var n) || n < 0 || decimal.Truncate(n) != n || n > limit - reserved)
+                throw new InvalidOperationException("Keep room for the open chat game bet or cancel the game first.");
+        }
         var existed = user.Vars.TryGetValue(name, out var old);
         var key = old?.Name ?? name;
         user.Vars[key] = new Entry(key, value, persist, _clock.GetUtcNow());
@@ -388,7 +411,7 @@ public sealed class UserVariables : IViewerDataStore, IDisposable
         var p = NormalizePlatform(platform);
         lock (_gate)
             return _users.Values.Where(u => u.Platform == p).Select(u => new ViewerHolding(u.UserId, u.UserName == u.UserId ? "" : u.UserName,
-                u.Vars.Values.Any(e => e.Persisted && HasValue(e.Value)),
+                u.Vars.Values.Any(e => e.Persisted && HasValue(e.Value)) || _bets.Any(b => b.Key == ViewerMove.Key(p, u.UserId)),
                 Written: u.Vars.Values.Max(e => e.LastWrite) is var last && last == default ? null : last)).ToArray();
 
         static bool HasValue(object? value) => value switch
@@ -409,12 +432,14 @@ public sealed class UserVariables : IViewerDataStore, IDisposable
     int IViewerDataStore.Forget(Func<ViewerRef, bool> match)
     {
         var users = 0;
+        var erasedBet = false;
         var changes = new List<UserVariableChange>();
         lock (_gate)
         {
             foreach (var (key, user) in _users.ToArray())
             {
                 if (!match(new ViewerRef(user.Platform, user.UserId, user.UserName))) continue;
+                erasedBet |= DropBets(user);
                 users++;
                 foreach (var entry in user.Vars.Values)
                 {
@@ -424,6 +449,7 @@ public sealed class UserVariables : IViewerDataStore, IDisposable
                 _users.Remove(key);
             }
         }
+        if (erasedBet) FlushChecked();
         foreach (var change in changes) Raise(change);
         return users;
     }
@@ -431,6 +457,7 @@ public sealed class UserVariables : IViewerDataStore, IDisposable
     private int RemoveWhere(string? platform, string? userId, Func<Entry, bool> predicate)
     {
         var p = platform is null ? null : NormalizePlatform(platform);
+        var erasedBet = false;
         var changes = new List<UserVariableChange>();
         lock (_gate)
         {
@@ -439,6 +466,7 @@ public sealed class UserVariables : IViewerDataStore, IDisposable
                 if ((p is not null && user.Platform != p) || (userId is not null && user.UserId != userId)) continue;
                 foreach (var entry in user.Vars.Values.Where(predicate).ToArray())
                 {
+                    erasedBet |= DropBets(user, entry.Name);
                     user.Vars.Remove(entry.Name);
                     changes.Add(Deleted(user, entry));
                     if (entry.Persisted) MarkDirty();
@@ -446,6 +474,7 @@ public sealed class UserVariables : IViewerDataStore, IDisposable
                 RemoveIfEmpty(user);
             }
         }
+        if (erasedBet) FlushChecked();
         foreach (var change in changes) Raise(change);
         return changes.Count;
     }
@@ -467,6 +496,19 @@ public sealed class UserVariables : IViewerDataStore, IDisposable
         _saveTimer?.Change(left < TimeSpan.Zero ? TimeSpan.Zero : left < SaveDelay ? left : SaveDelay, Timeout.InfiniteTimeSpan);
     }
 
+    private List<UserVariablesRecord> SavedUsers() => _users.Values
+        .Select(u => new UserVariablesRecord
+        {
+            Platform = u.Platform,
+            UserId = u.UserId,
+            UserName = u.UserName,
+            Variables = u.Vars.Values.Where(e => e.Persisted)
+                .ToDictionary(e => e.Name, e => e.Value, StringComparer.OrdinalIgnoreCase),
+            LastWrite = u.Vars.Values.Where(e => e.Persisted).Select(e => e.LastWrite).DefaultIfEmpty().Max(),
+        })
+        .Where(r => r.Variables.Count > 0)
+        .ToList();
+
     private void Save()
     {
         if (_file is null) return;
@@ -477,18 +519,9 @@ public sealed class UserVariables : IViewerDataStore, IDisposable
             {
                 if (!_dirty) return;
                 _dirty = false;
-                users = _users.Values
-                    .Select(u => new UserVariablesRecord
-                    {
-                        Platform = u.Platform,
-                        UserId = u.UserId,
-                        UserName = u.UserName,
-                        Variables = u.Vars.Values.Where(e => e.Persisted)
-                            .ToDictionary(e => e.Name, e => e.Value, StringComparer.OrdinalIgnoreCase),
-                        LastWrite = u.Vars.Values.Where(e => e.Persisted).Select(e => e.LastWrite).DefaultIfEmpty().Max(),
-                    })
-                    .Where(r => r.Variables.Count > 0)
-                    .ToList();
+                _file.Value.OpenBets = _bets.Count == 0 ? null : [.. _bets];
+                _file.Value.RecentGameMessages = RecentMessages();
+                users = SavedUsers();
             }
             // Sorting and writing take longest with many viewers, so points and variables stay usable meanwhile.
             _file.Value.Version = 1;

@@ -235,6 +235,14 @@
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
+              <TextBlock Classes="h2" Text="Chat games" />
+              <ItemsControl ItemsSource="{Binding ExportChatGames}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="vm:ExportChoiceViewModel">
+                    <CheckBox IsChecked="{Binding IsSelected}" Content="{Binding Name}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
               <TextBlock Classes="h2" Text="Global variables" />
               <ItemsControl ItemsSource="{Binding ExportGlobals}">
                 <ItemsControl.ItemTemplate>

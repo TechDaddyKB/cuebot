@@ -10,6 +10,7 @@ A **sub-action** is one step of an action: the "then do this" part. An action ru
 | [Animaze](animaze.md) | 8 |
 | [Audio](audio.md) | 3 |
 | [Chat (all platforms)](chat-all-platforms.md) | 3 |
+| [Chat games](chat-games.md) | 3 |
 | [Code](code.md) | 3 |
 | [Commands](commands.md) | 7 |
 | [Core](core.md) | 19 |

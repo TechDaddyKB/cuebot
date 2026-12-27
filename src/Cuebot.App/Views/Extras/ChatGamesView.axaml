@@ -1,0 +1,137 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Cuebot.App.Controls"
+             xmlns:vm="using:Cuebot.App.ViewModels.Extras"
+             xmlns:games="using:Cuebot.Core.ChatGames"
+             x:Class="Cuebot.App.Views.Extras.ChatGamesView"
+             x:DataType="vm:ChatGamesViewModel">
+  <DockPanel Margin="24,24,24,16">
+    <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,14">
+      <TextBlock Classes="h1" Text="Chat games" />
+      <TextBlock Classes="muted" TextWrapping="Wrap" Text="Play for fictional channel points. Pick a template, check the odds, then turn it on and save." />
+      <c:PageMessages Info="{Binding Info}" Error="{Binding Error}" />
+    </StackPanel>
+    <Grid ColumnDefinitions="190,20,*">
+      <StackPanel Spacing="8">
+        <TextBlock Text="New game" Classes="h2" />
+        <ComboBox ItemsSource="{x:Static vm:ChatGamesViewModel.Templates}" SelectedItem="{Binding Template}" HorizontalAlignment="Stretch" />
+        <Button Content="Add from template" Command="{Binding AddCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+        <TextBlock Text="Your games" Classes="h2" Margin="0,12,0,0" />
+        <ListBox ItemsSource="{Binding Games}" SelectedItem="{Binding Selected}" MaxHeight="420">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="games:ChatGame">
+              <StackPanel Spacing="2">
+                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBlock Classes="muted" Text="{Binding Command}" />
+                  <TextBlock Classes="muted" Text="Off" IsVisible="{Binding !Enabled}" />
+                </StackPanel>
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </StackPanel>
+      <StackPanel Grid.Column="2" IsVisible="{Binding !Editing}" Spacing="10" Margin="14,12">
+        <TextBlock Classes="h2" Text="Choose a game to get started" />
+        <TextBlock TextWrapping="Wrap" Text="Spin for a prize, match three symbols in Slots, challenge another player in Duel, try to Steal from a recent speaker or gather a crew for a Heist." />
+        <TextBlock Classes="muted" TextWrapping="Wrap" Text="Each game has its own chat command. You can try 1,000 bets here before anyone plays." />
+      </StackPanel>
+      <DockPanel Grid.Column="2" IsVisible="{Binding Editing}">
+        <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,10">
+          <WrapPanel>
+            <TextBlock Classes="h2" Text="{Binding Editor.Kind}" VerticalAlignment="Center" Margin="0,0,16,0" />
+            <ToggleSwitch Classes="onOff" IsChecked="{Binding Editor.Enabled}" AutomationProperties.Name="Game on or off" Margin="0,0,12,0" />
+            <Button Classes="accent" Content="Save game" Command="{Binding SaveCommand}" IsEnabled="{Binding !Running}" Margin="0,0,6,0" />
+            <Button Content="Try it 1,000 times" Command="{Binding TryGameCommand}" Margin="0,0,6,0" />
+            <Button Content="{Binding RemoveConfirm.Text}" Classes.danger="{Binding RemoveConfirm.IsArmed}" Command="{Binding RemoveCommand}" IsEnabled="{Binding !Running}" />
+          </WrapPanel>
+          <WrapPanel IsVisible="{Binding Running}">
+            <TextBlock Text="{Binding RoundInfo}" VerticalAlignment="Center" Margin="0,0,10,0" />
+            <Button Content="{Binding CloseConfirm.Text}" Command="{Binding CloseCommand}" Margin="0,0,6,0" />
+            <Button Content="{Binding CancelConfirm.Text}" Command="{Binding CancelCommand}" />
+          </WrapPanel>
+          <TextBlock Text="{Binding Tip}" Classes="muted" TextWrapping="Wrap" />
+        </StackPanel>
+        <ScrollViewer>
+          <StackPanel Spacing="10" Margin="0,0,10,12">
+            <Grid ColumnDefinitions="*,10,*,10,*,10,*">
+              <StackPanel><TextBlock Text="Name" /><TextBox Text="{Binding Editor.Name}" /></StackPanel>
+              <StackPanel Grid.Column="2"><TextBlock Text="Command" /><TextBox Text="{Binding Editor.Command}" /></StackPanel>
+              <StackPanel Grid.Column="4"><TextBlock Text="Points variable" /><ComboBox ItemsSource="{Binding Currencies}" SelectedItem="{Binding Editor.Currency}" HorizontalAlignment="Stretch" /></StackPanel>
+              <StackPanel Grid.Column="6"><TextBlock Text="Chat" /><ComboBox ItemsSource="{x:Static vm:ChatGamesViewModel.Platforms}" SelectedItem="{Binding Platform}" HorizontalAlignment="Stretch" /></StackPanel>
+            </Grid>
+            <Grid ColumnDefinitions="*,10,*,10,*,10,*">
+              <StackPanel><TextBlock Text="Bet" /><ComboBox ItemsSource="{x:Static vm:ChatGamesViewModel.Bets}" SelectedItem="{Binding Editor.Bet}" HorizontalAlignment="Stretch" /></StackPanel>
+              <StackPanel Grid.Column="2"><TextBlock Text="Minimum or fixed" /><NumericUpDown Minimum="1" Value="{Binding Editor.Minimum}" FormatString="0" /></StackPanel>
+              <StackPanel Grid.Column="4"><TextBlock Text="Maximum" /><NumericUpDown Minimum="1" Value="{Binding Editor.Maximum}" FormatString="0" /></StackPanel>
+              <StackPanel Grid.Column="6"><TextBlock Text="Percentage" /><NumericUpDown Minimum="1" Maximum="100" Value="{Binding Editor.Percentage}" FormatString="0" /></StackPanel>
+            </Grid>
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Range lets players type an amount, 25% or all. Other bets use the command alone. Put @name before the amount to pick a player." />
+            <WrapPanel>
+              <StackPanel Width="144" Margin="0,0,10,0"><TextBlock Text="Wait per player (s)" /><NumericUpDown Minimum="0" Maximum="86400" Value="{Binding Editor.PersonWait}" FormatString="0" /></StackPanel>
+              <StackPanel Width="144" Margin="0,0,10,0"><TextBlock Text="Wait per game (s)" /><NumericUpDown Minimum="0" Maximum="86400" Value="{Binding Editor.GameWait}" FormatString="0" /></StackPanel>
+              <StackPanel Width="148" Margin="0,0,10,0"><TextBlock Text="Who can start" /><ComboBox ItemsSource="{x:Static vm:ChatGamesViewModel.Roles}" SelectedItem="{Binding Editor.StarterRole}" HorizontalAlignment="Stretch" /></StackPanel>
+              <StackPanel Width="120" Margin="0,0,10,0" IsVisible="{Binding Timed}"><TextBlock Text="Round (s)" /><NumericUpDown Minimum="1" Maximum="3600" Value="{Binding Editor.Seconds}" FormatString="0" /></StackPanel>
+              <StackPanel Width="140" IsVisible="{Binding Editor.Versus}"><TextBlock Text="Opponent" /><ComboBox ItemsSource="{x:Static vm:ChatGamesViewModel.Targets}" SelectedItem="{Binding Editor.Selection}" HorizontalAlignment="Stretch" /></StackPanel>
+            </WrapPanel>
+            <CheckBox IsVisible="{Binding Steal}" IsChecked="{Binding Editor.AllowSteal}" Content="Allow wins to take points from someone who spoke here in the last five minutes" />
+            <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding Heist}">
+              <TextBlock Text="Crew size" VerticalAlignment="Center" />
+              <NumericUpDown Minimum="1" Maximum="500" Value="{Binding Editor.MinimumPlayers}" FormatString="0" Width="105" />
+              <TextBlock Text="to" VerticalAlignment="Center" />
+              <NumericUpDown Minimum="1" Maximum="500" Value="{Binding Editor.PlayerLimit}" FormatString="0" Width="105" />
+            </StackPanel>
+            <StackPanel IsVisible="{Binding Slots}"><TextBlock Text="Symbols, separated by spaces" /><TextBox Text="{Binding Symbols}" /></StackPanel>
+            <Grid ColumnDefinitions="Auto,12,154,12,*" Margin="0,8,0,0">
+              <TextBlock Classes="h2" Text="Results for" VerticalAlignment="Center" />
+              <ComboBox Grid.Column="2" ItemsSource="{x:Static vm:ChatGamesViewModel.Roles}" SelectedItem="{Binding Role}" HorizontalAlignment="Stretch" />
+              <TextBlock Grid.Column="4" Text="{Binding Average}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            </Grid>
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Set chances and returns for each role. All roles share the names, actions and messages. Use %user%, %bet%, %payout% and %balance%." />
+            <ItemsControl ItemsSource="{Binding Results}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:GameResultRow">
+                  <StackPanel Spacing="5" Margin="0,0,0,12">
+                    <Grid ColumnDefinitions="*,8,Auto,8,Auto,8,*,8,Auto">
+                      <TextBox Text="{Binding Row.Name}" PlaceholderText="Result name" />
+                      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" IsVisible="{Binding ChanceShown}">
+                        <NumericUpDown Value="{Binding Chance}" Minimum="0" Maximum="100" Width="96" FormatString="0" />
+                        <TextBlock Text="% chance" VerticalAlignment="Center" />
+                      </StackPanel>
+                      <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="6">
+                        <NumericUpDown Value="{Binding Return}" Minimum="0" Maximum="1000000" Increment="0.25" FormatString="0.####" Width="110" IsEnabled="{Binding Editable}" />
+                        <TextBlock Text="× bet" VerticalAlignment="Center" />
+                      </StackPanel>
+                      <ComboBox Grid.Column="6" ItemsSource="{Binding Choices}" SelectedItem="{Binding Selected}" HorizontalAlignment="Stretch" PlaceholderText="Missing action" />
+                      <Button Grid.Column="8" Content="Remove" IsVisible="{Binding Removable}" Command="{Binding RemoveCommand}" />
+                    </Grid>
+                    <Grid ColumnDefinitions="*,10,Auto" IsVisible="{Binding Pattern}">
+                      <TextBox Text="{Binding Symbols}" PlaceholderText="Three symbols" />
+                      <CheckBox Grid.Column="2" IsChecked="{Binding AnyOrder}" Content="Any order" />
+                    </Grid>
+                    <TextBox IsVisible="{Binding Variable}" Text="{Binding Rate.ChanceVariable}" PlaceholderText="Optional viewer variable for win chance, like luck" />
+                    <TextBox Text="{Binding Reply.Text}" TextWrapping="Wrap" PlaceholderText="Leave empty for no message" IsVisible="{Binding !$parent[UserControl].((vm:ChatGamesViewModel)DataContext).Heist}" />
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button IsVisible="{Binding CanAddResult}" Content="Add result" Command="{Binding AddResultCommand}" />
+            <TextBlock IsVisible="{Binding Timed}" Text="Round messages and actions" Classes="h2" />
+            <ItemsControl ItemsSource="{Binding Hooks}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:GameHookRow">
+                  <Grid ColumnDefinitions="128,8,*,8,170" Margin="0,0,0,6">
+                    <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                    <TextBox Grid.Column="2" Text="{Binding Reply.Text}" TextWrapping="Wrap" IsVisible="{Binding Speaks}" />
+                    <TextBlock Grid.Column="2" Text="Action only, to keep chat quiet" Classes="muted" VerticalAlignment="Center" IsVisible="{Binding !Speaks}" />
+                    <ComboBox Grid.Column="4" ItemsSource="{Binding Choices}" SelectedItem="{Binding Selected}" HorizontalAlignment="Stretch" PlaceholderText="Missing action" />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </ScrollViewer>
+      </DockPanel>
+    </Grid>
+  </DockPanel>
+</UserControl>

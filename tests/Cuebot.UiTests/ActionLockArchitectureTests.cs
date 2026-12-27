@@ -55,6 +55,7 @@ public sealed class ActionLockArchitectureTests
         ["Cuebot.App.ViewModels.History.RerunPromptViewModel -> ActionEngine.RequeueAsync"] = "gate, asked first",
         ["Cuebot.App.ViewModels.Home.PinnedActionsViewModel -> ActionEngine.RunAsync"] = "gate, the button shows why",
         ["Cuebot.Core.Actions.TimerService -> ActionEngine.RunAsync"] = "gate: a timer group member takes its turn, nothing runs",
+        ["Cuebot.Core.ChatGames.RoundCoordinator -> ActionEngine.RunAsync"] = "gate, checks readiness before running a result action",
         ["Cuebot.Core.Decks.DeckService -> ActionEngine.RunAsync"] = "gate, asked before the button toggles",
         ["Cuebot.Core.Desktop.DesktopFeatures -> ActionEngine.RunByNameAsync"] = "gate: global hotkeys",
         ["Cuebot.Core.Profiles.ProfileSwitcher -> ActionEngine.Dispatch"] = "gate",

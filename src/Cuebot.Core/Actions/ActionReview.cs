@@ -67,6 +67,7 @@ public static class StepApproval
         ["commands.resetCounters"] = StepApprovalKind.OwnData, ["commands.setGroupState"] = StepApprovalKind.OwnData,
         ["groups.clear"] = StepApprovalKind.OwnData, ["credits.reset"] = StepApprovalKind.OwnData,
         ["kofi.clearCommissions"] = StepApprovalKind.OwnData, ["spending.newStream"] = StepApprovalKind.OwnData,
+        ["chatGame.close"] = StepApprovalKind.OwnData, ["chatGame.cancel"] = StepApprovalKind.OwnData,
         ["points.changeMany"] = StepApprovalKind.OwnData, ["points.resetAll"] = StepApprovalKind.OwnData,
         ["users.resetWatchTime"] = StepApprovalKind.OwnData,
         ["streamTotals.reset"] = StepApprovalKind.OwnData, ["streamTotals.removeEvents"] = StepApprovalKind.OwnData,
