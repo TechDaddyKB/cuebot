@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+
+{#- On every page while the guides are ahead of the newest release. mkdocs.yml turns it on and off. -#}
+{% block announce %}
+  {%- if config.extra.guides_ahead_of_release %}
+    These guides already show the <strong>next version</strong> of Cuebot, which comes out soon. Still on
+    {{ config.extra.guides_ahead_of_release }}? Some pages have another name or place there:
+    <a href="{{ 'guides/start/whats-new/' | url }}#next-version">see what changes</a>.
+  {%- endif %}
+{% endblock %}

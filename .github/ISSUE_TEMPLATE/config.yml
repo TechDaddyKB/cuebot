@@ -4,5 +4,5 @@ contact_links:
     url: https://github.com/TechDaddyKB/cuebot/security/advisories/new
     about: Report security issues privately, not as a public issue.
   - name: Help and how-to
-    url: https://github.com/TechDaddyKB/cuebot/wiki
+    url: https://techdaddykb.github.io/cuebot/guides/
     about: Guides for installing Cuebot, connecting platforms and building actions.

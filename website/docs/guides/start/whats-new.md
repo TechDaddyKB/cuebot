@@ -7,6 +7,8 @@ To get the newest version, see [Updating Cuebot](updating.md). For every place t
 
 ## Next version
 
+Not out yet: it comes soon. The other guides already describe it.
+
 Cuebot is easier to find your way in. Everything you made keeps working, and nothing was taken out.
 
 - **A menu in the order you need it.** **Connect** has your platforms, OBS and your other apps. **Chat** has commands and reminders. **On stream** is what viewers see, **Audio** is what they hear. Looking for a page by its old name? Type it in the box at the top (++ctrl+k++): it still finds it. See [Finding your way around](finding-your-way.md#the-left-rail).
