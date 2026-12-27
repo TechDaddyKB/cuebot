@@ -109,6 +109,20 @@ public sealed class SourceViewers : IEnumerable<SourceViewer>
 /// <summary>The form of one viewer in the cleaned private copy.</summary>
 internal static class SourceViewerFile
 {
+    // Buffered writes can fail on the final flush, after the last viewer was accepted.
+    public static void WriteTo(Stream stream, Action<BinaryWriter> write)
+    {
+        try
+        {
+            using var writer = new BinaryWriter(new BufferedStream(stream, 1 << 16), Encoding.UTF8);
+            write(writer);
+        }
+        catch (IOException)
+        {
+            throw SourceWorkFolder.NotWritten();
+        }
+    }
+
     public static void Write(BinaryWriter to, SourceViewer v)
     {
         to.Write(v.Id.Key);

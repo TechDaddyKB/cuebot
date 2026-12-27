@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO.Compression;
-using System.Text;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using Cuebot.Core.Transfer.Profile;
 using static Cuebot.Tests.Transfer.Profile.ProfileIntegrationTests;
 
@@ -121,6 +122,41 @@ public sealed class ProfileBoundaryTests
         var error = await Assert.ThrowsAsync<SourceProfileException>(() => SourceFiles.WriteAsync(full, new byte[256], default).AsTask());
         Assert.Equal(SourceProfileFailure.NoWorkingCopy, error.Failure);
         Assert.Contains("free space", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Buffered_viewer_write_reports_a_full_disk_even_at_dispose()
+    {
+        if (!OperatingSystem.IsLinux() || !File.Exists("/dev/full")) return;
+        using var full = new FileStream("/dev/full", FileMode.Open, FileAccess.Write, FileShare.ReadWrite, 1);
+        var error = Assert.Throws<SourceProfileException>(() => SourceViewerFile.WriteTo(full, writer => writer.Write("sample")));
+        Assert.Equal(SourceProfileFailure.NoWorkingCopy, error.Failure);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Windows_limits_access_to_the_reader_and_system(bool existingRoot)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        using var f = new SourceFixture();
+        if (existingRoot) Directory.CreateDirectory(f.WorkRoot);
+        using var profile = await f.ReadAsync();
+        using var identity = WindowsIdentity.GetCurrent();
+        var system = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null);
+        foreach (var directory in Directory.GetDirectories(f.WorkRoot).Append(f.WorkRoot))
+        {
+            var acl = new DirectoryInfo(directory).GetAccessControl(AccessControlSections.Access);
+            Assert.True(acl.AreAccessRulesProtected);
+            var ownerAllowed = false;
+            foreach (FileSystemAccessRule rule in acl.GetAccessRules(true, true, typeof(SecurityIdentifier)))
+            {
+                if (rule.AccessControlType != AccessControlType.Allow) continue;
+                if (rule.IdentityReference.Equals(identity.User)) ownerAllowed = true;
+                else Assert.Equal(system, rule.IdentityReference);
+            }
+            Assert.True(ownerAllowed);
+        }
     }
 
     [Fact]

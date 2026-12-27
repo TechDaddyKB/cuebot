@@ -157,7 +157,8 @@ public sealed class SourceProfileSafetyTests : IDisposable
         using (new FileStream(_f.DatabasePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) await FailsAsync(SourceProfileFailure.InUse, _f.SettingsPath);
 
         var waits = 0;
-        var changing = new Tell(s => { if (s.Stage == SourceReadStage.Copying && s.Done > 0) File.AppendAllText(_f.SettingsPath, " "); });
+        // Windows denies writes to the file currently being copied. Change the settings during the database copy.
+        var changing = new Tell(s => { if (s.Stage == SourceReadStage.Copying && s.Done > new FileInfo(_f.SettingsPath).Length) File.AppendAllText(_f.SettingsPath, " "); });
         var reader = _f.Reader(wait: (_, _) => { waits++; return Task.CompletedTask; });
         var ex = await Assert.ThrowsAsync<SourceProfileException>(() => reader.ReadAsync(_f.SettingsPath, changing));
         Assert.Equal((SourceProfileFailure.InUse, 2), (ex.Failure, waits));
@@ -169,7 +170,7 @@ public sealed class SourceProfileSafetyTests : IDisposable
     {
         _f.Write();
         var changed = false;
-        var once = new Tell(s => { if (!changed && s.Stage == SourceReadStage.Copying && s.Done > 0) { changed = true; File.AppendAllText(_f.SettingsPath, " "); } });
+        var once = new Tell(s => { if (!changed && s.Stage == SourceReadStage.Copying && s.Done > new FileInfo(_f.SettingsPath).Length) { changed = true; File.AppendAllText(_f.SettingsPath, " "); } });
         using var p = await _f.Reader().ReadAsync(_f.SettingsPath, once);
         Assert.True(changed);
         Assert.Equal(8, p.Info.SettingsVersion);

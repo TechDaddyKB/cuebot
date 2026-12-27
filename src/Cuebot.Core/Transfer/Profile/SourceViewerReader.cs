@@ -38,13 +38,12 @@ internal sealed class SourceViewerReader(SourceCleaner cleaner, SourceReadLog lo
         _ids.Clear();
         _accounts.Clear();
         _shared.Clear();
-        using (var stream = SourceFiles.CreateNew(file))
-        using (var writer = new BinaryWriter(new BufferedStream(stream, 1 << 16), Encoding.UTF8))
+        SourceViewerFile.WriteTo(SourceFiles.CreateNew(file), writer =>
         {
             if (database.Columns(table) is not { } columns || !columns.Contains("ID") || !columns.Contains("Data"))
             {
                 log.State(section, pending ? SourceSectionState.NotPresent : SourceSectionState.Missing);
-                return new SourceViewers(file, section, 0, []);
+                return;
             }
             log.State(section, SourceSectionState.Read);
             var lookups = pending ? [] : LookupPlatforms.Where(p => columns.Contains(p + "ID")).ToArray();
@@ -56,19 +55,12 @@ internal sealed class SourceViewerReader(SourceCleaner cleaner, SourceReadLog lo
                 log.Row(section, viewer is not null);
                 if (viewer is not null)
                 {
-                    try
-                    {
-                        SourceViewerFile.Write(writer, viewer);
-                    }
-                    catch (IOException)
-                    {
-                        throw SourceWorkFolder.NotWritten();
-                    }
+                    SourceViewerFile.Write(writer, viewer);
                     written++;
                 }
                 progress(rows);
             }
-        }
+        });
         return new SourceViewers(file, section, written, [.. _shared.Values.Select(s => new SourceSharedAccount(s.Platform, s.Viewers))]);
     }
 
