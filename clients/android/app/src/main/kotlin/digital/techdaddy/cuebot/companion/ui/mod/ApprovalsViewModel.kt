@@ -51,6 +51,9 @@ class ApprovalsViewModel(
         /** Changes that changed since the mod asked: the next approve uses the mod's version anyway. */
         val conflicts: Set<String> = emptySet(),
         val message: String? = null,
+        val unavailable: String? = null,
+        val deciding: Set<String> = emptySet(),
+        val messageId: String? = null,
     )
 
     private val _state = MutableStateFlow(UiState())
@@ -61,8 +64,9 @@ class ApprovalsViewModel(
 
     init {
         viewModelScope.launch {
+            var previous: Session? = null
             combine(connection.session, visible) { s, v -> s to v }.collectLatest { (s, v) ->
-                if (s == null) _state.value = UiState()
+                if (s !== previous) { _state.value = UiState(); live = false; previous = s }
                 if (s == null || !v) return@collectLatest
                 coroutineScope {
                     val wakes = Channel<Unit>(Channel.CONFLATED)
@@ -104,15 +108,18 @@ class ApprovalsViewModel(
                 if (c.isRequest) Alert("request-${c.id}", "Cuebot needs a yes", c.summary)
                 else Alert("change-${c.id}", "A mod's change is waiting for you", c.summary)
             }
-            _state.update { s -> s.copy(pending = pending, loaded = true, tooOld = false, conflicts = s.conflicts.filterTo(mutableSetOf()) { id -> pending.any { it.id == id } }) }
+            _state.update { s -> s.copy(pending = pending, loaded = true, unavailable = null, tooOld = false, conflicts = s.conflicts.filterTo(mutableSetOf()) { id -> pending.any { it.id == id } }) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: CuebotException.NotFound) {
-            _state.update { it.copy(loaded = true, tooOld = true, pending = emptyList()) }
+            _state.update { it.copy(loaded = true, unavailable = null, tooOld = true, pending = emptyList()) }
         } catch (e: CuebotException) {
             connection.report(e)
             // Cuebot answers 503 when the mod portal is not set up: nothing to approve.
-            if (e is CuebotException.Http && e.status == 503) _state.update { it.copy(loaded = true, pending = emptyList()) }
+            _state.update {
+                if (e is CuebotException.Http && e.status == 503) it.copy(loaded = true, pending = emptyList(), unavailable = "Mod portal isn’t set up.")
+                else it.copy(unavailable = "Couldn’t check what’s waiting.")
+            }
         }
     }
 
@@ -122,27 +129,33 @@ class ApprovalsViewModel(
 
     private fun decide(change: PendingChange, approve: Boolean) {
         val client = connection.session.value?.client ?: return
+        if (change.id in _state.value.deciding) return
+        _state.update { it.copy(deciding = it.deciding + change.id) }
         val force = approve && change.id in _state.value.conflicts
         viewModelScope.launch {
             try {
                 val d = client.decideChange(change.id, approve, force)
+                if (connection.session.value?.client !== client) return@launch
                 val message = when (d.result) {
                     ChangeDecision.Result.Applied -> if (change.isRequest) "Done." else "Approved: it is live now."
                     ChangeDecision.Result.Failed -> "Cuebot tried, but it did not work. The desktop log says why."
                     ChangeDecision.Result.Rejected -> "Rejected. Nothing changed."
-                    ChangeDecision.Result.Conflict -> "'${change.target}' changed since ${change.member} asked. Approve again to use their version anyway."
+                    ChangeDecision.Result.Conflict -> "'${change.target}' changed since ${change.member} asked. Approve anyway replaces your version."
                     ChangeDecision.Result.NotPending -> "That change was already decided, or it expired."
                 }
                 _state.update { s ->
                     val conflicts = if (d.result == ChangeDecision.Result.Conflict) s.conflicts + change.id else s.conflicts - change.id
-                    s.copy(pending = d.pending, conflicts = conflicts, message = message)
+                    s.copy(pending = d.pending, conflicts = conflicts, message = message, messageId = change.id)
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: CuebotException) {
+                if (connection.session.value?.client !== client) return@launch
                 connection.report(e)
-                _state.update { it.copy(message = if (e is CuebotException.NotFound) "That change was already decided, or it expired." else e.message) }
+                _state.update { it.copy(messageId = change.id, message = if (e is CuebotException.NotFound) "That change was already decided, or it expired." else e.message) }
                 refresh()
+            } finally {
+                if (connection.session.value?.client === client) _state.update { it.copy(deciding = it.deciding - change.id) }
             }
         }
     }

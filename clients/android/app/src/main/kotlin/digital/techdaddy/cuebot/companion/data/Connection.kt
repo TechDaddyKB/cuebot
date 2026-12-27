@@ -72,7 +72,11 @@ class Connection(
             } catch (e: CuebotException.Unauthorized) {
                 ConnectionStatus.Unauthorized
             } catch (e: CuebotException) {
-                ConnectionStatus.Unreachable(e.message ?: e.toString())
+                ConnectionStatus.Unreachable(when (e) {
+                    is CuebotException.Http -> "Cuebot answered HTTP ${e.status}."
+                    is CuebotException.InvalidResponse -> "Cuebot returned an unreadable response."
+                    else -> e.message.orEmpty().replace(session.client.endpoint.token, "•••")
+                })
             }
         }
     }

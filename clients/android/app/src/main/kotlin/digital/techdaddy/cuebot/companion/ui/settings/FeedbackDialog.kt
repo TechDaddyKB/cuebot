@@ -119,7 +119,7 @@ fun FeedbackDialog(vm: SettingsViewModel, close: () -> Unit) {
                         sending = false
                     }
                 },
-            ) { if (sending) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Send") }
+            ) { if (sending) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Send publicly") }
         },
         dismissButton = { TextButton(enabled = !sending, onClick = close) { Text("Cancel") } },
     )

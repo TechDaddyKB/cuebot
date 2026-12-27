@@ -1,5 +1,7 @@
 package digital.techdaddy.cuebot.companion.ui.settings
 
+import digital.techdaddy.cuebot.companion.ui.AdaptivePage
+import androidx.compose.runtime.key
 import digital.techdaddy.cuebot.companion.ui.MenuButton
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -82,9 +84,9 @@ fun SettingsScreen(vm: SettingsViewModel) {
 
     Column(Modifier.fillMaxSize()) {
         TopAppBar(title = { Text("Settings") }, navigationIcon = { MenuButton() }, colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.ground))
-        LazyColumn(Modifier.fillMaxSize().testTag("settings")) {
-            item { Header("Paired Cuebots") }
-            items(cuebots.all, key = { it.id }) { entry ->
+        AdaptivePage(600.dp, 1100.dp, Modifier.testTag("settings"), first = { _, _ ->
+            Header("Paired Cuebots")
+            cuebots.all.forEach { entry -> key(entry.id) {
                 var menu by remember { mutableStateOf(false) }
                 ListItem(
                     headlineContent = { Text(entry.name) },
@@ -108,8 +110,8 @@ fun SettingsScreen(vm: SettingsViewModel) {
                     modifier = Modifier.clickable { vm.activate(entry.id) }.testTag("cuebot-${entry.host}"),
                 )
                 HorizontalDivider(color = colors.line)
-            }
-            item {
+            } }
+            Column {
                 ListItem(
                     headlineContent = { Text("Pair a Cuebot", color = MaterialTheme.colorScheme.primary) },
                     leadingContent = { Icon(Icons.Filled.QrCodeScanner, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
@@ -117,10 +119,10 @@ fun SettingsScreen(vm: SettingsViewModel) {
                     modifier = Modifier.clickable { pairing = true }.testTag("pair-button"),
                 )
             }
-            item { Footer("Tap a Cuebot to use it. Use ⋮ to rename or remove one.") }
+            Footer("Tap a Cuebot to use it. Use ⋮ to rename or remove one.")
 
-            item { Header("Appearance") }
-            item {
+            Header("Appearance")
+            Column {
                 val current = vm.appearance(settings)
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("appearance-picker")) {
                     Appearance.entries.forEachIndexed { i, a ->
@@ -134,8 +136,13 @@ fun SettingsScreen(vm: SettingsViewModel) {
                 }
             }
 
-            item { Header("Chat page") }
-            item {
+            Header("Menu")
+            SwitchRow("Keep menu open", vm.menuPinned(settings), "menu-pinned", rowColors) { vm.setMenuPinned(it) }
+            Footer("Stays open when there’s room. Stream mode hides it.")
+
+        }) { _ ->
+            Header("Chat events")
+            Column {
                 val card = vm.eventsCard(settings)
                 Column(Modifier.testTag("events-settings")) {
                     SwitchRow("Show the events card", card.visible, "events-visible", rowColors) { vm.setEventsCardVisible(it) }
@@ -144,19 +151,10 @@ fun SettingsScreen(vm: SettingsViewModel) {
                     }
                 }
             }
-            item { Footer("Recent follows, subs, tips and raids from every platform, beside chat when there's room for both, above it otherwise. On this phone only.") }
+            Footer("On this device only. Events come from all platforms.")
 
-            item { Header("Menu") }
-            item { SwitchRow("Keep menu open", vm.menuPinned(settings), "menu-pinned", rowColors) { vm.setMenuPinned(it) } }
-            item { Footer("On wide screens, such as tablets or a phone turned sideways, the side menu stays beside the page. Otherwise the menu button opens it.") }
-
-            item { Header("About") }
-            item { ListItem(headlineContent = { Text("App") }, trailingContent = { Text(BuildConfig.VERSION_NAME) }, colors = rowColors) }
-            (status as? ConnectionStatus.Online)?.status?.app?.let { app ->
-                item { ListItem(headlineContent = { Text("Cuebot") }, trailingContent = { Text(app.version) }, colors = rowColors) }
-                item { ListItem(headlineContent = { Text("API") }, trailingContent = { Text(app.apiVersion) }, colors = rowColors) }
-            }
-            item {
+            Header("Help and feedback")
+            Column {
                 ListItem(
                     headlineContent = { Text("Troubleshooting", color = MaterialTheme.colorScheme.primary) },
                     trailingContent = { Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = "Opens in browser", tint = MaterialTheme.colorScheme.primary) },
@@ -164,10 +162,16 @@ fun SettingsScreen(vm: SettingsViewModel) {
                     modifier = Modifier.clickable { uri.openUri("https://techdaddykb.github.io/cuebot/guides/help/troubleshooting/") },
                 )
             }
-            item { ActionRow("Send feedback", Icons.Filled.Feedback, "settings-feedback", rowColors) { feedback = true } }
+            ActionRow("Send feedback", Icons.Filled.Feedback, "settings-feedback", rowColors) { feedback = true }
             // Only once the app is on Google Play: until then the store page does not exist.
-            if (BuildConfig.ON_PLAY_STORE) item { ActionRow("Rate the app", Icons.Filled.StarRate, "settings-rate", rowColors) { rateApp(context) } }
-            item { ActionRow("Share the app", Icons.Filled.Share, "settings-share", rowColors) { shareApp(context) } }
+            if (BuildConfig.ON_PLAY_STORE) ActionRow("Rate the app", Icons.Filled.StarRate, "settings-rate", rowColors) { rateApp(context) }
+            ActionRow("Share the app", Icons.Filled.Share, "settings-share", rowColors) { shareApp(context) }
+            Header("About")
+            ListItem(headlineContent = { Text("App") }, trailingContent = { Text(BuildConfig.VERSION_NAME) }, colors = rowColors)
+            (status as? ConnectionStatus.Online)?.status?.app?.let { app ->
+                ListItem(headlineContent = { Text("Cuebot") }, trailingContent = { Text(app.version) }, colors = rowColors)
+                ListItem(headlineContent = { Text("API") }, trailingContent = { Text(app.apiVersion) }, colors = rowColors)
+            }
         }
     }
 

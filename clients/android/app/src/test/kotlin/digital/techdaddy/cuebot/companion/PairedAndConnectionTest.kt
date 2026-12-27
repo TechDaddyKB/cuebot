@@ -94,3 +94,26 @@ class ConnectionTest {
         eventually("unreachable") { cuebot.connection.status.value is ConnectionStatus.Unreachable }
     }
 }
+
+class MenuDefaultTest {
+    @get:Rule val server = FakeCuebot()
+
+    private fun tablet(store: MemoryKeyValueStore) = AppContainer(
+        store, ReversingCipher, java.io.File("."), digital.techdaddy.cuebot.companion.data.MemoryDeviceKeys(), server.scope,
+    ).also { it.initializeMenu(tablet = true) }
+
+    @Test fun onlyNewTabletsPinOnceAfterSetup() {
+        val fresh = tablet(MemoryKeyValueStore())
+        assertNull(fresh.store["menu.pinned"])
+        fresh.paired.pair(server.endpoint())
+        eventually { fresh.store["menu.pinned"] == "true" }
+        fresh.store.put("menu.pinned", "false")
+        fresh.initializeMenu(tablet = true)
+        fresh.paired.pair(server.endpoint())
+        assertEquals("false", fresh.store["menu.pinned"])
+        val upgraded = tablet(MemoryKeyValueStore(mapOf("appearance" to "light")))
+        upgraded.paired.pair(server.endpoint())
+        assertNull(upgraded.store["menu.firstSetup"])
+        assertNull(upgraded.store["menu.pinned"])
+    }
+}

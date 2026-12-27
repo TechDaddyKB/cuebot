@@ -155,9 +155,9 @@ class CompanionUiTest {
 
     @Test fun unpairedLeadsToPairingByHand() {
         launch()
-        compose.waitUntilExactlyOneExists(hasText("Pair with Cuebot"), 10_000)
+        compose.waitUntilExactlyOneExists(hasText("Use your phone as a remote"), 10_000)
         compose.onNodeWithTag("gate-pair").performClick()
-        compose.onNodeWithTag("pair-button").performClick()
+        compose.onNodeWithTag("qr-scanner").assertExists()
         compose.onNodeWithText("Enter the details instead").performClick()
         compose.onNodeWithTag("pair-host").performTextInput(server.hostName)
         compose.onNodeWithTag("pair-api-port").performTextClearance()
@@ -172,6 +172,13 @@ class CompanionUiTest {
         // Paired: the deck loads from the stand-in.
         openTab("deck")
         compose.waitUntilExactlyOneExists(hasTestTag("deck-button-i1"), 10_000)
+    }
+
+    @Test fun settingsStillOpensTheScanner() {
+        launch()
+        openTab("settings")
+        compose.onNodeWithTag("pair-button").performClick()
+        compose.waitUntilExactlyOneExists(hasTestTag("qr-scanner"), 10_000)
     }
 
     @Test fun feedbackShowsWhatIsIncludedBeforeSending() {
@@ -288,7 +295,8 @@ class CompanionUiTest {
         container.paired.pair(CuebotEndpoint("Gone", "127.0.0.1", gone, gone, "t"))
         launch()
         compose.waitUntilExactlyOneExists(hasTestTag("unreachable"), 15_000)
-        compose.onNodeWithText("Is \"Allow LAN\" on in Cuebot (Servers page)?").assertExists()
+        compose.onNodeWithText("Connect › Servers › Network and security. Turn on Allow LAN connections.", substring = true).assertExists()
+        compose.onNodeWithTag("retry").assertExists()
         assertTrue(requests.isEmpty())
     }
 

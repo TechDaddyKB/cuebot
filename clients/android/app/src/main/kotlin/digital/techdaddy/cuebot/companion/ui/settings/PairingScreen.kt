@@ -1,5 +1,11 @@
 package digital.techdaddy.cuebot.companion.ui.settings
 
+import digital.techdaddy.cuebot.companion.ui.AdaptivePage
+import digital.techdaddy.cuebot.companion.ui.PairHelp
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
 import android.Manifest
 import android.content.ClipboardManager
 import android.content.pm.PackageManager
@@ -62,7 +68,7 @@ fun PairingScreen(vm: SettingsViewModel, close: () -> Unit) {
     val colors = LocalCuebotColors.current
     val scope = rememberCoroutineScope()
     val hasCamera = context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
-    var scanning by rememberSaveable { mutableStateOf(hasCamera) }
+    var scanning by rememberSaveable { mutableStateOf(true) }
     var cameraAllowed by rememberSaveable {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
     }
@@ -81,12 +87,8 @@ fun PairingScreen(vm: SettingsViewModel, close: () -> Unit) {
 
     val cameraPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         cameraAllowed = granted
-        if (!granted) {
-            scanning = false
-            error = "Camera access is off. Pick an image of the code, paste the link, or type the details."
-        }
     }
-    LaunchedEffect(scanning) { if (scanning && !cameraAllowed) cameraPermission.launch(Manifest.permission.CAMERA) }
+    LaunchedEffect(scanning) { if (hasCamera && scanning && !cameraAllowed) cameraPermission.launch(Manifest.permission.CAMERA) }
 
     val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -94,7 +96,7 @@ fun PairingScreen(vm: SettingsViewModel, close: () -> Unit) {
             val codes = QrImageReader.codes(context, uri)
             when {
                 codes == null -> error = "That image could not be opened."
-                codes.isEmpty() -> error = "No QR code was found in that image."
+                codes.isEmpty() -> error = "No QR code found. Choose a picture that shows the whole code."
                 else -> pair(codes.first())
             }
         }
@@ -121,11 +123,14 @@ fun PairingScreen(vm: SettingsViewModel, close: () -> Unit) {
                 )
             },
         ) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp)) {
-                if (scanning && cameraAllowed) {
-                    QrScanner(onCode = ::pair, modifier = Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(12.dp)).testTag("qr-scanner"))
-                    TextButton(onClick = { scanning = false }) { Text("Enter the details instead") }
-                    Hint("In Cuebot on your computer: Servers page → REST API → Pair a phone.")
+            AdaptivePage(480.dp, 880.dp, Modifier.padding(padding).imePadding(), setup = true, scanner = true, first = { height, split ->
+                if (!split) PairHelp()
+                if (scanning) {
+                    if (hasCamera && cameraAllowed) {
+                        QrScanner(onCode = ::pair, modifier = Modifier.fillMaxWidth().height(minOf(300.dp, height * 0.35f))
+                            .clip(RoundedCornerShape(12.dp)).testTag("qr-scanner"))
+                    } else Hint("Camera access is off. Choose a picture, paste a link or enter the details.")
+                    TextButton(onClick = { scanning = false; error = null }) { Text("Enter the details instead") }
                 } else {
                     Field(host, { host = it }, "Computer address (e.g. 192.168.1.20)", "pair-host", KeyboardType.Uri)
                     Field(apiPort, { apiPort = it }, "API port", "pair-api-port", KeyboardType.Number)
@@ -133,10 +138,11 @@ fun PairingScreen(vm: SettingsViewModel, close: () -> Unit) {
                     Field(token, { token = it }, "API token", "pair-token", KeyboardType.Password, secret = true)
                     Field(deckToken, { deckToken = it }, "Deck token (if Cuebot shows one)", "pair-deck-token", KeyboardType.Password, secret = true)
                     Field(name, { name = it }, "Name (optional)", "pair-name", KeyboardType.Text)
-                    Hint("Cuebot shows these on its Servers page, in the REST API card under \"Pair a phone\".")
                     if (hasCamera) TextButton(onClick = { error = null; scanning = true }) { Text("Scan the QR code instead") }
                 }
-                Spacer(Modifier.height(12.dp))
+                error?.let { Text(it, color = colors.bad, modifier = Modifier.testTag("pair-error")
+                    .semantics { liveRegion = LiveRegionMode.Assertive }) }
+            }) { split ->
                 val rowColors = ListItemDefaults.colors(containerColor = colors.card)
                 ListItem(
                     headlineContent = { Text("Choose an image of the code") },
@@ -152,12 +158,13 @@ fun PairingScreen(vm: SettingsViewModel, close: () -> Unit) {
                     modifier = Modifier.clip(RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp)).testTag("pair-paste").clickable {
                         val clip = context.getSystemService(ClipboardManager::class.java)?.primaryClip
                         val text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()?.trim()
-                        if (text.isNullOrEmpty()) error = "There is no link on the clipboard. Copy the cuebot://pair link from Cuebot first."
+                        if (text.isNullOrEmpty()) error = "Copy the pairing link from Cuebot, then try again."
                         else pair(text)
                     },
                 )
+                if (split) PairHelp()
                 Hint("A screenshot of the code works too, for example one sent from the computer.")
-                error?.let { Text(it, color = colors.bad, modifier = Modifier.padding(top = 12.dp).testTag("pair-error")) }
+
             }
         }
     }

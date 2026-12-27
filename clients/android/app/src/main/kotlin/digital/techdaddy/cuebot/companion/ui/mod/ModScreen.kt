@@ -1,5 +1,11 @@
 package digital.techdaddy.cuebot.companion.ui.mod
 
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.runtime.key
+import digital.techdaddy.cuebot.companion.ui.AdaptivePage
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
 import digital.techdaddy.cuebot.companion.ui.MenuButton
 import android.Manifest
 import android.content.ActivityNotFoundException
@@ -91,7 +97,7 @@ import kotlinx.coroutines.launch
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ModScreen(vm: ModViewModel, approvals: ApprovalsViewModel) {
+fun ModScreen(vm: ModViewModel, approvals: ApprovalsViewModel, computer: String?) {
     val state by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     LaunchedEffect(vm) {
@@ -104,7 +110,7 @@ fun ModScreen(vm: ModViewModel, approvals: ApprovalsViewModel) {
         }
     }
     when (val s = state) {
-        ModState.Home -> Home(vm, approvals)
+        ModState.Home -> Home(vm, approvals, computer)
         is ModState.Portal -> PortalScreen(vm, s)
         else -> Flow(vm, s)
     }
@@ -112,7 +118,7 @@ fun ModScreen(vm: ModViewModel, approvals: ApprovalsViewModel) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Home(vm: ModViewModel, approvals: ApprovalsViewModel) {
+private fun Home(vm: ModViewModel, approvals: ApprovalsViewModel, computer: String?) {
     val colors = LocalCuebotColors.current
     val memberships by vm.all.collectAsStateWithLifecycle()
     val notice by vm.notice.collectAsStateWithLifecycle()
@@ -123,20 +129,27 @@ private fun Home(vm: ModViewModel, approvals: ApprovalsViewModel) {
 
     Column(Modifier.fillMaxSize()) {
         TopAppBar(title = { Text("Mods") }, navigationIcon = { MenuButton() }, colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.ground))
-        LazyColumn(Modifier.fillMaxSize().testTag("mods")) {
-            notice?.let { n -> item { Note(n) { vm.notice.value = null } } }
-
-            if (queue.pending.isNotEmpty() || queue.message != null) {
-                item { Header("Waiting for your OK") }
-                queue.message?.let { m -> item { Note(m, approvals::clearMessage) } }
-                items(queue.pending, key = { it.id }) { change ->
-                    PendingRow(change, conflict = change.id in queue.conflicts, approve = { approvals.approve(change) }, reject = { approvals.reject(change) })
+        AdaptivePage(640.dp, 1120.dp, Modifier.testTag("mods"), split = computer != null, first = { _, _ ->
+            notice?.let { n -> Note(n) { vm.notice.value = null } }
+            if (computer != null) {
+                Header("Waiting for your OK · $computer")
+                if (queue.pending.none { it.id == queue.messageId }) queue.message?.let { Note(it, approvals::clearMessage) }
+                when {
+                    queue.unavailable != null -> Footer(queue.unavailable.orEmpty())
+                    queue.tooOld -> Footer("Update Cuebot on your computer to review changes.")
+                    !queue.loaded -> Footer("Checking what’s waiting…")
+                    queue.pending.isEmpty() -> Footer("Nothing waiting")
                 }
-                item { Footer("Your mods' changes that need your OK, on the Cuebot this phone is paired with. Unanswered changes expire after 7 days.") }
+                queue.pending.forEach { change ->
+                    PendingRow(change, change.id in queue.conflicts, change.id in queue.deciding,
+                        approve = { approvals.approve(change) }, reject = { approvals.reject(change) })
+                    if (change.id == queue.messageId) queue.message?.let { Note(it, approvals::clearMessage) }
+                }
+                if (queue.pending.any { !it.isRequest }) Footer("Unanswered mod changes expire after 7 days.")
             }
-
-            item { Header("Streamers you mod for") }
-            items(memberships, key = { it.relay }) { m ->
+        }) { _ ->
+            Header("Streamers you mod for")
+            memberships.forEach { m -> key(m.relay) {
                 var menu by remember { mutableStateOf(false) }
                 ListItem(
                     headlineContent = { Text(m.name) },
@@ -155,8 +168,8 @@ private fun Home(vm: ModViewModel, approvals: ApprovalsViewModel) {
                     modifier = Modifier.clickable { vm.resume(m) }.testTag("membership-${m.relay}"),
                 )
                 HorizontalDivider(color = colors.line)
-            }
-            item {
+            } }
+            Column {
                 ListItem(
                     headlineContent = { Text("Join with an invite", color = MaterialTheme.colorScheme.primary) },
                     leadingContent = { Icon(Icons.Filled.QrCodeScanner, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
@@ -164,10 +177,8 @@ private fun Home(vm: ModViewModel, approvals: ApprovalsViewModel) {
                     modifier = Modifier.clickable { joining = true }.testTag("join-button"),
                 )
             }
-            item {
-                Footer(if (memberships.isEmpty()) "When a streamer invites you to help with their stream, scan the invite's QR code or paste its link here. You sign in with Google, Twitch or Discord so their Cuebot knows it's you."
-                else "Tap one to open its mod portal. Use ⋮ to give it the streamer's name.")
-            }
+            Footer("Scan the streamer’s invite or paste their link. No pairing needed.")
+            if (memberships.isNotEmpty()) Footer("Tap one to open its mod portal. Use ⋮ to give it the streamer's name.")
         }
     }
     renaming?.let { m ->
@@ -184,7 +195,7 @@ private fun Home(vm: ModViewModel, approvals: ApprovalsViewModel) {
 }
 
 @Composable
-private fun PendingRow(change: PendingChange, conflict: Boolean, approve: () -> Unit, reject: () -> Unit) {
+private fun PendingRow(change: PendingChange, conflict: Boolean, deciding: Boolean, approve: () -> Unit, reject: () -> Unit) {
     val colors = LocalCuebotColors.current
     Card(
         colors = CardDefaults.cardColors(containerColor = colors.card),
@@ -197,10 +208,12 @@ private fun PendingRow(change: PendingChange, conflict: Boolean, approve: () -> 
                 System.currentTimeMillis() - change.at < DateUtils.MINUTE_IN_MILLIS -> "Just now"
                 else -> DateUtils.getRelativeTimeSpanString(change.at).toString()
             }
-            Text(ago, color = colors.muted, style = MaterialTheme.typography.bodySmall)
-            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(onClick = approve, modifier = Modifier.testTag("approve-${change.id}")) { Text(if (conflict) "Approve anyway" else "Approve") }
-                OutlinedButton(onClick = reject, modifier = Modifier.testTag("reject-${change.id}")) { Text("Reject") }
+            val who = if (change.isRequest) "Cuebot question" else listOf(change.member, change.area, change.target)
+                .filter { it.isNotBlank() }.joinToString(" · ")
+            Text(listOf(who, ago).filter { it.isNotBlank() }.joinToString(" · "), color = colors.muted, style = MaterialTheme.typography.bodySmall)
+            FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(enabled = !deciding, onClick = approve, modifier = Modifier.testTag("approve-${change.id}")) { Text(if (conflict) "Approve anyway" else "Approve") }
+                OutlinedButton(enabled = !deciding, onClick = reject, modifier = Modifier.testTag("reject-${change.id}")) { Text("Reject") }
             }
         }
     }
@@ -209,7 +222,7 @@ private fun PendingRow(change: PendingChange, conflict: Boolean, approve: () -> 
 /** Scanning an invite's QR code, a picture of it, or its link from the clipboard. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun InviteDialog(open: (String) -> String?, close: () -> Unit) {
+internal fun InviteDialog(open: (String) -> String?, close: () -> Unit) {
     val context = LocalContext.current
     val colors = LocalCuebotColors.current
     val scope = rememberCoroutineScope()
@@ -226,7 +239,7 @@ private fun InviteDialog(open: (String) -> String?, close: () -> Unit) {
             val codes = QrImageReader.codes(context, uri)
             error = when {
                 codes == null -> "That image could not be opened."
-                codes.isEmpty() -> "No QR code was found in that image."
+                codes.isEmpty() -> "No QR code found. Choose a picture that shows the whole code."
                 else -> open(codes.first())
             }
         }
@@ -244,11 +257,11 @@ private fun InviteDialog(open: (String) -> String?, close: () -> Unit) {
                 )
             },
         ) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp)) {
+            AdaptivePage(480.dp, 880.dp, Modifier.padding(padding), setup = true, scanner = true, first = { height, _ ->
                 if (hasCamera && cameraAllowed) {
-                    QrScanner(onCode = { error = open(it) }, modifier = Modifier.fillMaxWidth().height(300.dp).clip(RoundedCornerShape(12.dp)).testTag("invite-scanner"))
-                    Spacer(Modifier.height(12.dp))
-                }
+                    QrScanner(onCode = { error = open(it) }, modifier = Modifier.fillMaxWidth().height(minOf(300.dp, height * 0.35f)).clip(RoundedCornerShape(12.dp)).testTag("invite-scanner"))
+                } else Text("Camera access is off. Choose a picture or paste a link.")
+            }) { _ ->
                 val rowColors = ListItemDefaults.colors(containerColor = colors.card)
                 ListItem(
                     headlineContent = { Text("Paste the invite link") },
@@ -267,9 +280,9 @@ private fun InviteDialog(open: (String) -> String?, close: () -> Unit) {
                     modifier = Modifier.clip(RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp)).testTag("invite-image")
                         .clickable { pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                 )
-                Text("The streamer makes invites on Cuebot's Mod portal page. An invite works once, for one account.",
+                Text("On the computer, open Chat › Mod portal › Invite a mod › Make invite link. Each invite works once for one account.",
                     color = colors.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 8.dp))
-                error?.let { Text(it, color = colors.bad, modifier = Modifier.padding(top = 8.dp).testTag("invite-error")) }
+                error?.let { Text(it, color = colors.bad, modifier = Modifier.padding(top = 8.dp).testTag("invite-error").semantics { liveRegion = LiveRegionMode.Assertive }) }
             }
         }
     }

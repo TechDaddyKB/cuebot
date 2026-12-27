@@ -28,6 +28,7 @@ class MainActivity : ComponentActivity() {
     }
 
     /** A cuebot://pair link this activity was opened with, waiting for the user to confirm it. */
+    private var openMods by mutableStateOf(false)
     private var pendingLink by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -51,13 +52,15 @@ class MainActivity : ComponentActivity() {
                 onDispose {}
             }
             CuebotTheme(dark = dark) {
-                RootScreen(container, startTab, pendingLink, onLinkHandled = { pendingLink = null })
+                RootScreen(container, startTab, pendingLink, onLinkHandled = { pendingLink = null },
+                    openMods = openMods, onModsHandled = { openMods = false })
             }
         }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (intent.getStringExtra("tab") == "mods") openMods = true
         takeLink(intent)
     }
 
