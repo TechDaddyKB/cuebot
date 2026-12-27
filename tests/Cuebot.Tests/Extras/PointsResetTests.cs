@@ -1,3 +1,4 @@
+using Cuebot.Core;
 using Cuebot.Core.Events;
 using Cuebot.Core.Logging;
 using Cuebot.Core.Points;
@@ -103,6 +104,7 @@ public sealed class PointsResetTests : IDisposable
     [InlineData(PointsResetEvery.Month, "2025-06-20", "2026-12-24", "2027-01-20")]
     [InlineData(PointsResetEvery.Year, "2024-02-29", "2026-01-05", "2026-02-28")]
     [InlineData(PointsResetEvery.Year, "2024-02-29", "2027-03-01", "2028-02-29")]
+    [InlineData(PointsResetEvery.Never, "2026-01-06", "2026-01-05", null)]
     [InlineData(PointsResetEvery.Never, null, "2026-01-05", null)]
     public void The_next_day_follows_from_the_last_one(PointsResetEvery every, string? first, string last, string? next) =>
         Assert.Equal(next is null ? null : Day(next), new PointsReset { Every = every, First = first is null ? null : Day(first) }.NextAfter(Day(last)));
@@ -321,6 +323,90 @@ public sealed class PointsResetTests : IDisposable
         _points.Add("Twitch", "1", "Alice", 5);
         receipt.Refund();
         Assert.Equal(5, _points.Get("Twitch", "1"));
+    }
+
+    [Fact]
+    public async Task A_monthly_schedule_started_on_the_31st_recovers_after_February()
+    {
+        _clock.Set(2026, 1, 31);
+        _points.ScheduleReset(null, PointsResetEvery.Month);
+        _clock.Set(2026, 2, 28);
+        Assert.Equal(0, await TickAsync());
+        Assert.Equal(Day("2026-03-31"), _points.Settings.Reset!.Next);
+    }
+
+    [Fact]
+    public async Task A_stale_file_is_not_a_backup_if_the_current_balances_cannot_be_saved()
+    {
+        var paths = new AppPaths(Path.Combine(_dir, "profile"));
+        using var vars = new UserVariables(paths, _log, _clock);
+        using var points = new PointsService(vars, null, _bus, _log, time: _clock);
+        var called = false;
+        points.BackupBeforeReset = () => { called = true; return "old.zip"; };
+        points.ScheduleReset(null, PointsResetEvery.Day);
+        points.Set("twitch", "1", "Alice", 10);
+        vars.Flush();
+        var obstacle = paths.File(UserVariables.FileName + ".tmp");
+        Directory.CreateDirectory(obstacle);
+        try
+        {
+            points.Add("twitch", "1", "Alice", 20);
+            _clock.Set(2026, 1, 6);
+            points.Tick(_clock.Now);
+            await points.ResetDone;
+            Assert.False(called);
+            Assert.Equal(30, points.Get("twitch", "1"));
+        }
+        finally { Directory.Delete(obstacle); }
+    }
+
+    [Fact]
+    public async Task Both_linked_shares_reset_once_and_the_date_is_already_safe_on_disk()
+    {
+        var links = new AccountLinks(null, _log, _clock);
+        links.Link(new("twitch", "1", "Alice"), new("kick", "2", "Al"));
+        using var service = new PointsService(_vars, _file, _bus, _log, time: _clock, links: links);
+        service.Add("kick", "2", "Al", 8);
+        service.ScheduleReset(null, PointsResetEvery.Day);
+        service.BackupBeforeReset = () => { _backups.Add(service.Get("kick", "2")); return "before.zip"; };
+        DateOnly? saved = null;
+        _vars.BulkChanged += () =>
+        {
+            using var file = new JsonFile<PointsSettings>(_file.FilePath, _log);
+            saved = file.Value.Reset!.Last;
+        };
+        _clock.Set(2026, 1, 6);
+        service.Tick(_clock.Now);
+        service.Tick(_clock.Now);
+        await service.ResetDone;
+        Assert.Equal([108L], _backups);
+        Assert.Equal(service.Today, saved);
+        Assert.Equal(0, service.Get("kick", "2"));
+        service.Add("twitch", "1", "Alice", 6);
+        Restart();
+        Assert.Equal(6, await TickAsync());
+    }
+
+    [Theory]
+    [InlineData("remove")]
+    [InlineData("close")]
+    [InlineData("rename")]
+    public async Task A_reset_stays_with_the_same_balance_during_a_profile_edit(string edit)
+    {
+        _points.AddCurrency("stars");
+        _points.Set("twitch", "1", "Alice", 21, "stars");
+        _points.ScheduleReset("stars", PointsResetEvery.Day);
+        _points.BackupBeforeReset = () =>
+        {
+            if (edit == "remove") _points.RemoveCurrency("stars");
+            if (edit == "close") _points.Dispose();
+            if (edit == "rename") _points.UpdateCurrency("stars", c => c.Name = "Tokens");
+            return "before.zip";
+        };
+        _clock.Set(2026, 1, 6);
+        Assert.Equal(100, await TickAsync());
+        if (edit == "rename") Assert.Equal(0, _points.Get("twitch", "1", "Tokens"));
+        else Assert.Equal(21L, _vars.Get("twitch", "1", "stars"));
     }
 
     private static PointsCurrency ImportedRules()

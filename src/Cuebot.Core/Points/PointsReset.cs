@@ -13,7 +13,7 @@ public sealed class PointsReset
     public PointsResetEvery Every { get; set; }
 
     /// <summary>
-    /// The first reset; later ones fall on the same weekday, day of the month or day of the year. A day a month does not
+    /// The chosen first reset or the day the schedule began. Later resets use the same weekday or date. A day a month does not
     /// have is its last day.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -30,7 +30,7 @@ public sealed class PointsReset
     /// <summary>The next reset after <paramref name="last"/>, and never before <see cref="First"/>. Null for Never.</summary>
     public DateOnly? NextAfter(DateOnly last)
     {
-        if (last >= DateOnly.MaxValue.AddYears(-2)) return null;
+        if (Every == PointsResetEvery.Never || !Enum.IsDefined(Every) || last >= DateOnly.MaxValue.AddYears(-2)) return null;
         if (First is { } first && first > last) return first;
         var from = First ?? last;
         return Every switch

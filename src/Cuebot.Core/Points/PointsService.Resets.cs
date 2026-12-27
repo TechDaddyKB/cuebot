@@ -53,7 +53,8 @@ public sealed partial class PointsService
             var key = Resolve(currency).VariableName;
             UpdateSettings(s => All(s).First(c => c.VariableName == key).Reset = new PointsReset
             {
-                Every = every, First = first ?? new PointsReset { Every = every }.NextAfter(today), Last = today, Confirmed = true,
+                // Keep the original day, even when the next month is shorter.
+                Every = every, First = first ?? today, Last = today, Confirmed = true,
             }, confirmReset: true);
             try { SavePermission(today); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
