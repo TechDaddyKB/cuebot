@@ -163,7 +163,7 @@ internal sealed class AutoModFacts(GroupStore? groups, ViewerStatusCache? status
     }
 
     /// <summary>Starts looking up what was asked since the last time, unless that still runs.</summary>
-    public Task LookUp()
+    public Task LookUp(CancellationToken ct)
     {
         lock (_gate)
         {
@@ -173,7 +173,7 @@ internal sealed class AutoModFacts(GroupStore? groups, ViewerStatusCache? status
                 foreach (var id in ids) _askAge.Remove(Key(platform, id, ""));
             var followers = Take(_askFollower);
             var tiers = Take(_askTier);
-            return _lookup = Task.Run(() => LookUpAsync(ages, followers, tiers));
+            return _lookup = Task.Run(() => LookUpAsync(ages, followers, tiers, ct));
         }
     }
 
@@ -184,11 +184,13 @@ internal sealed class AutoModFacts(GroupStore? groups, ViewerStatusCache? status
         return [.. first.Select(f => f.Value)];
     }
 
-    private async Task LookUpAsync((string Platform, string[] Ids)[] ages, (string Platform, string UserId)[] followers, (string Platform, string UserId)[] tiers)
+    private async Task LookUpAsync((string Platform, string[] Ids)[] ages, (string Platform, string UserId)[] followers, (string Platform, string UserId)[] tiers, CancellationToken ct)
     {
-        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(20), time);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20), time);
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct, timeout.Token);
         foreach (var (platform, ids) in ages)
         {
+            if (limit.IsCancellationRequested) return;
             IReadOnlyDictionary<string, DateTimeOffset> found = new Dictionary<string, DateTimeOffset>();
             try { found = await _ages[platform].CreatedAsync(ids, limit.Token).ConfigureAwait(false); }
             catch (Exception ex) { log.Debug("Auto-moderation", $"Could not look up the age of {ids.Length} {platform} accounts: {ex.Message}"); }
@@ -199,8 +201,10 @@ internal sealed class AutoModFacts(GroupStore? groups, ViewerStatusCache? status
             }
         }
         // The cache remembers a failure for a minute and never throws.
-        foreach (var (platform, id) in followers) await status!.RefreshAsync(platform, id, follower: true, tier: false, limit.Token).ConfigureAwait(false);
-        foreach (var (platform, id) in tiers) await status!.RefreshAsync(platform, id, follower: false, tier: true, limit.Token).ConfigureAwait(false);
+        foreach (var (platform, id) in followers)
+            if (!limit.IsCancellationRequested) await status!.RefreshAsync(platform, id, follower: true, tier: false, limit.Token).ConfigureAwait(false);
+        foreach (var (platform, id) in tiers)
+            if (!limit.IsCancellationRequested) await status!.RefreshAsync(platform, id, follower: false, tier: true, limit.Token).ConfigureAwait(false);
     }
 
     public void Forget(Func<ViewerRef, bool> match)

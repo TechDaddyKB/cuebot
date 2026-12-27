@@ -37,7 +37,8 @@ public sealed class AutoModServiceTests
             Assert.Empty(h.Twitch.Requests.Concat(h.YouTube.Requests).Concat(h.Kick.Requests).Concat(h.Rumble.Requests));
             Assert.Equal(0, h.Mod.GetStrikes(platform, "1"));
             Assert.Equal(mode == AutoModMode.Off ? 0 : 1, h.Mod.Log().Count);
-            Assert.All(h.Mod.Log(), r => Assert.True(r is { WatchOnly: true, Action: AutoModAction.Ban, Strikes: 1, Text: "zorp" }));
+            var expected = platform == "rumble" ? AutoModAction.HideOnly : AutoModAction.Ban;
+            Assert.All(h.Mod.Log(), r => Assert.True(r is { WatchOnly: true, Strikes: 1, Text: "zorp" } && r.Action == expected));
             Assert.Empty(h.ModLog.Recent());
         }
     }
@@ -98,14 +99,15 @@ public sealed class AutoModServiceTests
     }
 
     [Fact]
-    public async Task VIPs_can_be_left_alone_or_not()
+    public async Task VIPs_can_be_hidden_but_never_punished()
     {
         using var h = new AutoModHarness();
         Assert.True(h.Say("zorp", roles: ChatRoles.Vip));
         h.Mod.UpdateSettings(s => s.Words.Exempt = []);
         Assert.False(h.Say("zorp", roles: ChatRoles.Vip, messageId: "x"));
         await h.Idle();
-        Assert.Equal(["Delete x"], h.Twitch.Did);
+        Assert.Empty(h.Twitch.Did);
+        Assert.Empty(h.Mod.AllStrikes());
     }
 
     [Fact]
@@ -410,7 +412,7 @@ public sealed class AutoModServiceTests
     {
         using var h = new AutoModHarness(s => (s.WhoMayChat.Enabled, s.WhoMayChat.SubscribersOnly) = (true, true));
         Assert.Equal((false, true, true), (h.Say("hi"), h.Say("hi", roles: ChatRoles.Subscriber), h.Say("hi", roles: ChatRoles.Moderator)));
-        Assert.True(h.Say("hi", extra: ("isSubscriber", null)) == false);
+        Assert.True(h.Say("hi", extra: ("isSubscriber", null)));
     }
 
     // ---- the other rules, through the whole service ----

@@ -8,6 +8,7 @@ namespace Cuebot.Core.Chat.AutoModeration;
 internal sealed record AutoModMessage(string Platform, string UserId, string UserName, string Text, IReadOnlyDictionary<string, object?> Args)
 {
     public string MessageId { get; init; } = "";
+    public DateTimeOffset? DeleteBefore { get; init; }
     public string? ChannelId { get; init; }
 
     /// <summary>Written in another channel of a shared chat, where the streamer has no say.</summary>
@@ -129,7 +130,7 @@ internal sealed class AutoModRules
     private (string, string)? Who(AutoModMessage message, IAutoModFacts facts)
     {
         var rule = _s.WhoMayChat;
-        if (rule.SubscribersOnly && message.Args.ContainsKey("isSubscriber") && !message.Args.GetBool("isSubscriber")) return ("only subscribers may chat now", "not a subscriber");
+        if (rule.SubscribersOnly && message.Args.GetValueOrDefault("isSubscriber") is false) return ("only subscribers may chat now", "not a subscriber");
         if (rule.AccountHours > 0 && facts.AccountAge(message) is { } age && age < TimeSpan.FromHours(rule.AccountHours))
             return ("your account is too new for this chat", $"account is {Math.Max(0, (int)age.TotalHours)} h old");
         if (rule.FollowersOnly && facts.Follows(message) == false) return ("only followers may chat now", "not a follower");

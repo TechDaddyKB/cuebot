@@ -378,7 +378,11 @@ public sealed partial class ModerationService : IDisposable
     public Task<ModerationResult> ExecuteAsync(ModerationCommand command, ModActor actor, CancellationToken ct = default) =>
         ExecuteCoreAsync(command, actor, mirror: true, ct);
 
-    private async Task<ModerationResult> ExecuteCoreAsync(ModerationCommand command, ModActor actor, bool mirror, CancellationToken ct)
+    // A chat rule applies only to the account that sent the message.
+    internal Task<ModerationResult> ExecuteAutomaticAsync(ModerationCommand command, ModActor actor, CancellationToken ct) =>
+        ExecuteCoreAsync(command, actor, mirror: false, ct, requireKnownRole: true);
+
+    private async Task<ModerationResult> ExecuteCoreAsync(ModerationCommand command, ModActor actor, bool mirror, CancellationToken ct, bool requireKnownRole = false)
     {
         var platform = command.Platform;
         var capability = Capability(platform, command.Action);
@@ -394,7 +398,7 @@ public sealed partial class ModerationService : IDisposable
         if (actor.Kind != ModActorKind.Streamer)
         {
             if (Permissions?.Refuse(actor, command) is { } refused) return Skip(command, actor, reason, capability, refused);
-            if (await WhyProtectedAsync(command, ct).ConfigureAwait(false) is { } protectedWhy)
+            if (await WhyProtectedAsync(command, ct, requireKnownRole).ConfigureAwait(false) is { } protectedWhy)
                 return Skip(command, actor, reason, capability, protectedWhy);
             if (actor.Kind == ModActorKind.Member && RateLimited(command.Action, actor) is { } limited)
                 return Skip(command, actor, reason, capability, limited);
@@ -433,6 +437,7 @@ public sealed partial class ModerationService : IDisposable
         ModerationOutcome outcome;
         try
         {
+            ct.ThrowIfCancellationRequested();
             outcome = await moderator.ExecuteAsync(request, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
@@ -487,7 +492,7 @@ public sealed partial class ModerationService : IDisposable
     public string? WhyProtected(string platform, string userId, string userName) =>
         _protected.Select(p => p.WhyProtected(platform, userId, userName)).FirstOrDefault(why => why is not null);
 
-    private async Task<string?> WhyProtectedAsync(ModerationCommand command, CancellationToken ct)
+    private async Task<string?> WhyProtectedAsync(ModerationCommand command, CancellationToken ct, bool requireKnownRole = false)
     {
         if (!ModerationCapability.TargetsUser(command.Action) && command.Action != ModerationAction.Delete) return null;
         if (command.Action is ModerationAction.Unban or ModerationAction.ClearSuspicious) return null;
@@ -501,12 +506,15 @@ public sealed partial class ModerationService : IDisposable
         {
             try
             {
-                if (await roles.CheckModeratorAsync(command.TargetUserId, ct).ConfigureAwait(false) == true)
+                var isModerator = await roles.CheckModeratorAsync(command.TargetUserId, ct).ConfigureAwait(false);
+                if (requireKnownRole && isModerator is null) return $"Could not check whether {name} moderates {command.Platform}.";
+                if (isModerator == true)
                     return $"{name} is a moderator. Only the streamer can do this.";
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 _appLog?.Warn("Moderation", $"Could not check whether {name} moderates {command.Platform}: {ex.Message}");
+                if (requireKnownRole) return $"Could not check whether {name} moderates {command.Platform}.";
             }
         }
         return null;

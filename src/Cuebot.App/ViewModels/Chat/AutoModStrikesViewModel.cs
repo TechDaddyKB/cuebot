@@ -105,7 +105,7 @@ public sealed partial class AutoModLogRowViewModel(AutoModViewModel page, AutoMo
     public bool IsWatchOnly => Row.WatchOnly;
     public string Note => Row.Note;
     public bool HasNote => Note.Length > 0;
-    public bool CanUndo => !Row.WatchOnly && !Row.Undone && (Row.ModLogId.Length > 0 || Row.Strikes > 0);
+    public bool CanUndo => !Row.WatchOnly && !Row.Undone && (Row.ModLogId.Length > 0 || Row.Strikes > 0 && !Row.StrikeRemoved);
 
     /// <summary>"Would delete the message. Strike 1." or "Time out for 1 minute. Strike 2. Undone."</summary>
     public string Outcome

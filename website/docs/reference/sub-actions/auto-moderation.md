@@ -37,7 +37,7 @@ Looks up how many strikes a viewer has. Linked accounts count together.
 
 ## Give a strike
 
-Gives a viewer a strike. What the strike brings (a message, a timeout, an action) is set on the Auto-moderation page. Auto-moderation must be on; while it only watches, the strike is only written in its log. Never works on you or your moderators.
+Gives a strike to someone who has chatted this session. You, moderators, VIPs and known bots are protected. Choose what each strike does on the Auto-moderation page. Only watch just logs it.
 
 | Setting | What to put in |
 | --- | --- |

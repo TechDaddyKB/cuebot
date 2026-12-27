@@ -1226,7 +1226,7 @@
       }
     },
     "automod.addStrike": {
-      "description": "Gives a viewer a strike. What the strike brings (a message, a timeout, an action) is set on the Auto-moderation page. Auto-moderation must be on; while it only watches, the strike is only written in its log. Never works on you or your moderators.",
+      "description": "Gives a strike to someone who has chatted this session. You, moderators, VIPs and known bots are protected. Choose what each strike does on the Auto-moderation page. Only watch just logs it.",
       "fields": {
         "platform": "The site the viewer is on, like twitch. Empty = the site of whoever started the action.",
         "userName": "The viewer's chat name. Empty = whoever started the action. They must have chatted before.",

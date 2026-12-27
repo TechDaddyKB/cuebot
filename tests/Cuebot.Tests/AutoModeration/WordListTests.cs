@@ -124,6 +124,17 @@ public class WordListTests
     }
 
     [Fact]
+    public void Wildcard_entries_are_not_split_again_for_every_word()
+    {
+        var list = new WordList(Enumerable.Range(0, WordList.MaxEntries)
+            .Select(i => "*ab*" + string.Join("*", i.ToString(System.Globalization.CultureInfo.InvariantCulture).ToCharArray())));
+        var message = MessageWords.Of(string.Concat(Enumerable.Repeat("ab ", 660)), true);
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        Assert.Null(list.Find(message));
+        Assert.True(GC.GetAllocatedBytesForCurrentThread() - before < 2_000_000);
+    }
+
+    [Fact]
     public void LongHostileMessagesTakeNoTime()
     {
         var list = new WordList(Enumerable.Range(0, WordList.MaxEntries).Select(i => i % 2 == 0 ? $"word{i}" : $"*a*a*a*b{i}*"));

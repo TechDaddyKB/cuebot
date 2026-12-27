@@ -40,6 +40,7 @@ public sealed class AutoModPipelineTests : IAsyncDisposable
     private void Say(string platform, string userId, string text, string type = "chatMessage") =>
         _host.Get<EventBus>().Publish(new BotEvent($"{platform}.{type}", new Dictionary<string, object?>
         {
+            ["isBroadcaster"] = false, ["isModerator"] = false, ["isVip"] = false,
             ["userId"] = userId, ["user"] = "Viewer" + userId, ["userName"] = "viewer" + userId, ["message"] = text, ["messageId"] = $"m{++_id}",
             ["amount"] = type == "rant" ? 5.0 : null,
         }));
@@ -117,7 +118,7 @@ public sealed class AutoModPipelineTests : IAsyncDisposable
         var action = new ActionDefinition
         {
             Name = "Tell the mods",
-            SubActions = [new SubActionDefinition { Type = "core.setGlobal", Parameters = { ["name"] = "struck", ["value"] = "%userName% %strikes% %reason%", ["persisted"] = "false" } }],
+            SubActions = [new SubActionDefinition { Type = "core.setGlobal", Parameters = { ["name"] = "struck", ["value"] = "%userName% %strikes% %reason% %message%", ["persisted"] = "false" } }],
         };
         _host.Get<ProfileService>().Profile.Actions.Add(action);
         _host.Get<ProfileService>().NotifyChanged();
@@ -139,9 +140,9 @@ public sealed class AutoModPipelineTests : IAsyncDisposable
         Say("rumble", "7", "badword");
         await mod.WhenIdle();
         Assert.Null(globals.Get("struck"));   // that was only the first
-        Say("rumble", "7", "badword");
+        Say("rumble", "7", "badword %userName% %strikes%");
         await ran.Task.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
-        Assert.Equal("viewer7 2 a blocked word", globals.Get("struck"));
+        Assert.Equal("viewer7 2 a blocked word badword %userName% %strikes%", globals.Get("struck"));
     }
 
     [Fact]
@@ -191,6 +192,31 @@ public sealed class AutoModPipelineTests : IAsyncDisposable
         _host.Get<AutoModService>().Flush();
         Assert.Empty(Directory.GetFiles(_dataDir, "auto-moderation*"));
         lock (_seen) Assert.Contains("twitch.chatMessage", _seen);
+    }
+
+    [Fact]
+    public void Restoring_a_backup_brings_back_the_correct_strikes()
+    {
+        var folder = Directory.CreateTempSubdirectory("cuebot-restore-");
+        try
+        {
+            var paths = new AppPaths(folder.FullName);
+            var backups = new Cuebot.App.Shell.BackupService(paths, () => 5);
+            using var log = new AppLog();
+            var bus = new EventBus(log);
+            using (var original = new AutoModService(paths, bus, log))
+            {
+                original.SetStrikes([new() { Platform = "Twitch", UserId = "9", Count = 2 }]);
+                var zip = backups.Create("manual").Path;
+                original.ResetAllStrikes();
+                backups.ScheduleRestore(zip);
+            }
+            new Cuebot.App.Shell.BackupService(paths, () => 5).ApplyPendingRestore();
+            using var restored = new AutoModService(paths, bus, log);
+            Assert.Equal(2, restored.GetStrikes("Twitch", "9"));
+            Assert.Equal(0, restored.GetStrikes("Kick", "9"));
+        }
+        finally { folder.Delete(true); }
     }
 
     [Fact]

@@ -61,9 +61,12 @@ public abstract class AutoModViewerSubActionBase(AutoModService mod) : AutoModSu
         var platform = ExtrasText.Clean(p["platform"]);
         var id = ExtrasText.Clean(p["userId"]);
         var name = ExtrasText.Clean(p["userName"]).TrimStart('@');
-        if (platform.Length == 0) platform = UserVariables.PlatformFromArgs(args) ?? "";
+        var source = UserVariables.PlatformFromArgs(args) ?? "";
+        if (platform.Length == 0) platform = source;
         if (id.Length == 0 && name.Length == 0)
         {
+            if (!platform.Equals(source, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Choose a viewer on that platform.");
             id = args.GetString("userId");
             name = args.GetString("userName") is { Length: > 0 } login ? login : args.GetString("user");
         }

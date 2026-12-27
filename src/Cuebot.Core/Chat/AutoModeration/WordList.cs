@@ -113,7 +113,7 @@ internal sealed class WordList
     public const int MaxEntries = 2000;
     public const int MaxEntryLength = 100;
 
-    private sealed record Pattern(string Entry, string[] Words, string Longest);
+    private sealed record Pattern(string Entry, string[][] Words, string[] Required);
 
     private readonly Dictionary<string, string> _words = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _unmasked = new(StringComparer.Ordinal);
@@ -143,7 +143,9 @@ internal sealed class WordList
             if (LookAlikes.UnmaskEntry(word) is { } plain) _unmasked.TryAdd(plain, entry);
             return;
         }
-        _patterns.Add(new(entry, words, words.SelectMany(w => w.Split(Star)).MaxBy(w => w.Length)!));
+        var parts = words.Select(w => w.Split(Star)).ToArray();
+        var required = parts.SelectMany(w => w).Where(w => w.Length > 0).Distinct(StringComparer.Ordinal).OrderByDescending(w => w.Length).ToArray();
+        _patterns.Add(new(entry, parts, required));
     }
 
     /// <summary>Stands for "any letters". It counts as a letter, and cleaning turns a real one into "a", so no message has it.</summary>
@@ -180,7 +182,8 @@ internal sealed class WordList
 
     private static IEnumerable<int> Places(Pattern pattern, MessageWords message, HashSet<int>? allowed)
     {
-        if (!message.Joined.Contains(pattern.Longest, StringComparison.Ordinal)) yield break;
+        foreach (var part in pattern.Required)
+            if (!message.Joined.Contains(part, StringComparison.Ordinal)) yield break;
         if (pattern.Words is [var single])
         {
             foreach (var r in message.Readings)
@@ -196,11 +199,10 @@ internal sealed class WordList
     }
 
     /// <summary>Compares a word with one that may have stars, going through it once.</summary>
-    private static bool Matches(string pattern, string word)
+    private static bool Matches(string[] parts, string word)
     {
-        if (!pattern.Contains(Star)) return pattern == word;
-        var parts = pattern.Split(Star);
-        if (word.Length < pattern.Length - (parts.Length - 1)
+        if (parts.Length == 1) return parts[0] == word;
+        if (word.Length < parts[0].Length + parts[^1].Length
             || !word.StartsWith(parts[0], StringComparison.Ordinal) || !word.EndsWith(parts[^1], StringComparison.Ordinal)) return false;
         var at = parts[0].Length;
         var end = word.Length - parts[^1].Length;

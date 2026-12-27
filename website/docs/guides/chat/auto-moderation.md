@@ -25,10 +25,12 @@ You cannot choose **On** before it has watched once. That way a mistake in a rul
 
 ## Who is never touched
 
-- You, your moderators, your bot account and Cuebot itself. This cannot be changed.
+- You, your moderators, your bot account, known bots and Cuebot itself. This cannot be changed.
 - Paid messages: Super Chats, cheers with Bits, Rumble rants. They always go through.
 - For each rule you choose who else may do it: VIPs (ticked at first, except for **The worst words**), subscribers,
   regulars, or your own [groups](users-and-groups.md).
+- If you untick VIPs, a rule can still keep their messages out of Cuebot. They get no strike or punishment.
+  The same goes for messages with no account ID or no information about the writer’s role.
 
 ## The rules
 
@@ -66,11 +68,11 @@ You can ask for an account of a certain age, for followers, for [watch time](use
 or for subscribers. If you set more than one, a viewer must meet all of them.
 
 **When Cuebot does not know something about a viewer, that viewer passes.** So a new account can get one message
-through while Cuebot looks up its age.
+through while Cuebot looks up its age. **Only watch** makes no lookups, so it can miss these cases.
 
 ## What happens to a blocked message
 
-Cuebot itself forgets it at once. It runs no command, earns no points, joins no giveaway, is not read out and does not
+Cuebot keeps a copy in the auto-moderation log. It runs no command, earns no points, joins no giveaway, is not read out and does not
 show on your overlays. On top of that you choose for each rule:
 
 - **Only keep it out of Cuebot**: the message stays in the chat on the platform.
@@ -101,25 +103,28 @@ message, or one of your actions, for example one that plays a sound.
 The tab **Log** shows every blocked message with the reason. Tick **Show messages** to read them. **Undo** lifts the
 timeout or ban where the platform can do that, and takes the strike away. A deleted message cannot come back.
 
-Lines are deleted after 14 days. You can choose 1 to 30.
+The log keeps at most 500 lines. Lines are deleted after 14 days. You can choose 1 to 30.
+Undo skips a timeout or ban that has already ended or been replaced.
 
 ## What works where
 
 | | Twitch | YouTube | Kick | Rumble |
 | --- | --- | --- | --- | --- |
 | Keep the message out of Cuebot | Yes | Yes | Yes | Yes |
-| Delete | Yes, up to 6 hours old | Yes, while live | Yes | No |
+| Delete | Yes, under 6 hours old | Yes, while live | Yes | No |
 | Time out | 1 second to 14 days | Up to 24 hours, while live | 1 minute to 7 days | No |
 | Ban | Yes | Yes, while live | Yes | No |
 | Undo a timeout or ban | Yes | Yes, while live | Yes | No |
 | Account age, followers | Yes | No, everybody passes | No, everybody passes | No, everybody passes |
 | Watch time | If Cuebot counts it | If Cuebot counts it | If Cuebot counts it | If Cuebot counts it |
 
-- **Rumble** has no official way for apps to moderate. With the [unofficial way](moderation.md#rumble) turned on, Cuebot
-  can delete and mute there while you are live, but **Undo** cannot lift a mute.
+- **Rumble** has no official way for apps to moderate. Automatic rules only work inside Cuebot, even when you
+  enable [manual moderation](moderation.md#rumble).
+- **Kick** rounds a timeout up to the next whole minute.
+- Strikes count across linked accounts. An automatic timeout or ban applies only to the account that sent the message.
 - **Shared chat on Twitch**: a message from another channel is only kept out of Cuebot. It gives no strike.
 - **YouTube** gives all Cuebot users together a number of units for each day. Deleting costs 20 and a timeout or ban 200.
-  Auto-moderation uses at most 400 a day. The card **Limits** shows how many are used, and there you can change it.
+  Auto-moderation uses at most 400 a day per profile. The card **Limits** shows how many are used and lets you lower the limit.
   When they are used up, messages are only kept out of Cuebot until the next day.
 
 ## Triggers and steps
@@ -128,6 +133,9 @@ Lines are deleted after 14 days. You can choose 1 to 30.
   [Auto-moderation triggers](../../reference/triggers/auto-moderation.md).
 - Steps: give, take away, get and reset strikes, let someone post links, and turn auto-moderation on or off. See
   [Auto-moderation steps](../../reference/sub-actions/auto-moderation.md).
+
+Steps that change moderation need your approval when you import an action. Check who can run the action before
+you approve it. Imported rule settings start in **Only watch**. You must choose any bans yourself.
 
 ## Something wrong?
 
@@ -138,4 +146,5 @@ Lines are deleted after 14 days. You can choose 1 to 30.
 - **It blocks a harmless word.** Add it to **Words that are always fine**.
 - **A good viewer got a strike.** Click **Undo** in the log.
 - **Many messages at once are not deleted.** Cuebot does at most 60 deletions, timeouts and bans in one minute. You can
-  change that in the card **Limits**.
+  change that in the card **Limits**. A deletion and a timeout count as two. Cuebot keeps at most 64 jobs
+  waiting or running. Switching modes stops waiting jobs.

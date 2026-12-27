@@ -33,6 +33,8 @@ public static class ChatExtrasFeatures
                 Standings = sp.GetRequiredService<AccountStandings>(),
                 Ages = sp.GetServices<IAccountAgeSource>(),
                 Profile = sp.GetRequiredService<ProfileService>(),
+                Live = sp.GetRequiredService<StreamLiveState>(),
+                Switching = () => sp.GetService<Profiles.ProfileSwitcher>()?.IsSwitching == true,
                 Emotes = sp.GetService<EmoteService>,
                 Moderation = sp.GetService<ModerationService>,
                 Chat = sp.GetService<ChatHub>,

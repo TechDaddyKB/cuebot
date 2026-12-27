@@ -20,6 +20,8 @@ public sealed record AutoModParts
     public WatchTimeService? WatchTime { get; init; }
     public AccountStandings? Standings { get; init; }
     public IEnumerable<IAccountAgeSource>? Ages { get; init; }
+    public StreamLiveState? Live { get; init; }
+    public Func<bool>? Switching { get; init; }
     public ProfileService? Profile { get; init; }
     public Func<EmoteService?>? Emotes { get; init; }
     public Func<ModerationService?>? Moderation { get; init; }
@@ -57,7 +59,7 @@ public sealed partial class AutoModService : IPeriodicService, IViewerDataStore,
     private readonly EventBus _bus;
     private readonly AppLog _log;
     private readonly AutoModParts _parts;
-    private readonly AutoModFacts _facts;
+    private volatile AutoModFacts _facts;
     private readonly TimeProvider _time;
     private readonly object _gate = new();
     private readonly Dictionary<string, (Lazy<AutoModHit?> Hit, DateTimeOffset At)> _decisions = new(StringComparer.Ordinal);
@@ -75,7 +77,7 @@ public sealed partial class AutoModService : IPeriodicService, IViewerDataStore,
         var settings = Json.Clone(_settingsFile?.Value ?? new());
         settings.Normalize();
         _rules = new(settings);
-        _facts = new(_parts.Groups, _parts.Status, _parts.WatchTime, _parts.Standings, _parts.Ages, _parts.Emotes, log, _time);
+        _facts = NewFacts();
         Load(_dataFile?.Value ?? new());
         if (settings.ResetStrikesAtStart) ResetAllStrikes();
         if (_parts.Groups is not null) _parts.Groups.Renamed += OnGroupRenamed;
@@ -119,6 +121,11 @@ public sealed partial class AutoModService : IPeriodicService, IViewerDataStore,
     {
         var copy = Json.Clone(settings);
         (copy.Mode, copy.HasWatched) = (AutoModMode.WatchOnly, true);
+        copy.Normalize();
+        foreach (var (_, rule) in copy.Rules())
+            if (rule.Action == AutoModAction.Ban) rule.Action = AutoModAction.HideOnly;
+        foreach (var level in copy.Strikes)
+            if (level.Action == AutoModAction.Ban) level.Action = AutoModAction.HideOnly;
         Replace(_ => copy);
     }
 
@@ -128,12 +135,22 @@ public sealed partial class AutoModService : IPeriodicService, IViewerDataStore,
         return s;
     });
 
+    private AutoModFacts NewFacts() => new(_parts.Groups, _parts.Status, _parts.WatchTime, _parts.Standings, _parts.Ages, _parts.Emotes, _log, _time);
+
     private void Replace(Func<AutoModSettings, AutoModSettings> change)
     {
+        CancellationTokenSource? previous = null;
         lock (_gate)
         {
             var settings = change(Json.Clone(_rules.Settings));
             settings.Normalize();
+            if (settings.Mode != Mode)
+            {
+                previous = _stopping;
+                _stopping = new();
+                _facts = NewFacts();
+                _decisions.Clear();
+            }
             _rules = new(settings);
             if (_settingsFile is not null)
             {
@@ -142,6 +159,7 @@ public sealed partial class AutoModService : IPeriodicService, IViewerDataStore,
             }
             Connect();
         }
+        previous?.Cancel();
         Changed?.Invoke();
     }
 
@@ -166,24 +184,29 @@ public sealed partial class AutoModService : IPeriodicService, IViewerDataStore,
         }
         if (!e.Type.EndsWith(ChatEventEnd, StringComparison.OrdinalIgnoreCase)) return true;
         var rules = _rules;
+        if (rules.Settings.Mode == AutoModMode.Off || _disposed) return true;
         var a = e.Args;
         var id = a.GetString("messageId");
         if (!PlatformNames.TryGetValue(e.Type[..^ChatEventEnd.Length], out var platform))
             return !IsCopyOfBlocked(rules, a.GetString("platform"), id);   // another service passing the chat on
         if (AlwaysPasses(a)) return true;
         var name = a.GetString("userName") is { Length: > 0 } login ? login : a.GetString("user");
+        if (_parts.Standings?.IsKnownBot(name) == true) return true;
         var message = new AutoModMessage(platform, a.GetString("userId"), name, a.GetString("message"), a)
         {
             MessageId = id,
+            DeleteBefore = platform == "Twitch" ? e.MessageSentAt?.AddHours(6) : null,
             ChannelId = a.GetString("liveChatId") is { Length: > 0 } chat ? chat : null,
             IsShared = a.GetBool("isSharedChat"),
         };
-        var decision = new Lazy<AutoModHit?>(() => Decide(rules, message));
+        var facts = _facts;
+        var decision = new Lazy<AutoModHit?>(() => Decide(rules, facts, message));
         var first = true;
         if (id.Length > 0)
         {
             lock (_gate)
             {
+                if (_rules != rules) return true;
                 var key = platform + "|" + id;
                 if (_decisions.TryGetValue(key, out var made)) (decision, first) = (made.Hit, false);
                 else
@@ -194,20 +217,21 @@ public sealed partial class AutoModService : IPeriodicService, IViewerDataStore,
             }
         }
         if (decision.Value is not { } hit) return true;
-        if (first) Act(rules, message, hit);
+        if (_rules != rules || _disposed) return true;
+        if (first && !Act(rules, message, hit)) return true;
         return rules.Settings.Mode != AutoModMode.On;
     }
 
     /// <summary>The streamer, moderators, Cuebot itself, tests, and everything that was paid for.</summary>
     private static bool AlwaysPasses(IReadOnlyDictionary<string, object?> a) =>
         a.GetBool("isBroadcaster") || a.GetBool("isModerator") || a.GetBool("isInternal") || a.GetBool("isBot") || a.GetBool("isBotAccount")
-        || a.GetBool("isTest") || a.GetBool("isRant") || a.GetString("bits") is { Length: > 0 } bits && bits != "0";
+        || a.GetBool("isKnownBot") || a.GetBool("isPowerUp") || a.GetBool("isTest") || a.GetBool("isRant") || a.GetString("bits") is { Length: > 0 } bits && bits != "0";
 
-    private AutoModHit? Decide(AutoModRules rules, AutoModMessage message)
+    private AutoModHit? Decide(AutoModRules rules, AutoModFacts facts, AutoModMessage message)
     {
-        if (message.Text.Length == 0 || rules.Check(message, _facts) is not { } hit) return null;
+        if (message.Text.Length == 0 || rules.Check(message, facts) is not { } hit) return null;
         lock (_gate)
-            if (_approved.ContainsKey(message.MessageId)) return null;   // a moderator let it through
+            if (message.Platform == "Twitch" && _approved.ContainsKey(message.MessageId)) return null;   // a moderator let it through
         return _parts.Moderation?.Invoke()?.WhyProtected(message.Platform, message.UserId, message.UserName) is null ? hit : null;
     }
 
@@ -267,7 +291,7 @@ public sealed partial class AutoModService : IPeriodicService, IViewerDataStore,
     public void Tick()
     {
         if (_disposed) return;
-        if (Mode != AutoModMode.Off) _facts.LookUp();
+        if (Mode == AutoModMode.On) _ = LookingUp();
         var now = _time.GetUtcNow();
         lock (_gate)
         {
@@ -283,7 +307,10 @@ public sealed partial class AutoModService : IPeriodicService, IViewerDataStore,
     }
 
     /// <summary>Waits for what is being looked up (tests).</summary>
-    internal Task LookingUp() => _facts.LookUp();
+    internal Task LookingUp()
+    {
+        lock (_gate) return Mode == AutoModMode.On && !_disposed ? _facts.LookUp(_stopping.Token) : Task.CompletedTask;
+    }
 
     private void OnGroupRenamed(string old, string now)
     {

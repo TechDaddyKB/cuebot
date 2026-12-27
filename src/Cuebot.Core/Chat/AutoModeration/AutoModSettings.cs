@@ -245,7 +245,7 @@ public sealed class AutoModSettings
         }
         StrikeDays = Math.Clamp(StrikeDays, 0, 3650);
         MaxActionsPerMinute = Math.Clamp(MaxActionsPerMinute, 1, 300);
-        YouTubeDailyUnits = Math.Clamp(YouTubeDailyUnits, 0, 10_000);
+        YouTubeDailyUnits = Math.Clamp(YouTubeDailyUnits, 0, 400);
         LogDays = Math.Clamp(LogDays, 1, 30);
     }
 

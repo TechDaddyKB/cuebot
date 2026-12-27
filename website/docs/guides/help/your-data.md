@@ -118,8 +118,10 @@ Older backups can bring deleted records back.
 - **A log** of blocked messages: the text, who wrote it, when, the reason, and what Cuebot did. Lines are deleted after 14 days
   (you can choose 1 to 30), and there are never more than 500.
 
-Messages that are fine are not saved. For **Repeated messages** Cuebot keeps a code made from each message in memory, not the text.
-For **Who may chat** it asks Twitch when an account was made and whether it follows you. Forgetting a viewer removes their strikes and log lines.
+Auto-moderation does not save messages that pass. For **Repeated messages** Cuebot keeps a code made from each message in memory, not the text.
+For **Who may chat** it asks Twitch when an account was made and whether it follows you only when moderation is **On**.
+Forgetting a viewer removes their strikes and log lines from this profile. Older backups still contain them.
+Actions taken on the platform also appear in the separate moderation log.
 When a YouTube account is removed, its strikes move to a linked account you keep, if there is one.
 
 ## When a viewer asks what you hold about them

@@ -250,7 +250,7 @@ public sealed partial class AutoModViewModel : PageViewModel
         new("Kick", "Deletes messages, times out (1 minute to 7 days) and bans. Undo lifts a timeout or ban.",
             "seeing how old an account is or who follows you. Those checks let everybody pass."),
         new("Rumble", "Cuebot ignores the message: no command, no points, not read out, not on your overlays.",
-            "deleting messages or muting people the official way, so the message stays in the chat there. An unofficial way is under Connect › Rumble › Moderation, but Undo cannot lift a mute."),
+            "deleting messages or muting people automatically. The message stays in Rumble chat."),
     ];
 
     /// <summary>"Today: 40 of 400 units used. It starts again at 09:00."</summary>

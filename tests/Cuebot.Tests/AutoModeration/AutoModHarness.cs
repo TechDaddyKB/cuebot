@@ -144,6 +144,7 @@ internal sealed class AutoModHarness : IDisposable, IProtectedAccounts
     public AutoModService Create() => new(_onDisk ? new AppPaths(Folder.Path) : null, Bus, Log, Parts(new AutoModParts
     {
         Groups = Groups, Links = Links, Users = Users, Status = Status, Ages = [Ages], Moderation = () => Moderation, Chat = () => Hub,
+        Live = new StreamLiveState(() => [new FakePlatform("YouTube")]),
     }), Clock);
 
     public void Restart()

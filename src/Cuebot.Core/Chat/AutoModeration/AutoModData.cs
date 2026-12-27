@@ -50,6 +50,9 @@ public sealed record AutoModLogRow
     /// <summary>The row of the mod log that a timeout or ban can be lifted by.</summary>
     public string ModLogId { get; init; } = "";
 
+    /// <summary>This strike was already taken away, expired or replaced. Undo must leave newer strikes alone.</summary>
+    public bool StrikeRemoved { get; init; }
+
     public bool Undone { get; init; }
 
     internal ViewerRef Who => new(Platform, UserId, UserName);

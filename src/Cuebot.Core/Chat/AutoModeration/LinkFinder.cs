@@ -41,7 +41,7 @@ internal static class LinkFinder
     /// <param name="clean">From <see cref="ChatText.Clean"/>.</param>
     public static IReadOnlyList<FoundLink> FindIn(string clean)
     {
-        var text = clean.Replace('。', '.').Replace('\\', '/');
+        var text = clean.Replace('。', '.').Replace('\\', '/').Replace(',', ' ').Replace(';', ' ');
         foreach (var dot in WrittenDots) text = JoinAt(text, dot);
         List<FoundLink>? links = null;
         foreach (var piece in text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
@@ -86,6 +86,7 @@ internal static class LinkFinder
                 while (after < piece.Length && char.IsAsciiDigit(piece[after])) after++;
             }
             var path = after < piece.Length && piece[after] is '/' or '?' or '#' && after + 1 < piece.Length ? piece[after..] : "";
+            if (i < piece.Length && piece[i] == '@') continue;
             if (start > 0 && piece[start - 1] == '@' && path.Length == 0) continue;   // an e-mail address or a @name
             if (!IsSite(host, path.Length > 0)) continue;
             (links ??= []).Add(Link(host, path));

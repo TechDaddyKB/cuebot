@@ -99,7 +99,7 @@
             <TextBlock Text="Who may do this" FontWeight="SemiBold" />
             <TextBlock Classes="muted" TextWrapping="Wrap" Text="You and your moderators always may." />
             <WrapPanel ItemSpacing="16">
-              <CheckBox Content="VIPs" IsChecked="{Binding ExemptVips}" ToolTip.Tip="Ticked: this rule leaves your VIPs alone." />
+              <CheckBox Content="VIPs" IsChecked="{Binding ExemptVips}" ToolTip.Tip="Untick to hide matching VIP messages in Cuebot. VIPs never get strikes or timeouts." />
               <CheckBox Content="Subscribers" IsChecked="{Binding ExemptSubscribers}" ToolTip.Tip="Ticked: this rule leaves your subscribers alone." />
               <CheckBox Content="Regulars" IsChecked="{Binding ExemptRegulars}" ToolTip.Tip="Ticked: this rule leaves people with enough watch time alone. You set the hours under Users &amp; Groups." />
             </WrapPanel>
@@ -119,7 +119,7 @@
                 <TextBlock Text="seconds" VerticalAlignment="Center" />
               </StackPanel>
             </WrapPanel>
-            <TextBlock Classes="warning" IsVisible="{Binding IsBan}" Text="A ban stays until you lift it. Rules can be wrong, so a timeout is the safer choice." />
+            <TextBlock Classes="warning" TextWrapping="Wrap" IsVisible="{Binding IsBan}" Text="A ban stays until you lift it. Rules can be wrong, so a timeout is the safer choice." />
             <TextBox Text="{Binding Message, UpdateSourceTrigger=LostFocus}" PlaceholderText="Message to chat (empty: the message of the strike)" TextWrapping="Wrap" MaxLength="400" AutomationProperties.Name="Message to chat"
                      ToolTip.Tip="%user% is the viewer, %reason% says why, %strikes% is how many strikes they have. Cuebot writes at most one of these every 10 seconds on each platform." />
             <CheckBox Content="Gives a strike" IsChecked="{Binding Strike}" ToolTip.Tip="Ticked: this counts as a strike. What strikes do is under Strikes." />
@@ -143,7 +143,7 @@
           <ComboBox ItemsSource="{Binding RunChoices}" SelectedItem="{Binding SelectedRun}" MinWidth="200" AutomationProperties.Name="Action to run"
                     ToolTip.Tip="One of your actions, for example one that plays a sound or tells your moderators." />
         </WrapPanel>
-        <TextBlock Classes="warning" IsVisible="{Binding IsBan}" Text="A ban stays until you lift it. Rules can be wrong, so a timeout is the safer choice." />
+        <TextBlock Classes="warning" TextWrapping="Wrap" IsVisible="{Binding IsBan}" Text="A ban stays until you lift it. Rules can be wrong, so a timeout is the safer choice." />
         <TextBox Text="{Binding Message, UpdateSourceTrigger=LostFocus}" PlaceholderText="Message to chat (empty: none)" TextWrapping="Wrap" MaxLength="400" AutomationProperties.Name="Message to chat"
                  ToolTip.Tip="%user% is the viewer, %reason% says why, %strikes% is how many strikes they have. A message on the rule itself is used instead of this one." />
       </StackPanel>
@@ -162,14 +162,14 @@
             <Border Classes="card">
               <StackPanel Spacing="8">
                 <TextBlock TextWrapping="Wrap"
-                           Text="Cuebot can keep unwanted messages away by itself. Turn on the rules you want, let it only watch for a stream or two, look in the log what it would have done, and then turn it on." />
-                <RadioButton x:Name="ModeOff" GroupName="AutoModMode" IsChecked="{Binding IsOff}" Content="Off: Cuebot checks nothing" />
-                <RadioButton x:Name="ModeWatch" GroupName="AutoModMode" IsChecked="{Binding IsWatching}" Content="Only watch: Cuebot writes in the log what it would do, and touches nobody" />
-                <RadioButton x:Name="ModeOn" GroupName="AutoModMode" IsChecked="{Binding IsOn}" IsEnabled="{Binding CanBeOn}" Content="On: Cuebot does it" />
+                           Text="Choose your rules, then try Only watch for a stream or two. Check the log before you turn moderation on." />
+                <RadioButton x:Name="ModeOff" GroupName="AutoModMode" IsChecked="{Binding IsOff}" Content="Off" />
+                <RadioButton x:Name="ModeWatch" GroupName="AutoModMode" IsChecked="{Binding IsWatching}" Content="Only watch and log matches" />
+                <RadioButton x:Name="ModeOn" GroupName="AutoModMode" IsChecked="{Binding IsOn}" IsEnabled="{Binding CanBeOn}" Content="On and enforcing the rules" />
                 <TextBlock Classes="warning" Text="{Binding ModeProblem}" IsVisible="{Binding ModeProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                 <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding !CanBeOn}" Text="Choose &quot;Only watch&quot; first. After that you can turn it on." />
                 <TextBlock Classes="muted" TextWrapping="Wrap"
-                           Text="You and your moderators are never touched, and paid messages always pass. Viewers can see a message for a moment before it is deleted." />
+                           Text="Cuebot skips you, moderators, known bots and paid messages. Viewers can see a message for a moment before it is deleted." />
               </StackPanel>
             </Border>
 
@@ -215,8 +215,8 @@
                            Text="YouTube gives all Cuebot users together a number of units for each day. Deleting a message costs 20, a timeout or ban 200, a chat message 20." />
                 <WrapPanel ItemSpacing="8" LineSpacing="8">
                   <TextBlock Text="YouTube units for auto-moderation each day" VerticalAlignment="Center" />
-                  <NumericUpDown Value="{Binding YouTubeDailyUnits}" Minimum="0" Maximum="10000" Increment="100" FormatString="0" Width="130" AutomationProperties.Name="YouTube units for auto-moderation each day"
-                                 ToolTip.Tip="When they are used up, YouTube messages are only kept out of Cuebot until the next day. With your own Google project you can go higher. 0 means Cuebot never deletes or times out on YouTube." />
+                  <NumericUpDown Value="{Binding YouTubeDailyUnits}" Minimum="0" Maximum="400" Increment="20" FormatString="0" Width="130" AutomationProperties.Name="YouTube units for auto-moderation each day"
+                                 ToolTip.Tip="When they are used up, YouTube messages are only kept out of Cuebot until the next day. The most you can use is 400 units a day. 0 means Cuebot never deletes or times out on YouTube." />
                 </WrapPanel>
                 <TextBlock Text="{Binding YouTubeUnits}" Classes="muted" TextWrapping="Wrap" />
                 <WrapPanel ItemSpacing="8" LineSpacing="8">
@@ -335,7 +335,7 @@
                           </Panel>
                           <TextBlock Text="{Binding Why}" Classes="muted" TextWrapping="Wrap" />
                           <TextBlock Text="{Binding Outcome}" TextWrapping="Wrap" />
-                          <TextBlock Text="{Binding Note}" Classes="warning" IsVisible="{Binding HasNote}" />
+                          <TextBlock Text="{Binding Note}" TextWrapping="Wrap" Classes="warning" IsVisible="{Binding HasNote}" />
                         </StackPanel>
                         <Button Grid.Column="2" Content="Undo" Command="{Binding UndoCommand}" IsVisible="{Binding CanUndo}" VerticalAlignment="Top"
                                 ToolTip.Tip="Lifts the timeout or ban where the platform can do that, and takes the strike away." />

@@ -1,3 +1,6 @@
+using Avalonia.Automation;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
@@ -45,6 +48,7 @@ public sealed class AutoModPageTests : IAsyncDisposable
     private void Say(string user, string text, string platform = "twitch") =>
         _host.Get<EventBus>().Publish(new BotEvent(platform + ".chatMessage", new Dictionary<string, object?>
         {
+            ["isBroadcaster"] = false, ["isModerator"] = false, ["isVip"] = false,
             ["userId"] = "id-" + user, ["user"] = user, ["userName"] = user.ToLowerInvariant(), ["message"] = text, ["messageId"] = $"m{++_id}",
         }));
 
@@ -126,7 +130,7 @@ public sealed class AutoModPageTests : IAsyncDisposable
         Assert.Equal("On, but nothing is chosen.", who.Problem);
         (who.AccountHours, who.FollowersOnly, who.WatchMinutes, who.SubscribersOnly) = (24, true, 30, true);
         page.AllowedWords = "first class";
-        (page.StrikeDays, page.ResetStrikesAtStart, page.MaxActionsPerMinute, page.YouTubeDailyUnits, page.LogDays) = (7, true, 20, 1000, 3);
+        (page.StrikeDays, page.ResetStrikesAtStart, page.MaxActionsPerMinute, page.YouTubeDailyUnits, page.LogDays) = (7, true, 20, 200, 3);
         var level = page.Levels[2];
         level.SelectedAction = AutoModLevelViewModel.Actions.Single(a => a.Value == AutoModAction.Ban);
         level.SelectedRun = level.RunChoices.Single(a => a.Id == action.Id);
@@ -140,7 +144,7 @@ public sealed class AutoModPageTests : IAsyncDisposable
         Assert.Equal((4, 90, 300), (s.Repeats.Times, s.Repeats.Seconds, s.Length.MaxLength));
         Assert.Equal((24, true, 30, true), (s.WhoMayChat.AccountHours, s.WhoMayChat.FollowersOnly, s.WhoMayChat.WatchMinutes, s.WhoMayChat.SubscribersOnly));
         Assert.Equal(["first class"], s.AllowedWords);
-        Assert.Equal((7, true, 20, 1000, 3), (s.StrikeDays, s.ResetStrikesAtStart, s.MaxActionsPerMinute, s.YouTubeDailyUnits, s.LogDays));
+        Assert.Equal((7, true, 20, 200, 3), (s.StrikeDays, s.ResetStrikesAtStart, s.MaxActionsPerMinute, s.YouTubeDailyUnits, s.LogDays));
         Assert.Equal((AutoModAction.Ban, action.Id), (s.Strikes[2].Action, s.Strikes[2].ActionId!.Value));
 
         var again = new AutoModViewModel(_mod, _host.Get<ProfileService>());
@@ -154,6 +158,27 @@ public sealed class AutoModPageTests : IAsyncDisposable
         page.OnEntered();
         Assert.Equal("Missing action", page.Levels[2].SelectedRun!.Name);
         Assert.Equal(action.Id, _mod.Settings.Strikes[2].ActionId);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Try_works_with_the_keyboard_in_a_narrow_window()
+    {
+        var (window, _, page) = Open();
+        window.Width = window.MinWidth;
+        window.Height = window.MinHeight;
+        Rule(page, AutoModRuleIds.Links).Enabled = true;
+        CardPump.Card(window, "automod.try").IsExpanded = true;
+        CardPump.Pump();
+        var box = window.GetVisualDescendants().OfType<TextBox>().Single(t => t.Name == "TryBox");
+        Assert.Equal("Message to try", AutomationProperties.GetName(box));
+        Assert.True(box.Bounds.Width > 100);
+        Assert.True(box.Focus());
+        box.Text = "example.com";
+        window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        CardPump.Pump();
+        Assert.StartsWith("Links: example.com", page.TryResult);
+        Assert.Empty(_mod.Log());
         window.Close();
     }
 

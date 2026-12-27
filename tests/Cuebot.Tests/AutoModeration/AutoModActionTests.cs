@@ -19,6 +19,7 @@ public sealed class AutoModActionTests : IDisposable
     [Fact]
     public async Task Strikes_can_be_given_read_and_taken_away()
     {
+        _h.Bus.Publish(Tests.Commands.Chat.Message("hi", "ann", "1"));
         Assert.Equal(1, (await Run(new AddStrikeSubAction(_h.Mod))).Args["strikes"]);
         Assert.Equal(2, (await Run(new AddStrikeSubAction(_h.Mod), ("reason", "rude %user%"))).Args["strikes"]);
         await _h.Idle();

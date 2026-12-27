@@ -73,10 +73,14 @@ internal static class ImportReview
         return parts.Length == 2 && !Local.Contains(parts[0]) && !parts[1].StartsWith("get", StringComparison.OrdinalIgnoreCase);
     }
 
+    internal static bool ChangesModeration(string type) =>
+        type.StartsWith("automod.", StringComparison.OrdinalIgnoreCase) && StepApproval.KindOf(type) is not null;
+
     private static string? OwnReason(ActionDefinition action, bool importSends)
     {
         foreach (var step in TransferReferences.Walk(action.SubActions))
         {
+            if (ChangesModeration(step.Type)) return "Changes automatic chat moderation or strikes.";
             if (step.Type.StartsWith("code.", StringComparison.OrdinalIgnoreCase)) return "Runs script code on your computer.";
             if (step.Type.Equals("core.runProgram", StringComparison.OrdinalIgnoreCase)) return "Runs a program on your computer.";
             if (step.Type.StartsWith("input.", StringComparison.OrdinalIgnoreCase)) return "Presses keys or moves the mouse.";

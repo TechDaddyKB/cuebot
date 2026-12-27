@@ -33,6 +33,17 @@ public sealed partial class AutoModService
     private int StrikesOf(ViewerRef who, DateTimeOffset now) =>
         AccountsOf(KeyOf(who)).Sum(k => _strikes.TryGetValue(k, out var s) && IsLive(s, now) ? s.Count : 0);
 
+    private void RetireStrikes(string key, int count = int.MaxValue)
+    {
+        for (var i = _rows.Count - 1; i >= 0 && count > 0; i--)
+        {
+            var row = _rows[i];
+            if (row.Strikes == 0 || row.StrikeRemoved || row.Undone || row.WatchOnly || KeyOf(row.Who) != key) continue;
+            _rows[i] = row with { StrikeRemoved = true };
+            count--;
+        }
+    }
+
     /// <summary>Adds to the account; takes away from any of the person's accounts. False when there was nothing to take away.</summary>
     private bool AddStrikes(ViewerRef who, int count, DateTimeOffset now)
     {
@@ -41,7 +52,13 @@ public sealed partial class AutoModService
         if (count > 0)
         {
             var mine = _strikes.TryGetValue(key, out var s) && IsLive(s, now) ? s.Count : 0;
-            if (_strikes.Count >= MaxPeople && !_strikes.ContainsKey(key)) _strikes.Remove(_strikes.MinBy(x => x.Value.Last).Key);
+            if (s is not null && mine == 0) RetireStrikes(key);
+            if (_strikes.Count >= MaxPeople && s is null)
+            {
+                var oldest = _strikes.MinBy(x => x.Value.Last).Key;
+                _strikes.Remove(oldest);
+                RetireStrikes(oldest);
+            }
             _strikes[key] = new() { Platform = who.Platform, UserId = who.UserId, UserName = who.UserName, Count = Math.Min(mine + count, 1_000_000), Last = now };
             return true;
         }
@@ -49,8 +66,9 @@ public sealed partial class AutoModService
         foreach (var k in AccountsOf(key).OrderBy(k => k == key ? 0 : 1))
         {
             if (left == 0) break;
-            if (!_strikes.TryGetValue(k, out var s)) continue;
+            if (!_strikes.TryGetValue(k, out var s) || !IsLive(s, now)) continue;
             var step = Math.Min(left, s.Count);
+            RetireStrikes(k, step);
             left -= step;
             if ((s.Count -= step) <= 0) _strikes.Remove(k);
         }
@@ -67,9 +85,19 @@ public sealed partial class AutoModService
     private void TrimData(DateTimeOffset now)
     {
         var before = now.AddDays(-_rules.Settings.LogDays);
-        var gone = _rows.RemoveAll(r => r.Time < before);
-        foreach (var key in _strikes.Where(s => !IsLive(s.Value, now)).Select(s => s.Key).ToArray()) gone += _strikes.Remove(key) ? 1 : 0;
-        foreach (var key in _out.Where(o => o.Value <= now).Select(o => o.Key).ToArray()) _out.Remove(key);
+        var gone = _rows.RemoveAll(r => r.Time <= before);
+        if (_rows.Count > MaxRows)
+        {
+            gone += _rows.Count - MaxRows;
+            _rows.RemoveRange(0, _rows.Count - MaxRows);
+        }
+        foreach (var key in _strikes.Where(s => !IsLive(s.Value, now)).Select(s => s.Key).ToArray())
+        {
+            _strikes.Remove(key);
+            RetireStrikes(key);
+            gone++;
+        }
+        foreach (var key in _out.Where(o => o.Value.Until <= now).Select(o => o.Key).ToArray()) _out.Remove(key);
         _dirty |= gone > 0;
     }
 
@@ -157,13 +185,19 @@ public sealed partial class AutoModService
         var s = _rules.Settings;
         if (s.Mode == AutoModMode.Off) return "Auto-moderation is off.";
         var who = Account(platform, userId, userName);
-        if (who.UserId.Length + who.UserName.Length == 0) return "No viewer given.";
-        var roles = _parts.Users?.Names(who.Platform, who.UserId)?.Roles ?? ChatRoles.None;
-        if ((roles & (ChatRoles.Broadcaster | ChatRoles.Moderator)) != 0) return $"{who.UserName} is the streamer or a moderator.";
+        if (who.UserId.Length == 0 || !PlatformNames.ContainsKey(who.Platform)) return "No unique viewer found.";
+        var known = _parts.Users?.CurrentChatter(who.Platform, who.UserId);
+        if (s.Mode == AutoModMode.On && known is null)
+            return "Wait until this viewer has chatted so Cuebot can check their role.";
+        var roles = known?.Roles ?? ChatRoles.None;
+        if (known is { } viewer) who = new(who.Platform, who.UserId, viewer.UserName);
+        if ((roles & (ChatRoles.Broadcaster | ChatRoles.Moderator | ChatRoles.Vip)) != 0 || known?.IsBotAccount == true
+            || _parts.Standings?.IsKnownBot(who.UserName) == true) return "This viewer is protected.";
         if (_parts.Moderation?.Invoke()?.WhyProtected(who.Platform, who.UserId, who.UserName) is { } why) return why;
         reason = AutoModSettings.Text(reason) is { Length: > 0 } given ? given : "breaking the chat rules";
         var rule = new AutoModRule { Action = AutoModAction.HideOnly };
-        var (plan, level) = Prepare(s, who, roles, rule, reason, false, "", null, new AutoModLogRow());
+        if (Prepare(s, who, roles, rule, reason, "", "", null, new AutoModLogRow()) is not { } prepared) return "Auto-moderation changed.";
+        var (plan, level) = prepared;
         strikes = plan.Row.Strikes;
         Changed?.Invoke();
         if (!plan.Row.WatchOnly && level is not null) FinishStrike(plan, level, EventArgs(plan, ""));
@@ -192,7 +226,8 @@ public sealed partial class AutoModService
         {
             var who = Account(platform, userId, userName);
             had = StrikesOf(who, _time.GetUtcNow());
-            foreach (var key in AccountsOf(KeyOf(who))) _strikes.Remove(key);
+            foreach (var key in AccountsOf(KeyOf(who)))
+                if (_strikes.Remove(key)) RetireStrikes(key);
             _dirty = true;
         }
         Changed?.Invoke();
@@ -206,6 +241,8 @@ public sealed partial class AutoModService
         lock (_gate)
         {
             had = _strikes.Count;
+            for (var i = 0; i < _rows.Count; i++)
+                if (_rows[i].Strikes > 0) _rows[i] = _rows[i] with { StrikeRemoved = true };
             _strikes.Clear();
             _dirty |= had > 0;
         }
@@ -224,9 +261,11 @@ public sealed partial class AutoModService
             var now = _time.GetUtcNow();
             foreach (var s in strikes)
             {
+                // A name from an old export may belong to someone else now.
+                if (string.IsNullOrWhiteSpace(s.UserId)) continue;
                 var who = Account(s.Platform, s.UserId, s.UserName);
-                if (who.Platform.Length == 0 || who.UserId.Length + who.UserName.Length == 0) continue;
-                _strikes.Remove(KeyOf(who));
+                if (!PlatformNames.ContainsKey(who.Platform)) continue;
+                if (_strikes.Remove(KeyOf(who))) RetireStrikes(KeyOf(who));
                 if (s.Count > 0)
                     _strikes[KeyOf(who)] = new()
                     {
@@ -287,10 +326,12 @@ public sealed partial class AutoModService
     {
         lock (_gate)
         {
+            TrimData(_time.GetUtcNow());
             var moved = false;
             foreach (var (from, to) in moves)
             {
                 if (KeyOf(from) == KeyOf(to) || !_strikes.Remove(KeyOf(from), out var strikes)) continue;
+                RetireStrikes(KeyOf(from));
                 moved = true;
                 var target = Account(to.Platform, to.UserId, to.UserName);
                 var had = _strikes.GetValueOrDefault(KeyOf(target));
@@ -322,6 +363,7 @@ public sealed partial class AutoModService
     {
         lock (_gate)
         {
+            TrimData(_time.GetUtcNow());
             bool Asked(ViewerRef who) => accounts.Any(a => ViewerData.Same(who, a.Platform, a.UserId, a.UserName));
             var strikes = _strikes.Values.Where(s => Asked(s.Who)).Select(s => (JsonNode)new JsonObject
             {
