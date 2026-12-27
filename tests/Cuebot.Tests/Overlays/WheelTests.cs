@@ -85,6 +85,31 @@ public sealed class WheelTests : IDisposable
         Assert.DoesNotContain(_actor.UserName, File.ReadAllText(_paths.File("wheel-spins.json")));
     }
 
+    [Theory]
+    [InlineData("removed")]
+    [InlineData("locked")]
+    [InlineData("approved late")]
+    public async Task The_prize_must_be_ready_at_both_ends_of_the_spin_and_cannot_redirect_to_the_fallback(string change)
+    {
+        var prize = new ActionDefinition { Name = "First prize" };
+        var fallback = new ActionDefinition { Name = "Consolation" };
+        if (change == "approved late") prize.Review = new() { FromProfile = true };
+        _profile.Profile.Actions.AddRange([prize, fallback]);
+        _profile.NotifyChanged();
+        var runs = new List<ActionRunStart>();
+        _engine.RunStarted += runs.Add;
+        _service.Save(_id, "Test", new([new("A", 100, "#123456", Action: prize.Id), new("B", 0, "#abcdef")], Fallback: fallback.Id));
+        var ticket = _service.SpinWheel(_id, _actor);
+        if (change == "removed") _profile.Profile.Actions.Remove(prize);
+        else if (change == "locked") prize.Review = new() { FromProfile = true };
+        else prize.Review!.Approved = true;
+        _profile.NotifyChanged();
+        _time.Advance(10);
+        Assert.Equal("A", (await ticket.Completion)!.Prize);
+        Assert.Single(_events);
+        Assert.Empty(runs);
+    }
+
     [Fact]
     public async Task Two_spinners_use_changed_chances_then_a_positive_win_resets_them()
     {
