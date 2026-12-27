@@ -115,6 +115,7 @@ internal sealed partial class SourceTextField(SourceTextRun run, ActionRunContex
             "argcount" => Words.Length.ToString(Inv),
             "argdelimitedcount" => Words.Length == 0 ? null : Delimited.Length.ToString(Inv),
             "message" => Arg("userInput") ?? Arg("message"),
+            "outcomename" => Arg("outcomeName"),
             // An action run by another one still has the name of the command that started it all.
             "commandname" => context.Depth == 0 ? Arg("commandName") ?? context.Action.Name : context.Action.Name,
             "adisautomatic" => Flag(Arg("isAutomatic")),

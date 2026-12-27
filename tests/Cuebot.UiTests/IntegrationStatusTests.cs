@@ -30,7 +30,7 @@ public sealed class IntegrationStatusTests : IAsyncDisposable
     private static readonly string[] OwnTypes =
     [
         "audio", "automod", "chat", "chatGame", "code", "command", "commands", "core", "credits", "cuebot", "custom", "decks", "desktop", "giveaways", "goals",
-        "groups", "hotkeys", "input", "media", "overlays", "points", "polls", "pronouns", "quotes", "requests", "speech", "spending",
+        "groups", "hotkeys", "input", "media", "overlays", "wheel", "points", "polls", "pronouns", "quotes", "requests", "speech", "spending",
         "steam", "store", "streamTotals", "subathon", "timers", "users", "variables", "websocket",
     ];
 

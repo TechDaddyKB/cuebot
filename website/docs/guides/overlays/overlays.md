@@ -232,6 +232,7 @@ Use Edit… to design each alert.`
 | **Hype cup** | Follows, subs, bits, Kicks and tips fill a cup with balls | [Hype cup](widgets/hype-cup.md) |
 | **Hype boss** | Support hits a "boss"; the final hit makes that viewer the next boss | [Hype boss](widgets/hype-boss.md) |
 | **Poll and prediction** | Live results of a poll or prediction | [Poll and prediction](widgets/poll.md) |
+| **Wheel** | Spin for a prize and run an action when it lands | [Prize wheel](#prize-wheel) |
 | **Giveaway** | Your giveaway, how to enter, and a spinning winner reveal | [Giveaway](widgets/giveaway.md) |
 | **Media request player** | Plays the videos viewers asked for | [Media request player](widgets/media-player.md) |
 | **Charity campaign** | Progress of a charity drive | [Charity campaign](widgets/charity.md) |
@@ -247,6 +248,55 @@ Each pick makes a **new** widget with its own settings, even if the overlay alre
 
 After adding a widget, click **Edit…** on its row to choose what it shows and how it looks. The
 [widget editor](widget-editor.md) explains that page.
+
+### Prize wheel
+
+1. Choose **Add Cuebot widget › Wheel**, then **Edit…** on its row. In the designer you can also add **Wheel**.
+2. Give the wheel a name like **Friday prizes**. Set a spin time from 1 to 60 seconds. Untick **Keep on screen**
+   to hide it between spins. You can turn on a tick and a win sound. Only one live page plays them.
+3. Give each prize a short name, a colour and a chance. Use **Split chances equally** to start over with equal
+   chances and no changes. The first prize gets any leftover hundredths. Chances must add up to 100%.
+4. Choose an action beside each prize you want to do something. The action below the list runs for prizes
+   with **None**. If an action is off, locked, missing or changed during the spin, Cuebot asks you to
+   [check the prize](#check-a-prize).
+5. Try **Test spin** or **Simulate 1,000 spins**. Only you see the tests. They use the settings on screen,
+   run no actions and leave the live chances alone. Click **Save wheel** when ready.
+6. In an action, add **Overlays › Spin a wheel** and choose your wheel. Tick **Wait for the result** to use
+   `%prize%` and `%chance%` in the next step. To charge for a spin, use the [command's rules](../chat/commands.md#extra-rules).
+   If the wheel refuses a spin, the command returns the points. Once a spin is accepted the price stays paid,
+   even if a later step fails. If a **Run action** step starts the spin, let it wait for that action to finish.
+
+Use the **Wheel result** trigger to announce wins. Try `%user% spun %wheel% and won %prize% (%chance%%)!`
+The prize action also gets these values. If it listens for the same result, Cuebot runs it once.
+A result cannot start another spin. Cuebot picks the winner. A page opened halfway through catches up.
+Even if no page is open, the prize action runs when the time is up.
+
+**Read a wheel** tells you the chances, whether the wheel is spinning and how many spins are waiting.
+Up to 25 spins wait their turn. **Cancel waiting spins** leaves the current spin alone. Cancelling a turn gives
+the points back only if the command's action ticks **Wait for the result**. Finish or cancel waiting turns before editing the wheel.
+If you delete a wheel, the spin on screen still gives its prize and the waiting turns are cancelled. An import or its
+undo waits until no turns are open. Spins and chances survive a restart.
+
+#### Check a prize
+
+Cuebot never gives a prize twice by itself. If it closes before a prize action is done, or the action was off or had
+a problem, it cannot be sure what the viewer got. The log then shows a warning. Open the wheel with **Edit…** and
+look under **Live wheel › Prizes to check**. It names the prize and the viewer. Find out what they got, then click
+**Give again** to run the prize action or **Tick off** if nothing is left to do. The list keeps the last 50 prizes.
+
+#### Change the chances after a spin
+
+Leave **Change** at 0 for fixed chances. For example, give Dance a 60% chance and a change of −5, and Sing
+a 40% chance and a change of +5. If Dance wins, the next chances are 55% and 45%. A win with a negative
+change applies all the changes. A positive one resets all chances. A zero leaves them alone.
+
+Changes must add up to zero. If one would take a chance outside 0–100%, the winner still gets the prize.
+Waiting turns pause. Use **Reset wheel chances** in an action or **Reset chances** in the editor to continue.
+Saving the wheel also sets the chances back to the values you entered.
+
+When moving a profile, check the wheel's prizes and review the imported actions before turning them on.
+Cuebot draws its own wheel. Edited page code, fonts and sound files stay behind.
+If you share a wheel as an overlay package, the prizes travel with it. Choose the actions again on the new profile.
 
 ### Widgets from files
 

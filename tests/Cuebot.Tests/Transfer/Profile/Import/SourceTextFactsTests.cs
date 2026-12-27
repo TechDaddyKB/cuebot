@@ -212,6 +212,7 @@ public sealed class SourceTextFactsTests : IDisposable
             ["isAutomatic"] = true, ["isAnonymous"] = false, ["isAchieved"] = true, ["gift.hasVisualEffect"] = false, ["visible"] = true, ["filterEnabled"] = false,
             ["emoteCount"] = 1, ["emoteNames"] = "Kappa", ["messageStripped"] = "plain", ["messageCheermotesStripped"] = "no bits", ["isSharedChat"] = true,
             ["sourceBroadcasterUserName"] = "friend", ["sourceBroadcasterId"] = "9",
+            ["outcomeName"] = "Prize $username",
         }) _bench.Args[key] = value;
         _bench.Twitch.Data[SourceTextQuery.User] = new() { ["CreatedAt"] = "2026-03-01" };
         _bench.Twitch.Data[SourceTextQuery.Follow] = new() { ["IsFollowing"] = true, ["FollowedAt"] = "2025-03-04T05:06:07Z" };
@@ -227,6 +228,7 @@ public sealed class SourceTextFactsTests : IDisposable
         var expected = new Dictionary<string, string>
         {
             ["lookupusername"] = "bo", ["lookupdisplayname"] = "Bo", ["lookupid"] = "222", ["lookupavatarurl"] = "portrait",
+            ["outcomename"] = "Prize $username",
             ["lookupsuccess"] = "True", ["amountnumberdigits"] = "100", ["streamcurrentscene"] = "Scene",
             ["useraccountage"] = "3 days", ["userinchat"] = "True", ["userlastseenage"] = "<1 day",
             ["adnextduration"] = "60", ["adsnoozecount"] = "2", ["twitchadsnoozecount"] = "2", ["twitchadnextduration"] = "60",
@@ -272,6 +274,6 @@ public sealed class SourceTextFactsTests : IDisposable
     {
         string[][] lists = [[.. TextCodes.Variables.Keys], [.. TextCodes.Clock], [.. TextCodes.Runtime], [.. TextCodes.Missing], [.. TextCodes.Events]];
         Assert.Equal(lists.Sum(l => l.Length), lists.SelectMany(l => l).Distinct().Count());
-        Assert.Equal((84, 13, 105, 224, 44), (lists[0].Length, lists[1].Length, lists[2].Length, lists[3].Length, lists[4].Length));
+        Assert.Equal((84, 13, 106, 223, 44), (lists[0].Length, lists[1].Length, lists[2].Length, lists[3].Length, lists[4].Length));
     }
 }

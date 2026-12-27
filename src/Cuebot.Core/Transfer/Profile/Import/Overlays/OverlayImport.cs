@@ -92,6 +92,7 @@ internal sealed class OverlayImport(OverlayStore overlays, SubathonService subat
         Dictionary<string, string> timerNames, Dictionary<string, string> goalNames)
     {
         var name = LayerName(widget);
+        var wheel = plan.BindWheel(builder.Source, c => builder.Options.Leave.Contains(c.Id) ? null : builder.IdOf(c.Id, CommandImport.ActionRole));
         var place = WidgetPlace.For(widget.Fields.Map("Item"), plan.Target);
         foreach (var (outcome, text) in plan.Notes)
             if (outcome == MoveOutcome.NeedsYou) item.KeepOff(text);
@@ -132,7 +133,9 @@ internal sealed class OverlayImport(OverlayStore overlays, SubathonService subat
                 X = whole ? 0 : place.X, Y = whole ? 0 : place.Y, Width = whole ? WidgetPlace.CanvasWidth : place.Width, Height = whole ? WidgetPlace.CanvasHeight : place.Height,
                 Settings = made is null ? plan.Settings : null,
             };
-            item.Put(OverlayImportStore.Id, role, new ImportedLayer(overlay, layer, made is null ? null : Element(element, title, whole || plan.Target == "chatbox" ? null : plan.Target, whole), made), key: OverlayImportStore.LayerKey(id), wasOn: wasOn);
+            var library = made is null ? null : Element(element, title, whole || plan.Target == "chatbox" ? null : plan.Target, needsApproval: whole);
+            if (!whole && wheel is not null) library!.Settings["wheel"] = wheel.Settings();
+            item.Put(OverlayImportStore.Id, role, new ImportedLayer(overlay, layer, library, made), key: OverlayImportStore.LayerKey(id), wasOn: wasOn);
         }
     }
 

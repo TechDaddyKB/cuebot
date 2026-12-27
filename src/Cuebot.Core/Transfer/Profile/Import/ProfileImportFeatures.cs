@@ -43,6 +43,7 @@ public static class ProfileImportFeatures
             sp.GetServices<IProfileImportPart>, sp.GetServices<IImportStore>(), links: sp.GetRequiredService<IImportLinks>(), voices: () => sp.GetService<IImportAudio>()?.Inventory())
         {
             GameIsOpen = () => sp.GetService<Variables.UserVariables>() is { } variables && variables.Locked(() => variables.Bets.Count > 0),
+            WheelIsOpen = () => sp.GetService<Overlays.Wheels.WheelService>()?.IsOpen == true,
             ActiveProfile = () => sp.GetService<ProfileSwitcher>() is { } switcher ? (switcher.Current?.Id, switcher.IsSwitching) : (null, false),
         });
         return services;

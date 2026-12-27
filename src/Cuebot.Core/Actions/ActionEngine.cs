@@ -16,6 +16,7 @@ namespace Cuebot.Core.Actions;
 /// <summary>A finished run (dashboard "recent runs"). <see cref="ActionHistory"/> has the full picture.</summary>
 public sealed record ActionRunRecord(string ActionName, string Source, bool Success, TimeSpan Duration, string? Error)
 {
+    internal PaidTurns? Turns { get; init; }
     public Guid RunId { get; init; }
     public string Queue { get; init; } = QueueService.DefaultQueue;
     public ActionRunState State { get; init; }
@@ -138,6 +139,7 @@ public sealed class ActionEngine : IDisposable
         var profile = _profile.Snapshot;
         foreach (var action in profile.Actions)
         {
+            if (e.ReservedAction == action.Id) continue;
             var block = ActionReadiness.Of(profile, action);
             if (!action.Enabled || block is not null)
             {
@@ -486,18 +488,19 @@ public sealed class ActionEngine : IDisposable
     /// <summary>Runs another action from inside a run, with a copy of its arguments; the step running now is its parent.</summary>
     /// <param name="args">Start with these instead of the parent's arguments.</param>
     /// <param name="useQueue">Wait in the action's queue first. Only for a run nobody waits for: the parent may hold that queue.</param>
+    /// <param name="turns">Notes the turns this run was paid for, when its caller charged for it.</param>
     /// <exception cref="ActionLockedException">The action is blocked. Thrown at once, so a caller that does not wait learns it too.</exception>
     internal Task<bool> RunNestedAsync(ActionRunContext parent, ActionDefinition action, string source, CancellationToken ct,
-        IReadOnlyDictionary<string, object?>? args = null, bool useQueue = false)
+        IReadOnlyDictionary<string, object?>? args = null, bool useQueue = false, PaidTurns? turns = null)
     {
         if (WhyBlocked(action) is { } block) throw new ActionLockedException(block);
         var runId = Guid.NewGuid();
         parent.Trace?.Started(parent.CurrentStep, runId);
-        return RunAsync(action, args ?? parent.Args, parent.Depth + 1, source, ct, parent.RunId, runId, useQueue);
+        return RunAsync(action, args ?? parent.Args, parent.Depth + 1, source, ct, parent.RunId, runId, useQueue, turns: turns ?? new(parent.Turns));
     }
 
     private async Task<bool> RunAsync(ActionDefinition action, IReadOnlyDictionary<string, object?>? args, int depth,
-        string source, CancellationToken ct, Guid? parentRunId = null, Guid? newRunId = null, bool useQueue = false, ImportedStart? imported = null)
+        string source, CancellationToken ct, Guid? parentRunId = null, Guid? newRunId = null, bool useQueue = false, ImportedStart? imported = null, PaidTurns? turns = null)
     {
         if (depth > MaxDepth)
         {
@@ -578,6 +581,7 @@ public sealed class ActionEngine : IDisposable
         var watch = new Stopwatch();
         string? error = null;
         var state = ActionRunState.Failed;
+        turns ??= new();
         DateTimeOffset? startedAtValue = null;
         try
         {
@@ -596,7 +600,7 @@ public sealed class ActionEngine : IDisposable
                 History.Update(runId, e => e with { State = ActionRunState.Running, StartedAt = startedAt });
             }
             RunStarted?.Invoke(new ActionRunStart(runId, action, source, depth, queuedAt, startedAt, runArgs));
-            var context = new ActionRunContext(action, runArgs, this, _globals, _log, depth) { RunId = runId, Trace = trace };
+            var context = new ActionRunContext(action, runArgs, this, _globals, _log, depth) { RunId = runId, Trace = trace, Turns = turns };
             trace?.Begin();
             await RunBodyAsync(context, action, linked.Token).ConfigureAwait(false);
             error = context.Failures.Summary;   // it carried on, but it did not succeed
@@ -622,7 +626,11 @@ public sealed class ActionEngine : IDisposable
         }
         finally
         {
-            admission?.Ended?.Invoke(startedAtValue.HasValue, state == ActionRunState.Completed);
+            if (admission?.Ended is { } ended)
+            {
+                var (started, ok) = turns.End(startedAtValue.HasValue, state == ActionRunState.Completed);
+                ended(started, ok);
+            }
             watch.Stop();
             lease?.Dispose();
             _active.TryRemove(runId, out _);
@@ -648,6 +656,7 @@ public sealed class ActionEngine : IDisposable
                 ActionId = action.Id,
                 QueuedAt = queuedAt,
                 StartedAt = startedAtValue,
+                Turns = turns,
                 CompletedAt = completedAt,
                 Arguments = after,
             });

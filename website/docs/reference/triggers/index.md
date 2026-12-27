@@ -40,6 +40,7 @@ A **trigger** is the "when" of an action: *when* someone follows, *when* a scene
 | [Now playing](now-playing.md) | 1 |
 | [OBS](obs.md) | 54 |
 | [OBSBOT](obsbot.md) | 8 |
+| [Overlays](overlays.md) | 1 |
 | [Pally.gg](pally-gg.md) | 3 |
 | [Patreon](patreon.md) | 9 |
 | [PNGTuber Remix](pngtuber-remix.md) | 5 |

@@ -174,7 +174,7 @@ public sealed class BackupService
                 {
                     var skipped = new List<string>();
                     foreach (var file in DataFiles())
-                        if (!IsResetPermission(file) && !AddFile(zip, file, complete)) skipped.Add(Relative(file));
+                        if (!ClearOnRestore(file) && !AddFile(zip, file, complete)) skipped.Add(Relative(file));
                     if (skipped.Count > 0)
                     {
                         var comment = SkippedComment + JsonSerializer.Serialize(skipped);
@@ -476,7 +476,7 @@ public sealed class BackupService
         return DataFiles(restoring: true).Where(file =>
         {
             var relative = Relative(file);
-            return IsResetPermission(file) || IsImportJournal(Path.GetFileName(file)) || restored.Contains(relative) || (!skipped.Contains(relative) && File.GetLastWriteTime(file) > made);
+            return ClearOnRestore(file) || IsImportJournal(Path.GetFileName(file)) || restored.Contains(relative) || (!skipped.Contains(relative) && File.GetLastWriteTime(file) > made);
         }).Select(Relative).ToArray();
     }
 
@@ -494,14 +494,15 @@ public sealed class BackupService
     private static bool IsLocalFile(string name) => IsSecretFile(name)
         || string.Equals(name, Cuebot.Core.Actions.GlobalVariables.CounterApprovalsFileName, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Never backed up either, but a restore removes it, so scheduled resets ask again. Do not add it to <see cref="IsLocalFile"/>.</summary>
-    private static bool IsResetPermission(string path) =>
+    /// <summary>Never restore pending prizes or permission for scheduled resets. Do not add it to <see cref="IsLocalFile"/>.</summary>
+    private static bool ClearOnRestore(string path) =>
+        Path.GetFileName(path).StartsWith("wheel-spins.json", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(Path.GetFileName(path), PointsService.ResetPermissionFile, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>What of a backup is put back: never an excluded folder or file, or a local file or secret at any depth.</summary>
     private static bool IsRestored(string relative) =>
         !ExcludedFolders.Contains(relative.Split('/', 2)[0]) && !ExcludedFiles.Contains(relative)
-        && !IsLocalFile(Path.GetFileName(relative)) && !IsResetPermission(relative) && !IsImportJournal(Path.GetFileName(relative));
+        && !IsLocalFile(Path.GetFileName(relative)) && !ClearOnRestore(relative) && !IsImportJournal(Path.GetFileName(relative));
 
     private void ClearPending()
     {

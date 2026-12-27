@@ -51,6 +51,7 @@ internal sealed class TestBot : IAsyncDisposable
             Credits = Credits, Registry = Registry, Timers = Timers, Transfer = Transfer, Scripts = Api,
             Connections = [Twitch, new FakeConnection("YouTube", ConnectionState.Disconnected), new FakeConnection("Donations", ConnectionState.Disconnected, setUp: true), Obs],
             Pronouns = options.Pronouns, Emotes = options.Emotes?.Invoke(Bus, Log),
+            Wheels = options.WheelPaths is { } paths ? new(paths, Log, Elements, Bus, OverlayFeed, () => Engine) : null,
             Overlays = Overlays, OverlayLive = OverlayLive, OverlayAssets = OverlayAssets, OverlayFeed = OverlayFeed, SessionData = SessionData, Spending = Spending,
             Widgets = Widgets, WidgetCode = WidgetCode, WidgetStore = WidgetStore, OverlayBridge = OverlayBridge, Elements = Elements,
             AlertQueue = AlertQueue, Polls = Polls, ChatPolls = ChatPolls, Giveaways = Giveaways, Store = Store, Media = Media,
@@ -260,6 +261,7 @@ internal sealed class TestBot : IAsyncDisposable
         Emotes?.Dispose();
         _subathon?.Dispose();
         _live?.Dispose();
+        Services.Wheels?.Dispose();
         Overlays.Dispose();
         OverlayAssets.Dispose();
         Elements.Dispose();
@@ -309,6 +311,7 @@ internal sealed class TestBot : IAsyncDisposable
 /// <summary>Optional extras: more script functions and trigger types, pronoun and emote services.</summary>
 internal sealed class TestBotOptions
 {
+    public AppPaths? WheelPaths { get; init; }
     public IReadOnlyList<IScriptFunctionProvider> Functions { get; init; } = [];
     public IReadOnlyList<ITriggerType> Triggers { get; init; } = [];
     public Cuebot.Core.Chat.Pronouns.PronounService? Pronouns { get; init; }

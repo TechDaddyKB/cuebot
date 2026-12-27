@@ -81,11 +81,17 @@ public sealed class ProfileImportService : IDisposable
     /// <summary>A chat game holds points of viewers right now.</summary>
     internal Func<bool>? GameIsOpen { get; init; }
 
+    /// <summary>Viewers wait for a spin of a prize wheel they may have paid for.</summary>
+    internal Func<bool>? WheelIsOpen { get; init; }
+
     // Undo puts exact balances back. A bet that is returned afterwards would add points the viewer never had.
-    private void ThrowIfGameIsOpen()
+    // The same is true of the price of a waiting spin, and the wheel and its prize actions must not change under it.
+    private void ThrowIfPlaying()
     {
-        if (GameIsOpen?.Invoke() != true) return;
-        const string message = "A chat game has open bets. Wait until it ends or cancel it, then try again. Nothing was changed.";
+        var message = GameIsOpen?.Invoke() == true ? "A chat game has open bets. Wait until it ends or cancel it, then try again. Nothing was changed."
+            : WheelIsOpen?.Invoke() == true ? "A prize wheel is spinning or has spins waiting. Wait until it stops or cancel the waiting spins, then try again. Nothing was changed."
+            : null;
+        if (message is null) return;
         throw new ImportFailedException(message, true, new InvalidOperationException(message));
     }
 
@@ -128,7 +134,7 @@ public sealed class ProfileImportService : IDisposable
         try
         {
             ThrowIfOtherProfile(plan.ProfileId);
-            ThrowIfGameIsOpen();
+            ThrowIfPlaying();
             using var lease = _journal.Acquire();
             await _transaction.RecoverAsync().ConfigureAwait(false);   // of an import a full disk stopped
             var now = Again(plan);
@@ -137,6 +143,7 @@ public sealed class ProfileImportService : IDisposable
             var backup = continueWithoutBackup || plan.Options.ContinueWithoutBackup ? null : await BackUpAsync().ConfigureAwait(false);
             now = Again(plan);   // the backup can take a while
             ThrowIfOtherProfile(plan.ProfileId);
+            ThrowIfPlaying();
             await _transaction.RunAsync(new ImportJournalFile { Id = Guid.NewGuid(), At = _time.GetUtcNow() }, now.Changes, () => ThrowIfOtherProfile(plan.ProfileId), cancel).ConfigureAwait(false);
             var ids = now.SwitchedOff.Where(i => i.Kind == TransferKind.Action).Select(i => i.Id).ToHashSet();
             foreach (var item in now.SwitchedOff) (item.ProfileId, item.ImportedActions) = (plan.ProfileId, ids);
@@ -235,7 +242,7 @@ public sealed class ProfileImportService : IDisposable
         {
             var open = ActiveProfile?.Invoke();
             ThrowIfOtherProfile(open?.Id);
-            ThrowIfGameIsOpen();
+            ThrowIfPlaying();
             using var lease = _journal.Acquire();
             await _transaction.RecoverAsync().ConfigureAwait(false);
             if (PreviewUndo() is not { } undo) return null;

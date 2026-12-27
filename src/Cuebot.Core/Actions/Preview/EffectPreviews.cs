@@ -130,6 +130,14 @@ internal static class EffectPreviews
             { Fills = ["success", "roundId", "players", "pot"], Note = "Preview only. No bets change." },
         new("chatGame.status", "Check chat game {game}, round {round}", new("game"), new("round"))
             { Fills = ["success", "roundId", "players", "pot"], Note = "Preview only. No bets change." },
+        new("wheel.spin", "Spin wheel {wheel}", new PreviewSetting("wheel") { Raw = true, OpenList = true }, new("wait", "false"))
+            { Fills = ["spinId", "prize", "chance", "wheel"], Note = "No spin or prize action runs." },
+        new("wheel.get", "Read wheel {wheel}", new PreviewSetting("wheel") { Raw = true, OpenList = true })
+            { Fills = ["wheel", "spinning", "queueDepth", "needsReset", "chances"], Note = "No spins or chances change." },
+        new("wheel.resetOdds", "Reset chances on {wheel}", new PreviewSetting("wheel") { Raw = true, OpenList = true })
+            { Fills = ["wheel", "spinning", "queueDepth", "needsReset", "chances"], Note = "No spins or chances change." },
+        new("wheel.cancelPending", "Cancel waiting spins on {wheel}", new PreviewSetting("wheel") { Raw = true, OpenList = true })
+            { Fills = ["wheel", "spinning", "queueDepth", "needsReset", "chances"], Note = "No spins or chances change." },
         new("overlays.layer", "Overlay layer change", new("layer") { Raw = true, OpenList = true },
             new("mode", "Show", "Show", "Hide", "Toggle", "Read", "Reset", "Text", "Colour", "Image", "Video", "Move or resize") { Raw = true },
             new("text"), new("color", "#ffffff"), new("media") { Raw = true }, new("x"), new("y"), new("width"), new("height"),
