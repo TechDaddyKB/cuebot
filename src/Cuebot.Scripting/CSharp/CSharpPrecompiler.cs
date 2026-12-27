@@ -10,7 +10,8 @@ namespace Cuebot.Scripting;
 /// "Precompile on Application Start": at startup, compiles every "Execute C# code" step that asks for it, so its
 /// first run is not delayed and a CPHInline class's Init() runs straight away (Streamer.bot runs it at startup too).
 /// Steps with "Delayed start" are compiled once Cuebot has finished starting (<see cref="CoreEvents.AppStarted"/>).
-/// Only enabled steps of enabled actions are compiled: imported code stays untouched until the user enables it.
+/// Only enabled steps of enabled actions are compiled: imported code stays untouched until the user enables it. An
+/// action that waits for approval (<see cref="StepApproval.IsLocked"/>) is left out too, as Init() would run its code.
 /// Compile errors are logged; the step then reports them again when it runs.
 /// </summary>
 public sealed class CSharpPrecompiler(CSharpScriptEngine engine, ProfileService profile, EventBus bus, AppLog log)
@@ -31,9 +32,9 @@ public sealed class CSharpPrecompiler(CSharpScriptEngine engine, ProfileService 
         return Task.Run(() => Compile(delayed: false));
     }
 
-    /// <summary>The steps to precompile: enabled, in enabled actions, with the precompile option on.</summary>
+    /// <summary>The steps to precompile: enabled, in enabled and unlocked actions, with the precompile option on.</summary>
     internal static IEnumerable<(ActionDefinition Action, SubActionDefinition Step)> Steps(IEnumerable<ActionDefinition> actions, bool delayed) =>
-        actions.Where(a => a.Enabled)
+        actions.Where(a => a.Enabled && !StepApproval.IsLocked(a))
             .SelectMany(a => Enabled(a.SubActions).Select(s => (a, s)))
             .Where(x => x.s.Type == CSharpCodeSubAction.Id && Flag(x.s, CSharpCodeSubAction.PrecompileParameter)
                         && Flag(x.s, CSharpCodeSubAction.DelayedStartParameter) == delayed
