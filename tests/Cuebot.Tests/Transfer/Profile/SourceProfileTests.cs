@@ -7,7 +7,7 @@ namespace Cuebot.Tests.Transfer.Profile;
 
 public sealed class SourceProfileTests
 {
-    private static SqliteConnection Open(SourceProfile profile)
+    private static SqliteConnection Open(ProfileMaker profile)
     {
         var db = new SqliteConnection(new SqliteConnectionStringBuilder
         {
@@ -31,7 +31,7 @@ public sealed class SourceProfileTests
     public void CountsAndBalancesMatchStoredData()
     {
         using var dir = new TempDir();
-        var profile = SourceProfile.Write(dir.Path);
+        var profile = ProfileMaker.Write(dir.Path);
         using var db = Open(profile);
         Assert.Equal("ok", Assert.Single(Read(db, "PRAGMA integrity_check")));
         var settings = JsonNode.Parse(File.ReadAllText(profile.SettingsPath))!;
@@ -73,8 +73,8 @@ public sealed class SourceProfileTests
         using var first = new TempDir();
         using var second = new TempDir();
         var options = new ProfileOptions(HistoryCount: 2, Unknowns: true, DamagedRow: true);
-        var profile = SourceProfile.Write(first.Path, options);
-        var other = SourceProfile.Write(second.Path, options);
+        var profile = ProfileMaker.Write(first.Path, options);
+        var other = ProfileMaker.Write(second.Path, options);
         Assert.Equal(File.ReadAllBytes(profile.BackupPath), File.ReadAllBytes(other.BackupPath));
         using var zip = ZipFile.OpenRead(profile.BackupPath);
         Assert.Equal(2, zip.Entries.Count);
@@ -108,7 +108,7 @@ public sealed class SourceProfileTests
     public void CanVaryVersionAndSchema(int version)
     {
         using var dir = new TempDir();
-        var profile = SourceProfile.Write(dir.Path, new(Version: version, MissingQuotes: true, Unknowns: true));
+        var profile = ProfileMaker.Write(dir.Path, new(Version: version, MissingQuotes: true, Unknowns: true));
         using var db = Open(profile);
         Assert.Empty(Read(db, "SELECT name FROM sqlite_master WHERE name='Quotes'"));
         Assert.Single(Read(db, "SELECT ID FROM Commands WHERE Data LIKE '%FutureActionModel%'"));
@@ -121,7 +121,7 @@ public sealed class SourceProfileTests
     public void CanWriteMalformedArchivesWithoutExtractingEntries()
     {
         using var dir = new TempDir();
-        var profile = SourceProfile.Write(dir.Path, new(Companions: true, Duplicate: true, Traversal: true, HighCompression: true));
+        var profile = ProfileMaker.Write(dir.Path, new(Companions: true, Duplicate: true, Traversal: true, HighCompression: true));
         using var archive = ZipFile.OpenRead(profile.BackupPath);
         Assert.Equal(2, archive.Entries.Count(e => e.Name == Path.GetFileName(profile.SettingsPath)));
         foreach (var suffix in new[] { "-wal", "-shm" })
@@ -130,12 +130,12 @@ public sealed class SourceProfileTests
         var padding = archive.GetEntry("padding")!;
         Assert.True(padding.Length > 500 * padding.CompressedLength);
         using var cut = new TempDir();
-        var truncated = SourceProfile.Write(cut.Path, new(Truncated: true));
+        var truncated = ProfileMaker.Write(cut.Path, new(Truncated: true));
         Assert.Throws<InvalidDataException>(() => ZipFile.OpenRead(truncated.BackupPath));
     }
 
     /// <summary>Unpacks the database with the wanted side files under fixed names.</summary>
-    private static string Unpack(SourceProfile profile, string directory, params string[] suffixes)
+    private static string Unpack(ProfileMaker profile, string directory, params string[] suffixes)
     {
         var path = Path.Combine(directory, "copy.db3");
         using var zip = ZipFile.OpenRead(profile.BackupPath);
@@ -157,7 +157,7 @@ public sealed class SourceProfileTests
         using var dir = new TempDir();
         using var alone = new TempDir();
         using var whole = new TempDir();
-        var profile = SourceProfile.Write(dir.Path, new(Companions: true));
+        var profile = ProfileMaker.Write(dir.Path, new(Companions: true));
         const string quotes = "SELECT ID FROM Quotes ORDER BY ID";
         Assert.Equal("1,4,9", Ask(Unpack(profile, alone.Path), quotes));
         var copy = Unpack(profile, whole.Path, "-wal", "-shm");
@@ -173,7 +173,7 @@ public sealed class SourceProfileTests
         using var dir = new TempDir();
         using var alone = new TempDir();
         using var whole = new TempDir();
-        var profile = SourceProfile.Write(dir.Path, new(HotJournal: true));
+        var profile = ProfileMaker.Write(dir.Path, new(HotJournal: true));
         const string unfinished = "SELECT count(*) FROM Commands WHERE Data='uncommitted'";
         Assert.NotEqual("0", Ask(Unpack(profile, alone.Path), unfinished));
         var copy = Unpack(profile, whole.Path, "-journal");
@@ -181,14 +181,14 @@ public sealed class SourceProfileTests
         Assert.Equal("ok", Ask(copy, "PRAGMA integrity_check"));
         Assert.Equal(profile.Counts["Commands"].ToString(CultureInfo.InvariantCulture), Ask(copy, "SELECT count(*) FROM Commands"));
         Assert.Equal("", Ask(copy, "SELECT name FROM sqlite_master WHERE name='Scratch'"));
-        Assert.Throws<ArgumentException>(() => SourceProfile.Write(alone.Path, new(Companions: true, HotJournal: true)));
+        Assert.Throws<ArgumentException>(() => ProfileMaker.Write(alone.Path, new(Companions: true, HotJournal: true)));
     }
 
     [Fact]
     public void EveryMapCarriesATypeLabelAndSecretPlacesAreAllThere()
     {
         using var dir = new TempDir();
-        var profile = SourceProfile.Write(dir.Path);
+        var profile = ProfileMaker.Write(dir.Path);
         using var db = Open(profile);
         var settings = JsonNode.Parse(File.ReadAllText(profile.SettingsPath))!;
         var viewer = JsonNode.Parse(Read(db, "SELECT Data FROM Users ORDER BY ID LIMIT 1")[0])!;
@@ -216,7 +216,7 @@ public sealed class SourceProfileTests
     public void BulkProfileHasOneHundredThousandViewers()
     {
         using var dir = new TempDir();
-        var profile = SourceProfile.Write(dir.Path, new(ViewerCount: 100_000));
+        var profile = ProfileMaker.Write(dir.Path, new(ViewerCount: 100_000));
         using var db = Open(profile);
         Assert.Equal("100000", Assert.Single(Read(db, "SELECT count(*) FROM Users")));
         Assert.Contains(5_000_050_000L, profile.CurrencySums.Values);

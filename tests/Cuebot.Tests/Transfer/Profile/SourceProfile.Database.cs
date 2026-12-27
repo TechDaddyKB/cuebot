@@ -4,7 +4,7 @@ using Microsoft.Data.Sqlite;
 
 namespace Cuebot.Tests.Transfer.Profile;
 
-internal sealed partial class SourceProfile
+internal sealed partial class ProfileMaker
 {
     private void Database()
     {

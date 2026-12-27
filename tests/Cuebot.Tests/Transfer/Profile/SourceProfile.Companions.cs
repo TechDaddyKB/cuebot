@@ -3,7 +3,7 @@ using Microsoft.Data.Sqlite;
 namespace Cuebot.Tests.Transfer.Profile;
 
 /// <summary>Copies the database while SQLite still has its side files, as a running or crashed program leaves them.</summary>
-internal sealed partial class SourceProfile
+internal sealed partial class ProfileMaker
 {
     private string[] CompanionSuffixes =>
         options.Companions ? ["-wal", "-shm"] : options.HotJournal ? ["-journal"] : [];

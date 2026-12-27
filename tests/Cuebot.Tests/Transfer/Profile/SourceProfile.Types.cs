@@ -4,7 +4,7 @@ namespace Cuebot.Tests.Transfer.Profile;
 
 /// <summary>The source program writes a type label into every object, maps included. A reader must not take a
 /// map's label for an entry (a currency, a header, a platform).</summary>
-internal sealed partial class SourceProfile
+internal sealed partial class ProfileMaker
 {
     private const string Core = "System.Private.CoreLib";
     private static readonly string Text = $"System.String, {Core}", Guid = $"System.Guid, {Core}", Number = $"System.Int32, {Core}";

@@ -2,7 +2,7 @@ using System.Text.Json.Nodes;
 
 namespace Cuebot.Tests.Transfer.Profile;
 
-internal sealed partial class SourceProfile
+internal sealed partial class ProfileMaker
 {
     private JsonObject Settings(string prefix = "")
     {

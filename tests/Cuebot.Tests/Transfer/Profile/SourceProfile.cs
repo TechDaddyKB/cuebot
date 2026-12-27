@@ -14,7 +14,7 @@ internal sealed record ProfileOptions(
 /// including pending viewers separately. Customize payloads before serialization, without changing IDs.
 /// <c>Companions</c> leaves the newest committed rows only in a write-ahead log, <c>HotJournal</c> leaves unfinished
 /// changes in the main file with the journal that undoes them; a reader must take the companions along.</summary>
-internal sealed partial class SourceProfile
+internal sealed partial class ProfileMaker
 {
     private static string Id(int n) => FormattableString.Invariant($"10000000-0000-4000-8000-{n:D12}");
     private static string Full(string name) => $"Orchard.Models.{name}, Orchard";
@@ -29,9 +29,9 @@ internal sealed partial class SourceProfile
     public Dictionary<string, long> CurrencySums { get; } = [];
     public Dictionary<string, long> PendingSums { get; } = [];
 
-    public static SourceProfile Write(string directory, ProfileOptions? options = null) => new(directory, options ?? new());
+    public static ProfileMaker Write(string directory, ProfileOptions? options = null) => new(directory, options ?? new());
 
-    private SourceProfile(string directory, ProfileOptions options)
+    private ProfileMaker(string directory, ProfileOptions options)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(options.ViewerCount);
         ArgumentOutOfRangeException.ThrowIfNegative(options.HistoryCount);
