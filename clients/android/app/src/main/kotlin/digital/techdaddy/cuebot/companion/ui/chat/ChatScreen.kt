@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -32,6 +33,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -77,6 +79,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import digital.techdaddy.cuebot.companion.AppContainer
@@ -180,7 +183,7 @@ fun ChatScreen(vm: ChatViewModel, container: AppContainer, board: DashboardViewM
                 }
                 if (sheet && card.visible) ModalBottomSheet(onDismissRequest = { sheet = false },
                     sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-                    Text("Events", style = MaterialTheme.typography.titleLarge)
+                    Text("Events", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 12.dp))
                     EventList(shown, Modifier.fillMaxWidth().padding(12.dp), empty, settings)
                 }
             }
@@ -326,9 +329,12 @@ private fun SendBox(vm: ChatViewModel, state: ChatViewModel.UiState, compact: Bo
             }
         }
     }
-    val sender: @Composable () -> Unit = {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Send as ", style = MaterialTheme.typography.labelMedium)
+    // Where room is short the label is too, so the choices stay on one row and chat gets the room.
+    val narrow = LocalConfiguration.current.screenWidthDp < 400
+    val sender: @Composable (Boolean) -> Unit = { brief ->
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(if (brief) "As" else "Send as", style = MaterialTheme.typography.labelMedium,
+                modifier = Modifier.semantics { contentDescription = "Send as" })
             val options = if (state.canSendAsBot) listOf(SendAs.Broadcaster, SendAs.Bot) else listOf(SendAs.Broadcaster)
             options.forEach { option ->
                 FilterChip(selected = state.sendAs == option || (option == SendAs.Broadcaster && state.sendAs == SendAs.Default),
@@ -339,7 +345,7 @@ private fun SendBox(vm: ChatViewModel, state: ChatViewModel.UiState, compact: Bo
     }
     val input: @Composable () -> Unit = {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(value = state.draft, onValueChange = vm::draft, placeholder = { Text("Send a message") }, singleLine = true,
+            OutlinedTextField(value = state.draft, onValueChange = vm::draft, placeholder = { Text("Send a message", maxLines = 1, overflow = TextOverflow.Ellipsis) }, singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { submit() }),
                 modifier = Modifier.weight(1f).testTag("chat-input"))
             IconButton(onClick = ::submit, enabled = enabled, modifier = Modifier.testTag("chat-send")) {
@@ -358,19 +364,20 @@ private fun SendBox(vm: ChatViewModel, state: ChatViewModel.UiState, compact: Bo
             }
             if (inline) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Row(Modifier.weight(1.65f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.widthIn(max = this@BoxWithConstraints.maxWidth * 0.6f).horizontalScroll(rememberScrollState()),
+                        verticalAlignment = Alignment.CenterVertically) {
                         target()
-                        sender()
+                        sender(this@BoxWithConstraints.maxWidth < 640.dp)
                     }
-                    Box(Modifier.weight(1f)) { input() }
+                    Box(Modifier.weight(1f).padding(start = 8.dp)) { input() }
                 }
             } else {
                 if (compact) {
                     Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
                         target()
-                        sender()
+                        sender(narrow)
                     }
-                } else FlowRow { target(); sender() }
+                } else FlowRow { target(); sender(narrow) }
                 input()
             }
         }
