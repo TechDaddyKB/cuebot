@@ -14,6 +14,21 @@ public sealed class WatchTimeStorageTests : IDisposable
     private IViewerDataStore Store => _h.Watch;
 
     [Fact]
+    public void A_forgotten_regular_leaves_no_name_in_watch_time_or_the_log()
+    {
+        _h.Watch.UpdateSettings(s => s.RegularHours = 1);
+        _h.Watch.Set("twitch", "17", "quietviewer", 60);
+        _h.Twitch.Interval = TimeSpan.FromMinutes(5);
+        _h.List("17");
+        using var data = new ViewerData([_h.Users, _h.Watch], _h.Users, _h.Log);
+        Assert.False(data.Forget("twitch", "17", "quietviewer").Incomplete);
+        _h.Minutes(2);
+        _h.Restart();
+        Assert.Empty(_h.Watch.Leaderboard(1));
+        Assert.DoesNotContain(_h.Log.Recent(), e => e.Message.Contains("quietviewer", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Minutes_survive_a_restart_and_a_crash()
     {
         _h.Minutes(3, () => _h.Chat("1", "Åsa \"tab\t\""));

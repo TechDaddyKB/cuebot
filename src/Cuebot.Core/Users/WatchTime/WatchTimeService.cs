@@ -37,7 +37,6 @@ public sealed partial class WatchTimeService : IPeriodicService, IViewerDataStor
     private readonly Lazy<Dictionary<string, IViewerListSource>> _lists;
     private readonly Func<Func<string, bool>>? _bots;
     private readonly EventBus _bus;
-    private readonly AppLog _log;
     private readonly TimeProvider _time;
     private readonly IDisposable _subscription;
     private readonly object _gate;
@@ -61,7 +60,7 @@ public sealed partial class WatchTimeService : IPeriodicService, IViewerDataStor
         _gate = _store.Gate;
         _time = time ?? TimeProvider.System;
         _clock = new WatchTimeClock(_time);
-        (_bus, _log, _users, _links, _groups, _bots) = (bus, log, users, links, groups, bots);
+        (_bus, _users, _links, _groups, _bots) = (bus, users, links, groups, bots);
         _live = live ?? new StreamLiveState();
         _lists = new(() => (lists?.Invoke() ?? []).ToDictionary(s => UserVariables.NormalizePlatform(s.Platform), StringComparer.Ordinal));
         if (users is not null) users.UserSeen += OnChat;
@@ -260,7 +259,6 @@ public sealed partial class WatchTimeService : IPeriodicService, IViewerDataStor
             ["regularHours"] = _settings.RegularHours,
         };
         WatchTimeText.Store(args, standing);
-        _log.Info("Users", $"{standing.UserName} is now a regular ({WatchTimeText.Readable(standing.Minutes)} watched)");
         return new BotEvent(WatchTimeEvents.BecameRegular, args);
     }
 
