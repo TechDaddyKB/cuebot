@@ -23,11 +23,32 @@ every platform you connected:
 ## Pick a time and a platform
 
 Pick the time at the top: **This stream**, **Today**, **This week**, **This month**, **This year** or **All time**.
+Or [choose the dates yourself](#choose-the-dates-yourself).
 **Weeks start on** (under **Counting**) sets the first day of **This week**: Monday at first, or Sunday or Saturday.
 Pick one platform, or **All platforms** to see everyone together. The same name on two platforms counts as two people,
 unless the viewer [linked their accounts](games-and-commands.md#linking-accounts) and you tick **Count linked accounts
 as one**: then they are one row with everything they gave on every platform. (Untick it to remove someone's purchases.)
 Under each name you see what they spent it on, like `Cheer $10.00, Subscription $4.99`.
+
+### Choose the dates yourself
+
+The last two choices in the same list open a calendar:
+
+- **Since date**: everything from that day until now. For example, since your channel's birthday.
+- **Date range**: from one day to another. For example, from 1 Dec to 24 Dec, for a holiday thank-you.
+
+1. Pick **Since date** or **Date range**. A calendar opens. It starts at the last 7 days.
+2. Click a day. The list changes right away. For **Date range**, pick the day in **To** as well.
+3. Want a day long ago? Click the name of the month at the top of the calendar to see the whole year. You can also type
+   the date in the box.
+
+![Top Spenders with Date range: a From and a To box, and the calendar open under From](../../assets/shots/overlays/top-spenders-date-range.png)
+
+Both days count in full, from midnight to midnight, on the clock of the computer Cuebot runs on. For one single day, pick
+the same day twice. This works for everything Cuebot counted before, too: it never throws old purchases away.
+
+The [phone app](../mods/phone-app-screens.md#top-spenders-totals-and-activity) can do this too. The overlay widget, the
+**Get top spenders** sub-action and the chat commands use the fixed times.
 
 ## Your currency
 
@@ -75,7 +96,7 @@ counts for new purchases.
   in Cuebot to count those, so nothing is counted twice.
 
 To take someone off the list after a refund, click their name and **Remove this person's purchases**. It removes what
-they bought in the time you picked. **Clear all history** (click twice) forgets every purchase and stream; your
+they bought in the time you picked, also when you chose the dates yourself. **Clear all history** (click twice) forgets every purchase and stream; your
 settings stay.
 
 ## When a stream starts and ends

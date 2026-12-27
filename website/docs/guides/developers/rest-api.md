@@ -129,6 +129,7 @@ short version:
 | `/polls`, `/predictions`, `/giveaway`, `/store`, `/media`, `/media/requests` | Cuebot's chat polls, points predictions, giveaways, points store, and media requests (add or remove a request) |
 | `/import/preview`, `/import/apply`, `/export` | Bring actions in (also from Streamer.bot), or pack them up to share |
 | `/dashboard`, `/decks` | Everything the [phone app](../mods/phone-app.md) shows at once (connections, totals, subathon, top spenders, recent activity), and your decks |
+| `/spenders?from=2026-12-01&to=2026-12-24` | Your [top spenders](../chat/top-spenders.md) since a date, or between two dates |
 | `/subathon/{timer}/{command}`, `/goals/{goal}/{command}` | Start, pause, add time to a subathon timer; add or set points on a goal |
 | `/portal/changes` | Changes your mods made in the [mod portal](../mods/mod-portal.md) that wait for your OK (below) |
 | `/events` | A live stream of everything that happens (below) |

@@ -26,7 +26,8 @@ Start with [The phone app](phone-app.md) (getting it, pairing, approving, moddin
 | Change the order of quick actions | Arrows next to each pinned action | Tap **Edit**, then drag |
 | Switch profile | **Switch** button on the Profile card, then a list | Tap the **Profile** row (with the up and down arrows), then the **Profiles** sheet |
 | While switching profile | The Profile card says **Switching to …** | A bar at the top of the Dashboard says **Switching to …** |
-| Top spenders period and platform | Buttons in a row | Two small menus |
+| Top spenders period and platform | Buttons | Two small menus. **Since date** and **Date range** are at the end of the first one |
+| Top spenders: choose a range of dates | Tap the first and the last day in one calendar | Tap **From** or **To**, then the day |
 | Broadcaster or Bot | Two buttons | A small menu: **Send as** |
 | Moderate a chat line | Tap it, or press and hold it | Tap it (a sheet opens) |
 | **Ban** asks first | A dialog | An action sheet |

@@ -80,7 +80,7 @@ on a tablet or a phone held sideways.
 
 ![Further down: Quick actions, the Subathon timer, and the Sub goal with its steps](../../assets/shots/mobile/phone/dashboard-middle.png){ width="320" }
 
-![Below that: Top spenders for this stream, the This stream totals and the start of Activity](../../assets/shots/mobile/phone/dashboard-bottom.png){ width="320" }
+![Below that: Top spenders for this stream, with the times and platforms you can choose](../../assets/shots/mobile/phone/dashboard-bottom.png){ width="320" }
 
 </div>
 
@@ -142,8 +142,19 @@ added and the multiplier (like **1×**).
 
 - **Top spenders**: the top 5, with the total. Pick the period (**Stream**, **Day**, **Week**, **Month**, **Year**,
   **All time**) and **All platforms** or one platform.
+    - **Since date** and **Date range** open a calendar, so you choose the days yourself. Tap a day, or for a range the
+      first and the last day, and tap **Show**. Both days count in full. **Cancel** changes nothing.
+    - The dates you chose are on a button with a small calendar. Tap it to change them. Tap **Stream**, **Day** or
+      another time to go back.
+    - On a phone held sideways you type the dates. Tap the small calendar at the top right to pick them instead.
+    - Don't you see these two? Update Cuebot on your computer.
 - **This stream**: follows, subs, bits, tips, Super Chats and raids counted this stream.
 - **Activity**: the latest 50 follows, subs, tips, raids and more, from every platform.
+
+<div class="grid" markdown>
+![Date range: the calendar with the first and last day marked, and Cancel and Show at the top](../../assets/shots/mobile/phone/top-spenders-calendar.png){ width="320" }
+![Top spenders for the dates you chose, with the dates on a button](../../assets/shots/mobile/phone/top-spenders-dates.png){ width="320" }
+</div>
 
 **TEST** badges in the Activity list mark test events: a service's test button (like **Send test event**) or the
 sample events the assistant sends. They don't count towards top spenders. The assistant's sample events *do* move

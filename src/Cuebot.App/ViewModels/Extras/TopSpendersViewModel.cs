@@ -32,7 +32,7 @@ public sealed partial class TopSpendersViewModel : PageViewModel
     private readonly SpendingLedger _ledger;
     private bool _loading;
 
-    public TopSpendersViewModel(SpendingLedger ledger) : base(PageTitle)
+    public TopSpendersViewModel(SpendingLedger ledger, Func<DateTime>? today = null) : base(PageTitle)
     {
         _ledger = ledger;
         var s = ledger.Settings;
@@ -51,9 +51,8 @@ public sealed partial class TopSpendersViewModel : PageViewModel
         IgnoredUsers = string.Join(", ", s.IgnoredUsers);
         WeekStart = s.WeekStart;
         _loading = false;
-        // A useful start: the last seven days, today included.
-        _to = DateTime.Today;
-        _from = _otherFrom = DateTime.Today.AddDays(-6);
+        _now = today ?? (() => DateTime.Today);
+        _today = _now();
         ledger.Changed += () => OnUi(Refresh);
         Refresh();
     }
@@ -74,7 +73,12 @@ public sealed partial class TopSpendersViewModel : PageViewModel
     private DateTime? _otherFrom;
 
     /// <summary>The last day the calendars offer.</summary>
-    [ObservableProperty] private DateTime _today = DateTime.Today;
+    [ObservableProperty] private DateTime _today;
+
+    private readonly Func<DateTime> _now;
+
+    /// <summary>Cuebot can stay open for days: a calendar that opens asks what day it is.</summary>
+    public void CalendarOpens() => Today = _now();
 
     /// <summary>Count a viewer's linked accounts (Games &amp; Commands) as one person in "All platforms".</summary>
     [ObservableProperty] private bool _combineLinked;
@@ -108,13 +112,17 @@ public sealed partial class TopSpendersViewModel : PageViewModel
 
     partial void OnPeriodChanged(string value)
     {
-        Today = DateTime.Today;
-        if (PicksFrom && PicksTo != _fromIsRange)
+        Today = _now();
+        if (PicksFrom)
         {
-            _fromIsRange = PicksTo;
             _switching = true;
-            (From, _otherFrom) = (_otherFrom, From);
+            if (PicksTo != _fromIsRange) (From, _otherFrom) = (_otherFrom, From);
+            _fromIsRange = PicksTo;
+            // Nothing chosen yet: the last seven days, today included.
+            if (PicksTo) To ??= Today;
+            From ??= Today.AddDays(-6);
             _switching = false;
+            KeepOrder(movedFrom: false);
         }
         OnPropertyChanged(nameof(PicksFrom));
         OnPropertyChanged(nameof(PicksTo));
@@ -132,6 +140,7 @@ public sealed partial class TopSpendersViewModel : PageViewModel
 
     partial void OnToChanged(DateTime? value)
     {
+        if (_switching) return;
         KeepOrder(movedFrom: false);
         if (PicksTo) Refresh();
     }
@@ -143,7 +152,7 @@ public sealed partial class TopSpendersViewModel : PageViewModel
         if (movedFrom) To = from; else From = to;
     }
 
-    private bool PicksFuture => PicksFrom && (From?.Date > DateTime.Today || (PicksTo && To?.Date > DateTime.Today));
+    private bool PicksFuture => PicksFrom && (From?.Date > _now() || (PicksTo && To?.Date > _now()));
 
     /// <summary>The picked days; null when a calendar period is chosen, or a day is missing or still to come.</summary>
     private SpendingDays? Days =>

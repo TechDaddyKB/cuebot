@@ -606,6 +606,35 @@ public sealed class ExtrasPagesTests : IAsyncDisposable
     }
 
     [AvaloniaFact]
+    public void Top_spenders_calendar_knows_the_day_after_a_night_with_Cuebot_open()
+    {
+        using var ledger = new Cuebot.Core.Spending.SpendingLedger(new AppPaths(_dataDir), null, Bus, Get<Cuebot.Core.Logging.AppLog>(), new FixedRates());
+        var today = new DateTime(2026, 3, 10);
+        var vm = new TopSpendersViewModel(ledger, () => today);
+        var window = Open(new TopSpendersView(), vm);
+        var from = window.GetVisualDescendants().OfType<CalendarDatePicker>().Single(p => p.Name == "FromDay");
+
+        today = new DateTime(2026, 3, 11);   // past midnight before the first use
+        vm.Period = TopSpendersViewModel.DateRange;
+        Assert.Equal((new DateTime(2026, 3, 5), new DateTime(2026, 3, 11)), (vm.From, vm.To));
+
+        today = new DateTime(2026, 3, 12);   // and again, with the page left on the range
+        from.IsDropDownOpen = true;
+        Pump();
+        Assert.Equal(new DateTime(2026, 3, 12), from.DisplayDateEnd);
+        from.IsDropDownOpen = false;
+        vm.To = new DateTime(2026, 3, 12);
+        Assert.StartsWith("Nobody spent anything from 5 Mar 2026", vm.Summary);
+
+        vm.Period = TopSpendersViewModel.SinceDate;   // not used before: the last seven days as of now
+        Assert.Equal(new DateTime(2026, 3, 6), vm.From);
+        vm.Period = TopSpendersViewModel.DateRange;   // used before: as it was left
+        Assert.Equal((new DateTime(2026, 3, 5), new DateTime(2026, 3, 12)), (vm.From, vm.To));
+        AssertNoBindingErrors();
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public async Task Top_spenders_page_counts_the_days_picked_in_the_calendar()
     {
         using var ledger = new Cuebot.Core.Spending.SpendingLedger(new AppPaths(_dataDir), null, Bus, Get<Cuebot.Core.Logging.AppLog>(), new FixedRates());

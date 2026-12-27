@@ -185,7 +185,7 @@ the [sub-action reference](../../reference/sub-actions/index.md).
 **Timer**: Starts actions on a clock, like every 15 minutes. See [Timers](../actions/timers.md).
 
 **Top spenders**: The viewers who spent the most money (bits, subs, tips and more) this stream, today, this week,
-month, year or all time. See [Top spenders](../chat/top-spenders.md).
+month, year, all time, or between dates you choose. See [Top spenders](../chat/top-spenders.md).
 
 **Trigger**: What starts an action, like "someone followed" or "someone typed `!hello`". Every trigger is listed in
 the [trigger reference](../../reference/triggers/index.md).

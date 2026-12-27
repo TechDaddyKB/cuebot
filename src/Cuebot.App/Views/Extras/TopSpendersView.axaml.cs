@@ -14,6 +14,8 @@ public partial class TopSpendersView : UserControl
     public TopSpendersView()
     {
         InitializeComponent();
+        FromDay.CalendarOpened += (_, _) => (DataContext as TopSpendersViewModel)?.CalendarOpens();
+        ToDay.CalendarOpened += (_, _) => (DataContext as TopSpendersViewModel)?.CalendarOpens();
         // Choosing "Since date" or "Date range" from the list opens the calendar right away. Arrow keys on the closed
         // list only change the period, so nobody is thrown into a calendar while stepping through the choices.
         object? before = null;
