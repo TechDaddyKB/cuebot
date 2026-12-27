@@ -164,6 +164,25 @@ public sealed class TwitchEventRouterTests
     }
 
     [Fact]
+    public void A_pyramid_does_not_go_out_when_its_last_message_was_blocked()
+    {
+        using var log = new AppLog();
+        var bus = new EventBus(log);
+        var seen = new List<string>();
+        using var subscription = bus.Subscribe(e => seen.Add(e.Type));
+        string[] build = ["Kappa", "Kappa Kappa", "Kappa Kappa Kappa", "Kappa Kappa", "Kappa"];
+        var last = build.SelectMany((text, i) => i < 4 ? Route("channel.chat.message", Chat("5", "p" + i, text)).Take(0) : Route("channel.chat.message", Chat("5", "p" + i, text))).ToArray();
+
+        TwitchService.PublishRouted(bus, last);
+        Assert.Equal([TwitchEventTypes.ChatMessage, TwitchEventTypes.Pyramid], seen);
+
+        seen.Clear();
+        bus.Allows = e => e.Type != TwitchEventTypes.ChatMessage;
+        TwitchService.PublishRouted(bus, last);
+        Assert.Empty(seen);
+    }
+
+    [Fact]
     public void Small_pyramids_do_not_count()
     {
         string[] build = ["a", "a a", "a"];

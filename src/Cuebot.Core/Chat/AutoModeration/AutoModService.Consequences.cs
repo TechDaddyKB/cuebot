@@ -316,7 +316,7 @@ public sealed partial class AutoModService
             if (row.Strikes > 0 && AddStrikes(row.Who, -1, _time.GetUtcNow())) parts.Add("Took the strike away.");
         }
         ChangeRow(row.Id, r => r with { Undone = true });
-        if (row.Action != AutoModAction.HideOnly && row.Text.Length > 0) parts.Add("The deleted message cannot come back.");
+        if (row.Action != AutoModAction.HideOnly && row.Text.Length > 0 && row.Note.Length == 0) parts.Add("The deleted message cannot come back.");
         Changed?.Invoke();
         return parts.Count > 0 ? string.Join(" ", parts) : "Marked as a mistake.";
     }

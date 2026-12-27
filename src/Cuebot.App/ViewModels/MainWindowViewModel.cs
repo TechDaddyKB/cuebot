@@ -33,7 +33,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
                 new("Pair the Cuebot phone app", "Servers", "servers.rest"),
             ],
         },
-        new("Chat", "Chat", "message-square", ["Chat", "Chat Commands", "Timers", "Quotes", "Users & Groups", ModPortalViewModel.PageTitle]),
+        new("Chat", "Chat", "message-square", ["Chat", "Chat Commands", "Timers", "Quotes", "Users & Groups", Chat.AutoModViewModel.PageTitle, ModPortalViewModel.PageTitle]),
         new("Automation", "Automation", "zap", ["Actions", "Queues", "Variables", "Watchers", "Scripting"])
         {
             Extras = ["Queues", "Variables", "Watchers", "Scripting"],
@@ -86,6 +86,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         ["Chat"] = "Read and answer chat across platforms.",
         ["History"] = "What ran, and what triggered it.",
         ["Users & Groups"] = "Viewers Cuebot knows, and the groups you put them in.",
+        [Chat.AutoModViewModel.PageTitle] = "Rules that keep unwanted messages out of chat by themselves, with strikes.",
         [ModPortalViewModel.PageTitle] = "Let your mods manage commands, actions and alerts from their phone or browser.",
         ["Points"] = "Your channel currency.",
         [Extras.PointsCommandsViewModel.PageTitle] = "!points, leaderboards, account linking and points games in every chat.",
@@ -171,6 +172,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
             new UsersViewModel(host.Get<Cuebot.Core.Users.UserRegistry>(), host.Get<Cuebot.Core.Users.GroupStore>(), host.Get<Cuebot.Core.Users.ViewerData>(),
                 Path.Combine(host.Get<Cuebot.Core.AppPaths>().Root, "exports"), host.Get<Cuebot.Core.Users.YouTube.YouTubeViewerKeeper>(),
                 host.Get<Cuebot.Core.Users.WatchTime.WatchTimeService>()),
+            new Chat.AutoModViewModel(host.Get<Cuebot.Core.Chat.AutoModeration.AutoModService>(), host.Get<ProfileService>()),
             new VariablesViewModel(host.Get<Cuebot.Core.Variables.VariableViewer>()),
             new WatchersViewModel(host.Get<Cuebot.Core.SystemTools.WatcherService>()),
             new TwitchViewModel(host.Get<TwitchService>()),

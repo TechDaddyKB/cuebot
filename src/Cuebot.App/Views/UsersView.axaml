@@ -115,7 +115,7 @@
           </Border>
           <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
             <Button DockPanel.Dock="Right" Content="Forget viewer…" Command="{Binding ForgetSelectedUserCommand}" Margin="8,0,0,0"
-                    ToolTip.Tip="Shows which accounts, points and watch time will be affected." />
+                    ToolTip.Tip="Shows which accounts, points, watch time and strikes will be affected." />
             <Button DockPanel.Dock="Right" Content="Export data" Command="{Binding ExportSelectedUserCommand}" Margin="8,0,0,0"
                     ToolTip.Tip="Saves what Cuebot holds about the selected viewer (and accounts linked to them) as a JSON file, for when they ask for a copy." />
             <TextBlock DockPanel.Dock="Right" Text="{Binding UsersStatus}" Classes="muted" VerticalAlignment="Center" />

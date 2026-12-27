@@ -1,0 +1,353 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Cuebot.App.Controls"
+             xmlns:vm="using:Cuebot.App.ViewModels"
+             xmlns:cvm="using:Cuebot.App.ViewModels.Chat"
+             x:Class="Cuebot.App.Views.Chat.AutoModView"
+             x:DataType="cvm:AutoModViewModel">
+  <UserControl.DataTemplates>
+    <DataTemplate DataType="cvm:AutoModActionChoice">
+      <TextBlock Text="{Binding Name}" />
+    </DataTemplate>
+    <DataTemplate DataType="vm:TimerGroupActionChoice">
+      <TextBlock Text="{Binding Name}" />
+    </DataTemplate>
+
+    <DataTemplate DataType="cvm:AutoModRuleViewModel">
+      <c:CollapsibleCard CardId="{Binding CardId}" Title="{Binding Name}" Hint="{Binding Hint}" Status="{Binding Status}" Problem="{Binding Problem}" Margin="0,0,0,8">
+        <c:CollapsibleCard.HeaderExtra>
+          <ToggleSwitch AutomationProperties.Name="{Binding SwitchName}" IsChecked="{Binding Enabled}" Classes="onOff"
+                        ToolTip.Tip="On: Cuebot checks chat messages for this. Off: it does not look." />
+        </c:CollapsibleCard.HeaderExtra>
+        <StackPanel Spacing="12">
+          <!-- What it looks for -->
+          <StackPanel Spacing="6" IsVisible="{Binding HasWords}">
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="One word or phrase on each line. A word on its own is only found as a whole word: &quot;ass&quot; does not find &quot;class&quot;. Put a * where more letters may follow: &quot;spam*&quot; also finds &quot;spammer&quot;." />
+            <StackPanel Orientation="Horizontal" Spacing="12">
+              <TextBlock Text="{Binding WordCount}" VerticalAlignment="Center" />
+              <CheckBox Content="Show words" IsChecked="{Binding Page.ShowsWords}"
+                        ToolTip.Tip="The words are hidden until you tick this, in case this page is on your stream." />
+            </StackPanel>
+            <TextBox Text="{Binding Words, UpdateSourceTrigger=LostFocus}" AcceptsReturn="True" MinHeight="90" MaxHeight="220" AutomationProperties.Name="{Binding Name}"
+                     IsVisible="{Binding Page.ShowsWords}"
+                     ToolTip.Tip="One word or phrase on each line." />
+            <CheckBox Content="Also find tricks like &quot;sh1t&quot; or &quot;s h i t&quot;" IsChecked="{Binding CatchTricks}"
+                      ToolTip.Tip="Ticked: Cuebot also finds a word with spaces in it, with letters that look alike, or with letters written many times." />
+          </StackPanel>
+          <StackPanel Spacing="6" IsVisible="{Binding HasSites}">
+            <TextBlock Text="Allowed sites" FontWeight="SemiBold" />
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="One on each line, like youtube.com or twitch.tv/yourname. Everything below it is allowed too. Leave it empty to allow no links at all. To let one person post a link, use the step &quot;Allow a viewer to post links&quot; in an action, for example with a !permit command." />
+            <TextBox Text="{Binding Sites, UpdateSourceTrigger=LostFocus}" AcceptsReturn="True" MinHeight="70" MaxHeight="220" AutomationProperties.Name="Allowed sites"
+                     ToolTip.Tip="One site on each line." />
+          </StackPanel>
+          <WrapPanel ItemSpacing="8" LineSpacing="8" IsVisible="{Binding HasLimit}">
+            <TextBlock Text="Too many is more than" VerticalAlignment="Center" />
+            <NumericUpDown Value="{Binding Limit}" Minimum="0" Maximum="500" FormatString="0" Width="120" AutomationProperties.Name="Limit"
+                           ToolTip.Tip="A message with more than this is blocked." />
+            <CheckBox Content="percent of the message" IsVisible="{Binding HasShare}" IsChecked="{Binding IsPercent}"
+                      ToolTip.Tip="Ticked: the number is a share, so 80 means 80 out of 100 letters. Unticked: the number is a count." />
+            <TextBlock Text="emotes" VerticalAlignment="Center" IsVisible="{Binding !HasShare}" />
+          </WrapPanel>
+          <WrapPanel ItemSpacing="8" LineSpacing="8" IsVisible="{Binding HasShare}">
+            <TextBlock Text="Only check messages from" VerticalAlignment="Center" />
+            <NumericUpDown Value="{Binding MinLength}" Minimum="0" Maximum="500" FormatString="0" Width="120" AutomationProperties.Name="Shortest message to check"
+                           ToolTip.Tip="Shorter messages always pass, so &quot;OMG&quot; and &quot;!!!&quot; are fine." />
+            <TextBlock Text="characters" VerticalAlignment="Center" />
+          </WrapPanel>
+          <StackPanel Spacing="6" IsVisible="{Binding HasRepeats}">
+            <WrapPanel ItemSpacing="8" LineSpacing="8">
+              <TextBlock Text="Too many is" VerticalAlignment="Center" />
+              <NumericUpDown Value="{Binding Times}" Minimum="2" Maximum="20" FormatString="0" Width="110" AutomationProperties.Name="Times"
+                             ToolTip.Tip="With 3, the third time is blocked." />
+              <TextBlock Text="times in" VerticalAlignment="Center" />
+              <NumericUpDown Value="{Binding Seconds}" Minimum="5" Maximum="3600" Increment="10" FormatString="0" Width="120" AutomationProperties.Name="Seconds"
+                             ToolTip.Tip="Cuebot forgets a message after this many seconds." />
+              <TextBlock Text="seconds" VerticalAlignment="Center" />
+            </WrapPanel>
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Commands and very short messages like &quot;gg&quot; do not count." />
+          </StackPanel>
+          <WrapPanel ItemSpacing="8" LineSpacing="8" IsVisible="{Binding HasLength}">
+            <TextBlock Text="Too long is more than" VerticalAlignment="Center" />
+            <NumericUpDown Value="{Binding MaxLength}" Minimum="10" Maximum="2000" Increment="50" FormatString="0" Width="120" AutomationProperties.Name="Longest message"
+                           ToolTip.Tip="A Twitch or Kick message can have up to 500 characters, a YouTube or Rumble message 200." />
+            <TextBlock Text="characters" VerticalAlignment="Center" />
+          </WrapPanel>
+          <StackPanel Spacing="8" IsVisible="{Binding HasConditions}">
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="Whoever does not meet what you set here cannot chat. When Cuebot does not know something about a viewer, that viewer passes." />
+            <WrapPanel ItemSpacing="8" LineSpacing="8">
+              <TextBlock Text="The account is at least" VerticalAlignment="Center" />
+              <NumericUpDown Value="{Binding AccountHours}" Minimum="0" Maximum="87600" Increment="24" FormatString="0" Width="130" AutomationProperties.Name="Account age in hours"
+                             ToolTip.Tip="24 is one day, 168 is one week. 0 means any age is fine." />
+              <TextBlock Text="hours old (Twitch only)" VerticalAlignment="Center" />
+            </WrapPanel>
+            <CheckBox Content="Only followers (Twitch only)" IsChecked="{Binding FollowersOnly}" ToolTip.Tip="Ticked: people who do not follow you cannot chat." />
+            <WrapPanel ItemSpacing="8" LineSpacing="8">
+              <TextBlock Text="Watched for at least" VerticalAlignment="Center" />
+              <NumericUpDown Value="{Binding WatchMinutes}" Minimum="0" Maximum="1000000" Increment="10" FormatString="0" Width="130" AutomationProperties.Name="Watch time in minutes"
+                             ToolTip.Tip="60 is one hour. 0 means no watch time is needed." />
+              <TextBlock Text="minutes" VerticalAlignment="Center" />
+            </WrapPanel>
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Page.WatchTimeNote}" />
+            <CheckBox Content="Only subscribers" IsChecked="{Binding SubscribersOnly}" ToolTip.Tip="Ticked: people without a subscription (on YouTube, a membership) cannot chat." />
+          </StackPanel>
+
+          <!-- Who it leaves alone -->
+          <StackPanel Spacing="4">
+            <TextBlock Text="Who may do this" FontWeight="SemiBold" />
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="You and your moderators always may." />
+            <WrapPanel ItemSpacing="16">
+              <CheckBox Content="VIPs" IsChecked="{Binding ExemptVips}" ToolTip.Tip="Ticked: this rule leaves your VIPs alone." />
+              <CheckBox Content="Subscribers" IsChecked="{Binding ExemptSubscribers}" ToolTip.Tip="Ticked: this rule leaves your subscribers alone." />
+              <CheckBox Content="Regulars" IsChecked="{Binding ExemptRegulars}" ToolTip.Tip="Ticked: this rule leaves people with enough watch time alone. You set the hours under Users &amp; Groups." />
+            </WrapPanel>
+            <TextBox Text="{Binding ExemptGroups, UpdateSourceTrigger=LostFocus}" PlaceholderText="Your own groups, with commas between them" AutomationProperties.Name="Your own groups that may do this"
+                     ToolTip.Tip="Names of groups from Users &amp; Groups, like Friends, Artists. This rule leaves everybody in them alone." />
+          </StackPanel>
+
+          <!-- What happens -->
+          <StackPanel Spacing="8">
+            <TextBlock Text="What happens" FontWeight="SemiBold" />
+            <WrapPanel ItemSpacing="8" LineSpacing="8">
+              <ComboBox ItemsSource="{x:Static cvm:AutoModRuleViewModel.Actions}" SelectedItem="{Binding SelectedAction}" MinWidth="240" AutomationProperties.Name="What happens"
+                        ToolTip.Tip="A blocked message never runs a command, earns points, is read out or shows on an overlay. Here you choose what also happens on the platform." />
+              <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsTimeout}">
+                <NumericUpDown Value="{Binding TimeoutSeconds}" Minimum="1" Maximum="1209600" Increment="60" FormatString="0" Width="130" AutomationProperties.Name="Seconds of the timeout"
+                               ToolTip.Tip="How long they cannot chat. 600 is 10 minutes. YouTube allows up to a day, Kick from one minute to a week." />
+                <TextBlock Text="seconds" VerticalAlignment="Center" />
+              </StackPanel>
+            </WrapPanel>
+            <TextBlock Classes="warning" IsVisible="{Binding IsBan}" Text="A ban stays until you lift it. Rules can be wrong, so a timeout is the safer choice." />
+            <TextBox Text="{Binding Message, UpdateSourceTrigger=LostFocus}" PlaceholderText="Message to chat (empty: the message of the strike)" TextWrapping="Wrap" MaxLength="400" AutomationProperties.Name="Message to chat"
+                     ToolTip.Tip="%user% is the viewer, %reason% says why, %strikes% is how many strikes they have. Cuebot writes at most one of these every 10 seconds on each platform." />
+            <CheckBox Content="Gives a strike" IsChecked="{Binding Strike}" ToolTip.Tip="Ticked: this counts as a strike. What strikes do is under Strikes." />
+          </StackPanel>
+        </StackPanel>
+      </c:CollapsibleCard>
+    </DataTemplate>
+
+    <DataTemplate DataType="cvm:AutoModLevelViewModel">
+      <StackPanel Spacing="8" Margin="0,0,0,16">
+        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+        <WrapPanel ItemSpacing="8" LineSpacing="8">
+          <ComboBox ItemsSource="{x:Static cvm:AutoModLevelViewModel.Actions}" SelectedItem="{Binding SelectedAction}" MinWidth="200" AutomationProperties.Name="{Binding Name}"
+                    ToolTip.Tip="What happens on top of what the rule does. When both do something, the harder one is used." />
+          <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsTimeout}">
+            <NumericUpDown Value="{Binding TimeoutSeconds}" Minimum="1" Maximum="1209600" Increment="60" FormatString="0" Width="130" AutomationProperties.Name="Seconds of the timeout"
+                           ToolTip.Tip="How long they cannot chat. 600 is 10 minutes." />
+            <TextBlock Text="seconds" VerticalAlignment="Center" />
+          </StackPanel>
+          <TextBlock Text="and run" VerticalAlignment="Center" />
+          <ComboBox ItemsSource="{Binding RunChoices}" SelectedItem="{Binding SelectedRun}" MinWidth="200" AutomationProperties.Name="Action to run"
+                    ToolTip.Tip="One of your actions, for example one that plays a sound or tells your moderators." />
+        </WrapPanel>
+        <TextBlock Classes="warning" IsVisible="{Binding IsBan}" Text="A ban stays until you lift it. Rules can be wrong, so a timeout is the safer choice." />
+        <TextBox Text="{Binding Message, UpdateSourceTrigger=LostFocus}" PlaceholderText="Message to chat (empty: none)" TextWrapping="Wrap" MaxLength="400" AutomationProperties.Name="Message to chat"
+                 ToolTip.Tip="%user% is the viewer, %reason% says why, %strikes% is how many strikes they have. A message on the rule itself is used instead of this one." />
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+
+  <DockPanel Margin="24,24,24,16">
+    <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,8">
+      <TextBlock Classes="h1" Text="Auto-moderation" />
+      <c:PageMessages Info="{Binding Info}" />
+    </StackPanel>
+    <TabControl Classes="subpages" SelectedIndex="{Binding SelectedTab}">
+      <TabItem Header="Overview">
+        <ScrollViewer>
+          <StackPanel Spacing="8" Margin="0,8,0,0">
+            <Border Classes="card">
+              <StackPanel Spacing="8">
+                <TextBlock TextWrapping="Wrap"
+                           Text="Cuebot can keep unwanted messages away by itself. Turn on the rules you want, let it only watch for a stream or two, look in the log what it would have done, and then turn it on." />
+                <RadioButton x:Name="ModeOff" GroupName="AutoModMode" IsChecked="{Binding IsOff}" Content="Off: Cuebot checks nothing" />
+                <RadioButton x:Name="ModeWatch" GroupName="AutoModMode" IsChecked="{Binding IsWatching}" Content="Only watch: Cuebot writes in the log what it would do, and touches nobody" />
+                <RadioButton x:Name="ModeOn" GroupName="AutoModMode" IsChecked="{Binding IsOn}" IsEnabled="{Binding CanBeOn}" Content="On: Cuebot does it" />
+                <TextBlock Classes="warning" Text="{Binding ModeProblem}" IsVisible="{Binding ModeProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding !CanBeOn}" Text="Choose &quot;Only watch&quot; first. After that you can turn it on." />
+                <TextBlock Classes="muted" TextWrapping="Wrap"
+                           Text="You and your moderators are never touched, and paid messages always pass. Viewers can see a message for a moment before it is deleted." />
+              </StackPanel>
+            </Border>
+
+            <c:CollapsibleCard CardId="automod.try" Title="Try a message" Hint="See what your rules say to it">
+              <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="*,8,Auto">
+                  <TextBox x:Name="TryBox" Text="{Binding TryText}" PlaceholderText="Type a message like a viewer would" AutomationProperties.Name="Message to try"
+                           ToolTip.Tip="Nothing is sent and nobody gets a strike.">
+                    <TextBox.KeyBindings>
+                      <KeyBinding Gesture="Enter" Command="{Binding TryCommand}" />
+                    </TextBox.KeyBindings>
+                  </TextBox>
+                  <Button Grid.Column="2" Content="Try" Classes="accent" Command="{Binding TryCommand}" ToolTip.Tip="Checks the message with the rules that are on." />
+                </Grid>
+                <TextBlock x:Name="TryResult" Text="{Binding TryResult}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                           IsVisible="{Binding TryResult, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <TextBlock Classes="muted" TextWrapping="Wrap"
+                           Text="This checks what is written, as if a new viewer wrote it. &quot;Repeated messages&quot; and &quot;Who may chat&quot; need a real viewer, so they are not checked here." />
+              </StackPanel>
+            </c:CollapsibleCard>
+
+            <c:CollapsibleCard CardId="automod.platforms" Title="What works where" Hint="Twitch, YouTube, Kick and Rumble">
+              <StackPanel Spacing="12">
+                <ItemsControl ItemsSource="{Binding Platforms}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="cvm:AutoModPlatformLine">
+                      <StackPanel Spacing="2" Margin="0,0,0,12">
+                        <TextBlock Text="{Binding Platform}" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding Can}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding Cannot, StringFormat='Not possible: {0}'}" Classes="muted" TextWrapping="Wrap" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Classes="muted" TextWrapping="Wrap"
+                           Text="Cuebot can only delete, time out and ban where your account is signed in with the permission to moderate. Where it may not, the message is still kept out of Cuebot, and the log says why." />
+              </StackPanel>
+            </c:CollapsibleCard>
+
+            <c:CollapsibleCard CardId="automod.limits" Title="Limits" Hint="YouTube units, how much it may do, how long the log stays">
+              <StackPanel Spacing="10">
+                <TextBlock TextWrapping="Wrap"
+                           Text="YouTube gives all Cuebot users together a number of units for each day. Deleting a message costs 20, a timeout or ban 200, a chat message 20." />
+                <WrapPanel ItemSpacing="8" LineSpacing="8">
+                  <TextBlock Text="YouTube units for auto-moderation each day" VerticalAlignment="Center" />
+                  <NumericUpDown Value="{Binding YouTubeDailyUnits}" Minimum="0" Maximum="10000" Increment="100" FormatString="0" Width="130" AutomationProperties.Name="YouTube units for auto-moderation each day"
+                                 ToolTip.Tip="When they are used up, YouTube messages are only kept out of Cuebot until the next day. With your own Google project you can go higher. 0 means Cuebot never deletes or times out on YouTube." />
+                </WrapPanel>
+                <TextBlock Text="{Binding YouTubeUnits}" Classes="muted" TextWrapping="Wrap" />
+                <WrapPanel ItemSpacing="8" LineSpacing="8">
+                  <TextBlock Text="At most" VerticalAlignment="Center" />
+                  <NumericUpDown Value="{Binding MaxActionsPerMinute}" Minimum="1" Maximum="300" Increment="10" FormatString="0" Width="120" AutomationProperties.Name="Deletions, timeouts and bans in one minute"
+                                 ToolTip.Tip="If a rule goes wrong, or many people spam at once, Cuebot stops here. More messages are only kept out of Cuebot." />
+                  <TextBlock Text="deletions, timeouts and bans in one minute" VerticalAlignment="Center" />
+                </WrapPanel>
+                <WrapPanel ItemSpacing="8" LineSpacing="8">
+                  <TextBlock Text="Keep the log for" VerticalAlignment="Center" />
+                  <NumericUpDown Value="{Binding LogDays}" Minimum="1" Maximum="30" FormatString="0" Width="110" AutomationProperties.Name="Days to keep the log"
+                                 ToolTip.Tip="Older lines are deleted, with the messages in them." />
+                  <TextBlock Text="days" VerticalAlignment="Center" />
+                </WrapPanel>
+              </StackPanel>
+            </c:CollapsibleCard>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <TabItem Header="Rules">
+        <ScrollViewer>
+          <StackPanel Margin="0,8,0,0" Spacing="8">
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Cuebot checks the rules from top to bottom. The first one that fits decides what happens." />
+            <ItemsControl ItemsSource="{Binding Rules}" />
+            <c:CollapsibleCard CardId="automod.allowed-words" Title="Words that are always fine" Hint="When a rule finds something it should not">
+              <StackPanel Spacing="8">
+                <TextBlock Classes="muted" TextWrapping="Wrap"
+                           Text="One word or phrase on each line. They are never blocked, even when a blocked word is in them. Handy for a name or a game title." />
+                <CheckBox Content="Show words" IsChecked="{Binding ShowsWords}" ToolTip.Tip="The words are hidden until you tick this, in case this page is on your stream." />
+                <TextBox Text="{Binding AllowedWords, UpdateSourceTrigger=LostFocus}" IsVisible="{Binding ShowsWords}" AcceptsReturn="True" MinHeight="70" MaxHeight="220" AutomationProperties.Name="Words that are always fine"
+                         ToolTip.Tip="One word or phrase on each line." />
+              </StackPanel>
+            </c:CollapsibleCard>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <TabItem Header="Strikes">
+        <ScrollViewer>
+          <StackPanel Spacing="8" Margin="0,8,0,0">
+            <c:CollapsibleCard CardId="automod.strikes" Title="What strikes do" Hint="The first, the second, the third">
+              <StackPanel Spacing="8">
+                <TextBlock Classes="muted" TextWrapping="Wrap"
+                           Text="Each rule can give a strike. Somebody with linked accounts has one count for all of them." />
+                <ItemsControl ItemsSource="{Binding Levels}" />
+                <WrapPanel ItemSpacing="8" LineSpacing="8">
+                  <TextBlock Text="Forget somebody's strikes" VerticalAlignment="Center" />
+                  <NumericUpDown Value="{Binding StrikeDays}" Minimum="0" Maximum="3650" FormatString="0" Width="120" AutomationProperties.Name="Days until strikes are forgotten"
+                                 ToolTip.Tip="Counted from their last strike. 0 means they stay until you take them away." />
+                  <TextBlock Text="days after the last one" VerticalAlignment="Center" />
+                </WrapPanel>
+                <CheckBox Content="Forget all strikes when Cuebot starts" IsChecked="{Binding ResetStrikesAtStart}" ToolTip.Tip="Ticked: everybody starts at zero each time you open Cuebot." />
+              </StackPanel>
+            </c:CollapsibleCard>
+            <c:CollapsibleCard CardId="automod.people" Title="Who has strikes" Status="{Binding PeopleStatus}">
+              <StackPanel Spacing="8">
+                <TextBlock Classes="muted" Text="Nobody has strikes." IsVisible="{Binding HasNoStrikes}" />
+                <ItemsControl ItemsSource="{Binding People}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="cvm:AutoModPersonViewModel">
+                      <Grid ColumnDefinitions="*,12,Auto,12,Auto,12,Auto,6,Auto" Margin="0,0,0,6">
+                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Grid.Column="2" Text="{Binding Count}" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="4" Text="{Binding Last}" Classes="muted" VerticalAlignment="Center" />
+                        <Button Grid.Column="6" Content="Remove one" Command="{Binding RemoveOneCommand}" ToolTip.Tip="Takes one strike away." />
+                        <Button Grid.Column="8" Content="Reset" Command="{Binding ResetCommand}" ToolTip.Tip="Takes all strikes of this person away, also those of their linked accounts." />
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button Content="Reset everybody…" Command="{Binding AskResetCommand}" IsVisible="{Binding !HasNoStrikes}" ToolTip.Tip="Takes everybody's strikes away. Cuebot asks first." />
+                <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsConfirmingReset}">
+                  <TextBlock Text="Take everybody's strikes away? You cannot undo this." VerticalAlignment="Center" />
+                  <Button Content="Reset everybody" Classes="accent" Command="{Binding ResetAllCommand}" ToolTip.Tip="Everybody starts at zero." />
+                  <Button Content="Cancel" Command="{Binding CancelCommand}" ToolTip.Tip="Keeps the strikes." />
+                </StackPanel>
+              </StackPanel>
+            </c:CollapsibleCard>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <TabItem Header="Log">
+        <DockPanel Margin="0,8,0,0">
+          <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,8">
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="What auto-moderation did, or would have done while it only watches. The newest is on top. Undo lifts a timeout or ban where the platform can do that, and takes the strike away. A deleted message cannot come back." />
+            <StackPanel Orientation="Horizontal" Spacing="12">
+              <CheckBox Content="Show messages" IsChecked="{Binding ShowsWords}" ToolTip.Tip="The messages are hidden until you tick this, in case this page is on your stream." />
+              <Button Content="Clear log…" Command="{Binding AskClearCommand}" IsVisible="{Binding !HasNoLog}" ToolTip.Tip="Deletes every line, with the messages in them. Cuebot asks first." />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsConfirmingClear}">
+              <TextBlock Text="Delete the whole log? You cannot undo this." VerticalAlignment="Center" />
+              <Button Content="Clear log" Classes="accent" Command="{Binding ClearLogCommand}" ToolTip.Tip="Deletes every line. Strikes stay." />
+              <Button Content="Cancel" Command="{Binding CancelCommand}" ToolTip.Tip="Keeps the log." />
+            </StackPanel>
+          </StackPanel>
+          <Grid>
+            <TextBlock Classes="muted" Text="Nothing yet." HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding HasNoLog}" />
+            <ScrollViewer>
+              <ItemsControl ItemsSource="{Binding Log}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="cvm:AutoModLogRowViewModel">
+                    <Border Classes="card" Margin="0,0,0,8">
+                      <Grid ColumnDefinitions="*,12,Auto">
+                        <StackPanel Spacing="4">
+                          <WrapPanel ItemSpacing="12">
+                            <TextBlock Text="{Binding Who}" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding Rule}" />
+                            <TextBlock Text="{Binding Time}" Classes="muted" VerticalAlignment="Center" />
+                            <TextBlock Text="Only watched" Classes="muted" VerticalAlignment="Center" IsVisible="{Binding IsWatchOnly}" />
+                          </WrapPanel>
+                          <Panel IsVisible="{Binding HasText}">
+                            <TextBlock Text="{Binding Text}" TextWrapping="Wrap" IsVisible="{Binding Page.ShowsWords}" />
+                          </Panel>
+                          <TextBlock Text="{Binding Why}" Classes="muted" TextWrapping="Wrap" />
+                          <TextBlock Text="{Binding Outcome}" TextWrapping="Wrap" />
+                          <TextBlock Text="{Binding Note}" Classes="warning" IsVisible="{Binding HasNote}" />
+                        </StackPanel>
+                        <Button Grid.Column="2" Content="Undo" Command="{Binding UndoCommand}" IsVisible="{Binding CanUndo}" VerticalAlignment="Top"
+                                ToolTip.Tip="Lifts the timeout or ban where the platform can do that, and takes the strike away." />
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </Grid>
+        </DockPanel>
+      </TabItem>
+    </TabControl>
+  </DockPanel>
+</UserControl>
