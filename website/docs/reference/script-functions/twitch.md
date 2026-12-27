@@ -2185,7 +2185,7 @@ Sends a message in your Twitch chat. Empty text is skipped. Fails when Twitch is
 | `sendAs` | `send_as` | Optional. Who sends it: "Default" (your bot account when it is signed in, otherwise you), "Bot" or "Broadcaster". |
 | `messageIdVariable` | `message_id_variable` | Optional. A variable name, without percent signs. The id of the sent message is saved in it. |
 
-**Gives back:** Nothing.
+**Gives back:** An object with the variable and its new value if it changed. Otherwise nothing.
 
 === "C#"
 
@@ -2197,6 +2197,28 @@ Sends a message in your Twitch chat. Empty text is skipped. Fails when Twitch is
 
     ```python
     answer = cb.twitch_send_message(message="Thanks for the follow!")
+    ```
+
+## twitch.sendPinnedMessage
+
+Sends a message as the broadcaster and pins it for 20 minutes. If Twitch cannot pin it, nothing is sent. In Shared Chat, all channels see the message.
+
+| Value | In Python | What to put in |
+| --- | --- | --- |
+| `message` | `message` | What to write in chat, up to 500 characters. Empty text is skipped. |
+
+**Gives back:** Nothing.
+
+=== "C#"
+
+    ```csharp
+    var answer = await Cb.Call("twitch.sendPinnedMessage", new { message = "Please read the chat rules." });
+    ```
+
+=== "Python"
+
+    ```python
+    answer = cb.twitch_send_pinned_message(message="Please read the chat rules.")
     ```
 
 ## twitch.sendShoutout

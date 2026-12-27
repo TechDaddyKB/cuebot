@@ -1,5 +1,12 @@
 {
   "subActions": {
+    "twitch.sendPinnedMessage": {
+      "description": "Sends a message as the broadcaster and pins it for 20 minutes. If Twitch cannot pin it, nothing is sent. In Shared Chat, all channels see the message.",
+      "fields": {
+        "message": "What to write in chat, up to 500 characters. Empty text is skipped."
+      },
+      "variables": {}
+    },
     "twitch.sendMessage": {
       "description": "Sends a message in your Twitch chat. Handy for replies, thank-yous and reminders.",
       "fields": {

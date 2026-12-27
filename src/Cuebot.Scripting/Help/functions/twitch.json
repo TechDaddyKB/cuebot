@@ -1,5 +1,15 @@
 {
   "functions": {
+    "twitch.sendPinnedMessage": {
+      "description": "Sends a message as the broadcaster and pins it for 20 minutes. If Twitch cannot pin it, nothing is sent. In Shared Chat, all channels see the message.",
+      "parameters": {
+        "message": "What to write in chat, up to 500 characters. Empty text is skipped."
+      },
+      "returns": "Nothing.",
+      "example": {
+        "message": "Please read the chat rules."
+      }
+    },
     "twitch.sendMessage": {
       "description": "Sends a message in your Twitch chat. Empty text is skipped. Fails when Twitch is not connected.",
       "parameters": {
@@ -7,7 +17,7 @@
         "sendAs": "Optional. Who sends it: \"Default\" (your bot account when it is signed in, otherwise you), \"Bot\" or \"Broadcaster\".",
         "messageIdVariable": "Optional. A variable name, without percent signs. The id of the sent message is saved in it."
       },
-      "returns": "Nothing.",
+      "returns": "An object with the variable and its new value if it changed. Otherwise nothing.",
       "example": {
         "message": "Thanks for the follow!"
       }

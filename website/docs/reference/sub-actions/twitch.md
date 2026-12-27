@@ -1624,6 +1624,16 @@ Searches Twitch for channels by name.
 
 <small>Type id: `twitch.searchChannels`</small>
 
+## Send and pin chat message
+
+Sends a message as the broadcaster and pins it for 20 minutes. If Twitch cannot pin it, nothing is sent. In Shared Chat, all channels see the message.
+
+| Setting | What to put in |
+| --- | --- |
+| **Message** | What to write in chat, up to 500 characters. Empty text is skipped. |
+
+<small>Type id: `twitch.sendPinnedMessage`</small>
+
 ## Send announcement
 
 Posts a highlighted announcement in your Twitch chat, which stands out from normal messages.

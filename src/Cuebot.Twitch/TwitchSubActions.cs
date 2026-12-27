@@ -97,6 +97,8 @@ internal static partial class TwitchSubActions
                 c.Args["presentViewerCount"] = chatters.Count;
                 c.Args["presentViewers"] = string.Join(",", chatters.Select(x => x.UserLogin));
             }),
+        new("twitch.sendPinnedMessage", "Send and pin chat message", [new("message", "Message", ParameterKind.Multiline)],
+            (api, _, p, ct) => api.SendPinnedMessageAsync(p["message"], ct)),
         new("twitch.pinMessage", "Pin chat message",
             [
                 new("messageId", "Message id") { DefaultValue = "%messageId%" },

@@ -121,7 +121,7 @@
     {"key":"25:Twitch/26 WarnUser","status":"works","targets":[{"kind":"subAction","id":"twitch.warn"}],"reason":"exact_match","plan":"done"},
     {"key":"25:Twitch/27 ShieldModeOn","status":"works","targets":[{"kind":"subAction","id":"twitch.setShieldMode"}],"reason":"exact_match","plan":"done"},
     {"key":"25:Twitch/28 ShieldModeOff","status":"works","targets":[{"kind":"subAction","id":"twitch.setShieldMode"}],"reason":"exact_match","plan":"done"},
-    {"key":"25:Twitch/29 PinMessage","status":"works","targets":[{"kind":"subAction","id":"twitch.sendMessage"},{"kind":"subAction","id":"twitch.pinMessage"}],"reason":"exact_match","plan":"done"},
+    {"key":"25:Twitch/29 PinMessage","status":"works","targets":[{"kind":"subAction","id":"twitch.sendPinnedMessage"}],"reason":"exact_match","plan":"done"},
     {"key":"25:Twitch/3 UnVIPUser","status":"works","targets":[{"kind":"subAction","id":"twitch.removeVip"}],"reason":"exact_match","plan":"done"},
     {"key":"25:Twitch/30 UnpinMessage","status":"works","targets":[{"kind":"subAction","id":"twitch.unpinMessage"}],"reason":"exact_match","plan":"done"},
     {"key":"25:Twitch/31 SetSuspiciousUserStatus","status":"works","targets":[{"kind":"subAction","id":"twitch.addSuspiciousStatus"}],"reason":"exact_match","plan":"done"},

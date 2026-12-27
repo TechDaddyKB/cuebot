@@ -99,8 +99,12 @@ public sealed partial class TwitchApi
     public async Task<string> SendChatMessageForIdAsync(string message, TwitchSender sender = TwitchSender.Default, CancellationToken ct = default) =>
         (await PostChatMessageAsync(message, sender, null, markInternal: true, ct).ConfigureAwait(false)).MessageId;
 
+    /// <summary>Twitch sends and pins in one request. If the pin fails, the message never goes to chat.</summary>
+    internal async Task SendPinnedMessageAsync(string message, CancellationToken ct) =>
+        await PostChatMessageAsync(message, TwitchSender.Broadcaster, null, markInternal: true, ct, pin: true).ConfigureAwait(false);
+
     private async Task<(TwitchSender Sender, string MessageId)> PostChatMessageAsync(string message, TwitchSender sender, string? replyToMessageId,
-        bool markInternal, CancellationToken ct)
+        bool markInternal, CancellationToken ct, bool pin = false)
     {
         if (!_isConnected()) throw new InvalidOperationException("Twitch is not connected.");
         if (string.IsNullOrWhiteSpace(message)) return (sender, "");
@@ -108,7 +112,8 @@ public sealed partial class TwitchApi
         var chosen = Choose(sender, _settings().SendChatAsBot, TwitchScopes.WriteChat);
         var (helix, tokens) = Account(chosen);
         RequireScope(tokens, chosen, TwitchScopes.WriteChat);
-        var id = await helix.SendChatMessageAsync(BroadcasterId, tokens.UserId, message, ct, replyToMessageId).ConfigureAwait(false);
+        if (pin) RequireScope(tokens, chosen, TwitchScopes.ManageChatMessages);
+        var id = await helix.SendChatMessageAsync(BroadcasterId, tokens.UserId, message, ct, replyToMessageId, pin).ConfigureAwait(false);
         if (markInternal) _sent.Add(id);
         return (chosen, id);
     }
