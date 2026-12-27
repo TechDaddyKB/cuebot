@@ -285,6 +285,19 @@ public sealed class SourceProfileReadTests : IDisposable
         Assert.Equal(expected is null ? SourceDateStatus.Unclear : SourceDateStatus.Certain, quote.DateStatus);
     }
 
+    [Theory]
+    [InlineData("25.03.2024 20:05:00 +0100", "04/03/2024 10:00:00 +01:00", "2024-03-04")]
+    [InlineData("2024年3月25日 午後8:05:00 +09:00", "2024年3月4日 午前10:00:00 +09:00", "2024-03-04")]
+    [InlineData("25/03/2024 20:05:00 +00:99", "04/03/2024 10:00:00 +01:00", null)]
+    [InlineData("31/02/2024 20:05:00 +01:00", "04/03/2024 10:00:00 +01:00", null)]
+    public void Quote_date_order_uses_only_valid_evidence(string first, string second, string? expected)
+    {
+        var order = SourceQuoteDates.Order([first, second]);
+        var (date, status) = SourceQuoteDates.Read(second, order);
+        Assert.Equal(expected, date?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+        Assert.Equal(expected is null ? SourceDateStatus.Unclear : SourceDateStatus.Certain, status);
+    }
+
     [Fact]
     public async Task Reads_a_database_in_the_wide_encoding()
     {

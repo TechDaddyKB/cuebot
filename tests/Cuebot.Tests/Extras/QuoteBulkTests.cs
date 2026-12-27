@@ -64,6 +64,7 @@ public sealed class QuoteBulkTests : IDisposable
                      (QuoteTransfer.ToJson(store.All()), QuoteTransfer.FromJson), (QuoteTransfer.ToCsv(store.All()), QuoteTransfer.FromCsv),
                  })
         {
+            Assert.DoesNotContain("0001-01-01", text);
             using var other = new QuoteStore(null, _log, time: _clock);
             other.Import(read(text), replace: true);
             Assert.True(other.Get(1)!.DateUnknown);
@@ -84,7 +85,15 @@ public sealed class QuoteBulkTests : IDisposable
                 QuoteTransfer.ToCsv(store.All()));
             store.Flush();
         }
-        Assert.DoesNotContain("dateUnknown", File.ReadAllText(Path.Combine(_dir, "quotes.json")));
+        var file = Path.Combine(_dir, "quotes.json");
+        var before = File.ReadAllBytes(file);
+        Assert.DoesNotContain("dateUnknown", File.ReadAllText(file));
+        using (var reopened = Store())
+        {
+            Assert.Equal(_clock.Now, reopened.Get(1)!.CreatedAt);
+            reopened.Flush();
+        }
+        Assert.Equal(before, File.ReadAllBytes(file));
     }
 
     [Fact]
@@ -93,12 +102,13 @@ public sealed class QuoteBulkTests : IDisposable
         using var store = Store();
         store.Add("already here");
         var result = store.AddNumbered([Numbered(1, "clash"), Numbered(2, "first two"), Numbered(2, "second two"),
-            Numbered(0, "no number"), Numbered(int.MaxValue, "too big"), Numbered(5, "  ")]);
+            Numbered(0, "no number"), Numbered(-1, "negative"), Numbered(int.MaxValue, "too big"), Numbered(5, "  ")]);
 
         Assert.Equal([2], result.Added);
         Assert.Equal(["clash", "second two"], result.Clashes.Select(q => q.Text));
-        Assert.Equal(["no number", "too big", "  "], result.Unusable.Select(q => q.Text));
+        Assert.Equal(["no number", "negative", "too big", "  "], result.Unusable.Select(q => q.Text));
         Assert.Equal("already here", store.Get(1)!.Text);
+        Assert.Equal(0, QuoteStore.ParseId("2147483648"));
         Assert.Equal(3, store.Add("next").Id);
     }
 
@@ -110,6 +120,32 @@ public sealed class QuoteBulkTests : IDisposable
         for (var i = 1; i <= 9; i++) store.Delete(i);
         store.AddNumbered([Numbered(4)]);
         Assert.Equal(5, store.Add("next").Id);
+    }
+
+    [Fact]
+    public void After_a_move_deleting_the_highest_quote_reuses_only_the_top_number()
+    {
+        using (var store = Store())
+        {
+            store.AddNumbered([Numbered(2), Numbered(9)]);
+            Assert.Equal(10, store.Add("first").Id);
+            store.Delete(10);
+            store.Flush();
+        }
+        using var reopened = Store();
+        Assert.Equal(10, reopened.Add("again").Id);
+        Assert.Null(reopened.Get(3));
+    }
+
+    [Fact]
+    public void Running_out_of_quote_numbers_leaves_existing_quotes_alone()
+    {
+        using var store = Store();
+        store.AddNumbered([Numbered(int.MaxValue - 1)]);
+        Assert.Equal(int.MaxValue, store.Add("last available number").Id);
+        Assert.Throws<InvalidOperationException>(() => store.Add("no number left"));
+        Assert.Equal(int.MaxValue, store.Last()!.Id);
+        Assert.Equal(2, store.Count);
     }
 
     [Fact]
@@ -144,6 +180,8 @@ public sealed class QuoteBulkTests : IDisposable
             }
             using var reloaded = Store();
             Assert.Equal(10_000, reloaded.Count);
+            Assert.Equal(20_000, Assert.Single(reloaded.Search("quote 10000")).Id);
+            Assert.Equal(20_000, reloaded.RandomQuote("quote 10000")!.Id);
             Assert.Equal(at, reloaded.Get(20_000)!.CreatedAt);
             Assert.StartsWith("2025-12-31T23:00:00", (string)QuoteStore.ToArgs(reloaded.Get(2)!)["quoteTimestamp"]!);
         }

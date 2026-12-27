@@ -24,7 +24,8 @@ later `!quote 12` writes it in chat.
   remember will change.
 
 The list shows **ID**, **QUOTE**, **USER**, **GAME / CATEGORY**, **DATE** and **PLATFORM**. A quote moved from
-another bot can have no date: the list says **unknown**, and `%quoteDate%` is empty.
+another bot can have no date. The list says **unknown**, and `%quoteDate%` is empty. Once you move in numbered
+quotes, new quotes use the number after the highest one still in the list.
 
 ## Move quotes in and out
 

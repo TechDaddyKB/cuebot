@@ -9,7 +9,7 @@ namespace Cuebot.Core.Quotes;
 /// <summary>One saved quote.</summary>
 public sealed class Quote
 {
-    /// <summary>Number shown to viewers ("quote #12"). Unique; never reused unless the quotes are re-indexed.</summary>
+    /// <summary>Number shown to viewers ("quote #12"). Unique within the list.</summary>
     public int Id { get; set; }
 
     public string Text { get; set; } = "";
@@ -23,7 +23,15 @@ public sealed class Quote
     /// <summary>Game / category being streamed when the quote was added.</summary>
     public string Game { get; set; } = "";
 
+    [JsonIgnore]
     public DateTimeOffset CreatedAt { get; set; }
+
+    [JsonInclude, JsonPropertyName("createdAt"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    private DateTimeOffset? SavedDate
+    {
+        get => DateUnknown ? null : CreatedAt;
+        set => CreatedAt = value ?? default;
+    }
 
     /// <summary>
     /// The day this was said is not known (a quote moved from another bot). Its dates are then empty everywhere.
@@ -45,6 +53,9 @@ public sealed class QuotesFile
     public int Version { get; set; } = 1;
     public int NextId { get; set; } = 1;
     public List<Quote> Quotes { get; set; } = [];
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool NumberFromHighest { get; set; }
 }
 
 public static class QuoteEvents
@@ -88,7 +99,8 @@ public sealed class QuoteStore : Users.IViewerDataStore, IDisposable
             _data = new QuotesFile();
         }
         _data.Quotes.Sort((a, b) => a.Id.CompareTo(b.Id));
-        _data.NextId = Math.Max(_data.NextId, _data.Quotes.Count == 0 ? 1 : _data.Quotes.Max(q => q.Id) + 1);
+        var next = NextAfterHighest();
+        _data.NextId = _data.NumberFromHighest ? next : Math.Max(_data.NextId, next);
         _subscription = bus?.Subscribe(OnEvent);
     }
 
@@ -146,9 +158,11 @@ public sealed class QuoteStore : Users.IViewerDataStore, IDisposable
         Quote copy;
         lock (_gate)
         {
+            if (_data.NextId == int.MaxValue && _data.Quotes.Any(q => q.Id == int.MaxValue))
+                throw new InvalidOperationException("There are no quote numbers left. Delete the highest quote or re-index the list.");
             var quote = new Quote
             {
-                Id = _data.NextId++,
+                Id = TakeNextNumber(),
                 Text = text,
                 User = user.Trim().TrimStart('@'),
                 UserId = userId.Trim(),
@@ -202,6 +216,7 @@ public sealed class QuoteStore : Users.IViewerDataStore, IDisposable
             removed = _data.Quotes.FirstOrDefault(q => q.Id == id);
             if (removed is null) return null;
             _data.Quotes.Remove(removed);
+            if (_data.NumberFromHighest) _data.NextId = NextAfterHighest();
             Save();
         }
         Raise(QuoteEvents.Removed, removed);
@@ -248,7 +263,10 @@ public sealed class QuoteStore : Users.IViewerDataStore, IDisposable
             }
             else
             {
-                foreach (var q in incoming) q.Id = _data.NextId++;
+                if (_data.NumberFromHighest && incoming.Count > 0
+                    && (incoming.Count - 1L + _data.NextId > int.MaxValue || _data.Quotes.Any(q => q.Id == int.MaxValue)))
+                    throw new InvalidOperationException("There are no quote numbers left for this import. Delete the highest quote or re-index the list.");
+                foreach (var q in incoming) q.Id = _data.NumberFromHighest ? TakeNextNumber() : _data.NextId++;
             }
             var now = _time.GetUtcNow();
             foreach (var q in incoming)
@@ -296,7 +314,8 @@ public sealed class QuoteStore : Users.IViewerDataStore, IDisposable
             if (added.Count > 0)
             {
                 _data.Quotes.Sort((a, b) => a.Id.CompareTo(b.Id));
-                _data.NextId = _data.Quotes[^1].Id + 1;
+                _data.NumberFromHighest = true;
+                _data.NextId = NextAfterHighest();
                 Save();
             }
         }
@@ -396,6 +415,16 @@ public sealed class QuoteStore : Users.IViewerDataStore, IDisposable
             if (quotes.Count > 0) Save();
             return quotes.Count;
         }
+    }
+
+    private int NextAfterHighest() => _data.Quotes.Count == 0 ? 1
+        : (int)Math.Min((long)_data.Quotes[^1].Id + 1, int.MaxValue);
+
+    private int TakeNextNumber()
+    {
+        var id = _data.NextId;
+        if (id < int.MaxValue) _data.NextId++;
+        return id;
     }
 
     private void Save() => _file?.ScheduleSave();
