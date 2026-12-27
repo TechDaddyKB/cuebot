@@ -40,7 +40,7 @@ internal sealed class WindowsSpeechEngine : ITtsEngine
 
     [SupportedOSPlatform("windows")]
     private static Task<SynthesizedAudio> SynthesizeInBackground(SynthesisRequest request, CancellationToken ct) =>
-        Task.Run(() => SynthesizedAudio.Wav(Synthesize(request, ct)), ct);
+        Task.Run(() => SynthesizeAsyncCore(request, ct), ct);
 
     [SupportedOSPlatform("windows")]
     private static IReadOnlyList<VoiceInfo> ListVoices()
@@ -62,7 +62,7 @@ internal sealed class WindowsSpeechEngine : ITtsEngine
     }
 
     [SupportedOSPlatform("windows")]
-    private static byte[] Synthesize(SynthesisRequest request, CancellationToken ct)
+    private static async Task<SynthesizedAudio> SynthesizeAsyncCore(SynthesisRequest request, CancellationToken ct)
     {
         using var synthesizer = new SpeechSynthesizer();
         if (!string.IsNullOrWhiteSpace(request.VoiceId)) synthesizer.SelectVoice(request.VoiceId);
@@ -70,10 +70,21 @@ internal sealed class WindowsSpeechEngine : ITtsEngine
         synthesizer.Volume = Math.Clamp(request.Volume, 0, 100);
         using var stream = new MemoryStream();
         synthesizer.SetOutputToWaveStream(stream);
-        ct.ThrowIfCancellationRequested(); // rendering to memory is fast, so it is not interrupted midway
-        synthesizer.Speak(request.Text);   // pitch: SpeechService shifts the WAV (see PitchSupport)
+        var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        synthesizer.SpeakCompleted += (_, result) =>
+        {
+            if (result.Cancelled) completed.TrySetCanceled(ct);
+            else if (result.Error is { } error) completed.TrySetException(error);
+            else completed.TrySetResult();
+        };
+
+        ct.ThrowIfCancellationRequested();
+        var prompt = synthesizer.SpeakAsync(request.Text); // pitch: SpeechService shifts the WAV (see PitchSupport)
+        using (ct.Register(() => synthesizer.SpeakAsyncCancel(prompt)))
+            await completed.Task.ConfigureAwait(false);
+
         synthesizer.SetOutputToNull(); // finalizes the WAV header
         ct.ThrowIfCancellationRequested();
-        return stream.ToArray();
+        return SynthesizedAudio.Wav(stream.ToArray());
     }
 }
