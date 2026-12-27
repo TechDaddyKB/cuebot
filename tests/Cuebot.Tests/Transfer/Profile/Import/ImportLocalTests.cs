@@ -234,9 +234,22 @@ public sealed class ImportLocalTests
     }
 
     [Fact]
+    public async Task The_report_uses_the_same_currency_choices_as_this_plan()
+    {
+        await using var w = new ImportWorld();
+        w.AddChat("Spend", "spend", [Step("ConsumablesActionModel", 2, new() { ["CurrencyID"] = Coins, ["ActionType"] = 1, ["Amount"] = "2" })]);
+        var source = await w.ReadAsync();
+        var plan = w.Host.Import.Planner.Plan(source);
+        Assert.DoesNotContain(plan.Report.Items.Single(i => i.Name == "Spend").Reasons, r => r.Text.Contains("Link this currency"));
+        var omit = w.Host.Import.Planner.Plan(source, options: new() { Leave = new HashSet<SourceId> { source.Currencies.Single().Id } });
+        Assert.Contains(omit.Report.Items.Single(i => i.Name == "Spend").Reasons, r => r.Text.Contains("Link this currency"));
+    }
+
+    [Fact]
     public async Task Missing_currency_never_falls_back_to_default_points()
     {
         await using var w = new ImportWorld();
+        w.Source.Json["Currency"] = new JsonObject();
         w.AddChat("Spend", "spend", [Step("ConsumablesActionModel", 2, new() { ["CurrencyID"] = Coins, ["ActionType"] = 1, ["Amount"] = "2" })]);
         var plan = (await w.ImportAsync()).Plan;
         var line = plan.Items.Single(i => i.Name == "Spend");

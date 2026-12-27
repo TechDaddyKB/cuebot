@@ -126,7 +126,20 @@ public class PointsCurrency
     /// <summary>Everyone back to zero on a schedule; null = never.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public PointsReset? Reset { get; set; }
+
+    /// <summary>User groups whose members never earn automatically and are left off leaderboards and ranks; null = none.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<string>? IgnoredGroups { get; set; }
+
+    /// <summary>Set on a currency that came from another bot, so a later import finds it under any name.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ImportedPoints? Imported { get; set; }
 }
+
+/// <summary>Where an imported currency came from.</summary>
+/// <param name="Id">Made from its id in the other bot, and the same in every import.</param>
+/// <param name="Code">The word its old text codes use ("coins" in $usercoins), lower case; may be empty.</param>
+public sealed record ImportedPoints(Guid Id, string Code);
 
 /// <summary>
 /// points.json. The root object is the default currency, so version-1 files (one currency, no Version field) load
@@ -834,14 +847,14 @@ public sealed partial class PointsService : IPeriodicService, IViewerDataStore, 
         CheckResets(now);
         SyncLiveStatus();
         if (_users is null) return;
-        var due = new List<(string Currency, long Amount, bool OnlyLive, string[] Ignored, bool Extras, TimeSpan? Active)>();
+        var due = new List<(string Currency, long Amount, bool OnlyLive, string[] Ignored, string[]? Groups, bool Extras, TimeSpan? Active)>();
         string[] live;
         lock (_gate)
         {
             foreach (var c in All(_settings))
             {
                 var interval = c.PresentIntervalMinutes;
-                if (!c.Enabled || c.PresentAmount <= 0 && c.GroupExtras is null || interval <= 0)
+                if (!Earns(c) || c.PresentAmount <= 0 && c.GroupExtras is null || interval <= 0)
                 {
                     _nextPresentPay.Remove(c.VariableName);
                     continue;
@@ -853,18 +866,19 @@ public sealed partial class PointsService : IPeriodicService, IViewerDataStore, 
                 }
                 if (now < next) continue;
                 _nextPresentPay[c.VariableName] = now + TimeSpan.FromMinutes(interval);
-                due.Add((c.VariableName, Math.Max(0, c.PresentAmount), c.OnlyWhileLive, c.IgnoredUsers.ToArray(), c.GroupExtras is not null,
+                due.Add((c.VariableName, Math.Max(0, c.PresentAmount), c.OnlyWhileLive, c.IgnoredUsers.ToArray(), c.IgnoredGroups?.ToArray(), c.GroupExtras is not null,
                     c.ActiveMinutes > 0 ? TimeSpan.FromMinutes(c.ActiveMinutes) : null));
             }
             live = _live.ToArray();
         }
-        foreach (var (currency, amount, onlyLive, ignored, extras, active) in due)
+        foreach (var (currency, amount, onlyLive, ignored, groups, extras, active) in due)
         {
             if (onlyLive && live.Length == 0) continue;
             var present = onlyLive ? live.SelectMany(p => _users.PresentUsers(p, active)) : _users.PresentUsers(null, active);
             foreach (var user in present)
             {
-                if (user.UserId.Length == 0 || IsIgnored(ignored, user.UserName) || IsIgnored(ignored, user.DisplayName)) continue;
+                if (user.UserId.Length == 0 || IsIgnored(ignored, user.UserName) || IsIgnored(ignored, user.DisplayName)
+                    || InIgnoredGroup(groups, user.Platform, user.UserId, user.UserName)) continue;
                 var name = user.DisplayName.Length > 0 ? user.DisplayName : user.UserName;
                 if (extras) PayWithExtra(user, name, amount, currency);
                 else Add(user.Platform, user.UserId, name, Multiplied(amount, user.Platform, user.UserId, name, currency), "present", currency);
@@ -885,7 +899,7 @@ public sealed partial class PointsService : IPeriodicService, IViewerDataStore, 
         {
             foreach (var c in All(_settings))
             {
-                if (!c.Enabled || c.MessageAmount <= 0 || IsIgnored(c.IgnoredUsers, user)) continue;
+                if (!Earns(c) || c.MessageAmount <= 0 || IsIgnored(c.IgnoredUsers, user) || InIgnoredGroup(c.IgnoredGroups, platform, userId, user)) continue;
                 if (c.OnlyWhileLive && !_live.Contains(platform)) continue;
                 var key = c.VariableName + ":" + UserKey(platform, userId);
                 if (_lastMessagePay.TryGetValue(key, out var last) && now - last < TimeSpan.FromSeconds(Math.Max(0, c.MessageCooldownSeconds))) continue;
@@ -933,12 +947,12 @@ public sealed partial class PointsService : IPeriodicService, IViewerDataStore, 
             if (item.Kind == FeedKind.Subscription && userId.Length > 0
                 && ParseTier(e.Args.GetValueOrDefault("tier") ?? e.Args.GetValueOrDefault("subTier")) is var tier and > 0)
                 SetSubscriberTier(item.Platform, userId, tier);
-            var bonuses = new List<(string Currency, long Bonus, string[] Ignored)>();
+            var bonuses = new List<(string Currency, long Bonus, string[] Ignored, string[]? Groups)>();
             lock (_gate)
             {
                 foreach (var c in All(_settings))
                 {
-                    if (!c.Enabled) continue;
+                    if (!Earns(c)) continue;
                     var bonus = item.Kind switch
                     {
                         FeedKind.Follow => c.FollowBonus,
@@ -947,7 +961,7 @@ public sealed partial class PointsService : IPeriodicService, IViewerDataStore, 
                         FeedKind.Raid => c.RaidBonus,
                         _ => 0,
                     };
-                    if (bonus > 0) bonuses.Add((c.VariableName, bonus, c.IgnoredUsers.ToArray()));
+                    if (bonus > 0) bonuses.Add((c.VariableName, bonus, c.IgnoredUsers.ToArray(), c.IgnoredGroups?.ToArray()));
                 }
             }
             if (bonuses.Count == 0) return;
@@ -957,9 +971,9 @@ public sealed partial class PointsService : IPeriodicService, IViewerDataStore, 
                 _log.Debug("Points", $"No user id for {name} ({item.Kind}); bonus skipped");
                 return;
             }
-            foreach (var (currency, bonus, ignored) in bonuses)
+            foreach (var (currency, bonus, ignored, groups) in bonuses)
             {
-                if (IsIgnored(ignored, name)) continue;
+                if (IsIgnored(ignored, name) || InIgnoredGroup(groups, item.Platform, userId, name)) continue;
                 Add(item.Platform, userId, name, Multiplied(bonus, item.Platform, userId, name, currency), item.Kind.ToString(), currency);
             }
             return;
@@ -992,13 +1006,38 @@ public sealed partial class PointsService : IPeriodicService, IViewerDataStore, 
     {
         var user = userId.Length > 0 ? _users?.Names(platform, userId) : null;
         bool Named(IEnumerable<string> names) => IsIgnored(names, userName) || IsIgnored(names, user?.UserName) || IsIgnored(names, user?.DisplayName);
-        if (Named(c.IgnoredUsers)) return true;
+        if (Named(c.IgnoredUsers) || InIgnoredGroup(c.IgnoredGroups, platform, userId, userName)) return true;
         if (c.HideBots && (user?.IsBotAccount == true || Named(c.KnownBots))) return true;
         return c.HideBroadcaster && user is { } known && known.Roles.HasFlag(ChatRoles.Broadcaster);
     }
 
     private static bool IsIgnored(IEnumerable<string> ignored, string? name) =>
         !string.IsNullOrWhiteSpace(name) && ignored.Contains(name.Trim().TrimStart('@'), StringComparer.OrdinalIgnoreCase);
+
+    private bool InIgnoredGroup(IReadOnlyCollection<string>? groups, string platform, string userId, string userName) =>
+        groups is { Count: > 0 } && _groups is not null && groups.Any(g => _groups.Contains(g, platform, userId, userName));
+
+    private readonly HashSet<string> _held = new(StringComparer.OrdinalIgnoreCase);
+
+    private bool Earns(PointsCurrency c) => c.Enabled && !_held.Contains(c.VariableName);
+
+    /// <summary>
+    /// Nobody earns these currencies and none is reset until the result is disposed: an import is writing their balances,
+    /// and undoing it must find what it wrote.
+    /// </summary>
+    internal IDisposable HoldEarning(IReadOnlyCollection<string> variables)
+    {
+        lock (_gate) _held.UnionWith(variables);
+        return new Release(this, variables);
+    }
+
+    private sealed class Release(PointsService points, IReadOnlyCollection<string> variables) : IDisposable
+    {
+        public void Dispose()
+        {
+            lock (points._gate) points._held.ExceptWith(variables);
+        }
+    }
 
     // ---- currencies (call under _gate) ----
 

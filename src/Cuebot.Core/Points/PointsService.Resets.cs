@@ -84,7 +84,7 @@ public sealed partial class PointsService
                 _log.Error("Points", "Could not check the reset schedule", ex);
                 return;
             }
-            var due = All(_settings).Where(c => IsDue(c, today)).Select(c => c.VariableName).ToArray();
+            var due = All(_settings).Where(c => IsDue(c, today) && !_held.Contains(c.VariableName)).Select(c => c.VariableName).ToArray();
             if (due.Length == 0 || _resetFailed is { } failed && (now - failed).Duration() < ResetRetry) return;
             _resetting = true;
             // The backup can take a while: timers and chat go on meanwhile.
@@ -118,7 +118,7 @@ public sealed partial class PointsService
                 {
                     if (_disposed || Today != today || _zone != _time.LocalTimeZone.Id ||
                         Find(variable) is not { } c || c.VariableName != variable || !IsDue(c, today) ||
-                        held.Contains(variable)) continue;
+                        held.Contains(variable) || _held.Contains(variable)) continue;
                     name = c.Name;
                     removed = _vars.Locked(() =>
                     {
@@ -197,4 +197,33 @@ public sealed partial class PointsService
         UpdateSettings(s => s.Currencies.Add(currency));
         return GetCurrency(currency.VariableName)!;
     }
+
+    internal Exception? TrySave() => _file?.TrySave();
+
+    /// <summary>
+    /// Adds, replaces (by <see cref="PointsCurrency.Imported"/>) and removes (null) imported currencies in one save, by the
+    /// rules of <see cref="CreateCurrency"/>. What the streamer set for single viewers stays, and balances are not touched.
+    /// </summary>
+    /// <param name="check">Looks at the currencies as they are, and throws when they are not as expected.</param>
+    internal void ChangeImported(IReadOnlyDictionary<Guid, PointsCurrency?> changes, Action<IReadOnlyList<PointsCurrency>> check) => UpdateSettings(s =>
+    {
+        check(s.Currencies);
+        foreach (var (id, currency) in changes)
+        {
+            var at = s.Currencies.FindIndex(c => c.Imported?.Id == id);
+            if (currency is null)
+            {
+                if (at >= 0) s.Currencies.RemoveAt(at);
+                continue;
+            }
+            if (at < 0)
+            {
+                if (currency.Reset is { } reset) (reset.Confirmed, reset.Last) = (false, null);
+                s.Currencies.Add(currency);
+                continue;
+            }
+            (currency.UserMultipliers, currency.IgnoredUsers) = (s.Currencies[at].UserMultipliers, s.Currencies[at].IgnoredUsers);
+            s.Currencies[at] = currency;
+        }
+    });
 }

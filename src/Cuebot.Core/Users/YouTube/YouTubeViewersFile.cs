@@ -42,6 +42,10 @@ public sealed class YouTubeViewersFile
     public int Units { get; set; }
     public DateTimeOffset? UnitsDayEnds { get; set; }
 
+    /// <summary>The part of <see cref="Units"/> an import spent.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int ImportUnits { get; set; }
+
     public int ErasedInactive { get; set; }
     public int ErasedGone { get; set; }
     public int ErasedNotChecked { get; set; }

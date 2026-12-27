@@ -65,6 +65,7 @@ public sealed class ViewerData(IEnumerable<IViewerDataStore> stores, UserRegistr
     {
         var gone = viewers.Where(v => v.UserId.Length > 0 && match(v)).ToArray();
         if (!MoveShared(MovesFor(gone), out var moved)) return new ForgetResult(new Dictionary<string, int>()) { Incomplete = true };
+        if (gone.Length > 0 && !stores.All(s => Try(s.Name, "erase viewers in", () => s.Expired(gone)))) return new ForgetResult(new Dictionary<string, int>()) { Incomplete = true };
         var result = ForgetWhere(v => IsYouTube(v.Platform) && match(v), moved);
         if (gone.Length > 0)
             foreach (var store in _persons)
@@ -102,6 +103,10 @@ public sealed class ViewerData(IEnumerable<IViewerDataStore> stores, UserRegistr
             if (store != wallet && !Try(store.Name, "move shared points in", () => store.MoveTo(moves))) return false;
         return true;
     }
+
+    // First, so a crash in the middle cannot leave an erased viewer that comes back.
+    private bool TellErased(IReadOnlyList<ViewerRef> accounts, bool wholePerson) =>
+        accounts.Count == 0 || stores.All(s => Try(s.Name, "erase viewers in", () => s.Erased(accounts, wholePerson)));
 
     private bool Try(string store, string what, Action action)
     {
@@ -165,6 +170,7 @@ public sealed class ViewerData(IEnumerable<IViewerDataStore> stores, UserRegistr
         var accounts = plan.Accounts;
         var platform = accounts[0].Platform;
         if (!MoveShared(plan.Moves, out var moved)) return new ForgetResult(new Dictionary<string, int>()) { Incomplete = true };
+        if (!TellErased(accounts, plan.IncludeLinked)) return new ForgetResult(new Dictionary<string, int>()) { Incomplete = true };
         var result = ForgetWhere(v => accounts.Any(a => Same(v, a.Platform, a.UserId, a.UserName)), moved);
         var counts = new Dictionary<string, int>(result.PerStore, StringComparer.Ordinal);
         foreach (var store in _persons)

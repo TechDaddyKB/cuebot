@@ -8,7 +8,7 @@ namespace Cuebot.Core.Transfer.Profile.Import;
 /// </summary>
 public interface IProfileImportPart
 {
-    /// <summary>Parts that others look at come first: counters 10, commands 20, timers 30.</summary>
+    /// <summary>Parts that others look at come first: currencies 5, counters 10, commands 20, timers 30, quotes 40, viewers 50.</summary>
     int Order { get; }
 
     void Plan(ProfileImportBuilder builder);
@@ -45,6 +45,15 @@ public sealed class ProfileImportDraft
     internal string Name { get; init; } = "";
     internal MoveGroup Group { get; init; }
     internal string Kind { get; init; } = "";
+
+    /// <summary>Set for a row that is counted with others of the same name, reason and status.</summary>
+    internal MoveReason? Counted { get; init; }
+
+    /// <summary>False for an item that the plan shows in <see cref="ProfileImportBuilder.Counts"/> only.</summary>
+    internal bool IsListed { get; set; } = true;
+
+    /// <summary>A file without a date may be older than the last one, so the streamer is asked before it replaces this item.</summary>
+    internal bool AsksWithoutDate { get; set; }
 
     internal List<ImportPart> Parts { get; } = [];
     internal string? Skipped { get; private set; }

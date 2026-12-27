@@ -27,12 +27,21 @@ public sealed partial class WatchTimeService
         lock (_gate) return _settings.RegularHours > 0 && IsRegular(Sum(Accounts(who)));
     }
 
+    /// <summary>Shared time via an imported link does not unlock commands.</summary>
+    internal bool IsRegularForAccess(string platform, string userId)
+    {
+        if (userId.Length == 0) return false;
+        if (_links is null) return IsRegular(platform, userId);
+        var accounts = _links.ForAccess(platform, userId);
+        lock (_gate) return IsRegular(accounts.Sum(a => _store.Get(a.Key)?.Minutes ?? 0));
+    }
+
     /// <summary>
     /// Whether <paramref name="group"/> is the built-in @Regulars (a user group of that name wins) and the viewer is one.
     /// </summary>
     internal bool IsInRegularsGroup(GroupStore groups, string group, string platform, string userId, string userName) =>
         Commands.BuiltInGroups.IsRegulars(group) && !groups.Exists(group)
-        && IsRegular(platform, userId.Length > 0 ? userId : FindUserId(platform, userName) ?? "");
+        && IsRegularForAccess(platform, userId.Length > 0 ? userId : FindUserId(platform, userName) ?? "");
 
     /// <summary>The minutes saved for this account alone, without the linked ones.</summary>
     public WatchTimeEntry? SavedFor(string platform, string userId)
@@ -121,6 +130,33 @@ public sealed partial class WatchTimeService
         return changed;
 
         static long Clamp(long n) => Math.Clamp(n, 0, MaxMinutes);
+    }
+
+    /// <summary>What is saved for every account, by <see cref="WatchTimeEntry.Key"/>.</summary>
+    internal Dictionary<string, WatchTimeEntry> ExactMinutes()
+    {
+        lock (_gate) return _store.All.ToDictionary(e => e.Key, StringComparer.Ordinal);
+    }
+
+    /// <summary>
+    /// Puts entries in place of others, saved at once: all of them, or none and false when one is not what it was. Without
+    /// triggers. Throws an <see cref="IOException"/> when it cannot be saved.
+    /// </summary>
+    internal bool Exchange(IReadOnlyList<(string Key, WatchTimeEntry? Before, WatchTimeEntry? After)> entries)
+    {
+        if (entries.Count == 0) return true;
+        lock (_gate)
+            if (!Same()) return false;
+        var done = _store.Commit(() =>
+        {
+            if (!Same()) return false;
+            foreach (var (_, before, after) in entries) _store.Put(after ?? before! with { Minutes = 0, OfflineMinutes = 0 });
+            return true;
+        });
+        if (done) Changed?.Invoke();
+        return done;
+
+        bool Same() => entries.All(e => _store.Get(e.Key) == e.Before);
     }
 
     /// <summary>Takes everybody's minutes away, or those of one platform. Returns how many accounts had some.</summary>

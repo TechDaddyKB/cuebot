@@ -1,5 +1,6 @@
 using System.Globalization;
 using Cuebot.Core.Transfer.Profile.Destinations;
+using Cuebot.Core.Transfer.Profile.Import;
 
 namespace Cuebot.Core.Transfer.Profile.Reports;
 
@@ -21,10 +22,9 @@ public sealed partial class MoveReportBuilder
                 Section = SourceSection.Currencies, Group = currency.IsRankSystem ? MoveGroup.Ranks : MoveGroup.Currencies,
                 Name = Named(currency.Name), Kind = currency.IsRankSystem ? "Rank system" : "Points", Detail = detail,
             }, currency.Id);
-            Judge(draft, _catalog.Lookup(DestinationArea.RecordType, "Record:CurrencyModel"));
-            var earning = currency.Fields.Where(f => IsSet(f.Value)).Select(f => _catalog.LookupField("CurrencyModel", f.Key)).FirstOrDefault(e => e.Reason == "field_currency_differs");
-            if (earning is not null) draft.Add(MoveOutcome.Differs, "How viewers earn it", _catalog.FormatReason(earning));
-            if (currency.IsRankSystem) draft.Add(MoveOutcome.Ready, "Ranks", _catalog.FormatReason("req_rank_tables"));
+            CountKind(_catalog.Lookup(DestinationArea.RecordType, "Record:CurrencyModel"));
+            // The import adds the same notes.
+            foreach (var note in CurrencyRules.Of(currency).Notes) draft.Add(MoveOutcome.Differs, "", note);
             Ask(draft, currency.Fields, "");
         }
 
@@ -76,28 +76,13 @@ public sealed partial class MoveReportBuilder
 
     private void Quotes()
     {
-        var hidden = _profile.Report.Redactions.Where(r => r.Item.Section == SourceSection.Quotes).Select(r => r.Item).ToHashSet();
         var entry = _catalog.LookupDatabaseTable("Quotes");
-        foreach (var group in _profile.Quotes.GroupBy(q => (Hidden: hidden.Contains(q.Id), q.DateStatus)).OrderBy(g => g.Key))
+        foreach (var group in QuoteRules.Of(_profile).GroupBy(q => (q.IsHidden, q.Outcome, q.Name, q.Why)).OrderBy(g => g.Key.IsHidden).ThenBy(g => g.Key.Outcome).ThenBy(g => g.Key.Name, StringComparer.Ordinal))
         {
-            var (isHidden, date) = group.Key;
-            var draft = Counted(SourceSection.Quotes, MoveGroup.Quotes, date switch
-            {
-                SourceDateStatus.Unclear => "Quotes with an unclear date",
-                SourceDateStatus.Unreadable => "Quotes with an unreadable date",
-                SourceDateStatus.None => "Quotes without a date",
-                _ => "Quotes",
-            } + (isHidden ? ", with hidden text" : ""), group.LongCount(), entry)!;
-            if (date == SourceDateStatus.Unclear)
-            {
-                const string question = "Were your quote dates saved as day-month or month-day? The backup does not say.";
-                draft.Add(MoveOutcome.NeedsYou, "", question);
-                _tasks.Add(MoveTaskKind.Question, question, "Quotes");
-            }
-            else if (date == SourceDateStatus.Unreadable)
-            {
-                draft.Add(MoveOutcome.Differs, "", "The quote moves without its date.");
-            }
+            var (isHidden, outcome, name, why) = group.Key;
+            var draft = Counted(SourceSection.Quotes, MoveGroup.Quotes, name, group.LongCount(), entry)!;
+            if (why.Length > 0) draft.Add(outcome, "", why);
+            if (outcome == MoveOutcome.NeedsYou) _tasks.Add(MoveTaskKind.Question, why, "Quotes");
             if (isHidden) Hide(draft);
         }
     }
@@ -129,48 +114,22 @@ public sealed partial class MoveReportBuilder
         }
     }
 
-    /// <summary>Viewers are counted by what happens to them and never named, however many there are.</summary>
-    private void Viewers(SourceViewers viewers, SourceSection section, MoveGroup group, IProgress<long>? progress)
+    /// <summary>
+    /// Viewers are counted by what happens to them and never named, however many there are. The import counts by the same rules.
+    /// </summary>
+    private void Viewers(IProgress<long>? progress)
     {
-        var shared = viewers.SharedAccounts.SelectMany(a => a.Viewers).ToHashSet();
-        var counts = new SortedDictionary<ViewerFate, long>();
-        long done = 0;
-        foreach (var viewer in viewers)
+        var people = ViewerPeople.Of(_profile, progress, _cancel).People;
+        foreach (var (section, group, pending) in new[] { (SourceSection.Viewers, MoveGroup.Viewers, false), (SourceSection.PendingViewers, MoveGroup.WaitingViewers, true) })
         {
-            var fate = FateOf(viewer, shared);
-            counts[fate] = counts.GetValueOrDefault(fate) + 1;
-            if (++done % ProgressRows != 0) continue;
-            _cancel.ThrowIfCancellationRequested();
-            progress?.Report(done);
-        }
-        progress?.Report(done);
-        foreach (var (fate, count) in counts)
-        {
-            var (name, outcome, text) = fate switch
+            foreach (var kind in people.GroupBy(p => p.Kind).OrderBy(g => g.Key))
             {
-                ViewerFate.Matched => ("Known by their account ID", MoveOutcome.Ready, _catalog.FormatReason("record_user_data")),
-                ViewerFate.YouTube => ("Known only on YouTube", MoveOutcome.Ready, _catalog.FormatReason("field_user_youtube_retention")),
-                ViewerFate.Shared => ("Same account saved more than once", MoveOutcome.Differs, "Cuebot will put the entries of one person together and add up their points."),
-                ViewerFate.NameOnly => ("Known only by name", MoveOutcome.Differs, _catalog.FormatReason("table_pending_viewers")),
-                ViewerFate.OtherPlatform => ("Only on platforms Cuebot does not support", MoveOutcome.StaysOff, "They are kept, but Cuebot cannot meet them in chat."),
-                _ => ("No account saved", MoveOutcome.NeedsALook, "The backup does not say who they are, so Cuebot cannot match them to anyone."),
-            };
-            var draft = Add(new Draft { Section = section, Group = group, Name = name, Kind = MoveTexts.Title(section), Count = count });
-            draft.Add(outcome, "", text);
+                var count = kind.Sum(p => (long)(pending ? p.PendingRows : p.Rows - p.PendingRows));
+                if (count == 0) continue;
+                var (name, outcome, text) = ViewerPeople.Line(kind.Key);
+                Add(new Draft { Section = section, Group = group, Name = name, Kind = MoveTexts.Title(section), Count = count }).Add(outcome, "", text);
+            }
         }
-    }
-
-    private enum ViewerFate { Matched, YouTube, Shared, NameOnly, OtherPlatform, NoAccount }
-
-    private static ViewerFate FateOf(SourceViewer viewer, HashSet<SourceId> shared)
-    {
-        if (viewer.Accounts.Count == 0) return ViewerFate.NoAccount;
-        var here = viewer.Accounts.Where(a => a.Platform.Name is { } name && SupportedPlatforms.Contains(name)).ToList();
-        if (here.Count == 0) return ViewerFate.OtherPlatform;
-        if (shared.Contains(viewer.Id)) return ViewerFate.Shared;
-        var known = here.Where(a => !string.IsNullOrEmpty(a.PlatformId)).ToList();
-        if (known.Count == 0) return ViewerFate.NameOnly;
-        return known.TrueForAll(a => a.Platform.Name == "YouTube") ? ViewerFate.YouTube : ViewerFate.Matched;
     }
 
     /// <summary>It was used: not empty, off or zero.</summary>

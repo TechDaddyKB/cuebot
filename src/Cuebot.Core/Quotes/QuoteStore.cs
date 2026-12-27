@@ -56,6 +56,10 @@ public sealed class QuotesFile
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool NumberFromHighest { get; set; }
+
+    /// <summary><see cref="NextId"/> before an import turned <see cref="NumberFromHighest"/> on, for its undo.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? NextBeforeImport { get; set; }
 }
 
 public static class QuoteEvents
@@ -321,6 +325,41 @@ public sealed class QuoteStore : Users.IViewerDataStore, IDisposable
         }
         if (added.Count > 0) Changed?.Invoke();
         return new NumberedQuotesResult(added, clashes, unusable);
+    }
+
+    internal (IReadOnlyDictionary<int, Quote> Quotes, bool FromHighest) State()
+    {
+        lock (_gate) return (_data.Quotes.DistinctBy(q => q.Id).ToDictionary(q => q.Id, Json.Clone), _data.NumberFromHighest);
+    }
+
+    /// <summary>
+    /// Puts or removes quotes by number for an import or its undo, all or none, without quote triggers. Who said a quote is
+    /// kept as it is now.
+    /// </summary>
+    /// <param name="fromHighest">Whether a new quote gets the highest number plus one; null leaves that alone.</param>
+    /// <param name="check">Called with the quotes as they are, under the lock. It throws to stop.</param>
+    internal void ChangeImported(IReadOnlyDictionary<int, Quote?> changes, bool? fromHighest, Action<IReadOnlyDictionary<int, Quote>, bool> check)
+    {
+        lock (_gate)
+        {
+            var now = _data.Quotes.DistinctBy(q => q.Id).ToDictionary(q => q.Id);
+            check(now, _data.NumberFromHighest);
+            foreach (var (number, quote) in changes)
+            {
+                if (quote is null || !now.TryGetValue(number, out var old)) continue;
+                (quote.User, quote.UserId, quote.Platform) = (old.User, old.UserId, old.Platform);
+            }
+            _data.Quotes.RemoveAll(q => changes.ContainsKey(q.Id));
+            _data.Quotes.AddRange(changes.Values.OfType<Quote>());
+            _data.Quotes.Sort((a, b) => a.Id.CompareTo(b.Id));
+            if (fromHighest == true && !_data.NumberFromHighest) _data.NextBeforeImport = _data.NextId;
+            var next = NextAfterHighest();
+            if (fromHighest == false) (_data.NextId, _data.NextBeforeImport) = (Math.Max(next, _data.NextBeforeImport ?? 1), null);
+            _data.NumberFromHighest = fromHighest ?? _data.NumberFromHighest;
+            _data.NextId = _data.NumberFromHighest ? next : Math.Max(next, _data.NextId);
+            Save();
+        }
+        Changed?.Invoke();
     }
 
     /// <summary>The quote with the highest number, or null when there are none.</summary>

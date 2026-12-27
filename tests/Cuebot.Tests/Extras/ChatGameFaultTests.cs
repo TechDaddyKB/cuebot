@@ -194,6 +194,26 @@ public sealed class ChatGameFaultTests : IDisposable
     }
 
     [Fact]
+    public void An_earlier_failed_save_never_overwrites_a_bet_and_a_plain_save_keeps_it()
+    {
+        var paths = Paths("order");
+        var file = paths.File(UserVariables.FileName);
+        using var vars = new UserVariables(paths, new());
+        vars.Set("twitch", "a", "a", "points", 100L, true);
+        Directory.CreateDirectory(file + ".tmp");
+        vars.Flush();
+        Directory.Delete(file + ".tmp");
+        vars.WithBetLock(() => vars.CommitBets([new(Guid.NewGuid(), "twitch", "a", "points", 30)], [("twitch", "a", null, "points", 70)]));
+        vars.Flush();
+        Assert.Contains("openBets", File.ReadAllText(file), StringComparison.Ordinal);
+        vars.Set("twitch", "b", "b", "points", 1L, true);
+        vars.Flush();
+        var saved = File.ReadAllText(file);
+        Assert.Contains("openBets", saved, StringComparison.Ordinal);
+        Assert.Contains("70", saved, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Odd_bets_in_a_file_never_stop_Cuebot_from_starting()
     {
         var paths = Paths("odd");

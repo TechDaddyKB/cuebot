@@ -227,6 +227,32 @@ public sealed class BackupService
         }
         using (source)
         {
+            if (Path.GetFileName(file).Equals("import-viewers.json", StringComparison.OrdinalIgnoreCase))
+            {
+                // The waiting list and starting balances belong to this backup. The history of
+                // individual claims is part of Undo and can contain old, private notes.
+                source.Position = 0;
+                try
+                {
+                    using var state = JsonDocument.Parse(source);
+                    if (state.RootElement.ValueKind != JsonValueKind.Object) throw new JsonException();
+                    var saved = zip.CreateEntry(Relative(file), CompressionLevel.Optimal);
+                    saved.LastWriteTime = ZipTime(file);
+                    using var output = saved.Open();
+                    using var writer = new Utf8JsonWriter(output);
+                    writer.WriteStartObject();
+                    foreach (var property in state.RootElement.EnumerateObject())
+                        if (!property.Name.Equals("given", StringComparison.OrdinalIgnoreCase) && !property.Name.Equals("undo", StringComparison.OrdinalIgnoreCase))
+                            property.WriteTo(writer);
+                    writer.WriteEndObject();
+                    return true;
+                }
+                catch (JsonException)
+                {
+                    if (complete) throw new IOException($"{Relative(file)} could not be read.");
+                    return false;
+                }
+            }
             var length = source.Length;
             long total = read;
             var entry = zip.CreateEntry(Path.GetRelativePath(Root, file).Replace('\\', '/'), CompressionLevel.Optimal);
@@ -447,10 +473,10 @@ public sealed class BackupService
                 catch (JsonException) { }
             }
         }
-        return DataFiles().Where(file =>
+        return DataFiles(restoring: true).Where(file =>
         {
             var relative = Relative(file);
-            return IsResetPermission(file) || restored.Contains(relative) || (!skipped.Contains(relative) && File.GetLastWriteTime(file) > made);
+            return IsResetPermission(file) || IsImportJournal(Path.GetFileName(file)) || restored.Contains(relative) || (!skipped.Contains(relative) && File.GetLastWriteTime(file) > made);
         }).Select(Relative).ToArray();
     }
 
@@ -475,7 +501,7 @@ public sealed class BackupService
     /// <summary>What of a backup is put back: never an excluded folder or file, or a local file or secret at any depth.</summary>
     private static bool IsRestored(string relative) =>
         !ExcludedFolders.Contains(relative.Split('/', 2)[0]) && !ExcludedFiles.Contains(relative)
-        && !IsLocalFile(Path.GetFileName(relative)) && !IsResetPermission(relative);
+        && !IsLocalFile(Path.GetFileName(relative)) && !IsResetPermission(relative) && !IsImportJournal(Path.GetFileName(relative));
 
     private void ClearPending()
     {
@@ -507,14 +533,14 @@ public sealed class BackupService
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }   // the caller still tells it
     }
 
-    /// <summary>Every file that belongs in a backup.</summary>
-    private IEnumerable<string> DataFiles()
+    /// <summary>A restore also removes local journals. They describe the old data, never the restored snapshot.</summary>
+    private IEnumerable<string> DataFiles(bool restoring = false)
     {
         foreach (var file in Directory.EnumerateFiles(Root))
         {
             var name = Path.GetFileName(file);
             if (ExcludedFiles.Contains(name) || name.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)
-                || IsLocalFile(name) || IsImportJournal(name)) continue;
+                || IsLocalFile(name) || !restoring && IsImportJournal(name)) continue;
             yield return file;
         }
         foreach (var dir in Directory.EnumerateDirectories(Root))
@@ -525,7 +551,7 @@ public sealed class BackupService
             {
                 if (voices && Path.GetRelativePath(dir, file).Split(Path.DirectorySeparatorChar) is { Length: > 1 } parts
                     && IsRedownloadableVoice(Path.Combine(dir, parts[0]))) continue;
-                if (!file.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase) && !IsLocalFile(Path.GetFileName(file)) && !IsImportJournal(Path.GetFileName(file))) yield return file;
+                if (!file.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase) && !IsLocalFile(Path.GetFileName(file)) && (restoring || !IsImportJournal(Path.GetFileName(file)))) yield return file;
             }
         }
     }
@@ -533,7 +559,10 @@ public sealed class BackupService
     // Undo data can hold earlier versions of private actions, even after they were edited or removed.
     private static bool IsImportJournal(string name) =>
         name.StartsWith("import-undo.json", StringComparison.OrdinalIgnoreCase)
-        || name.StartsWith("import-running.json", StringComparison.OrdinalIgnoreCase);
+        || name.StartsWith("import-running.json", StringComparison.OrdinalIgnoreCase)
+        // The same for the numbers of viewers, and the marker that belongs to them.
+        || name.StartsWith("import-viewers-", StringComparison.OrdinalIgnoreCase)
+        || name.StartsWith("import-viewers.json.damaged", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>A profile's secret store or key (or a kept unreadable store): never in a backup, never replaced by one.</summary>
     private static bool IsSecretFile(string name) =>

@@ -117,8 +117,9 @@ public sealed partial class UserVariables
                 {
                     RecentGameMessages = recent,
                     OpenBets = bets.Count == 0 ? null : [.. bets],
-                    Users = SavedUsers().OrderBy(u => u.Platform, StringComparer.Ordinal).ThenBy(u => u.UserId, StringComparer.Ordinal).ToList(),
+                    Users = Sorted(SavedUsers()),
                 });
+                _file.Value.Users = [];   // the live entries hold the values
                 _dirty = false;
             }
             return notify;

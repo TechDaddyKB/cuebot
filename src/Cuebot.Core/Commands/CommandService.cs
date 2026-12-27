@@ -276,7 +276,7 @@ public sealed partial class CommandService : IPeriodicService, IDisposable
             return Fact(_standings?.IsBanned(platform, userId, userName) == true);
         if (group.Equals(BuiltInGroups.KnownBots, StringComparison.OrdinalIgnoreCase))
             return Fact(_standings?.IsKnownBot(userName) == true);
-        if (BuiltInGroups.IsRegulars(group)) return Fact(_watch?.IsRegular(platform, userId) == true);
+        if (BuiltInGroups.IsRegulars(group)) return Fact(_watch?.IsRegularForAccess(platform, userId) == true);
         if (_status is null) return ViewerFact.No;
         if (group.Equals(BuiltInGroups.Followers, StringComparison.OrdinalIgnoreCase)) return _status.Follower(platform, userId);
         // Only a subscriber can have a tier, so nobody else costs an API call.

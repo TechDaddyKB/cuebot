@@ -50,6 +50,18 @@ public sealed class SecretStoreTests : IDisposable
     };
 
     [Fact]
+    public void A_secret_inside_a_viewer_document_never_reaches_disk_in_plain_text()
+    {
+        var path = Path.Combine(_dir, Cuebot.Core.Variables.UserVariables.FileName);
+        using var file = new JsonFile<Cuebot.Core.Variables.UserVariablesDocument>(path, _log);
+        file.Value.Users.Add(new() { Variables = new() { ["sample"] = Sample() } });
+        file.SaveSnapshot(file.Value);
+        Assert.Contains(SecretJson.Prefix, File.ReadAllText(path));
+        foreach (var saved in Directory.GetFiles(_dir))
+            Assert.DoesNotContain("TOP-SECRET", System.Text.Encoding.UTF8.GetString(File.ReadAllBytes(saved)));
+    }
+
+    [Fact]
     public void Secrets_stay_out_of_the_settings_file_and_come_back_on_load()
     {
         using (var file = Open())

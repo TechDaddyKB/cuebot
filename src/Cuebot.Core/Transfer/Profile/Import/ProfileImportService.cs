@@ -31,6 +31,9 @@ public sealed class ProfileImportUndo
     /// <summary>Items that were edited, used or deleted since. They stay as they are.</summary>
     public IReadOnlyList<ImportKeptItem> Kept { get; init; } = [];
 
+    /// <summary>What else the undo takes back, one sentence each. Show it before asking whether to go on.</summary>
+    public IReadOnlyList<string> Lost { get; init; } = [];
+
     /// <summary>Other items that use something the undo takes away.</summary>
     public IReadOnlyList<ImportKeptItem> StillUsing { get; init; } = [];
     internal ImportJournalFile File { get; init; } = new();
@@ -75,6 +78,17 @@ public sealed class ProfileImportService : IDisposable
     /// <summary>The open profile, and whether Cuebot is switching to another one. Null without profiles.</summary>
     public Func<(string? Id, bool Switching)>? ActiveProfile { get; set; }
 
+    /// <summary>A chat game holds points of viewers right now.</summary>
+    internal Func<bool>? GameIsOpen { get; init; }
+
+    // Undo puts exact balances back. A bet that is returned afterwards would add points the viewer never had.
+    private void ThrowIfGameIsOpen()
+    {
+        if (GameIsOpen?.Invoke() != true) return;
+        const string message = "A chat game has open bets. Wait until it ends or cancel it, then try again. Nothing was changed.";
+        throw new ImportFailedException(message, true, new InvalidOperationException(message));
+    }
+
     internal ImportTransaction Transaction => _transaction;
 
     /// <summary>What to do after the last import.</summary>
@@ -106,13 +120,15 @@ public sealed class ProfileImportService : IDisposable
     /// <exception cref="ImportStaleException">Cuebot changed since the plan was made. Make a new one. Nothing was changed.</exception>
     /// <exception cref="ImportBackupException">The backup failed. Nothing was changed. Ask, then set <see cref="ProfileImportOptions.ContinueWithoutBackup"/>.</exception>
     /// <exception cref="ImportFailedException">A file could not be written. It says whether everything is as it was.</exception>
-    public async Task<ProfileImportResult> ApplyAsync(ProfileImportPlan plan, bool continueWithoutBackup = false)
+    /// <exception cref="OperationCanceledException">It was cancelled. Everything is as it was.</exception>
+    public async Task<ProfileImportResult> ApplyAsync(ProfileImportPlan plan, bool continueWithoutBackup = false, CancellationToken cancel = default)
     {
         // Even an uncontended import has a plan to check and files to write. Only profile edits need the UI thread.
-        await _busy.WaitAsync().ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
+        await _busy.WaitAsync(cancel).ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
         try
         {
             ThrowIfOtherProfile(plan.ProfileId);
+            ThrowIfGameIsOpen();
             using var lease = _journal.Acquire();
             await _transaction.RecoverAsync().ConfigureAwait(false);   // of an import a full disk stopped
             var now = Again(plan);
@@ -121,7 +137,7 @@ public sealed class ProfileImportService : IDisposable
             var backup = continueWithoutBackup || plan.Options.ContinueWithoutBackup ? null : await BackUpAsync().ConfigureAwait(false);
             now = Again(plan);   // the backup can take a while
             ThrowIfOtherProfile(plan.ProfileId);
-            await _transaction.RunAsync(new ImportJournalFile { Id = Guid.NewGuid(), At = _time.GetUtcNow() }, now.Changes, () => ThrowIfOtherProfile(plan.ProfileId)).ConfigureAwait(false);
+            await _transaction.RunAsync(new ImportJournalFile { Id = Guid.NewGuid(), At = _time.GetUtcNow() }, now.Changes, () => ThrowIfOtherProfile(plan.ProfileId), cancel).ConfigureAwait(false);
             var ids = now.SwitchedOff.Where(i => i.Kind == TransferKind.Action).Select(i => i.Id).ToHashSet();
             foreach (var item in now.SwitchedOff) (item.ProfileId, item.ImportedActions) = (plan.ProfileId, ids);
             _log.Info("Import", $"Imported another bot's profile: {now.Count(ProfileImportStatus.New)} new, {now.Count(ProfileImportStatus.Changed)} changed, "
@@ -135,7 +151,7 @@ public sealed class ProfileImportService : IDisposable
 
         ProfileImportPlan Again(ProfileImportPlan old)
         {
-            var again = Planner.Again(old);
+            var again = Planner.Again(old, cancel);
             return again.Signature == old.Signature ? again : throw new ImportStaleException();
         }
     }
@@ -164,15 +180,15 @@ public sealed class ProfileImportService : IDisposable
         {
             if (undone) continue;
             var before = item.Before is { } old && now is not null ? store.Restore(now, old) : item.Before;
-            if (!string.Equals(now, before, StringComparison.Ordinal)) changes.Add(new(store, item.Owner, new(item.Key, now, before), before is null ? null : store.Print(before)));
+            if (!string.Equals(now, before, StringComparison.Ordinal)) changes.Add(new(store, item.Owner, new(item.Key, now, before) { Restoring = true }, before is null ? null : store.Print(before)));
         }
-        var things = changes.Where(c => c.Store != _ledger && c.Store != _toDo).ToList();
+        var things = changes.Where(c => c.Store != _ledger && c.Store != _toDo && c.Store.Counts(c.Write.Key)).ToList();
         var gone = things.Where(c => c.Write.After is null).Select(c => c.Write.Key).ToHashSet(StringComparer.Ordinal);
         return new ProfileImportUndo
         {
             ImportedAt = file.At, File = file, Changes = changes, Removed = gone.Count, PutBack = things.Count - gone.Count,
             Kept = [.. edited.Where(s => s.Store != _ledger).Select(s => new ImportKeptItem(s.Store.Title, s.Now is null ? "" : s.Store.Name(s.Item.Key, s.Now)))],
-            StillUsing = [.. StillUsing(gone)],
+            StillUsing = [.. StillUsing(gone)], Lost = [.. changes.Select(c => c.Store).Distinct().SelectMany(s => s.LostByRestore())],
         };
 
         // A queue somebody's action waits in may not go: the action would fall out of the line. The same is true of the
@@ -219,6 +235,7 @@ public sealed class ProfileImportService : IDisposable
         {
             var open = ActiveProfile?.Invoke();
             ThrowIfOtherProfile(open?.Id);
+            ThrowIfGameIsOpen();
             using var lease = _journal.Acquire();
             await _transaction.RecoverAsync().ConfigureAwait(false);
             if (PreviewUndo() is not { } undo) return null;

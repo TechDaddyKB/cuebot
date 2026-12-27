@@ -652,6 +652,87 @@ public sealed class Wave2PagesTests : IAsyncDisposable
     }
 
     [AvaloniaFact]
+    public void A_note_about_a_viewer_is_kept_on_the_users_page()
+    {
+        var notes = _host.Get<ViewerNotes>();
+        notes.Set("kick", "77", "absent", "", "has not chatted here yet");
+        Chat("Twitch", "1", "Alice");
+        Chat("Twitch", "2", "Bob");
+        var (window, vm) = Open();
+        var page = Page<UsersViewModel>(vm);
+        vm.SelectedPage = page;
+        Assert.False(page.ShowsNote);
+        page.SelectedUser = page.Users.Single(u => u.Name == "absent");
+        Assert.Equal((true, "Kick", "has not chatted here yet"), (page.ShowsNote, page.SelectedUser.Platform, page.NoteText));
+
+        page.SelectedUser = page.Users.Single(u => u.Name == "Alice");
+        Assert.Equal(("", ""), (page.NoteTitle, page.NoteText));
+        page.NoteTitle = "Gardener";
+        page.NoteText = "likes tea";
+        Chat("Twitch", "2", "Bob");   // the list is filled again while typing
+        Pump();
+        Assert.Equal(("Alice", true, "Gardener", "likes tea"), (page.SelectedUser?.Name, page.ShowsNote, page.NoteTitle, page.NoteText));
+        Assert.Null(notes.Get("twitch", "1"));
+        page.SaveNoteCommand.Execute(null);
+        Assert.Equal(("Gardener", "likes tea"), (notes.Get("twitch", "1")!.Title, notes.Get("twitch", "1")!.Note));
+
+        page.SelectedUser = page.Users.Single(u => u.Name == "Bob");
+        Assert.Equal("", page.NoteText);
+        page.SelectedUser = page.Users.Single(u => u.Name == "Alice");
+        TestApp.BindingErrors.Clear();
+        foreach (var (theme, name) in new[] { (AppTheme.Dark, "users-note"), (AppTheme.Light, "users-note-light") })
+        {
+            vm.Settings.Theme = theme;
+            Pump();
+            Save(window, name);
+        }
+        vm.Settings.Theme = AppTheme.Dark;
+        Assert.Contains(window.GetVisualDescendants().OfType<TextBox>(), t => t.Name == "NoteText" && t.IsEffectivelyVisible && t.Text == "likes tea");
+        AssertNoBindingErrors();
+
+        (page.NoteTitle, page.NoteText) = ("", " ");
+        page.SaveNoteCommand.Execute(null);
+        Assert.Null(notes.Get("twitch", "1"));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Notes_are_named_and_reachable_in_a_narrow_window()
+    {
+        _host.Get<ViewerNotes>().Set("kick", "77", new string('W', 100), "Gardener", "likes tea");
+        var (window, vm) = Open();
+        window.Width = window.MinWidth;
+        window.Height = window.MinHeight;
+        var page = Page<UsersViewModel>(vm);
+        vm.SelectedPage = page;
+        page.SelectedUser = page.Users.Single(u => u.User.UserId == "77");
+        foreach (var theme in new[] { AppTheme.Dark, AppTheme.Light })
+        {
+            vm.Settings.Theme = theme;
+            Pump();
+            var fields = window.GetVisualDescendants().OfType<TextBox>().ToList();
+            var title = fields.Single(t => t.Name == "NoteTitle");
+            var note = fields.Single(t => t.Name == "NoteText");
+            Assert.True(title.Bounds.Width >= 100, $"Title width {title.Bounds.Width}");
+            Assert.Equal("Viewer title", Avalonia.Automation.AutomationProperties.GetName(title));
+            Assert.Equal("Private note", Avalonia.Automation.AutomationProperties.GetName(note));
+            Assert.True(title.Focus(NavigationMethod.Tab));
+            var save = window.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "Save note");
+            var reached = false;
+            for (var i = 0; i < 5 && !note.IsKeyboardFocusWithin; i++)
+            {
+                window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
+                window.KeyRelease(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
+                Pump();
+                reached |= save.IsKeyboardFocusWithin;
+            }
+            Assert.True(reached && note.IsKeyboardFocusWithin);
+            Save(window, $"users-narrow-note-{theme}");
+        }
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void Tab_reaches_the_settings_below_watch_time_in_the_smallest_window()
     {
         var (window, vm) = Open();

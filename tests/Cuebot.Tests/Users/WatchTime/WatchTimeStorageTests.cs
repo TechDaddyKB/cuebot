@@ -41,6 +41,21 @@ public sealed class WatchTimeStorageTests : IDisposable
     }
 
     [Fact]
+    public void Entries_are_exchanged_all_or_none_and_saved_at_once()
+    {
+        _h.Watch.Set("twitch", "1", "ann", 60);
+        var ann = _h.Watch.ExactMinutes().Single().Value;
+        var bo = new WatchTimeEntry("twitch", "2", "bo", 30, _h.Clock.GetUtcNow());
+        Assert.False(_h.Watch.Exchange([(bo.Key, null, bo), (ann.Key, ann with { Minutes = 61 }, ann with { Minutes = 90 })]));
+        Assert.Equal((60, 0), (_h.Of("1"), _h.Of("2")));
+        Assert.True(_h.Watch.Exchange([(bo.Key, null, bo), (ann.Key, ann, ann with { Minutes = 90 })]));
+        using (var crashed = _h.AfterCrash()) Assert.Equal((90, 30), (crashed.Get("twitch", "1").Minutes, crashed.Get("twitch", "2").Minutes));
+        Assert.True(_h.Watch.Exchange([(bo.Key, bo, null), (ann.Key, ann with { Minutes = 90 }, ann)]));
+        Assert.Equal((60, 0), (_h.Of("1"), _h.Of("2")));
+        Assert.Empty(_h.Regulars.Events);
+    }
+
+    [Fact]
     public void A_line_cut_off_by_a_crash_costs_that_minute_only()
     {
         _h.Minutes(1, () => _h.Chat("1"));

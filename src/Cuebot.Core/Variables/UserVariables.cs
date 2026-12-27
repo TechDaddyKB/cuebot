@@ -18,6 +18,12 @@ public sealed record UserVariableInfo(
 public sealed record UserVariableChange(
     string Platform, string UserId, string UserName, string Name, VariableChangeKind Kind, object? OldValue, object? NewValue, bool Persisted);
 
+/// <summary>A value with everything that belongs to it, to put back exactly.</summary>
+internal sealed record StoredVariable(object? Value, bool Persisted, DateTimeOffset LastWrite);
+
+/// <summary>One value to put in place of another; null is no value.</summary>
+internal sealed record VariableExchange(string Platform, string UserId, string UserName, string Name, StoredVariable? Before, StoredVariable? After);
+
 /// <summary>On-disk shape of user-variables.json.</summary>
 public sealed class UserVariablesDocument
 {
@@ -83,7 +89,9 @@ public sealed partial class UserVariables : IViewerDataStore, IDisposable
                 user.Vars[name] = new Entry(name, VariableValues.Normalize(value), true, record.LastWrite);
             }
         }
-        if (recovered) _file.SaveNow();
+        // Written from its own copy: a failed write is tried again later, when the list below is empty.
+        if (recovered) _file.SaveSnapshot(new() { RecentGameMessages = _file.Value.RecentGameMessages, Users = _file.Value.Users });
+        _file.Value.Users = [];   // the live entries now hold the values
     }
 
     public event Action<UserVariableChange>? Changed;
@@ -119,6 +127,50 @@ public sealed partial class UserVariables : IViewerDataStore, IDisposable
             foreach (var u in _users.Values)
                 if (u.Vars.TryGetValue(name, out var e)) found.Add((u.Platform, u.UserId, u.UserName, e.Value));
         return found;
+    }
+
+    /// <summary>One variable of every user, by <see cref="ViewerMove.Key"/>, to compare and put back.</summary>
+    internal Dictionary<string, StoredVariable> ExactValues(string name)
+    {
+        var found = new Dictionary<string, StoredVariable>(StringComparer.Ordinal);
+        lock (_gate)
+            foreach (var u in _users.Values)
+                if (u.Vars.TryGetValue(name, out var e)) found[ViewerMove.Key(u.Platform, u.UserId)] = new(e.Value, e.Persisted, e.LastWrite);
+        return found;
+    }
+
+    /// <summary>
+    /// Puts values in place of others: all of them, or none and false when one is not what it was. Names of known users
+    /// stay. No <see cref="Changed"/>, and <see cref="BulkChanged"/> once.
+    /// </summary>
+    internal bool Exchange(IReadOnlyList<VariableExchange> values)
+    {
+        if (values.Count == 0) return true;
+        lock (_gate)
+        {
+            foreach (var v in values)
+            {
+                var now = _users.TryGetValue(Key(v.Platform, v.UserId), out var user) && user.Vars.TryGetValue(v.Name, out var e) ? new StoredVariable(e.Value, e.Persisted, e.LastWrite) : null;
+                if (now != v.Before) return false;
+            }
+            foreach (var v in values)
+            {
+                if (v.After is { } after)
+                {
+                    var known = _users.ContainsKey(Key(v.Platform, v.UserId));
+                    GetOrAddUser(v.Platform, v.UserId, known ? null : v.UserName).Vars[v.Name] = new Entry(v.Name, after.Value, after.Persisted, after.LastWrite);
+                }
+                else if (_users.TryGetValue(Key(v.Platform, v.UserId), out var user))
+                {
+                    user.Vars.Remove(v.Name);
+                    RemoveIfEmpty(user);
+                }
+            }
+            if (values.Any(v => v.Before?.Persisted == true || v.After?.Persisted == true)) MarkDirty();
+        }
+        Interlocked.Increment(ref _version);
+        BulkChanged?.Invoke();
+        return true;
     }
 
     // The backup runs without holding either store lock. Compare immutable entry identities under Locked
@@ -497,37 +549,51 @@ public sealed partial class UserVariables : IViewerDataStore, IDisposable
         _saveTimer?.Change(left < TimeSpan.Zero ? TimeSpan.Zero : left < SaveDelay ? left : SaveDelay, Timeout.InfiniteTimeSpan);
     }
 
-    private List<UserVariablesRecord> SavedUsers() => _users.Values
-        .Select(u => new UserVariablesRecord
+    // Under the lock. A copy of what is saved, in the order of the file.
+    private List<UserVariablesRecord> SavedUsers()
+    {
+        var users = new List<UserVariablesRecord>(_users.Count);
+        foreach (var user in _users.Values)
         {
-            Platform = u.Platform,
-            UserId = u.UserId,
-            UserName = u.UserName,
-            Variables = u.Vars.Values.Where(e => e.Persisted)
-                .ToDictionary(e => e.Name, e => e.Value, StringComparer.OrdinalIgnoreCase),
-            LastWrite = u.Vars.Values.Where(e => e.Persisted).Select(e => e.LastWrite).DefaultIfEmpty().Max(),
-        })
-        .Where(r => r.Variables.Count > 0)
-        .ToList();
+            UserVariablesRecord? row = null;
+            foreach (var entry in user.Vars.Values)
+            {
+                if (!entry.Persisted) continue;
+                row ??= new() { Platform = user.Platform, UserId = user.UserId, UserName = user.UserName };
+                row.Variables.Add(entry.Name, entry.Value);
+                if (entry.LastWrite > row.LastWrite) row.LastWrite = entry.LastWrite;
+            }
+            if (row is not null) users.Add(row);
+        }
+        return users;
+    }
+
+    private static List<UserVariablesRecord> Sorted(List<UserVariablesRecord> users)
+    {
+        users.Sort(static (a, b) =>
+        {
+            var order = string.CompareOrdinal(a.Platform, b.Platform);
+            return order != 0 ? order : string.CompareOrdinal(a.UserId, b.UserId);
+        });
+        return users;
+    }
 
     private void Save()
     {
         if (_file is null) return;
         lock (_saveGate)
         {
-            List<UserVariablesRecord> users;
+            UserVariablesDocument document;
             lock (_gate)
             {
                 if (!_dirty) return;
                 _dirty = false;
-                _file.Value.OpenBets = _bets.Count == 0 ? null : [.. _bets];
                 _file.Value.RecentGameMessages = RecentMessages();
-                users = SavedUsers();
+                document = new() { OpenBets = _bets.Count == 0 ? null : [.. _bets], RecentGameMessages = _file.Value.RecentGameMessages, Users = SavedUsers() };
             }
             // Sorting and writing take longest with many viewers, so points and variables stay usable meanwhile.
-            _file.Value.Version = 1;
-            _file.Value.Users = users.OrderBy(r => r.Platform, StringComparer.Ordinal).ThenBy(r => r.UserId, StringComparer.Ordinal).ToList();
-            _file.SaveNow();
+            document.Users = Sorted(document.Users);
+            _file.SaveSnapshot(document);
         }
     }
 

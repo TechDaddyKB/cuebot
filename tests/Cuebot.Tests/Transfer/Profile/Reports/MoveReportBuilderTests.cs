@@ -304,11 +304,11 @@ public sealed class MoveReportBuilderTests : IDisposable
     [Fact]
     public async Task Unsupported_names_and_ranks_cannot_hide_behind_a_shorter_working_code()
     {
-        Chat("check", Text("$usernamex $usercoinsrank $userid $musicplayertitle $arg0text"));
+        Chat("check", Text("$usernamex $usercoinsrank $userroles $musicplayertitle $arg0text"));
         var item = Item(await ReportAsync(), "check");
         Assert.NotEqual(MoveOutcome.Ready, item.Outcome);
         Assert.Contains(item.TextCodes, c => c.Name == "username" && c.Status == TextCodeStatus.Answered);
-        foreach (var missing in new[] { "usercoinsrank", "userid", "musicplayertitle", "arg0text" })
+        foreach (var missing in new[] { "usercoinsrank", "userroles", "musicplayertitle", "arg0text" })
             Assert.Contains(item.TextCodes, c => c.Name == missing && c.Status == TextCodeStatus.NotYet);
     }
 

@@ -3,6 +3,7 @@ using Cuebot.Core.Transfer;
 using Cuebot.Core.Transfer.Profile;
 using Cuebot.Core.Transfer.Profile.Import;
 using Cuebot.Core.Transfer.Profile.Reports;
+using Cuebot.Core.Users;
 
 namespace Cuebot.Tests.Transfer.Profile.Import;
 
@@ -68,7 +69,10 @@ public sealed class ImportWholeProfileTests : IDisposable
         foreach (var (file, text) in files)
         {
             Assert.Equal([], made.Secrets.Where(s => text.Contains(s.Value, StringComparison.OrdinalIgnoreCase)).Select(s => $"{file}: {s.Key}"));
-            Assert.Equal([], made.PrivateMarkers.Where(m => text.Contains(m, StringComparison.OrdinalIgnoreCase)).Select(m => $"{file}: {m}"));
+            // Viewers are named only where Cuebot keeps viewers, and their notes are only where notes are.
+            var keepsNotes = file == ViewerNotes.FileName || file.StartsWith("import-viewers", StringComparison.Ordinal);
+            var keepsNames = keepsNotes || file is "user-variables.json" or "watch-time-viewers.json";
+            Assert.Equal([], made.PrivateMarkers.Where(m => m.StartsWith("PRIVATE-NOTE", StringComparison.Ordinal) ? !keepsNotes : !keepsNames).Where(m => text.Contains(m, StringComparison.OrdinalIgnoreCase)).Select(m => $"{file}: {m}"));
         }
 
         // The ledger and the list hold no names or texts of the source at all.

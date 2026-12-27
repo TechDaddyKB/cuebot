@@ -34,6 +34,34 @@ public sealed class YouTubeViewerKeeperTests : IDisposable
     }
 
     [Fact]
+    public async Task An_import_may_ask_about_3000_viewers_a_day_and_leaves_the_rest_for_the_known_ones()
+    {
+        var most = YouTubeViewerKeeper.ImportUnits;
+        var viewers = Enumerable.Range(1, most * 50 + 50).Select(n => (Id(n), (DateTimeOffset?)Start)).ToArray();
+        _h.YouTube.Gone.Add(Id(2));
+        var first = await _h.Keeper.CheckNewAsync(viewers, int.MaxValue);
+        Assert.Equal(most, _h.YouTube.Calls.Count);
+        Assert.True(first.Exists.ContainsKey(Id(1)));
+        Assert.False(first.Exists.ContainsKey(Id(2)));
+        var second = await _h.Keeper.CheckNewAsync(viewers[^50..], int.MaxValue);
+        Assert.Equal(most, _h.YouTube.Calls.Count);
+        Assert.NotEmpty(second.Problem ?? "");
+        _h.Clock.Now = Start.AddDays(1);
+        Assert.Equal(50, (await _h.Keeper.CheckNewAsync(viewers[^50..], 1)).Exists.Count);
+        Assert.Equal(most + 1, _h.YouTube.Calls.Count);
+    }
+
+    [Fact]
+    public async Task Without_an_import_its_calls_are_not_in_the_file()
+    {
+        _h.See(Id(1));
+        _h.Give(Id(1));
+        await _h.Days(31);
+        Assert.DoesNotContain("importUnits", System.Text.Json.JsonSerializer.Serialize(new YouTubeViewersFile { Units = 3 }, Cuebot.Core.Storage.Json.Options), StringComparison.OrdinalIgnoreCase);
+        Assert.NotEmpty(_h.YouTube.Calls);
+    }
+
+    [Fact]
     public async Task Viewers_without_anything_worth_keeping_still_go_after_30_days_and_are_never_looked_up()
     {
         _h.See(Id(1));

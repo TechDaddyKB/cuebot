@@ -8,6 +8,8 @@ namespace Cuebot.Core.Transfer.Profile.Import;
 /// <summary>One item to write: what it is now and what it becomes, as JSON. Null means it does not exist.</summary>
 public sealed record ImportWrite(string Key, string? Before, string? After)
 {
+    // A fresh backup can contain exactly the same numbers as an earlier one.
+    internal bool Restoring { get; init; }
     internal int? Position { get; init; }
     public override string ToString() => nameof(ImportWrite);
 }
@@ -54,6 +56,9 @@ public interface IImportStore
     /// </summary>
     string Restore(string now, string before) => before;
 
+    /// <summary>False for something that goes along with other items and is no item to the streamer, so it is not counted.</summary>
+    bool Counts(string key) => true;
+
     /// <summary>What the streamer calls the item, for lists on the screen.</summary>
     string Name(string key, string json);
 
@@ -62,6 +67,18 @@ public interface IImportStore
     /// (<see cref="ImportWrite.Before"/>). Nothing may run or fire because of it.
     /// </summary>
     Task WriteAsync(IReadOnlyList<ImportWrite> writes);
+
+    /// <summary>The same for a store with so many items that the streamer may want to stop it. Nothing is written then.</summary>
+    Task WriteAsync(IReadOnlyList<ImportWrite> writes, CancellationToken cancel) => WriteAsync(writes);
+
+    /// <summary>What the streamer loses when an undo restores the store, one sentence each.</summary>
+    IReadOnlyList<string> LostByRestore() => [];
+
+    /// <summary>An import or undo is complete. Undo data of the store's own that nobody can use any more has to go.</summary>
+    /// <param name="canUndo">It was an import that wrote to this store, and can be undone.</param>
+    void Completed(bool canUndo)
+    {
+    }
 
     /// <summary>Puts everything on the disk now; returns why that failed, or null.</summary>
     Exception? TrySave();

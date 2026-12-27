@@ -125,7 +125,7 @@ internal static partial class TextCodes
         userfollowyears userinchat userisfollower userismod userissubscriber userisvip userkickid userlastseenage userlastseendate
         userlastseendays userlastseenprecise userstreamgame userstreamgamename userstreamislive userstreamtitle usersubdurationmonths
         usersubmonths usersubplan usersubstreak usersubtier usertotalchatmessagessent usertwitchcolor usertwitchid userurl useryoutubeid
-        userhours userisregular usermins usertime
+        userhours userid userisregular usermins usertime usertitle
         """;
 
     private const string NotYetNames = """
@@ -150,9 +150,9 @@ internal static partial class TextCodes
         targetitemtotal tiltifycampaignurl tiltifydonationamount tiltifydonationgoal tiltifydonationurl tiltifyrewardamount
         tiltifyrewarddescription tiltifyrewardid tiltifyrewardname timersecondsadjusted topsubgifteramount topsubscriberamount
         topsubstreakamount topsubstreaklength totalitems totalspent twitchclipduration twitchcliprandom twitchclipurl useralejopronouns
-        useraltstreamcolor useraltstreamid userbitslifetimeamount userdisplayroles userfulldisplayname usergamequeueposition userid
+        useraltstreamcolor useraltstreamid userbitslifetimeamount userdisplayroles userfulldisplayname usergamequeueposition
         userisspecialtyexcluded userjoystickcolor userjoystickid usermoderationstrikes usernotes userpatreontier userprimaryrole
-        userrazoid userroles userstreamgameimage usersubage usersubbadge usersubdate usersubdays usertitle usertotalamountdonated
+        userrazoid userroles userstreamgameimage usersubage usersubbadge usersubdate usersubdays usertotalamountdonated
         usertotalbitscheered usertotalcommandsrun usertotalmonthssubbed usertotalstreamswatched usertotalsubsgifted usertotalsubsreceived
         usertotaltimestagged usertrovocustomroles usertrovoid userveloracolor userveloraid uservipremainingseconds uservpzonecolor
         uservpzoneid vconnectassetname vconnectassetscreenshotfilepath vconnectassetsuccess vconnectassettype vconnectassetuid

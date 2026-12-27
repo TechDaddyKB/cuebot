@@ -130,7 +130,6 @@ public sealed class ImportCommandTests : IAsyncLifetime
 
     [Theory]
     [InlineData("InventoryRequirementModel", "{\"InventoryID\":\"b0000000-0000-4000-8000-000000000001\",\"Amount\":1}")]
-    [InlineData("CurrencyRequirementModel", "{\"CurrencyID\":\"c0000000-0000-4000-8000-000000000001\",\"RequirementType\":0,\"MinAmount\":5}")]
     [InlineData("CurrencyRequirementModel", "{\"CurrencyID\":\"c0000000-0000-4000-8000-00000000dead\",\"RequirementType\":0,\"MinAmount\":5}")]
     [InlineData("RankRequirementModel", "{\"RankSystemID\":\"c0000000-0000-4000-8000-000000000001\",\"RankName\":\"Gone\"}")]
     [InlineData("RoleRequirementModel", "{\"UserRole\":100,\"PatreonBenefitID\":\"5\"}")]

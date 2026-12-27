@@ -111,6 +111,18 @@ Cuebot saves the platform, user ID, name, live minutes, optional offline minutes
 Forgetting a viewer removes their record. When a YouTube account is removed, its minutes move to a linked account you keep, if there is one.
 Older backups can bring deleted records back.
 
+**Your notes about viewers** on [Users & Groups](../chat/users-and-groups.md#notes-about-a-viewer) are saved on your computer
+and in backups, with the platform, user ID and name. A command can show the title. The note stays private,
+and **Export data** includes it. Forgetting a viewer removes it.
+
+When you import viewers, Cuebot saves who is still waiting, the balances and minutes you started with and the
+last numbers it wrote. These go into your backups. The copy used for **Undo** stays on this computer.
+Restoring a backup clears that copy.
+
+To keep an import from bringing a forgotten viewer back, Cuebot saves a mark made from their account ID
+and a private key. The key stays with your sign-ins. If Cuebot cannot read it, use the original computer
+and profile to import viewers.
+
 ## When a viewer asks what you hold about them
 
 When a viewer asks what you hold about them, or to be forgotten:

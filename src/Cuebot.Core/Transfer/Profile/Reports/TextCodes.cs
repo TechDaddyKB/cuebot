@@ -20,7 +20,7 @@ internal static partial class TextCodes
     internal static readonly FrozenSet<string> Missing = Words(NotYetNames);
 
     /// <summary>Cuebot counts these itself, from the day it started.</summary>
-    private static readonly FrozenSet<string> Counted = Words("streamchattercount userinchat userlastseenage userlastseendate userlastseendays userlastseenprecise usertotalchatmessagessent usertime userhours usermins userisregular");
+    private static readonly FrozenSet<string> Counted = Words("streamchattercount userinchat userlastseenage userlastseendate userlastseendays userlastseenprecise usertotalchatmessagessent");
 
     private static FrozenSet<string> Words(string names) =>
         names.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).ToFrozenSet(StringComparer.Ordinal);

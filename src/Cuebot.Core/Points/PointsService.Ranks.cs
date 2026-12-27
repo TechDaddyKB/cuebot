@@ -89,7 +89,8 @@ public sealed partial class PointsService
         {
             if (Find(currency) is not { } c || c.Ranks?.Find(r => string.Equals(r.Name, rank.Trim(), StringComparison.OrdinalIgnoreCase)) is not { } wanted)
                 return null;
-            var has = Standing(c, Read(c, platform, userId)).Rank?.Amount ?? -1;
+            var accounts = _links?.ForAccess(platform, userId) ?? Wallet(platform, userId);
+            var has = Standing(c, accounts.Sum(a => ReadOwn(c, a.Platform, a.UserId))).Rank?.Amount ?? -1;
             return comparison switch
             {
                 RankComparison.AtLeast => has >= wanted.Amount,

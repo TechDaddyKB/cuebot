@@ -90,6 +90,42 @@ public sealed class PointsExtrasTests : IDisposable
     }
 
     [Fact]
+    public async Task Members_of_a_left_out_group_earn_nothing_by_themselves()
+    {
+        _groups.AddUser("Quiet", "Twitch", "2", "v2", createGroup: true);
+        _points.UpdateSettings(s => s.MessageAmount = 1);
+        Assert.DoesNotContain("ignoredGroups", System.Text.Json.JsonSerializer.Serialize(_points.Settings, Cuebot.Core.Storage.Json.Options), StringComparison.OrdinalIgnoreCase);   // files of before stay the same
+        _points.UpdateSettings(s => s.IgnoredGroups = ["quiet"]);
+        Say("1");
+        Say("2");
+        await PayAsync();
+        Assert.Equal((11L, 0L), (Balance("1"), Balance("2")));
+        _points.Add("Twitch", "2", "v2", 5);   // by hand still works
+        Assert.Equal(["1"], _points.Leaderboard().Select(e => e.UserId));
+        Assert.Equal(0, _points.Rank("Twitch", "2"));
+        // A viewer can still spend their own balance in a game.
+        Assert.True(_points.TrySpend("Twitch", "2", "v2", 3, out var left));
+        Assert.Equal(2, left);
+        Assert.False(_points.TrySpend("Twitch", "2", "v2", 3, out _));
+        _points.UpdateSettings(s => s.IgnoredGroups = null);
+        Assert.Equal(2, _points.Leaderboard().Count);
+    }
+
+    [Fact]
+    public async Task Nothing_is_earned_while_an_import_writes()
+    {
+        _points.UpdateSettings(s => s.MessageAmount = 1);
+        using (_points.HoldEarning([_points.Settings.VariableName]))
+        {
+            Say("1");
+            await PayAsync();
+            Assert.Equal(0, Balance("1"));
+        }
+        await PayAsync();
+        Assert.InRange(Balance("1"), 10, 21);
+    }
+
+    [Fact]
     public async Task Extras_can_be_all_that_watching_pays_and_do_not_touch_other_earning()
     {
         _points.UpdateSettings(s => { s.PresentAmount = 0; s.MessageAmount = 1; s.GroupExtras = new() { ["@VIPs"] = 4 }; });

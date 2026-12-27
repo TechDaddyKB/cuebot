@@ -1,6 +1,8 @@
 using Cuebot.Core;
 using Cuebot.Core.Logging;
 using Cuebot.Core.Storage;
+using Cuebot.Core.Users;
+using Cuebot.Core.Users.WatchTime;
 using Cuebot.Core.Variables;
 
 namespace Cuebot.Tests.Variables;
@@ -16,6 +18,48 @@ public sealed class UserVariablesSavingTests : IDisposable
     public void Dispose() => Directory.Delete(_folder, recursive: true);
 
     [Fact]
+    public void Viewer_files_with_comments_and_trailing_commas_still_load()
+    {
+        File.WriteAllText(_paths.File(UserVariables.FileName), """
+            { /* viewer */ "users": [{"platform":"kick","userId":"7","variables":{"coins":54,}},], }
+            """);
+        using var users = new UserVariables(_paths, new AppLog(), new ManualClock());
+        Assert.Equal(54L, users.Get("kick", "7", "coins"));
+    }
+
+    [Fact]
+    public void Watch_time_snapshots_keep_fractional_seconds_and_offset_escaping()
+    {
+        var path = _paths.File(WatchTimeStore.FileName);
+        using var file = new JsonFile<WatchTimeFile>(path, new AppLog());
+        var snapshot = new WatchTimeFile
+        {
+            Revision = 27,
+            Viewers = [new("twitch", "9", "漢字+", 10, DateTimeOffset.UnixEpoch.AddTicks(1234000).ToOffset(TimeSpan.FromHours(5.5))) { OfflineMinutes = 3 },
+                new("kick", "1", "a", 20, DateTimeOffset.UnixEpoch.ToOffset(TimeSpan.FromHours(-4)))],
+        };
+        file.SaveSnapshot(snapshot);
+        Assert.Equal(System.Text.Encoding.UTF8.GetBytes(SecretJson.Serialize(snapshot, path)), File.ReadAllBytes(path));
+    }
+
+    [Fact]
+    public void A_viewer_snapshot_is_byte_for_byte_the_same_as_the_secret_writer()
+    {
+        using var users = new UserVariables(_paths, new AppLog(), new ManualClock());
+        object?[] values = [true, null, 1.250m, -9L, 1.7e-20, "a\n<&🌼\"%$~", "00007"];
+        for (var i = 0; i < values.Length; i++)
+            users.Set("Kick", "7", "e🌱", "v" + i, values[i], persist: true);
+        users.FlushChecked();
+        var file = _paths.File(UserVariables.FileName);
+        var snapshot = new UserVariablesDocument
+        {
+            Users = [new() { Platform = "kick", UserId = "7", UserName = "e🌱", LastWrite = DateTimeOffset.UnixEpoch,
+                Variables = values.Select((v, i) => ("v" + i, v)).ToDictionary(p => p.Item1, p => p.v) }],
+        };
+        Assert.Equal(System.Text.Encoding.UTF8.GetBytes(SecretJson.Serialize(snapshot, file)), File.ReadAllBytes(file));
+    }
+
+    [Fact]
     public void A_single_change_is_saved_after_a_short_quiet_time()
     {
         var clock = new ManualClock();
@@ -25,6 +69,31 @@ public sealed class UserVariablesSavingTests : IDisposable
         Assert.Null(Saved());
         clock.Advance(TimeSpan.FromMilliseconds(100));
         Assert.Equal("5", Saved());
+    }
+
+    [Fact]
+    public void Values_are_exchanged_all_or_none_and_put_back_exactly()
+    {
+        using var users = new UserVariables(_paths, new AppLog(), new ManualClock());
+        users.Set("twitch", "1", "ann", "points", 5, persist: true);
+        var (single, bulk) = (0, 0);
+        users.Changed += _ => single++;
+        users.BulkChanged += () => bulk++;
+        var before = users.ExactValues("points");
+        var ann = before[ViewerMove.Key("twitch", "1")];
+        var wrong = ann with { Value = 6L };
+        VariableExchange To(string id, StoredVariable? from, long? to) => new("twitch", id, "someone", "points", from, to is { } v ? new(v, true, default) : null);
+
+        Assert.False(users.Exchange([To("2", null, 9), To("1", wrong, 7)]));
+        Assert.Equal(before, users.ExactValues("points"));
+        Assert.Equal((0, 0), (single, bulk));
+        Assert.True(users.Exchange([To("2", null, 9), To("1", ann, 7)]));
+        Assert.Equal((0, 1), (single, bulk));
+        Assert.Equal(9L, users.Get("twitch", "2", "points"));
+
+        var now = users.ExactValues("points");
+        Assert.True(users.Exchange([To("2", now[ViewerMove.Key("twitch", "2")], null), To("1", now[ViewerMove.Key("twitch", "1")], null) with { After = ann }]));
+        Assert.Equal(before, users.ExactValues("points"));
     }
 
     [Fact]

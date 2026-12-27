@@ -57,6 +57,18 @@ public interface IViewerDataStore
     {
     }
 
+    /// <summary>
+    /// These accounts are being erased, whether the store holds anything about them or not. For a store that has to refuse
+    /// them later: an import, or its undo, could bring them back.
+    /// </summary>
+    /// <param name="wholePerson">On request, for all accounts of the person; false when only these accounts go.</param>
+    void Erased(IReadOnlyList<ViewerRef> accounts, bool wholePerson)
+    {
+    }
+
+    /// <summary>Automatic removal at the end of the retention period.</summary>
+    void Expired(IReadOnlyList<ViewerRef> accounts) => Erased(accounts, wholePerson: false);
+
     /// <summary>Puts current names (by user id) in place of the stored ones.</summary>
     void Rename(string platform, IReadOnlyDictionary<string, ViewerName> names)
     {

@@ -18,7 +18,7 @@ A **backup** is a zip file (a packed folder) with a copy of your [data folder](y
 Cuebot leaves the following files out of the backup.
 
 - log files;
-- the private copy of earlier actions that lets you undo a profile import;
+- the private copies of earlier actions and viewer data used to undo an import. A restore clears those copies.
 - what Cuebot can download again: Python, the voice engine, Piper and the voices you downloaded from Piper's list,
   VoxCPM2, speech-recognition models, caches and update files;
 - your sign-ins, tokens and keys (see [Your data and privacy](your-data.md#your-sign-ins-are-locked)).

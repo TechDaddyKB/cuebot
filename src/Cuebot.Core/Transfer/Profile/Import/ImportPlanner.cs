@@ -39,22 +39,23 @@ public sealed class ImportPlanner
         options ??= new();
         var voices = _voices();
         // Answers, voices, output devices or alias names may have changed since the report was shown.
-        if (report is null || report.SpeechChoices != options.Speech || report.VoiceNames?.Voices != voices)
-            report = MoveReportBuilder.Build(source, cancel: cancel, voices: voices, speech: options.Speech, links: Links);
-        return Plan(source, report, options, ViewerAccounts.Of(source, cancel));
+        if (report is not null && (report.SpeechChoices != options.Speech || report.VoiceNames?.Voices != voices)) report = null;
+        return Plan(source, report, options, ViewerAccounts.Of(source, cancel), report is not null ? report.VoiceNames : voices is null ? null : new VoiceNames(source.Info.Id, voices), cancel);
     }
 
     /// <summary>The same plan for Cuebot as it is now.</summary>
-    internal ProfileImportPlan Again(ProfileImportPlan plan) => Plan(plan.Profile, plan.Report, plan.Options, plan.Accounts);
+    internal ProfileImportPlan Again(ProfileImportPlan plan, CancellationToken cancel = default) => Plan(plan.Profile, plan.Report, plan.Options, plan.Accounts, plan.Report.VoiceNames, cancel);
 
-    private ProfileImportPlan Plan(SourceProfile source, MoveReport report, ProfileImportOptions options, ViewerAccounts accounts)
+    private ProfileImportPlan Plan(SourceProfile source, MoveReport? report, ProfileImportOptions options, ViewerAccounts accounts, VoiceNames? voices, CancellationToken cancel)
     {
-        var builder = new ProfileImportBuilder(source, options, _profile.Snapshot, _commands.Snapshot, _globals, _stores, _ledger, accounts)
+        var builder = new ProfileImportBuilder(source, options, _profile.Snapshot, _commands.Snapshot, _globals, _stores, _ledger, accounts, cancel)
         {
-            VoiceNames = report.VoiceNames, AudioDevices = report.VoiceNames?.Voices.Devices,
+            VoiceNames = voices, AudioDevices = voices?.Voices.Devices,
         };
         foreach (var part in _parts().OrderBy(p => p.Order)) part.Plan(builder);
 
+        // The currency part has now resolved names and the streamer's choices for this plan.
+        report ??= MoveReportBuilder.Build(source, voices, options.Speech, Links, cancel);
         var drafts = builder.Drafts.ToDictionary(d => d.Source);
         var current = drafts.Values.SelectMany(d => d.Parts).GroupBy(p => p.Store)
             .ToDictionary(g => g.Key, g => g.Key.Read([.. g.Select(p => p.Key)]));
@@ -64,16 +65,26 @@ public sealed class ImportPlanner
 
         var items = new List<ProfileImportItem>();
         var listed = new HashSet<SourceId>();
+        var counted = drafts.Values.Where(d => d.Counted is not null).GroupBy(d => (d.Source.Section, d.Name)).ToDictionary(g => g.Key, g => Count(g).ToList());
+        foreach (var rows in builder.Counts.GroupBy(c => (c.Source.Section, c.Name))) counted[rows.Key] = [.. rows.Select(Counted)];
         foreach (var line in report.Items)
         {
+            // Rows that could not be read stay with the report: the import never sees them.
+            if (line.Id is null && line.Outcome != MoveOutcome.NotRead && builder.Replaced.Contains(line.Section))
+            {
+                if (counted.Remove((line.Section, line.Name), out var rows)) items.AddRange(rows);
+                continue;
+            }
             var draft = line.Id is { } id && listed.Add(id) ? drafts.GetValueOrDefault(id) : null;
             items.Add(Item(line, draft, draft is null ? null : decided[draft.Source]));
         }
         // What the report has no line for, such as the queues.
-        foreach (var draft in drafts.Values.Where(d => !listed.Contains(d.Source)))
+        foreach (var draft in drafts.Values.Where(d => d.Counted is null && d.IsListed && !listed.Contains(d.Source)))
             items.Add(Item(new MoveItem { Id = draft.Source, Section = draft.Source.Section, Group = draft.Group, Name = draft.Name, Kind = draft.Kind, Outcome = MoveOutcome.Ready }, draft, decided[draft.Source]));
 
-        var tasks = report.Tasks.Concat(builder.Tasks).ToList();
+        items.AddRange(counted.Values.SelectMany(c => c));
+
+        var tasks = report.Tasks.Where(t => !builder.Answered.Contains(t.Text)).Concat(builder.Tasks).ToList();
         if (items.Any(i => i.Status != ProfileImportStatus.Skipped && i.Placeholders.Count > 0))
             tasks.Add(new(MoveTaskKind.Look, "Look at the steps that did not come over. They are notes in the imported actions.", [.. items.Where(i => i.Status != ProfileImportStatus.Skipped && i.Placeholders.Count > 0).Select(i => i.Name)]));
         if (decided.Values.SelectMany(d => d.Parts).Any(p => p.Planned.Store.Kind == ActionStore.Id))
@@ -83,9 +94,29 @@ public sealed class ImportPlanner
         return new ProfileImportPlan
         {
             ProfileId = _profileId(), Profile = source, Report = report, Options = options, Accounts = accounts, Items = items, Tasks = tasks,
-            Changes = changes, SwitchedOff = [.. SwitchedOff(items, decided, drafts)],
+            Prepared = builder.Viewers, Changes = changes, SwitchedOff = [.. SwitchedOff(items, decided, drafts)],
             Signature = ImportJson.Hash(string.Join('\n', decided.Values.SelectMany(d => d.Parts.Select(p => $"{p.Planned.Entry:D} {d.Status} {p.Write is not null} {p.Print} {(p.Now is null ? "-" : ImportJson.Hash(p.Now))}")))),
         };
+
+        // One line for all rows that share their fate.
+        IEnumerable<ProfileImportItem> Count(IEnumerable<ProfileImportDraft> rows) => rows
+            .GroupBy(d => (d.Source.Section, d.Group, d.Name, d.Kind, Reason: d.Counted!, decided[d.Source].Status, decided[d.Source].Why, decided[d.Source].Newer))
+            .Select(g => new ProfileImportItem
+            {
+                Source = new SourceId(g.Key.Section, ""), Name = g.Key.Name, Group = g.Key.Group, Kind = g.Key.Kind, Count = g.LongCount(), Outcome = g.Key.Reason.Outcome,
+                Reasons = g.Key.Reason.Text.Length > 0 ? [g.Key.Reason] : [], Status = g.Key.Status, Why = g.Key.Why, BackupIsNewer = g.Key.Newer,
+            });
+
+        ProfileImportItem Counted(CountedRows rows)
+        {
+            var item = decided[rows.Item];
+            var comes = item.Status is ProfileImportStatus.New or ProfileImportStatus.Changed or ProfileImportStatus.Unchanged;
+            return new()
+            {
+                Source = rows.Source, Name = rows.Name, Group = rows.Group, Kind = rows.Kind, Count = rows.Count, Outcome = rows.Reason.Outcome, Reasons = [rows.Reason],
+                Status = comes ? rows.Status ?? item.Status : item.Status, Why = comes ? rows.Why : item.Why, BackupIsNewer = item.Newer,
+            };
+        }
     }
 
     /// <summary>One Cuebot item with what becomes of it.</summary>
@@ -126,7 +157,7 @@ public sealed class ImportPlanner
             parts.Add(state);
             state.SwitchChanged = entry is not null && entry.WasOn != part.WasOn;
             var differs = known is not null && (state.SwitchChanged || !part.Store.SamePrint(known, state.Print));
-            older |= differs && saved < entry?.SourceSaved;
+            older |= differs && (saved < entry?.SourceSaved || draft.AsksWithoutDate && saved is null && entry?.SourceSaved is not null);
             var isNewer = differs && !older;
             if (now is null)
             {
@@ -153,7 +184,7 @@ public sealed class ImportPlanner
         if ((deleted || edited) && !options.TakeBackupVersion.Contains(draft.Source))
             return new(status, deleted ? "You deleted it in Cuebot, so it stays away." : "You changed it in Cuebot, so it stays as it is.", newer, []);
         if (older && !options.TakeBackupVersion.Contains(draft.Source))
-            return new(ProfileImportStatus.Skipped, "This file is older than the last one used for this item. Choose its version to replace the current one.", false, []);
+            return new(ProfileImportStatus.Skipped, (saved is null ? "This file does not say when it was made, so it may be older than the last one." : "This file is older than the last one used for this item.") + " Choose its version to replace the current one.", false, []);
         if (deleted || edited) status = parts.All(p => p.Now is null) ? ProfileImportStatus.New : ProfileImportStatus.Changed;
 
         foreach (var part in parts.Where(p => p.SwitchChanged || p.Now is null || !p.Planned.Store.SamePrint(p.Print, p.Planned.Store.Print(p.Now))))

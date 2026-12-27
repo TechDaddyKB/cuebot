@@ -64,6 +64,7 @@ internal sealed class SourceTextBench : IDisposable
     public readonly UserRegistry Users;
     public readonly UserVariables Variables;
     public readonly QuoteStore Quotes;
+    public readonly ViewerNotes Notes;
     public readonly ChatHub Chat;
     public readonly PointsService Points;
     public readonly AccountLinks Links;
@@ -91,10 +92,11 @@ internal sealed class SourceTextBench : IDisposable
         Links = new(null, Log, env.Clock);
         Watch = new(null, Bus, Log, Users, Links, time: env.Clock);
         Quotes = new(null, Log, time: env.Clock);
+        Notes = new(null, Log, Links);
         var registry = new Registry([new SetArgumentSubAction(), new SetGlobalSubAction(), new RunActionSubAction(Profile), new WhileSubAction(),
             new SwitchSubAction(), new DoStep(this), .. more], []);
         Engine = new(Bus, Profile, registry, Globals, Log, textServices: () =>
-            new(Users, Points, Quotes, Chat, Links, [Twitch, YouTube], Watch) { ReadLimit = Limit });
+            new(Users, Points, Quotes, Chat, Links, [Twitch, YouTube], Watch, Notes) { ReadLimit = Limit });
         Engine.RunCompleted += run => { if (run.ActionName == "Imported") Final = run.Arguments ?? Final; };
     }
 
@@ -118,6 +120,7 @@ internal sealed class SourceTextBench : IDisposable
     public void Dispose()
     {
         Engine.Dispose();
+        Notes.Dispose();
         Quotes.Dispose();
         Watch.Dispose();
         Points.Dispose();

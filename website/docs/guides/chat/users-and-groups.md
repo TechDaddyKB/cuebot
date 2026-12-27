@@ -18,12 +18,38 @@ The list shows every viewer Cuebot has seen chat on a connected platform, with *
 - **Search name or id** narrows the list.
 - Click a viewer to see their [watch time](#watch-time-and-regulars) below the list. Type other minutes and click
   **Set time** to change it. You see this once Cuebot has counted some watch time.
+- Click a viewer to write a [title and a private note](#notes-about-a-viewer) about them.
 - **Export data** saves what Cuebot holds about the selected viewer (and accounts linked to them) as a JSON file, for
   when they ask for a copy. See [When a viewer asks what you hold](identity-links.md#when-a-viewer-asks-what-you-hold-or-to-be-forgotten).
 - **Forget viewer…** shows which accounts will go and where shared points will move. For a YouTube viewer, only
   that account goes unless you tick the box to include their other confirmed accounts. Check the names before
   you click **Forget viewer**. Active bans keep the account ID. Logs and older backups can still hold their data.
   Restoring an older backup can bring the viewer back.
+
+### Importing viewers
+
+Until you choose **I have switched**, each import starts with the points and minutes you had before the first
+import and adds the amounts in the backup you chose. Points earned or spent while trying Cuebot can be replaced.
+Check the totals before continuing. After you switch, Cuebot keeps its own numbers.
+
+A name alone is not enough to match a viewer. Their points and minutes wait until you choose an account.
+Cuebot checks up to 3,000 new YouTube channel IDs a day. If you are offline, signed out or out of quota,
+those viewers wait for a check or their next chat. The [time limit for inactive viewers](#youtube-viewers-who-stay-away) still applies.
+
+Accounts linked by a profile import share points and watch time. A link from an import cannot give another account
+access to commands for regulars or viewers of a certain rank. Only links confirmed in Cuebot count for those checks.
+
+### Notes about a viewer
+
+Click a viewer. Type a **title** (like `Gardener`) or a **note** below the list, and click **Save note**. To remove
+them, empty both boxes and click **Save note** again.
+
+- A command can show the title in chat. It cannot show the private note.
+- It is one note for the whole person: accounts linked for points share it.
+- A viewer with a note is in the list even if they have not chatted yet.
+- **Forget viewer** removes the note, and **Export data** puts it in the file for the viewer.
+
+These are not the [notes for your team](identity-links.md#notes), which moderators can read.
 
 ## Groups
 

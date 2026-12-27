@@ -17,7 +17,7 @@ public static class ProfileImportFeatures
     public static IServiceCollection AddProfileImport(this IServiceCollection services)
     {
         services.TryAddSingleton<ISourceTextConverter, SourceTextConverter>();
-        services.TryAddSingleton<IImportLinks, NoImportLinks>();
+        services.AddCommunityImport();
         services.AddSingleton<ISourceStepTranslator, ChatStep>();
         services.AddSingleton<ISourceStepTranslator, WaitStep>();
         services.AddSingleton<ISourceStepTranslator, ContainerSteps>();
@@ -42,6 +42,7 @@ public static class ProfileImportFeatures
             sp.GetRequiredService<GlobalVariables>(), sp.GetRequiredService<AppPaths>(), sp.GetRequiredService<AppLog>(),
             sp.GetServices<IProfileImportPart>, sp.GetServices<IImportStore>(), links: sp.GetRequiredService<IImportLinks>(), voices: () => sp.GetService<IImportAudio>()?.Inventory())
         {
+            GameIsOpen = () => sp.GetService<Variables.UserVariables>() is { } variables && variables.Locked(() => variables.Bets.Count > 0),
             ActiveProfile = () => sp.GetService<ProfileSwitcher>() is { } switcher ? (switcher.Current?.Id, switcher.IsSwitching) : (null, false),
         });
         return services;

@@ -11,7 +11,6 @@ namespace Cuebot.Core.Transfer.Profile.Reports;
 /// </summary>
 public sealed partial class MoveReportBuilder
 {
-    private const int ProgressRows = 1000;
     private const int MostTextCodeTasks = 200;
 
     private readonly ProfileDestinationCatalog _catalog;
@@ -28,10 +27,9 @@ public sealed partial class MoveReportBuilder
     private readonly CancellationToken _cancel;
     private bool _hasChatReplies;
 
-    private MoveReportBuilder(SourceProfile profile, ProfileDestinationCatalog catalog, ImportVoiceList? voices, SpeechChoices speech, Import.IImportLinks links, CancellationToken cancel)
+    private MoveReportBuilder(SourceProfile profile, ProfileDestinationCatalog catalog, VoiceNames? voices, SpeechChoices speech, Import.IImportLinks links, CancellationToken cancel)
     {
-        (_profile, _catalog, _cancel, _speech, _links, _voiceNames, _steps, _names) = (profile, catalog, cancel, speech, links,
-            voices is null ? null : new VoiceNames(profile.Info.Id, voices),
+        (_profile, _catalog, _cancel, _speech, _links, _voiceNames, _steps, _names) = (profile, catalog, cancel, speech, links, voices,
             new StepDestinations(catalog, profile.Settings.Choice("DefaultStreamingSoftware")?.Number, profile.Widgets, profile.OverlayPages), new TextCodeNames(profile));
         foreach (var command in profile.Commands)
             if (command.OwnId is { } id) _own.TryAdd(id, command);
@@ -43,7 +41,11 @@ public sealed partial class MoveReportBuilder
     /// <param name="links">What the import knows about currencies. Without it none has a place yet.</param>
     public static MoveReport Build(SourceProfile profile, IProgress<long>? viewers = null, CancellationToken cancel = default,
         ImportVoiceList? voices = null, SpeechChoices? speech = null, Import.IImportLinks? links = null) =>
-        new MoveReportBuilder(profile, ProfileDestinationCatalog.Default, voices, speech ?? new(), links ?? new Import.NoImportLinks(), cancel).Build(viewers);
+        new MoveReportBuilder(profile, ProfileDestinationCatalog.Default, voices is null ? null : new VoiceNames(profile.Info.Id, voices), speech ?? new(), links ?? new Import.NoImportLinks(), cancel).Build(viewers);
+
+    /// <summary>For a plan: the report and the import name the voices together.</summary>
+    internal static MoveReport Build(SourceProfile profile, VoiceNames? voices, SpeechChoices speech, Import.IImportLinks? links, CancellationToken cancel) =>
+        new MoveReportBuilder(profile, ProfileDestinationCatalog.Default, voices, speech, links ?? new Import.NoImportLinks(), cancel).Build(null);
 
     private MoveReport Build(IProgress<long>? viewers)
     {
@@ -52,8 +54,7 @@ public sealed partial class MoveReportBuilder
         Community();
         Overlays();
         Settings();
-        Viewers(_profile.Viewers, SourceSection.Viewers, MoveGroup.Viewers, viewers);
-        Viewers(_profile.PendingViewers, SourceSection.PendingViewers, MoveGroup.WaitingViewers, null);
+        Viewers(viewers);
         Logins();
         HiddenTexts();
         Problems();

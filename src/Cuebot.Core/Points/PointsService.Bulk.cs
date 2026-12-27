@@ -56,7 +56,7 @@ public sealed partial class PointsService
         {
             bool Named(IEnumerable<string> names) =>
                 IsIgnored(names, who.Name) || IsIgnored(names, who.User?.UserName) || IsIgnored(names, who.User?.DisplayName);
-            return Named(rules.IgnoredUsers) || rules.HideBots && (who.User?.IsBotAccount == true || Named(rules.KnownBots));
+            return Named(rules.IgnoredUsers) || InIgnoredGroup(rules.IgnoredGroups, who.Platform, who.UserId, who.Name) || rules.HideBots && (who.User?.IsBotAccount == true || Named(rules.KnownBots));
         }
         // Snapshot links once. Looking up every viewer separately scans every link group each time.
         var linked = new Dictionary<string, List<LinkedAccount>>(StringComparer.Ordinal);

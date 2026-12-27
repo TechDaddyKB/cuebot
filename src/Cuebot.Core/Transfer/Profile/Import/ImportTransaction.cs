@@ -25,7 +25,7 @@ internal sealed class ImportTransaction(IReadOnlyList<IImportStore> stores, Impo
 
     /// <exception cref="ImportFailedException">It did not work. It says whether everything is as it was.</exception>
     /// <exception cref="ImportStaleException">Something changed meanwhile. Everything is as it was.</exception>
-    public async Task RunAsync(ImportJournalFile file, IReadOnlyList<ImportChange> changes, Action checkProfile)
+    public async Task RunAsync(ImportJournalFile file, IReadOnlyList<ImportChange> changes, Action checkProfile, CancellationToken cancel = default)
     {
         var positions = changes.Where(c => c.Write.After is null).Select(c => c.Store).OfType<IOrderedImportStore>().Distinct()
             .ToDictionary(s => s, s => s.OrderedIds.Select((id, index) => (id, index)).ToDictionary(p => p.id.ToString("D"), p => p.index));
@@ -51,8 +51,9 @@ internal sealed class ImportTransaction(IReadOnlyList<IImportStore> stores, Impo
                 var writes = changes.Where(c => c.Store == store).Select(c => c.Write).ToArray();
                 if (writes.Length == 0) continue;
                 checkProfile();
+                cancel.ThrowIfCancellationRequested();
                 current = store.Title;
-                await store.WriteAsync(writes).ConfigureAwait(false);
+                await store.WriteAsync(writes, cancel).ConfigureAwait(false);
                 if (store.TrySave() is { } unsaved) throw new IOException(unsaved.Message, unsaved);
                 Written?.Invoke(store.Kind);
             }
@@ -61,7 +62,7 @@ internal sealed class ImportTransaction(IReadOnlyList<IImportStore> stores, Impo
         {
             var (kept, notSaved) = await PutBackAsync(file).ConfigureAwait(false);
             if (kept.Count == 0 && notSaved is null) journal.Drop();   // otherwise the next start tries again
-            if (ex is ImportStaleException or ImportProfileChangedException && kept.Count == 0) throw;
+            if (ex is ImportStaleException or ImportProfileChangedException && kept.Count == 0 || ex is OperationCanceledException && kept.Count == 0 && notSaved is null) throw;
             var message = $"The import stopped while saving your {current} ({ex.GetType().Name}). "
                 + (kept.Count == 0
                     ? "Everything is as it was before." + (notSaved is null ? "" : " Cuebot keeps trying to save it.")
@@ -71,6 +72,22 @@ internal sealed class ImportTransaction(IReadOnlyList<IImportStore> stores, Impo
         }
         journal.Complete(file);
         Written?.Invoke("complete");
+        Completed(file);
+    }
+
+    private void Completed(ImportJournalFile file)
+    {
+        foreach (var store in stores)
+        {
+            try
+            {
+                store.Completed(!file.Undo && file.Items.Exists(i => i.Store == store.Kind));
+            }
+            catch (Exception ex)
+            {
+                log.Warn("Import", $"Could not clear old undo data of your {store.Title} ({ex.GetType().Name})");
+            }
+        }
     }
 
     /// <summary>
@@ -85,6 +102,7 @@ internal sealed class ImportTransaction(IReadOnlyList<IImportStore> stores, Impo
         if (ledger.LastRun == file.Id)
         {
             journal.Complete(file);
+            Completed(file);
             log.Info("Import", "Cuebot closed just after an import. The import is complete.");
             return new ProfileImportRecovery(true, []);
         }
@@ -118,7 +136,7 @@ internal sealed class ImportTransaction(IReadOnlyList<IImportStore> stores, Impo
                     var current = now.GetValueOrDefault(item.Key);
                     if (string.Equals(current, item.Before, StringComparison.Ordinal)) continue;
                     if (current is null ? item.Print is null : item.Print is not null && store.SamePrint(item.Print, store.Print(current)))
-                        writes.Add(new ImportWrite(item.Key, current, item.Before) { Position = item.Position });
+                        writes.Add(new ImportWrite(item.Key, current, item.Before) { Position = item.Position, Restoring = true });
                     else if (current is not null || item.Before is not null)
                         kept.Add(new ImportKeptItem(store.Title, current is null ? "" : store.Name(item.Key, current)));
                 }

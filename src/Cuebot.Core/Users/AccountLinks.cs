@@ -12,6 +12,10 @@ public sealed class LinkedAccount
     public string UserId { get; set; } = "";
     public string UserName { get; set; } = "";
 
+    /// <summary>Added by an import. Shares balances and watch time, never command permissions.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Imported { get; set; }
+
     public LinkedAccount() { }
 
     public LinkedAccount(string platform, string userId, string userName)
@@ -121,6 +125,28 @@ public sealed class AccountLinks : IViewerDataStore
         lock (_gate) return action();
     }
 
+    /// <summary>Puts whole groups in place by id, or takes them away (null), for an import or its undo. Names no viewer in the log.</summary>
+    internal void Replace(IReadOnlyDictionary<string, AccountLinkGroup?> groups)
+    {
+        if (groups.Count == 0) return;
+        lock (_gate)
+        {
+            var at = new Dictionary<string, int>(StringComparer.Ordinal);
+            for (var i = 0; i < _data.Groups.Count; i++) at[_data.Groups[i].Id] = i;
+            foreach (var (id, group) in groups)
+            {
+                if (group is null) continue;
+                if (at.TryGetValue(id, out var index)) _data.Groups[index] = Copy(group);
+                else _data.Groups.Add(Copy(group));
+            }
+            _data.Groups.RemoveAll(g => groups.TryGetValue(g.Id, out var now) && now is null);
+            Save();
+        }
+        Changed?.Invoke();
+    }
+
+    internal Exception? TrySave() => _file?.TrySave();
+
     /// <summary>Validate the snapshot and commit the wallet changes before a concurrent unlink can take effect.</summary>
     internal T WhileLinked<T>(IReadOnlyList<ViewerMove> moves, Func<T> commit)
     {
@@ -146,6 +172,13 @@ public sealed class AccountLinks : IViewerDataStore
             if (group is null) return [new LinkedAccount(platform, userId, "")];
             return group.Accounts.Where(a => a.Key == key).Concat(group.Accounts.Where(a => a.Key != key)).Select(Copy).ToArray();
         }
+    }
+
+    /// <summary>Only the account itself and links confirmed in Cuebot count for access checks.</summary>
+    internal IReadOnlyList<LinkedAccount> ForAccess(string platform, string userId)
+    {
+        var accounts = LinkedTo(platform, userId);
+        return accounts[0].Imported ? [accounts[0]] : [.. accounts.Where(a => !a.Imported)];
     }
 
     /// <summary>The group this account belongs to, or null.</summary>
@@ -318,7 +351,7 @@ public sealed class AccountLinks : IViewerDataStore
 
     private static string Clean(string name) => name.Trim().TrimStart('@').ToLowerInvariant();
 
-    private static LinkedAccount Copy(LinkedAccount a) => new() { Platform = a.Platform, UserId = a.UserId, UserName = a.UserName };
+    private static LinkedAccount Copy(LinkedAccount a) => new() { Platform = a.Platform, UserId = a.UserId, UserName = a.UserName, Imported = a.Imported };
 
     private static AccountLinkGroup Copy(AccountLinkGroup g) =>
         new() { Id = g.Id, LinkedAt = g.LinkedAt, Accounts = g.Accounts.Select(Copy).ToList() };

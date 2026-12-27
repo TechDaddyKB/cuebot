@@ -110,6 +110,16 @@ public sealed class PointsResetTests : IDisposable
         Assert.Equal(next is null ? null : Day(next), new PointsReset { Every = every, First = first is null ? null : Day(first) }.NextAfter(Day(last)));
 
     [Fact]
+    public async Task A_reset_waits_until_an_import_is_done()
+    {
+        _points.ScheduleReset(null, PointsResetEvery.Day);
+        await TickAsync();
+        _clock.Set(2026, 1, 6, 0, 1);
+        using (_points.HoldEarning(["points"])) Assert.Equal(100, await TickAsync());
+        Assert.Equal(0, await TickAsync());
+    }
+
+    [Fact]
     public async Task A_reset_runs_at_midnight_here_with_a_backup_and_no_rank_or_variable_triggers()
     {
         _points.UpdateSettings(s => s.Ranks = [new("Bronze", 50)]);

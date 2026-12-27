@@ -111,6 +111,9 @@ internal sealed partial class SourceTextField
         {
             case "name": return person.Login;
             case "displayname": return person.Display.Length > 0 ? person.Display : person.Login;
+            // The platform's number of the account. The source had one of its own that means nothing here.
+            case "id": return id.Length > 0 ? id : null;
+            case "title": return id.Length > 0 && run.Services.Notes is { } titles ? titles.Get(platform, id)?.Title ?? "" : null;
             case "twitchid": return IdFor("Twitch");
             case "youtubeid": return IdFor("YouTube");
             case "kickid": return IdFor("Kick");
@@ -180,6 +183,8 @@ internal sealed partial class SourceTextField
     private PointsCurrency? Currency(string key)
     {
         _currencies ??= run.Services.Points?.Currencies ?? [];
+        // The code belongs to the currency that came along with it, also when that got another name in Cuebot.
+        if (_currencies.Where(c => Same(key, c.Imported?.Code)).Take(2).ToArray() is [var imported]) return imported;
         var matches = _currencies.Where(c => Same(key, string.Concat(c.VariableName.Where(char.IsLetterOrDigit))) ||
             Same(key, string.Concat(c.Name.Where(char.IsLetterOrDigit)))).Take(2).ToArray();
         return matches.Length == 1 ? matches[0] : null;
