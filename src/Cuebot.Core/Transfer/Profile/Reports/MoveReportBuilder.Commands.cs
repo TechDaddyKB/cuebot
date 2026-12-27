@@ -1,0 +1,205 @@
+using System.Globalization;
+using Cuebot.Core.Transfer.Profile.Destinations;
+
+namespace Cuebot.Core.Transfer.Profile.Reports;
+
+/// <summary>Commands of every kind: their type, start, rules, steps, text codes and the commands they run.</summary>
+public sealed partial class MoveReportBuilder
+{
+    private const string RecordPrefix = "Record:";
+
+    private readonly Dictionary<Guid, Draft> _commands = [];
+    private readonly List<(Draft Caller, Guid Called)> _calls = [];
+
+    private void Commands()
+    {
+        foreach (var command in _profile.Commands)
+        {
+            _cancel.ThrowIfCancellationRequested();
+            var draft = Add(new Draft
+            {
+                Section = SourceSection.Commands, Group = GroupOf(command), Name = Named(command.Name), Kind = KindOf(command), Detail = DetailOf(command),
+            }, command.Id);
+            if (command.OwnId is { } own) _commands.TryAdd(own, draft);
+            Command(draft, command, "");
+        }
+    }
+
+    private void Command(Draft draft, SourceCommand command, string inside)
+    {
+        if (!command.IsKnown) draft.Add(MoveOutcome.NeedsALook, inside, "Cuebot does not know this kind of command.");
+        else Judge(draft, _catalog.Lookup(DestinationArea.RecordType, RecordPrefix + command.Kind), inside, silentWhenReady: true);
+        if (command.Kind == "EventCommandModel")
+            Judge(draft, command.EventType is { Number: >= 0 and <= int.MaxValue } start ? _catalog.LookupEvent((int)start.Number) : _catalog.Lookup(DestinationArea.Event, ""), inside + "Event");
+
+        foreach (var rule in command.Requirements)
+        {
+            var where = inside + (rule.IsKnown ? $"Rule ({MoveTexts.Words(rule.Kind.Replace("RequirementModel", "", StringComparison.Ordinal))})" : "Rule");
+            if (rule.IsKnown) Judge(draft, _catalog.LookupRequirement(rule.Kind), where);
+            else draft.Add(MoveOutcome.NeedsALook, where, "Cuebot does not know this rule. Without it, the wrong people could use the command.");
+            Ask(draft, rule.Fields, where);
+        }
+        Steps(draft, command.Steps, inside + "Step ");
+        foreach (var (_, value) in command.Fields) Codes(draft, value);
+        foreach (var rule in command.Requirements) Codes(draft, rule.Fields);
+        Ask(draft, command.Fields, inside);
+
+        var number = 0;
+        foreach (var inner in command.Inner()) Command(draft, inner, $"{inside}Inside {(++number).ToString(CultureInfo.InvariantCulture)}, ");
+    }
+
+    private void Steps(Draft draft, IReadOnlyList<SourceStep> steps, string prefix)
+    {
+        for (var i = 0; i < steps.Count; i++)
+        {
+            var step = steps[i];
+            var number = prefix + (i + 1).ToString(CultureInfo.InvariantCulture);
+            var where = $"{number} ({StepDestinations.Title(step)})";
+            if (!step.Enabled && step.IsKnown)
+            {
+                // It does nothing in the other bot either, so it cannot make the command worse.
+                draft.Add(MoveOutcome.Ready, where, "Switched off in the other bot. It stays switched off and was not judged.");
+                continue;
+            }
+            foreach (var entry in _steps.Find(step))
+            {
+                Judge(draft, entry, where);
+                // Cuebot asks for approval of these even where it has the same step.
+                if (entry.IsKnown && OutcomeOf(entry) < MoveOutcome.NeedsYou && ReviewOf(step.Risk) is { } what)
+                    Judge(draft, what, where);
+            }
+            if (step.Risk.HasFlag(SourceRisk.PageCode))
+                draft.Add(MoveOutcome.Differs, where, "This overlay has its own page code. Cuebot cannot tell yet if you changed it. Your changes stay off until you read them.");
+            if (step.IsKnown) _services.Add(Compact(step.Kind[..^"ActionModel".Length]));
+            Ask(draft, step.Fields, where);
+            Codes(draft, step.Fields);
+            if (step.Kind == "CommandActionModel" && step.Fields.Choice("ActionType")?.Number == 0) Call(draft, step, where);
+            Steps(draft, step.Children, number + ".");
+        }
+    }
+
+    private ProfileDestinationEntry? ReviewOf(SourceRisk risk) => risk switch
+    {
+        _ when risk.HasFlag(SourceRisk.Input) => _catalog.Lookup(DestinationArea.Action, "4:Input/0 Click, key"),
+        _ when risk.HasFlag(SourceRisk.File) => _catalog.Lookup(DestinationArea.Action, "13:File/0 Save"),
+        _ => null,   // the other risky steps need the streamer by their own rule
+    };
+
+    private void Call(Draft draft, SourceStep step, string where)
+    {
+        if (step.Fields.Id("CommandID") is { } id) _calls.Add((draft, id));
+        else if (string.IsNullOrEmpty(step.Fields.Text("PreMadeType"))) draft.Add(MoveOutcome.NeedsALook, where, "No command is chosen in this step.");
+        else draft.Add(MoveOutcome.NeedsALook, where, "It runs a built-in command of the other bot. Look for the same one in Cuebot.");
+    }
+
+    /// <summary>A command that runs another one works only as well as that one does, however long the chain is.</summary>
+    private void FollowCalls()
+    {
+        var callers = _calls.Where(c => _commands.ContainsKey(c.Called)).ToLookup(c => _commands[c.Called], c => c.Caller);
+        foreach (var (caller, called) in _calls)
+            if (!_commands.ContainsKey(called)) caller.Add(MoveOutcome.NeedsALook, "", "It runs a command that is no longer in this backup.");
+        var own = _drafts.ToDictionary(d => d, d => d.Outcome);
+        var changed = new Queue<Draft>(_commands.Values.Where(d => d.Outcome > MoveOutcome.Ready));
+        while (changed.TryDequeue(out var called))
+            foreach (var caller in callers[called])
+                if (caller.Outcome < called.Outcome)
+                {
+                    caller.Raise(called.Outcome);
+                    changed.Enqueue(caller);
+                }
+        foreach (var (caller, id) in _calls.Distinct())
+            if (_commands.TryGetValue(id, out var called) && called != caller && called.Outcome > own[caller])
+                caller.Add(called.Outcome, "", $"It runs \"{called.Name}\", and for that one the answer is: {MoveTexts.Title(called.Outcome)}.");
+    }
+
+    /// <summary>Numbers that meant something else in older versions are asked, never guessed.</summary>
+    private void Ask(Draft draft, SourceFields fields, string where)
+    {
+        // A mode that has no random voice does not use this list.
+        var skipVoices = fields.Choice("ActionType") is { IsUncertain: false } && fields["RandomVoiceType"] is not null;
+        foreach (var (name, value) in fields)
+        {
+            if (name == "RandomVoiceType" && skipVoices) continue;
+            Ask(draft, name, value, where);
+        }
+    }
+
+    private void Ask(Draft draft, string name, SourceValue value, string where)
+    {
+        if (value.Choice is { IsUncertain: true } choice)
+        {
+            var question = $"What did you choose for \"{MoveTexts.Words(name)}\": {string.Join(" or ", choice.Meanings.Select(MoveTexts.Words))}? The backup does not say which.";
+            draft.Add(MoveOutcome.NeedsYou, where, question);
+            _tasks.Add(MoveTaskKind.Question, question, draft.Name);
+        }
+        foreach (var item in value.Items) Ask(draft, name, item, where);
+        if (value.Kind == SourceValueKind.Map) Ask(draft, value.Fields, where);
+    }
+
+    private void Codes(Draft draft, SourceFields fields)
+    {
+        foreach (var (name, value) in fields) Codes(draft, value, name is "Script" or "Javascript" or "HTML" or "CSS" or "Head");
+    }
+
+    private void Codes(Draft draft, SourceValue value, bool isCode = false)
+    {
+        if (value.Text is { } text)
+        {
+            foreach (var name in TextCodes.Find(text))
+            {
+                if (draft.TextCodes.ContainsKey(name)) continue;
+                var status = TextCodes.Judge(name, _names);
+                if (isCode && status == TextCodeStatus.Unknown) continue;   // programs use the dollar sign for their own things
+                draft.TextCodes[name] = status;
+                switch (status)
+                {
+                    case TextCodeStatus.Differs:
+                        draft.Add(MoveOutcome.Differs, "$" + name, "Cuebot has this text code in another form. Check what it says.");
+                        break;
+                    case TextCodeStatus.NotYet:
+                        draft.Add(MoveOutcome.Later, "$" + name, "Cuebot cannot answer this text code yet.");
+                        break;
+                    case TextCodeStatus.Unknown:
+                        draft.Add(MoveOutcome.NeedsALook, "$" + name, "Cuebot does not know this text code. It may be ordinary text.");
+                        break;
+                }
+            }
+        }
+        foreach (var item in value.Items) Codes(draft, item, isCode);
+        if (value.Kind == SourceValueKind.Map) Codes(draft, value.Fields);
+    }
+
+    private static string Named(string name) => MoveTexts.Line(name) is { Length: > 0 } text ? text : "(no name)";
+
+    private static MoveGroup GroupOf(SourceCommand command) => command.Kind switch
+    {
+        _ when command.IsGame || command.Kind.EndsWith("GameCommandModel", StringComparison.Ordinal) => MoveGroup.Games,
+        "ChatCommandModel" or "UserOnlyChatCommandModel" => MoveGroup.ChatCommands,
+        "ActionGroupCommandModel" => MoveGroup.ActionGroups,
+        "TimerCommandModel" => MoveGroup.Timers,
+        "EventCommandModel" => MoveGroup.Events,
+        "WebhookCommandModel" or "StreamlootsCardCommandModel" or "CrowdControlEffectCommandModel" => MoveGroup.ServiceCommands,
+        "TwitchBitsCommandModel" or "KickKicksCommandModel" or "TwitchCustomPowerUpCommandModel" or "TrovoSpellCommandModel" => MoveGroup.Rewards,
+        _ when command.Kind.EndsWith("ChannelPointsCommandModel", StringComparison.Ordinal) => MoveGroup.Rewards,
+        _ => MoveGroup.OtherCommands,
+    };
+
+    private static string KindOf(SourceCommand command) => command.Kind switch
+    {
+        SourceCommand.Unknown => "Unknown kind of command",
+        "UserOnlyChatCommandModel" => "Chat command for one viewer",
+        "CustomCommandModel" when command.Embedded => "Command used by another item",
+        _ => MoveTexts.Words(command.Kind.Replace("CommandModel", "", StringComparison.Ordinal)),
+    };
+
+    private static string DetailOf(SourceCommand command)
+    {
+        var parts = new List<string>();
+        if (command.Triggers.Count > 0)
+            parts.Add(string.Join(", ", command.Triggers.Take(5).Select(t => (command.NeedsExclamation ? "!" : "") + MoveTexts.Line(t, 40))) + (command.Triggers.Count > 5 ? ", …" : ""));
+        if (command.EventType?.Name is { } start) parts.Add(MoveTexts.Words(start));
+        if (command.Group is { } group) parts.Add($"Group {MoveTexts.Line(group, 60)}");
+        if (!command.Enabled) parts.Add("Switched off in the other bot");
+        return string.Join(" · ", parts);
+    }
+}
