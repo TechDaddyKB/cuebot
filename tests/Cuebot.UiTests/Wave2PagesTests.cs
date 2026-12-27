@@ -433,15 +433,18 @@ public sealed class Wave2PagesTests : IAsyncDisposable
         Pump();
         window.GetVisualDescendants().OfType<Cuebot.App.Controls.CollapsibleCard>()
             .Single(c => c.CardId == "timers.groups").IsExpanded = true;
-        Pump();
+        Save(window, "timer-groups-empty");
 
         var view = Assert.Single(window.GetVisualDescendants().OfType<TimerGroupsView>());
-        var addDefault = view.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, "+ Default group"));
-        addDefault.Command!.Execute(null);
+        var allGroups = view.GetVisualDescendants().OfType<ToggleSwitch>().Single();
+        Assert.False(allGroups.IsEffectivelyVisible);
+        view.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, "+ Timer group")).Command!.Execute(null);
         Pump();
-        Assert.False(addDefault.IsEffectivelyVisible);
+        Assert.True(allGroups.IsEffectivelyVisible);
+        Save(window, "timer-groups-new");
         var group = Assert.Single(page.TimerGroups);
-        Assert.Equal("Default", group.Name);
+        Assert.Equal("Timer group", group.Name);
+        group.Name = "Reminders";
         Assert.Equal((decimal?)0, group.MinChatLines);
 
         var addMessage = view.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, "+ Message"));
@@ -457,6 +460,22 @@ public sealed class Wave2PagesTests : IAsyncDisposable
         group.Shuffle = true;
         group.OnlyWhileLive = true;
         group.Platforms.Single(p => p.Name == "Kick").IsSelected = true;
+        group.Members[1].Platforms.Single(p => p.Name == "Twitch").IsSelected = true;
+        Assert.Equal("Twitch", group.Members[1].PlatformsText);
+        Save(window, "timer-groups");
+        var theme = Avalonia.Application.Current!.RequestedThemeVariant;
+        Avalonia.Application.Current.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Light;
+        window.Width = 960;
+        window.Height = 600;
+        try
+        {
+            Pump();
+            view.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, "+ Action")).BringIntoView();
+            view.GetVisualDescendants().OfType<DropDownButton>().Last().Flyout!.ShowAt(view.GetVisualDescendants().OfType<DropDownButton>().Last());
+            Save(window, "timer-groups-light-960x600");
+            view.GetVisualDescendants().OfType<DropDownButton>().Last().Flyout!.Hide();
+        }
+        finally { Avalonia.Application.Current.RequestedThemeVariant = theme; }
         page.TimerGroupsOn = false;
         Pump();
 
@@ -467,7 +486,9 @@ public sealed class Wave2PagesTests : IAsyncDisposable
         Assert.True(saved.OnlyWhileLive && saved.Shuffle);
         Assert.Equal(["Kick"], saved.Platforms);
         Assert.Equal(Profile.Snapshot.FindAction("Hydrate")!.Id, saved.Members[0].ActionId);
+        Assert.Null(saved.Members[0].Platforms);
         Assert.Equal("Time for a break", saved.Members[1].Message);
+        Assert.Equal(["Twitch"], saved.Members[1].Platforms);
         AssertNoBindingErrors();
 
         var export = Page<Cuebot.App.ViewModels.Transfer.ImportExportViewModel>(vm);

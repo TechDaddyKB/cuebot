@@ -22,25 +22,11 @@ public sealed partial class TimersViewModel
         }
     }
 
-    public bool CanAddDefaultGroup => TimerGroups.All(g =>
-        !string.Equals(g.Name.Trim(), TimerGroupDefinition.DefaultName, StringComparison.OrdinalIgnoreCase));
-
-    [RelayCommand]
-    private void AddDefaultGroup()
-    {
-        if (CanAddDefaultGroup) AddGroup(TimerGroupDefinition.DefaultName);
-    }
-
     [RelayCommand]
     private void AddTimerGroup()
     {
         var names = TimerGroups.Select(g => g.Name.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        AddGroup(BundleImporter.UniqueName("Timer group", names));
-    }
-
-    private void AddGroup(string name)
-    {
-        (_profile.Profile.TimerGroups ??= []).Add(new TimerGroupDefinition { Name = name });
+        (_profile.Profile.TimerGroups ??= []).Add(new TimerGroupDefinition { Name = BundleImporter.UniqueName("Timer group", names) });
         _profile.NotifyChanged();
     }
 
@@ -67,7 +53,6 @@ public sealed partial class TimersViewModel
             .Select(a => new TimerGroupActionChoice(a.Id, a.Name)).ToArray();
         foreach (var group in TimerGroups) group.Refresh(actions);
         OnPropertyChanged(nameof(TimerGroupsOn));
-        OnPropertyChanged(nameof(CanAddDefaultGroup));
     }
 
     private TimerGroupItemViewModel WrapGroup(TimerGroupDefinition group) => new(group, _profile.NotifyChanged, RemoveGroup);
@@ -85,8 +70,7 @@ public sealed partial class TimerGroupItemViewModel : ObservableObject
         _changed = changed;
         _remove = remove;
         Members = new(definition.Members.Select(Wrap));
-        Platforms = StreamLiveState.Platforms.Concat(definition.Platforms ?? []).Distinct(StringComparer.OrdinalIgnoreCase)
-            .Select(p => new TimerGroupPlatformViewModel(p, definition, changed)).ToArray();
+        Platforms = TimerGroupPlatformViewModel.For(() => definition.Platforms, list => definition.Platforms = list, changed);
     }
 
     public TimerGroupDefinition Definition { get; }
@@ -194,12 +178,30 @@ public sealed partial class TimerGroupItemViewModel : ObservableObject
     }
 }
 
-public sealed partial class TimerGroupMemberViewModel(
-    TimerGroupMember definition, Action changed, Action<TimerGroupMemberViewModel> remove,
-    Action<TimerGroupMemberViewModel, int> move) : ObservableObject
+public sealed partial class TimerGroupMemberViewModel : ObservableObject
 {
-    public TimerGroupMember Definition { get; } = definition;
+    private readonly Action _changed;
+    private readonly Action<TimerGroupMemberViewModel> _remove;
+    private readonly Action<TimerGroupMemberViewModel, int> _move;
+
+    public TimerGroupMemberViewModel(TimerGroupMember definition, Action changed, Action<TimerGroupMemberViewModel> remove,
+        Action<TimerGroupMemberViewModel, int> move)
+    {
+        Definition = definition;
+        _changed = changed;
+        _remove = remove;
+        _move = move;
+        Platforms = TimerGroupPlatformViewModel.For(() => definition.Platforms, list => definition.Platforms = list, () =>
+        {
+            OnPropertyChanged(nameof(PlatformsText));
+            changed();
+        });
+    }
+
+    public TimerGroupMember Definition { get; }
     public bool IsAction => Definition.ActionId.HasValue;
+    public IReadOnlyList<TimerGroupPlatformViewModel> Platforms { get; }
+    public string PlatformsText => Definition.Platforms is { Count: > 0 } own ? string.Join(", ", own) : "Group's platforms";
     public IReadOnlyList<TimerGroupActionChoice> Actions { get; private set; } = [];
 
     public TimerGroupActionChoice? SelectedAction
@@ -210,7 +212,7 @@ public sealed partial class TimerGroupMemberViewModel(
             if (value is null || value.Id == Definition.ActionId) return;
             Definition.ActionId = value.Id;
             OnPropertyChanged();
-            changed();
+            _changed();
         }
     }
 
@@ -222,7 +224,7 @@ public sealed partial class TimerGroupMemberViewModel(
             if (Definition.Message == value) return;
             Definition.Message = value;
             OnPropertyChanged();
-            changed();
+            _changed();
         }
     }
 
@@ -234,7 +236,7 @@ public sealed partial class TimerGroupMemberViewModel(
             if (Definition.Enabled == value) return;
             Definition.Enabled = value;
             OnPropertyChanged();
-            changed();
+            _changed();
         }
     }
 
@@ -248,29 +250,32 @@ public sealed partial class TimerGroupMemberViewModel(
         OnPropertyChanged(nameof(SelectedAction));
     }
 
-    [RelayCommand] private void Remove() => remove(this);
-    [RelayCommand] private void MoveUp() => move(this, -1);
-    [RelayCommand] private void MoveDown() => move(this, 1);
+    [RelayCommand] private void Remove() => _remove(this);
+    [RelayCommand] private void MoveUp() => _move(this, -1);
+    [RelayCommand] private void MoveDown() => _move(this, 1);
 }
 
 public sealed record TimerGroupActionChoice(Guid Id, string Name);
 
-public sealed class TimerGroupPlatformViewModel(string name, TimerGroupDefinition definition, Action changed) : ObservableObject
+/// <summary>One platform box of a group or of one item. No box ticked is saved as no list.</summary>
+public sealed class TimerGroupPlatformViewModel(
+    string name, Func<List<string>?> get, Action<List<string>?> set, Action changed) : ObservableObject
 {
+    public static IReadOnlyList<TimerGroupPlatformViewModel> For(Func<List<string>?> get, Action<List<string>?> set, Action changed) =>
+        StreamLiveState.Platforms.Concat(get() ?? []).Distinct(StringComparer.OrdinalIgnoreCase)
+            .Select(p => new TimerGroupPlatformViewModel(p, get, set, changed)).ToArray();
+
     public string Name { get; } = name;
 
     public bool IsSelected
     {
-        get => definition.Platforms?.Contains(Name, StringComparer.OrdinalIgnoreCase) == true;
+        get => get()?.Contains(Name, StringComparer.OrdinalIgnoreCase) == true;
         set
         {
             if (value == IsSelected) return;
-            if (value) (definition.Platforms ??= []).Add(Name);
-            else
-            {
-                definition.Platforms?.RemoveAll(p => string.Equals(p, Name, StringComparison.OrdinalIgnoreCase));
-                if (definition.Platforms?.Count == 0) definition.Platforms = null;
-            }
+            var list = get()?.Where(p => !string.Equals(p, Name, StringComparison.OrdinalIgnoreCase)).ToList() ?? [];
+            if (value) list.Add(Name);
+            set(list.Count == 0 ? null : list);
             OnPropertyChanged();
             changed();
         }

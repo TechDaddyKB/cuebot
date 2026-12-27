@@ -990,14 +990,14 @@
     "timers.setGroupState": {
       "description": "Turns a timer group on or off. Cuebot saves the change on the Timers page.",
       "fields": {
-        "group": "The name from the Timer groups card, like Default.",
+        "group": "The name from the Timer groups card, like Reminders.",
         "state": "Pick Enable to turn it on, Disable to turn it off, or Toggle to flip its switch."
       }
     },
     "timers.runNextInGroup": {
       "description": "Gives the next item in a timer group its turn now. The group still needs to be on, meet its chat and live rules, and finish any item already running.",
       "fields": {
-        "group": "The name from the Timer groups card, like Default."
+        "group": "The name from the Timer groups card, like Reminders."
       },
       "variables": {
         "timerGroupStarted": "True when Cuebot took a turn. You can use it in the next step while the item runs."

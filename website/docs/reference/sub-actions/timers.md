@@ -30,7 +30,7 @@ Gives the next item in a timer group its turn now. The group still needs to be o
 
 | Setting | What to put in |
 | --- | --- |
-| **Timer group** | The name from the Timer groups card, like Default. |
+| **Timer group** | The name from the Timer groups card, like Reminders. |
 
 **Variables it adds**
 
@@ -46,7 +46,7 @@ Turns a timer group on or off. Cuebot saves the change on the Timers page.
 
 | Setting | What to put in |
 | --- | --- |
-| **Timer group** | The name from the Timer groups card, like Default. |
+| **Timer group** | The name from the Timer groups card, like Reminders. |
 | **State** | Pick Enable to turn it on, Disable to turn it off, or Toggle to flip its switch. Options: Enable, Disable, Toggle. Starts as: `Enable`. |
 
 <small>Type id: `timers.setGroupState`</small>
