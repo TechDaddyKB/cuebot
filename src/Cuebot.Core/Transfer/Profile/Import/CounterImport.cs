@@ -17,6 +17,13 @@ internal sealed class CounterImport : IProfileImportPart
         return documents.Length == 0 ? "" : Path.Combine(documents, "Cuebot counters");
     }
 
+    internal static string? NumberProblem(double? amount, out object? number)
+    {
+        number = amount is { } saved ? CounterValues.FromNumber(saved) : null;
+        if (amount is { } value && Math.Abs(value) > 1e15) return "Its number is too large.";
+        return number is null ? "Its number could not be read." : null;
+    }
+
     public void Plan(ProfileImportBuilder builder)
     {
         var free = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -33,7 +40,7 @@ internal sealed class CounterImport : IProfileImportPart
         {
             var item = builder.Item(counter.Id);
             var name = SetTextStep.NameOf(counter.Name);
-            var number = counter.Amount is { } saved ? saved == 0 ? 0L : CounterValues.FromNumber(saved) : null;
+            var numberProblem = NumberProblem(counter.Amount, out var number);
             var decimals = number is decimal || fractions.Contains(counter.Name);
             if (Problem() is { } problem)
             {
@@ -50,14 +57,19 @@ internal sealed class CounterImport : IProfileImportPart
             }
             var role = Role(name);
             static string Role(string key) => "global/" + key.ToUpperInvariant();
-            bool Taken(string key) => (builder.Globals.Contains(key) || Has(key)) && !builder.IsKnown(counter.Id, Role(key));
-            // Extras without a value are left over from something else, unless they are the ones this import would set.
-            bool Has(string key) => builder.Globals.GetCounterOptions(key) is { IsDefault: false } options && options != Extras(key);
-            CounterOptions Extras(string key) => new(counter.ResetOnStart, counter.SaveToFile ? FileFor(key) : null, decimals);
-            string? FileFor(string key) => folder.Length > 0 && Path.Combine(folder, key + ".txt") is var path
-                && builder.Globals.TextFileProblem(path, key) is null ? path : null;
+            // A saved path and its approval can outlive a value. They still belong to the original counter.
+            bool Taken(string key) => (builder.Globals.Contains(key) || !builder.Globals.GetCounterOptions(key).IsDefault)
+                && !builder.IsKnown(counter.Id, Role(key));
+            string? FileFor(string key)
+            {
+                if (folder.Length == 0 || folder.StartsWith("//", StringComparison.Ordinal) || folder.StartsWith(@"\\", StringComparison.Ordinal)) return null;
+                var path = Path.Combine(folder, key + ".txt");
+                if (builder.Globals.TextFileProblem(path, key) is not null) return null;
+                if (File.Exists(path) && builder.Globals.GetCounterOptions(key).TextFile != path) return null;
+                return path;
+            }
 
-            var extras = Extras(name);
+            var extras = new CounterOptions(counter.ResetOnStart, counter.SaveToFile ? FileFor(name) : null, decimals);
             builder.Counters[counter.Name] = new ImportedCounter(name, null, decimals);
             if (name != counter.Name) item.Note($"In Cuebot it is called \"{name}\".");
             if (counter.SaveToFile)
@@ -72,9 +84,7 @@ internal sealed class CounterImport : IProfileImportPart
             {
                 if (!VariableNames.IsValid(name)) return "It has no name Cuebot could use.";
                 if (!free.Add(name)) return "Another counter has the same name in Cuebot.";
-                if (counter.Amount is not { } amount || !double.IsFinite(amount)) return "Its number could not be read.";
-                if (Math.Abs(amount) > 1e15) return "Its number is too large.";
-                return number is null ? "Its number could not be read." : null;
+                return numberProblem;
             }
         }
         if (shared.Length == 0) return;

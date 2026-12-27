@@ -36,6 +36,11 @@ public static class CounterValues
         try
         {
             var value = (decimal)number;
+            // The cast smooths out floating point noise, but can also erase a large number's entire fraction.
+            if (Math.Abs(number) >= 1e13 && value == decimal.Truncate(value) && number != Math.Truncate(number)
+                && decimal.TryParse(number.ToString("R", System.Globalization.CultureInfo.InvariantCulture),
+                    System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var precise))
+                value = precise;
             return value == 0 ? null : value;
         }
         catch (OverflowException)

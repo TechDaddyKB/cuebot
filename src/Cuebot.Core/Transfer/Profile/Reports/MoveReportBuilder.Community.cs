@@ -1,5 +1,5 @@
-using System.Globalization;
 using Cuebot.Core.Transfer.Profile.Destinations;
+using Cuebot.Core.Transfer.Profile.Import;
 
 namespace Cuebot.Core.Transfer.Profile.Reports;
 
@@ -30,9 +30,10 @@ public sealed partial class MoveReportBuilder
 
         foreach (var counter in _profile.Counters)
         {
+            var problem = CounterImport.NumberProblem(counter.Amount, out var number);
             var draft = Item(counter, MoveGroup.Counters, counter.Name, "Counter", "CounterModel",
-                counter.Amount is { } amount ? "Stands at " + amount.ToString("0.##########", CultureInfo.InvariantCulture) : "");
-            if (counter.Amount is null) draft.Add(MoveOutcome.NeedsALook, "", "The number of this counter could not be read. Look it up in the other bot.");
+                problem is null ? "Stands at " + Actions.VariableResolver.Format(number) : "");
+            if (problem is not null) draft.Add(MoveOutcome.NeedsALook, "", problem + " Look it up in the other bot.");
             if (counter.SaveToFile) Judge(draft, _catalog.LookupField("CounterModel", "SaveToFile"), "Text file");
         }
         foreach (var group in _profile.CommandGroups) Item(group, MoveGroup.CommandGroups, group.Name, "Command group", "CommandGroupSettingsModel");

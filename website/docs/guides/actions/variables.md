@@ -177,9 +177,12 @@ click **Set**.
 
 Deleting the variable on this page removes its extras too.
 
-**Counters you move from another bot** keep these extras. For a counter that wrote to a text file, Cuebot puts the path of
-a new file in your documents folder, in **Cuebot counters**. Nothing is written until you select the counter here and click
-**Set**. Then point your text source in OBS at the new file.
+**Counters you move from another bot** keep decimal values and can start over at zero. Cuebot skips numbers above
+1,000,000,000,000,000 or below −1,000,000,000,000,000. If a name is taken, look for a number after it, like **wins2**.
+
+For each text file, check the suggested path in **Cuebot counters** in your documents folder. Create the folder if it
+doesn't exist, or choose a new file in an existing folder. Use a different file for each profile. Click **Set** to allow
+Cuebot to write that file, then point OBS at it. Undoing the import leaves the text file on your computer.
 
 ## Viewer variables
 

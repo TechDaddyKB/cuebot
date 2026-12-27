@@ -31,7 +31,7 @@
     "event_sentinel": "This marks a menu choice or empty selection. There is nothing to run.",
     "exact_match": "This works the same way in Cuebot.",
     "extra_settings": "Extra settings may contain passwords. Cuebot counts them without showing their names or values.",
-    "field_counter_file": "Cuebot picks a new file for this counter. Press Set on the Variables page to allow it, then point OBS at that file.",
+    "field_counter_file": "Check or choose a new file on the Variables page. Make sure the folder exists. Press Set to allow Cuebot to write the file, then point OBS at it.",
     "field_crowdcontrol_phase3": "Moves during setup import to match Crowd Control effects after you reconnect.",
     "field_currency_differs": "Check role bonuses and how often viewers earn points. Cuebot calculates these differently.",
     "field_game_shared": "This will move with the first chat games.",

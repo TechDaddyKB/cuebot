@@ -127,7 +127,7 @@ public sealed class GlobalVariables : IDisposable
             if (approve && path is not null && TextFileProblem(path, name) is { } problem) throw new ArgumentException(problem);
             var old = _counters.GetValueOrDefault(name);
             var approved = _approvedPaths.GetValueOrDefault(name);
-            var allowed = approve || approved == path ? path : null;
+            var allowed = approve || (approved == path && old?.TextFile == path) ? path : null;
             if (approved != allowed)
             {
                 if (approved is not null) _textFiles?.Forget(Path.GetFullPath(approved));

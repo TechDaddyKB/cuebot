@@ -174,7 +174,7 @@ internal sealed class CounterStep : ISourceStepTranslator
         var amount = context.Text(step.Fields.Text("Amount") ?? (step.Fields["Amount"]?.Number is { } saved ? saved.ToString(CultureInfo.InvariantCulture) : "")).Trim();
         if (StepTexts.TryNumber(amount, out var number))
         {
-            amount = StepTexts.Text(number);
+            amount = number.ToString("0.############################", CultureInfo.InvariantCulture);
         }
         else if (StepTexts.IsFixed(amount)) return StepTranslation.Nothing("Its amount is not a number.");
         return Set(mode == 0 ? "Increment" : "Value", amount);

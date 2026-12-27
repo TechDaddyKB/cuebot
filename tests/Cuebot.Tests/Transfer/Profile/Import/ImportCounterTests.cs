@@ -115,6 +115,8 @@ public sealed class ImportCounterTests : IAsyncLifetime
     }
 
     [Theory]
+    [InlineData(0.1, "0.2", 0, "0.3")]
+    [InlineData(0, "0.0000000000001", 0, "0.0000000000001")]
     [InlineData(2.5, "0.5", 0, "3")]
     [InlineData(2.5, "0.25", 0, "2.75")]
     [InlineData(4, "0.5", 0, "4.5")]
@@ -147,5 +149,123 @@ public sealed class ImportCounterTests : IAsyncLifetime
         Assert.Equal(0L, H.Globals.GetValue("deaths2"));
         Assert.Equal(FileOf("mine"), H.Globals.GetCounterOptions("deaths").TextFile);
         Assert.False(H.Globals.Contains("deaths"));
+    }
+
+    [Fact]
+    public async Task A_matching_file_permission_without_a_value_still_belongs_to_the_streamer()
+    {
+        H.Globals.SetCounterOptions("wins", new CounterOptions(TextFile: FileOf("wins")));
+        H.Globals.Flush();
+        File.WriteAllText(FileOf("wins"), "mine");
+        Counter("wins", 2, file: true);
+        await ImportAsync();
+        H.Globals.Flush();
+        Assert.Equal("mine", File.ReadAllText(FileOf("wins")));
+        Assert.True(H.Globals.CounterFileNeedsApproval("wins2"));
+        await H.Import.UndoAsync();
+        Assert.Equal(FileOf("wins"), H.Globals.GetCounterOptions("wins").TextFile);
+        Assert.Equal("mine", File.ReadAllText(FileOf("wins")));
+    }
+
+    [Fact]
+    public async Task A_number_too_large_to_import_is_flagged_in_the_report()
+    {
+        Counter("wins", 1e25);
+        var line = MoveReportBuilder.Build(await _w.ReadAsync()).Items.Single(i => i.Group == MoveGroup.Counters);
+        Assert.Contains(line.Reasons, r => r.Text.Contains("too large"));
+        await ImportAsync();
+        Assert.False(H.Globals.Contains("wins"));
+    }
+
+    [Fact]
+    public async Task A_fraction_keeps_its_significant_digits_across_import_and_restart()
+    {
+        Counter("wins", 123456789012345.5);
+        await ImportAsync();
+        H.Save();
+        await _w.RestartAsync();
+        Assert.Equal("123456789012345.5", H.Globals.Get("wins"));
+        Assert.Equal(ProfileImportStatus.Unchanged, (await ImportAsync()).Status);
+    }
+
+    [Fact]
+    public async Task A_network_folder_is_not_proposed_or_probed()
+    {
+        Counter("wins", 5, file: true);
+        await ImportAsync(new() { CounterFolder = "//example.invalid/counters" });
+        Assert.Null(H.Globals.GetCounterOptions("wins").TextFile);
+    }
+
+    [Fact]
+    public async Task The_proposed_file_does_not_replace_an_existing_file()
+    {
+        File.WriteAllText(FileOf("wins"), "streamer");
+        Counter("wins", 5, file: true);
+        await ImportAsync();
+        Assert.NotEqual(FileOf("wins"), H.Globals.GetCounterOptions("wins").TextFile);
+        await H.Import.UndoAsync();
+        Assert.Equal("streamer", File.ReadAllText(FileOf("wins")));
+    }
+
+    [Fact]
+    public async Task A_permission_left_after_restoring_an_older_profile_does_not_approve_a_new_import()
+    {
+        Directory.CreateDirectory(H.Folder);
+        File.WriteAllText(Path.Combine(H.Folder, GlobalVariables.CounterApprovalsFileName),
+            new JsonObject { ["wins"] = FileOf("wins") }.ToJsonString());
+        await _w.RestartAsync();
+        Counter("wins", 5, file: true);
+        await ImportAsync();
+        H.Globals.Flush();
+        Assert.False(File.Exists(FileOf("wins")));
+        Assert.True(H.Globals.CounterFileNeedsApproval("wins"));
+    }
+
+    [Fact]
+    public async Task A_counter_with_an_existing_name_is_renamed_for_reading_and_writing()
+    {
+        H.Globals.SetValue("wins", 12L, persist: true);
+        Counter("wins", 0.1 + 0.2);
+        _w.AddChat("Count", "count", [Step("CounterActionModel", 8, new() { ["CounterName"] = "wins", ["ActionType"] = 0, ["Amount"] = "0.2" }),
+            Step("SpecialIdentifierActionModel", 12, new() { ["SpecialIdentifierName"] = "output", ["ReplacementText"] = "$wins", ["MakeGloballyUsable"] = true })]);
+        await ImportAsync();
+        Assert.Equal("0.3", H.Globals.Get("wins2"));
+        Assert.Equal(ProfileImportStatus.Unchanged, (await ImportAsync()).Status);
+        var action = H.Action("Count");
+        action.Enabled = true;
+        StepApproval.Approve(action, StepApproval.Pending(action).Select(s => s.Hash));
+        Assert.True(await H.Get<ActionEngine>().RunAsync(action, Chat.Message("!count").Args));
+        Assert.Equal("0.5", H.Globals.Get("output"));
+        Assert.Equal(12L, H.Globals.GetValue("wins"));
+    }
+
+    [Fact]
+    public async Task A_second_profile_cannot_reuse_the_first_profiles_output()
+    {
+        Counter("wins", 3, file: true);
+        await ImportAsync();
+        H.Globals.SetCounterOptions("wins", H.Globals.GetCounterOptions("wins"));
+        H.Globals.Flush();
+
+        var other = _w.Open("other");
+        Counter("wins", 9, file: true);
+        await other.ImportAsync(await _w.ReadAsync(), Options);
+        Assert.Null(other.Globals.GetCounterOptions("wins").TextFile);
+        other.Globals.Flush();
+        Assert.Equal("3", File.ReadAllText(FileOf("wins")));
+        await H.Import.UndoAsync();
+        Assert.Equal("3", File.ReadAllText(FileOf("wins")));
+    }
+
+    [Fact]
+    public async Task A_folder_link_is_not_a_counter_destination()
+    {
+        if (OperatingSystem.IsWindows()) return; // Creating a link can need special rights.
+        var link = Path.Combine(_files.Path, "link");
+        Directory.CreateSymbolicLink(link, H.Folder);
+        Counter("wins", 3, file: true);
+        await ImportAsync(new() { CounterFolder = link });
+        Assert.Null(H.Globals.GetCounterOptions("wins").TextFile);
+        Assert.False(File.Exists(Path.Combine(H.Folder, "wins.txt")));
     }
 }
