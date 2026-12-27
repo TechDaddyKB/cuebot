@@ -59,6 +59,31 @@ public sealed class ProfilePrivacyTests
     }
 
     [Fact]
+    public async Task Header_placeholders_are_not_logins_and_passwords_starting_with_a_dollar_are()
+    {
+        using var f = new SourceFixture();
+        f.Json["SAMMIAPIPassword"] = "$actualKey";
+        f.AddCommand("ChatCommandModel", 1, steps: [
+            Step("WebRequestActionModel", 11, new() { ["CustomHeaders"] = new JsonObject
+                { ["Authorization"] = "Bearer $session", ["X-Token"] = "$secret" } }),
+            Step("ChatActionModel", 1, new() { ["ChatText"] = "Welcome $session and $secret" }),
+        ]);
+        f.Quotes.Add((1, "$actualKey", null, null));
+        using var p = await f.ReadAsync();
+        var steps = p.Commands.Single().Steps;
+        Assert.Equal("Bearer $session", steps[0].Fields.Map("CustomHeaders").Text("Authorization"));
+        Assert.Equal("Welcome $session and $secret", steps[1].Fields.Text("ChatText"));
+        Assert.Equal("[[redacted:1]]", p.Quotes.Single().Text);
+    }
+
+    [Theory]
+    [InlineData("pwd=x")]
+    [InlineData("https://host.invalid/?pass=abc")]
+    [InlineData("https://host.invalid/?api%5Fkey=abc")]
+    public void Short_assigned_passwords_are_removed(string text) =>
+        Assert.Contains("[[redacted:", new SecretScanner().Clean(text, SecretTextKind.Plain, _ => 1), StringComparison.Ordinal);
+
+    [Fact]
     public void Encoded_values_are_checked_also_inside_scripts()
     {
         const string key = "OrchardSampleKey";

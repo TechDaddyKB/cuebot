@@ -136,8 +136,10 @@ internal sealed class SourceCommandReader(SourceDatabase database, SourceReadLog
             string name;
             try { name = property.Name; }
             catch (InvalidOperationException) { continue; }
-            if (privateValue && name == "Value" || IsSecret(name))
+            if (privateValue && name == "Value" || SecretNames.IsNeverRead(name))
                 Remember(secrets, SourceCleaner.String(property.Value));
+            else if (SecretNames.SoundsSecret(name) && SourceCleaner.String(property.Value) is { } text && !SecretScanner.IsPlaceholder(text))
+                Remember(secrets, text);
         }
     }
 

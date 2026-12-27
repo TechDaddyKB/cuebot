@@ -66,6 +66,15 @@ moved into its first profile yet.
 
 Sign-ins and keys are **never** put in backups. If you restore a [backup](backups.md) on a **new** computer, sign in again.
 
+## Profiles from another bot
+
+Keep the original backup private. It can contain passwords, viewer names and notes. Cuebot reads a private copy
+and leaves the original alone. The copy stays out of Cuebot backups and problem reports. If Cuebot closes unexpectedly,
+it tries to remove the copy the next time it starts.
+
+Check scripts, web requests and chat messages yourself before sharing them. A scan can miss keys in text,
+especially short passwords inside longer messages.
+
 ## Privacy
 
 Cuebot has no tracking and sends no statistics. It connects to a service (like Twitch or OBS) only when you set it up,

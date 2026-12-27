@@ -85,7 +85,7 @@ public sealed partial class SecretScanner
         var found = new List<(int Start, int End, SecretReason Reason)>();
         FindKnown(text, found);
         FindEncoded(text, kind, found);
-        if (text.Length >= ShortSecret) FindLikely(text, kind, found);
+        if (text.Length >= 5) FindLikely(text, kind, found);
         FindUserFolders(text, found);
         return Replace(text, found, number);
     }
@@ -235,11 +235,17 @@ public sealed partial class SecretScanner
             var value = equals < 0 ? part : equals + 1;
             if (next > value && !IsVariable(text[value..next]))
             {
-                if (equals > 0 && (SecretNames.SoundsSecret(text[part..equals]) || text[part..equals].Equals("code", StringComparison.OrdinalIgnoreCase))) found.Add((value, next, SecretReason.FieldName));
+                if (equals > 0 && PrivateParameter(text[part..equals])) found.Add((value, next, SecretReason.FieldName));
                 else if (!isPublic && LooksRandom(text.AsSpan(value, next - value)) && !IsFileName(text.AsSpan(value, next - value))) found.Add((value, next, SecretReason.Address));
             }
             at = next;
         }
+    }
+
+    private static bool PrivateParameter(string name)
+    {
+        name = Uri.UnescapeDataString(name);
+        return SecretNames.SoundsSecret(name) || name.Equals("code", StringComparison.OrdinalIgnoreCase) || name.Equals("pass", StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool IsFileName(ReadOnlySpan<char> part)
@@ -255,6 +261,8 @@ public sealed partial class SecretScanner
     }
 
     /// <summary>A text code of the other bot, filled in when it runs, or a marker: nothing secret in the text itself.</summary>
+    internal static bool IsPlaceholder(string text) => IsVariable(AfterScheme(text));
+
     private static bool IsVariable(string value) =>
         value.StartsWith(Marker, StringComparison.Ordinal) || (value.Length > 1 && value[0] == '$' && value.Skip(1).All(c => char.IsAsciiLetterOrDigit(c) || c == '_'));
 
