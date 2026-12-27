@@ -345,7 +345,7 @@ public sealed partial class OverlayServer : IAsyncDisposable
         };
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(_stopping.Token, context.RequestAborted);
         client.Outbox.Enqueue(Hello(overlay, _services.SessionData, _services.AlertQueue, _services.Polls, _services.Giveaways, _services.Media,
-            Currency(_services.Spending?.Settings.Currency)));
+            _services.ViewerQueue, Currency(_services.Spending?.Settings.Currency)));
         _clients[connection.Id] = client;
         if (client.Order != 0) Render(overlay.Id);
         Presence.Opened(overlay.Id);
@@ -371,13 +371,13 @@ public sealed partial class OverlayServer : IAsyncDisposable
     /// <summary>
     /// The overlay, plus the current stream totals and recent alerts (StreamElements' <c>session.data</c> and
     /// <c>recents</c>), whether the alert queue is paused or muted (<c>alerts {paused, muted}</c>) and the latest poll
-    /// and prediction from each source (<c>polls</c>), the current giveaway (<c>giveaway</c>, null when none) and media
-    /// requests (<c>media</c>), and the streamer's currency (<c>currency {code, name, symbol}</c>, from the Spending
+    /// and prediction from each source (<c>polls</c>), the current giveaway (<c>giveaway</c>, null when none), media
+    /// requests (<c>media</c>) and the viewer queue (<c>queue</c>), and the streamer's currency (<c>currency {code, name, symbol}</c>, from the Spending
     /// settings) that widgets show money in. Totals are added up as they arrive, without converting between currencies.
     /// </summary>
     private static OverlayMessage Hello(Overlay overlay, Cuebot.Core.Overlays.Session.SessionDataStore? session,
         OverlayAlertQueue? alerts, Cuebot.Core.Polls.PollTracker? polls, Cuebot.Core.Giveaways.Giveaways? giveaways,
-        Cuebot.Core.Media.MediaRequests? media, JsonObject currency) => new(new JsonObject
+        Cuebot.Core.Media.MediaRequests? media, Cuebot.Core.ViewerQueues.ViewerQueue? queue, JsonObject currency) => new(new JsonObject
     {
         ["type"] = "hello",
         ["overlay"] = new JsonObject
@@ -393,6 +393,7 @@ public sealed partial class OverlayServer : IAsyncDisposable
         ["polls"] = polls?.Snapshot() ?? new JsonArray(),
         ["giveaway"] = giveaways?.Snapshot(),
         ["media"] = media?.Snapshot(),
+        ["queue"] = queue?.Snapshot(),
         ["currency"] = currency,
     }.ToJsonString(), overlay.Id);
 

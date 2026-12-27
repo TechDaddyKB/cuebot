@@ -1,0 +1,62 @@
+:root {
+  --font: '{{fontFamily}}', system-ui, sans-serif;
+  --title-size: {{titleSize}}px;
+  --size: {{textSize}}px;
+  --text: {{textColor}};
+  --title: {{titleColor}};
+  --shadow: {{shadowColor}};
+  --bg: {{background}};
+  --border: {{borderColor}};
+  --radius: {{radius}}px;
+  --time: {{animationSeconds}}s;
+}
+
+.queue {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35em;
+  padding: 16px 20px;
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  font-family: var(--font);
+  font-size: var(--size);
+  color: var(--text);
+  text-shadow: 0 2px 3px var(--shadow);
+  overflow: hidden;
+  transition: opacity 0.4s;
+}
+.queue.hidden { opacity: 0; }
+
+.head { display: flex; align-items: baseline; gap: 0.5em; font-size: var(--title-size); font-weight: 900; color: var(--title); }
+.head .title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.head .total { font-size: 0.8em; opacity: 0.85; font-variant-numeric: tabular-nums; }
+.note { font-size: 0.8em; opacity: 0.85; }
+.title:empty, .total:empty, .note:empty { display: none; }
+
+.list { position: relative; display: flex; flex-direction: column; gap: 0.3em; min-height: 0; overflow: hidden; }
+.row { display: flex; align-items: baseline; gap: 0.5em; max-width: 100%; flex-shrink: 0; }
+.row .place { opacity: 0.7; font-variant-numeric: tabular-nums; }
+.row .place:empty, .row .platform:empty { display: none; }
+.row .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.queue.bold .row .name { font-weight: 700; }
+.row .platform { font-size: 0.65em; opacity: 0.7; text-transform: uppercase; letter-spacing: 0.05em; }
+
+.align-center .head, .align-center .row { justify-content: center; }
+.align-right .head, .align-right .row { justify-content: flex-end; }
+.align-center { text-align: center; }
+.align-right { text-align: right; }
+
+.in-slide .entering { animation: queue-slide var(--time) ease-out; }
+.in-fade .entering { animation: queue-fade var(--time) ease-out; }
+.in-zoom .entering { animation: queue-zoom var(--time) ease-out; }
+.out-slide .leaving { animation: queue-slide var(--time) ease-in reverse forwards; }
+.out-fade .leaving { animation: queue-fade var(--time) ease-in reverse forwards; }
+.out-zoom .leaving { animation: queue-zoom var(--time) ease-in reverse forwards; }
+
+@keyframes queue-slide { from { opacity: 0; transform: translateX(-40px); } to { opacity: 1; transform: none; } }
+@keyframes queue-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes queue-zoom { from { opacity: 0; transform: scale(0.5); } to { opacity: 1; transform: none; } }

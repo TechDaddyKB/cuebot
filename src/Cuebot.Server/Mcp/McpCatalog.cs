@@ -271,7 +271,7 @@ public sealed class McpCatalog(ApiOperations ops, ServerServices services)
 
         An overlay is a page OBS shows as a browser source (get_overlay_link gives the link and size). It holds layers:
         Cuebot's widgets (alert box, chat box, label, goal, event list, credits, countdown, emote rain, hype cup, hype boss,
-        poll, giveaway, media player, charity, products, seasonal), custom widgets (HTML/CSS/JS), and text, image, video
+        poll, giveaway, viewer queue, media player, charity, products, seasonal), custom widgets (HTML/CSS/JS), and text, image, video
         and slideshow layers. list_widget_kinds lists them with the animations.
 
         ## Building

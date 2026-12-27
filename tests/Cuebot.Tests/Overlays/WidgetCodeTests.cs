@@ -242,6 +242,7 @@ public sealed class WidgetCodeTests : IDisposable
     [InlineData("hypeboss", "cuebot-hypeboss:")]
     [InlineData("poll", "cuebot-poll")]
     [InlineData("giveaway", "cuebot-giveaway")]
+    [InlineData("viewerqueue", "cuebot-queue")]
     [InlineData("media", "cuebot_media")]
     [InlineData("charity", "cuebot-charity")]
     [InlineData("products", "merch-latest")]
@@ -288,6 +289,9 @@ public sealed class WidgetCodeTests : IDisposable
 
         var giveaway = library.AddBuiltIn(hd.Id, "giveaway")!;
         Assert.Equal((660.0, 760.0, 600.0, 280.0), (giveaway.X, giveaway.Y, giveaway.Width, giveaway.Height));
+
+        var queue = library.AddBuiltIn(hd.Id, "viewerqueue")!;
+        Assert.Equal(("Viewer queue", 1500.0, 500.0, 380.0, 300.0), (queue.Name, queue.X, queue.Y, queue.Width, queue.Height));
 
         var player = library.AddBuiltIn(hd.Id, "media")!;
         Assert.Equal((1240.0, 620.0, 640.0, 420.0), (player.X, player.Y, player.Width, player.Height));
