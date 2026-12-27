@@ -6,7 +6,10 @@ namespace Cuebot.Core.Transfer.Profile.Reports;
 public static class MoveTexts
 {
     public const string Headline = "This shows what will move. Nothing in your Cuebot has been changed.";
-    public const string NotYet = "The move itself comes in a later version of Cuebot. Keep your backup and keep using your other bot until then.";
+    public const string NotYet = "“Will work” means when the move is available. Some features still need to be built. Keep your backup and use your other bot for now.";
+
+    public static string Title(MoveGroup group, MoveOutcome outcome) =>
+        group == MoveGroup.Settings && outcome == MoveOutcome.StaysOff ? "Not moved" : Title(outcome);
 
     public static string Title(MoveOutcome outcome) => outcome switch
     {
@@ -21,11 +24,11 @@ public static class MoveTexts
 
     public static string Explain(MoveOutcome outcome) => outcome switch
     {
-        MoveOutcome.Ready => "Nothing to do. It works once the move is here.",
+        MoveOutcome.Ready => "It should work when the move is available.",
         MoveOutcome.Differs => "It works, but not exactly as before.",
         MoveOutcome.NeedsYou => "Something only you can do, like pick a file or sign in.",
         MoveOutcome.NeedsALook => "Cuebot cannot tell if it will work. Check it yourself.",
-        MoveOutcome.Later => "A part is missing in Cuebot. It is planned for after the move.",
+        MoveOutcome.Later => "Cuebot cannot do this yet, even when the move first becomes available.",
         MoveOutcome.StaysOff => "Cuebot has nothing for a part of it. It is kept, but does not run.",
         _ => "The backup is damaged here.",
     };

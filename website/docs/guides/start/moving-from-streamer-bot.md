@@ -197,14 +197,15 @@ keep your backup and keep using your other bot.
 
 The report starts with big numbers for your commands, timers and events. Click a number to see only those.
 
-- **Will work**: nothing to do.
+- **Will work** means when the move is available. Some features are still being built.
 - **Works a little differently**: it works, but not exactly as before. Open it to read how.
 - **Needs you**: pick a file, sign in, or answer a question.
 - **Needs a look**: Cuebot cannot tell. Check it yourself.
 - **Waits for a later version**: a part is still missing in Cuebot.
-- **Stays off**: Cuebot has nothing for it. It is kept, but does not run.
+- **Stays off** means the item won’t run. For settings, **Not moved** means Cuebot won’t use that choice.
 
 An item gets the answer of its worst part. If one step of a command cannot work, the whole command says so.
+Check who sends replies in each chat. Cuebot uses the account you choose for that chat.
 
 **To do** lists what only you can do, each thing once. Below it is everything Cuebot found. Click a line to see why, or
 search for a name.

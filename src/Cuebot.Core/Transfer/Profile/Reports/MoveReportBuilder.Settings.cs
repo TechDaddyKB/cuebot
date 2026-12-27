@@ -54,8 +54,25 @@ public sealed partial class MoveReportBuilder
             Add(new Draft { Section = SourceSection.Settings, Group = MoveGroup.Settings, Name = "Settings you did not use", Kind = "Setting", Count = unused }).Add(MoveOutcome.Ready, "", "They are empty or switched off, so there is nothing to move.");
     }
 
-    private static string SettingName(string name, ProfileDestinationEntry entry) => entry.Reason == "secret_oauth_token" ? $"Sign-in for {entry.ReasonArg}"
-        : Addresses.TryGetValue(name, out var program) ? $"Address of {program}" : MoveTexts.Words(name);
+    private static string SettingName(string name, ProfileDestinationEntry entry) => name switch
+    {
+        "StreamingPlatformAuthentications" => "Your streaming accounts",
+        "PreMadeChatCommandSettings" => "Built-in chat commands",
+        "OBSStudioServerPassword" => "OBS password",
+        "CommandServiceLockType" => "Which commands can run together",
+        "DefaultStreamingPlatform" => "Your usual streaming platform",
+        "DefaultStreamingSoftware" => "Your usual streaming app",
+        "ExplicitUserRoleRequirements" => "Who can use each command",
+        "DelimitedArgumentsSeparator" => "How to split a list in a command",
+        "LatestSpecialIdentifiersData" => "Recent values used in messages",
+        "TwitchAuthenticationMigration" => "Old Twitch sign-in details",
+        "SettingsBackupLocation" => "Where backups are saved",
+        "TimerCommandsMinimumMessages" => "Chat messages needed between timers",
+        _ when entry.Reason == "secret_oauth_token" => $"Sign-in for {entry.ReasonArg}",
+        _ when entry.Reason == "secret_credential" => $"Private details for {entry.ReasonArg}",
+        _ when Addresses.TryGetValue(name, out var program) => $"Address of {program}",
+        _ => MoveTexts.Words(name.Replace("CommandID", "Command", StringComparison.Ordinal).Replace("ExcemptUserRole", "ExemptRoles", StringComparison.Ordinal)),
+    };
 
     /// <summary>A setting that held a login: asks to sign in only where Cuebot has that service.</summary>
     private void JudgeLogin(Draft draft, string name, ProfileDestinationEntry entry)
@@ -134,6 +151,8 @@ public sealed partial class MoveReportBuilder
 
     private IEnumerable<string> Notes()
     {
+        if (_hasChatReplies)
+            yield return "Check who sends replies in each chat. Cuebot uses the account you choose for that chat, either your own or your bot account.";
         var report = _profile.Report;
         if (report.MinutesWatched is { } minutes and >= 60)
             yield return $"Watch time of all viewers: {Many(minutes / 60, "hour")}, as the other bot estimated them.";

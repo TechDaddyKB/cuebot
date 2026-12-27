@@ -23,6 +23,7 @@ public sealed partial class MoveReportBuilder
     private readonly Dictionary<string, long> _kinds = new(StringComparer.Ordinal);
     private readonly HashSet<string> _services = new(StringComparer.OrdinalIgnoreCase);
     private readonly CancellationToken _cancel;
+    private bool _hasChatReplies;
 
     private MoveReportBuilder(SourceProfile profile, ProfileDestinationCatalog catalog, CancellationToken cancel) =>
         (_profile, _catalog, _cancel, _steps, _names) = (profile, catalog, cancel, new StepDestinations(catalog), new TextCodeNames(profile));
@@ -135,6 +136,11 @@ public sealed partial class MoveReportBuilder
     private void Judge(Draft draft, ProfileDestinationEntry entry, string where = "", bool silentWhenReady = false)
     {
         CountKind(entry);
+        if (entry.Key is "1:Chat/message as bot" or "1:Chat/message as streamer")
+        {
+            _hasChatReplies = true;
+            return;
+        }
         var outcome = OutcomeOf(entry);
         if (entry.Reason == "exact_match" || (silentWhenReady && outcome == MoveOutcome.Ready))
         {

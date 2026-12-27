@@ -26,6 +26,39 @@ public sealed class MoveReportBuilderTests : IDisposable
     private static MoveItem Item(MoveReport report, string name) => Assert.Single(report.Items, i => i.Name == name);
 
     [Fact]
+    public async Task Public_replies_share_one_note_but_whispers_and_other_differences_still_count()
+    {
+        var streamer = Text("hello");
+        streamer["SendAsStreamer"] = true;
+        Chat("own", streamer);
+        Chat("bot", Text("hi"));
+        Chat("private", Step("ChatActionModel", 1, new() { ["IsWhisper"] = true }));
+        Chat("different", Text("hi"), Wait());
+        var report = await ReportAsync();
+        Assert.Equal(2, report.Commands(MoveOutcome.Ready));
+        Assert.Equal(2, report.Commands(MoveOutcome.Differs));
+        Assert.Single(report.Notes, n => n.Contains("bot account", StringComparison.Ordinal));
+        Assert.Empty(Item(report, "own").Reasons);
+        Assert.Empty(Item(report, "bot").Reasons);
+    }
+
+    [Fact]
+    public async Task The_report_explains_what_will_work_and_which_settings_will_not_move()
+    {
+        _f.Json["StreamingPlatformAuthentications"] = new JsonObject { ["Twitch"] = new JsonObject { ["UserID"] = "1" } };
+        _f.Json["PixelChatOAuthToken"] = new JsonObject { ["accessToken"] = "abcdefabcdefabcdef56" };
+        _f.Json["Counters"] = new JsonObject { ["wins"] = new JsonObject { ["Name"] = "wins", ["Amount"] = 3 } };
+        var report = await ReportAsync();
+        foreach (var text in new[] { MoveReportText.Text(report), MoveReportText.Html(report) })
+        {
+            Assert.Contains("when the move is available", text);
+            Assert.Contains("Your streaming accounts", text);
+            Assert.Contains("Not moved", text);
+            Assert.DoesNotContain("Moves when", text);
+        }
+    }
+
+    [Fact]
     public async Task The_worst_part_decides_and_says_which_step_it_was()
     {
         Chat("horn", Wait(), Sound());

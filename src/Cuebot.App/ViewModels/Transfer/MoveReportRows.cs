@@ -101,7 +101,7 @@ public sealed class MoveGroupRow : MoveFoldRow
         (Group, Items) = (group, items);
         Title = MoveTexts.Title(group);
         Count = N(items.Sum(i => i.Item.Count));
-        Detail = string.Join(" · ", items.GroupBy(i => i.Item.Outcome).OrderBy(g => g.Key).Select(g => $"{MoveTexts.Title(g.Key)}: {N(g.Sum(i => i.Item.Count))}"));
+        Detail = string.Join(" · ", items.GroupBy(i => i.Item.Outcome).OrderBy(g => g.Key).Select(g => $"{MoveTexts.Title(group, g.Key)}: {N(g.Sum(i => i.Item.Count))}"));
     }
 
     public MoveGroup Group { get; }
@@ -116,7 +116,7 @@ public sealed class MoveItemRow(MoveItem item) : MoveFoldRow
 {
     public MoveItem Item => item;
     public string Name { get; } = item.Count == 1 ? item.Name : $"{item.Name}: {N(item.Count)}";
-    public string StateText => MoveTexts.Title(item.Outcome);
+    public string StateText => MoveTexts.Title(item.Group, item.Outcome);
     public string About { get; } = item.Detail.Length > 0 ? $"{item.Kind} · {item.Detail}" : item.Kind;
     public bool CanOpen => item.Reasons.Count > 0;
     public IReadOnlyList<string> Reasons { get; } = [.. item.Reasons.Select(MoveReportText.Reason)];

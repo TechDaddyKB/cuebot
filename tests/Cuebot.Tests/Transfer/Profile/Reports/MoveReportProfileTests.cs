@@ -158,7 +158,7 @@ public sealed class MoveReportProfileTests(ITestOutputHelper output)
     private static void AssertAnonymous(MoveReport report, string summary)
     {
         var groups = Enum.GetValues<MoveGroup>().Select(MoveTexts.Title).Concat(Enum.GetValues<MoveOutcome>().Select(MoveTexts.Title)).Concat(Enum.GetNames<TextCodeStatus>())
-            .Concat(["Not recognised", "Not accounted for"]).ToHashSet(StringComparer.Ordinal);
+            .Concat(["Not recognised", "Not accounted for", "Not moved"]).ToHashSet(StringComparer.Ordinal);
         var catalog = Cuebot.Core.Transfer.Profile.Destinations.ProfileDestinationCatalog.Default;
         var keys = catalog.ByArea.Values.SelectMany(e => e).Select(e => $"{e.Area} {e.Key}").ToHashSet(StringComparer.Ordinal);
         var fixedLines = new[] { "Cuebot: anonymous summary of a report about another bot", $"Cuebot version: {report.CuebotVersion}", "Only counts. No names, texts, IDs or file paths.", "Kinds found:", "Text codes (items that use one):", "" };

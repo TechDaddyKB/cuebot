@@ -53,7 +53,7 @@ public static class MoveReportText
             Heading($"{MoveTexts.Title(group.Key)}: {N(group.Sum(i => i.Count))}");
             foreach (var item in group)
             {
-                Line($"- {Title(item)} [{MoveTexts.Title(item.Outcome)}]");
+                Line($"- {Title(item)} [{MoveTexts.Title(item.Group, item.Outcome)}]");
                 if (item.Detail.Length > 0) Line("    " + item.Detail);
                 foreach (var reason in item.Reasons) Line("    * " + Reason(reason));
             }
@@ -83,7 +83,7 @@ public static class MoveReportText
         Line("<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\">");
         Line("<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'\">");
         Line("<title>Import from another bot: report</title>");
-        Line("<style>:root{color-scheme:light dark}body{font:16px/1.5 system-ui,sans-serif;max-width:60rem;margin:2rem auto;padding:0 1rem}"
+        Line("<style>:root{color-scheme:light dark}body{font:16px/1.5 system-ui,sans-serif;max-width:60rem;overflow-wrap:anywhere;margin:2rem auto;padding:0 1rem}"
             + "table{border-collapse:collapse}td,th{padding:.3rem .8rem .3rem 0;text-align:left;vertical-align:top}td.n{text-align:right;font-weight:700}"
             + "details{margin:.5rem 0}summary{cursor:pointer;font-weight:600}.d{opacity:.75}</style></head><body>");
         Line($"<h1>Import from another bot: report</h1><p><strong>{E(MoveTexts.Headline)}</strong><br>{E(MoveTexts.NotYet)}</p>");
@@ -109,7 +109,7 @@ public static class MoveReportText
             Line($"<details><summary>{E(MoveTexts.Title(group.Key))}: {N(group.Sum(i => i.Count))}</summary><ul>");
             foreach (var item in group)
             {
-                Line($"<li><strong>{E(Title(item))}</strong>: {E(MoveTexts.Title(item.Outcome))}{(item.Detail.Length > 0 ? $"<br><span class=\"d\">{E(item.Detail)}</span>" : "")}");
+                Line($"<li><strong>{E(Title(item))}</strong>: {E(MoveTexts.Title(item.Group, item.Outcome))}{(item.Detail.Length > 0 ? $"<br><span class=\"d\">{E(item.Detail)}</span>" : "")}");
                 if (item.Reasons.Count > 0) List(item.Reasons.Select(Reason));
                 Line("</li>");
             }
@@ -139,7 +139,7 @@ public static class MoveReportText
         foreach (var group in report.Items.GroupBy(i => i.Group))
         {
             Line($"{MoveTexts.Title(group.Key)}: {N(group.Sum(i => i.Count))}");
-            foreach (var outcome in group.GroupBy(i => i.Outcome).OrderBy(o => o.Key)) Line($"  {MoveTexts.Title(outcome.Key)}: {N(outcome.Sum(i => i.Count))}");
+            foreach (var outcome in group.GroupBy(i => i.Outcome).OrderBy(o => o.Key)) Line($"  {MoveTexts.Title(group.Key, outcome.Key)}: {N(outcome.Sum(i => i.Count))}");
         }
         Line();
         Line("Kinds found:");
