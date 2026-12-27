@@ -28,6 +28,9 @@ internal sealed class SourceTextRun(SourceTextServices services)
     internal SourceTextServices Services => services;
     private readonly ConcurrentDictionary<(string Platform, SourceTextQuery Query, string User), Lazy<Task>> _reads = new();
     private readonly ConcurrentDictionary<(string Platform, string User, string Key), string> _data = new();
+    private readonly Lazy<string?> _lastQuote = new(() => services.Quotes?.All().MaxBy(q => q.Id)?.Text);
+    private readonly ConcurrentDictionary<(string Platform, string Login), Lazy<UserRecord?>> _users = new();
+    private readonly ConcurrentDictionary<string, Lazy<IReadOnlyList<PointsEntry>>> _boards = new(StringComparer.Ordinal);
     private readonly Lazy<IReadOnlyList<UserRecord>> _present = new(() => services.Users?.PresentUsers() ?? []);
     private readonly Lazy<TextCodeNames> _names = new(() =>
     {
@@ -39,6 +42,12 @@ internal sealed class SourceTextRun(SourceTextServices services)
         }
         return names;
     });
+
+    internal string? LastQuote => _lastQuote.Value;
+    internal UserRecord? Find(string platform, string login) => _users.GetOrAdd((platform, login),
+        key => new(() => services.Users?.FindByName(key.Platform, key.Login))).Value;
+    internal IReadOnlyList<PointsEntry> Board(string currency) => _boards.GetOrAdd(currency,
+        key => new(() => services.Points?.Leaderboard(null, 0, key) ?? [])).Value;
 
     internal IReadOnlyList<UserRecord> Present => _present.Value;
     internal TextCodeNames Names => _names.Value;
@@ -55,8 +64,11 @@ internal sealed class SourceTextRun(SourceTextServices services)
             if (d.Kind == ParameterKind.Code || !d.ResolveVariables && !(handler.TypeId == "core.runAction" && d.Key == "arguments")) continue;
             var raw = step.Parameters.GetValueOrDefault(d.Key, d.DefaultValue);
             if (raw.Length > SourceTextField.MaxLength) continue;
+            var remaining = 1024;
             foreach (Match match in TextCodes.Code().Matches(raw))
             {
+                if (--remaining < 0) break;
+                ct.ThrowIfCancellationRequested();
                 var code = TextCodes.Read(match, raw, Names);
                 if (code.Status == TextCodeStatus.Differs && code.Replacement is null)
                     await field.PrepareAsync(code.Name, ct).ConfigureAwait(false);

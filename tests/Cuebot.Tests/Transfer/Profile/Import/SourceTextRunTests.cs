@@ -186,6 +186,18 @@ public sealed class SourceTextRunTests : IDisposable
     }
 
     [Fact]
+    public void A_variable_can_supply_a_number_but_no_part_of_a_formula()
+    {
+        _context.Args["input0"] = "1+7";
+        Assert.Equal("0", _context.Resolve("$math(2*$arg1text)$"));
+        _context.Args["input0"] = "99)$ $randomnumber1";
+        Assert.Equal("0", _context.Resolve("$math(2*$arg1text)$"));
+        _globals.Set("note", Viewer, false);
+        Assert.Equal(Viewer, _context.Resolve("~note~"));
+        Assert.Equal("$targetuser %user%", _context.Resolve("$urldecode(%24targetuser+%25user%25)$"));
+    }
+
+    [Fact]
     public void One_draw_per_field_and_bounded_work()
     {
         var pair = _context.Resolve("$randomnumber100000:$randomnumber100000").Split(':');
@@ -247,6 +259,23 @@ public sealed class SourceTextRunTests : IDisposable
         Assert.False(final.ContainsKey("channelTitle"));
         Assert.Equal(5, _provider.Calls.Count);
         Assert.Equal(_provider.Calls.Distinct(), _provider.Calls);
+    }
+
+    [Fact]
+    public void Unmarked_text_adds_no_allocations_to_native_resolution()
+    {
+        var plain = _engine.CreateDetachedContext("native", _context.Args);
+        const string text = "Hi %user%, $randomnumber1";
+        long Bytes(bool direct)
+        {
+            var start = GC.GetAllocatedBytesForCurrentThread();
+            for (var i = 0; i < 1000; i++)
+                _ = direct ? VariableResolver.Resolve(text, plain.Args, _globals.Get) : plain.Resolve(text);
+            return GC.GetAllocatedBytesForCurrentThread() - start;
+        }
+        Bytes(true);
+        Bytes(false);
+        Assert.Equal(Bytes(true), Bytes(false));
     }
 
     [Fact]

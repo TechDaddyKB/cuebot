@@ -54,7 +54,7 @@ internal sealed partial class SourceTextField
         {
             var word = LoginWord(who);
             if (word.Length is > 0 and <= 64 && word.All(c => char.IsLetterOrDigit(c) || c is '_' or '-') &&
-                !Same(run.Services.Users?.FindByName(Platform, word)?.UserName, word))
+                !Same(run.Find(Platform, word)?.UserName, word))
             {
                 await run.FetchAsync(Platform, SourceTextQuery.User, word, ct).ConfigureAwait(false);
                 _people.Remove(who);

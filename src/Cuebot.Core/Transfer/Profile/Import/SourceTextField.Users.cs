@@ -1,4 +1,3 @@
-using System.Globalization;
 using Cuebot.Core.Actions;
 using Cuebot.Core.Chat;
 using Cuebot.Core.Points;
@@ -54,7 +53,7 @@ internal sealed partial class SourceTextField
             var word = LoginWord(who);
             if (word.Length > 0)
             {
-                var user = run.Services.Users?.FindByName(Platform, word);
+                var user = run.Find(Platform, word);
                 if (user is not null && Same(user.UserName, word)) return Saved(user);
                 if (Same(run.Read(Platform, word, "userName"), word))
                     return new(word, run.Read(Platform, word, "user") ?? word, run.Read(Platform, word, "userId") ?? "", null, null);
@@ -149,7 +148,12 @@ internal sealed partial class SourceTextField
             run.Names.Currency(suffix) is not { } key || Currency(key) is not { } currency) return null;
         var amount = points.Get(platform, id, currency.VariableName);
         var format = suffix[key.Length..];
-        if (format == "position") return points.Rank(platform, id, currency.VariableName).ToString(Inv);
+        if (format == "position")
+        {
+            var accounts = run.Services.Links?.LinkedTo(platform, id) ?? [new LinkedAccount(platform, id, "")];
+            var row = run.Board(currency.VariableName).FirstOrDefault(r => accounts.Any(a => Same(r.Platform, a.Platform) && Same(r.UserId, a.UserId)));
+            return (row?.Rank ?? 0).ToString(Inv);
+        }
         if (format is "next" or "nextdisplay") amount = currency.Thresholds.Where(n => n > amount).DefaultIfEmpty().Min();
         return amount.ToString(format.EndsWith("display", StringComparison.Ordinal) ? "N0" : "0", Inv);
     }
@@ -158,9 +162,9 @@ internal sealed partial class SourceTextField
     {
         var end = 3;
         while (end < name.Length && char.IsAsciiDigit(name[end])) end++;
-        if (run.Services.Points is not { } points || TextCodes.Number(name[3..end]) is not { } count ||
+        if (run.Services.Points is null || TextCodes.Number(name[3..end]) is not { } count ||
             count is < 1 or > 100 || Currency(name[end..]) is not { } currency) return null;
-        return string.Join(", ", points.Leaderboard(null, count, currency.VariableName)
+        return string.Join(", ", run.Board(currency.VariableName).Take(count)
             .Select((row, i) => FormattableString.Invariant($"{i + 1}. {row.UserName} ({row.Points:N0})")));
     }
 }

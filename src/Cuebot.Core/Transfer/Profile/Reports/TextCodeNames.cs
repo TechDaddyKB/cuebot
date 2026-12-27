@@ -40,7 +40,7 @@ internal sealed class TextCodeNames
         foreach (var value in command.Fields.List("JSONParameters")) Add(_values, value.Fields.Text("SpecialIdentifierName"));
         foreach (var step in Enabled(command.Steps))
         {
-            Add(_values, step.Fields.Text("SpecialIdentifierName"));
+            if (!step.Fields.Flag("MakeGloballyUsable")) Add(_values, step.Fields.Text("SpecialIdentifierName"));
             // Reading from a file keeps the text under this name; when saving to one it is the text itself.
             if (step.Kind == "FileActionModel" && step.Fields.Choice("ActionType")?.Number is >= 2 and not (5 or 6 or 7 or 8 or 9)) Add(_values, step.Fields.Text("TransferText"));
             foreach (var (_, name) in step.Fields.Map("JSONToSpecialIdentifiers")) Add(_values, name.Text);
@@ -94,7 +94,7 @@ internal sealed class TextCodeNames
         else if (name.StartsWith("top", StringComparison.Ordinal) && name.Length > 3 && char.IsAsciiDigit(name[3]))
         {
             var rest = name[3..].TrimStart(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']);
-            if (_points.Contains(rest)) return TextCodeStatus.Differs;
+            if (_points.Contains(rest)) return TextCodes.Number(name[3..^rest.Length]) is >= 1 and <= 100 ? TextCodeStatus.Differs : TextCodeStatus.NotYet;
             if (Starts(_extras, rest) is not null) return TextCodeStatus.NotYet;
         }
         else if (Starts(_points, name) is { } all && name[all..] is var end && (end is "alltotal" or "alltotaldisplay" || end.StartsWith("rankcount", StringComparison.Ordinal)))
@@ -113,7 +113,7 @@ internal sealed class TextCodeNames
     {
         if (names.Count == 0) return null;
         for (var length = text.Length; length > 0; length--)
-            if (names.Contains(text[..length])) return length;
+            if (names.GetAlternateLookup<ReadOnlySpan<char>>().Contains(text.AsSpan(0, length))) return length;
         return null;
     }
 }

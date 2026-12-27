@@ -61,7 +61,7 @@ internal sealed partial class SourceTextField(SourceTextRun run, ActionRunContex
                 }
             }
             if (math && answer is not null && !decimal.TryParse(answer, NumberStyles.Float, Inv, out _))
-                throw new InvalidOperationException("Only numbers can go into a calculation.");
+                return "?"; // an inserted value cannot supply operators or another expression
             if (output.Length + (long)(answer ?? raw).Length > MaxLength) throw new InvalidOperationException("The imported text is too long.");
             output.Append(answer ?? raw);
         }
@@ -97,7 +97,7 @@ internal sealed partial class SourceTextField(SourceTextRun run, ActionRunContex
                 && Math.Abs(n) <= decimal.MaxValue / 100 => (n * 100).ToString("G29", Inv),
             "quotedatetime" => Date(Arg("quoteDate"))?.ToString("d", Inv),
             "quotetotal" => run.Services.Quotes?.Count.ToString(Inv),
-            "quotelatest" => run.Services.Quotes?.All().MaxBy(q => q.Id)?.Text,
+            "quotelatest" => run.LastQuote,
             "quoterandom" => run.Services.Quotes?.RandomQuote()?.Text,
             "streamingplatform" => Platform.Length == 0 ? null : Platform,
             "streamchattercount" => run.Services.Users is null ? null : Present.Count().ToString(Inv),
