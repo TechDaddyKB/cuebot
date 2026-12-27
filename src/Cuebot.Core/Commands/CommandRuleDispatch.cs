@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Cuebot.Core.Actions;
+using Cuebot.Core.BuiltIn;
 using Cuebot.Core.Events;
 
 namespace Cuebot.Core.Commands;
@@ -30,11 +31,7 @@ public sealed partial class CommandService
             : _requirements.Value.CheckAndCharge(command, chat, match, targets);
         if (!admission.Allowed)
         {
-            var failure = admission.Failure ?? new($"This needs {ChatArgs.Invariant(admission.Needed)} more viewer{(admission.Needed == 1 ? "" : "s")}.",
-                command.ExtraRules!.Requirements!.FindIndex(r => r.Kind == RequirementKind.Viewers));
-            if (FailureEvent(command, args, failure, admission.Waiting) is not { } hint) return;
-            if (!admission.Waiting) results.Add(hint);
-            _bus.Publish(hint);
+            Refuse(command, args, admission, results);
             return;
         }
         try
@@ -61,6 +58,49 @@ public sealed partial class CommandService
             admission.Refund();
             throw;
         }
+    }
+
+    /// <summary>Tells the viewer why not, unless that was said a moment ago. Returns the reason.</summary>
+    private string Refuse(CommandDefinition command, Dictionary<string, object?> args, CommandAdmission admission, List<BotEvent> results)
+    {
+        var failure = admission.Failure ?? new($"This needs {ChatArgs.Invariant(admission.Needed)} more viewer{(admission.Needed == 1 ? "" : "s")}.",
+            command.ExtraRules!.Requirements!.FindIndex(r => r.Kind == RequirementKind.Viewers));
+        if (FailureEvent(command, args, failure, admission.Waiting) is not { } hint) return failure.Reason;
+        if (!admission.Waiting) results.Add(hint);
+        _bus.Publish(hint);
+        return failure.Reason;
+    }
+
+    /// <summary>
+    /// The command's rules for a run another action asks for: the same checks and charges as from chat, with what that run
+    /// knows about the viewer. A turn of a timer group has no viewer and counts as the streamer's own.
+    /// </summary>
+    internal async Task<RunAdmission> AdmitAsync(CommandDefinition command, ActionDefinition target,
+        IReadOnlyDictionary<string, object?> values, CancellationToken ct)
+    {
+        var chat = new Dictionary<string, object?>(values, StringComparer.OrdinalIgnoreCase);
+        if (chat.Remove(TimerService.GroupScopeArgument, out var scope) && scope is TimerService.GroupScope) chat["isBroadcaster"] = true;
+        var decision = Decide(command, chat, finalAnswer: false);
+        var names = (command.ExtraRules?.Requirements ?? []).Where(r => r?.Kind == RequirementKind.Roles).SelectMany(r => r.Groups ?? []).ToArray();
+        var follower = decision.NeedsFollower || names.Any(BuiltInGroups.NeedsFollower);
+        var tier = decision.NeedsTier || chat.GetBool("isSubscriber") && names.Any(BuiltInGroups.NeedsTier);
+        if (_status is not null && (follower || tier))
+            await _status.RefreshAsync(chat.GetString("platform"), chat.GetString("userId"), follower, tier, ct).ConfigureAwait(false);
+        if (!Decide(command, chat, finalAnswer: true).Allowed) return new("The viewer may not use this command.");
+
+        var input = chat.GetString("rawInput");
+        var match = new CommandMatch(command.Commands.FirstOrDefault() ?? command.Name, input, input.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        var admission = _requirements.Value.CheckAndCharge(command, chat, match, target);
+        if (!admission.Allowed)
+            return new(command.ExtraRules is null ? admission.Failure!.Reason : Refuse(command, CommandArgs(command, match, chat), admission, []));
+
+        // The step runs its action once, for the viewer who asked.
+        var own = admission.Runs.FirstOrDefault(r => ReferenceEquals(r.Chat, chat)) ?? admission.Runs[^1];
+        foreach (var other in admission.Runs.Where(r => r != own)) admission.Refund(other);
+        return new(null, own.Inputs, (started, ok) =>
+        {
+            if (!started || !ok && command.ExtraRules?.RefundOnFailure == true) admission.Refund(own);
+        });
     }
 
     // Dispatch is synchronous, but a selected run may wait in a queue or finish before Publish returns.

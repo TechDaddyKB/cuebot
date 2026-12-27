@@ -283,7 +283,8 @@ internal sealed class RunActionPreview : IStepPreview
 {
     public string TypeId => "core.runAction";
     public IReadOnlyList<PreviewSetting> Settings { get; } =
-        [new("action"), new("wait", "true"), new("arguments") { Raw = true }, new("skipDisabled", "false"), new("useQueue", "false")];
+        [new("action"), new("wait", "true"), new("arguments") { Raw = true }, new("skipDisabled", "false"), new("useQueue", "false"),
+            new("input"), new("checkRules", "false")];
 
     public PreviewFlow Preview(PreviewCall call)
     {
@@ -296,7 +297,17 @@ internal sealed class RunActionPreview : IStepPreview
             call.Note("It is off, so it is not run");
             return PreviewFlow.Done(call.Scope);
         }
+        if (call.KnownBool("checkRules")) call.Note("Only if the viewer may use its command. That is not checked in a preview.");
         var start = call.Scope.Clone();
+        if (call.Text("input") is { } input && !(input.Known && string.IsNullOrWhiteSpace(input.Display)))
+        {
+            var words = input.Known ? input.Display.Split(' ', StringSplitOptions.RemoveEmptyEntries) : [];
+            var text = input.Known ? PreviewValue.Of(string.Join(' ', words)) : PreviewValue.Not(input.Unavailable!);
+            start.Set("rawInput", text);
+            start.Set("input", text);
+            start.Set("inputCount", input.Known ? PreviewValue.Of(words.Length) : PreviewValue.Not(input.Unavailable!));
+            for (var i = 0; i < words.Length; i++) start.Set($"input{i}", PreviewValue.Of(words[i]));
+        }
         foreach (var (key, template) in SendSignalSubAction.ParseArguments(call.Raw("arguments")))
         {
             var value = call.Resolve(template);
