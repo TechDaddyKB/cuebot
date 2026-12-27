@@ -1,0 +1,62 @@
+{
+  "bundle":{
+    "actions":[
+      {
+        "alwaysRun":false, "concurrent":false, "concurrentSubActions":false, "enabled":true, "excludeFromHistory":false, "group":"",
+        "id":"00000000-0000-4000-8000-000000000060", "layout":null, "name":"Old globals", "queue":"", "randomAction":false,
+        "subActions":[
+          {
+            "branches":{},
+            "enabled":true, "id":"<id-1>", "layout":null,
+            "parameters":{"autoType":"false","mode":"Value","name":"a","persisted":"true","value":"%user%"},
+            "type":"core.setGlobal", "weight":1
+          },
+          {
+            "branches":{},
+            "enabled":true, "id":"<id-2>", "layout":null,
+            "parameters":{"autoType":"false","mode":"Value","name":"b","persisted":"true","value":"%user%"},
+            "type":"core.setGlobal", "weight":1
+          },
+          {
+            "branches":{},
+            "enabled":true, "id":"<id-3>", "layout":null,
+            "parameters":{"autoType":"false","mode":"Value","name":"c","persisted":"true","value":"5"},
+            "type":"core.setGlobal", "weight":1
+          },
+          {
+            "branches":{},
+            "enabled":true, "id":"<id-4>", "layout":null,
+            "parameters":{"autoType":"false","mode":"Increment","name":"d","persisted":"true","value":"2"},
+            "type":"core.setGlobal", "weight":1
+          },
+          {
+            "branches":{},
+            "enabled":true, "id":"<id-5>", "layout":null,
+            "parameters":{"autoType":"false","mode":"Decrement","name":"e","persisted":"true","value":""},
+            "type":"core.setGlobal", "weight":1
+          }
+        ],
+        "triggers":[]
+      }
+    ],
+    "commands":[],
+    "format":"cuebot.bundle",
+    "globals":[],
+    "header":{"author":"","bundleVersion":"","createdAt":"1970-01-01T00:00:00+00:00","description":"","generator":"Streamer.bot import (export version 10)","name":""},
+    "isEmpty":false,
+    "queues":[],
+    "timers":[],
+    "version":1
+  },
+  "items":[
+    {
+      "conflict":"None", "conflictTargetId":null, "conflictTargetName":"", "containsCode":false,
+      "details":["Step: core.setGlobal","Step: core.setGlobal","Step: core.setGlobal","Step: core.setGlobal","Step: core.setGlobal"],
+      "enable":false, "group":"", "hasConflict":false, "include":true, "kind":"Action", "mode":"AddAsNew", "name":"Old globals", "needsReview":false,
+      "placeholderCount":0, "reviewReason":"", "sourceId":"00000000-0000-4000-8000-000000000060", "startsOff":false,
+      "warnings":[]
+    }
+  ],
+  "report":{"mapped":["Sub-action SetGlobal → core.setGlobal ×5"],"placeholders":[],"warnings":[]},
+  "source":"StreamerBot"
+}

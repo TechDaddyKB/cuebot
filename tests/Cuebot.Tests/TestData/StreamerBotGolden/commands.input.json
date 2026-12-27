@@ -1,0 +1,13 @@
+{
+  "data": {
+    "commands": [
+      {"id":"00000000-0000-4000-8000-000000000095","name":"Hello","command":"!hello\n!hi","globalCooldown":10,"userCooldown":30},
+      {"id":"00000000-0000-4000-8000-000000000096","name":"Hello too","command":"!hello"},
+      {"id":"00000000-0000-4000-8000-000000000097","name":"List only","command":"!list","grantType":0,"permittedUsers":["bob"],"userCooldown":60},
+      {"id":"00000000-0000-4000-8000-000000000098","name":"Not mallory","command":"!open","grantType":1,"permittedUsers":["mallory"],"globalCooldown":5},
+      {"id":"00000000-0000-4000-8000-000000000099","name":"Off","command":"!off","enabled":false},
+      {"id":"00000000-0000-4000-8000-000000000100","name":"Pay","command":"!pay","userCooldown":60}
+    ]
+  },
+  "version": 23
+}

@@ -35,6 +35,13 @@ On Windows, clone to a short folder (for example `C:\cb\cuebot`) or run `git con
 first: some repository paths are long, and deep folders can pass Windows' 260-character path limit. A Windows build
 copies only the Windows native libraries into `bin` (set `-p:CuebotLocalRuntimeFamily=` to keep every platform's).
 
+Golden tests compare what the Streamer.bot import, imported actions and command handling give with files under
+`tests/Cuebot.Tests/TestData/StreamerBotGolden`. After an intended change, run
+`CUEBOT_UPDATE_GOLDEN=1 dotnet test tests/Cuebot.Tests --filter Golden` and review the diff of those files.
+The rule matrices keep one action and one review item per line. Their default and filled inputs exercise different
+paths through the same rules. Snapshots sort JSON object keys, keep array order, and normalize line endings and
+generated IDs. The import header's clock value is fixed for comparison.
+
 Linux tests that use Python or espeak-ng need `python3` and `espeak-ng` installed.
 
 The mod portal's upload tests use Cuebot's own ffmpeg when `CUEBOT_FFMPEG_DIR` points at it. To build it, install `nasm`

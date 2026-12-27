@@ -1,0 +1,291 @@
+{
+  "meta": {"name":"Invented setup","author":"Test","description":"Made up for tests","version":"1.2"},
+  "data": {
+    "actions": [
+      {
+        "id": "00000000-0000-4000-8000-000000000010",
+        "name": "Welcome",
+        "enabled": true,
+        "triggers": [
+          {"type":101,"id":"00000000-0000-4000-8000-000000001001"},
+          {"type":401,"commandId":"00000000-0000-4000-8000-000000000040"},
+          {"type":701,"timerId":"00000000-0000-4000-8000-000000000050"},
+          {"type":103,"tiers":16},
+          {"type":"Cheer","min":100,"max":-1},
+          {"type":702},
+          {"type":987654,"note":"from a newer version"},
+          {"type":101,"enabled":false}
+        ],
+        "subActions": [
+          {"type":1009,"index":0,"text":"Say hello","color":"#FF0000"},
+          {"type":"Delay","index":2,"value":250},
+          {"type":1002,"index":1,"value":"100","maxValue":"900","random":true},
+          {"type":1002,"index":3,"value":"%wait%"},
+          {"type":123,"index":4,"variableName":"greeting","value":"Hi %user%!","autoType":true},
+          {"type":122,"index":5,"variableName":"visits","value":"1","source":1,"destination":0,"persisted":true},
+          {"type":122,"index":6,"variableName":"mine","value":"x","source":0,"destination":1,"persisted":false},
+          {"type":122,"index":7,"variableName":"theirs","value":"","source":2,"destination":2},
+          {"type":122,"index":8,"variableName":"bad","value":"x","source":9},
+          {"type":121,"index":9,"variableName":"visits","destinationVariable":"v","source":0,"defaultValue":"0"},
+          {"type":121,"index":10,"variableName":"mine","destinationVariable":"m","source":1},
+          {
+            "type": 120,
+            "index": 11,
+            "input": "%user%",
+            "operation": 0,
+            "value": "alice",
+            "subActions": [
+              {
+                "type": 99901,
+                "subActions": [
+                  {
+                    "type": 99900,
+                    "subActions": [
+                      {"type":1020,"message":"inner"},
+                      {
+                        "type": 120,
+                        "input": "%v%",
+                        "operation": 5,
+                        "value": "3",
+                        "subActions": [{"type":99901,"subActions":[{"type":124}]},{"type":99902,"subActions":[{"type":1020,"message":"low"}]}]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {"type":99902,"subActions":[{"type":1020,"message":"not alice"}]}
+            ]
+          },
+          {
+            "type": "IfElse",
+            "index": 12,
+            "variableName": "user",
+            "operation": "Starts With",
+            "value": "a",
+            "true": [{"type":1020,"message":"starts with a"}],
+            "false": [{"type":4,"actionId":"00000000-0000-4000-8000-000000000011","runImmedately":false}]
+          },
+          {
+            "type": 120,
+            "index": 13,
+            "input": "%user%",
+            "operation": "1",
+            "value": "bob",
+            "trueActionId": "00000000-0000-4000-8000-000000000011",
+            "trueRunImmediately": false,
+            "afterAction": 1,
+            "falseActionId": "00000000-0000-4000-8000-000000000011",
+            "elseAfterAction": 5
+          },
+          {"type":120,"index":14,"input":"%maybe%","operation":6},
+          {"type":120,"index":15,"input":"a","operation":"Sounds Like","value":"b","subActions":[{"type":1020,"message":"loose child"}]},
+          {
+            "type": 128,
+            "index": 16,
+            "input": "%n%",
+            "operation": 3,
+            "value": "3",
+            "subActions": [{"type":123,"variableName":"n","value":"$math(%n% + 1)$"},{"type":129},{"type":130}]
+          },
+          {"type":128,"index":17,"input":"%n%","operation":2,"value":"3"},
+          {
+            "type": 127,
+            "index": 18,
+            "input": "%rawInput%",
+            "caseSensitive": true,
+            "subActions": [
+              {"type":99903,"values":["a","b|c"],"subActions":[{"type":1020,"message":"a or b"}]},
+              {"type":99903,"values":[],"subActions":[{"type":1020,"message":"lost"}]},
+              {"type":99904,"subActions":[{"type":1020,"message":"other"}]},
+              {"type":1020,"message":"outside a case"}
+            ]
+          },
+          {
+            "type": 99900,
+            "index": 19,
+            "name": "Outer",
+            "random": true,
+            "color": "#112233",
+            "weight": 2,
+            "subActions": [
+              {"type":99900,"name":"Inner","subActions":[{"type":1020,"message":"deep","weight":0.5}]},
+              {"type":1020,"message":"switched off","enabled":false,"weight":3}
+            ]
+          },
+          {"type":4,"index":20,"actionId":"00000000-0000-4000-8000-000000000011","runImmedately":true},
+          {"type":4,"index":21,"actionId":"00000000-0000-4000-8000-000000000000","runImmedately":true},
+          {"type":4,"index":22,"actionId":"00000000-0000-4000-8000-000000000999"},
+          {"type":10,"index":23,"text":"Welcome %user% $upper(%user%)$","useBot":true,"pin":true},
+          {"type":560,"index":24,"text":"hi","useBot":false},
+          {"type":123456,"index":25,"mystery":"kept","subActions":[{"type":1020,"message":"child of an unknown step"}]},
+          {"type":123457,"index":26,"mystery":"alone"},
+          {"type":1003,"index":27,"min":1,"max":6},
+          {"type":1003,"index":28,"randomType":1},
+          {"type":1003,"index":29,"randomType":7},
+          {"type":124,"index":30},
+          {"index":31,"sceneName":"Starting soon"},
+          {"index":32,"$type":"Example.Actions.PlaySoundSubAction, Example","soundFile":"sounds/pop.wav","volume":0.506,"finishBeforeContinuing":true}
+        ],
+        "group": "Alerts",
+        "queue": "00000000-0000-4000-8000-000000000030",
+        "concurrent": false,
+        "excludeFromHistory": true
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000011",
+        "name": "Helper",
+        "enabled": false,
+        "triggers": [],
+        "subActions": [{"type":1020,"message":"one","weight":1},{"type":1020,"message":"two","weight":3},{"type":1020,"message":"off","enabled":false}],
+        "randomAction": true,
+        "alwaysRun": true,
+        "concurrent": true,
+        "queue": "00000000-0000-4000-8000-000000000999"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000012",
+        "name": "Risky",
+        "enabled": true,
+        "triggers": [],
+        "subActions": [
+          {
+            "type": 99999,
+            "id": "00000000-0000-4000-8000-000000001201",
+            "name": "Do it",
+            "description": "invented",
+            "byteCode": "cHVibGljIGNsYXNzIENQSElubGluZSB7IHB1YmxpYyBib29sIEV4ZWN1dGUoKSB7IHJldHVybiB0cnVlOyB9IH0K",
+            "references": ["mscorlib.dll",".\\dlls\\Invented.dll"],
+            "precompile": true,
+            "delayStart": true,
+            "saveResultToVariable": true,
+            "saveToVariable": "result"
+          },
+          {"type":99999,"code":"using System.Windows.Forms;\n// invented\n"},
+          {"type":99999,"byteCode":null},
+          {"type":99999,"byteCode":"!!! not base64 !!!"},
+          {"type":99998,"executeCodeId":"00000000-0000-4000-8000-000000001201","method":"Run"},
+          {"type":99998,"executeCodeId":"00000000-0000-4000-8000-000000001299","method":""},
+          {"type":1012,"key":65,"modifiers":2}
+        ]
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000013",
+        "name": "Program",
+        "enabled": true,
+        "triggers": [],
+        "subActions": [{"type":6,"command":"tool","arguments":"--x %user%","waitForExit":5,"envVars":{"A":"1","B":"two"}}]
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000014",
+        "name": "Flat",
+        "enabled": true,
+        "triggers": [],
+        "subActions": [
+          {"type":99900,"id":"00000000-0000-4000-8000-000000001401","name":"Box","index":0},
+          {"type":1020,"message":"in the box","id":"00000000-0000-4000-8000-000000001402","parentId":"00000000-0000-4000-8000-000000001401","index":1},
+          {"type":1020,"message":"first in the box","id":"00000000-0000-4000-8000-000000001403","parentId":"00000000-0000-4000-8000-000000001401","index":0},
+          {"type":"If","id":"00000000-0000-4000-8000-000000001404","input":"a","operation":0,"value":"a","index":1},
+          {"type":1020,"message":"yes","id":"00000000-0000-4000-8000-000000001405","parentId":"00000000-0000-4000-8000-000000001404","index":0},
+          {"type":1020,"message":"no","id":"00000000-0000-4000-8000-000000001406","parentId":"00000000-0000-4000-8000-000000001404","index":1,"isElse":true},
+          {"type":1009,"id":"00000000-0000-4000-8000-000000001407","text":"a comment with a child","index":2},
+          {"type":1020,"message":"child of a comment","id":"00000000-0000-4000-8000-000000001408","parentId":"00000000-0000-4000-8000-000000001407","index":0},
+          {"type":1020,"message":"orphan","id":"00000000-0000-4000-8000-000000001409","parentId":"00000000-0000-4000-8000-000000001499","index":3},
+          {"type":1020,"message":"root marker","id":"00000000-0000-4000-8000-000000001410","parentId":"00000000-0000-4000-8000-000000000000","index":4},
+          {"type":123458,"id":"00000000-0000-4000-8000-000000001411","index":5},
+          {
+            "type": 1020,
+            "message": "child of an unknown step",
+            "id": "00000000-0000-4000-8000-000000001412",
+            "parentId": "00000000-0000-4000-8000-000000001411",
+            "index": 0
+          }
+        ]
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000015",
+        "name": "Named groups",
+        "enabled": true,
+        "triggers": [],
+        "subActions": [
+          {"type":1020,"message":"in second","group":"Second","index":0},
+          {"type":1020,"message":"between","index":1},
+          {"type":1020,"message":"in first b","group":"First","index":1},
+          {"type":1020,"message":"in first a","group":"First","index":0},
+          {"type":1020,"message":"group that is not listed","group":"Elsewhere","index":3}
+        ],
+        "actionGroups": [
+          {"id":"00000000-0000-4000-8000-000000001501","name":"Second","random":false,"index":2},
+          {"id":"00000000-0000-4000-8000-000000001502","name":"First","random":true,"index":0}
+        ]
+      },
+      {"name":"No id","subActions":[{"type":1020,"message":"generated ids"}]}
+    ],
+    "queues": [{"id":"00000000-0000-4000-8000-000000000030","name":"Alerts","blocking":true},{"name":"Side","blocking":false}],
+    "commands": [
+      {
+        "id": "00000000-0000-4000-8000-000000000040",
+        "name": "Hello",
+        "command": "!hello\r\n!hi\n\n !hey ",
+        "group": "Fun",
+        "enabled": true,
+        "mode": 0,
+        "location": 0,
+        "globalCooldown": 10,
+        "userCooldown": 30,
+        "caseSensitive": false,
+        "sources": [0,1,2],
+        "persistCounter": true,
+        "persistUserCounter": true
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000041",
+        "name": "Regex",
+        "command": "^!roll (\\d+)$",
+        "mode": 1,
+        "location": 2,
+        "caseSensitive": true,
+        "sources": 3,
+        "ignoreBotAccount": false,
+        "ignoreInternal": false,
+        "include": false
+      },
+      {"id":"00000000-0000-4000-8000-000000000042","name":"Exact","command":["!exact","  ","!same"],"location":1,"sources":[9],"enabled":false},
+      {
+        "id": "00000000-0000-4000-8000-000000000043",
+        "name": "Only these",
+        "command": "!vip",
+        "grantType": 0,
+        "permittedUsers": ["alice","bob"],
+        "permittedGroups": ["Regulars"],
+        "globalCooldown": -5
+      },
+      {"id":"00000000-0000-4000-8000-000000000044","name":"Not these","command":"!open","grantType":1,"permittedUsers":["mallory"],"permittedGroups":["Banned"]},
+      {"id":"00000000-0000-4000-8000-000000000045","name":"Nobody","command":"!locked","grantType":1},
+      {"id":"00000000-0000-4000-8000-000000000046","name":"Everybody","command":"!all","grantType":0,"cooldown":2.5},
+      {"id":"00000000-0000-4000-8000-000000000047","name":"Silent","command":""},
+      {"command":"!noid"}
+    ],
+    "timers": [
+      {"id":"00000000-0000-4000-8000-000000000050","name":"Promo","interval":600,"enabled":true,"lines":5,"repeat":true},
+      {
+        "id": "00000000-0000-4000-8000-000000000051",
+        "name": "Random",
+        "interval": 300,
+        "randomInterval": true,
+        "lowerInterval": 100,
+        "upperInterval": 900,
+        "enabled": false,
+        "repeat": false
+      },
+      {"id":"00000000-0000-4000-8000-000000000052","name":"Zero upper","interval":0,"upperInterval":0,"lines":-3},
+      {"name":"No id"}
+    ],
+    "websocketServers": [{"name":"one"}],
+    "websocketClients": [{"name":"two"},{"name":"three"}],
+    "globals": [{"name":"counter","value":3}],
+    "sets": [],
+    "note": "not a list"
+  },
+  "version": 23,
+  "exportedFrom": "1.0.0"
+}

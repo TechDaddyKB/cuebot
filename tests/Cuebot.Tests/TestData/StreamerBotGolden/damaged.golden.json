@@ -1,0 +1,16 @@
+[
+  "nothing: Nothing to import.",
+  "blank: Nothing to import.",
+  "words: The import string is damaged (not valid base64). Copy it again in full.",
+  "base64 of other bytes: Unrecognised import: expected a Cuebot string (CUEBOT1:…), a Streamer.bot export or JSON.",
+  "cut off string: The import string is damaged (not valid base64). Copy it again in full.",
+  "marker only: The Streamer.bot export is not valid JSON",
+  "marker without gzip: The import string is damaged (compressed data is corrupt).",
+  "cut off json: The import is not valid JSON",
+  "array: The Streamer.bot export is not a JSON object.",
+  "number: The Streamer.bot export is not a JSON object.",
+  "empty export: No actions, commands, queues or timers were found in this Streamer.bot export.",
+  "empty lists: No actions, commands, queues or timers were found in this Streamer.bot export.",
+  "only unread lists: No actions, commands, queues or timers were found in this Streamer.bot export.",
+  "too long: The import is too large."
+]

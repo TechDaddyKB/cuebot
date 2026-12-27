@@ -1,0 +1,110 @@
+{
+  "bundle":{
+    "actions":[
+      {
+        "alwaysRun":false, "concurrent":false, "concurrentSubActions":false, "enabled":false, "excludeFromHistory":false, "group":"", "id":"<id-1>",
+        "layout":null, "name":"Loose", "queue":"", "randomAction":true,
+        "subActions":[
+          {
+            "branches":{},
+            "enabled":false, "id":"<id-2>", "layout":null,
+            "parameters":{
+              "importPlaceholder":"streamerbot", "sourceJson":"{}", "sourceType":"unknown",
+              "text":"Streamer.bot trigger not converted (type unknown). Original JSON:\n{}"
+            },
+            "type":"core.comment", "weight":1
+          },
+          {
+            "branches":{},
+            "enabled":false, "id":"<id-3>", "layout":null,
+            "parameters":{
+              "importPlaceholder":"streamerbot", "sourceJson":"{\n  \"index\": 0\n}", "sourceType":"unknown",
+              "text":"Streamer.bot sub-action not converted (type unknown). Original JSON:\n{\n  \"index\": 0\n}"
+            },
+            "type":"core.comment", "weight":1
+          },
+          {"branches":{},"enabled":true,"id":"<id-4>","layout":null,"parameters":{"milliseconds":"true"},"type":"core.delay","weight":4},
+          {"branches":{},"enabled":true,"id":"<id-5>","layout":null,"parameters":{"message":"42","sendAs":"Bot"},"type":"twitch.sendMessage","weight":1},
+          {"branches":{},"enabled":true,"id":"<id-6>","layout":null,"parameters":{"milliseconds":"1e999"},"type":"core.delay","weight":1},
+          {
+            "branches":{},
+            "enabled":false, "id":"<id-7>", "layout":null,
+            "parameters":{
+              "importPlaceholder":"streamerbot", "sourceJson":"{\n  \"type\": 13,\n  \"status\": 9\n}", "sourceType":"13",
+              "text":"Streamer.bot sub-action not converted (type 13): Twitch Emote Only: status 9 is not known. Original JSON:\n{\n  \"type\": 13,\n  \"status\": 9\n}"
+            },
+            "type":"core.comment", "weight":1
+          }
+        ],
+        "triggers":[{"alwaysRun":false,"enabled":false,"id":"<id-8>","layout":null,"settings":{},"type":"twitch.follow"}]
+      },
+      {
+        "alwaysRun":false, "concurrent":false, "concurrentSubActions":false, "enabled":true, "excludeFromHistory":false, "group":"", "id":"<id-9>",
+        "layout":null, "name":"12", "queue":"", "randomAction":false,
+        "subActions":[],
+        "triggers":[]
+      }
+    ],
+    "commands":[],
+    "format":"cuebot.bundle",
+    "globals":[],
+    "header":{"author":"","bundleVersion":"","createdAt":"1970-01-01T00:00:00+00:00","description":"","generator":"Streamer.bot import (export version abc)","name":""},
+    "isEmpty":false,
+    "queues":[{"blocking":true,"id":"<id-10>","name":"Loose queue"}],
+    "timers":[
+      {
+        "cron":null, "enabled":true, "id":"<id-11>", "intervalSeconds":90, "maxIntervalSeconds":90, "minChatLines":4, "minIntervalSeconds":90,
+        "name":"Loose timer", "randomInterval":true, "repeat":true
+      }
+    ],
+    "version":1
+  },
+  "items":[
+    {
+      "conflict":"None", "conflictTargetId":null, "conflictTargetName":"", "containsCode":false,
+      "details":[],
+      "enable":false, "group":"", "hasConflict":false, "include":true, "kind":"Queue", "mode":"AddAsNew", "name":"Loose queue", "needsReview":false,
+      "placeholderCount":0, "reviewReason":"", "sourceId":"<id-10>", "startsOff":false,
+      "warnings":[]
+    },
+    {
+      "conflict":"None", "conflictTargetId":null, "conflictTargetName":"", "containsCode":false,
+      "details":[
+        "Trigger: twitch.follow (disabled)",
+        "Step: placeholder unknown (disabled)",
+        "Step: placeholder unknown (disabled)",
+        "Step: core.delay",
+        "Step: twitch.sendMessage",
+        "Step: core.delay",
+        "Step: placeholder 13 (disabled)"
+      ],
+      "enable":false, "group":"", "hasConflict":false, "include":true, "kind":"Action", "mode":"AddAsNew", "name":"Loose", "needsReview":false,
+      "placeholderCount":3, "reviewReason":"", "sourceId":"<id-1>", "startsOff":true,
+      "warnings":["3 step(s) could not be converted and were kept as disabled placeholders."]
+    },
+    {
+      "conflict":"None", "conflictTargetId":null, "conflictTargetName":"", "containsCode":false,
+      "details":[],
+      "enable":false, "group":"", "hasConflict":false, "include":true, "kind":"Action", "mode":"AddAsNew", "name":"12", "needsReview":false,
+      "placeholderCount":0, "reviewReason":"", "sourceId":"<id-9>", "startsOff":false,
+      "warnings":[]
+    },
+    {
+      "conflict":"None", "conflictTargetId":null, "conflictTargetName":"", "containsCode":false,
+      "details":["Every 90 s"],
+      "enable":false, "group":"", "hasConflict":false, "include":true, "kind":"Timer", "mode":"AddAsNew", "name":"Loose timer", "needsReview":false,
+      "placeholderCount":0, "reviewReason":"", "sourceId":"<id-11>", "startsOff":true,
+      "warnings":[]
+    }
+  ],
+  "report":{
+    "mapped":["Sub-action Delay → core.delay ×2","Sub-action SendMessage → twitch.sendMessage","Trigger Follow → twitch.follow","Timers: 1","Queues: 1"],
+    "placeholders":[
+      {"actionName":"Loose","itemKind":"sub-action","json":"{\n  \"index\": 0\n}","originalType":"unknown"},
+      {"actionName":"Loose","itemKind":"sub-action","json":"{\n  \"type\": 13,\n  \"status\": 9\n}","originalType":"13"},
+      {"actionName":"Loose","itemKind":"trigger","json":"{}","originalType":"unknown"}
+    ],
+    "warnings":[]
+  },
+  "source":"StreamerBot"
+}

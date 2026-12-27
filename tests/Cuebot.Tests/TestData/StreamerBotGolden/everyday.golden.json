@@ -1,0 +1,941 @@
+{
+  "bundle":{
+    "actions":[
+      {
+        "alwaysRun":false, "concurrent":false, "concurrentSubActions":false, "enabled":true, "excludeFromHistory":true, "group":"Alerts",
+        "id":"00000000-0000-4000-8000-000000000010", "layout":null, "name":"Welcome", "queue":"Alerts", "randomAction":false,
+        "subActions":[
+          {
+            "branches":{},
+            "enabled":false, "id":"<id-1>", "layout":null,
+            "parameters":{
+              "importPlaceholder":"streamerbot", "sourceJson":"{\n  \"type\": 702\n}", "sourceType":"702",
+              "text":"Streamer.bot trigger not converted (type 702). Original JSON:\n{\n  \"type\": 702\n}"
+            },
+            "type":"core.comment", "weight":1
+          },
+          {
+            "branches":{},
+            "enabled":false, "id":"<id-2>", "layout":null,
+            "parameters":{
+              "importPlaceholder":"streamerbot", "sourceJson":"{\n  \"type\": 987654,\n  \"note\": \"from a newer version\"\n}", "sourceType":"987654",
+              "text":"Streamer.bot trigger not converted (type 987654). Original JSON:\n{\n  \"type\": 987654,\n  \"note\": \"from a newer version\"\n}"
+            },
+            "type":"core.comment", "weight":1
+          },
+          {"branches":{},"enabled":true,"id":"<id-3>","layout":null,"parameters":{"color":"#FF0000","text":"Say hello"},"type":"core.comment","weight":1},
+          {
+            "branches":{},
+            "enabled":true, "id":"<id-4>", "layout":null,
+            "parameters":{"milliseconds":"100","random":"true","to":"900"},
+            "type":"core.delay", "weight":1
+          },
+          {"branches":{},"enabled":true,"id":"<id-5>","layout":null,"parameters":{"milliseconds":"250"},"type":"core.delay","weight":1},
+          {"branches":{},"enabled":true,"id":"<id-6>","layout":null,"parameters":{"milliseconds":"%wait%"},"type":"core.delay","weight":1},
+          {
+            "branches":{},
+            "enabled":true, "id":"<id-7>", "layout":null,
+            "parameters":{"autoType":"true","name":"greeting","value":"Hi %user%!"},
+            "type":"core.setArgument", "weight":1
+          },
+          {
+            "branches":{},
+            "enabled":true, "id":"<id-8>", "layout":null,
+            "parameters":{"autoType":"false","mode":"Increment","name":"visits","persisted":"true","value":"1"},
+            "type":"core.setGlobal", "weight":1
+          },
+          {
+            "branches":{},
+            "enabled":true, "id":"<id-9>", "layout":null,
+            "parameters":{"autoType":"true","mode":"Value","name":"mine","persisted":"false","platform":"","userId":"","userName":"","value":"x"},
+            "type":"core.setUserVariable", "weight":1
+          },
+          {
+            "branches":{},
+            "enabled":true, "id":"<id-10>", "layout":null,
+            "parameters":{
+              "autoType":"true", "mode":"Decrement", "name":"theirs", "persisted":"true", "platform":"twitch", "userId":"%targetUserId%",
+              "userName":"%targetUser%", "value":""
+            },
+            "type":"core.setUserVariable", "weight":1
+          },
+          {
+            "branches":{},
+            "enabled":false, "id":"<id-11>", "layout":null,
+            "parameters":{
+              "importPlaceholder":"streamerbot",
+              "sourceJson":"{\n  \"type\": 122,\n  \"index\": 8,\n  \"variableName\": \"bad\",\n  \"value\": \"x\",\n  \"source\": 9\n}", "sourceType":"122",
+              "text":"Streamer.bot sub-action not converted (type 122): value source '9' is not known. Original JSON:\n{\n  \"type\": 122,\n  \"index\": 8,\n  \"variableName\": \"bad\",\n  \"value\": \"x\",\n  \"source\": 9\n}"
+            },
+            "type":"core.comment", "weight":1
+          },
+          {
+            "branches":{},
+            "enabled":true, "id":"<id-12>", "layout":null,
+            "parameters":{"autoType":"true","defaultValue":"0","destination":"v","name":"visits"},
+            "type":"core.getGlobal", "weight":1
+          },
+          {
+            "branches":{},
+            "enabled":true, "id":"<id-13>", "layout":null,
+            "parameters":{"autoType":"true","defaultValue":"","destination":"m","name":"mine","platform":"","userId":"","userName":""},
+            "type":"core.getUserVariable", "weight":1
+          },
+          {
+            "branches":{
+              "False":[{"branches":{},"enabled":true,"id":"<id-14>","layout":null,"parameters":{"level":"Info","message":"not alice"},"type":"core.log","weight":1}],
+              "True":[
+                {
+                  "branches":{
+                    "Steps":[
+                      {"branches":{},"enabled":true,"id":"<id-15>","layout":null,"parameters":{"level":"Info","message":"inner"},"type":"core.log","weight":1},
+                      {
+                        "branches":{
+                          "False":[
+                            {
+                              "branches":{},
+                              "enabled":true, "id":"<id-16>", "layout":null,
+                              "parameters":{"level":"Info","message":"low"},
+                              "type":"core.log", "weight":1
+                            }
+                          ],
+                          "True":[{"branches":{},"enabled":true,"id":"<id-17>","layout":null,"parameters":{},"type":"core.stop","weight":1}]
+                        },
+                        "enabled":true, "id":"<id-18>", "layout":null,
+                        "parameters":{"left":"%v%","operator":"greater than","right":"3"},
+                        "type":"core.if", "weight":1
+                      }
+                    ]
+                  },
+                  "enabled":true, "id":"<id-19>", "layout":null,
+                  "parameters":{"color":"","name":"Group","random":"false"},
+                  "type":"core.group", "weight":1
+                }
+              ]
+            },
+            "enabled":true, "id":"<id-20>", "layout":null,
+            "parameters":{"left":"%user%","operator":"equals","right":"alice"},
+            "type":"core.if", "weight":1
+          },
+          {
+            "branches":{
+              "False":[{"branches":{},"enabled":true,"id":"<id-21>","layout":null,"parameters":{"action":"Helper","wait":"false"},"type":"core.runAction","weight":1}],
+              "True":[{"branches":{},"enabled":true,"id":"<id-22>","layout":null,"parameters":{"level":"Info","message":"starts with a"},"type":"core.log","weight":1}]
+            },
+            "enabled":true, "id":"<id-23>", "layout":null,
+            "parameters":{"left":"%user%","operator":"starts with","right":"a"},
+            "type":"core.if", "weight":1
+          },
+          {
+            "branches":{
+              "False":[{"branches":{},"enabled":true,"id":"<id-24>","layout":null,"parameters":{"action":"Helper","wait":"true"},"type":"core.runAction","weight":1}],
+              "True":[
+                {"branches":{},"enabled":true,"id":"<id-25>","layout":null,"parameters":{"action":"Helper","wait":"false"},"type":"core.runAction","weight":1},
+                {"branches":{},"enabled":true,"id":"<id-26>","layout":null,"parameters":{},"type":"core.stop","weight":1}
+              ]
+            },
+            "enabled":true, "id":"<id-27>", "layout":null,
+            "parameters":{"left":"%user%","operator":"not equals","right":"bob"},
+            "type":"core.if", "weight":1
+          },
+          {
+            "branches":{"False":[],"True":[]},
+            "enabled":true, "id":"<id-28>", "layout":null,
+            "parameters":{"left":"$parse(maybe)$","operator":"equals","right":"\\$parse(maybe)$"},
+            "type":"core.if", "weight":1
+          },
+          {
+            "branches":{
+              "False":[],
+              "True":[{"branches":{},"enabled":true,"id":"<id-29>","layout":null,"parameters":{"level":"Info","message":"loose child"},"type":"core.log","weight":1}]
+            },
+            "enabled":false, "id":"<id-30>", "layout":null,
+            "parameters":{"left":"a","operator":"equals","right":"b"},
+            "type":"core.if", "weight":1
+          },
+          {
+            "branches":{
+              "Body":[
+                {
+                  "branches":{},
+                  "enabled":true, "id":"<id-31>", "layout":null,
+                  "parameters":{"autoType":"false","name":"n","value":"$math(%n% + 1)$"},
+                  "type":"core.setArgument", "weight":1
+                },
+                {"branches":{},"enabled":true,"id":"<id-32>","layout":null,"parameters":{},"type":"core.loopBreak","weight":1},
+                {"branches":{},"enabled":true,"id":"<id-33>","layout":null,"parameters":{},"type":"core.loopContinue","weight":1}
+              ]
+            },
+            "enabled":true, "id":"<id-34>", "layout":null,
+            "parameters":{"left":"%n%","maxIterations":"10000","operator":"less than","right":"3"},
+            "type":"core.while", "weight":1
+          },
+          {
+            "branches":{"Body":[]},
+            "enabled":true, "id":"<id-35>", "layout":null,
+            "parameters":{"left":"%n%","maxIterations":"10000","operator":"greater than","right":"3"},
+            "type":"core.while", "weight":1
+          },
+          {
+            "branches":{
+              "Default":[{"branches":{},"enabled":true,"id":"<id-36>","layout":null,"parameters":{"level":"Info","message":"other"},"type":"core.log","weight":1}],
+              "a | b|c":[{"branches":{},"enabled":true,"id":"<id-37>","layout":null,"parameters":{"level":"Info","message":"a or b"},"type":"core.log","weight":1}]
+            },
+            "enabled":true, "id":"<id-38>", "layout":null,
+            "parameters":{"cases":"a | b|c","input":"%rawInput%","operator":"equals"},
+            "type":"core.switch", "weight":1
+          },
+          {
+            "branches":{
+              "Steps":[
+                {
+                  "branches":{
+                    "Steps":[{"branches":{},"enabled":true,"id":"<id-39>","layout":null,"parameters":{"level":"Info","message":"deep"},"type":"core.log","weight":0.5}]
+                  },
+                  "enabled":true, "id":"<id-40>", "layout":null,
+                  "parameters":{"color":"","name":"Inner","random":"false"},
+                  "type":"core.group", "weight":1
+                },
+                {"branches":{},"enabled":false,"id":"<id-41>","layout":null,"parameters":{"level":"Info","message":"switched off"},"type":"core.log","weight":3}
+              ]
+            },
+            "enabled":true, "id":"<id-42>", "layout":null,
+            "parameters":{"color":"#112233","name":"Outer","random":"true"},
+            "type":"core.group", "weight":2
+          },
+          {"branches":{},"enabled":true,"id":"<id-43>","layout":null,"parameters":{"action":"Helper","wait":"true"},"type":"core.runAction","weight":1},
+          {
+            "branches":{},
+            "enabled":true, "id":"<id-44>", "layout":null,
+            "parameters":{"action":"00000000-0000-4000-8000-000000000000","wait":"true"},
+            "type":"core.runAction", "weight":1
+          },
+          {
+            "branches":{},
+            "enabled":true, "id":"<id-45>", "layout":null,
+            "parameters":{"action":"00000000-0000-4000-8000-000000000999","wait":"true"},
+            "type":"core.runAction", "weight":1
+          },
+          {
+            "branches":{},
+            "enabled":true, "id":"<id-46>", "layout":null,
+            "parameters":{"message":"Welcome %user% $upper(%user%)$","sendAs":"Bot"},
+            "type":"twitch.sendMessage", "weight":1
+          },
+          {
+            "branches":{},
+            "enabled":true, "id":"<id-47>", "layout":null,
+            "parameters":{"message":"hi","messageId":"%msgId%","sendAs":"Broadcaster"},
+            "type":"twitch.replyToMessage", "weight":1
+          },
+          {
+            "branches":{
+              "Steps":[
+                {
+                  "branches":{},
+                  "enabled":true, "id":"<id-48>", "layout":null,
+                  "parameters":{"level":"Info","message":"child of an unknown step"},
+                  "type":"core.log", "weight":1
+                }
+              ]
+            },
+            "enabled":false, "id":"<id-49>", "layout":null,
+            "parameters":{
+              "color":"", "importPlaceholder":"streamerbot", "name":"Streamer.bot sub-action not converted (type 123456)", "random":"false",
+              "sourceJson":"{\n  \"type\": 123456,\n  \"index\": 25,\n  \"mystery\": \"kept\"\n}", "sourceType":"123456"
+            },
+            "type":"core.group", "weight":1
+          },
+          {
+            "branches":{},
+            "enabled":false, "id":"<id-50>", "layout":null,
+            "parameters":{
+              "importPlaceholder":"streamerbot", "sourceJson":"{\n  \"type\": 123457,\n  \"index\": 26,\n  \"mystery\": \"alone\"\n}", "sourceType":"123457",
+              "text":"Streamer.bot sub-action not converted (type 123457). Original JSON:\n{\n  \"type\": 123457,\n  \"index\": 26,\n  \"mystery\": \"alone\"\n}"
+            },
+            "type":"core.comment", "weight":1
+          },
+          {
+            "branches":{},
+            "enabled":true, "id":"<id-51>", "layout":null,
+            "parameters":{"max":"6","min":"1","name":"randomNumber"},
+            "type":"core.randomNumber", "weight":1
+          },
+          {"branches":{},"enabled":true,"id":"<id-52>","layout":null,"parameters":{"type":"Next Float"},"type":"core.randomNumber","weight":1},
+          {
+            "branches":{},
+            "enabled":false, "id":"<id-53>", "layout":null,
+            "parameters":{
+              "importPlaceholder":"streamerbot", "sourceJson":"{\n  \"type\": 1003,\n  \"index\": 29,\n  \"randomType\": 7\n}", "sourceType":"1003",
+              "text":"Streamer.bot sub-action not converted (type 1003): random number type 7 has no Cuebot equivalent. Original JSON:\n{\n  \"type\": 1003,\n  \"index\": 29,\n  \"randomType\": 7\n}"
+            },
+            "type":"core.comment", "weight":1
+          },
+          {"branches":{},"enabled":true,"id":"<id-54>","layout":null,"parameters":{},"type":"core.stop","weight":1},
+          {"branches":{},"enabled":true,"id":"<id-55>","layout":null,"parameters":{"connection":"","scene":"Starting soon"},"type":"obs.setScene","weight":1},
+          {
+            "branches":{},
+            "enabled":true, "id":"<id-56>", "layout":null,
+            "parameters":{"device":"","file":"sounds/pop.wav","tag":"","useFileName":"false","volume":"51","wait":"true"},
+            "type":"audio.playSound", "weight":1
+          }
+        ],
+        "triggers":[
+          {"alwaysRun":false,"enabled":true,"id":"<id-57>","layout":null,"settings":{},"type":"twitch.follow"},
+          {
+            "alwaysRun":false, "enabled":true, "id":"<id-58>", "layout":null,
+            "settings":{"command":"00000000-0000-4000-8000-000000000040"},
+            "type":"command.triggered"
+          },
+          {"alwaysRun":false,"enabled":true,"id":"<id-59>","layout":null,"settings":{"timer":"Promo"},"type":"core.timer"},
+          {"alwaysRun":false,"enabled":true,"id":"<id-60>","layout":null,"settings":{"tier":"Any"},"type":"twitch.sub"},
+          {"alwaysRun":false,"enabled":true,"id":"<id-61>","layout":null,"settings":{"maxBits":"","minBits":"100"},"type":"twitch.cheer"},
+          {"alwaysRun":false,"enabled":false,"id":"<id-62>","layout":null,"settings":{},"type":"twitch.follow"}
+        ]
+      },
+      {
+        "alwaysRun":true, "concurrent":true, "concurrentSubActions":false, "enabled":false, "excludeFromHistory":false, "group":"",
+        "id":"00000000-0000-4000-8000-000000000011", "layout":null, "name":"Helper", "queue":"", "randomAction":true,
+        "subActions":[
+          {"branches":{},"enabled":true,"id":"<id-63>","layout":null,"parameters":{"level":"Info","message":"one"},"type":"core.log","weight":1},
+          {"branches":{},"enabled":true,"id":"<id-64>","layout":null,"parameters":{"level":"Info","message":"two"},"type":"core.log","weight":3},
+          {"branches":{},"enabled":false,"id":"<id-65>","layout":null,"parameters":{"level":"Info","message":"off"},"type":"core.log","weight":1}
+        ],
+        "triggers":[]
+      },
+      {
+        "alwaysRun":false, "concurrent":false, "concurrentSubActions":false, "enabled":false, "excludeFromHistory":false, "group":"",
+        "id":"00000000-0000-4000-8000-000000000012", "layout":null, "name":"Risky", "queue":"", "randomAction":false,
+        "subActions":[
+          {
+            "branches":{},
+            "enabled":true, "id":"<id-66>", "layout":null,
+            "parameters":{
+              "code":"public class CPHInline { public bool Execute() { return true; } }\n", "delayedStart":"true", "description":"invented", "name":"Do it",
+              "precompile":"true", "references":"# Invented.dll (was .\\dlls\\Invented.dll in Streamer.bot): replace this line with the full path to your copy",
+              "resultVariable":"result", "saveResult":"true"
+            },
+            "type":"code.csharp", "weight":1
+          },
+          {
+            "branches":{},
+            "enabled":true, "id":"<id-67>", "layout":null,
+            "parameters":{"code":"using System.Windows.Forms;\n// invented\n"},
+            "type":"code.csharp", "weight":1
+          },
+          {"branches":{},"enabled":true,"id":"<id-68>","layout":null,"parameters":{"code":""},"type":"code.csharp","weight":1},
+          {
+            "branches":{},
+            "enabled":false, "id":"<id-69>", "layout":null,
+            "parameters":{
+              "importPlaceholder":"streamerbot", "sourceJson":"{\n  \"type\": 99999,\n  \"byteCode\": \"!!! not base64 !!!\"\n}", "sourceType":"99999",
+              "text":"Streamer.bot sub-action not converted (type 99999): the C# code could not be read. Original JSON:\n{\n  \"type\": 99999,\n  \"byteCode\": \"!!! not base64 !!!\"\n}"
+            },
+            "type":"core.comment", "weight":1
+          },
+          {
+            "branches":{},
+            "enabled":true, "id":"<id-70>", "layout":null,
+            "parameters":{
+              "code":"using System;\n\npublic class CPHInline\n{\n    public bool Execute()\n    {\n        // Imported from a Streamer.bot \"Execute C# Method\" sub-action.\n        return CPH.ExecuteMethod(\"Do it\", \"Run\");\n    }\n}"
+            },
+            "type":"code.csharp", "weight":1
+          },
+          {
+            "branches":{},
+            "enabled":false, "id":"<id-71>", "layout":null,
+            "parameters":{
+              "code":"using System;\n\npublic class CPHInline\n{\n    public bool Execute()\n    {\n        // Imported from a Streamer.bot \"Execute C# Method\" sub-action.\n        return CPH.ExecuteMethod(\"00000000-0000-4000-8000-000000001299\", \"Execute\");\n    }\n}"
+            },
+            "type":"code.csharp", "weight":1
+          },
+          {"branches":{},"enabled":false,"id":"<id-72>","layout":null,"parameters":{"keys":""},"type":"input.keyboardPress","weight":1}
+        ],
+        "triggers":[]
+      },
+      {
+        "alwaysRun":false, "concurrent":false, "concurrentSubActions":false, "enabled":false, "excludeFromHistory":false, "group":"",
+        "id":"00000000-0000-4000-8000-000000000013", "layout":null, "name":"Program", "queue":"", "randomAction":false,
+        "subActions":[
+          {
+            "branches":{},
+            "enabled":true, "id":"<id-73>", "layout":null,
+            "parameters":{"arguments":"--x %user%","captureOutput":"true","environment":"A=1\nB=two","path":"tool","wait":"true","waitSeconds":"5","workingDirectory":""},
+            "type":"core.runProgram", "weight":1
+          }
+        ],
+        "triggers":[]
+      },
+      {
+        "alwaysRun":false, "concurrent":false, "concurrentSubActions":false, "enabled":true, "excludeFromHistory":false, "group":"",
+        "id":"00000000-0000-4000-8000-000000000014", "layout":null, "name":"Flat", "queue":"", "randomAction":false,
+        "subActions":[
+          {
+            "branches":{
+              "Steps":[
+                {
+                  "branches":{},
+                  "enabled":true, "id":"<id-74>", "layout":null,
+                  "parameters":{"level":"Info","message":"first in the box"},
+                  "type":"core.log", "weight":1
+                },
+                {"branches":{},"enabled":true,"id":"<id-75>","layout":null,"parameters":{"level":"Info","message":"in the box"},"type":"core.log","weight":1}
+              ]
+            },
+            "enabled":true, "id":"<id-76>", "layout":null,
+            "parameters":{"color":"","name":"Box","random":"false"},
+            "type":"core.group", "weight":1
+          },
+          {
+            "branches":{
+              "False":[{"branches":{},"enabled":true,"id":"<id-77>","layout":null,"parameters":{"level":"Info","message":"no"},"type":"core.log","weight":1}],
+              "True":[{"branches":{},"enabled":true,"id":"<id-78>","layout":null,"parameters":{"level":"Info","message":"yes"},"type":"core.log","weight":1}]
+            },
+            "enabled":true, "id":"<id-79>", "layout":null,
+            "parameters":{"left":"a","operator":"equals","right":"a"},
+            "type":"core.if", "weight":1
+          },
+          {"branches":{},"enabled":true,"id":"<id-80>","layout":null,"parameters":{"color":"","text":"a comment with a child"},"type":"core.comment","weight":1},
+          {"branches":{},"enabled":true,"id":"<id-81>","layout":null,"parameters":{"level":"Info","message":"child of a comment"},"type":"core.log","weight":1},
+          {"branches":{},"enabled":true,"id":"<id-82>","layout":null,"parameters":{"level":"Info","message":"orphan"},"type":"core.log","weight":1},
+          {"branches":{},"enabled":true,"id":"<id-83>","layout":null,"parameters":{"level":"Info","message":"root marker"},"type":"core.log","weight":1},
+          {
+            "branches":{
+              "Steps":[
+                {
+                  "branches":{},
+                  "enabled":true, "id":"<id-84>", "layout":null,
+                  "parameters":{"level":"Info","message":"child of an unknown step"},
+                  "type":"core.log", "weight":1
+                }
+              ]
+            },
+            "enabled":false, "id":"<id-85>", "layout":null,
+            "parameters":{
+              "color":"", "importPlaceholder":"streamerbot", "name":"Streamer.bot sub-action not converted (type 123458)", "random":"false",
+              "sourceJson":"{\n  \"type\": 123458,\n  \"id\": \"00000000-0000-4000-8000-000000001411\",\n  \"index\": 5\n}", "sourceType":"123458"
+            },
+            "type":"core.group", "weight":1
+          }
+        ],
+        "triggers":[]
+      },
+      {
+        "alwaysRun":false, "concurrent":false, "concurrentSubActions":false, "enabled":true, "excludeFromHistory":false, "group":"",
+        "id":"00000000-0000-4000-8000-000000000015", "layout":null, "name":"Named groups", "queue":"", "randomAction":false,
+        "subActions":[
+          {
+            "branches":{
+              "Steps":[
+                {"branches":{},"enabled":true,"id":"<id-86>","layout":null,"parameters":{"level":"Info","message":"in first a"},"type":"core.log","weight":1},
+                {"branches":{},"enabled":true,"id":"<id-87>","layout":null,"parameters":{"level":"Info","message":"in first b"},"type":"core.log","weight":1}
+              ]
+            },
+            "enabled":true, "id":"<id-88>", "layout":null,
+            "parameters":{"color":"","name":"First","random":"true"},
+            "type":"core.group", "weight":1
+          },
+          {"branches":{},"enabled":true,"id":"<id-89>","layout":null,"parameters":{"level":"Info","message":"between"},"type":"core.log","weight":1},
+          {
+            "branches":{
+              "Steps":[{"branches":{},"enabled":true,"id":"<id-90>","layout":null,"parameters":{"level":"Info","message":"in second"},"type":"core.log","weight":1}]
+            },
+            "enabled":true, "id":"<id-91>", "layout":null,
+            "parameters":{"color":"","name":"Second","random":"false"},
+            "type":"core.group", "weight":1
+          },
+          {
+            "branches":{},
+            "enabled":true, "id":"<id-92>", "layout":null,
+            "parameters":{"level":"Info","message":"group that is not listed"},
+            "type":"core.log", "weight":1
+          }
+        ],
+        "triggers":[]
+      },
+      {
+        "alwaysRun":false, "concurrent":false, "concurrentSubActions":false, "enabled":true, "excludeFromHistory":false, "group":"", "id":"<id-93>",
+        "layout":null, "name":"No id", "queue":"", "randomAction":false,
+        "subActions":[{"branches":{},"enabled":true,"id":"<id-94>","layout":null,"parameters":{"level":"Info","message":"generated ids"},"type":"core.log","weight":1}],
+        "triggers":[]
+      }
+    ],
+    "commands":[
+      {
+        "allowedGroups":[],
+        "allowedUsers":[],
+        "arguments":{},
+        "caseSensitive":false,
+        "commands":["!hello","!hi","!hey"],
+        "deniedGroups":[],
+        "deniedUsers":[],
+        "description":"", "enabled":true, "globalCooldownSeconds":10, "group":"Fun", "id":"00000000-0000-4000-8000-000000000040", "ignoreBotAccount":true,
+        "ignoreInternal":true, "include":true, "location":"Start", "minimumRole":"Everyone", "mode":"Basic", "name":"Hello", "persistCounter":true,
+        "persistUserCounter":true, "reply":"", "replyAs":"Default", "replyMode":"First", "replyTo":"SamePlatform",
+        "sources":["Twitch:Message","YouTube:Message","Twitch:Whisper"],
+        "userCooldownSeconds":30
+      },
+      {
+        "allowedGroups":[],
+        "allowedUsers":[],
+        "arguments":{},
+        "caseSensitive":true,
+        "commands":["^!roll (\\d+)$"],
+        "deniedGroups":[],
+        "deniedUsers":[],
+        "description":"", "enabled":true, "globalCooldownSeconds":0, "group":"", "id":"00000000-0000-4000-8000-000000000041", "ignoreBotAccount":false,
+        "ignoreInternal":false, "include":false, "location":"Anywhere", "minimumRole":"Everyone", "mode":"Regex", "name":"Regex", "persistCounter":false,
+        "persistUserCounter":false, "reply":"", "replyAs":"Default", "replyMode":"First", "replyTo":"SamePlatform",
+        "sources":["Twitch:Message","YouTube:Message"],
+        "userCooldownSeconds":0
+      },
+      {
+        "allowedGroups":[],
+        "allowedUsers":[],
+        "arguments":{},
+        "caseSensitive":false,
+        "commands":["!exact","!same"],
+        "deniedGroups":[],
+        "deniedUsers":[],
+        "description":"", "enabled":false, "globalCooldownSeconds":0, "group":"", "id":"00000000-0000-4000-8000-000000000042", "ignoreBotAccount":true,
+        "ignoreInternal":true, "include":true, "location":"Exact", "minimumRole":"Everyone", "mode":"Basic", "name":"Exact", "persistCounter":false,
+        "persistUserCounter":false, "reply":"", "replyAs":"Default", "replyMode":"First", "replyTo":"SamePlatform",
+        "sources":[],
+        "userCooldownSeconds":0
+      },
+      {
+        "allowedGroups":["Regulars"],
+        "allowedUsers":["alice","bob"],
+        "arguments":{},
+        "caseSensitive":false,
+        "commands":["!vip"],
+        "deniedGroups":[],
+        "deniedUsers":[],
+        "description":"", "enabled":true, "globalCooldownSeconds":0, "group":"", "id":"00000000-0000-4000-8000-000000000043", "ignoreBotAccount":true,
+        "ignoreInternal":true, "include":true, "location":"Start", "minimumRole":"Broadcaster", "mode":"Basic", "name":"Only these", "persistCounter":false,
+        "persistUserCounter":false, "reply":"", "replyAs":"Default", "replyMode":"First", "replyTo":"SamePlatform",
+        "sources":[],
+        "userCooldownSeconds":0
+      },
+      {
+        "allowedGroups":[],
+        "allowedUsers":[],
+        "arguments":{},
+        "caseSensitive":false,
+        "commands":["!open"],
+        "deniedGroups":["Banned"],
+        "deniedUsers":["mallory"],
+        "description":"", "enabled":true, "globalCooldownSeconds":0, "group":"", "id":"00000000-0000-4000-8000-000000000044", "ignoreBotAccount":true,
+        "ignoreInternal":true, "include":true, "location":"Start", "minimumRole":"Everyone", "mode":"Basic", "name":"Not these", "persistCounter":false,
+        "persistUserCounter":false, "reply":"", "replyAs":"Default", "replyMode":"First", "replyTo":"SamePlatform",
+        "sources":[],
+        "userCooldownSeconds":0
+      },
+      {
+        "allowedGroups":[],
+        "allowedUsers":[],
+        "arguments":{},
+        "caseSensitive":false,
+        "commands":["!locked"],
+        "deniedGroups":[],
+        "deniedUsers":[],
+        "description":"", "enabled":true, "globalCooldownSeconds":0, "group":"", "id":"00000000-0000-4000-8000-000000000045", "ignoreBotAccount":true,
+        "ignoreInternal":true, "include":true, "location":"Start", "minimumRole":"Broadcaster", "mode":"Basic", "name":"Nobody", "persistCounter":false,
+        "persistUserCounter":false, "reply":"", "replyAs":"Default", "replyMode":"First", "replyTo":"SamePlatform",
+        "sources":[],
+        "userCooldownSeconds":0
+      },
+      {
+        "allowedGroups":[],
+        "allowedUsers":[],
+        "arguments":{},
+        "caseSensitive":false,
+        "commands":["!all"],
+        "deniedGroups":[],
+        "deniedUsers":[],
+        "description":"", "enabled":true, "globalCooldownSeconds":2.5, "group":"", "id":"00000000-0000-4000-8000-000000000046", "ignoreBotAccount":true,
+        "ignoreInternal":true, "include":true, "location":"Start", "minimumRole":"Everyone", "mode":"Basic", "name":"Everybody", "persistCounter":false,
+        "persistUserCounter":false, "reply":"", "replyAs":"Default", "replyMode":"First", "replyTo":"SamePlatform",
+        "sources":[],
+        "userCooldownSeconds":0
+      },
+      {
+        "allowedGroups":[],
+        "allowedUsers":[],
+        "arguments":{},
+        "caseSensitive":false,
+        "commands":[],
+        "deniedGroups":[],
+        "deniedUsers":[],
+        "description":"", "enabled":true, "globalCooldownSeconds":0, "group":"", "id":"00000000-0000-4000-8000-000000000047", "ignoreBotAccount":true,
+        "ignoreInternal":true, "include":true, "location":"Start", "minimumRole":"Everyone", "mode":"Basic", "name":"Silent", "persistCounter":false,
+        "persistUserCounter":false, "reply":"", "replyAs":"Default", "replyMode":"First", "replyTo":"SamePlatform",
+        "sources":[],
+        "userCooldownSeconds":0
+      },
+      {
+        "allowedGroups":[],
+        "allowedUsers":[],
+        "arguments":{},
+        "caseSensitive":false,
+        "commands":["!noid"],
+        "deniedGroups":[],
+        "deniedUsers":[],
+        "description":"", "enabled":true, "globalCooldownSeconds":0, "group":"", "id":"<id-95>", "ignoreBotAccount":true, "ignoreInternal":true, "include":true,
+        "location":"Start", "minimumRole":"Everyone", "mode":"Basic", "name":"Imported command", "persistCounter":false, "persistUserCounter":false, "reply":"",
+        "replyAs":"Default", "replyMode":"First", "replyTo":"SamePlatform",
+        "sources":[],
+        "userCooldownSeconds":0
+      }
+    ],
+    "format":"cuebot.bundle",
+    "globals":[],
+    "header":{
+      "author":"Test", "bundleVersion":"1.2", "createdAt":"1970-01-01T00:00:00+00:00", "description":"Made up for tests",
+      "generator":"Streamer.bot import (export version 23, from 1.0.0)", "name":"Invented setup"
+    },
+    "isEmpty":false,
+    "queues":[{"blocking":true,"id":"00000000-0000-4000-8000-000000000030","name":"Alerts"},{"blocking":false,"id":"<id-96>","name":"Side"}],
+    "timers":[
+      {
+        "cron":null, "enabled":true, "id":"00000000-0000-4000-8000-000000000050", "intervalSeconds":600, "maxIntervalSeconds":600, "minChatLines":5,
+        "minIntervalSeconds":600, "name":"Promo", "randomInterval":false, "repeat":true
+      },
+      {
+        "cron":null, "enabled":false, "id":"00000000-0000-4000-8000-000000000051", "intervalSeconds":300, "maxIntervalSeconds":900, "minChatLines":0,
+        "minIntervalSeconds":100, "name":"Random", "randomInterval":true, "repeat":false
+      },
+      {
+        "cron":null, "enabled":true, "id":"00000000-0000-4000-8000-000000000052", "intervalSeconds":1, "maxIntervalSeconds":1, "minChatLines":0,
+        "minIntervalSeconds":1, "name":"Zero upper", "randomInterval":false, "repeat":true
+      },
+      {
+        "cron":null, "enabled":true, "id":"<id-97>", "intervalSeconds":300, "maxIntervalSeconds":300, "minChatLines":0, "minIntervalSeconds":300,
+        "name":"No id", "randomInterval":false, "repeat":true
+      }
+    ],
+    "version":1
+  },
+  "items":[
+    {
+      "conflict":"None", "conflictTargetId":null, "conflictTargetName":"", "containsCode":false,
+      "details":[],
+      "enable":false, "group":"", "hasConflict":false, "include":true, "kind":"Queue", "mode":"AddAsNew", "name":"Alerts", "needsReview":false,
+      "placeholderCount":0, "reviewReason":"", "sourceId":"00000000-0000-4000-8000-000000000030", "startsOff":false,
+      "warnings":[]
+    },
+    {
+      "conflict":"None", "conflictTargetId":null, "conflictTargetName":"", "containsCode":false,
+      "details":[],
+      "enable":false, "group":"", "hasConflict":false, "include":true, "kind":"Queue", "mode":"AddAsNew", "name":"Side", "needsReview":false,
+      "placeholderCount":0, "reviewReason":"", "sourceId":"<id-96>", "startsOff":false,
+      "warnings":[]
+    },
+    {
+      "conflict":"None", "conflictTargetId":null, "conflictTargetName":"", "containsCode":false,
+      "details":[
+        "Trigger: twitch.follow",
+        "Trigger: command.triggered (command=00000000-0000-4000-8000-000000000040)",
+        "Trigger: core.timer (timer=Promo)",
+        "Trigger: twitch.sub (tier=Any)",
+        "Trigger: twitch.cheer (minBits=100)",
+        "Trigger: twitch.follow (disabled)",
+        "Step: placeholder 702 (disabled)",
+        "Step: placeholder 987654 (disabled)",
+        "Step: core.comment",
+        "Step: core.delay",
+        "Step: core.delay",
+        "Step: core.delay",
+        "Step: core.setArgument",
+        "Step: core.setGlobal",
+        "Step: core.setUserVariable",
+        "Step: core.setUserVariable",
+        "Step: placeholder 122 (disabled)",
+        "Step: core.getGlobal",
+        "Step: core.getUserVariable",
+        "Step: core.if",
+        "Step: core.group",
+        "Step: core.log",
+        "Step: core.if",
+        "Step: core.stop",
+        "Step: core.log",
+        "Step: core.log",
+        "Step: core.if",
+        "Step: core.log",
+        "Step: core.runAction",
+        "Step: core.if",
+        "Step: core.runAction",
+        "Step: core.stop",
+        "Step: core.runAction",
+        "Step: core.if",
+        "Step: core.if (disabled)",
+        "Step: core.log",
+        "Step: core.while",
+        "Step: core.setArgument",
+        "Step: core.loopBreak",
+        "Step: core.loopContinue",
+        "Step: core.while",
+        "Step: core.switch",
+        "Step: core.log",
+        "Step: core.log",
+        "Step: core.group",
+        "Step: core.group",
+        "Step: core.log",
+        "Step: core.log (disabled)",
+        "Step: core.runAction",
+        "Step: core.runAction",
+        "Step: core.runAction",
+        "Step: twitch.sendMessage",
+        "Step: twitch.replyToMessage",
+        "Step: placeholder 123456 (disabled)",
+        "Step: core.log",
+        "Step: placeholder 123457 (disabled)",
+        "Step: core.randomNumber",
+        "Step: core.randomNumber",
+        "Step: placeholder 1003 (disabled)",
+        "Step: core.stop",
+        "Step: obs.setScene",
+        "Step: audio.playSound"
+      ],
+      "enable":false, "group":"Alerts", "hasConflict":false, "include":true, "kind":"Action", "mode":"AddAsNew", "name":"Welcome", "needsReview":false,
+      "placeholderCount":6, "reviewReason":"", "sourceId":"00000000-0000-4000-8000-000000000010", "startsOff":true,
+      "warnings":[
+        "6 step(s) could not be converted and were kept as disabled placeholders.",
+        "Uses action '00000000-0000-4000-8000-000000000000', which is neither in the import nor in your profile.",
+        "Uses action '00000000-0000-4000-8000-000000000999', which is neither in the import nor in your profile."
+      ]
+    },
+    {
+      "conflict":"None", "conflictTargetId":null, "conflictTargetName":"", "containsCode":false,
+      "details":["Step: core.log","Step: core.log","Step: core.log (disabled)"],
+      "enable":false, "group":"", "hasConflict":false, "include":true, "kind":"Action", "mode":"AddAsNew", "name":"Helper", "needsReview":false,
+      "placeholderCount":0, "reviewReason":"", "sourceId":"00000000-0000-4000-8000-000000000011", "startsOff":false,
+      "warnings":[]
+    },
+    {
+      "conflict":"None", "conflictTargetId":null, "conflictTargetName":"", "containsCode":true,
+      "details":[
+        "Step: code.csharp",
+        "Step: code.csharp",
+        "Step: code.csharp",
+        "Step: placeholder 99999 (disabled)",
+        "Step: code.csharp",
+        "Step: code.csharp (disabled)",
+        "Step: input.keyboardPress (disabled)"
+      ],
+      "enable":false, "group":"", "hasConflict":false, "include":true, "kind":"Action", "mode":"AddAsNew", "name":"Risky", "needsReview":true,
+      "placeholderCount":1, "reviewReason":"Runs script code on your computer.", "sourceId":"00000000-0000-4000-8000-000000000012", "startsOff":true,
+      "warnings":["Contains script code. Read it before you enable or run this action.","1 step(s) could not be converted and were kept as disabled placeholders."]
+    },
+    {
+      "conflict":"None", "conflictTargetId":null, "conflictTargetName":"", "containsCode":false,
+      "details":["Step: core.runProgram"],
+      "enable":false, "group":"", "hasConflict":false, "include":true, "kind":"Action", "mode":"AddAsNew", "name":"Program", "needsReview":true,
+      "placeholderCount":0, "reviewReason":"Runs a program on your computer.", "sourceId":"00000000-0000-4000-8000-000000000013", "startsOff":true,
+      "warnings":["Runs a program on your computer. Read it before you enable or run this action."]
+    },
+    {
+      "conflict":"None", "conflictTargetId":null, "conflictTargetName":"", "containsCode":false,
+      "details":[
+        "Step: core.group",
+        "Step: core.log",
+        "Step: core.log",
+        "Step: core.if",
+        "Step: core.log",
+        "Step: core.log",
+        "Step: core.comment",
+        "Step: core.log",
+        "Step: core.log",
+        "Step: core.log",
+        "Step: placeholder 123458 (disabled)",
+        "Step: core.log"
+      ],
+      "enable":false, "group":"", "hasConflict":false, "include":true, "kind":"Action", "mode":"AddAsNew", "name":"Flat", "needsReview":false,
+      "placeholderCount":1, "reviewReason":"", "sourceId":"00000000-0000-4000-8000-000000000014", "startsOff":false,
+      "warnings":["1 step(s) could not be converted and were kept as disabled placeholders."]
+    },
+    {
+      "conflict":"None", "conflictTargetId":null, "conflictTargetName":"", "containsCode":false,
+      "details":["Step: core.group","Step: core.log","Step: core.log","Step: core.log","Step: core.group","Step: core.log","Step: core.log"],
+      "enable":false, "group":"", "hasConflict":false, "include":true, "kind":"Action", "mode":"AddAsNew", "name":"Named groups", "needsReview":false,
+      "placeholderCount":0, "reviewReason":"", "sourceId":"00000000-0000-4000-8000-000000000015", "startsOff":false,
+      "warnings":[]
+    },
+    {
+      "conflict":"None", "conflictTargetId":null, "conflictTargetName":"", "containsCode":false,
+      "details":["Step: core.log"],
+      "enable":false, "group":"", "hasConflict":false, "include":true, "kind":"Action", "mode":"AddAsNew", "name":"No id", "needsReview":false,
+      "placeholderCount":0, "reviewReason":"", "sourceId":"<id-93>", "startsOff":false,
+      "warnings":[]
+    },
+    {
+      "conflict":"None", "conflictTargetId":null, "conflictTargetName":"", "containsCode":false,
+      "details":["Commands: !hello, !hi, !hey"],
+      "enable":false, "group":"Fun", "hasConflict":false, "include":true, "kind":"Command", "mode":"AddAsNew", "name":"Hello", "needsReview":false,
+      "placeholderCount":0, "reviewReason":"", "sourceId":"00000000-0000-4000-8000-000000000040", "startsOff":true,
+      "warnings":[]
+    },
+    {
+      "conflict":"None", "conflictTargetId":null, "conflictTargetName":"", "containsCode":false,
+      "details":["Commands: ^!roll (\\d+)$"],
+      "enable":false, "group":"", "hasConflict":false, "include":true, "kind":"Command", "mode":"AddAsNew", "name":"Regex", "needsReview":false,
+      "placeholderCount":0, "reviewReason":"", "sourceId":"00000000-0000-4000-8000-000000000041", "startsOff":true,
+      "warnings":[]
+    },
+    {
+      "conflict":"None", "conflictTargetId":null, "conflictTargetName":"", "containsCode":false,
+      "details":["Commands: !exact, !same"],
+      "enable":false, "group":"", "hasConflict":false, "include":true, "kind":"Command", "mode":"AddAsNew", "name":"Exact", "needsReview":false,
+      "placeholderCount":0, "reviewReason":"", "sourceId":"00000000-0000-4000-8000-000000000042", "startsOff":true,
+      "warnings":[]
+    },
+    {
+      "conflict":"None", "conflictTargetId":null, "conflictTargetName":"", "containsCode":false,
+      "details":["Commands: !vip"],
+      "enable":false, "group":"", "hasConflict":false, "include":true, "kind":"Command", "mode":"AddAsNew", "name":"Only these", "needsReview":false,
+      "placeholderCount":0, "reviewReason":"", "sourceId":"00000000-0000-4000-8000-000000000043", "startsOff":true,
+      "warnings":[]
+    },
+    {
+      "conflict":"None", "conflictTargetId":null, "conflictTargetName":"", "containsCode":false,
+      "details":["Commands: !open"],
+      "enable":false, "group":"", "hasConflict":false, "include":true, "kind":"Command", "mode":"AddAsNew", "name":"Not these", "needsReview":false,
+      "placeholderCount":0, "reviewReason":"", "sourceId":"00000000-0000-4000-8000-000000000044", "startsOff":true,
+      "warnings":[]
+    },
+    {
+      "conflict":"None", "conflictTargetId":null, "conflictTargetName":"", "containsCode":false,
+      "details":["Commands: !locked"],
+      "enable":false, "group":"", "hasConflict":false, "include":true, "kind":"Command", "mode":"AddAsNew", "name":"Nobody", "needsReview":false,
+      "placeholderCount":0, "reviewReason":"", "sourceId":"00000000-0000-4000-8000-000000000045", "startsOff":true,
+      "warnings":[]
+    },
+    {
+      "conflict":"None", "conflictTargetId":null, "conflictTargetName":"", "containsCode":false,
+      "details":["Commands: !all"],
+      "enable":false, "group":"", "hasConflict":false, "include":true, "kind":"Command", "mode":"AddAsNew", "name":"Everybody", "needsReview":false,
+      "placeholderCount":0, "reviewReason":"", "sourceId":"00000000-0000-4000-8000-000000000046", "startsOff":true,
+      "warnings":[]
+    },
+    {
+      "conflict":"None", "conflictTargetId":null, "conflictTargetName":"", "containsCode":false,
+      "details":["Commands: "],
+      "enable":false, "group":"", "hasConflict":false, "include":true, "kind":"Command", "mode":"AddAsNew", "name":"Silent", "needsReview":false,
+      "placeholderCount":0, "reviewReason":"", "sourceId":"00000000-0000-4000-8000-000000000047", "startsOff":true,
+      "warnings":[]
+    },
+    {
+      "conflict":"None", "conflictTargetId":null, "conflictTargetName":"", "containsCode":false,
+      "details":["Commands: !noid"],
+      "enable":false, "group":"", "hasConflict":false, "include":true, "kind":"Command", "mode":"AddAsNew", "name":"Imported command", "needsReview":false,
+      "placeholderCount":0, "reviewReason":"", "sourceId":"<id-95>", "startsOff":true,
+      "warnings":[]
+    },
+    {
+      "conflict":"None", "conflictTargetId":null, "conflictTargetName":"", "containsCode":false,
+      "details":["Every 600 s"],
+      "enable":false, "group":"", "hasConflict":false, "include":true, "kind":"Timer", "mode":"AddAsNew", "name":"Promo", "needsReview":false,
+      "placeholderCount":0, "reviewReason":"", "sourceId":"00000000-0000-4000-8000-000000000050", "startsOff":true,
+      "warnings":[]
+    },
+    {
+      "conflict":"None", "conflictTargetId":null, "conflictTargetName":"", "containsCode":false,
+      "details":["Every 300 s"],
+      "enable":false, "group":"", "hasConflict":false, "include":true, "kind":"Timer", "mode":"AddAsNew", "name":"Random", "needsReview":false,
+      "placeholderCount":0, "reviewReason":"", "sourceId":"00000000-0000-4000-8000-000000000051", "startsOff":true,
+      "warnings":[]
+    },
+    {
+      "conflict":"None", "conflictTargetId":null, "conflictTargetName":"", "containsCode":false,
+      "details":["Every 1 s"],
+      "enable":false, "group":"", "hasConflict":false, "include":true, "kind":"Timer", "mode":"AddAsNew", "name":"Zero upper", "needsReview":false,
+      "placeholderCount":0, "reviewReason":"", "sourceId":"00000000-0000-4000-8000-000000000052", "startsOff":true,
+      "warnings":[]
+    },
+    {
+      "conflict":"None", "conflictTargetId":null, "conflictTargetName":"", "containsCode":false,
+      "details":["Every 300 s"],
+      "enable":false, "group":"", "hasConflict":false, "include":true, "kind":"Timer", "mode":"AddAsNew", "name":"No id", "needsReview":false,
+      "placeholderCount":0, "reviewReason":"", "sourceId":"<id-97>", "startsOff":true,
+      "warnings":[]
+    }
+  ],
+  "report":{
+    "mapped":[
+      "Sub-action Break → core.stop ×2",
+      "Sub-action Comment → core.comment ×2",
+      "Sub-action Delay → core.delay ×3",
+      "Sub-action ExecuteCode → code.csharp ×3",
+      "Sub-action ExecuteMethod → code.csharp ×2",
+      "Sub-action GetGlobal → core.getGlobal ×2",
+      "Sub-action Group → core.group ×4",
+      "Sub-action IfElse → core.if ×7",
+      "Sub-action KeyboardPress → input.keyboardPress",
+      "Sub-action LogMessage → core.log ×27",
+      "Sub-action LoopBreak → core.loopBreak",
+      "Sub-action LoopContinue → core.loopContinue",
+      "Sub-action ObsSetScene → obs.setScene (recognised by its fields; please check)",
+      "Sub-action PlaySound → audio.playSound",
+      "Sub-action RandomNumber → core.randomNumber ×2",
+      "Sub-action ReplyToMessage → twitch.replyToMessage",
+      "Sub-action RunAction → core.runAction ×4",
+      "Sub-action RunProgram → core.runProgram",
+      "Sub-action SendMessage → twitch.sendMessage",
+      "Sub-action SetArgument → core.setArgument ×2",
+      "Sub-action SetGlobal → core.setGlobal ×3",
+      "Sub-action Switch → core.switch",
+      "Sub-action While → core.while ×2",
+      "Trigger Cheer → twitch.cheer",
+      "Trigger Command → command.triggered",
+      "Trigger Follow → twitch.follow ×2",
+      "Trigger Sub → twitch.sub",
+      "Trigger TimedAction → core.timer",
+      "Commands: 9",
+      "Timers: 4",
+      "Queues: 2"
+    ],
+    "placeholders":[
+      {
+        "actionName":"Welcome", "itemKind":"sub-action",
+        "json":"{\n  \"type\": 122,\n  \"index\": 8,\n  \"variableName\": \"bad\",\n  \"value\": \"x\",\n  \"source\": 9\n}", "originalType":"122"
+      },
+      {"actionName":"Welcome","itemKind":"sub-action","json":"{\n  \"type\": 123456,\n  \"index\": 25,\n  \"mystery\": \"kept\"\n}","originalType":"123456"},
+      {"actionName":"Welcome","itemKind":"sub-action","json":"{\n  \"type\": 123457,\n  \"index\": 26,\n  \"mystery\": \"alone\"\n}","originalType":"123457"},
+      {"actionName":"Welcome","itemKind":"sub-action","json":"{\n  \"type\": 1003,\n  \"index\": 29,\n  \"randomType\": 7\n}","originalType":"1003"},
+      {"actionName":"Welcome","itemKind":"trigger","json":"{\n  \"type\": 702\n}","originalType":"702"},
+      {"actionName":"Welcome","itemKind":"trigger","json":"{\n  \"type\": 987654,\n  \"note\": \"from a newer version\"\n}","originalType":"987654"},
+      {"actionName":"Risky","itemKind":"sub-action","json":"{\n  \"type\": 99999,\n  \"byteCode\": \"!!! not base64 !!!\"\n}","originalType":"99999"},
+      {
+        "actionName":"Flat", "itemKind":"sub-action", "json":"{\n  \"type\": 123458,\n  \"id\": \"00000000-0000-4000-8000-000000001411\",\n  \"index\": 5\n}",
+        "originalType":"123458"
+      }
+    ],
+    "warnings":[
+      "'websocketServers' (1) were not imported: add them again on the Servers page (WebSocket servers and WebSocket clients).",
+      "'websocketClients' (2) were not imported: add them again on the Servers page (WebSocket servers and WebSocket clients).",
+      "'globals' (1) were not imported: set them up again in Cuebot if you need them.",
+      "'Welcome': if/else 'then' option '5' is not known; it continues.",
+      "'Welcome': if/else operator 'Sounds Like' is not known; imported as 'equals' and disabled. Please check it.",
+      "'Welcome': a switch case value contains '|', which Cuebot reads as a separator between values. Please check the case.",
+      "'Welcome': a switch case has no values; its sub-actions were dropped.",
+      "'Welcome': a switch holds a sub-action outside its cases (type 1020); it was dropped.",
+      "'Welcome': runs action id 00000000-0000-4000-8000-000000000000, which is not in this export.",
+      "'Welcome': runs action id 00000000-0000-4000-8000-000000000999, which is not in this export.",
+      "'Welcome': a Twitch message is pinned when sent; Cuebot sends it unpinned (add a Pin chat message step).",
+      "'Helper': uses queue id 00000000-0000-4000-8000-000000000999, which is not in this export; it was set to the default queue.",
+      "'Risky': contains C# code. The action was imported disabled; read the code before enabling it.",
+      "'Risky': its C# code uses Invented.dll; check the paths under References.",
+      "'Risky': a C# step precompiles at startup; that starts once you enable the action.",
+      "'Risky': its C# code uses Windows Forms or WPF, which Cuebot does not provide; it will not compile until that part is rewritten.",
+      "'Risky': a C# step has no code (the export carries none). Paste the code into the step before enabling the action.",
+      "'Risky': an Execute C# Method step names no method; it was imported disabled calling Execute.",
+      "'Risky': calls C# code id 00000000-0000-4000-8000-000000001299, which is not in this export.",
+      "'Risky': a Keyboard Press step (key code 65, modifiers 2) was imported disabled; set its keys in Cuebot and enable it.",
+      "'Program': runs a program. The action was imported disabled; check the program before enabling it.",
+      "'Flat': sub-action children of a Comment step were placed after it.",
+      "Command 'Exact' listens to a chat source Cuebot does not know (code 9); it was set to every source.",
+      "Command 'Silent' has no command text."
+    ]
+  },
+  "source":"StreamerBot"
+}
