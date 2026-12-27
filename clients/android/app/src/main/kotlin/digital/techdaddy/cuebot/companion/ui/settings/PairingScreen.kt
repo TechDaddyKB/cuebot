@@ -3,6 +3,7 @@ package digital.techdaddy.cuebot.companion.ui.settings
 import digital.techdaddy.cuebot.companion.ui.AdaptivePage
 import digital.techdaddy.cuebot.companion.ui.DialogBarIcons
 import digital.techdaddy.cuebot.companion.ui.PairHelp
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.liveRegion
@@ -44,6 +45,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
@@ -108,6 +110,8 @@ fun PairingScreen(vm: SettingsViewModel, close: () -> Unit) {
             topBar = {
                 TopAppBar(
                     title = { Text("Pair a Cuebot") },
+                    // Sideways on a phone the keyboard leaves barely one field of room.
+                    expandedHeight = if (LocalConfiguration.current.screenHeightDp < 480) 48.dp else TopAppBarDefaults.TopAppBarExpandedHeight,
                     navigationIcon = { IconButton(onClick = close) { Icon(Icons.Filled.Close, contentDescription = "Cancel") } },
                     actions = {
                         if (!scanning) {
@@ -122,7 +126,7 @@ fun PairingScreen(vm: SettingsViewModel, close: () -> Unit) {
                 )
             },
         ) { padding ->
-            AdaptivePage(480.dp, 880.dp, Modifier.padding(padding).imePadding(), setup = true, scanner = true, first = { height, split ->
+            AdaptivePage(480.dp, 880.dp, Modifier.padding(padding).consumeWindowInsets(padding).imePadding(), setup = true, scanner = true, first = { height, split ->
                 if (!split) PairHelp()
                 if (scanning) {
                     if (hasCamera && cameraAllowed) {

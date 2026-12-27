@@ -3,6 +3,8 @@ package digital.techdaddy.cuebot.companion.ui.settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -11,9 +13,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -24,6 +23,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
@@ -32,6 +32,8 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
+import digital.techdaddy.cuebot.companion.ui.ChoiceRow
 import digital.techdaddy.cuebot.companion.data.FeedbackDevice
 import digital.techdaddy.cuebot.companion.data.FeedbackKind
 import digital.techdaddy.cuebot.companion.data.FeedbackResult
@@ -46,6 +48,7 @@ fun FeedbackDialog(vm: SettingsViewModel, close: () -> Unit) {
     val androidContext = LocalContext.current
     val uri = LocalUriHandler.current
     val scope = rememberCoroutineScope()
+    val roomy = LocalConfiguration.current.screenHeightDp >= 480
     var kind by rememberSaveable { mutableStateOf(FeedbackKind.Problem) }
     var title by rememberSaveable { mutableStateOf("") }
     var details by rememberSaveable { mutableStateOf("") }
@@ -67,18 +70,16 @@ fun FeedbackDialog(vm: SettingsViewModel, close: () -> Unit) {
 
     AlertDialog(
         onDismissRequest = { if (!sending) close() },
-        title = { Text("Send feedback") },
+        // The long form shrinks above the keyboard, so Send and Cancel stay in reach while typing.
+        // Sideways on a phone there is no room for that: the dialog is wider, its title scrolls, and Android moves the
+        // field being typed in into view.
+        modifier = if (roomy) Modifier.imePadding() else Modifier.padding(horizontal = 24.dp),
+        properties = DialogProperties(decorFitsSystemWindows = !roomy, usePlatformDefaultWidth = roomy),
+        title = if (roomy) ({ Text("Send feedback") }) else null,
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()).testTag("feedback-form"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    FeedbackKind.entries.forEachIndexed { i, k ->
-                        SegmentedButton(
-                            selected = k == kind, onClick = { kind = k },
-                            shape = SegmentedButtonDefaults.itemShape(i, FeedbackKind.entries.size),
-                            label = { Text(k.label) }, modifier = Modifier.testTag("feedback-kind-${k.wire}"),
-                        )
-                    }
-                }
+                if (!roomy) Text("Send feedback", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+                ChoiceRow(FeedbackKind.entries, kind, { kind = it }, { it.label }, { "feedback-kind-${it.wire}" })
                 OutlinedTextField(
                     title, { title = it.take(FeedbackText.MAX_TITLE - 20) }, singleLine = true, label = { Text("Short summary") },
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),

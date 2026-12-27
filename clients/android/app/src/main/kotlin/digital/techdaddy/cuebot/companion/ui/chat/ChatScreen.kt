@@ -331,7 +331,8 @@ private fun SendBox(vm: ChatViewModel, state: ChatViewModel.UiState, compact: Bo
         }
     }
     // Where room is short the label is too, so the choices stay on one row and chat gets the room.
-    val narrow = LocalConfiguration.current.screenWidthDp < 400
+    val room = LocalConfiguration.current.screenWidthDp / LocalDensity.current.fontScale
+    val narrow = room < 400
     val sender: @Composable (Boolean) -> Unit = { brief ->
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(if (brief) "As" else "Send as", style = MaterialTheme.typography.labelMedium,
@@ -375,11 +376,15 @@ private fun SendBox(vm: ChatViewModel, state: ChatViewModel.UiState, compact: Bo
                 }
             } else {
                 if (compact) {
-                    Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-                        target(false)
-                        sender(narrow)
+                    val scroll = rememberScrollState()
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.weight(1f).horizontalScroll(scroll), verticalAlignment = Alignment.CenterVertically) {
+                            target(room < 300)
+                            sender(narrow)
+                        }
+                        if (scroll.canScrollForward) Text("›")
                     }
-                } else FlowRow { target(false); sender(narrow) }
+                } else FlowRow { target(room < 300); sender(narrow) }
                 input()
             }
         }

@@ -3,7 +3,6 @@ package digital.techdaddy.cuebot.companion.ui.deck
 import digital.techdaddy.cuebot.companion.ui.margin
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.liveRegion
@@ -28,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -72,6 +72,7 @@ import digital.techdaddy.cuebot.core.SvgIcon
 import kotlinx.coroutines.launch
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /** Where the cells go: pure geometry, so it can be checked at any screen size. Sizes are in dp. */
 data class DeckLayout(val cellWidth: Float, val cellHeight: Float, val originX: Float, val originY: Float, val gap: Float) {
@@ -143,18 +144,21 @@ private fun DeckButton(vm: DeckViewModel, container: AppContainer, item: DeckIte
         item.title.isEmpty() -> 0.5f
         else -> 0.34f
     }
-    val (font, showIcon) = remember(item.title, width, height, iconSize, measurer, density) {
+    val baseStyle = LocalTextStyle.current
+    val (font, showIcon) = remember(item.title, width, height, iconSize, backing, measurer, density, baseStyle) {
         with(density) {
-            val room = Constraints(maxWidth = (width - 12.dp).roundToPx().coerceAtLeast(1))
+            val room = Constraints(maxWidth = (width - if (backing == 0f) 12.dp else 20.dp).roundToPx().coerceAtLeast(1))
+            // With large system text a small button's title may go below 10sp, but never smaller than it looks at normal size.
+            val least = (10 / fontScale.coerceAtLeast(1f)).roundToInt()
             val largest = max(10, (side * 0.15f).toInt())
             fun fits(size: Int, icon: Float): Boolean {
-                val style = TextStyle(fontSize = size.sp, lineHeight = (size * 1.15f).sp, fontWeight = FontWeight.SemiBold)
+                val style = baseStyle.copy(fontSize = size.sp, lineHeight = (size * 1.15f).sp, fontWeight = FontWeight.SemiBold)
                 val result = measurer.measure(item.title, style, constraints = room)
                 return result.size.height <= (height - (16 + icon).dp).roundToPx() &&
                     item.title.split(' ').all { measurer.measure(it, style).size.width <= room.maxWidth }
             }
-            val withIcon = (largest downTo 10).firstOrNull { fits(it, iconSize) }
-            val size = withIcon ?: (largest downTo 10).firstOrNull { fits(it, 0f) } ?: 10
+            val withIcon = (largest downTo least).firstOrNull { fits(it, iconSize) }
+            val size = withIcon ?: (largest downTo least).firstOrNull { fits(it, 0f) } ?: least
             size to (withIcon != null || item.title.isEmpty())
         }
     }

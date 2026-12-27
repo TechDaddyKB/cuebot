@@ -113,6 +113,14 @@ internal fun shownDeckIsDark(vm: DeckViewModel, container: AppContainer): Boolea
     return shown(state, status)?.isDark
 }
 
+/** The shown deck's own background, for the strips beside a camera cutout; null when there is no deck. */
+@Composable
+internal fun shownDeckGround(vm: DeckViewModel, container: AppContainer): Color? {
+    val state by vm.state.collectAsStateWithLifecycle()
+    val status by container.connection.status.collectAsStateWithLifecycle()
+    return shown(state, status)?.let { cuebotColor(it.background, LocalCuebotColors.current.ground) }
+}
+
 @Composable
 fun DeckScreen(vm: DeckViewModel, container: AppContainer, streamMode: Boolean, onStreamMode: (Boolean) -> Unit, goToSettings: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
