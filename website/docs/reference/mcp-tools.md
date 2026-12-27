@@ -927,7 +927,7 @@ It takes no inputs.
 
 ## list_widget_kinds
 
-**List widget kinds.** What can go on an overlay: Cuebot's widgets (alert box, chat box, label, goal, event list, credits, countdown, emote rain, hype cup, hype boss, poll, giveaway, media player, charity, products, seasonal) and text, image, video and slideshow layers, plus the animations.
+**List widget kinds.** What can go on an overlay: Cuebot's widgets (alert box, chat box, label, goal, event list, credits, countdown, emote rain, hype cup, hype boss, poll, giveaway, viewer queue, media player, charity, products, seasonal) and text, image, video and slideshow layers, plus the animations.
 
 It takes no inputs.
 

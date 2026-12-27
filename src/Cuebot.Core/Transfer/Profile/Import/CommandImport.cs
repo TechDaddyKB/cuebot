@@ -37,6 +37,9 @@ internal sealed class CommandImport(IEnumerable<ISourceStepTranslator> translato
     /// <summary>It comes over as an action. The answers of games, shops and ranks wait for the things they belong to.</summary>
     public static bool HasAction(SourceCommand command) => command.IsKnown && !command.Embedded && !command.IsGame && command.Kind != "CustomCommandModel";
 
+    /// <summary>Also for the two commands the other bot ran for its queue, which have a trigger of their own here.</summary>
+    public static bool HasAction(SourceCommand command, SourceProfile source) => HasAction(command) || ViewerQueueImport.TriggersOf(command, source).Any();
+
     public static string GroupOf(SourceCommand command) => MoveTexts.Line(command.Group) is { Length: > 0 } group ? group : DefaultGroup;
 
     public void Plan(ProfileImportBuilder builder)
@@ -56,7 +59,7 @@ internal sealed class CommandImport(IEnumerable<ISourceStepTranslator> translato
         var ownActions = builder.Source.Commands.Select(c => builder.IdOf(c.Id, ActionRole)).ToHashSet();
         var taken = others.Select(c => c.Group).Concat(builder.Profile.Actions.Where(a => !ownActions.Contains(a.Id)).Select(a => a.Group))
             .Select(g => g.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        foreach (var group in builder.Source.Commands.Where(HasAction).Select(GroupOf).Distinct(StringComparer.OrdinalIgnoreCase))
+        foreach (var group in builder.Source.Commands.Where(c => HasAction(c, builder.Source)).Select(GroupOf).Distinct(StringComparer.OrdinalIgnoreCase))
         {
             var name = BundleImporter.UniqueName(group, taken);
             builder.CommandGroups[group] = name;
@@ -70,7 +73,7 @@ internal sealed class CommandImport(IEnumerable<ISourceStepTranslator> translato
             if (!builder.IsFirst(command.Id, ActionRole)) item.Note("The backup has two commands with this ID. Only the first one comes over.");
             else if (!command.IsKnown) item.Skip("Cuebot does not know this kind of command.");
             else if (command.IsGame) item.Skip("Chat games come with a later part of the move.");
-            else if (!HasAction(command)) item.Skip("It belongs to another item, which comes with a later part of the move.");
+            else if (!HasAction(command, builder.Source)) item.Skip("It belongs to another item, which comes with a later part of the move.");
             else Add(command, item);
         }
         queues.Finish();
@@ -115,6 +118,8 @@ internal sealed class CommandImport(IEnumerable<ISourceStepTranslator> translato
                 item.Put(ChatCommandStore.Id, CommandRole, rule, wasOn: chat && command.Enabled);
             }
             if (byKind.TryGetValue(command.Kind, out var start)) start.Start(command, action, item, builder);
+            else if (ViewerQueueImport.TriggersOf(command, builder.Source).ToArray() is { Length: > 0 } own)
+                action.Triggers.AddRange(own.Select(type => new TriggerDefinition { Id = builder.IdOf(command.Id, type), Type = type }));
             else if (!chat && command.Kind is not (TimerKind or GroupKind)) item.KeepOff("What starts it comes with a later part of the move.");
             if (command.OwnId is { } ownId)
                 foreach (var hotkey in hotkeys[ownId]) HotkeyImport.Attach(hotkey, action, builder);
@@ -207,7 +212,7 @@ internal sealed class QueueImport(ProfileImportBuilder builder)
         switch (_mode)
         {
             case 0:
-                var title = CommandImport.IsChat(command) ? "Chat commands" : MoveTexts.Words(command.Kind.Replace("CommandModel", "", StringComparison.Ordinal)) + "s";
+                var title = CommandImport.IsChat(command) ? "Chat commands" : command.Kind == "CustomCommandModel" ? "Other commands" : MoveTexts.Words(command.Kind.Replace("CommandModel", "", StringComparison.Ordinal)) + "s";
                 Use(command.Kind == "UserOnlyChatCommandModel" ? "ChatCommandModel" : command.Kind, title);
                 break;
             case 2:

@@ -53,7 +53,7 @@ internal sealed class TestBot : IAsyncDisposable
             Pronouns = options.Pronouns, Emotes = options.Emotes?.Invoke(Bus, Log),
             Overlays = Overlays, OverlayLive = OverlayLive, OverlayAssets = OverlayAssets, OverlayFeed = OverlayFeed, SessionData = SessionData, Spending = Spending,
             Widgets = Widgets, WidgetCode = WidgetCode, WidgetStore = WidgetStore, OverlayBridge = OverlayBridge, Elements = Elements,
-            AlertQueue = AlertQueue, Polls = Polls, ChatPolls = ChatPolls, Giveaways = Giveaways, Store = Store, Media = Media,
+            AlertQueue = AlertQueue, Polls = Polls, ChatPolls = ChatPolls, Giveaways = Giveaways, Store = Store, Media = Media, ViewerQueue = ViewerQueue,
             Quotes = Quotes, Points = Points, Groups = Groups, Packages = Packages, Gallery = Gallery, StreamElementsOverlays = StreamElements,
             Speech = Speech, Hotkeys = Hotkeys, Decks = Decks, Subathon = Subathon, Approvals = Approvals, Moderation = Moderation,
             Profiles = Profiles, FeatureRequests = FeatureRequests, MediaEditor = MediaEditor,
@@ -136,6 +136,9 @@ internal sealed class TestBot : IAsyncDisposable
     /// <summary>Media requests; video ids starting with "ok" exist (titled "Video " + id), any other is refused.</summary>
     public Cuebot.Core.Media.MediaRequests Media => _media ??= new(null, Log, Bus, OverlayFeed, new FakeMediaLookup(), Points);
     private Cuebot.Core.Media.MediaRequests? _media;
+
+    public Cuebot.Core.ViewerQueues.ViewerQueue ViewerQueue => _viewerQueue ??= new(null, Log, Bus, OverlayFeed);
+    private Cuebot.Core.ViewerQueues.ViewerQueue? _viewerQueue;
     private Cuebot.Core.Store.PointsStore? _store;
     private Cuebot.Core.Overlays.OverlayAlertQueue? _alertQueue;
     public Cuebot.Core.Overlays.OverlayFeed OverlayFeed => _overlayFeed ??= new Cuebot.Core.Overlays.OverlayFeed(Log);

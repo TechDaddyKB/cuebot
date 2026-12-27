@@ -136,6 +136,7 @@ public static class StepRiskCatalog
         ["points.*"] = L2, ["points.check"] = L1, ["points.get"] = L1, ["points.getRank"] = L1, ["points.getDefinition"] = L1,
         ["points.leaderboard"] = L1, ["points.getMultiplier"] = L1, ["points.resetAll"] = L3, ["points.changeMany"] = L3, ["points.delete"] = L3,
         ["chatGame.*"] = No, ["chatGame.status"] = L1,
+        ["viewerQueue.*"] = L2, ["viewerQueue.get"] = L1, ["viewerQueue.position"] = L1, ["viewerQueue.clear"] = L3,
         ["polls.*"] = L2, ["goals.*"] = L2, ["goals.get"] = L1, ["subathon.*"] = L2, ["subathon.get"] = L1,
         ["credits.*"] = L2, ["credits.get"] = L1, ["giveaways.*"] = L2, ["media.*"] = L2, ["spotify.*"] = L2,
         ["spending.*"] = L2, ["spending.getTop"] = L1, ["spending.newStream"] = L3,
@@ -181,7 +182,7 @@ public static class StepRiskCatalog
     private static readonly Dictionary<string, StepRisk> TriggerRules = new(StringComparer.Ordinal)
     {
         // Platform, chat, community and donation events.
-        ["chatGame.*"] = L1,
+        ["chatGame.*"] = L1, ["viewerQueue.*"] = L1,
         ["twitch.*"] = L1, ["youtube.*"] = L1, ["kick.*"] = L1, ["rumble.*"] = L1, ["chat.*"] = L1, ["command.*"] = L1,
         ["discord.*"] = L1, ["points.*"] = L1, ["quotes.*"] = L1, ["goals.*"] = L1, ["subathon.*"] = L1,
         ["spending.*"] = L1, ["speech.*"] = L1, ["users.*"] = L1, ["groups.*"] = L1, ["nowplaying.*"] = L1,

@@ -208,6 +208,8 @@ public static class CardCatalog
         new("points.extras", "Points", "", "Extra points for groups"),
         new("points.reset", "Points", "", "Automatic reset"),
         new("points.game-rules", "Games & Commands", "Games", "Rules"),
+        new("queue.commands", "Viewer queue", "", "Chat commands"),
+        new("queue.settings", "Viewer queue", "", "Settings"),
         new("points.giveaway", "Giveaways & Store", "", "Giveaway"),
         new("points.store", "Giveaways & Store", "", "Store"),
     ];

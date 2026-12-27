@@ -248,6 +248,15 @@ public sealed class ServerServices
 
     private Cuebot.Core.Giveaways.Giveaways? _giveaways;
 
+    /// <summary>The viewer queue (its state is sent to overlay pages when they connect).</summary>
+    public Cuebot.Core.ViewerQueues.ViewerQueue? ViewerQueue
+    {
+        get => _viewerQueue ??= _provider?.GetService<Cuebot.Core.ViewerQueues.ViewerQueue>();
+        init => _viewerQueue = value;
+    }
+
+    private Cuebot.Core.ViewerQueues.ViewerQueue? _viewerQueue;
+
     /// <summary>One-file overlay and widget packages.</summary>
     public Cuebot.Core.Overlays.Sharing.OverlayPackages? Packages
     {

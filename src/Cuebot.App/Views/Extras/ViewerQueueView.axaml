@@ -1,0 +1,118 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:Cuebot.App.Controls"
+             xmlns:vm="using:Cuebot.App.ViewModels.Extras"
+             xmlns:home="using:Cuebot.App.ViewModels.Home"
+             x:Class="Cuebot.App.Views.Extras.ViewerQueueView"
+             x:DataType="vm:ViewerQueueViewModel">
+  <DockPanel Margin="24,24,24,16">
+    <StackPanel DockPanel.Dock="Top" Spacing="6">
+      <TextBlock Classes="h1" Text="Viewer queue" />
+      <TextBlock Classes="muted" TextWrapping="Wrap" Text="Open Chat commands below and add !join. Then open the queue. When you have a free spot, click Next viewer." />
+      <c:PageMessages Info="{Binding Info}" Error="{Binding Error}" />
+    </StackPanel>
+
+    <ScrollViewer Margin="0,12,0,0">
+      <StackPanel Spacing="12">
+        <!-- The line -->
+        <Border Classes="card">
+          <StackPanel Spacing="10">
+            <TextBlock x:Name="QueueSummary" Classes="h2" Text="{Binding Summary}" Margin="0" AutomationProperties.LiveSetting="Polite" />
+            <WrapPanel ItemSpacing="8" LineSpacing="6">
+              <Button x:Name="OpenButton" Content="{Binding OpenText}" Classes.accent="{Binding IsClosed}" Command="{Binding OpenOrCloseCommand}"
+                      ToolTip.Tip="Open: viewers can join. Closed: nobody else can join, but you can still pick from those who wait." />
+              <Button x:Name="NextButton" Content="Next viewer" Classes.accent="{Binding IsOpen}" Command="{Binding NextCommand}" IsEnabled="{Binding HasRows}"
+                      ToolTip.Tip="Takes the first viewer out of the queue. It is their turn now." />
+              <Button Content="Pick at random" Command="{Binding PickRandomCommand}" IsEnabled="{Binding HasRows}"
+                      ToolTip.Tip="Takes any viewer out of the queue. Everyone has the same chance." />
+              <Button Content="{Binding EmptyConfirm.Text}" Classes.danger="{Binding EmptyConfirm.IsArmed}" Command="{Binding EmptyCommand}" IsEnabled="{Binding HasRows}"
+                      ToolTip.Tip="Takes everyone out of the queue. Click once, then click again within 5 seconds to confirm." />
+            </WrapPanel>
+            <TextBlock x:Name="PlayingText" Text="{Binding Playing}" FontWeight="SemiBold" TextWrapping="Wrap" IsVisible="{Binding HasPlaying}"
+                       AutomationProperties.LiveSetting="Polite" />
+            <TextBlock Classes="muted" Text="{Binding EmptyText}" TextWrapping="Wrap" IsVisible="{Binding !HasRows}" />
+            <ItemsControl x:Name="QueueRows" ItemsSource="{Binding Rows}" AutomationProperties.Name="Viewers who wait" IsVisible="{Binding HasRows}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:QueuedViewerRow">
+                  <Grid ColumnDefinitions="36,*,Auto" Margin="0,0,0,8" AutomationProperties.Name="{Binding RowName}">
+                    <TextBlock Text="{Binding Position}" Classes="muted" VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0">
+                      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+                      <TextBlock Text="{Binding Detail}" Classes="muted" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Detail}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                      <Button Tag="play" Content="Play now" Command="{Binding PlayCommand}" AutomationProperties.Name="{Binding PlayName}"
+                              ToolTip.Tip="It is this viewer's turn. Takes them out of the queue." />
+                      <Button Tag="up" Content="↑" Command="{Binding UpCommand}" IsEnabled="{Binding CanMoveUp}" AutomationProperties.Name="{Binding UpName}" ToolTip.Tip="One place up" />
+                      <Button Tag="down" Content="↓" Command="{Binding DownCommand}" IsEnabled="{Binding CanMoveDown}" AutomationProperties.Name="{Binding DownName}" ToolTip.Tip="One place down" />
+                      <Button Tag="remove" Content="Remove" Command="{Binding RemoveCommand}" AutomationProperties.Name="{Binding RemoveName}"
+                              ToolTip.Tip="Takes this viewer out of the queue. It is not their turn." />
+                    </StackPanel>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="muted" Text="{Binding MoreText}" IsVisible="{Binding MoreText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          </StackPanel>
+        </Border>
+
+        <!-- Chat commands -->
+        <c:CollapsibleCard CardId="queue.commands" Title="Chat commands" Status="{Binding CommandsSummary}">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="muted" TextWrapping="Wrap"
+                       Text="Add the commands you want. They then show up on the Chat Commands page, where you can change what they say, who can use them, and what they cost." />
+            <ItemsControl x:Name="QueueCommands" ItemsSource="{Binding Commands}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="home:StarterViewModel">
+                  <Grid ColumnDefinitions="110,12,*,12,Auto" Margin="0,0,0,8">
+                    <TextBox Text="{Binding Word}" IsEnabled="{Binding CanEdit}" VerticalAlignment="Center" AutomationProperties.Name="{Binding Title, StringFormat='What viewers type: {0}'}"
+                             ToolTip.Tip="What viewers type in chat." />
+                    <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Description}" TextWrapping="Wrap" />
+                      <TextBlock Classes="warning" FontSize="12" Text="{Binding Warning}" IsVisible="{Binding HasWarning}" TextWrapping="Wrap" />
+                      <TextBlock Classes="error" FontSize="12" Text="{Binding Error}" IsVisible="{Binding HasError}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                      <TextBlock Classes="muted" Text="{Binding StateText}" VerticalAlignment="Center" />
+                      <Button Content="Add" Classes="accent" IsVisible="{Binding CanUse}" CommandParameter="{Binding}" AutomationProperties.Name="{Binding Title, StringFormat='Add {0}'}"
+                              Command="{Binding $parent[ItemsControl].((vm:ViewerQueueViewModel)DataContext).AddCommandCommand}"
+                              ToolTip.Tip="Makes this command and turns it on. If something else already uses the word, it stays off until you say so." />
+                      <Button Content="Turn on" IsVisible="{Binding IsWaiting}" Command="{Binding EnableCommand}" AutomationProperties.Name="{Binding EnableName}" />
+                      <Button Content="Show" IsVisible="{Binding IsMade}" Command="{Binding ShowCommandCommand}" AutomationProperties.Name="{Binding OpenName}"
+                              ToolTip.Tip="Opens it on the Chat Commands page." />
+                    </StackPanel>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </c:CollapsibleCard>
+
+        <!-- Settings -->
+        <c:CollapsibleCard CardId="queue.settings" Title="Settings" Hint="Who may join, and how many">
+          <StackPanel Spacing="10">
+            <WrapPanel ItemSpacing="16" LineSpacing="8">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock Text="Who may join" VerticalAlignment="Center" />
+                <ComboBox ItemsSource="{Binding WhoChoices}" SelectedItem="{Binding Who}" MinWidth="190" AutomationProperties.Name="Who may join"
+                          ToolTip.Tip="Only viewers in this group get a place with !join. You can always join yourself." />
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock Text="Most viewers" VerticalAlignment="Center" />
+                <NumericUpDown Value="{Binding MaxSize}" Minimum="0" Maximum="1000" FormatString="0" Width="120" AutomationProperties.Name="Most viewers"
+                               ToolTip.Tip="How many viewers can wait at the same time. 0 means no limit of your own. More than 1,000 never fit." />
+              </StackPanel>
+            </WrapPanel>
+            <CheckBox Content="Subscribers go first" IsChecked="{Binding SubscribersFirst}"
+                      ToolTip.Tip="Ticked: a subscriber who joins gets a place before everyone who is not a subscriber. Viewers who already wait keep their order." />
+            <CheckBox Content="One place per person" IsChecked="{Binding OnePlacePerPerson}"
+                      ToolTip.Tip="Ticked: somebody with linked accounts, like Twitch and YouTube, gets one place and not two." />
+            <CheckBox Content="Empty the queue when a new stream starts" IsChecked="{Binding ClearOnStreamStart}"
+                      ToolTip.Tip="Not ticked: viewers who still wait keep their place until your next stream." />
+            <TextBlock Classes="muted" TextWrapping="Wrap" Text="To show the queue on stream, add the Viewer queue widget to an overlay on the Overlays &amp; Widgets page." />
+          </StackPanel>
+        </c:CollapsibleCard>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

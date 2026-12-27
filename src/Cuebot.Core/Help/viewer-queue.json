@@ -1,0 +1,172 @@
+{
+  "triggers": {
+    "viewerQueue.joined": {
+      "description": "Runs each time a viewer gets a place in the viewer queue. Good for a quick “you’re number 4” reply.",
+      "fields": {
+        "platform": "Only viewers from this site, like Twitch. Any = every site."
+      },
+      "variables": {
+        "user": "The viewer who joined",
+        "platform": "The site the viewer is on, like twitch",
+        "queuePosition": "Their place in the queue, 1 = next",
+        "queueTotal": "How many viewers wait now",
+        "queueInput": "What they typed after the command"
+      }
+    },
+    "viewerQueue.left": {
+      "description": "Runs when a viewer gives up their place, or when their place is taken away. Not when they are picked to play.",
+      "fields": {
+        "platform": "Only viewers from this site, like Twitch. Any = every site."
+      },
+      "variables": {
+        "user": "The viewer who left",
+        "platform": "The site the viewer is on, like twitch",
+        "queuePosition": "The place they had",
+        "queueTotal": "How many viewers wait now",
+        "queueInput": "What they typed when they joined",
+        "queueReason": "left, removed or banned"
+      }
+    },
+    "viewerQueue.taken": {
+      "description": "Runs when a viewer is picked from the queue to play. Good for calling them in chat.",
+      "fields": {
+        "platform": "Only viewers from this site, like Twitch. Any = every site."
+      },
+      "variables": {
+        "user": "The viewer whose turn it is",
+        "platform": "The site the viewer is on, like twitch",
+        "queuePosition": "The place they had",
+        "queueTotal": "How many viewers still wait",
+        "queueInput": "What they typed when they joined, like a player name"
+      }
+    },
+    "viewerQueue.opened": {
+      "description": "Runs when you open the viewer queue, so viewers can join.",
+      "fields": {},
+      "variables": {
+        "queueOpen": "True",
+        "queueTotal": "How many viewers wait now"
+      }
+    },
+    "viewerQueue.closed": {
+      "description": "Runs when you close the viewer queue, so nobody else can join.",
+      "fields": {},
+      "variables": {
+        "queueOpen": "False",
+        "queueTotal": "How many viewers still wait"
+      }
+    }
+  },
+  "subActions": {
+    "viewerQueue.join": {
+      "description": "Gives a viewer a place in the viewer queue. Put what happens next under “Joined” and “Not joined”. If a command asked for points and the viewer did not get a place, they get the points back.",
+      "fields": {
+        "place": "At the end = behind everyone who waits. At the front = they play next.",
+        "platform": "The site the viewer is on. Leave empty to use the site of the viewer who started this.",
+        "userName": "The viewer’s name. Leave empty for the viewer who started this.",
+        "userId": "The viewer’s ID. Leave empty if you filled in the name.",
+        "ignoreRules": "Tick to give them a place even when the queue is closed, full or not for them. Banned viewers never get one."
+      },
+      "variables": {
+        "queuePosition": "Their place, 1 = next. 0 if they have none",
+        "queueTotal": "How many viewers wait now",
+        "queueOpen": "True if viewers can join",
+        "queueReason": "Why they did not get a place: alreadyIn, closed, full, notAllowed or unknownViewer. Empty if they did"
+      }
+    },
+    "viewerQueue.leave": {
+      "description": "Takes a viewer out of the viewer queue.",
+      "fields": {
+        "platform": "The site the viewer is on. Leave empty to use the site of the viewer who started this.",
+        "userName": "The viewer’s name. Leave empty for the viewer who started this.",
+        "userId": "The viewer’s ID. Leave empty if you filled in the name."
+      },
+      "variables": {
+        "queuePosition": "The place they had. 0 if they had none",
+        "queueTotal": "How many viewers wait now",
+        "queueOpen": "True if viewers can join",
+        "queueReason": "notInQueue or unknownViewer. Empty if they left"
+      }
+    },
+    "viewerQueue.position": {
+      "description": "Looks up a viewer’s place in the viewer queue.",
+      "fields": {
+        "platform": "The site the viewer is on. Leave empty to use the site of the viewer who started this.",
+        "userName": "The viewer’s name. Leave empty for the viewer who started this.",
+        "userId": "The viewer’s ID. Leave empty if you filled in the name."
+      },
+      "variables": {
+        "queuePosition": "Their place, 1 = next. 0 if they have none",
+        "queueTotal": "How many viewers wait",
+        "queueOpen": "True if viewers can join",
+        "queueReason": "notInQueue or unknownViewer. Empty if they wait"
+      }
+    },
+    "viewerQueue.get": {
+      "description": "Reads who waits in the viewer queue, so you can say it in chat.",
+      "fields": {
+        "count": "How many names to read, from 1 to 100."
+      },
+      "variables": {
+        "queueList": "The names with their places, like “1. Ada, 2. Ben”",
+        "queueUsers": "The same viewers as mentions, like “@ada @ben”",
+        "queueUser1": "The first name. The next ones are queueUser2, queueUser3 and so on",
+        "queueTotal": "How many viewers wait",
+        "queueOpen": "True if viewers can join"
+      }
+    },
+    "viewerQueue.take": {
+      "description": "Picks a viewer to play and takes them out of the viewer queue. This also runs the “Viewer taken from the queue” trigger.",
+      "fields": {
+        "pick": "The first = who waits longest. A random one = everyone has the same chance.",
+        "group": "Pick only from these groups, like @Subscribers. Leave empty for everyone.",
+        "strict": "Tick to pick nobody when no one from the group waits. If not ticked, Cuebot then picks from everyone."
+      },
+      "variables": {
+        "queueUser": "The viewer whose turn it is",
+        "queueUserName": "Their login name, for a mention",
+        "queueUserId": "Their ID",
+        "queuePlatform": "Their site, like Twitch",
+        "queueInput": "What they typed when they joined, like a player name",
+        "queuePosition": "The place they had",
+        "queueTotal": "How many viewers still wait",
+        "queueOpen": "True if viewers can join"
+      }
+    },
+    "viewerQueue.move": {
+      "description": "Gives a waiting viewer another place in the viewer queue.",
+      "fields": {
+        "move": "One place up = sooner. One place down = later. You can also send them to the front or the end.",
+        "platform": "The site the viewer is on. Leave empty to use the site of the viewer who started this.",
+        "userName": "The viewer’s name. %input0% is the first word after a command.",
+        "userId": "The viewer’s ID. Leave empty if you filled in the name."
+      },
+      "variables": {
+        "queuePosition": "Their new place. 0 if they are not in the queue",
+        "queueTotal": "How many viewers wait",
+        "queueOpen": "True if viewers can join",
+        "queueReason": "notInQueue or unknownViewer. Empty if they moved"
+      }
+    },
+    "viewerQueue.clear": {
+      "description": "Takes everyone out of the viewer queue. This cannot be undone.",
+      "fields": {},
+      "variables": {
+        "queueCleared": "How many viewers were waiting",
+        "queueTotal": "How many viewers wait now (0)",
+        "queueOpen": "True if viewers can join"
+      }
+    },
+    "viewerQueue.open": {
+      "description": "Opens the viewer queue so viewers can join, or closes it. Viewers who already wait keep their place unless you empty the queue too.",
+      "fields": {
+        "mode": "Open = viewers can join. Close = nobody else can join. Switch = opens a closed queue and closes an open one.",
+        "empty": "Tick to take everyone out of the queue at the same time."
+      },
+      "variables": {
+        "queueOpen": "True if viewers can join now",
+        "queueTotal": "How many viewers wait now"
+      }
+    }
+  }
+}

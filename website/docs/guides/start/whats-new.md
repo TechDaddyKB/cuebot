@@ -18,6 +18,7 @@ Cuebot is easier to find your way in. Everything you made keeps working, and not
 - **[Chat games](../chat/chat-games.md)** let viewers play Spin, Slots, Duel, Steal and Heist for fictional channel points. You choose which games to add.
 - **[Read imported widget code](../overlays/widget-editor.md#approve-imported-code)** before it runs. If the code changes, Cuebot asks again.
 - **[Carried on](../actions/history.md#the-steps-of-a-run)** in History tells you when an imported step missed a viewer, file or program and later steps still ran. You can turn this off in the step’s settings.
+- **[Viewer queue](../chat/viewer-queue.md)**: viewers type `!join` to play with you, and you pick who is next. Show the line on stream with the new widget.
 - **Change an overlay in an action.** Show or hide layers, change their content or play something once. See [Overlay steps](../overlays/overlays.md#change-an-overlay-from-an-action).
 - **Timer groups** take turns posting reminders and running actions on a shared clock. See [Timer groups](../actions/timers.md#take-turns-with-a-timer-group).
 - **Read chat aloud** is a switch at the top of **Text to Speech**.

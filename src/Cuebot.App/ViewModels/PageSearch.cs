@@ -44,6 +44,7 @@ public static class PageSearch
         ["Points"] = ["currency", "loyalty"],
         [Extras.PointsCommandsViewModel.PageTitle] = ["gamble", "slots", "leaderboard"],
         [Extras.ChatGamesViewModel.PageTitle] = ["heist", "steal", "duel", "slots", "spin", "bets"],
+        [Extras.ViewerQueueViewModel.PageTitle] = ["play with viewers", "line", "waiting list", "!join"],
         [Extras.GiveawaysStoreViewModel.PageTitle] = ["raffle", "prize", "shop"],
         ["Phone & Web Decks"] = ["buttons", "tablet"],
         ["Hotkeys"] = ["keyboard", "shortcut", "key press"],

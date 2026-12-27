@@ -131,6 +131,7 @@
     <DataTemplate DataType="xvm:PointsViewModel"><xviews:PointsView /></DataTemplate>
     <DataTemplate DataType="xvm:PointsCommandsViewModel"><xviews:PointsCommandsView /></DataTemplate>
     <DataTemplate DataType="xvm:ChatGamesViewModel"><xviews:ChatGamesView /></DataTemplate>
+    <DataTemplate DataType="xvm:ViewerQueueViewModel"><xviews:ViewerQueueView /></DataTemplate>
     <DataTemplate DataType="xvm:GiveawaysStoreViewModel"><xviews:GiveawaysStoreView /></DataTemplate>
     <DataTemplate DataType="xvm:DecksViewModel"><xviews:DecksView /></DataTemplate>
     <DataTemplate DataType="xvm:HotkeysViewModel"><xviews:HotkeysView /></DataTemplate>

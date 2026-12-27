@@ -169,6 +169,70 @@ public sealed class BuiltInWidgetNodeTests
         Assert.False(result["timed"]!.GetValue<bool>());   // kept for 30 s from the draw, which this page did not see
     }
 
+    private const string QueueSetup = """
+        const viewer = (id, name) => ({ id, name: name || "V" + id, platform: "Twitch" });
+        const queue = (open, total, ...ids) => ({ open, total, viewers: ids.map((id) => viewer(id)) });
+        const row = (el) => el.children.map((c) => c.textContent).filter((t) => t).join(" ");
+        const rows = () => H.byId["queue-list"].children.map((el) => row(el) + (el.classes.has("leaving") ? " (goes)" : "") + (el.classes.has("entering") ? " (new)" : "")).join(", ");
+        const fields = { title: "Play along", maxItems: 3, showNumbers: true, showTotal: true, joinText: "Type !join", closedText: "Closed", moreText: "and {count} more", animationIn: "slide", animationOut: "fade", animationSeconds: 0.5 };
+        """;
+
+    [NodeFact]
+    public async Task The_viewer_queue_starts_as_it_is_and_follows_every_change()
+    {
+        var result = await WidgetNode.RunAsync(WidgetNode.BuiltIn("viewerqueue"), QueueSetup + """
+            H.load(fields, { queue: queue(true, 5, "a", "b", "c", "d", "e") });
+            const text = (id) => H.byId[id].textContent;
+            const start = [rows(), text("queue-title"), text("queue-total"), text("queue-note"), text("queue-more")];
+            const b = H.byId["queue-list"].children[1];
+            H.event("cuebot-queue", queue(true, 4, "b", "c", "d", "e"));   // the first one plays
+            const going = rows();
+            H.advance(500);
+            const gone = rows();
+            H.event("cuebot-queue", queue(true, 4, "d", "b", "c", "e"));   // moved: the same rows, not animated
+            const moved = rows();
+            const same = H.byId["queue-list"].children[1] === b;
+            H.event("cuebot-queue", queue(false, 1, "b"));
+            H.advance(500);
+            const closed = [rows(), text("queue-note"), text("queue-more"), String(H.byId.queue.classes.has("hidden"))];
+            H.event("cuebot-queue", queue(false, 0));
+            return { start, going, gone, moved, same, closed, hidden: H.byId.queue.classes.has("hidden") };
+            """);
+        Assert.Equal(["1. Va, 2. Vb, 3. Vc", "Play along", "5", "Type !join", "and 2 more"], result["start"]!.AsArray().Select(n => n!.GetValue<string>()));
+        Assert.Equal("1. Va (goes), 1. Vb, 2. Vc, 3. Vd (new)", result["going"]!.GetValue<string>());
+        Assert.Equal("1. Vb, 2. Vc, 3. Vd", result["gone"]!.GetValue<string>());
+        Assert.Equal("1. Vd, 2. Vb, 3. Vc", result["moved"]!.GetValue<string>());
+        Assert.True(result["same"]!.GetValue<bool>());
+        Assert.Equal(["1. Vb", "Closed", "", "false"], result["closed"]!.AsArray().Select(n => n!.GetValue<string>()));
+        Assert.True(result["hidden"]!.GetValue<bool>());
+    }
+
+    [NodeFact]
+    public async Task Names_in_the_viewer_queue_are_only_text()
+    {
+        var js = WidgetNode.BuiltIn("viewerqueue");
+        Assert.DoesNotContain("innerHTML", js);
+        Assert.DoesNotContain("insertAdjacentHTML", js);
+        var result = await WidgetNode.RunAsync(js, QueueSetup + """
+            H.load(fields, { queue: { open: true, total: 1, viewers: [viewer("a", "<img src=x onerror=alert(1)>{count}")] } });
+            return rows();
+            """);
+        Assert.Equal("1. <img src=x onerror=alert(1)>{count}", result.GetValue<string>());
+    }
+
+    [NodeFact]
+    public async Task The_viewer_queue_shows_made_up_names_only_in_the_editor()
+    {
+        var result = await WidgetNode.RunAsync(WidgetNode.BuiltIn("viewerqueue"), QueueSetup + """
+            H.load(fields, { queue: queue(false, 0) });
+            const live = rows();
+            H.load(fields, { queue: queue(false, 0), overlay: { isEditorMode: true } });
+            return { live, editor: rows() };
+            """);
+        Assert.Equal("", result["live"]!.GetValue<string>());
+        Assert.Equal("1. PixelPanda, 2. NightOwlNora, 3. CozyCass", result["editor"]!.GetValue<string>());
+    }
+
     [NodeFact]
     public async Task A_poll_result_stays_after_a_reload_when_kept_until_the_next_one()
     {

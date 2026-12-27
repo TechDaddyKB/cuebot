@@ -127,7 +127,7 @@ public sealed class WidgetLibrary(OverlayStore overlays, ElementStore elements, 
 
     /// <summary>
     /// Adds a built-in widget (<see cref="BuiltInWidgets.Kinds"/>: label, goal, event list, credits, top spenders, countdown, subathon timer, goal ladder, emote
-    /// rain, hype cup, hype boss, poll, giveaway, media request player, charity campaign, product showcase, seasonal
+    /// rain, hype cup, hype boss, poll, giveaway, viewer queue, media request player, charity campaign, product showcase, seasonal
     /// effects) in a sensible spot for its kind, scaled to the canvas, with <paramref name="data"/> as its saved settings
     /// when given. Returns the layer, or null for an unknown kind or overlay.
     /// </summary>
@@ -152,6 +152,7 @@ public sealed class WidgetLibrary(OverlayStore overlays, ElementStore elements, 
             "hypeboss" => ((w - 640 * s) / 2, 40 * s, 640 * s, 140 * s),
             "poll" => (40 * s, (h - 380 * s) / 2, 560 * s, 380 * s),
             "giveaway" => ((w - 600 * s) / 2, h - 320 * s, 600 * s, 280 * s),
+            "viewerqueue" => (w - 420 * s, 500 * s, 380 * s, 300 * s),
             "media" => (w - 680 * s, h - 460 * s, 640 * s, 420 * s),
             "charity" => ((w - 700 * s) / 2, 40 * s, 700 * s, 150 * s),
             "products" => (40 * s, h - 220 * s, 560 * s, 180 * s),

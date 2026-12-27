@@ -60,7 +60,7 @@ internal static class CommandAndUserFeatures
             sp.GetRequiredService<GlobalVariables>().Get));
         services.AddSingleton(sp => new CommandStarters(sp.GetRequiredService<ProfileService>(), sp.GetRequiredService<CommandStore>(),
             sp.GetRequiredService<Registry>(), sp.GetServices<IConnectionStatus>, sp.GetRequiredService<GlobalVariables>().Get,
-            sp.GetService<Media.MediaRequests>));
+            sp.GetService<Media.MediaRequests>, sp.GetService<Giveaways.Giveaways>));
         services.AddSingleton<IPeriodicService>(sp => sp.GetRequiredService<UserRegistry>());
         services.AddSingleton<IViewerDataStore>(sp => sp.GetRequiredService<UserRegistry>());
         services.AddSingleton<IViewerDataStore>(sp => sp.GetRequiredService<GroupStore>());
