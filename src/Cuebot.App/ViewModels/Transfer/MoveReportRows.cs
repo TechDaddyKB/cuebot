@@ -116,18 +116,18 @@ public sealed class MoveItemRow(MoveItem item) : MoveFoldRow
 {
     public MoveItem Item => item;
     public string Name { get; } = item.Count == 1 ? item.Name : $"{item.Name}: {N(item.Count)}";
-    public string Outcome => MoveTexts.Title(item.Outcome);
+    public string StateText => MoveTexts.Title(item.Outcome);
     public string About { get; } = item.Detail.Length > 0 ? $"{item.Kind} · {item.Detail}" : item.Kind;
     public bool CanOpen => item.Reasons.Count > 0;
     public IReadOnlyList<string> Reasons { get; } = [.. item.Reasons.Select(MoveReportText.Reason)];
     public bool IsGood => item.Outcome is MoveOutcome.Ready or MoveOutcome.Differs;
     public bool IsBad => item.Outcome is MoveOutcome.StaysOff or MoveOutcome.NotRead;
     public bool IsWaiting => !IsGood && !IsBad;
-    public override string Spoken => $"{Name}, {About}. {Outcome}{(CanOpen ? $", {Fold}" : "")}{(IsOpen ? ". " + string.Join(" ", Reasons) : "")}";
+    public override string Spoken => $"{Name}, {About}. {StateText}{(CanOpen ? $", {Fold}" : "")}{(IsOpen ? ". " + string.Join(" ", Reasons) : "")}";
 
     public bool Matches(string search)
     {
-        return Has(item.Name) || Has(item.Kind) || Has(item.Detail) || Has(Outcome) || item.Reasons.Any(r => Has(r.Text) || Has(r.Where)) || item.TextCodes.Any(c => Has("$" + c.Name));
+        return Has(item.Name) || Has(item.Kind) || Has(item.Detail) || Has(StateText) || item.Reasons.Any(r => Has(r.Text) || Has(r.Where)) || item.TextCodes.Any(c => Has("$" + c.Name));
 
         bool Has(string text) => text.Contains(search, StringComparison.CurrentCultureIgnoreCase);
     }
