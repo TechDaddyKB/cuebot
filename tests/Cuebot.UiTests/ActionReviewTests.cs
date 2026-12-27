@@ -1,3 +1,5 @@
+using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -77,6 +79,8 @@ public sealed class ActionReviewTests : IAsyncDisposable
 
     private static T Named<T>(Window window, string name) where T : Control => window.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
 
+    private static string Screenshots => Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "screenshots"));
+
     [Fact]
     public void A_new_run_action_stores_only_the_options_that_are_set()
     {
@@ -98,6 +102,37 @@ public sealed class ActionReviewTests : IAsyncDisposable
     }
 
     [AvaloniaFact]
+    public void Review_explains_approval_and_fits_the_smallest_window()
+    {
+        var (window, _, item) = Open();
+        TestApp.SaveFrame(window, Path.Combine(Screenshots, "action-review.png"));
+        (window.Width, window.Height) = (960, 600);
+        Pump();
+        TestApp.SaveFrame(window, Path.Combine(Screenshots, "action-review-small.png"));
+        var panel = Named<Border>(window, "ReviewPanel");
+        var approve = Named<Button>(window, "ApproveButton");
+        Assert.True(approve.TranslatePoint(new Point(0, approve.Bounds.Height), window)!.Value.Y <= 600);
+        foreach (var step in item.Review.Steps)
+        {
+            Assert.Contains(panel.GetVisualDescendants().OfType<CheckBox>(), c => AutomationProperties.GetName(c) == step.ReadName);
+            Assert.Contains(panel.GetVisualDescendants().OfType<Button>(), b => AutomationProperties.GetName(b) == step.ShowName);
+        }
+        item.Review.Steps[1].ShowCommand.Execute(null);
+        Pump();
+        Assert.False(approve.IsEffectivelyVisible);
+        Assert.True(panel.Bounds.Height < 80);
+        TestApp.SaveFrame(window, Path.Combine(Screenshots, "action-review-step-small.png"));
+        var toggle = Named<Button>(window, "ToggleReview");
+        Assert.Equal("Review", toggle.Content);
+        toggle.Command!.Execute(null);
+        Pump();
+        Assert.True(approve.IsEffectivelyVisible);
+        Assert.Contains("viewer", item.Review.Text);
+        Assert.Contains("Approve", item.Review.Text);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public async Task A_locked_action_shows_why_and_opens_after_each_risky_step_was_read()
     {
         var (window, actions, item) = Open();
@@ -115,6 +150,7 @@ public sealed class ActionReviewTests : IAsyncDisposable
         Assert.False(approve.IsEffectivelyEnabled);
         item.Review.Steps[1].ShowCommand.Execute(null);
         Assert.Equal(item.Steps.Items[2], item.Selected);
+        item.Review.ToggleCommand.Execute(null);
         item.Review.Steps[1].IsRead = true;
         Pump();
         Assert.True(approve.IsEffectivelyEnabled);
@@ -142,6 +178,36 @@ public sealed class ActionReviewTests : IAsyncDisposable
         review.OpenLockedCommand.Execute(null);
         Assert.Same(item, actions.SelectedAction);
         window.Close();
+    }
+
+    [AvaloniaFact]
+    public void An_edit_while_reviewing_clears_only_the_changed_tick()
+    {
+        var (window, _, item) = Open();
+        foreach (var step in item.Review.Steps) step.IsRead = true;
+        item.Steps.Items[2].Parameters.OfType<TextParameterViewModel>().Single(p => p.Descriptor.Key == "url").Value = "https://example.org";
+        Pump();
+        Assert.True(item.Review.Steps[0].IsRead);
+        Assert.False(item.Review.Steps[1].IsRead);
+        Assert.False(Named<Button>(window, "ApproveButton").IsEffectivelyEnabled);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task The_dashboard_counts_a_failure_even_when_later_steps_run()
+    {
+        var vm = new MainWindowViewModel(_host);
+        var group = Step("core.group");
+        group.Branch(Cuebot.Core.BuiltIn.GroupSubAction.Steps).Add(Step("core.runAction", ("action", "Missing")));
+        var action = new ActionDefinition
+        {
+            Name = "Try", ContinueAfterFailure = true,
+            SubActions = [group, Step("core.setArgument", ("name", "later"), ("value", "yes"))],
+        };
+        Assert.False(await Engine.RunAsync(action));
+        Pump();
+        Assert.Equal("yes", Assert.Single(Engine.History.Entries).ArgsAfterRun!["later"]);
+        Assert.Equal((1, 1), (vm.Dashboard.RunsToday, vm.Dashboard.FailedToday));
     }
 
     [AvaloniaFact]

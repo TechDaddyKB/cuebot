@@ -47,6 +47,15 @@ public sealed partial class ActionReviewViewModel(ActionDefinition definition, R
     public bool IsDependent => _block is { IsDependent: true };
     public bool HasSteps => Steps.Count > 0;
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ToggleText))]
+    private bool _expanded = true;
+
+    public string ToggleText => Expanded ? "Hide" : "Review";
+
+    [RelayCommand]
+    private void Toggle() => Expanded = !Expanded;
+
     public string Title => _block switch
     {
         null => "",
@@ -59,8 +68,8 @@ public sealed partial class ActionReviewViewModel(ActionDefinition definition, R
     {
         null => "",
         { IsDependent: true } b => $"'{b.LockedName}' came from an import and is not approved yet. This action does not start until it is.",
-        { Approved: true } => "A step that can do harm was added or changed since you approved this action. Nothing starts it until you approve it again.",
-        _ => "Nothing starts this action until you approve it." + (HasSteps ? " Read the steps below first and tick them." : ""),
+        _ when HasSteps => "Tick each step you trust. Approve lets the whole action run even if files or variables like a viewer’s message change.",
+        _ => "Read every step first. Approve lets the whole action run.",
     };
 
     /// <summary>For the badge in the list.</summary>
@@ -74,6 +83,7 @@ public sealed partial class ActionReviewViewModel(ActionDefinition definition, R
         var block = ActionReadiness.Of(profile.Snapshot, definition);
         var pending = block is { IsDependent: false } ? StepApproval.Pending(definition) : [];
         if (block == _block && pending.SequenceEqual(Steps.Select(s => s.Step))) return;
+        if (block != _block) Expanded = true;
         _block = block;
         var read = Steps.Where(s => s.IsRead).Select(s => (s.Step.StepId, s.Step.Hash)).ToHashSet();
         Steps.Clear();
@@ -100,5 +110,9 @@ public sealed partial class ActionReviewViewModel(ActionDefinition definition, R
         if (_block is { IsDependent: true } b) OpenActionRequested?.Invoke(b.LockedId);
     }
 
-    internal void Show(StepApprovalViewModel item) => ShowStepRequested?.Invoke(item.Step.StepId);
+    internal void Show(StepApprovalViewModel item)
+    {
+        Expanded = false;
+        ShowStepRequested?.Invoke(item.Step.StepId);
+    }
 }

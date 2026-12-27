@@ -401,10 +401,14 @@
           <!-- An imported action waits here until the streamer read and approved it. -->
           <Border x:Name="ReviewPanel" DockPanel.Dock="Top" Classes="card" Margin="12,10,12,0" Padding="12" IsVisible="{Binding SelectedAction?.Review.IsBlocked, FallbackValue=False, TargetNullValue=False}">
             <StackPanel DataContext="{Binding SelectedAction?.Review}" x:DataType="vm:ActionReviewViewModel" Spacing="6">
-              <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
-              <TextBlock Text="{Binding Text}" Classes="muted" TextWrapping="Wrap" />
-              <ScrollViewer MaxHeight="200" IsVisible="{Binding HasSteps}">
-                <ItemsControl x:Name="ReviewSteps" ItemsSource="{Binding Steps}">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
+                <Button x:Name="ToggleReview" Grid.Column="1" Content="{Binding ToggleText}" Command="{Binding ToggleCommand}"
+                        Margin="6,0,0,0" ToolTip.Tip="Hide the checklist to read the steps, or open it again." />
+              </Grid>
+              <TextBlock Text="{Binding Text}" Classes="muted" TextWrapping="Wrap" IsVisible="{Binding Expanded}" />
+              <ScrollViewer x:Name="ReviewScroll" MaxHeight="200" IsVisible="{Binding Expanded}">
+                <ItemsControl x:Name="ReviewSteps" ItemsSource="{Binding Steps}" IsVisible="{Binding HasSteps}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate DataType="vm:StepApprovalViewModel">
                       <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,4">
@@ -422,10 +426,12 @@
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
               </ScrollViewer>
-              <Button x:Name="ApproveButton" Content="Approve" Classes="accent" Command="{Binding ApproveCommand}" IsVisible="{Binding IsLocked}"
-                      ToolTip.Tip="From then on the action can run. If a step like these changes later, Cuebot asks again." />
-              <Button x:Name="OpenLockedButton" Content="{Binding OpenText}" Command="{Binding OpenLockedCommand}" IsVisible="{Binding IsDependent}"
+              <StackPanel IsVisible="{Binding Expanded}">
+                <Button x:Name="ApproveButton" Content="Approve" Classes="accent" Command="{Binding ApproveCommand}" IsVisible="{Binding IsLocked}"
+                      ToolTip.Tip="Allow this action to run with these settings. Cuebot asks again if you change a listed step." />
+                <Button x:Name="OpenLockedButton" Content="{Binding OpenText}" Command="{Binding OpenLockedCommand}" IsVisible="{Binding IsDependent}"
                       ToolTip.Tip="Goes to the action you still have to approve." />
+              </StackPanel>
             </StackPanel>
           </Border>
 
