@@ -112,6 +112,49 @@ public sealed class ChatGamesPageTests : IAsyncDisposable
         Assert.Equal(points.Get("twitch", "42"), run.ArgsWhenQueued["balance"]);
     }
 
+    [AvaloniaFact]
+    public void A_balance_with_an_open_bet_cannot_be_set_too_high_by_hand_and_the_page_says_why()
+    {
+        var game = ChatGame.Template(ChatGameKind.Heist);
+        game.Enabled = true;
+        var profile = _host.Get<ProfileService>();
+        profile.Profile.ChatGames = [game];
+        profile.NotifyChanged();
+        var points = _host.Get<PointsService>();
+        points.Set("twitch", "42", "Rae", 100);
+        _host.Get<Core.Chat.ChatHub>();
+        _host.Get<RoundCoordinator>();
+        _host.Get<EventBus>().Publish(new BotEvent("twitch.chatMessage", new Dictionary<string, object?>
+        {
+            ["user"] = "Rae", ["userId"] = "42", ["message"] = "!heist 40", ["messageId"] = "held",
+        }));
+        var page = new VariablesViewModel(_host.Get<VariableViewer>())
+        {
+            SelectedTabIndex = (int)VariableTab.Users, EditPlatform = "twitch", EditUserId = "42", EditName = "points",
+            EditValue = "9223372036854775807",
+        };
+        page.SetCommand.Execute(null);
+        Assert.Contains("open chat game bet", page.Status);
+        Assert.Equal(60, points.Get("twitch", "42"));
+        var blocked = Path.Combine(_root.FullName, UserVariables.FileName + ".tmp");
+        Directory.CreateDirectory(blocked);
+        page.DeleteCommand.Execute(page.UserVariables.Single(v => v.Name == "points"));
+        Assert.Contains("Could not save", page.Status);
+        Directory.Delete(blocked);
+    }
+
+    [Fact]
+    public void A_damaged_points_file_with_bets_does_not_stop_a_backup()
+    {
+        var file = Path.Combine(_root.FullName, UserVariables.FileName);
+        var damaged = """{"version":1,"openBets":[{"round":"6f1a1f0e""";
+        File.WriteAllText(file, damaged);
+        var backup = _host.Backups.CreateComplete("test");
+        using var zip = ZipFile.OpenRead(backup.Path);
+        using var reader = new StreamReader(zip.GetEntry(UserVariables.FileName)!.Open());
+        Assert.Equal(damaged, reader.ReadToEnd());
+    }
+
     [Fact]
     public void A_locked_result_action_cannot_run_even_after_a_win()
     {

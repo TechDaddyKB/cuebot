@@ -196,6 +196,16 @@ public sealed class ImportSafetyTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Undo_names_a_chat_game_that_uses_an_action_that_goes()
+    {
+        await _w.ImportAsync();
+        var game = Cuebot.Core.ChatGames.ChatGame.Template(Cuebot.Core.ChatGames.ChatGameKind.Spin);
+        game.Outcomes[0].Reply.ActionId = H.Action("Tip").Id;
+        H.Edit(p => p.ChatGames = [game]);
+        Assert.Contains(new ImportKeptItem("chat games", game.Name), H.Import.PreviewUndo()!.StillUsing);
+    }
+
+    [Fact]
     public async Task Undo_keeps_what_the_streamer_changed_and_says_so()
     {
         await _w.ImportAsync();
