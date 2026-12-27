@@ -28,7 +28,7 @@ Cuebot is easier to find your way in. Everything you made keeps working, and not
   there. Now someone else must have written since the last one.
 - **No more overlapping parts.** Pages keep their margins, and text no longer runs over buttons in a small window.
 - **Carry on after a failed step.** Later steps can still run after a failure. History marks the run and any action waiting for it as failed. It is a tick box in the **More** menu, and off until you tick it. See [When a step fails](../actions/logic-and-branches.md#when-a-step-fails).
-- **Counters with extras.** A saved variable can start at 0 each time Cuebot starts, or be kept in a text file for OBS. See [A counter that starts over, or shows in a file](../actions/variables.md#a-counter-that-starts-over-or-shows-in-a-file).
+- **Counters with extras.** A saved variable can start at 0 each time Cuebot starts, or be kept in a text file for OBS after you approve the path on this computer. See [A counter that starts over, or shows in a file](../actions/variables.md#a-counter-that-starts-over-or-shows-in-a-file).
 - **Get last quote.** A new step gives the quote with the highest number. See [Quotes](../chat/quotes.md#triggers-and-sub-actions).
 - **More for the Run action step.** Pass your own values to the other action, skip it when it is switched off, or let it wait in its own queue. See [Logic and branches](../actions/logic-and-branches.md).
 - **A lock for actions from others.** An action can wait until you have read its risky steps and approved it. See [Locked: approve an imported action](../actions/action-editor.md#locked-approve-an-imported-action).

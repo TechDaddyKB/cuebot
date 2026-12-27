@@ -166,10 +166,14 @@ The list shows the **TYPE** (like `text` or `integer`) and the **LAST WRITE** ti
 On the **Saved** tab there are two extras for a variable. Both are off unless you set them, and both are saved when you
 click **Set**.
 
-- **Start at 0 each time Cuebot starts:** for counts of one stream, like deaths today.
+- **Start at 0 each time Cuebot starts:** for counts of one stream, like deaths today. Switching profiles or
+  reconnecting to chat keeps the saved count.
 - **Also keep the value in a text file:** type the full path or use **Choose file…**. Cuebot writes the value into the
   file and keeps it up to date, at most a few times a second. A text source in OBS can read it. The folder must exist,
-  and what was in the file is replaced.
+  and what was in the file is replaced. Choose a file outside Cuebot’s data folder. Each counter needs its own
+  file, and the path must go directly to the file.
+- **After moving to a new computer:** check where the file should go, then click **Set** to allow Cuebot to write it.
+  Cuebot waits for that step before writing to a saved path on the new computer.
 
 Deleting the variable on this page removes its extras too.
 

@@ -23,6 +23,9 @@ public sealed record GlobalVariableChange(string Name, VariableChangeKind Kind, 
 /// </summary>
 public sealed class GlobalVariables : IDisposable
 {
+    /// <summary>Local permission to write to a counter's saved path. Backups and profile copies leave this behind.</summary>
+    public const string CounterApprovalsFileName = "counter-file-approvals.json";
+
     private readonly object _gate = new();
     private readonly Dictionary<string, Entry> _values = new(StringComparer.OrdinalIgnoreCase);
     private readonly JsonFile<Dictionary<string, object?>>? _file;
@@ -30,6 +33,8 @@ public sealed class GlobalVariables : IDisposable
     private readonly HashSet<string> _setByMod = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, CounterOptions> _counters = new(StringComparer.OrdinalIgnoreCase);
     private readonly JsonFile<Dictionary<string, CounterOptions>>? _countersFile;
+    private readonly JsonFile<Dictionary<string, string>>? _counterApprovals;
+    private readonly Dictionary<string, string> _approvedPaths = new(StringComparer.OrdinalIgnoreCase);
     private readonly CounterFiles? _textFiles;
     private readonly string _dataFolder = "";
 
@@ -50,28 +55,36 @@ public sealed class GlobalVariables : IDisposable
 
         _dataFolder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(paths.Shared));
         _countersFile = new JsonFile<Dictionary<string, CounterOptions>>(paths.File("counters.json"), log);
-        _textFiles = new CounterFiles(log, Text.Clock);
+        _counterApprovals = new JsonFile<Dictionary<string, string>>(paths.File(CounterApprovalsFileName), log);
+        foreach (var (name, path) in _counterApprovals.Value)
+            if (path is not null && Path.IsPathFullyQualified(path)) _approvedPaths[name] = path;
+        _textFiles = new CounterFiles(log, Text.Clock, ValidateTextFile);
         foreach (var (name, options) in _countersFile.Value)
             if (options is not null) _counters[name] = options;
-        StartCounters(loadedAt, log);
+        StartCounters(loadedAt, !paths.IsProfileSwitch, log);
     }
 
     /// <summary>Puts the counters that start over at 0 and writes every counter's text file once.</summary>
-    private void StartCounters(DateTimeOffset now, AppLog log)
+    private void StartCounters(DateTimeOffset now, bool reset, AppLog log)
     {
         foreach (var (name, options) in _counters.ToArray())
         {
-            if (options.ResetOnStart && _values.TryGetValue(name, out var entry))
+            if (reset && options.ResetOnStart && _values.TryGetValue(name, out var entry))
             {
                 _values[entry.Name] = entry with { Value = 0L, LastWrite = now };
                 _file!.Value[entry.Name] = 0L;
                 _file.ScheduleSave();
             }
             if (options.TextFile is not { } path) continue;
-            if (TextFileProblem(path) is { } problem)
+            if (_approvedPaths.GetValueOrDefault(name) != path)
+            {
+                log.Warn("Counters", $"Open Variables and press Set to use the text file for counter {name} on this computer.");
+                continue;
+            }
+            if (TextFileProblem(path, name) is { } problem)
             {
                 log.Warn("Counters", $"The text file of counter {name} is not written: {problem}");
-                _counters[name] = options with { TextFile = null };
+                _approvedPaths.Remove(name);
             }
             else WriteTextFile(name);
         }
@@ -83,20 +96,42 @@ public sealed class GlobalVariables : IDisposable
         lock (_gate) return _counters.GetValueOrDefault(name.Trim()) ?? new CounterOptions();
     }
 
-    /// <summary>Sets the extras of a counter, by variable name. All off removes them.</summary>
+    public bool CounterFileNeedsApproval(string name)
+    {
+        lock (_gate)
+            return _counters.GetValueOrDefault(name)?.TextFile is { } path && _approvedPaths.GetValueOrDefault(name) != path;
+    }
+
+    /// <summary>Sets the extras of a counter, by variable name. Setting a path here approves it on this computer.</summary>
     /// <exception cref="ArgumentException">The text file cannot be used (see <see cref="TextFileProblem"/>).</exception>
     public void SetCounterOptions(string name, CounterOptions options)
     {
         name = name.Trim();
         ArgumentException.ThrowIfNullOrEmpty(name);
         var path = string.IsNullOrWhiteSpace(options.TextFile) ? null : options.TextFile.Trim();
-        if (path is not null && TextFileProblem(path) is { } problem) throw new ArgumentException(problem);
         options = options with { TextFile = path };
         lock (_gate)
         {
+            if (path is not null && TextFileProblem(path, name) is { } problem) throw new ArgumentException(problem);
             var old = _counters.GetValueOrDefault(name);
-            if (old == options || (old is null && options.IsDefault)) return;
-            if (old?.TextFile is { } previous && previous != path) _textFiles?.Forget(previous);
+            var approved = _approvedPaths.GetValueOrDefault(name);
+            if (approved != path)
+            {
+                if (approved is not null) _textFiles?.Forget(Path.GetFullPath(approved));
+                if (path is null) _approvedPaths.Remove(name);
+                else _approvedPaths[name] = path;
+                if (_counterApprovals is not null)
+                {
+                    _counterApprovals.Value.Clear();
+                    foreach (var (key, value) in _approvedPaths) _counterApprovals.Value[key] = value;
+                    _counterApprovals.ScheduleSave();
+                }
+            }
+            if (old == options || (old is null && options.IsDefault))
+            {
+                if (approved != path) WriteTextFile(name);
+                return;
+            }
             if (options.IsDefault) _counters.Remove(name);
             else _counters[name] = options;
             if (_countersFile is not null)
@@ -110,19 +145,39 @@ public sealed class GlobalVariables : IDisposable
     }
 
     /// <summary>Why this path cannot be a counter's text file, in words for the streamer; null when it can.</summary>
-    public string? TextFileProblem(string path)
+    public string? TextFileProblem(string path, string? counterName = null)
     {
         path = path.Trim();
+        if (ValidateTextFile(path) is { } problem) return problem;
+        var full = Path.GetFullPath(path);
+        lock (_gate)
+        {
+            foreach (var (name, approved) in _approvedPaths)
+                if (!string.Equals(name, counterName, StringComparison.OrdinalIgnoreCase)
+                    && _counters.GetValueOrDefault(name)?.TextFile == approved
+                    && string.Equals(Path.GetFullPath(approved), full, StringComparison.OrdinalIgnoreCase))
+                    return "Another counter already uses this file. Pick another one.";
+        }
+        return null;
+    }
+
+    private string? ValidateTextFile(string path)
+    {
         if (!Path.IsPathFullyQualified(path)) return "Give the whole path of the file, starting from the drive or the top folder.";
         try
         {
             var full = Path.GetFullPath(path);
+            if (_dataFolder.Length > 0 && (string.Equals(full, _dataFolder, StringComparison.OrdinalIgnoreCase)
+                || full.StartsWith(Path.EndsInDirectorySeparator(_dataFolder) ? _dataFolder : _dataFolder + Path.DirectorySeparatorChar,
+                    StringComparison.OrdinalIgnoreCase)))
+                return "That is inside Cuebot's data folder. Pick another file.";
             if (Directory.Exists(full)) return "That is a folder. Name a file inside it.";
-            if (_dataFolder.Length > 0 && full.EndsWith(".json", StringComparison.OrdinalIgnoreCase)
-                && full.StartsWith(_dataFolder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-                return "That is one of Cuebot's own files. Pick another one.";
+            var file = new FileInfo(full);
+            if (file.LinkTarget is not null) return "That is a link. Pick a file directly.";
+            for (var folder = file.Directory; folder is not null; folder = folder.Parent)
+                if (folder.LinkTarget is not null) return "That path goes through a link. Pick a file directly.";
         }
-        catch (Exception ex) when (ex is ArgumentException or PathTooLongException or NotSupportedException)
+        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException or NotSupportedException)
         {
             return "That is not a usable file path.";
         }
@@ -131,8 +186,9 @@ public sealed class GlobalVariables : IDisposable
 
     private void WriteTextFile(string name)
     {
-        if (_textFiles is not null && _counters.TryGetValue(name, out var options) && options.TextFile is { } path)
-            _textFiles.Write(path, _values.TryGetValue(name, out var e) ? VariableResolver.Format(e.Value) : "");
+        if (_textFiles is not null && _counters.TryGetValue(name, out var options)
+            && options.TextFile is { } path && _approvedPaths.GetValueOrDefault(name) == path)
+            _textFiles.Write(Path.GetFullPath(path), _values.TryGetValue(name, out var e) ? VariableResolver.Format(e.Value) : "");
     }
 
     /// <summary>Clock, culture and error log used when text is resolved against these globals.</summary>
@@ -223,6 +279,8 @@ public sealed class GlobalVariables : IDisposable
             try
             {
                 result = VariableValues.Add(current, amount);
+                if (result is decimal sum && _counters.ContainsKey(name) && sum == decimal.Truncate(sum))
+                    result = decimal.Truncate(sum);
             }
             catch (InvalidOperationException ex)
             {
@@ -304,6 +362,7 @@ public sealed class GlobalVariables : IDisposable
         _file?.Flush();
         _modFile?.Flush();
         _countersFile?.Flush();
+        _counterApprovals?.Flush();
         _textFiles?.Flush();
     }
 
@@ -337,6 +396,7 @@ public sealed class GlobalVariables : IDisposable
         _file?.Dispose();
         _modFile?.Dispose();
         _countersFile?.Dispose();
+        _counterApprovals?.Dispose();
         _textFiles?.Dispose();
     }
 

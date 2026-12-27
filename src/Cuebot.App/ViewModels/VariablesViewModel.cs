@@ -66,11 +66,17 @@ public sealed partial class VariablesViewModel : PageViewModel
 
     // Counter extras of a saved variable
     [ObservableProperty] private bool _editResetOnStart;
-    [ObservableProperty] private string _editTextFile = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CounterFileNotice))]
+    private string _editTextFile = "";
     private CounterOptions _loadedCounter = new();
 
     public VariableTab Tab => (VariableTab)Math.Clamp(SelectedTabIndex, 0, 2);
     public bool ShowsCounterOptions => Tab == VariableTab.Persisted && EditPersisted;
+    public string CounterFileNotice => ShowsCounterOptions && EditTextFile == _loadedCounter.TextFile && _viewer.CounterFileNeedsApproval(EditName)
+        ? "Check the file path. Press Set to let Cuebot write to it on this computer."
+        : "";
+
     public bool IsUsersTab => Tab == VariableTab.Users;
 
     public string DeleteAllText => Tab switch
@@ -82,7 +88,11 @@ public sealed partial class VariablesViewModel : PageViewModel
             : $"Delete every user variable on {PlatformFilter}?",
     };
 
-    partial void OnEditPersistedChanged(bool value) => OnPropertyChanged(nameof(ShowsCounterOptions));
+    partial void OnEditPersistedChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowsCounterOptions));
+        OnPropertyChanged(nameof(CounterFileNotice));
+    }
 
     /// <summary>Shows the extras of the named counter, unless the streamer already typed others.</summary>
     partial void OnEditNameChanged(string value)
@@ -97,11 +107,13 @@ public sealed partial class VariablesViewModel : PageViewModel
         _loadedCounter = options;
         EditResetOnStart = options.ResetOnStart;
         EditTextFile = options.TextFile ?? "";
+        OnPropertyChanged(nameof(CounterFileNotice));
     }
 
     partial void OnSelectedTabIndexChanged(int value)
     {
         OnPropertyChanged(nameof(ShowsCounterOptions));
+        OnPropertyChanged(nameof(CounterFileNotice));
         IsConfirmingDeleteAll = false;
         if (Tab != VariableTab.Users) EditPersisted = Tab == VariableTab.Persisted;
     }
@@ -199,7 +211,7 @@ public sealed partial class VariablesViewModel : PageViewModel
         {
             var counter = ShowsCounterOptions;
             var path = EditTextFile.Trim();
-            if (counter && path.Length > 0 && _viewer.TextFileProblem(path) is { } problem)
+            if (counter && path.Length > 0 && _viewer.TextFileProblem(path, name) is { } problem)
             {
                 Status = problem;
                 return;

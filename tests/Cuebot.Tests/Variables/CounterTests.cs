@@ -52,7 +52,128 @@ public sealed class CounterTests : IDisposable
         Parallel.For(0, 1000, _ => globals.Increment("n", 0.1m, persist: true));
         Assert.Equal(100.0m, globals.GetValue("n"));
         _time.Advance(TimeSpan.FromSeconds(1));
-        Assert.Equal("100.0", File.ReadAllText(Output()));
+        Assert.Equal("100", File.ReadAllText(Output()));
+    }
+
+    [Fact]
+    public void Only_counters_with_extras_drop_an_integral_sum_s_trailing_zero()
+    {
+        using var globals = Open();
+        globals.SetCounterOptions("counter", new CounterOptions(ResetOnStart: true));
+        for (var i = 0; i < 10; i++)
+        {
+            globals.Increment("counter", 0.1m, persist: true);
+            globals.Increment("legacy", 0.1m, persist: true);
+        }
+        Assert.Equal("1", globals.Get("counter"));
+        Assert.Equal("1.0", globals.Get("legacy"));
+    }
+
+    [Fact]
+    public void A_profile_switch_does_not_reset_the_counter()
+    {
+        using (var globals = Open())
+        {
+            globals.SetValue("deaths", 8L, persist: true);
+            globals.SetCounterOptions("deaths", new CounterOptions(ResetOnStart: true));
+        }
+        using var next = new GlobalVariables(new AppPaths(_data.Path) { IsProfileSwitch = true }, _log);
+        Assert.Equal(8L, next.GetValue("deaths"));
+    }
+
+    [Fact]
+    public void A_counter_path_must_be_exclusive_and_cannot_point_to_Cuebot_data()
+    {
+        using var globals = Open();
+        globals.SetCounterOptions("one", new CounterOptions(TextFile: Output()));
+        Assert.Throws<ArgumentException>(() => globals.SetCounterOptions("two", new CounterOptions(TextFile: Output())));
+        Assert.NotNull(globals.TextFileProblem(Path.Combine(_data.Path, "COMMANDS.JSON")));
+        Assert.NotNull(globals.TextFileProblem(Path.Combine(_data.Path, "modlog.db")));
+        if (OperatingSystem.IsWindows()) return; // Creating symlinks can require machine privileges.
+        var alias = Output("data");
+        Directory.CreateSymbolicLink(alias, _data.Path);
+        Assert.NotNull(globals.TextFileProblem(Path.Combine(alias, "commands.json")));
+        File.CreateSymbolicLink(Output("alias.txt"), Path.Combine(_data.Path, "commands.json"));
+        Assert.NotNull(globals.TextFileProblem(Output("alias.txt")));
+    }
+
+    [Fact]
+    public void A_copied_profile_needs_permission_to_use_its_saved_path()
+    {
+        using (var globals = Open())
+        {
+            globals.SetValue("counter", 3L, persist: true);
+            globals.SetCounterOptions("counter", new CounterOptions(TextFile: Output()));
+        }
+        using var imported = new TempDir();
+        foreach (var file in new[] { "globals.json", "counters.json" })
+            File.Copy(Path.Combine(_data.Path, file), Path.Combine(imported.Path, file));
+
+        File.WriteAllText(Output(), "untouched");
+        using var moved = new GlobalVariables(new AppPaths(imported.Path), _log, new TextEnvironment { Log = _log, Clock = _time });
+        moved.SetValue("counter", 4L, persist: true);
+        _time.Advance(TimeSpan.Zero);
+        Assert.Equal("untouched", File.ReadAllText(Output()));
+        Assert.Equal(Output(), moved.GetCounterOptions("counter").TextFile);
+
+        moved.SetCounterOptions("counter", moved.GetCounterOptions("counter"));
+        _time.Advance(TimeSpan.Zero);
+        Assert.Equal("4", File.ReadAllText(Output()));
+    }
+
+    [Fact]
+    public void A_locked_file_is_retried_after_it_is_released()
+    {
+        using var globals = Open();
+        File.WriteAllText(Output(), "old");
+        using (var locked = new FileStream(Output(), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            globals.SetValue("counter", 3L, persist: true);
+            globals.SetCounterOptions("counter", new CounterOptions(TextFile: Output()));
+            _time.Advance(TimeSpan.Zero);
+            Assert.Single(_warnings);
+            Assert.Equal(3L, globals.GetValue("counter"));
+        }
+        Assert.Equal("old", File.ReadAllText(Output()));
+        _time.Advance(TimeSpan.FromSeconds(1));
+        Assert.Equal("3", File.ReadAllText(Output()));
+    }
+
+    [Fact]
+    public void Writing_resumes_after_a_missing_folder_returns_and_exit_flushes_the_latest_value()
+    {
+        var folder = Output("removable");
+        Directory.CreateDirectory(folder);
+        var file = Path.Combine(folder, "value.txt");
+        using (var globals = Open())
+        {
+            globals.SetCounterOptions("counter", new CounterOptions(TextFile: file));
+            globals.SetValue("counter", 1L, persist: true);
+            Directory.Delete(folder);
+            _time.Advance(TimeSpan.Zero);
+            Assert.Single(_warnings);
+
+            Directory.CreateDirectory(folder);
+            globals.SetValue("counter", -90000000000000000000000.5m, persist: true);
+            _time.Advance(TimeSpan.FromSeconds(1));
+            Assert.Equal("-90000000000000000000000.5", File.ReadAllText(file));
+            for (var i = 0; i < 1000; i++) globals.Increment("counter", 0.1m, persist: true);
+            Assert.Equal("-90000000000000000000000.5", File.ReadAllText(file));
+        }
+        Assert.Equal("-89999999999999999999900.5", File.ReadAllText(file));
+    }
+
+    [Fact]
+    public void Changing_the_file_cancels_a_value_waiting_to_be_written()
+    {
+        using var globals = Open();
+        globals.SetValue("counter", 3L, persist: true);
+        globals.SetCounterOptions("counter", new CounterOptions(TextFile: Output()));
+        var next = Output("next.txt");
+        globals.SetCounterOptions("counter", new CounterOptions(TextFile: next));
+        _time.Advance(TimeSpan.Zero);
+        Assert.False(File.Exists(Output()));
+        Assert.Equal("3", File.ReadAllText(next));
     }
 
     [Theory]
@@ -83,8 +204,15 @@ public sealed class CounterTests : IDisposable
         }
         Assert.Equal("{\n  \"deaths\": 2\n}", File.ReadAllText(Path.Combine(_data.Path, "globals.json")).ReplaceLineEndings("\n"));
         Assert.False(File.Exists(Path.Combine(_data.Path, "counters.json")));
-        using var reloaded = Open();
-        Assert.Equal(2L, reloaded.GetValue("deaths"));
+        Assert.False(File.Exists(Path.Combine(_data.Path, GlobalVariables.CounterApprovalsFileName)));
+        var path = Path.Combine(_data.Path, "globals.json");
+        var before = File.ReadAllBytes(path);
+        using (var reloaded = Open())
+        {
+            Assert.Equal(2L, reloaded.GetValue("deaths"));
+            reloaded.Flush();
+        }
+        Assert.Equal(before, File.ReadAllBytes(path));
     }
 
     [Fact]

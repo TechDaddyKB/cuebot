@@ -59,8 +59,10 @@ public sealed class VariableViewer : IDisposable
 
     public CounterOptions CounterOptions(string name) => _globals.GetCounterOptions(name);
 
+    public bool CounterFileNeedsApproval(string name) => _globals.CounterFileNeedsApproval(name.Trim());
+
     /// <summary>Why this path cannot be a counter's text file; null when it can.</summary>
-    public string? TextFileProblem(string path) => _globals.TextFileProblem(path);
+    public string? TextFileProblem(string path, string name) => _globals.TextFileProblem(path, name);
 
     public void SetCounterOptions(string name, CounterOptions options) => _globals.SetCounterOptions(name, options);
 

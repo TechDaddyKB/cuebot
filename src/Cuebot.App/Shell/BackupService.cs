@@ -452,8 +452,11 @@ public sealed class BackupService
     private string Relative(string file) => Path.GetRelativePath(Root, file).Replace('\\', '/');
 
     /// <summary>What of a backup is put back: never an excluded folder or file, or a secret store or key at any depth.</summary>
+    private static bool IsLocalFile(string name) => IsSecretFile(name)
+        || string.Equals(name, Cuebot.Core.Actions.GlobalVariables.CounterApprovalsFileName, StringComparison.OrdinalIgnoreCase);
+
     private static bool IsRestored(string relative) =>
-        !ExcludedFolders.Contains(relative.Split('/', 2)[0]) && !ExcludedFiles.Contains(relative) && !IsSecretFile(Path.GetFileName(relative));
+        !ExcludedFolders.Contains(relative.Split('/', 2)[0]) && !ExcludedFiles.Contains(relative) && !IsLocalFile(Path.GetFileName(relative));
 
     private void ClearPending()
     {
@@ -492,7 +495,7 @@ public sealed class BackupService
         {
             var name = Path.GetFileName(file);
             if (ExcludedFiles.Contains(name) || name.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)
-                || name.StartsWith(SecretStore.FileName + ".", StringComparison.OrdinalIgnoreCase)) continue;
+                || IsLocalFile(name)) continue;
             yield return file;
         }
         foreach (var dir in Directory.EnumerateDirectories(Root))
@@ -503,7 +506,7 @@ public sealed class BackupService
             {
                 if (voices && Path.GetRelativePath(dir, file).Split(Path.DirectorySeparatorChar) is { Length: > 1 } parts
                     && IsRedownloadableVoice(Path.Combine(dir, parts[0]))) continue;
-                if (!file.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase) && !IsSecretFile(Path.GetFileName(file))) yield return file;
+                if (!file.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase) && !IsLocalFile(Path.GetFileName(file))) yield return file;
             }
         }
     }
