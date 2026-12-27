@@ -95,8 +95,8 @@ internal sealed class StepDestinations
         var target = modes.FirstOrDefault(m => !m.Obs && m.Text.StartsWith($"target:{program.ToString(CultureInfo.InvariantCulture)}:", StringComparison.Ordinal))?.Entry ?? Unknown();
         return program switch
         {
-            // Position, pictures, media and screenshots have no step there, and the list has one rule for all of them.
-            3 when f.Choice("ActionType")?.Number is 4 or 10 or 11 or 12 or 17 => [target, Unknown()],
+            // The list has one rule for all of them. StepChecks knows what has no step there: position, pictures, media, screenshots.
+            3 when f.Choice("ActionType")?.Number is 17 => [target, Unknown()],
             4 when f.Choice("ActionType")?.Number is not (0 or 1 or 5 or 6 or 9 or 13) => [Unknown()],
             _ => [target],
         };

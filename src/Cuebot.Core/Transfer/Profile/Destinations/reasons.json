@@ -22,7 +22,6 @@
     "chat_sender": "Cuebot uses the sending account set up for each chat. Check which account will speak.",
     "check_detail": "Review this detail with the item it belongs to before using it.",
     "check_mode": "Check the individual steps. Each choice has its own transfer rules.",
-    "clip_chat": "Cuebot makes the clip. Posting its link in chat takes another step.",
     "command_cancel": "Cuebot cancels runs by action. There is no single step to cancel everything.",
     "command_exit": "Stopping a command in Cuebot also stops its loops immediately.",
     "command_state": "Cuebot switches chat commands and their actions separately. A direct call can still run the action.",
@@ -60,8 +59,6 @@
     "kept_setting": "Kept for reference. Cuebot does not use this setting.",
     "kept_step": "Cuebot has no matching step. Your settings stay saved and switched off.",
     "kick_feedback": "Cuebot reports a failed update in the action log. It does not post the error in chat.",
-    "light_time": "Cuebot measures fade time and duration in milliseconds instead of seconds.",
-    "meld_gain": "Cuebot uses the slider position for volume. Check the level after converting from decibels.",
     "mtion_clubhouse": "Check that the right clubhouse is open before sending the trigger.",
     "obs_copy": "If a scene has several copies of the source, Cuebot uses the bottom copy by default.",
     "obs_screenshot": "Choose a file on the OBS computer. The file extension sets the picture format.",
@@ -144,7 +141,6 @@
     "twitch_feedback": "Cuebot does not automatically tell chat how this step went.",
     "unknown_item": "Cuebot does not recognise this item. Its value is left out.",
     "voice_version": "Check the selected voice or effect. Its meaning changed between versions.",
-    "warning_reason": "Enter a reason for the warning. Cuebot requires one.",
     "warudo_message": "Check the message before enabling it. Quotes in viewer text can change its meaning.",
     "widget_pane": "Only your edits are kept. Review the code before turning it on."
   }
