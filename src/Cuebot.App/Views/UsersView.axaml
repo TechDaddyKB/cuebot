@@ -8,7 +8,8 @@
     <TextBlock DockPanel.Dock="Top" Classes="h1" Text="Users &amp; Groups" />
     <TabControl x:Name="Sections">
       <TabItem Header="Users">
-        <DockPanel Margin="0,8,0,0">
+        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Focusable="False">
+        <DockPanel Margin="0,8,0,0" MinWidth="960">
           <!-- Settings -->
           <Border DockPanel.Dock="Right" Classes="card" Width="320" Margin="12,0,0,0" VerticalAlignment="Top">
             <ScrollViewer>
@@ -34,13 +35,13 @@
               <StackPanel Spacing="10" IsVisible="{Binding HasWatchTime}">
                 <TextBlock Classes="h2" Text="Watch time" Margin="0,8,0,0" />
                 <TextBlock Classes="muted" TextWrapping="Wrap"
-                           Text="Counts how long people watch while you are live. It is an estimate: sites do not tell Cuebot who is watching." />
+                           Text="Cuebot estimates time in chat while you are live. YouTube does not report watch time here." />
                 <CheckBox x:Name="CountWatchTime" Content="Count watch time" IsChecked="{Binding CountWatchTime}"
                           ToolTip.Tip="Everyone who is watching gets one minute for each minute you are live. Turning it off keeps the time people have." />
                 <StackPanel Spacing="10" IsVisible="{Binding CountWatchTime}">
                   <TextBlock x:Name="WatchTimeTwitchLine" Classes="muted" TextWrapping="Wrap" Text="{Binding WatchTimeTwitchLine}" />
                   <Grid ColumnDefinitions="*,8,110,8,Auto">
-                    <TextBlock Text="Other sites: count after a chat message for" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    <TextBlock Text="Count each chat message for" VerticalAlignment="Center" TextWrapping="Wrap" />
                     <NumericUpDown Grid.Column="2" VerticalAlignment="Center" Value="{Binding WatchChatMinutes}" Minimum="1" Maximum="1440" Increment="1" FormatString="0"
                                    ToolTip.Tip="YouTube, Kick and Rumble do not say who is in chat. There, a chat message counts as watching for this many minutes. Twitch does the same when its viewer list is off." />
                     <TextBlock Grid.Column="4" Text="min" Classes="muted" VerticalAlignment="Center" />
@@ -68,11 +69,11 @@
               <StackPanel Spacing="10" IsVisible="{Binding HasYouTubeKeeper}">
                 <TextBlock Classes="h2" Text="YouTube viewers" Margin="0,8,0,0" />
                 <TextBlock Classes="muted" TextWrapping="Wrap"
-                           Text="Cuebot checks viewers with points or notes every 30 days or erases them. After a break over 2 days, overdue viewers get 3 extra days once." />
+                           Text="Cuebot checks viewers with points, watch time or notes every 30 days or erases them. After a break over 2 days, overdue viewers get 3 extra days once." />
                 <CheckBox Content="Keep YouTube viewers who stay away" IsChecked="{Binding KeepYouTubeViewers}"
                           ToolTip.Tip="Untick to stop checks. Viewers go 30 days after their last chat or successful check, whichever came later." />
                 <StackPanel Orientation="Horizontal" Spacing="8" IsEnabled="{Binding KeepYouTubeViewers}">
-                  <TextBlock Text="Erase them after" VerticalAlignment="Center" TextWrapping="Wrap" Width="110" />
+                  <TextBlock Text="Erase them after" VerticalAlignment="Center" TextWrapping="Wrap" Width="102" />
                   <NumericUpDown Value="{Binding KeepYouTubeMonths}" Minimum="1" Maximum="12" Increment="1" FormatString="0" Width="110"
                                  ToolTip.Tip="A YouTube viewer who has not been active for this many months is erased. 12 is the most." />
                   <TextBlock Text="months" Classes="muted" VerticalAlignment="Center" />
@@ -114,7 +115,7 @@
           </Border>
           <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
             <Button DockPanel.Dock="Right" Content="Forget viewer…" Command="{Binding ForgetSelectedUserCommand}" Margin="8,0,0,0"
-                    ToolTip.Tip="Shows which accounts and points will be affected before you confirm." />
+                    ToolTip.Tip="Shows which accounts, points and watch time will be affected." />
             <Button DockPanel.Dock="Right" Content="Export data" Command="{Binding ExportSelectedUserCommand}" Margin="8,0,0,0"
                     ToolTip.Tip="Saves what Cuebot holds about the selected viewer (and accounts linked to them) as a JSON file, for when they ask for a copy." />
             <TextBlock DockPanel.Dock="Right" Text="{Binding UsersStatus}" Classes="muted" VerticalAlignment="Center" />
@@ -155,6 +156,7 @@
                        Text="Users appear here when they chat on a connected platform." />
           </Grid>
         </DockPanel>
+        </ScrollViewer>
       </TabItem>
 
       <TabItem Header="Groups">

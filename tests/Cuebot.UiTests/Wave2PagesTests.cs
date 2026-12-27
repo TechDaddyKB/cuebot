@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -641,13 +642,58 @@ public sealed class Wave2PagesTests : IAsyncDisposable
         {
             vm.Settings.Theme = theme;
             Pump();
-            window.GetVisualDescendants().OfType<CheckBox>().Single(c => c.Name == "CountWatchTime").BringIntoView(new Avalonia.Rect(0, -90, 200, 700));
+            window.GetVisualDescendants().OfType<CheckBox>().Single(c => c.Name == "CountWatchTime").BringIntoView(new Avalonia.Rect(0, -74, 200, 700));
             Save(window, name);
         }
         vm.Settings.Theme = AppTheme.Dark;
         Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), t => t.Name == "SelectedTime" && t.IsEffectivelyVisible);
         AssertNoBindingErrors();
         window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Tab_reaches_the_settings_below_watch_time_in_the_smallest_window()
+    {
+        var (window, vm) = Open();
+        window.Width = window.MinWidth;
+        window.Height = window.MinHeight;
+        var page = Page<UsersViewModel>(vm);
+        vm.SelectedPage = page;
+        page.CountWatchTime = true;
+        page.KeepYouTubeViewers = true;
+        try
+        {
+            foreach (var theme in new[] { AppTheme.Dark, AppTheme.Light })
+            foreach (var scale in new[] { UiZoom.Default, UiZoom.Max })
+            {
+                vm.Settings.Theme = theme;
+                vm.SetUiScale(scale);
+                Pump();
+                var start = window.GetVisualDescendants().OfType<CheckBox>().Single(c => c.Name == "CountWatchTime");
+                var panel = start.GetVisualAncestors().OfType<ScrollViewer>().First();
+                var last = panel.GetVisualDescendants().OfType<NumericUpDown>().Last();
+                Assert.True(start.Focus(NavigationMethod.Tab));
+                for (var i = 0; i < 20 && !last.IsKeyboardFocusWithin; i++)
+                {
+                    window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
+                    window.KeyRelease(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
+                    Pump();
+                }
+                Save(window, $"users-bottom-{theme}-{scale}");
+                Assert.True(last.IsKeyboardFocusWithin);
+                Assert.True(panel.Offset.Y > 0);
+                var search = window.GetVisualDescendants().OfType<TextBox>().Single(t => t.PlaceholderText == "Search name or id" && t.IsEffectivelyVisible);
+                Assert.True(search.Bounds.Width >= 100, $"The viewer search has only {search.Bounds.Width} pixels");
+                var bottom = last.TranslatePoint(new Avalonia.Point(0, last.Bounds.Height), window);
+                Assert.InRange(bottom!.Value.Y, 1, window.Bounds.Height + 1);
+                Assert.InRange(bottom.Value.X, 0, window.Bounds.Width);
+            }
+        }
+        finally
+        {
+            vm.SetUiScale(UiZoom.Default);
+            window.Close();
+        }
     }
 
     [AvaloniaFact]

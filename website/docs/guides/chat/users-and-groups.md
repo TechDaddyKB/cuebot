@@ -103,7 +103,7 @@ Now viewers with 10 hours of watch time can use it.
 | Setting | What it does | Default |
 | --- | --- | --- |
 | **Count watch time** | Gives everyone who is watching one minute for each minute you are live. Turning it off keeps the time people have. | Off |
-| **Other sites: count after a chat message for** … min | A chat message counts as watching for this many minutes, on sites that do not say who is in chat. | 15 |
+| **Count each chat message for** … min | A chat message counts as watching for this many minutes, on sites that do not say who is in chat. | 15 |
 | **Also count time while offline** | Counts time in chat while you are not live. It is kept apart: it makes nobody a regular and is not on the leaderboard. | Off |
 | **A viewer is a regular after** … hours | How long someone must watch to be a regular. 0 means nobody is a regular. | 0 |
 | **Leave out chat bots** | Bots get no time. These are your bot account and the bots Cuebot knows from the Points and Moderation pages. | On |
@@ -131,7 +131,7 @@ You are always left out yourself.
 - **Regulars get no moderator rights.** `@Regulars` is only a group. Use it for
   [commands](commands.md#permissions), for [extra points](points.md#extra-points-for-groups) and in the step
   **User in group**.
-- `@Regulars` is not the same as a group you made yourself and called `Regulars`. You can have both.
+- `@Regulars` is not the same as a group you made yourself and called `Regulars`. You can have both. The **Regular** box for text to speech is separate. It only affects speech permissions.
 
 **Show it in chat:** make a command `!watchtime` with the step **Get watch time**, and then send
 `%watchUser% watched %watchTime%`. **Get watch time leaderboard** lists who watched longest. The trigger
