@@ -92,6 +92,12 @@ public sealed class RunProgramSubAction : ISubActionHandler
         {
             lock (output) Store(context, "output", output);
             lock (errors) Store(context, "error", errors);
+            if (context.Action.Review?.FromProfile == true)
+            {
+                lock (output)
+                lock (errors)
+                    context.Args["externalprogramresult"] = string.Join(Environment.NewLine, output.Concat(errors).Where(line => line.Length > 0));
+            }
         }
         return SubActionResult.Next;
     }

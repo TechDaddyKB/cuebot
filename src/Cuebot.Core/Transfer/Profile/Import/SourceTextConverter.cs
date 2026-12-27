@@ -16,6 +16,15 @@ public sealed class SourceTextConverter : ISourceTextConverter
         if (command is not null) _names.BeginCommand(command);
     }
 
+    // Each plan owns its vocabulary. The singleton registered in the service collection stays stateless.
+    internal SourceTextConverter(ProfileImportBuilder builder) => _names = new(builder.Source, builder);
+
+    internal void BeginCommand(SourceCommand command)
+    {
+        _names.EndCommand();
+        _names.BeginCommand(command);
+    }
+
     public SourceTextResult Convert(string text)
     {
         var joined = new StringBuilder(text.Length);

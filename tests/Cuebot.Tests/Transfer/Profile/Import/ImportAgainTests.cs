@@ -171,7 +171,7 @@ public sealed class ImportAgainTests : IAsyncLifetime
         counter["Amount"] = 99;
         var newer = await _w.ImportAsync();
         Assert.Equal(7L, H.Globals.GetValue("mine"));
-        Assert.Contains(newer.Plan.Items, i => i.Status == ProfileImportStatus.Clash);
+        Assert.Equal(99L, H.Globals.GetValue("MINE2"));
     }
 
     [Fact]
@@ -247,8 +247,8 @@ public sealed class ImportAgainTests : IAsyncLifetime
         var result = await _w.ImportAsync();
 
         Assert.Equal("mine", H.Globals.Get("wins"));
-        Assert.Equal(ProfileImportStatus.Clash, Item(result.Plan, "wins").Status);
-        Assert.Contains("already has a variable", Item(result.Plan, "wins").Why);
+        Assert.Equal(7L, H.Globals.GetValue("wins2"));
+        Assert.Contains(Item(result.Plan, "wins").Notes, n => n.Contains("already has a variable"));
         Assert.Equal(["!hi"], H.Command("Hello").Commands);
         var hello = Item(result.Plan, "Hello");
         Assert.Contains(hello.Notes, n => n.Contains("already has an action"));

@@ -4,6 +4,7 @@ using System.Runtime.ExceptionServices;
 using Cuebot.Core.Actions.Preview;
 using Cuebot.Core.BuiltIn;
 using Cuebot.Core.Chat;
+using Cuebot.Core.Commands;
 using Cuebot.Core.Events;
 using Cuebot.Core.Logging;
 using Cuebot.Core.Transfer.Profile.Import;
@@ -83,6 +84,9 @@ public sealed class ActionEngine : IDisposable
     private readonly AppLog _log;
     private readonly IRandomSource _random;
     private readonly TriggerEvaluator _triggers;
+    private readonly ImportedEvents _importedEvents = new();
+    private readonly Func<CommandService>? _commands;
+    private readonly CommandStore? _commandStore;
     private readonly ConcurrentDictionary<Guid, ActiveRun> _active = new();
     private readonly CancellationTokenSource _shutdown = new();
     private readonly bool _ownsQueues;
@@ -92,9 +96,10 @@ public sealed class ActionEngine : IDisposable
 
     public ActionEngine(EventBus bus, ProfileService profile, Registry registry, GlobalVariables globals, AppLog log,
         QueueService? queues = null, ActionHistory? history = null, IRandomSource? random = null, StreamLiveState? live = null,
-        Func<SourceTextServices>? textServices = null)
+        Func<SourceTextServices>? textServices = null, Func<CommandService>? commands = null, CommandStore? commandStore = null)
     {
         TextServices = textServices;
+        (_commands, _commandStore) = (commands, commandStore);
         _triggers = new TriggerEvaluator(registry, live ?? new StreamLiveState(), log, Source);
         _bus = bus;
         _profile = profile;
@@ -155,19 +160,34 @@ public sealed class ActionEngine : IDisposable
         var start = new List<(TriggerMatch Match, Guid RunId)>();
         foreach (var (m, outcome) in TriggerEvaluator.Choose(matches))
         {
-            var runId = outcome == DispatchOutcome.Ran ? Guid.NewGuid() : (Guid?)null;
-            record?.Set(m.Place, outcome, runId);
-            if (runId is { } id) start.Add((m, id));
+            if (outcome != DispatchOutcome.Ran)
+            {
+                record?.Set(m.Place, outcome, null);
+                continue;
+            }
+            if (m.Trigger.Imported is null) Select(m);
+            else
+            {
+                var runs = _importedEvents.Runs(m);
+                if (runs.Count == 0) record?.Set(m.Place, DispatchOutcome.HeldBack, null);
+                foreach (var args in runs) Select(m with { Args = args });
+            }
         }
         record?.SaveTo(Decisions);
+
+        void Select(TriggerMatch match)
+        {
+            var id = Guid.NewGuid();
+            record?.Set(match.Place, DispatchOutcome.Ran, id);
+            start.Add((match, id));
+        }
 
         var started = new List<Task<bool>>();
         foreach (var (m, runId) in start)
         {
             TriggerArgs.AddDerived(m.Args);
             AddTriggerArgs(m.Args, m.Type, m.Trigger, e.Type);
-            // Nobody who raised an event can call its runs off; RunAsync itself ends them when the engine shuts down.
-            started.Add(RunAsync(m.Action, m.Args, depth: 0, m.Type.DisplayName, CancellationToken.None, newRunId: runId));
+            started.Add(RunAsync(m.Action, m.Args, depth: 0, m.Type.DisplayName, CancellationToken.None, newRunId: runId, imported: m.Trigger.Imported));
         }
         return started;
     }
@@ -468,7 +488,7 @@ public sealed class ActionEngine : IDisposable
     }
 
     private async Task<bool> RunAsync(ActionDefinition action, IReadOnlyDictionary<string, object?>? args, int depth,
-        string source, CancellationToken ct, Guid? parentRunId = null, Guid? newRunId = null, bool useQueue = false)
+        string source, CancellationToken ct, Guid? parentRunId = null, Guid? newRunId = null, bool useQueue = false, ImportedStart? imported = null)
     {
         if (depth > MaxDepth)
         {
@@ -482,12 +502,34 @@ public sealed class ActionEngine : IDisposable
             return false;
         }
 
+        if (imported?.Event == 252)
+        {
+            if (!int.TryParse(args?.GetString("duration"), out var seconds) || seconds is <= 0 or > 86400) return false;
+            try { await Task.Delay(TimeSpan.FromSeconds(seconds), _globals.Text.Clock, _shutdown.Token).ConfigureAwait(false); }
+            catch (OperationCanceledException) { return false; }
+            if (_profile.Snapshot.FindAction(action.Id) is not { Enabled: true } current || current != action || WhyBlocked(action) is not null) return false;
+        }
+        var rules = imported?.Rules;
+        if (depth == 0 && action.Review?.FromProfile == true && args?.GetValueOrDefault(TimerService.GroupScopeArgument) is TimerService.GroupScope)
+            rules = CommandStarts.Rules(action);
+        RunAdmission? admission = null;
+        if (rules is { } id)
+        {
+            if (_commands is null || _commandStore?.Find(id.ToString("D")) is not { Enabled: true } command || args is null) return false;
+            var tier = imported?.Event is 20 or 21 or 220 or 221 && args.GetString("eventType") is "twitch.sub" or "twitch.resub"
+                && args.GetString("tier") is "1" or "2" or "3" ? args.GetString("tier")[0] - '0' : (int?)null;
+            admission = await _commands().AdmitAsync(command, action, args, ct, tier).ConfigureAwait(false);
+            if (admission.WhyNot is not null) return false;
+        }
+
         var runId = newRunId ?? Guid.NewGuid();
         var queue = QueueService.Normalize(action.Queue);
         var queuedAt = DateTimeOffset.Now;
         var runArgs = args is null
             ? new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
             : new Dictionary<string, object?>(args, StringComparer.OrdinalIgnoreCase);
+        if (admission?.Values is { } inputs)
+            foreach (var (key, value) in inputs) runArgs[key] = value;
         // Streamer.bot's run arguments, with its types (Guid ids, a local DateTime); runId is Cuebot's own (text).
         runArgs["actionName"] = action.Name;
         runArgs["actionId"] = action.Id;
@@ -568,6 +610,7 @@ public sealed class ActionEngine : IDisposable
         }
         finally
         {
+            admission?.Ended?.Invoke(startedAtValue.HasValue, state == ActionRunState.Completed);
             watch.Stop();
             lease?.Dispose();
             _active.TryRemove(runId, out _);
@@ -943,6 +986,12 @@ public sealed class ActionEngine : IDisposable
         foreach (var d in handler.Parameters)
         {
             var raw = step.Parameters.TryGetValue(d.Key, out var v) ? v : d.DefaultValue;
+            if (step.Type == "core.httpRequest" && context.Source is { } run && step.Parameters.GetValueOrDefault("sourceWeb") == "true"
+                && d.Key is "url" or "headers" or "contentType")
+            {
+                resolved[d.Key] = new SourceTextField(run, context).Render(raw, webField: d.Key);
+                continue;
+            }
             resolved[d.Key] = d.Kind == ParameterKind.Code || !d.ResolveVariables ? raw : d.Canonical(context.Resolve(raw));
         }
         return new ParameterValues(resolved);

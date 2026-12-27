@@ -10,7 +10,7 @@ public sealed class ImportScaleTests(ITestOutputHelper output)
     {
         if (Environment.GetEnvironmentVariable("CUEBOT_IMPORT_BENCHMARK") != "1") return;
         await using var w = new ImportWorld();
-        for (var i = 0; i < 2000; i++) w.AddChat($"C{i}", $"w{i}", [ImportWorld.Say("Hello")]);
+        for (var i = 0; i < 2000; i++) w.AddChat($"C{i}", $"w{i}", [ImportWorld.Say("Hello $username $wins $date")]);
         for (var i = 0; i < 100; i++) w.Source.AddCommand("TimerCommandModel", 3, new() { ["Name"] = $"T{i}" }, [ImportWorld.Say("Welcome")]);
         var source = await w.ReadAsync();
         var service = w.Host.Import;

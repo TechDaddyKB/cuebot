@@ -149,10 +149,10 @@ internal sealed class CounterStep : ISourceStepTranslator
         if (name.Length == 0 || !context.Builder.Counters.ContainsKey(name)) return StepTranslation.Nothing("Its counter no longer exists.");
         if (context.Variable(name, out var problem) is not { } variable) return StepTranslation.NotYet(problem);
 
-        var amount = context.Text(step.Fields.Text("Amount") ?? (step.Fields["Amount"]?.Number is { } saved ? saved.ToString(CultureInfo.InvariantCulture) : "")).Trim();
         var mode = step.Fields.Choice("ActionType")?.Number;
         if (mode == 1) return Set("Value", "0");
         if (mode is not (0 or 2)) return StepTranslation.NotYet("Cuebot does not know what it does to the counter.");
+        var amount = context.Text(step.Fields.Text("Amount") ?? (step.Fields["Amount"]?.Number is { } saved ? saved.ToString(CultureInfo.InvariantCulture) : "")).Trim();
         if (StepTexts.TryNumber(amount, out var number))
         {
             if (number != decimal.Truncate(number)) return StepTranslation.NotYet("Counters with decimals come with a later part of the move.");
@@ -178,9 +178,9 @@ internal sealed class SetTextStep : ISourceStepTranslator
         var value = context.Text(step.Fields.Text("ReplacementText"));
         if (step.Fields.Flag("ShouldProcessMath") && value.Trim().Length > 0) value = $"$math({value.Trim()})$";
         if (!step.Fields.Flag("MakeGloballyUsable")) return StepTranslation.Of(context.Make("core.setArgument", ("name", name), ("value", value)));
-        return context.Variable(name, out var problem) is { } variable
-            ? StepTranslation.Of(context.Make("core.setGlobal", ("name", variable), ("mode", "Value"), ("value", value), ("persisted", StepTexts.No), ("storeIn", name)))
-            : StepTranslation.NotYet(problem);
+        var variable = context.Builder.SharedVariables[name];
+        if (variable != name) context.Item.Note($"The shared variable {name} is called {variable} in Cuebot.");
+        return StepTranslation.Of(context.Make("core.setGlobal", ("name", variable), ("mode", "Value"), ("value", value), ("persisted", StepTexts.No), ("storeIn", name)));
     }
 
     /// <summary>Only letters and digits count in the other bot.</summary>
