@@ -45,7 +45,19 @@ internal sealed class HotkeyImportStore(HotkeyService hotkeys, JsonFile<HotkeySe
     public string Kind => Id;
     public string Title => "hotkeys";
     public string Name(string key, string json) => ImportJson.Read<HotkeyDefinition>(json).Name;
-    public string Print(string json) => ImportJson.Hash(json);
+    public string Print(string json) => ImportJson.Hash(Switched(json, true));
+
+    // Switching it on is what the import asks for. That is no edit, and neither a newer import nor an undo switches it on.
+    public string Update(string now, string imported, bool mayBeOn) => Switched(imported, ImportJson.Read<HotkeyDefinition>(now).Enabled);
+    public string Restore(string now, string before) => Switched(before, ImportJson.Read<HotkeyDefinition>(before).Enabled && ImportJson.Read<HotkeyDefinition>(now).Enabled);
+
+    private static string Switched(string json, bool on)
+    {
+        var hotkey = ImportJson.Read<HotkeyDefinition>(json);
+        hotkey.Enabled = on;
+        return ImportJson.Write(hotkey);
+    }
+
     public IReadOnlyDictionary<string, string> Read(IReadOnlyCollection<string> keys)
     {
         var wanted = keys.ToHashSet();
