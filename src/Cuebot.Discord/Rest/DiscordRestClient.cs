@@ -50,7 +50,7 @@ public sealed partial class DiscordRestClient
     /// <param name="needs">What the bot needs for this call, used in the message for 403 answers (e.g. "Send Messages").</param>
     /// <returns>The JSON answer, or null for 204 No Content.</returns>
     public async Task<JsonElement?> SendAsync(HttpMethod method, string path, JsonNode? body, string? needs, CancellationToken ct,
-        bool authorize = true, string? auditReason = null)
+        bool authorize = true, string? auditReason = null, Func<HttpContent>? content = null)
     {
         var token = _token().Trim();
         if (authorize && token.Length == 0) throw new InvalidOperationException("No Discord bot token saved. Paste it on the Discord bot page first.");
@@ -68,7 +68,8 @@ public sealed partial class DiscordRestClient
                 if (authorize) request.Headers.Authorization = new AuthenticationHeaderValue("Bot", token);
                 if (!string.IsNullOrWhiteSpace(auditReason))
                     request.Headers.TryAddWithoutValidation("X-Audit-Log-Reason", Uri.EscapeDataString(auditReason.Trim()));
-                if (body is not null) request.Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
+                if (content is not null) request.Content = content();   // built again for every attempt
+                else if (body is not null) request.Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
                 response = await _http.SendAsync(request, ct).ConfigureAwait(false);
                 Remember(state, response);
             }
@@ -175,6 +176,7 @@ public sealed partial class DiscordRestClient
             10004 => "The bot is not in that server. Invite it with the button on the Discord bot page.",
             10062 => "That slash command use is too old to answer (Discord allows 15 minutes).",
             50007 => "Discord does not let the bot message that person (they may block direct messages from server members).",
+            40005 => "Discord says the file is too big for that server.",
             50006 => "Discord does not allow an empty message. Type some text or fill in the embed.",
             50035 => $"Discord did not accept what was sent: {message}{Details(body)}",
             _ => status switch
