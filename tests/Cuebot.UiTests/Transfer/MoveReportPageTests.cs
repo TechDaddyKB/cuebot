@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 using Avalonia;
+using Microsoft.Extensions.DependencyInjection;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -132,6 +133,16 @@ public sealed class MoveReportPageTests : IDisposable
         Assert.Equal(0, vm.Report!.NotAccountedFor);
         Assert.Contains(vm.Report.Tasks, t => t.Kind == MoveTaskKind.PickFile && t.Items.Count == 2);
         Save(window, "result");
+        var html = vm.FileContent(html: true)!;
+        var plain = vm.FileContent(html: false);
+        File.WriteAllText(Path.Combine(ScreenshotDir, "move-report.html"), html);
+        var total = vm.Rows.OfType<MoveTopRow>().Single().Numbers.Single(n => n.Title == "Will work");
+        total.ShowCommand.Execute(null);
+        Pump();
+        Assert.Equal(total.Count, vm.Rows.OfType<MoveItemRow>().Sum(i => i.Item.Count).ToString(System.Globalization.CultureInfo.CurrentCulture));
+        Assert.All(vm.Rows.OfType<MoveItemRow>(), i => Assert.True(MoveReport.IsCommand(i.Item.Group)));
+        vm.ShowAllCommand.Execute(null);
+        Pump();
 
         // A section opens under its line, by mouse or keyboard, and an item shows why.
         var list = view.FindControl<ListBox>("ReportRows")!;
@@ -167,6 +178,13 @@ public sealed class MoveReportPageTests : IDisposable
         Pump();
         Assert.All(vm.Rows.OfType<MoveItemRow>(), r => Assert.Equal(MoveOutcome.NeedsYou, r.Item.Outcome));
         Save(window, "filtered");
+        vm.Search = "horn";
+        Assert.Equal(["horn"], vm.Rows.OfType<MoveItemRow>().Select(r => r.Name));
+        Assert.Equal(plain, vm.FileContent(html: false));
+        Assert.Equal(html, vm.FileContent(html: true));
+        vm.ShowAnonymousCommand.Execute(null);
+        Assert.Equal(MoveReportText.Anonymous(vm.Report), vm.AnonymousSummary);
+        vm.CloseAnonymousCommand.Execute(null);
         vm.ShowAllCommand.Execute(null);
 
         // The summary is on the screen in full before anything is copied.
@@ -246,6 +264,119 @@ public sealed class MoveReportPageTests : IDisposable
         await vm.Choices.Single(c => c.FileName == Path.GetFileName(_f.SettingsPath)).CheckCommand.ExecuteAsync(null);
         Assert.True(vm.IsResult, vm.Error);
         window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task Profile_choices_do_not_echo_a_password_or_an_unreadable_name()
+    {
+        Garden();
+        _f.Json["Name"] = "gardenpassword";
+        File.WriteAllText(_f.SettingsPath, _f.Json.ToJsonString());
+        File.WriteAllText(Path.Combine(_f.Folder, "other.miu3"), "{");
+        var vm = new MoveReportViewModel(_f.Reader());
+        await vm.CheckAsync(_f.Folder);
+        Assert.Equal(2, vm.Choices.Count);
+        Assert.All(vm.Choices, choice =>
+        {
+            Assert.DoesNotContain("gardenpassword", choice.Spoken);
+            Assert.DoesNotContain(_f.Folder, choice.Spoken);
+        });
+        _f.AssertNothingLeft();
+    }
+
+    [AvaloniaFact]
+    public async Task A_second_file_wins_even_if_the_first_read_finishes_last()
+    {
+        Garden();
+        using var second = new SourceFixture();
+        second.Json["Name"] = "Another stream";
+        second.Write();
+        using var gate = new ManualResetEventSlim();
+        var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var vm = new MoveReportViewModel(_f.Reader(running: _ =>
+        {
+            reached.TrySetResult();
+            gate.Wait(TimeSpan.FromSeconds(10));
+            return false;
+        }));
+        var first = vm.CheckAsync(_f.Folder);
+        await reached.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        var next = vm.CheckAsync(second.Backup());
+        gate.Set();
+        await Task.WhenAll(first, next);
+        Assert.Equal("Another stream", vm.Report?.ProfileName);
+        _f.AssertNothingLeft();
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Leaving_the_tab_or_exiting_stops_a_read(bool exit)
+    {
+        Garden();
+        using var gate = new ManualResetEventSlim();
+        var reached = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reader = _f.Reader(running: _ =>
+        {
+            reached.TrySetResult();
+            gate.Wait(TimeSpan.FromSeconds(10));
+            return false;
+        });
+        await using var host = AppHost.Create(_f.Paths, overrides: s => s.AddSingleton(reader));
+        var page = new MainWindowViewModel(host).Pages.OfType<ImportExportViewModel>().Single();
+        page.SelectedTab = ImportExportViewModel.OtherBotTab;
+        var check = page.OtherBot!.CheckAsync(_f.Folder);
+        await reached.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        using var release = page.OtherBot.Stopping.Register(gate.Set);
+        if (exit) await host.DisposeAsync();
+        else page.SelectedTab = ImportExportViewModel.ImportTab;
+        gate.Set();
+        await check;
+        Assert.True(page.OtherBot.IsStart);
+        _f.AssertNothingLeft();
+    }
+
+    [AvaloniaFact]
+    public async Task Only_the_private_report_has_command_names_and_neither_output_has_logins_or_viewer_data()
+    {
+        var source = ProfileMaker.Write(_f.Folder, new(HistoryCount: 2, Unknowns: true, DamagedRow: true));
+        var vm = new MoveReportViewModel(_f.Reader(), _clipboard);
+        var (window, _) = Show(vm);
+        await vm.CheckAsync(source.BackupPath);
+        Assert.True(vm.IsResult, vm.Error);
+        foreach (var group in vm.Rows.OfType<MoveGroupRow>().ToArray()) vm.Toggle(group);
+        foreach (var row in vm.Rows.OfType<MoveFoldRow>().Where(r => r is not MoveGroupRow)) vm.Toggle(row);
+        var visible = string.Join("\n", vm.Rows.Select(r => r.Spoken)) + window.Title + vm.Error + vm.Advice + vm.Status;
+        vm.ShowAnonymousCommand.Execute(null);
+        await vm.CopyAnonymousCommand.ExecuteAsync(null);
+        var outputs = visible + vm.FileContent(true) + vm.FileContent(false) + _clipboard.Text + string.Join("\n", _f.Log.Recent());
+        foreach (var marker in source.Secrets.Values.Concat(source.PrivateMarkers))
+            Assert.False(outputs.Contains(marker, StringComparison.OrdinalIgnoreCase));
+        window.Close();
+        _f.AssertNothingLeft();
+    }
+
+    [AvaloniaFact]
+    public async Task Empty_locked_and_too_new_files_have_safe_messages_and_leave_no_copy()
+    {
+        Garden();
+        var empty = Path.Combine(_f.Folder, "private-marker.miubackup");
+        File.WriteAllBytes(empty, []);
+        var vm = new MoveReportViewModel(_f.Reader());
+        await Bad(empty);
+        using (File.Open(_f.SettingsPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) await Bad(_f.SettingsPath);
+        _f.Json["Version"] = 99;
+        _f.Write();
+        await Bad(_f.SettingsPath);
+        Assert.Contains("newer", vm.Error);
+
+        async Task Bad(string path)
+        {
+            await vm.CheckAsync(path);
+            Assert.True(vm.HasError);
+            Assert.DoesNotContain(Path.GetFileName(path), vm.Error + vm.Advice + string.Join("\n", _f.Log.Recent()));
+            _f.AssertNothingLeft();
+        }
     }
 
     [AvaloniaFact]

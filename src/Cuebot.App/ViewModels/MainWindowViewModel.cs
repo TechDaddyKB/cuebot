@@ -241,7 +241,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
                 host.Get<Cuebot.Portal.Uploads.PortalMediaStore>()),
             new Transfer.ImportExportViewModel(host.Get<Cuebot.Core.Transfer.TransferService>(), host.Get<Cuebot.Core.Actions.ProfileService>(),
                 host.Get<Cuebot.Core.Commands.CommandStore>(), host.Get<Cuebot.Core.Actions.GlobalVariables>(),
-                host.Get<Cuebot.Core.Desktop.Clipboard.IClipboardService>(), host.Get<Cuebot.Core.Transfer.Profile.SourceProfileReader>()),
+                host.Get<Cuebot.Core.Desktop.Clipboard.IClipboardService>(), host.Get<Transfer.MoveReportViewModel>()),
             new ScriptingViewModel(host.Get<PythonRuntime>(), host.Get<Cuebot.Core.Scripting.ScriptApi>()),
             new OverlaysViewModel(host.Get<Cuebot.Core.Overlays.OverlayStore>(), host.Get<Cuebot.Server.ServerManager>(),
                 host.Get<Cuebot.Core.Overlays.Widgets.WidgetLibrary>(), host.Get<Cuebot.Core.Overlays.OverlayAlertQueue>(),

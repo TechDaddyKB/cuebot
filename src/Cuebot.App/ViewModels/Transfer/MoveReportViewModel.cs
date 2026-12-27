@@ -32,11 +32,15 @@ public sealed record MoveFilter(string Title, MoveOutcome? Outcome)
 /// "Import from another bot": reads a backup and shows what would move. It changes nothing in Cuebot; the move comes in a
 /// later version. All reading is off the UI thread and can be cancelled.
 /// </summary>
-public sealed class MoveReportViewModel : ObservableObject
+public sealed class MoveReportViewModel : ObservableObject, IAsyncDisposable
 {
     private readonly SourceProfileReader _reader;
     private readonly IClipboardService? _clipboard;
+    private readonly CancellationTokenSource _shutdown = new();
     private CancellationTokenSource? _cancel;
+    private Task _reading = Task.CompletedTask;
+    private bool _commandsOnly;
+    internal CancellationToken Stopping => _shutdown.Token;
     private MoveReport? _report;
     private IReadOnlyList<MoveItemRow> _items = [];
     private MoveReportStage _stage;
@@ -134,7 +138,9 @@ public sealed class MoveReportViewModel : ObservableObject
         set
         {
             // The list writes null back while it is being taken down.
-            if (value is not null && SetProperty(ref _filter, value)) ShowRows();
+            if (value is null || !SetProperty(ref _filter, value)) return;
+            _commandsOnly = false;
+            ShowRows();
         }
     }
 
@@ -171,51 +177,70 @@ public sealed class MoveReportViewModel : ObservableObject
     /// <summary>Reads a backup file, a profile file or a folder and shows the report.</summary>
     public async Task CheckAsync(string path)
     {
-        if (IsBusy) return;
         Close();
-        using var cancel = new CancellationTokenSource();
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Stopping);
         _cancel = cancel;
         ProgressText = "Starting…";
         ProgressIsKnown = false;
         Stage = MoveReportStage.Busy;
-        var progress = new LatestProgress(ShowProgress);
+        var progress = new LatestProgress(p => { if (_cancel == cancel) ShowProgress(p); });
         try
         {
-            var report = await Task.Run(async () =>
+            // Finish deleting the previous copy before starting another. Shutdown can await this
+            // worker without waiting for a continuation on the window's dispatcher.
+            var previous = _reading;
+            var read = Task.Run(async () =>
             {
+                await previous.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                cancel.Token.ThrowIfCancellationRequested();
                 using var profile = await _reader.ReadAsync(path, progress, cancel.Token).ConfigureAwait(false);
                 var viewers = profile.Report[SourceSection.Viewers].Read;
                 return MoveReportBuilder.Build(profile, new ViewerProgress(progress, viewers), cancel.Token);
-            }, cancel.Token);
+            });
+            _reading = read;
+            var report = await read;
             cancel.Token.ThrowIfCancellationRequested();
-            Show(report);
-        }
-        catch (OperationCanceledException)
-        {
-            Back();
-            Status = "Stopped. Nothing in your Cuebot has been changed.";
-        }
-        catch (SourceProfileException ex)
-        {
-            Back();
-            Error = ex.Message;
-            Advice = AdviceFor(ex.Failure);
-            if (ex.Failure == SourceProfileFailure.SeveralProfiles) await FindChoicesAsync(path);
+            if (_cancel == cancel) Show(report);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            // Not one of the reader's own answers, so a mistake in Cuebot. The kind of error has nothing private in it.
-            Back();
-            Error = $"Cuebot could not make the report ({ex.GetType().Name}).";
-            Advice = "Please report this on the Support page. Nothing in your Cuebot has been changed.";
+            if (_cancel != cancel) return;
+            if (ex is SourceProfileException { Failure: SourceProfileFailure.SeveralProfiles } && !cancel.IsCancellationRequested)
+                await FindChoicesAsync(path, cancel);
+            if (_cancel != cancel) return;
+            Stage = MoveReportStage.Start;
+            if (cancel.IsCancellationRequested || ex is OperationCanceledException)
+                Status = "Stopped. Nothing in your Cuebot has been changed.";
+            else if (ex is SourceProfileException problem)
+            {
+                if (!HasChoices)
+                {
+                    Error = problem.Message;
+                    Advice = AdviceFor(problem.Failure);
+                }
+            }
+            else
+            {
+                Error = "Cuebot could not make the report.";
+                Advice = "Please report this on the Support page. Nothing in your Cuebot has been changed.";
+            }
         }
         finally
         {
             progress.Stop();
-            _cancel = null;
+            if (_cancel == cancel)
+            {
+                _cancel = null;
+                _reading = Task.CompletedTask;
+            }
         }
+    }
 
-        void Back() => Stage = MoveReportStage.Start;
+    public async ValueTask DisposeAsync()
+    {
+        _shutdown.Cancel();
+        await _reading.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        _shutdown.Dispose();
     }
 
     /// <summary>The report as a file for the streamer: a web page or plain text.</summary>
@@ -243,6 +268,7 @@ public sealed class MoveReportViewModel : ObservableObject
 
     private void Close()
     {
+        _cancel?.Cancel();
         _report = null;
         _items = [];
         Rows.Clear();
@@ -265,15 +291,20 @@ public sealed class MoveReportViewModel : ObservableObject
         if (_report is not { } report) return;
         var rows = new List<MoveRow>();
         var search = Search.Trim();
-        var found = _items.Where(i => (Filter.Outcome is not { } outcome || i.Item.Outcome == outcome) && (search.Length == 0 || i.Matches(search))).ToList();
+        var found = _items.Where(i => (!_commandsOnly || MoveReport.IsCommand(i.Item.Group)) && (Filter.Outcome is not { } outcome || i.Item.Outcome == outcome) && (search.Length == 0 || i.Matches(search))).ToList();
         if (IsFiltered)
         {
             rows.Add(new MoveHeadingRow(found.Count == 0 ? "Nothing here fits. Press Show all to see everything again."
-                : $"{found.Sum(i => i.Item.Count).ToString("N0", CultureInfo.CurrentCulture)} of {report.Items.Sum(i => i.Count).ToString("N0", CultureInfo.CurrentCulture)} items"));
+                : $"{found.Sum(i => i.Item.Count).ToString("N0", CultureInfo.CurrentCulture)} of {(_commandsOnly ? report.Commands() : report.Items.Sum(i => i.Count)).ToString("N0", CultureInfo.CurrentCulture)} {(_commandsOnly ? "commands, timers and events" : "items")}"));
         }
         else
         {
-            rows.Add(new MoveTopRow(report, outcome => Filter = Filters.First(f => f.Outcome == outcome)));
+            rows.Add(new MoveTopRow(report, outcome =>
+            {
+                SetProperty(ref _filter, Filters.First(f => f.Outcome == outcome), nameof(Filter));
+                _commandsOnly = true;
+                ShowRows();
+            }));
             rows.AddRange(report.Warnings.Select(w => new MoveTextRow(w, isWarning: true)));
             rows.Add(new MoveHeadingRow(report.Tasks.Count == 0 ? "To do: nothing" : "To do"));
             rows.AddRange(report.Tasks.Select((t, i) => new MoveTaskRow(t, i == 0 || report.Tasks[i - 1].Kind != t.Kind)));
@@ -304,13 +335,15 @@ public sealed class MoveReportViewModel : ObservableObject
         }
     }
 
-    private async Task FindChoicesAsync(string path)
+    private async Task FindChoicesAsync(string path, CancellationTokenSource cancel)
     {
         try
         {
-            foreach (var choice in await Task.Run(() => _reader.Find(path))) Choices.Add(new MoveProfileChoice(choice, CheckAsync));
+            var choices = await Task.Run(() => _reader.Find(path, cancel.Token));
+            if (cancel.IsCancellationRequested || _cancel != cancel) return;
+            foreach (var choice in choices) Choices.Add(new MoveProfileChoice(choice, CheckAsync));
         }
-        catch (SourceProfileException)
+        catch (Exception ex) when (ex is SourceProfileException or OperationCanceledException)
         {
             // An archive with several profiles: its message says what to do.
         }
@@ -332,7 +365,7 @@ public sealed class MoveReportViewModel : ObservableObject
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            Status = "Could not copy: " + ex.Message;
+            Status = "Could not copy. Select the text and copy it yourself.";
         }
     }
 

@@ -5,7 +5,6 @@ using Cuebot.Core.Actions;
 using Cuebot.Core.Commands;
 using Cuebot.Core.Desktop.Clipboard;
 using Cuebot.Core.Transfer;
-using Cuebot.Core.Transfer.Profile;
 
 namespace Cuebot.App.ViewModels.Transfer;
 
@@ -43,7 +42,9 @@ public sealed class ImportExportViewModel : PageViewModel
         get => _selectedTab;
         set
         {
-            if (SetProperty(ref _selectedTab, value)) OnPropertyChanged(nameof(ShowsIntro));
+            if (!SetProperty(ref _selectedTab, value)) return;
+            if (value != OtherBotTab && OtherBot is { IsBusy: true }) OtherBot.CancelCommand.Execute(null);
+            OnPropertyChanged(nameof(ShowsIntro));
         }
     }
 
@@ -54,14 +55,14 @@ public sealed class ImportExportViewModel : PageViewModel
     public MoveReportViewModel? OtherBot { get; }
 
     public ImportExportViewModel(TransferService transfer, ProfileService profile, CommandStore commands, GlobalVariables globals,
-        IClipboardService? clipboard = null, SourceProfileReader? otherBots = null) : base("Import / Export")
+        IClipboardService? clipboard = null, MoveReportViewModel? otherBots = null) : base("Import / Export")
     {
         _transfer = transfer;
         _profile = profile;
         _commands = commands;
         _globals = globals;
         _clipboard = clipboard;
-        OtherBot = otherBots is null ? null : new MoveReportViewModel(otherBots, clipboard);
+        OtherBot = otherBots;
         PreviewCommand = new RelayCommand(Preview);
         ImportCommand = new AsyncRelayCommand(ImportAsync, () => HasPlan && !_importing);
         ImportWithoutBackupCommand = new AsyncRelayCommand(() => ImportAsync(withoutBackup: true), () => HasPlan && !_importing);

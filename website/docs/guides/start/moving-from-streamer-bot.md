@@ -192,8 +192,9 @@ Cuebot can read the backup of one more bot: a `.miubackup` file, or a folder wit
 keep your backup and keep using your other bot.
 
 1. In the other bot, make a backup of your settings.
-2. In Cuebot, click **Choose a backup file…** and pick it. Or click **Choose a folder…**; close the other bot first.
-3. Wait a moment. **Cancel** stops it at any time.
+2. In Cuebot, click **Choose a backup file…** and pick it. Or close the other bot first and click **Choose a folder…**.
+   If you see several profiles, check the name and date before choosing one. Some files only show a file name.
+3. Wait a moment. **Cancel** stops the check. Leaving the tab also stops a check in progress.
 
 The report starts with big numbers for your commands, timers and events. Click a number to see only those.
 
