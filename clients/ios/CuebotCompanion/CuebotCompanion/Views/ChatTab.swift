@@ -34,6 +34,7 @@ struct ChatTab: View {
                 }
             }
             .toolbarBackground(Color.cuebotGround, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
         }
         .sheet(item: $acting) { line in
             ModerationSheet(line: line, capabilities: store.capabilities(for: line.platform))
