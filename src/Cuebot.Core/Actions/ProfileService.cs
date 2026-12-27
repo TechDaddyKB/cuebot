@@ -7,6 +7,9 @@ namespace Cuebot.Core.Actions;
 /// <summary>Immutable copy of the profile used by the engine and timers, so UI edits never race execution.</summary>
 public sealed record ProfileSnapshot(IReadOnlyList<ActionDefinition> Actions, IReadOnlyList<TimerDefinition> Timers)
 {
+    public IReadOnlyList<TimerGroupDefinition> TimerGroups { get; init; } = [];
+    public bool TimerGroupsPaused { get; init; }
+
     /// <summary>User-created queues (the built-in "Default" queue is not listed).</summary>
     public IReadOnlyList<QueueDefinition> Queues { get; init; } = [];
 
@@ -43,6 +46,7 @@ public sealed class ProfileService : IDisposable
             _file = new JsonFile<BotProfile>(paths.File("actions.json"), log);
             _profile = _file.Value;
             _profile.Queues ??= []; // older or hand-edited files
+            foreach (var group in _profile.TimerGroups ?? []) group.Members ??= [];
         }
         else
         {
@@ -163,7 +167,12 @@ public sealed class ProfileService : IDisposable
     private ProfileSnapshot CreateSnapshot()
     {
         var copy = Json.Clone(_profile);
-        return new ProfileSnapshot(copy.Actions, copy.Timers) { Queues = copy.Queues ?? [] };
+        return new ProfileSnapshot(copy.Actions, copy.Timers)
+        {
+            Queues = copy.Queues ?? [],
+            TimerGroups = copy.TimerGroups ?? [],
+            TimerGroupsPaused = copy.TimerGroupsPaused,
+        };
     }
 
     public void Dispose() => _file?.Dispose();

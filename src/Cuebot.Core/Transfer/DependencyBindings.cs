@@ -270,6 +270,7 @@ internal static partial class DependencyBindings
         TransferKind.Queue => DependencyKind.Queue,
         TransferKind.Command => DependencyKind.Command,
         TransferKind.Timer => DependencyKind.Timer,
+        TransferKind.TimerGroup => DependencyKind.TimerGroup,
         _ => DependencyKind.Global,
     };
 
@@ -279,6 +280,7 @@ internal static partial class DependencyBindings
         DependencyKind.Queue => TransferKind.Queue,
         DependencyKind.Command => TransferKind.Command,
         DependencyKind.Timer => TransferKind.Timer,
+        DependencyKind.TimerGroup => TransferKind.TimerGroup,
         _ => null,
     };
 

@@ -130,6 +130,7 @@ internal sealed class DependencyAnalyzer(IEnumerable<IImportDependencySource> so
             case DependencyKind.Action: return known.Find(query, target.Actions.Select(a => a.Name));
             case DependencyKind.Command: return known.Find(query, target.Commands.Select(c => c.Name));
             case DependencyKind.Timer: return known.Find(query, target.Timers.Select(t => t.Name));
+            case DependencyKind.TimerGroup: return known.Find(query, target.TimerGroups.Select(g => g.Name));
             case DependencyKind.Global:
                 return known.Globals.Contains(query.Value) ? new(DependencyState.Present, []) : new(DependencyState.Missing, [], "Nothing in the import sets it.");
             case DependencyKind.Step: return new(DependencyState.Missing, [], "This Cuebot cannot run it.");
@@ -159,6 +160,7 @@ internal sealed class DependencyAnalyzer(IEnumerable<IImportDependencySource> so
             foreach (var q in target.Queues) Add(DependencyKind.Queue, q.Id, q.Name);
             foreach (var c in target.Commands) Add(DependencyKind.Command, c.Id, c.Name);
             foreach (var t in target.Timers) Add(DependencyKind.Timer, t.Id, t.Name);
+            foreach (var g in target.TimerGroups) Add(DependencyKind.TimerGroup, g.Id, g.Name);
             Globals = target.GlobalNames.ToHashSet(Names);
             Add(DependencyKind.Queue, null, QueueService.DefaultQueue);
         }

@@ -52,7 +52,8 @@ internal static class CommandAndUserFeatures
         services.AddSingleton<IPeriodicService>(sp => new Timers.CronClock(sp.GetRequiredService<EventBus>(), sp.GetRequiredService<ProfileService>()));
         services.AddSingleton<ITriggerProvider, Timers.CronTriggers>();
         services.AddSingleton(sp => new TimerService(sp.GetRequiredService<ProfileService>(), sp.GetRequiredService<EventBus>(),
-            periodic: sp.GetServices<IPeriodicService>(), log: sp.GetRequiredService<AppLog>(), live: sp.GetRequiredService<Chat.StreamLiveState>()));
+            periodic: sp.GetServices<IPeriodicService>(), log: sp.GetRequiredService<AppLog>(), live: sp.GetRequiredService<Chat.StreamLiveState>(),
+            engine: sp.GetRequiredService<ActionEngine>, chat: sp.GetRequiredService<Chat.ChatHub>, paths: sp.GetService<AppPaths>()));
 
         // Commands
         services.AddSingleton<ITriggerProvider, CommandTriggers>();
@@ -76,6 +77,8 @@ internal static class CommandAndUserFeatures
 
         // Timers
         services.AddSingleton<ISubActionHandler, SetTimerStateSubAction>();
+        services.AddSingleton<ISubActionHandler, SetTimerGroupStateSubAction>();
+        services.AddSingleton<ISubActionHandler, RunNextTimerGroupSubAction>();
         services.AddSingleton<ISubActionHandler>(sp => new GetTimerStateSubAction(sp.GetRequiredService<TimerService>(),
             sp.GetRequiredService<ProfileService>()));
         return services;

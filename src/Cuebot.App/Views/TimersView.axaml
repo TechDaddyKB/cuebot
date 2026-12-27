@@ -27,6 +27,10 @@
                      AutomationProperties.LiveSetting="Polite" />
         </StackPanel>
       </Border>
+      <c:CollapsibleCard CardId="timers.groups" Title="Timer groups"
+                         Hint="Take turns posting messages or running actions on one clock.">
+        <gate:TimerGroupsView />
+      </c:CollapsibleCard>
       <TextBlock Text="Or run any action on a timer" FontWeight="SemiBold" Margin="0,6,0,0" />
       <TextBlock Classes="muted" TextWrapping="Wrap" Margin="0,2,0,8" Text="Add a timer here, then pick it in the action's Timer trigger. Every few minutes, after a random wait, or at a set time." />
       <Button Content="+ Timer" Command="{Binding AddTimerCommand}" Margin="0,0,0,12"

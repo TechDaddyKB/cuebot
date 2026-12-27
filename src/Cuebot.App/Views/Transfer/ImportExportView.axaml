@@ -226,6 +226,14 @@
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
+              <TextBlock Classes="h2" Text="Timer groups" />
+              <ItemsControl ItemsSource="{Binding ExportTimerGroups}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="vm:ExportChoiceViewModel">
+                    <CheckBox IsChecked="{Binding IsSelected}" Content="{Binding Name}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
               <TextBlock Classes="h2" Text="Global variables" />
               <ItemsControl ItemsSource="{Binding ExportGlobals}">
                 <ItemsControl.ItemTemplate>

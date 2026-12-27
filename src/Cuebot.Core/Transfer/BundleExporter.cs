@@ -11,6 +11,7 @@ public sealed class ExportSelection
     public HashSet<Guid> ActionIds { get; } = [];
     public HashSet<Guid> CommandIds { get; } = [];
     public HashSet<Guid> TimerIds { get; } = [];
+    public HashSet<Guid> TimerGroupIds { get; } = [];
 
     /// <summary>Global variables to include (by name).</summary>
     public HashSet<string> GlobalNames { get; } = new(StringComparer.OrdinalIgnoreCase);
@@ -34,10 +35,19 @@ public static class BundleExporter
         var commandIds = new HashSet<Guid>(selection.CommandIds);
         var timerIds = new HashSet<Guid>(selection.TimerIds);
         var queues = new List<QueueDefinition>();
+        var groups = profile.TimerGroups.Where(g => selection.TimerGroupIds.Contains(g.Id)).ToList();
 
         if (selection.IncludeDependencies)
         {
             var seen = actions.Select(a => a.Id).ToHashSet();
+            void AddMembers(TimerGroupDefinition group)
+            {
+                foreach (var member in group.Members)
+                    if (member.ActionId is { } id && profile.FindAction(id) is { } action && seen.Add(id))
+                        actions.Add(action);
+            }
+
+            foreach (var group in groups) AddMembers(group);
             for (var i = 0; i < actions.Count; i++)
             {
                 foreach (var (kind, value) in TransferReferences.Find(actions[i]))
@@ -56,6 +66,13 @@ public static class BundleExporter
                         case TransferKind.Timer:
                             if (FindTimer(profile.Timers, value) is { } timer) timerIds.Add(timer.Id);
                             break;
+                        case TransferKind.TimerGroup:
+                            if (TimerGroupDefinition.Find(profile.TimerGroups, value) is { } group && !groups.Contains(group))
+                            {
+                                groups.Add(group);
+                                AddMembers(group);
+                            }
+                            break;
                     }
                 }
             }
@@ -70,6 +87,7 @@ public static class BundleExporter
             Queues = queues.Select(Json.Clone).ToList(),
             Commands = commands.Where(c => commandIds.Contains(c.Id)).Select(Json.Clone).ToList(),
             Timers = profile.Timers.Where(t => timerIds.Contains(t.Id)).Select(Json.Clone).ToList(),
+            TimerGroups = groups.Count > 0 ? groups.Select(Json.Clone).ToList() : null,
             Globals = globals.Where(g => selection.GlobalNames.Contains(g.Name))
                 .Select(g => new TransferGlobal { Name = g.Name, Value = JsonSerializer.SerializeToElement(g.Value, Json.Options), Persisted = g.Persisted })
                 .ToList(),

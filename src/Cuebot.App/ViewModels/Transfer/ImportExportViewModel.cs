@@ -213,7 +213,7 @@ public sealed class ImportExportViewModel : PageViewModel
         foreach (var (kind, title) in new[]
                  {
                      (TransferKind.Action, "Actions"), (TransferKind.Queue, "Queues"), (TransferKind.Command, "Commands"),
-                     (TransferKind.Timer, "Timers"), (TransferKind.Global, "Global variables"),
+                     (TransferKind.Timer, "Timers"), (TransferKind.TimerGroup, "Timer groups"), (TransferKind.Global, "Global variables"),
                  })
         {
             var items = _plan.Of(kind).Select(i => new ImportItemViewModel(i)).ToList();
@@ -461,6 +461,7 @@ public sealed class ImportExportViewModel : PageViewModel
     public ObservableCollection<ExportChoiceViewModel> ExportActions { get; } = [];
     public ObservableCollection<ExportChoiceViewModel> ExportCommands { get; } = [];
     public ObservableCollection<ExportChoiceViewModel> ExportTimers { get; } = [];
+    public ObservableCollection<ExportChoiceViewModel> ExportTimerGroups { get; } = [];
     public ObservableCollection<ExportChoiceViewModel> ExportGlobals { get; } = [];
 
     public string ExportName
@@ -528,6 +529,7 @@ public sealed class ImportExportViewModel : PageViewModel
         foreach (var a in ExportActions.Where(c => c.IsSelected)) selection.ActionIds.Add(a.Id);
         foreach (var c in ExportCommands.Where(c => c.IsSelected)) selection.CommandIds.Add(c.Id);
         foreach (var t in ExportTimers.Where(c => c.IsSelected)) selection.TimerIds.Add(t.Id);
+        foreach (var g in ExportTimerGroups.Where(c => c.IsSelected)) selection.TimerGroupIds.Add(g.Id);
         foreach (var g in ExportGlobals.Where(c => c.IsSelected)) selection.GlobalNames.Add(g.Name);
         return selection;
     }
@@ -538,12 +540,14 @@ public sealed class ImportExportViewModel : PageViewModel
         if (bundle.IsEmpty)
         {
             ExportString = "";
-            ExportStatus = "Select at least one action, command, timer or global variable.";
+            ExportStatus = "Select at least one action, command, timer, timer group or global variable.";
             return;
         }
         ExportString = TransferCodec.Encode(bundle);
         ExportStatus = $"{bundle.Actions.Count} action(s), {bundle.Queues.Count} queue(s), {bundle.Commands.Count} command(s), "
-                       + $"{bundle.Timers.Count} timer(s), {bundle.Globals.Count} global(s) · {ExportString.Length:N0} characters.";
+                       + $"{bundle.Timers.Count} timer(s), "
+                       + (bundle.TimerGroups is { Count: > 0 } groups ? $"{groups.Count} timer group(s), " : "")
+                       + $"{bundle.Globals.Count} global(s) · {ExportString.Length:N0} characters.";
     }
 
     /// <summary>Indented bundle JSON for a .cuebot file, or null when nothing is selected.</summary>
@@ -552,7 +556,7 @@ public sealed class ImportExportViewModel : PageViewModel
         var bundle = _transfer.Export(Selection());
         if (bundle.IsEmpty)
         {
-            ExportStatus = "Select at least one action, command, timer or global variable.";
+            ExportStatus = "Select at least one action, command, timer, timer group or global variable.";
             return null;
         }
         return TransferCodec.ToJson(bundle);
@@ -579,6 +583,7 @@ public sealed class ImportExportViewModel : PageViewModel
         Sync(ExportActions, snapshot.Actions.OrderBy(a => a.Group).ThenBy(a => a.Name).Select(a => (a.Id, a.Name, a.Group)));
         Sync(ExportCommands, _commands.Snapshot.OrderBy(c => c.Group).ThenBy(c => c.Name).Select(c => (c.Id, c.Name, c.Group)));
         Sync(ExportTimers, snapshot.Timers.OrderBy(t => t.Name).Select(t => (t.Id, t.Name, "")));
+        Sync(ExportTimerGroups, snapshot.TimerGroups.OrderBy(g => g.Name).Select(g => (g.Id, g.Name, "")));
         Sync(ExportGlobals, _globals.Snapshot().OrderBy(g => g.Name).Select(g => (Guid.Empty, g.Name, g.Persisted ? "" : "temporary")));
     }
 

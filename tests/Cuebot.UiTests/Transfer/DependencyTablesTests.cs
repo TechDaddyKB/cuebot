@@ -48,7 +48,11 @@ public sealed class DependencyTablesTests : IDisposable
 
         var kinds = host.GetAll<IImportDependencySource>().SelectMany(s => s.Kinds).ToList();
         Assert.Equal(kinds.Count, kinds.Distinct().Count());
-        DependencyKind[] own = [DependencyKind.Queue, DependencyKind.Global, DependencyKind.Action, DependencyKind.Command, DependencyKind.Timer, DependencyKind.Step, DependencyKind.Script];
+        DependencyKind[] own =
+        [
+            DependencyKind.Queue, DependencyKind.Global, DependencyKind.Action, DependencyKind.Command,
+            DependencyKind.Timer, DependencyKind.TimerGroup, DependencyKind.Step, DependencyKind.Script,
+        ];
         Assert.Equal(Enum.GetValues<DependencyKind>().Order(), kinds.Concat(own).Order());
     }
 

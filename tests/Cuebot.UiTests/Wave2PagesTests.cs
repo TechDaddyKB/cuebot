@@ -422,6 +422,84 @@ public sealed class Wave2PagesTests : IAsyncDisposable
     // ---- Timers ----
 
     [AvaloniaFact]
+    public void Timer_groups_can_be_edited_and_exported_from_the_app()
+    {
+        Profile.Profile.Actions.Add(new ActionDefinition { Name = "Hydrate" });
+        Profile.NotifyChanged();
+        var (window, vm) = Open();
+        var page = Page<TimersViewModel>(vm);
+        TestApp.BindingErrors.Clear();
+        vm.SelectedPage = page;
+        Pump();
+        window.GetVisualDescendants().OfType<Cuebot.App.Controls.CollapsibleCard>()
+            .Single(c => c.CardId == "timers.groups").IsExpanded = true;
+        Save(window, "timer-groups-empty");
+
+        var view = Assert.Single(window.GetVisualDescendants().OfType<TimerGroupsView>());
+        var allGroups = view.GetVisualDescendants().OfType<ToggleSwitch>().Single();
+        Assert.False(allGroups.IsEffectivelyVisible);
+        view.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, "+ Timer group")).Command!.Execute(null);
+        Pump();
+        Assert.True(allGroups.IsEffectivelyVisible);
+        Save(window, "timer-groups-new");
+        var group = Assert.Single(page.TimerGroups);
+        Assert.Equal("Timer group", group.Name);
+        group.Name = "Reminders";
+        Assert.Equal((decimal?)0, group.MinChatLines);
+
+        var addMessage = view.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, "+ Message"));
+        addMessage.Command!.Execute(null);
+        view.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, "+ Action")).Command!.Execute(null);
+        Pump();
+        view.GetVisualDescendants().OfType<TextBox>().Single(b => b.IsEffectivelyVisible && b.PlaceholderText == "Message to post").Text = "Time for a break";
+        var picker = view.GetVisualDescendants().OfType<ComboBox>().Single(b => b.IsEffectivelyVisible);
+        picker.SelectedItem = picker.Items.Cast<TimerGroupActionChoice>().Single(a => a.Name == "Hydrate");
+        group.Members[1].MoveUpCommand.Execute(null);
+        group.IntervalSeconds = 120;
+        group.MinChatLines = 3;
+        group.Shuffle = true;
+        group.OnlyWhileLive = true;
+        group.Platforms.Single(p => p.Name == "Kick").IsSelected = true;
+        group.Members[1].Platforms.Single(p => p.Name == "Twitch").IsSelected = true;
+        Assert.Equal("Twitch", group.Members[1].PlatformsText);
+        Save(window, "timer-groups");
+        var theme = Avalonia.Application.Current!.RequestedThemeVariant;
+        Avalonia.Application.Current.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Light;
+        window.Width = 960;
+        window.Height = 600;
+        try
+        {
+            Pump();
+            view.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, "+ Action")).BringIntoView();
+            view.GetVisualDescendants().OfType<DropDownButton>().Last().Flyout!.ShowAt(view.GetVisualDescendants().OfType<DropDownButton>().Last());
+            Save(window, "timer-groups-light-960x600");
+            view.GetVisualDescendants().OfType<DropDownButton>().Last().Flyout!.Hide();
+        }
+        finally { Avalonia.Application.Current.RequestedThemeVariant = theme; }
+        page.TimerGroupsOn = false;
+        Pump();
+
+        var saved = Assert.Single(Profile.Snapshot.TimerGroups);
+        Assert.True(Profile.Snapshot.TimerGroupsPaused);
+        Assert.Equal(120, saved.IntervalSeconds);
+        Assert.Equal(3, saved.MinChatLines);
+        Assert.True(saved.OnlyWhileLive && saved.Shuffle);
+        Assert.Equal(["Kick"], saved.Platforms);
+        Assert.Equal(Profile.Snapshot.FindAction("Hydrate")!.Id, saved.Members[0].ActionId);
+        Assert.Null(saved.Members[0].Platforms);
+        Assert.Equal("Time for a break", saved.Members[1].Message);
+        Assert.Equal(["Twitch"], saved.Members[1].Platforms);
+        AssertNoBindingErrors();
+
+        var export = Page<Cuebot.App.ViewModels.Transfer.ImportExportViewModel>(vm);
+        Assert.Single(export.ExportTimerGroups).IsSelected = true;
+        var bundle = Cuebot.Core.Transfer.TransferCodec.ParseBundle(export.ExportFileContent()!);
+        Assert.Equal(saved.Id, Assert.Single(bundle.TimerGroups!).Id);
+        Assert.Contains(bundle.Actions, a => a.Name == "Hydrate");
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void Timer_fields_write_through_and_cron_is_validated()
     {
         var (window, vm) = Open();

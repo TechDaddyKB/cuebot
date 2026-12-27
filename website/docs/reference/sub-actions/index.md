@@ -67,7 +67,7 @@ A **sub-action** is one step of an action: the "then do this" part. An action ru
 | [Subathon timer](subathon-timer.md) | 5 |
 | [System](system.md) | 6 |
 | [T.I.T.S.](t-i-t-s.md) | 8 |
-| [Timers](timers.md) | 2 |
+| [Timers](timers.md) | 4 |
 | [Twitch](twitch.md) | 126 |
 | [Users](users.md) | 2 |
 | [Variables](variables.md) | 11 |

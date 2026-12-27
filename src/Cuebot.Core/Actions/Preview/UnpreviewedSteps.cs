@@ -66,7 +66,7 @@ public static class UnpreviewedSteps
         "streamlabs.addPointsToAll", "streamlabs.alertQueue", "streamlabs.createAlert", "streamlabs.emptyJar", "streamlabs.mediaShare",
         "streamlabs.resetPoints", "streamlabs.rollCredits", "streamlabs.spinWheel",
         "subathon.control", "subathon.multiplier", "subathon.setTime",
-        "timers.setState",
+        "timers.setState", "timers.setGroupState",
         "tits.activateTrigger", "tits.activateTriggerByName",
         "twitch.addTag", "twitch.cancelRaid", "twitch.cancelScheduleSegment", "twitch.clearTags", "twitch.deleteMessage",
         "twitch.deleteScheduleSegment", "twitch.emoteOnly", "twitch.endGuestStarSession", "twitch.endPoll", "twitch.followerMode",

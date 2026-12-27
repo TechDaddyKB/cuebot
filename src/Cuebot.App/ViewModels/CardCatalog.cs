@@ -33,6 +33,7 @@ public static class CardCatalog
         new("dashboard.setup", "Dashboard", "", "Get ready for your first stream"),
         new("dashboard.readiness", "Dashboard", "", "Ready to stream?"),
         new("dashboard.pins", "Dashboard", "", "Pinned actions"),
+        new("timers.groups", "Timers", "", "Timer groups"),
         new("assistant.setup", "Assistant", "", "AI, model and approvals"),
         new("settings.window", "Settings", "General", "Window and tray"),
         new("settings.appearance", "Settings", "General", "Appearance"),
