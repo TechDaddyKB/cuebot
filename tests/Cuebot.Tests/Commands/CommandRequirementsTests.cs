@@ -170,8 +170,32 @@ public sealed class CommandRequirementsTests : IDisposable
         Assert.False(Admit("oops").Waiting);
         Assert.True(Admit("3", "2").Waiting);
         _points.Remove("Twitch", "2", "bob", 4);
-        Assert.NotNull(Admit("1").Failure);
+        Assert.True(Admit("1").Waiting);
         Assert.Equal((10L, 3L), (Points(), Points("2")));
+    }
+
+    [Fact]
+    public async Task A_follower_who_joined_stays_when_the_platforms_answer_has_expired()
+    {
+        using var status = new ViewerStatusCache([new Follows()], time: _clock);
+        var service = new CommandRequirements(_points, _clock, status: status);
+        Rules.Add(new() { Kind = RequirementKind.Roles, Groups = [BuiltInGroups.Followers] });
+        Rules.Add(new() { Kind = RequirementKind.Viewers, Amount = 2 });
+        await status.RefreshAsync("Twitch", "1", true, false);
+        Assert.True(Join("1").Waiting);
+        _clock.Advance(3600);
+        Assert.NotNull(Join("1").Failure);
+        await status.RefreshAsync("Twitch", "2", true, false);
+        Assert.True(Join("2").Allowed);
+
+        CommandAdmission Join(string id) => service.CheckAndCharge(_command, Chat.Message("!play", userId: id).Args, new("!play", "", []));
+    }
+
+    private sealed class Follows : IViewerStatusSource
+    {
+        public string Platform => "Twitch";
+        public Task<bool> IsFollowerAsync(string userId, CancellationToken ct) => Task.FromResult(true);
+        public Task<int> SubTierAsync(string userId, CancellationToken ct) => Task.FromResult(0);
     }
 
     [Fact]

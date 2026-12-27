@@ -17,6 +17,7 @@ public sealed partial class CommandService : IPeriodicService, IDisposable
     public const string TriggeredEvent = "command.triggered";
     public const string CooldownEvent = "command.cooldown";
     public const string DeniedEvent = "command.denied";
+    private const string WaitingEvent = "command.waiting";   // carries a hint for the replier; not a trigger
     private const string Source = "Commands";
 
     /// <summary>One "denied" event per viewer and command in this time, so spamming cannot flood chat with replies.</summary>
@@ -396,5 +397,6 @@ public sealed partial class CommandService : IPeriodicService, IDisposable
     {
         _groups.Renamed -= OnGroupRenamed;
         _subscription.Dispose();
+        RefundWaiting();
     }
 }

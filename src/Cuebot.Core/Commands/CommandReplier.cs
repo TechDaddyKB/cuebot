@@ -36,7 +36,7 @@ public sealed class CommandReplier : IPeriodicService, IDisposable
     {
         if (e.FailureReply is { Length: > 0 } reply)
         {
-            _ = SendFailureAsync(e.Args.GetString("platform"), reply);
+            _ = SendFailureAsync(reply, e.Args);
             return;
         }
         if (e.Type != CommandService.TriggeredEvent) return;
@@ -46,12 +46,15 @@ public sealed class CommandReplier : IPeriodicService, IDisposable
         if (e.RunSelected is not null) e.Reply = sent;
     }
 
-    private async Task SendFailureAsync(string platform, string text)
+    private async Task SendFailureAsync(string template, IReadOnlyDictionary<string, object?> args)
     {
         try
         {
-            if (text[0] is '/' or '.' || BlockReason(text, text, _store.Snapshot) is not null) return;
-            await _chat.SendAsync(platform, text).ConfigureAwait(false);
+            var text = VariableResolver.Resolve(template, args, _globals).Trim();
+            if (text.Length == 0) return;
+            if (BlockReason(template, text, _store.Snapshot) is { } reason)
+                _log.Warn(Source, $"Hint of '{args.GetString("commandName")}' not sent: {reason}");
+            else await _chat.SendAsync(args.GetString("platform"), text).ConfigureAwait(false);
         }
         catch (Exception ex) { _log.Warn(Source, $"Could not send a command hint: {ex.Message}"); }
     }

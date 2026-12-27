@@ -4,12 +4,13 @@ namespace Cuebot.Core.Points;
 
 public sealed partial class PointsService
 {
-    internal T WithCommandCharges<T>(Func<CommandCharges, T> check)
+    /// <summary>Balances stay as they are while <paramref name="check"/> works out and commits its <see cref="CommandCharges"/>.</summary>
+    internal T WithCommandCharges<T>(Func<T> check)
     {
-        lock (_gate) return _vars.Locked(() => check(new CommandCharges(this)));
+        lock (_gate) return _vars.Locked(check);
     }
 
-    /// <summary>Stage spending in memory. A failed check simply drops the plan, with no writes or notifications.</summary>
+    /// <summary>One viewer's spending, staged in memory. A failed check simply drops the plan, with no writes or notifications.</summary>
     internal sealed class CommandCharges(PointsService points)
     {
         private sealed record Debit(string Platform, string Id, string? User, string Variable, long Amount, PointsCurrency Currency);
@@ -61,7 +62,8 @@ public sealed partial class PointsService
         {
             // Give back the exact shares we took, even if the viewer has unlinked an account since.
             var changes = refund ? new Dictionary<(string, string), (PointsChange, PointsCurrency)>() : _changes;
-            var writes = _debits.Values.Select(d =>
+            // A balance that is gone was erased or reset since, and a refund must not bring it (or the viewer) back.
+            var writes = _debits.Values.Where(d => !refund || points._vars.TryGet(d.Platform, d.Id, d.Variable, out _)).Select(d =>
             {
                 var current = ToLong(points._vars.Get(d.Platform, d.Id, d.Variable));
                 var value = refund ? (long)Math.Min(long.MaxValue, (decimal)current + d.Amount) : current - d.Amount;
@@ -72,7 +74,7 @@ public sealed partial class PointsService
                     var before = wallet.Sum(a => (decimal)ToLong(points._vars.Get(a.Platform, a.UserId, d.Variable)));
                     var old = (long)Math.Clamp(before, long.MinValue, long.MaxValue);
                     var change = changes.TryGetValue(key, out var previous) ? previous.Item1 :
-                        new PointsChange(d.Platform, d.Id, d.User ?? d.Id, old, old, "refund", d.Currency.Name);
+                        new PointsChange(d.Platform, d.Id, d.User ?? (wallet[0].UserName is { Length: > 0 } name ? name : d.Id), old, old, "refund", d.Currency.Name);
                     var after = (long)Math.Min(long.MaxValue, (decimal)change.NewPoints + value - current);
                     changes[key] = (change with { NewPoints = after }, d.Currency);
                 }

@@ -1,13 +1,13 @@
 namespace Cuebot.Core.Commands;
 
-/// <summary>Local timers belong to a rule position. Group timers share a name across commands.</summary>
+/// <summary>Local timers belong to a rule position. Group timers share a name, in any case, across commands.</summary>
 internal readonly record struct CommandTimer(string Key, string? Person, TimeSpan Duration)
 {
     public static CommandTimer For(Guid command, int index, CommandRequirement rule, string person)
     {
         var group = rule.Cooldown is CommandCooldown.Group or CommandCooldown.PersonInGroup;
         var individual = rule.Cooldown is CommandCooldown.Person or CommandCooldown.PersonInGroup;
-        var key = group ? "group:" + rule.Name?.Trim() : $"rule:{command}:{ChatArgs.Invariant(index)}";
+        var key = group ? "group:" + rule.Name?.Trim().ToUpperInvariant() : $"rule:{command}:{ChatArgs.Invariant(index)}";
         return new(key, individual ? person : null, TimeSpan.FromSeconds(rule.Seconds));
     }
 

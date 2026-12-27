@@ -5,9 +5,10 @@ namespace Cuebot.Core.Commands;
 
 public sealed partial class CommandRequirements
 {
-    private CommandFailure? Check(CommandDefinition command, CommandParticipant viewer, List<CommandTimer> timers,
-        PointsService.CommandCharges? charges)
+    /// <param name="joined">They passed before and waited for others: a follow or tier answer that has expired since still counts.</param>
+    private CommandFailure? Check(CommandDefinition command, Bill bill, bool joined = false)
     {
+        var (viewer, timers, charges) = (bill.Viewer, bill.Timers, bill.Charges);
         var rules = command.ExtraRules?.Requirements ?? [];
         var word = 0;
         var seenThreshold = false;
@@ -33,7 +34,7 @@ public sealed partial class CommandRequirements
             switch (rule.Kind)
             {
                 case RequirementKind.Roles:
-                    if (rule.Groups?.Any(g => Member(viewer, g)) != true)
+                    if (rule.Groups?.Any(g => Member(viewer, g, joined)) != true)
                         return new("You need to be in one of the allowed groups.", index);
                     break;
                 case RequirementKind.Argument:
@@ -87,7 +88,7 @@ public sealed partial class CommandRequirements
         }
     }
 
-    private bool Member(CommandParticipant viewer, string group)
+    private bool Member(CommandParticipant viewer, string group, bool joined)
     {
         var chat = viewer.Chat;
         if (string.IsNullOrWhiteSpace(group)) return false;
@@ -98,12 +99,14 @@ public sealed partial class CommandRequirements
             "@MODERATORS" => chat.GetBool("isModerator"),
             "@SUBSCRIBERS" => chat.GetBool("isSubscriber"),
             "@VIPS" => chat.GetBool("isVip"),
-            "@FOLLOWERS" => status?.Follower(viewer.Platform, viewer.Id) == ViewerFact.Yes,
-            "@SUBSCRIBERS T2+" => chat.GetBool("isSubscriber") && status?.TierAtLeast(viewer.Platform, viewer.Id, 2) == ViewerFact.Yes,
-            "@SUBSCRIBERS T3" => chat.GetBool("isSubscriber") && status?.TierAtLeast(viewer.Platform, viewer.Id, 3) == ViewerFact.Yes,
+            "@FOLLOWERS" => Known(status?.Follower(viewer.Platform, viewer.Id)),
+            "@SUBSCRIBERS T2+" => chat.GetBool("isSubscriber") && Known(status?.TierAtLeast(viewer.Platform, viewer.Id, 2)),
+            "@SUBSCRIBERS T3" => chat.GetBool("isSubscriber") && Known(status?.TierAtLeast(viewer.Platform, viewer.Id, 3)),
             _ => viewer.Id.Length > 0 && groups?.UsersIn(group.Trim()).Any(u => u.UserId == viewer.Id &&
                 string.Equals(u.Platform, viewer.Platform, StringComparison.OrdinalIgnoreCase)) == true,
         };
+
+        bool Known(ViewerFact? fact) => fact == ViewerFact.Yes || joined && fact == ViewerFact.Unknown;
     }
 
     private bool ReadInput(CommandRequirement rule, CommandParticipant viewer, int position)
