@@ -21,6 +21,10 @@ public sealed class ImportLedgerEntry
     public bool WasOn { get; set; }
 
     public DateTimeOffset At { get; set; }
+
+    /// <summary>The source file date, when known. An earlier date warrants a check before replacing this item.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateTimeOffset? SourceSaved { get; set; }
 }
 
 /// <summary>import-ledger.json: which Cuebot items came from another bot's profile.</summary>
@@ -66,6 +70,20 @@ internal sealed class ImportLedger : IImportStore, IDisposable
     public Guid? LastRun
     {
         get { lock (_gate) return _file.Value.LastRun; }
+    }
+
+    // Called under the import lock. A second host may have loaded these stores before the first one committed.
+    public void CheckCurrent()
+    {
+        try
+        {
+            var saved = File.Exists(_file.FilePath) ? ImportJson.Read<ImportLedgerFile>(File.ReadAllText(_file.FilePath)).LastRun : null;
+            if (saved != LastRun) throw new ImportStaleException();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            throw new ImportStaleException();
+        }
     }
 
     public IReadOnlyDictionary<string, string> Read(IReadOnlyCollection<string> keys)

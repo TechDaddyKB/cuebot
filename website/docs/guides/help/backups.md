@@ -26,6 +26,9 @@ Cuebot leaves the following files out of the backup.
 Voices you imported, copied into the voices folder yourself, or made with VoxCPM2 are included, since they may exist nowhere else.
 Restoring a backup keeps what is downloaded on this computer.
 
+When you import another bot’s profile again, Cuebot checks the date of the file. If it looks older than the file
+you used last time, Cuebot skips changed items unless you choose to replace them. Copying a file can change its date.
+
 ## Every setting
 
 | Setting | What it does | Default |

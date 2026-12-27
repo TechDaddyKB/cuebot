@@ -79,6 +79,7 @@ internal sealed class ImportTransaction(IReadOnlyList<IImportStore> stores, Impo
     /// </summary>
     public async Task<ProfileImportRecovery?> RecoverAsync()
     {
+        ledger.CheckCurrent();
         journal.ClearTemporary();
         if (journal.Running is not { } file) return null;
         if (ledger.LastRun == file.Id)

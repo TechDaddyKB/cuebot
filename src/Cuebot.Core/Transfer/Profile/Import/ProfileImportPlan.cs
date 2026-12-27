@@ -75,7 +75,7 @@ public sealed record ProfileImportOptions
     /// <summary>Items to leave out.</summary>
     public IReadOnlySet<SourceId> Leave { get; init; } = new HashSet<SourceId>();
 
-    /// <summary>Items to take from the backup even though they were changed or deleted in Cuebot.</summary>
+    /// <summary>Items to take from the backup even though the file is older or they were changed or deleted in Cuebot.</summary>
     public IReadOnlySet<SourceId> TakeBackupVersion { get; init; } = new HashSet<SourceId>();
 
     /// <summary>Go on when the backup of Cuebot's own data fails. Only after asking the streamer.</summary>
