@@ -26,6 +26,44 @@ public sealed class MoveReportBuilderTests : IDisposable
     private static MoveItem Item(MoveReport report, string name) => Assert.Single(report.Items, i => i.Name == name);
 
     [Fact]
+    public async Task Unknown_settings_count_once_without_their_names_and_an_empty_command_needs_a_look()
+    {
+        _f.Json["PrivateOption"] = "any text";
+        _f.Json["PrivateOptionTwo"] = 12;
+        Chat("empty");
+        using var profile = await _f.ReadAsync();
+        var report = MoveReportBuilder.Build(profile);
+        Assert.Equal(MoveOutcome.NeedsALook, Item(report, "empty").Outcome);
+        var found = profile.Settings.Count + 2;
+        Assert.Equal(found, report.Count(MoveGroup.Settings));
+        Assert.Equal(0, report.NotAccountedFor);
+        var plain = MoveReportText.Text(report);
+        var html = MoveReportText.Html(report);
+        var summary = MoveReportText.Anonymous(report);
+        foreach (var text in new[] { plain, html, summary })
+        {
+            Assert.Contains($"Settings: {found}", text);
+            Assert.DoesNotContain("PrivateOption", text);
+        }
+    }
+
+    [Fact]
+    public async Task A_step_using_the_default_streaming_app_follows_that_choice()
+    {
+        _f.Json["DefaultStreamingSoftware"] = 2;
+        Chat("scene", Step("StreamingSoftwareActionModel", 18, new() { ["ActionType"] = 0, ["StreamingSoftwareType"] = 0 }));
+        Assert.Equal(MoveOutcome.StaysOff, Item(await ReportAsync(), "scene").Outcome);
+    }
+
+    [Fact]
+    public async Task A_disabled_step_in_another_command_cannot_supply_a_text_code()
+    {
+        Chat("disabled", Step("SpecialIdentifierActionModel", 12, new() { ["Enabled"] = false, ["SpecialIdentifierName"] = "onlyhere" }));
+        Chat("message", Text("$onlyhere"));
+        Assert.Equal(MoveOutcome.NeedsALook, Item(await ReportAsync(), "message").Outcome);
+    }
+
+    [Fact]
     public async Task Missing_rules_platforms_and_media_need_a_decision_and_file_review_is_not_an_extra_step()
     {
         _f.AddCommand("ChatCommandModel", 1, new() { ["Name"] = "unknown rules", ["Requirements"] = new JsonObject { ["FutureRules"] = 1 } });

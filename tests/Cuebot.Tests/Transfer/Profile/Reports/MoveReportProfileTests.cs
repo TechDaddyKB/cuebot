@@ -27,7 +27,9 @@ public sealed class MoveReportProfileTests(ITestOutputHelper output)
             HistoryCount: 2, Unknowns: variant == "damaged", DamagedRow: variant == "damaged"));
         // Something in Cuebot's own folder that must stay as it is.
         Directory.CreateDirectory(f.Paths.Shared);
-        File.WriteAllText(Path.Combine(f.Paths.Shared, "points.json"), "{\"mine\":1}");
+        foreach (var file in new[] { "actions.json", "settings.json", "points.json", "users.json" })
+            File.WriteAllText(f.Paths.File(file), "{\"mine\":1}");
+        var backup = File.ReadAllBytes(source.BackupPath);
         var before = Snapshot(f.Folder, f.Paths.Shared);
         MoveReport report;
         using (var profile = await f.Reader().ReadAsync(source.BackupPath))
@@ -53,6 +55,7 @@ public sealed class MoveReportProfileTests(ITestOutputHelper output)
         foreach (var marker in source.PrivateMarkers) Assert.DoesNotContain(marker, text + html + anonymous, StringComparison.OrdinalIgnoreCase);
         AssertAnonymous(report, anonymous);
         Assert.Equal(before, Snapshot(f.Folder, f.Paths.Shared));
+        Assert.Equal(backup, File.ReadAllBytes(source.BackupPath));
         f.AssertNothingLeft();
         if (variant is "normal" or "damaged") output.WriteLine(text + anonymous);
     }

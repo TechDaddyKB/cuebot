@@ -82,6 +82,7 @@ internal sealed class TextCodeNames
 {
     private static readonly string[] PointsDiffer = ["rank", "next", "nextdisplay", "nextrank", "position"];
 
+    private readonly HashSet<string> _globals = new(StringComparer.Ordinal);
     private readonly HashSet<string> _values = new(StringComparer.Ordinal);
     private readonly HashSet<string> _counters = new(StringComparer.Ordinal);
     private readonly HashSet<string> _points = new(StringComparer.Ordinal);
@@ -93,23 +94,35 @@ internal sealed class TextCodeNames
         foreach (var currency in profile.Currencies) Add(_points, currency.Identifier);
         foreach (var inventory in profile.Inventories) Add(_extras, inventory.Identifier);
         foreach (var pass in profile.StreamPasses) Add(_extras, pass.Fields.Text("SpecialIdentifier"));
-        foreach (var command in profile.Commands) Read(command);
+        foreach (var command in profile.Commands.Where(c => c.Enabled))
+            foreach (var step in Enabled(command.Steps).Where(s => s.Fields.Flag("MakeGloballyUsable")))
+                Add(_globals, step.Fields.Text("SpecialIdentifierName"));
     }
 
-    private void Read(SourceCommand command)
+    private static IEnumerable<SourceStep> Enabled(IReadOnlyList<SourceStep> steps)
+    {
+        foreach (var step in steps.Where(s => s.Enabled))
+        {
+            yield return step;
+            foreach (var child in Enabled(step.Children)) yield return child;
+        }
+    }
+
+    public void BeginCommand(SourceCommand command)
     {
         foreach (var rule in command.Requirements)
             foreach (var item in rule.Fields.List("Items")) Add(_values, item.Fields.Text("Name"));
         foreach (var value in command.Fields.List("JSONParameters")) Add(_values, value.Fields.Text("SpecialIdentifierName"));
-        foreach (var step in command.AllSteps())
+        foreach (var step in Enabled(command.Steps))
         {
             Add(_values, step.Fields.Text("SpecialIdentifierName"));
             // Reading from a file keeps the text under this name; when saving to one it is the text itself.
             if (step.Kind == "FileActionModel" && step.Fields.Choice("ActionType")?.Number is >= 2 and not (5 or 6 or 7 or 8 or 9)) Add(_values, step.Fields.Text("TransferText"));
             foreach (var (_, name) in step.Fields.Map("JSONToSpecialIdentifiers")) Add(_values, name.Text);
         }
-        foreach (var inner in command.Inner()) Read(inner);
     }
+
+    public void EndCommand() => _values.Clear();
 
     /// <summary>The other bot keeps only letters and digits of a name.</summary>
     private static void Add(HashSet<string> names, string? name)
@@ -127,6 +140,7 @@ internal sealed class TextCodeNames
     /// <summary>A code made of one of the profile's own names and an ending; null when it has none of them.</summary>
     public TextCodeStatus? Judge(string name)
     {
+        if (_globals.Contains(name)) return TextCodeStatus.Differs;
         if (name.EndsWith("display", StringComparison.Ordinal) && _counters.Contains(name[..^7])) return TextCodeStatus.Differs;
         if (name.StartsWith("user", StringComparison.Ordinal))
         {

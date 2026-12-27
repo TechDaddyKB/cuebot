@@ -15,9 +15,12 @@ internal sealed class StepDestinations
     private readonly FrozenDictionary<string, Mode[]> _modes;
     private readonly ProfileDestinationCatalog _catalog;
 
-    public StepDestinations(ProfileDestinationCatalog catalog)
+    private readonly long? _defaultSoftware;
+
+    public StepDestinations(ProfileDestinationCatalog catalog, long? defaultSoftware = null)
     {
         _catalog = catalog;
+        _defaultSoftware = defaultSoftware;
         _modes = catalog.ByArea[DestinationArea.Action].Select(e =>
         {
             var slash = e.Key.IndexOf('/', StringComparison.Ordinal);
@@ -70,15 +73,28 @@ internal sealed class StepDestinations
         }
     }
 
+    public long? SoftwareTarget(SourceFields fields) =>
+        fields.Choice("StreamingSoftwareType")?.Number is 0 ? _defaultSoftware : fields.Choice("StreamingSoftwareType")?.Number;
+
     private IReadOnlyList<ProfileDestinationEntry> Software(Mode[] modes, SourceFields f)
     {
         var mode = Numbered([.. modes.Where(m => m.Obs)], f.Choice("ActionType"));
         if (!mode.IsKnown || f.Choice("StreamingSoftwareType") is not { } program) return [Unknown()];
-        if (program.Number == 1) return [mode];
-        var target = modes.FirstOrDefault(m => !m.Obs && m.Text.StartsWith($"target:{program.Number.ToString(CultureInfo.InvariantCulture)}:", StringComparison.Ordinal))?.Entry ?? Unknown();
-        return program.Number switch
+        if (program.Number == 0)
         {
-            0 => [target, mode],
+            var defaultApp = Named(modes, "target:0:Default");
+            if (_defaultSoftware is not > 0) return [defaultApp, Unknown()];
+            return [defaultApp, .. ForTarget(modes, f, _defaultSoftware.Value, mode)];
+        }
+        return ForTarget(modes, f, program.Number, mode);
+    }
+
+    private IReadOnlyList<ProfileDestinationEntry> ForTarget(Mode[] modes, SourceFields f, long program, ProfileDestinationEntry mode)
+    {
+        if (program == 1) return [mode];
+        var target = modes.FirstOrDefault(m => !m.Obs && m.Text.StartsWith($"target:{program.ToString(CultureInfo.InvariantCulture)}:", StringComparison.Ordinal))?.Entry ?? Unknown();
+        return program switch
+        {
             // Position, pictures, media and screenshots have no step there, and the list has one rule for all of them.
             3 when f.Choice("ActionType")?.Number is 4 or 10 or 11 or 12 or 17 => [target, Unknown()],
             4 when f.Choice("ActionType")?.Number is not (0 or 1 or 5 or 6 or 9 or 13) => [Unknown()],

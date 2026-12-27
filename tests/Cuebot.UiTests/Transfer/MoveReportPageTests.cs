@@ -110,7 +110,7 @@ public sealed class MoveReportPageTests : IDisposable
         Command("score", Chat("The score is $gibberishword"));
         Command("lens", Step("StreamfogActionModel", 54, new() { ["ActionType"] = 0 }));
         Command("future", Step("FutureActionModel", 901));
-        _f.AddCommand("TimerCommandModel", 3, new() { ["Name"] = "Socials" });
+        _f.AddCommand("TimerCommandModel", 3, new() { ["Name"] = "Socials" }, [Chat("Join our next stream!")]);
         _f.Quotes.Add((1, "I meant to do that", "Farming", null));
         for (var i = 0; i < 25; i++) _f.AddViewer((i + 100).ToString(System.Globalization.CultureInfo.InvariantCulture), "viewer" + i, i);
         _f.Write();

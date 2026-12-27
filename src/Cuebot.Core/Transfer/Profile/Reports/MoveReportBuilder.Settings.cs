@@ -14,6 +14,8 @@ public sealed partial class MoveReportBuilder
         ["MeldStudioWebSocketAddress"] = "Meld Studio", ["DonorDriveCharityURL"] = "DonorDrive",
     };
 
+    private long UnknownSettings => _profile.Report.Unknown.Where(u => u.Section == SourceSection.Settings && u.Type == SettingsModel).Sum(u => u.Count);
+
     private void Settings()
     {
         foreach (var (name, _) in _profile.Settings)
@@ -50,6 +52,9 @@ public sealed partial class MoveReportBuilder
                 Codes(draft, value);
             }
         }
+        if (UnknownSettings > 0)
+            Add(new Draft { Section = SourceSection.Settings, Group = MoveGroup.Settings, Name = "Unrecognised settings", Kind = "Setting", Count = UnknownSettings })
+                .Add(MoveOutcome.NeedsALook, "", "Cuebot cannot move these settings. Their names and values are private.");
         if (unused > 0)
             Add(new Draft { Section = SourceSection.Settings, Group = MoveGroup.Settings, Name = "Settings you did not use", Kind = "Setting", Count = unused }).Add(MoveOutcome.Ready, "", "They are empty or switched off, so there is nothing to move.");
     }

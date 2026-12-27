@@ -16,13 +16,13 @@ public sealed class MoveReportCatalogTests
     {
         using var f = new SourceFixture();
         foreach (var start in SourceSchema.Choices(SourceSchema.EventTypes))
-            f.AddCommand("EventCommandModel", 2, new() { ["Name"] = start.Name, ["EventType"] = start.Number });
+            f.AddCommand("EventCommandModel", 2, new() { ["Name"] = start.Name, ["EventType"] = start.Number }, [Step("ChatActionModel", 1, new() { ["ChatText"] = "Hi" })]);
         foreach (var rule in SourceSchema.Records.Where(t => t.Is(SourceSchema.Requirement) && t.Name != SourceSchema.Requirement))
             f.AddCommand("ChatCommandModel", 1, new()
             {
                 ["Name"] = rule.Name,
                 ["Requirements"] = new JsonObject { ["Requirements"] = new JsonArray(new JsonObject { ["$type"] = rule.Name }) },
-            });
+            }, [Step("ChatActionModel", 1, new() { ["ChatText"] = "Hi" })]);
         using var profile = await f.ReadAsync();
         var report = MoveReportBuilder.Build(profile);
         Assert.Equal(f.Commands.Count, report.Commands());

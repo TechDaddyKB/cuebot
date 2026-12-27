@@ -32,6 +32,9 @@ public sealed partial class MoveReportBuilder
 
     private void Command(Draft draft, SourceCommand command, string inside)
     {
+        _names.BeginCommand(command);
+        if (command.Steps.Count == 0 && command.Kind is "ChatCommandModel" or "TimerCommandModel" or "EventCommandModel" or "ActionGroupCommandModel")
+            draft.Add(MoveOutcome.NeedsALook, inside, "This command has no steps. Check what it should do.");
         if (!command.Enabled) draft.Add(MoveOutcome.StaysOff, inside, "This command was switched off. It will stay off.");
         if (!command.IsKnown) draft.Add(MoveOutcome.NeedsALook, inside, "Cuebot does not know this kind of command.");
         else Judge(draft, _catalog.Lookup(DestinationArea.RecordType, RecordPrefix + command.Kind), inside, silentWhenReady: true);
@@ -60,6 +63,7 @@ public sealed partial class MoveReportBuilder
         foreach (var rule in command.Requirements) Codes(draft, rule.Fields);
         Ask(draft, command.Fields, inside);
 
+        _names.EndCommand();
         var number = 0;
         foreach (var inner in command.Inner()) Command(draft, inner, $"{inside}Inside {(++number).ToString(CultureInfo.InvariantCulture)}, ");
     }
@@ -129,7 +133,7 @@ public sealed partial class MoveReportBuilder
             "PolyPopActionModel" => "PolyPop",
             "TITSActionModel" => "T.I.T.S.",
             "VeadotubeActionModel" => "Veadotube",
-            "StreamingSoftwareActionModel" => fields.Choice("StreamingSoftwareType")?.Number switch
+            "StreamingSoftwareActionModel" => _steps.SoftwareTarget(fields) switch
             {
                 1 => "OBS", 3 => "Streamlabs Desktop", 4 => "Meld Studio", _ => null,
             },

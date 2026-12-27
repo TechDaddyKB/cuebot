@@ -26,7 +26,7 @@ public sealed partial class MoveReportBuilder
     private bool _hasChatReplies;
 
     private MoveReportBuilder(SourceProfile profile, ProfileDestinationCatalog catalog, CancellationToken cancel) =>
-        (_profile, _catalog, _cancel, _steps, _names) = (profile, catalog, cancel, new StepDestinations(catalog), new TextCodeNames(profile));
+        (_profile, _catalog, _cancel, _steps, _names) = (profile, catalog, cancel, new StepDestinations(catalog, profile.Settings.Choice("DefaultStreamingSoftware")?.Number), new TextCodeNames(profile));
 
     /// <param name="viewers">Told now and then how many viewers were looked at.</param>
     public static MoveReport Build(SourceProfile profile, IProgress<long>? viewers = null, CancellationToken cancel = default) =>
@@ -34,6 +34,7 @@ public sealed partial class MoveReportBuilder
 
     private MoveReport Build(IProgress<long>? viewers)
     {
+        _cancel.ThrowIfCancellationRequested();
         Commands();
         Community();
         Overlays();
@@ -171,7 +172,7 @@ public sealed partial class MoveReportBuilder
     {
         var placed = _drafts.Where(d => d.Section == section.Section).Sum(d => d.Count);
         // The settings are one row in the source and are judged one by one.
-        var found = section.Section == SourceSection.Settings && section.Read == 1 ? _profile.Settings.Count + section.Skipped : section.Found;
+        var found = section.Section == SourceSection.Settings && section.Read == 1 ? _profile.Settings.Count + UnknownSettings + section.Skipped : section.Found;
         return new MoveSectionTotal(section.Section, section.State, found, placed);
     }
 
