@@ -4,6 +4,7 @@ using Cuebot.Core.Chat;
 using Cuebot.Core.Events;
 using Cuebot.Core.Logging;
 using Cuebot.Core.Users;
+using Cuebot.Core.Users.WatchTime;
 
 namespace Cuebot.Core.Commands;
 
@@ -34,14 +35,16 @@ public sealed partial class CommandService : IPeriodicService, IDisposable
     private readonly IDisposable _subscription;
     private readonly ViewerStatusCache? _status;
     private readonly AccountStandings? _standings;
+    private readonly WatchTimeService? _watch;
     private readonly ProfileService? _profile;
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> _lookups = new(StringComparer.Ordinal);
 
     public CommandService(CommandStore store, GroupStore groups, EventBus bus, AppLog log, TimeProvider? time = null,
         ViewerStatusCache? status = null, AccountStandings? standings = null, Chat.StreamLiveState? live = null,
         Func<CommandRequirements>? requirements = null, Func<ActionEngine>? engine = null, CooldownTracker? cooldowns = null,
-        ProfileService? profile = null)
+        ProfileService? profile = null, WatchTimeService? watch = null)
     {
+        _watch = watch;
         _profile = profile;
         _live = live ?? new Chat.StreamLiveState();
         _status = status;
@@ -273,6 +276,7 @@ public sealed partial class CommandService : IPeriodicService, IDisposable
             return Fact(_standings?.IsBanned(platform, userId, userName) == true);
         if (group.Equals(BuiltInGroups.KnownBots, StringComparison.OrdinalIgnoreCase))
             return Fact(_standings?.IsKnownBot(userName) == true);
+        if (BuiltInGroups.IsRegulars(group)) return Fact(_watch?.IsRegular(platform, userId) == true);
         if (_status is null) return ViewerFact.No;
         if (group.Equals(BuiltInGroups.Followers, StringComparison.OrdinalIgnoreCase)) return _status.Follower(platform, userId);
         // Only a subscriber can have a tier, so nobody else costs an API call.

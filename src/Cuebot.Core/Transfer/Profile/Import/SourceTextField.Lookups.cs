@@ -1,3 +1,5 @@
+using Cuebot.Core.Transfer.Profile.Reports;
+
 namespace Cuebot.Core.Transfer.Profile.Import;
 
 internal sealed partial class SourceTextField
@@ -33,6 +35,8 @@ internal sealed partial class SourceTextField
             await run.Present.PrepareAsync(ct).ConfigureAwait(false);
         if (name.StartsWith("top", StringComparison.Ordinal) && Currency(name[3..].TrimStart("0123456789".ToCharArray())) is { } top)
             await run.Board(top.VariableName).PrepareAsync(ct).ConfigureAwait(false);
+        if (at == "toptime".Length && name.StartsWith("toptime", StringComparison.Ordinal) || TextCodes.TimeLeaders().IsMatch(name))
+            await run.Watched.PrepareAsync(ct).ConfigureAwait(false);
         if (at >= 0 && name.EndsWith("position", StringComparison.Ordinal) && Currency(name[(at + 4)..^8]) is { } rank)
             await run.Board(rank.VariableName).PrepareAsync(ct).ConfigureAwait(false);
         if (at < 0)
@@ -84,6 +88,6 @@ internal sealed partial class SourceTextField
             _ => null,
         };
         if (detail.HasValue && Select(who) is { Id.Length: > 0 } person && UserValue(name) is null)
-            await run.FetchAsync(context, person.Saved?.Platform ?? Platform, detail.Value, "id:" + person.Id, ct).ConfigureAwait(false);
+            await run.FetchAsync(context, person.Saved?.Platform ?? person.Site ?? Platform, detail.Value, "id:" + person.Id, ct).ConfigureAwait(false);
     }
 }

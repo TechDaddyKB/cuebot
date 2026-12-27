@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -603,6 +604,99 @@ public sealed class Wave2PagesTests : IAsyncDisposable
     }
 
     [AvaloniaFact]
+    public void Watch_time_is_set_and_shown_on_the_users_page()
+    {
+        var watch = _host.Get<Cuebot.Core.Users.WatchTime.WatchTimeService>();
+        Chat("Twitch", "1", "Alice");
+        Chat("YouTube", "UC0000000000000000000001", "Robin");
+        var (window, vm) = Open();
+        var page = Page<UsersViewModel>(vm);
+        vm.SelectedPage = page;
+        page.SelectedUser = page.Users.Single(u => u.Name == "Alice");
+        Assert.Equal((false, 0m, 15m, false, true), (page.CountWatchTime, page.RegularHours, page.WatchChatMinutes, page.CountOfflineTime, page.LeaveOutBots));
+        Assert.False(page.ShowsSelectedTime);   // nothing new on the page until it is used
+        Assert.False(File.Exists(Path.Combine(_dataDir, "watch-time.json")));
+
+        page.CountWatchTime = true;
+        page.RegularHours = 10;
+        page.LeftOutNames = "bob, carol,";
+        page.LeftOutGroups = "Friends";
+        page.WatchChatMinutes = null;   // emptied while typing
+        var saved = watch.Settings;
+        Assert.Equal((true, 10, 15), (saved.Enabled, saved.RegularHours, saved.ChatMinutes));
+        Assert.Equal(["bob", "carol"], saved.IgnoredUsers);
+        Assert.Equal(["Friends"], saved.IgnoredGroups);
+        page.WatchChatMinutes = 15;
+
+        page.SelectedMinutes = 725;
+        page.SetSelectedTimeCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("Alice watched 12 hours 5 minutes. A regular.", page.SelectedTime);
+        page.SelectedUser = page.Users.Single(u => u.Name == "Robin");
+        Assert.Equal("Robin watched 0 minutes. 10 hours to go to be a regular.", page.SelectedTime);
+        page.SelectedUser = page.Users.Single(u => u.Name == "Alice");
+        Assert.Contains("only people who chat", page.WatchTimeTwitchLine);   // not signed in here
+
+        TestApp.BindingErrors.Clear();
+        foreach (var (theme, name) in new[] { (AppTheme.Dark, "users-watch-time"), (AppTheme.Light, "users-watch-time-light") })
+        {
+            vm.Settings.Theme = theme;
+            Pump();
+            window.GetVisualDescendants().OfType<CheckBox>().Single(c => c.Name == "CountWatchTime").BringIntoView(new Avalonia.Rect(0, -74, 200, 700));
+            Save(window, name);
+        }
+        vm.Settings.Theme = AppTheme.Dark;
+        Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), t => t.Name == "SelectedTime" && t.IsEffectivelyVisible);
+        AssertNoBindingErrors();
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Tab_reaches_the_settings_below_watch_time_in_the_smallest_window()
+    {
+        var (window, vm) = Open();
+        window.Width = window.MinWidth;
+        window.Height = window.MinHeight;
+        var page = Page<UsersViewModel>(vm);
+        vm.SelectedPage = page;
+        page.CountWatchTime = true;
+        page.KeepYouTubeViewers = true;
+        try
+        {
+            foreach (var theme in new[] { AppTheme.Dark, AppTheme.Light })
+            foreach (var scale in new[] { UiZoom.Default, UiZoom.Max })
+            {
+                vm.Settings.Theme = theme;
+                vm.SetUiScale(scale);
+                Pump();
+                var start = window.GetVisualDescendants().OfType<CheckBox>().Single(c => c.Name == "CountWatchTime");
+                var panel = start.GetVisualAncestors().OfType<ScrollViewer>().First();
+                var last = panel.GetVisualDescendants().OfType<NumericUpDown>().Last();
+                Assert.True(start.Focus(NavigationMethod.Tab));
+                for (var i = 0; i < 20 && !last.IsKeyboardFocusWithin; i++)
+                {
+                    window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
+                    window.KeyRelease(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
+                    Pump();
+                }
+                Save(window, $"users-bottom-{theme}-{scale}");
+                Assert.True(last.IsKeyboardFocusWithin);
+                Assert.True(panel.Offset.Y > 0);
+                var search = window.GetVisualDescendants().OfType<TextBox>().Single(t => t.PlaceholderText == "Search name or id" && t.IsEffectivelyVisible);
+                Assert.True(search.Bounds.Width >= 100, $"The viewer search has only {search.Bounds.Width} pixels");
+                var bottom = last.TranslatePoint(new Avalonia.Point(0, last.Bounds.Height), window);
+                Assert.InRange(bottom!.Value.Y, 1, window.Bounds.Height + 1);
+                Assert.InRange(bottom.Value.X, 0, window.Bounds.Width);
+            }
+        }
+        finally
+        {
+            vm.SetUiScale(UiZoom.Default);
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public async Task Forget_says_where_YouTube_points_go_and_clears_recent_chat()
     {
         const string id = "UC0000000000000000000001";
@@ -617,6 +711,8 @@ public sealed class Wave2PagesTests : IAsyncDisposable
         Assert.Single(chat.RecentFeed());
         _host.Get<AccountLinks>().Link(new LinkedAccount("youtube", id, "Robin"), new LinkedAccount("twitch", "7", "Bird"));
         _host.Get<UserVariables>().Set("youtube", id, "Robin", "points", 5L, true);
+        var watch = _host.Get<Cuebot.Core.Users.WatchTime.WatchTimeService>();
+        watch.SetMany([new("youtube", id, "Robin", 65, 2)]);
         var (window, vm) = Open();
         var page = Page<UsersViewModel>(vm);
         vm.SelectedPage = page;
@@ -625,6 +721,7 @@ public sealed class Wave2PagesTests : IAsyncDisposable
         Save(window, "users-youtube-forget");
         Assert.Contains("Twitch", page.ForgetPrompt);
         Assert.Contains("Bird", page.ForgetPrompt);
+        Assert.Contains("watch time", page.ForgetPrompt);
         Assert.Contains("backups", page.ForgetPrompt);
         await page.ConfirmForgetCommand.ExecuteAsync(null);
         Pump();
@@ -634,6 +731,9 @@ public sealed class Wave2PagesTests : IAsyncDisposable
         Assert.Empty(Page<ChatViewModel>(vm).Messages);
         Assert.Empty(Page<ChatViewModel>(vm).Feed);
         Assert.Equal(5L, _host.Get<UserVariables>().Get("twitch", "7", "points"));
+        Assert.Null(watch.SavedFor("youtube", id));
+        var kept = watch.SavedFor("twitch", "7")!;
+        Assert.Equal((65L, 2L), (kept.Minutes, kept.OfflineMinutes));
         Assert.Empty(page.Users);
         window.Close();
     }

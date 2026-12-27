@@ -96,6 +96,11 @@ The [privacy policy](https://techdaddydigital.com/privacy/) lists exactly what g
   YouTube the channel ids of those viewers and nothing else about them.
 - **Twitch, Kick and others**: until you forget them.
 
+**Watch time** is off by default. Cuebot estimates time in chat. YouTube does not provide these minutes.
+Cuebot saves the platform, user ID, name, live minutes, optional offline minutes and last update on your computer and in backups.
+Forgetting a viewer removes their record. When a YouTube account is removed, its minutes move to a linked account you keep, if there is one.
+Older backups can bring deleted records back.
+
 ## When a viewer asks what you hold about them
 
 When a viewer asks what you hold about them, or to be forgotten:

@@ -7,6 +7,7 @@ using Cuebot.Core.Points;
 using Cuebot.Core.Quotes;
 using Cuebot.Core.Transfer.Profile.Import;
 using Cuebot.Core.Users;
+using Cuebot.Core.Users.WatchTime;
 using Cuebot.Core.Variables;
 using Cuebot.Tests.Variables;
 
@@ -65,6 +66,8 @@ internal sealed class SourceTextBench : IDisposable
     public readonly QuoteStore Quotes;
     public readonly ChatHub Chat;
     public readonly PointsService Points;
+    public readonly AccountLinks Links;
+    public readonly WatchTimeService Watch;
     public readonly ActionEngine Engine;
     public readonly Site Twitch = new("Twitch");
     public readonly Site YouTube = new("YouTube");
@@ -85,11 +88,13 @@ internal sealed class SourceTextBench : IDisposable
         Variables = new(null, Log, env.Clock);
         Points = new(Variables, null, Bus, Log);
         Points.AddCurrency("Coins");
+        Links = new(null, Log, env.Clock);
+        Watch = new(null, Bus, Log, Users, Links, time: env.Clock);
         Quotes = new(null, Log, time: env.Clock);
         var registry = new Registry([new SetArgumentSubAction(), new SetGlobalSubAction(), new RunActionSubAction(Profile), new WhileSubAction(),
             new SwitchSubAction(), new DoStep(this), .. more], []);
         Engine = new(Bus, Profile, registry, Globals, Log, textServices: () =>
-            new(Users, Points, Quotes, Chat, Providers: [Twitch, YouTube]) { ReadLimit = Limit });
+            new(Users, Points, Quotes, Chat, Links, [Twitch, YouTube], Watch) { ReadLimit = Limit });
         Engine.RunCompleted += run => { if (run.ActionName == "Imported") Final = run.Arguments ?? Final; };
     }
 
@@ -114,6 +119,7 @@ internal sealed class SourceTextBench : IDisposable
     {
         Engine.Dispose();
         Quotes.Dispose();
+        Watch.Dispose();
         Points.Dispose();
         Variables.Dispose();
         Users.Dispose();

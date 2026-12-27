@@ -9,10 +9,10 @@ internal readonly record struct TextCode(string Name, TextCodeStatus Status, str
 /// <summary>One vocabulary for reports, conversion and playback. A dollar code has no closing boundary.</summary>
 internal static partial class TextCodes
 {
-    private static readonly FrozenSet<string> People = Words("target streamer bot random randomsubscriber latestfollower latestsubscriber");
+    private static readonly FrozenSet<string> People = Words("target streamer bot random randomsubscriber randomregular randomanyregular latestfollower latestsubscriber toptime");
     private static readonly FrozenSet<string> MissingPeople = Words("""
-        randomfollower randomregular randomany randomanyfollower randomanyregular randomanysubscriber latestbitscheered latestdonation
-        latesthost latestraid topsubgifter topsubscriber topsubstreak toptime streamboss
+        randomfollower randomany randomanyfollower randomanysubscriber latestbitscheered latestdonation
+        latesthost latestraid topsubgifter topsubscriber topsubstreak streamboss
         """);
     internal static readonly FrozenSet<string> Clock = Words(ClockNames);
     internal static readonly FrozenSet<string> Runtime = Words(RuntimeNames + " " + UserNames);
@@ -27,8 +27,11 @@ internal static partial class TextCodes
     [GeneratedRegex(@"^(argdelimited|arg|quote|randomnumber|unicode)([0-9]+)(?::([0-9]+))?(text|numberdisplay)?$", RegexOptions.CultureInvariant)]
     internal static partial Regex Numbered();
 
-    [GeneratedRegex(@"^(?:top[0-9]+(?:time|bitscheered(?:day|week|month|year|all)?|subscribers|subgifters|substreaks|kicksgifted(?:lifetime|month|week)?)|topbitscheered(?:day|week|month|year|all)?amount|gameanswer[0-9]+|gamequeueusers[0-9]+|vconnectmessageargument[0-9]+)$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(?:top[0-9]+(?:bitscheered(?:day|week|month|year|all)?|subscribers|subgifters|substreaks|kicksgifted(?:lifetime|month|week)?)|topbitscheered(?:day|week|month|year|all)?amount|gameanswer[0-9]+|gamequeueusers[0-9]+|vconnectmessageargument[0-9]+)$", RegexOptions.CultureInvariant)]
     private static partial Regex Unsupported();
+
+    [GeneratedRegex(@"^top([0-9]+)time$", RegexOptions.CultureInvariant)]
+    internal static partial Regex TimeLeaders();
 
     [GeneratedRegex(@"^(?:topbitscheered(?:day|week|month|year|all)?|streamtogetherparticipant[0-9]+)$", RegexOptions.CultureInvariant)]
     private static partial Regex UnsupportedPerson();
@@ -54,7 +57,7 @@ internal static partial class TextCodes
             if (Variables.TryGetValue(name, out var variable))
                 return new(name, name is "username" or "userdisplayname" or "linebreak" ? TextCodeStatus.Answered : TextCodeStatus.Differs, "%" + variable + "%");
             if (Clock.Contains(name)) return new(name, TextCodeStatus.Answered);
-            if (Runtime.Contains(name)) return new(name, TextCodeStatus.Differs);
+            if (Runtime.Contains(name) || TimeLeaders().IsMatch(name)) return new(name, TextCodeStatus.Differs);
             if (Missing.Contains(name) || Unsupported().IsMatch(name)) return new(name, TextCodeStatus.NotYet);
             if (Numbered().Match(name) is { Success: true } match && NumberStatus(match) is { } number) return new(name, number);
             if (own.Judge(name) is { } status) return new(name, status);

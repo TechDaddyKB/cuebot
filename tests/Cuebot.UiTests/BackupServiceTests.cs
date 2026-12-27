@@ -1,6 +1,9 @@
 using System.IO.Compression;
 using Cuebot.App.Shell;
 using Cuebot.Core;
+using Cuebot.Core.Events;
+using Cuebot.Core.Logging;
+using Cuebot.Core.Users.WatchTime;
 
 namespace Cuebot.UiTests;
 
@@ -36,6 +39,37 @@ public sealed class BackupServiceTests : IDisposable
     {
         using var archive = ZipFile.OpenRead(zip);
         return archive.Entries.Select(e => e.FullName).Order(StringComparer.Ordinal).ToArray();
+    }
+
+    [Fact]
+    public void Watch_time_restores_the_saved_minutes_and_journal_and_loads_an_older_backup()
+    {
+        var service = Service();
+        var old = service.Create("manual");
+        _now = _now.AddMinutes(1);
+        using var log = new AppLog();
+        var bus = new EventBus(log);
+        string backup;
+        using (var watch = new WatchTimeService(_paths, bus, log))
+        {
+            watch.UpdateSettings(s => s.RegularHours = 2);
+            watch.SetMany([new("twitch", "7", "Bird", 119, 3)]);
+            watch.Add("twitch", "7", "Bird", 1);
+            watch.Flush();
+            backup = service.Create("manual").Path;
+            Assert.Contains("watch-time-journal.jsonl", Entries(backup));
+            watch.ResetAll();
+        }
+        service.RestoreNow(backup);
+        using (var restored = new WatchTimeService(_paths, bus, log))
+        {
+            var viewer = restored.Get("twitch", "7");
+            Assert.Equal((120L, 3L, true), (viewer.Minutes, viewer.OfflineMinutes, viewer.IsRegular));
+        }
+        service.RestoreNow(old.Path);
+        using var original = new WatchTimeService(_paths, bus, log);
+        Assert.False(original.HasData);
+        Assert.Equal(0, original.Settings.RegularHours);
     }
 
     [Fact]

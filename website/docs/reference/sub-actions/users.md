@@ -3,6 +3,80 @@
 
 ![Adding a sub-action: on the Actions page, click + Sub-action and search for it](../../assets/screens/actions-sub-action-picker.png)
 
+## Add watch time
+
+Adds watch time to one viewer, for example after a change of name. Can make them a regular.
+
+| Setting | What to put in |
+| --- | --- |
+| **Platform** | The site the viewer is on, like twitch. Empty = the site of whoever started the action. |
+| **User name** | The viewer's chat name. Empty = whoever started the action. Viewers must have chatted before. |
+| **User id** | Optional. The viewer's id on their site. If given, it is used instead of the name. |
+| **Minutes** | How many minutes to add. 60 is one hour. Use a minus, like -60, to take some away. Starts as: `60`. |
+
+**Variables it adds**
+
+| Variable | What it holds |
+| --- | --- |
+| `%watchTime%` | Their time in words, like "12 hours 5 minutes" |
+| `%watchHours%` | Their whole hours, like 12 |
+| `%watchMinutes%` | All their time in minutes, like 725 |
+| `%watchMinutesLeft%` | The minutes left after the whole hours, like 5 |
+| `%watchOfflineMinutes%` | Minutes in chat while you were not live, if you count those |
+| `%isRegular%` | True if they are a regular |
+| `%minutesToRegular%` | How many minutes they still need to become a regular (0 when they are one) |
+| `%watchUser%` | The viewer's name |
+
+<small>Type id: `users.addWatchTime`</small>
+
+## Get watch time
+
+Looks up how long a viewer has watched your streams. Linked accounts count together. Good for a !watchtime command. It is an estimate; turn it on and see how it works on the Users & Groups page.
+
+| Setting | What to put in |
+| --- | --- |
+| **Platform** | The site the viewer is on, like twitch. Empty = the site of whoever started the action. |
+| **User name** | The viewer's chat name. The default %input0% is the first word after a command. Empty = whoever started the action. Starts as: `%input0%`. |
+| **User id** | Optional. The viewer's id on their site. If given, it is used instead of the name. |
+
+**Variables it adds**
+
+| Variable | What it holds |
+| --- | --- |
+| `%watchTime%` | Their time in words, like "12 hours 5 minutes" |
+| `%watchHours%` | Their whole hours, like 12 |
+| `%watchMinutes%` | All their time in minutes, like 725 |
+| `%watchMinutesLeft%` | The minutes left after the whole hours, like 5 |
+| `%watchOfflineMinutes%` | Minutes in chat while you were not live, if you count those |
+| `%isRegular%` | True if they are a regular |
+| `%minutesToRegular%` | How many minutes they still need to become a regular (0 when they are one) |
+| `%watchUser%` | The viewer's name |
+| `%watchPlace%` | Their place among all viewers (0 = no time yet, or left out) |
+
+<small>Type id: `users.getWatchTime`</small>
+
+## Get watch time leaderboard
+
+Builds the list of viewers who watched longest, as text for chat and as variables. You, bots and people you left out are not on it.
+
+| Setting | What to put in |
+| --- | --- |
+| **How many** | How many viewers to list, like 5. Starts as: `5`. |
+| **Skip the first (offset)** | How many places to skip. 0 starts at first place, 5 starts at sixth. Starts as: `0`. |
+| **Platform** | Only list viewers on this site. Empty = every site. |
+
+**Variables it adds**
+
+| Variable | What it holds |
+| --- | --- |
+| `%leaderboard%` | The list as one line, like "1. CozyCass (12 hours 5 minutes), 2. NightOwlMod (9 hours)" |
+| `%leaderboardCount%` | How many viewers are in the list |
+| `%leaderboard1User%` | The name of first place (leaderboard2User is second, and so on) |
+| `%leaderboard1Time%` | The time of first place in words |
+| `%leaderboard1Minutes%` | The time of first place in minutes |
+
+<small>Type id: `users.watchTimeLeaderboard`</small>
+
 ## Pick a random recent chatter
 
 Picks one random viewer who chatted recently and saves their name in variables. Great for "a random viewer wins" or "shout-out someone" actions.
@@ -25,6 +99,22 @@ Picks one random viewer who chatted recently and saves their name in variables. 
 
 <small>Type id: `users.addRandomPresentUser`</small>
 
+## Reset everyone's watch time
+
+Takes away the watch time of everyone. Nobody is a regular afterwards. This cannot be undone.
+
+| Setting | What to put in |
+| --- | --- |
+| **Platform** | Only reset viewers on this site. Empty = every site. |
+
+**Variables it adds**
+
+| Variable | What it holds |
+| --- | --- |
+| `%watchTimeReset%` | How many accounts had watch time |
+
+<small>Type id: `users.resetWatchTime`</small>
+
 ## Reset first words
 
 Forgets who has already chatted, so the "First words" trigger can welcome everyone again. It also resets by itself when you go live, unless switched off.
@@ -40,3 +130,29 @@ Forgets who has already chatted, so the "First words" trigger can welcome everyo
 | `%firstWordsReset%` | How many viewers were forgotten |
 
 <small>Type id: `users.resetFirstWords`</small>
+
+## Set watch time
+
+Sets one viewer's watch time to a number of your choice. Can make them a regular.
+
+| Setting | What to put in |
+| --- | --- |
+| **Platform** | The site the viewer is on, like twitch. Empty = the site of whoever started the action. |
+| **User name** | The viewer's chat name. Empty = whoever started the action. Viewers must have chatted before. |
+| **User id** | Optional. The viewer's id on their site. If given, it is used instead of the name. |
+| **Minutes** | Their new total in minutes. 600 is ten hours. Starts as: `60`. |
+
+**Variables it adds**
+
+| Variable | What it holds |
+| --- | --- |
+| `%watchTime%` | Their time in words, like "12 hours 5 minutes" |
+| `%watchHours%` | Their whole hours, like 12 |
+| `%watchMinutes%` | All their time in minutes, like 725 |
+| `%watchMinutesLeft%` | The minutes left after the whole hours, like 5 |
+| `%watchOfflineMinutes%` | Minutes in chat while you were not live, if you count those |
+| `%isRegular%` | True if they are a regular |
+| `%minutesToRegular%` | How many minutes they still need to become a regular (0 when they are one) |
+| `%watchUser%` | The viewer's name |
+
+<small>Type id: `users.setWatchTime`</small>

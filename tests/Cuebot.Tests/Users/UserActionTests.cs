@@ -92,7 +92,7 @@ public class CommandAndUserWiringTests
             var registry = services.GetRequiredService<Registry>();
             foreach (var id in new[]
                      {
-                         "command.triggered", "command.cooldown", "users.firstWords", "users.presentViewers", "groups.added",
+                         "command.triggered", "command.cooldown", "users.firstWords", "users.presentViewers", "users.becameRegular", "groups.added",
                          "groups.removed", "groups.cleared", "groups.usersAdded", "groups.usersRemoved",
                      })
                 Assert.NotNull(registry.GetTrigger(id));
@@ -100,6 +100,7 @@ public class CommandAndUserWiringTests
                      {
                          "commands.getState", "commands.setState", "commands.getGroupState", "commands.setGroupState",
                          "commands.getCommands", "commands.resetCounters", "users.resetFirstWords", "users.addRandomPresentUser",
+                         "users.getWatchTime", "users.addWatchTime", "users.setWatchTime", "users.watchTimeLeaderboard", "users.resetWatchTime",
                          "groups.addUser", "groups.removeUser", "groups.userInGroup", "groups.clear", "timers.setState", "timers.getState",
                      })
                 Assert.NotNull(registry.GetSubAction(id));

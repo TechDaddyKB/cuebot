@@ -3,6 +3,7 @@ using Cuebot.Core.Events;
 using Cuebot.Core.Logging;
 using Cuebot.Core.Scripting;
 using Cuebot.Core.Users;
+using Cuebot.Core.Users.WatchTime;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Cuebot.Core.Commands;
@@ -24,6 +25,17 @@ internal static class CommandAndUserFeatures
             sp.GetRequiredService<AppLog>(), presentViewersArgs: sp.GetServices<IPresentViewersArgs>));
         services.AddSettingsFile<AccountLinksData>("account-links.json");
         services.AddSingleton(sp => new AccountLinks(sp.GetRequiredService<Storage.JsonFile<AccountLinksData>>(), sp.GetRequiredService<AppLog>()));
+        services.AddSingleton(sp => new WatchTimeService(sp.GetRequiredService<AppPaths>(), sp.GetRequiredService<EventBus>(),
+            sp.GetRequiredService<AppLog>(), sp.GetRequiredService<UserRegistry>(), sp.GetRequiredService<AccountLinks>(),
+            sp.GetRequiredService<GroupStore>(), sp.GetRequiredService<Chat.StreamLiveState>(), sp.GetServices<IViewerListSource>,
+            bots: () =>
+            {
+                var names = sp.GetRequiredService<Points.PointsService>().GetCurrency(null)?.KnownBots.ToHashSet(StringComparer.OrdinalIgnoreCase) ?? [];
+                var standings = sp.GetRequiredService<Chat.AccountStandings>();
+                return name => names.Contains(name) || standings.IsKnownBot(name);
+            }));
+        services.AddSingleton<IPeriodicService>(sp => sp.GetRequiredService<WatchTimeService>());
+        services.AddSingleton<IViewerDataStore>(sp => sp.GetRequiredService<WatchTimeService>());
         services.AddSingleton(sp => new ViewerStatusCache(sp.GetServices<IViewerStatusSource>(), sp.GetRequiredService<EventBus>()));
         services.AddSingleton(sp =>
         {
@@ -40,7 +52,8 @@ internal static class CommandAndUserFeatures
             sp.GetRequiredService<EventBus>(), sp.GetRequiredService<AppLog>(), status: sp.GetRequiredService<ViewerStatusCache>(),
             standings: sp.GetRequiredService<Chat.AccountStandings>(), live: sp.GetRequiredService<Chat.StreamLiveState>(),
             requirements: sp.GetRequiredService<CommandRequirements>, engine: sp.GetRequiredService<ActionEngine>,
-            cooldowns: sp.GetRequiredService<CooldownTracker>(), profile: sp.GetRequiredService<ProfileService>()));
+            cooldowns: sp.GetRequiredService<CooldownTracker>(), profile: sp.GetRequiredService<ProfileService>(),
+            watch: sp.GetRequiredService<WatchTimeService>()));
         // Created at start-up with the other periodic services, so replies work before any page is opened.
         services.AddSingleton<IPeriodicService>(sp => new CommandReplier(sp.GetRequiredService<CommandStore>(),
             sp.GetRequiredService<Chat.ChatHub>(), sp.GetRequiredService<EventBus>(), sp.GetRequiredService<AppLog>(),
@@ -82,6 +95,12 @@ internal static class CommandAndUserFeatures
         services.AddSingleton<ITriggerProvider, GroupTriggers>();
         services.AddSingleton<ISubActionHandler, ResetFirstWordsSubAction>();
         services.AddSingleton<ISubActionHandler, AddRandomPresentUserSubAction>();
+        services.AddSingleton<ITriggerProvider, WatchTimeTriggers>();
+        services.AddSingleton<ISubActionHandler, GetWatchTimeSubAction>();
+        services.AddSingleton<ISubActionHandler, AddWatchTimeSubAction>();
+        services.AddSingleton<ISubActionHandler, SetWatchTimeSubAction>();
+        services.AddSingleton<ISubActionHandler, WatchTimeLeaderboardSubAction>();
+        services.AddSingleton<ISubActionHandler, ResetWatchTimeSubAction>();
         services.AddSingleton<ISubActionHandler, AddUserToGroupSubAction>();
         services.AddSingleton<ISubActionHandler, RemoveUserFromGroupSubAction>();
         services.AddSingleton<ISubActionHandler, UserInGroupSubAction>();

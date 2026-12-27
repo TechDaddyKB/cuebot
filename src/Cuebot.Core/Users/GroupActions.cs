@@ -1,6 +1,8 @@
 using System.Text.Json;
 using Cuebot.Core.Actions;
+using Cuebot.Core.Commands;
 using Cuebot.Core.Scripting;
+using Cuebot.Core.Users.WatchTime;
 
 namespace Cuebot.Core.Users;
 
@@ -90,7 +92,8 @@ public sealed class RemoveUserFromGroupSubAction(GroupStore groups) : GroupUserS
 }
 
 /// <summary>Runs the True or False branch depending on membership, and stores the answer in an argument.</summary>
-public sealed class UserInGroupSubAction(GroupStore groups) : GroupUserSubActionBase(groups)
+/// <summary>Also answers for @Regulars, the group that watch time fills.</summary>
+public sealed class UserInGroupSubAction(GroupStore groups, WatchTimeService? watch = null) : GroupUserSubActionBase(groups)
 {
     public const string True = "True";
     public const string False = "False";
@@ -100,7 +103,7 @@ public sealed class UserInGroupSubAction(GroupStore groups) : GroupUserSubAction
     public override IReadOnlyList<string> Branches { get; } = [True, False];
     public override IReadOnlyList<ParameterDescriptor> Parameters => _parameters ??=
     [
-        .. CommonParameters(),
+        .. CommonParameters().Select(p => p.Key == "group" ? p with { Suggestions = () => Groups.Names.Append(BuiltInGroups.Regulars) } : p),
         new("argument", "Save the answer in variable") { DefaultValue = "inGroup" },
     ];
     private IReadOnlyList<ParameterDescriptor>? _parameters;
@@ -108,7 +111,7 @@ public sealed class UserInGroupSubAction(GroupStore groups) : GroupUserSubAction
     public override Task<SubActionResult> ExecuteAsync(ActionRunContext context, ParameterValues p, CancellationToken ct)
     {
         var (group, platform, user, userId) = Read(p);
-        var inGroup = Groups.Contains(group, platform, userId, user);
+        var inGroup = Groups.Contains(group, platform, userId, user) || watch?.IsInRegularsGroup(Groups, group, platform, userId, user) == true;
         if (p["argument"].Trim().Length > 0) context.Args[p["argument"].Trim()] = inGroup;
         // Streamer.bot names.
         context.Args["inGroup"] = inGroup;
@@ -142,7 +145,7 @@ public sealed class ClearGroupSubAction(GroupStore groups) : ISubActionHandler
 /// Script functions for groups. User functions take <c>group</c>, <c>platform</c>, <c>user</c> and <c>userId</c>;
 /// the last three default to the action's %platform%, %user% and %userId% arguments.
 /// </summary>
-public sealed class GroupScriptFunctions(GroupStore groups) : IScriptFunctionProvider
+public sealed class GroupScriptFunctions(GroupStore groups, WatchTimeService? watch = null) : IScriptFunctionProvider
 {
     public IEnumerable<ScriptFunction> GetFunctions() =>
     [
@@ -151,7 +154,8 @@ public sealed class GroupScriptFunctions(GroupStore groups) : IScriptFunctionPro
         new("groups.remove", "Remove a user from a group; returns true when removed", ["group", "platform", "user", "userId"],
             (ctx, a, _) => Result(UserFrom(ctx, a) is var u && groups.RemoveUser(Group(a), u.Platform, u.UserId, u.User))),
         new("groups.contains", "Whether a user is in a group", ["group", "platform", "user", "userId"],
-            (ctx, a, _) => Result(UserFrom(ctx, a) is var u && groups.Contains(Group(a), u.Platform, u.UserId, u.User))),
+            (ctx, a, _) => Result(UserFrom(ctx, a) is var u && (groups.Contains(Group(a), u.Platform, u.UserId, u.User)
+                || watch?.IsInRegularsGroup(groups, Group(a), u.Platform, u.UserId, u.User) == true))),
         new("groups.list", "Names of all groups", [], (_, _, _) => Task.FromResult<object?>(groups.Names)),
         new("groups.users", "Members of a group as {platform, userId, userName} objects", ["group"],
             (_, a, _) => Task.FromResult<object?>(groups.UsersIn(Group(a))

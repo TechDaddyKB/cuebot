@@ -58,7 +58,7 @@ pass the same follows and subs along again; Cuebot does not pay for those a seco
 **Earning** card shows which platforms Cuebot thinks are live right now.
 
 **Multipliers** give some viewers more: for example set **VIPs** to `2` and VIPs earn double. You can also set a
-multiplier per group in **User groups (group=multiplier)**, like `Regulars=1.5, Supporters=2`. Twitch subscriber tiers
+multiplier per group in **User groups (group=multiplier)**, like `@Regulars=1.5, Supporters=2`. Use `@Regulars` for watch time and `Regulars` for your own group of that name. Twitch subscriber tiers
 2 and 3 can have their own multiplier.
 
 - They make **automatic** earnings bigger: watching, chatting and bonuses. Points given by hand or by actions are not
@@ -85,7 +85,9 @@ The card **Extra points for groups** adds a fixed number of points each time wat
 - If someone is in several groups, only the **highest** extra counts.
 - Multipliers do not change the extra. It is added after them.
 - It counts for watching only, not for chat messages or bonuses.
-- For your own groups, use **User groups (group=points)**, like `Regulars=2, Supporters=5`.
+- For your own groups, use **User groups (group=points)**, like `Helpers=2, Supporters=5`.
+- **Regulars (watch time)** are viewers who watched long enough. You set the hours on
+  [Users & Groups](users-and-groups.md#watch-time-and-regulars).
 - **Followers** works on Twitch only. Cuebot may wait for Twitch to answer before paying. If Twitch cannot say, the viewer still gets the other points they earned.
 
 Everything is 0 at first, which means no extra.

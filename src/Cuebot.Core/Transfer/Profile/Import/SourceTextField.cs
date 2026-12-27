@@ -100,6 +100,7 @@ internal sealed partial class SourceTextField(SourceTextRun run, ActionRunContex
         }
         if (name == "suspicioususertypes") return Arg("types") is { } types ? string.Join(", ", types.Split(',', StringSplitOptions.TrimEntries)) : null;
         if (name.Contains("user", StringComparison.Ordinal)) return UserValue(name);
+        if (TextCodes.TimeLeaders().Match(name) is { Success: true } top) return TimeLeaders(TextCodes.Number(top.Groups[1].Value));
         if (name.StartsWith("top", StringComparison.Ordinal)) return Leaders(name);
         return name switch
         {

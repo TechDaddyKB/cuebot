@@ -36,6 +36,7 @@ public sealed partial class PointsViewModel
     [ObservableProperty] private decimal? _subscriberExtra;
     [ObservableProperty] private decimal? _vipExtra;
     [ObservableProperty] private decimal? _moderatorExtra;
+    [ObservableProperty] private decimal? _regularExtra;
     [ObservableProperty] private string _groupExtras = "";
     [ObservableProperty] private string _groupExtrasError = "";
 
@@ -96,6 +97,7 @@ public sealed partial class PointsViewModel
         SubscriberExtra = Take(BuiltInGroups.Subscribers);
         VipExtra = Take(BuiltInGroups.Vips);
         ModeratorExtra = Take(BuiltInGroups.Moderators);
+        RegularExtra = Take(BuiltInGroups.Regulars);
         GroupExtras = string.Join(", ", extras.OrderBy(e => e.Key, StringComparer.OrdinalIgnoreCase)
             .Select(e => $"{e.Key}={e.Value.ToString(CultureInfo.InvariantCulture)}"));
         GroupExtrasError = "";
@@ -117,12 +119,12 @@ public sealed partial class PointsViewModel
         {
             var at = part.LastIndexOf('=');
             if (at > 0 && long.TryParse(part[(at + 1)..].Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var amount)) result[part[..at].Trim()] = amount;
-            else if (error.Length == 0) error = $"'{part}' is not group=points (e.g. Regulars=2)";
+            else if (error.Length == 0) error = $"'{part}' is not group=points (e.g. Helpers=2)";
         }
         GroupExtrasError = error;
         if (error.Length > 0) return null;
         foreach (var (group, value) in new[] { (BuiltInGroups.Followers, FollowerExtra), (BuiltInGroups.Subscribers, SubscriberExtra),
-                     (BuiltInGroups.Vips, VipExtra), (BuiltInGroups.Moderators, ModeratorExtra) })
+                     (BuiltInGroups.Vips, VipExtra), (BuiltInGroups.Moderators, ModeratorExtra), (BuiltInGroups.Regulars, RegularExtra) })
             if (L(value) > 0) result[group] = L(value);
         return result;
     }

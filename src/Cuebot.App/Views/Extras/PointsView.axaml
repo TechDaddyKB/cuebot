@@ -117,7 +117,7 @@
               <NumericUpDown Grid.Row="8" Grid.Column="2" Value="{Binding ModeratorMultiplier}" Minimum="0" Increment="0.25" FormatString="0.##" ToolTip.Tip="How much faster moderators earn. 1 means the same as everyone." />
             </Grid>
             <TextBlock Text="User groups (group=multiplier)" />
-            <TextBox Text="{Binding GroupMultipliers, UpdateSourceTrigger=LostFocus}" PlaceholderText="e.g. Regulars=1.5, Supporters=2" ToolTip.Tip="Give a whole user group a multiplier. Write the group name, an equals sign and the number, with commas between groups." />
+            <TextBox Text="{Binding GroupMultipliers, UpdateSourceTrigger=LostFocus}" PlaceholderText="e.g. @Regulars=1.5, Supporters=2" ToolTip.Tip="Use @Regulars for watch time, or type the name of your own group. Write the group name, an equals sign and the number, with commas between groups." />
             <TextBlock Classes="error" Text="{Binding GroupMultipliersError}"
                        IsVisible="{Binding GroupMultipliersError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding UserMultipliersSummary}" />
@@ -151,7 +151,7 @@
           <StackPanel Spacing="8">
             <TextBlock Classes="muted" TextWrapping="Wrap"
                        Text="Some people get a few points more each time watching pays. If someone is in several groups, only the highest extra counts. Multipliers do not change it. 0 means no extra." />
-            <Grid ColumnDefinitions="*,8,110" RowDefinitions="Auto,6,Auto,6,Auto,6,Auto">
+            <Grid ColumnDefinitions="*,8,110" RowDefinitions="Auto,6,Auto,6,Auto,6,Auto,6,Auto">
               <TextBlock Text="Followers (Twitch)" VerticalAlignment="Center" />
               <NumericUpDown Grid.Column="2" Value="{Binding FollowerExtra}" Minimum="0" FormatString="0" ToolTip.Tip="Extra points for people who follow you. Cuebot can only ask Twitch who follows." />
               <TextBlock Grid.Row="2" Text="Subscribers" VerticalAlignment="Center" />
@@ -160,9 +160,11 @@
               <NumericUpDown Grid.Row="4" Grid.Column="2" Value="{Binding VipExtra}" Minimum="0" FormatString="0" ToolTip.Tip="Extra points for VIPs." />
               <TextBlock Grid.Row="6" Text="Moderators" VerticalAlignment="Center" />
               <NumericUpDown Grid.Row="6" Grid.Column="2" Value="{Binding ModeratorExtra}" Minimum="0" FormatString="0" ToolTip.Tip="Extra points for moderators and yourself." />
+              <TextBlock Grid.Row="8" Text="Regulars (watch time)" VerticalAlignment="Center" />
+              <NumericUpDown Grid.Row="8" Grid.Column="2" Value="{Binding RegularExtra}" Minimum="0" FormatString="0" ToolTip.Tip="Extra points for regulars. Set how many hours that takes on Users &amp; Groups, under Watch time." />
             </Grid>
             <TextBlock Text="User groups (group=points)" />
-            <TextBox Text="{Binding GroupExtras, UpdateSourceTrigger=LostFocus}" PlaceholderText="e.g. Regulars=2, Supporters=5" ToolTip.Tip="Extra points for a whole user group. Write the group name, an equals sign and a whole number, with commas between groups." />
+            <TextBox Text="{Binding GroupExtras, UpdateSourceTrigger=LostFocus}" PlaceholderText="e.g. Helpers=2, Supporters=5" ToolTip.Tip="Extra points for a whole user group. Write the group name, an equals sign and a whole number, with commas between groups." />
             <TextBlock Classes="error" TextWrapping="Wrap" Text="{Binding GroupExtrasError}"
                        IsVisible="{Binding GroupExtrasError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           </StackPanel>

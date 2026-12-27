@@ -2,6 +2,7 @@ using Cuebot.Core.Actions;
 using Cuebot.Core.Points;
 using Cuebot.Core.Storage;
 using Cuebot.Core.Users;
+using Cuebot.Core.Users.WatchTime;
 
 namespace Cuebot.Core.Commands;
 
@@ -91,7 +92,8 @@ public sealed class CommandAdmission
 /// <summary>One shared admission service for chat and calls from another action. No background timers or saved expiries.</summary>
 public sealed partial class CommandRequirements(PointsService? points = null, TimeProvider? time = null,
     GroupStore? groups = null, UserRegistry? users = null, AccountLinks? links = null, ViewerStatusCache? status = null,
-    ICommandRanks? ranks = null, ICommandActionReadiness? readiness = null, CooldownTracker? cooldowns = null)
+    ICommandRanks? ranks = null, ICommandActionReadiness? readiness = null, CooldownTracker? cooldowns = null,
+    WatchTimeService? watch = null)
 {
     private readonly TimeProvider _time = time ?? TimeProvider.System;
     public CooldownTracker Cooldowns { get; } = cooldowns ?? new(time);

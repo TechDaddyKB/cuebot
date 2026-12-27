@@ -260,7 +260,7 @@
     {"key":"SettingsV3Model.RedemptionStoreModRedeemCommand","status":"kept","targets":[{"kind":"store","id":"PointsStore"}],"reason":"kept_feature","reasonArg":"The redemption store","plan":"phase5"},
     {"key":"SettingsV3Model.RedemptionStoreProducts","status":"kept","targets":[{"kind":"store","id":"PointsStore"}],"reason":"kept_feature","reasonArg":"The redemption store","plan":"phase5"},
     {"key":"SettingsV3Model.RedemptionStorePurchases","status":"kept","targets":[{"kind":"store","id":"PointsStore"}],"reason":"kept_feature","reasonArg":"The redemption store","plan":"phase5","sensitive":true},
-    {"key":"SettingsV3Model.RegularUserMinimumHours","status":"planned","targets":[{"kind":"store","id":"UserRegistry"}],"reason":"setting_watch_time_differs","plan":"phase3.18"},
+    {"key":"SettingsV3Model.RegularUserMinimumHours","status":"planned","targets":[{"kind":"store","id":"WatchTimeService"}],"reason":"setting_watch_time_differs","plan":"phase3.18"},
     {"key":"SettingsV3Model.RequirementErrorsCooldownAmount","status":"planned","targets":[{"kind":"feature","id":"CommandService"}],"reason":"setting_command_rules_planned","plan":"phase1.6"},
     {"key":"SettingsV3Model.RequirementErrorsCooldownType","status":"planned","targets":[{"kind":"feature","id":"CommandService"}],"reason":"setting_command_rules_planned","plan":"phase1.6"},
     {"key":"SettingsV3Model.ResponsiveVoiceCustomAPIKey","status":"secret","reason":"secret_credential","reasonArg":"ResponsiveVoice","plan":"notPlanned","sensitive":true},

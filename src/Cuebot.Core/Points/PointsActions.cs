@@ -21,7 +21,7 @@ public static class PointsFeatures
             sp.GetRequiredService<Storage.JsonFile<PointsSettings>>(), sp.GetRequiredService<EventBus>(), sp.GetRequiredService<AppLog>(),
             sp.GetRequiredService<UserRegistry>(), sp.GetServices<IChatEventAdapter>(), groups: sp.GetService<GroupStore>(),
             liveSources: () => sp.GetServices<IStreamLiveStatus>(), links: sp.GetService<AccountLinks>(),
-            status: () => sp.GetService<ViewerStatusCache>()));
+            status: () => sp.GetService<ViewerStatusCache>(), watch: sp.GetService<Users.WatchTime.WatchTimeService>()));
         services.AddSingleton<ICommandRanks>(sp => sp.GetRequiredService<PointsService>());
         services.AddSingleton<Users.IViewerDataStore>(sp => sp.GetRequiredService<PointsService>());
         // Ticked by the timer service (presence payouts); resolving TimerService at start-up creates the service.

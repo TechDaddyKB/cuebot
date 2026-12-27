@@ -6,12 +6,14 @@ using Cuebot.Core.Points;
 using Cuebot.Core.Quotes;
 using Cuebot.Core.Transfer.Profile.Reports;
 using Cuebot.Core.Users;
+using Cuebot.Core.Users.WatchTime;
 
 namespace Cuebot.Core.Transfer.Profile.Import;
 
 /// <summary>Read-only services for an imported action. Created only on a marked run.</summary>
 public sealed record SourceTextServices(UserRegistry? Users = null, PointsService? Points = null, QuoteStore? Quotes = null,
-    ChatHub? Chat = null, AccountLinks? Links = null, IEnumerable<ISourceTextProvider>? Providers = null)
+    ChatHub? Chat = null, AccountLinks? Links = null, IEnumerable<ISourceTextProvider>? Providers = null,
+    WatchTimeService? Watch = null)
 {
     /// <summary>How long one question to a platform, or one large local list, may take.</summary>
     internal TimeSpan ReadLimit { get; init; } = TimeSpan.FromSeconds(2);
@@ -42,9 +44,14 @@ internal sealed class SourceTextRun(SourceTextServices services)
     private readonly ConcurrentDictionary<string, (long Version, Snapshot<IReadOnlyList<PointsEntry>> List)> _boards = new(StringComparer.Ordinal);
     private Snapshot<Quote>? _lastQuote;
     private Snapshot<IReadOnlyList<UserRecord>>? _present;
+    private Snapshot<IReadOnlyList<WatchTimeRow>>? _watched;
 
     internal Snapshot<Quote> LastQuote => _lastQuote ??= new(() => services.Quotes?.All().MaxBy(q => q.Id), services.ReadLimit);
     internal Snapshot<IReadOnlyList<UserRecord>> Present => _present ??= new(() => services.Users?.PresentUsers() ?? [], services.ReadLimit);
+    /// <summary>Who watched longest; null values while Cuebot has never counted.</summary>
+    internal Snapshot<IReadOnlyList<WatchTimeRow>> Watched => _watched ??= new(() => Watch?.Leaderboard(100), services.ReadLimit);
+    /// <summary>Null while watch time is off and there is none saved: then a number would be a guess.</summary>
+    internal WatchTimeService? Watch => services.Watch is { HasData: true } watch ? watch : null;
     private readonly Lazy<TextCodeNames> _names = new(() =>
     {
         var names = new TextCodeNames();
@@ -118,6 +125,7 @@ internal sealed class SourceTextRun(SourceTextServices services)
     {
         _lastQuote = null;
         _present = null;
+        _watched = null;
         _users.Clear();
         foreach (var (currency, board) in _boards)
             if (board.Version != services.Points?.Version) _boards.TryRemove(currency, out _);

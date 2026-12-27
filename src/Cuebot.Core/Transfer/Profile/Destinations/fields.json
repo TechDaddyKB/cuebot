@@ -1294,7 +1294,7 @@
     {"key":"UserV2Model.LastUpdated","status":"leftOut","reason":"field_user_last_updated_unused","plan":"notPlanned"},
     {"key":"UserV2Model.ModerationStrikes","status":"planned","targets":[{"kind":"store","id":"UserRegistry"}],"reason":"action_planned_mod","plan":"phase4.22","sensitive":true},
     {"key":"UserV2Model.Notes","status":"planned","targets":[{"kind":"store","id":"IdentityLinks"}],"reason":"field_user_notes_private","plan":"phase3.20","sensitive":true},
-    {"key":"UserV2Model.OnlineViewingMinutes","status":"planned","targets":[{"kind":"store","id":"UserRegistry"}],"reason":"field_user_watch_time","plan":"phase3.20","sensitive":true},
+    {"key":"UserV2Model.OnlineViewingMinutes","status":"planned","targets":[{"kind":"store","id":"WatchTimeService"}],"reason":"field_user_watch_time","plan":"phase3.20","sensitive":true},
     {"key":"UserV2Model.PatreonUserID","status":"kept","reason":"kept_identity","plan":"phase3.20","sensitive":true},
     {"key":"UserV2Model.PlatformData","status":"planned","targets":[{"kind":"store","id":"UserRegistry"},{"kind":"store","id":"AccountLinks"}],"reason":"record_user_data","plan":"phase3.20","sensitive":true},
     {"key":"UserV2Model.StreamPassAmounts","status":"kept","reason":"kept_feature","reasonArg":"Stream pass points","plan":"phase5","sensitive":true},
