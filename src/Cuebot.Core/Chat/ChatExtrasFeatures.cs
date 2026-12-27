@@ -64,6 +64,9 @@ public static class ChatExtrasFeatures
                 Links = sp.GetRequiredService<Users.IdentityLinks>(),
             };
         });
+        // Resolved when the step runs: the platform moderators depend on services that need the step registry.
+        services.AddSingleton<ISubActionHandler>(sp => new ModerateSubAction(sp.GetRequiredService<ModerationService>,
+            () => sp.GetService<Users.UserRegistry>()));
         return services;
     }
 }

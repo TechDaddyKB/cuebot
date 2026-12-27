@@ -86,7 +86,7 @@ public static class StepRiskCatalog
         ["input.*"] = No, ["desktop.showNotification"] = L1,
 
         // Chat on every platform.
-        ["chat.*"] = L1, ["rumble.sendMessage"] = L1,
+        ["chat.*"] = L1, ["chat.moderate"] = L3, ["rumble.sendMessage"] = L1,
         ["twitch.*"] = L2, ["twitch.get*"] = L1, ["twitch.sendMessage"] = L1, ["twitch.replyToMessage"] = L1,
         ["twitch.sendAnnouncement"] = L1, ["twitch.sendWhisper"] = L1, ["twitch.createMarker"] = L1,
         ["twitch.ban"] = L3, ["twitch.unban"] = L3, ["twitch.addModerator"] = L3, ["twitch.removeModerator"] = L3,
