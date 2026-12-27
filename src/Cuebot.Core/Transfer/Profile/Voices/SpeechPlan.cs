@@ -116,7 +116,7 @@ internal sealed record SpeechPlan
             var keep = "";
             if (saved.Length == 0) keep = $"No voice was saved. Choose one in the voice alias \"{plan.Alias}\".";
             else if (!ready && standIn is null && !silent)
-                keep = $"Enter your {kind.Title} key under Speech > Engines. Cuebot never takes keys over, so this voice cannot speak until then."
+                keep = $"Enter your {kind.Title} key under Audio > Text to Speech > Engines. Cuebot never takes keys over, so this voice cannot speak until then."
                     + (local is null ? "" : $" If you agree, {local.Name} on this computer can speak until then.");
             if (silent) notes.Add($"Your other bot no longer spoke with {kind.Title}, so the step stays switched off. Switch it on to use it with your own key.");
             if (standIn is not null)
@@ -148,7 +148,7 @@ internal sealed record SpeechPlan
         if (local is null)
             return plan with
             {
-                Alias = "", Problem = "Cuebot found no voice on this computer, so this step cannot speak. Add one under Speech > Engines and import again."
+                Alias = "", Problem = "Cuebot found no voice on this computer, so this step cannot speak. Add one under Audio > Text to Speech > Engines and import again."
                     + (offer.Length > 0 ? " " + offer : ""),
             };
         Differences(notes, language, gender, local);

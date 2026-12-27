@@ -518,7 +518,7 @@ public sealed class MoveReportViewModel : ObservableObject, IAsyncDisposable
         catch (OperationCanceledException) { }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            Status = "Cuebot could not play this voice. Check it under Speech > Engines.";
+            Status = "Cuebot could not play this voice. Check it under Audio > Text to Speech > Engines.";
         }
     }
 

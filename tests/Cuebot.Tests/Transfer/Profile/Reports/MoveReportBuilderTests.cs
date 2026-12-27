@@ -18,6 +18,26 @@ public sealed class MoveReportBuilderTests : IDisposable
         return MoveReportBuilder.Build(profile);
     }
 
+    [Fact]
+    public async Task Trial_warns_about_replies_even_before_imported_commands_are_enabled()
+    {
+        var report = await ReportAsync();
+        Assert.Contains(report.Warnings, w => w.Contains("both bots") && w.Contains("!points") && w.Contains("!top") && w.Contains("!slots"));
+    }
+
+    [Fact]
+    public async Task A_service_command_that_is_never_read_stays_only_in_the_backup()
+    {
+        Chat("music", Step("InfiniteAlbumActionModel", 33, new()
+        {
+            ["ActionType"] = 0, ["Command"] = new JsonObject { ["data"] = "private-setting" },
+        }));
+        var report = await ReportAsync();
+        Assert.Contains(Item(report, "music").Reasons, r => r.Text.Contains("only in your original backup", StringComparison.Ordinal));
+        Assert.DoesNotContain(report.Notes, n => n.Contains("fetches them again", StringComparison.Ordinal));
+        Assert.DoesNotContain("private-setting", MoveReportText.Text(report));
+    }
+
     private string Chat(string name, params JsonObject[] steps) => _f.AddCommand("ChatCommandModel", 1, new() { ["Name"] = name, ["Triggers"] = new JsonArray(name) }, new JsonArray([.. steps]));
 
     private static JsonObject Wait() => Step("WaitActionModel", 7, new() { ["Amount"] = "2" });

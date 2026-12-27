@@ -7,7 +7,6 @@ namespace Cuebot.Core.Transfer.Profile.Reports;
 /// <summary>
 /// Joins a source profile with the list of destinations into a <see cref="MoveReport"/>. It only reads: nothing in Cuebot
 /// or in the source changes. An item gets the outcome of its worst part, and every row of the source ends in one outcome.
-/// Parts planned to be ready before or with the move do not hold an item back; the report says the move is not here yet.
 /// </summary>
 public sealed partial class MoveReportBuilder
 {
@@ -145,9 +144,7 @@ public sealed partial class MoveReportBuilder
         DestinationStatus.Works => MoveOutcome.Ready,
         DestinationStatus.Differs => MoveOutcome.Differs,
         DestinationStatus.NeedsYou or DestinationStatus.Secret => MoveOutcome.NeedsYou,
-        // Stages 1 to 3 come before or with the move itself.
-        DestinationStatus.Planned => entry.PlanStage.StartsWith("phase1", StringComparison.Ordinal) || entry.PlanStage.StartsWith("phase2", StringComparison.Ordinal)
-            || entry.PlanStage.StartsWith("phase3", StringComparison.Ordinal) ? MoveOutcome.Ready : MoveOutcome.Later,
+        DestinationStatus.Planned => MoveOutcome.Later,
         DestinationStatus.Kept or DestinationStatus.LeftOut => MoveOutcome.StaysOff,
         _ => MoveOutcome.NeedsALook,
     };
@@ -233,6 +230,8 @@ public sealed partial class MoveReportBuilder
 
     private IEnumerable<string> Warnings()
     {
+        yield return "If both bots are connected, both can answer chat. Cuebot starts with commands like !points, !top and !slots on. "
+            + "An enabled command with the same word takes their place in Cuebot. Turn off duplicate replies before testing.";
         foreach (var warning in _profile.Report.Warnings)
             yield return warning switch
             {

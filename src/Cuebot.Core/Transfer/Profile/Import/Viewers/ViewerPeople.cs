@@ -307,7 +307,7 @@ internal sealed class ViewerPeople
     public static (string Name, MoveOutcome Outcome, string Text) Line(ViewerKind kind) => kind switch
     {
         ViewerKind.Matched => ("Known by their account ID", MoveOutcome.Ready, "Their points, watch time, notes and linked accounts come over."),
-        ViewerKind.YouTube => ("Known only on YouTube", MoveOutcome.Ready, "Cuebot asks YouTube about each of them first. Until YouTube answers they wait, and lose nothing."),
+        ViewerKind.YouTube => ("Known only on YouTube", MoveOutcome.Differs, "Cuebot asks YouTube about each of them first. Until YouTube answers they wait, and lose nothing."),
         ViewerKind.Shared => ("Same account saved more than once", MoveOutcome.Differs, "Cuebot will put the entries of one person together and add up their points."),
         ViewerKind.NameOnly => ("Known only by name", MoveOutcome.Differs, "They wait in a list with their points and minutes. Cuebot never matches by name, because anybody can take a name."),
         ViewerKind.OtherPlatform => ("Only on platforms Cuebot does not support", MoveOutcome.StaysOff, "They are kept, but Cuebot cannot meet them in chat."),

@@ -50,7 +50,12 @@ public sealed partial class MoveReportBuilder
                 unused++;
                 continue;
             }
-            var draft = Add(new Draft { Section = SourceSection.Settings, Group = MoveGroup.Settings, Name = SettingName(name, entry), Kind = "Setting" }, name == RegularHoursImport.Setting ? new SourceId(SourceSection.Settings, name) : null);
+            var draft = Add(new Draft { Section = SourceSection.Settings, Group = MoveGroup.Settings, Name = SettingName(name, entry), Kind = "Setting" }, name switch
+            {
+                RegularHoursImport.Setting => new SourceId(SourceSection.Settings, name),
+                "GameQueueSubPriority" => ViewerQueueImport.Source,
+                _ => null,
+            });
             if (name is "GameQueueUserJoinedCommandID" or "GameQueueUserSelectedCommandID"
                 && (_profile.Settings.Id(name) is not { } id || !_own.TryGetValue(id, out var command) || !ViewerQueueImport.TriggersOf(command, _profile).Any()))
             {
@@ -204,7 +209,7 @@ public sealed partial class MoveReportBuilder
         foreach (var problem in report.Problems.GroupBy(p => (p.Section, Text: ProblemText(p.Code))).Where(g => g.Key.Text.Length > 0))
             yield return $"{MoveTexts.Title(problem.Key.Section)}: {N(problem.Sum(p => p.Count))} {problem.Key.Text}";
         if (report.LeftOut.Count > 0)
-            yield return $"{N(report.LeftOut.Sum(l => l.Count))} copied details about people or old data were left out on purpose. Cuebot fetches them again when it needs them.";
+            yield return $"Cuebot left out {Many(report.LeftOut.Sum(l => l.Count), "detail")} from older records or other services. Check your original backup for these.";
         if (report.RedactionCount > 0)
             yield return $"{N(report.RedactionCount)} pieces of text looked like a key, password or private address and were taken out."
                 + (report.RedactionCount > report.Redactions.Count ? $" Only the first {N(report.Redactions.Count)} are matched to their items." : "");

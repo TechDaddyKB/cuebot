@@ -182,7 +182,7 @@ internal sealed class CommandRulesImport(ProfileImportBuilder builder, IImportLi
             if (MoveReportBuilder.BadCost(fields)) { Unsupported("its price", "Its price could not be read."); return; }
             if (links.Currency(currency) is not { } name)
             {
-                Unsupported($"the price in {MoveTexts.Line(currency.Name)}", $"It costs {MoveTexts.Line(currency.Name)}. These points come with a later part of the move.");
+                Unsupported($"the price in {MoveTexts.Line(currency.Name)}", $"Cuebot could not link the points for this price ({MoveTexts.Line(currency.Name)}). Check the currency before enabling it.");
                 return;
             }
             rules.Add(new()
@@ -200,7 +200,7 @@ internal sealed class CommandRulesImport(ProfileImportBuilder builder, IImportLi
             if (fields.Choice("MatchType")?.Number is not { } match || match is < 0 or > 2) { Unsupported("its rank", "The rank it needs could not be read."); return; }
             if (links.Rank(system, rank) is not { } link)
             {
-                Unsupported("ranks", $"It needs the rank {MoveTexts.Line(rank)}. Ranks come with a later part of the move.");
+                Unsupported("ranks", $"Cuebot could not link the rank {MoveTexts.Line(rank)}. Check the rank before enabling it.");
                 return;
             }
             rules.Add(new() { Kind = RequirementKind.Rank, Currency = link.Currency, Name = link.Rank, Comparison = match switch { 0 => RankComparison.AtLeast, 1 => RankComparison.Equal, _ => RankComparison.AtMost } });

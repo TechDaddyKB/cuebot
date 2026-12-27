@@ -190,7 +190,7 @@ public sealed class MoveAfterViewModel : ObservableObject, IAsyncDisposable
     {
         ResultRows = MoveStatusRow.After(result.Plan);
         (Error, Advice) = ("", "");
-        Message = "The import is done." + (result.Backup is null ? "" : " Cuebot made a backup of itself first, which you find under Settings > Backups.");
+        Message = "The import is done." + (result.Backup is null ? "" : " Cuebot made a backup of itself first, which you find under Settings > Settings > Backups.");
         return RefreshAsync();
     }
 
@@ -379,7 +379,7 @@ public sealed class MoveAfterViewModel : ObservableObject, IAsyncDisposable
                 f.WaitingViewers == 0 ? "" : f.WaitingViewers == 1 ? "1 viewer still waits. What they had in your other bot is deleted, so they do not get it any more."
                     : $"{N(f.WaitingViewers)} viewers still wait. What they had in your other bot is deleted, so they do not get it any more.",
                 f.Switches || HasSwitched ? "Points and watch time can never come in from a backup again. The numbers in Cuebot count." : "",
-                "Cuebot deletes its working copies. Earlier Cuebot backups can still contain the waiting list, starting balances, imported points, watch time, notes and strikes. They exclude undo history. Delete them under Settings > Backups when you no longer need them.",
+                "Cuebot deletes its working copies. Earlier Cuebot backups can still contain the waiting list, starting balances, imported points, watch time, notes and strikes. They exclude undo history. Delete them under Settings > Settings > Backups when you no longer need them.",
                 "This cannot be taken back.",
             ], "Finish the import", () => Confirm = null, () => TryAsync("Finishing the import", async () =>
             {

@@ -292,7 +292,7 @@ public sealed class OverlayImportTests : IAsyncLifetime
             Assert.Equal(kept, Overlay.Layers.All(l => l.Name != item.Name));
             if (kept) Assert.Contains(item.Reasons, r => r.Text == item.Why);
             else Assert.All(item.Notes.Concat(item.KeptOff), text => Assert.Contains(item.Reasons, r => text == r.Text));
-            Assert.Equal((entry.Key, entry.Status is DestinationStatus.Kept or DestinationStatus.Planned), (entry.Key, kept));
+            Assert.Equal((entry.Key, entry.Status is DestinationStatus.Kept or DestinationStatus.LeftOut or DestinationStatus.Planned), (entry.Key, kept));
         }
     }
 

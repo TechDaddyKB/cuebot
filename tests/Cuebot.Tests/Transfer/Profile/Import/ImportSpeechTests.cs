@@ -318,7 +318,7 @@ public sealed class ImportSpeechTests
         var (plan, audio, w) = await ImportAsync(voices, steps: Speak(1, "US English Female"));
         await using var _ = w;
         Assert.Empty(audio.Aliases);
-        Assert.Contains(plan.Report.Voices.Single().Notes, n => n.Contains("no voice"));
+        Assert.Contains(plan.Report.Voices.Single().Notes, n => n.Contains("no voice") && n.Contains("Audio > Text to Speech > Engines"));
     }
 
     [Fact]
@@ -340,7 +340,7 @@ public sealed class ImportSpeechTests
         var voices = System("linux") with { Downloads = [new("the Kokoro voices", ["en-US"], 190)] };
         var (plan, _, w) = await ImportAsync(voices, steps: Speak(1, "US English Female"));
         await using var _2 = w;
-        Assert.Contains(plan.Report.Voices.Single().Notes, n => n.Contains("about 190 MB") && n.Contains("never downloads"));
+        Assert.Contains(plan.Report.Voices.Single().Notes, n => n.Contains("Audio > Text to Speech > Engines") && n.Contains("about 190 MB") && n.Contains("never downloads"));
     }
 
     [Fact]

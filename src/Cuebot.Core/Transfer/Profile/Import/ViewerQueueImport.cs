@@ -11,7 +11,7 @@ namespace Cuebot.Core.Transfer.Profile.Import;
 internal sealed class ViewerQueueImport : IProfileImportPart
 {
     private const string SubscribersFirst = "GameQueueSubPriority";
-    private static readonly SourceId Source = new(SourceSection.Settings, "viewerQueue");
+    internal static readonly SourceId Source = new(SourceSection.Settings, "viewerQueue");
 
     public int Order => 25;
 

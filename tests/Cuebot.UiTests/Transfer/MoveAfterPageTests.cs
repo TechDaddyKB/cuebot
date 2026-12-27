@@ -163,7 +163,7 @@ public sealed class MoveAfterPageTests : IAsyncDisposable
         var asked = string.Join(' ', _p.After.Confirm!.Lines);
         Assert.Contains("no longer undo", asked);
         Assert.Contains("1 viewer still waits", asked);
-        Assert.Contains("Settings > Backups", asked);
+        Assert.Contains("Settings > Settings > Backups", asked);
         Assert.Contains("starting balances", asked);
         Assert.Equal(1, _p.Viewers.WaitingCount);
         await MovePage.YesAsync(_p.After.Confirm);

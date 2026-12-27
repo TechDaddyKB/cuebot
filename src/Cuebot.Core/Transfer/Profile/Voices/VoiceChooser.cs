@@ -49,6 +49,6 @@ internal static class VoiceChooser
         var better = voices.Downloads.Select(d => (Download: d, Score: language.Length == 0 ? 1 : d.Languages.Max(l => (int?)LanguageScore(language, l)) ?? 0))
             .Where(d => d.Score > 0).OrderByDescending(d => d.Score).ThenBy(d => d.Download.Megabytes).Select(d => d.Download).FirstOrDefault();
         return better is null ? ""
-            : $"For a {(fits ? "more natural" : "better")} voice you can download {better.Name} (about {better.Megabytes.ToString(System.Globalization.CultureInfo.InvariantCulture)} MB) under Speech > Engines. Cuebot never downloads it by itself.";
+            : $"For a {(fits ? "more natural" : "better")} voice you can download {better.Name} (about {better.Megabytes.ToString(System.Globalization.CultureInfo.InvariantCulture)} MB) under Audio > Text to Speech > Engines. Cuebot never downloads it by itself.";
     }
 }

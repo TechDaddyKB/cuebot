@@ -1,6 +1,9 @@
 using System.Globalization;
 using Cuebot.Core.Transfer.Profile;
 using Cuebot.Core.Transfer.Profile.Destinations;
+using Cuebot.Core.Transfer.Profile.Import;
+using Cuebot.Core.ViewerQueues;
+using Cuebot.Tests.Transfer.Profile.Import;
 
 namespace Cuebot.Tests.Transfer.Profile.Destinations;
 
@@ -34,6 +37,12 @@ public sealed class ProfileReaderCatalogTests
     [Fact]
     public void Each_numbered_event_action_and_mode_has_a_destination()
     {
+        foreach (var choice in SourceSchema.Choices(SourceSchema.CommandTypes))
+            Assert.True(Catalog.LookupCommandType(checked((int)choice.Number)).IsKnown, choice.ToString());
+        foreach (var choice in SourceSchema.Choices("GameCommandTypeEnum"))
+            Assert.True(Catalog.LookupGameType(checked((int)choice.Number)).IsKnown, choice.ToString());
+        foreach (var choice in SourceSchema.Choices("OverlayItemV3Type"))
+            Assert.True(Catalog.LookupOverlayWidget(checked((int)choice.Number)).IsKnown, choice.ToString());
         foreach (var choice in SourceSchema.Choices(SourceSchema.EventTypes))
             Assert.True(Catalog.LookupEvent(checked((int)choice.Number)).IsKnown, choice.ToString());
         foreach (var choice in SourceSchema.Choices(SourceSchema.StepTypes))
@@ -51,6 +60,56 @@ public sealed class ProfileReaderCatalogTests
                 Assert.Contains(rows, row => row.Key.Contains(prefix, StringComparison.Ordinal));
             }
         }
+    }
+
+    [Fact]
+    public void Every_moving_field_has_a_reader_and_only_end_credits_are_still_planned()
+    {
+        Assert.Equal(["5:Overlay/end credits add line", "5:Overlay/end credits play"],
+            Catalog.All.Where(r => r.Status == DestinationStatus.Planned).Select(r => r.Key).Order(StringComparer.Ordinal));
+        foreach (var row in Catalog.All.Where(r => r.Area is DestinationArea.Field or DestinationArea.Setting
+            && r.Status is DestinationStatus.Works or DestinationStatus.Differs or DestinationStatus.NeedsYou or DestinationStatus.Kept))
+        {
+            var parts = row.Key.Split('.');
+            var field = parts[1];
+            var read = parts[0] switch
+            {
+                "UserV2Model" or "UserImportModel" => SourceViewerReader.ViewerFields.Contains(field),
+                "UserPlatformV2ModelBase" or "TwitchUserPlatformV2Model" => SourceViewerReader.PlatformFields.Contains(field),
+                "UserQuoteModel" => Catalog.LookupField("Quotes", field).IsKnown,
+                _ => Catalog.LookupDatabaseTable(parts[0]).IsKnown || SourceSchema.Find(parts[0])?.Fields.GetValueOrDefault(field) is { IsOpaque: false },
+            };
+            Assert.True(read, row.Key);
+        }
+    }
+
+    [Fact]
+    public async Task Working_fields_must_have_an_observable_effect_and_working_steps_a_translator()
+    {
+        await using var w = new ImportWorld();
+        var translators = w.Host.Get<IEnumerable<ISourceStepTranslator>>().SelectMany(t => t.Kinds).ToHashSet();
+        foreach (var row in Catalog.ByArea[DestinationArea.Action].Where(r => r.Status == DestinationStatus.Works))
+        {
+            var number = int.Parse(row.Key.Split(':')[0], CultureInfo.InvariantCulture);
+            var kind = SourceSchema.Choice(SourceSchema.StepTypes, number).Name + "ActionModel";
+            Assert.True(translators.Contains(kind), row.Key);
+        }
+
+        var source = w.Source;
+        source.Json["GameQueueSubPriority"] = true;
+        source.Json["GameQueueUserJoinedCommandID"] = source.AddCommand("CustomCommandModel", 0, new() { ["Name"] = "Joined" }, [ImportWorld.Say("hello")]);
+        source.Json["GameQueueUserSelectedCommandID"] = source.AddCommand("CustomCommandModel", 0, new() { ["Name"] = "Picked" }, [ImportWorld.Say("go")]);
+        source.Json["Counters"]!["wins"]!["ResetOnLoad"] = true;
+        await w.ImportAsync();
+        var observed = new Dictionary<string, bool>
+        {
+            ["SettingsV3Model.GameQueueSubPriority"] = w.Host.Get<ViewerQueue>().Settings.SubscribersFirst,
+            ["SettingsV3Model.GameQueueUserJoinedCommandID"] = w.Host.Action("Joined").Triggers.Any(t => t.Type == ViewerQueueEvents.Joined),
+            ["SettingsV3Model.GameQueueUserSelectedCommandID"] = w.Host.Action("Picked").Triggers.Any(t => t.Type == ViewerQueueEvents.Taken),
+            ["CounterModel.ResetOnLoad"] = w.Host.Globals.GetCounterOptions("wins").ResetOnStart,
+        };
+        foreach (var row in Catalog.All.Where(r => r.Area is DestinationArea.Field or DestinationArea.Setting && r.Status == DestinationStatus.Works))
+            Assert.True(observed.GetValueOrDefault(row.Key), row.Key);
     }
 
     [Fact]
