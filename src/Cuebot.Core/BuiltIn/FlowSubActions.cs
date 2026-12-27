@@ -166,11 +166,14 @@ public sealed class RunActionSubAction(ProfileService profile, IRunActionCheck? 
 
 /// <summary>
 /// A named, coloured, nestable container. Its children live in the "Steps" branch and run in order, or, with
-/// "random" on, ONE enabled child runs, picked by <see cref="SubActionDefinition.Weight"/>. Loop signals from
+/// "random" on, ONE enabled child runs, picked by <see cref="SubActionDefinition.Weight"/>; with "noRepeat" every child
+/// runs once before any runs again (<see cref="RoundMemory"/>). Loop signals from
 /// children pass through to the enclosing loop.
 /// </summary>
-public sealed class GroupSubAction : IFlowContainerHandler
+public sealed class GroupSubAction(RoundMemory? memory = null) : IFlowContainerHandler
 {
+    private readonly RoundMemory _memory = memory ?? new RoundMemory();
+
     public const string Id = "core.group";
     public const string Steps = "Steps";
 
@@ -182,16 +185,21 @@ public sealed class GroupSubAction : IFlowContainerHandler
     [
         new("name", "Name") { DefaultValue = "Group" },
         new("random", "Run one random step", ParameterKind.Boolean) { DefaultValue = "false" },
+        new("noRepeat", "Use every step once before repeating", ParameterKind.Boolean) { DefaultValue = "false" },
         new("color", "Colour") { Help = "Editor colour, e.g. #3A7BD5 (blank = default)" },
     ];
 
     public Task<SubActionResult> ExecuteAsync(ActionRunContext context, ParameterValues parameters, CancellationToken ct) =>
         throw new NotSupportedException("Group runs through ExecuteFlowAsync");
 
-    public Task<FlowOutcome> ExecuteFlowAsync(ActionRunContext context, FlowStep step, CancellationToken ct) =>
-        step.ResolveParameters().GetBool("random")
-            ? step.RunRandomChildAsync(Steps, ct)
-            : step.RunBranchAsync(Steps, ct);
+    public Task<FlowOutcome> ExecuteFlowAsync(ActionRunContext context, FlowStep step, CancellationToken ct)
+    {
+        var p = step.ResolveParameters();
+        if (!p.GetBool("random")) return step.RunBranchAsync(Steps, ct);
+        return p.GetBool("noRepeat")
+            ? step.RunRandomChildAsync(Steps, _memory, $"{context.Action.Id}/{step.Definition.Id}", ct)
+            : step.RunRandomChildAsync(Steps, ct);
+    }
 }
 
 /// <summary>A note in the step list; does nothing.</summary>

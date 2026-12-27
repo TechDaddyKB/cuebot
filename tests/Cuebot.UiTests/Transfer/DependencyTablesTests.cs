@@ -37,7 +37,7 @@ public sealed class DependencyTablesTests : IDisposable
         // A new step with a file, or a voice, belongs in the tables (or here, with why not).
         string[] notNeeded =
         [
-            "core.deleteFile", "core.fileExists", "core.writeFile",   // fine when it is not there
+            "core.deleteFile", "core.fileExists", "core.writeFile", "core.editFileLines",   // fine when it is not there
             "obs.screenshot",   // where it saves to
         ];
         var files = registry.SubActions.Where(s => !s.TypeId.StartsWith("core.json", StringComparison.Ordinal) && s.Parameters.Any(p =>

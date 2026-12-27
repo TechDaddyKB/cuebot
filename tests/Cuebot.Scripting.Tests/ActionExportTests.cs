@@ -62,6 +62,11 @@ public sealed class ActionExportTests : IAsyncLifetime
             If("%message%", "matches regex", "^!(?<cmd>\\w+)", [Record("command %cmd% %match.count%")], []),
             If("missing", "does not exist", "", [Record("no missing")], []),
             If("%user%", "contains", "zzz", [], [Record("no zzz")])),
+        ["condition modes"] = () => Action(
+            Both(Step("core.if", ("left", "5"), ("operator", "between"), ("right", "1..10"), ("combine", "Exactly one"),
+                ("left2", "%user%"), ("operator2", "is one of"), ("right2", "bob|zed")), "one", "not one"),
+            Both(Step("core.if", ("left", "%user%"), ("operator", "contains any"), ("right", "zz|qq"), ("combine", "None"),
+                ("left2", "1"), ("operator2", "equals"), ("right2", "2")), "none", "some")),
         ["switch"] = () => Action(
             Switch("%color%", "equals", "red | crimson\ngreen\n%favourite%",
                 ("red | crimson", [Record("warm %switchCase%")]), ("green", [Record("leafy")]),
@@ -318,6 +323,13 @@ public sealed class ActionExportTests : IAsyncLifetime
         var step = Step("core.if", ("left", left), ("operator", op), ("right", right));
         step.Branch(IfSubAction.True).AddRange(whenTrue);
         step.Branch(IfSubAction.False).AddRange(whenFalse);
+        return step;
+    }
+
+    private static SubActionDefinition Both(SubActionDefinition step, string yes, string no)
+    {
+        step.Branch(IfSubAction.True).Add(Record(yes));
+        step.Branch(IfSubAction.False).Add(Record(no));
         return step;
     }
 

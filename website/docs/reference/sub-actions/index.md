@@ -9,17 +9,17 @@ A **sub-action** is one step of an action: the "then do this" part. An action ru
 | --- | --- |
 | [Animaze](animaze.md) | 8 |
 | [Audio](audio.md) | 3 |
-| [Chat (all platforms)](chat-all-platforms.md) | 2 |
+| [Chat (all platforms)](chat-all-platforms.md) | 3 |
 | [Code](code.md) | 3 |
-| [Commands](commands.md) | 6 |
+| [Commands](commands.md) | 7 |
 | [Core](core.md) | 19 |
 | [Credits](credits.md) | 3 |
 | [Crowd Control](crowd-control.md) | 2 |
 | [Decks](decks.md) | 10 |
-| [Discord](discord.md) | 11 |
+| [Discord](discord.md) | 12 |
 | [Elgato Camera Hub](elgato-camera-hub.md) | 14 |
 | [Elgato Control Center](elgato-control-center.md) | 6 |
-| [Files](files.md) | 7 |
+| [Files](files.md) | 8 |
 | [Fourthwall](fourthwall.md) | 12 |
 | [Game Controller](game-controller.md) | 4 |
 | [Giveaways](giveaways.md) | 2 |
@@ -45,7 +45,7 @@ A **sub-action** is one step of an action: the "then do this" part. An action ru
 | [Overlays](overlays.md) | 2 |
 | [Patreon](patreon.md) | 3 |
 | [PNGTuber Remix](pngtuber-remix.md) | 12 |
-| [Points](points.md) | 18 |
+| [Points](points.md) | 19 |
 | [Polls](polls.md) | 4 |
 | [PolyPop](polypop.md) | 1 |
 | [Pronouns](pronouns.md) | 1 |

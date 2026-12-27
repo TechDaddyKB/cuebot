@@ -80,6 +80,24 @@ public sealed class UserVariables : IViewerDataStore, IDisposable
 
     public event Action<UserVariableChange>? Changed;
 
+    /// <summary>Raised once after <see cref="SetMany"/>, which raises no <see cref="Changed"/> per value.</summary>
+    public event Action? BulkChanged;
+
+    /// <summary>
+    /// Stores one variable for many users in a single operation and save. It does not raise <see cref="Changed"/> (so no
+    /// "variable changed" trigger runs hundreds of times); <see cref="BulkChanged"/> is raised once.
+    /// </summary>
+    public void SetMany(string name, IReadOnlyList<(string Platform, string UserId, string? UserName, object? Value)> values, bool persist)
+    {
+        if (values.Count == 0) return;
+        foreach (var v in values) Validate(v.Platform, v.UserId, name);
+        lock (_gate)
+        {
+            foreach (var v in values) Store(GetOrAddUser(v.Platform, v.UserId, v.UserName), name, VariableValues.Normalize(v.Value), persist);
+        }
+        BulkChanged?.Invoke();
+    }
+
     public object? Get(string platform, string userId, string name)
     {
         TryGet(platform, userId, name, out var value);

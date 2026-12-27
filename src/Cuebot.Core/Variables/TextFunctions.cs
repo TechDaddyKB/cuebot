@@ -30,6 +30,10 @@ public static class TextFunctions
         new("substring", 2, 3, true, "$substring(text,start[,length])$"),
         new("pick", 1, int.MaxValue, true, "$pick(a,b,c...)$"),
         new("parse", 1, 1, false, "$parse(variableName)$"),
+        new("count", 2, 2, true, "$count(text,find)$"),
+        new("urldecode", 1, 1, false, "$urldecode(text)$"),
+        new("datefrom", 1, 1, false, "$datefrom(date)$"),
+        new("dateto", 1, 1, false, "$dateto(date)$"),
     }.ToDictionary(f => f.Name, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Usage lines for help text and editors, e.g. "$math(expression)$".</summary>
@@ -45,6 +49,8 @@ public static class TextFunctions
         "lower" => a[0].ToLowerInvariant(),
         "trim" => a[0].Trim(),
         "urlencode" => Uri.EscapeDataString(a[0]),
+        "urldecode" => Uri.UnescapeDataString(a[0]),
+        "count" => a[1].Length == 0 ? throw new TextFunctionException("the text to find is empty") : Count(a[0], a[1]),
         "replace" => a[1].Length == 0 ? throw new TextFunctionException("the text to find is empty") : a[0].Replace(a[1], a[2], StringComparison.Ordinal),
         "substring" => Substring(a),
         _ => throw new TextFunctionException("is not a function"),
@@ -60,6 +66,37 @@ public static class TextFunctions
         {
             throw new TextFunctionException(ex.Message);
         }
+    }
+
+    /// <summary>How often <paramref name="find"/> is in the text, without overlaps; capital letters matter, as in $replace$.</summary>
+    private static string Count(string text, string find)
+    {
+        var count = 0;
+        for (var at = text.IndexOf(find, StringComparison.Ordinal); at >= 0; at = text.IndexOf(find, at + find.Length, StringComparison.Ordinal)) count++;
+        return count.ToString(CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>
+    /// The time since (or, with <paramref name="until"/>, up to) a date written year-month-day or month/day/year, as
+    /// "1 year, 2 days, 5 minutes". A date on the wrong side of now is a failure, not a negative time.
+    /// </summary>
+    internal static string DateDistance(string text, DateTime now, bool until)
+    {
+        if (!DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AllowWhiteSpaces, out var date))
+            throw new TextFunctionException($"'{text}' is not a date like 2027-03-05 18:00");
+        var (start, end) = until ? (now, date) : (date, now);
+        if (end < start) throw new TextFunctionException(until ? $"'{text}' has already passed" : $"'{text}' has not happened yet");
+
+        var months = (end.Year - start.Year) * 12 + end.Month - start.Month;
+        if (start.AddMonths(months) > end) months--;
+        var rest = end - start.AddMonths(months);
+        var parts = new (int Value, string Unit)[]
+        {
+            (months / 12, "year"), (months % 12, "month"), (rest.Days, "day"), (rest.Hours, "hour"), (rest.Minutes, "minute"), (rest.Seconds, "second"),
+        };
+        var shown = parts.Where(p => p.Value > 0)
+            .Select(p => $"{p.Value.ToString(CultureInfo.InvariantCulture)} {p.Unit}{(p.Value == 1 ? "" : "s")}").ToArray();
+        return shown.Length == 0 ? "0 seconds" : string.Join(", ", shown);
     }
 
     internal static void CheckCount(TextFunction function, int count)
@@ -122,6 +159,7 @@ internal static class TextFunctionRunner
             "math" => TextFunctions.EvaluateMath(a[0], scope.Env.Random),
             "pick" => a[scope.Env.Random.Next(a.Length)],
             "parse" => Parse(a[0], scope),
+            "datefrom" or "dateto" => TextFunctions.DateDistance(a[0], scope.Env.LocalNow().DateTime, function.Name == "dateto"),
             _ => TextFunctions.Pure(function.Name, a),
         };
     }

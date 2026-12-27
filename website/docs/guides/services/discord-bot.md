@@ -172,6 +172,7 @@ to remove it from Discord too.
 | Sub-action (under **Discord**) | What it does |
 | --- | --- |
 | **Send message (bot)** | Posts in a channel: **Channel**, **Text** (up to 2,000 characters), the embed boxes (**Embed title**, **Embed text**, **Embed link**, **Embed colour**, **Embed image URL**) and **Remember it as**. Gives `%discordMessageId%`, `%discordChannelId%`, `%discordMessageLink%`. |
+| **Send a file (bot)** | Posts one file from this computer (at most 25 MB; Discord often allows less), with **Channel**, **File**, an optional **Text** and the same embed boxes and **Remember it as**. The bot needs **Attach Files** in that channel; Cuebot's invite link does not tick it, so allow it on the bot's role if Discord refuses. |
 | **Edit message (bot)** | Changes a message the bot sent: **Message** (a remembered name or a message link), **New text**, the embed boxes, and **Remove the embed**. |
 | **Delete message (bot)** | Deletes a message the bot sent: **Message**. |
 | **Give a role** / **Take away a role** | **Member** (their ID or server name; `%userId%` from a Discord trigger works), **Role**, **Reason** (shown in the audit log). |

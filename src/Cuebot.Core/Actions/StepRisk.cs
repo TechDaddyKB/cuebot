@@ -80,13 +80,13 @@ public static class StepRiskCatalog
         ["core.getUserVariable"] = L4, ["core.setUserVariable"] = L4, ["core.deleteUserVariable"] = L4,
         ["core.clearTemporaryUserVariables"] = L4, ["core.setArgument"] = L4,
         // Files, programs, the desktop: never.
-        ["core.deleteFile"] = No, ["core.fileExists"] = No, ["core.readFile"] = No, ["core.readLines"] = No,
+        ["core.deleteFile"] = No, ["core.editFileLines"] = No, ["core.fileExists"] = No, ["core.readFile"] = No, ["core.readLines"] = No,
         ["core.readRandomLine"] = No, ["core.readSpecificLine"] = No, ["core.writeFile"] = No, ["core.runProgram"] = No,
         ["core.setWatcherState"] = No, ["core.switchProfile"] = No, ["code.*"] = No, ["desktop.getClipboard"] = No, ["desktop.setClipboard"] = No,
         ["input.*"] = No, ["desktop.showNotification"] = L1,
 
         // Chat on every platform.
-        ["chat.*"] = L1, ["rumble.sendMessage"] = L1,
+        ["chat.*"] = L1, ["chat.moderate"] = L3, ["rumble.sendMessage"] = L1,
         ["twitch.*"] = L2, ["twitch.get*"] = L1, ["twitch.sendMessage"] = L1, ["twitch.replyToMessage"] = L1,
         ["twitch.sendAnnouncement"] = L1, ["twitch.sendWhisper"] = L1, ["twitch.createMarker"] = L1,
         ["twitch.ban"] = L3, ["twitch.unban"] = L3, ["twitch.addModerator"] = L3, ["twitch.removeModerator"] = L3,
@@ -107,7 +107,7 @@ public static class StepRiskCatalog
         ["youtube.setTitle"] = L3, ["youtube.setDescription"] = L3, ["youtube.setCategory"] = L3,
         ["youtube.setTitleAndDescription"] = L3, ["youtube.setPrivacy"] = L3,
         ["discord.*"] = L2, ["discord.sendMessage"] = L1, ["discord.replyToSlashCommand"] = L1,
-        ["discord.addRole"] = L3, ["discord.removeRole"] = L3, ["discord.setStatus"] = L3, ["discord.basicWebhook"] = L4, ["discord.editWebhookMessage"] = L4, ["discord.deleteWebhookMessage"] = L4,
+        ["discord.sendFile"] = No, ["discord.addRole"] = L3, ["discord.removeRole"] = L3, ["discord.setStatus"] = L3, ["discord.basicWebhook"] = L4, ["discord.editWebhookMessage"] = L4, ["discord.deleteWebhookMessage"] = L4,
 
         // Alerts, sound, speech.
         ["audio.*"] = L1, ["overlays.*"] = L1,
@@ -133,7 +133,7 @@ public static class StepRiskCatalog
 
         // Community features.
         ["points.*"] = L2, ["points.check"] = L1, ["points.get"] = L1, ["points.getDefinition"] = L1,
-        ["points.leaderboard"] = L1, ["points.getMultiplier"] = L1, ["points.resetAll"] = L3, ["points.delete"] = L3,
+        ["points.leaderboard"] = L1, ["points.getMultiplier"] = L1, ["points.resetAll"] = L3, ["points.changeMany"] = L3, ["points.delete"] = L3,
         ["polls.*"] = L2, ["goals.*"] = L2, ["goals.get"] = L1, ["subathon.*"] = L2, ["subathon.get"] = L1,
         ["credits.*"] = L2, ["credits.get"] = L1, ["giveaways.*"] = L2, ["media.*"] = L2, ["spotify.*"] = L2,
         ["spending.*"] = L2, ["spending.getTop"] = L1, ["spending.newStream"] = L3,

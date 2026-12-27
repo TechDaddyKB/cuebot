@@ -1,0 +1,202 @@
+using System.Collections.Concurrent;
+using System.Text;
+using Cuebot.Core.Actions;
+
+namespace Cuebot.Core.BuiltIn;
+
+/// <summary>
+/// Adds, inserts, replaces or removes lines of a text file (reading lines is <see cref="ReadSpecificLineSubAction"/> and
+/// <see cref="ReadRandomLineSubAction"/>). The new content goes to a temporary file that then takes the old one's place,
+/// so a failure never leaves half a file; line endings and a byte order mark stay as they were. Files that are not UTF-8
+/// (or UTF-16 with a byte order mark) text, or larger than <see cref="MaxBytes"/>, are refused.
+/// </summary>
+public sealed class EditFileLinesSubAction(Random? random = null) : ISubActionHandler
+{
+    public const string Id = "core.editFileLines";
+    public const long MaxBytes = 5 * 1024 * 1024;
+
+    public const string Add = "Add a line at the end";
+    public const string Insert = "Insert a line";
+    public const string Replace = "Replace lines";
+    public const string Remove = "Remove lines";
+
+    public const string AtNumber = "Line number";
+    public const string AtRandom = "Random line";
+    public const string Containing = "Lines containing text";
+    public const string Equal = "Lines equal to text";
+
+    private static readonly ConcurrentDictionary<string, SemaphoreSlim> Locks =
+        new(OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase);
+
+    public string TypeId => Id;
+    public string Category => SystemCategories.Files;
+    public string DisplayName => "Change lines in a file";
+    public IReadOnlyList<ParameterDescriptor> Parameters { get; } =
+    [
+        FileSteps.Path,
+        new("action", "Do", ParameterKind.Choice) { DefaultValue = Add, Choices = [Add, Insert, Replace, Remove] },
+        new("where", "Which line", ParameterKind.Choice) { DefaultValue = AtNumber, Choices = [AtNumber, AtRandom, Containing, Equal] },
+        new("lineNumber", "Line number (from 1)", ParameterKind.Number) { DefaultValue = "1" },
+        new("find", "Text to look for"),
+        new("every", "Every matching line", ParameterKind.Boolean) { DefaultValue = "false" },
+        new("content", "New line"),
+    ];
+
+    public async Task<SubActionResult> ExecuteAsync(ActionRunContext context, ParameterValues p, CancellationToken ct)
+    {
+        var path = System.IO.Path.GetFullPath(FileSteps.RequirePath(p));
+        // Writing through a link must change the file it points to, not replace the link.
+        if (File.Exists(path) && File.ResolveLinkTarget(path, returnFinalTarget: true) is { } target) path = target.FullName;
+        var gate = Locks.GetOrAdd(path, _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            await EditAsync(context, p, path, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            gate.Release();
+        }
+        return SubActionResult.Next;
+    }
+
+    private async Task EditAsync(ActionRunContext context, ParameterValues p, string path, CancellationToken ct)
+    {
+        var action = p["action"];
+        if (action is not (Add or Insert or Replace or Remove)) throw new ArgumentException($"Unknown change '{action}'");
+        var where = p["where"];
+        var exists = File.Exists(path);
+        context.Args["fileFound"] = exists;
+        context.Args["fileChanged"] = false;
+        context.Args["removedLine"] = "";
+        context.Args["lineNumber"] = 0;
+        if (!exists && action is Replace or Remove)
+        {
+            context.Log.Warn(context.Action.Name, $"File not found: {path}");
+            context.Args["lineCount"] = 0;
+            return;
+        }
+
+        var (lines, encoding, newLine, endsWithNewLine) = await ReadAsync(path, exists, ct).ConfigureAwait(false);
+        // One line stays one line, whatever the viewer typed.
+        var content = p["content"].ReplaceLineEndings(" ");
+        var changed = false;
+        var rng = random ?? Random.Shared;
+        if (action == Add)
+        {
+            lines.Add(content);
+            context.Args["lineNumber"] = lines.Count;
+            changed = true;
+            endsWithNewLine = true;
+        }
+        else if (action == Insert)
+        {
+            var index = where switch
+            {
+                AtRandom => rng.Next(lines.Count + 1),
+                AtNumber => Number(p) is var n && n >= 1 && n <= lines.Count + 1
+                    ? n - 1
+                    : throw new ArgumentException($"Cannot insert at line {Number(p)}: the file has {lines.Count} line(s)."),
+                _ => throw new ArgumentException($"Insert needs \"{AtNumber}\" or \"{AtRandom}\"."),
+            };
+            lines.Insert(index, content);
+            context.Args["lineNumber"] = index + 1;
+            changed = true;
+            if (!exists) endsWithNewLine = true;
+        }
+        else
+        {
+            var found = Matches(p, lines, where, rng);
+            if (found.Count > 0)
+            {
+                context.Args["removedLine"] = lines[found[0]];
+                context.Args["lineNumber"] = found[0] + 1;
+                changed = true;
+                for (var i = found.Count - 1; i >= 0; i--)
+                {
+                    if (action == Replace) lines[found[i]] = content;
+                    else lines.RemoveAt(found[i]);
+                }
+            }
+            else
+            {
+                context.Log.Warn(context.Action.Name, $"No line to {(action == Replace ? "replace" : "remove")} in {path}");
+            }
+        }
+
+        context.Args["lineCount"] = lines.Count;
+        if (!changed) return;
+        var text = string.Join(newLine, lines) + (endsWithNewLine && lines.Count > 0 ? newLine : "");
+        await WriteAsync(path, text, encoding, ct).ConfigureAwait(false);
+        context.Args["fileChanged"] = true;
+    }
+
+    private static int Number(ParameterValues p) =>
+        int.TryParse(p["lineNumber"].Trim(), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var n)
+            ? n
+            : throw new ArgumentException($"'{p["lineNumber"]}' is not a line number.");
+
+    /// <summary>The 0-based lines to change, in order.</summary>
+    private static List<int> Matches(ParameterValues p, List<string> lines, string where, Random rng)
+    {
+        if (where == AtNumber)
+            return Number(p) is var n && n >= 1 && n <= lines.Count ? [n - 1] : [];
+        if (where == AtRandom) return lines.Count > 0 ? [rng.Next(lines.Count)] : [];
+        if (where is not (Containing or Equal)) throw new ArgumentException($"Unknown line choice '{where}'");
+        var find = p["find"];
+        // An empty search text would match every line.
+        if (find.Length == 0) throw new ArgumentException("No text to look for.");
+        var found = Enumerable.Range(0, lines.Count).Where(i => where == Equal
+            ? lines[i].Equals(find, StringComparison.OrdinalIgnoreCase)
+            : lines[i].Contains(find, StringComparison.OrdinalIgnoreCase));
+        return [.. p.GetBool("every") ? found : found.Take(1)];
+    }
+
+    private static async Task<(List<string> Lines, Encoding Encoding, string NewLine, bool EndsWithNewLine)> ReadAsync(
+        string path, bool exists, CancellationToken ct)
+    {
+        Encoding encoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+        if (!exists) return ([], encoding, Environment.NewLine, true);
+        if (new FileInfo(path).Length > MaxBytes) throw new InvalidOperationException($"{path} is too large to change (over 5 MB).");
+        var bytes = await File.ReadAllBytesAsync(path, ct).ConfigureAwait(false);
+        var skip = 0;
+        if (bytes is [0xEF, 0xBB, 0xBF, ..]) (encoding, skip) = (new UTF8Encoding(true, true), 3);
+        else if (bytes is [0xFF, 0xFE, ..]) (encoding, skip) = (new UnicodeEncoding(false, true, true), 2);
+        else if (bytes is [0xFE, 0xFF, ..]) (encoding, skip) = (new UnicodeEncoding(true, true, true), 2);
+        string text;
+        try
+        {
+            text = encoding.GetString(bytes, skip, bytes.Length - skip);
+        }
+        catch (DecoderFallbackException)
+        {
+            throw new InvalidOperationException($"{path} is not a UTF-8 text file, so Cuebot will not change it.");
+        }
+        if (text.Contains('\0')) throw new InvalidOperationException($"{path} is not a text file, so Cuebot will not change it.");
+
+        var newLine = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : text.Contains('\n') ? "\n" : Environment.NewLine;
+        var ends = text.EndsWith('\n');
+        var body = ends ? text[..^(text.EndsWith("\r\n", StringComparison.Ordinal) ? 2 : 1)] : text;
+        List<string> lines = text.Length == 0 ? [] : [.. body.Split('\n').Select(l => l.EndsWith('\r') ? l[..^1] : l)];
+        return (lines, encoding, newLine, ends);
+    }
+
+    private static async Task WriteAsync(string path, string text, Encoding encoding, CancellationToken ct)
+    {
+        byte[] bytes = [.. encoding.GetPreamble(), .. encoding.GetBytes(text)];
+        if (bytes.Length > MaxBytes) throw new InvalidOperationException($"{path} would become too large (over 5 MB).");
+        var folder = System.IO.Path.GetDirectoryName(path)!;
+        Directory.CreateDirectory(folder);
+        var temp = System.IO.Path.Combine(folder, $".{System.IO.Path.GetFileName(path)}.{Guid.NewGuid():N}.tmp");
+        try
+        {
+            await File.WriteAllBytesAsync(temp, bytes, ct).ConfigureAwait(false);
+            if (!OperatingSystem.IsWindows() && File.Exists(path)) File.SetUnixFileMode(temp, File.GetUnixFileMode(path));
+            File.Move(temp, path, overwrite: true);
+        }
+        finally
+        {
+            File.Delete(temp);
+        }
+    }
+}

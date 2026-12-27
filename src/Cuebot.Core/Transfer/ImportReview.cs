@@ -49,7 +49,8 @@ internal static class ImportReview
     /// <summary>Steps that read what is private: files, the clipboard, the stream key.</summary>
     private static readonly HashSet<string> Reads = new(StringComparer.OrdinalIgnoreCase)
     {
-        "core.readFile", "core.readLines", "core.readRandomLine", "core.readSpecificLine", "desktop.getClipboard", "obs.getStreamService",
+        "core.readFile", "core.readLines", "core.readRandomLine", "core.readSpecificLine", "core.editFileLines", "discord.sendFile", "desktop.getClipboard",
+        "obs.getStreamService",
     };
 
     /// <summary>

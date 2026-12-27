@@ -132,6 +132,32 @@ Sends a private message from your bot to one person in your server. Some people 
 
 <small>Type id: `discord.sendDirectMessage`</small>
 
+## Send a file (bot)
+
+Posts a picture, sound, video or other file from this computer in a Discord channel, using your Discord bot. The bot needs the Attach Files permission there.
+
+| Setting | What to put in |
+| --- | --- |
+| **Channel** | The channel to post in. Pick it from the list (it shows your bot's servers), or type its name like #announcements. |
+| **File** | The file on this computer. Everyone who can see the channel can download it, so do not let chat text choose it. Cuebot sends at most 25 MB; Discord often allows less. |
+| **Text (optional)** | A message to send with the file. Can be left empty. |
+| **Embed title** | The embed's title, like "I'm live!". Leave every embed box empty for a plain message. |
+| **Embed text** | The text inside the embed. Can be long (up to 4096 characters). |
+| **Embed link** | A web link: clicking the title opens it. Your stream link is a good choice. |
+| **Embed colour** | The colour of the embed's edge, like #9146FF. Words work too: twitch, youtube, kick, red, green, blue, purple. |
+| **Embed image URL** | A web link to a picture shown big in the embed, like your stream thumbnail. |
+| **Remember it as** | A name like "live post". Cuebot saves where the message is under this name, so the edit or delete step can find it later, even after a restart. |
+
+**Variables it adds**
+
+| Variable | What it holds |
+| --- | --- |
+| `%discordMessageLink%` | A link to the message that was posted |
+| `%discordMessageId%` | The message's ID |
+| `%discordChannelId%` | The ID of the channel it was posted in |
+
+<small>Type id: `discord.sendFile`</small>
+
 ## Send message (bot)
 
 Posts a message with your own Discord bot, like your "I'm live!" post. It can have an embed (a coloured box with a title, text and picture).

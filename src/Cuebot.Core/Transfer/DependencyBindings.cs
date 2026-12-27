@@ -27,6 +27,7 @@ internal static partial class DependencyBindings
             ["core.readRandomLine"] = [("path", DependencyKind.File)],
             ["core.readSpecificLine"] = [("path", DependencyKind.File)],
             ["core.runProgram"] = [("path", DependencyKind.File), ("workingDirectory", DependencyKind.Folder)],
+            ["discord.sendFile"] = [("path", DependencyKind.File)],
             ["desktop.showNotification"] = [("icon", DependencyKind.File)],
             ["streamDeck.setBackground"] = [("image", DependencyKind.File)],
             ["pngtuberRemix.loadModel"] = [("path", DependencyKind.File)],

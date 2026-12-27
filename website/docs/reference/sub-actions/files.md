@@ -3,6 +3,32 @@
 
 ![Adding a sub-action: on the Actions page, click + Sub-action and search for it](../../assets/screens/actions-sub-action-picker.png)
 
+## Change lines in a file
+
+Adds, inserts, replaces or removes lines of a text file, for lists, raffles and saved names. The file is written safely, so a failure never leaves half a file. It only changes text files up to 5 MB. To read a line, use "Read specific line" or "Read random line".
+
+| Setting | What to put in |
+| --- | --- |
+| **File** | Full path of the file. Adding or inserting creates it when it is missing. |
+| **Do** | What to do with the file. Options: Add a line at the end, Insert a line, Replace lines, Remove lines. Starts as: `Add a line at the end`. |
+| **Which line** | Which line to insert at, replace or remove. Insert works with a line number or a random line. Matching by text ignores capital letters. Options: Line number, Random line, Lines containing text, Lines equal to text. Starts as: `Line number`. |
+| **Line number (from 1)** | The line, counting from 1. Insert also accepts one past the last line. Starts as: `1`. |
+| **Text to look for** | The text to look for, when you match by text. It is used as typed, so viewer text is safe here. |
+| **Every matching line** | Tick to change every line that matches. Untick for only the first. Starts as: `false`. |
+| **New line** | The new line, like %user%. Line breaks become spaces, so it stays one line. Not used when removing. |
+
+**Variables it adds**
+
+| Variable | What it holds |
+| --- | --- |
+| `%fileFound%` | True when the file was there |
+| `%fileChanged%` | True when the file was changed |
+| `%lineCount%` | How many lines the file has now |
+| `%lineNumber%` | The line that was changed, counting from 1 (0 when none) |
+| `%removedLine%` | The line that was replaced or removed |
+
+<small>Type id: `core.editFileLines`</small>
+
 ## Delete file
 
 Deletes a file from your computer. Be careful: it is removed for good, not sent to the recycle bin.
@@ -87,6 +113,7 @@ Picks a random line from a text file and saves it in a variable. Great for a lis
 | **Save in variable** | The variable that receives the line, without % signs. The default randomLine means you use %randomLine%. Starts as: `randomLine`. |
 | **Skip empty lines** | Tick to never pick an empty line. Starts as: `true`. |
 | **How many lines** | How many different lines to pick. With more than 1, the extra ones go in randomLine1, randomLine2, and so on. Starts as: `1`. |
+| **Use every line once before repeating** | Tick to read every line once before any line comes again, per file. Edited or new lines count as not read. Cuebot forgets the round when it closes. Starts as: `false`. |
 | **Parse variables** | Tick to replace any %variables% written inside the line with their values. Starts as: `false`. |
 | **Attempt auto-typing** | Tick so a line that holds a number is stored as a real number. Untick if unsure. Starts as: `false`. |
 
