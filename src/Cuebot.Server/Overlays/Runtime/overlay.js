@@ -35,7 +35,7 @@
 
   function socketUrl() {
     var scheme = location.protocol === "https:" ? "wss:" : "ws:";
-    return scheme + "//" + location.host + base() + "/ws?" + token();
+    return scheme + "//" + location.host + base() + "/ws?" + token() + (config.live ? "&live=1" : "") + (config.preview ? "&preview=1" : "");
   }
 
   function send(message) {
@@ -170,7 +170,7 @@
           return el;
         });
         if (slides.length > 1) {
-          setInterval(function () {
+          box.slides = setInterval(function () {
             slides[index].classList.remove("shown");
             index = (index + 1) % slides.length;
             slides[index].classList.add("shown");
@@ -180,10 +180,57 @@
     }
   }
 
-  function buildLayers(stage) {
-    (config.layers || []).forEach(function (layer) {
-      if (!layer.visible) return;
+  var stage, latest;
+  var mounted = new Map();
+
+  function removeLayer(id) {
+    var old = mounted.get(id);
+    if (!old) return;
+    clearInterval(old.box.slides);
+    clearTimeout(old.leaving);
+    old.box.querySelectorAll("video").forEach(function (video) { video.pause(); });
+    old.box.remove();
+    mounted.delete(id);
+    delete layers[id];
+  }
+
+  /** Starts a shown layer's exit animation; returns its length in seconds, 0 without one. */
+  function leave(layer, box) {
+    var exit = layer.exit || {};
+    if (!/^[A-Za-z]+$/.test(exit.name || "") || exit.name === "none") return 0;
+    var seconds = Math.min(10, Number(exit.duration) || 1);
+    box.style.animation = "cuebot-" + exit.name + " " + seconds + "s both";
+    return seconds;
+  }
+
+  function hideLayer(layer) {
+    var old = mounted.get(layer.id);
+    if (!old || old.leaving) return;
+    var seconds = leave(layer, old.box);
+    if (seconds) old.leaving = setTimeout(function () { removeLayer(layer.id); }, seconds * 1000);
+    else removeLayer(layer.id);
+  }
+
+  function render(state) {
+    latest = state;
+    if (!stage) return;
+    if (state.version && state.version !== config.version) { reloadWithExits(); return; }
+    var changes = new Map(state.layers.map(function (layer) { return [layer.id, layer]; }));
+    (config.layers || []).forEach(function (saved, index) {
+      var layer = changes.get(saved.id) || saved;
+      if (!layer.visible) { hideLayer(layer); return; }
+      var old = mounted.get(layer.id);
+      if (old && !old.leaving && JSON.stringify(old.layer.settings) === JSON.stringify(layer.settings)) {
+        old.box.style.left = layer.x + "px";
+        old.box.style.top = layer.y + "px";
+        old.box.style.width = layer.width + "px";
+        old.box.style.height = layer.height + "px";
+        return;
+      }
+      removeLayer(layer.id);
       var box = layerBox(layer);
+      box.style.zIndex = index;
+      mounted.set(layer.id, { box: box, layer: layer });
       stage.appendChild(box);
       if (layer.type !== "custom") {
         staticLayer(box, layer);
@@ -205,6 +252,7 @@
         .then(function (r) { return r.json(); })
         .then(function (doc) {
           if (doc.needsApproval || !doc.src) return;
+          if (layers[layer.id] !== entry) return;
           entry.doc = doc;
           frame.addEventListener("load", function () {
             entry.frameReady = true;
@@ -214,6 +262,7 @@
         })
         .catch(function (e) { console.error("[Cuebot] could not load layer " + layer.name, e); });
     });
+    if (config.live) window.cuebotItems(stage, state.items, state.audio, send);
   }
 
   // Requests from widgets (SE_API) go to Cuebot, tagged with the layer that asked.
@@ -229,6 +278,9 @@
 
   function onMessage(message) {
     switch (message.type) {
+      case "render":
+        render(message);
+        return;
       case "hello":
         hello = message;
         if (message.alerts) {
@@ -289,13 +341,9 @@
         next.forEach(function (l) { if (l && l.visible) shown[l.id] = true; });
         var wait = 0;
         (config.layers || []).forEach(function (layer) {
-          var exit = layer.exit || {};
-          if (!layer.visible || shown[layer.id] || !/^[A-Za-z]+$/.test(exit.name || "") || exit.name === "none") return;
+          if (!layer.visible || shown[layer.id]) return;
           var box = document.querySelector('.cuebot-layer[data-layer="' + layer.id + '"]');
-          if (!box) return;
-          var seconds = Math.min(10, Number(exit.duration) || 1);
-          box.style.animation = "cuebot-" + exit.name + " " + seconds + "s both";
-          wait = Math.max(wait, seconds);
+          if (box) wait = Math.max(wait, leave(layer, box));
         });
         setTimeout(function () { location.reload(); }, wait * 1000);
       });
@@ -329,6 +377,11 @@
     socket.onclose = function () {
       clearInterval(pingTimer);
       socket = null;
+      if (config.live) {
+        // Without Cuebot nothing can stop a temporary item. The design stays on stream, as it was last shown.
+        window.cuebotItems(stage, [], false, send);
+        if (!latest) render({ layers: [], items: [], audio: false });
+      }
       setTimeout(connect, retryMs);
       retryMs = Math.min(retryMs * 2, 30000);
     };
@@ -349,11 +402,12 @@
   };
 
   document.addEventListener("DOMContentLoaded", function () {
-    var stage = document.getElementById("cuebot-stage");
+    stage = document.getElementById("cuebot-stage");
     if (!stage) return;
     stage.style.width = config.width + "px";
     stage.style.height = config.height + "px";
-    buildLayers(stage);
+    if (!config.live) render({ layers: [] });
+    else if (latest) render(latest);
   });
 
   connect();

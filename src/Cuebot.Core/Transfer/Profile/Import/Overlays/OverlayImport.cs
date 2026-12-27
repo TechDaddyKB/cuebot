@@ -13,7 +13,7 @@ namespace Cuebot.Core.Transfer.Profile.Import;
 /// </summary>
 internal sealed class OverlayImport(OverlayStore overlays, SubathonService subathon) : IProfileImportPart
 {
-    private const string PageRole = "overlay", WidgetRole = "layer", CodeRole = "code", TimerRole = "subathon";
+    internal const string PageRole = "overlay", WidgetRole = "layer", CodeRole = "code", TimerRole = "subathon";
 
     public int Order => 40;
 
@@ -29,10 +29,18 @@ internal sealed class OverlayImport(OverlayStore overlays, SubathonService subat
     /// <summary>What the steps of actions call an imported timer or goal: its id, which stays the same when it gets another name.</summary>
     public static string TimerId(ProfileImportBuilder builder, SourceWidget widget) => builder.IdOf(widget.Id, TimerRole).ToString("N");
 
+    internal static SourceId PageSource(SourceProfile source, Guid id) =>
+        source.OverlayPages.FirstOrDefault(p => p.OwnId == id)?.Id ?? SourceId.Of(SourceSection.OverlayPages, id);
+
+    internal static string LayerName(SourceWidget widget) => MoveTexts.Line(widget.Name) is { Length: > 0 } line ? line : "Widget";
+
     public void Plan(ProfileImportBuilder builder)
     {
         var pages = new Dictionary<Guid, (Guid Overlay, string? Problem)>();
         foreach (var page in builder.Source.OverlayPages) pages.TryAdd(page.OwnId, Page(builder, page.Id, page.Name, page.Fields));
+        // A profile can use the default page for temporary items without any saved widgets.
+        if (builder.UsesDefaultOverlay && !pages.ContainsKey(Guid.Empty))
+            pages[Guid.Empty] = Page(builder, PageSource(builder.Source, Guid.Empty), "", SourceFields.Empty);
         var timerNames = subathon.Timers().ToDictionary(t => t.Id, t => t.Name);
         var goalNames = subathon.Goals().ToDictionary(g => g.Id, g => g.Name);
         // Lower layers first, as the overlay draws them.
@@ -52,7 +60,7 @@ internal sealed class OverlayImport(OverlayStore overlays, SubathonService subat
             }
             var pageId = widget.PageId ?? Guid.Empty;
             if (!pages.TryGetValue(pageId, out var page))
-                pages[pageId] = page = Page(builder, new SourceId(SourceSection.OverlayPages, pageId.ToString("D")), "", SourceFields.Empty);
+                pages[pageId] = page = Page(builder, SourceId.Of(SourceSection.OverlayPages, pageId), "", SourceFields.Empty);
             if (page.Problem is { } problem) item.Skip(problem);
             else Widget(builder, widget, plan, item, page.Overlay, timerNames, goalNames);
         }
@@ -83,7 +91,7 @@ internal sealed class OverlayImport(OverlayStore overlays, SubathonService subat
     private void Widget(ProfileImportBuilder builder, SourceWidget widget, WidgetPlan plan, ProfileImportDraft item, Guid overlay,
         Dictionary<string, string> timerNames, Dictionary<string, string> goalNames)
     {
-        var name = MoveTexts.Line(widget.Name) is { Length: > 0 } line ? line : "Widget";
+        var name = LayerName(widget);
         var place = WidgetPlace.For(widget.Fields.Map("Item"), plan.Target);
         foreach (var (outcome, text) in plan.Notes)
             if (outcome == MoveOutcome.NeedsYou) item.KeepOff(text);

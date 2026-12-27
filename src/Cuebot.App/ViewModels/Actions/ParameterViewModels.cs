@@ -118,10 +118,26 @@ public sealed class TextParameterViewModel(ParameterDescriptor d, Dictionary<str
     /// <summary>The setting is a folder (true) or file (false) on this computer: the editor has a Browse button.</summary>
     public bool? BrowsesFolder { get; init; }
 
-    public bool CanBrowse => BrowsesFolder is not null;
+    internal Core.Overlays.AssetStore? OverlayAssets { get; set; }
+    public bool CanBrowse => BrowsesFolder is not null || OverlayAssets is not null;
+    private string _fileError = "";
+    public async Task AddOverlayFileAsync(Avalonia.Platform.Storage.IStorageFile file)
+    {
+        try
+        {
+            await using var stream = await file.OpenReadAsync();
+            Value = "/assets/" + await OverlayAssets!.AddAsync(stream, file.Name);
+            _fileError = "";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidDataException)
+        {
+            _fileError = "Choose a supported media file up to 200 MB.";
+        }
+        OnPropertyChanged(nameof(ToChoose));
+    }
 
     /// <summary>What still has to be chosen before the step can work, or empty.</summary>
-    public string ToChoose => NeedsPath && Value.Trim().Length == 0 ? BrowsesFolder == true ? "Choose a folder first." : "Choose a file first." : "";
+    public string ToChoose => OverlayAssets is not null ? _fileError : NeedsPath && Value.Trim().Length == 0 ? BrowsesFolder == true ? "Choose a folder first." : "Choose a file first." : "";
 
     /// <summary>The step does nothing without this file or folder.</summary>
     public bool NeedsPath { get; init; }

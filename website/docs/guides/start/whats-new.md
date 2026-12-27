@@ -15,6 +15,8 @@ Cuebot is easier to find your way in. Everything you made keeps working, and not
 - **A simple view.** A new Cuebot shows only what most streamers need. **Show … more** and the box **Show everything** bring the rest. Did you use Cuebot already? Then you go on seeing everything, until you untick that box. See [The simple view](finding-your-way.md#the-simple-view).
 - **Make an action from nothing.** A new action asks when it should run and what it should do, with the common choices one click away. This works on the **Flowchart** too, which now has its own **Add trigger** and **Add step** buttons and shows the settings of the box you click. See [Start from nothing](../actions/action-editor.md#start-from-nothing).
 - **Your first command, reminder and overlay in one step.** **Chat Commands**, **Timers** and **Overlays & Widgets** ask only what they need: the word and the answer, the reminder, or what you want on your stream.
+- **[Chat games](../chat/chat-games.md)** let viewers play Spin, Slots, Duel, Steal and Heist for fictional channel points. You choose which games to add.
+- **Change an overlay in an action.** Show or hide layers, change their content or play something once. See [Overlay steps](../overlays/overlays.md#change-an-overlay-from-an-action).
 - **Timer groups** take turns posting reminders and running actions on a shared clock. See [Timer groups](../actions/timers.md#take-turns-with-a-timer-group).
 - **Read chat aloud** is a switch at the top of **Text to Speech**.
 - **Cards you need first are open.** A sign-in card is open until you are signed in, and folds away after that.
@@ -35,7 +37,8 @@ Cuebot is easier to find your way in. Everything you made keeps working, and not
 - **Get last quote.** A new step gives the quote with the highest number. See [Quotes](../chat/quotes.md#triggers-and-sub-actions).
 - **More for the Run action step.** Pass your own values or words to the other action, check the rules of its command first, skip it when it is switched off, or let it wait in its own queue. See [Logic and branches](../actions/logic-and-branches.md).
 - **A lock for actions from others.** An action can wait until you have read its risky steps and approved it. See [Locked: approve an imported action](../actions/action-editor.md#locked-approve-an-imported-action).
-- **See what you could bring from another bot.** Choose a backup or settings folder to see what should work when the move is available. The report tells you what to check and changes nothing. See [Coming from another bot](moving-from-streamer-bot.md#coming-from-another-bot).
+- **Speed, pitch and volume for one line.** The **Speak** step can change them without a second voice alias. See [Make an action talk](../sound/text-to-speech.md#3-make-an-action-talk).
+- **See what you could bring from another bot.** Choose a backup or settings folder to see what should work when the move is available. The report tells you what to check and changes nothing. It also says which voice will speak for each of your old voices, and lets you listen to local voices. See [Coming from another bot](moving-from-streamer-bot.md#coming-from-another-bot).
 
 The phone apps, for Android, iPhone and iPad:
 

@@ -72,13 +72,13 @@ public sealed class MoveReportBuilderTests : IDisposable
             ["Requirements"] = new JsonArray(new JsonObject { ["$type"] = "CooldownRequirementModel" }),
         } });
         Chat("wrong chat", Step("PlatformMessageActionModel", 47, new() { ["Platform"] = 8 }));
-        Chat("image", Step("OverlayActionModel", 5, new() { ["OverlayItemV3"] = new JsonObject
+        Chat("image", Step("OverlayActionModel", 5, new() { ["Duration"] = "4", ["OverlayItemV3"] = new JsonObject
             { ["$type"] = "OverlayImageV3Model", ["Type"] = 1, ["FilePath"] = "Z:\\flowers.png" } }));
         Chat("post", Step("DiscordActionModel", 14, new() { ["ActionType"] = 0, ["FilePath"] = "Z:\\file.txt" }));
         var report = await ReportAsync();
         foreach (var name in new[] { "unknown rules", "no mode", "wrong chat" })
             Assert.Equal(MoveOutcome.NeedsALook, Item(report, name).Outcome);
-        Assert.Equal(MoveOutcome.Later, Item(report, "image").Outcome);   // Cuebot cannot show it for a moment yet
+        Assert.Equal(MoveOutcome.NeedsYou, Item(report, "image").Outcome);
         Assert.DoesNotContain(report.Kinds, k => k.Key.Contains("File/0 Save", StringComparison.Ordinal));
     }
 
@@ -139,14 +139,17 @@ public sealed class MoveReportBuilderTests : IDisposable
         Chat("wheel", Step("StreamlabsActionModel", 19, new() { ["ActionType"] = 0 }));
         Chat("bulk", Step("ConsumablesActionModel", 2, new() { ["ActionType"] = 3, ["CurrencyID"] = Coins }));
         Chat("purge", Step("ModerationActionModel", 22, new() { ["ActionType"] = 1 }));
-        Chat("reset", Step("CommandActionModel", 20, new() { ["ActionType"] = 10 }));
+        Chat("reset", Step("CommandActionModel", 20, new() { ["ActionType"] = 10, ["CommandID"] = Chat("other") }));
         Chat("random", Step("RandomActionModel", 37, new() { ["NoDuplicates"] = true, ["Amount"] = "2" }));
         Chat("if", Step("ConditionalActionModel", 17, new() { ["Operator"] = 2, ["Clauses"] = new JsonArray(new JsonObject { ["ComparisionType"] = 9 }) }));
         var report = await ReportAsync();
         foreach (var name in new[] { "edit", "post", "wheel", "bulk" })
             Assert.Equal(MoveOutcome.NeedsYou, Item(report, name).Outcome);
-        foreach (var name in new[] { "purge", "reset", "random", "if" })
-            Assert.Equal(MoveOutcome.Differs, Item(report, name).Outcome);
+        Assert.Equal(MoveOutcome.Differs, Item(report, "purge").Outcome);
+        // These do what they did, so they need no words.
+        Assert.Equal(MoveOutcome.Ready, Item(report, "reset").Outcome);
+        Assert.Equal(MoveOutcome.Ready, Item(report, "if").Outcome);
+        Assert.Equal(MoveOutcome.NeedsYou, Item(report, "random").Outcome);
         Assert.Contains(report.Tasks, t => t.Kind == MoveTaskKind.SignIn && t.Text.Contains("Streamlabs"));
         Assert.DoesNotContain("old.txt", MoveReportText.Text(report));
     }
@@ -159,7 +162,7 @@ public sealed class MoveReportBuilderTests : IDisposable
         Chat("own", streamer);
         Chat("bot", Text("hi"));
         Chat("private", Step("ChatActionModel", 1, new() { ["IsWhisper"] = true }));
-        Chat("different", Text("hi"), Wait());
+        Chat("different", Text("hi"), Step("CommandActionModel", 20, new() { ["ActionType"] = 6 }));
         var report = await ReportAsync();
         Assert.Equal(2, report.Commands(MoveOutcome.Ready));
         Assert.Equal(2, report.Commands(MoveOutcome.Differs));
@@ -191,7 +194,7 @@ public sealed class MoveReportBuilderTests : IDisposable
         Chat("group", Step("GroupActionModel", 39, new() { ["Actions"] = new JsonArray(Wait(), Step("RepeatActionModel", 40, new() { ["Amount"] = "2", ["Actions"] = new JsonArray(Step("FutureActionModel", 901)) })) }));
         Chat("plain", Wait());
         var report = await ReportAsync();
-        Assert.Equal(MoveOutcome.Differs, Item(report, "plain").Outcome);
+        Assert.Equal(MoveOutcome.Ready, Item(report, "plain").Outcome);
         var horn = Item(report, "horn");
         Assert.Equal(MoveOutcome.NeedsYou, horn.Outcome);
         Assert.Contains(horn.Reasons, r => r is { Outcome: MoveOutcome.NeedsYou, Where: "Step 2 (Sound)" });
@@ -294,7 +297,7 @@ public sealed class MoveReportBuilderTests : IDisposable
         Chat("ranks", Text("$usercoinsrank $targetusercoinsnextrank $usercoinsnext $usercoinsnextdisplay $coinsrankcountgold"));
         var item = Item(await ReportAsync(), "ranks");
         foreach (var name in new[] { "usercoinsrank", "targetusercoinsnextrank", "usercoinsnext", "usercoinsnextdisplay" })
-            Assert.Contains(item.TextCodes, c => c.Name == name && c.Status == TextCodeStatus.Differs);
+            Assert.Contains(item.TextCodes, c => c.Name == name && c.Status == TextCodeStatus.Answered);
         Assert.Contains(item.TextCodes, c => c.Name == "coinsrankcountgold" && c.Status == TextCodeStatus.NotYet);
     }
 

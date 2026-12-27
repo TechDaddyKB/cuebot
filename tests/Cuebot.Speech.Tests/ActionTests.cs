@@ -65,6 +65,44 @@ public class ActionTests
         catch (IOException) { }
     }
 
+    [Fact]
+    public async Task Speak_ignores_bad_numbers_and_clamps_variable_values_without_changing_the_alias()
+    {
+        await using var h = await SpeechHarness.StartAsync();
+        var alias = Assert.Single(h.Settings.Aliases);
+        (alias.Rate, alias.Pitch, alias.Volume) = (4, -3, 50);
+        await RunAsync(h, "speech.speak", new() { ["text"] = "usual", ["wait"] = "true" });
+        var usual = h.Player.LastOptions!.Volume;
+        await RunAsync(h, "speech.speak", new() { ["text"] = "bad", ["wait"] = "true", ["rate"] = "1,5", ["pitch"] = "bad", ["volume"] = "" });
+        Assert.Equal(usual, h.Player.LastOptions!.Volume);
+        await RunAsync(h, "speech.speak", new() { ["text"] = "variable", ["wait"] = "true", ["rate"] = "%number%", ["pitch"] = "-50", ["volume"] = "150" });
+        Assert.Equal([(4, -3), (4, -3), (10, -10)], h.Engine.History.Select(c => (c.Rate, c.Pitch)));
+        Assert.Equal(usual * 2, h.Player.LastOptions!.Volume);
+        Assert.Equal((4, -3, 50), (alias.Rate, alias.Pitch, alias.Volume));
+    }
+
+    [Fact]
+    public async Task New_speech_settings_do_not_add_empty_fields_to_ordinary_steps()
+    {
+        await using var h = await SpeechHarness.StartAsync();
+        var speak = new SpeakSubAction(h.Service);
+        foreach (var field in new[] { "rate", "pitch", "volume" })
+            Assert.True(speak.Parameters.Single(p => p.Key == field).OmitDefault);
+    }
+
+    [Fact]
+    public async Task Speak_can_change_speed_pitch_and_volume_for_one_line()
+    {
+        await using var h = await SpeechHarness.StartAsync();
+
+        await RunAsync(h, "speech.speak", new() { ["text"] = "own", ["wait"] = "true", ["rate"] = "", ["volume"] = "" });
+        var usual = h.Player.LastOptions!.Volume;
+        await RunAsync(h, "speech.speak", new() { ["text"] = "changed", ["wait"] = "true", ["rate"] = "5", ["pitch"] = "-20", ["volume"] = "30" });
+
+        Assert.Equal([(0, 0), (5, -10)], h.Engine.History.Select(c => (c.Rate, c.Pitch)));
+        Assert.Equal(usual * 0.3f, h.Player.LastOptions!.Volume, 3);
+    }
+
     /// <summary>Runs one speech sub-action in a real action engine and returns the action's final arguments.</summary>
     private static async Task<Dictionary<string, object?>> RunAsync(SpeechHarness h, string type, Dictionary<string, string> parameters)
     {
@@ -95,7 +133,7 @@ public class ActionTests
             ],
         };
         Assert.True(await provider.GetRequiredService<ActionEngine>().RunAsync(action,
-            new Dictionary<string, object?> { ["user"] = "Bob", ["userId"] = "b1", ["platform"] = "Twitch" }));
+            new Dictionary<string, object?> { ["user"] = "Bob", ["userId"] = "b1", ["platform"] = "Twitch", ["number"] = 80 }));
         return capture.Args!;
     }
 

@@ -172,6 +172,7 @@ public sealed class ImportChanges
     public List<QueueDefinition> Queues { get; } = [];
     public List<CommandDefinition> Commands { get; } = [];
     public List<TimerDefinition> Timers { get; } = [];
+    public List<ChatGames.ChatGame> ChatGames { get; } = [];
     public List<TimerGroupDefinition> TimerGroups { get; } = [];
     public List<TransferGlobal> Globals { get; } = [];
     public int Added { get; set; }

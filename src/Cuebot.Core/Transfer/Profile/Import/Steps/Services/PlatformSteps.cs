@@ -4,8 +4,8 @@ using Cuebot.Core.Transfer.Profile.Reports;
 
 namespace Cuebot.Core.Transfer.Profile.Import;
 
-/// <summary>YouTube, Kick, messages to one platform and looking somebody up.</summary>
-internal sealed class PlatformSteps() : ServiceStep("YouTubeActionModel", "KickActionModel", "PlatformMessageActionModel", "UserLookupActionModel")
+/// <summary>YouTube, Kick and messages to one platform.</summary>
+internal sealed class PlatformSteps() : ServiceStep("YouTubeActionModel", "KickActionModel", "PlatformMessageActionModel")
 {
     protected override IReadOnlyList<SubActionDefinition>? Make(SourceStep step, SourceFields f, long? mode, SourceStepContext context) => step.Kind switch
     {
@@ -20,7 +20,6 @@ internal sealed class PlatformSteps() : ServiceStep("YouTubeActionModel", "KickA
             _ => null,
         },
         "PlatformMessageActionModel" => Message(f, context),
-        "UserLookupActionModel" => Lookup(f, context),
         _ => null,
     };
 
@@ -55,24 +54,6 @@ internal sealed class PlatformSteps() : ServiceStep("YouTubeActionModel", "KickA
             (StepChecks.Kick, _) => [Bot("Kick")],
             (StepChecks.Rumble, _) => [Bot("Rumble")],
             (StepChecks.AllPlatforms, _) => [Bot(ChatHub.AllPlatforms)],
-            _ => null,
-        };
-    }
-
-    /// <summary>The text codes of a lookup read the "target" variables, whichever platform they come from.</summary>
-    private static SubActionDefinition[]? Lookup(SourceFields f, SourceStepContext context)
-    {
-        var user = context.Text(f.Text("UsernameOrID"));
-        SubActionDefinition Set(string name, string value) => context.Make("core.setArgument", ("name", name), ("value", value));
-        return f.Choice("Platform")?.Number switch
-        {
-            StepChecks.Twitch => [context.Make("twitch.getUserInfo", ("user", user))],
-            StepChecks.Kick => [context.Make("kick.getUserInfo", ("user", user)), Set("targetProfileImageUrl", "%targetProfilePicture%"), Set("targetFound", "true")],
-            StepChecks.YouTube =>
-            [
-                context.Make("youtube.getChannelInfo", ("user", user)), Set("targetUserName", "%channelTitle%"), Set("targetUser", "%channelTitle%"),
-                Set("targetUserId", "%channelId%"), Set("targetProfileImageUrl", "%channelProfileImageUrl%"), Set("targetFound", "true"),
-            ],
             _ => null,
         };
     }

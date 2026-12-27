@@ -68,6 +68,9 @@ public sealed class ActionDefinition
 
 public sealed class TriggerDefinition
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Transfer.Profile.Import.ImportedStart? Imported { get; set; }
+
     public Guid Id { get; set; } = Guid.NewGuid();
     public string Type { get; set; } = "";
     public bool Enabled { get; set; } = true;
@@ -182,6 +185,9 @@ public sealed class BotProfile
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<TimerGroupDefinition>? TimerGroups { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<ChatGames.ChatGame>? ChatGames { get; set; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool TimerGroupsPaused { get; set; }

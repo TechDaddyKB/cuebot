@@ -4,7 +4,7 @@ namespace Cuebot.Core.Transfer.Profile.Reports;
 
 /// <summary>What the settings of one step mean for the move, besides the rule for its kind.</summary>
 /// <param name="Blocks">Cuebot cannot do the step like this: it comes over as a note that never runs.</param>
-internal sealed record StepCheck(MoveOutcome Outcome, string Text, bool Blocks);
+internal sealed record StepCheck(MoveOutcome Outcome, string Text, bool Blocks, MoveTaskKind Task = MoveTaskKind.Question);
 
 /// <summary>
 /// Looks at the settings of steps for platforms, services and overlays. The report and the import both ask here, so that
@@ -58,7 +58,7 @@ internal static class StepChecks
             "WarudoActionModel" when mode == 0 => HasCode(f.Text("Message"))
                 ? [Blocked("Replace the text codes in the Warudo message. Viewer text could change its meaning.")]
                 : Filled(f, "Message", "message"),
-            "OverlayActionModel" when f.Map("OverlayItemV3").Choice("Type")?.Number == 7 => Sound(f.Map("OverlayItemV3")),
+            "OverlayActionModel" when f.Map("OverlayItemV3").Choice("Type")?.Number == 7 => Filled(f.Map("OverlayItemV3"), "FilePath", "sound file"),
             _ => [],
         };
     }
@@ -176,15 +176,6 @@ internal static class StepChecks
     private static IEnumerable<StepCheck> Tags(SourceFields f) =>
         f["CustomTags"]?.Kind != SourceValueKind.List || f.List("CustomTags").Any(t => string.IsNullOrWhiteSpace(t.Text)) ? [Missing("valid tag list")] : [];
 
-    private static IEnumerable<StepCheck> Sound(SourceFields item)
-    {
-        var path = item.Text("FilePath");
-        if (string.IsNullOrWhiteSpace(path)) return [Missing("sound file")];
-        if (path.Contains("://", StringComparison.Ordinal) || path.Contains('|') || path.Contains("[[redacted:", StringComparison.Ordinal))
-            return [Blocked("Choose one sound file on this computer.", MoveOutcome.NeedsYou)];
-        return [];
-    }
-
     private static IEnumerable<StepCheck> Reward(SourceFields f)
     {
         if (string.IsNullOrWhiteSpace(f.Text("ChannelPointRewardName")))
@@ -241,9 +232,7 @@ internal static class StepChecks
 
     private static IEnumerable<StepCheck> Lookup(SourceFields f) => f.Choice("Platform")?.Number switch
     {
-        Twitch => [],
-        Kick or YouTube => [Differs("When nobody is found, Cuebot stops the action here.")],
-        AllPlatforms => [Blocked("Cuebot looks people up on one platform. Choose which one.", MoveOutcome.NeedsYou)],
+        Twitch or YouTube or Kick or AllPlatforms => [],
         _ => [Blocked("Check which chat to use. Cuebot supports this on Twitch, YouTube and Kick.", MoveOutcome.NeedsALook)],
     };
 

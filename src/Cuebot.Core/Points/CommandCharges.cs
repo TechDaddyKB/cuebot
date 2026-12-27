@@ -67,7 +67,7 @@ public sealed partial class PointsService
                 d.Generation == points._resetGeneration.GetValueOrDefault(d.Variable) && points._vars.TryGet(d.Platform, d.Id, d.Variable, out _)).Select(d =>
             {
                 var current = ToLong(points._vars.Get(d.Platform, d.Id, d.Variable));
-                var value = refund ? (long)Math.Min(long.MaxValue, (decimal)current + d.Amount) : current - d.Amount;
+                var value = refund ? (long)Math.Min(long.MaxValue - points._vars.Held(d.Platform, d.Id, d.Variable), (decimal)current + d.Amount) : current - d.Amount;
                 if (refund)
                 {
                     var wallet = points.Wallet(d.Platform, d.Id);

@@ -20,6 +20,7 @@ Runs when your avatar changes to another state in veadotube, whether you clicked
 | `%state%` | The state now showing |
 | `%stateId%` | That state's id (the same as its name in new versions) |
 | `%previousState%` | The state that was showing before |
+| `%previousStateId%` | The internal id of that state |
 | `%nodeName%` | The node that changed (avatar state in veadotube mini) |
 | `%nodeId%` | That node's id |
 

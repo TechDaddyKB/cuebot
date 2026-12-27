@@ -65,6 +65,7 @@ Runs for other StreamLoots alerts that are not purchases, gifts or cards, such a
 | `%user%` | Who did it |
 | `%alertType%` | The kind of alert |
 | `%alertMessage%` | The alert text |
+| `%isSubscriptionAlert%` | True when the alert announces a new StreamLoots subscription |
 | `%message%` | Their message |
 | `%isTest%` | True when this is a test event, not a real one |
 

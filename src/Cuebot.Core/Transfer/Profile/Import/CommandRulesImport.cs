@@ -92,7 +92,8 @@ internal sealed class CommandRulesImport(ProfileImportBuilder builder, IImportLi
             List<string> groups;
             var listed = fields.List("UserRoleList").Select(r => r.Choice?.Number ?? -1).ToList();
             var exact = builder.Source.Settings.Flag("ExplicitUserRoleRequirements");
-            if (MoveReportBuilder.TierProblem(fields, exact) is { } problem) { Unsupported("its subscriber tier", problem); return; }
+            var eventTier = command.EventType?.Number is 220 or 221;
+            if (MoveReportBuilder.TierProblem(fields, exact && !eventTier) is { } problem) { Unsupported("its subscriber tier", problem); return; }
             if (listed.Count == 0 && fields.Choice("UserRole")?.Number is { } single)
             {
                 if (single == 100) return;
@@ -122,7 +123,11 @@ internal sealed class CommandRulesImport(ProfileImportBuilder builder, IImportLi
                 }
             }
             if (listed.Contains(400) || listed.Count == 0 && fields.Choice("UserRole")?.Number == 400) item.Note("Regulars are viewers with enough watch time. Set the hours on the Users & Groups page.");
-            rules.Add(new() { Kind = RequirementKind.Roles, Groups = groups });
+            rules.Add(new()
+            {
+                Kind = RequirementKind.Roles, Groups = groups,
+                ExactEventTier = eventTier && exact && subscribers >= 0 ? (int)fields.Integer("SubscriberTier", 1) : null,
+            });
         }
 
         void Cooldown(SourceFields fields)
@@ -154,6 +159,7 @@ internal sealed class CommandRulesImport(ProfileImportBuilder builder, IImportLi
             var currency = fields.Id("CurrencyID") is { } id ? builder.Source.Currencies.FirstOrDefault(c => c.OwnId == id) : null;
             if (currency is null) { Unsupported("its price", "It costs points that no longer exist."); return; }
             if (fields.Choice("RequirementType")?.Number is not { } type || type is < 0 or > 2) { Unsupported("its price", "Its price could not be read."); return; }
+            if (MoveReportBuilder.BadCost(fields)) { Unsupported("its price", "Its price could not be read."); return; }
             if (links.Currency(currency) is not { } name)
             {
                 Unsupported($"the price in {MoveTexts.Line(currency.Name)}", $"It costs {MoveTexts.Line(currency.Name)}. These points come with a later part of the move.");

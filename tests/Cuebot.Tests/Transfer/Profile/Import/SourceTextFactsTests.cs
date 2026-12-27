@@ -34,7 +34,6 @@ public sealed class SourceTextFactsTests : IDisposable
     [InlineData("messageid")]
     [InlineData("clipid")]
     [InlineData("streamtogetherparticipantscount")]
-    [InlineData("giftcombocount")]
     [InlineData("lastmessage")]
     public void Codes_without_an_exact_equal_are_reported(string code) =>
         Assert.Equal(code, Assert.Single(new SourceTextConverter().Convert("$" + code).Unknown));
@@ -210,10 +209,12 @@ public sealed class SourceTextFactsTests : IDisposable
             ["amount"] = "1.25", ["formattedAmount"] = "€1.25", ["obsScene"] = "Scene", ["types"] = "a,b", ["commandName"] = "hug",
             ["targetFound"] = true, ["targetUserName"] = "bo", ["targetUser"] = "Bo", ["targetUserId"] = "222", ["targetProfileImageUrl"] = "portrait",
             ["isAutomatic"] = true, ["isAnonymous"] = false, ["isAchieved"] = true, ["gift.hasVisualEffect"] = false, ["visible"] = true, ["filterEnabled"] = false,
+            ["emoteCount"] = 1, ["emoteNames"] = "Kappa", ["messageStripped"] = "plain", ["messageCheermotesStripped"] = "no bits", ["isSharedChat"] = true,
+            ["sourceBroadcasterUserName"] = "friend", ["sourceBroadcasterId"] = "9",
         }) _bench.Args[key] = value;
         _bench.Twitch.Data[SourceTextQuery.User] = new() { ["CreatedAt"] = "2026-03-01" };
         _bench.Twitch.Data[SourceTextQuery.Follow] = new() { ["IsFollowing"] = true, ["FollowedAt"] = "2025-03-04T05:06:07Z" };
-        _bench.Twitch.Data[SourceTextQuery.Ads] = new() { ["snoozeCount"] = 2, ["adDuration"] = 60 };
+        _bench.Twitch.Data[SourceTextQuery.Ads] = new() { ["snoozeCount"] = 2, ["adDuration"] = 60, ["nextAdAt"] = "2026-03-04T05:36:07Z" };
         _bench.Twitch.Data[SourceTextQuery.Channel] = new()
         {
             ["channelTitle"] = "Chess", ["channelGame"] = "Board", ["channelGameId"] = "12", ["channelTags"] = "news", ["Game"] = "Go", ["Title"] = "Hello",
@@ -249,6 +250,9 @@ public sealed class SourceTextFactsTests : IDisposable
             ["userstreamislive"] = "True", ["userstreamtitle"] = "Hello", ["usersubdurationmonths"] = "2", ["usersubmonths"] = "8",
             ["usersubplan"] = "Tier 2", ["usersubstreak"] = "3", ["usersubtier"] = "Tier 2", ["usertotalchatmessagessent"] = "1",
             ["adisautomatic"] = "True", ["isanonymous"] = "False", ["goalachieved"] = "True", ["gifthasvisualeffect"] = "False",
+            ["adnexttime"] = "05:36", ["twitchadnexttime"] = "05:36", ["adnextminutes"] = "30", ["twitchadnextminutes"] = "30",
+            ["messageemotecount"] = "1", ["messageemotes"] = "Kappa", ["messagenoemotes"] = "plain", ["messagenocheermotes"] = "no bits",
+            ["messageissharedchat"] = "true", ["messageinmychannel"] = "false", ["messagesourcechannel"] = "friend", ["messagesourcechannelid"] = "9",
             ["obssourcevisible"] = "True", ["obsfiltervisible"] = "False", ["suspicioususertypes"] = "a, b", ["commandname"] = "hug", ["streamyoutubeid"] = "yt1",
             ["usertime"] = "12 Hours & 5 Mins", ["userhours"] = "12", ["usermins"] = "5", ["userisregular"] = "False",
             ["usertwitchcolor"] = "red", ["usertwitchid"] = "11", ["userurl"] = "https://www.twitch.tv/ada", ["useryoutubeid"] = "$useryoutubeid",
@@ -265,8 +269,8 @@ public sealed class SourceTextFactsTests : IDisposable
     [Fact]
     public void Everything_the_report_promises_has_an_answer_and_the_lists_do_not_overlap()
     {
-        string[][] lists = [[.. TextCodes.Variables.Keys], [.. TextCodes.Clock], [.. TextCodes.Runtime], [.. TextCodes.Missing]];
+        string[][] lists = [[.. TextCodes.Variables.Keys], [.. TextCodes.Clock], [.. TextCodes.Runtime], [.. TextCodes.Missing], [.. TextCodes.Events]];
         Assert.Equal(lists.Sum(l => l.Length), lists.SelectMany(l => l).Distinct().Count());
-        Assert.Equal((89, 13, 91, 277), (lists[0].Length, lists[1].Length, lists[2].Length, lists[3].Length));
+        Assert.Equal((84, 13, 103, 226, 44), (lists[0].Length, lists[1].Length, lists[2].Length, lists[3].Length, lists[4].Length));
     }
 }

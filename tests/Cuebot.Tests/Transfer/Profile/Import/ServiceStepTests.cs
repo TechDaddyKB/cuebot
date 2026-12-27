@@ -74,6 +74,7 @@ public sealed class ServiceStepTests(ServiceStepWorld world) : IClassFixture<Ser
         var told = item.Notes.Concat(item.KeptOff).Where(t => !t.StartsWith("Reward \"", StringComparison.Ordinal)).ToList();
         if (!isNote) Assert.Equal(row.Told.Length, told.Count);
         Assert.All(told.Concat(item.Placeholders), t => Assert.Contains(report, r => t.EndsWith(r, StringComparison.Ordinal)));
+        if (StepApproval.Risky([world.Step(name)]).Any()) Assert.True(item.Outcome >= MoveOutcome.NeedsYou, "It has to be approved, and the report does not say so.");
         if (isNote) Assert.True(item.Outcome >= MoveOutcome.NeedsYou, item.Outcome.ToString());
         else Assert.True(item.Outcome <= MoveOutcome.NeedsYou, item.Outcome.ToString());
     }

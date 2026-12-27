@@ -230,7 +230,7 @@ public sealed class TransferService(ProfileService profile, CommandStore command
             }
 
             store = "actions, queues and timers";
-            if (changes.Queues.Count + changes.Timers.Count + changes.TimerGroups.Count + changes.Actions.Count > 0)
+            if (changes.Queues.Count + changes.Timers.Count + changes.TimerGroups.Count + changes.ChatGames.Count + changes.Actions.Count > 0)
             {
                 List<Action<BotProfile>> putBack = [];
                 undo.Push((store, () => PutBackProfile(putBack)));
@@ -243,6 +243,12 @@ public sealed class TransferService(ProfileService profile, CommandStore command
                         var wasMissing = p.TimerGroups is null;
                         var undoGroups = Upsert(p, x => x.TimerGroups ??= [], changes.TimerGroups, g => g.Id);
                         putBack.Add(wasMissing ? x => x.TimerGroups = null : undoGroups);
+                    }
+                    if (changes.ChatGames.Count > 0)
+                    {
+                        var wasMissing = p.ChatGames is null;
+                        var undoGames = Upsert(p, x => x.ChatGames ??= [], changes.ChatGames, g => g.Id);
+                        putBack.Add(wasMissing ? x => x.ChatGames = null : undoGames);
                     }
                     KeepReviews(p, changes.Actions);
                     putBack.Add(Upsert(p, x => x.Actions, changes.Actions, a => a.Id));

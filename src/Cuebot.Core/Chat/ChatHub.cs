@@ -239,7 +239,7 @@ public sealed class ChatHub : IDisposable, Users.IViewerDataStore
         foreach (var name in ForwardedArgs)
             if (source.Args.TryGetValue(name, out var value) && !args.ContainsKey(name)) args[name] = value;
         args[PlatformArgsKey] = source.Args;
-        _bus.Publish(new BotEvent(MessageEvent, args));
+        _bus.Publish(new BotEvent(MessageEvent, args) { ChatSource = message });
     }
 
     private static Dictionary<string, object?> MessageArgs(ChatMessage message) => new(StringComparer.OrdinalIgnoreCase)

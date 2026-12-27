@@ -10,6 +10,7 @@ A **sub-action** is one step of an action: the "then do this" part. An action ru
 | [Animaze](animaze.md) | 8 |
 | [Audio](audio.md) | 3 |
 | [Chat (all platforms)](chat-all-platforms.md) | 3 |
+| [Chat games](chat-games.md) | 3 |
 | [Code](code.md) | 3 |
 | [Commands](commands.md) | 7 |
 | [Core](core.md) | 19 |
@@ -42,7 +43,7 @@ A **sub-action** is one step of an action: the "then do this" part. An action ru
 | [Now playing](now-playing.md) | 2 |
 | [OBS](obs.md) | 99 |
 | [OBSBOT](obsbot.md) | 24 |
-| [Overlays](overlays.md) | 2 |
+| [Overlays](overlays.md) | 5 |
 | [Patreon](patreon.md) | 3 |
 | [PNGTuber Remix](pngtuber-remix.md) | 12 |
 | [Points](points.md) | 20 |

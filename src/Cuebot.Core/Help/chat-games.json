@@ -1,0 +1,110 @@
+{
+  "triggers": {
+    "chatGame.outcome": {
+      "description": "Runs when a player gets a result. A heist gives one result per player. Duel and Steal use the challenger’s view.",
+      "fields": {
+        "game": "Type a game name, like “Friday heist”. Leave empty for all games.",
+        "result": "Type a result name like “Win”. Leave empty for every result."
+      },
+      "variables": {
+        "game": "Game name",
+        "roundId": "This round’s ID",
+        "user": "Player name",
+        "bet": "Points bet",
+        "targetName": "Other player",
+        "phase": "Stage of the round",
+        "players": "Number of players",
+        "pot": "Total points bet",
+        "outcome": "Result name",
+        "payout": "Points paid back to this player",
+        "totalPayout": "Points paid back to all players",
+        "winnerCount": "Number of winners",
+        "winners": "Names of the winners",
+        "balance": "Points after this change",
+        "reels": "Three symbols in Slots"
+      }
+    },
+    "chatGame.phase": {
+      "description": "Runs when a round opens, a player joins or a heist finishes. Use the finished stage for one message to the whole crew.",
+      "fields": {
+        "game": "Type a game name, like “Friday heist”. Leave empty for all games.",
+        "result": "Type opened, joined, finished or refunded. Leave empty for every stage."
+      },
+      "variables": {
+        "game": "Game name",
+        "roundId": "This round’s ID",
+        "user": "Player name",
+        "bet": "Points bet",
+        "targetName": "Other player",
+        "phase": "Stage of the round",
+        "players": "Number of players",
+        "pot": "Total points bet",
+        "outcome": "Result name",
+        "payout": "Points paid back to this player",
+        "totalPayout": "Points paid back to all players",
+        "winnerCount": "Number of winners",
+        "winners": "Names of the winners",
+        "balance": "Points after this change",
+        "reels": "Three symbols in Slots"
+      }
+    },
+    "chatGame.refunded": {
+      "description": "Runs when Cuebot gives bets back after a cancelled round, a small crew or an unanswered duel.",
+      "fields": {
+        "game": "Type a game name, like “Friday heist”. Leave empty for all games.",
+        "result": "Type opened, joined, finished or refunded. Leave empty for every stage."
+      },
+      "variables": {
+        "game": "Game name",
+        "roundId": "This round’s ID",
+        "user": "Player name",
+        "bet": "Points bet",
+        "targetName": "Other player",
+        "phase": "Stage of the round",
+        "players": "Number of players",
+        "pot": "Total points bet"
+      }
+    }
+  },
+  "subActions": {
+    "chatGame.close": {
+      "description": "Ends a round now. A heist with enough players pays out. An unanswered duel or a small crew gets its bets back.",
+      "fields": {
+        "game": "The name you chose in Chat games, like “Friday heist”.",
+        "round": "Use %roundId% from a game trigger to check that same round. Leave empty for the current round."
+      },
+      "variables": {
+        "success": "Whether Cuebot found the round and did what you asked",
+        "roundId": "The round Cuebot found",
+        "players": "Number of players",
+        "pot": "Points held before this step"
+      }
+    },
+    "chatGame.cancel": {
+      "description": "Stops a round and gives each player their bet back.",
+      "fields": {
+        "game": "The name you chose in Chat games, like “Friday heist”.",
+        "round": "Use %roundId% from a game trigger to check that same round. Leave empty for the current round."
+      },
+      "variables": {
+        "success": "Whether Cuebot found the round and did what you asked",
+        "roundId": "The round Cuebot found",
+        "players": "Number of players",
+        "pot": "Points held before this step"
+      }
+    },
+    "chatGame.status": {
+      "description": "Checks how many people joined and how many points they bet.",
+      "fields": {
+        "game": "The name you chose in Chat games, like “Friday heist”.",
+        "round": "Use %roundId% from a game trigger to check that same round. Leave empty for the current round."
+      },
+      "variables": {
+        "success": "Whether Cuebot found the round and did what you asked",
+        "roundId": "The round Cuebot found",
+        "players": "Number of players",
+        "pot": "Points held before this step"
+      }
+    }
+  }
+}

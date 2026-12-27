@@ -1,6 +1,7 @@
 using Cuebot.Core.Actions;
 using Cuebot.Core.Commands;
 using Cuebot.Core.Transfer.Profile.Reports;
+using Cuebot.Core.Transfer.Profile.Voices;
 
 namespace Cuebot.Core.Transfer.Profile.Import;
 
@@ -39,6 +40,16 @@ public sealed class ProfileImportBuilder
 
     /// <summary>The shared names of imported command and action groups, also used by steps that switch groups.</summary>
     internal Dictionary<string, string> CommandGroups { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    internal HashSet<int> EventNumbers { get; } = [];
+    internal IReadOnlyList<(string Id, string Name)>? AudioDevices { get; set; }
+
+    /// <summary>What this computer can speak with, and the voice aliases made so far by name.</summary>
+    internal VoiceNames? VoiceNames { get; init; }
+    internal Dictionary<string, ImportedVoice> SpeechAliases { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    internal Dictionary<string, string> SharedVariables { get; } = new(StringComparer.OrdinalIgnoreCase);
+    internal bool UsesDefaultOverlay { get; set; }
 
     internal Dictionary<string, ImportedCounter> Counters { get; } = new(StringComparer.OrdinalIgnoreCase);
 

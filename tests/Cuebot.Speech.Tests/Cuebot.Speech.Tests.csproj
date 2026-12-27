@@ -13,4 +13,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Cuebot.Speech\Cuebot.Speech.csproj" />
   </ItemGroup>
+  <!-- The made-up source profile of the import tests, to bring speech steps over with the real voice aliases. -->
+  <ItemGroup>
+    <Compile Include="..\Cuebot.Tests\Transfer\Profile\SourceFixture.cs" Link="Fakes\SourceFixture.cs" />
+  </ItemGroup>
 </Project>

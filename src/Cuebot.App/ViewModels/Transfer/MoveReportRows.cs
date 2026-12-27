@@ -1,6 +1,7 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Cuebot.Core.Transfer.Profile.Import;
 using Cuebot.Core.Transfer.Profile.Reports;
 
 namespace Cuebot.App.ViewModels.Transfer;
@@ -25,6 +26,18 @@ public sealed class MoveTextRow(string text, bool isWarning = false) : MoveRow
     public string Text => text;
     public bool IsWarning => isWarning;
     public override string Spoken => text;
+}
+
+/// <summary>One voice of the other bot, what speaks instead, and a button to hear it.</summary>
+public sealed class MoveVoiceRow(MoveVoice voice, Func<ImportedVoice, Task> listen) : MoveRow
+{
+    public string Text { get; } = MoveReportText.Voice(voice);
+    public string Notes { get; } = string.Join(" ", voice.Notes);
+    public bool HasNotes => Notes.Length > 0;
+    public bool CanListen => voice.Sample is not null;
+    public string ListenSpoken => $"Listen to the voice for {voice.Source}";
+    public IAsyncRelayCommand ListenCommand { get; } = new AsyncRelayCommand(() => voice.Sample is { } sample ? listen(sample) : Task.CompletedTask);
+    public override string Spoken => $"{Text} {Notes}".TrimEnd();
 }
 
 /// <summary>One big number. Pressing it shows only these.</summary>

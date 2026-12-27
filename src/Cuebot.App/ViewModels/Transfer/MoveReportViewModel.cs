@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Cuebot.Core.Desktop.Clipboard;
 using Cuebot.Core.Transfer.Profile;
+using Cuebot.Core.Transfer.Profile.Import;
 using Cuebot.Core.Transfer.Profile.Reports;
 
 namespace Cuebot.App.ViewModels.Transfer;
@@ -36,6 +37,8 @@ public sealed class MoveReportViewModel : ObservableObject, IAsyncDisposable
 {
     private readonly SourceProfileReader _reader;
     private readonly IClipboardService? _clipboard;
+    private readonly IImportLinks? _links;
+    private readonly IImportAudio? _audio;
     private readonly CancellationTokenSource _shutdown = new();
     private CancellationTokenSource? _cancel;
     private Task _reading = Task.CompletedTask;
@@ -49,10 +52,12 @@ public sealed class MoveReportViewModel : ObservableObject, IAsyncDisposable
     private bool _progressIsKnown;
     private MoveFilter _filter;
 
-    public MoveReportViewModel(SourceProfileReader reader, IClipboardService? clipboard = null)
+    public MoveReportViewModel(SourceProfileReader reader, IClipboardService? clipboard = null, IImportLinks? links = null, IImportAudio? audio = null)
     {
         _reader = reader;
         _clipboard = clipboard;
+        _links = links;
+        _audio = audio;
         _filter = Filters[0];
         CancelCommand = new RelayCommand(() => _cancel?.Cancel());
         CloseCommand = new RelayCommand(Close);
@@ -195,7 +200,7 @@ public sealed class MoveReportViewModel : ObservableObject, IAsyncDisposable
                 cancel.Token.ThrowIfCancellationRequested();
                 using var profile = await _reader.ReadAsync(path, progress, cancel.Token).ConfigureAwait(false);
                 var viewers = profile.Report[SourceSection.Viewers].Read;
-                return MoveReportBuilder.Build(profile, new ViewerProgress(progress, viewers), cancel.Token);
+                return MoveReportBuilder.Build(profile, new ViewerProgress(progress, viewers), cancel.Token, _audio?.Inventory(), links: _links);
             });
             _reading = read;
             var report = await read;
@@ -347,6 +352,11 @@ public sealed class MoveReportViewModel : ObservableObject, IAsyncDisposable
             rows.AddRange(report.Warnings.Select(w => new MoveTextRow(w, isWarning: true)));
             rows.Add(new MoveHeadingRow(report.Tasks.Count == 0 ? "To do: nothing" : "To do"));
             rows.AddRange(report.Tasks.Select((t, i) => new MoveTaskRow(t, i == 0 || report.Tasks[i - 1].Kind != t.Kind)));
+            if (report.Voices.Count > 0)
+            {
+                rows.Add(new MoveHeadingRow("Voices"));
+                rows.AddRange(report.Voices.Select(voice => new MoveVoiceRow(voice, ListenAsync)));
+            }
             rows.Add(new MoveHeadingRow("Everything found"));
         }
         foreach (var group in found.GroupBy(i => i.Item.Group))
@@ -406,6 +416,20 @@ public sealed class MoveReportViewModel : ObservableObject, IAsyncDisposable
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             Status = "Could not copy. Select the text and copy it yourself.";
+        }
+    }
+
+    private async Task ListenAsync(ImportedVoice voice)
+    {
+        if (_audio is null) return;
+        try
+        {
+            await _audio.ListenAsync(voice, Stopping);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            Status = "Cuebot could not play this voice. Check it under Speech > Engines.";
         }
     }
 

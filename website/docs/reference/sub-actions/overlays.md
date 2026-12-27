@@ -34,3 +34,77 @@ Shows an alert on your stream overlay yourself, as if someone followed or tipped
 | **Platform** | The site the alert is from: twitch, kick, rumble or youtube. Designs can differ by site. Starts as: `%platform%`. |
 
 <small>Type id: `overlays.showAlert`</small>
+
+## Show once on an overlay
+
+Shows text, a picture or a video, or plays a sound, without adding an alert. Try a five-second welcome when someone joins.
+
+| Setting | What to put in |
+| --- | --- |
+| **Overlay** | Pick the overlay you put in OBS. |
+| **Show** | Choose what to show or play. Options: Text, Image, Video, Sound, YouTube. Starts as: `Text`. |
+| **Text** | Plain text, up to 4,096 characters. Try Welcome, %user%! |
+| **Text colour** | Type a colour like #ff9900. Starts as: `#ffffff`. |
+| **Text size** | Text height in pixels, from 1 to 500. Starts as: `48`. |
+| **File or web link** | Browse to copy a file into Cuebot, or paste a fixed HTTP or HTTPS link. |
+| **YouTube link or video ID** | Paste a YouTube link or the 11 letters, numbers and marks after v=. |
+| **Show for (seconds)** | Up to 600 seconds, plus the animations. For a sound or video, 0 uses its length, up to 600 seconds. Starts as: `5`. |
+| **Start at (seconds)** | How many seconds to skip at the start of the sound or video. Starts as: `0`. |
+| **Volume (%)** | 0 is silent and 100 is full volume. Only the first open page plays sound. The designer plays it only when no other page is open. Starts as: `100`. |
+| **Repeat until time runs out** | Play again if the file is shorter than the time you chose. Starts as: `false`. |
+| **Position** | Percent puts the centre here. Pixels puts the top left corner here. Options: Percent, Pixels. Starts as: `Percent`. |
+| **Across** | From the left. In percent, 50 is the middle. Starts as: `50`. |
+| **Down** | From the top. In percent, 50 is the middle. Starts as: `50`. |
+| **Width** | Pixels, up to 7,680. Use 0 for the natural size except on YouTube. Starts as: `640`. |
+| **Height** | Pixels, up to 7,680. Use 0 for the natural size except on YouTube. Starts as: `360`. |
+| **Entrance** | How it comes in. Each animation adds one second. Options: none, fadeIn, fadeInUp, fadeInDown, fadeInLeft, fadeInRight, slideInUp, slideInDown, slideInLeft, slideInRight, zoomIn, bounceIn. Starts as: `none`. |
+| **Exit** | How it leaves. Each animation adds one second. Options: none, fadeOut, fadeOutUp, fadeOutDown, fadeOutLeft, fadeOutRight, slideOutUp, slideOutDown, slideOutLeft, slideOutRight, zoomOut, bounceOut. Starts as: `none`. |
+| **When another item is playing** | Together plays at once. Replace clears playing and waiting items on this overlay. Queue waits for a turn. Options: Together, Replace, Queue. Starts as: `Together`. |
+| **Wait for it to finish** | Hold the next step until this item ends or the wait runs out. Starts as: `false`. |
+| **Wait at most (seconds)** | Wait at most 610 seconds, including time in line. The item can keep playing after that. Starts as: `60`. |
+
+**Variables it adds**
+
+| Variable | What it holds |
+| --- | --- |
+| `%overlayItemId%` | The item to use with Stop temporary overlay items |
+| `%overlayItemStatus%` | Scheduled, Finished, Stopped, Replaced, File missing, No media length or Wait timed out |
+
+<small>Type id: `overlays.showOnce`</small>
+
+## Show, hide or change a layer
+
+Shows, hides or changes a layer. You can also check whether viewers can see it. Changes last until 15 minutes after the stream ends or until Cuebot restarts, unless you save them.
+
+| Setting | What to put in |
+| --- | --- |
+| **Overlay and layer** | Pick a layer by name. If you rename it in the designer, choose it again here. |
+| **Change** | Toggle switches between shown and hidden. Read checks without changing anything. Reset removes all live changes to this layer. Options: Show, Hide, Toggle, Read, Reset, Text, Colour, Image, Video, Move or resize. Starts as: `Show`. |
+| **Text** | Plain text for a text layer. Try Welcome, %user%! |
+| **Text colour** | Use a six-digit colour like #ff9900 on a text layer. Starts as: `#ffffff`. |
+| **File or web link** | Browse to copy a file into Cuebot, or paste a fixed HTTP or HTTPS link. Use the same kind as the layer. |
+| **Left** | Pixels from the left. Leave empty to keep it. |
+| **Top** | Pixels from the top. Leave empty to keep it. |
+| **Width** | Width in pixels. Leave empty to keep it. |
+| **Height** | Height in pixels. Leave empty to keep it. |
+| **Save in the design** | Tick to keep this change in the design, even after you close Cuebot. Leave off for a live change. Starts as: `false`. |
+
+**Variables it adds**
+
+| Variable | What it holds |
+| --- | --- |
+| `%layerVisible%` | True if the layer is shown after this step |
+
+<small>Type id: `overlays.layer`</small>
+
+## Stop temporary overlay items
+
+Stops one temporary item or clears all playing and waiting items on one overlay. Leaves alerts and saved layers alone.
+
+| Setting | What to put in |
+| --- | --- |
+| **Overlay** | Pick the same overlay as in Show once. |
+| **Stop** | One stops a single item. All also clears the waiting line. Options: One, All. Starts as: `One`. |
+| **Item** | Use %overlayItemId% for the last item this action showed. Starts as: `%overlayItemId%`. |
+
+<small>Type id: `overlays.stopOnce`</small>

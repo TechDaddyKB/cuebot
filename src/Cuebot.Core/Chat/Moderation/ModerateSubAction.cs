@@ -79,7 +79,9 @@ public sealed class ModerateSubAction(Func<ModerationService> moderation, Func<U
         var result = await service.ExecuteAsync(command, ModActor.Automation(context.Action.Name), ct).ConfigureAwait(false);
         context.Args["moderationSuccess"] = result.Ok;
         context.Args["moderationMessage"] = result.Message;
-        if (!result.Ok) throw new InvalidOperationException(result.Message);
+        if (!result.Ok && context.Action.Review?.FromProfile == true)
+            context.Log.Warn(context.Action.Name, result.Message); // the steps after it still ran in the other bot
+        else if (!result.Ok) throw new InvalidOperationException(result.Message);
         return SubActionResult.Next;
     }
 

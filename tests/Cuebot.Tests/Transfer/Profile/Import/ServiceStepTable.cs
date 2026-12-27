@@ -167,13 +167,6 @@ public static class ServiceStepTable
         new("An own message on Kick", "PlatformMessage", 47, "'ChatText':'Hi','Platform':7,'SendAsStreamer':true", "kick.sendMessage(message=Hi, useBot=false)"),
         new("A message to all", "PlatformMessage", 47, "'ChatText':'Hi','Platform':99999", "chat.send(platform=All, message=Hi)", "every chat Cuebot is connected to"),
         new("A message to a platform Cuebot does not have", "PlatformMessage", 47, "'ChatText':'Hi','Platform':8", Note, "Check which chat to use"),
-        new("Somebody on Twitch", "UserLookup", 48, "'UsernameOrID':'bob','Platform':2", "twitch.getUserInfo(user=bob)"),
-        new("Somebody on Kick", "UserLookup", 48, "'UsernameOrID':'bob','Platform':7",
-            "kick.getUserInfo(user=bob) + core.setArgument(name=targetProfileImageUrl, value=%targetProfilePicture%) + core.setArgument(name=targetFound, value=true)", "nobody is found"),
-        new("Somebody on YouTube", "UserLookup", 48, "'UsernameOrID':'bob','Platform':3",
-            "youtube.getChannelInfo(user=bob) + core.setArgument(name=targetUserName, value=%channelTitle%) + core.setArgument(name=targetUser, value=%channelTitle%) + core.setArgument(name=targetUserId, value=%channelId%)" +
-            " + core.setArgument(name=targetProfileImageUrl, value=%channelProfileImageUrl%) + core.setArgument(name=targetFound, value=true)", "nobody is found"),
-        new("Somebody anywhere", "UserLookup", 48, "'UsernameOrID':'bob','Platform':99999", Note, "Choose which one"),
 
         // Services
         Row("Discord", 14, 0, "'ChannelID':12,'MessageText':'Hi'", Note, "No channel") with { Name = "Numeric Discord channel" },
@@ -265,9 +258,9 @@ public static class ServiceStepTable
         Row("VTSPog", 41, 2, "'AudioFilePath':'Z:\\\\a.mp3'", "audio.playSound(file=Z:\\a.mp3, wait=false)", "output through the pet"),
 
         // The overlay
-        new("Fractional sound volume", "Overlay", 5, "'OverlayItemV3':{'$type':'OverlaySoundV3Model','Type':7,'FilePath':'ding.wav','Volume':0.333}", "audio.playSound(file=ding.wav, volume=33, wait=false)", "not in the overlay"),
+        new("Fractional sound volume", "Overlay", 5, "'OverlayItemV3':{'$type':'OverlaySoundV3Model','Type':7,'FilePath':'ding.wav','Volume':0.333}", "overlays.showOnce(overlay=page, kind=Sound, seconds=0, media=, volume=33.3)", "temporary items play above", "Choose the picture"),
         new("Remote overlay sound", "Overlay", 5, "'OverlayItemV3':{'$type':'OverlaySoundV3Model','Type':7,'FilePath':'https://example.invalid/sound.mp3'}", Note),
-        new("An overlay sound", "Overlay", 5, "'OverlayItemV3':{'$type':'OverlaySoundV3Model','Type':7,'FilePath':'Z:\\\\a.mp3','Volume':0.4}", "audio.playSound(file=Z:\\a.mp3, volume=40, wait=false)", "not in the overlay"),
+        new("An overlay sound", "Overlay", 5, "'OverlayItemV3':{'$type':'OverlaySoundV3Model','Type':7,'FilePath':'Z:\\\\a.mp3','Volume':0.4}", "overlays.showOnce(overlay=page, kind=Sound, seconds=0, media=, volume=40)", "temporary items play above", "Choose the picture"),
     ];
 
     /// <summary>"type(key=value, key=value) + type()", with a slash for a new line.</summary>
@@ -275,6 +268,6 @@ public static class ServiceStepTable
     {
         if (TransferReferences.Walk([step]).Any(s => s.Parameters.GetValueOrDefault(BundleImporter.PlaceholderMarkerKey) == SourceStepTranslators.PlaceholderSource)) return step.Enabled ? "a note that runs" : Note;
         var steps = step.Type == "core.group" ? step.Branches.Values.Single() : [step];
-        return string.Join(" + ", steps.Select(s => $"{s.Type}({string.Join(", ", s.Parameters.Select(p => $"{p.Key}={p.Value.ReplaceLineEndings("/")}"))})"));
+        return string.Join(" + ", steps.Select(s => $"{s.Type}({string.Join(", ", s.Parameters.Select(p => $"{p.Key}={(s.Type == "overlays.showOnce" && p.Key == "overlay" && Guid.TryParse(p.Value, out _) ? "page" : p.Value.ReplaceLineEndings("/"))}"))})"));
     }
 }

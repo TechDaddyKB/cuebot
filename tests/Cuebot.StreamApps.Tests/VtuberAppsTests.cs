@@ -118,6 +118,7 @@ public sealed class VeadotubeServiceTests : IAsyncLifetime
         var changed = await _env.WaitForEventAsync(VeadotubeEvents.StateChanged);
         Assert.Equal("happy", changed.Args["state"]);
         Assert.Equal("idle", changed.Args["previousState"]);
+        Assert.Equal("idle", changed.Args["previousStateId"]);
         Assert.Equal("veadotube mini", changed.Args["veadotube.instance"]);
 
         // "No value yet" counts as off, so the first press is a change.

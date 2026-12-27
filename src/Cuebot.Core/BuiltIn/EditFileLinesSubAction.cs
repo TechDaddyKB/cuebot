@@ -122,6 +122,7 @@ public sealed class EditFileLinesSubAction(Random? random = null) : ISubActionHa
                 AtRandom => rng.Next(lines.Count + 1),
                 AtNumber => Number(p) is var n && n >= 1 && n <= lines.Count + 1
                     ? n - 1
+                    : n > 0 && context.Action.Review?.FromProfile == true ? lines.Count // a line past the end was the last one there
                     : throw new ArgumentException($"Cannot insert at line {Number(p)}: the file has {lines.Count} line(s)."),
                 _ => throw new ArgumentException($"Insert needs \"{AtNumber}\" or \"{AtRandom}\"."),
             };

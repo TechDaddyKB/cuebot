@@ -48,6 +48,13 @@ public static class MoveReportText
             }
         }
 
+        if (report.Voices.Count > 0) Heading("Voices");
+        foreach (var voice in report.Voices)
+        {
+            Line("- " + Voice(voice));
+            foreach (var note in voice.Notes) Line("    * " + note);
+        }
+
         foreach (var group in report.Items.GroupBy(i => i.Group))
         {
             Heading($"{MoveTexts.Title(group.Key)}: {N(group.Sum(i => i.Count))}");
@@ -101,6 +108,17 @@ public static class MoveReportText
         {
             Line($"<h3>{E(MoveTexts.Title(kind.Key))}</h3><ul>");
             foreach (var task in kind) Line($"<li>{E(task.Text)}{(task.Items.Count > 0 ? $"<br><span class=\"d\">For: {E(string.Join(", ", task.Items))}</span>" : "")}</li>");
+            Line("</ul>");
+        }
+        if (report.Voices.Count > 0)
+        {
+            Line("<h2>Voices</h2><ul>");
+            foreach (var voice in report.Voices)
+            {
+                Line($"<li>{E(Voice(voice))}");
+                if (voice.Notes.Count > 0) List(voice.Notes);
+                Line("</li>");
+            }
             Line("</ul>");
         }
         Line("<h2>Everything found</h2>");
@@ -169,6 +187,10 @@ public static class MoveReportText
     }
 
     private static string Title(MoveItem item) => item.Count == 1 ? item.Name : $"{item.Name}: {N(item.Count)}";
+
+    /// <summary>"joanna (Amazon Polly), 3 steps. In Cuebot: … Voice alias: …"</summary>
+    public static string Voice(MoveVoice voice) => $"{voice.Source} ({voice.Service}), {N(voice.Steps)} {(voice.Steps == 1 ? "step" : "steps")}."
+        + (voice.Speaks.Length > 0 ? $" In Cuebot: {voice.Speaks}." : "") + (voice.Alias.Length > 0 ? $" Voice alias: \"{voice.Alias}\"." : "");
 
     /// <summary>"Step 2 (Sound): Works in Cuebot after you pick the file."</summary>
     public static string Reason(MoveReason reason) => reason.Where.Length > 0 ? $"{reason.Where}: {reason.Text}" : reason.Text;

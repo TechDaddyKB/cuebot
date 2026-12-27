@@ -290,6 +290,47 @@ pictures, videos and slideshows, and line everything up. Changes save on their o
 
 The designer has its own page: [The overlay designer](overlay-designer.md).
 
+## Change an overlay from an action
+
+In **Actions**, choose **Add step › Overlays**.
+
+- **Show, hide or change a layer** picks one layer by name. **Toggle** switches it on or off.
+  **Read** gives the next step `%layerVisible%`. You can move or resize any layer, change text or its colour,
+  or swap a picture or video for one of the same kind. Pick the layer again if you rename it.
+- **Show once on an overlay** plays a sound or puts text, an image, a video or a YouTube video above the design.
+  Try `Welcome, %user%!` for five seconds. It leaves alerts, recent events, credits and totals alone.
+- **Stop temporary overlay items** stops the last item in this action with `%overlayItemId%`.
+  Pick **All** to clear this overlay's playing and waiting items.
+
+**Live changes** stay through browser reloads. **Reset** returns the layer to its design.
+Live changes and temporary items go away when you switch profiles or Cuebot restarts, and 15 minutes after the last
+streaming platform went offline. A short drop during your stream changes nothing. If Cuebot closes, OBS keeps the
+layers as they are until Cuebot is back.
+
+Tick **Save in the design** to keep just the change you are making. A step cannot change a layer that needs a code
+review. Showing the layer yourself does not approve its code.
+
+When you move a profile, steps can switch a matching widget on or off and show temporary items on their
+original overlay. Pick local files again. The move report lists differences in text styles and animations.
+Steps that show your own HTML once stay off.
+
+### Timing and placement
+
+**Percent** puts the centre of the item at that point on the canvas. Use 50 across and 50 down for the middle.
+**Pixels** places the top left corner. Choose a file with **Browse** to copy it into Cuebot (up to 200 MB),
+or paste a fixed HTTP or HTTPS link. A YouTube video must allow embedding.
+
+Set a time up to 600 seconds. Each entrance or exit adds one second. Use 0 for a sound or video to use its length
+after the start point, up to 600 seconds. If no page reports a length, Cuebot allows 12 seconds.
+Only the first connected page plays temporary audio. Closing it hands sound to the next page. The designer plays it
+only when no other page is open.
+
+**Together** starts now. **Replace** clears the other temporary items on this overlay. **Queue** waits until
+the playing items finish. Tick **Wait for it to finish** to hold the next action step. Its separate limit includes
+time in line. When that runs out the action continues and the item keeps its turn. `%overlayItemStatus%` tells you
+why the wait ended. If a local file has gone, the action continues with **File missing**.
+A finished timer cannot tell you whether OBS played the file.
+
 ## Alerts and polls on this page
 
 ### The Alerts box

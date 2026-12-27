@@ -16,6 +16,7 @@
   var SNAP = 8;
 
   var overlay = null;
+  var known = [];   // the layers as Cuebot last had them from, or sent them to, this page
   var elements = [];
   var waiting = [];   // ids of layers whose imported code waits for approval
   var selected = [];
@@ -98,11 +99,18 @@
     saveTimer = setTimeout(save, 500);
   }
 
+  /** Sends the layers with the ones this page last had, so Cuebot keeps what an action saved in the meantime. */
+  function postDesign() {
+    var sent = clone(overlay.layers);
+    return post(api + "?" + auth, { name: overlay.name, width: overlay.width, height: overlay.height, layers: sent, base: known })
+      .then(function (state) { known = sent; return state; });
+  }
+
   function save() {
     saveTimer = null;
     if (saving) { pendingSave = true; return; }
     saving = true;
-    post(api + "?" + auth, { name: overlay.name, width: overlay.width, height: overlay.height, layers: overlay.layers })
+    postDesign()
       .then(function (state) {
         elements = state.elements || [];
         setWaiting(state);
@@ -124,6 +132,7 @@
   function load(state, select) {
     overlay = state.overlay;
     waiting = state.needsApproval || [];
+    known = clone(overlay.layers);
     elements = state.elements || [];
     if (select) selected = [select];
     selected = selected.filter(function (id) { return layer(id); });
@@ -640,7 +649,7 @@
     if (!saveTimer && !saving) { fn(); return; }
     clearTimeout(saveTimer);
     saveTimer = null;
-    post(api + "?" + auth, { name: overlay.name, width: overlay.width, height: overlay.height, layers: overlay.layers })
+    postDesign()
       .then(fn).catch(function (e) { status("Could not save: " + e.message, true); });
   }
 
