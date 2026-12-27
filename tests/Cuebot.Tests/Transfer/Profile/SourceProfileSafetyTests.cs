@@ -244,6 +244,9 @@ public sealed class SourceProfileSafetyTests : IDisposable
     {
         _f.AddViewer("1", "anna");
         _f.Write();
+        Directory.CreateDirectory(_f.WorkRoot);
+        if (!OperatingSystem.IsWindows())
+            File.SetUnixFileMode(_f.WorkRoot, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute | UnixFileMode.OtherRead);
         var checkedMode = false;
         var progress = new Tell(s =>
         {
@@ -251,15 +254,52 @@ public sealed class SourceProfileSafetyTests : IDisposable
             checkedMode = true;
             const UnixFileMode others = ~(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
             foreach (var folder in Directory.GetDirectories(_f.WorkRoot).Append(_f.WorkRoot)) Assert.Equal((UnixFileMode)0, File.GetUnixFileMode(folder) & others);
+            foreach (var file in Directory.GetFiles(_f.WorkRoot, "*", SearchOption.AllDirectories))
+                Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(file));
         });
         var p = await _f.Reader().ReadAsync(_f.SettingsPath, progress);
         Assert.True(checkedMode || OperatingSystem.IsWindows());
         Assert.Equal(["pending.bin", "viewers.bin"], Directory.EnumerateFiles(Directory.GetDirectories(_f.WorkRoot).Single()).Select(Path.GetFileName).Order());
+        if (!OperatingSystem.IsWindows())
+            foreach (var file in Directory.GetFiles(_f.WorkRoot, "*", SearchOption.AllDirectories))
+                Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(file));
         Assert.Single(p.Viewers);
         Assert.Single(p.Viewers);   // more than once
         p.Dispose();
         _f.AssertNothingLeft();
         Assert.Throws<ObjectDisposedException>(() => p.Viewers.Count());
+    }
+
+    [Fact]
+    public async Task Pairs_names_the_file_system_treats_as_equivalent()
+    {
+        _f.Write();
+        var settings = Path.Combine(_f.Folder, "caf\u00e9.miu3");
+        var database = Path.Combine(_f.Folder, "cafe\u0301.db3");
+        File.Move(_f.SettingsPath, settings);
+        File.Move(_f.DatabasePath, database);
+        if (!File.Exists(Path.ChangeExtension(settings, ".db3"))) return;
+        using var profile = await _f.Reader().ReadAsync(settings);
+        Assert.Equal("Test streamer", profile.Info.Name);
+    }
+
+    [Fact]
+    public async Task Reports_when_a_chosen_folder_cannot_be_listed()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        _f.Write();
+        var mode = File.GetUnixFileMode(_f.Folder);
+        try
+        {
+            File.SetUnixFileMode(_f.Folder, UnixFileMode.None);
+            if (File.Exists(_f.SettingsPath)) return;
+            var failure = await FailsAsync(SourceProfileFailure.NotFound, _f.Folder);
+            Assert.Contains("may not open", failure.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            File.SetUnixFileMode(_f.Folder, mode);
+        }
     }
 
     [Fact]

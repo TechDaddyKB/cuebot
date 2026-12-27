@@ -28,7 +28,7 @@ internal sealed class SourceWorkFolder : IDisposable
         {
             CreatePrivate(root);
             var path = System.IO.Path.Combine(root, Guid.NewGuid().ToString("N"));
-            var held = new FileStream(path + LockExtension, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None);
+            var held = OpenLock(path + LockExtension, FileMode.CreateNew);
             try
             {
                 CreatePrivate(path);
@@ -52,6 +52,15 @@ internal sealed class SourceWorkFolder : IDisposable
 
     public string File(string name) => System.IO.Path.Combine(Path, name);
 
+    internal static FileStream OpenPrivate(string path, FileStreamOptions options)
+    {
+        if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        return new FileStream(path, options);
+    }
+
+    private static FileStream OpenLock(string path, FileMode mode) =>
+        OpenPrivate(path, new FileStreamOptions { Mode = mode, Access = FileAccess.ReadWrite, Share = FileShare.None });
+
     /// <summary>Deletes folders no running Cuebot uses. Returns how many; never throws.</summary>
     public static int CleanUp(string root)
     {
@@ -64,7 +73,7 @@ internal sealed class SourceWorkFolder : IDisposable
                 try
                 {
                     if (Linked(folder)) continue;
-                    using var free = new FileStream(folder + LockExtension, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+                    using var free = OpenLock(folder + LockExtension, FileMode.OpenOrCreate);
                     Directory.Delete(folder, recursive: true);
                     deleted++;
                 }

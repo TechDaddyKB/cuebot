@@ -175,7 +175,7 @@ public sealed class SourceProfileReader(AppPaths paths, AppLog? log = null)
         progress?.Report(new(SourceReadStage.Copying, 0, null));
         if (Directory.Exists(path))
         {
-            var found = SourceFiles.Find(path);
+            var found = SourceFiles.Find(path, reportDenied: true);
             path = found.Count switch
             {
                 0 => throw new SourceProfileException(SourceProfileFailure.NotAProfile, "There is no profile of another bot in this folder."),
@@ -216,7 +216,7 @@ public sealed class SourceProfileReader(AppPaths paths, AppLog? log = null)
         }
         catch (UnauthorizedAccessException)
         {
-            throw new SourceProfileException(SourceProfileFailure.NotFound, "Cuebot may not open this folder.");
+            throw SourceFiles.FolderDenied();
         }
     }
 

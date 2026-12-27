@@ -23,7 +23,7 @@ internal static class SourceFiles
     public const int CopyBytes = 1 << 20;
 
     /// <summary>The profiles in a folder, or in the "Settings" folder inside it.</summary>
-    public static IReadOnlyList<SourceProfileChoice> Find(string folder)
+    public static IReadOnlyList<SourceProfileChoice> Find(string folder, bool reportDenied = false)
     {
         try
         {
@@ -37,6 +37,7 @@ internal static class SourceFiles
                 if (found.Count > 0) return found;
             }
         }
+        catch (UnauthorizedAccessException) when (reportDenied) { throw FolderDenied(); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         return [];
     }
@@ -46,13 +47,15 @@ internal static class SourceFiles
     {
         var folder = Path.GetDirectoryName(Path.GetFullPath(settings))!;
         var stem = Path.GetFileNameWithoutExtension(settings);
-        string? database = null;
+        var expected = Path.Combine(folder, stem + SourceArchive.DatabaseExtension);
+        string? database = File.Exists(expected) ? expected : null;
+        if (File.Exists(Path.Combine(folder, stem + RollbackExtension))) throw UnfinishedRepair();
         foreach (var file in Directory.EnumerateFiles(folder))
         {
             var name = Path.GetFileName(file);
             if (name.Equals(stem + RollbackExtension, StringComparison.OrdinalIgnoreCase))
-                throw new SourceProfileException(SourceProfileFailure.UnfinishedRepair, "The other bot has not finished restoring this profile. Start it once, close it, and try again.");
-            if (name.Equals(stem + SourceArchive.DatabaseExtension, StringComparison.OrdinalIgnoreCase)) database = file;
+                throw UnfinishedRepair();
+            if (name.Equals(stem + SourceArchive.DatabaseExtension, StringComparison.OrdinalIgnoreCase)) database ??= file;
         }
         return (settings, database ?? throw SourceArchive.Incomplete());
     }
@@ -113,7 +116,10 @@ internal static class SourceFiles
     {
         try
         {
-            return new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.Asynchronous);
+            return SourceWorkFolder.OpenPrivate(path, new FileStreamOptions
+            {
+                Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None, BufferSize = 1, Options = FileOptions.Asynchronous,
+            });
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -155,6 +161,11 @@ internal static class SourceFiles
 
     private static SourceProfileException InUse() => new(SourceProfileFailure.InUse,
         "The other bot has this profile open or is saving it. Close the other bot completely, then try again.");
+
+    public static SourceProfileException FolderDenied() => new(SourceProfileFailure.NotFound, "Cuebot may not open this folder.");
+
+    private static SourceProfileException UnfinishedRepair() => new(SourceProfileFailure.UnfinishedRepair,
+        "The other bot has not finished restoring this profile. Start it once, close it, and try again.");
 
     private static async ValueTask<int> ReadAsync(FileStream from, byte[] buffer, CancellationToken cancel)
     {
