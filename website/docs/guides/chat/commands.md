@@ -209,9 +209,10 @@ Click **Apply extra rules** before you leave the command. The section opens on i
 
 For example, let three viewers start a dance together. Give `!dance` a reply or an action. Add **Cost in points**
 with a fixed amount of 5, then a **Viewer target** of 3 and a time of 30 seconds. The first two viewers pay
-nothing while they wait. When the third joins, Cuebot checks everyone again. If all three qualify, each pays 5,
-the waits start and the command runs once for the last viewer. Tick **Run once for each viewer in turn** to
-run it three times instead. People who are early are told how many are still missing. Repeating the command updates that viewer's entry. Linked accounts count once.
+nothing while they wait, and are told how many are still missing. When the third joins, Cuebot checks everyone
+again. If all three qualify, each pays 5, the waits start and the command runs once for the last viewer. Someone
+who can't pay any more loses their place, and the others keep waiting. Tick **Run once for each viewer in turn**
+to run it three times instead. Repeating the command updates that viewer's entry. Linked accounts count once.
 Zero seconds lets people join until the target is met. Closing Cuebot clears the waiting list and cooldowns.
 
 - **Allowed groups** accepts any one of the groups you list. For subscribers only, leave **Minimum role** at
@@ -231,8 +232,8 @@ Zero seconds lets people join until the target is met. Closing Cuebot clears the
 
 The first failed check stops the command. Nobody pays and no wait starts. Leave the reply empty for a short
 explanation, or write your own for each check. Variables like `%user%` work, and `%remaining%` gives the seconds
-left of a wait. Choose **Stay quiet** if your own **Command denied** or **Command cooldown** action answers. The default is one reply per rule every
-10 seconds. You can share that limit across a command, a kind of rule or all commands.
+left of a wait. Choose **Stay quiet** if your own **Command denied** or **Command cooldown** action answers.
+The default is one reply per rule every 10 seconds. You can share that limit across a command, a kind of rule or all commands.
 If the command never starts, Cuebot gives the points back and clears its waits, also when you close Cuebot while it
 is still in a queue. Tick **Also refund** to do that when a run starts and then fails. When it runs for each viewer,
 only the viewer whose run failed gets points back. A refund cannot undo things an action has already done.
