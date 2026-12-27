@@ -76,6 +76,9 @@ public sealed class ElementStore : IDisposable
         return true;
     }
 
+    /// <summary>Saves what is waiting now; returns why that failed, or null.</summary>
+    internal Exception? TrySave() => _file?.TrySave();
+
     private OverlayElement? Find(Guid id) => Document.Elements.FirstOrDefault(e => e.Id == id);
 
     private static string CleanName(string? name) => string.IsNullOrWhiteSpace(name) ? "Element" : name.Trim();
