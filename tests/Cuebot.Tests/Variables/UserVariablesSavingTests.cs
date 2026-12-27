@@ -115,4 +115,20 @@ public sealed class UserVariablesSavingTests : IDisposable
             }
         }
     }
+
+    [Fact]
+    public async Task A_save_during_bulk_changes_keeps_the_complete_batch()
+    {
+        using var log = new AppLog();
+        using (var users = new UserVariables(_paths, log))
+        {
+            users.Set("twitch", "1", null, "points", 0, true);
+            var batch = Enumerable.Range(1, 1000).Select(i => ("twitch",
+                i.ToString(System.Globalization.CultureInfo.InvariantCulture), (string?)null, (object?)5L)).ToArray();
+            await Task.WhenAll(Task.Run(users.Flush), Task.Run(() => users.SetMany("points", batch, true)));
+        }
+        using var reloaded = new UserVariables(_paths, log);
+        Assert.Equal(1000, reloaded.Snapshot().Count);
+        Assert.All(reloaded.Snapshot(), v => Assert.Equal("5", v.Text));
+    }
 }

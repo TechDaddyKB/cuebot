@@ -24,6 +24,7 @@ public sealed partial class PointsService
     public int ChangeMany(PointsBulkChange mode, long amount, bool presentOnly, ChatRoles role = ChatRoles.None, string? group = null,
         string? platform = null, bool applyMultipliers = false, string? currency = null)
     {
+        if (!Enum.IsDefined(mode)) throw new ArgumentOutOfRangeException(nameof(mode));
         if (amount < 0) throw new InvalidOperationException("The amount cannot be below zero");
         group = group?.Trim();
         if (string.IsNullOrEmpty(group)) group = null;
@@ -37,9 +38,9 @@ public sealed partial class PointsService
             rules = Json.Clone(c);
         }
 
-        var people = new Dictionary<string, (string Platform, string UserId, string Name, UserRecord? User)>(StringComparer.OrdinalIgnoreCase);
-        var known = _users?.All().Where(u => u.UserId.Length > 0).ToDictionary(u => UserKey(u.Platform, u.UserId), StringComparer.OrdinalIgnoreCase)
-                    ?? new Dictionary<string, UserRecord>(StringComparer.OrdinalIgnoreCase);
+        var people = new Dictionary<string, (string Platform, string UserId, string Name, UserRecord? User)>(StringComparer.Ordinal);
+        var known = _users?.All().Where(u => u.UserId.Length > 0).ToDictionary(u => UserKey(u.Platform, u.UserId), StringComparer.Ordinal)
+                    ?? new Dictionary<string, UserRecord>(StringComparer.Ordinal);
         void Add(string p, string id, string name, UserRecord? user)
         {
             if (id.Length == 0 || filter is not null && UserVariables.NormalizePlatform(p) != filter) return;
@@ -57,8 +58,21 @@ public sealed partial class PointsService
                 IsIgnored(names, who.Name) || IsIgnored(names, who.User?.UserName) || IsIgnored(names, who.User?.DisplayName);
             return Named(rules.IgnoredUsers) || rules.HideBots && (who.User?.IsBotAccount == true || Named(rules.KnownBots));
         }
+        // Snapshot links once. Looking up every viewer separately scans every link group each time.
+        var linked = new Dictionary<string, List<LinkedAccount>>(StringComparer.Ordinal);
+        var excluded = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var accounts in _links?.Groups ?? [])
+        {
+            var members = accounts.Accounts;
+            var skip = members.Any(a => Excluded((a.Platform, a.UserId, a.UserName, known.GetValueOrDefault(a.Key))));
+            foreach (var member in members)
+            {
+                linked[member.Key] = members;
+                if (skip) excluded.Add(member.Key);
+            }
+        }
         var chosen = people.Values
-            .Where(w => !Excluded(w))
+            .Where(w => !Excluded(w) && !excluded.Contains(UserKey(w.Platform, w.UserId)))
             .Where(w => role == ChatRoles.None || w.User is not null && (w.User.Roles & role) != ChatRoles.None)
             .Where(w => group is null || _groups!.GroupsOf(w.Platform, w.UserId, w.User?.UserName ?? w.Name).Contains(group, StringComparer.OrdinalIgnoreCase))
             .ToArray();
@@ -67,16 +81,22 @@ public sealed partial class PointsService
         var changed = 0;
         lock (_gate)
         {
-            var wallets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var wallets = new HashSet<string>(StringComparer.Ordinal);
             foreach (var who in chosen)
             {
                 // Linked accounts share one balance: change it once.
-                var wallet = Wallet(who.Platform, who.UserId);
-                if (!wallets.Add(wallet.Select(a => UserKey(a.Platform, a.UserId)).Order(StringComparer.Ordinal).First())) continue;
-                var paid = applyMultipliers && mode == PointsBulkChange.Add
-                    ? Multiplied(amount, who.Platform, who.UserId, who.Name, currency)
-                    : amount;
-                var old = Read(c, who.Platform, who.UserId);
+                var key = UserKey(who.Platform, who.UserId);
+                var members = linked.GetValueOrDefault(key);
+                if (!wallets.Add(members?[0].Key ?? key)) continue;
+                LinkedAccount[] wallet = [new(who.Platform, who.UserId, who.Name), .. members?.Where(a => a.Key != key) ?? []];
+                var paid = amount;
+                if (applyMultipliers && mode == PointsBulkChange.Add && amount > 0)
+                {
+                    var factor = Multiplier(who.Platform, who.UserId, who.Name, currency, who.User?.Roles);
+                    paid = factor >= (decimal)long.MaxValue / amount ? long.MaxValue
+                        : (long)Math.Round(amount * factor, MidpointRounding.AwayFromZero);
+                }
+                var old = wallet.Sum(a => ReadOwn(c, a.Platform, a.UserId));
                 var value = mode switch
                 {
                     PointsBulkChange.Add => old + Math.Min(paid, long.MaxValue - old),
@@ -86,7 +106,7 @@ public sealed partial class PointsService
                 changed++;
                 if (value != old || mode == PointsBulkChange.Set)
                     Write(c, who.Platform, who.UserId, who.Name.Length > 0 ? who.Name : null, value, "bulk",
-                        (p, id, name, balance) => writes.Add((p, id, name, balance)));
+                        (p, id, name, balance) => writes.Add((p, id, name, balance)), wallet);
             }
             _vars.SetMany(c.VariableName, writes, persist: true);
         }

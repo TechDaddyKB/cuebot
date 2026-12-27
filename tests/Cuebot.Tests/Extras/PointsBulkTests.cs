@@ -16,6 +16,7 @@ public sealed class PointsBulkTests : IDisposable
     private readonly UserVariables _vars;
     private readonly UserRegistry _users;
     private readonly PointsService _points;
+    private readonly AccountLinks _links;
     private int _perValue, _bulk, _points_changes;
 
     public PointsBulkTests()
@@ -23,7 +24,8 @@ public sealed class PointsBulkTests : IDisposable
         _bus = new EventBus(_log);
         _vars = new UserVariables(null, _log, _clock);
         _users = new UserRegistry(null, _bus, _log, _clock);
-        _points = new PointsService(_vars, null, _bus, _log, _users, [], _clock);
+        _links = new AccountLinks(null, _log, _clock);
+        _points = new PointsService(_vars, null, _bus, _log, _users, [], _clock, links: _links);
         Chat("alice", "1", "isSubscriber");
         Chat("bob", "2", "isVip");
         Chat("Nightbot", "3");
@@ -53,7 +55,10 @@ public sealed class PointsBulkTests : IDisposable
     [Fact]
     public void Everyone_here_gets_points_in_one_operation_without_bots()
     {
+        var thresholds = new EventRecorder(_bus, PointsEvents.ThresholdCrossed);
+        _points.UpdateSettings(s => s.Thresholds = [5]);
         Assert.Equal(2, _points.ChangeMany(PointsBulkChange.Add, 10, presentOnly: true));
+        Assert.Empty(thresholds.Events);
         Assert.Equal([10L, 10, 0, 40], Balances());
         Assert.Equal((0, 1, 1), (_perValue, _bulk, _points_changes));
     }
@@ -85,5 +90,51 @@ public sealed class PointsBulkTests : IDisposable
     {
         Assert.True(_points.IsPresent("Twitch", "1"));
         Assert.False(_points.IsPresent("Twitch", "9"));
+    }
+
+    [Fact]
+    public void Linked_accounts_receive_one_award_and_an_excluded_wallet_stays_unchanged()
+    {
+        _links.Link(new("Twitch", "1", "alice"), new("Kick", "k", "ally"));
+        _vars.Set("kick", "k", "ally", "points", 35L, true);
+        Assert.Equal(3, _points.ChangeMany(PointsBulkChange.Add, 10, false));
+        Assert.Equal(45, _points.Get("kick", "k"));
+        Assert.Equal(45, _points.Get("twitch", "1"));
+        Assert.Equal(2, _points.Rank("twitch", "1"));
+        Assert.Equal([50L, 45, 10], _points.Leaderboard().Select(e => e.Points));
+        _points.UpdateSettings(s => s.IgnoredUsers = ["ally"]);
+        _points.ChangeMany(PointsBulkChange.Remove, 20, false, platform: "Twitch");
+        Assert.Equal(45, _points.Get("kick", "k"));
+    }
+
+    [Fact]
+    public void Multiplying_a_large_award_still_respects_the_cap()
+    {
+        _points.UpdateSettings(s => s.MaxBalance = 500);
+        _points.SetUserMultiplier("Twitch", "1", 2);
+        _points.ChangeMany(PointsBulkChange.Add, long.MaxValue, false, applyMultipliers: true);
+        Assert.Equal([500L, 500, 0, 500], Balances());
+    }
+
+    [Fact]
+    public async Task A_hundred_thousand_balances_and_a_single_award_are_both_kept()
+    {
+        _vars.SetMany("points", [.. Enumerable.Range(1, 100_000).Select(i =>
+            ("kick", i.ToString(System.Globalization.CultureInfo.InvariantCulture), (string?)null, (object?)10L))], true);
+        var bulk = Task.Run(() => _points.ChangeMany(PointsBulkChange.Add, 1, false, platform: "kick"));
+        await Task.WhenAll(bulk, Task.Run(() => _points.Add("kick", "1", null, 5)));
+        Assert.Equal(100_000, await bulk);
+        Assert.Equal(16, _points.Get("kick", "1"));
+        Assert.Equal(11, _points.Get("kick", "100000"));
+    }
+
+    [Theory]
+    [InlineData("change", "99")]
+    [InlineData("who", "unknown")]
+    public async Task Unknown_choices_never_change_balances(string field, string value)
+    {
+        var step = new ChangePointsForManySubAction(_points, new GroupStore(null, _log, _bus));
+        Assert.False((await SubActionHarness.RunAsync(step, new() { [field] = value })).Success);
+        Assert.Equal([0L, 0, 0, 40], Balances());
     }
 }

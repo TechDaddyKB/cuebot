@@ -90,7 +90,7 @@ Gives points to every viewer who chatted recently. Good for a "thanks for being 
 
 ## Change points for many viewers
 
-Adds, removes or sets points for many viewers at once, for example 100 for everyone who is here, or only for subscribers. Excluded viewers and bots are left alone and balances stay within your maximum. It saves once and does not start the "points threshold reached" or "variable changed" triggers for each viewer.
+Changes each linked balance once, up to your limit. Skips excluded viewers and hidden bots, including their linked accounts. Refreshes balances without running points or variable triggers for each viewer.
 
 | Setting | What to put in |
 | --- | --- |

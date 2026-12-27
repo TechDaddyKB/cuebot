@@ -521,9 +521,14 @@ public sealed class ChangePointsForManySubAction(PointsService points, GroupStor
     public override Task<SubActionResult> ExecuteAsync(ActionRunContext context, ParameterValues p, CancellationToken ct)
     {
         var currency = PointsParameters.CurrencyOf(Points, p);
-        var change = Enum.TryParse<PointsBulkChange>(p["change"], out var parsed)
-            ? parsed
-            : throw new ArgumentException($"Unknown change '{p["change"]}'");
+        var change = p["change"] switch
+        {
+            "Add" => PointsBulkChange.Add,
+            "Remove" => PointsBulkChange.Remove,
+            "Set" => PointsBulkChange.Set,
+            var other => throw new ArgumentException($"Unknown change '{other}'"),
+        };
+        if (p["who"] is not (Everyone or Present)) throw new ArgumentException($"Unknown audience '{p["who"]}'");
         var role = p["role"] switch
         {
             "Anyone" => ChatRoles.None,

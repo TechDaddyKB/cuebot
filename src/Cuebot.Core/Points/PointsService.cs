@@ -1028,12 +1028,12 @@ public sealed partial class PointsService : IPeriodicService, IDisposable
         _links?.LinkedTo(platform, userId) ?? [new LinkedAccount(platform, userId, "")];
 
     private PointsChange Write(PointsCurrency c, string platform, string userId, string? userName, long value, string reason,
-        Action<string, string, string?, long>? store = null)
+        Action<string, string, string?, long>? store = null, IReadOnlyList<LinkedAccount>? wallet = null)
     {
         store ??= (p, id, name, balance) => _vars.Set(p, id, name, c.VariableName, balance, persist: true);
         if (string.IsNullOrWhiteSpace(platform)) throw new InvalidOperationException("No platform for the points user");
         if (string.IsNullOrEmpty(userId)) throw new InvalidOperationException("No user id for the points user");
-        var wallet = Wallet(platform, userId);
+        wallet ??= Wallet(platform, userId);
         var old = wallet.Sum(a => ReadOwn(c, a.Platform, a.UserId));
         if (value < 0) value = 0;
         if (c.MaxBalance > 0 && value > c.MaxBalance) value = c.MaxBalance;

@@ -746,7 +746,7 @@
       }
     },
     "points.changeMany": {
-      "description": "Adds, removes or sets points for many viewers at once, for example 100 for everyone who is here, or only for subscribers. Excluded viewers and bots are left alone and balances stay within your maximum. It saves once and does not start the \"points threshold reached\" or \"variable changed\" triggers for each viewer.",
+      "description": "Changes each linked balance once, up to your limit. Skips excluded viewers and hidden bots, including their linked accounts. Refreshes balances without running points or variable triggers for each viewer.",
       "fields": {
         "change": "Add points, take points away, or set every balance to the amount.",
         "amount": "How many points, a whole number like 100.",
