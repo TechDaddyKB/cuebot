@@ -49,19 +49,24 @@ public sealed class UserVariables : IViewerDataStore, IDisposable
     public const string FileName = "user-variables.json";
     private static readonly TimeSpan SaveDelay = TimeSpan.FromMilliseconds(500);
 
+    /// <summary>The longest a change waits when others keep coming, so a crash on a busy stream loses seconds, not hours.</summary>
+    private static readonly TimeSpan MaxSaveDelay = TimeSpan.FromSeconds(5);
+
     private readonly object _gate = new();
+    private readonly object _saveGate = new();   // one save at a time, in order; taken before _gate
     private readonly Dictionary<string, UserEntry> _users = new(StringComparer.Ordinal);
     private readonly JsonFile<UserVariablesDocument>? _file;
-    private readonly Timer? _saveTimer;
+    private readonly ITimer? _saveTimer;
     private readonly TimeProvider _clock;
     private bool _dirty;
+    private long _dirtySince;
 
     public UserVariables(AppPaths? paths, AppLog log, TimeProvider? clock = null)
     {
         _clock = clock ?? TimeProvider.System;
         if (paths is null) return;
         _file = new JsonFile<UserVariablesDocument>(paths.File(FileName), log);
-        _saveTimer = new Timer(_ => Save());
+        _saveTimer = _clock.CreateTimer(_ => Save(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         foreach (var record in _file.Value.Users)
         {
             if (string.IsNullOrWhiteSpace(record.Platform) || string.IsNullOrEmpty(record.UserId)) continue;
@@ -324,32 +329,38 @@ public sealed class UserVariables : IViewerDataStore, IDisposable
     private void MarkDirty()
     {
         if (_file is null) return;
+        if (!_dirty) _dirtySince = _clock.GetTimestamp();
         _dirty = true;
-        _saveTimer?.Change(SaveDelay, Timeout.InfiniteTimeSpan);
+        var left = MaxSaveDelay - _clock.GetElapsedTime(_dirtySince);
+        _saveTimer?.Change(left < TimeSpan.Zero ? TimeSpan.Zero : left < SaveDelay ? left : SaveDelay, Timeout.InfiniteTimeSpan);
     }
 
     private void Save()
     {
         if (_file is null) return;
-        lock (_gate)
+        lock (_saveGate)
         {
-            if (!_dirty) return;
-            _dirty = false;
+            List<UserVariablesRecord> users;
+            lock (_gate)
+            {
+                if (!_dirty) return;
+                _dirty = false;
+                users = _users.Values
+                    .Select(u => new UserVariablesRecord
+                    {
+                        Platform = u.Platform,
+                        UserId = u.UserId,
+                        UserName = u.UserName,
+                        Variables = u.Vars.Values.Where(e => e.Persisted)
+                            .ToDictionary(e => e.Name, e => e.Value, StringComparer.OrdinalIgnoreCase),
+                        LastWrite = u.Vars.Values.Where(e => e.Persisted).Select(e => e.LastWrite).DefaultIfEmpty().Max(),
+                    })
+                    .Where(r => r.Variables.Count > 0)
+                    .ToList();
+            }
+            // Sorting and writing take longest with many viewers, so points and variables stay usable meanwhile.
             _file.Value.Version = 1;
-            _file.Value.Users = _users.Values
-                .Select(u => new UserVariablesRecord
-                {
-                    Platform = u.Platform,
-                    UserId = u.UserId,
-                    UserName = u.UserName,
-                    Variables = u.Vars.Values.Where(e => e.Persisted)
-                        .ToDictionary(e => e.Name, e => e.Value, StringComparer.OrdinalIgnoreCase),
-                    LastWrite = u.Vars.Values.Where(e => e.Persisted).Select(e => e.LastWrite).DefaultIfEmpty().Max(),
-                })
-                .Where(r => r.Variables.Count > 0)
-                .OrderBy(r => r.Platform, StringComparer.Ordinal)
-                .ThenBy(r => r.UserId, StringComparer.Ordinal)
-                .ToList();
+            _file.Value.Users = users.OrderBy(r => r.Platform, StringComparer.Ordinal).ThenBy(r => r.UserId, StringComparer.Ordinal).ToList();
             _file.SaveNow();
         }
     }

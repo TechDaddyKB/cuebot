@@ -1,0 +1,118 @@
+using Cuebot.Core;
+using Cuebot.Core.Logging;
+using Cuebot.Core.Storage;
+using Cuebot.Core.Variables;
+
+namespace Cuebot.Tests.Variables;
+
+/// <summary>When viewer variables (points among them) reach the disk.</summary>
+public sealed class UserVariablesSavingTests : IDisposable
+{
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), "cuebot-tests-" + Guid.NewGuid().ToString("N"));
+    private readonly AppPaths _paths;
+
+    public UserVariablesSavingTests() => _paths = new AppPaths(_folder);
+
+    public void Dispose() => Directory.Delete(_folder, recursive: true);
+
+    [Fact]
+    public void A_single_change_is_saved_after_a_short_quiet_time()
+    {
+        var clock = new ManualClock();
+        using var users = new UserVariables(_paths, new AppLog(), clock);
+        users.Set("twitch", "1", "ann", "points", 5, persist: true);
+        clock.Advance(TimeSpan.FromMilliseconds(400));
+        Assert.Null(Saved());
+        clock.Advance(TimeSpan.FromMilliseconds(100));
+        Assert.Equal("5", Saved());
+    }
+
+    [Fact]
+    public void Steady_changes_are_saved_within_seconds()
+    {
+        var clock = new ManualClock();
+        using var users = new UserVariables(_paths, new AppLog(), clock);
+        for (var i = 1; i <= 120; i++)   // twelve seconds, never quiet for long enough
+        {
+            users.Set("twitch", "1", "ann", "points", i, persist: true);
+            clock.Advance(TimeSpan.FromMilliseconds(100));
+            if (i >= 50) Assert.InRange(int.Parse(Saved() ?? "0"), i - 50, i);
+        }
+    }
+
+    [Fact]
+    public async Task Changes_made_during_saves_all_reach_the_disk()
+    {
+        using (var users = new UserVariables(_paths, new AppLog()))
+        {
+            var writers = Enumerable.Range(0, 4).Select(w => Task.Run(() =>
+            {
+                for (var i = 0; i < 500; i++) users.Increment("twitch", (i % 50).ToString(), null, "points", 1, persist: true);
+            })).ToArray();
+            var all = Task.WhenAll(writers);
+            while (!all.IsCompleted) users.Flush();
+            await all;
+        }
+        using var reloaded = new UserVariables(_paths, new AppLog());
+        Assert.All(Enumerable.Range(0, 50), id => Assert.Equal("40", reloaded.GetText("twitch", id.ToString(), "points")));
+    }
+
+    /// <summary>What a restart would read now.</summary>
+    private string? Saved()
+    {
+        var file = _paths.File(UserVariables.FileName);
+        if (!File.Exists(file)) return null;
+        using var json = new JsonFile<UserVariablesDocument>(file, new AppLog());
+        return json.Value.Users.SingleOrDefault()?.Variables["points"]?.ToString();
+    }
+
+    private sealed class ManualClock : TimeProvider
+    {
+        private long _now;
+        private readonly List<ManualTimer> _timers = [];
+
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+        public override long GetTimestamp() => _now;
+        public override DateTimeOffset GetUtcNow() => DateTimeOffset.UnixEpoch.AddTicks(_now);
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            var timer = new ManualTimer(this, () => callback(state));
+            timer.Change(dueTime, period);
+            _timers.Add(timer);
+            return timer;
+        }
+
+        public void Advance(TimeSpan time)
+        {
+            _now += time.Ticks;
+            foreach (var timer in _timers) timer.FireIfDue();
+        }
+
+        private sealed class ManualTimer(ManualClock clock, Action fire) : ITimer
+        {
+            private long? _due;
+
+            public bool Change(TimeSpan dueTime, TimeSpan period)
+            {
+                _due = dueTime == Timeout.InfiniteTimeSpan ? null : clock._now + dueTime.Ticks;
+                return true;
+            }
+
+            public void FireIfDue()
+            {
+                if (_due is not { } due || due > clock._now) return;
+                _due = null;
+                fire();
+            }
+
+            public void Dispose() => _due = null;
+
+            public ValueTask DisposeAsync()
+            {
+                Dispose();
+                return ValueTask.CompletedTask;
+            }
+        }
+    }
+}
