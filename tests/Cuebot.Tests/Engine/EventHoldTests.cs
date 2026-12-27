@@ -177,4 +177,34 @@ public sealed class EventHoldTests : IDisposable
         Assert.Equal(["a", "b", "c"], seen);
         Assert.True(waited);
     }
+
+    [Fact]
+    public async Task A_stuck_handler_aborts_the_hold_and_releases_waiters()
+    {
+        var hold = new EventHold(_h.Log, _ => { }) { LongestHandler = TimeSpan.Zero };
+        Assert.True(hold.Enter(Event("running")));
+        await Assert.ThrowsAsync<Cuebot.Core.Transfer.ImportFailedException>(() => hold.StartAsync());
+        Assert.False(hold.IsOn);
+        hold.Leave();
+        using var next = await hold.StartAsync();
+        Assert.True(hold.IsOn);
+    }
+
+    [Fact]
+    public async Task Moderation_decides_once_before_chat_waits()
+    {
+        var checkedCount = 0;
+        var seen = new List<string>();
+        _h.Bus.Allows = e => { checkedCount++; return e.Type != "blocked"; };
+        _h.Bus.Subscribe(e => seen.Add(e.Type));
+        using (await _h.Bus.HoldAsync())
+        {
+            Assert.False(_h.Bus.TryPublish(Event("blocked")));
+            Assert.True(_h.Bus.TryPublish(Event("allowed")));
+            Assert.Equal(2, checkedCount);
+            Assert.Empty(seen);
+        }
+        Assert.Equal(["allowed"], seen);
+        Assert.Equal(2, checkedCount);
+    }
 }

@@ -45,14 +45,18 @@ public sealed partial class ImportedViewers
     {
         var names = _to.Points.Currencies.Where(c => c.Imported is not null).DistinctBy(c => c.Imported!.Id).ToDictionary(c => c.Imported!.Id, c => c.Name);
         return [.. waiting.Select(w => new WaitingViewer(w.Id, w.Reason, [.. w.Accounts, .. w.Others ?? []],
-            (w.Points ?? []).Where(p => names.ContainsKey(p.Key)).ToDictionary(p => names[p.Key], p => p.Value), w.Minutes, w.Title ?? "", w.Note ?? "", w.LastActive) { OnlyALink = w.LinkTo is not null })];
+            (w.Points ?? []).Where(p => names.ContainsKey(p.Key)).ToDictionary(p => names[p.Key], p => p.Value), w.Minutes, w.Title ?? "", w.Note ?? "", w.LastActive) { OnlyALink = w.LinkTo is not null, Entry = w })];
     }
 
     /// <summary>
     /// The streamer says who a waiting viewer is: this account gets their points, watch time and notes, on top of what it has.
     /// A later import knows it too. False when they are no longer waiting, or when that viewer was erased.
     /// </summary>
-    public Task<bool> GiveAsync(Guid waiting, ViewerRef account)
+    public Task<bool> GiveAsync(Guid waiting, ViewerRef account) => GiveAsync(waiting, account, null);
+
+    public Task<bool> GiveAsync(WaitingViewer shown, ViewerRef account) => GiveAsync(shown.Id, account, shown.Entry);
+
+    private Task<bool> GiveAsync(Guid waiting, ViewerRef account, WaitingEntry? shown)
     {
         account = account with { Platform = account.Platform.Trim().ToLowerInvariant(), UserId = account.UserId.Trim() };
         if (!ViewerPeople.IsId(account.Platform, account.UserId)) return Task.FromResult(false);
@@ -61,6 +65,7 @@ public sealed partial class ImportedViewers
             lock (_writing)
             {
                 if (IsErased(_state, account) || _state.Waiting.Find(w => w.Id == waiting && w.LinkTo is null) is not { } entry) return false;
+                if (shown is not null && shown != entry) throw new ImportStaleException();
                 if (account.Platform == ViewerData.YouTube && new YouTubeFacts(this, _state).Of(account.UserId, entry.LastActive) is not null) return false;
                 try { Give([(entry, account)], known: true); }
                 catch (ImportStaleException) { return false; }
@@ -74,11 +79,16 @@ public sealed partial class ImportedViewers
     /// The streamer leaves a waiting viewer out for good: what they had in the other bot is deleted here, and a later import does not
     /// bring it back. False when they are no longer waiting, or are in Cuebot and only a link waits.
     /// </summary>
-    public Task<bool> LeaveOutAsync(Guid waiting) => ChangeWaiting(() =>
+    public Task<bool> LeaveOutAsync(Guid waiting) => LeaveOutAsync(waiting, null);
+
+    public Task<bool> LeaveOutAsync(WaitingViewer shown) => LeaveOutAsync(shown.Id, shown.Entry);
+
+    private Task<bool> LeaveOutAsync(Guid waiting, WaitingEntry? shown) => ChangeWaiting(() =>
     {
         lock (_writing)
         {
             if (_state.Waiting.Find(w => w.Id == waiting && w.LinkTo is null) is not { } entry) return false;
+            if (shown is not null && shown != entry) throw new ImportStaleException();
             using var mine = _files.Lock(_state);
             var now = _state.Copy();
             now.Waiting = [.. now.Waiting.Where(w => w != entry)];

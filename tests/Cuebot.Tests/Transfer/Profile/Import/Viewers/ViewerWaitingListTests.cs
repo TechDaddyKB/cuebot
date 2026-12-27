@@ -120,4 +120,17 @@ public sealed class ViewerWaitingListTests : IAsyncDisposable
         Assert.Empty(_w.Viewers.Waiting());
         Assert.False(await _w.Viewers.GiveAsync(Guid.Parse(id), new("twitch", "77", "bob")));
     }
+
+    [Fact]
+    public async Task A_confirmation_for_fifty_points_cannot_give_or_remove_a_hundred()
+    {
+        var id = _w.Add("Kick:", 50, name: "bob");
+        await _w.ImportAsync();
+        var shown = Assert.Single(_w.Viewers.Waiting());
+        _w.Change(id, 100);
+        await _w.ImportAsync();
+        await Assert.ThrowsAsync<ImportStaleException>(() => _w.Viewers.GiveAsync(shown, new("twitch", "77", "bob")));
+        await Assert.ThrowsAsync<ImportStaleException>(() => _w.Viewers.LeaveOutAsync(shown));
+        Assert.Equal(100, Assert.Single(Assert.Single(_w.Viewers.Waiting()).Points).Value);
+    }
 }

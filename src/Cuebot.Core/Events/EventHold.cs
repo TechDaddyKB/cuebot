@@ -11,13 +11,14 @@ internal sealed class EventHold(AppLog log, Action<BotEvent> deliver)
     /// <summary>Far more than the busiest chat sends while an import writes.</summary>
     internal const int Most = 10_000;
 
-    private static readonly TimeSpan LongestHandler = TimeSpan.FromSeconds(5);
+    internal TimeSpan LongestHandler { get; init; } = TimeSpan.FromSeconds(5);
 
     private readonly Lock _gate = new();
     private readonly Queue<BotEvent> _waiting = new();
     private volatile TaskCompletionSource? _released;
     private volatile bool _keeps;
     private int _holders, _running;
+    private bool _draining;
     private long _dropped;
 
     /// <summary>Actions and timers have to wait.</summary>
@@ -58,8 +59,16 @@ internal sealed class EventHold(AppLog log, Action<BotEvent> deliver)
         }
         Interlocked.MemoryBarrier();
         var started = Environment.TickCount64;
-        // Handlers are quick. One that hangs must not keep the import from ever starting.
-        while (Volatile.Read(ref _running) > 0 && Environment.TickCount64 - started < LongestHandler.TotalMilliseconds) await Task.Delay(5).ConfigureAwait(false);
+        // A stuck handler must neither block forever nor run across a balance change.
+        while (Volatile.Read(ref _running) > 0)
+        {
+            if (Environment.TickCount64 - started >= LongestHandler.TotalMilliseconds)
+            {
+                Release();
+                throw new Transfer.ImportFailedException("Cuebot is still handling an event. Wait a moment and try again. Nothing was changed.", true, new InvalidOperationException());
+            }
+            await Task.Delay(5).ConfigureAwait(false);
+        }
         return new Holder(this);
     }
 
@@ -72,15 +81,24 @@ internal sealed class EventHold(AppLog log, Action<BotEvent> deliver)
             (released, _released) = (_released, null);
         }
         released?.SetResult();
+        lock (_gate)
+        {
+            if (_draining) return;
+            _draining = true;
+        }
         while (true)
         {
             BotEvent? next;
             long dropped;
             lock (_gate)
             {
-                if (_holders > 0) return;   // the next hold keeps the rest
+                if (_holders > 0)
+                {
+                    _draining = false;
+                    return;   // the next hold keeps the rest
+                }
                 (dropped, _dropped) = (_waiting.Count == 0 ? _dropped : 0, _waiting.Count == 0 ? 0 : _dropped);
-                if (!_waiting.TryDequeue(out next)) _keeps = false;
+                if (!_waiting.TryDequeue(out next)) _keeps = _draining = false;
                 else Interlocked.Increment(ref _running);   // a new hold must wait for replay, too
             }
             if (dropped > 0) log.Warn("Events", $"{dropped} events came while an import was writing and were too many to keep");

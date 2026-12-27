@@ -233,7 +233,7 @@ public sealed class MoveWaitingViewModel : ObservableObject, IAsyncDisposable
 
     private async Task GiveAsync(MoveWaitingRow row, ViewerRef account)
     {
-        var given = await TryAsync(() => _viewers.GiveAsync(row.Viewer.Id, account));
+        var given = await TryAsync(() => _viewers.GiveAsync(row.Viewer, account));
         Giving = null;
         if (given is not null) Message = given == true ? $"{MoveWaitingRow.Say(account)} has it now." : "That did not work: this viewer no longer waits, or the account cannot get it. The list is up to date now.";
         await RefreshAsync();
@@ -243,7 +243,7 @@ public sealed class MoveWaitingViewModel : ObservableObject, IAsyncDisposable
         [$"What they had in the other bot is deleted here: {row.Owns}.", "A later import does not bring it back. This cannot be undone."],
         "Leave out", () => Confirm = null, async () =>
         {
-            var left = await TryAsync(() => _viewers.LeaveOutAsync(row.Viewer.Id));
+            var left = await TryAsync(() => _viewers.LeaveOutAsync(row.Viewer));
             if (left is not null) Message = left == true ? $"{row.Name} was left out." : "This viewer no longer waits.";
             await RefreshAsync();
         });

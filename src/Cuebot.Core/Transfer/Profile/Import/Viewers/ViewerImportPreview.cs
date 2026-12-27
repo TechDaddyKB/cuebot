@@ -78,6 +78,7 @@ public sealed record WaitingViewer(Guid Id, ViewerWaitReason Reason, IReadOnlyLi
 {
     /// <summary>The person is in Cuebot already. Only the link to this account waits.</summary>
     public bool OnlyALink { get; init; }
+    internal WaitingEntry? Entry { get; init; }
 
     public override string ToString() => $"{nameof(WaitingViewer)} ({Reason})";
 }
