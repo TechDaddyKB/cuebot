@@ -22,7 +22,7 @@ sealed interface StreamState {
     data object Connecting : StreamState
     data object Connected : StreamState
     /** Waiting [retryIn] seconds after [error] before the next attempt. */
-    data class Reconnecting(val retryIn: Double, val error: String) : StreamState
+    data class Reconnecting(val retryIn: Double, val error: String, val busy: Boolean = false) : StreamState
 }
 
 /**
@@ -38,6 +38,7 @@ internal object EventStream {
             onState(StreamState.Connecting)
             val parser = ServerSentEventParser(lastEventId)
             var problem: String
+            var busy = false
             val call = http.newCall(request(lastEventId))
             try {
                 coroutineScope {
@@ -50,6 +51,7 @@ internal object EventStream {
                         call.await().use {
                             CuebotException.forStatus(it.code, "")?.let { error ->
                                 if (error is CuebotException.Unauthorized || error is CuebotException.NotFound) throw error
+                                busy = error is CuebotException.TooManyStreams
                                 throw IOException(error.message)
                             }
                             onState(StreamState.Connected)
@@ -80,7 +82,7 @@ internal object EventStream {
             lastEventId = parser.lastEventId
             val wait = parser.retryMilliseconds?.let { max(it / 1000.0, backoff.delay(attempt)) } ?: backoff.delay(attempt)
             attempt++
-            onState(StreamState.Reconnecting(wait, problem))
+            onState(StreamState.Reconnecting(wait, problem, busy))
             delay((wait * 1000).toLong())
         }
     }.flowOn(Dispatchers.IO)

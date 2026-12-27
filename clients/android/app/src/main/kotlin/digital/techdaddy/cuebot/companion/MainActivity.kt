@@ -27,8 +27,8 @@ class MainActivity : ComponentActivity() {
         const val ASKED_NOTIFICATIONS = "askedNotifications"
     }
 
-    /** A cuebot://pair link this activity was opened with, waiting for the user to confirm it. */
     private var openMods by mutableStateOf(false)
+    /** A cuebot://pair link this activity was opened with, waiting for the user to confirm it. */
     private var pendingLink by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {

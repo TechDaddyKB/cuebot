@@ -129,7 +129,7 @@ class ApprovalsViewModel(
 
     private fun decide(change: PendingChange, approve: Boolean) {
         val client = connection.session.value?.client ?: return
-        if (change.id in _state.value.deciding) return
+        if (change.id in _state.value.deciding || change !in _state.value.pending) return
         _state.update { it.copy(deciding = it.deciding + change.id) }
         val force = approve && change.id in _state.value.conflicts
         viewModelScope.launch {
@@ -141,7 +141,7 @@ class ApprovalsViewModel(
                     ChangeDecision.Result.Failed -> "Cuebot tried, but it did not work. The desktop log says why."
                     ChangeDecision.Result.Rejected -> "Rejected. Nothing changed."
                     ChangeDecision.Result.Conflict -> "'${change.target}' changed since ${change.member} asked. Approve anyway replaces your version."
-                    ChangeDecision.Result.NotPending -> "That change was already decided, or it expired."
+                    ChangeDecision.Result.NotPending -> noLongerPending(change)
                 }
                 _state.update { s ->
                     val conflicts = if (d.result == ChangeDecision.Result.Conflict) s.conflicts + change.id else s.conflicts - change.id
@@ -152,12 +152,18 @@ class ApprovalsViewModel(
             } catch (e: CuebotException) {
                 if (connection.session.value?.client !== client) return@launch
                 connection.report(e)
-                _state.update { it.copy(messageId = change.id, message = if (e is CuebotException.NotFound) "That change was already decided, or it expired." else e.message) }
+                _state.update { it.copy(messageId = change.id, message = if (e is CuebotException.NotFound) noLongerPending(change) else e.message) }
                 refresh()
             } finally {
                 if (connection.session.value?.client === client) _state.update { it.copy(deciding = it.deciding - change.id) }
             }
         }
+    }
+
+    private fun noLongerPending(change: PendingChange): String = when {
+        change.expires <= 0 -> "That change was already decided, or it expired."
+        change.expires <= System.currentTimeMillis() -> "That request expired."
+        else -> "That request was already decided."
     }
 
     fun clearMessage() = _state.update { it.copy(message = null) }

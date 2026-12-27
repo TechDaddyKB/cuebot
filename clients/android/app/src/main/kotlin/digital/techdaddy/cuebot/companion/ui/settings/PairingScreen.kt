@@ -13,16 +13,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentPaste
@@ -72,6 +67,7 @@ fun PairingScreen(vm: SettingsViewModel, close: () -> Unit) {
     var cameraAllowed by rememberSaveable {
         mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
     }
+    var alternative by rememberSaveable { mutableStateOf(false) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
     var host by rememberSaveable { mutableStateOf("") }
     var apiPort by rememberSaveable { mutableStateOf(CuebotEndpoint.DEFAULT_API_PORT.toString()) }
@@ -92,6 +88,7 @@ fun PairingScreen(vm: SettingsViewModel, close: () -> Unit) {
 
     val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
+        alternative = true
         scope.launch {
             val codes = QrImageReader.codes(context, uri)
             when {
@@ -113,7 +110,7 @@ fun PairingScreen(vm: SettingsViewModel, close: () -> Unit) {
                     actions = {
                         if (!scanning) {
                             TextButton(
-                                onClick = { error = vm.pairManually(host, apiPort, httpPort, token, deckToken, name); if (error == null) close() },
+                                onClick = { alternative = false; error = vm.pairManually(host, apiPort, httpPort, token, deckToken, name); if (error == null) close() },
                                 enabled = host.isNotBlank(),
                                 modifier = Modifier.testTag("pair-confirm"),
                             ) { Text("Pair") }
@@ -127,7 +124,7 @@ fun PairingScreen(vm: SettingsViewModel, close: () -> Unit) {
                 if (!split) PairHelp()
                 if (scanning) {
                     if (hasCamera && cameraAllowed) {
-                        QrScanner(onCode = ::pair, modifier = Modifier.fillMaxWidth().height(minOf(300.dp, height * 0.35f))
+                        QrScanner(onCode = { alternative = false; pair(it) }, modifier = Modifier.fillMaxWidth().height(minOf(300.dp, height * 0.35f))
                             .clip(RoundedCornerShape(12.dp)).testTag("qr-scanner"))
                     } else Hint("Camera access is off. Choose a picture, paste a link or enter the details.")
                     TextButton(onClick = { scanning = false; error = null }) { Text("Enter the details instead") }
@@ -140,7 +137,7 @@ fun PairingScreen(vm: SettingsViewModel, close: () -> Unit) {
                     Field(name, { name = it }, "Name (optional)", "pair-name", KeyboardType.Text)
                     if (hasCamera) TextButton(onClick = { error = null; scanning = true }) { Text("Scan the QR code instead") }
                 }
-                error?.let { Text(it, color = colors.bad, modifier = Modifier.testTag("pair-error")
+                if (!alternative) error?.let { Text(it, color = colors.bad, modifier = Modifier.testTag("pair-error")
                     .semantics { liveRegion = LiveRegionMode.Assertive }) }
             }) { split ->
                 val rowColors = ListItemDefaults.colors(containerColor = colors.card)
@@ -156,12 +153,15 @@ fun PairingScreen(vm: SettingsViewModel, close: () -> Unit) {
                     leadingContent = { Icon(Icons.Filled.ContentPaste, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
                     colors = rowColors,
                     modifier = Modifier.clip(RoundedCornerShape(bottomStart = 12.dp, bottomEnd = 12.dp)).testTag("pair-paste").clickable {
+                        alternative = true
                         val clip = context.getSystemService(ClipboardManager::class.java)?.primaryClip
                         val text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()?.trim()
                         if (text.isNullOrEmpty()) error = "Copy the pairing link from Cuebot, then try again."
                         else pair(text)
                     },
                 )
+                if (alternative) error?.let { Text(it, color = colors.bad, modifier = Modifier.testTag("pair-error")
+                    .semantics { liveRegion = LiveRegionMode.Assertive }) }
                 if (split) PairHelp()
                 Hint("A screenshot of the code works too, for example one sent from the computer.")
 

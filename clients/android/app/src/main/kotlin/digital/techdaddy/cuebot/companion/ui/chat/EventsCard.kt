@@ -41,6 +41,14 @@ import digital.techdaddy.cuebot.companion.ui.theme.LocalCuebotColors
 import digital.techdaddy.cuebot.core.FeedItem
 import digital.techdaddy.cuebot.core.feedKindLabel
 
+internal data class EventLayout(val panel: Boolean, val compact: Boolean, val listHeight: Float)
+
+internal fun eventLayout(width: Float, height: Float, scale: Float, keyboard: Boolean) = EventLayout(
+    panel = !keyboard && width >= 800f && scale < 1.5f,
+    compact = keyboard || height < 420f || scale >= 1.5f,
+    listHeight = minOf(220f, height / 3),
+)
+
 /** Width of the events card beside chat on wide screens. */
 internal val EventsPanelWidth = 320.dp
 

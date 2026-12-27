@@ -142,6 +142,29 @@ class DeckViewModelTest {
         assertTrue(vm.state.value.deckNeedsPairing)
     }
 
+    @Test fun retryFromTheDeckCardStartsLiveUpdatesWithoutChangingTheSession() {
+        cuebot.route("GET /api/v1/decks", json("busy", 503))
+        val vm = viewModel()
+        cuebot.pair()
+        eventually { vm.state.value.decksError != null && cuebot.connection.status.value is ConnectionStatus.Online }
+        val session = cuebot.connection.session.value
+        oneDeck()
+        vm.refreshDecks()
+        eventually { vm.state.value.view?.id == "d1" }
+        assertTrue(session === cuebot.connection.session.value)
+    }
+
+    @Test fun failedPageChangeDoesNotReplay() {
+        oneDeck()
+        cuebot.route("POST /deck/d1/page", json("busy", 500))
+        val vm = viewModel()
+        cuebot.pair()
+        eventually { vm.state.value.view != null }
+        vm.page(1)
+        eventually { vm.state.value.notification?.title == "Couldn’t change page. Try again." }
+        assertEquals(1, cuebot.requested("POST /deck/d1/page"))
+    }
+
     @Test fun theStreamClosesInTheBackground() {
         oneDeck()
         val vm = viewModel()

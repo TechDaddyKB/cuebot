@@ -35,6 +35,9 @@ class Connection(
     val status: StateFlow<ConnectionStatus> = _status
     private val _session = MutableStateFlow<Session?>(null)
     val session: StateFlow<Session?> = _session
+    // An identical status response still wakes failed snapshot loads after an explicit Retry.
+    private val successes = MutableStateFlow(0L)
+    val successfulChecks: StateFlow<Long> = successes
     private var checkJob: Job? = null
 
     init {
@@ -54,7 +57,10 @@ class Connection(
             return
         }
         val current = _session.value
-        if (current?.cuebotId != id || current.client.endpoint != endpoint) _session.value = Session(id, newClient(endpoint))
+        if (current?.cuebotId != id || current.client.endpoint != endpoint) {
+            _status.value = ConnectionStatus.Checking
+            _session.value = Session(id, newClient(endpoint))
+        }
         check()
     }
 
@@ -62,10 +68,11 @@ class Connection(
         val session = _session.value ?: return
         checkJob?.cancel()
         checkJob = scope.launch {
-            _status.value = ConnectionStatus.Checking
+            if (_status.value !is ConnectionStatus.Online) _status.value = ConnectionStatus.Checking
             _status.value = try {
                 val status = session.client.status()
                 paired.learnInstanceId(status.app.instanceId, session.cuebotId)
+                successes.value++
                 ConnectionStatus.Online(status)
             } catch (e: CancellationException) {
                 throw e   // a newer check is on its way

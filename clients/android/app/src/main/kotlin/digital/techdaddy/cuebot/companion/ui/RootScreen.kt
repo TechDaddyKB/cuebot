@@ -1,5 +1,10 @@
 package digital.techdaddy.cuebot.companion.ui
 
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
@@ -11,7 +16,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
 import digital.techdaddy.cuebot.companion.ui.mod.InviteDialog
 import digital.techdaddy.cuebot.companion.ui.settings.PairingScreen
-import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -28,7 +32,6 @@ import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.PermanentDrawerSheet
-import androidx.compose.material3.PermanentNavigationDrawer
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
@@ -57,12 +60,10 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Lan
 import androidx.compose.material.icons.filled.PanTool
-import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Wifi
-import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material.icons.filled.KeyOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
@@ -157,9 +158,19 @@ fun RootScreen(container: AppContainer, startTab: Tab, pendingLink: String?, onL
     // The side menu (issue #45): a hamburger opens it and choosing a section closes it; "Keep menu open" in Settings
     // pins it beside the content on wide screens. Stream mode hides it with everything else.
     val values by container.store.values.collectAsStateWithLifecycle()
+    val computers by container.paired.state.collectAsStateWithLifecycle()
     val waiting = approvals.state.collectAsStateWithLifecycle().value.pending.size
     val board by dashboard.state.collectAsStateWithLifecycle()
     val drawer = rememberDrawerState(DrawerValue.Closed)
+    val focus = remember { FocusRequester() }
+    var restoreFocus by remember { mutableStateOf(false) }
+    LaunchedEffect(drawer.isOpen) {
+        if (drawer.isOpen) restoreFocus = true
+        else if (restoreFocus) {
+            restoreFocus = false
+            runCatching { focus.requestFocus() }
+        }
+    }
     val scope = rememberCoroutineScope()
     var pairing by rememberSaveable { mutableStateOf(false) }
     var joining by rememberSaveable { mutableStateOf(false) }
@@ -190,15 +201,16 @@ fun RootScreen(container: AppContainer, startTab: Tab, pendingLink: String?, onL
         LaunchedEffect(pinned, streamMode) { if (pinned || streamMode) drawer.snapTo(DrawerValue.Closed) }
         val openMenu: (() -> Unit)? = if (pinned || streamMode) null else ({ scope.launch { drawer.open() } })
         val body: @Composable () -> Unit = {
-            CompositionLocalProvider(LocalOpenMenu provides openMenu, LocalMenuBadge provides waiting,
+            CompositionLocalProvider(LocalOpenMenu provides openMenu, LocalMenuBadge provides waiting, LocalMenuFocus provides focus,
                 LocalNavigate provides navigate, LocalPair provides { pairing = true }, LocalJoin provides { joining = true }) {
                 Scaffold(containerColor = colors.ground, contentColor = colors.text) { padding ->
-                    Box(Modifier.fillMaxSize().padding(bottom = if (tab == Tab.Deck) 0.dp else padding.calculateBottomPadding())) {
+                    val bottom = if (tab == Tab.Deck) 0.dp else padding.calculateBottomPadding()
+                    Box(Modifier.fillMaxSize().padding(bottom = bottom).consumeWindowInsets(PaddingValues(bottom = bottom))) {
                         when (tab) {
                             Tab.Deck -> DeckScreen(deck, container, streamMode, onStreamMode = { streamMode = it }, goToSettings = { tab = Tab.Settings })
                             Tab.Dashboard -> DashboardScreen(dashboard, container, goToSettings = { tab = Tab.Settings })
                             Tab.Chat -> ChatScreen(chat, container, board, goToSettings = { tab = Tab.Settings })
-                            Tab.Mods -> ModScreen(mods, approvals, container.connection.endpoint?.name)
+                            Tab.Mods -> ModScreen(mods, approvals, computers.active?.name)
                             Tab.Settings -> SettingsScreen(settings)
                         }
                     }
@@ -255,10 +267,19 @@ val PINNED_MENU_MIN_WIDTH = 600.dp
 internal val LocalPair = compositionLocalOf<() -> Unit> { {} }
 internal val LocalJoin = compositionLocalOf<() -> Unit> { {} }
 internal val LocalNavigate = compositionLocalOf<(Tab) -> Unit> { {} }
+private val LocalMenuFocus = compositionLocalOf { FocusRequester() }
 val LocalOpenMenu = compositionLocalOf<(() -> Unit)?> { null }
 
 /** How many mod changes wait for the streamer's OK: a dot on the hamburger, a count beside Mods. */
 val LocalMenuBadge = compositionLocalOf { 0 }
+
+@Composable
+internal fun shortWindow(): Boolean {
+    val density = LocalDensity.current
+    val bars = WindowInsets.systemBars
+    val usable = LocalWindowInfo.current.containerSize.height - bars.getTop(density) - bars.getBottom(density)
+    return with(density) { usable.toDp() < 480.dp }
+}
 
 /** The hamburger for a section's top bar; nothing where the menu is pinned open. */
 @Composable
@@ -270,14 +291,14 @@ fun MenuButton() {
         BadgedBox(badge = { if (waiting > 0) Badge() }) { Icon(Icons.Filled.Menu, description) }
     }
     if (LocalConfiguration.current.smallestScreenWidthDp >= 600 && LocalDensity.current.fontScale < 1.5f) {
-        TextButton(onClick = open, modifier = Modifier.testTag("menu-button")) { symbol(); Text(" Menu") }
-    } else IconButton(onClick = open, modifier = Modifier.testTag("menu-button"), content = symbol)
+        TextButton(onClick = open, modifier = Modifier.focusRequester(LocalMenuFocus.current).testTag("menu-button")) { symbol(); Text(" Menu") }
+    } else IconButton(onClick = open, modifier = Modifier.focusRequester(LocalMenuFocus.current).testTag("menu-button"), content = symbol)
 }
 
 /** The sections, as the side menu lists them. Each keeps the test tag the bottom bar used ("tab-deck"...). */
 @Composable
 private fun MenuItems(selected: Tab, waiting: Int, choose: (Tab) -> Unit, rail: Boolean = false) {
-    val short = LocalConfiguration.current.screenHeightDp < 480
+    val short = shortWindow()
     Column(Modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = if (rail) 4.dp else 12.dp).testTag("side-menu")) {
         if (!rail) Text("Cuebot Companion", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = if (short) 4.dp else 20.dp))
@@ -436,7 +457,7 @@ private fun Check(icon: ImageVector, text: String) {
 
 /** The thin "Reconnecting…" bar over a live view. */
 @Composable
-fun ReconnectingBar() {
+fun ReconnectingBar(busy: Boolean = false) {
     Row(
         Modifier.fillMaxWidth().background(LocalCuebotColors.current.warn).padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.Center,
@@ -445,6 +466,6 @@ fun ReconnectingBar() {
         CircularProgressIndicator(Modifier.size(12.dp), color = Color.Black, strokeWidth = 2.dp)
         Spacer(Modifier.size(8.dp))
         // Black on Cuebot's amber reads in light and dark.
-        Text("Reconnecting…", color = Color.Black, style = MaterialTheme.typography.labelMedium, modifier = Modifier.testTag("reconnecting"))
+        Text(if (busy) "Cuebot is busy. Reconnecting…" else "Reconnecting…", color = Color.Black, style = MaterialTheme.typography.labelMedium, modifier = Modifier.testTag("reconnecting"))
     }
 }

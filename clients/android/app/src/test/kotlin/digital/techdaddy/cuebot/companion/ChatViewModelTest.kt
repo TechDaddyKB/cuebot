@@ -1,5 +1,6 @@
 package digital.techdaddy.cuebot.companion
 
+import digital.techdaddy.cuebot.companion.ui.chat.eventLayout
 import digital.techdaddy.cuebot.core.ConnectionInfo
 import digital.techdaddy.cuebot.core.ConnectionState
 import digital.techdaddy.cuebot.companion.FakeCuebot.Companion.json
@@ -129,6 +130,18 @@ class ChatViewModelTest {
         vm.moderate(bob, ModAction.Ban)
         eventually("ban on the website") { vm.state.value.outcome?.websiteUrl == "https://kick.com/mod" }
         assertFalse(vm.state.value.outcome!!.ok)
+    }
+
+    @Test fun eventLayoutUsesRemainingWidthAndNeverPersistsAKeyboardCollapse() {
+        assertFalse(eventLayout(799f, 640f, 1f, false).panel)
+        assertTrue(eventLayout(800f, 360f, 1f, false).panel)
+        assertTrue(eventLayout(640f, 360f, 1f, false).compact)
+        assertFalse(eventLayout(800f, 640f, 2f, false).panel)
+        val ime = eventLayout(960f, 640f, 1f, true)
+        assertFalse(ime.panel)
+        assertTrue(ime.compact)
+        assertEquals(150f, eventLayout(360f, 450f, 1f, false).listHeight)
+        assertEquals(220f, eventLayout(360f, 900f, 1f, false).listHeight)
     }
 
     @Test fun filtersUseSetupAndChatEvidenceWithLegacyFallback() {

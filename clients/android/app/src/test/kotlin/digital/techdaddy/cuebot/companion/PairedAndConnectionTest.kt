@@ -1,5 +1,7 @@
 package digital.techdaddy.cuebot.companion
 
+import digital.techdaddy.cuebot.companion.data.Membership
+import digital.techdaddy.cuebot.core.portal.PortalTarget
 import digital.techdaddy.cuebot.companion.FakeCuebot.Companion.json
 import digital.techdaddy.cuebot.companion.data.ConnectionStatus
 import digital.techdaddy.cuebot.companion.data.MemoryKeyValueStore
@@ -101,6 +103,19 @@ class MenuDefaultTest {
     private fun tablet(store: MemoryKeyValueStore) = AppContainer(
         store, ReversingCipher, java.io.File("."), digital.techdaddy.cuebot.companion.data.MemoryDeviceKeys(), server.scope,
     ).also { it.initializeMenu(tablet = true) }
+
+    @Test fun membershipCanBeFirstAndAnExplicitOffWins() {
+        val stream = Membership(PortalTarget("relay", "fingerprint", "https://example.org"), member = "Sam",
+            role = "Mod", keyAlias = "device", at = 1)
+        val fresh = tablet(MemoryKeyValueStore())
+        fresh.memberships.save(stream)
+        eventually { fresh.store["menu.pinned"] == "true" }
+        val manual = tablet(MemoryKeyValueStore())
+        manual.store.put("menu.pinned", "false")
+        manual.memberships.save(stream)
+        eventually { manual.store["menu.firstSetup"] == null }
+        assertEquals("false", manual.store["menu.pinned"])
+    }
 
     @Test fun onlyNewTabletsPinOnceAfterSetup() {
         val fresh = tablet(MemoryKeyValueStore())

@@ -1,8 +1,6 @@
 package digital.techdaddy.cuebot.companion.ui.chat
 
 import digital.techdaddy.cuebot.core.ConnectionInfo
-import digital.techdaddy.cuebot.companion.data.ConnectionStatus
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import androidx.lifecycle.ViewModel
@@ -133,9 +131,11 @@ class ChatViewModel(
     }
 
     private suspend fun live(s: Session) = coroutineScope {
-        while (!load(s)) {
+        while (true) {
+            val before = connection.successfulChecks.value
+            if (load(s)) break
             if (_state.value.tooOld) return@coroutineScope
-            withTimeoutOrNull(15_000) { connection.status.drop(1).first { it is ConnectionStatus.Online } }
+            withTimeoutOrNull(15_000) { connection.successfulChecks.first { it != before } }
         }
         // A platform connected or disconnected, or a bot account signed in or out: conflated, so a burst is one reload.
         val capabilityReloads = Channel<Unit>(Channel.CONFLATED)

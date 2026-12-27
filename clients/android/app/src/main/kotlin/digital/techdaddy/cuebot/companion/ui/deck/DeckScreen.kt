@@ -1,5 +1,8 @@
 package digital.techdaddy.cuebot.companion.ui.deck
 
+import digital.techdaddy.cuebot.companion.ui.shortWindow
+import androidx.compose.runtime.rememberUpdatedState
+import digital.techdaddy.cuebot.core.StreamState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -10,7 +13,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.platform.LocalConfiguration
 import digital.techdaddy.cuebot.companion.data.ConnectionStatus
 import digital.techdaddy.cuebot.companion.ui.LocalPair
 import digital.techdaddy.cuebot.companion.ui.LocalNavigate
@@ -27,7 +29,6 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -60,8 +61,6 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -103,7 +102,7 @@ fun DeckScreen(vm: DeckViewModel, container: AppContainer, streamMode: Boolean, 
     val state by vm.state.collectAsStateWithLifecycle()
     val status by container.connection.status.collectAsStateWithLifecycle()
     val view = state.view.takeIf { status is ConnectionStatus.Online || status == ConnectionStatus.Checking }
-    val short = LocalConfiguration.current.screenHeightDp < 480
+    val short = shortWindow()
     LaunchedEffect(view == null, streamMode) { if (streamMode && view == null) onStreamMode(false) }
     StreamModeEffects(streamMode)
     StatusBarIcons(view?.background?.let(HexColor::parse)?.isDark)
@@ -159,6 +158,10 @@ fun DeckScreen(vm: DeckViewModel, container: AppContainer, streamMode: Boolean, 
                         }
                     }
                     state.needsChoice -> DeckChooser(state, vm)
+                    state.isReconnecting -> Unavailable(Icons.Filled.GridView, "Can’t open the deck",
+                        if ((state.streamState as? StreamState.Reconnecting)?.busy == true) "Cuebot is busy. Reconnecting…" else "Reconnecting…") {
+                        Button(onClick = vm::retryStream) { Text("Retry") }
+                    }
                     else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             CircularProgressIndicator()
@@ -192,11 +195,11 @@ private fun DeckContent(vm: DeckViewModel, container: AppContainer, view: DeckVi
         hint = false
     }
     // Observe down before the keys. A key or banner consumes its tap. Only consume a completed hold.
-    Box(Modifier.fillMaxSize().pointerInput(streamMode) {
-        if (!streamMode) return@pointerInput
+    val immersive by rememberUpdatedState(streamMode)
+    Box(Modifier.fillMaxSize().pointerInput(Unit) {
         awaitEachGesture {
             val down = awaitFirstDown(false, PointerEventPass.Initial)
-            if (down.position.x < size.width - 64.dp.toPx() || down.position.y > 64.dp.toPx()) return@awaitEachGesture
+            if (!immersive || down.position.x < size.width - 64.dp.toPx() || down.position.y > 64.dp.toPx()) return@awaitEachGesture
             val ended = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
                 while (true) {
                     val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
@@ -218,7 +221,7 @@ private fun DeckContent(vm: DeckViewModel, container: AppContainer, view: DeckVi
         }
     }) {
         Column(Modifier.fillMaxSize()) {
-            if (state.isReconnecting) ReconnectingBar()
+            if (state.isReconnecting) ReconnectingBar((state.streamState as? StreamState.Reconnecting)?.busy == true)
             var dragged = 0f
             DeckGrid(
                 vm, container, view, streamMode,
@@ -229,7 +232,7 @@ private fun DeckContent(vm: DeckViewModel, container: AppContainer, view: DeckVi
                     ) { _, amount -> dragged += amount }
                 },
             )
-            if (!streamMode && LocalConfiguration.current.screenHeightDp >= 480 && view.pageCount > 1) PageBar(view, vm)
+            if (!streamMode && !shortWindow() && view.pageCount > 1) PageBar(view, vm)
         }
         NotificationBanner(state, vm, Modifier.align(Alignment.TopCenter))
         if (streamMode) {
@@ -237,10 +240,10 @@ private fun DeckContent(vm: DeckViewModel, container: AppContainer, view: DeckVi
                 modifier = Modifier.align(Alignment.TopEnd).size(64.dp)
                     .semantics { contentDescription = "Leave stream mode"; role = Role.Button; onClick { onStreamMode(false); true } }
                     .testTag("leave-stream-mode").padding(20.dp))
-            if (hint && state.notification == null) Surface(Modifier.align(Alignment.TopCenter).padding(horizontal = 48.dp),
-                shape = RoundedCornerShape(12.dp)) {
+            if (hint && state.notification == null) {
                 Text("Hold the top-right corner to leave or press Back" + if (view.pageCount > 1) " · Swipe to change pages" else "",
-                    modifier = Modifier.padding(8.dp))
+                    modifier = Modifier.align(Alignment.TopCenter).padding(horizontal = 48.dp)
+                        .background(LocalCuebotColors.current.card, RoundedCornerShape(12.dp)).padding(8.dp))
             }
         }
     }
@@ -270,19 +273,19 @@ private fun DeckMenu(state: DeckViewModel.UiState, vm: DeckViewModel, title: Str
 private fun DeckChooser(state: DeckViewModel.UiState, vm: DeckViewModel) {
     val colors = LocalCuebotColors.current
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-    Column(Modifier.widthIn(max = 600.dp)) {
-        Text("Choose a deck", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(16.dp))
-        LazyColumn {
-            items(state.decks, key = { it.id }) { d ->
-                ListItem(
-                    headlineContent = { Text(d.name, fontWeight = FontWeight.SemiBold) },
-                    supportingContent = { Text("${d.columns} × ${d.rows}" + if (d.pageCount > 1) ", ${d.pageCount} pages" else "", color = colors.muted) },
-                    modifier = Modifier.clickable { vm.open(d.id) },
-                )
-                HorizontalDivider(color = colors.line)
+        Column(Modifier.widthIn(max = 600.dp).fillMaxWidth()) {
+            Text("Choose a deck", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(16.dp))
+            LazyColumn {
+                items(state.decks, key = { it.id }) { d ->
+                    ListItem(
+                        headlineContent = { Text(d.name, fontWeight = FontWeight.SemiBold) },
+                        supportingContent = { Text("${d.columns} × ${d.rows}" + if (d.pageCount > 1) ", ${d.pageCount} pages" else "", color = colors.muted) },
+                        modifier = Modifier.clickable { vm.open(d.id) },
+                    )
+                    HorizontalDivider(color = colors.line)
+                }
             }
         }
-    }
     }
 }
 
@@ -293,7 +296,7 @@ private fun PageBar(view: DeckView, vm: DeckViewModel) {
             IconButton(onClick = { vm.page(-1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Previous page") }
             Text(
                 if (view.pageName.isEmpty()) "Page ${view.page + 1} of ${view.pageCount}" else "${view.pageName} · ${view.page + 1} of ${view.pageCount}",
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).testTag("page-label"),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )

@@ -1,11 +1,11 @@
 package digital.techdaddy.cuebot.companion.ui.chat
 
+import digital.techdaddy.cuebot.companion.ui.shortWindow
+import digital.techdaddy.cuebot.core.StreamState
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.platform.LocalDensity
@@ -51,15 +51,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.interaction.DragInteraction
@@ -93,7 +87,6 @@ import digital.techdaddy.cuebot.companion.ui.Unavailable
 import digital.techdaddy.cuebot.companion.ui.theme.LocalCuebotColors
 import digital.techdaddy.cuebot.core.ChatLine
 import digital.techdaddy.cuebot.core.EventsCardSettings
-import digital.techdaddy.cuebot.core.FeedItem
 import digital.techdaddy.cuebot.core.ModAction
 import digital.techdaddy.cuebot.core.PlatformCapabilities
 import digital.techdaddy.cuebot.core.SendAs
@@ -108,11 +101,12 @@ fun ChatScreen(vm: ChatViewModel, container: AppContainer, board: DashboardViewM
     val card = EventsCardSettings.from(values)
     val density = LocalDensity.current
     val keyboard = WindowInsets.ime.getBottom(density) > 0
+    val constrained = keyboard && shortWindow()
     var sheet by rememberSaveable { mutableStateOf(false) }
     var acting by remember { mutableStateOf<ChatLine?>(null) }
     val dismissHint = { container.store.put("chat.moderationHintDismissed", "true") }
     Column(Modifier.fillMaxSize().imePadding()) {
-        Row(Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (!constrained) Row(Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             MenuButton()
             Text("Chat", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 8.dp))
             if (!keyboard && state.rows.isNotEmpty() && values["chat.moderationHintDismissed"] != "true") {
@@ -125,7 +119,7 @@ fun ChatScreen(vm: ChatViewModel, container: AppContainer, board: DashboardViewM
                 Unavailable(Icons.Filled.SystemUpdate, "Update Cuebot", "Update Cuebot on your computer to use Chat.")
                 return@ConnectionGate
             }
-            BoxWithConstraints(Modifier.fillMaxSize()) {
+            BoxWithConstraints(Modifier.fillMaxSize().then(if (constrained) Modifier.statusBarsPadding() else Modifier)) {
                 val shown = card.filter(board.dashboard?.feed.orEmpty())
                 val settings = goToSettings.takeIf { card.groups.isEmpty() }
                 val empty = when {
@@ -134,10 +128,10 @@ fun ChatScreen(vm: ChatViewModel, container: AppContainer, board: DashboardViewM
                     board.dashboard == null -> "Loading events…"
                     else -> "No events yet"
                 }
-                val short = maxHeight < 420.dp
-                val panel = card.visible && !keyboard && maxWidth >= EventsPanelWidth + 480.dp && density.fontScale < 1.5f
-                val compact = keyboard || short
-                val limit = minOf(220.dp, maxHeight / 3)
+                val layout = eventLayout(maxWidth.value, maxHeight.value, density.fontScale, keyboard)
+                val panel = card.visible && layout.panel
+                val compact = layout.compact
+                val limit = layout.listHeight.dp
                 val filters = state.filters(board.dashboard?.connections.orEmpty())
                 val strip: @Composable () -> Unit = {
                     if (card.visible && !panel) EventsStrip(shown, card.expanded && !compact, limit, empty, settings) {
@@ -148,27 +142,36 @@ fun ChatScreen(vm: ChatViewModel, container: AppContainer, board: DashboardViewM
                 val sharedRow = compact && maxWidth >= 520.dp && card.visible && !panel
                 Row(Modifier.fillMaxSize()) {
                     Column(Modifier.weight(1f)) {
-                        if (state.isReconnecting) ReconnectingBar()
-                        if (sharedRow) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.weight(1f)) { strip() }
-                                Box(Modifier.weight(1f)) { PlatformFilter(filters, state, vm::showPlatform) }
+                        // Keep input reachable even when the keyboard leaves only a couple of rows.
+                        Column(Modifier.weight(1f)) {
+                            if (state.isReconnecting) ReconnectingBar((state.streamState as? StreamState.Reconnecting)?.busy == true)
+                            if (constrained) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    MenuButton()
+                                    Box(Modifier.weight(1f)) { strip() }
+                                    Box(Modifier.weight(1f)) { PlatformFilter(filters, state, vm::showPlatform) }
+                                }
+                            } else if (sharedRow) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(Modifier.weight(1f)) { strip() }
+                                    Box(Modifier.weight(1f)) { PlatformFilter(filters, state, vm::showPlatform) }
+                                }
+                            } else {
+                                strip()
+                                if (!keyboard || this@BoxWithConstraints.maxHeight >= 420.dp) PlatformFilter(filters, state, vm::showPlatform)
                             }
-                        } else {
-                            strip()
-                            if (!keyboard || !short) PlatformFilter(filters, state, vm::showPlatform)
-                        }
-                        if (!state.loaded) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                        else if (state.error != null && state.rows.isEmpty()) {
-                            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                                Text(state.error.orEmpty())
-                                TextButton(onClick = vm::retry) { Text("Retry") }
+                            if (!state.loaded) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                            else if (state.error != null && state.rows.isEmpty()) {
+                                Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                                    Text(state.error.orEmpty())
+                                    TextButton(onClick = vm::retry) { Text("Retry") }
+                                }
+                            } else {
+                                Messages(state, Modifier.weight(1f), { vm.showPlatform(null) }) { dismissHint(); acting = it }
+                                if (state.error != null) TextButton(onClick = vm::retry) { Text("${state.error} · Retry") }
                             }
-                        } else {
-                            Messages(state, Modifier.weight(1f), { vm.showPlatform(null) }) { dismissHint(); acting = it }
-                            if (state.error != null) TextButton(onClick = vm::retry) { Text("${state.error} · Retry") }
+                            OutcomeLine(state.outcome, vm::dismissOutcome)
                         }
-                        OutcomeLine(state.outcome, vm::dismissOutcome)
                         HorizontalDivider(color = LocalCuebotColors.current.line)
                         SendBox(vm, state, compact)
                     }
@@ -215,10 +218,11 @@ private fun Messages(state: ChatViewModel.UiState, modifier: Modifier, showAll: 
     // moving between beside and above chat) opens at the newest line instead of the oldest.
     var follow by rememberSaveable(state.filter) { mutableStateOf(true) }
     var dragged by remember { mutableStateOf(false) }
+    LaunchedEffect(state.filter) { if (follow && rows.isNotEmpty()) list.requestScrollToItem(rows.lastIndex) }
     LaunchedEffect(list) {
         list.interactionSource.interactions.collect { if (it is DragInteraction.Start) { dragged = true; follow = false } }
     }
-    LaunchedEffect(list) {
+    LaunchedEffect(list, state.filter) {
         // When a scroll the reader started comes to rest: follow again only if they left it at the bottom.
         snapshotFlow { list.isScrollInProgress }.collect { scrolling ->
             if (!scrolling && dragged) {
@@ -229,7 +233,7 @@ private fun Messages(state: ChatViewModel.UiState, modifier: Modifier, showAll: 
     }
     val count by rememberUpdatedState(rows.size)
     val newest by rememberUpdatedState(rows.lastOrNull()?.key)
-    LaunchedEffect(list) {
+    LaunchedEffect(list, state.filter) {
         // New lines, or a new height (turning the device, the keyboard): stay on the newest line while following.
         // requestScrollToItem, not scrollToItem: the viewport height changes during layout, and this can run before
         // that layout pass ends; scrollToItem forces a remeasure then and Compose throws ("performMeasureAndLayout
@@ -360,7 +364,12 @@ private fun SendBox(vm: ChatViewModel, state: ChatViewModel.UiState, compact: Bo
                     Box(Modifier.weight(1f)) { input() }
                 }
             } else {
-                FlowRow { target(); sender() }
+                if (compact) {
+                    Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                        target()
+                        sender()
+                    }
+                } else FlowRow { target(); sender() }
                 input()
             }
         }
@@ -387,7 +396,7 @@ private fun ModerationDialog(line: ChatLine, caps: PlatformCapabilities, vm: Cha
         Column(Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = run, enabled = canRun, modifier = Modifier.testTag(tag)) { Text(label) }
-                if (tool.state == ToolCapability.State.OnWebsite && tool.websiteUrl.startsWith("https://")) {
+                if (shared?.third != tool.websiteUrl && tool.state == ToolCapability.State.OnWebsite && tool.websiteUrl.startsWith("https://")) {
                     TextButton(onClick = { runCatching { uri.openUri(tool.websiteUrl) } }, modifier = Modifier.testTag("$tag-website")) { Text("On the website") }
                 }
             }
