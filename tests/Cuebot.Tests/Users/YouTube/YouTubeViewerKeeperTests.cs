@@ -176,16 +176,19 @@ public sealed class YouTubeViewerKeeperTests : IDisposable
     }
 
     [Fact]
-    public async Task A_channel_that_is_gone_is_erased_after_a_second_question_with_the_own_channel_in_it()
+    public async Task A_hidden_channel_can_come_back_before_expiry()
     {
         for (var i = 1; i <= 3; i++) _h.Give(Id(i));
         await _h.Run();
         _h.YouTube.Gone.Add(Id(2));
         await _h.Days(25);
 
-        Assert.Equal((100, 0, 100), (_h.PointsOf(Id(1)), _h.PointsOf(Id(2)), _h.PointsOf(Id(3))));
-        Assert.Equal(1, _h.Keeper.Status.ErasedGone);
-        Assert.Equal(new[] { Id(2), FakeYouTube.Owner }, _h.YouTube.Calls[^1]);
+        Assert.Equal((100, 100, 100), (_h.PointsOf(Id(1)), _h.PointsOf(Id(2)), _h.PointsOf(Id(3))));
+        Assert.Null(_h.Keeper.LastChecked(Id(2)));
+        _h.YouTube.Gone.Clear();
+        await _h.Days(6);
+        Assert.Equal(100, _h.PointsOf(Id(2)));
+        Assert.NotNull(_h.Keeper.LastChecked(Id(2)));
     }
 
     public static TheoryData<string> BadAnswers => ["error", "empty", "partial", "strange", "liar"];
@@ -225,7 +228,7 @@ public sealed class YouTubeViewerKeeperTests : IDisposable
         Assert.Equal(100, _h.PointsOf(Id(1)));
 
         _h.YouTube.OnCall = null;   // the other person stays signed in: channels are public, so the checks go on
-        await _h.Days(1);
+        await _h.Days(4);
         Assert.Equal((0, 100), (_h.PointsOf(Id(1)), _h.PointsOf(Id(2))));
     }
 
@@ -433,10 +436,10 @@ public sealed class YouTubeViewerKeeperTests : IDisposable
         Assert.StartsWith("2 YouTube viewers kept. Next check with YouTube: ", line);
         Assert.EndsWith("Nobody erased so far.", line);
         _h.YouTube.Gone.Add(Id(1));
-        await _h.Days(26);
-        Assert.Contains("Erased so far: 1 (1 channel no longer on YouTube)", YouTubeKeepText.Line(_h.Keeper.Status, true));
+        await _h.Days(30);
+        Assert.Contains("Erased so far: 1 (1 not checked in time)", YouTubeKeepText.Line(_h.Keeper.Status, true));
         _h.Restart();
         await _h.Run();
-        Assert.Equal(1, _h.Keeper.Status.ErasedGone);
+        Assert.Equal(1, _h.Keeper.Status.ErasedNotChecked);
     }
 }

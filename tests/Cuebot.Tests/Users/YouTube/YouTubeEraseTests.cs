@@ -168,7 +168,7 @@ public sealed class YouTubeEraseTests : IDisposable
         else
         {
             if (why == "gone") _h.YouTube.Gone.Add(Channel);
-            await _h.Days(why == "gone" ? 26 : 367);
+            await _h.Days(why == "gone" ? 30 : 367);
         }
 
         Assert.Empty(_h.Variables.GetAll("youtube", Channel));

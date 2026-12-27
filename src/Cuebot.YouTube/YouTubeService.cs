@@ -512,7 +512,7 @@ public sealed class YouTubeService : IConnectable, IAsyncDisposable, Cuebot.Core
     internal Task<Cuebot.Core.Users.YouTube.YouTubeChannelAnswer> ChannelNamesAsync(IReadOnlyCollection<string> channelIds, CancellationToken ct = default)
     {
         RequireSignedIn();
-        return _api.GetChannelNamesAsync(_broadcaster, channelIds, ct);
+        return _api.GetChannelNamesAsync(_broadcaster, channelIds, Math.Max(0, Settings.DailyQuota - ModerationQuotaReserve), ct);
     }
 
     /// <summary>

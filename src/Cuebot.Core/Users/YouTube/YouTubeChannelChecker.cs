@@ -2,7 +2,7 @@ namespace Cuebot.Core.Users.YouTube;
 
 /// <summary>What YouTube answered to one channels.list call.</summary>
 /// <param name="Found">Current names by channel id.</param>
-/// <param name="Complete">A whole, valid answer: a channel that is not in it was really left out by YouTube.</param>
+/// <param name="Complete">Every requested channel was returned.</param>
 /// <param name="Problem">Why there is no usable answer, in plain words; null when there is one.</param>
 public sealed record YouTubeChannelAnswer(IReadOnlyDictionary<string, ViewerName> Found, bool Complete, string? Problem = null)
 {
@@ -33,9 +33,8 @@ public sealed record YouTubeCheckResult(IReadOnlyDictionary<string, ViewerName> 
 
 /// <summary>
 /// "Lookup before write": asks YouTube about any number of channel ids, 50 per call. Used by the monthly refresh and by
-/// imports. A channel counts as gone only after two answers: it was missing from a complete answer, and then again from
-/// a second one that did contain the streamer's own channel. So an empty body, a partial answer, an error or a change of
-/// account never makes anyone "gone".
+/// imports. A channel may be hidden temporarily. channels.list only counts matching results, so an omission
+/// goes in NotChecked even if the page is complete. Gone is reserved for an explicit deletion signal.
 /// </summary>
 public sealed class YouTubeChannelChecker(Func<IYouTubeChannelLookup?> source)
 {
@@ -53,49 +52,31 @@ public sealed class YouTubeChannelChecker(Func<IYouTubeChannelLookup?> source)
     {
         var all = channelIds.Distinct(StringComparer.Ordinal).ToArray();
         var exists = new Dictionary<string, ViewerName>(StringComparer.Ordinal);
-        var missing = new List<string>();
-        var gone = new HashSet<string>(StringComparer.Ordinal);
         var units = 0;
         string? problem = null;
         var lookup = source();
         if (lookup is null) return new YouTubeCheckResult(exists, [], all, 0, NoYouTube);
 
-        async Task<(bool Whole, YouTubeChannelAnswer Answer, string Account)?> Ask(string[] ids)
-        {
-            if (units >= maxUnits) return null;
-            problem = lookup.WhyNot();
-            if (problem is not null) return null;
-            var account = lookup.AccountId;
-            units++;
-            var answer = await lookup.AskAsync(ids, ct).ConfigureAwait(false);
-            problem = answer.Problem;
-            var asked = ids.ToHashSet(StringComparer.Ordinal);
-            // Channels nobody asked for: not an answer to this question, so nothing in it is used.
-            if (answer.Found.Keys.Any(id => !asked.Contains(id))) answer = YouTubeChannelAnswer.Failed(problem = "YouTube's answer made no sense.");
-            foreach (var (id, name) in answer.Found) exists[id] = name;
-            answered?.Invoke(answer.Found);
-            if (problem is not null) return null;
-            return (answer.Complete && lookup.IsSignedIn && lookup.AccountId == account, answer, account);
-        }
-
+        var account = lookup.AccountId;
+        var reset = lookup.QuotaResetsAt;
         foreach (var batch in all.Where(IsChannelId).Chunk(IdsPerCall))
         {
-            if (await Ask(batch).ConfigureAwait(false) is not { } page) break;
-            if (page.Whole) missing.AddRange(batch.Where(id => !page.Answer.Found.ContainsKey(id) && id != page.Account));
+            if (units >= maxUnits || lookup.QuotaResetsAt != reset) break;
+            problem = lookup.WhyNot();
+            if (problem is not null) break;
+            if (lookup.AccountId != account) break;
+            units++;
+            var answer = await lookup.AskAsync(batch, ct).ConfigureAwait(false);
+            if (!lookup.IsSignedIn || lookup.AccountId != account)
+                answer = YouTubeChannelAnswer.Failed("The YouTube account changed during the check.");
+            else if (answer.Found.Keys.Any(id => !batch.Contains(id, StringComparer.Ordinal)))
+                answer = YouTubeChannelAnswer.Failed("YouTube returned an unexpected channel.");
+            problem = answer.Problem;
+            if (problem is not null) answer = YouTubeChannelAnswer.Failed(problem);
+            foreach (var (id, name) in answer.Found) exists[id] = name;
+            answered?.Invoke(answer.Found);
+            if (problem is not null) break;
         }
-
-        // The second question holds the streamer's own channel: an answer without it proves nothing.
-        if (problem is null)
-            foreach (var batch in missing.Chunk(IdsPerCall - 1))
-            {
-                var own = lookup.AccountId;
-                if (own.Length == 0 || await Ask([.. batch, own]).ConfigureAwait(false) is not { } page) break;
-                if (!page.Whole || page.Account != own || !page.Answer.Found.ContainsKey(own)) continue;
-                gone.UnionWith(batch.Where(id => !page.Answer.Found.ContainsKey(id)));
-            }
-
-        var asked = all.ToHashSet(StringComparer.Ordinal);
-        foreach (var extra in exists.Keys.Where(id => !asked.Contains(id)).ToArray()) exists.Remove(extra);
-        return new YouTubeCheckResult(exists, gone.ToArray(), all.Where(id => !exists.ContainsKey(id) && !gone.Contains(id)).ToArray(), units, problem);
+        return new YouTubeCheckResult(exists, [], all.Where(id => !exists.ContainsKey(id)).ToArray(), units, problem);
     }
 }

@@ -219,7 +219,7 @@ Why the YouTube row? YouTube's rules allow keeping data from YouTube only while 
 So:
 
 - Cuebot checks a linked YouTube account again after about 25 days, together with your other YouTube viewers.
-- It removes the account from the link, with its notes, if YouTube no longer has it, or if it could not be checked in
+- It removes the account from the link, with its notes, if it could not be checked in
   time. Points earned on YouTube move to the linked Twitch or Kick account first.
 - You choose how long viewers who stay away are kept: see
   [YouTube viewers who stay away](users-and-groups.md#youtube-viewers-who-stay-away). If you turn that off, notes on YouTube

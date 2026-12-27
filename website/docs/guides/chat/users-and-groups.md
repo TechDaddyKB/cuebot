@@ -106,8 +106,8 @@ here and in the status bar **before** anyone is erased, and says from which day.
 
 - **Cuebot was closed for weeks?** It checks the late viewers first when you start it. They get 3 extra days for that, so
   nobody is erased just because Cuebot was closed.
-- **A channel was deleted?** Cuebot erases that viewer, but only after YouTube said so twice. An error or an empty answer
-  never erases anyone.
+- **YouTube left a channel out?** It may be hidden. Cuebot tries again. If the channel still cannot be checked
+  by the deadline, Cuebot erases the viewer.
 - **The viewer linked a Twitch or Kick account?** The points they earned on YouTube move to that account first, so the
   total they see stays the same. This also happens when you use **Forget viewer…** on their YouTube account.
 - **Your computer's clock went back?** Cuebot waits with checking and erasing until it is right again, 3 days at most.

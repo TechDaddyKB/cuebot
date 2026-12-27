@@ -63,19 +63,69 @@ public sealed class ChannelLookupTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_channel_missing_from_two_whole_answers_is_gone_and_the_second_question_holds_the_own_channel()
+    public async Task An_omitted_channel_may_be_hidden_even_when_the_result_count_matches()
     {
         _deleted.UnionWith([Id(3), Id(60)]);
         var result = await _checker.CheckAsync(Ids(60));
 
-        Assert.Equal([Id(3), Id(60)], result.Gone.Order(StringComparer.Ordinal));
-        Assert.Equal((58, 3), (result.Exists.Count, result.Units));
-        Assert.Empty(result.NotChecked);
-        Assert.DoesNotContain(Owner, result.Exists.Keys);   // nobody asked for it
-        Assert.Contains(Owner, _api.Http.To("/channels")[^1].Query("id"));
+        Assert.Empty(result.Gone);
+        Assert.Equal([Id(3), Id(60)], result.NotChecked);
+        Assert.Equal((58, 2), (result.Exists.Count, result.Units));
     }
 
-    public static TheoryData<string> BadAnswers => new() { "empty", "object", "no-items", "partial", "next-page", "strangers", "error", "html" };
+    [Fact]
+    public async Task A_second_check_cannot_spend_the_last_unit_while_the_first_is_in_flight()
+    {
+        _api.Settings.Value.DailyQuota = 2_001;
+        _api.Settings.Value.ModerationQuotaReserve = 2_000;
+        Task<YouTubeCheckResult>? other = null;
+        _override = _ =>
+        {
+            _override = _ => null;
+            other = _checker.CheckAsync([Id(2)]);
+            return null;
+        };
+        var first = await _checker.CheckAsync([Id(1)]);
+        Assert.Single(first.Exists);
+        Assert.Single((await other!).NotChecked);
+        Assert.Single(_api.Http.To("/channels"));
+        Assert.Equal(1, _youtube.QuotaUsedToday);
+    }
+
+    [Fact]
+    public async Task A_brand_channel_and_other_channels_are_matched_by_id_in_any_order_without_page_info()
+    {
+        _api.SignIn(_api.Settings.Value.Broadcaster, "TEST", Id(3), "Brand");
+        _override = _ => FakeHttpHandler.Json("""
+            {"kind":"youtube#channelListResponse","items":[
+              {"id":"UC0000000000000000000003","snippet":{"title":"Brand"}},
+              {"id":"UC0000000000000000000001","snippet":{"title":"One"}}]}
+            """);
+        var result = await _checker.CheckAsync(Ids(3));
+        Assert.Equal("One", result.Exists[Id(1)].Title);
+        Assert.Equal("Brand", result.Exists[Id(3)].Title);
+        Assert.Equal([Id(2)], result.NotChecked);
+    }
+
+    [Fact]
+    public async Task A_batch_that_reaches_midnight_Pacific_leaves_the_new_days_budget_for_the_next_pass()
+    {
+        var clock = (FakeTimeProvider)_api.Time;
+        clock.Advance(_youtube.QuotaResetsAt - clock.GetUtcNow() - TimeSpan.FromMinutes(1));
+        _api.SignIn(_api.Settings.Value.Broadcaster, "TEST", Owner, "Brand");
+        _override = _ =>
+        {
+            clock.Advance(TimeSpan.FromMinutes(2));
+            return null;
+        };
+        var first = await _checker.CheckAsync(Ids(51));
+        Assert.Single(first.NotChecked);
+        Assert.Equal(0, _youtube.QuotaUsedToday);
+        Assert.Single((await _checker.CheckAsync(first.NotChecked)).Exists);
+        Assert.Equal(1, _youtube.QuotaUsedToday);
+    }
+
+    public static TheoryData<string> BadAnswers => new() { "empty", "object", "no-items", "partial", "next-page", "strangers", "error", "html", "duplicate", "error200", "cut", "timeout", "401" };
 
     [Theory]
     [MemberData(nameof(BadAnswers))]
@@ -83,9 +133,14 @@ public sealed class ChannelLookupTests : IAsyncLifetime
     {
         _override = _ => kind switch
         {
+            "timeout" => throw new TaskCanceledException(),
+            "401" => FakeHttpHandler.Error(HttpStatusCode.Unauthorized, "authError"),
+            "duplicate" => Body([Id(1), Id(1)], 2),
+            "error200" => Body([Id(1)], 1, "\"error\":{},"),
+            "cut" => FakeHttpHandler.Json("{\"items\":["),
             "empty" => FakeHttpHandler.Json(""),
             "object" => FakeHttpHandler.Json("{}"),
-            "no-items" => Body([], 0),   // looks whole, but the own channel is missing from the second answer too
+            "no-items" => Body([], 0),
             "partial" => Body([Id(1)], 3),
             "next-page" => Body([Id(1)], 1, "\"nextPageToken\":\"N\","),
             "strangers" => Body([Id(900)], 1),
@@ -98,6 +153,8 @@ public sealed class ChannelLookupTests : IAsyncLifetime
         var seen = kind is "partial" or "next-page" ? 1 : 0;
         Assert.Equal((seen, 3 - seen), (result.Exists.Count, result.NotChecked.Count));
         Assert.DoesNotContain(Id(900), result.Exists.Keys);
+        Assert.Single(_api.Http.To("/channels"));
+        Assert.Equal(1, _youtube.QuotaUsedToday);
     }
 
     [Fact]
@@ -149,7 +206,7 @@ public sealed class ChannelLookupTests : IAsyncLifetime
         var result = await _checker.CheckAsync(Ids(2));
 
         Assert.Empty(result.Gone);
-        Assert.Equal([Id(1)], result.NotChecked);
+        Assert.Equal(Ids(2), result.NotChecked);
     }
 
     [Fact]

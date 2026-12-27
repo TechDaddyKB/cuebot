@@ -102,14 +102,19 @@ internal sealed class QuotaTracker(TimeProvider time)
         }
     }
 
-    public void Spend(int units)
+    public void Spend(int units) => TrySpend(units, null);
+
+    // Check the reserve and count the request together, including calls still in flight.
+    public bool TrySpend(int units, int? ceiling)
     {
         lock (_gate)
         {
             Roll();
+            if (ceiling is { } limit && (ExhaustedUntil is not null || limit - _used < units)) return false;
             _used += units;
         }
         Changed?.Invoke();
+        return true;
     }
 
     public void MarkExhausted()

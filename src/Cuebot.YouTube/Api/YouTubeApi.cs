@@ -32,25 +32,27 @@ internal sealed class YouTubeApi(YouTubeApiClient client)
         return body.Items().Select(YouTubeChannel.Parse).FirstOrDefault();
     }
 
-    /// <summary>
-    /// Current names of up to 50 channels (one unit). <see cref="Cuebot.Core.Users.YouTube.YouTubeChannelAnswer.Complete"/> only for a whole
-    /// channelListResponse: the right kind, as many items as it says there are, and no further page.
-    /// </summary>
-    public async Task<Cuebot.Core.Users.YouTube.YouTubeChannelAnswer> GetChannelNamesAsync(AccountTokens account, IReadOnlyCollection<string> ids, CancellationToken ct)
+    /// <summary>Current names of up to 50 channels. Only ids returned with a name count as checked.</summary>
+    public async Task<Cuebot.Core.Users.YouTube.YouTubeChannelAnswer> GetChannelNamesAsync(AccountTokens account,
+        IReadOnlyCollection<string> ids, int viewerLimit, CancellationToken ct)
     {
-        var body = await Get(account, "channels", [Q("part", "snippet"), Q("id", string.Join(',', ids)), Q("maxResults", "50")], QuotaCosts.ChannelsList, ct)
+        var body = await client.SendAsync(account, HttpMethod.Get, "channels",
+            [Q("part", "snippet"), Q("id", string.Join(',', ids)), Q("maxResults", "50")], null, QuotaCosts.ChannelsList, ct, viewerLimit)
             .ConfigureAwait(false);
-        if (body.Str("kind") != "youtube#channelListResponse")
+        if (body.Str("kind") != "youtube#channelListResponse" || body.TryGetProperty("error", out _)
+            || body.Prop("items").ValueKind != JsonValueKind.Array)
             return Cuebot.Core.Users.YouTube.YouTubeChannelAnswer.Failed("YouTube sent an empty or unreadable answer.");
-        var items = body.Items().ToArray();
         var found = new Dictionary<string, Cuebot.Core.Users.ViewerName>(StringComparer.Ordinal);
-        foreach (var item in items)
-            if (item.Str("id") is { Length: > 0 } id && item.Prop("snippet") is var s && s.Str("title") is { Length: > 0 } title)
-                found[id] = new Cuebot.Core.Users.ViewerName(title, s.Str("customUrl") is ['@', ..] handle ? handle : "");
-        var total = body.Prop("pageInfo").Prop("totalResults");
-        var complete = found.Count == items.Length && body.Str("nextPageToken").Length == 0
-            && total.ValueKind == JsonValueKind.Number && total.TryGetInt32(out var count) && count == items.Length;
-        return new Cuebot.Core.Users.YouTube.YouTubeChannelAnswer(found, complete);
+        foreach (var item in body.Items())
+        {
+            var id = item.Str("id");
+            var snippet = item.Prop("snippet");
+            var title = snippet.Str("title");
+            if (id.Length == 0 || string.IsNullOrWhiteSpace(title)
+                || !found.TryAdd(id, new(title, snippet.Str("customUrl") is ['@', ..] handle ? handle : "")))
+                return Cuebot.Core.Users.YouTube.YouTubeChannelAnswer.Failed("YouTube sent incomplete or repeated channel details.");
+        }
+        return new Cuebot.Core.Users.YouTube.YouTubeChannelAnswer(found, ids.All(found.ContainsKey));
     }
 
     /// <summary>Looks a channel up by its @handle.</summary>
