@@ -97,6 +97,9 @@ public sealed partial class WatchTimeService : IPeriodicService, IViewerDataStor
         lock (_gate) return _presence.HasList(platform, IntervalOf(platform), _clock.Now);
     }
 
+    /// <summary>Whether Cuebot asks the platform who is in chat, so that people who only watch count there.</summary>
+    public bool AsksForViewerList(string platform) => IntervalOf(UserVariables.NormalizePlatform(platform)) is not null;
+
     void IPeriodicService.Tick(DateTimeOffset now) => Tick();
 
     /// <summary>Moves time on, and gives everybody who is watching their minute when one is full.</summary>
