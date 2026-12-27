@@ -182,6 +182,7 @@ Runs when a viewer sends Kicks (Kick's paid gifts) to your channel. Good for a t
 | Setting | What to put in |
 | --- | --- |
 | **Minimum Kicks** | Only run when at least this many Kicks were sent. 0 runs for every gift. Example: 100. Starts as: `0`. |
+| **Maximum Kicks** | Only run when at most this many Kicks were sent. 0 means no maximum. When several triggers have a maximum and fit, the one with the smallest range runs. Starts as: `0`. |
 
 **Variables you get**
 
