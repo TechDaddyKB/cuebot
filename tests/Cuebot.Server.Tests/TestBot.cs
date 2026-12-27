@@ -51,7 +51,7 @@ internal sealed class TestBot : IAsyncDisposable
             Credits = Credits, Registry = Registry, Timers = Timers, Transfer = Transfer, Scripts = Api,
             Connections = [Twitch, new FakeConnection("YouTube", ConnectionState.Disconnected), new FakeConnection("Donations", ConnectionState.Disconnected, setUp: true), Obs],
             Pronouns = options.Pronouns, Emotes = options.Emotes?.Invoke(Bus, Log),
-            Overlays = Overlays, OverlayAssets = OverlayAssets, OverlayFeed = OverlayFeed, SessionData = SessionData, Spending = Spending,
+            Overlays = Overlays, OverlayLive = OverlayLive, OverlayAssets = OverlayAssets, OverlayFeed = OverlayFeed, SessionData = SessionData, Spending = Spending,
             Widgets = Widgets, WidgetCode = WidgetCode, WidgetStore = WidgetStore, OverlayBridge = OverlayBridge, Elements = Elements,
             AlertQueue = AlertQueue, Polls = Polls, ChatPolls = ChatPolls, Giveaways = Giveaways, Store = Store, Media = Media,
             Quotes = Quotes, Points = Points, Groups = Groups, Packages = Packages, Gallery = Gallery, StreamElementsOverlays = StreamElements,
@@ -78,6 +78,8 @@ internal sealed class TestBot : IAsyncDisposable
 
     public AppLog Log { get; } = new();
     public Cuebot.Core.Overlays.OverlayStore Overlays { get; } = new(null, new AppLog());
+    private Cuebot.Core.Overlays.OverlayLive? _live;
+    public Cuebot.Core.Overlays.OverlayLive OverlayLive => _live ??= new(Overlays, Elements, Bus);
     public Cuebot.Core.Overlays.AssetStore OverlayAssets { get; } = new(null);
     public Cuebot.Core.Overlays.ElementStore Elements { get; } = new(null, new AppLog());
     public Cuebot.Core.Overlays.Widgets.WidgetCodeStore WidgetCode { get; } = new(null);
@@ -257,6 +259,7 @@ internal sealed class TestBot : IAsyncDisposable
         await Manager.DisposeAsync();
         Emotes?.Dispose();
         _subathon?.Dispose();
+        _live?.Dispose();
         Overlays.Dispose();
         OverlayAssets.Dispose();
         Elements.Dispose();

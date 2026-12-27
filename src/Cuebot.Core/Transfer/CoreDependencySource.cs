@@ -24,6 +24,10 @@ internal sealed class CoreDependencySource(Func<IEnumerable<ImportAccount>> acco
 
     private DependencyAnswer Overlay(string value)
     {
+        if (value.Contains('/') && Guid.TryParse(value.Split('/', 2)[0], out var id))
+            return overlays()?.Get(id) is { } page && OverlayLive.Find(page, value) is not null
+                ? new(DependencyState.Present, [])
+                : new(DependencyState.Missing, [], "Choose the overlay layer here. Layers do not come with an action.");
         if (value == AlertBox)
             return elements()?.All().Any(BuiltInWidgets.IsAlertBox) == true
                 ? new(DependencyState.Present, [])

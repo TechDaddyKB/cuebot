@@ -1000,6 +1000,16 @@ public sealed class ActionEngine : IDisposable
         foreach (var d in handler.Parameters)
         {
             var raw = step.Parameters.TryGetValue(d.Key, out var v) ? v : d.DefaultValue;
+            // Imported voice names are labels, never templates. Choosing a different alias in the editor
+            // releases the binding and gives the step the ordinary alias behaviour again.
+            if (step.Type == "speech.speak" && d.Key == "alias" && raw == step.Parameters.GetValueOrDefault("sourceAlias"))
+            {
+                if (!step.Parameters.TryGetValue("sourceVoiceId", out var voiceId) || !Guid.TryParse(voiceId, out _))
+                    throw new InvalidOperationException("The imported voice link is damaged. Choose a voice in the Speak step.");
+                resolved[d.Key] = raw;
+                resolved["sourceVoiceId"] = voiceId;
+                continue;
+            }
             if (step.Type == "core.httpRequest" && context.Source is { } run && step.Parameters.GetValueOrDefault("sourceWeb") == "true"
                 && d.Key is "url" or "headers" or "contentType")
             {

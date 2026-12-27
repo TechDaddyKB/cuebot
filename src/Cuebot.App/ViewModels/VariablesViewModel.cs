@@ -203,9 +203,12 @@ public sealed partial class VariablesViewModel : PageViewModel
                 Status = "Enter the user's platform and id.";
                 return;
             }
-            _viewer.SetUserVariable(EditPlatform.Trim(), EditUserId.Trim(), EditUserName.Trim() is { Length: > 0 } n ? n : null,
-                name, EditValue, EditPersisted, AutoType);
-            Status = $"Set {name} for {EditUserId.Trim()}.";
+            Status = Try(() =>
+            {
+                _viewer.SetUserVariable(EditPlatform.Trim(), EditUserId.Trim(), EditUserName.Trim() is { Length: > 0 } n ? n : null,
+                    name, EditValue, EditPersisted, AutoType);
+                return $"Set {name} for {EditUserId.Trim()}.";
+            });
         }
         else
         {
@@ -227,6 +230,13 @@ public sealed partial class VariablesViewModel : PageViewModel
         Refresh();
     }
 
+    /// <summary>Points held by an open chat game can refuse a change, or need a save that fails. The page says so.</summary>
+    private static string Try(Func<string> change)
+    {
+        try { return change(); }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException) { return ex.Message; }
+    }
+
     [RelayCommand]
     private void New()
     {
@@ -240,10 +250,13 @@ public sealed partial class VariablesViewModel : PageViewModel
     [RelayCommand]
     private void Delete(VariableRow row)
     {
-        var deleted = row.Platform.Length > 0
-            ? _viewer.DeleteUserVariable(row.Platform, row.UserId, row.Name)
-            : _viewer.DeleteGlobal(row.Name);
-        Status = deleted ? $"Deleted {row.Name}." : $"{row.Name} was already gone.";
+        Status = Try(() =>
+        {
+            var deleted = row.Platform.Length > 0
+                ? _viewer.DeleteUserVariable(row.Platform, row.UserId, row.Name)
+                : _viewer.DeleteGlobal(row.Name);
+            return deleted ? $"Deleted {row.Name}." : $"{row.Name} was already gone.";
+        });
         Refresh();
     }
 
@@ -255,8 +268,7 @@ public sealed partial class VariablesViewModel : PageViewModel
     {
         if (SelectedUserVariable is not { } row) return;
         var filter = string.Equals(PlatformFilter, ChatHub.AllPlatforms, StringComparison.OrdinalIgnoreCase) ? null : PlatformFilter;
-        var count = _viewer.DeleteUserVariableForAllUsers(row.Name, filter);
-        Status = $"Deleted {row.Name} from {count} user(s).";
+        Status = Try(() => $"Deleted {row.Name} from {_viewer.DeleteUserVariableForAllUsers(row.Name, filter)} user(s).");
         Refresh();
     }
 
@@ -270,14 +282,17 @@ public sealed partial class VariablesViewModel : PageViewModel
     private void ConfirmDeleteAll()
     {
         IsConfirmingDeleteAll = false;
-        var count = Tab switch
+        Status = Try(() =>
         {
-            VariableTab.Persisted => _viewer.DeleteAllGlobals(persisted: true),
-            VariableTab.Temporary => _viewer.DeleteAllGlobals(persisted: false),
-            _ => _viewer.DeleteAllUserVariables(
-                string.Equals(PlatformFilter, ChatHub.AllPlatforms, StringComparison.OrdinalIgnoreCase) ? null : PlatformFilter),
-        };
-        Status = $"Deleted {count} variable(s).";
+            var count = Tab switch
+            {
+                VariableTab.Persisted => _viewer.DeleteAllGlobals(persisted: true),
+                VariableTab.Temporary => _viewer.DeleteAllGlobals(persisted: false),
+                _ => _viewer.DeleteAllUserVariables(
+                    string.Equals(PlatformFilter, ChatHub.AllPlatforms, StringComparison.OrdinalIgnoreCase) ? null : PlatformFilter),
+            };
+            return $"Deleted {count} variable(s).";
+        });
         Refresh();
     }
 }

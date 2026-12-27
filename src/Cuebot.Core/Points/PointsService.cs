@@ -249,6 +249,10 @@ public sealed partial class PointsService : IPeriodicService, IViewerDataStore, 
             change(copy);
             Normalize(copy);
             Validate(copy);
+            foreach (var variable in _vars.Locked(() => _vars.Bets.Select(b => b.Variable).Distinct().ToArray()))
+                if (Find(variable) is { } current && !All(copy).Any(c =>
+                    c.VariableName == variable && c.Name == current.Name && c.MaxBalance == current.MaxBalance))
+                    throw new InvalidOperationException("Cancel the open chat game before changing this currency or its highest balance.");
             // Only ScheduleReset can approve a new schedule or a different balance variable.
             if (!confirmReset)
                 foreach (var c in All(copy))
@@ -445,7 +449,7 @@ public sealed partial class PointsService : IPeriodicService, IViewerDataStore, 
         {
             c = Resolve(currency);
             var old = Read(c, platform, userId);
-            var value = capAddition && old > 0 && amount > long.MaxValue - old ? long.MaxValue : old + amount;
+            var value = (capAddition || _vars.Locked(() => _vars.Bets.Count > 0)) && old > 0 && amount > long.MaxValue - old ? long.MaxValue : old + amount;
             change = Write(c, platform, userId, userName, value, reason, ranks: ranks);
         }
         Publish(change, c, ranks);
@@ -505,6 +509,8 @@ public sealed partial class PointsService : IPeriodicService, IViewerDataStore, 
             var target = Read(c, toPlatform, toId);
             var max = c.MaxBalance;
             if (max > 0 && target + amount > max) throw new InvalidOperationException($"{toName ?? toId} would go above the maximum of {max}");
+            if (_vars.Locked(() => _vars.Bets.Count > 0) && (decimal)target + amount > AvailableLimit(c, Wallet(toPlatform, toId)))
+                throw new InvalidOperationException("Leave room for a chat game refund.");
             from = Write(c, platform, fromId, fromName, balance - amount, "transfer");
             to = Write(c, toPlatform, toId, toName, target + amount, "transfer");
         }
@@ -1097,7 +1103,8 @@ public sealed partial class PointsService : IPeriodicService, IViewerDataStore, 
         wallet ??= Wallet(platform, userId);
         var old = wallet.Sum(a => ReadOwn(c, a.Platform, a.UserId));
         if (value < 0) value = 0;
-        if (c.MaxBalance > 0 && value > c.MaxBalance) value = c.MaxBalance;
+        if (_vars.Locked(() => _vars.Bets.Count > 0)) value = Math.Min(value, AvailableLimit(c, wallet));
+        else if (c.MaxBalance > 0 && value > c.MaxBalance) value = c.MaxBalance;
         var name = string.IsNullOrWhiteSpace(userName) ? userId : userName;
         var change = new PointsChange(UserVariables.NormalizePlatform(platform), userId, name, old, value, reason, c.Name);
         if (announce) QueueRank(change, c);

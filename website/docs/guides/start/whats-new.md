@@ -15,6 +15,8 @@ Cuebot is easier to find your way in. Everything you made keeps working, and not
 - **A simple view.** A new Cuebot shows only what most streamers need. **Show … more** and the box **Show everything** bring the rest. Did you use Cuebot already? Then you go on seeing everything, until you untick that box. See [The simple view](finding-your-way.md#the-simple-view).
 - **Make an action from nothing.** A new action asks when it should run and what it should do, with the common choices one click away. This works on the **Flowchart** too, which now has its own **Add trigger** and **Add step** buttons and shows the settings of the box you click. See [Start from nothing](../actions/action-editor.md#start-from-nothing).
 - **Your first command, reminder and overlay in one step.** **Chat Commands**, **Timers** and **Overlays & Widgets** ask only what they need: the word and the answer, the reminder, or what you want on your stream.
+- **[Chat games](../chat/chat-games.md)** let viewers play Spin, Slots, Duel, Steal and Heist for fictional channel points. You choose which games to add.
+- **Change an overlay in an action.** Show or hide layers, change their content or play something once. See [Overlay steps](../overlays/overlays.md#change-an-overlay-from-an-action).
 - **Timer groups** take turns posting reminders and running actions on a shared clock. See [Timer groups](../actions/timers.md#take-turns-with-a-timer-group).
 - **Read chat aloud** is a switch at the top of **Text to Speech**.
 - **Cards you need first are open.** A sign-in card is open until you are signed in, and folds away after that.
@@ -39,7 +41,8 @@ Cuebot is easier to find your way in. Everything you made keeps working, and not
 - **All counters can move from another bot.** Counters with decimals, counters that start over and counters written to a text file keep doing that. You allow each text file first. See [A counter that starts over, or shows in a file](../actions/variables.md#a-counter-that-starts-over-or-shows-in-a-file).
 - **Stop everything with one step.** **Cancel running actions** can now stop all actions, running or waiting in a queue. When you move from another bot, its "cancel all" step comes over this way. See [Logic and branches](../actions/logic-and-branches.md).
 - **Pausing the welcome command keeps working after a move.** Steps from another bot that pause or resume welcome commands come over. The welcome command then gets a queue of its own, and the steps pause and resume that queue.
-- **See what you could bring from another bot.** Choose a backup or settings folder to see what should work when the move is available. The report tells you what to check and changes nothing. See [Coming from another bot](moving-from-streamer-bot.md#coming-from-another-bot).
+- **Speed, pitch and volume for one line.** The **Speak** step can change them without a second voice alias. See [Make an action talk](../sound/text-to-speech.md#3-make-an-action-talk).
+- **See what you could bring from another bot.** Choose a backup or settings folder to see what should work when the move is available. The report tells you what to check and changes nothing. It also says which voice will speak for each of your old voices, and lets you listen to local voices. See [Coming from another bot](moving-from-streamer-bot.md#coming-from-another-bot).
 
 The phone apps, for Android, iPhone and iPad:
 

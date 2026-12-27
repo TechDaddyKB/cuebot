@@ -9,6 +9,7 @@ A **trigger** is the "when" of an action: *when* someone follows, *when* a scene
 | --- | --- |
 | [Animaze](animaze.md) | 3 |
 | [Chat (all platforms)](chat-all-platforms.md) | 5 |
+| [Chat games](chat-games.md) | 3 |
 | [Commands](commands.md) | 3 |
 | [Core](core.md) | 5 |
 | [Crowd Control](crowd-control.md) | 14 |

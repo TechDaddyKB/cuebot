@@ -29,7 +29,7 @@
               <TextBlock Classes="muted" TextWrapping="Wrap"
                          Text="One step of this list runs, picked at random: higher weight, higher chance. 0 = never picked." />
             </StackPanel>
-            <ItemsControl ItemsSource="{Binding Parameters}">
+            <ItemsControl ItemsSource="{Binding EditorParameters}">
               <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="12" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             </ItemsControl>
             <Expander Header="Variables this adds for the next steps" IsVisible="{Binding HasVariables}" HorizontalAlignment="Stretch"

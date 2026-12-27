@@ -262,6 +262,23 @@ public sealed class ImportDependencyTests : IDisposable
     }
 
     [Fact]
+    public void Overlay_steps_check_the_page_and_the_exact_layer()
+    {
+        var page = _overlays.Create("Welcome");
+        var label = OverlayLayerTypes.NewStatic("text", page);
+        _overlays.Update(page.Id, o => o.Layers.Add(label));
+        var layer = OverlayLive.Target(page.Id, label.Id, label.Name);
+        var other = Guid.NewGuid().ToString();
+        var plan = Plan(Act("A", Step("overlays.layer", ("layer", layer)), Step("overlays.showOnce", ("overlay", page.Id.ToString())),
+            Step("overlays.stopOnce", ("overlay", other))));
+        Assert.Equal(DependencyState.Present, Need(plan, DependencyKind.Overlay, layer).State);
+        Assert.Equal(DependencyState.Present, Need(plan, DependencyKind.Overlay, page.Id.ToString()).State);
+        Assert.Equal(DependencyState.Missing, Need(plan, DependencyKind.Overlay, other).State);
+        _overlays.Update(page.Id, o => o.Layers[0].Name = "Changed");
+        Assert.Equal(DependencyState.Missing, Need(plan, DependencyKind.Overlay, layer).State);
+    }
+
+    [Fact]
     public void Globals_overlays_placeholders_and_code_are_reported()
     {
         _env.Globals.SetValue("have", 1L, persist: true);

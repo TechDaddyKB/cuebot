@@ -103,7 +103,8 @@ public sealed partial class MoveReportBuilder
                 draft.Add(MoveOutcome.Ready, where, "Switched off in the other bot. It stays switched off and was not judged.");
                 continue;
             }
-            foreach (var entry in _steps.Find(step))
+            var spoken = Speech(draft, step, where);
+            foreach (var entry in spoken ? [] : _steps.Find(step))
             {
                 Judge(draft, entry, where);
                 // Cuebot asks for approval of these even where it has the same step.
@@ -119,20 +120,21 @@ public sealed partial class MoveReportBuilder
             foreach (var check in _steps.Checks(step))
             {
                 draft.Add(check.Outcome, where, check.Text);
-                if (check.Outcome == MoveOutcome.NeedsYou) _tasks.Add(MoveTaskKind.Question, check.Text, draft.Name);
+                if (check.Outcome == MoveOutcome.NeedsYou) _tasks.Add(check.Task, check.Text, draft.Name);
             }
             if ((Import.LocalReview.Problem(step) ?? Import.CommandStep.Problem(step, id => _own.GetValueOrDefault(id))) is { } problem) draft.Add(MoveOutcome.NeedsYou, where, problem);
-            if (_audio is not null && Import.AudioSteps.DeviceProblem(step, _profile.Settings, () => _outputs ??= _audio.Devices()) is { } output) draft.Add(MoveOutcome.NeedsYou, where, output);
+            if (step.Kind == "SoundActionModel" && step.Fields.Integer("ActionType") != 1 && NoOutput(step)) draft.Add(MoveOutcome.NeedsYou, where, Import.AudioSteps.MissingDevice);
             if (Import.LocalReview.Difference(step) is { } note) draft.Add(MoveOutcome.Differs, where, note);
             if (Import.LocalReview.MissingFile(step) is { } missing)
             {
                 draft.Add(MoveOutcome.NeedsYou, where, missing);
                 _tasks.Add(MoveTaskKind.PickFile, missing, draft.Name);
             }
-            if (step.Risk.HasFlag(SourceRisk.PageCode))
+            if (step.Risk.HasFlag(SourceRisk.PageCode) && !OverlayStepPlan.Temporary(step.Fields.Map("OverlayItemV3")))
                 draft.Add(MoveOutcome.Differs, where, "This overlay has its own page code. Cuebot cannot tell yet if you changed it. Your changes stay off until you read them.");
             if (step.IsKnown) _services.Add(Compact(step.Kind[..^"ActionModel".Length]));
-            Ask(draft, step.Fields, where);
+            // The speech rule asks about the service itself, once for all steps.
+            Ask(draft, step.Fields, where, spoken ? "ProviderType" : "");
             StepCodes(draft, step);
             if (step.Kind == "CommandActionModel" && step.Fields.Choice("ActionType")?.Number == 0) Call(draft, step, where);
             Steps(draft, step.Children, number + ".");
@@ -142,12 +144,6 @@ public sealed partial class MoveReportBuilder
     private void CheckSetup(Draft draft, SourceStep step, string where)
     {
         var fields = step.Fields;
-        if (step.Kind == "OverlayActionModel" && fields.Map("OverlayItemV3").Text("FilePath") is { Length: > 0 })
-        {
-            const string pick = "Choose the picture, video or sound again on this computer.";
-            draft.Add(MoveOutcome.NeedsYou, where, pick);
-            _tasks.Add(MoveTaskKind.PickFile, pick, draft.Name);
-        }
         if (step.Kind == "ConditionalActionModel" && (fields.Choice("Operator") is null || fields.List("Clauses").Count == 0
             || fields.List("Clauses").Any(c => c.Fields.Choice("ComparisionType") is null)))
             draft.Add(MoveOutcome.NeedsALook, where, "Part of the condition is missing. Check when this step should run.");
@@ -246,7 +242,7 @@ public sealed partial class MoveReportBuilder
     }
 
     /// <summary>Numbers that meant something else in older versions are asked, never guessed.</summary>
-    private void Ask(Draft draft, SourceFields fields, string where)
+    private void Ask(Draft draft, SourceFields fields, string where, string answered = "")
     {
         if (fields.HasUnreadDetails || fields.Kind == SourceStep.Unknown)
             draft.Add(MoveOutcome.NeedsALook, where, "Cuebot could not read all the options here. Check them in the other bot.");
@@ -254,7 +250,7 @@ public sealed partial class MoveReportBuilder
         var skipVoices = fields.Choice("ActionType") is { IsUncertain: false } && fields["RandomVoiceType"] is not null;
         foreach (var (name, value) in fields)
         {
-            if (name == "RandomVoiceType" && skipVoices) continue;
+            if (name == "RandomVoiceType" && skipVoices || name == answered) continue;
             Ask(draft, name, value, where);
         }
     }

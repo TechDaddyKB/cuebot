@@ -1,6 +1,7 @@
 using Cuebot.Core.Actions;
 using Cuebot.Core.Commands;
 using Cuebot.Core.Logging;
+using Cuebot.Core.Transfer.Profile.Voices;
 
 namespace Cuebot.Core.Transfer.Profile.Import;
 
@@ -54,7 +55,7 @@ public sealed class ProfileImportService : IDisposable
 
     /// <param name="moreStores">Stores of further kinds of items. They are written before the ledger.</param>
     internal ProfileImportService(ProfileService profile, CommandStore commands, GlobalVariables globals, AppPaths paths, AppLog log,
-        Func<IEnumerable<IProfileImportPart>> parts, IEnumerable<IImportStore>? moreStores = null, TimeProvider? time = null, IImportLinks? links = null, IImportAudio? audio = null)
+        Func<IEnumerable<IProfileImportPart>> parts, IEnumerable<IImportStore>? moreStores = null, TimeProvider? time = null, IImportLinks? links = null, Func<ImportVoiceList?>? voices = null)
     {
         (_profile, _log, _time) = (profile, log, time ?? TimeProvider.System);
         _ledger = new ImportLedger(paths, log);
@@ -63,7 +64,7 @@ public sealed class ProfileImportService : IDisposable
         // Actions name queues, commands and timers name actions. The ledger is last: it says that all of it is there.
         _stores = [new QueueStore(profile), new ActionStore(profile), new ChatCommandStore(commands), new TimerGroupStore(profile), new GlobalStore(globals), .. moreStores ?? [], _toDo, _ledger];
         _transaction = new ImportTransaction(_stores, _ledger, _journal, log);
-        Planner = new ImportPlanner(profile, commands, globals, _stores, _ledger, _toDo, parts, _time, () => ActiveProfile?.Invoke().Id) { Links = links, Audio = audio };
+        Planner = new ImportPlanner(profile, commands, globals, _stores, _ledger, _toDo, parts, _time, () => ActiveProfile?.Invoke().Id, voices ?? (() => null)) { Links = links };
     }
 
     public ImportPlanner Planner { get; }
@@ -204,6 +205,8 @@ public sealed class ProfileImportService : IDisposable
                 yield return new("actions", action.Name);
         foreach (var group in snapshot.TimerGroups.Where(g => !gone.Contains(g.Id.ToString("D"))))
             if (group.Members.Any(m => m.ActionId is { } id && gone.Contains(id.ToString("D")))) yield return new("timer groups", group.Name);
+        foreach (var game in snapshot.ChatGames)
+            if (game.Replies().Any(r => r.ActionId is { } id && gone.Contains(id.ToString("D")))) yield return new("chat games", game.Name);
     }
 
     /// <summary>Takes the last import back, except what was edited since. Null when there is none to undo.</summary>

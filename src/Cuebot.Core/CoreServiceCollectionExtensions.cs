@@ -1,3 +1,4 @@
+using Cuebot.Core.ChatGames;
 using Cuebot.Core.Games;
 using Cuebot.Core.Actions;
 using Cuebot.Core.BuiltIn;
@@ -50,6 +51,7 @@ public static class CoreServiceCollectionExtensions
             .AddDeckFeatures()
             .AddOverlayFeatures()
             .AddPollFeatures()
+            .AddChatGames()
             .AddGiveawayAndStoreFeatures()
             .AddMediaFeatures()
             .AddGameFeatures();

@@ -189,6 +189,13 @@ public sealed class ServerServices
 
     private Cuebot.Core.Overlays.OverlayStore? _overlays;
 
+    public Cuebot.Core.Overlays.OverlayLive? OverlayLive
+    {
+        get => _overlayLive ??= _provider?.GetService<Cuebot.Core.Overlays.OverlayLive>();
+        init => _overlayLive = value;
+    }
+    private Cuebot.Core.Overlays.OverlayLive? _overlayLive;
+
     public Cuebot.Core.Overlays.AssetStore? OverlayAssets
     {
         get => _overlayAssets ??= _provider?.GetService<Cuebot.Core.Overlays.AssetStore>();

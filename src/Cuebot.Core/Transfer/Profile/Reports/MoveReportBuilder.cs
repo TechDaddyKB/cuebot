@@ -1,5 +1,6 @@
 using System.Globalization;
 using Cuebot.Core.Transfer.Profile.Destinations;
+using Cuebot.Core.Transfer.Profile.Voices;
 
 namespace Cuebot.Core.Transfer.Profile.Reports;
 
@@ -23,24 +24,26 @@ public sealed partial class MoveReportBuilder
     private readonly Dictionary<string, long> _kinds = new(StringComparer.Ordinal);
     private readonly HashSet<string> _services = new(StringComparer.OrdinalIgnoreCase);
     private readonly Import.IImportLinks _links;
-    private readonly Import.IImportAudio? _audio;
-    private IReadOnlyList<(string Id, string Name)>? _outputs;
     private readonly Dictionary<Guid, SourceCommand> _own = [];
     private readonly CancellationToken _cancel;
     private bool _hasChatReplies;
 
-    private MoveReportBuilder(SourceProfile profile, ProfileDestinationCatalog catalog, Import.IImportLinks links, Import.IImportAudio? audio, CancellationToken cancel)
+    private MoveReportBuilder(SourceProfile profile, ProfileDestinationCatalog catalog, ImportVoiceList? voices, SpeechChoices speech, Import.IImportLinks links, CancellationToken cancel)
     {
-        (_profile, _catalog, _links, _audio, _cancel, _steps, _names) = (profile, catalog, links, audio, cancel, new StepDestinations(catalog, profile.Settings.Choice("DefaultStreamingSoftware")?.Number, profile.Widgets), new TextCodeNames(profile));
+        (_profile, _catalog, _cancel, _speech, _links, _voiceNames, _steps, _names) = (profile, catalog, cancel, speech, links,
+            voices is null ? null : new VoiceNames(profile.Info.Id, voices),
+            new StepDestinations(catalog, profile.Settings.Choice("DefaultStreamingSoftware")?.Number, profile.Widgets, profile.OverlayPages), new TextCodeNames(profile));
         foreach (var command in profile.Commands)
             if (command.OwnId is { } id) _own.TryAdd(id, command);
     }
 
     /// <param name="viewers">Told now and then how many viewers were looked at.</param>
+    /// <param name="voices">What this computer can speak with and its audio outputs; null when neither is checked.</param>
+    /// <param name="speech">The streamer's answers about speech.</param>
     /// <param name="links">What the import knows about currencies. Without it none has a place yet.</param>
-    /// <param name="audio">The audio outputs of this computer. Without it they are not checked.</param>
-    public static MoveReport Build(SourceProfile profile, IProgress<long>? viewers = null, Import.IImportLinks? links = null, Import.IImportAudio? audio = null, CancellationToken cancel = default) =>
-        new MoveReportBuilder(profile, ProfileDestinationCatalog.Default, links ?? new Import.NoImportLinks(), audio, cancel).Build(viewers);
+    public static MoveReport Build(SourceProfile profile, IProgress<long>? viewers = null, CancellationToken cancel = default,
+        ImportVoiceList? voices = null, SpeechChoices? speech = null, Import.IImportLinks? links = null) =>
+        new MoveReportBuilder(profile, ProfileDestinationCatalog.Default, voices, speech ?? new(), links ?? new Import.NoImportLinks(), cancel).Build(viewers);
 
     private MoveReport Build(IProgress<long>? viewers)
     {
@@ -65,6 +68,9 @@ public sealed partial class MoveReportBuilder
             Saved = _profile.Info.Saved,
             Items = [.. _drafts.Select(d => d.Finish()).OrderBy(i => i.Group).ThenBy(i => Urgency(i.Outcome))],
             Tasks = _tasks.Finish(),
+            Voices = SpokenVoices(),
+            SpeechChoices = _speech,
+            VoiceNames = _voiceNames,
             Totals = [.. _profile.Report.Sections.Select(Total)],
             Warnings = [.. Warnings()],
             Unknown = [.. _profile.Report.Unknown.GroupBy(u => (u.Section, Whole: u.Field is null)).Select(g => UnknownText(g.Key.Section, g.Key.Whole, g.Sum(u => u.Count)))],

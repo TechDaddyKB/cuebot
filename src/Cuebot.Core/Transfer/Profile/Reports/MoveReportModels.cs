@@ -1,3 +1,6 @@
+using Cuebot.Core.Transfer.Profile.Import;
+using Cuebot.Core.Transfer.Profile.Voices;
+
 namespace Cuebot.Core.Transfer.Profile.Reports;
 
 /// <summary>
@@ -125,6 +128,16 @@ public sealed record MoveSectionTotal(SourceSection Section, SourceSectionState 
 /// <summary>How often a known kind of thing was found. <see cref="Key"/> is Cuebot's own key from the destination list.</summary>
 public sealed record MoveKeyCount(string Key, long Count);
 
+/// <summary>One voice of the other bot and what speaks its steps in Cuebot.</summary>
+/// <param name="Source">The voice as the other bot saved it.</param>
+/// <param name="Speaks">What speaks in Cuebot, or "" when nothing can.</param>
+/// <param name="Alias">The voice alias to change it for all these steps, or "".</param>
+/// <param name="Sample">A voice on this computer to listen to now, or null.</param>
+public sealed record MoveVoice(string Source, string Service, string Speaks, string Alias, long Steps, IReadOnlyList<string> Notes, ImportedVoice? Sample)
+{
+    public override string ToString() => $"{nameof(MoveVoice)} ({Steps})";
+}
+
 /// <summary>What a move of a source profile would do. Making it changed nothing.</summary>
 public sealed class MoveReport
 {
@@ -133,6 +146,14 @@ public sealed class MoveReport
     public DateTimeOffset? Saved { get; init; }
     public IReadOnlyList<MoveItem> Items { get; init; } = [];
     public IReadOnlyList<MoveTask> Tasks { get; init; } = [];
+
+    /// <summary>The voices of its speech steps, with the same rule the import follows. Empty when speech was not judged.</summary>
+    public IReadOnlyList<MoveVoice> Voices { get; init; } = [];
+
+    internal VoiceNames? VoiceNames { get; init; }
+
+    /// <summary>The answers about speech the report was made with.</summary>
+    public SpeechChoices SpeechChoices { get; init; } = new();
     public IReadOnlyList<MoveSectionTotal> Totals { get; init; } = [];
 
     /// <summary>What to know before trusting the report: the other bot was running, a part is missing, and so on.</summary>

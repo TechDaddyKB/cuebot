@@ -122,7 +122,7 @@ public sealed partial class PointsService
                     name = c.Name;
                     removed = _vars.Locked(() =>
                     {
-                        if (!snapshot.Unchanged()) return -1;
+                        if (!snapshot.Unchanged() || _vars.Bets.Any(b => b.Variable == variable)) return -1;
                         // Commit the date first. A crash can skip this reset, never repeat it on fresh earnings.
                         var previous = c.Reset!.Last;
                         c.Reset.Last = today;

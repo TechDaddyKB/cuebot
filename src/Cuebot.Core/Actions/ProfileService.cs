@@ -8,6 +8,7 @@ namespace Cuebot.Core.Actions;
 public sealed record ProfileSnapshot(IReadOnlyList<ActionDefinition> Actions, IReadOnlyList<TimerDefinition> Timers)
 {
     public IReadOnlyList<TimerGroupDefinition> TimerGroups { get; init; } = [];
+    public IReadOnlyList<ChatGames.ChatGame> ChatGames { get; init; } = [];
     public bool TimerGroupsPaused { get; init; }
 
     /// <summary>User-created queues (the built-in "Default" queue is not listed).</summary>
@@ -170,6 +171,7 @@ public sealed class ProfileService : IDisposable
         return new ProfileSnapshot(copy.Actions, copy.Timers)
         {
             Queues = copy.Queues ?? [],
+            ChatGames = copy.ChatGames ?? [],
             TimerGroups = copy.TimerGroups ?? [],
             TimerGroupsPaused = copy.TimerGroupsPaused,
         };

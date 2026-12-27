@@ -30,6 +30,14 @@ internal sealed class WindowsSpeechEngine : ITtsEngine
     /// </summary>
     public PitchSupport PitchSupport => PitchSupport.Cuebot;
 
+    /// <summary>The name of the voice Windows speaks with when none is chosen.</summary>
+    [SupportedOSPlatform("windows")]
+    internal static string DefaultVoiceName()
+    {
+        using var synthesizer = new SpeechSynthesizer();
+        return synthesizer.Voice?.Name ?? "";
+    }
+
     [SupportedOSPlatform("windows")]
     private static Task<SynthesizedAudio> SynthesizeInBackground(SynthesisRequest request, CancellationToken ct) =>
         Task.Run(() => SynthesizedAudio.Wav(Synthesize(request, ct)), ct);

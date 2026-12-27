@@ -41,11 +41,9 @@ internal sealed class AvatarSteps() : ServiceStep("VTubeStudioActionModel", "Voi
         context.Text(f.Text("StateName")) is { } name && name.Trim().Length > 0 ? name : f.Text("StateID") ?? "";
 }
 
-/// <summary>What a command does on the overlay. Plays sounds, adjusts timers and adds goal points.</summary>
+/// <summary>What a command does on the overlay. Changes widgets, shows temporary items, adjusts timers and adds goal points.</summary>
 internal sealed class OverlayStep() : ServiceStep("OverlayActionModel")
 {
-    private const long Sound = 7;
-
     protected override IReadOnlyList<SubActionDefinition>? Make(SourceStep step, SourceFields f, long? mode, SourceStepContext context)
     {
         if (context.Rules.Timer(f) is { } timer)
@@ -57,9 +55,8 @@ internal sealed class OverlayStep() : ServiceStep("OverlayActionModel")
         }
         if (context.Rules.Goal(f) is { } goal)
             return [context.Make("goals.addPoints", ("goal", OverlayImport.TimerId(context.Builder, goal)), ("points", Text(f, "GoalAmount", context)), ("useMultiplier", StepTexts.No))];
-        var item = f.Map("OverlayItemV3");
-        if (item.Choice("Type")?.Number != Sound) return null;
-        var volume = Math.Clamp(item.Number("Volume", 1) * 100, 0, 100);   // saved as a part of 1
-        return [context.Make("audio.playSound", ("file", context.Text(item.Text("FilePath"))), ("volume", Commands.ChatArgs.Invariant((int)Math.Round(volume, MidpointRounding.AwayFromZero))), ("wait", StepTexts.No))];
+        var plan = context.Rules.OverlayPlan(f);
+        if (plan.Widget is not null) return [context.Make("overlays.layer", plan.Settings(context))];
+        return OverlayStepPlan.Temporary(f.Map("OverlayItemV3")) ? [context.Make("overlays.showOnce", plan.Settings(context))] : null;
     }
 }

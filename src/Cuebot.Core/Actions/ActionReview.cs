@@ -45,6 +45,8 @@ public static class StepApproval
     /// <summary>Steps named one by one: nothing about their module or portal level says what they can reach.</summary>
     private static readonly Dictionary<string, StepApprovalKind> Named = new(StringComparer.OrdinalIgnoreCase)
     {
+        // A layer can load a widget. Temporary media can contact a web server.
+        ["overlays.layer"] = StepApprovalKind.WidgetCode, ["overlays.showOnce"] = StepApprovalKind.WebRequest,
         // The action chooses a file.
         ["audio.playSound"] = StepApprovalKind.File, ["audio.playSoundFromFolder"] = StepApprovalKind.File,
         ["meldstudio.setLayerSource"] = StepApprovalKind.File,
@@ -67,6 +69,7 @@ public static class StepApproval
         ["commands.resetCounters"] = StepApprovalKind.OwnData, ["commands.setGroupState"] = StepApprovalKind.OwnData,
         ["groups.clear"] = StepApprovalKind.OwnData, ["credits.reset"] = StepApprovalKind.OwnData,
         ["kofi.clearCommissions"] = StepApprovalKind.OwnData, ["spending.newStream"] = StepApprovalKind.OwnData,
+        ["chatGame.close"] = StepApprovalKind.OwnData, ["chatGame.cancel"] = StepApprovalKind.OwnData,
         ["points.changeMany"] = StepApprovalKind.OwnData, ["points.resetAll"] = StepApprovalKind.OwnData,
         ["users.resetWatchTime"] = StepApprovalKind.OwnData,
         ["streamTotals.reset"] = StepApprovalKind.OwnData, ["streamTotals.removeEvents"] = StepApprovalKind.OwnData,

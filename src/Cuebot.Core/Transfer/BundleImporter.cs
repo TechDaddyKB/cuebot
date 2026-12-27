@@ -12,12 +12,13 @@ public sealed record TransferTarget(
     IReadOnlyList<TimerDefinition> Timers,
     IReadOnlyCollection<string> GlobalNames)
 {
+    public IReadOnlyList<ChatGames.ChatGame> ChatGames { get; init; } = [];
     public IReadOnlyList<TimerGroupDefinition> TimerGroups { get; init; } = [];
 
     public static TransferTarget Empty { get; } = new([], [], [], [], []);
 
     public static TransferTarget From(ProfileSnapshot profile, IReadOnlyList<CommandDefinition> commands, IEnumerable<string> globals) =>
-        new(profile.Actions, profile.Queues, commands, profile.Timers, globals.ToArray()) { TimerGroups = profile.TimerGroups };
+        new(profile.Actions, profile.Queues, commands, profile.Timers, globals.ToArray()) { TimerGroups = profile.TimerGroups, ChatGames = profile.ChatGames };
 }
 
 /// <summary>
@@ -81,6 +82,16 @@ public static class BundleImporter
             plan.Items.Add(item);
         }
 
+        foreach (var game in bundle.ChatGames ?? [])
+        {
+            var item = Item(TransferKind.ChatGame, game.Id, game.Name, "", target.ChatGames.Select(g => (g.Id, g.Name)), startsOff: true);
+            item.Details.Add($"{game.Kind} · {game.Command} · {game.Currency}");
+            item.Warnings.Add("Starts off. Check the currency, command and replies on Chat games before switching it on.");
+            foreach (var id in game.Replies().Select(r => r.ActionId).OfType<Guid>().Distinct())
+                if (!Resolves(TransferKind.Action, id.ToString(), bundle, target)) item.Warnings.Add($"Missing result action '{id}'.");
+            plan.Items.Add(item);
+        }
+
         foreach (var global in bundle.Globals)
         {
             var exists = target.GlobalNames.Contains(global.Name, Names);
@@ -109,6 +120,7 @@ public static class BundleImporter
             [TransferKind.Queue] = target.Queues.Select(q => q.Name).ToHashSet(Names),
             [TransferKind.Command] = target.Commands.Select(c => c.Name).ToHashSet(Names),
             [TransferKind.Timer] = target.Timers.Select(t => t.Name).ToHashSet(Names),
+            [TransferKind.ChatGame] = target.ChatGames.Select(g => g.Name).ToHashSet(Names),
             [TransferKind.TimerGroup] = target.TimerGroups.Select(g => g.Name).ToHashSet(Names),
         };
 
@@ -197,6 +209,16 @@ public static class BundleImporter
             changes.TimerGroups.Add(copy);
         }
 
+        foreach (var game in bundle.ChatGames ?? [])
+        {
+            var item = ItemFor(TransferKind.ChatGame, game.Id);
+            if (Decide(item, game.Id, game.Name) is not { } d) continue;
+            var copy = Json.Clone(game);
+            (copy.Id, copy.Name) = d;
+            copy.Enabled = copy.AllowSteal = false;
+            changes.ChatGames.Add(copy);
+        }
+
         // Names of every action first, so references between imported actions resolve whatever the order.
         var pending = new List<(ActionDefinition Action, List<DependencyUse> Uses)>();
         foreach (var action in bundle.Actions)
@@ -222,6 +244,10 @@ public static class BundleImporter
             }
             changes.Actions.Add(copy);
         }
+
+        foreach (var reply in changes.ChatGames.SelectMany(g => g.Replies()))
+            if (reply.ActionId is { } id && Guid.TryParse(map.GetValueOrDefault((TransferKind.Action, id.ToString())), out var mapped))
+                reply.ActionId = mapped;
 
         foreach (var member in changes.TimerGroups.SelectMany(group => group.Members))
             if (member.ActionId is { } id && Guid.TryParse(map.GetValueOrDefault((TransferKind.Action, id.ToString())), out var mapped))
@@ -291,6 +317,7 @@ public static class BundleImporter
                                   || bundle.Queues.Any(q => Match(q.Id, q.Name)) || target.Queues.Any(q => Match(q.Id, q.Name)),
             TransferKind.Command => bundle.Commands.Any(c => Match(c.Id, c.Name)) || target.Commands.Any(c => Match(c.Id, c.Name)),
             TransferKind.Timer => bundle.Timers.Any(t => Match(t.Id, t.Name)) || target.Timers.Any(t => Match(t.Id, t.Name)),
+            TransferKind.ChatGame => (bundle.ChatGames ?? []).Any(g => Match(g.Id, g.Name)) || target.ChatGames.Any(g => Match(g.Id, g.Name)),
             TransferKind.TimerGroup => (bundle.TimerGroups?.Any(g => Match(g.Id, g.Name)) ?? false) || target.TimerGroups.Any(g => Match(g.Id, g.Name)),
             _ => true,
         };

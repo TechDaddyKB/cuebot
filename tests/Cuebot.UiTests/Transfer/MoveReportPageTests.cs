@@ -17,7 +17,9 @@ using Cuebot.App.Views;
 using Cuebot.App.Views.Transfer;
 using Cuebot.Core.Desktop.Clipboard;
 using Cuebot.Core.Transfer;
+using Cuebot.Core.Transfer.Profile.Import;
 using Cuebot.Core.Transfer.Profile.Reports;
+using Cuebot.Core.Transfer.Profile.Voices;
 using Cuebot.Tests.Transfer.Profile;
 using static Cuebot.Tests.Transfer.Profile.SourceFixture;
 
@@ -115,6 +117,44 @@ public sealed class MoveReportPageTests : IDisposable
         for (var i = 0; i < 25; i++) _f.AddViewer((i + 100).ToString(System.Globalization.CultureInfo.InvariantCulture), "viewer" + i, i);
         _f.Write();
         return _f.Backup();
+    }
+
+    private sealed class FakeVoices : IImportAudio
+    {
+        public List<ImportedVoice> Heard { get; } = [];
+        public ImportVoiceList Voices() => new() { Local = [new("espeak", "en-gb+f3", "eSpeak NG British (woman)", "en-gb", "Female")] };
+        public IReadOnlyList<(string Id, string Name)> Devices() => [];
+        public void AddVoice(ProfileImportDraft item, string name, ImportedVoice voice) { }
+        public Task ListenAsync(ImportedVoice voice, CancellationToken cancel)
+        {
+            Heard.Add(voice);
+            return Task.CompletedTask;
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task Each_old_voice_is_listed_with_its_new_one_and_can_be_heard()
+    {
+        _f.AddCommand("ChatCommandModel", 1, new() { ["Name"] = "welcome", ["IncludeExclamation"] = true, ["Triggers"] = new JsonArray("welcome") },
+            [Step("TextToSpeechActionModel", 10, new() { ["ProviderType"] = 1, ["Voice"] = "UK English Female", ["Text"] = "Welcome in" })]);
+        _f.Write();
+        var voices = new FakeVoices();
+        await using var vm = new MoveReportViewModel(_f.Reader(), _clipboard, audio: voices);
+        var (window, _) = Show(vm, 700, 900);
+
+        await vm.CheckAsync(_f.Backup());
+        Pump();
+        var row = Assert.Single(vm.Rows.OfType<MoveVoiceRow>());
+        Assert.Contains("UK English Female", row.Text);
+        Assert.Contains("eSpeak NG British (woman)", row.Text);
+        var listen = Assert.Single(window.GetVisualDescendants().OfType<Button>(), b => b.IsEffectivelyVisible && Equals(b.Content, "Listen"));
+        Save(window, "voices");
+
+        listen.Command!.Execute(null);
+        Pump();
+        Assert.Equal("en-gb+f3", Assert.Single(voices.Heard).Voice);
+        Assert.Empty(TestApp.BindingErrors.Errors);
+        window.Close();
     }
 
     [AvaloniaFact]

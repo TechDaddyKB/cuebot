@@ -51,7 +51,7 @@ public sealed class DependencyTablesTests : IDisposable
         DependencyKind[] own =
         [
             DependencyKind.Queue, DependencyKind.Global, DependencyKind.Action, DependencyKind.Command,
-            DependencyKind.Timer, DependencyKind.TimerGroup, DependencyKind.Step, DependencyKind.Script,
+            DependencyKind.Timer, DependencyKind.TimerGroup, DependencyKind.ChatGame, DependencyKind.Step, DependencyKind.Script,
         ];
         Assert.Equal(Enum.GetValues<DependencyKind>().Order(), kinds.Concat(own).Order());
     }

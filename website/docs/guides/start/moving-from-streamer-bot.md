@@ -222,6 +222,9 @@ Check file paths on this computer. A file search checks the first 10,000 lines.
 Check the audio output and voice aliases. If a speech service or voice changer setting has two possible meanings, choose it again.
 Link each currency before moving points steps. Check who counts as present and approve changes to many balances.
 
+**Voices** lists each voice your speech steps used, how many steps use it, and what will speak instead. Click
+**Listen** to hear a local voice. Your stream may pick up the sound. See [Voices from another bot](../sound/text-to-speech.md#voices-from-another-bot).
+
 **To do** lists what only you can do, each thing once. Below it is everything Cuebot found. Click a line to see why, or
 search for a name.
 

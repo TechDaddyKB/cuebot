@@ -119,6 +119,12 @@ public sealed class ImportSafetyTests : IAsyncLifetime
         public string Kind => "voiceAlias";
         public string Title => "voice aliases";
         public IReadOnlyList<(string Id, string Name)> Devices() => [];
+        Cuebot.Core.Transfer.Profile.Voices.ImportVoiceList IImportAudio.Voices() => new()
+        {
+            Local = [new("windows", "One", "One", "en-US"), new("windows", "Two", "Two", "en-US")],
+            Aliases = [.. Aliases.Select(a => (a.Key, Voice: ImportJson.Read<ImportedVoice>(a.Value)!))
+                .Select(a => new Cuebot.Core.Transfer.Profile.Voices.ExistingVoiceAlias(a.Voice.ImportId, a.Key, a.Voice.Engine, a.Voice.Voice))],
+        };
         public void AddVoice(ProfileImportDraft item, string name, ImportedVoice voice) => item.Put(Kind, "voice", voice, name);
         public string Name(string key, string json) => key;
         public string Print(string json) => ImportJson.Hash(json);
@@ -264,6 +270,16 @@ public sealed class ImportSafetyTests : IAsyncLifetime
         Assert.Equal(["!hello"], H.Command("Hello").Commands);
         Assert.Equal(7L, H.Globals.GetValue("wins"));
         Assert.DoesNotContain(H.Profile.Snapshot.Actions, a => a.Name == "Second");
+    }
+
+    [Fact]
+    public async Task Undo_names_a_chat_game_that_uses_an_action_that_goes()
+    {
+        await _w.ImportAsync();
+        var game = Cuebot.Core.ChatGames.ChatGame.Template(Cuebot.Core.ChatGames.ChatGameKind.Spin);
+        game.Outcomes[0].Reply.ActionId = H.Action("Tip").Id;
+        H.Edit(p => p.ChatGames = [game]);
+        Assert.Contains(new ImportKeptItem("chat games", game.Name), H.Import.PreviewUndo()!.StillUsing);
     }
 
     [Fact]
