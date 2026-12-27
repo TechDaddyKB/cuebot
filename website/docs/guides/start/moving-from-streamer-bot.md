@@ -187,18 +187,20 @@ needs; **Check again** looks again. It can have three more lists:
 !!! tip "Where to find it"
     **Settings** › **Import / Export** › tab **Import from another bot**.
 
-Cuebot can read the backup of one more bot: a `.miubackup` file, or a folder with a `.miu3` and a `.db3` file. For now it
-**only looks**. It shows what would work in Cuebot, and changes nothing. The move itself comes in a later version, so
-keep your backup and keep using your other bot.
+Cuebot can bring over your setup from one more bot: from a `.miubackup` file, or a folder with a `.miu3` and a `.db3`
+file. First it only looks and shows you a report. Nothing changes before you press **Import**.
+
+You do not have to switch at once. Keep using your other bot, try Cuebot, and import a newer backup later.
 
 1. In the other bot, make a backup of your settings.
-2. In Cuebot, click **Choose a backup file…** and pick it. Or close the other bot first and click **Choose a folder…**.
+2. In Cuebot, click **Choose a backup file…** and pick it, or drop the file on the page. To use a folder, close the
+   other bot first and click **Choose a folder…**.
    If you see several profiles, check the name and date before choosing one. Some files only show a file name.
 3. Wait a moment. **Cancel** stops the check. Leaving the tab also stops a check in progress.
 
 The report starts with big numbers for your commands, timers and events. Click a number to see only those.
 
-- **Will work** means when the move is available. Some features are still being built.
+- **Will work**: Cuebot can do the same.
 - **Works a little differently**: it works, but not exactly as before. Open it to read how.
 - **Needs you**: pick a file, sign in, or answer a question.
 - **Needs a look**: Cuebot cannot tell. Check it yourself.
@@ -232,3 +234,79 @@ search for a name.
 **Save report…** makes a web page or text file for you. It has the names of your commands in it, so do not share it.
 **Copy anonymous summary…** shows only counts and your Cuebot version. You read it first, then you can copy it. Cuebot
 sends nothing.
+
+### Import it
+
+Click **Next: import…** above the report. **What happens** lists what comes in, what stays as you made it, and what does
+not come in and why.
+
+**Before you import** asks only what your backup needs. If you do not know an answer, leave it as it is.
+
+| Question | If you leave it |
+| --- | --- |
+| Let a voice on this computer speak until you enter your key? | Those voices stay silent. |
+| Which speech service did you use? | Those steps are left out and become a note. |
+| What does this quote date mean? | The quotes come in without a date. |
+| Bring over your notes about viewers? | They come in. Only you can see them. |
+| Which folder is for counter files? | Cuebot suggests one. It writes nothing before you say yes to each file. |
+| Use a backup that is older, or has no date? | What would go back to an older version is left out. |
+
+Click **Import**. Cuebot makes a backup of itself first. You can use the rest of Cuebot meanwhile, but commands, timers
+and points wait until it is done. **Cancel** puts everything back. If Cuebot closes in the middle, it puts everything
+right the next time it starts.
+
+If you or your backup changed something since the list was made, Cuebot looks again and shows you the new list first.
+Wait for chat bets, prize wheel spins and viewer queue payments to finish before importing, undoing, finishing or changing the waiting list.
+
+### After the import
+
+Everything that could start by itself is switched off, so your two bots do not both answer.
+
+- **To do** lists what only you can do. Tick what is done. Cuebot remembers it. A button opens the right page.
+- **To approve** lists the actions you have to read before they can run. See
+  [Locked: approve an imported action](../actions/action-editor.md#locked-approve-an-imported-action).
+- **Ready to switch on** appears after you approve something that was on in your other bot. **Switch them on** turns on
+  only those. They stay on this list after you close Cuebot. Use **Keep off** to remove a suggestion. You can turn it
+  on yourself later. Undo removes suggestions for the things it takes away.
+
+You find all this again under **Your last import** at the top of the tab.
+
+### Viewers who wait
+
+Cuebot gives points and watch time only when it is sure who a viewer is. The others wait. Some get their points by
+themselves when they write in your chat, or when YouTube knows their channel. Click **Show the list…** to see who waits
+and why.
+
+- **Give to…** gives what they had, with their strikes and their own welcome, to a viewer you choose. You can do that once for each waiting viewer.
+- **Leave out…** deletes what they had. A later import does not bring it back.
+- **Ask YouTube again** checks YouTube channels. You have to be signed in to YouTube.
+
+### Import again, and switch
+
+You can import a newer backup as often as you like. Cuebot replaces what changed in your other bot, and keeps what you
+changed or deleted in Cuebot. Under **Changes you made in Cuebot**, tick only what you want to replace or bring back.
+**Use the backup for all listed changes** selects them all. For example, replacing a counter replaces its current number.
+Each backup starts with all boxes clear. If the backup is from a different source profile, use a separate Cuebot profile
+for its viewers.
+
+Points and watch time follow their own rule. They become the numbers of the backup, plus what your viewers had in Cuebot before
+the first import. **What they earned or spent in Cuebot in between is replaced.**
+
+When you stop using your other bot, make one last import and click **I have switched…**. From then on the numbers in
+Cuebot count, and a later import leaves them alone. Clicked too early? **I still use my other bot…** takes it back, until
+you finish the import.
+
+### Undo or finish
+
+**Undo the import…** first shows what is removed, what is put back, what stays because you changed it, and what is lost.
+Nothing happens before you say yes. You can undo only the last import. The preview counts individual viewer rows and
+quotes even when it groups them together. Undo counts the Cuebot items it removes. One command can include a separate
+action. Undo describes changes to viewers separately.
+
+For the undo, Cuebot keeps old points, notes and strikes of your viewers on this computer. It deletes them after **60 days**, and
+gives you at least a week after the notice on this page. A clock change or a long break can extend that week.
+Everything you imported stays.
+
+**Finish for good…** deletes them now, together with the viewers who still wait. After that you cannot undo the import,
+and points and watch time never come in from a backup again. Earlier Cuebot backups can still hold the waiting
+list, starting balances, imported points, watch time, notes and strikes. They leave out undo history. Delete them under **Settings** › **Backups** when you no longer need them.

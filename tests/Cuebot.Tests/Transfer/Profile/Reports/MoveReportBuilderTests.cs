@@ -180,7 +180,7 @@ public sealed class MoveReportBuilderTests : IDisposable
         var report = await ReportAsync();
         foreach (var text in new[] { MoveReportText.Text(report), MoveReportText.Html(report) })
         {
-            Assert.Contains("when the move is available", text);
+            Assert.Contains("Cuebot can do the same", text);
             Assert.Contains("Your streaming accounts", text);
             Assert.Contains("Not moved", text);
             Assert.DoesNotContain("Moves when", text);

@@ -51,6 +51,7 @@ public static class ProfileImportFeatures
             QueueIsJoining = () => sp.GetService<Variables.UserVariables>() is { } balances && balances.Locked(() => balances.Bets.Any(b => b.QueuePrice)),
             GameIsOpen = () => sp.GetService<Variables.UserVariables>() is { } variables && variables.Locked(() => variables.Bets.Count > 0),
             WheelIsOpen = () => sp.GetService<Overlays.Wheels.WheelService>()?.IsOpen == true,
+            Hold = sp.GetRequiredService<Events.EventBus>().HoldAsync,
             ActiveProfile = () => sp.GetService<ProfileSwitcher>() is { } switcher ? (switcher.Current?.Id, switcher.IsSwitching) : (null, false),
         });
         return services;

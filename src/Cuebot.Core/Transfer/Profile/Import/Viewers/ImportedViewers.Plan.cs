@@ -28,6 +28,7 @@ internal sealed class PreparedViewers
     public required ViewerColumn[] Columns { get; init; }
     public required List<ViewerDecision> Decisions { get; init; }
     public bool Notes { get; init; }
+    public int BalanceStamp { get; set; }
     public string Token { get; set; } = "";
     public ViewerImportPreview Preview { get; set; } = new();
 }
@@ -36,6 +37,7 @@ public sealed partial class ImportedViewers
 {
     private const string Erased = "You had them erased in Cuebot, or YouTube's rules did, so they stay away.";
     private static readonly TimeSpan AskAgain = TimeSpan.FromDays(7);
+    private static readonly TimeSpan AskAgainNow = TimeSpan.FromHours(1);
     private static readonly TimeSpan Confirmed = TimeSpan.FromDays(ViewerData.YouTubeRetentionDays);
 
     // The plan holds the prepared import. Without it, many thousand viewers would stay in memory.
@@ -83,6 +85,7 @@ public sealed partial class ImportedViewers
         ViewerDecision Out(string why) => new(person, ViewerFate.LeftOut, [], Why: why);
 
         if (state.Erased.Count > 0 && state.Erased.Contains(SourceMark(state, person.Id))) return Out(Erased);
+        if (state.LeftOut?.Contains(person.Id) == true) return Out("You left them out.");
         var all = person.Accounts;
         ViewerDecision Wait(ViewerWaitReason why) => new(person, ViewerFate.Waits, all, why);
         if (state.Erased.Count > 0 && all.Length > 0)
@@ -142,7 +145,8 @@ public sealed partial class ImportedViewers
         }
     }
 
-    internal static string WhyWaiting(ViewerWaitReason reason) => reason switch
+    /// <summary>One sentence for the streamer.</summary>
+    public static string WhyWaiting(ViewerWaitReason reason) => reason switch
     {
         ViewerWaitReason.NotChecked => "They wait until YouTube confirms that the channel exists, or until they chat.",
         ViewerWaitReason.NotFound => "YouTube does not know the channel now. Cuebot asks again later.",

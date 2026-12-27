@@ -1,0 +1,131 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Cuebot.App.ViewModels.Transfer"
+             xmlns:tv="using:Cuebot.App.Views.Transfer"
+             x:Class="Cuebot.App.Views.Transfer.MoveAfterView"
+             x:DataType="vm:MoveAfterViewModel">
+  <UserControl.Styles>
+    <Style Selector="ListBox#ApproveRows ListBoxItem" x:DataType="vm:MoveApproveRow">
+      <Setter Property="Padding" Value="6,3" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+    </Style>
+  </UserControl.Styles>
+  <Panel>
+    <tv:MoveWorkView x:Name="WorkPanel" DataContext="{Binding Work}" IsVisible="{Binding IsOn}" />
+    <Panel IsVisible="{Binding HasConfirm}">
+      <tv:MoveConfirmView x:Name="ConfirmPanel" DataContext="{Binding Confirm}" />
+    </Panel>
+    <tv:MoveWaitingView x:Name="WaitingPanel" DataContext="{Binding Waiting}" IsVisible="{Binding IsShown}" />
+
+    <ScrollViewer x:Name="OpenPanel" IsVisible="{Binding IsOpen}">
+      <StackPanel Spacing="12" MaxWidth="820" HorizontalAlignment="Left" Margin="0,0,12,12">
+        <StackPanel Spacing="6">
+          <TextBlock Classes="h2" Text="Your import from another bot" Margin="0" />
+          <TextBlock x:Name="AfterMessage" Text="{Binding Message}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <TextBlock x:Name="AfterError" Classes="error" Text="{Binding Error}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <TextBlock Text="{Binding Advice}" TextWrapping="Wrap" IsVisible="{Binding Advice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+          <TextBlock x:Name="UndoNotice" Classes="warning" Text="{Binding Notice}" TextWrapping="Wrap" IsVisible="{Binding HasNotice}" />
+          <WrapPanel ItemSpacing="8" LineSpacing="8">
+            <Button x:Name="NewBackup" Content="Import a backup…" Command="{Binding NewBackupCommand}" ToolTip.Tip="Goes to the start of this tab, where you choose a backup. You can import a newer backup as often as you like." />
+          </WrapPanel>
+        </StackPanel>
+
+        <ItemsControl x:Name="ResultRows" ItemsSource="{Binding ResultRows}" IsVisible="{Binding HasResult}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:MoveStatusRow">
+              <tv:MoveStatusRowView />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <Border x:Name="ToDoCard" Classes="card" IsVisible="{Binding HasToDo}">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="h2" Text="To do" Margin="0" />
+            <TextBlock x:Name="ToDoText" Classes="muted" Text="{Binding ToDoText}" AutomationProperties.LiveSetting="Polite" />
+            <ItemsControl x:Name="ToDoRows" ItemsSource="{Binding ToDo}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:MoveToDoRow">
+                  <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,6">
+                    <CheckBox IsChecked="{Binding Done}" AutomationProperties.Name="{Binding Spoken}" VerticalAlignment="Top" ToolTip.Tip="Tick this when it is done. Cuebot remembers it.">
+                      <StackPanel>
+                        <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                        <TextBlock Classes="muted" Text="{Binding For}" IsVisible="{Binding HasFor}" TextWrapping="Wrap" />
+                      </StackPanel>
+                    </CheckBox>
+                    <Button Grid.Column="1" Content="{Binding OpenText}" Command="{Binding OpenCommand}" IsVisible="{Binding HasPlace}" Margin="12,0,0,0" VerticalAlignment="Top" ToolTip.Tip="Opens the page where you do this." />
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+
+        <Border x:Name="ApproveCard" Classes="card" IsVisible="{Binding HasToApprove}">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="h2" Text="To approve" Margin="0" />
+            <TextBlock Text="{Binding ApproveText}" TextWrapping="Wrap" />
+            <ListBox x:Name="ApproveRows" Classes="plain" ItemsSource="{Binding ToApprove}" MaxHeight="280" Background="Transparent" AutomationProperties.Name="Actions to approve"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" KeyboardNavigation.TabNavigation="Continue">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:MoveApproveRow">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="{Binding Name}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    <Button Grid.Column="1" Content="Open" Command="{Binding OpenCommand}" Margin="12,0,0,0" AutomationProperties.Name="{Binding OpenSpoken}" ToolTip.Tip="Opens this action on the Actions page, where you read and approve it." />
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+          </StackPanel>
+        </Border>
+
+        <Border x:Name="ReadyCard" Classes="card" IsVisible="{Binding HasReady}">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="h2" Text="Ready to switch on" Margin="0" />
+            <TextBlock Text="{Binding ReadyText}" TextWrapping="Wrap" />
+            <ListBox Classes="plain" KeyboardNavigation.TabNavigation="Continue" ItemsSource="{Binding ReadyRows}" MaxHeight="200" AutomationProperties.Name="Ready to switch on" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:MoveReadyRow">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <TextBlock Text="{Binding Name}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    <Button Grid.Column="1" Content="Keep off" Command="{Binding DismissCommand}" AutomationProperties.Name="{Binding DismissSpoken}" ToolTip.Tip="Removes this suggestion. You can turn it on yourself later." />
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <Button x:Name="SwitchOn" Content="Switch them on" Command="{Binding SwitchOnCommand}" ToolTip.Tip="Switches on only what you have approved and what was on before. While your other bot still runs, both would answer." />
+          </StackPanel>
+        </Border>
+
+        <Border x:Name="WaitingCard" Classes="card" IsVisible="{Binding HasWaiting}">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="h2" Text="Waiting viewers" Margin="0" />
+            <TextBlock Text="{Binding WaitingText}" TextWrapping="Wrap" />
+            <TextBlock Classes="hint" Text="Cuebot is not sure yet who they are. Some get their points by themselves when they write in your chat. For the others you say who they are." />
+            <Button x:Name="ShowWaiting" Content="Show the list…" Command="{Binding ShowWaitingCommand}" ToolTip.Tip="Shows who waits and why. You can give their points to a viewer or leave them out." />
+          </StackPanel>
+        </Border>
+
+        <Border x:Name="SwitchCard" Classes="card" IsVisible="{Binding ShowsSwitch}">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="h2" Text="{Binding SwitchTitle}" Margin="0" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding SwitchText}" TextWrapping="Wrap" />
+            <Button x:Name="SwitchButton" Content="{Binding SwitchButton}" Command="{Binding SwitchCommand}" IsVisible="{Binding CanSwitch}" ToolTip.Tip="Explains what changes and asks you first." />
+          </StackPanel>
+        </Border>
+
+        <Border x:Name="EndCard" Classes="card" IsVisible="{Binding HasEnd}">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="h2" Text="Undo or finish" Margin="0" />
+            <TextBlock Text="{Binding UndoText}" TextWrapping="Wrap" />
+            <TextBlock Classes="hint" Text="When you are happy with everything, you can finish. Cuebot then deletes what it keeps for the undo and for a next import." />
+            <WrapPanel ItemSpacing="8" LineSpacing="8">
+              <Button x:Name="UndoButton" Content="Undo the import…" Command="{Binding UndoCommand}" IsVisible="{Binding CanUndo}" ToolTip.Tip="First shows what is removed, put back, kept and lost. Nothing happens before you say yes." />
+              <Button x:Name="FinishButton" Content="Finish for good…" Command="{Binding FinishCommand}" IsVisible="{Binding CanFinish}" ToolTip.Tip="First shows what is deleted. Nothing happens before you say yes." />
+            </WrapPanel>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+  </Panel>
+</UserControl>

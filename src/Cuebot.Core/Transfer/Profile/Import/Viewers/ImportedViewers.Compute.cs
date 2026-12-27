@@ -138,8 +138,16 @@ public sealed partial class ImportedViewers
             }
         }
         cancel.ThrowIfCancellationRequested();
+        // A different backup can have the same target values even after a viewer has spent points.
+        // Include the live numbers in the preview check, never in the ledger or the log.
+        var balances = new HashCode();
+        balances.Add(state.Revision);
         foreach (var (key, (who, points, minutes)) in wanted)
         {
+            balances.Add(key, StringComparer.Ordinal);
+            balances.Add(numbers.Minutes.GetValueOrDefault(key)?.Minutes ?? 0);
+            for (var i = 0; i < comes.Length; i++)
+                if (comes[i]) balances.Add(numbers.Now(i, key));
             var known = after.Accounts.GetValueOrDefault(key);
             var before = known?.Before;
             var total = new long[after.Currencies.Count];
@@ -150,6 +158,7 @@ public sealed partial class ImportedViewers
             after.Accounts[key] = new ViewerImportAccount { Before = before, MinutesBefore = known?.MinutesBefore ?? 0, Wrote = total, MinutesWrote = time };
         }
         cancel.ThrowIfCancellationRequested();
+        import.BalanceStamp = balances.ToHashCode();
         LinkAccounts(written, groups, groupOf, change);
         MarkExcluded(written, state, change);
         AssignViewers(import.Decisions, state, change);

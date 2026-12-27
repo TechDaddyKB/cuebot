@@ -47,10 +47,23 @@ public sealed class BotEvent
 }
 
 /// <summary>In-process publish/subscribe hub. Handlers run synchronously and must not block.</summary>
-public sealed class EventBus(AppLog log)
+public sealed class EventBus
 {
+    private readonly AppLog _log;
     private readonly object _gate = new();
     private Action<BotEvent>[] _handlers = [];
+    private readonly EventHold _hold;
+
+    public EventBus(AppLog log)
+    {
+        _log = log;
+        _hold = new EventHold(log, Deliver);
+    }
+
+    /// <summary>An import or undo is writing: see <see cref="EventHold"/>.</summary>
+    internal bool IsHeld => _hold.IsOn;
+    internal Task<IDisposable> HoldAsync() => _hold.StartAsync();
+    internal Task WhileHeldAsync(CancellationToken ct) => _hold.ReleasedAsync(ct);
 
     public IDisposable Subscribe(Action<BotEvent> handler)
     {
@@ -89,7 +102,7 @@ public sealed class EventBus(AppLog log)
             var last = Interlocked.Read(ref _allowsFailed);
             var now = Environment.TickCount64;
             if ((last == 0 || now - last >= 60_000) && Interlocked.CompareExchange(ref _allowsFailed, Math.Max(1, now), last) == last)
-                log.Error("Events", $"The check of {e.Type} failed, so it was let through", ex);
+                _log.Error("Events", $"The check of {e.Type} failed, so it was let through", ex);
             return true;
         }
     }
@@ -100,6 +113,18 @@ public sealed class EventBus(AppLog log)
     public bool TryPublish(BotEvent e)
     {
         if (!IsAllowed(e)) return false;
+        // An event published by a handler belongs to the one being handled. Somebody waits for the runs of the other kind.
+        if (t_handling is not null || e.RunSelected is not null) Deliver(e);
+        else if (_hold.Enter(e))
+        {
+            try { Deliver(e); }
+            finally { _hold.Leave(); }
+        }
+        return true;
+    }
+
+    private void Deliver(BotEvent e)
+    {
         var outer = t_handling;
         if (outer is not null && !ReferenceEquals(outer, e)) e.Origin ??= outer;
         t_handling = e.Origin ?? e;
@@ -108,14 +133,13 @@ public sealed class EventBus(AppLog log)
             foreach (var handler in _handlers)
             {
                 try { handler(e); }
-                catch (Exception ex) { log.Error("Events", $"Handler failed for {e.Type}", ex); }
+                catch (Exception ex) { _log.Error("Events", $"Handler failed for {e.Type}", ex); }
             }
         }
         finally
         {
             t_handling = outer;
         }
-        return true;
     }
 
     private sealed class Subscription(Action dispose) : IDisposable

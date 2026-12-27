@@ -22,29 +22,50 @@ public sealed partial class ImportedViewers
     private volatile Dictionary<string, Guid> _claimable = [];
     private Task _giving = Task.CompletedTask;
 
+    internal Func<Func<bool>, Task<bool>> ChangeWaiting { get; set; } = change => Task.Run(change);
+
     public int WaitingCount => _state.Waiting.Count;
 
     /// <summary>The viewers who wait, in the order of the other bot.</summary>
-    public IReadOnlyList<WaitingViewer> Waiting(int skip = 0, int take = int.MaxValue)
+    public IReadOnlyList<WaitingViewer> Waiting(int skip = 0, int take = int.MaxValue) => Shown(_state.Waiting.Skip(skip).Take(take));
+
+    /// <summary>The waiting viewers with <paramref name="search"/> in a name or id, a part of them at a time, and how many there are.</summary>
+    public (IReadOnlyList<WaitingViewer> Viewers, int Total) FindWaiting(string search, int skip, int take)
+    {
+        search = search.Trim().TrimStart('@');
+        var all = _state.Waiting;
+        if (search.Length == 0) return (Shown(all.Skip(skip).Take(take)), all.Count);
+        var found = all.Where(w => Array.Exists(w.Accounts, Fits) || w.Others is { } others && Array.Exists(others, Fits)).ToList();
+        return (Shown(found.Skip(skip).Take(take)), found.Count);
+
+        bool Fits(ViewerRef a) => a.UserName.Contains(search, StringComparison.OrdinalIgnoreCase) || a.UserId.Equals(search, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private IReadOnlyList<WaitingViewer> Shown(IEnumerable<WaitingEntry> waiting)
     {
         var names = _to.Points.Currencies.Where(c => c.Imported is not null).DistinctBy(c => c.Imported!.Id).ToDictionary(c => c.Imported!.Id, c => c.Name);
-        return [.. _state.Waiting.Skip(skip).Take(take).Select(w => new WaitingViewer(w.Id, w.Reason, [.. w.Accounts, .. w.Others ?? []],
-            (w.Points ?? []).Where(p => names.ContainsKey(p.Key)).ToDictionary(p => names[p.Key], p => p.Value), w.Minutes, w.Title ?? "", w.Note ?? "", w.LastActive) { OnlyALink = w.LinkTo is not null, Strikes = w.Strikes, HasWelcome = w.Welcome is not null })];
+        return [.. waiting.Select(w => new WaitingViewer(w.Id, w.Reason, [.. w.Accounts, .. w.Others ?? []],
+            (w.Points ?? []).Where(p => names.ContainsKey(p.Key)).ToDictionary(p => names[p.Key], p => p.Value), w.Minutes, w.Title ?? "", w.Note ?? "", w.LastActive) { OnlyALink = w.LinkTo is not null, Strikes = w.Strikes, HasWelcome = w.Welcome is not null, Entry = w })];
     }
 
     /// <summary>
     /// The streamer says who a waiting viewer is: this account gets their points, watch time and notes, on top of what it has.
     /// A later import knows it too. False when they are no longer waiting, or when that viewer was erased.
     /// </summary>
-    public Task<bool> GiveAsync(Guid waiting, ViewerRef account)
+    public Task<bool> GiveAsync(Guid waiting, ViewerRef account) => GiveAsync(waiting, account, null);
+
+    public Task<bool> GiveAsync(WaitingViewer shown, ViewerRef account) => GiveAsync(shown.Id, account, shown.Entry);
+
+    private Task<bool> GiveAsync(Guid waiting, ViewerRef account, WaitingEntry? shown)
     {
         account = account with { Platform = account.Platform.Trim().ToLowerInvariant(), UserId = account.UserId.Trim() };
         if (!ViewerPeople.IsId(account.Platform, account.UserId)) return Task.FromResult(false);
-        return Task.Run(() =>
+        return ChangeWaiting(() =>
         {
             lock (_writing)
             {
                 if (IsErased(_state, account) || _state.Waiting.Find(w => w.Id == waiting && w.LinkTo is null) is not { } entry) return false;
+                if (shown is not null && shown != entry) throw new ImportStaleException();
                 if (account.Platform == ViewerData.YouTube && new YouTubeFacts(this, _state).Of(account.UserId, entry.LastActive) is not null) return false;
                 try { Give([(entry, account)], known: true); }
                 catch (ImportStaleException) { return false; }
@@ -52,6 +73,47 @@ public sealed partial class ImportedViewers
             Changed?.Invoke();
             return true;
         });
+    }
+
+    /// <summary>
+    /// The streamer leaves a waiting viewer out for good: what they had in the other bot is deleted here, and a later import does not
+    /// bring it back. False when they are no longer waiting, or are in Cuebot and only a link waits.
+    /// </summary>
+    public Task<bool> LeaveOutAsync(Guid waiting) => LeaveOutAsync(waiting, null);
+
+    public Task<bool> LeaveOutAsync(WaitingViewer shown) => LeaveOutAsync(shown.Id, shown.Entry);
+
+    private Task<bool> LeaveOutAsync(Guid waiting, WaitingEntry? shown) => ChangeWaiting(() =>
+    {
+        lock (_writing)
+        {
+            if (_state.Waiting.Find(w => w.Id == waiting && w.LinkTo is null) is not { } entry) return false;
+            if (shown is not null && shown != entry) throw new ImportStaleException();
+            using var mine = _files.Lock(_state);
+            var now = _state.Copy();
+            now.Waiting = [.. now.Waiting.Where(w => w != entry)];
+            now.LeftOut = [.. now.LeftOut ?? [], waiting];
+            Save(now);
+        }
+        Changed?.Invoke();
+        return true;
+    });
+
+    /// <summary>
+    /// The streamer wants to know now: asks YouTube about the waiting YouTube viewers, but for those asked in the last hour, within
+    /// Cuebot's own daily limit. Whoever exists gets their things.
+    /// </summary>
+    public async Task<ViewerCheckResult> CheckWaitingAsync(CancellationToken cancel = default)
+    {
+        await _checking.WaitAsync(cancel).ConfigureAwait(false);
+        try
+        {
+            return await Task.Run(() => AskWaitingAsync(AskAgainNow, YouTubeViewerKeeper.ImportUnits, cancel), cancel).ConfigureAwait(false);
+        }
+        finally
+        {
+            _checking.Release();
+        }
     }
 
     /// <summary>
@@ -106,7 +168,7 @@ public sealed partial class ImportedViewers
         get { lock (_here) return _giving; }
     }
 
-    private void GiveToWhoIsHere()
+    private async Task GiveToWhoIsHere()
     {
         while (true)
         {
@@ -121,23 +183,26 @@ public sealed partial class ImportedViewers
                     return;
                 }
             }
-            if (!TryGive(keys)) return;   // their next message tries again
+            if (!await TryGiveAsync(keys).ConfigureAwait(false)) return;   // their next message tries again
         }
     }
 
-    private bool TryGive(IReadOnlyCollection<string> keys)
+    private async Task<bool> TryGiveAsync(IReadOnlyCollection<string> keys)
     {
         try
         {
-            lock (_writing)
+            return await ChangeWaiting(() =>
             {
-                var gifts = Gifts(keys);
-                if (gifts.Count == 0) return true;
-                Give(gifts, known: false);
-                _log.Info("Import", gifts.Count == 1 ? "1 waiting viewer got their things from the other bot" : $"{gifts.Count} waiting viewers got their things from the other bot");
-            }
-            Changed?.Invoke();
-            return true;
+                lock (_writing)
+                {
+                    var gifts = Gifts(keys);
+                    if (gifts.Count == 0) return true;
+                    Give(gifts, known: false);
+                    _log.Info("Import", gifts.Count == 1 ? "1 waiting viewer got their things from the other bot" : $"{gifts.Count} waiting viewers got their things from the other bot");
+                }
+                Changed?.Invoke();
+                return true;
+            }).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -171,7 +236,7 @@ public sealed partial class ImportedViewers
         var after = change.After;
         after.Accounts = new(state.Accounts, StringComparer.Ordinal);
         after.Noted = new(state.Noted, StringComparer.Ordinal);
-        after.Given = [.. state.Given, change.Record];
+        after.Given = state.Undo.Count == 0 ? [] : [.. state.Given, change.Record];   // nothing to undo it with
         after.Recipients = new(state.Recipients);
         foreach (var (entry, account) in gifts)
             if (entry.LinkTo is null) after.Recipients[entry.Id] = KeyOf(account);
@@ -222,15 +287,7 @@ public sealed partial class ImportedViewers
         if (!await _checking.WaitAsync(0, cancel).ConfigureAwait(false)) return;
         try
         {
-            var now = _time.GetUtcNow();
-            Expire();
-            var next = _state.Waiting.Where(w => w.Reason is ViewerWaitReason.NotChecked || w.Reason is ViewerWaitReason.NotFound && !(w.Asked > now - AskAgain))
-                .OrderBy(w => w.Reason).ThenBy(w => w.LastActive ?? DateTimeOffset.MinValue)
-                .Select(w => (Channel: w.Accounts.First(a => a.Platform == ViewerData.YouTube).UserId, w.LastActive)).DistinctBy(w => w.Channel).Take(CallsAtATime * YouTubeChannelChecker.IdsPerCall).ToArray();
-            if (next.Length == 0) return;
-            var (result, missing) = await AskAsync(next, CallsAtATime, cancel).ConfigureAwait(false);
-            if (missing.Length > 0) Miss(missing.Select(c => ViewerMove.Key(ViewerData.YouTube, c)).ToHashSet(StringComparer.Ordinal));
-            if (result.Exists.Count > 0) TryGive([.. result.Exists.Keys.Select(c => ViewerMove.Key(ViewerData.YouTube, c))]);
+            await AskWaitingAsync(AskAgain, CallsAtATime, cancel).ConfigureAwait(false);
         }
         catch (OperationCanceledException) { }
         catch (Exception ex)
@@ -241,6 +298,21 @@ public sealed partial class ImportedViewers
         {
             _checking.Release();
         }
+    }
+
+    private async Task<ViewerCheckResult> AskWaitingAsync(TimeSpan again, int calls, CancellationToken cancel)
+    {
+        Expire();
+        var since = _time.GetUtcNow() - again;
+        var due = _state.Waiting.Where(w => w.Reason is ViewerWaitReason.NotChecked || w.Reason is ViewerWaitReason.NotFound && !(w.Asked > since))
+            .OrderBy(w => w.Reason).ThenBy(w => w.LastActive ?? DateTimeOffset.MinValue)
+            .Select(w => (Channel: w.Accounts.First(a => a.Platform == ViewerData.YouTube).UserId, w.LastActive)).DistinctBy(w => w.Channel).ToArray();
+        if (due.Length == 0) return new(0, 0, 0, null);
+        var (result, missing) = await AskAsync([.. due.Take(calls * YouTubeChannelChecker.IdsPerCall)], calls, cancel).ConfigureAwait(false);
+        if (missing.Length > 0) Miss(missing.Select(c => ViewerMove.Key(ViewerData.YouTube, c)).ToHashSet(StringComparer.Ordinal));
+        if (result.Exists.Count > 0 && !await TryGiveAsync([.. result.Exists.Keys.Select(c => ViewerMove.Key(ViewerData.YouTube, c))]).ConfigureAwait(false))
+            return new(0, missing.Length, due.Length - missing.Length, "The viewers still wait. Try again when no game or import is running.");
+        return new(result.Exists.Count, missing.Length, due.Length - result.Exists.Count - missing.Length, result.Problem);
     }
 
     private void Miss(HashSet<string> keys)

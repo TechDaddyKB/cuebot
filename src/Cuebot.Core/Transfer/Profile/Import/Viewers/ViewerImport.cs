@@ -20,6 +20,16 @@ internal sealed class ViewerImport(ImportedViewers viewers) : IProfileImportPart
         var item = builder.Item(All);
         (item.IsListed, item.AsksWithoutDate) = (false, true);
 
+        // There is one starting balance and waiting list per Cuebot profile. A different
+        // source cannot reuse either, even when it happens to use the same viewer ids.
+        if (viewers.State.Token is not null && !builder.IsKnown(All, Role) && viewers.Switched is null)
+        {
+            const string why = "These viewers belong to a different source profile. Import that backup in a separate Cuebot profile.";
+            item.Clash(why);
+            builder.Counts.Add(new(All, All, "Viewers", MoveGroup.Viewers, "Viewers", new(MoveOutcome.NeedsYou, "", why),
+                source.Viewers.Count + source.PendingViewers.Count, ProfileImportStatus.Clash, why));
+            return;
+        }
         var people = ViewerPeople.Of(source, cancel: builder.Cancel);
         var columns = people.Currencies.Select(c => builder.Currencies.GetValueOrDefault(c.OwnId) switch
         {

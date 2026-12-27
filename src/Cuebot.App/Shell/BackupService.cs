@@ -561,6 +561,7 @@ public sealed class BackupService
     private static bool IsImportJournal(string name) =>
         name.StartsWith("import-undo.json", StringComparison.OrdinalIgnoreCase)
         || name.StartsWith("import-running.json", StringComparison.OrdinalIgnoreCase)
+        || name.StartsWith("import-finishing.json", StringComparison.OrdinalIgnoreCase)
         // The same for the numbers of viewers, and the marker that belongs to them.
         || name.StartsWith("import-viewers-", StringComparison.OrdinalIgnoreCase)
         || name.StartsWith("import-viewers.json.damaged", StringComparison.OrdinalIgnoreCase);
