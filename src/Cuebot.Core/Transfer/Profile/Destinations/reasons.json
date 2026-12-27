@@ -100,7 +100,7 @@
     "secret_credential": "Private connection details for {0} are left out. Enter them again if needed.",
     "secret_migration_data": "Left out to protect sign-in details from an earlier account move.",
     "secret_oauth_token": "Sign-in details for {0} stay private. Reconnect in Cuebot if supported.",
-    "secret_platform_auth": "Sign in again in Cuebot. Cuebot only records which platforms had a sign-in.",
+    "secret_platform_auth": "Sign in again in Cuebot. Only the account IDs are kept for matching.",
     "secret_telemetry_id": "The other app’s tracking ID is private and stays behind.",
     "secret_webhook": "The old webhook link is private. Use a new link and update your service.",
     "setting_alert_color_kept": "Kept for reference. Choose colours in each Cuebot alert.",

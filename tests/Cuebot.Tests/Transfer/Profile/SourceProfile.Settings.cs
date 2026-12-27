@@ -27,8 +27,8 @@ internal sealed partial class ProfileMaker
             auth[name] = new JsonObject
             {
                 ["$type"] = "StreamingPlatformAuthenticationSettingsModel", ["Type"] = type,
-                ["UserID"] = Mark(name + ".UserID"), ["BotID"] = Mark(name + ".BotID"),
-                ["ChannelID"] = Mark(name + ".ChannelID"),
+                ["UserID"] = TextKey(prefix + name + ".UserID"), ["BotID"] = TextKey(prefix + name + ".BotID"),
+                ["ChannelID"] = TextKey(prefix + name + ".ChannelID"),
                 ["UserOAuthToken"] = Token(name + ".UserOAuthToken"),
                 ["BotOAuthToken"] = Token(name + ".BotOAuthToken"),
             };

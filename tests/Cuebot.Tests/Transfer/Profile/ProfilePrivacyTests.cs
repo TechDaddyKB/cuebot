@@ -8,6 +8,30 @@ namespace Cuebot.Tests.Transfer.Profile;
 public sealed class ProfilePrivacyTests
 {
     [Fact]
+    public async Task Connections_keep_only_clean_account_ids_for_matching()
+    {
+        using var f = new SourceFixture();
+        const string key = "private_orchard_sample";
+        f.Json["StreamingPlatformAuthentications"] = new JsonObject
+        {
+            ["Twitch"] = new JsonObject
+            {
+                ["UserID"] = "00110011", ["BotID"] = "00220022", ["ChannelID"] = "00330033",
+                ["UserOAuthToken"] = new JsonObject { ["access_token"] = key },
+            },
+            ["YouTube"] = new JsonObject { ["UserID"] = key, ["ChannelID"] = "UC0000000000000000000011" },
+        };
+        using var p = await f.ReadAsync();
+        var twitch = p.Connections.Single(c => c.Platform.Name == "Twitch");
+        var video = p.Connections.Single(c => c.Platform.Name == "YouTube");
+        Assert.Equal(("00110011", "00220022", "00330033"), (twitch.UserId, twitch.BotId, twitch.ChannelId));
+        Assert.Null(video.UserId);
+        Assert.Equal("UC0000000000000000000011", video.ChannelId);
+        Assert.Equal("Twitch", twitch.ToString());
+        ProfileIntegrationTests.CheckPrivacy(f, p, new() { ["access"] = key }, ["00110011", "00220022", "00330033", "UC0000000000000000000011"]);
+    }
+
+    [Fact]
     public async Task Keys_are_removed_even_before_the_row_that_identifies_them()
     {
         using var f = new SourceFixture();

@@ -44,7 +44,19 @@ internal sealed class SourceSettingsReader(JsonElement root, SourceReadLog log)
         {
             if (SourceSchema.Named(SourceSchema.Platforms, name) is not { } platform) continue;
             var (streamer, bot) = (Has(login, "UserOAuthToken"), Has(login, "BotOAuthToken"));
-            if (streamer || bot) found.Add(new SourceConnection(platform, streamer, bot));
+            var connection = new SourceConnection(platform, streamer, bot)
+            {
+                UserId = Identity("UserID"),
+                BotId = Identity("BotID"),
+                ChannelId = Identity("ChannelID"),
+            };
+            if (streamer || bot || (connection.UserId ?? connection.BotId ?? connection.ChannelId) is not null) found.Add(connection);
+
+            string? Identity(string field)
+            {
+                var text = Cleaner.TextIn(login, field, new SourcePlace(new SourceId(SourceSection.Settings, "")).In("StreamingPlatformAuthentications"));
+                return string.IsNullOrWhiteSpace(text) || text.Contains("[[redacted", StringComparison.Ordinal) ? null : text;
+            }
         }
         return found;
 

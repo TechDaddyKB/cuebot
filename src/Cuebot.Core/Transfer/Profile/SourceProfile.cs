@@ -19,6 +19,11 @@ public enum SourceProfileFormat
 /// <summary>A platform the streamer had signed in to. The logins themselves are not read: sign in again in Cuebot.</summary>
 public sealed record SourceConnection(SourceChoice Platform, bool Streamer, bool Bot)
 {
+    // For account comparison only. Never include these private ids in the report.
+    public string? UserId { get; init; }
+    public string? BotId { get; init; }
+    public string? ChannelId { get; init; }
+
     public override string ToString() => $"{Platform}";
 }
 
