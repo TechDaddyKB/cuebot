@@ -255,6 +255,8 @@ class CompanionUiTest {
         compose.waitUntil(5_000) { count("POST /api/v1/chat/send") == 1 }
         assertTrue(requests.last { it.url.encodedPath == "/api/v1/chat/send" }.body!!.utf8().contains("\"as\":\"bot\""))
 
+        compose.waitUntilExactlyOneExists(hasText("Sent to Twitch"), 5_000)
+
         // Moderate (by the line's click action, once the keyboard from sending is gone): warn is greyed with its reason; a 10 minute timeout goes to Cuebot.
         showChatLine("chat-line-m1")
         compose.onNodeWithTag("chat-line-m1").performSemanticsAction(SemanticsActions.OnClick)
@@ -326,7 +328,7 @@ class CompanionUiTest {
         compose.onNodeWithTag("events-group-tips").performClick()
         compose.waitUntil(2_000) { container.store[EventsCardSettings.GROUPS_KEY] == "follows,subs,raids" }
         openTab("chat")
-        compose.waitUntilExactlyOneExists(hasText("None yet"), 10_000)
+        compose.waitUntilExactlyOneExists(hasText("No events yet"), 10_000)
 
         openTab("settings")
         compose.onNodeWithTag("settings").performScrollToNode(hasTestTag("events-visible"))

@@ -197,7 +197,7 @@ fun RootScreen(container: AppContainer, startTab: Tab, pendingLink: String?, onL
                         when (tab) {
                             Tab.Deck -> DeckScreen(deck, container, streamMode, onStreamMode = { streamMode = it }, goToSettings = { tab = Tab.Settings })
                             Tab.Dashboard -> DashboardScreen(dashboard, container, goToSettings = { tab = Tab.Settings })
-                            Tab.Chat -> ChatScreen(chat, container, board.dashboard?.feed ?: emptyList(), goToSettings = { tab = Tab.Settings })
+                            Tab.Chat -> ChatScreen(chat, container, board, goToSettings = { tab = Tab.Settings })
                             Tab.Mods -> ModScreen(mods, approvals, container.connection.endpoint?.name)
                             Tab.Settings -> SettingsScreen(settings)
                         }

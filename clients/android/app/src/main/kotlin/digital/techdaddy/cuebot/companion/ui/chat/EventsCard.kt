@@ -1,5 +1,7 @@
 package digital.techdaddy.cuebot.companion.ui.chat
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -44,7 +46,7 @@ internal val EventsPanelWidth = 320.dp
 
 /** The events card beside chat (wide screens): every recent event, newest first. */
 @Composable
-fun EventsPanel(events: List<FeedItem>, modifier: Modifier = Modifier) {
+fun EventsPanel(events: List<FeedItem>, empty: String, settings: (() -> Unit)?, modifier: Modifier = Modifier) {
     val colors = LocalCuebotColors.current
     Column(
         modifier.width(EventsPanelWidth).fillMaxHeight().padding(8.dp)
@@ -53,13 +55,13 @@ fun EventsPanel(events: List<FeedItem>, modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Header(events.size)
-        EventList(events, Modifier.weight(1f))
+        EventList(events, Modifier.weight(1f), empty, settings)
     }
 }
 
 /** The events card above chat (narrow screens): one line with the newest event, opened to a short list with a tap. */
 @Composable
-fun EventsStrip(events: List<FeedItem>, expanded: Boolean, onToggle: () -> Unit) {
+fun EventsStrip(events: List<FeedItem>, expanded: Boolean, limit: Dp, empty: String, settings: (() -> Unit)?, onToggle: () -> Unit) {
     val colors = LocalCuebotColors.current
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)
@@ -67,7 +69,7 @@ fun EventsStrip(events: List<FeedItem>, expanded: Boolean, onToggle: () -> Unit)
             .testTag("events-card"),
     ) {
         Row(
-            Modifier.fillMaxWidth().clickable(onClickLabel = if (expanded) "Collapse events" else "Expand events", onClick = onToggle)
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClickLabel = if (expanded) "Collapse events" else "Expand events", onClick = onToggle)
                 .padding(horizontal = 12.dp, vertical = 8.dp)
                 .semantics { stateDescription = if (expanded) "Expanded" else "Collapsed" }
                 .testTag("events-toggle"),
@@ -79,13 +81,14 @@ fun EventsStrip(events: List<FeedItem>, expanded: Boolean, onToggle: () -> Unit)
             Spacer(Modifier.width(8.dp))
             val newest = events.firstOrNull()
             Text(
-                if (expanded) "" else newest?.let(::headline) ?: "None yet",
+                if (expanded) "" else newest?.let(::headline) ?: empty,
                 color = colors.muted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
+            if (!expanded && !newest?.amount.isNullOrBlank()) Text(newest!!.amount, style = MaterialTheme.typography.labelSmall)
             Icon(if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, contentDescription = null, tint = colors.muted)
         }
-        if (expanded) EventList(events, Modifier.heightIn(max = 220.dp).padding(horizontal = 12.dp).padding(bottom = 8.dp))
+        if (expanded) EventList(events, Modifier.heightIn(max = limit).padding(horizontal = 12.dp).padding(bottom = 8.dp), empty, settings)
     }
 }
 
@@ -100,11 +103,13 @@ private fun Header(count: Int) {
 }
 
 @Composable
-private fun EventList(events: List<FeedItem>, modifier: Modifier) {
+internal fun EventList(events: List<FeedItem>, modifier: Modifier, empty: String, settings: (() -> Unit)?) {
     val colors = LocalCuebotColors.current
     if (events.isEmpty()) {
-        Text("No events yet. Follows, subs, tips and raids from every platform show up here.", color = colors.muted,
-            style = MaterialTheme.typography.bodySmall, modifier = modifier.testTag("events-empty"))
+        Column(modifier.testTag("events-empty")) {
+            Text(empty, color = colors.muted, style = MaterialTheme.typography.bodySmall)
+            if (settings != null) TextButton(onClick = settings) { Text("Choose event types") }
+        }
         return
     }
     LazyColumn(modifier.fillMaxWidth().testTag("events-list")) {
@@ -126,6 +131,7 @@ private fun EventRow(item: FeedItem, modifier: Modifier) {
         Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {
             Text(headline(item), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (item.detail.isNotEmpty()) Text(item.detail, style = MaterialTheme.typography.bodySmall)
             val about = listOf(item.platform, feedKindLabel(item.kind), if (item.isTest) "test" else "").filter { it.isNotEmpty() }.joinToString(" · ")
             if (about.isNotEmpty()) Text(about, color = colors.muted, style = MaterialTheme.typography.labelSmall)
         }

@@ -1,5 +1,7 @@
 package digital.techdaddy.cuebot.companion
 
+import digital.techdaddy.cuebot.core.ConnectionInfo
+import digital.techdaddy.cuebot.core.ConnectionState
 import digital.techdaddy.cuebot.companion.FakeCuebot.Companion.json
 import digital.techdaddy.cuebot.companion.FakeCuebot.Companion.sse
 import digital.techdaddy.cuebot.companion.ui.chat.ChatViewModel
@@ -70,6 +72,7 @@ class ChatViewModelTest {
         vm.sendAs(SendAs.Bot)
         assertEquals(SendAs.Bot, vm.state.value.sendAs)
         assertTrue(vm.send("  hi chat "))
+        assertEquals("Sent to Twitch", vm.state.value.outcome?.text)
         assertEquals("""{"platform":"Twitch","text":"hi chat","as":"bot"}""", cuebot.requests.last { it.url.encodedPath == "/api/v1/chat/send" }.body?.utf8())
 
         vm.sendTo("Kick")   // no bot there: back to the broadcaster
@@ -126,6 +129,40 @@ class ChatViewModelTest {
         vm.moderate(bob, ModAction.Ban)
         eventually("ban on the website") { vm.state.value.outcome?.websiteUrl == "https://kick.com/mod" }
         assertFalse(vm.state.value.outcome!!.ok)
+    }
+
+    @Test fun filtersUseSetupAndChatEvidenceWithLegacyFallback() {
+        val state = ChatViewModel.UiState(platforms = listOf("Twitch", "Tips", "Kick", "kick"),
+            sendablePlatforms = listOf("Kick"), rows = listOf(ChatViewModel.Row.Notice("n", "New", "", "note")))
+        val connections = listOf(ConnectionInfo("TWITCH", ConnectionState.Disconnected, setUp = true),
+            ConnectionInfo("Tips", ConnectionState.Connected, setUp = false))
+        assertEquals(listOf("Twitch", "Kick", "New"), state.filters(connections))
+        assertEquals(listOf("Twitch", "Tips", "Kick", "New"), state.filters(emptyList()))
+        assertEquals("Stale", state.copy(filter = "Stale").filters(connections).first())
+        assertFalse(ChatViewModel.UiState(sendersKnown = true).canSubmit)
+        assertTrue(ChatViewModel.UiState().canSubmit)
+    }
+
+    @Test fun losingTargetWithDraftNeverBroadensToAll() = runBlocking {
+        cuebot.route("GET /api/v1/chat", chat)
+        cuebot.route("GET /api/v1/events", sse(": hi\n\n"))
+        val vm = viewModel()
+        cuebot.pair()
+        eventually { vm.state.value.loaded }
+        vm.sendTo("Twitch")
+        vm.sendAs(SendAs.Bot)
+        vm.draft("private draft")
+        cuebot.route("GET /api/v1/chat", json("""{"sendablePlatforms":["Kick"]}"""))
+        vm.retry()
+        eventually { vm.state.value.sendTargets == listOf("Kick") }
+        assertEquals("Twitch", vm.state.value.sendTo)
+        assertFalse(vm.send("private draft"))
+        vm.sendTo("Kick")
+        assertFalse(vm.state.value.validSender)
+        vm.sendAs(SendAs.Broadcaster)
+        assertTrue(vm.state.value.canSubmit)
+        assertEquals("private draft", vm.state.value.draft)
+        assertEquals(0, cuebot.requested("POST /api/v1/chat/send"))
     }
 
     @Test fun anOlderCuebotSaysUpdate() {
