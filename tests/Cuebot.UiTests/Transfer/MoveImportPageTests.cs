@@ -403,4 +403,113 @@ public sealed class MoveImportPageTests : IAsyncDisposable
             times.Add($"{name}: {clock.ElapsedMilliseconds - start} ms, longest pause {gaps.GetValueOrDefault(name)} ms");
         }
     }
+
+    [AvaloniaFact]
+    public async Task A_source_edit_with_the_same_length_and_date_still_invalidates_the_plan()
+    {
+        _p.Chat("hello");
+        var path = await _p.OpenAsync();
+        var date = File.GetLastWriteTimeUtc(path);
+        using (var file = File.OpenWrite(path)) file.WriteByte(0);
+        File.SetLastWriteTimeUtc(path, date);
+        await _p.Import.ImportAsync();
+        Assert.False(Has("hello"));
+        Assert.NotEmpty(_p.Vm.Error);
+    }
+
+    [AvaloniaFact]
+    public async Task A_source_change_while_making_the_safety_backup_stops_the_import()
+    {
+        _p.Chat("hello");
+        var path = await _p.OpenAsync();
+        _p.Service.Backup = () =>
+        {
+            File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddMinutes(1));
+            return "backup.zip";
+        };
+        await _p.Import.ImportAsync();
+        Assert.False(Has("hello"));
+        Assert.Contains("The backup changed", _p.Import.Notice);
+    }
+
+    [AvaloniaFact]
+    public async Task Only_chosen_edits_are_replaced_and_the_choices_do_not_carry_over()
+    {
+        _p.Source.Json["Counters"] = new JsonObject
+        {
+            ["wins"] = new JsonObject { ["Name"] = "wins", ["Amount"] = 7 },
+            ["losses"] = new JsonObject { ["Name"] = "losses", ["Amount"] = 3 },
+        };
+        await _p.OpenAsync();
+        var vm = _p.Import;
+        Assert.False(vm.HasEdits);
+        await vm.ImportAsync();
+        await _p.After.RefreshAsync();
+        var globals = _p.Get<GlobalVariables>();
+        globals.SetValue("wins", 11L, persist: true);
+        globals.SetValue("losses", 10L, persist: true);
+        await _p.OpenAsync();
+        Assert.Equal(2, vm.Edits.Count);
+        Assert.Equal("Keep your changes or use the backup", vm.Headline);
+        Assert.All(vm.Edits, e => Assert.False(e.Replace));
+        vm.ReplaceAll = true;
+        await vm.PlanAsync();
+        Assert.Equal(2, vm.Plan!.Options.TakeBackupVersion.Count);
+        Assert.True(vm.ReplaceAll);
+        vm.Edits.Single(e => e.Label.Contains("losses", StringComparison.Ordinal)).Replace = false;
+        await vm.PlanAsync();
+        Assert.False(vm.ReplaceAll);
+        Assert.Single(vm.Plan!.Options.TakeBackupVersion);
+        Assert.Contains("backup value 7", vm.Edits.Single(e => e.Replace).Label);
+        await vm.ImportAsync();
+        await _p.After.RefreshAsync();
+        Assert.Equal(7L, globals.GetValue("wins"));
+        Assert.Equal(10L, globals.GetValue("losses"));
+        globals.SetValue("wins", 12L, persist: true);
+        await _p.OpenAsync();
+        Assert.All(vm.Edits, e => Assert.False(e.Replace));
+    }
+
+    [AvaloniaFact]
+    public async Task Another_source_never_offers_to_replace_the_waiting_list()
+    {
+        _p.AddWaiting("bob", 20);
+        await _p.ImportAsync();
+        _p.Source.Json["ID"] = Guid.NewGuid().ToString("D");
+        _p.Source.Viewers.Clear();
+        _p.Source.AddViewer("12", "ada", 60);
+        await _p.OpenAsync();
+        Assert.Contains("different source profile", _p.Import.AgainText);
+        Assert.False(_p.Import.HasEdits);
+        Assert.False(_p.Import.HasViewers);
+        await _p.Import.ImportAsync();
+        Assert.Equal(1, _p.Viewers.WaitingCount);
+    }
+
+    private sealed class FailingPart : IProfileImportPart
+    {
+        public int Order => 99;
+        public bool Fail { get; set; }
+        public void Plan(ProfileImportBuilder builder)
+        {
+            if (Fail) throw new IOException("unavailable");
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task An_answer_that_could_not_be_planned_never_uses_the_previous_plan()
+    {
+        var part = new FailingPart();
+        await WithAsync(s => s.AddSingleton<IProfileImportPart>(part));
+        _p.Chat("hello");
+        await _p.OpenAsync();
+        Assert.True(_p.Import.CanImport);
+        part.Fail = true;
+        await _p.Import.PlanAsync();
+        Assert.NotEmpty(_p.Import.Error);
+        Assert.False(_p.Import.CanImport);
+        part.Fail = false;
+        await _p.Import.ImportAsync();
+        Assert.False(Has("hello"));
+    }
 }

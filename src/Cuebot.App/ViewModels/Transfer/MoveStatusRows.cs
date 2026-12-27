@@ -33,7 +33,7 @@ public sealed class MoveStatusRow : MoveFoldRow
     private static readonly (ProfileImportStatus Status, string Title, string About)[] Kinds =
     [
         (ProfileImportStatus.New, "Comes in", "Not in your Cuebot yet."),
-        (ProfileImportStatus.Changed, "Gets replaced", "The backup has another version, and you did not change it in Cuebot."),
+        (ProfileImportStatus.Changed, "Gets replaced", "The backup version replaces the one in Cuebot."),
         (ProfileImportStatus.YouChanged, "Stays as you made it", "You changed it in Cuebot, so the backup does not replace it."),
         (ProfileImportStatus.YouDeleted, "Stays away", "You deleted it in Cuebot, so it does not come back."),
         (ProfileImportStatus.Clash, "Cuebot has its own", "What you already have in its place stays."),

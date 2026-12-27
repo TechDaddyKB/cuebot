@@ -46,7 +46,26 @@ public sealed partial class MoveImportViewModel
     private ImportQuestions _asked = new();
     private bool _useOlder;
 
-    public bool HasQuestions => AsksOlder || AsksVoices || SpeechQuestions.Count > 0 || AsksNotes || AsksDates || AsksCounterFiles;
+    public bool HasQuestions => HasEdits || AsksOlder || AsksVoices || SpeechQuestions.Count > 0 || AsksNotes || AsksDates || AsksCounterFiles;
+
+    public IReadOnlyList<MoveEditRow> Edits { get; private set; } = [];
+    public bool HasEdits => Edits.Count > 0;
+    public bool ReplaceAll
+    {
+        get => HasEdits && Edits.All(e => e.Replace);
+        set
+        {
+            if (value == ReplaceAll) return;
+            foreach (var row in Edits) row.SetChoice(value);
+            ReplacementsChanged();
+        }
+    }
+
+    private void ReplacementsChanged()
+    {
+        OnPropertyChanged(nameof(ReplaceAll));
+        _ = PlanAsync();
+    }
 
     // ---- an older backup ----
 
@@ -161,4 +180,22 @@ public sealed partial class MoveImportViewModel
             nameof(AsksCounterFiles), nameof(CounterFilesText), nameof(CounterFolder), nameof(HasOwnCounterFolder),
         }) OnPropertyChanged(name);
     }
+}
+
+/// <summary>Never remembered between backups. Each replacement needs a fresh choice.</summary>
+public sealed class MoveEditRow(ProfileImportEdit edit, bool replace, Action changed) : ObservableObject
+{
+    private bool _replace = replace;
+    internal ProfileImportEdit Edit => edit;
+    public string Label => (edit.Deleted ? "Restore " : "Replace ") + edit.Label;
+    public bool Replace
+    {
+        get => _replace;
+        set
+        {
+            if (SetChoice(value)) changed();
+        }
+    }
+
+    internal bool SetChoice(bool value) => SetProperty(ref _replace, value, nameof(Replace));
 }

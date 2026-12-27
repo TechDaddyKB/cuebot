@@ -84,6 +84,9 @@ public sealed class MoveAfterPageTests : IAsyncDisposable
         await _p.Vm.RefreshAsync();
         Assert.Equal("other", Assert.Single(_p.After.ToApprove).Name);
         Assert.True(_p.After.HasReady);
+        await _p.RestartAsync();
+        await _p.Vm.RefreshAsync();
+        Assert.Equal(2, _p.After.ReadyCount);
         await _p.After.SwitchOnCommand.ExecuteAsync(null);
         Assert.False(_p.After.HasReady);
         Assert.True(_p.Commands.Snapshot.Single(c => c.Name == "hello").Enabled);
@@ -135,6 +138,7 @@ public sealed class MoveAfterPageTests : IAsyncDisposable
         await _p.After.UndoCommand.ExecuteAsync(null);
         var asked = _p.After.Confirm!;
         Assert.Contains(asked.Lines, l => l.Contains("removed", StringComparison.Ordinal));
+        Assert.Contains(asked.Lines, l => l.Contains("counted separately", StringComparison.Ordinal));
         Assert.Contains(asked.Lines, l => l.StartsWith("This stays, because you changed it since: ", StringComparison.Ordinal) && l.Contains("mine", StringComparison.Ordinal));
         Assert.Contains(asked.Lines, l => l.StartsWith("Points, watch time and notes", StringComparison.Ordinal));
         Assert.Contains(_p.Profile.Snapshot.Actions, a => a.Name == "hello");
@@ -160,6 +164,7 @@ public sealed class MoveAfterPageTests : IAsyncDisposable
         Assert.Contains("no longer undo", asked);
         Assert.Contains("1 viewer still waits", asked);
         Assert.Contains("Settings > Backups", asked);
+        Assert.Contains("starting balances", asked);
         Assert.Equal(1, _p.Viewers.WaitingCount);
         await MovePage.YesAsync(_p.After.Confirm);
         Assert.Equal("The import is finished. Everything you imported stays.", _p.After.Message);
@@ -302,5 +307,41 @@ public sealed class MoveAfterPageTests : IAsyncDisposable
     {
         for (var i = 0; i < 500 && !done(); i++) await Task.Delay(10, TestContext.Current.CancellationToken);
         Assert.True(done());
+    }
+
+    [AvaloniaFact]
+    public async Task Dismissal_survives_a_restart_and_does_not_prevent_undo()
+    {
+        _p.Chat("hello");
+        await _p.ImportAsync();
+        StepApproval.Approve(_p.Profile.Profile.Actions.Single(a => a.Name == "hello"), []);
+        _p.Profile.NotifyChanged();
+        await _p.Vm.RefreshAsync();
+        var command = _p.After.ReadyRows.Single(r => r.Name.StartsWith("Command", StringComparison.Ordinal));
+        await command.DismissCommand.ExecuteAsync(null);
+        await _p.RestartAsync();
+        await _p.Vm.RefreshAsync();
+        Assert.StartsWith("Action", Assert.Single(_p.After.ReadyRows).Name);
+        await _p.After.UndoCommand.ExecuteAsync(null);
+        await MovePage.YesAsync(_p.After.Confirm);
+        Assert.Empty(_p.After.ReadyRows);
+        Assert.DoesNotContain(_p.Commands.Snapshot, c => c.Name == "hello");
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task An_old_confirmation_cannot_undo_or_finish_a_newer_import(bool finish)
+    {
+        _p.Chat("first");
+        await _p.ImportAsync();
+        await (finish ? _p.After.FinishCommand : _p.After.UndoCommand).ExecuteAsync(null);
+        var old = _p.After.Confirm;
+        _p.Chat("second");
+        await _p.ImportAsync();
+        await MovePage.YesAsync(old);
+        Assert.Contains("changed meanwhile", _p.After.Error);
+        Assert.NotNull(_p.Service.PreviewUndo());
+        Assert.Contains(_p.Profile.Snapshot.Actions, a => a.Name == "second");
     }
 }

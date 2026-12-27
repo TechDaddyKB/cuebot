@@ -41,6 +41,13 @@ public sealed class MoveApproveRow(ActionDefinition action, Action<Guid> open)
     public IRelayCommand OpenCommand { get; } = new RelayCommand(() => open(action.Id));
 }
 
+public sealed class MoveReadyRow(ImportedOffItem item, Func<ImportedOffItem, Task> dismiss)
+{
+    public string Name => (item.Kind switch { TransferKind.Action => "Action", TransferKind.Command => "Command", _ => "Timer group" }) + " · " + item.Name;
+    public string DismissSpoken => $"Keep {Name} off and remove it from this list";
+    public IAsyncRelayCommand DismissCommand { get; } = new AsyncRelayCommand(() => dismiss(item));
+}
+
 /// <summary>After an import, also after a restart: its result, what is left to do, the waiting viewers, and switching, undoing or finishing.</summary>
 public sealed class MoveAfterViewModel : ObservableObject, IAsyncDisposable
 {
@@ -138,7 +145,8 @@ public sealed class MoveAfterViewModel : ObservableObject, IAsyncDisposable
         : $"{N(ToApprove.Count)} imported actions wait for you. Open each one, read its steps and approve it. Until then it cannot run.";
 
     /// <summary>Approved, and still off although it was on in the other bot.</summary>
-    public int ReadyCount { get; private set; }
+    public IReadOnlyList<MoveReadyRow> ReadyRows { get; private set; } = [];
+    public int ReadyCount => ReadyRows.Count;
     public bool HasReady => ReadyCount > 0;
     public string ReadyText => ReadyCount == 1 ? "1 thing that you have approved was on in your other bot and is still off here."
         : $"{N(ReadyCount)} things that you have approved were on in your other bot and are still off here.";
@@ -180,7 +188,6 @@ public sealed class MoveAfterViewModel : ObservableObject, IAsyncDisposable
     /// <summary>Shows what an import just did.</summary>
     internal Task ShowAsync(ProfileImportResult result)
     {
-        _off = [.. result.SwitchedOff.Where(i => i.WasOn)];
         ResultRows = MoveStatusRow.After(result.Plan);
         (Error, Advice) = ("", "");
         Message = "The import is done." + (result.Backup is null ? "" : " Cuebot made a backup of itself first, which you find under Settings > Backups.");
@@ -200,6 +207,7 @@ public sealed class MoveAfterViewModel : ObservableObject, IAsyncDisposable
     private async Task ReadAsync()
     {
         var turn = ++_asked;
+        IReadOnlyList<ImportedOffItem> off = [];
         ProfileImportUndoLimit? limit = null;
         ProfileImportFinish? finish = null;
         await Task.Run(async () =>
@@ -207,6 +215,7 @@ public sealed class MoveAfterViewModel : ObservableObject, IAsyncDisposable
             try
             {
                 limit = await _service.CheckUndoLimitAsync().ConfigureAwait(false);
+                off = await _service.AwaitingSwitchAsync().ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
@@ -223,7 +232,8 @@ public sealed class MoveAfterViewModel : ObservableObject, IAsyncDisposable
         ToDo = [.. _service.ToDo.Select(t => new MoveToDoRow(t, MovePlace.Of(t), _service.SetDone, Go, () => OnPropertyChanged(nameof(ToDoText))))];
         ToApprove = [.. _profile.Snapshot.Actions.Where(a => a.Review is { FromProfile: true } && StepApproval.IsLocked(a)).OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase)
             .Select(a => new MoveApproveRow(a, id => ActionRequested?.Invoke(id)))];
-        ReadyCount = Ready().Count;
+        _off = off;
+        ReadyRows = [.. Ready().Select(i => new MoveReadyRow(i, DismissAsync))];
         WaitingCount = _viewers.WaitingCount;
         HasSwitched = _viewers.Switched is not null;
         CanSwitch = _viewers.Finished is null && (HasSwitched || finish is { Switches: true });
@@ -234,13 +244,13 @@ public sealed class MoveAfterViewModel : ObservableObject, IAsyncDisposable
         Summary = string.Join(" ", new[]
         {
             limit is null ? "" : $"Imported on {Date(limit.ImportedAt)}.", HasToDo ? $"To do: {ToDoText.ToLower(CultureInfo.CurrentCulture)}." : "",
-            HasToApprove ? ToApprove.Count == 1 ? "1 action waits for your approval." : $"{N(ToApprove.Count)} actions wait for your approval." : "", HasWaiting ? WaitingText : "",
+            HasToApprove ? ToApprove.Count == 1 ? "1 action waits for your approval." : $"{N(ToApprove.Count)} actions wait for your approval." : "", HasWaiting ? WaitingText : "", HasReady ? $"Ready to switch on: {N(ReadyCount)}." : "",
         }.Where(t => t.Length > 0));
         if (Summary.Length == 0) Summary = "There is nothing left to do.";
         foreach (var name in new[]
         {
             nameof(HasImport), nameof(Summary), nameof(HasResult), nameof(ResultRows), nameof(ToDo), nameof(HasToDo), nameof(ToDoText), nameof(ToApprove), nameof(HasToApprove), nameof(ApproveText),
-            nameof(ReadyCount), nameof(HasReady), nameof(ReadyText), nameof(WaitingCount), nameof(HasWaiting), nameof(WaitingText), nameof(CanSwitch), nameof(HasSwitched), nameof(ShowsSwitch),
+            nameof(ReadyRows), nameof(ReadyCount), nameof(HasReady), nameof(ReadyText), nameof(WaitingCount), nameof(HasWaiting), nameof(WaitingText), nameof(CanSwitch), nameof(HasSwitched), nameof(ShowsSwitch),
             nameof(SwitchTitle), nameof(SwitchText), nameof(SwitchButton), nameof(CanUndo), nameof(CanFinish), nameof(HasEnd), nameof(UndoText), nameof(Notice), nameof(HasNotice),
         }) OnPropertyChanged(name);
         Raise();
@@ -275,17 +285,25 @@ public sealed class MoveAfterViewModel : ObservableObject, IAsyncDisposable
         })];
     }
 
+    private Task DismissAsync(ImportedOffItem item) => TryAsync("Saving", async () =>
+    {
+        await _service.DismissAsync(item).ConfigureAwait(false);
+        return "It stays off. You can switch it on yourself later.";
+    });
+
     private async Task SwitchOnAsync()
     {
         try
         {
             var ready = Ready();
+            var stillOff = (await _service.AwaitingSwitchAsync()).Select(i => i.Id).ToHashSet();
+            ready.RemoveAll(i => !stillOff.Contains(i.Id));
             var missing = _transfer.Recheck(ready).Select(u => u.Id).ToHashSet();
             var on = await _transfer.EnableAsync([.. ready.Where(i => !missing.Contains(i.Id))]);
             Message = (on == 1 ? "1 thing is on now." : $"{N(on)} things are on now.")
                 + (missing.Count == 0 ? "" : $" {(missing.Count == 1 ? "1 still needs something" : $"{N(missing.Count)} still need something")}, like a file or a connection. See the to-do list.");
         }
-        catch (Exception ex) when (ex is ImportUnresolvedException or ImportProfileChangedException)
+        catch (Exception ex) when (ex is ImportUnresolvedException or ImportProfileChangedException or ImportStaleException or ImportFailedException or IOException or UnauthorizedAccessException)
         {
             Message = "Something in your Cuebot changed meanwhile. Try again.";
         }
@@ -328,18 +346,19 @@ public sealed class MoveAfterViewModel : ObservableObject, IAsyncDisposable
             [
                 u.Removed == 0 ? "" : u.Removed == 1 ? "1 imported thing is removed." : $"{N(u.Removed)} imported things are removed.",
                 u.PutBack == 0 ? "" : u.PutBack == 1 ? "1 thing goes back to what it was before." : $"{N(u.PutBack)} things go back to what they were before.",
+                "This counts Cuebot items. A command and its action are counted separately. Viewers are not included in these counts.",
                 u.RestoresViewers ? "Points, watch time and notes of your viewers go back to what they were before the import." : "",
                 .. u.Lost,
                 u.RestoresViewers && _viewers.Switched > u.ImportedAt ? "You said that you have switched to Cuebot. That is taken back too." : "",
                 u.Kept.Count == 0 ? "" : $"This stays, because you changed it since: {Names(u.Kept)}.",
                 u.StillUsing.Count == 0 ? "" : $"These use something that goes away, so look at them afterwards: {Names(u.StillUsing)}.",
                 "You can import the backup again later.",
-            ], "Undo the import", () => Confirm = null, UndoAsync);
+            ], "Undo the import", () => Confirm = null, () => UndoAsync(u));
     }
 
-    private Task UndoAsync() => TryAsync("Undoing the import", async progress =>
+    private Task UndoAsync(ProfileImportUndo expected) => TryAsync("Undoing the import", async progress =>
     {
-        var undo = await _service.UndoAsync(progress).ConfigureAwait(false);
+        var undo = await _service.UndoAsync(progress, expected).ConfigureAwait(false);
         return undo is null ? "There was nothing to undo any more." : "The import was undone."
             + (undo.Kept.Count == 0 ? "" : $" This stays, because you changed it: {Names(undo.Kept)}.");
     }, clearResult: true);
@@ -360,11 +379,11 @@ public sealed class MoveAfterViewModel : ObservableObject, IAsyncDisposable
                 f.WaitingViewers == 0 ? "" : f.WaitingViewers == 1 ? "1 viewer still waits. What they had in your other bot is deleted, so they do not get it any more."
                     : $"{N(f.WaitingViewers)} viewers still wait. What they had in your other bot is deleted, so they do not get it any more.",
                 f.Switches || HasSwitched ? "Points and watch time can never come in from a backup again. The numbers in Cuebot count." : "",
-                "Cuebot deletes its private copies of your other bot’s viewer data. Backups of Cuebot from before can still hold some of it. Delete them under Settings > Backups when you no longer need them.",
+                "Cuebot deletes its working copies. Earlier Cuebot backups can still contain the waiting list, starting balances, imported points, watch time and notes. They exclude undo history. Delete them under Settings > Backups when you no longer need them.",
                 "This cannot be taken back.",
             ], "Finish the import", () => Confirm = null, () => TryAsync("Finishing the import", async () =>
             {
-                var done = await _service.FinishAsync().ConfigureAwait(false);
+                var done = await _service.FinishAsync(f).ConfigureAwait(false);
                 return done is null ? "There was nothing to finish any more." : "The import is finished. Everything you imported stays.";
             }));
     }

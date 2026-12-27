@@ -50,7 +50,7 @@ Cuebot is easier to find your way in. Everything you made keeps working, and not
 - **Stop everything with one step.** **Cancel running actions** can now stop all actions, running or waiting in a queue. When you move from another bot, its "cancel all" step comes over this way. See [Logic and branches](../actions/logic-and-branches.md).
 - **Pause welcome commands together.** Imported commands can pause and resume a shared queue for welcomes. Resuming all queues or restarting Cuebot ends the pause. If any welcome needs to wait, they run one at a time.
 - **Speed, pitch and volume for one line.** The **Speak** step can change them without a second voice alias. See [Make an action talk](../sound/text-to-speech.md#3-make-an-action-talk).
-- **Bring your setup from another bot.** Choose a backup and see what works in Cuebot, then import it. Your commands, points, watch time and quotes come in, and everything that could start by itself stays off until you have read it. You can import a newer backup later, undo the import, and say when you have switched. See [Coming from another bot](moving-from-streamer-bot.md#coming-from-another-bot).
+- **Bring your setup from another bot.** Choose a backup and see what works in Cuebot, then import it. Your commands, points, watch time and quotes come in, and everything that could start by itself stays off until you have read it. When you import again, choose which of your changes to replace. The list of things ready to switch on survives a restart. You can undo the import and say when you have switched. See [Coming from another bot](moving-from-streamer-bot.md#coming-from-another-bot).
 
 The phone apps, for Android, iPhone and iPad:
 

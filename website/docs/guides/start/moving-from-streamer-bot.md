@@ -266,7 +266,8 @@ Everything that could start by itself is switched off, so your two bots do not b
 - **To approve** lists the actions you have to read before they can run. See
   [Locked: approve an imported action](../actions/action-editor.md#locked-approve-an-imported-action).
 - **Ready to switch on** appears after you approve something that was on in your other bot. **Switch them on** turns on
-  only those. It is there until you close Cuebot. Later, turn them on yourself on their own pages.
+  only those. They stay on this list after you close Cuebot. Use **Keep off** to remove a suggestion. You can turn it
+  on yourself later. Undo removes suggestions for the things it takes away.
 
 You find all this again under **Your last import** at the top of the tab.
 
@@ -283,7 +284,12 @@ and why.
 ### Import again, and switch
 
 You can import a newer backup as often as you like. Cuebot replaces what changed in your other bot, and keeps what you
-changed in Cuebot. Points and watch time become the numbers of the backup, plus what your viewers had in Cuebot before
+changed or deleted in Cuebot. Under **Changes you made in Cuebot**, tick only what you want to replace or bring back.
+**Use the backup for all listed changes** selects them all. For example, replacing a counter replaces its current number.
+Each backup starts with all boxes clear. If the backup is from a different source profile, use a separate Cuebot profile
+for its viewers.
+
+Points and watch time follow their own rule. They become the numbers of the backup, plus what your viewers had in Cuebot before
 the first import. **What they earned or spent in Cuebot in between is replaced.**
 
 When you stop using your other bot, make one last import and click **I have switched…**. From then on the numbers in
@@ -293,11 +299,14 @@ you finish the import.
 ### Undo or finish
 
 **Undo the import…** first shows what is removed, what is put back, what stays because you changed it, and what is lost.
-Nothing happens before you say yes. You can undo only the last import.
+Nothing happens before you say yes. You can undo only the last import. The preview counts individual viewer rows and
+quotes even when it groups them together. Undo counts the Cuebot items it removes. One command can include a separate
+action. Undo describes changes to viewers separately.
 
 For the undo, Cuebot keeps old points and notes of your viewers on this computer. It deletes them after **60 days**, and
-tells you on this page at least a week before. Everything you imported stays.
+gives you at least a week after the notice on this page. A clock change or a long break can extend that week.
+Everything you imported stays.
 
 **Finish for good…** deletes them now, together with the viewers who still wait. After that you cannot undo the import,
-and points and watch time never come in from a backup again. Backups that Cuebot made before can still hold some of that
-data. Delete them under **Settings** › **Backups** when you no longer need them.
+and points and watch time never come in from a backup again. Earlier Cuebot backups can still hold the waiting
+list, starting balances, imported points, watch time and notes. They leave out undo history. Delete them under **Settings** › **Backups** when you no longer need them.

@@ -25,7 +25,7 @@ public sealed partial class MoveImportViewModel : ObservableObject, IAsyncDispos
     private ProfileImportPlan? _plan;
     private MoveConfirm? _confirm;
     private string _notice = "", _error = "", _advice = "";
-    private bool _isPlanning;
+    private bool _isPlanning, _planFailed;
 
     public MoveImportViewModel(ProfileImportService service, ImportedViewers viewers, JsonFile<MoveAnswers>? saved = null)
     {
@@ -72,7 +72,7 @@ public sealed partial class MoveImportViewModel : ObservableObject, IAsyncDispos
         }
     }
 
-    public bool CanImport => _plan is { HasChanges: true } && !IsPlanning && !Work.IsOn && Confirm is null;
+    public bool CanImport => _plan is { HasChanges: true } && !_planFailed && !IsPlanning && !Work.IsOn && Confirm is null;
 
     /// <summary>Why the page looked again, or stopped.</summary>
     public string Notice
@@ -123,6 +123,7 @@ public sealed partial class MoveImportViewModel : ObservableObject, IAsyncDispos
         _planning?.Cancel();
         _planning = null;
         IsPlanning = false;
+        Edits = [];
         (_stamp, _answers, _useOlder) = (stamp, answers, false);
         (Notice, Error, Advice, YouTubeResult, Confirm) = (notice, "", "", "", null);
         Show(plan);
@@ -144,11 +145,15 @@ public sealed partial class MoveImportViewModel : ObservableObject, IAsyncDispos
         _planning?.Cancel();
         using var cancel = CancellationTokenSource.CreateLinkedTokenSource(_closing.Token);
         _planning = cancel;
+        _planFailed = true;
         IsPlanning = true;
         Error = Advice = "";
         try
         {
-            var (previous, options) = (_lastPlan, _answers.Options(_useOlder));
+            var (previous, options) = (_lastPlan, _answers.Options(_useOlder) with
+            {
+                TakeBackupVersion = Edits.Where(e => e.Replace).Select(e => e.Edit.Source).ToHashSet(),
+            });
             // One after the other: the parts of a plan are shared.
             var next = Task.Run(async () =>
             {
@@ -187,14 +192,15 @@ public sealed partial class MoveImportViewModel : ObservableObject, IAsyncDispos
         {
             await Work.RunAsync("Importing", "You can use the rest of Cuebot. Commands, timers and points wait until this is done.", true, async (progress, cancel) =>
             {
-                sourceChanged = stamp is { Changed: true };
-                if (!sourceChanged) result = await _service.ApplyAsync(plan, withoutBackup, cancel, progress).ConfigureAwait(false);
+                sourceChanged = stamp?.Changed(cancel) == true;
+                if (!sourceChanged) result = await _service.ApplyAsync(plan, withoutBackup, cancel, progress, () => sourceChanged = stamp?.Changed(cancel) == true).ConfigureAwait(false);
             });
         }
         catch (OperationCanceledException)
         {
             Notice = "Stopped. Nothing in your Cuebot has been changed.";
         }
+        catch (ImportStaleException) when (sourceChanged) { }   // read the changed file below
         catch (ImportStaleException)
         {
             await PlanAsync();
@@ -269,15 +275,23 @@ public sealed partial class MoveImportViewModel : ObservableObject, IAsyncDispos
 
     private void Show(ProfileImportPlan plan)
     {
+        _planFailed = false;
         _plan = plan;
+        if (!Edits.Select(e => e.Edit).SequenceEqual(plan.Edits))
+            Edits = [.. plan.Edits.Select(e => new MoveEditRow(e, plan.Options.TakeBackupVersion.Contains(e.Source), ReplacementsChanged))];
         var again = _service.HasImported;
         var comes = plan.Items.Where(i => i.Status is ProfileImportStatus.New or ProfileImportStatus.Changed).Sum(i => i.Count);
-        Headline = plan.HasChanges ? comes == 1 ? "Ready to import 1 thing" : $"Ready to import {N(comes)} things" : "There is nothing to import";
+        Headline = !plan.HasChanges ? HasEdits ? "Keep your changes or use the backup" : "There is nothing to import"
+            : comes == 0 ? "Ready to update your import" : comes == 1 ? "Ready to import 1 thing" : $"Ready to import {N(comes)} things";
         AgainText = !plan.HasChanges ? again ? "Everything in this backup is in your Cuebot already, or stays as you made it." : "Nothing in this backup can come in. Open the list below to see why."
             : !again ? "Keep using your other bot as long as you like. You can import a newer backup later, and you can undo this import."
             : _viewers.Switched is { } since ? $"You imported before, and you have switched on {since.ToLocalTime().ToString("d", CultureInfo.CurrentCulture)}. Points and watch time stay as they are in Cuebot now."
             : "You imported before. Points and watch time become what the backup says, plus what your viewers had in Cuebot before the first import."
                 + (plan.Viewers is { ChangedInCuebot: > 0 } v ? $" What {(v.ChangedInCuebot == 1 ? "1 viewer" : $"{N(v.ChangedInCuebot)} viewers")} earned, spent or watched in Cuebot since then is replaced." : "");
+        if (comes > 0 && plan.Items.Any(i => i.IsWritten && i.Count > 1))
+            AgainText += " The total counts each viewer row and quote. The list groups them together.";
+        if (plan.Viewers is null && plan.Items.Any(i => i.Source.Section == SourceSection.Viewers && i.Status == ProfileImportStatus.Clash))
+            AgainText = "These viewers belong to a different source profile. Their points and watch time stay out. Use a separate Cuebot profile for them.";
         Rows = MoveStatusRow.Of(plan);
         ViewerLines = plan.Viewers is { } viewers && _viewers.Switched is null ? [.. Lines(viewers)] : [];
         YouTubeText = plan.Viewers is { YouTubeToCheck: > 0 and var check }
@@ -286,7 +300,7 @@ public sealed partial class MoveImportViewModel : ObservableObject, IAsyncDispos
         RaiseState();
         foreach (var name in new[]
         {
-            nameof(Plan), nameof(Headline), nameof(AgainText), nameof(Rows), nameof(ViewerLines), nameof(HasViewers), nameof(CanCheckYouTube), nameof(YouTubeText), nameof(YouTubeResult),
+            nameof(Edits), nameof(HasEdits), nameof(ReplaceAll), nameof(Plan), nameof(Headline), nameof(AgainText), nameof(Rows), nameof(ViewerLines), nameof(HasViewers), nameof(CanCheckYouTube), nameof(YouTubeText), nameof(YouTubeResult),
         }) OnPropertyChanged(name);
         Planned?.Invoke(plan);
     }

@@ -139,6 +139,7 @@ public sealed class MoveImportAppTests : IDisposable
         await import.PlanAsync();
         Pump();
         Focused(window, "BackButton");
+        Assert.Contains("each viewer row", import.AgainText);
         Save(window, "questions" + suffix);
         Find<ScrollViewer>(window, "ImportScroll").Offset = new Vector(0, 420);
         Pump();
@@ -181,6 +182,9 @@ public sealed class MoveImportAppTests : IDisposable
         Pump();
         Assert.True(vm.IsAfter, import.Error + import.Notice);
         Focused(window, "NewBackup");
+        // The status bar still counts the deliberately failed safety backup above.
+        var error = Assert.Single(host.Get<Cuebot.Core.Logging.AppLog>().Recent(), e => e.Level == Cuebot.Core.Logging.LogLevel.Error);
+        Assert.StartsWith("The backup before the import failed (IOException)", error.Message, StringComparison.Ordinal);
         Save(window, "result" + suffix);
         Find<ScrollViewer>(window, "OpenPanel").Offset = new Vector(0, 620);
         Pump();
@@ -301,5 +305,43 @@ public sealed class MoveImportAppTests : IDisposable
             Pump();
             return effect!.Value;
         }
+    }
+
+    [AvaloniaFact]
+    public async Task Keyboard_can_choose_a_counter_in_the_narrow_window()
+    {
+        var path = Backup();
+        await using var host = Host();
+        var (window, _, vm) = Show(host, 960, 600);
+        await vm.CheckAsync(path);
+        vm.NextCommand.Execute(null);
+        await vm.Import!.PlanAsync();
+        await vm.Import.ImportAsync();
+        await vm.After!.RefreshAsync();
+        host.Get<GlobalVariables>().SetValue("deaths", 51L, persist: true);
+        vm.After.NewBackupCommand.Execute(null);
+        await vm.CheckAsync(path);
+        vm.NextCommand.Execute(null);
+        await vm.Import.PlanAsync();
+        Pump();
+        var all = Find<CheckBox>(window, "ReplaceAll");
+        Assert.True(all.Focus());
+        window.KeyPressQwerty(PhysicalKey.Space, RawInputModifiers.None);
+        window.KeyReleaseQwerty(PhysicalKey.Space, RawInputModifiers.None);
+        await vm.Import.PlanAsync();
+        Pump();
+        Assert.True(vm.Import.ReplaceAll, "Space did not tick all the changes.");
+        var row = window.GetVisualDescendants().OfType<CheckBox>().Single(c => c.DataContext is MoveEditRow && c.IsEffectivelyVisible);
+        Assert.Contains("deaths", Avalonia.Automation.AutomationProperties.GetName(row));
+        Assert.True(row.Focus());
+        window.KeyPressQwerty(PhysicalKey.Space, RawInputModifiers.None);
+        window.KeyReleaseQwerty(PhysicalKey.Space, RawInputModifiers.None);
+        await vm.Import.PlanAsync();
+        Pump();
+        Assert.False(vm.Import.ReplaceAll);
+        Assert.True(row.IsFocused, "Lost focus after choosing one item.");
+        Save(window, "replacements-narrow");
+        Assert.Empty(TestApp.BindingErrors.Errors);
+        window.Close();
     }
 }

@@ -104,10 +104,10 @@ Keep the original backup private. It can contain passwords, viewer names and not
 and leaves the original alone. The copy stays out of Cuebot backups and problem reports. If Cuebot closes unexpectedly,
 it tries to remove the copy the next time it starts.
 
-After an import, Cuebot keeps old points and notes of your viewers for 60 days, so that you can undo it. The viewers who
+After an import, Cuebot keeps old points and notes of your viewers for at least 60 days, so that you can undo it. You get at least a week after the notice. The viewers who
 still wait for a match stay until you give them their points, leave them out or finish the import.
 [Finish for good](../start/moving-from-streamer-bot.md#undo-or-finish) deletes both now. Older Cuebot backups can still
-hold the waiting viewers.
+hold waiting viewers, starting balances, points, watch time and notes. They leave out undo history.
 
 Check scripts, web requests and chat messages yourself before sharing them. A scan can miss keys in text,
 especially short passwords inside longer messages.

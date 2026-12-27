@@ -249,7 +249,7 @@ public sealed class MoveReportViewModel : ObservableObject, IAsyncDisposable
                 await previous.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
                 cancel.Token.ThrowIfCancellationRequested();
                 // Taken first, so a change while it is read is seen later.
-                var stamp = Import is null ? null : MoveSourceStamp.Of(path);
+                var stamp = Import is null ? null : MoveSourceStamp.Of(path, cancel.Token);
                 using var profile = await _reader.ReadAsync(path, progress, cancel.Token).ConfigureAwait(false);
                 var viewers = new ViewerProgress(progress, profile.Report[SourceSection.Viewers].Read);
                 if (Import is null || stamp is null)

@@ -83,6 +83,16 @@
           <StackPanel Spacing="8">
             <TextBlock Classes="h2" Text="Ready to switch on" Margin="0" />
             <TextBlock Text="{Binding ReadyText}" TextWrapping="Wrap" />
+            <ListBox Classes="plain" KeyboardNavigation.TabNavigation="Continue" ItemsSource="{Binding ReadyRows}" MaxHeight="200" AutomationProperties.Name="Ready to switch on" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+              <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:MoveReadyRow">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <TextBlock Text="{Binding Name}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    <Button Grid.Column="1" Content="Keep off" Command="{Binding DismissCommand}" AutomationProperties.Name="{Binding DismissSpoken}" ToolTip.Tip="Removes this suggestion. You can turn it on yourself later." />
+                  </Grid>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
             <Button x:Name="SwitchOn" Content="Switch them on" Command="{Binding SwitchOnCommand}" ToolTip.Tip="Switches on only what you have approved and what was on before. While your other bot still runs, both would answer." />
           </StackPanel>
         </Border>

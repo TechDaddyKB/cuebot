@@ -25,15 +25,29 @@
           <Border x:Name="QuestionsCard" Classes="card" IsVisible="{Binding HasQuestions}">
             <StackPanel Spacing="14">
               <TextBlock Classes="h2" Text="Before you import" Margin="0" />
+              <StackPanel Spacing="4" IsVisible="{Binding HasEdits}">
+                <TextBlock Classes="h2" Text="Changes you made in Cuebot" TextWrapping="Wrap" />
+                <TextBlock Text="Keep mine unless I tick a box. Each tick replaces my changes with the backup version or brings back something I deleted. A command includes its action." TextWrapping="Wrap" />
+                <CheckBox x:Name="ReplaceAll" IsChecked="{Binding ReplaceAll}" Content="Use the backup for all listed changes" />
+                <ListBox Classes="plain" KeyboardNavigation.TabNavigation="Continue" ItemsSource="{Binding Edits}" MaxHeight="220" AutomationProperties.Name="Choose which changes to replace" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:MoveEditRow">
+                      <CheckBox IsChecked="{Binding Replace}" AutomationProperties.Name="{Binding Label}">
+                        <TextBlock Text="{Binding Label}" TextWrapping="Wrap" />
+                      </CheckBox>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+              </StackPanel>
               <StackPanel Spacing="4" IsVisible="{Binding AsksOlder}">
                 <TextBlock Text="{Binding OlderText}" TextWrapping="Wrap" />
-                <CheckBox x:Name="UseOlder" IsChecked="{Binding UseOlder}" AutomationProperties.HelpText="{Binding OlderText}">
+                <CheckBox x:Name="UseOlder" AutomationProperties.Name="{Binding OlderLabel}" IsChecked="{Binding UseOlder}" AutomationProperties.HelpText="{Binding OlderText}">
                   <TextBlock Text="{Binding OlderLabel}" TextWrapping="Wrap" />
                 </CheckBox>
               </StackPanel>
               <StackPanel Spacing="4" IsVisible="{Binding AsksVoices}">
                 <TextBlock Text="{Binding VoicesText}" TextWrapping="Wrap" />
-                <CheckBox x:Name="UseLocalVoices" IsChecked="{Binding UseLocalVoices}" AutomationProperties.HelpText="{Binding VoicesText}">
+                <CheckBox x:Name="UseLocalVoices" AutomationProperties.Name="{Binding VoicesLabel}" IsChecked="{Binding UseLocalVoices}" AutomationProperties.HelpText="{Binding VoicesText}">
                   <TextBlock Text="{Binding VoicesLabel}" TextWrapping="Wrap" />
                 </CheckBox>
               </StackPanel>
@@ -51,7 +65,7 @@
                 <TextBlock Text="{Binding DatesText}" TextWrapping="Wrap" />
                 <ComboBox x:Name="QuoteDates" ItemsSource="{Binding DateChoices}" SelectedItem="{Binding QuoteDates}" MinWidth="280" AutomationProperties.Name="{Binding DatesText}" ToolTip.Tip="Used for all quotes with a date like this. The quotes themselves always come in." />
               </StackPanel>
-              <CheckBox x:Name="BringNotes" IsChecked="{Binding BringNotes}" IsVisible="{Binding AsksNotes}">
+              <CheckBox x:Name="BringNotes" AutomationProperties.Name="{Binding NotesLabel}" IsChecked="{Binding BringNotes}" IsVisible="{Binding AsksNotes}">
                 <TextBlock Text="{Binding NotesLabel}" TextWrapping="Wrap" />
               </CheckBox>
               <StackPanel Spacing="6" IsVisible="{Binding AsksCounterFiles}">
