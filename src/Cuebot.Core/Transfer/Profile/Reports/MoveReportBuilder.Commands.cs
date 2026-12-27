@@ -19,6 +19,9 @@ public sealed partial class MoveReportBuilder
         return exact && tier < 3 ? "This command needs one exact subscriber tier. Cuebot would also let higher tiers in, so it stays off." : null;
     }
 
+    internal static bool BadCost(SourceFields fields) => fields["MinAmount"]?.Integer is not (>= 0 and <= int.MaxValue)
+        || fields.Choice("RequirementType")?.Number == 2 && (fields["MaxAmount"]?.Integer is not (>= 0 and <= int.MaxValue) || fields.Integer("MaxAmount") < fields.Integer("MinAmount"));
+
     private readonly Dictionary<Guid, Draft> _commands = [];
     private readonly List<(Draft Caller, Guid Called)> _calls = [];
 
@@ -66,7 +69,7 @@ public sealed partial class MoveReportBuilder
             {
                 "CooldownRequirementModel" => fields.Choice("Type") is null
                     || fields.Choice("Type")?.Number is 2 or 3 && string.IsNullOrWhiteSpace(fields.Text("GroupName")),
-                "CurrencyRequirementModel" => fields.Choice("RequirementType") is null || fields.Id("CurrencyID") is null,
+                "CurrencyRequirementModel" => fields.Choice("RequirementType") is null || fields.Id("CurrencyID") is null || BadCost(fields),
                 "RankRequirementModel" => fields.Choice("MatchType") is null || fields.Id("RankSystemID") is null,
                 "ArgumentsRequirementModel" => fields.List("Items").Any(i => i.Fields.Choice("Type") is null),
                 _ => false,
@@ -74,8 +77,7 @@ public sealed partial class MoveReportBuilder
             Ask(draft, fields, where);
         }
         Steps(draft, command.Steps, inside + "Step ");
-        foreach (var (_, value) in command.Fields) Codes(draft, value);
-        foreach (var rule in command.Requirements) Codes(draft, rule.Fields);
+        // Command names, rule names and reward identifiers are literals. Costs and feedback settings are numbers.
         Ask(draft, command.Fields, inside);
 
         _names.EndCommand();
@@ -111,7 +113,7 @@ public sealed partial class MoveReportBuilder
                 draft.Add(MoveOutcome.Differs, where, "This overlay has its own page code. Cuebot cannot tell yet if you changed it. Your changes stay off until you read them.");
             if (step.IsKnown) _services.Add(Compact(step.Kind[..^"ActionModel".Length]));
             Ask(draft, step.Fields, where);
-            Codes(draft, step.Fields);
+            StepCodes(draft, step);
             if (step.Kind == "CommandActionModel" && step.Fields.Choice("ActionType")?.Number == 0) Call(draft, step, where);
             Steps(draft, step.Children, number + ".");
         }
@@ -245,6 +247,31 @@ public sealed partial class MoveReportBuilder
         }
         foreach (var item in value.Items) Ask(draft, name, item, where);
         if (value.Kind == SourceValueKind.Map) Ask(draft, value.Fields, where);
+    }
+
+    private void StepCodes(Draft draft, SourceStep step)
+    {
+        var fields = step.Fields;
+        var mode = fields.Choice("ActionType")?.Number;
+        foreach (var (name, value) in fields)
+        {
+            var resolved = step.Kind switch
+            {
+                "ChatActionModel" => name == "ChatText" || name == "WhisperUserName" && fields.Flag("IsWhisper"),
+                "CommandActionModel" => name == "Arguments" && mode is 0 or 10,
+                "CounterActionModel" => name == "Amount" && mode != 1,
+                "SpecialIdentifierActionModel" => name == "ReplacementText",
+                "SoundActionModel" => name == "FilePath" && mode is null or 0,
+                "TextToSpeechActionModel" => name == "Text",
+                "FileActionModel" => name == "FilePath" || name == "TransferText" && mode is 0 or 1 or 7 or 8 or 9
+                    || name == "LineIndex" && mode is 3 or 5 or 7 || name == "SearchText" && mode is 12 or 13,
+                "ExternalProgramActionModel" => name is "FilePath" or "Arguments",
+                "WebRequestActionModel" => name is "Url" or "CustomHeaders" || name == "RequestBody" && fields.Choice("HttpMethod")?.Number is 1 or 2,
+                "ScriptActionModel" => false, // Code is kept verbatim for review. Never substitute viewer input into code.
+                _ => name is not ("SpecialIdentifierName" or "OutputDevice"),
+            };
+            if (resolved) Codes(draft, value);
+        }
     }
 
     private void Codes(Draft draft, SourceFields fields)

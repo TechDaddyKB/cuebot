@@ -42,6 +42,7 @@ internal sealed class CommandImport(IEnumerable<ISourceStepTranslator> translato
     public void Plan(ProfileImportBuilder builder)
     {
         var steps = new SourceStepTranslators(translators, builder.Source);
+        var converter = texts is SourceTextConverter ? new SourceTextConverter(builder) : texts;
         var queues = new QueueImport(builder);
         var byKind = new Dictionary<string, ISourceStartTranslator>(StringComparer.Ordinal);
         foreach (var start in starts)
@@ -76,7 +77,8 @@ internal sealed class CommandImport(IEnumerable<ISourceStepTranslator> translato
         void Add(SourceCommand command, ProfileImportDraft item)
         {
             var id = builder.IdOf(command.Id, ActionRole);
-            var context = new SourceStepContext(builder, item, steps, texts);
+            if (converter is SourceTextConverter scoped) scoped.BeginCommand(command);
+            var context = new SourceStepContext(builder, item, steps, converter);
             var action = new ActionDefinition
             {
                 Id = id, Name = builder.NameFor(ActionStore.Id, id, Named(command)), Group = builder.CommandGroups[GroupOf(command)], Enabled = false,

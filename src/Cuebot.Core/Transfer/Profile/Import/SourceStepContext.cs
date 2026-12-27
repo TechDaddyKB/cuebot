@@ -45,6 +45,7 @@ public sealed class SourceStepContext
     private readonly SourceStepTranslators _translators;
     private string _place = "";
     private int _made, _variables;
+    private bool _enabled = true;
 
     internal SourceStepContext(ProfileImportBuilder builder, ProfileImportDraft item, SourceStepTranslators translators, ISourceTextConverter texts) =>
         (Builder, Item, _translators, _texts) = (builder, item, translators, texts);
@@ -66,7 +67,8 @@ public sealed class SourceStepContext
         if (string.IsNullOrEmpty(text)) return "";
         var result = _texts.Convert(text);
         NeedsResolver |= result.NeedsResolver;
-        foreach (var code in result.Unknown) Item.Note($"Cuebot does not know the text code ${code}.");
+        if (_enabled)
+            foreach (var code in result.Unknown) Item.KeepOff($"Cuebot cannot answer the text code ${code}. Check this text before switching it on.");
         return result.Text;
     }
 
@@ -87,10 +89,11 @@ public sealed class SourceStepContext
         var made = new List<SubActionDefinition>();
         foreach (var step in steps)
         {
-            var (place, count) = (_place, _made);
+            var (place, count, enabled) = (_place, _made, _enabled);
+            _enabled &= step.Enabled;
             (_place, _made) = (step.Id.Key, 0);
             made.Add(_translators.Translate(step, this));
-            (_place, _made) = (place, count);
+            (_place, _made, _enabled) = (place, count, enabled);
         }
         return made;
     }

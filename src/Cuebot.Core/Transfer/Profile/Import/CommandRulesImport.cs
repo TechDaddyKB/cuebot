@@ -153,6 +153,7 @@ internal sealed class CommandRulesImport(ProfileImportBuilder builder, IImportLi
             var currency = fields.Id("CurrencyID") is { } id ? builder.Source.Currencies.FirstOrDefault(c => c.OwnId == id) : null;
             if (currency is null) { Unsupported("its price", "It costs points that no longer exist."); return; }
             if (fields.Choice("RequirementType")?.Number is not { } type || type is < 0 or > 2) { Unsupported("its price", "Its price could not be read."); return; }
+            if (MoveReportBuilder.BadCost(fields)) { Unsupported("its price", "Its price could not be read."); return; }
             if (links.Currency(currency) is not { } name)
             {
                 Unsupported($"the price in {MoveTexts.Line(currency.Name)}", $"It costs {MoveTexts.Line(currency.Name)}. These points come with a later part of the move.");
