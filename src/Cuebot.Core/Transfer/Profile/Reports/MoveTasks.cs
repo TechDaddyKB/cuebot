@@ -22,7 +22,7 @@ internal sealed class MoveTasks
     }
 
     /// <summary>What a rule that needs the streamer asks for.</summary>
-    public void Add(ProfileDestinationEntry entry, string reason, string item)
+    public void Add(ProfileDestinationEntry entry, string reason, string item, bool isSetting)
     {
         var arg = entry.ReasonArg ?? "";
         var (kind, text) = entry.Reason switch
@@ -48,7 +48,8 @@ internal sealed class MoveTasks
             "setting_patreon_reconnect" => (MoveTaskKind.SignIn, Connect("Patreon")),
             _ => (MoveTaskKind.Look, reason),
         };
-        Add(kind, text, item);
+        // "Connect Streamlabs" says it all; the name of its setting adds nothing.
+        Add(kind, text, isSetting && kind == MoveTaskKind.SignIn ? "" : item);
     }
 
     public static string Connect(string service) => $"Connect {service} again in Cuebot, if you still use it.";

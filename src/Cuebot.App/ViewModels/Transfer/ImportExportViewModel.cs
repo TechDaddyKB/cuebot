@@ -5,6 +5,7 @@ using Cuebot.Core.Actions;
 using Cuebot.Core.Commands;
 using Cuebot.Core.Desktop.Clipboard;
 using Cuebot.Core.Transfer;
+using Cuebot.Core.Transfer.Profile;
 
 namespace Cuebot.App.ViewModels.Transfer;
 
@@ -34,22 +35,33 @@ public sealed class ImportExportViewModel : PageViewModel
 
     public const int ImportTab = 0;
     public const int ExportTab = 1;
+    public const int OtherBotTab = 2;
 
     /// <summary>The Import or the Export tab, so the Import and Export shortcuts open the right one.</summary>
     public int SelectedTab
     {
         get => _selectedTab;
-        set => SetProperty(ref _selectedTab, value);
+        set
+        {
+            if (SetProperty(ref _selectedTab, value)) OnPropertyChanged(nameof(ShowsIntro));
+        }
     }
 
+    /// <summary>The page's own words are about Cuebot and Streamer.bot exports; the other tab has its own.</summary>
+    public bool ShowsIntro => SelectedTab != OtherBotTab;
+
+    /// <summary>"Import from another bot": the report on a backup. Null hides the tab.</summary>
+    public MoveReportViewModel? OtherBot { get; }
+
     public ImportExportViewModel(TransferService transfer, ProfileService profile, CommandStore commands, GlobalVariables globals,
-        IClipboardService? clipboard = null) : base("Import / Export")
+        IClipboardService? clipboard = null, SourceProfileReader? otherBots = null) : base("Import / Export")
     {
         _transfer = transfer;
         _profile = profile;
         _commands = commands;
         _globals = globals;
         _clipboard = clipboard;
+        OtherBot = otherBots is null ? null : new MoveReportViewModel(otherBots, clipboard);
         PreviewCommand = new RelayCommand(Preview);
         ImportCommand = new AsyncRelayCommand(ImportAsync, () => HasPlan && !_importing);
         ImportWithoutBackupCommand = new AsyncRelayCommand(() => ImportAsync(withoutBackup: true), () => HasPlan && !_importing);

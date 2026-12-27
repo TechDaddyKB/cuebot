@@ -23,6 +23,12 @@ public partial class ImportExportView : UserControl
             Title = "Open import", AllowMultiple = false, FileTypeFilter = [CuebotType, TextType, FilePickerFileTypes.All],
         });
         if (files.Count == 0) return;
+        if (vm.OtherBot is { } otherBot && files[0].Name.EndsWith(".miubackup", StringComparison.OrdinalIgnoreCase) && files[0].TryGetLocalPath() is { } backup)
+        {
+            vm.SelectedTab = ImportExportViewModel.OtherBotTab;
+            await otherBot.CheckAsync(backup);
+            return;
+        }
         try
         {
             await using var stream = await files[0].OpenReadAsync();

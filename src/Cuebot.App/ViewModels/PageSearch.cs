@@ -55,7 +55,7 @@ public static class PageSearch
         ["Webhooks"] = ["Patreon", "Shopify", "IFTTT"],
         ["Servers"] = ["phone app", "pairing", "API", "WebSocket"],
         ["Settings"] = ["theme", "zoom", "profiles", "backup", "language", "start with"],
-        ["Import / Export"] = ["Streamer.bot", "share", "move"],
+        ["Import / Export"] = ["Streamer.bot", "share", "move", "another bot", "miubackup"],
         ["Support"] = ["update", "report a problem", "logs", "what's new"],
     };
 

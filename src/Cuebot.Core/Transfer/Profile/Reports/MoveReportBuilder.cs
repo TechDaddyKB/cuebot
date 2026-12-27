@@ -51,7 +51,7 @@ public sealed partial class MoveReportBuilder
             CuebotVersion = AppVersion.Current,
             ProfileName = MoveTexts.Line(_profile.Info.Name),
             Saved = _profile.Info.Saved,
-            Items = [.. _drafts.Select(d => d.Finish()).OrderBy(i => i.Group)],
+            Items = [.. _drafts.Select(d => d.Finish()).OrderBy(i => i.Group).ThenBy(i => Urgency(i.Outcome))],
             Tasks = _tasks.Finish(),
             Totals = [.. _profile.Report.Sections.Select(Total)],
             Warnings = [.. Warnings()],
@@ -62,6 +62,18 @@ public sealed partial class MoveReportBuilder
             UnknownCount = _profile.Report.Unknown.Sum(u => u.Count),
         };
     }
+
+    /// <summary>What the streamer has to act on comes first in its section, and what simply works comes last.</summary>
+    private static int Urgency(MoveOutcome outcome) => outcome switch
+    {
+        MoveOutcome.NeedsYou => 0,
+        MoveOutcome.NeedsALook => 1,
+        MoveOutcome.NotRead => 2,
+        MoveOutcome.Later => 3,
+        MoveOutcome.StaysOff => 4,
+        MoveOutcome.Differs => 5,
+        _ => 6,
+    };
 
     /// <summary>An item while its parts are being judged.</summary>
     private sealed class Draft
@@ -142,7 +154,7 @@ public sealed partial class MoveReportBuilder
 
     private void AddTasks(Draft draft)
     {
-        foreach (var entry in draft.Asks) _tasks.Add(entry, _catalog.FormatReason(entry), draft.Name);
+        foreach (var entry in draft.Asks) _tasks.Add(entry, _catalog.FormatReason(entry), draft.Name, draft.Group == MoveGroup.Settings);
         if (draft.Outcome == MoveOutcome.NeedsALook && draft.Reasons.Any(r => r.Outcome == MoveOutcome.NeedsALook))
             _tasks.Add(MoveTaskKind.Look, "Check the items marked \"Needs a look\". Cuebot cannot judge them.", draft.Name);
         foreach (var code in draft.TextCodes.Where(c => c.Value == TextCodeStatus.Unknown).Take(MostTextCodeTasks))

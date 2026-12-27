@@ -20,16 +20,18 @@ public sealed partial class MoveReportBuilder
             if (IsSet(_profile.Settings[name]!) && _catalog.LookupSetting(SettingsModel, name) is { Reason: "setting_service_toggle_reconnect" or "secret_oauth_token", ReasonArg: { } service })
                 _services.Add(Compact(service));
 
+        long unused = 0;
         foreach (var (name, value) in _profile.Settings)
         {
             var entry = _catalog.LookupSetting(SettingsModel, name);
-            var draft = Add(new Draft { Section = SourceSection.Settings, Group = MoveGroup.Settings, Name = SettingName(name, entry), Kind = "Setting" });
             if (!IsSet(value))
             {
                 CountKind(entry);
-                draft.Add(MoveOutcome.Ready, "", "You did not use this setting, so there is nothing to move.");
+                unused++;
+                continue;
             }
-            else if (entry.Reason == "setting_service_port_reconnect" && !_services.Contains(Compact(entry.ReasonArg ?? "")))
+            var draft = Add(new Draft { Section = SourceSection.Settings, Group = MoveGroup.Settings, Name = SettingName(name, entry), Kind = "Setting" });
+            if (entry.Reason == "setting_service_port_reconnect" && !_services.Contains(Compact(entry.ReasonArg ?? "")))
             {
                 // Every backup has a port for these programs, used or not.
                 CountKind(entry);
@@ -48,6 +50,8 @@ public sealed partial class MoveReportBuilder
                 Codes(draft, value);
             }
         }
+        if (unused > 0)
+            Add(new Draft { Section = SourceSection.Settings, Group = MoveGroup.Settings, Name = "Settings you did not use", Kind = "Setting", Count = unused }).Add(MoveOutcome.Ready, "", "They are empty or switched off, so there is nothing to move.");
     }
 
     private static string SettingName(string name, ProfileDestinationEntry entry) => entry.Reason == "secret_oauth_token" ? $"Sign-in for {entry.ReasonArg}"
@@ -66,7 +70,7 @@ public sealed partial class MoveReportBuilder
         else if (Addresses.TryGetValue(name, out var program))
         {
             draft.Add(MoveOutcome.NeedsYou, "", text);
-            _tasks.Add(MoveTaskKind.SignIn, MoveTasks.Connect(program), draft.Name);
+            _tasks.Add(MoveTaskKind.SignIn, MoveTasks.Connect(program));
         }
         else if (entry.Reason == "secret_platform_auth")
         {

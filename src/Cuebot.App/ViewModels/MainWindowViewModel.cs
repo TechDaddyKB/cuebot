@@ -114,7 +114,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
         ["Webhooks"] = "Events from web services, through your relay.",
         ["Servers"] = "Local servers for decks, docks, other apps and AI tools.",
         ["Settings"] = "Window, appearance, backups and more.",
-        ["Import / Export"] = "Bring in Streamer.bot data, or share your own.",
+        ["Import / Export"] = "Bring in Streamer.bot data, check a backup of another bot, or share your own.",
         ["Support"] = "Report a problem and check for updates.",
     };
 
@@ -241,7 +241,7 @@ public sealed partial class MainWindowViewModel : ObservableObject
                 host.Get<Cuebot.Portal.Uploads.PortalMediaStore>()),
             new Transfer.ImportExportViewModel(host.Get<Cuebot.Core.Transfer.TransferService>(), host.Get<Cuebot.Core.Actions.ProfileService>(),
                 host.Get<Cuebot.Core.Commands.CommandStore>(), host.Get<Cuebot.Core.Actions.GlobalVariables>(),
-                host.Get<Cuebot.Core.Desktop.Clipboard.IClipboardService>()),
+                host.Get<Cuebot.Core.Desktop.Clipboard.IClipboardService>(), host.Get<Cuebot.Core.Transfer.Profile.SourceProfileReader>()),
             new ScriptingViewModel(host.Get<PythonRuntime>(), host.Get<Cuebot.Core.Scripting.ScriptApi>()),
             new OverlaysViewModel(host.Get<Cuebot.Core.Overlays.OverlayStore>(), host.Get<Cuebot.Server.ServerManager>(),
                 host.Get<Cuebot.Core.Overlays.Widgets.WidgetLibrary>(), host.Get<Cuebot.Core.Overlays.OverlayAlertQueue>(),
