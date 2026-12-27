@@ -145,6 +145,11 @@ public sealed partial class OverlayServer : IAsyncDisposable
     /// <summary>The page's path and query for an overlay (relative to the server's base URL).</summary>
     public static string PathFor(Overlay overlay) => $"/o/{overlay.Id:D}?token={Uri.EscapeDataString(overlay.Token)}";
 
+    /// <summary>The page as the designer shows it. It plays temporary sound only when no other page is open.</summary>
+    internal static string PreviewPathFor(Overlay overlay) => PathFor(overlay) + "&preview=1";
+
+    private static bool IsPreview(HttpRequest request) => request.Query["preview"] == "1";
+
     private void Deliver(OverlayMessage message)
     {
         foreach (var client in _clients.Values)
@@ -215,6 +220,7 @@ public sealed partial class OverlayServer : IAsyncDisposable
             ["layers"] = new JsonArray([.. overlay.Layers.Select(OverlayWidgetHost.LayerConfig)]),
             ["widgetPort"] = widgetPort,
             ["live"] = _services.OverlayLive is not null,
+            ["preview"] = IsPreview(context.Request),
             ["version"] = overlay.Modified.ToString("O", CultureInfo.InvariantCulture),
         };
         var page = Resource("overlay.html")
@@ -334,6 +340,7 @@ public sealed partial class OverlayServer : IAsyncDisposable
         using var client = new OverlayClient(overlay.Id, connection)
         {
             Order = request.Query["live"] == "1" ? Interlocked.Increment(ref _order) : 0,
+            Preview = IsPreview(request),
             Token = overlay.Token,
         };
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(_stopping.Token, context.RequestAborted);
@@ -484,6 +491,7 @@ public sealed partial class OverlayServer : IAsyncDisposable
     private sealed class OverlayClient(Guid overlayId, WebSocketConnection connection) : IDisposable
     {
         public long Order { get; init; }
+        public bool Preview { get; init; }
         public required string Token { get; init; }
         public Guid OverlayId { get; } = overlayId;
         public WebSocketConnection Connection { get; } = connection;

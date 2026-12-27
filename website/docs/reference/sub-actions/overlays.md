@@ -50,7 +50,7 @@ Shows text, a picture or a video, or plays a sound, without adding an alert. Try
 | **YouTube link or video ID** | Paste a YouTube link or the 11 letters, numbers and marks after v=. |
 | **Show for (seconds)** | Up to 600 seconds, plus the animations. For a sound or video, 0 uses its length, up to 600 seconds. Starts as: `5`. |
 | **Start at (seconds)** | How many seconds to skip at the start of the sound or video. Starts as: `0`. |
-| **Volume (%)** | 0 is silent and 100 is full volume. Only the first open page plays sound. Starts as: `100`. |
+| **Volume (%)** | 0 is silent and 100 is full volume. Only the first open page plays sound. The designer plays it only when no other page is open. Starts as: `100`. |
 | **Repeat until time runs out** | Play again if the file is shorter than the time you chose. Starts as: `false`. |
 | **Position** | Percent puts the centre here. Pixels puts the top left corner here. Options: Percent, Pixels. Starts as: `Percent`. |
 | **Across** | From the left. In percent, 50 is the middle. Starts as: `50`. |
@@ -74,7 +74,7 @@ Shows text, a picture or a video, or plays a sound, without adding an alert. Try
 
 ## Show, hide or change a layer
 
-Shows, hides or changes a layer. You can also check whether viewers can see it. Changes last until the stream ends or Cuebot restarts, unless you save them.
+Shows, hides or changes a layer. You can also check whether viewers can see it. Changes last until 15 minutes after the stream ends or until Cuebot restarts, unless you save them.
 
 | Setting | What to put in |
 | --- | --- |

@@ -14,7 +14,7 @@ public sealed partial class OverlayServer
     private void Render(Guid id)
     {
         var revision = Interlocked.Increment(ref _revision);
-        var pages = _clients.Values.Where(c => c.OverlayId == id && c.Order != 0).OrderBy(c => c.Order).ToArray();
+        var pages = _clients.Values.Where(c => c.OverlayId == id && c.Order != 0).OrderBy(c => c.Preview).ThenBy(c => c.Order).ToArray();
         if (pages.Length == 0 || _services.OverlayLive is not { } live || _services.Overlays?.Get(id) is not { } design) return;
         var state = new JsonObject
         {

@@ -81,6 +81,109 @@ public sealed class OverlayLivePageTests
         Assert.Equal(0, (int)result["end"]!);
     }
 
+    [Fact]
+    public async Task The_designers_own_page_never_takes_the_sound_from_the_stream()
+    {
+        await using var bot = new TestBot(new ServerSettings { Overlays = new() { Enabled = true, Port = 0, WidgetPort = 0 } });
+        var page = bot.Overlays.Create("Main");
+        await bot.Manager.StartAsync();
+        bot.Manager.EnsureEditorToken();
+        using var http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{bot.Manager.Overlays.Port}") };
+        var state = JsonNode.Parse(await http.GetStringAsync($"/design/api/{page.Id}?editor={Uri.EscapeDataString(bot.Manager.Settings.Overlays.EditorToken)}"))!;
+        var preview = (string)state["overlay"]!["preview"]!;
+        Assert.EndsWith("&preview=1", preview);
+        Assert.Contains("\"preview\":true", await http.GetStringAsync(preview));
+        Assert.Contains("\"preview\":false", await http.GetStringAsync(preview.Replace("&preview=1", "")));
+
+        Task<WsClient> Connect(string more) => WsClient.ConnectAsync(bot.Manager.Overlays.Port, $"/o/{page.Id}/ws?token={page.Token}&live=1{more}");
+        static Task<JsonObject> Audio(WsClient client, bool on) => client.NextAsync(m => (string?)m["type"] == "render" && (bool)m["audio"]! == on);
+        await using var designer = await Connect("&preview=1");
+        await Audio(designer, true);
+        var obs = await Connect("");
+        await Audio(obs, true);
+        await Audio(designer, false);
+        await obs.DisposeAsync();
+        await Audio(designer, true);
+    }
+
+    private const string PageSetup = """
+        globalThis.CUEBOT_OVERLAY = { live: true, preview: true, layers: [{ id: "title", visible: true, type: "text", settings: { text: "default" } },
+          { id: "other", visible: true, type: "text", settings: { text: "other" } }] };
+        globalThis.location = { protocol: "http:", host: "localhost" };
+        globalThis.WebSocket = class { constructor(url) { globalThis.socket = this; globalThis.socketUrl = url; } };
+        document.addEventListener = (_, fn) => { globalThis.loaded = fn; };
+        """;
+
+    [NodeFact]
+    public async Task Layers_stay_on_screen_while_Cuebot_is_away_and_only_temporary_items_go()
+    {
+        var result = await WidgetNode.RunAsync(WidgetNode.Runtime("once.js") + WidgetNode.Runtime("overlay.js"), """
+            const stage = document.getElementById("cuebot-stage");
+            const show = (layers, items) => socket.onmessage({ data: JSON.stringify({ type: "render", audio: true, items, layers }) });
+            const title = CUEBOT_OVERLAY.layers[0];
+            const texts = () => stage.children.map(b => (b.dataset.item ? b : b.inner).children[0].textContent);
+            const item = { id: "once", elapsed: 0, duration: 60, item: { kind: "Text", content: "once", enter: "none", exit: "none" } };
+            loaded();
+            show([{ ...title, visible: false }], [item]);
+            const before = texts(), other = stage.children[0];
+            socket.onclose();
+            const away = texts(), same = stage.children[0] === other;
+            H.advance(1000);
+            show([], [item]);
+            return { before, away, same, back: texts(), kept: stage.children[0] === other, url: socketUrl };
+            """, PageSetup);
+        Assert.Equal("[\"other\",\"once\"]", result["before"]!.ToJsonString());
+        Assert.Equal("[\"other\"]", result["away"]!.ToJsonString());
+        Assert.True((bool)result["same"]! && (bool)result["kept"]!);
+        Assert.Equal(["default", "once", "other"], result["back"]!.AsArray().Select(t => (string)t!).Order());
+        Assert.EndsWith("&live=1&preview=1", (string?)result["url"]);
+    }
+
+    [NodeFact]
+    public async Task A_live_hide_plays_the_exit_animation_and_showing_again_stops_it()
+    {
+        var result = await WidgetNode.RunAsync(WidgetNode.Runtime("once.js") + WidgetNode.Runtime("overlay.js"), """
+            const stage = document.getElementById("cuebot-stage");
+            const show = layers => socket.onmessage({ data: JSON.stringify({ type: "render", audio: true, items: [], layers }) });
+            const title = CUEBOT_OVERLAY.layers[0] = { ...CUEBOT_OVERLAY.layers[0], exit: { name: "fadeOut", duration: 2 } };
+            const count = () => stage.children.length;
+            loaded();
+            show([]);
+            const animation = () => stage.children.find(b => b.dataset.layer === "title")?.style.animation;
+            show([{ ...title, visible: false }]);
+            const leaving = [count(), animation()];
+            H.advance(1000);
+            show([{ ...title, visible: false }]);   // another change on the overlay does not start it again
+            H.advance(1000);
+            const gone = count();
+            show([]);
+            show([{ ...title, visible: false }]);
+            H.advance(1000);
+            show([]);
+            H.advance(5000);
+            return { leaving, gone, again: count() };
+            """, PageSetup);
+        Assert.Equal("[2,\"cuebot-fadeOut 2s both\"]", result["leaving"]!.ToJsonString());
+        Assert.Equal((1, 2), ((int)result["gone"]!, (int)result["again"]!));
+    }
+
+    [NodeFact]
+    public async Task The_saved_design_shows_when_the_page_never_reaches_Cuebot()
+    {
+        var result = await WidgetNode.RunAsync(WidgetNode.Runtime("once.js") + WidgetNode.Runtime("overlay.js"), """
+            const stage = document.getElementById("cuebot-stage");
+            loaded();
+            const waiting = stage.children.length;
+            socket.onclose();
+            const alone = stage.children.length;
+            H.advance(1000);
+            const hidden = { ...CUEBOT_OVERLAY.layers[0], visible: false };
+            socket.onmessage({ data: JSON.stringify({ type: "render", audio: true, items: [], layers: [hidden] }) });
+            return { waiting, alone, live: stage.children.length };
+            """, PageSetup);
+        Assert.Equal((0, 2, 1), ((int)result["waiting"]!, (int)result["alone"]!, (int)result["live"]!));
+    }
+
     [NodeFact]
     public async Task Once_draws_plain_text_seeks_late_media_and_cleans_up()
     {

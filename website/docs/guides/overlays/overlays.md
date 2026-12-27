@@ -302,9 +302,12 @@ In **Actions**, choose **Add step › Overlays**.
   Pick **All** to clear this overlay's playing and waiting items.
 
 **Live changes** stay through browser reloads. **Reset** returns the layer to its design.
-When the last streaming platform goes offline, you switch profiles or Cuebot restarts, live changes and temporary
-items go away. Tick **Save in the design** to keep just the change you are making. A step cannot change a layer
-that needs a code review. Showing the layer yourself does not approve its code.
+Live changes and temporary items go away when you switch profiles or Cuebot restarts, and 15 minutes after the last
+streaming platform went offline. A short drop during your stream changes nothing. If Cuebot closes, OBS keeps the
+layers as they are until Cuebot is back.
+
+Tick **Save in the design** to keep just the change you are making. A step cannot change a layer that needs a code
+review. Showing the layer yourself does not approve its code.
 
 When you move a profile, steps can switch a matching widget on or off and show temporary items on their
 original overlay. Pick local files again. The move report lists differences in text styles and animations.
@@ -318,7 +321,8 @@ or paste a fixed HTTP or HTTPS link. A YouTube video must allow embedding.
 
 Set a time up to 600 seconds. Each entrance or exit adds one second. Use 0 for a sound or video to use its length
 after the start point, up to 600 seconds. If no page reports a length, Cuebot allows 12 seconds.
-Only the first connected page plays temporary audio. Closing it hands sound to the next page.
+Only the first connected page plays temporary audio. Closing it hands sound to the next page. The designer plays it
+only when no other page is open.
 
 **Together** starts now. **Replace** clears the other temporary items on this overlay. **Queue** waits until
 the playing items finish. Tick **Wait for it to finish** to hold the next action step. Its separate limit includes
