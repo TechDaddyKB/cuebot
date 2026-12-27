@@ -46,6 +46,11 @@ internal sealed partial class WidgetPlan
     {
         var plan = new WidgetPlan(widget);
         if (widget.Id.Section != SourceSection.Widgets || !widget.IsKnown || widget.Type is not { } type) return plan;
+        if (widget.OwnId is null || widget.OwnId == Guid.Empty)
+        {
+            plan.None("This widget has no ID. Save it again before importing.");
+            return plan;
+        }
         plan.HasOwnCode = StandardWidgetCode.Own(widget).Count > 0;
         if (plan.HasOwnCode && TooLarge(plan._item, plan.OwnValues().ToJsonString()))
         {
@@ -134,7 +139,8 @@ internal sealed partial class WidgetPlan
             if (_item.Text("StartTime") is { Length: > 0 } start && start is not ("0" or "00:00:00") || _item.Number("StartTime") > 0) Differs("The video starts at its beginning.");
         }
         var file = _item.Text("FilePath") ?? "";
-        if (Uri.TryCreate(file, UriKind.Absolute, out var address) && address.Scheme is "http" or "https" && !HasTextCodes(file)) Settings["url"] = file;
+        if (file.Contains("[[redacted:", StringComparison.Ordinal)) NeedsYou($"Choose the {name} again. Its address contained private information.");
+        else if (Uri.TryCreate(file, UriKind.Absolute, out var address) && address.Scheme is "http" or "https" && !HasTextCodes(file)) Settings["url"] = file;
         else if (FileName(file) is { Length: > 0 } own) NeedsYou($"Choose the {name} again in the overlay: {own}");
         else NeedsYou($"Choose the {name} in the overlay.");
     }

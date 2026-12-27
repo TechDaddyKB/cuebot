@@ -74,12 +74,12 @@ internal sealed class OverlayImportStore(Func<OverlayStore> allOverlays, Func<El
             var done = 0;
             try
             {
-                for (; done < steps.Count; done++) Apply(steps[done].Key, steps[done].After);
+                for (; done < steps.Count; done++) Apply(steps[done].Key, steps[done].Before, steps[done].After);
             }
             catch
             {
                 for (; done >= 0; done--)
-                    if (done < steps.Count) Apply(steps[done].Key, steps[done].Before);
+                    if (done < steps.Count) Apply(steps[done].Key, steps[done].After, steps[done].Before);
                 throw;
             }
         }
@@ -88,12 +88,19 @@ internal sealed class OverlayImportStore(Func<OverlayStore> allOverlays, Func<El
 
     public Exception? TrySave() => Elements.TrySave() ?? Overlays.TrySave();
 
-    private void Apply(string key, string? json)
+    private void Apply(string key, string? before, string? json)
     {
         var id = IdOf(key);
         if (IsPage(key)) ApplyPage(id, json is null ? null : ImportJson.Read<ImportedOverlay>(json));
-        else if (json is null) Remove(id);
-        else Put(ImportJson.Read<ImportedLayer>(json));
+        else
+        {
+            // The stale check verified this placement. Avoid copying every overlay for each layer.
+            var previous = before is null ? null : ImportJson.Read<ImportedLayer>(before);
+            var next = json is null ? null : ImportJson.Read<ImportedLayer>(json);
+            if (previous is not null && previous.Overlay != next?.Overlay) Library.RemoveLayer(previous.Overlay, id);
+            if (next is not null) Put(next, previous?.Layer.ElementId);
+            if (previous?.Layer.ElementId is { } old && old != next?.Layer.ElementId) DeleteOwned(id, old);
+        }
     }
 
     private void ApplyPage(Guid id, ImportedOverlay? page)
@@ -116,11 +123,8 @@ internal sealed class OverlayImportStore(Func<OverlayStore> allOverlays, Func<El
         if (element == layer || element == CodeId(layer, Code.Read(element))) Library.Delete(element);
     }
 
-    private void Put(ImportedLayer item)
+    private void Put(ImportedLayer item, Guid? previous)
     {
-        var page = Overlays.Get(item.Overlay);
-        if (page is null) throw new InvalidOperationException("The overlay of a layer is gone.");
-        var previous = page.Layers.FirstOrDefault(l => l.Id == item.Layer.Id)?.ElementId;
         if (item is { Element: { } element, Code: { } panes })
         {
             if (previous != element.Id && Elements.Get(element.Id) is not null)
@@ -134,25 +138,12 @@ internal sealed class OverlayImportStore(Func<OverlayStore> allOverlays, Func<El
                 if (!Elements.Update(element.Id, e => (e.Name, e.Type, e.Settings) = (element.Name, element.Type, element.Settings))) Elements.Add(element);
             }
         }
-        foreach (var other in Overlays.All().Where(o => o.Id != item.Overlay && o.Layers.Any(l => l.Id == item.Layer.Id)))
-            Overlays.Update(other.Id, o => o.Layers.RemoveAll(l => l.Id == item.Layer.Id));
-        Overlays.Update(item.Overlay, o =>
+        if (!Overlays.Update(item.Overlay, o =>
         {
             var at = o.Layers.FindIndex(l => l.Id == item.Layer.Id);
             if (at < 0) o.Layers.Add(item.Layer);
             else o.Layers[at] = item.Layer;
-        });
-        if (previous is { } old && old != item.Layer.ElementId) DeleteOwned(item.Layer.Id, old);
-    }
-
-    private void Remove(Guid id)
-    {
-        foreach (var overlay in Overlays.All())
-        {
-            if (overlay.Layers.FirstOrDefault(l => l.Id == id) is not { } layer) continue;
-            Library.RemoveLayer(overlay.Id, id);
-            if (layer.ElementId is { } element) DeleteOwned(id, element);
-        }
+        })) throw new InvalidOperationException("The overlay of a layer is gone.");
     }
 
     private static string Shown(string json, Func<bool, bool> visible)

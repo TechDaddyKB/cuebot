@@ -47,6 +47,70 @@ public sealed class OverlayImportTests : IAsyncLifetime
 
     private JsonObject Data(OverlayLayer layer) => WidgetCode.ParseObject(Host.Get<WidgetCodeStore>().Read(layer.ElementId!.Value).Data);
     [Fact]
+    public async Task Secrets_in_widget_code_and_settings_do_not_reach_files_logs_reports_or_exports()
+    {
+        const string marker = "SamplePrivateValue123456789";
+        var widget = Add("Custom", 999, "");
+        widget["HTML"] = "<p>https://discord.com/api/webhooks/123/" + marker + "</p>";
+        widget["CSS"] = "body{background:url(https://streamelements.com/overlay/" + marker + ")}";
+        widget["Javascript"] = "const token = '" + marker + "';";
+        Add("Image", 1, "", "Image", 11)["FilePath"] = "https://example.invalid/media?token=" + marker;
+        var source = await _w.ReadAsync();
+        var report = MoveReportBuilder.Build(source);
+        await Host.ImportAsync(source);
+        var texts = new List<string> { Host.State(), MoveReportText.Text(report), MoveReportText.Html(report), MoveReportText.Anonymous(report) };
+        texts.AddRange(Host.Log.Recent().Select(e => e.ToString()));
+        texts.AddRange(Directory.GetFiles(Host.Folder, "*", SearchOption.AllDirectories).Select(File.ReadAllText));
+        using var file = new MemoryStream();
+        Host.Get<Cuebot.Core.Overlays.Sharing.OverlayPackages>().ExportOverlay(Overlay.Id, file, includeCustomCode: true);
+        using var package = new System.IO.Compression.ZipArchive(file, System.IO.Compression.ZipArchiveMode.Read);
+        foreach (var entry in package.Entries)
+        {
+            using var reader = new StreamReader(entry.Open());
+            var text = await reader.ReadToEndAsync();
+            Assert.DoesNotContain(Overlay.Token, text);
+            texts.Add(text);
+        }
+        Assert.DoesNotContain(texts, text => text.Contains(marker, StringComparison.Ordinal));
+        Assert.DoesNotContain(Overlay.Layers, l => l.Visible);
+    }
+
+    [Fact]
+    public async Task Thousands_of_widgets_are_imported_in_layer_order_and_do_not_change_on_repeat()
+    {
+        for (var i = 0; i < 2000; i++) Add("Text", 0, "'Text':'A'", "Text", i + 10)["Layer"] = 2000 - i;
+        var source = await _w.ReadAsync();
+        var plan = Host.Import.Planner.Plan(source);
+        Assert.Equal(2000, plan.Items.Count(i => i.Kind == "Widget" && i.IsWritten));
+        await Host.Import.ApplyAsync(plan);
+        Assert.Equal(2000, Overlay.Layers.Count);
+        Assert.False(Host.Import.Planner.Plan(source).HasChanges);
+    }
+
+    [Fact]
+    public async Task A_missing_widget_id_cannot_bind_to_another_widget_by_position()
+    {
+        Add("Text", 0, "'Text':'A'").Remove("ID");
+        var item = (await _w.ImportAsync()).Plan.Items.Single(i => i.Kind == "Widget");
+        Assert.Equal(ProfileImportStatus.Skipped, item.Status);
+        Assert.Contains(item.Reasons, r => r.Text == item.Why);
+    }
+
+    [Fact]
+    public async Task A_step_with_two_different_overlay_targets_never_changes_the_wrong_one()
+    {
+        Add("PersistentTimer", 8, "'InitialAmount':60", "Clock", 10);
+        Add("Goal", 11, "'Segments':[{'Name':'Finish','Amount':10}]", "Goal", 11);
+        _w.AddChat("Both", "both", [Step("OverlayActionModel", 5, new()
+        {
+            ["PersistentTimerID"] = Id(10), ["TimeAmount"] = "30", ["GoalID"] = Id(11), ["GoalAmount"] = "2",
+        })]);
+        var item = (await _w.ImportAsync()).Plan.Items.Single(i => i.Name == "Both");
+        Assert.Equal("note", ServiceStepTable.Show(Host.Action("Both").SubActions.Single()));
+        Assert.Contains(item.Reasons, r => r.Outcome >= MoveOutcome.NeedsYou);
+    }
+
+    [Fact]
     public async Task Every_service_mode_reaches_the_report_and_import_through_the_reader()
     {
         var catalog = ProfileDestinationCatalog.Default;
