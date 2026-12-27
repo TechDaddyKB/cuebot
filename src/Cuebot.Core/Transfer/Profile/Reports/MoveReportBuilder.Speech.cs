@@ -7,13 +7,13 @@ public sealed partial class MoveReportBuilder
 {
     private const string SpeechStep = "TextToSpeechActionModel";
 
-    private readonly ImportVoiceList? _voices;
     private readonly SpeechChoices _speech;
+    private readonly VoiceNames? _voiceNames;
 
     /// <summary>Judges a speech step. False when the destination list has to do it.</summary>
     private bool Speech(Draft draft, SourceStep step, string where)
     {
-        if (_voices is null || !step.IsKnown || step.Kind != SpeechStep) return false;
+        if (_voiceNames is null || !step.IsKnown || step.Kind != SpeechStep) return false;
         foreach (var entry in _steps.Find(step)) CountKind(entry);
         // A step no voice can help, such as one with a random voice: the caller says why.
         if (PlanFor(step) is not { } plan) return true;
@@ -31,21 +31,25 @@ public sealed partial class MoveReportBuilder
             draft.Add(MoveOutcome.NeedsYou, where, plan.Problem);
             return true;
         }
+        var device = step.Fields.Text("OutputDevice");
+        if (string.IsNullOrWhiteSpace(device)) device = _profile.Settings.Text("DefaultAudioOutput");
+        if (plan.UsesDevice && !string.IsNullOrWhiteSpace(device) && _voiceNames.Voices.Devices is { } devices && Import.AudioSteps.MatchDevice(device, devices) is null)
+            draft.Add(MoveOutcome.NeedsYou, where, Import.AudioSteps.MissingDevice);
         if (plan.KeepOff.Length > 0) draft.Add(MoveOutcome.NeedsYou, where, plan.KeepOff);
         foreach (var note in plan.Notes) draft.Add(MoveOutcome.Differs, where, note);
         // The very same voice with the very same settings needs no words.
-        if (plan.Speaks is SpeechPlan.SameWindowsVoice or SpeechPlan.WindowsDefault && plan.Notes.Count == 0) draft.Raise(MoveOutcome.Ready);
-        else draft.Add(MoveOutcome.Differs, where, $"Speaks with {plan.Speaks}. To change it for all its steps, edit the voice alias \"{plan.Alias}\".");
+        if (plan.Unchanged) draft.Raise(MoveOutcome.Ready);
+        else draft.Add(MoveOutcome.Differs, where, plan.Description);
         return true;
     }
 
     private SpeechPlan? PlanFor(SourceStep step) =>
-        _voices is not null && step.IsKnown && step.Kind == SpeechStep && Import.AudioSteps.Problem(step) is null ? SpeechPlan.For(step, _voices, _speech) : null;
+        _voiceNames is not null && step.IsKnown && step.Kind == SpeechStep && Import.AudioSteps.Problem(step) is null ? SpeechPlan.For(step, _voiceNames, _speech) : null;
 
     /// <summary>One line for each voice alias, or for each reason there is none, with every step that uses it.</summary>
     private IReadOnlyList<MoveVoice> SpokenVoices()
     {
-        if (_voices is null) return [];
+        if (_voiceNames is null) return [];
         var rows = new List<(SpeechPlan First, List<string> Notes, long Steps)>();
         var byKey = new Dictionary<(string, string), int>();
 

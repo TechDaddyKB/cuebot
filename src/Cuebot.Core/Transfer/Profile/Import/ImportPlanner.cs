@@ -35,17 +35,21 @@ public sealed class ImportPlanner
     {
         options ??= new();
         var voices = _voices();
-        // A report made before the streamer answered would say something else than the import does.
-        if (report is null || report.SpeechChoices != options.Speech) report = MoveReportBuilder.Build(source, cancel: cancel, voices: voices, speech: options.Speech);
-        return Plan(source, report, options, ViewerAccounts.Of(source, cancel), voices);
+        // Answers, voices, output devices or alias names may have changed since the report was shown.
+        if (report is null || report.SpeechChoices != options.Speech || report.VoiceNames?.Voices != voices)
+            report = MoveReportBuilder.Build(source, cancel: cancel, voices: voices, speech: options.Speech);
+        return Plan(source, report, options, ViewerAccounts.Of(source, cancel));
     }
 
     /// <summary>The same plan for Cuebot as it is now.</summary>
-    internal ProfileImportPlan Again(ProfileImportPlan plan) => Plan(plan.Profile, plan.Report, plan.Options, plan.Accounts, plan.Voices);
+    internal ProfileImportPlan Again(ProfileImportPlan plan) => Plan(plan.Profile, plan.Report, plan.Options, plan.Accounts);
 
-    private ProfileImportPlan Plan(SourceProfile source, MoveReport report, ProfileImportOptions options, ViewerAccounts accounts, ImportVoiceList? voices)
+    private ProfileImportPlan Plan(SourceProfile source, MoveReport report, ProfileImportOptions options, ViewerAccounts accounts)
     {
-        var builder = new ProfileImportBuilder(source, options, _profile.Snapshot, _commands.Snapshot, _globals, _stores, _ledger, accounts) { Voices = voices };
+        var builder = new ProfileImportBuilder(source, options, _profile.Snapshot, _commands.Snapshot, _globals, _stores, _ledger, accounts)
+        {
+            VoiceNames = report.VoiceNames, AudioDevices = report.VoiceNames?.Voices.Devices,
+        };
         foreach (var part in _parts().OrderBy(p => p.Order)) part.Plan(builder);
 
         var drafts = builder.Drafts.ToDictionary(d => d.Source);
@@ -75,7 +79,7 @@ public sealed class ImportPlanner
         var changes = Changes(decided.Values, tasks, source.Info.Saved);
         return new ProfileImportPlan
         {
-            ProfileId = _profileId(), Profile = source, Report = report, Options = options, Accounts = accounts, Voices = voices, Items = items, Tasks = tasks,
+            ProfileId = _profileId(), Profile = source, Report = report, Options = options, Accounts = accounts, Items = items, Tasks = tasks,
             Changes = changes, SwitchedOff = [.. SwitchedOff(items, decided, drafts)],
             Signature = ImportJson.Hash(string.Join('\n', decided.Values.SelectMany(d => d.Parts.Select(p => $"{p.Planned.Entry:D} {d.Status} {p.Write is not null} {p.Print} {(p.Now is null ? "-" : ImportJson.Hash(p.Now))}")))),
         };

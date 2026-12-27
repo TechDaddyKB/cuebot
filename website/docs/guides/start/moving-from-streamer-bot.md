@@ -219,7 +219,7 @@ Check the audio output and voice aliases. If a speech service or voice changer s
 Link each currency before moving points steps. Check who counts as present and approve changes to many balances.
 
 **Voices** lists each voice your speech steps used, how many steps use it, and what will speak instead. Click
-**Listen** to hear it. See [Voices from another bot](../sound/text-to-speech.md#voices-from-another-bot).
+**Listen** to hear a local voice. Your stream may pick up the sound. See [Voices from another bot](../sound/text-to-speech.md#voices-from-another-bot).
 
 If a step has only an old reward ID, recreate the reward and select it in Cuebot.
 Twitch announcements come from the streamer. Twitch steps that take a viewer from the event, fill in a username from text codes or update a redemption only run for Twitch events.

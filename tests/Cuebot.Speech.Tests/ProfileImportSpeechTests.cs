@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Cuebot.Core;
+using Cuebot.Core.Actions;
 using Cuebot.Core.Storage;
 using Cuebot.Core.Transfer.Profile.Import;
 using Cuebot.Speech.Tests.Fakes;
@@ -16,6 +17,7 @@ public sealed class ProfileImportSpeechTests : IAsyncLifetime
     private readonly SourceFixture _source = new();
     private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory();
     private readonly FakeTtsEngine _espeak = new("espeak") { IsLocal = true, VoiceInfos = [new("en-us", "English", "en-us")] };
+    private readonly FakeTtsEngine _cloud = new("polly");
     private readonly FakeAudioPlayer _player = new();
     private ServiceProvider _services = null!;
     private readonly List<IDisposable> _read = [];
@@ -29,6 +31,7 @@ public sealed class ProfileImportSpeechTests : IAsyncLifetime
         services.RemoveAll<ITtsEngine>();
         services.RemoveAll<IAudioInput>();
         services.AddSingleton<ITtsEngine>(_espeak);
+        services.AddSingleton<ITtsEngine>(_cloud);
         services.AddSingleton<IAudioPlayer>(_player);
         _services = services.BuildServiceProvider();
         Add("!say", "UK English Female");
@@ -62,6 +65,112 @@ public sealed class ProfileImportSpeechTests : IAsyncLifetime
     }
 
     private VoiceAlias Alias => Assert.Single(Settings.Aliases);
+
+    private async Task<bool> RunImportedAsync()
+    {
+        await _services.GetRequiredService<SpeechService>().StartAsync();
+        var step = _services.GetRequiredService<ProfileService>().Snapshot.Actions.Single(a => a.Name == "!say").SubActions.Single();
+        step.Parameters["wait"] = "true";
+        step.Parameters["text"] = "%message%";
+        return await _services.GetRequiredService<ActionEngine>().RunAsync(new ActionDefinition { SubActions = [step] },
+            new Dictionary<string, object?> { ["message"] = "--help <speak>%user%</speak>", ["user"] = "viewer" });
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_missing_imported_alias_never_uses_the_default_or_an_unrelated_replacement(bool renamed)
+    {
+        await ImportAsync();
+        var name = Alias.Name;
+        if (renamed) Alias.Name = "My local voice";
+        else Settings.Aliases.Clear();
+        Settings.Aliases.Add(new() { Name = renamed ? name : "Paid", EngineId = "polly", VoiceId = "Joanna" });
+        await RunImportedAsync();
+        Assert.Empty(_cloud.History);
+        Assert.Equal(renamed ? 1 : 0, _espeak.History.Count);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("damaged")]
+    public async Task An_unreadable_voice_link_does_not_allow_a_cloud_default(string link)
+    {
+        await ImportAsync();
+        var step = _services.GetRequiredService<ProfileService>().Snapshot.Actions.Single(a => a.Name == "!say").SubActions.Single();
+        step.Parameters["sourceVoiceId"] = link;
+        Settings.Aliases.Clear();
+        Settings.Aliases.Add(new() { Name = "Paid", EngineId = "polly", VoiceId = "Joanna" });
+        Assert.False(await RunImportedAsync());
+        Assert.Empty(_cloud.History);
+    }
+
+    [Fact]
+    public async Task Importing_again_respects_a_deleted_alias()
+    {
+        await ImportAsync();
+        var name = Alias.Name;
+        Settings.Aliases.Clear();
+        var plan = await ImportAsync();
+        Assert.Empty(Settings.Aliases);
+        Assert.Equal(ProfileImportStatus.YouDeleted, Assert.Single(plan.Items, i => i.Name == name).Status);
+        Assert.Contains(Assert.Single(plan.Items, i => i.Name == "!say").KeptOff, t => t.Contains("voice"));
+    }
+
+    [Fact]
+    public async Task A_name_already_in_use_gets_a_stable_separate_alias()
+    {
+        const string taken = "Imported UK English Female";
+        Settings.Aliases.Add(new() { Name = taken, EngineId = "polly", VoiceId = "Joanna" });
+        var plan = await ImportAsync();
+        var imported = Assert.Single(Settings.Aliases, a => a.ImportId is not null);
+        Assert.NotEqual(taken, imported.Name);
+        Assert.Equal(imported.Name, Assert.Single(plan.Report.Voices).Alias);
+        await ImportAsync();
+        Assert.Equal(2, Settings.Aliases.Count);
+        Assert.True(await RunImportedAsync());
+        Assert.Empty(_cloud.History);
+        Assert.Equal("--help <speak>%user%</speak>", Assert.Single(_espeak.History).Text);
+    }
+
+    [Fact]
+    public async Task Source_keys_never_reach_the_report_aliases_actions_or_logs()
+    {
+        const string marker = "made-up-private-value";
+        _source.Json["ResponsiveVoiceCustomAPIKey"] = marker;
+        _source.Json["GoogleCloudTTSCustomKey"] = marker;
+        Add("!again", marker);
+        var plan = await ImportAsync();
+        Assert.DoesNotContain(marker, Cuebot.Core.Transfer.Profile.Reports.MoveReportText.Text(plan.Report));
+        Assert.DoesNotContain(marker, JsonSerializer.Serialize(Settings.Aliases));
+        Assert.DoesNotContain(marker, JsonSerializer.Serialize(_services.GetRequiredService<ProfileService>().Snapshot.Actions));
+        Assert.DoesNotContain(_source.Log.Recent(), e => e.Message.Contains(marker));
+    }
+
+    [Fact]
+    public async Task A_stale_default_name_does_not_select_an_imported_voice()
+    {
+        Settings.DefaultAlias = "Imported UK English Female";
+        await ImportAsync();
+        Assert.NotEqual(Settings.DefaultAlias, Alias.Name);
+    }
+
+    [Fact]
+    public async Task Listen_refuses_an_online_engine_even_when_it_is_ready()
+    {
+        await _services.GetRequiredService<SpeechService>().StartAsync();
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _services.GetRequiredService<IImportAudio>().ListenAsync(new("polly", "Joanna", 100, 0, 0, ""), default));
+        Assert.Empty(_cloud.History);
+    }
+
+    [Fact]
+    public void Windows_online_voices_do_not_count_as_local()
+    {
+        var voices = ProfileAudio.Describe(new FakeTtsEngine("windows"),
+            [new("Microsoft Ana Online (Natural)", "Ana", "en-US")], "Microsoft Ana Online (Natural)");
+        Assert.Empty(voices);
+    }
 
     [Fact]
     public async Task A_second_import_keeps_the_voice_that_was_picked_even_when_a_better_one_is_there_now()
@@ -105,7 +214,7 @@ public sealed class ProfileImportSpeechTests : IAsyncLifetime
     {
         var voices = _services.GetRequiredService<IImportAudio>().Voices();
         Assert.Equal([("en-us", "Male"), ("en-us+f3", "Female")], voices.Local.Select(v => (v.Id, v.Gender)));
-        Assert.Empty(voices.Ready);
+        Assert.Equal(["polly"], voices.Ready);
         Assert.Empty(voices.Downloads);
 
         await _services.GetRequiredService<SpeechService>().StartAsync();
@@ -155,7 +264,7 @@ public sealed class ProfileImportSpeechTests : IAsyncLifetime
     public async Task An_imported_alias_never_becomes_the_default_voice_by_itself()
     {
         var resolver = new VoiceResolver([_espeak]);
-        var imported = new VoiceAlias { Name = "Imported", EngineId = "espeak", VoiceId = "en-us+f3", Imported = true };
+        var imported = new VoiceAlias { Name = "Imported", EngineId = "espeak", VoiceId = "en-us+f3", ImportId = Guid.NewGuid() };
         Assert.Equal("en-us", (await resolver.ResolveAsync(null, [imported], default)).VoiceId);
         Assert.Equal("Own", (await resolver.ResolveAsync(null, [imported, new() { Name = "Own", EngineId = "espeak", VoiceId = "x" }], default)).AliasName);
         Assert.Equal("Imported", (await resolver.ResolveAsync(null, [imported], default, "imported")).AliasName);
@@ -166,6 +275,6 @@ public sealed class ProfileImportSpeechTests : IAsyncLifetime
     {
         var json = JsonSerializer.Serialize(new VoiceAlias { Name = "Own" }, Json.Options);
         Assert.DoesNotContain("standIn", json, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("imported", json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("importId", json, StringComparison.OrdinalIgnoreCase);
     }
 }

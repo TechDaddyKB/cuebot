@@ -198,7 +198,7 @@ public sealed class MoveReportViewModel : ObservableObject, IAsyncDisposable
                 cancel.Token.ThrowIfCancellationRequested();
                 using var profile = await _reader.ReadAsync(path, progress, cancel.Token).ConfigureAwait(false);
                 var viewers = profile.Report[SourceSection.Viewers].Read;
-                return MoveReportBuilder.Build(profile, new ViewerProgress(progress, viewers), cancel.Token, _audio?.Voices());
+                return MoveReportBuilder.Build(profile, new ViewerProgress(progress, viewers), cancel.Token, _audio?.Inventory());
             });
             _reading = read;
             var report = await read;

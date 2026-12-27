@@ -6,6 +6,8 @@ public sealed record SpeakOptions
     /// <summary>Alias name; null or unknown uses the default voice.</summary>
     public string? Alias { get; init; }
 
+    internal Guid? ImportId { get; init; }
+
     /// <summary>Render the audio (and save it) without playing it; skips the queue.</summary>
     public bool Silent { get; init; }
 

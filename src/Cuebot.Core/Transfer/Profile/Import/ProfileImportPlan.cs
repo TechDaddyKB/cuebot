@@ -109,7 +109,6 @@ public sealed class ProfileImportPlan
     /// <summary>The same for two plans that do the same.</summary>
     internal string Signature { get; init; } = "";
     internal ViewerAccounts Accounts { get; init; } = ViewerAccounts.None;
-    internal ImportVoiceList? Voices { get; init; }
 
     public override string ToString() => $"{nameof(ProfileImportPlan)} ({Items.Count})";
 }

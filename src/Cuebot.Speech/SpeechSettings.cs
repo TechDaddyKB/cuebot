@@ -95,8 +95,8 @@ public sealed class VoiceAlias
     public AliasVoice? StandIn { get; set; }
 
     /// <summary>Made by an import. It never becomes the default voice by its place in the list.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public bool Imported { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? ImportId { get; set; }
 
     /// <summary>The voices this alias speaks with, folding the single-voice form into a list.</summary>
     public IReadOnlyList<AliasVoice> EffectiveVoices() =>

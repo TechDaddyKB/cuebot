@@ -21,7 +21,7 @@ internal sealed partial class ProfileAudio(JsonFile<SpeechSettings> file, Func<A
         item.Put(Kind, "voice", new VoiceAlias
         {
             Name = name, EngineId = voice.Engine, VoiceId = voice.Voice, Rate = voice.Rate,
-            Pitch = voice.Pitch, Volume = voice.Volume, DeviceId = voice.Device, Imported = true,
+            Pitch = voice.Pitch, Volume = voice.Volume, DeviceId = voice.Device, ImportId = voice.ImportId,
             StandIn = voice.StandInEngine.Length == 0 ? null : new AliasVoice { EngineId = voice.StandInEngine, VoiceId = voice.StandInVoice },
         }, name);
 

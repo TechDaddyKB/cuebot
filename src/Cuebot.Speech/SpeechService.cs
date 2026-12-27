@@ -743,7 +743,7 @@ public sealed class SpeechService : IAsyncDisposable
 
         var voice = explicitVoice is not null
             ? _voices.Resolve(explicitVoice)
-            : await _voices.ResolveAsync(options.Alias, Settings.Aliases.ToArray(), ct, Settings.DefaultAlias).ConfigureAwait(false);
+            : await _voices.ResolveAsync(options.Alias, Settings.Aliases.ToArray(), ct, Settings.DefaultAlias, options.ImportId).ConfigureAwait(false);
         voice = Adjust(voice, options);
         SynthesizedAudio audio;
         try

@@ -167,12 +167,12 @@ public static class ServiceStepTable
         new("An own message on Kick", "PlatformMessage", 47, "'ChatText':'Hi','Platform':7,'SendAsStreamer':true", "kick.sendMessage(message=Hi, useBot=false)"),
         new("A message to all", "PlatformMessage", 47, "'ChatText':'Hi','Platform':99999", "chat.send(platform=All, message=Hi)", "every chat Cuebot is connected to"),
         new("A message to a platform Cuebot does not have", "PlatformMessage", 47, "'ChatText':'Hi','Platform':8", Note, "Check which chat to use"),
-        new("Somebody on Twitch", "UserLookup", 48, "'UsernameOrID':'bob','Platform':2", "twitch.getUserInfo(user=bob)"),
+        new("Somebody on Twitch", "UserLookup", 48, "'UsernameOrID':'bob','Platform':2", "twitch.getUserInfo(user=bob)", "target viewer"),
         new("Somebody on Kick", "UserLookup", 48, "'UsernameOrID':'bob','Platform':7",
-            "kick.getUserInfo(user=bob) + core.setArgument(name=targetProfileImageUrl, value=%targetProfilePicture%) + core.setArgument(name=targetFound, value=true)", "nobody is found"),
+            "kick.getUserInfo(user=bob) + core.setArgument(name=targetProfileImageUrl, value=%targetProfilePicture%) + core.setArgument(name=targetFound, value=true)", "nobody is found", "target viewer"),
         new("Somebody on YouTube", "UserLookup", 48, "'UsernameOrID':'bob','Platform':3",
             "youtube.getChannelInfo(user=bob) + core.setArgument(name=targetUserName, value=%channelTitle%) + core.setArgument(name=targetUser, value=%channelTitle%) + core.setArgument(name=targetUserId, value=%channelId%)" +
-            " + core.setArgument(name=targetProfileImageUrl, value=%channelProfileImageUrl%) + core.setArgument(name=targetFound, value=true)", "nobody is found"),
+            " + core.setArgument(name=targetProfileImageUrl, value=%channelProfileImageUrl%) + core.setArgument(name=targetFound, value=true)", "nobody is found", "target viewer"),
         new("Somebody anywhere", "UserLookup", 48, "'UsernameOrID':'bob','Platform':99999", Note, "Choose which one"),
 
         // Services

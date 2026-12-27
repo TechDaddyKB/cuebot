@@ -314,7 +314,7 @@ Add the **Speak** sub-action to any action (**+ Add step** › **Speech** › **
 | **Voice alias** | Which alias to use. | empty (the default alias) |
 | **Text** | What to say, like `%user% just followed! Welcome!` It can have several lines. | empty |
 | **Style** | The mood for just this line, like `hype`. Only for voices that have styles. | empty (the alias's own) |
-| **Speed**, **Pitch**, **Volume** | Change how this one line sounds. | empty (the alias's own) |
+| **Speed**, **Pitch**, **Volume** | Use whole numbers or variables. Speed and pitch go from -10 to 10, volume from 0 to 100. | empty (the alias's own) |
 | **Wait until spoken** | Ticked: the next step waits until the voice is done. | unticked |
 | **Silent (render to a file only)** | Ticked: nothing is played; the speech is only made into a sound file. The step then gives `%speechFile%` (where the file is) and `%duration%` (how long it is, in milliseconds), for example to play it later or send it elsewhere. | unticked |
 | **Apply filters (bad words, links, length)** | Ticked: the text goes through a [filter profile](#filters) first. | unticked |
@@ -351,9 +351,11 @@ The [report about another bot](../start/moving-from-streamer-bot.md#coming-from-
 speak for each of your old voices. The move itself comes in a later version.
 
 - Steps that used the same voice share one voice alias, named **Imported ...**. Change the alias, and they all change.
-- Cuebot picks a voice on your computer: the same language first, then a woman's or man's voice, then the normal one.
+- Renaming an imported alias keeps its steps linked. If you delete it, those steps stop speaking until you choose another voice. They never switch to your default voice on their own.
+- Cuebot looks for a voice on your computer with the same language first, then a woman's or man's voice. **Listen** plays a sample on your computer. Your stream may pick up the sound.
 - It never downloads a voice by itself. If a better one exists, it says how big the download is.
-- A voice from a company with accounts needs your own key, on the **Engines** page. Cuebot never takes keys over.
+- Online voices need your own key on the **Engines** page. Cuebot never copies keys. When you approve and enable the action, the service receives the text and may charge you.
+- If you agree to use a local voice while a key is missing, the online voice takes over when you add the key.
 - Without any voice on the computer, the step stays off until you add one.
 
 ## Filters

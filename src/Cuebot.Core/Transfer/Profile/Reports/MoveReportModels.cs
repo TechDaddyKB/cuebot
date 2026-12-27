@@ -150,6 +150,8 @@ public sealed class MoveReport
     /// <summary>The voices of its speech steps, with the same rule the import follows. Empty when speech was not judged.</summary>
     public IReadOnlyList<MoveVoice> Voices { get; init; } = [];
 
+    internal VoiceNames? VoiceNames { get; init; }
+
     /// <summary>The answers about speech the report was made with.</summary>
     public SpeechChoices SpeechChoices { get; init; } = new();
     public IReadOnlyList<MoveSectionTotal> Totals { get; init; } = [];

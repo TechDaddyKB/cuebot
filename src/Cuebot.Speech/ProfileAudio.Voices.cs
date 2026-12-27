@@ -19,10 +19,17 @@ internal sealed partial class ProfileAudio
 
     public ImportVoiceList Voices() => Task.Run(ListAsync).GetAwaiter().GetResult();
 
-    public Task ListenAsync(ImportedVoice voice, CancellationToken cancel) => speech().TestVoiceAsync(new VoiceAlias
+    public Task ListenAsync(ImportedVoice voice, CancellationToken cancel)
     {
-        Name = voice.Voice, EngineId = voice.Engine, VoiceId = voice.Voice, Rate = voice.Rate, Pitch = voice.Pitch, Volume = voice.Volume,
-    }, SampleSentence, cancel);
+        var service = speech();
+        if (!service.Engines.Any(e => e.Id == voice.Engine && e.IsLocal && e.SpeaksAtRandom)
+            || !ImportVoiceList.IsLocalVoice(voice.Engine, voice.Voice))
+            throw new InvalidOperationException("Choose a voice on this computer to listen to.");
+        return service.TestVoiceAsync(new VoiceAlias
+        {
+            Name = voice.Voice, EngineId = voice.Engine, VoiceId = voice.Voice, Rate = voice.Rate, Pitch = voice.Pitch, Volume = voice.Volume,
+        }, SampleSentence, cancel);
+    }
 
     private async Task<ImportVoiceList> ListAsync()
     {
@@ -44,6 +51,8 @@ internal sealed partial class ProfileAudio
         return new ImportVoiceList
         {
             Local = local,
+            Aliases = [.. file.Value.Aliases.Select(a => new ExistingVoiceAlias(a.ImportId, a.Name, a.EngineId, a.VoiceId))],
+            DefaultAlias = file.Value.DefaultAlias,
             Ready = [.. engines.Where(e => !e.IsLocal && e.IsAvailable).Select(e => e.Id)],
             Downloads = Downloads(engines),
         };
@@ -54,6 +63,7 @@ internal sealed partial class ProfileAudio
         foreach (var voice in voices)
         {
             var (id, language, gender) = (voice.Id, voice.Language ?? "", voice.Gender ?? "");
+            if (!ImportVoiceList.IsLocalVoice(engine.Id, id)) continue;
             switch (engine.Id)
             {
                 case "espeak":

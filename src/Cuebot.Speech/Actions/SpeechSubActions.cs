@@ -50,9 +50,9 @@ internal sealed class SpeakSubAction(SpeechService speech) : ISubActionHandler
             Suggestions = () => VoxCpm2Styles.All,
             Help = "For voices with styles (VoxCPM2, Azure). Leave empty for the voice's own",
         },
-        new("rate", "Speed", ParameterKind.Number) { Help = "-10 to 10. Leave empty for the voice alias's own" },
-        new("pitch", "Pitch", ParameterKind.Number) { Help = "-10 to 10. Leave empty for the voice alias's own" },
-        new("volume", "Volume", ParameterKind.Number) { Help = "0 to 100. Leave empty for the voice alias's own" },
+        new("rate", "Speed", ParameterKind.Number) { OmitDefault = true, Help = "-10 to 10. Leave empty for the voice alias's own" },
+        new("pitch", "Pitch", ParameterKind.Number) { OmitDefault = true, Help = "-10 to 10. Leave empty for the voice alias's own" },
+        new("volume", "Volume", ParameterKind.Number) { OmitDefault = true, Help = "0 to 100. Leave empty for the voice alias's own" },
         new("wait", "Wait until spoken", ParameterKind.Boolean) { DefaultValue = "false" },
         new("silent", "Silent (render to a file only)", ParameterKind.Boolean) { DefaultValue = "false" },
         new("badWordFilter", "Apply filters (bad words, links, length)", ParameterKind.Boolean) { DefaultValue = "false" },
@@ -68,6 +68,7 @@ internal sealed class SpeakSubAction(SpeechService speech) : ISubActionHandler
     {
         var options = new SpeakOptions
         {
+            ImportId = Guid.TryParse(parameters["sourceVoiceId"], out var id) ? id : null,
             Alias = parameters["alias"].Length == 0 ? null : parameters["alias"],
             Silent = parameters.GetBool("silent"),
             ApplyFilters = parameters.GetBool("badWordFilter"),

@@ -33,9 +33,13 @@ internal sealed class VoiceResolver(IReadOnlyList<ITtsEngine> engines, Random? r
     /// </summary>
     /// <exception cref="InvalidOperationException">Nothing can speak.</exception>
     public async Task<ResolvedVoice> ResolveAsync(string? aliasName, IReadOnlyList<VoiceAlias> aliases, CancellationToken ct,
-        string? defaultAlias = null)
+        string? defaultAlias = null, Guid? importId = null)
     {
-        var alias = FindAlias(aliasName, aliases) ?? FindAlias(defaultAlias, aliases) ?? aliases.FirstOrDefault(a => !a.Imported);
+        // The step follows a rename, but a missing voice must never send text to a different service.
+        if (importId is { } id)
+            return Resolve(aliases.SingleOrDefault(a => a.ImportId == id)
+                ?? throw new InvalidOperationException("The imported voice is missing. Choose a voice in the Speak step."));
+        var alias = FindAlias(aliasName, aliases) ?? FindAlias(defaultAlias, aliases) ?? aliases.FirstOrDefault(a => a.ImportId is null);
         if (alias is not null) return Resolve(alias);
 
         foreach (var engine in engines.Where(e => e.IsAvailable))

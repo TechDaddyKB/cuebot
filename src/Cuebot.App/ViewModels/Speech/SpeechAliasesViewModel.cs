@@ -435,6 +435,7 @@ public sealed partial class SpeechAliasesViewModel : ObservableObject
     {
         if (Selected is null) return;
         var copy = Json.Clone(Selected.Alias);
+        copy.ImportId = null;
         copy.Name = SpeechText.UniqueName($"{Selected.Alias.Name} copy", _ctx.Settings.Aliases.Select(a => a.Name));
         AddAlias(copy);
     }

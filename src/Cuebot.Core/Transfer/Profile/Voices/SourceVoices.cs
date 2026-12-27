@@ -62,7 +62,7 @@ internal static partial class SourceVoices
     [GeneratedRegex(@"^([a-z]{2,3}(?:-[A-Z]{2})?)(?:-[a-z]+)?-([A-Za-z]+?)(?:Multilingual|Expressive)?Neural$", RegexOptions.CultureInvariant)]
     private static partial Regex Neural();
 
-    [GeneratedRegex(@"^([a-z]{2,3}-[A-Z]{2})-(?:Standard|Wavenet|Neural2|News|Studio|Polyglot|Casual|Chirp3?-HD|Chirp)-(\w+)$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^([a-z]{2,3}-[A-Z]{2})-(?:Standard|Wavenet|Neural2|Journey|News|Studio|Polyglot|Casual|Chirp3?-HD|Chirp)-(\w+)$", RegexOptions.CultureInvariant)]
     private static partial Regex Google();
 
     public static bool IsEdgeShaped(string voice) => Neural().IsMatch(voice);

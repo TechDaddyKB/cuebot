@@ -6,17 +6,9 @@ namespace Cuebot.Core.Transfer.Profile.Voices;
 /// </summary>
 internal static class VoiceChooser
 {
-    /// <summary>Engines that need the streamer's account, with the names the streamer knows them by.</summary>
-    public static readonly IReadOnlyDictionary<string, string> Accounts = new Dictionary<string, string>(StringComparer.Ordinal)
-    {
-        ["polly"] = "Amazon Polly", ["azure"] = "Azure Speech", ["google"] = "Google Cloud", ["ttsmonster"] = "TTS Monster",
-        ["elevenlabs"] = "ElevenLabs", ["uberduck"] = "Uberduck", ["watson"] = "IBM Watson", ["acapela"] = "Acapela", ["cereproc"] = "CereProc", ["openai"] = "OpenAI",
-    };
-
     private static readonly string[] Preferred = ["windows", "kokoro", "piper", "kitten", "matcha", "espeak"];
 
     public static ImportSpeechVoice? Choose(IEnumerable<ImportSpeechVoice> voices, string language, string gender) => voices
-        .Where(v => !Accounts.ContainsKey(v.Engine))
         .OrderByDescending(v => LanguageScore(language, v.Language))
         .ThenByDescending(v => gender.Length == 0 ? 0 : v.Gender == gender ? 2 : v.Gender.Length == 0 ? 1 : 0)
         .ThenByDescending(v => v.SystemDefault)

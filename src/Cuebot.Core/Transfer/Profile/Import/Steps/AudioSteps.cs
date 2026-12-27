@@ -7,7 +7,10 @@ namespace Cuebot.Core.Transfer.Profile.Import;
 
 /// <summary>Only voice settings cross the module boundary. There is no account, key or speech request.</summary>
 /// <param name="StandInEngine">A voice on this computer that speaks until the alias's own voice can, or "".</param>
-public sealed record ImportedVoice(string Engine, string Voice, int Volume, int Rate, int Pitch, string Device, string StandInEngine = "", string StandInVoice = "");
+public sealed record ImportedVoice(string Engine, string Voice, int Volume, int Rate, int Pitch, string Device, string StandInEngine = "", string StandInVoice = "")
+{
+    public Guid? ImportId { get; init; }
+}
 
 public interface IImportAudio
 {
@@ -16,6 +19,8 @@ public interface IImportAudio
 
     /// <summary>What this computer can speak with. It downloads nothing and asks no service.</summary>
     ImportVoiceList Voices() => ImportVoiceList.Empty;
+
+    ImportVoiceList Inventory() => Voices() with { Devices = Devices() };
 
     /// <summary>Says a sample sentence with a voice on this computer.</summary>
     Task ListenAsync(ImportedVoice voice, CancellationToken cancel) => Task.CompletedTask;
@@ -68,23 +73,37 @@ internal sealed class AudioSteps(IImportAudio? audio = null) : ISourceStepTransl
         if (string.IsNullOrWhiteSpace(name)) name = context.Settings.Text("DefaultAudioOutput");
         if (string.IsNullOrWhiteSpace(name)) return "";
         var devices = context.Builder.AudioDevices ??= audio?.Devices() ?? [];
+        var matched = MatchDevice(name, devices);
+        if (matched is not null) return matched;
+        if (context.Enabled) context.Item.KeepOff(MissingDevice);
+        return "";
+    }
+
+    internal const string MissingDevice = "Cuebot could not match the audio output to one device. Choose the output again.";
+
+    internal static string? MatchDevice(string name, IReadOnlyList<(string Id, string Name)> devices)
+    {
         var matches = devices.Where(d => string.Equals(name, d.Name, StringComparison.OrdinalIgnoreCase)).ToArray();
         if (matches.Length == 0 && name.Length == 31)
             matches = devices.Where(d => d.Name.StartsWith(name, StringComparison.OrdinalIgnoreCase)).ToArray();
-        if (matches.Length == 1) return matches[0].Id;
-        context.Item.KeepOff("Cuebot could not match the audio output to one device. Choose the output again.");
-        return "";
+        return matches.Length == 1 ? matches[0].Id : null;
     }
 
     private StepTranslation Speak(SourceStep step, SourceStepContext context, string wait)
     {
-        if (audio is null) return StepTranslation.NotYet("Choose a speech service and voice in Cuebot.");
+        if (audio is null || context.Builder.VoiceNames is not { } names) return StepTranslation.NotYet("Choose a speech service and voice in Cuebot.");
         var fields = step.Fields;
         // The same rule as the report.
-        var plan = SpeechPlan.For(step, context.Builder.Voices ?? ImportVoiceList.Empty, context.Builder.Options.Speech);
-        if (plan.Voice is not { } voice) return StepTranslation.NotYet(plan.Problem);
+        var plan = SpeechPlan.For(step, names, context.Builder.Options.Speech);
+        if (plan.Voice is not { ImportId: { } importId } voice) return StepTranslation.NotYet(plan.Problem);
+        var id = new SourceId(SourceSection.Settings, "voice/" + importId);
         if (context.Enabled)
         {
+            var options = context.Builder.Options;
+            if (!names.Exists(importId) && (options.Leave.Contains(id) ||
+                context.Builder.IsKnown(id, "voice") && !options.TakeBackupVersion.Contains(id)))
+                context.Item.KeepOff("This voice alias was deleted or left out. Choose a voice for the Speak step.");
+            if (!plan.Unchanged) context.Item.Note(plan.Description);
             foreach (var note in plan.Notes) context.Item.Note(note);
             if (plan.KeepOff.Length > 0) context.Item.KeepOff(plan.KeepOff);
         }
@@ -93,11 +112,11 @@ internal sealed class AudioSteps(IImportAudio? audio = null) : ISourceStepTransl
         // One alias for each source voice: the streamer changes it in one place. A step set differently says so itself.
         if (!context.Builder.SpeechAliases.TryGetValue(plan.Alias, out var shared))
         {
-            var id = new SourceId(SourceSection.Settings, "voice/" + ImportJson.Hash(plan.Alias.ToUpperInvariant()));
             context.Builder.SpeechAliases[plan.Alias] = shared = settings;
             audio.AddVoice(context.Builder.Item(id, plan.Alias, MoveGroup.Settings, "Voice alias"), plan.Alias, settings);
         }
-        var made = context.Make("speech.speak", ("alias", plan.Alias), ("text", context.Text(fields.Text("Text"))),
+        var made = context.Make("speech.speak", ("alias", plan.Alias), ("sourceAlias", plan.Alias),
+            ("sourceVoiceId", importId.ToString("D")), ("text", context.Text(fields.Text("Text"))),
             ("wait", wait), ("badWordFilter", StepTexts.No));
         if (settings.Rate != shared.Rate) made.Parameters["rate"] = settings.Rate.ToString(CultureInfo.InvariantCulture);
         if (settings.Pitch != shared.Pitch) made.Parameters["pitch"] = settings.Pitch.ToString(CultureInfo.InvariantCulture);

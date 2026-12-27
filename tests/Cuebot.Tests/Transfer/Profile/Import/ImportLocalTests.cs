@@ -62,7 +62,7 @@ public sealed class ImportLocalTests
     [InlineData("Sound", 6, """{"ActionType":0,"VolumeScale":37,"FilePath":"x.wav"}""", "audio.playSound", "volume", "37", "audio device")]
     [InlineData("Sound", 6, """{"FilePath":"x.wav"}""", "audio.playSound", "wait", "false", "audio device")]
     [InlineData("Sound", 6, """{"ActionType":1}""", "audio.stopSounds", "tag", "", "")]
-    [InlineData("TextToSpeech", 10, """{"ProviderType":0,"Voice":"Local","Text":"$username"}""", "speech.speak", "text", "%userName%", "voice")]
+    [InlineData("TextToSpeech", 10, """{"ProviderType":0,"Voice":"Local","Text":"$username"}""", "speech.speak", "text", "%userName%", "")]
     [InlineData("TextToSpeech", 10, """{"ProviderType":2,"Voice":"Demo","Text":"hey"}""", "speech.speak", "wait", "false", "voice")]
     [InlineData("TextToSpeech", 10, """{"ProviderType":3,"Voice":"Example:neural","WaitForFinish":true}""", "speech.speak", "wait", "true", "voice")]
     [InlineData("TextToSpeech", 10, """{"ProviderType":4,"Text":"example"}""", "speech.speak", "badWordFilter", "false", "voice")]
@@ -197,7 +197,7 @@ public sealed class ImportLocalTests
         await w.Host.Import.ApplyAsync(plan);
         var voice = Assert.Single(audio.Aliases);
         // Windows voices had no pitch in the other bot, so a saved one did nothing.
-        Assert.Equal(new ImportedVoice("windows", "Test", 35, 10, 0, "id1"), voice.Value);
+        Assert.Equal(new ImportedVoice("windows", "Test", 35, 10, 0, "id1"), voice.Value with { ImportId = null });
         var steps = TransferReferences.Walk(w.Host.Action("Play").SubActions).ToList();
         Assert.Equal([voice.Key, voice.Key], steps.Where(s => s.Type == "speech.speak").Select(s => s.Parameters["alias"]));
         Assert.Equal(["first.wav", "second.wav"], steps.Where(s => s.Type == "audio.playSound").Select(s => s.Parameters["file"]));

@@ -45,7 +45,7 @@ public sealed class ProfileImportBuilder
     internal IReadOnlyList<(string Id, string Name)>? AudioDevices { get; set; }
 
     /// <summary>What this computer can speak with, and the voice aliases made so far by name.</summary>
-    internal ImportVoiceList? Voices { get; init; }
+    internal VoiceNames? VoiceNames { get; init; }
     internal Dictionary<string, ImportedVoice> SpeechAliases { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     internal Dictionary<string, string> SharedVariables { get; } = new(StringComparer.OrdinalIgnoreCase);

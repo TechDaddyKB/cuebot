@@ -73,6 +73,82 @@ public sealed class ImportSpeechTests
     private static List<SubActionDefinition> Spoken(ImportWorld w) =>
         [.. TransferReferences.Walk(w.Host.Action("Say").SubActions).Where(s => s.Type == "speech.speak")];
 
+    [Fact]
+    public async Task A_missing_provider_uses_the_browser_default_but_a_damaged_one_is_never_guessed()
+    {
+        var normal = Speak(1, "UK English Female");
+        normal.Remove("ProviderType");
+        var broken = Speak(1, "US English Male");
+        broken["ProviderType"] = "broken";
+        var (plan, audio, w) = await ImportAsync(System("linux"), steps: [normal, broken]);
+        await using var _ = w;
+        Assert.Equal("en-gb+f3", Assert.Single(audio.Aliases).Value.Voice);
+        Assert.Single(plan.Items.Single(i => i.Name == "Say").Placeholders);
+    }
+
+    [Fact]
+    public async Task A_local_voice_and_a_paid_voice_with_the_same_display_name_stay_separate()
+    {
+        var (plan, audio, w) = await ImportAsync(System("linux") with { Ready = ["polly"] },
+            steps: [Speak(3, "Joanna"), Speak(1, "Polly Joanna")]);
+        await using var _ = w;
+        Assert.Equal(2, plan.Report.Voices.Count);
+        Assert.Equal(["polly", "espeak"], Spoken(w).Select(s => audio.Aliases[s.Parameters["alias"]].Engine));
+    }
+
+    [Fact]
+    public async Task A_previous_report_cannot_promise_a_voice_that_is_missing_now()
+    {
+        var audio = new Audio(ImportVoiceList.Empty);
+        await using var w = World(audio);
+        w.AddChat("Say", "say", [Speak(1, "UK English Female")]);
+        var source = await w.ReadAsync();
+        var old = MoveReportBuilder.Build(source, voices: System("linux"));
+        var plan = w.Host.Import.Planner.Plan(source, old);
+        Assert.Null(Assert.Single(plan.Report.Voices).Sample);
+        Assert.Single(plan.Items.Single(i => i.Name == "Say").Placeholders);
+    }
+
+    [Fact]
+    public async Task An_unknown_engine_and_online_Windows_voices_are_not_local_replacements()
+    {
+        var voices = new ImportVoiceList { Local = [Voice("new-service", "remote", "en-US"), Voice("windows", "Microsoft Ana Online (Natural)", "en-US")] };
+        var (plan, audio, w) = await ImportAsync(voices, steps: Speak(1, "US English Male"));
+        await using var _ = w;
+        Assert.Empty(audio.Aliases);
+        Assert.Null(plan.Report.Voices.Single().Sample);
+    }
+
+    [Fact]
+    public async Task A_known_Google_Journey_voice_is_not_an_obsolete_service()
+    {
+        var (plan, audio, w) = await ImportAsync(System("linux"), steps: Speak(7, "en-US-Journey-D"));
+        await using var _ = w;
+        Assert.Equal("google", Assert.Single(audio.Aliases).Value.Engine);
+        Assert.Contains(plan.Report.Tasks, t => t.Kind == MoveTaskKind.EnterKey);
+    }
+
+    [Fact]
+    public async Task A_Windows_default_is_pinned_to_the_local_voice_and_needs_no_generic_warning()
+    {
+        var (plan, audio, w) = await ImportAsync(System("windows"), steps: Speak(0, ""));
+        await using var _ = w;
+        Assert.Equal("Microsoft David Desktop", Assert.Single(audio.Aliases).Value.Voice);
+        Assert.DoesNotContain(plan.Report.Items.Single(i => i.Name == "Say").Reasons, r => r.Text.Contains("Check the voice"));
+    }
+
+    [Fact]
+    public async Task A_missing_speech_output_is_explained_in_the_report_and_the_plan()
+    {
+        var voices = System("windows");
+        var (plan, _, w) = await ImportAsync(voices, steps: Speak(0, "Microsoft Zira Desktop", new() { ["OutputDevice"] = "Old monitor" }));
+        await using var _2 = w;
+        var item = plan.Items.Single(i => i.Name == "Say");
+        var reason = Assert.Single(item.KeptOff, r => r.Contains("output"));
+        Assert.Contains(item.Reasons, r => r.Text == reason);
+        Assert.Equal(MoveOutcome.NeedsYou, item.Outcome);
+    }
+
     [Theory]
     // The browser voice service, the other bot's normal one.
     [InlineData("windows", 1, "UK English Female", "Microsoft Hazel Desktop")]
@@ -115,6 +191,10 @@ public sealed class ImportSpeechTests
     [Theory]
     [InlineData(0, """{"Rate":-10,"Volume":40}""", -10, 0, 40)]
     [InlineData(0, """{"Rate":11,"Pitch":5}""", 10, 0, 100)]
+    [InlineData(1, """{"Rate":115,"Pitch":100}""", 2, 0, 100)]
+    [InlineData(6, """{"Rate":15,"Pitch":-3}""", 2, -1, 100)]
+    [InlineData(7, """{"Rate":145,"Pitch":3}""", 5, 2, 100)]
+    [InlineData(1, """{"Rate":"1,5","Pitch":true,"Volume":-30}""", 0, 0, 0)]
     [InlineData(1, """{"Rate":100,"Pitch":100}""", 0, 0, 100)]
     [InlineData(1, """{"Rate":150,"Pitch":200}""", 5, 10, 100)]
     [InlineData(1, """{"Rate":50,"Pitch":0}""", -10, -10, 100)]

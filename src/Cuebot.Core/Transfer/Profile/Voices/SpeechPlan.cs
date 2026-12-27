@@ -38,6 +38,9 @@ internal sealed record SpeechPlan
     /// <summary>What speaks in Cuebot, in words.</summary>
     public string Speaks { get; init; } = "";
 
+    public bool Unchanged => Speaks is SameWindowsVoice or WindowsDefault && Notes.Count == 0;
+    public string Description => $"Speaks with {Speaks}. To change it for all its steps, edit the voice alias \"{Alias}\".";
+
     /// <summary>A voice on this computer to listen to now.</summary>
     public ImportedVoice? Sample { get; init; }
     public IReadOnlyList<string> Notes { get; init; } = [];
@@ -64,13 +67,14 @@ internal sealed record SpeechPlan
         ["ElevenLabs"] = new("ElevenLabs", "ElevenLabs", "elevenlabs"),
     };
 
-    public static SpeechPlan For(SourceStep step, ImportVoiceList voices, SpeechChoices choices)
+    public static SpeechPlan For(SourceStep step, VoiceNames names, SpeechChoices choices)
     {
+        var voices = names.Voices;
         var fields = step.Fields;
         var saved = (fields.Text("Voice") ?? "").Trim();
         var shown = saved.Length > 0 ? MoveTexts.Line(saved) : "default voice";
         var choice = fields.Choice("ProviderType");
-        var service = choice?.Name ?? (choice is { IsUncertain: true } ? Meant(choice.Number, saved, choices) : null);
+        var service = fields["ProviderType"] is null ? "ResponsiveVoice" : choice?.Name ?? (choice is { IsUncertain: true } ? Meant(choice.Number, saved, choices) : null);
         if (service is null && choice is { IsUncertain: true })
         {
             var question = $"Speech service number {choice.Number.ToString(CultureInfo.InvariantCulture)} meant {string.Join(" in older versions and ", choice.Meanings.Select(m => Kinds.GetValueOrDefault(m)?.Title ?? m))} "
@@ -85,13 +89,17 @@ internal sealed record SpeechPlan
         var device = (fields.Text("OutputDevice") ?? "").Trim();
         var usesDevice = service != "ResponsiveVoice";
         var elsewhere = usesDevice && device.Length > 0 ? MoveTexts.Line(device) : "";
+        var wanted = string.Join(' ', new[] { "Imported", kind.Short, shown, elsewhere.Length > 0 ? "on " + elsewhere : "" }.Where(p => p.Length > 0));
+        var (id, alias, previous) = names.Get(service, saved, usesDevice ? device : "", wanted);
         var plan = new SpeechPlan
         {
             Service = kind.Title, SourceVoice = shown, Notes = notes, UsesDevice = usesDevice,
-            Alias = string.Join(' ', new[] { "Imported", kind.Short, shown, elsewhere.Length > 0 ? "on " + elsewhere : "" }.Where(p => p.Length > 0)),
+            Alias = alias,
         };
         var (language, gender) = SourceVoices.Read(service, saved);
-        var local = VoiceChooser.Choose(voices.Local, language, gender);
+        var installed = names.Installed;
+        var local = installed.FirstOrDefault(v => v.Engine == previous?.Engine && v.Id == previous.Voice)
+            ?? VoiceChooser.Choose(installed, language, gender);
         if (service == "ResponsiveVoice") notes.Add("It was heard in the overlay. Cuebot plays it on this computer's sound output: check that your recording picks it up.");
 
         if (kind.Account is { } engine)
@@ -112,7 +120,7 @@ internal sealed record SpeechPlan
             }
             return plan with
             {
-                Voice = new(engine, saved, volume, rate, pitch, "", standIn?.Engine ?? "", standIn?.Id ?? ""),
+                Voice = new(engine, saved, volume, rate, pitch, "", standIn?.Engine ?? "", standIn?.Id ?? "") { ImportId = id },
                 Speaks = ready ? $"the same {kind.Title} voice, with your key" : $"the same {kind.Title} voice, once you enter your key",
                 KeepOff = keep, Silent = silent, Key = ready ? "" : kind.Title,
                 Sample = standIn is null ? null : new(standIn.Engine, standIn.Id, volume, rate, pitch, ""),
@@ -120,12 +128,13 @@ internal sealed record SpeechPlan
         }
 
         // Windows voices: the very voice, when it is installed here.
-        if (service == "WindowsTextToSpeech" && voices.Local.Any(v => v.Engine == "windows"))
+        if (service == "WindowsTextToSpeech")
         {
-            var same = saved.Length == 0 ? "" : voices.Local.FirstOrDefault(v => v.Engine == "windows" && v.Id.Equals(saved, StringComparison.OrdinalIgnoreCase))?.Id;
+            var same = installed.FirstOrDefault(v => v.Engine == "windows" && (saved.Length == 0
+                ? v.SystemDefault : v.Id.Equals(saved, StringComparison.OrdinalIgnoreCase)))?.Id;
             if (same is not null)
             {
-                var voice = new ImportedVoice("windows", same, volume, rate, pitch, "");
+                var voice = new ImportedVoice("windows", same, volume, rate, pitch, "") { ImportId = id };
                 return plan with { Voice = voice, Sample = voice, Speaks = saved.Length == 0 ? WindowsDefault : SameWindowsVoice };
             }
         }
@@ -138,7 +147,7 @@ internal sealed record SpeechPlan
             };
         Differences(notes, language, gender, local);
         if (offer.Length > 0) notes.Add(offer);
-        var replacement = new ImportedVoice(local.Engine, local.Id, volume, rate, pitch, "");
+        var replacement = new ImportedVoice(local.Engine, local.Id, volume, rate, pitch, "") { ImportId = id };
         return plan with { Voice = replacement, Sample = replacement, Speaks = local.Name + " on this computer" };
     }
 
@@ -189,14 +198,15 @@ internal sealed record SpeechPlan
             return limited;
         }
 
-        static double Speed(double times) => times >= 1 ? (times - 1) * 10 : (times - 1) * 20;
+        // Divide the change in percent directly so a half step (such as 115%) rounds exactly.
+        static double Speed(double change) => change / (change >= 0 ? 10 : 5);
 
         var (speed, pitch) = service switch
         {
             "WindowsTextToSpeech" => (Read("Rate", 0), 0.0),                                  // -10 to 10, no pitch
-            "ResponsiveVoice" => (Speed(Read("Rate", 100) / 100), (Read("Pitch", 100) - 100) / 5),   // percent, 100 is normal
-            "EdgeTTS" => (Speed(1 + Read("Rate", 0) / 100), Read("Pitch", 0) / 5),             // -50 to 50 percent faster or higher
-            "GoogleCloudTTS" => (Speed(Read("Rate", 100) / 100), Read("Pitch", 0) / 2),        // percent speed, pitch in semitones
+            "ResponsiveVoice" => (Speed(Read("Rate", 100) - 100), (Read("Pitch", 100) - 100) / 5),   // percent, 100 is normal
+            "EdgeTTS" => (Speed(Read("Rate", 0)), Read("Pitch", 0) / 5),             // -50 to 50 percent faster or higher
+            "GoogleCloudTTS" => (Speed(Read("Rate", 100) - 100), Read("Pitch", 0) / 2),        // percent speed, pitch in semitones
             _ => (0.0, 0.0),                                                                  // no settings in the other bot
         };
         return (Limit("speed", speed, -10, 10), Limit("pitch", pitch, -10, 10), Limit("volume", Read("Volume", 100), 0, 100));

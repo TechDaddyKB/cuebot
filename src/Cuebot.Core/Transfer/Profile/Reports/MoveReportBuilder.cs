@@ -27,7 +27,9 @@ public sealed partial class MoveReportBuilder
     private bool _hasChatReplies;
 
     private MoveReportBuilder(SourceProfile profile, ProfileDestinationCatalog catalog, ImportVoiceList? voices, SpeechChoices speech, CancellationToken cancel) =>
-        (_profile, _catalog, _cancel, _voices, _speech, _steps, _names) = (profile, catalog, cancel, voices, speech, new StepDestinations(catalog, profile.Settings.Choice("DefaultStreamingSoftware")?.Number, profile.Widgets), new TextCodeNames(profile));
+        (_profile, _catalog, _cancel, _speech, _voiceNames, _steps, _names) = (profile, catalog, cancel, speech,
+            voices is null ? null : new VoiceNames(profile.Info.Id, voices),
+            new StepDestinations(catalog, profile.Settings.Choice("DefaultStreamingSoftware")?.Number, profile.Widgets), new TextCodeNames(profile));
 
     /// <param name="viewers">Told now and then how many viewers were looked at.</param>
     /// <param name="voices">What this computer can speak with; null when speech is not judged by it.</param>
@@ -61,6 +63,7 @@ public sealed partial class MoveReportBuilder
             Tasks = _tasks.Finish(),
             Voices = SpokenVoices(),
             SpeechChoices = _speech,
+            VoiceNames = _voiceNames,
             Totals = [.. _profile.Report.Sections.Select(Total)],
             Warnings = [.. Warnings()],
             Unknown = [.. _profile.Report.Unknown.GroupBy(u => (u.Section, Whole: u.Field is null)).Select(g => UnknownText(g.Key.Section, g.Key.Whole, g.Sum(u => u.Count)))],
