@@ -143,7 +143,9 @@ struct DeckTab: View {
                     streamMode = true
                 } label: {
                     HStack(spacing: 4) {
-                        Image(systemName: "rectangle.inset.filled").accessibilityHidden(true)
+                        if availableWidth >= 430 || type < .xxLarge {
+                            Image(systemName: "rectangle.inset.filled").accessibilityHidden(true)
+                        }
                         Text("Stream mode").font(.subheadline).lineLimit(1).minimumScaleFactor(0.85)
                     }
                     .accessibilityLabel("Stream mode")
