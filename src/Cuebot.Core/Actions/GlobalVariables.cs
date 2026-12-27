@@ -57,7 +57,7 @@ public sealed class GlobalVariables : IDisposable
         _modFile = new JsonFile<List<string>>(paths.File("mod-marks.json"), log);
         _setByMod.UnionWith(_modFile.Value);
 
-        _dataFolder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(paths.Shared));
+        _dataFolder = Path.TrimEndingDirectorySeparator(CounterPathKey(FullCounterPath(paths.Shared)));
         _countersFile = new JsonFile<Dictionary<string, CounterOptions>>(paths.File("counters.json"), log);
         _counterApprovals = new JsonFile<Dictionary<string, string>>(paths.File(CounterApprovalsFileName), log);
         foreach (var (name, path) in _counterApprovals.Value)
@@ -153,13 +153,13 @@ public sealed class GlobalVariables : IDisposable
     {
         path = path.Trim();
         if (ValidateTextFile(path) is { } problem) return problem;
-        var full = Path.GetFullPath(path);
+        var key = CounterPathKey(FullCounterPath(path));
         lock (_gate)
         {
             foreach (var (name, approved) in _approvedPaths)
                 if (!string.Equals(name, counterName, StringComparison.OrdinalIgnoreCase)
                     && _counters.GetValueOrDefault(name)?.TextFile == approved
-                    && string.Equals(Path.GetFullPath(approved), full, StringComparison.OrdinalIgnoreCase))
+                    && string.Equals(CounterPathKey(FullCounterPath(approved)), key, StringComparison.OrdinalIgnoreCase))
                     return "Another counter already uses this file. Pick another one.";
         }
         return null;
@@ -170,9 +170,10 @@ public sealed class GlobalVariables : IDisposable
         if (!Path.IsPathFullyQualified(path)) return "Give the whole path of the file, starting from the drive or the top folder.";
         try
         {
-            var full = Path.GetFullPath(path);
-            if (_dataFolder.Length > 0 && (string.Equals(full, _dataFolder, StringComparison.OrdinalIgnoreCase)
-                || full.StartsWith(Path.EndsInDirectorySeparator(_dataFolder) ? _dataFolder : _dataFolder + Path.DirectorySeparatorChar,
+            var full = FullCounterPath(path);
+            var key = CounterPathKey(full);
+            if (_dataFolder.Length > 0 && (string.Equals(key, _dataFolder, StringComparison.OrdinalIgnoreCase)
+                || key.StartsWith(Path.EndsInDirectorySeparator(_dataFolder) ? _dataFolder : _dataFolder + Path.DirectorySeparatorChar,
                     StringComparison.OrdinalIgnoreCase)))
                 return "That is inside Cuebot's data folder. Pick another file.";
             if (Directory.Exists(full)) return "That is a folder. Name a file inside it.";
@@ -187,6 +188,23 @@ public sealed class GlobalVariables : IDisposable
         }
         return null;
     }
+
+    private static string CounterPathKey(string fullPath) => OperatingSystem.IsMacOS() ? fullPath.Normalize() : fullPath;
+
+    private static string FullCounterPath(string path)
+    {
+        var full = Path.GetFullPath(path);
+        if (!OperatingSystem.IsMacOS()) return full;
+
+        // These system aliases have fixed targets. Other links are still checked along the resulting path.
+        if (UsesMacSystemLink(full, "/tmp") || UsesMacSystemLink(full, "/var")) return "/private" + full;
+        return full;
+    }
+
+    private static bool UsesMacSystemLink(string path, string alias) =>
+        (path == alias || path.StartsWith(alias + "/", StringComparison.Ordinal))
+        && new DirectoryInfo(alias).LinkTarget is { } target
+        && (target == "private" + alias || target == "/private" + alias);
 
     private void WriteTextFile(string name)
     {
