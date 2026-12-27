@@ -1,77 +1,125 @@
+using System.Collections.Frozen;
+
 namespace Cuebot.Core.Transfer.Profile.Reports;
 
 internal static partial class TextCodes
 {
-    /// <summary>Cuebot has the same value.</summary>
-    private const string AnsweredNames = """
-        argcount charityimage charityname date dateday datemonth datemonthname datetime dateyear dayoftheweek linebreak quotedatetime quotegame
-        quotenumber quotetext quotetotal raidviewercount streamtwitchtags time timedigits timehour timeminute timesecond twitchadnextduration
-        twitchadsnoozecount twitchsubcount twitchsubpoints unicode userdisplayname userid username usertwitchid
+    // Direct argument bindings. Event-specific ones still need the right trigger.
+    internal static readonly FrozenDictionary<string, string> Variables = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["obspreviousscenename"] = "previousScene",
+        ["obsfiltervisible"] = "filterEnabled",
+        ["obssourcevisible"] = "visible",
+        ["charityname"] = "charityName",
+        ["charityimage"] = "charityLogo",
+        ["clipid"] = "clipId",
+        ["adduration"] = "duration",
+        ["adisautomatic"] = "isAutomatic",
+        ["banreason"] = "reason",
+        ["bitsamount"] = "bits",
+        ["clipurl"] = "clipUrl",
+        ["commandname"] = "commandName",
+        ["donationamountnumber"] = "amount",
+        ["donationcurrency"] = "currency",
+        ["donationmessage"] = "message",
+        ["goalcurrentamount"] = "currentAmount",
+        ["goaldescription"] = "description",
+        ["goaltargetamount"] = "targetAmount",
+        ["goaltype"] = "goalType",
+        ["hypetrainlevel"] = "level",
+        ["hypetraintotalpoints"] = "total",
+        ["isanonymous"] = "isAnonymous",
+        ["linebreak"] = "crlf",
+        ["messageid"] = "messageId",
+        ["obsfiltername"] = "filterName",
+        ["obsscenename"] = "sceneName",
+        ["obssourcename"] = "sourceName",
+        ["obstransitionname"] = "transitionName",
+        ["powerupcost"] = "rewardCost",
+        ["powerupname"] = "rewardTitle",
+        ["quotegame"] = "quoteGame",
+        ["quotenumber"] = "quoteId",
+        ["quotetext"] = "quote",
+        ["raidviewercount"] = "viewers",
+        ["rewardcost"] = "rewardCost",
+        ["rewardname"] = "rewardTitle",
+        ["timeoutlength"] = "duration",
+        ["timeoutreason"] = "reason",
+        ["userdisplayname"] = "user",
+        ["username"] = "userName",
+        ["webrequestresult"] = "httpResponse",
+    }.ToFrozenDictionary(StringComparer.Ordinal);
+
+    private const string ClockNames = """
+        date dateday datemonth datemonthname datetime dateyear dayoftheweek dayoftheweekname time timedigits timehour timeminute timesecond
         """;
 
-    /// <summary>Cuebot has it for some events or platforms, or writes it in another form.</summary>
-    private const string DiffersNames = """
-        adduration adisautomatic adnextduration adnextminutes adnexttime adsnoozecount allargs amount amountnumber amountnumberdigits
-        argdelimitedcount banreason bitsamount clipurl commandname currencytype donationamount donationamountnumber donationamountnumberdigits
-        donationcurrency donationimage donationmessage donationsource donordriveincentivedescription donordriverecipientimageurl
-        donordriverecipientname donordriveuserdonationamount donordriveuserdonationcount donordriveuserdonationgoal emotename externalprogramresult
-        giftcombocount giftdurationseconds gifthasvisualeffect giftimageurl giftname giftpinnedseconds gifttier gifttype giveawaycommand
-        giveawayitem giveawaymaximumentries giveawaytimelimit goalachieved goalcurrentamount goaldescription goaltargetamount goaltype
-        hostviewercount hypetrainisgoldenkappa hypetrainisshared hypetrainlevel hypetrainlevelgoal hypetrainlevelpoints hypetraintotallevel
-        hypetraintotalpoints hypetraintype isanonymous jewelsamount kicksamount lookupavatarurl lookupdisplayname lookupid lookupsuccess
-        lookupusername message messageemotecount messageemotes messageid messageissharedchat messagesourcechannel messagesourcechannelid
-        obsfiltername obsfiltervisible obspreviousscenename obsrecordingfilepath obsreplayfilepath obsscenename obssourcename obssourcevisible
-        obstransitionname pallypageslug pallypagetitle pollchoice powerupcost powerupname predictionoutcome productname quotelatest quoterandom
-        result resultlinenumber rewardcost rewardname scriptresult sharedchathost sharedchathostid sharedchatsessionid shoutoutviewercount
-        streamchattercount streamcurrentscene streamfollowercount streamgame streamgameid streamgamename streamingplatform streamislive
-        streamstartdate streamstartdatetime streamstarttime streamsubscribercount streamsubscriberpoints streamtitle streamtogetherparticipants
-        streamtogetherparticipantscount streamuptimehours streamuptimeminutes streamuptimeseconds streamuptimetotal streamviewercount
-        streamyoutubeid subsgiftedamount subsgiftedlifetimeamount suspicioususerbanevasion suspicioususerstatus suspicioususertypes tier
-        timeoutlength timeoutreason twitchadnextminutes twitchadnexttime unbanrequeststatus useraccountdate useraccountdays useravatar usercolor
-        userfollowage userfollowdate userfollowdays userfollowmonths userfollowyears usergiveawayentries usergiveawaytotalentries userhours
-        userisfollower userismod userisspecialtyexcluded userissubscriber userisvip userkickid userlastseenage userlastseendate userlastseendays
-        userlastseenprecise usermins usermoderationstrikes usernotes userstreamgame userstreamgamename userstreamislive userstreamtitle
-        usersubdurationmonths usersubmonths usersubmonthsgifted usersubplan usersubplanname usersubstreak usersubtier usertime usertitle
-        usertotalamountdonated usertotalbitscheered usertotalchatmessagessent usertotalcommandsrun usertotalmonthssubbed usertotalstreamswatched
-        usertotalsubsgifted usertotalsubsreceived usertotaltimestagged usertwitchcolor userurl userwatchstreak useryoutubeid
-        watchstreakchannelpointsawarded webrequestresult
+    private const string RuntimeNames = """
+        allargs argcount argdelimitedcount donationamount donationamountnumberdigits lastmessage message quotedatetime quotelatest
+        quoterandom quotetotal streamchattercount streamfollowercount streamgame streamgameid streamgamename streamingplatform streamislive
+        streamstartdate streamstartdatetime streamstarttime streamsubscribercount streamsubscriberpoints streamtitle streamtwitchtags
+        streamuptimehours streamuptimeminutes streamuptimeseconds streamuptimetotal streamviewercount subsgiftedamount twitchsubcount
+        twitchsubpoints
         """;
 
-    /// <summary>Codes of the other bot without an answer in Cuebot.</summary>
+    private const string UserNames = """
+        useraccountdate useraccountdays useravatar usercolor userfollowage userfollowdate userfollowdays userfollowmonths userfollowyears
+        userisfollower userismod userissubscriber userisvip userkickid userlastseendate userlastseendays userlastseenprecise userstreamgame
+        userstreamgamename userstreamislive userstreamtitle usersubdurationmonths usersubmonths usersubplan usersubstreak usersubtier
+        usertotalchatmessagessent usertwitchcolor usertwitchid userurl useryoutubeid
+        """;
+
     private const string NotYetNames = """
-        aitumbacktrack aitumcode aitumerror aitumheight aitumlasterror aitumoutputactive aitumoutputname aitumoutputreconnecting aitumoutputs
-        aitumpreviousscene aitumrecording aitumresponse aitumscene aitumscenes aitumstreaming aitumsuccess aitumversion aitumvirtualcamera
-        aitumwidth allitems altstreamtargetchannel bitslifetimeamount cheeramount clipduration clipfeaturedrank clipid clipthumbnail cliptitle
-        crowdcontroleffectdescription crowdcontroleffectid crowdcontroleffectimage crowdcontroleffectname crowdcontrolgamename currencyname
-        donationtype donordriveeventdonationamount donordriveeventdonationcount donordriveeventdonationgoal donordrivemilestoneamount
-        donordrivemilestoneamountnumber donordrivemilestonedescription donordriveteamdonationamount donordriveteamdonationcount
-        donordriveteamdonationgoal emoteurl fourthwallitemname gameallpayout gameanswers gamebet gamebetoption gamebetoptions gamebettype
-        gamebetwinningoption gamecorrectanswer gamecorrectanswernumber gamehangmananswer gamehangmancurrent gamehangmanfailedguesses gamehitmanname
-        gamelockboxhint gamelockboxinspection gamepayout gamequestion gamequeuetotal gameslotsoutcome gametotalamount gameusertype gamevalidbettypes
-        gamewinners gamewinnerscount gamewinningbettype gamewordscrambleanswer gamewordscrambleword goalnextsegmentamount goalnextsegmentname
-        goalprogressamount goalprogressremaining goalsegmentamount goalsegmentname goaltotalamount hypetrainistreasure isgiftupgrade isprimeupgrade
-        itemcost itemname itemtotal joysticktokens kofishopitemname kofitiername latestbitscheeredamount latestdonationamount latestraidviewercount
-        latestsubscribersubmonths messageemoteurls messageinmychannel messagenocheermotes messagenoemotes moderationreason musicplayeralbumart
-        musicplayeralbumcover musicplayerartist musicplayerdisplay musicplayerduration musicplayerlength musicplayerstate musicplayertitle
-        outcomename patreontieramount patreontierimage patreontiername pixelsamount pulsoidheartrate queueposition rahituberstatestatus
-        razoboostminutes razoeventid razogift razosamount razotest reason redemptionid rewardid shoutouttarget spellname spellquantity spellvalue
-        spellvaluetotal spellvaluetype streambossdamage streambosshealing streambosshealth streamdescription streamfogactivelensid streamfogbeautyon
-        streamfogconnected streamfogplayinganim streamfogsource streamgameimage streamissharedchat streamlootscardalertmessage
-        streamlootscarddescription streamlootscardhasvideo streamlootscardimage streamlootscardname streamlootscardrarity streamlootscardsound
-        streamlootscardvideo streamlootsmessage streamlootspurchasequantity streamthumbnail streamveloratags streamvpzonetags streamyoutubeurl
-        substotalpoints targetitemname targetitemtotal throneitemname tiltifycampaignurl tiltifydonationamount tiltifydonationgoal
-        tiltifydonationurl tiltifyrewardamount tiltifyrewarddescription tiltifyrewardid tiltifyrewardname timersecondsadjusted topsubgifteramount
-        topsubscriberamount topsubstreakamount topsubstreaklength totalitems totalspent twitchclipduration twitchcliprandom twitchclipurl
-        useraccountage useralejopronouns useraltstreamcolor useraltstreamid userbitslifetimeamount userdisplayroles userfulldisplayname
-        usergamequeueposition userinchat userisregular userjoystickcolor userjoystickid usermodiversarymonths userpatreontier userprimaryrole
-        userrazoid userroles userstreamgameimage usersubage usersubbadge usersubdate usersubdays usersubpoints usertrovocustomroles usertrovoid
-        userveloracolor userveloraid uservipremainingseconds uservpzonecolor uservpzoneid vconnectassetname vconnectassetscreenshotfilepath
-        vconnectassetsuccess vconnectassettype vconnectassetuid vconnecthitforce vconnecthitnormalx vconnecthitnormaly vconnecthitnormalz
-        vconnecthitpointx vconnecthitpointy vconnecthitpointz vconnecthitvelocityx vconnecthitvelocityy vconnecthitvelocityz
-        vconnectmessageargumentcount vconnectmessagechannel vconnectmessagedata vconnecttriggererror vconnecttriggername vconnecttriggernodeuid
-        vconnecttriggersuccess vconnecttriggeruid veadotubepreviousstateid veadotubepreviousstatename veadotubepushtotalk veadotubestateid
-        veadotubestatename velorapoll velorapollid voicemodcurrentvoice voltsamount warnreason warudoassetid warudoassetname warudoexpressionactive
-        warudoposition warudorotation warudoscale warudoscene warudovisible webhookpayload youtubelatestshortid youtubelatestshorttitle
-        youtubelatestshorturl youtubelatestvideoid youtubelatestvideotitle youtubelatestvideourl
+        adnextduration adnextminutes adnexttime adsnoozecount aitumbacktrack aitumcode aitumerror aitumheight aitumlasterror
+        aitumoutputactive aitumoutputname aitumoutputreconnecting aitumoutputs aitumpreviousscene aitumrecording aitumresponse aitumscene
+        aitumscenes aitumstreaming aitumsuccess aitumversion aitumvirtualcamera aitumwidth allitems altstreamtargetchannel amount
+        amountnumber amountnumberdigits bitslifetimeamount cheeramount clipduration clipfeaturedrank
+        clipthumbnail cliptitle crowdcontroleffectdescription crowdcontroleffectid crowdcontroleffectimage crowdcontroleffectname
+        crowdcontrolgamename currencyname currencytype donationimage donationsource donationtype donordriveeventdonationamount
+        donordriveeventdonationcount donordriveeventdonationgoal donordriveincentivedescription donordrivemilestoneamount
+        donordrivemilestoneamountnumber donordrivemilestonedescription donordriverecipientimageurl donordriverecipientname
+        donordriveteamdonationamount donordriveteamdonationcount donordriveteamdonationgoal donordriveuserdonationamount
+        donordriveuserdonationcount donordriveuserdonationgoal emotename emoteurl externalprogramresult fourthwallitemname gameallpayout
+        gameanswers gamebet gamebetoption gamebetoptions gamebettype gamebetwinningoption gamecorrectanswer gamecorrectanswernumber
+        gamehangmananswer gamehangmancurrent gamehangmanfailedguesses gamehitmanname gamelockboxhint gamelockboxinspection gamepayout
+        gamequestion gamequeuetotal gameslotsoutcome gametotalamount gameusertype gamevalidbettypes gamewinners gamewinnerscount
+        gamewinningbettype gamewordscrambleanswer gamewordscrambleword giftcombocount giftdurationseconds gifthasvisualeffect giftimageurl
+        giftname giftpinnedseconds gifttier gifttype giveawaycommand giveawayitem giveawaymaximumentries giveawaytimelimit goalachieved
+        goalnextsegmentamount goalnextsegmentname goalprogressamount goalprogressremaining goalsegmentamount goalsegmentname goaltotalamount
+        hostviewercount hypetrainisgoldenkappa hypetrainisshared hypetrainistreasure hypetrainlevelgoal hypetrainlevelpoints
+        hypetraintotallevel hypetraintype isgiftupgrade isprimeupgrade itemcost itemname itemtotal jewelsamount joysticktokens kicksamount
+        kofishopitemname kofitiername latestbitscheeredamount latestdonationamount latestraidviewercount latestsubscribersubmonths
+        lookupavatarurl lookupdisplayname lookupid lookupsuccess lookupusername messageemotecount messageemotes messageemoteurls
+        messageinmychannel messageissharedchat messagenocheermotes messagenoemotes messagesourcechannel messagesourcechannelid
+        moderationreason musicplayeralbumart musicplayeralbumcover musicplayerartist musicplayerdisplay musicplayerduration
+        musicplayerlength musicplayerstate musicplayertitle obsrecordingfilepath obsreplayfilepath
+        outcomename pallypageslug pallypagetitle patreontieramount patreontierimage patreontiername pixelsamount pollchoice
+        predictionoutcome productname pulsoidheartrate queueposition rahituberstatestatus razoboostminutes razoeventid razogift razosamount
+        razotest reason redemptionid result resultlinenumber rewardid sharedchathost sharedchathostid sharedchatsessionid shoutouttarget
+        shoutoutviewercount spellname spellquantity spellvalue spellvaluetotal spellvaluetype streambossdamage streambosshealing
+        streambosshealth streamcurrentscene streamdescription streamfogactivelensid streamfogbeautyon streamfogconnected
+        streamfogplayinganim streamfogsource streamgameimage streamissharedchat streamlootscardalertmessage streamlootscarddescription
+        streamlootscardhasvideo streamlootscardimage streamlootscardname streamlootscardrarity streamlootscardsound streamlootscardvideo
+        streamlootsmessage streamlootspurchasequantity streamthumbnail streamtogetherparticipants streamtogetherparticipantscount
+        streamveloratags streamvpzonetags streamyoutubeid streamyoutubeurl subsgiftedlifetimeamount substotalpoints suspicioususerbanevasion
+        suspicioususerstatus suspicioususertypes targetitemname targetitemtotal throneitemname tier tiltifycampaignurl tiltifydonationamount
+        tiltifydonationgoal tiltifydonationurl tiltifyrewardamount tiltifyrewarddescription tiltifyrewardid tiltifyrewardname
+        timersecondsadjusted topsubgifteramount topsubscriberamount topsubstreakamount topsubstreaklength totalitems totalspent
+        twitchadnextduration twitchadnextminutes twitchadnexttime twitchadsnoozecount twitchclipduration twitchcliprandom twitchclipurl
+        unbanrequeststatus useraccountage useralejopronouns useraltstreamcolor useraltstreamid userbitslifetimeamount userdisplayroles
+        userfulldisplayname usergamequeueposition usergiveawayentries usergiveawaytotalentries userhours userid userinchat userisregular
+        userisspecialtyexcluded userjoystickcolor userjoystickid userlastseenage usermins usermoderationstrikes usermodiversarymonths
+        usernotes userpatreontier userprimaryrole userrazoid userroles userstreamgameimage usersubage usersubbadge usersubdate usersubdays
+        usersubmonthsgifted usersubplanname usersubpoints usertime usertitle usertotalamountdonated usertotalbitscheered
+        usertotalcommandsrun usertotalmonthssubbed usertotalstreamswatched usertotalsubsgifted usertotalsubsreceived usertotaltimestagged
+        usertrovocustomroles usertrovoid userveloracolor userveloraid uservipremainingseconds uservpzonecolor uservpzoneid userwatchstreak
+        vconnectassetname vconnectassetscreenshotfilepath vconnectassetsuccess vconnectassettype vconnectassetuid vconnecthitforce
+        vconnecthitnormalx vconnecthitnormaly vconnecthitnormalz vconnecthitpointx vconnecthitpointy vconnecthitpointz vconnecthitvelocityx
+        vconnecthitvelocityy vconnecthitvelocityz vconnectmessageargumentcount vconnectmessagechannel vconnectmessagedata
+        vconnecttriggererror vconnecttriggername vconnecttriggernodeuid vconnecttriggersuccess vconnecttriggeruid veadotubepreviousstateid
+        veadotubepreviousstatename veadotubepushtotalk veadotubestateid veadotubestatename velorapoll velorapollid voicemodcurrentvoice
+        voltsamount warnreason warudoassetid warudoassetname warudoexpressionactive warudoposition warudorotation warudoscale warudoscene
+        warudovisible watchstreakchannelpointsawarded webhookpayload youtubelatestshortid youtubelatestshorttitle youtubelatestshorturl
+        youtubelatestvideoid youtubelatestvideotitle youtubelatestvideourl
         """;
 }

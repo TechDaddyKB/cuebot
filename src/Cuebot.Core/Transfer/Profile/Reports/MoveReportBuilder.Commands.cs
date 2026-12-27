@@ -241,10 +241,10 @@ public sealed partial class MoveReportBuilder
     {
         if (value.Text is { } text)
         {
-            foreach (var name in TextCodes.Find(text))
+            foreach (System.Text.RegularExpressions.Match match in TextCodes.Code().Matches(text))
             {
+                var (name, status, _) = TextCodes.Read(match, text, _names);
                 if (draft.TextCodes.ContainsKey(name)) continue;
-                var status = TextCodes.Judge(name, _names);
                 if (isCode && status == TextCodeStatus.Unknown) continue;   // programs use the dollar sign for their own things
                 draft.TextCodes[name] = status;
                 switch (status)
