@@ -66,6 +66,13 @@ public sealed class ViewerStorageTests(ITestOutputHelper output)
         Assert.Equal("blue", vars.Get("twitch", last, "team"));
         Assert.Equal(true, vars.Get("twitch", last, "joined"));
         Assert.Equal("3", vars.GetText("twitch", last, "wins"));
+        // Every viewer, not only the ends: a store that drops or mixes up rows in the middle must fail.
+        var wrong = Enumerable.Range(1, count).Select(i => i.ToString(CultureInfo.InvariantCulture)).Where(id =>
+            points.Get("twitch", id).ToString(CultureInfo.InvariantCulture) != id
+            || vars.GetText("twitch", id, "minutes") != id
+            || vars.GetAll("twitch", id).Count != 5
+            || users.Get("twitch", id) is not { MessageCount: 1 } record || record.UserName != "viewer" + id);
+        if (!measureMemory) Assert.Equal("", string.Join(", ", wrong.Take(5)));
 
         timer.Restart();
         var balance = points.Add("twitch", "1", "viewer1", count);
@@ -89,6 +96,9 @@ public sealed class ViewerStorageTests(ITestOutputHelper output)
         Assert.Equal(last, leaders[1].UserId);
         using var saved = new UserVariables(paths, log, clock);
         Assert.Equal(balance.ToString(CultureInfo.InvariantCulture), saved.GetText("twitch", "1", "points"));
+        using var savedUsers = new UserRegistry(paths, bus, log, clock);
+        Assert.Equal(count, savedUsers.Count);
+        Assert.Equal(2, savedUsers.Get("twitch", "1")?.MessageCount);
         return results;
     }
 

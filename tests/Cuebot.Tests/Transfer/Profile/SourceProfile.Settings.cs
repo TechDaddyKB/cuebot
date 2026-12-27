@@ -17,7 +17,7 @@ internal sealed partial class SourceProfile
             ["redirectUrl"] = "https://example.invalid/" + Mark(path + ".redirectUrl"),
             ["ScopeList"] = Mark(path + ".ScopeList"),
             ["expires_in"] = 3600,
-            ["AcquiredDateTime"] = "2024-01-01T00:00:00Z",
+            ["AcquiredDateTime"] = "2024-01-01T00:00:00+00:00",
         };
 
         var auth = new JsonObject();
@@ -86,13 +86,13 @@ internal sealed partial class SourceProfile
                 ["HTML"] = Mark("Endpoint.HTML"), ["CSS"] = "/* " + Mark("Endpoint.CSS") + " */",
                 ["Javascript"] = "// " + Mark("Endpoint.Javascript"),
             }),
-            ["OverlayWidgetsV3"] = new JsonArray(Widget(8, "HTML", 4), Widget(9, "Chat", 12)),
+            ["OverlayWidgetsV3"] = new JsonArray(Widget(8, "HTML", 4), Widget(9, "Chat", 12),
+                Widget(20, "Image", 1, "FilePath"), Widget(21, "Video", 2, "FilePath")),
         };
 
-        JsonObject Widget(int id, string name, int type) => new()
+        JsonObject Widget(int id, string name, int type, string? address = null)
         {
-            ["$type"] = "OverlayWidgetV3Model", ["Name"] = name, ["IsEnabled"] = true,
-            ["Item"] = new JsonObject
+            var item = new JsonObject
             {
                 ["$type"] = Full("Overlay" + name + "V3Model"), ["Type"] = type,
                 ["ID"] = Id(id), ["OverlayEndpointID"] = Id(7),
@@ -100,8 +100,10 @@ internal sealed partial class SourceProfile
                 ["CSS"] = "p { color: green } /* " + Mark(name + ".CSS") + " */",
                 ["Javascript"] = "// " + Mark(name + ".Javascript"),
                 ["OldCustomHTML"] = Mark(name + ".OldCustomHTML"),
-            },
-        };
+            };
+            if (address is not null) item[address] = "https://example.invalid/media?key=" + Mark(name + "." + address);
+            return new() { ["$type"] = "OverlayWidgetV3Model", ["Name"] = name, ["IsEnabled"] = true, ["Item"] = item };
+        }
 
         foreach (var service in new[]
         {
@@ -113,6 +115,9 @@ internal sealed partial class SourceProfile
             var field = service + "OAuthToken";
             root[field] = Token(field);
         }
+        // Older login records used other member names; they are just as private.
+        foreach (var field in new[] { "authorizationCode", "accessToken", "refreshToken" })
+            root["StreamlabsOAuthToken"]![field] = Mark("StreamlabsOAuthToken." + field);
         foreach (var field in new[]
         {
             "DiscordServer", "TiltifyCampaignV5", "DonorDriveParticipantID", "JustGivingPageShortName",
@@ -127,6 +132,7 @@ internal sealed partial class SourceProfile
         }) root[field] = Mark(field);
 
         if (options.Unknowns) root["FutureSetting"] = Mark("FutureSetting");
+        Typed(root, "");
         return root;
     }
 }

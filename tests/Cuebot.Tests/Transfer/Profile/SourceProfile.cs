@@ -5,13 +5,15 @@ namespace Cuebot.Tests.Transfer.Profile;
 
 internal sealed record ProfileOptions(
     int ViewerCount = 8, int Version = 8, int HistoryCount = 0,
-    bool Companions = false, bool MissingQuotes = false, bool Unknowns = false,
+    bool Companions = false, bool HotJournal = false, bool MissingQuotes = false, bool Unknowns = false,
     bool DamagedRow = false, bool Truncated = false, bool Traversal = false,
     bool Duplicate = false, bool HighCompression = false,
     Action<JsonObject>? EditSettings = null, Action<JsonObject>? EditCommand = null);
 
 /// <summary>Writes a synthetic source profile into a fresh test directory. Counts describe raw rows,
-/// including pending viewers separately. Customize payloads before serialization, without changing IDs.</summary>
+/// including pending viewers separately. Customize payloads before serialization, without changing IDs.
+/// <c>Companions</c> leaves the newest committed rows only in a write-ahead log, <c>HotJournal</c> leaves unfinished
+/// changes in the main file with the journal that undoes them; a reader must take the companions along.</summary>
 internal sealed partial class SourceProfile
 {
     private static string Id(int n) => FormattableString.Invariant($"10000000-0000-4000-8000-{n:D12}");
@@ -33,6 +35,8 @@ internal sealed partial class SourceProfile
     {
         ArgumentOutOfRangeException.ThrowIfNegative(options.ViewerCount);
         ArgumentOutOfRangeException.ThrowIfNegative(options.HistoryCount);
+        if (options.Companions && options.HotJournal)
+            throw new ArgumentException("A database has either a write-ahead log or a rollback journal.", nameof(options));
         this.options = options;
         Directory.CreateDirectory(directory);
         var stem = Path.Combine(directory, Id(1));
@@ -43,9 +47,9 @@ internal sealed partial class SourceProfile
         var settings = Settings();
         options.EditSettings?.Invoke(settings);
         foreach (var field in new[] { "CommandGroups", "Currency", "Inventory", "StreamPass", "Counters", "OverlayEndpointsV3", "OverlayWidgetsV3" })
-            Counts[field] = settings[field] switch { JsonObject map => map.Count, JsonArray list => list.Count, _ => 0 };
-        Counts["Ranks"] = settings["Currency"]!.AsObject().Sum(c => c.Value?["Ranks"]?.AsArray().Count ?? 0);
-        Counts["InventoryItems"] = settings["Inventory"]!.AsObject().Sum(c => c.Value?["Items"]?.AsObject().Count ?? 0);
+            Counts[field] = settings[field] switch { JsonObject map => Entries(map), JsonArray list => list.Count, _ => 0 };
+        Counts["Ranks"] = settings["Currency"]!.AsObject().Sum(c => c.Value is JsonObject o ? o["Ranks"]?.AsArray().Count ?? 0 : 0);
+        Counts["InventoryItems"] = settings["Inventory"]!.AsObject().Sum(c => c.Value is JsonObject o && o["Items"] is JsonObject items ? Entries(items) : 0);
         File.WriteAllText(SettingsPath, settings.ToJsonString());
         Database();
         Pack();
@@ -85,14 +89,7 @@ internal sealed partial class SourceProfile
 
             Copy(SettingsPath);
             Copy(DatabasePath);
-            if (options.Companions)
-            {
-                foreach (var suffix in new[] { "-journal", "-wal", "-shm" })
-                {
-                    File.WriteAllBytes(DatabasePath + suffix, []);
-                    Copy(DatabasePath + suffix);
-                }
-            }
+            foreach (var suffix in CompanionSuffixes) Copy(DatabasePath + suffix);
             if (options.Duplicate) Copy(SettingsPath);
             if (options.Traversal) Entry("../escape.txt").Dispose();
             if (options.HighCompression)

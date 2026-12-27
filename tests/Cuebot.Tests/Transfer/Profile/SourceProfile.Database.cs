@@ -10,7 +10,7 @@ internal sealed partial class SourceProfile
     {
         using var db = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = DatabasePath, Pooling = false }.ToString());
         db.Open();
-        using var tx = db.BeginTransaction();
+        var tx = db.BeginTransaction();
         void Execute(string sql, params object[] values)
         {
             using var cmd = db.CreateCommand();
@@ -36,7 +36,7 @@ internal sealed partial class SourceProfile
         {
             Execute("""
                 CREATE TABLE Quotes(ID INTEGER NOT NULL PRIMARY KEY UNIQUE, Quote TEXT NOT NULL, GameName TEXT, DateTime TEXT);
-                INSERT INTO Quotes VALUES (1,'First bloom 🌱','Garden','12/31/2024 13:00:00 +00:00'),
+                INSERT INTO Quotes VALUES (1,'First bloom 🌱','Garden','12/31/2024 1:00:00 PM +00:00'),
                     (4,'No date',NULL,NULL),(9,'Later','Garden','31.12.2024 14:00:00 +01:00');
                 """);
         }
@@ -59,6 +59,7 @@ internal sealed partial class SourceProfile
         Counts["Commands"] = Counts["Actions"] = Counts["Requirements"] = 0;
         foreach (var command in Commands())
         {
+            Typed(command, "");
             options.EditCommand?.Invoke(command);
             Execute("INSERT INTO Commands VALUES ($0,$1,$2)", command["ID"]!.ToString(),
                 command["Type"]!.GetValue<int>(), command.ToJsonString());
@@ -78,12 +79,16 @@ internal sealed partial class SourceProfile
         var pending = Private("private_pending");
         PendingSums[Id(2)] = 17;
         PendingSums[Id(3)] = 5;
-        Execute("INSERT INTO ImportedUsers VALUES ($0,2,NULL,$1,$2)", Id(18), pending, JsonSerializer.Serialize(new
+        var waiting = JsonSerializer.SerializeToNode(new
         {
-            ID = Id(18), Platform = 2, PlatformUsername = pending, OnlineViewingMinutes = 42, CurrencyAmounts = PendingSums,
-        }));
+            ID = Id(18), Platform = 2, PlatformID = (string?)null, PlatformUsername = pending, OnlineViewingMinutes = 42,
+            CurrencyAmounts = PendingSums,
+        })!;
+        Execute("INSERT INTO ImportedUsers VALUES ($0,2,NULL,$1,$2)", Id(18), pending, Typed(waiting, "", "UserImportModel").ToJsonString());
         Counts["ImportedUsers"] = 1;
         tx.Commit();
+        tx.Dispose();
+        LeaveCompanions(db);
     }
 
     private static string ViewerName(int n) => FormattableString.Invariant($"private_viewer{n:D6}");
@@ -132,8 +137,23 @@ internal sealed partial class SourceProfile
                 foreach (var field in new[] { "click_url", "image_url_1x", "image_url_2x", "image_url_4x" })
                     badge[field] = "https://example.invalid/" + Secret("Users.Twitch.NewRoleBadge." + field);
                 account["NewRoleBadge"] = badge;
+                foreach (var kind in new[] { "NewSubscriberBadge", "NewSpecialtyBadge" })
+                    account[kind] = new Dictionary<string, string>
+                    {
+                        ["image_url_1x"] = "https://example.invalid/" + Secret($"Users.Twitch.{kind}.image_url_1x"),
+                    };
             }
             if (i == 2) account["YouTubeURL"] = "https://example.invalid/" + Secret("Users.YouTube.YouTubeURL");
+            account["Roles"] = i % 10 == 0 ? new[] { 100, 500 } : new[] { 100 };
+            var accounts = new Dictionary<string, object> { [platform] = account };
+            // One viewer has linked a second account: one balance, two platform ids.
+            var linked = i == 5 ? (9100000 + i).ToString(CultureInfo.InvariantCulture) : null;
+            if (linked is not null)
+                accounts["Twitch"] = new Dictionary<string, object>
+                {
+                    ["$type"] = Full("TwitchUserPlatformV2Model"), ["Platform"] = 2,
+                    ["ID"] = linked, ["Username"] = name, ["DisplayName"] = name, ["Roles"] = new[] { 100 },
+                };
             var data = new
             {
                 ID = id, OnlineViewingMinutes = i, Notes = note, IsSpecialtyExcluded = i == 2,
@@ -142,13 +162,19 @@ internal sealed partial class SourceProfile
                 CurrencyAmounts = new Dictionary<string, int> { [seeds] = i, [leaves] = i % 7 },
                 InventoryAmounts = new Dictionary<string, Dictionary<string, int>> { [inventory] = new() { [spade] = 1 } },
                 StreamPassAmounts = new Dictionary<string, int> { [pass] = i % 25 },
-                PlatformData = new Dictionary<string, object> { [platform] = account },
+                PlatformData = accounts,
+                // The third viewer was never seen: the program writes the smallest date, not null.
+                LastActivity = i == 3 ? "0001-01-01T00:00:00+00:00" : "2024-06-01T18:30:00.1234567+02:00",
+                EntranceCommandID = "00000000-0000-0000-0000-000000000000",
+                PatreonUserID = i == 1 ? Secret("Users.PatreonUserID") : null,
+                ModerationStrikes = i % 4, TotalChatMessageSent = i * 3L, TotalAmountDonated = i == 1 ? 2.5 : 0,
             };
             cmd.Parameters[0].Value = id;
-            cmd.Parameters[1].Value = JsonSerializer.Serialize(data);
+            cmd.Parameters[1].Value = Typed(JsonSerializer.SerializeToNode(data)!, "", "UserV2Model").ToJsonString();
             for (int p = 2; p < 8; p++) cmd.Parameters[p].Value = DBNull.Value;
             cmd.Parameters[slot].Value = external;
             cmd.Parameters[slot + 1].Value = name;
+            if (linked is not null) (cmd.Parameters[2].Value, cmd.Parameters[3].Value) = (linked, name);
             cmd.ExecuteNonQuery();
             CurrencySums[seeds] += i;
             CurrencySums[leaves] += i % 7;

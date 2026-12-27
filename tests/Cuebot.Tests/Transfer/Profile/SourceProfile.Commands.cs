@@ -12,6 +12,7 @@ internal sealed partial class SourceProfile
         {
             ["$type"] = Full(kind + "CommandModel"), ["ID"] = Id(number), ["Name"] = name,
             ["Type"] = type, ["IsEnabled"] = true, ["Actions"] = new JsonArray(),
+            ["Requirements"] = new JsonObject { ["$type"] = Full("RequirementsSetModel"), ["Requirements"] = new JsonArray() },
         };
 
         var chat = Command(1, "Plant", "Chat", 11);
@@ -34,7 +35,7 @@ internal sealed partial class SourceProfile
             """);
         chat["Actions"] = new JsonArray(new JsonObject
         {
-            ["$type"] = "CommandActionModel", ["Type"] = 20, ["ID"] = Id(100), ["CommandID"] = Id(14),
+            ["$type"] = "CommandActionModel", ["Type"] = 20, ["ID"] = Id(100), ["Name"] = "Run Grow", ["CommandID"] = Id(14),
         });
         yield return chat;
 
@@ -84,7 +85,7 @@ internal sealed partial class SourceProfile
             if (names[type] is not { } name) continue;
             var action = new JsonObject
             {
-                ["$type"] = Full(name + "ActionModel"), ["ID"] = Id(100 + type), ["Type"] = type, ["Enabled"] = true,
+                ["$type"] = Full(name + "ActionModel"), ["ID"] = Id(100 + type), ["Name"] = name, ["Type"] = type, ["Enabled"] = true,
             };
             void Mark(params string[] fields)
             {
@@ -104,10 +105,37 @@ internal sealed partial class SourceProfile
                 case "Warudo": Mark("Message"); break;
                 case "VelumAvatars": Mark("SettingKey", "SerializedValue"); break;
                 case "Overlay":
+                    action["OverlayItemV3"] = new JsonObject
+                    {
+                        ["$type"] = Full("OverlayImageV3Model"), ["ID"] = Id(22), ["Type"] = 1, ["OverlayEndpointID"] = Id(7),
+                        ["FilePath"] = "https://example.invalid/picture?key=" + Secret("Overlay.Item.FilePath"),
+                        ["HTML"] = Secret("Overlay.Item.HTML"),
+                    };
                     action["RunWidgetFunctionID"] = Id(8);
                     action["RunWidgetFunctionParameters"] = new JsonObject { ["token"] = Secret("Overlay.Parameters.token") };
                     break;
                 case "Command": action["CommandID"] = webhook; break;
+                case "SpecialIdentifier": Mark("ReplacementText"); break;
+                case "Serial":
+                    action["PortName"] = Secret("Serial.Action.PortName");
+                    action["Message"] = Secret("Serial.Action.Message");
+                    break;
+                case "IFTTT": Mark("EventName", "EventValue1", "EventValue2", "EventValue3"); break;
+                case "Twitch": Mark("Text"); break;
+                case "YouTube": Mark("Description"); break;
+                case "TextToSpeech": Mark("Text"); break;
+                case "Conditional":
+                    action["Clauses"] = new JsonArray(new JsonObject { ["Value1"] = Secret("Conditional.Value1"), ["Value2"] = "1" });
+                    break;
+                case "SAMMI":
+                    Mark("GlobalVariableValue");
+                    action["ButtonVariables"] = new JsonObject { ["key"] = Secret("SAMMI.ButtonVariables.key") };
+                    break;
+                case "PolyPop" or "OvrStream":
+                    action["Variables"] = new JsonObject { ["key"] = Secret(name + ".Variables.key") };
+                    break;
+                // Mode 20 sets a stream key, mode 19 (added below) a server address.
+                case "Aitum": action["ActionType"] = 20; action["Value"] = Secret("Aitum.StreamKey"); break;
                 case "Discord":
                     Mark("FilePath", "EmbedURL", "EmbedThumbnailURL", "EmbedImageURL", "EmbedAuthorURL", "EmbedAuthorIconURL", "EmbedFooterIconURL");
                     break;
@@ -127,6 +155,11 @@ internal sealed partial class SourceProfile
             }
             actions.Add(action);
         }
+        actions.Add(new JsonObject
+        {
+            ["$type"] = Full("AitumActionModel"), ["ID"] = Id(200), ["Name"] = "Aitum", ["Type"] = 53, ["Enabled"] = true,
+            ["ActionType"] = 19, ["Value"] = "rtmp://example.invalid/" + Secret("Aitum.StreamServer"),
+        });
         if (options.Unknowns) actions.Add(new JsonObject { ["$type"] = "FutureActionModel", ["Type"] = 901, ["ID"] = Id(999) });
         return actions;
     }
