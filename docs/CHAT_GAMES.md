@@ -51,8 +51,12 @@ Timers wait for bets, and currency identity and maximum edits are refused during
 
 Effects run after the commit. Chat and external actions may be missed if the process stops then. There is no
 retry of those effects. This is a local atomic rename guarantee, not a power-loss or damaged-disk guarantee.
-It costs a full variable-file write per admission and per settlement. Measure throughput on large profiles before
-raising the player limit.
+A game that ends at once (Spin, Slots, Steal and an accepted Duel) takes the bet and pays the result in one save.
+A Heist or an open Duel saves once per player and once at the end. Each save writes the whole variable file: with
+50,000 viewers (11 MB) a debug build needs about 0.1 seconds, and chat waits for it. Raising the player limit or
+letting many people bet every second needs a smaller file for bets first.
+
+Text for chat is cut to one message: 200 characters on YouTube and Rumble, 500 elsewhere. Events keep the full list.
 
 ## More games
 

@@ -208,7 +208,7 @@ public sealed partial class UserVariables : IViewerDataStore, IDisposable
     internal Action SetBalances(IReadOnlyList<(string Platform, string Id, string? User, string Name, long Value)> writes)
     {
         foreach (var w in writes) Validate(w.Platform, w.Id, w.Name);
-        var changes = writes.Select(w => Store(GetOrAddUser(w.Platform, w.Id, w.User), w.Name, w.Value, true)).ToArray();
+        var changes = writes.Select(w => Store(GetOrAddUser(w.Platform, w.Id, w.User), w.Name, w.Value, true, planned: true)).ToArray();
         return () =>
         {
             foreach (var change in changes) Raise(change);
@@ -386,9 +386,10 @@ public sealed partial class UserVariables : IViewerDataStore, IDisposable
         return user;
     }
 
-    private UserVariableChange Store(UserEntry user, string name, object? value, bool persist)
+    // Planned: a points transaction that has already worked out the room for open bets, or gives back what it took.
+    private UserVariableChange Store(UserEntry user, string name, object? value, bool persist, bool planned = false)
     {
-        if (_bets.Count > 0 && Held(user.Platform, user.UserId, name) is > 0 and var reserved)
+        if (!planned && _bets.Count > 0 && Held(user.Platform, user.UserId, name) is > 0 and var reserved)
         {
             var limit = _bets.Where(b => b.Key == ViewerMove.Key(user.Platform, user.UserId) &&
                 string.Equals(b.Variable, name, StringComparison.OrdinalIgnoreCase)).Min(b => b.Limit);

@@ -49,6 +49,7 @@ A prize can only fill the balance to its limit. If both bets won't fit in a Duel
 
 Use `%user%`, `%targetName%`, `%bet%`, `%payout%`, `%balance%`, `%reels%`, `%winner%` or `%totalPayout%`.
 Pick an action beside a result to run it too. A Heist sends an opening message and one crew result.
+A long message is cut to one chat message (200 characters on YouTube and Rumble, 500 elsewhere).
 Player actions still run separately. Avoid sending a chat reply from every player's action in a large crew.
 
 **Close now** finishes a round. **Refund bets** cancels it. You can also use the

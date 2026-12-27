@@ -17,7 +17,7 @@ namespace Cuebot.Tests.Extras;
 
 public sealed class ChatGamesTests
 {
-    private sealed class Table : IDisposable
+    internal sealed class Table : IDisposable
     {
         public readonly TestClock Clock = new();
         public readonly AppLog Log = new();

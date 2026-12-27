@@ -508,9 +508,9 @@ public sealed partial class PointsService : IPeriodicService, IViewerDataStore, 
             if (balance < amount) throw new InvalidOperationException($"Not enough {c.Name}: has {balance}, needs {amount}");
             var target = Read(c, toPlatform, toId);
             var max = c.MaxBalance;
+            if (max > 0 && target + amount > max) throw new InvalidOperationException($"{toName ?? toId} would go above the maximum of {max}");
             if (_vars.Locked(() => _vars.Bets.Count > 0) && (decimal)target + amount > AvailableLimit(c, Wallet(toPlatform, toId)))
                 throw new InvalidOperationException("Leave room for a chat game refund.");
-            if (max > 0 && target + amount > max) throw new InvalidOperationException($"{toName ?? toId} would go above the maximum of {max}");
             from = Write(c, platform, fromId, fromName, balance - amount, "transfer");
             to = Write(c, toPlatform, toId, toName, target + amount, "transfer");
         }

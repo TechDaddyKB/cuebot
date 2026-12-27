@@ -63,7 +63,7 @@ public sealed partial class PointsService
 
     internal bool AlreadyPlayed(string key) => _vars.AlreadyPlayed(key);
 
-    internal Action TakeBets(PointsCurrency currency, IReadOnlyList<GameBet> bets, string messageKey)
+    internal Action TakeBets(PointsCurrency currency, IReadOnlyList<GameBet> bets, string messageKey, bool save)
     {
         var shares = bets.SelectMany(b => b.Shares).ToList();
         var changes = bets.Select(b =>
@@ -75,7 +75,7 @@ public sealed partial class PointsService
         var writes = shares.Select(s => (s.Platform, s.Id,
             bets.FirstOrDefault(b => b.Player.Platform == s.Platform && b.Player.UserId == s.Id)?.Player.UserName,
             s.Variable, ReadOwn(currency, s.Platform, s.Id) - s.Amount)).ToList();
-        return Commit(currency, changes, _vars.CommitBets([.. _vars.Bets, .. shares], writes, messageKey));
+        return Commit(currency, changes, _vars.CommitBets([.. _vars.Bets, .. shares], writes, messageKey, save));
     }
 
     // Return null if a transfer won't fit. The coordinator then returns both stakes instead of destroying the excess.

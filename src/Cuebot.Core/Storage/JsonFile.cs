@@ -62,12 +62,11 @@ public sealed class JsonFile<T> : IDisposable where T : class, new()
     // A failed transaction must never be retried by the debounce timer. Keep any earlier pending save.
     internal void ReplaceNow(T value)
     {
-        var text = SecretJson.Serialize(value, _path);
         lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             var temp = _path + ".tmp";
-            File.WriteAllText(temp, text);
+            using (var stream = File.Create(temp)) JsonSerializer.Serialize(stream, value, Json.Options);
             File.Move(temp, _path, overwrite: true);
             Value = value;
             _pending = null;

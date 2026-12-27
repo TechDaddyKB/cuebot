@@ -33,14 +33,20 @@ public sealed partial class UserVariables
     private static bool ReturnBets(UserVariablesDocument doc)
     {
         if (doc.OpenBets is not { Count: > 0 } bets) return false;
-        var users = doc.Users.ToDictionary(u => ViewerMove.Key(u.Platform, u.UserId));
+        // An edited or damaged entry is skipped: it must never stop Cuebot from starting.
+        var users = doc.Users.Where(u => u is { Platform: not null, UserId: not null, Variables: not null })
+            .ToLookup(u => ViewerMove.Key(u.Platform, u.UserId));
         foreach (var bet in bets)
         {
-            if (!users.TryGetValue(bet.Key, out var user)) continue;
-            var key = user.Variables.Keys.FirstOrDefault(k => string.Equals(k, bet.Variable, StringComparison.OrdinalIgnoreCase));
-            if (key is null) continue;
-            var old = Points.PointsService.ToLong(VariableValues.Normalize(user.Variables[key]));
-            user.Variables[key] = checked(old + bet.Amount);
+            if (bet is not { Platform: not null, Id: not null, Variable: not null, Amount: > 0 }) continue;
+            foreach (var user in users[bet.Key])
+            {
+                var key = user.Variables.Keys.FirstOrDefault(k => string.Equals(k, bet.Variable, StringComparison.OrdinalIgnoreCase));
+                if (key is null) continue;
+                var old = Points.PointsService.ToLong(VariableValues.Normalize(user.Variables[key]));
+                user.Variables[key] = (long)Math.Min(long.MaxValue, (decimal)old + bet.Amount);
+                break;
+            }
         }
         doc.OpenBets = null;
         return true;
@@ -56,8 +62,10 @@ public sealed partial class UserVariables
         source.Position = position;
         if (prefix[..bytes].IndexOf("\"openBets\""u8) < 0 && prefix[..bytes].IndexOf("\"recentGameMessages\""u8) < 0) return false;
         source.Position = 0;
-        var doc = JsonSerializer.Deserialize<UserVariablesDocument>(source, Json.Options)!;
-        if (doc.OpenBets is null && doc.RecentGameMessages is null) { source.Position = position; return false; }
+        UserVariablesDocument? doc = null;
+        try { doc = JsonSerializer.Deserialize<UserVariablesDocument>(source, Json.Options); }
+        catch (JsonException) { }   // damaged: keep it as it is, a backup of everything else must not fail over it
+        if (doc is not { Users: not null } || doc.OpenBets is null && doc.RecentGameMessages is null) { source.Position = position; return false; }
         ReturnBets(doc);
         doc.RecentGameMessages = null;
         JsonSerializer.Serialize(target, doc, Json.Options);
@@ -80,7 +88,8 @@ public sealed partial class UserVariables
     }
 
     // Under WithBetLock. Stage only affected accounts, restore their old entries on a failed save.
-    internal Action CommitBets(List<OpenStake> bets, IReadOnlyList<(string Platform, string Id, string? User, string Name, long Value)> writes, string? messageKey = null)
+    // Without save, the caller settles or returns the bet next, under the same lock, and that saves both.
+    internal Action CommitBets(List<OpenStake> bets, IReadOnlyList<(string Platform, string Id, string? User, string Name, long Value)> writes, string? messageKey = null, bool save = true)
     {
         var previous = _bets;
         var before = writes.Select(w => Key(w.Platform, w.Id)).Distinct().ToDictionary(k => k, k => _users.GetValueOrDefault(k));
@@ -99,6 +108,11 @@ public sealed partial class UserVariables
             {
                 var recent = RecentMessages();
                 if (messageKey is not null) (recent ??= [])[messageKey] = _clock.GetUtcNow().AddMinutes(5);
+                if (!save)
+                {
+                    _file.Value.RecentGameMessages = recent;
+                    return notify;   // SetBalances has asked for a save
+                }
                 _file.ReplaceNow(new UserVariablesDocument
                 {
                     RecentGameMessages = recent,

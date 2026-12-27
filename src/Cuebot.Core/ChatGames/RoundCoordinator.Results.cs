@@ -97,10 +97,20 @@ public sealed partial class RoundCoordinator
         });
     }
 
+    // One chat message at most. A long list of winners must not be refused by the platform or fill the chat.
+    private static string Short(string text, string platform)
+    {
+        var limit = platform is "youtube" or "rumble" ? 200 : 500;
+        if (text.Length <= limit) return text;
+        var end = 0;
+        while (end + StringInfo.GetNextTextElementLength(text, end) is var next && next < limit) end = next;
+        return text[..end].TrimEnd() + "…";
+    }
+
     private async Task Say(string platform, string text)
     {
         if (Send is null) return;
-        try { await Send(platform, text.ReplaceLineEndings(" ")).ConfigureAwait(false); }
+        try { await Send(platform, Short(text.ReplaceLineEndings(" "), platform)).ConfigureAwait(false); }
         catch (Exception ex) { _log.Warn("Chat games", $"Could not send the game message: {ex.Message}"); }
     }
 }

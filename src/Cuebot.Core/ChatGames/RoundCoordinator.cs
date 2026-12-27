@@ -23,7 +23,7 @@ public sealed partial class RoundCoordinator : IDisposable, IPeriodicService, IV
         public Guid Id { get; } = Guid.NewGuid();
         public ChatGame Game { get; } = game;
         public PointsCurrency Currency { get; } = currency;
-        public DateTimeOffset Deadline { get; } = deadline;
+        public DateTimeOffset Deadline { get; set; } = deadline;
         public ViewerRef? Target { get; set; } = target;
         public List<Player> Players { get; } = [];
         public bool Aborting { get; set; }
@@ -182,11 +182,13 @@ public sealed partial class RoundCoordinator : IDisposable, IPeriodicService, IV
         var other = game.Kind == ChatGameKind.Steal ? _points.PlanBet(round.Id, c, target!, stake) : null;
         var admission = Admit(game, actor, existing is null);
         CommandAdmission? protection = null;
+        var waits = game.Kind == ChatGameKind.Heist || game.Kind == ChatGameKind.Duel && !accepting;
         try
         {
             if (other is not null)
                 protection = Admit(game, target!, false);
-            after.Add(_points.TakeBets(c, other is null ? [bet] : [bet, other], key));
+            // A game that ends right now is saved once, together with its result.
+            after.Add(_points.TakeBets(c, other is null ? [bet] : [bet, other], key, save: waits));
         }
         catch
         {
@@ -197,7 +199,7 @@ public sealed partial class RoundCoordinator : IDisposable, IPeriodicService, IV
         _rounds[game.Id] = round;
         round.Players.Add(new(bet, role, admission));
         if (other is not null) round.Players.Add(new(other, ChatPermission.Everyone, protection));
-        if (game.Kind == ChatGameKind.Heist || game.Kind == ChatGameKind.Duel && !accepting)
+        if (waits)
         {
             var first = existing is null;
             Emit(after, round, round.Players[^1], first ? "opened" : "joined", first ? game.Started : game.Joined, chat: first);
@@ -275,7 +277,11 @@ public sealed partial class RoundCoordinator : IDisposable, IPeriodicService, IV
             Change(after =>
             {
                 foreach (var r in _rounds.Values.ToList())
+                {
+                    // The clock was set back: nobody's bet waits longer than one round for it.
+                    if (r.Deadline > now.AddSeconds(r.Game.Seconds)) r.Deadline = now.AddSeconds(r.Game.Seconds);
                     if (r.Deadline <= now || !Valid(r)) Finish(r, after);
+                }
             });
         }
         catch (InvalidOperationException ex) { _log.Warn("Chat games", ex.Message); }
