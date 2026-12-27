@@ -25,6 +25,8 @@ Cuebot is easier to find your way in. Everything you made keeps working, and not
 - **Top spenders for the dates you choose.** Pick **Since date** or **Date range** and a calendar opens, on the computer and in the phone apps. See [Choose the dates yourself](../chat/top-spenders.md#choose-the-dates-yourself).
 - **Watch time and regulars.** Turn on watch time to give regulars their own commands, extra points or a points multiplier.
   The viewer list scrolls sideways in small windows. See [Watch time and regulars](../chat/users-and-groups.md#watch-time-and-regulars).
+- **Auto-moderation.** Rules for bad words, links, capitals, spam and more, with strikes that bring a warning, a timeout or an
+  action. It is off until you turn it on, and it only watches first. See [Auto-moderation](../chat/auto-moderation.md).
 - **Points are saved during busy streams too.** Changes to points and viewer variables reach the disk within about five seconds, even when
   chat never goes quiet, and Cuebot no longer pauses them while it saves.
 - **Reminders stay quiet in an empty chat.** Cuebot's own posts counted as chat, so a reminder could go on posting with nobody

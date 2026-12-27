@@ -101,6 +101,17 @@ Cuebot saves the platform, user ID, name, live minutes, optional offline minutes
 Forgetting a viewer removes their record. When a YouTube account is removed, its minutes move to a linked account you keep, if there is one.
 Older backups can bring deleted records back.
 
+**Auto-moderation** is off by default. When you use it, Cuebot saves on your computer and in backups:
+
+- **Strikes**: the platform, user ID, name, how many strikes, and the time of the last one. They are deleted 30 days after the
+  last strike. You can change that, or keep them until you take them away.
+- **A log** of blocked messages: the text, who wrote it, when, the reason, and what Cuebot did. Lines are deleted after 14 days
+  (you can choose 1 to 30), and there are never more than 500.
+
+Messages that are fine are not saved. For **Repeated messages** Cuebot keeps a code made from each message in memory, not the text.
+For **Who may chat** it asks Twitch when an account was made and whether it follows you. Forgetting a viewer removes their strikes and log lines.
+When a YouTube account is removed, its strikes move to a linked account you keep, if there is one.
+
 ## When a viewer asks what you hold about them
 
 When a viewer asks what you hold about them, or to be forgotten:
