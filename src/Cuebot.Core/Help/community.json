@@ -502,13 +502,15 @@
         "amount": "How many points to give, a whole number like 100.",
         "currency": "The name of the points, like \"Coins\". Empty = your normal points.",
         "applyMultipliers": "Tick to give more (or less) points if the viewer or their group has a points multiplier.",
-        "destination": "Optional. A variable to also receive their new total, without % signs, like userPoints. Empty = only %points%."
+        "destination": "Optional. A variable to also receive their new total, without % signs, like userPoints. Empty = only %points%.",
+        "onlyIfPresent": "Tick to do nothing when this viewer has not chatted recently. %pointsSkipped% then says True."
       },
       "variables": {
         "points": "The viewer's total after the change",
         "pointsAdded": "How many points were really given",
         "pointsUser": "The viewer's name",
-        "pointsName": "The name of the points"
+        "pointsName": "The name of the points",
+        "pointsSkipped": "True when skipped because they are not here (only with \"Only if they are here now\")"
       }
     },
     "points.awardAll": {
@@ -640,11 +642,13 @@
         "userName": "The viewer's chat name. Empty = whoever started the action. Viewers must have chatted before.",
         "userId": "Optional. The viewer's id on their site. If given, it is used instead of the name.",
         "amount": "How many points to take, a whole number like 50, or the word all. Their total never goes below 0.",
-        "currency": "The name of the points, like \"Coins\". Empty = your normal points."
+        "currency": "The name of the points, like \"Coins\". Empty = your normal points.",
+        "onlyIfPresent": "Tick to do nothing when this viewer has not chatted recently. %pointsSkipped% then says True."
       },
       "variables": {
         "points": "The viewer's total after the change",
-        "pointsRemoved": "How many points were really taken"
+        "pointsRemoved": "How many points were really taken",
+        "pointsSkipped": "True when skipped because they are not here (only with \"Only if they are here now\")"
       }
     },
     "points.resetAll": {
@@ -739,6 +743,22 @@
         "pointsTransferred": "How many points were moved",
         "targetPoints": "The receiver's total after the transfer",
         "pointsError": "If it failed: the reason, like \"not enough points\""
+      }
+    },
+    "points.changeMany": {
+      "description": "Adds, removes or sets points for many viewers at once, for example 100 for everyone who is here, or only for subscribers. Excluded viewers and bots are left alone and balances stay within your maximum. It saves once and does not start the \"points threshold reached\" or \"variable changed\" triggers for each viewer.",
+      "fields": {
+        "change": "Add points, take points away, or set every balance to the amount.",
+        "amount": "How many points, a whole number like 100.",
+        "who": "Everyone who chatted recently, or everyone Cuebot has seen or who has a balance.",
+        "role": "Only viewers who had this role when they last chatted.",
+        "group": "Only members of this user group. Empty means no group filter.",
+        "platform": "One platform, or empty for all.",
+        "applyMultipliers": "When adding, give more to viewers with a role or group multiplier.",
+        "currency": "Empty = your main currency."
+      },
+      "variables": {
+        "pointsChanged": "How many viewers it applied to"
       }
     }
   }
