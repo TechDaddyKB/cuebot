@@ -684,7 +684,9 @@ private fun FeedCard(feed: List<FeedItem>) {
 
 internal fun relativeTime(text: String): String? = runCatching {
     val millis = OffsetDateTime.parse(text).toInstant().toEpochMilli()
-    DateUtils.getRelativeTimeSpanString(millis, System.currentTimeMillis(), DateUtils.SECOND_IN_MILLIS).toString()
+    val now = System.currentTimeMillis()
+    // The computer's clock can run a little ahead of the phone's: never "In 2 seconds".
+    if (now - millis < 5_000) "Just now" else DateUtils.getRelativeTimeSpanString(millis, now, DateUtils.SECOND_IN_MILLIS).toString()
 }.getOrNull()
 
 /** A small round badge in the platform's colour with its initial ($ for donation services, a dot for none). */

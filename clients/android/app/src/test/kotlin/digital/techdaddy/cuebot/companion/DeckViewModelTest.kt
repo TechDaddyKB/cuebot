@@ -5,6 +5,7 @@ import digital.techdaddy.cuebot.companion.FakeCuebot.Companion.sse
 import digital.techdaddy.cuebot.companion.data.ConnectionStatus
 import digital.techdaddy.cuebot.companion.ui.deck.DeckLayout
 import digital.techdaddy.cuebot.companion.ui.deck.DeckViewModel
+import digital.techdaddy.cuebot.companion.ui.deck.titleBacking
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
 import java.util.concurrent.TimeUnit
@@ -192,6 +193,13 @@ class DeckLayoutTest {
         val l = DeckLayout.of(width = 2000f, height = 400f, rows = 2, columns = 2, gap = 0f, padding = 0f)
         assertEquals(200f, l.cellHeight, 0.01f)
         assertEquals(320f, l.cellWidth, 0.01f)
+    }
+
+    @Test fun onlyHardToReadTitlesGetAPatch() {
+        assertEquals(0f, titleBacking(4.6f, picture = false), 0f)
+        assertEquals(0f, titleBacking(3f, picture = false), 0f)
+        assertTrue(titleBacking(2.9f, picture = false) > 0f)
+        assertTrue(titleBacking(21f, picture = true) > titleBacking(1f, picture = false))
     }
 
     @Test fun degenerateSizesStayAtZero() {

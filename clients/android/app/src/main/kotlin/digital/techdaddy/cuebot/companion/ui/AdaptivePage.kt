@@ -11,11 +11,16 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
+import digital.techdaddy.cuebot.companion.ui.theme.LocalCuebotColors
 
 internal fun margin(width: Dp) = when {
     width >= 840.dp -> 20.dp
@@ -51,6 +56,20 @@ internal fun AdaptivePage(
                     second(false)
                 }
             }
+        }
+    }
+}
+
+/** A full-screen page is a window of its own: its status and navigation icons follow the app's light or dark too. */
+@Composable
+internal fun DialogBarIcons() {
+    val view = LocalView.current
+    val dark = LocalCuebotColors.current.isDark
+    SideEffect {
+        val window = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
+        WindowCompat.getInsetsController(window, view).run {
+            isAppearanceLightStatusBars = !dark
+            isAppearanceLightNavigationBars = !dark
         }
     }
 }

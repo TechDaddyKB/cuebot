@@ -1,6 +1,7 @@
 package digital.techdaddy.cuebot.companion.ui.settings
 
 import digital.techdaddy.cuebot.companion.ui.AdaptivePage
+import digital.techdaddy.cuebot.companion.ui.DialogBarIcons
 import digital.techdaddy.cuebot.companion.ui.PairHelp
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.ui.semantics.semantics
@@ -100,6 +101,7 @@ fun PairingScreen(vm: SettingsViewModel, close: () -> Unit) {
     }
 
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        DialogBarIcons()
         Scaffold(
             containerColor = colors.ground,
             contentColor = colors.text,

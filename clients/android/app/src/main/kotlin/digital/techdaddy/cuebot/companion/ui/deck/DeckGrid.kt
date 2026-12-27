@@ -94,6 +94,13 @@ data class DeckLayout(val cellWidth: Float, val cellHeight: Float, val originX: 
     }
 }
 
+/** How strong the patch behind a key's title is: none where bold text reads well (3:1), more over a picture. */
+internal fun titleBacking(contrast: Float, picture: Boolean): Float = when {
+    picture -> 0.55f
+    contrast >= 3f -> 0f
+    else -> 0.35f
+}
+
 /** The deck's grid: `columns × rows` cells with the deck's gap. Empty cells are left blank. */
 @Composable
 fun DeckGrid(vm: DeckViewModel, container: AppContainer, view: DeckView, streamMode: Boolean, modifier: Modifier = Modifier) {
@@ -126,11 +133,9 @@ private fun DeckButton(vm: DeckViewModel, container: AppContainer, item: DeckIte
     val background = cuebotColor(item.background, colors.raised)
     val light = maxOf(background.luminance(), titleColor.luminance())
     val dark = minOf(background.luminance(), titleColor.luminance())
-    val backing = when {
-        item.backgroundImage.isEmpty() && (light + 0.05f) / (dark + 0.05f) >= 4.5f -> Color.Transparent
-        titleColor.luminance() > 0.18f -> Color.Black
-        else -> Color.White
-    }
+    // The deck's own colours stay as they were made. A title that is hard to read on them gets a soft patch behind it.
+    val behind = if (titleColor.luminance() > 0.18f) Color.Black else Color.White
+    val backing = titleBacking((light + 0.05f) / (dark + 0.05f), item.backgroundImage.isNotEmpty())
     val iconUrl = RemoteImages.url(item.iconUrl, base)
     val iconSize = side * when {
         iconUrl != null -> 0.38f
@@ -191,7 +196,8 @@ private fun DeckButton(vm: DeckViewModel, container: AppContainer, item: DeckIte
                 Text(
                     item.title,
                     color = titleColor,
-                    modifier = Modifier.background(backing),
+                    modifier = if (backing == 0f) Modifier
+                        else Modifier.background(behind.copy(alpha = backing), RoundedCornerShape(6.dp)).padding(horizontal = 4.dp),
                     fontSize = font.sp,
                     lineHeight = (font * 1.15f).sp,
                     fontWeight = FontWeight.SemiBold,

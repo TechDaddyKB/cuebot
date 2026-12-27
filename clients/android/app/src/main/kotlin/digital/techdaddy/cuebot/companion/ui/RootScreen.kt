@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import digital.techdaddy.cuebot.companion.ui.deck.shownDeckIsDark
 import digital.techdaddy.cuebot.companion.ui.mod.InviteDialog
 import digital.techdaddy.cuebot.companion.ui.settings.PairingScreen
 import android.content.Intent
@@ -36,6 +38,7 @@ import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.rememberCoroutineScope
+import digital.techdaddy.cuebot.companion.ui.theme.CuebotTheme
 import kotlinx.coroutines.launch
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -161,6 +164,7 @@ fun RootScreen(container: AppContainer, startTab: Tab, pendingLink: String?, onL
     val computers by container.paired.state.collectAsStateWithLifecycle()
     val waiting = approvals.state.collectAsStateWithLifecycle().value.pending.size
     val board by dashboard.state.collectAsStateWithLifecycle()
+    val deckDark = shownDeckIsDark(deck, container)
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val focus = remember { FocusRequester() }
     var restoreFocus by remember { mutableStateOf(false) }
@@ -226,8 +230,11 @@ fun RootScreen(container: AppContainer, startTab: Tab, pendingLink: String?, onL
             },
         ) {
             Row {
-                if (pinned) PermanentDrawerSheet(Modifier.width(if (rail) 112.dp else 220.dp), drawerContainerColor = colors.card) {
-                    MenuItems(tab, waiting, navigate, rail)
+                // Beside a deck the menu follows the deck's light or dark, so the status bar reads well over both.
+                if (pinned) CuebotTheme(dark = deckDark.takeIf { tab == Tab.Deck } ?: colors.isDark) {
+                    PermanentDrawerSheet(Modifier.width(if (rail) 112.dp else 220.dp), drawerContainerColor = LocalCuebotColors.current.card) {
+                        MenuItems(tab, waiting, navigate, rail)
+                    }
                 }
                 body()
             }
@@ -291,7 +298,7 @@ fun MenuButton() {
         BadgedBox(badge = { if (waiting > 0) Badge() }) { Icon(Icons.Filled.Menu, description) }
     }
     if (LocalConfiguration.current.smallestScreenWidthDp >= 600 && LocalDensity.current.fontScale < 1.5f) {
-        TextButton(onClick = open, modifier = Modifier.focusRequester(LocalMenuFocus.current).testTag("menu-button")) { symbol(); Text(" Menu") }
+        TextButton(onClick = open, modifier = Modifier.focusRequester(LocalMenuFocus.current).testTag("menu-button")) { symbol(); Text(" Menu", Modifier.clearAndSetSemantics { }) }
     } else IconButton(onClick = open, modifier = Modifier.focusRequester(LocalMenuFocus.current).testTag("menu-button"), content = symbol)
 }
 

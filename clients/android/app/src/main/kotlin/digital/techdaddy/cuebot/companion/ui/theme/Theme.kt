@@ -9,6 +9,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import digital.techdaddy.cuebot.core.HexColor
 
 /** Cuebot's palette (the desktop app's Styles/Cuebot.axaml): dark from the desktop app, light to match it. */
@@ -18,6 +19,8 @@ data class CuebotColors(
     val good: Color, val bad: Color, val warn: Color, val accent: Color,
     val twitch: Color, val youtube: Color, val kick: Color, val rumble: Color,
 ) {
+    val isDark: Boolean get() = ground.luminance() < 0.5f
+
     /** A platform's brand colour, or the muted grey for others. */
     fun platform(name: String): Color = when (name.lowercase()) {
         "twitch" -> twitch

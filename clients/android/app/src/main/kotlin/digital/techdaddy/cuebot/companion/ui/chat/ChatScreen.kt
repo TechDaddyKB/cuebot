@@ -81,6 +81,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import digital.techdaddy.cuebot.companion.AppContainer
 import digital.techdaddy.cuebot.companion.ui.ConnectionGate
+import digital.techdaddy.cuebot.companion.ui.LocalOpenMenu
 import digital.techdaddy.cuebot.companion.ui.MenuButton
 import digital.techdaddy.cuebot.companion.ui.ReconnectingBar
 import digital.techdaddy.cuebot.companion.ui.Unavailable
@@ -108,9 +109,9 @@ fun ChatScreen(vm: ChatViewModel, container: AppContainer, board: DashboardViewM
     Column(Modifier.fillMaxSize().imePadding()) {
         if (!constrained) Row(Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             MenuButton()
-            Text("Chat", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 8.dp))
+            Text("Chat", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = if (LocalOpenMenu.current == null) 16.dp else 8.dp, end = 8.dp))
             if (!keyboard && state.rows.isNotEmpty() && values["chat.moderationHintDismissed"] != "true") {
-                Text("Tap a message to moderate", style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
+                Text("Tap a message to moderate", style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f, fill = false))
                 IconButton(onClick = dismissHint) { Icon(Icons.Filled.Close, "Dismiss hint") }
             }
         }
@@ -193,7 +194,7 @@ private fun PlatformFilter(platforms: List<String>, state: ChatViewModel.UiState
     if (platforms.size < 2 && state.filter == null) return
     val list = rememberLazyListState()
     LaunchedEffect(state.filter) { list.scrollToItem(0) }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("Show ", style = MaterialTheme.typography.labelMedium)
         LazyRow(Modifier.weight(1f), state = list, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             item {
@@ -346,7 +347,7 @@ private fun SendBox(vm: ChatViewModel, state: ChatViewModel.UiState, compact: Bo
             }
         }
     }
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp)) {
         val inline = compact && maxWidth >= 480.dp
         Column {
             when {

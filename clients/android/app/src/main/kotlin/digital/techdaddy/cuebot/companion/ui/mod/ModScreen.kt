@@ -6,6 +6,7 @@ import digital.techdaddy.cuebot.companion.ui.AdaptivePage
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
+import digital.techdaddy.cuebot.companion.ui.DialogBarIcons
 import digital.techdaddy.cuebot.companion.ui.MenuButton
 import android.Manifest
 import android.content.ActivityNotFoundException
@@ -244,6 +245,7 @@ internal fun InviteDialog(open: (String) -> String?, close: () -> Unit) {
     }
 
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        DialogBarIcons()
         Scaffold(
             containerColor = colors.ground,
             contentColor = colors.text,

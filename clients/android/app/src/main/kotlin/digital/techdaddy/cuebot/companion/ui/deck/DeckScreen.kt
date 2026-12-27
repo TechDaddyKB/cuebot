@@ -1,5 +1,6 @@
 package digital.techdaddy.cuebot.companion.ui.deck
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import digital.techdaddy.cuebot.companion.ui.shortWindow
 import androidx.compose.runtime.rememberUpdatedState
 import digital.techdaddy.cuebot.core.StreamState
@@ -97,19 +98,33 @@ import digital.techdaddy.cuebot.core.HexColor
 import kotlin.math.abs
 
 @OptIn(ExperimentalMaterial3Api::class)
+/** The deck on show, or null while Cuebot can't be reached. */
+private fun shown(state: DeckViewModel.UiState, status: ConnectionStatus) =
+    state.view.takeIf { status is ConnectionStatus.Online || status == ConnectionStatus.Checking }
+
+private val DeckView.isDark: Boolean? get() = HexColor.parse(background)?.isDark
+
+/** Whether the deck on show is dark, or null when there is none. */
+@Composable
+internal fun shownDeckIsDark(vm: DeckViewModel, container: AppContainer): Boolean? {
+    val state by vm.state.collectAsStateWithLifecycle()
+    val status by container.connection.status.collectAsStateWithLifecycle()
+    return shown(state, status)?.isDark
+}
+
 @Composable
 fun DeckScreen(vm: DeckViewModel, container: AppContainer, streamMode: Boolean, onStreamMode: (Boolean) -> Unit, goToSettings: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
     val status by container.connection.status.collectAsStateWithLifecycle()
-    val view = state.view.takeIf { status is ConnectionStatus.Online || status == ConnectionStatus.Checking }
+    val view = shown(state, status)
     val short = shortWindow()
     LaunchedEffect(view == null, streamMode) { if (streamMode && view == null) onStreamMode(false) }
     StreamModeEffects(streamMode)
-    StatusBarIcons(view?.background?.let(HexColor::parse)?.isDark)
+    StatusBarIcons(view?.isDark)
     if (streamMode) BackHandler { onStreamMode(false) }
 
     // Light or dark to match the deck's own background, so titles and bars stay readable on it.
-    val deckDark = view?.background?.let(HexColor::parse)?.isDark
+    val deckDark = view?.isDark
     val body: @Composable () -> Unit = {
         val colors = LocalCuebotColors.current
         Column(Modifier.fillMaxSize().background(view?.let { cuebotColor(it.background, colors.ground) } ?: colors.ground)
@@ -256,7 +271,7 @@ private fun DeckMenu(state: DeckViewModel.UiState, vm: DeckViewModel, title: Str
         Icon(Icons.Filled.Layers, contentDescription = "Choose deck")
         Text(title, modifier = Modifier.weight(1f, fill = false).padding(start = 4.dp), maxLines = 1,
             style = MaterialTheme.typography.titleMedium, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-        Text(" ▾")
+        Text(" ▾", Modifier.clearAndSetSemantics { })
     }
     DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
         state.decks.forEach { d ->
