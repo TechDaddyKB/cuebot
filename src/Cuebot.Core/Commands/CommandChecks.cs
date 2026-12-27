@@ -3,6 +3,12 @@ using Cuebot.Core.Points;
 
 namespace Cuebot.Core.Commands;
 
+// Only admission of an imported subscription can supply this. A webhook or a string argument cannot.
+internal sealed record SubscriptionTier(int Value)
+{
+    public const string Key = "cuebot.subscriptionTier";
+}
+
 public sealed partial class CommandRequirements
 {
     /// <param name="joined">They passed before and waited for others: a follow or tier answer that has expired since still counts.</param>
@@ -34,7 +40,7 @@ public sealed partial class CommandRequirements
             switch (rule.Kind)
             {
                 case RequirementKind.Roles:
-                    if (rule.Groups?.Any(g => Member(viewer, g, joined)) != true)
+                    if (rule.Groups?.Any(g => Member(viewer, g, joined, rule.ExactEventTier)) != true)
                         return new("You need to be in one of the allowed groups.", index);
                     break;
                 case RequirementKind.Argument:
@@ -88,10 +94,16 @@ public sealed partial class CommandRequirements
         }
     }
 
-    private bool Member(CommandParticipant viewer, string group, bool joined)
+    private bool Member(CommandParticipant viewer, string group, bool joined, int? exactTier)
     {
         var chat = viewer.Chat;
         if (string.IsNullOrWhiteSpace(group)) return false;
+        if (group is BuiltInGroups.Subscribers or BuiltInGroups.SubscribersT2 or BuiltInGroups.SubscribersT3)
+        {
+            var tier = (chat.GetValueOrDefault(SubscriptionTier.Key) as SubscriptionTier)?.Value;
+            if (exactTier.HasValue) return tier == exactTier;
+            if (tier.HasValue) return tier >= (group == BuiltInGroups.SubscribersT3 ? 3 : group == BuiltInGroups.SubscribersT2 ? 2 : 1);
+        }
         return group.Trim().ToUpperInvariant() switch
         {
             "@EVERYONE" => true,

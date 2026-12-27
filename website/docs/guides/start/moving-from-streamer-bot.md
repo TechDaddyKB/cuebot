@@ -209,6 +209,7 @@ An item gets the answer of its worst part. If one step of a command cannot work,
 Check who sends replies in each chat. Cuebot uses the account you choose for that chat.
 Check the text codes in your replies too. Cuebot updates references when it gives a counter or shared variable a new name.
 If it cannot fill in a code, the command stays off until you check the text.
+For Twitch subscriptions and renewals, Cuebot checks the tier on the event. A command can also reset the wait for an event.
 For rewards, check the ID. A reward created by the other bot needs a new link after you recreate it.
 Give each imported webhook a new address. Check the key combinations on the Hotkeys page before turning them on.
 Read scripts, program arguments and web request headers before approving each step. A scan can miss a key in free text.

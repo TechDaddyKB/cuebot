@@ -34,7 +34,7 @@ public sealed class ImportStartTests
 
     private sealed class Events : ITriggerProvider
     {
-        public IEnumerable<ITriggerType> GetTriggers() => new[] { "twitch.follow", "twitch.rewardRedemption", "kick.kicksGifted", "webhook.custom" }
+        public IEnumerable<ITriggerType> GetTriggers() => new[] { "twitch.sub", "twitch.follow", "twitch.rewardRedemption", "kick.kicksGifted", "webhook.custom" }
             .Select(id => new EventTriggerType(id, "Test", id, id));
     }
 
@@ -123,16 +123,44 @@ public sealed class ImportStartTests
     public async Task An_event_with_a_cooldown_checks_its_rules_before_each_run()
     {
         await using var w = new ImportWorld();
-        w.Source.AddCommand("EventCommandModel", 2, new()
+        var id = w.Source.AddCommand("EventCommandModel", 2, new()
         {
             ["Name"] = "Once", ["EventType"] = 53,
             ["Requirements"] = new JsonObject { ["Requirements"] = new JsonArray(Rule("CooldownRequirementModel", new() { ["Type"] = 0, ["IndividualAmount"] = 90 })) },
         }, [Save("$message")]);
+        w.AddChat("Reset", "reset", [SourceFixture.Step("CommandActionModel", 20, new() { ["ActionType"] = 10, ["CommandID"] = id })]);
         await w.ImportAsync();
         var engine = Enable(w);
         Assert.True(await Assert.Single(engine.Dispatch(Commands.Chat.Message("first"))));
         Assert.False(await Assert.Single(engine.Dispatch(Commands.Chat.Message("second"))));
         Assert.Equal("first", w.Host.Globals.Get("output"));
+        var reset = w.Host.Action("Reset");
+        Assert.Equal("commands.setCooldown", Assert.Single(reset.SubActions).Type);
+        Assert.True(await engine.RunAsync(reset));
+        Assert.True(await Assert.Single(engine.Dispatch(Commands.Chat.Message("third"))));
+        Assert.Equal("third", w.Host.Globals.Get("output"));
+    }
+
+    [Theory]
+    [InlineData(true, "1", false)]
+    [InlineData(true, "2", true)]
+    [InlineData(true, "3", false)]
+    [InlineData(false, "1", false)]
+    [InlineData(false, "3", true)]
+    public async Task Subscription_rules_use_the_tier_of_the_event(bool exact, string tier, bool expected)
+    {
+        await using var w = new ImportWorld(s => s.AddSingleton<ITriggerProvider, Events>());
+        w.Source.Json["ExplicitUserRoleRequirements"] = exact;
+        w.Source.AddCommand("EventCommandModel", 2, new()
+        {
+            ["Name"] = "Join", ["EventType"] = 220,
+            ["Requirements"] = new JsonObject { ["Requirements"] = new JsonArray(Rule("RoleRequirementModel", new() { ["UserRole"] = 600, ["SubscriberTier"] = 2 })) },
+        }, [Save("$usersubtier $username")]);
+        var plan = (await w.ImportAsync()).Plan;
+        Assert.Empty(plan.Items.Single(i => i.Name == "Join").KeptOff);
+        var engine = Enable(w);
+        Assert.Equal(expected, await Assert.Single(engine.Dispatch(new("twitch.sub", new Dictionary<string, object?> { ["tier"] = tier, ["userName"] = "Sam", ["userId"] = "12" }))));
+        if (expected) Assert.Equal("Tier " + tier + " Sam", w.Host.Globals.Get("output"));
     }
 
     [Fact]

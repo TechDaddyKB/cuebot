@@ -92,7 +92,8 @@ internal sealed class CommandRulesImport(ProfileImportBuilder builder, IImportLi
             List<string> groups;
             var listed = fields.List("UserRoleList").Select(r => r.Choice?.Number ?? -1).ToList();
             var exact = builder.Source.Settings.Flag("ExplicitUserRoleRequirements");
-            if (MoveReportBuilder.TierProblem(fields, exact) is { } problem) { Unsupported("its subscriber tier", problem); return; }
+            var eventTier = command.EventType?.Number is 220 or 221;
+            if (MoveReportBuilder.TierProblem(fields, exact && !eventTier) is { } problem) { Unsupported("its subscriber tier", problem); return; }
             if (listed.Count == 0 && fields.Choice("UserRole")?.Number is { } single)
             {
                 if (single == 100) return;
@@ -121,7 +122,11 @@ internal sealed class CommandRulesImport(ProfileImportBuilder builder, IImportLi
                     return;
                 }
             }
-            rules.Add(new() { Kind = RequirementKind.Roles, Groups = groups });
+            rules.Add(new()
+            {
+                Kind = RequirementKind.Roles, Groups = groups,
+                ExactEventTier = eventTier && exact && subscribers >= 0 ? (int)fields.Integer("SubscriberTier", 1) : null,
+            });
         }
 
         void Cooldown(SourceFields fields)

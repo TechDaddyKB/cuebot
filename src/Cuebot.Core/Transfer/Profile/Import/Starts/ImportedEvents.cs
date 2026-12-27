@@ -46,7 +46,11 @@ internal sealed class ImportedEvents
         var start = match.Trigger.Imported!;
         var args = match.Args;
         var platform = args.GetString("platform");
-        if (platform.Length == 0) platform = match.Trigger.Type.Split('.')[0];
+        if (platform.Length == 0)
+        {
+            platform = match.Trigger.Type.Split('.')[0] switch { "twitch" => "Twitch", "youtube" => "YouTube", "kick" => "Kick", var name => name };
+            if (platform is "Twitch" or "Kick" or "YouTube") args["platform"] = platform;
+        }
         if (start.Event is 54 or 55) return Presence(match.Trigger.Id, platform, start.Event == 54, args);
         if (start.Event is 1 or 2 or 4 or 10 or 20 or 21 or 59 or 100 or 101 or 200 or 201 or 203 or 204 or 210 or 220 or 221
             or 300 or 301 or 320 or 321 or 600 or 601 or 610 or 620 or 621)

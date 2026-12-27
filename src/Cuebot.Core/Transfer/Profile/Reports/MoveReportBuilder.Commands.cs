@@ -62,7 +62,7 @@ public sealed partial class MoveReportBuilder
             if (rule.IsKnown) Judge(draft, _catalog.LookupRequirement(rule.Kind), where);
             else draft.Add(MoveOutcome.NeedsALook, where, "Cuebot does not know this rule. Without it, the wrong people could use the command.");
             var fields = rule.Fields;
-            if (rule.Kind == "RoleRequirementModel" && TierProblem(fields, _profile.Settings.Flag("ExplicitUserRoleRequirements")) is { } problem)
+            if (rule.Kind == "RoleRequirementModel" && TierProblem(fields, command.EventType?.Number is not (220 or 221) && _profile.Settings.Flag("ExplicitUserRoleRequirements")) is { } problem)
                 draft.Add(MoveOutcome.NeedsALook, where, problem);
             if (rule.Kind == "ThresholdRequirementModel" && fields.Integer("Amount") > 1 && fields.Flag("RunForEachUser"))
                 draft.Add(MoveOutcome.Differs, where, ViewerTargetNote);

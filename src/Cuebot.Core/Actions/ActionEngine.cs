@@ -516,7 +516,9 @@ public sealed class ActionEngine : IDisposable
         if (rules is { } id)
         {
             if (_commands is null || _commandStore?.Find(id.ToString("D")) is not { Enabled: true } command || args is null) return false;
-            admission = await _commands().AdmitAsync(command, action, args, ct).ConfigureAwait(false);
+            var tier = imported?.Event is 20 or 21 or 220 or 221 && args.GetString("eventType") is "twitch.sub" or "twitch.resub"
+                && args.GetString("tier") is "1" or "2" or "3" ? args.GetString("tier")[0] - '0' : (int?)null;
+            admission = await _commands().AdmitAsync(command, action, args, ct, tier).ConfigureAwait(false);
             if (admission.WhyNot is not null) return false;
         }
 
