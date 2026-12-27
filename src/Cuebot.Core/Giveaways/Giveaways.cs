@@ -126,7 +126,14 @@ public sealed partial class Giveaways : IPeriodicService, Users.IViewerDataStore
         _time = time ?? TimeProvider.System;
         _random = random ?? Random.Shared;
         if (paths is not null) _file = new JsonFile<GiveawayDocument>(paths.File("giveaways.json"), log);
+        if (points is not null) points.CollectRefundableCurrencies += HoldReset;
         _subscription = bus.Subscribe(OnEvent);
+    }
+
+    private void HoldReset(HashSet<string> held)
+    {
+        lock (_gate)
+            if (Doc.Current is { Status: OpenStatus or ClosedStatus, Options.TicketCost: > 0 } run) held.Add(run.Options.Currency);
     }
 
     private GiveawayDocument Doc => _file?.Value ?? _memory;
@@ -416,6 +423,7 @@ public sealed partial class Giveaways : IPeriodicService, Users.IViewerDataStore
 
     public void Dispose()
     {
+        if (_points is not null) _points.CollectRefundableCurrencies -= HoldReset;
         _subscription.Dispose();
         _file?.Dispose();
     }

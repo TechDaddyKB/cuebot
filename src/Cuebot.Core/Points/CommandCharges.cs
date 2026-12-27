@@ -13,7 +13,7 @@ public sealed partial class PointsService
     /// <summary>One viewer's spending, staged in memory. A failed check simply drops the plan, with no writes or notifications.</summary>
     internal sealed class CommandCharges(PointsService points)
     {
-        private sealed record Debit(string Platform, string Id, string? User, string Variable, long Amount, PointsCurrency Currency);
+        private sealed record Debit(string Platform, string Id, string? User, string Variable, long Amount, PointsCurrency Currency, long Generation);
         private readonly Dictionary<(string Account, string Variable), Debit> _debits = [];
         private readonly Dictionary<(string Account, string Variable), (PointsChange Change, PointsCurrency Currency)> _changes = [];
 
@@ -37,7 +37,7 @@ public sealed partial class PointsService
                 if (own <= taken) continue;
                 var take = Math.Min(remaining, own - taken);
                 _debits[key] = new(account.Platform, account.UserId, key.Item1 == UserKey(platform, id) ? user : null,
-                    c.VariableName, taken + take, c);
+                    c.VariableName, taken + take, c, points._resetGeneration.GetValueOrDefault(c.VariableName));
                 remaining -= take;
                 if (remaining == 0) break;
             }
@@ -63,7 +63,8 @@ public sealed partial class PointsService
             // Give back the exact shares we took, even if the viewer has unlinked an account since.
             var changes = refund ? new Dictionary<(string, string), (PointsChange, PointsCurrency)>() : _changes;
             // A balance that is gone was erased or reset since, and a refund must not bring it (or the viewer) back.
-            var writes = _debits.Values.Where(d => !refund || points._vars.TryGet(d.Platform, d.Id, d.Variable, out _)).Select(d =>
+            var writes = _debits.Values.Where(d => !refund ||
+                d.Generation == points._resetGeneration.GetValueOrDefault(d.Variable) && points._vars.TryGet(d.Platform, d.Id, d.Variable, out _)).Select(d =>
             {
                 var current = ToLong(points._vars.Get(d.Platform, d.Id, d.Variable));
                 var value = refund ? (long)Math.Min(long.MaxValue, (decimal)current + d.Amount) : current - d.Amount;

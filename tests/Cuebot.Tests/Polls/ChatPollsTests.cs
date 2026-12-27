@@ -55,6 +55,30 @@ public sealed class ChatPollsTests : IDisposable
     private static long[] Votes(PollState state) => state.Choices.Select(c => c.Votes).ToArray();
 
     [Fact]
+    public async Task An_open_prediction_holds_the_reset_until_bets_are_settled()
+    {
+        var (tracker, polls) = Create();
+        using (tracker)
+        using (polls)
+        {
+            _points.Set("Twitch", "ann-id", "Ann", 100);
+            _points.BackupBeforeReset = () => "before.zip";
+            _points.ScheduleReset(null, PointsResetEvery.Day);
+            polls.StartPrediction("Win?", ["Yes", "No"], 0);
+            Chat("Twitch", "Ann", "!bet 1 25");
+            _clock.Advance(TimeSpan.FromDays(1));
+            _points.Tick(_clock.Now);
+            await _points.ResetDone;
+            Assert.Equal(75, _points.Get("Twitch", "ann-id"));
+            polls.CancelPrediction();
+            Assert.Equal(100, _points.Get("Twitch", "ann-id"));
+            _points.Tick(_clock.Now);
+            await _points.ResetDone;
+            Assert.Equal(0, _points.Get("Twitch", "ann-id"));
+        }
+    }
+
+    [Fact]
     public void Viewers_on_every_platform_vote_once_by_number_or_title()
     {
         var (tracker, polls) = Create();

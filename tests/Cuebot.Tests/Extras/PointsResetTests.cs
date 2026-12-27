@@ -49,7 +49,8 @@ public sealed class PointsResetTests : IDisposable
         ]);
         public DateTimeOffset Now { get; private set; } = new(2026, 1, 5, 11, 0, 0, TimeSpan.Zero);   // a Monday
         public override DateTimeOffset GetUtcNow() => Now;
-        public override TimeZoneInfo LocalTimeZone => Zone;
+        public bool Abroad { get; set; }
+        public override TimeZoneInfo LocalTimeZone => Abroad ? TimeZoneInfo.Utc : Zone;
         public void Set(int year, int month, int day, int hour = 12, int minute = 0)
         {
             var local = new DateTime(year, month, day, hour, minute, 0);
@@ -231,6 +232,95 @@ public sealed class PointsResetTests : IDisposable
         Assert.Equal(70, _points.Get("Twitch", "1", "gems"));
         Assert.Equal(Day("2027-06-20"), _points.GetCurrency("gems")!.Reset!.Next);
         Assert.Empty(_backups);
+    }
+
+    [Fact]
+    public async Task A_copied_profile_needs_its_own_confirmation()
+    {
+        _points.ScheduleReset(null, PointsResetEvery.Day);
+        _file.Flush();
+        var copy = Directory.CreateDirectory(Path.Combine(_dir, "copy"));
+        foreach (var path in Directory.GetFiles(_dir)) File.Copy(path, Path.Combine(copy.FullName, Path.GetFileName(path)));
+        _clock.Set(2026, 1, 6);
+        using var file = new JsonFile<PointsSettings>(Path.Combine(copy.FullName, "points.json"), _log);
+        using var other = new PointsService(_vars, file, _bus, _log, time: _clock) { BackupBeforeReset = () => "copy.zip" };
+        other.Tick(_clock.Now);
+        await other.ResetDone;
+        Assert.False(other.Settings.Reset!.Confirmed);
+        Assert.Equal(100, other.Get("Twitch", "1"));
+        Assert.Equal(0, await TickAsync());
+    }
+
+    [Fact]
+    public async Task Restoring_an_old_schedule_or_changing_the_balance_variable_needs_another_yes()
+    {
+        _points.ScheduleReset(null, PointsResetEvery.Day);
+        _file.Flush();
+        var earlier = File.ReadAllText(_file.FilePath);
+        _clock.Set(2026, 1, 6);
+        Assert.Equal(0, await TickAsync());
+        _points.Set("Twitch", "1", "Alice", 100);
+        File.WriteAllText(_file.FilePath, earlier);
+        Restart();
+        Assert.Equal(100, await TickAsync());
+        Assert.False(_points.Settings.Reset!.Confirmed);
+        _points.ScheduleReset(null, PointsResetEvery.Day);
+        _points.UpdateSettings(s => s.VariableName = "other");
+        Assert.False(_points.Settings.Reset!.Confirmed);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_new_zone_or_a_clock_a_year_ahead_does_not_clear_points(bool zone)
+    {
+        _points.ScheduleReset(null, PointsResetEvery.Day);
+        _clock.Abroad = zone;
+        _clock.Set(zone ? 2026 : 2027, 1, 6);
+        Assert.Equal(100, await TickAsync());
+        Assert.Empty(_backups);
+    }
+
+    [Fact]
+    public async Task Earnings_during_a_backup_are_never_deleted_from_under_it()
+    {
+        _points.ScheduleReset(null, PointsResetEvery.Day);
+        _points.BackupBeforeReset = () =>
+        {
+            _points.Add("Twitch", "1", "Alice", 5);
+            _points.Add("Kick", "new", "New", 7);
+            return "before.zip";
+        };
+        _clock.Set(2026, 1, 6);
+        Assert.Equal(105, await TickAsync());
+        Assert.Equal(7, _points.Get("Kick", "new"));
+    }
+
+    [Fact]
+    public async Task A_failed_date_write_keeps_the_points()
+    {
+        _points.ScheduleReset(null, PointsResetEvery.Day);
+        _file.Flush();
+        var obstacle = _file.FilePath + ".tmp";
+        _points.BackupBeforeReset = () => { Directory.CreateDirectory(obstacle); return "before.zip"; };
+        _clock.Set(2026, 1, 6);
+        try { Assert.Equal(100, await TickAsync()); }
+        finally { Directory.Delete(obstacle); }
+    }
+
+    [Fact]
+    public async Task A_late_refund_cannot_revive_a_reset_balance_after_new_earnings()
+    {
+        _points.ScheduleReset(null, PointsResetEvery.Day);
+        var bill = new PointsService.CommandCharges(_points);
+        Assert.Null(bill.Check("Twitch", "1", "Alice", null, 25, true));
+        var receipt = _points.WithCommandCharges(bill.Commit);
+        receipt.Notify();
+        _clock.Set(2026, 1, 6);
+        Assert.Equal(0, await TickAsync());
+        _points.Add("Twitch", "1", "Alice", 5);
+        receipt.Refund();
+        Assert.Equal(5, _points.Get("Twitch", "1"));
     }
 
     private static PointsCurrency ImportedRules()

@@ -139,8 +139,13 @@ Let everyone start again from zero, for example each month. Open the **Automatic
 Pick **Never** to turn it off. It is off at first, also after an update.
 
 - The reset happens at midnight on your computer. If Cuebot is closed or the computer sleeps, it happens when Cuebot
-  runs again, and only **once**, even if you missed several.
-- Cuebot makes a backup before every reset. If the backup fails, nothing is reset and Cuebot tries again later.
+  runs again, and only **once**, even if you missed several. The reset waits for chat predictions and paid giveaways to end,
+  paid media requests to leave the queue and pending store purchases to be settled.
+- After copying or restoring a profile, changing the balance variable or time zone, or a gap of more than 90 days
+  between calendar checks, confirm the schedule again. Until then everyone keeps their points.
+- When you edit a schedule, the old one stays on until you confirm the new one or pick **Never**.
+- Cuebot backs up the balances before deleting them. If the backup fails or someone earns or spends these points
+  during the backup, Cuebot keeps the balances and tries again in ten minutes.
 - Only this kind of points goes back to zero. Ranks start again too, but the **Rank down** trigger does not run.
 
 ## Linked accounts

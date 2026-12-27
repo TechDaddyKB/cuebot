@@ -96,6 +96,33 @@ public sealed class YouTubeEraseTests : IDisposable
         return (store, giveaway, polls, media, spending, credits, session, subathon);
     }
 
+    [Theory]
+    [InlineData("store")]
+    [InlineData("giveaway")]
+    [InlineData("media")]
+    public async Task Pending_refunds_follow_a_moved_balance_and_hold_its_reset(string pending)
+    {
+        var s = await FillAll();
+        _h.Points.UpdateSettings(p => p.Ranks = [new("Gold", 1500)]);
+        _h.Links.Link(new LinkedAccount("youtube", Channel, Name), new LinkedAccount("twitch", "7", Name));
+        var ranks = new List<string>();
+        using var watch = _h.Bus.Subscribe(e => { if (e.Type is PointsEvents.RankUp or PointsEvents.RankDown) ranks.Add(e.Type); });
+        _h.Viewers.Forget("youtube", Channel, Name);
+        Assert.Equal("Gold", _h.Points.GetRank("twitch", "7").Rank!.Name);
+        Assert.Empty(ranks);
+        s.Polls.CancelPrediction();
+        if (pending != "store") foreach (var r in s.Store.Pending) s.Store.Reject(r.Id);
+        if (pending != "giveaway") s.Giveaway.Cancel();
+        if (pending != "media") s.Media.Clear();
+        _h.Points.BackupBeforeReset = () => "before.zip";
+        _h.Points.ScheduleReset(null, PointsResetEvery.Day);
+        _h.Clock.Now += TimeSpan.FromDays(1);
+        _h.Points.Tick(_h.Clock.Now);
+        await _h.Points.ResetDone;
+        Assert.Equal("Gold", _h.Points.GetRank("twitch", "7").Rank!.Name);
+        Assert.Empty(ranks);
+    }
+
     [Fact]
     public async Task Forget_reaches_every_store_and_leaves_the_totals_and_the_twitch_viewer_alone()
     {

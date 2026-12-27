@@ -8,6 +8,17 @@ public sealed partial class PointsService
     private static readonly TimeSpan ResetRetry = TimeSpan.FromMinutes(10);
     private DateTimeOffset? _resetFailed;
     private bool _resetting;
+    private readonly Dictionary<string, long> _resetGeneration = new(StringComparer.OrdinalIgnoreCase);
+    internal event Action<HashSet<string>>? CollectRefundableCurrencies;
+
+    // Collect outside the points lock. Each store can call Points while holding its own lock.
+    private HashSet<string> HeldCurrencies()
+    {
+        var held = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        CollectRefundableCurrencies?.Invoke(held);
+        lock (_gate)
+            return held.Select(name => Find(name)?.VariableName).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
 
     /// <summary>
     /// Makes a backup that holds every balance and returns its name; throws when it cannot. Set by the app. Without it, or
@@ -29,11 +40,29 @@ public sealed partial class PointsService
     /// <exception cref="InvalidOperationException">Unknown currency.</exception>
     public void ScheduleReset(string? currency, PointsResetEvery every, DateOnly? first = null)
     {
+        if (!Enum.IsDefined(every)) throw new InvalidOperationException("Unknown reset schedule.");
         var today = Today;
-        UpdateCurrency(currency, c => c.Reset = every == PointsResetEvery.Never ? null : new PointsReset
+        lock (_gate)
         {
-            Every = every, First = first ?? new PointsReset { Every = every }.NextAfter(today), Last = today, Confirmed = true,
-        });
+            if (every == PointsResetEvery.Never)
+            {
+                UpdateCurrency(currency, c => c.Reset = null);
+                return;
+            }
+            CheckCalendar(today, checkpoint: false);
+            var key = Resolve(currency).VariableName;
+            UpdateSettings(s => All(s).First(c => c.VariableName == key).Reset = new PointsReset
+            {
+                Every = every, First = first ?? new PointsReset { Every = every }.NextAfter(today), Last = today, Confirmed = true,
+            }, confirmReset: true);
+            try { SavePermission(today); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Resolve(key).Reset!.Confirmed = false;
+                _file?.ScheduleSave();
+                throw new InvalidOperationException("Could not save the reset schedule. Check your disk space and try again.", ex);
+            }
+        }
     }
 
     private DateOnly LocalDate(DateTimeOffset now) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, _time.LocalTimeZone).DateTime);
@@ -47,7 +76,13 @@ public sealed partial class PointsService
         var today = LocalDate(now);
         lock (_gate)
         {
-            if (_resetting || _disposed) return;
+            if (_resetting || _disposed || !All(_settings).Any(c => c.Reset?.Confirmed == true)) return;
+            try { CheckCalendar(today); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _log.Error("Points", "Could not check the reset schedule", ex);
+                return;
+            }
             var due = All(_settings).Where(c => IsDue(c, today)).Select(c => c.VariableName).ToArray();
             if (due.Length == 0 || _resetFailed is { } failed && (now - failed).Duration() < ResetRetry) return;
             _resetting = true;
@@ -62,29 +97,58 @@ public sealed partial class PointsService
     {
         try
         {
+            var held = HeldCurrencies();
+            var snapshots = variables.Where(v => !held.Contains(v))
+                .ToDictionary(v => v, _vars.BeforeReset);
             var backup = "";
-            if (variables.Any(v => _vars.ValuesOf(v).Count > 0))
+            if (snapshots.Values.Any(s => s.Any))
             {
-                _vars.Flush();
-                _file?.Flush();
+                _vars.FlushChecked();
+                if (_file?.TrySave() is { } error) throw new IOException("Could not save the points settings.", error);
                 backup = (BackupBeforeReset ?? throw new InvalidOperationException("Backups are not available"))();
+                if (string.IsNullOrWhiteSpace(backup)) throw new IOException("No backup was made.");
             }
-            foreach (var variable in variables)
+            held = HeldCurrencies();
+            foreach (var (variable, snapshot) in snapshots)
             {
                 string name;
                 int removed;
                 lock (_gate)
                 {
-                    // Turned off, changed or closed while the backup was made.
-                    if (_disposed || Find(variable) is not { } c || !IsDue(c, today)) continue;
+                    if (_disposed || Today != today || _zone != _time.LocalTimeZone.Id ||
+                        Find(variable) is not { } c || c.VariableName != variable || !IsDue(c, today) ||
+                        held.Contains(variable)) continue;
                     name = c.Name;
-                    removed = _vars.DeleteMany(c.VariableName);
-                    c.Reset!.Last = today;
+                    removed = _vars.Locked(() =>
+                    {
+                        if (!snapshot.Unchanged()) return -1;
+                        // Commit the date first. A crash can skip this reset, never repeat it on fresh earnings.
+                        var previous = c.Reset!.Last;
+                        c.Reset.Last = today;
+                        try
+                        {
+                            _file?.ScheduleSave();
+                            if (_file?.TrySave() is { } failure) throw new IOException("Could not save the reset date.", failure);
+                            SavePermission(today);
+                        }
+                        catch
+                        {
+                            c.Reset.Last = previous;
+                            _file?.ScheduleSave();
+                            throw;
+                        }
+                        _resetGeneration[variable] = _resetGeneration.GetValueOrDefault(variable) + 1;
+                        return _vars.DeleteMany(variable);
+                    });
                 }
-                // Balances first: if Cuebot stops in between, the reset runs again at once instead of being lost.
-                _vars.Flush();
-                lock (_gate) _file?.ScheduleSave();
-                _file?.Flush();
+                if (removed < 0)
+                {
+                    _log.Warn("Points", "Balances changed during backup. The reset will wait for a fresh backup.");
+                    lock (_gate) _resetFailed = now;
+                    return;
+                }
+                if (removed > 0) _vars.NotifyReset();
+                _vars.FlushChecked();
                 _log.Info("Points", $"Scheduled reset of {removed} {name} balance(s)" + (backup.Length > 0 ? $"; they are in the backup {backup}" : ""));
                 Changed?.Invoke(new PointsChange("", "", "", 0, 0, "reset", name));
             }
@@ -93,7 +157,7 @@ public sealed partial class PointsService
         catch (Exception ex)
         {
             lock (_gate) _resetFailed = now;
-            _log.Error("Points", "The scheduled reset did not run, because no backup could be made. Nothing was changed; trying again in 10 minutes", ex);
+            _log.Error("Points", "The scheduled reset could not finish. Check backups and disk space. Pending resets retry in 10 minutes.", ex);
         }
         finally
         {

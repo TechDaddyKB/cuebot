@@ -113,6 +113,20 @@ public sealed class UserVariables : IViewerDataStore, IDisposable
         return found;
     }
 
+    // The backup runs without holding either store lock. Compare immutable entry identities under Locked
+    // before deleting anything, including balances first created while the backup was running.
+    internal (bool Any, Func<bool> Unchanged) BeforeReset(string name)
+    {
+        lock (_gate)
+        {
+            var entries = Entries().ToArray();
+            if (entries.Any(e => !e.Persisted)) throw new IOException("Temporary balances cannot be backed up.");
+            return (entries.Length > 0, () => entries.SequenceEqual(Entries(), ReferenceEqualityComparer.Instance));
+        }
+
+        IEnumerable<Entry> Entries() => _users.Values.Select(u => u.Vars.GetValueOrDefault(name)).OfType<Entry>();
+    }
+
     /// <summary>Deletes one variable of every user like <see cref="SetMany"/>: <see cref="BulkChanged"/> once, no <see cref="Changed"/> each.</summary>
     internal int DeleteMany(string name)
     {
@@ -125,9 +139,11 @@ public sealed class UserVariables : IViewerDataStore, IDisposable
                 if (old.Persisted) MarkDirty();
                 RemoveIfEmpty(user);
             }
-        if (count > 0) BulkChanged?.Invoke();
+        if (count > 0) Interlocked.Increment(ref _version);
         return count;
     }
+
+    internal void NotifyReset() => BulkChanged?.Invoke();
 
     public object? Get(string platform, string userId, string name)
     {
@@ -210,10 +226,10 @@ public sealed class UserVariables : IViewerDataStore, IDisposable
         };
     }
 
-    internal void SaveMovedBalances()
+    internal void FlushChecked()
     {
         Save();
-        if (_file?.TrySave() is { } error) throw new IOException("Could not save moved balances.", error);
+        if (_file?.TrySave() is { } error) throw new IOException("Could not save viewer balances.", error);
     }
 
     /// <summary>Atomically adds <paramref name="amount"/> (negative to decrement); missing starts at 0. Returns the new value.</summary>

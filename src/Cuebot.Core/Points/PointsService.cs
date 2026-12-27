@@ -213,7 +213,8 @@ public sealed partial class PointsService : IPeriodicService, IViewerDataStore, 
         _groups = groups;
         _adapters = adapters?.ToArray() ?? [];
         _time = time ?? TimeProvider.System;
-        lock (_gate) Normalize(_settings);
+        Normalize(_settings);
+        LoadPermission();
         _subscription = bus.Subscribe(Handle);
     }
 
@@ -234,7 +235,9 @@ public sealed partial class PointsService : IPeriodicService, IViewerDataStore, 
     /// variable is rejected and nothing changes.
     /// </summary>
     /// <exception cref="InvalidOperationException">Duplicate currency name or variable.</exception>
-    public void UpdateSettings(Action<PointsSettings> change)
+    public void UpdateSettings(Action<PointsSettings> change) => UpdateSettings(change, confirmReset: false);
+
+    private void UpdateSettings(Action<PointsSettings> change, bool confirmReset)
     {
         bool renamed;
         lock (_gate)
@@ -244,6 +247,11 @@ public sealed partial class PointsService : IPeriodicService, IViewerDataStore, 
             change(copy);
             Normalize(copy);
             Validate(copy);
+            // Only ScheduleReset can approve a new schedule or a different balance variable.
+            if (!confirmReset)
+                foreach (var c in All(copy))
+                    if (c.Reset is { Confirmed: true } reset && !All(_settings).Any(old =>
+                        old.VariableName == c.VariableName && Json.Same(old.Reset, reset))) reset.Confirmed = false;
             foreach (var p in typeof(PointsSettings).GetProperties())
             {
                 if (p.CanWrite) p.SetValue(_settings, p.GetValue(copy));

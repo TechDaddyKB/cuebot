@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO.Compression;
 using System.Text.Json;
 using Cuebot.Core;
+using Cuebot.Core.Points;
 using Cuebot.Core.Storage;
 using Cuebot.Speech;
 
@@ -149,7 +150,7 @@ public sealed class BackupService
     /// <exception cref="IOException">The file could not be read. The backup of everything else stays.</exception>
     public BackupInfo CreateWith(string reason, string file, AppPaths profile)
     {
-        var info = Create(reason);
+        var info = CreateComplete(reason);
         var entry = Path.GetRelativePath(Root, profile.File(file)).Replace('\\', '/');
         using var zip = ZipFile.OpenRead(info.Path);
         return zip.GetEntry(entry) is null ? throw new IOException($"{file} could not be put in the backup {info.Name}") : info;
@@ -173,7 +174,7 @@ public sealed class BackupService
                 {
                     var skipped = new List<string>();
                     foreach (var file in DataFiles())
-                        if (!AddFile(zip, file, complete)) skipped.Add(Relative(file));
+                        if (!IsResetPermission(file) && !AddFile(zip, file, complete)) skipped.Add(Relative(file));
                     if (skipped.Count > 0)
                     {
                         var comment = SkippedComment + JsonSerializer.Serialize(skipped);
@@ -447,7 +448,7 @@ public sealed class BackupService
         return DataFiles().Where(file =>
         {
             var relative = Relative(file);
-            return restored.Contains(relative) || (!skipped.Contains(relative) && File.GetLastWriteTime(file) > made);
+            return IsResetPermission(file) || restored.Contains(relative) || (!skipped.Contains(relative) && File.GetLastWriteTime(file) > made);
         }).Select(Relative).ToArray();
     }
 
@@ -462,7 +463,11 @@ public sealed class BackupService
     private string Relative(string file) => Path.GetRelativePath(Root, file).Replace('\\', '/');
 
     /// <summary>What of a backup is put back: never an excluded folder or file, or a secret store or key at any depth.</summary>
+    private static bool IsResetPermission(string path) =>
+        string.Equals(Path.GetFileName(path), PointsService.ResetPermissionFile, StringComparison.OrdinalIgnoreCase);
+
     private static bool IsRestored(string relative) =>
+        !IsResetPermission(relative) &&
         !ExcludedFolders.Contains(relative.Split('/', 2)[0]) && !ExcludedFiles.Contains(relative) && !IsSecretFile(Path.GetFileName(relative));
 
     private void ClearPending()
