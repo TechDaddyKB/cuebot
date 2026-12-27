@@ -21,7 +21,15 @@ internal sealed partial class SourceTextField
     // Read only data used by this step, after the preceding steps have supplied their arguments.
     internal async Task PrepareAsync(string name, CancellationToken ct)
     {
+        if (name.StartsWith("lookup", StringComparison.Ordinal)) return;
         var at = name.IndexOf("user", StringComparison.Ordinal);
+        if (name == "quotelatest") await run.LastQuote.PrepareAsync(ct).ConfigureAwait(false);
+        if (name == "streamchattercount" || at >= 0 && (name.StartsWith("random", StringComparison.Ordinal) || name.EndsWith("userinchat", StringComparison.Ordinal)))
+            await run.Present.PrepareAsync(ct).ConfigureAwait(false);
+        if (name.StartsWith("top", StringComparison.Ordinal) && Currency(name[3..].TrimStart("0123456789".ToCharArray())) is { } top)
+            await run.Board(top.VariableName).PrepareAsync(ct).ConfigureAwait(false);
+        if (at >= 0 && name.EndsWith("position", StringComparison.Ordinal) && Currency(name[(at + 4)..^8]) is { } rank)
+            await run.Board(rank.VariableName).PrepareAsync(ct).ConfigureAwait(false);
         if (at < 0)
         {
             if (StreamValue(name) is not null) return;
@@ -63,7 +71,7 @@ internal sealed partial class SourceTextField
         var suffix = name[(at + 4)..];
         SourceTextQuery? detail = suffix switch
         {
-            "avatar" or "accountdate" or "accountdays" => SourceTextQuery.User,
+            "avatar" or "accountage" or "accountdate" or "accountdays" => SourceTextQuery.User,
             "streamgame" or "streamgamename" or "streamtitle" => SourceTextQuery.Channel,
             "streamislive" => SourceTextQuery.Stream,
             "isfollower" or "followage" or "followdate" or "followdays" or "followmonths" or "followyears" => SourceTextQuery.Follow,

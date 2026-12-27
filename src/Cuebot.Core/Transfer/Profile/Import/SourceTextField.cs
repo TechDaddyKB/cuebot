@@ -16,14 +16,23 @@ internal sealed partial class SourceTextField(SourceTextRun run, ActionRunContex
     private int _calls;
 
     private string? Arg(string key) => context.Args.TryGetValue(key, out var value) ? VariableResolver.Format(value) : null;
-    private string Platform => Arg("platform")?.ToLowerInvariant() switch
+    private string? _platform;
+    private string Platform => _platform ??= PlatformOf();
+    private string PlatformOf()
     {
-        "twitch" => "Twitch", "kick" => "Kick", "youtube" => "YouTube", _ => Arg("platform") ?? "",
-    };
+        // Direct platform events can carry just the event type. Chat and commands supply a platform.
+        var explicitName = Arg("platform");
+        var name = string.IsNullOrEmpty(explicitName) ? Arg("eventType")?.Split('.', 2)[0] : explicitName;
+        return name?.ToLowerInvariant() switch
+        {
+            "twitch" => "Twitch", "kick" => "Kick", "youtube" => "YouTube",
+            _ => explicitName ?? "",
+        };
+    }
     private string? Value(string key) => Arg(key) ?? run.Read(Platform, "", key);
 
     [GeneratedRegex(@"\\[\\%~$]|%[\p{L}\p{Nd}_.\[\]]+(?::[^%\r\n]{1,100})?%|~[\p{L}\p{Nd}_.\[\]]+(?::[^~\r\n]{1,100})?~|\$\p{L}[\p{L}\p{Nd}_]*(?::[0-9]+(?:[A-Za-z][A-Za-z0-9]*)?)?", RegexOptions.CultureInvariant)]
-    private static partial Regex Token();
+    internal static partial Regex Token();
 
     public string Render(string text, int depth = 0, bool math = false)
     {
@@ -80,6 +89,16 @@ internal sealed partial class SourceTextField(SourceTextRun run, ActionRunContex
             _ => throw new InvalidOperationException(),
         }, Inv);
         if (TextCodes.Numbered().Match(name) is { Success: true } match) return Numbered(match);
+        if (name.StartsWith("lookup", StringComparison.Ordinal))
+        {
+            if (name == "lookupsuccess") return Arg("targetFound");
+            if (Same(Arg("targetFound"), "false")) return "";
+            return name switch
+            {
+                "lookupusername" => Arg("targetUserName"), "lookupdisplayname" => Arg("targetUser"),
+                "lookupid" => Arg("targetUserId"), "lookupavatarurl" => Arg("targetProfileImageUrl"), _ => null,
+            };
+        }
         if (name.Contains("user", StringComparison.Ordinal)) return UserValue(name);
         if (name.StartsWith("top", StringComparison.Ordinal)) return Leaders(name);
         return name switch
@@ -93,14 +112,17 @@ internal sealed partial class SourceTextField(SourceTextRun run, ActionRunContex
             "subsgiftedlifetimeamount" => Arg("cumulativeTotal") ?? Arg("totalGifted"),
             "subsgiftedamount" => Arg("total") ?? Arg("gifts"),
             "donationamount" => Arg("formattedAmount"),
+            "amountnumberdigits" when decimal.TryParse(Arg("amount"), NumberStyles.Float, Inv, out var amount)
+                && Math.Abs(amount) <= decimal.MaxValue / 100 => (decimal.Truncate(amount) * 100).ToString(Inv),
             "donationamountnumberdigits" when decimal.TryParse(Arg("amount"), NumberStyles.Float, Inv, out var n)
                 && Math.Abs(n) <= decimal.MaxValue / 100 => (n * 100).ToString("G29", Inv),
             "quotedatetime" => Date(Arg("quoteDate"))?.ToString("d", Inv),
             "quotetotal" => run.Services.Quotes?.Count.ToString(Inv),
-            "quotelatest" => run.LastQuote,
+            "quotelatest" => run.LastQuote.Value,
             "quoterandom" => run.Services.Quotes?.RandomQuote()?.Text,
             "streamingplatform" => Platform.Length == 0 ? null : Platform,
-            "streamchattercount" => run.Services.Users is null ? null : Present.Count().ToString(Inv),
+            "streamcurrentscene" => Arg("obsScene") ?? Arg("slobsScene"),
+            "streamchattercount" => run.Services.Users is null || run.Present.Value is null ? null : Present.Count().ToString(Inv),
             "streamstartdate" => Started?.ToString("d", Inv),
             "streamstarttime" => Started?.ToString("t", Inv),
             "streamstartdatetime" => Started?.ToString("g", Inv),
@@ -121,9 +143,15 @@ internal sealed partial class SourceTextField(SourceTextRun run, ActionRunContex
     private static bool Same(string? a, string? b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
     private string[]? _words;
-    private string[] Words => _words ??= TextCodes.Number(Arg("inputCount") ?? "") is { } count
-        ? Enumerable.Range(0, Math.Min(4096, count)).Select(i => Arg("input" + i.ToString(Inv)) ?? "").ToArray()
-        : (Arg("rawInput") ?? Arg("input") ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+    private string[] Words => _words ??= Arguments();
+    private string[] Arguments()
+    {
+        if (TextCodes.Number(Arg("inputCount") ?? "") is { } count)
+            return Enumerable.Range(0, Math.Min(4096, count)).Select(i => Arg("input" + i.ToString(Inv)) ?? "").ToArray();
+        if (Arg("input0") is not null)
+            return Enumerable.Range(0, 4096).Select(i => Arg("input" + i.ToString(Inv))).TakeWhile(s => s is not null).Cast<string>().ToArray();
+        return (Arg("rawInput") ?? Arg("input") ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+    }
     private string[] Delimited => string.Join(' ', Words).Split('|', StringSplitOptions.RemoveEmptyEntries).Select(s => s.Trim()).ToArray();
 
     private string? Numbered(Match match)

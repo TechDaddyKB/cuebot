@@ -10,7 +10,7 @@ internal sealed partial class SourceTextField
 {
     private sealed record Person(string Login, string Display, string Id, string? Prefix, UserRecord? Saved);
     private readonly Dictionary<string, Person?> _people = new(StringComparer.Ordinal);
-    private IEnumerable<UserRecord> Present => run.Present.Where(u => !u.IsBotAccount && (Platform is "" or "All" || Same(u.Platform, Platform)));
+    private IEnumerable<UserRecord> Present => (run.Present.Value ?? []).Where(u => !u.IsBotAccount && (Platform is "" or "All" || Same(u.Platform, Platform)));
 
     private Person? Select(string who)
     {
@@ -114,9 +114,13 @@ internal sealed partial class SourceTextField
                 if (tier is null && Same(platform, "Kick") && Get("Months") is not null) return suffix == "subtier" ? "1" : "Tier 1";
                 return tier switch { "1" or "1000" => "Tier 1", "2" or "2000" => "Tier 2", "3" or "3000" => "Tier 3", _ => tier };
             case "totalchatmessagessent": return saved?.MessageCount.ToString(Inv);
+            case "inchat" when id.Length > 0 && run.Services.Users is not null && run.Present.Value is not null:
+                return VariableResolver.Format(Present.Any(u => Same(u.Platform, platform) && Same(u.UserId, id)));
+            case "lastseenage": return saved is not null && saved.LastSeen <= _now ? Distance(saved.LastSeen.UtcDateTime, _now.UtcDateTime) : null;
             case "lastseendate": return saved?.LastSeen.ToString("d", Inv);
             case "lastseenprecise": return saved?.LastSeen.ToString("G", Inv);
             case "lastseendays": return saved is null ? null : (_now - saved.LastSeen).Days.ToString(Inv);
+            case "accountage": return Date(Get("CreatedAt")) is { } start && start <= _now ? Distance(start.UtcDateTime, _now.UtcDateTime) : null;
             case "accountdate": return Date(Get("CreatedAt"))?.ToString("d", Inv);
             case "accountdays": return Get("AccountAgeDays") ?? (Date(Get("CreatedAt")) is { } created ? (_now - created).Days.ToString(Inv) : null);
             case "streamgame" or "streamgamename": return Get("Game");
@@ -151,7 +155,8 @@ internal sealed partial class SourceTextField
         if (format == "position")
         {
             var accounts = run.Services.Links?.LinkedTo(platform, id) ?? [new LinkedAccount(platform, id, "")];
-            var row = run.Board(currency.VariableName).FirstOrDefault(r => accounts.Any(a => Same(r.Platform, a.Platform) && Same(r.UserId, a.UserId)));
+            if (run.Board(currency.VariableName).Value is not { } board) return null;
+            var row = board.FirstOrDefault(r => accounts.Any(a => Same(r.Platform, a.Platform) && Same(r.UserId, a.UserId)));
             return (row?.Rank ?? 0).ToString(Inv);
         }
         if (format is "next" or "nextdisplay") amount = currency.Thresholds.Where(n => n > amount).DefaultIfEmpty().Min();
@@ -164,7 +169,8 @@ internal sealed partial class SourceTextField
         while (end < name.Length && char.IsAsciiDigit(name[end])) end++;
         if (run.Services.Points is null || TextCodes.Number(name[3..end]) is not { } count ||
             count is < 1 or > 100 || Currency(name[end..]) is not { } currency) return null;
-        return string.Join(", ", run.Board(currency.VariableName).Take(count)
+        if (run.Board(currency.VariableName).Value is not { } board) return null;
+        return string.Join(", ", board.Take(count)
             .Select((row, i) => FormattableString.Invariant($"{i + 1}. {row.UserName} ({row.Points:N0})")));
     }
 }

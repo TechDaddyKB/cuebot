@@ -126,8 +126,17 @@ public sealed class SourceTextRunTests : IDisposable
     public void All_runtime_names_have_a_test_row_on_a_non_English_machine()
     {
         CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("tr-TR");
+        _context.Args["targetFound"] = true;
+        _context.Args["targetUserName"] = "bo";
+        _context.Args["targetUser"] = "Bo";
+        _context.Args["targetUserId"] = "222";
+        _context.Args["targetProfileImageUrl"] = "portrait";
+        _context.Args["obsScene"] = "Scene";
         var expected = new Dictionary<string, string>
         {
+            ["lookupusername"] = "bo", ["lookupdisplayname"] = "Bo", ["lookupid"] = "222", ["lookupavatarurl"] = "portrait",
+            ["lookupsuccess"] = "true", ["amountnumberdigits"] = "100", ["streamcurrentscene"] = "Scene",
+            ["useraccountage"] = "3 days, 5 hours, 6 minutes, 7 seconds", ["userinchat"] = "true", ["userlastseenage"] = "0 seconds",
             ["adnextduration"] = "60", ["adsnoozecount"] = "2", ["twitchadsnoozecount"] = "2", ["twitchadnextduration"] = "60",
             ["subsgiftedlifetimeamount"] = "16",
             ["date"] = "03/04/2026", ["dateday"] = "04", ["datemonth"] = "03", ["datemonthname"] = "March",
@@ -214,6 +223,8 @@ public sealed class SourceTextRunTests : IDisposable
         Assert.Equal("ada/$arg1username", _context.Resolve("$targetusername/$arg1username"));
         _context.Args["targetUserName"] = "eve";
         Assert.Equal("eve", _context.Resolve("$targetusername"));
+        _context.Args["targetFound"] = false;
+        Assert.Equal("/false", _context.Resolve("$lookupusername/$lookupsuccess"));
         _context.Args["hasNoTarget"] = true;
         Assert.Equal("$targetusername", _context.Resolve("$targetusername"));
         _context.Args["isLive"] = false;
@@ -240,6 +251,22 @@ public sealed class SourceTextRunTests : IDisposable
         _engine.RunCompleted += run => { if (run.ActionName == "child") answer = run.Arguments?["answer"] as string; };
         Assert.True(await _engine.RunAsync(action, _context.Args));
         Assert.Equal(Viewer + (child ? "/1/2" : "/$randomnumber1/$count(xx,x)$"), answer);
+    }
+
+    [Fact]
+    public async Task Platform_events_without_chat_arguments_can_read_their_own_channel()
+    {
+        var action = new ActionDefinition
+        {
+            SourceText = true, ConcurrentSubActions = true,
+            SubActions = [Set("a", "$streamtitle/$streamingplatform/$arg1text"), Set("b", "$streamgame/$top10coins/$randomusername")],
+        };
+        IReadOnlyDictionary<string, object?>? final = null;
+        _engine.RunCompleted += run => final = run.Arguments;
+        Assert.True(await _engine.RunAsync(action, new Dictionary<string, object?> { ["eventType"] = "twitch.raid", ["input0"] = Viewer }));
+        Assert.Equal(Viewer + "/Twitch/" + Viewer, final!["a"]);
+        Assert.Equal("Chess/1. ada (1,234)/Ada", final["b"]);
+        Assert.Single(_provider.Calls);
     }
 
     [Fact]
