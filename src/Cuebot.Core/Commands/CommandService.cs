@@ -60,6 +60,7 @@ public sealed class CommandService : IPeriodicService, IDisposable
         var text = args.GetString("message");
         if (text.Length == 0) return results;
 
+        CommandCandidate? winner = null;
         foreach (var command in _store.Snapshot)
         {
             if (!command.Enabled || command.Commands.Count == 0) continue;
@@ -73,6 +74,12 @@ public sealed class CommandService : IPeriodicService, IDisposable
             CommandMatch? match;
             try
             {
+                if (command.ExtraRules?.Routing is { } routing)
+                {
+                    if (CommandCandidate.OwnerMatches(routing, args))
+                        winner = CommandCandidate.Choose(winner, command, text);
+                    continue;
+                }
                 match = CommandMatcher.MatchAny(text, command.Commands, command.Mode, command.Location, command.CaseSensitive);
             }
             catch (Exception ex)
@@ -80,20 +87,24 @@ public sealed class CommandService : IPeriodicService, IDisposable
                 _log.Error(Source, $"Matching '{command.Name}' failed", ex);
                 continue;
             }
-            if (match is null) continue;
+            if (match is not null) Process(command, match);
+        }
+        if (winner is not null) Process(winner.Command, winner.Match);
+        return results;
 
+        void Process(CommandDefinition command, CommandMatch match)
+        {
             var decision = Decide(command, args, finalAnswer: false);
             if (decision.NeedsLookup)
             {
                 StartLookup(command, match, args, decision);
-                continue;
+                return;
             }
             var e = decision.Allowed ? Evaluate(command, match, args) : Denied(command, match, args, decision.Reason);
-            if (e is null) continue;
+            if (e is null) return;
             results.Add(e);
             _bus.Publish(e);
         }
-        return results;
     }
 
     /// <summary>

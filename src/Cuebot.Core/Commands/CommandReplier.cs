@@ -94,7 +94,9 @@ public sealed class CommandReplier : IPeriodicService, IDisposable
             if (!other.Enabled || string.IsNullOrWhiteSpace(other.Reply) || other.Commands.Count == 0) continue;
             try
             {
-                if (CommandMatcher.MatchAny(text, other.Commands, other.Mode, other.Location, other.CaseSensitive) is not null)
+                if (other.ExtraRules?.Routing is not null
+                    ? CommandCandidate.Choose(null, other, text) is not null
+                    : CommandMatcher.MatchAny(text, other.Commands, other.Mode, other.Location, other.CaseSensitive) is not null)
                     return $"it would run the reply command '{other.Name}'";
             }
             catch (Exception)
