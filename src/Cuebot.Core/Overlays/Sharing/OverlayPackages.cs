@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Cuebot.Core.Overlays.Widgets;
+using Cuebot.Core.Overlays.Wheels;
 
 namespace Cuebot.Core.Overlays.Sharing;
 
@@ -107,6 +108,7 @@ public sealed partial class OverlayPackages(OverlayStore overlays, ElementStore 
                     ["builtIn"] = BuiltInWidgets.KindOf(element),
                     ["cuebot"] = cuebots,
                 };
+                if (Wheel.From(element) is { } wheel) widgets[id]!["wheel"] = WithoutActions(wheel);
                 node["widget"] = id;
                 foreach (var (_, get) in Panes) Collect(get(widget), assetNames);
             }
@@ -233,6 +235,13 @@ public sealed partial class OverlayPackages(OverlayStore overlays, ElementStore 
         }
     }
 
+    // Shared wheels carry their design only. Never let a package point at an action on the receiving profile.
+    private static JsonNode WithoutActions(Wheel design)
+    {
+        design.Validate();
+        return (design with { Fallback = null, Prizes = design.Prizes.Select(p => p with { Action = null }).ToArray() }).Settings();
+    }
+
     private OverlayLayer? AddWidget(Overlay overlay, ZipArchive zip, string id, JsonObject info, string layerName)
     {
         string Pane(string file) =>
@@ -250,6 +259,15 @@ public sealed partial class OverlayPackages(OverlayStore overlays, ElementStore 
             else
             {
                 settings = new JsonObject { ["builtIn"] = builtIn };
+                if (builtIn == "wheel")
+                {
+                    widget = shipped;
+                    try { settings["wheel"] = WithoutActions(info["wheel"]?.Deserialize<Wheel>(JsonSerializerOptions.Web) ?? Wheel.Sample()); }
+                    catch (Exception ex) when (ex is JsonException or InvalidOperationException)
+                    {
+                        throw new PackageFormatException("Check the prize wheel in this package.", ex);
+                    }
+                }
                 // The alert box and media player keep Cuebot's own code; their settings and CSS come from the package.
                 if (Privileged.Contains(builtIn)) widget = shipped with { Data = widget.Data, CssOverride = widget.CssOverride };
             }

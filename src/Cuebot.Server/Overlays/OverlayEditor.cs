@@ -7,6 +7,7 @@ using System.Text.Json.Nodes;
 using Cuebot.Core.Overlays;
 using Cuebot.Core.Overlays.Events;
 using Cuebot.Core.Overlays.Widgets;
+using Cuebot.Core.Overlays.Wheels;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 
@@ -71,6 +72,10 @@ internal sealed class OverlayEditor(Func<ServerSettings> settings, ServerService
             case ["edit", "api", "assets"] when isPost:
                 await UploadAsync(context).ConfigureAwait(false);
                 return true;
+            case ["edit", "api", var o, var l, "wheel"] when Find(o, l) is (_, { ElementId: { } element })
+                && BuiltInWidgets.KindOf(services.Elements?.Get(element)) == "wheel" && services.Wheels is { } wheels:
+                await WheelAsync(context, wheels, element, isPost).ConfigureAwait(false);
+                return true;
             case ["edit", "api", var o, var l] when Find(o, l) is (var overlay, var layer):
                 if (isPost) await SaveAsync(context, layer).ConfigureAwait(false);
                 else await JsonAsync(context, CodeJson(layer)).ConfigureAwait(false);
@@ -123,12 +128,59 @@ internal sealed class OverlayEditor(Func<ServerSettings> settings, ServerService
         };
         var alertBox = BuiltInWidgets.IsAlertBox(layer.ElementId is { } id ? services.Elements?.Get(id) : null)
                        && context.Request.Query["code"] != "1";
-        var page = OverlayServer.Resource(alertBox ? "alerts.html" : "editor.html")
+        var wheel = layer.ElementId is { } key && BuiltInWidgets.KindOf(services.Elements?.Get(key)) == "wheel";
+        var page = OverlayServer.Resource(wheel ? "wheel.html" : alertBox ? "alerts.html" : "editor.html")
             .Replace("/*CUEBOT_EDITOR*/{}", OverlayServer.ScriptJson(config), StringComparison.Ordinal)
             .Replace("{{title}}", WebUtility.HtmlEncode(layer.Name), StringComparison.Ordinal);
         context.Response.ContentType = "text/html; charset=utf-8";
         context.Response.Headers.CacheControl = "no-store";
         await context.Response.WriteAsync(page, context.RequestAborted).ConfigureAwait(false);
+    }
+
+    private async Task WheelAsync(HttpContext context, WheelService wheels, Guid id, bool post)
+    {
+        try
+        {
+            if (post)
+            {
+                var body = await ReadJsonAsync(context).ConfigureAwait(false);
+                var mode = body?["mode"]?.GetValue<string>();
+                if (mode == "reset") wheels.ResetOdds(id);
+                else if (mode == "cancel") wheels.CancelPending(id);
+                else
+                {
+                    var design = body?["design"]?.Deserialize<Wheel>(JsonSerializerOptions.Web) ?? throw new JsonException();
+                    design.Validate();
+                    if (mode == "test")
+                    {
+                        // An isolated draw. No event, timer, viewer, charge or change to the live wheel.
+                        var winner = design.TestSpin();
+                        await JsonAsync(context, new JsonObject { ["winner"] = winner }).ConfigureAwait(false);
+                        return;
+                    }
+                    if (mode == "simulate")
+                    {
+                        await JsonAsync(context, new JsonObject { ["wins"] = JsonSerializer.SerializeToNode(design.Simulate()) }).ConfigureAwait(false);
+                        return;
+                    }
+                    if (mode != "save") throw new JsonException();
+                    var name = body!["name"]?.GetValue<string>()?.Trim() ?? "";
+                    var rename = services.Elements?.Get(id)?.Name != name;
+                    wheels.Save(id, name, design);
+                    if (rename) services.Widgets?.Rename(id, name);
+                }
+            }
+            var response = JsonSerializer.SerializeToNode(wheels.Status(id), JsonSerializerOptions.Web)!.AsObject();
+            if (!context.Request.Query.ContainsKey("status"))
+                response["actions"] = JsonSerializer.SerializeToNode(services.Engine.Actions.Select(a =>
+                    new { a.Id, a.Name, ready = a.Enabled && services.Engine.WhyBlocked(a) is null }), JsonSerializerOptions.Web);
+            await JsonAsync(context, response).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException or IOException)
+        {
+            var reason = ex is InvalidOperationException ? ex.Message : "Check the settings and try again.";
+            await JsonAsync(context, new JsonObject { ["error"] = reason }, StatusCodes.Status400BadRequest).ConfigureAwait(false);
+        }
     }
 
     /// <summary>Set by the server once the widget port is bound.</summary>
