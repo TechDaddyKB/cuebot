@@ -21,6 +21,9 @@ internal sealed class SourceViewerReader(SourceCleaner cleaner, SourceReadLog lo
     private static readonly HashSet<string> AccountFields = new(StringComparer.Ordinal)
         { "Platform", "ID", "Username", "DisplayName", "Roles", "AccountDate", "FollowDate", "SubscribeDate", "SubscriberTier", "TotalBitsCheered", "$type" };
 
+    internal static IEnumerable<string> ViewerFields => Fields;
+    internal static IEnumerable<string> PlatformFields => AccountFields;
+
     private static readonly string[] LookupPlatforms = ["Twitch", "YouTube", "Trovo"];
 
     private readonly HashSet<Guid> _ids = [];

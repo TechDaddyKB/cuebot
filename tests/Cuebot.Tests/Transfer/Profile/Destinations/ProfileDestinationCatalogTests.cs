@@ -21,22 +21,22 @@ public sealed class ProfileDestinationCatalogTests
         // Expected counts from the storage, action, event, requirement, and overlay research ledgers:
         // - setting: 299 SettingsV3Model + 31 ApplicationSettingsV2Model + 1 hotfix setting (SettingsRestoreRequestID) = 331
         // - field: 489 non-settings fields across 90 models + 11 hotfix fields (3 TwitchRewardMigrationModel + 8 RecoveryRecord) + 47 nested fields and aliases = 547
-        //   (setting + field = 819 ledger rows across 92 models + 12 hotfix members + 8 private aliases and fields + 39 nested fields = 878)
+        //   plus 877 action, overlay and nested fields from the reader.
         // - action: 391 action type+mode rows across all 58 action types (0..57) + 5 streaming software target rows = 396
         // - event: 231 numbered event entries
         // - overlayWidget: 24 overlay item/widget kinds (0..21, 998, 999)
         // - requirement: 9 (8 concrete requirement kinds + RequirementsSetModel container)
         // - databaseTable: 6 SQLite tables (Commands, ImportedUsers, Quotes, SettingsBackupHistory, Statistics, Users)
-        // - recordType: 153 (22 command types + 18 game types + 113 stored record types)
+        // - recordType: 278 (22 command types + 18 game types + 113 stored record types + 125 reader types)
         Assert.Equal(331, Catalog.ByArea[DestinationArea.Setting].Count);
-        Assert.Equal(547, Catalog.ByArea[DestinationArea.Field].Count);
+        Assert.Equal(1424, Catalog.ByArea[DestinationArea.Field].Count);
         Assert.Equal(396, Catalog.ByArea[DestinationArea.Action].Count);
         Assert.Equal(231, Catalog.ByArea[DestinationArea.Event].Count);
         Assert.Equal(24, Catalog.ByArea[DestinationArea.OverlayWidget].Count);
         Assert.Equal(9, Catalog.ByArea[DestinationArea.Requirement].Count);
         Assert.Equal(6, Catalog.ByArea[DestinationArea.DatabaseTable].Count);
-        Assert.Equal(153, Catalog.ByArea[DestinationArea.RecordType].Count);
-        Assert.Equal(1697, Catalog.All.Count);
+        Assert.Equal(278, Catalog.ByArea[DestinationArea.RecordType].Count);
+        Assert.Equal(2699, Catalog.All.Count);
 
         // Every action type number 0..57 is represented.
         for (var typeNum = 0; typeNum <= 57; typeNum++)

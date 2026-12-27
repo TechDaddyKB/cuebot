@@ -28,7 +28,7 @@ internal sealed class SourceType(string name, SourceType? parent, IReadOnlyList<
         return false;
     }
 
-    private SourceType? Parent => parent;
+    internal SourceType? Parent => parent;
 }
 
 /// <summary>
@@ -66,6 +66,9 @@ internal static partial class SourceSchema
     private static readonly FrozenDictionary<string, FrozenDictionary<string, SourceChoice>> Names =
         Numbers.ToFrozenDictionary(l => l.Key, l => l.Value.Values.Where(c => c.Name is not null).DistinctBy(c => c.Name).ToFrozenDictionary(c => c.Name!, StringComparer.Ordinal), StringComparer.Ordinal);
     private static readonly FrozenDictionary<string, SourceType> Types = ReadTypes();
+
+    internal static IEnumerable<SourceType> Records => Types.Values;
+    internal static IEnumerable<SourceChoice> Choices(string list) => Numbers[list].Values;
 
     public static SourceType? Find(string? name) => name is not null && Types.TryGetValue(name, out var type) ? type : null;
 

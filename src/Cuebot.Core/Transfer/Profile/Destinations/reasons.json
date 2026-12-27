@@ -20,6 +20,7 @@
     "avatar_failure": "A failed state change can stop the rest of the steps in Cuebot.",
     "badge": "Badge details stay for reference. They cannot give anyone a role.",
     "chat_sender": "Cuebot uses the sending account set up for each chat. Check which account will speak.",
+    "check_detail": "Review this detail with the item it belongs to before using it.",
     "check_mode": "Check the individual steps. Each choice has its own transfer rules.",
     "clip_chat": "Cuebot makes the clip. Posting its link in chat takes another step.",
     "command_cancel": "Cuebot cancels runs by action. There is no single step to cancel everything.",

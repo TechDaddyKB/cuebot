@@ -103,8 +103,15 @@ public sealed class ProfileDestinationCatalog
         Lookup(DestinationArea.Setting, $"{modelName}.{memberName}");
 
     /// <summary>Looks up a non-setting model field by short model name and member name.</summary>
-    public ProfileDestinationEntry LookupField(string modelName, string memberName) =>
-        Lookup(DestinationArea.Field, $"{modelName}.{memberName}");
+    public ProfileDestinationEntry LookupField(string modelName, string memberName)
+    {
+        // A more specific rule (such as the private webhook ID) takes priority over a base field.
+        var key = $"{modelName}.{memberName}";
+        if (_byAreaAndKey.TryGetValue((DestinationArea.Field, key), out var direct)) return direct;
+        for (var type = SourceSchema.Find(modelName)?.Parent; type is not null; type = type.Parent)
+            if (_byAreaAndKey.TryGetValue((DestinationArea.Field, $"{type.Name}.{memberName}"), out var inherited)) return inherited;
+        return CreateUnknown(DestinationArea.Field, key);
+    }
 
     /// <summary>Looks up an event by its numeric event code.</summary>
     public ProfileDestinationEntry LookupEvent(int eventNumber) =>
