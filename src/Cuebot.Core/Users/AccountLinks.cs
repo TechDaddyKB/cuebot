@@ -12,6 +12,10 @@ public sealed class LinkedAccount
     public string UserId { get; set; } = "";
     public string UserName { get; set; } = "";
 
+    /// <summary>Added by an import. Shares balances and watch time, never command permissions.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Imported { get; set; }
+
     public LinkedAccount() { }
 
     public LinkedAccount(string platform, string userId, string userName)
@@ -163,6 +167,13 @@ public sealed class AccountLinks : IViewerDataStore
             if (group is null) return [new LinkedAccount(platform, userId, "")];
             return group.Accounts.Where(a => a.Key == key).Concat(group.Accounts.Where(a => a.Key != key)).Select(Copy).ToArray();
         }
+    }
+
+    /// <summary>Only the account itself and links confirmed in Cuebot count for access checks.</summary>
+    internal IReadOnlyList<LinkedAccount> ForAccess(string platform, string userId)
+    {
+        var accounts = LinkedTo(platform, userId);
+        return accounts[0].Imported ? [accounts[0]] : [.. accounts.Where(a => !a.Imported)];
     }
 
     /// <summary>The group this account belongs to, or null.</summary>
@@ -335,7 +346,7 @@ public sealed class AccountLinks : IViewerDataStore
 
     private static string Clean(string name) => name.Trim().TrimStart('@').ToLowerInvariant();
 
-    private static LinkedAccount Copy(LinkedAccount a) => new() { Platform = a.Platform, UserId = a.UserId, UserName = a.UserName };
+    private static LinkedAccount Copy(LinkedAccount a) => new() { Platform = a.Platform, UserId = a.UserId, UserName = a.UserName, Imported = a.Imported };
 
     private static AccountLinkGroup Copy(AccountLinkGroup g) =>
         new() { Id = g.Id, LinkedAt = g.LinkedAt, Accounts = g.Accounts.Select(Copy).ToList() };

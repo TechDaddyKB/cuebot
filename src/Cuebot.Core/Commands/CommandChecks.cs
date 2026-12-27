@@ -117,7 +117,7 @@ public sealed partial class CommandRequirements
             "@SUBSCRIBERS T2+" => chat.GetBool("isSubscriber") && Known(status?.TierAtLeast(viewer.Platform, viewer.Id, 2)),
             "@SUBSCRIBERS T3" => chat.GetBool("isSubscriber") && Known(status?.TierAtLeast(viewer.Platform, viewer.Id, 3)),
             // A user group of the same name wins, as with a command's allowed groups.
-            "@REGULARS" when groups?.Exists(group) != true => watch?.IsRegular(viewer.Platform, viewer.Id) == true,
+            "@REGULARS" when groups?.Exists(group) != true => watch?.IsRegularForAccess(viewer.Platform, viewer.Id) == true,
             _ => viewer.Id.Length > 0 && groups?.UsersIn(group.Trim()).Any(u => u.UserId == viewer.Id &&
                 string.Equals(u.Platform, viewer.Platform, StringComparison.OrdinalIgnoreCase)) == true,
         };

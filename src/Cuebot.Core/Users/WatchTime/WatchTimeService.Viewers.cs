@@ -27,12 +27,21 @@ public sealed partial class WatchTimeService
         lock (_gate) return _settings.RegularHours > 0 && IsRegular(Sum(Accounts(who)));
     }
 
+    /// <summary>Shared time via an imported link does not unlock commands.</summary>
+    internal bool IsRegularForAccess(string platform, string userId)
+    {
+        if (userId.Length == 0) return false;
+        if (_links is null) return IsRegular(platform, userId);
+        var accounts = _links.ForAccess(platform, userId);
+        lock (_gate) return IsRegular(accounts.Sum(a => _store.Get(a.Key)?.Minutes ?? 0));
+    }
+
     /// <summary>
     /// Whether <paramref name="group"/> is the built-in @Regulars (a user group of that name wins) and the viewer is one.
     /// </summary>
     internal bool IsInRegularsGroup(GroupStore groups, string group, string platform, string userId, string userName) =>
         Commands.BuiltInGroups.IsRegulars(group) && !groups.Exists(group)
-        && IsRegular(platform, userId.Length > 0 ? userId : FindUserId(platform, userName) ?? "");
+        && IsRegularForAccess(platform, userId.Length > 0 ? userId : FindUserId(platform, userName) ?? "");
 
     /// <summary>The minutes saved for this account alone, without the linked ones.</summary>
     public WatchTimeEntry? SavedFor(string platform, string userId)
