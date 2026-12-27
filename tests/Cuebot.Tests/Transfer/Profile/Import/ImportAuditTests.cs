@@ -44,7 +44,8 @@ public sealed class ImportAuditTests
             source.EventCommands.Select(c => c.EventType!.Number).Order());
         Assert.Equal(55, source.Commands.SelectMany(c => c.AllSteps()).Where(s => s.IsKnown).Select(s => s.Type?.Number).Distinct().Count());
         Assert.Equal(8, source.Commands.SelectMany(c => c.Requirements).Select(r => r.Kind).Distinct().Count());
-        Assert.True(source.Report.Unknown.Count > 0);
+        Assert.Contains(source.Report.Unknown, u => u.Type == "Database" && u.Count == 1);
+        Assert.Equal(Enum.GetValues<ViewerKind>(), ViewerPeople.Of(source).People.Select(p => p.Kind).Distinct().Order());
         var preview = w.Host.Import.Planner.Plan(source);
         Assert.Empty(w.Host.Profile.Snapshot.Actions);
         Assert.Equal(0, preview.Report.NotAccountedFor);
@@ -167,6 +168,8 @@ public sealed class ImportAuditTests
         w.Add("Trovo:7", 3, 2);
         w.Add("", 4, 8);
         w.Add("Twitch:103", -1, 10);
+        w.Add("Twitch:105 Kick:11", 10, 4);
+        w.Add("Twitch:106 Kick:11", 20, 6);
         var id = Guid.NewGuid().ToString();
         f.Pending.Add((id, $$$"""{"ID":"{{{id}}}","Platform":2,"PlatformID":"104","CurrencyAmounts":{"{{{Coins}}}":9},"OnlineViewingMinutes":3}"""));
         f.Quotes.Add((1, "Hello", "Game", "2025-01-12"));
@@ -218,18 +221,21 @@ public sealed class ImportAuditTests
     private static void CheckNumbers(ViewerWorld w, ProfileImportPlan plan, int coins)
     {
         var totals = plan.Viewers!;
-        Assert.Equal(9, totals.Entries);
+        Assert.Equal(11, totals.Entries);
         Assert.Equal(totals.Entries, totals.Written + totals.Merged + totals.Waiting.Sum(i => i.Viewers) + totals.LeftOut.Sum(i => i.Viewers));
         Assert.Equal(2, totals.Points.Count);
         var balance = totals.Points.Single(s => s.Name == "Coins");
         Assert.Equal(13, totals.Points.Single(s => s.Name == "Stars").Waiting);
-        Assert.Equal(coins + 44, balance.Source);
-        Assert.Equal(182, totals.Minutes.Source);
+        Assert.Equal(coins + 74, balance.Source);
+        Assert.Equal(192, totals.Minutes.Source);
         foreach (var sum in totals.Points.Append(totals.Minutes))
             Assert.Equal(sum.Source, sum.Written + sum.Waiting + sum.LeftOut.Sum(i => i.Sum));
         Assert.Equal(balance.Written, w.Variables.ExactValues(w.Coins.VariableName).Values.Sum(v => (decimal)(long)v.Value!));
         Assert.Equal(totals.Minutes.Written, w.Watch.ExactMinutes().Values.Sum(m => (decimal)m.Minutes));
         var waiting = w.Viewers.Waiting();
+        var ambiguous = Assert.Single(waiting, v => v.Reason == ViewerWaitReason.Unclear);
+        Assert.Equal(30, ambiguous.Points["Coins"]);
+        Assert.Equal(10, ambiguous.Minutes);
         Assert.Equal(13, waiting.Sum(v => (decimal)v.Points.GetValueOrDefault("Stars")));
         Assert.Equal(balance.Waiting, waiting.Sum(v => (decimal)v.Points.GetValueOrDefault("Coins")));
         Assert.Equal(totals.Minutes.Waiting, waiting.Sum(v => (decimal)v.Minutes));
