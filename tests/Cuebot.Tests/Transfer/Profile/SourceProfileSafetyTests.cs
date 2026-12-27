@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Text;
 using System.Text.Json.Nodes;
+using Cuebot.Core;
 using Cuebot.Core.Transfer.Profile;
 using static Cuebot.Tests.Transfer.Profile.SourceFixture;
 
@@ -313,6 +314,35 @@ public sealed class SourceProfileSafetyTests : IDisposable
         Assert.False(Directory.Exists(left));
         Assert.Empty(open.Viewers);
         Assert.Single(Directory.GetDirectories(_f.WorkRoot));
+    }
+
+    [Fact]
+    public async Task Reads_with_a_long_working_path()
+    {
+        _f.Write();
+        var path = Path.Combine(_f.Paths.Root, new string('a', 120), new string('b', 120));
+        using var p = await new SourceProfileReader(new AppPaths(path)).ReadAsync(_f.SettingsPath);
+        Assert.Equal(8, p.Info.SettingsVersion);
+    }
+
+    [Fact]
+    public async Task Retries_when_the_raw_copy_is_briefly_held_open()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        _f.Write();
+        FileStream? held = null;
+        var progress = new Tell(s =>
+        {
+            if (s is { Stage: SourceReadStage.Settings, Done: 0 })
+                held = File.OpenRead(Path.Combine(Directory.GetDirectories(_f.WorkRoot).Single(), SourceFiles.Settings));
+        });
+        try
+        {
+            var reader = _f.Reader(wait: (_, _) => { held!.Dispose(); return Task.CompletedTask; });
+            using var p = await reader.ReadAsync(_f.SettingsPath, progress);
+            Assert.False(File.Exists(Path.Combine(Directory.GetDirectories(_f.WorkRoot).Single(), SourceFiles.Settings)));
+        }
+        finally { held?.Dispose(); }
     }
 
     [Fact]

@@ -125,6 +125,13 @@ internal sealed class SourceDatabase : IDisposable
 
     private static SqliteConnection Connect(string path, SqliteOpenMode mode)
     {
+        if (OperatingSystem.IsWindows())
+        {
+            path = Path.GetFullPath(path);
+            // SQLite also needs room for journal suffixes when it opens the working copy.
+            if (path.Length >= 248 && !path.StartsWith(@"\\?\", StringComparison.Ordinal) && !path.StartsWith(@"\\.\", StringComparison.Ordinal))
+                path = path.StartsWith(@"\\", StringComparison.Ordinal) ? @"\\?\UNC\" + path[2..] : @"\\?\" + path;
+        }
         var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Mode = mode, Pooling = false, DefaultTimeout = 5 }.ToString());
         try
         {

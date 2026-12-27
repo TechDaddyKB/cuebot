@@ -43,17 +43,23 @@ public sealed class ProfileAccountingTests
         Assert.Contains(p.Report.Unknown, u => u.Type == "Database" && u.Field == "(other)" && u.Count == source.Counts["FutureData"]);
     }
 
-    [Fact]
-    public async Task Cleanup_never_follows_a_link_in_place_of_the_work_root()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Cleanup_never_follows_a_link_to_the_work_root(bool linkCache)
     {
         if (OperatingSystem.IsWindows()) return;
         using var f = new SourceFixture();
-        var backup = Directory.CreateDirectory(Path.Combine(f.Folder, "keep")).FullName;
-        Directory.CreateDirectory(Path.GetDirectoryName(f.WorkRoot)!);
-        Directory.CreateSymbolicLink(f.WorkRoot, f.Folder);
+        var cache = Path.GetDirectoryName(f.WorkRoot)!;
+        var target = linkCache ? Path.Combine(f.Folder, SourceWorkFolder.FolderName) : f.Folder;
+        var backup = Directory.CreateDirectory(Path.Combine(target, "keep")).FullName;
+        var link = linkCache ? cache : f.WorkRoot;
+        Directory.CreateDirectory(Path.GetDirectoryName(link)!);
+        Directory.CreateSymbolicLink(link, f.Folder);
         Assert.Equal(0, f.Reader().CleanUp());
         Assert.True(Directory.Exists(backup));
         var error = await Assert.ThrowsAsync<SourceProfileException>(() => f.ReadAsync());
         Assert.Equal(SourceProfileFailure.NoWorkingCopy, error.Failure);
+        Assert.Contains("link", error.Message);
     }
 }

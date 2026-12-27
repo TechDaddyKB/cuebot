@@ -26,6 +26,7 @@ internal sealed class SourceWorkFolder : IDisposable
     {
         try
         {
+            if (Linked(System.IO.Path.GetDirectoryName(root)!)) throw IsALink();
             CreatePrivate(root);
             var path = System.IO.Path.Combine(root, Guid.NewGuid().ToString("N"));
             var held = OpenLock(path + LockExtension, FileMode.CreateNew);
@@ -50,6 +51,9 @@ internal sealed class SourceWorkFolder : IDisposable
     public static SourceProfileException NotWritten() => new(SourceProfileFailure.NoWorkingCopy,
         "Cuebot could not write its private working copy. Check that the disk with Cuebot's data folder has free space, then try again.");
 
+    private static SourceProfileException IsALink() => new(SourceProfileFailure.NoWorkingCopy,
+        "The cache folder in Cuebot's data folder is a link to another folder, so Cuebot will not put a private working copy there. Replace the link with a normal folder, then try again.");
+
     public string File(string name) => System.IO.Path.Combine(Path, name);
 
     internal static FileStream OpenPrivate(string path, FileStreamOptions options)
@@ -67,7 +71,7 @@ internal sealed class SourceWorkFolder : IDisposable
         var deleted = 0;
         try
         {
-            if (!Directory.Exists(root) || Linked(root)) return 0;
+            if (!Directory.Exists(root) || Linked(System.IO.Path.GetDirectoryName(root)!) || Linked(root)) return 0;
             foreach (var folder in Directory.GetDirectories(root))
             {
                 try
@@ -111,7 +115,7 @@ internal sealed class SourceWorkFolder : IDisposable
 
     private static void CreatePrivate(string path)
     {
-        if (Linked(path)) throw NotWritten();
+        if (Linked(path)) throw IsALink();
         if (OperatingSystem.IsWindows()) CreatePrivateOnWindows(path);
         else
         {

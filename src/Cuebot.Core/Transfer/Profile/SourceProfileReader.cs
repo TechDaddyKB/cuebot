@@ -80,7 +80,7 @@ public sealed class SourceProfileReader(AppPaths paths, AppLog? log = null)
             var profile = Read(json.RootElement, database, folder, format, stem, saved, report, progress, cancel);
             cancel.ThrowIfCancellationRequested();
             database.Dispose();
-            DeleteRawCopy(folder);
+            await DeleteRawCopyAsync(folder, cancel).ConfigureAwait(false);
             return profile;
         }
         finally
@@ -262,15 +262,24 @@ public sealed class SourceProfileReader(AppPaths paths, AppLog? log = null)
     }
 
     /// <summary>The files with logins in them; the cleaned viewers stay.</summary>
-    private static void DeleteRawCopy(SourceWorkFolder folder)
+    private async Task DeleteRawCopyAsync(SourceWorkFolder folder, CancellationToken cancel)
     {
-        try
+        var names = new[] { SourceFiles.Settings, SourceFiles.Database }.Concat(SourceArchive.Companions.Select(c => SourceFiles.Database + c));
+        for (var attempt = 0; ; attempt++)
         {
-            foreach (var name in new[] { SourceFiles.Settings, SourceFiles.Database }.Concat(SourceArchive.Companions.Select(c => SourceFiles.Database + c))) File.Delete(folder.File(name));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            throw SourceWorkFolder.NotWritten();
+            try
+            {
+                foreach (var name in names) File.Delete(folder.File(name));
+                return;
+            }
+            catch (IOException) when (attempt < 2)
+            {
+                await Wait(TimeSpan.FromMilliseconds(200), cancel).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                throw SourceWorkFolder.NotWritten();
+            }
         }
     }
 
