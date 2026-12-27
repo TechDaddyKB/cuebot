@@ -64,6 +64,8 @@ class DashboardViewModel(
         val controlError: String? = null,
         val pinned: List<Pinned> = emptyList(),
         val available: List<ActionSummary> = emptyList(),
+        val actionsLoading: Boolean = false,
+        val controlTarget: String? = null,
         val actionsError: String? = null,
         /** The streamer profiles (personas), when Cuebot has them. */
         val profiles: Profiles? = null,
@@ -110,7 +112,7 @@ class DashboardViewModel(
                 val was = _state.value.isReconnecting
                 _state.update { it.copy(streamState = st) }
                 if (st == StreamState.Connected) {
-                    if (was) requests.trySend(Unit)   // catch up on what was missed
+                    if (was || _state.value.dashboard == null) requests.trySend(Unit)   // catch up on what was missed
                     // A fresh start for "which pinned actions were deleted": a deletion is only seen while connected,
                     // and after a profile switch Cuebot lists the other profile's actions.
                     knownActions = null
@@ -223,19 +225,20 @@ class DashboardViewModel(
 
     // Controls
 
-    fun subathon(timer: SubathonTimer, command: CuebotClient.SubathonCommand) = control { it.subathon(timer.id, command) }
-    fun addTime(timer: SubathonTimer, seconds: Double) = control { it.subathonTime(timer.id, add = seconds) }
-    fun setMultiplier(timer: SubathonTimer, value: Double) = control { it.subathonMultiplier(timer.id, value) }
-    fun addPoints(goal: PointsGoal, points: Double) = control { it.goalPoints(goal.id, add = points) }
-    fun setPoints(goal: PointsGoal, points: Double) = control { it.goalPoints(goal.id, set = points) }
-    fun setMultiplier(goal: PointsGoal, value: Double) = control { it.goalMultiplier(goal.id, value) }
-    fun reset(goal: PointsGoal) = control { it.goalReset(goal.id) }
+    fun subathon(timer: SubathonTimer, command: CuebotClient.SubathonCommand) = control("timer-${timer.id}") { it.subathon(timer.id, command) }
+    fun addTime(timer: SubathonTimer, seconds: Double) = control("timer-${timer.id}") { it.subathonTime(timer.id, add = seconds) }
+    fun setMultiplier(timer: SubathonTimer, value: Double) = control("timer-${timer.id}") { it.subathonMultiplier(timer.id, value) }
+    fun addPoints(goal: PointsGoal, points: Double) = control("goal-${goal.id}") { it.goalPoints(goal.id, add = points) }
+    fun setPoints(goal: PointsGoal, points: Double) = control("goal-${goal.id}") { it.goalPoints(goal.id, set = points) }
+    fun setMultiplier(goal: PointsGoal, value: Double) = control("goal-${goal.id}") { it.goalMultiplier(goal.id, value) }
+    fun reset(goal: PointsGoal) = control("goal-${goal.id}") { it.goalReset(goal.id) }
 
-    private fun control(call: suspend (CuebotClient) -> SubathonState) {
+    private fun control(target: String, call: suspend (CuebotClient) -> SubathonState) {
         val s = session ?: return
         viewModelScope.launch {
             try {
                 val subathon = call(s.client)
+                if (session !== s) return@launch
                 _state.update { st ->
                     val board = st.dashboard
                     val apply = board != null && (subathon.timers.isNotEmpty() || subathon.goals.isNotEmpty())
@@ -243,7 +246,7 @@ class DashboardViewModel(
                 }
             } catch (e: CuebotException) {
                 connection.report(e)
-                _state.update { it.copy(controlError = e.message) }
+                if (session === s) _state.update { it.copy(controlError = e.message, controlTarget = target) }
             }
         }
     }
@@ -253,11 +256,14 @@ class DashboardViewModel(
     /** The Cuebot's actions, for choosing which to pin. */
     fun fetchActions() {
         val s = session ?: return
+        _state.update { it.copy(actionsLoading = true, actionsError = null) }
         viewModelScope.launch {
             try {
                 loadActions(s)
             } catch (e: CuebotException) {
-                _state.update { it.copy(actionsError = e.message) }
+                if (s === session) _state.update { it.copy(actionsError = e.message) }
+            } finally {
+                if (s === session) _state.update { it.copy(actionsLoading = false) }
             }
         }
     }
@@ -301,6 +307,8 @@ class DashboardViewModel(
     }
 
     fun isPinned(id: String) = _state.value.pinned.any { it.id == id }
+
+    fun unpin(id: String) = updatePinned { list -> list.filterNot { it.id == id } }
 
     fun toggle(action: ActionSummary) = updatePinned { list ->
         if (list.any { it.id == action.id }) list.filter { it.id != action.id } else list + Pinned(action.id, action.name)
