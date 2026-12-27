@@ -984,6 +984,12 @@ public sealed class ActionEngine : IDisposable
         foreach (var d in handler.Parameters)
         {
             var raw = step.Parameters.TryGetValue(d.Key, out var v) ? v : d.DefaultValue;
+            if (step.Type == "core.httpRequest" && context.Source is { } run && step.Parameters.GetValueOrDefault("sourceWeb") == "true"
+                && d.Key is "url" or "headers" or "contentType")
+            {
+                resolved[d.Key] = new SourceTextField(run, context).Render(raw, webField: d.Key);
+                continue;
+            }
             resolved[d.Key] = d.Kind == ParameterKind.Code || !d.ResolveVariables ? raw : d.Canonical(context.Resolve(raw));
         }
         return new ParameterValues(resolved);

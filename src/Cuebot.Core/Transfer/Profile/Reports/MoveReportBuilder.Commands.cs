@@ -110,6 +110,12 @@ public sealed partial class MoveReportBuilder
                 }
             }
             CheckSetup(draft, step, where);
+            if (Import.LocalReview.Difference(step) is { } note) draft.Add(MoveOutcome.Differs, where, note);
+            if (Import.LocalReview.MissingFile(step) is { } missing)
+            {
+                draft.Add(MoveOutcome.NeedsYou, where, missing);
+                if (step.Kind != "SoundActionModel") _tasks.Add(MoveTaskKind.PickFile, missing, draft.Name);
+            }
             if (step.Risk.HasFlag(SourceRisk.PageCode))
                 draft.Add(MoveOutcome.Differs, where, "This overlay has its own page code. Cuebot cannot tell yet if you changed it. Your changes stay off until you read them.");
             if (step.IsKnown) _services.Add(Compact(step.Kind[..^"ActionModel".Length]));

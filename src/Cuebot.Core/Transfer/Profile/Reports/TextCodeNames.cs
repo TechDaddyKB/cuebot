@@ -53,7 +53,12 @@ internal sealed class TextCodeNames
         {
             if (!step.Fields.Flag("MakeGloballyUsable")) Add(_values, step.Fields.Text("SpecialIdentifierName"));
             // Reading from a file keeps the text under this name; when saving to one it is the text itself.
-            if (step.Kind == "FileActionModel" && step.Fields.Choice("ActionType")?.Number is >= 2 and not (5 or 6 or 7 or 8 or 9)) Add(_values, step.Fields.Text("TransferText"));
+            if (step.Kind == "FileActionModel" && step.Fields.Choice("ActionType")?.Number is >= 2 and not (7 or 8 or 9) and var mode)
+            {
+                Add(_values, step.Fields.Text("TransferText"));
+                if (mode >= 11) Add(_values, step.Fields.Text("TransferText") + "linenumber");
+            }
+            if (step.Kind == "ExternalProgramActionModel" && step.Fields.Flag("SaveOutput")) Add(_values, "externalprogramresult");
             foreach (var (_, name) in step.Fields.Map("JSONToSpecialIdentifiers")) Add(_values, name.Text);
         }
     }

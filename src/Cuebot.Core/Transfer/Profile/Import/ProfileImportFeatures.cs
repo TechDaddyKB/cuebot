@@ -25,6 +25,8 @@ public static class ProfileImportFeatures
         services.AddSingleton<ISourceStepTranslator, SetTextStep>();
         services.AddSingleton<ISourceStepTranslator, ConditionStep>();
         services.AddSingleton<ISourceStepTranslator, CommandStep>();
+        services.AddSingleton<ISourceStepTranslator, SystemSteps>();
+        services.AddSingleton<ISourceStepTranslator, FileStep>();
         services.AddSingleton<ISourceStartTranslator, CommandStarts>();
         services.AddSingleton<IImportStore, HotkeyImportStore>();
         services.AddSingleton<Func<CommandService>>(sp => sp.GetRequiredService<CommandService>);

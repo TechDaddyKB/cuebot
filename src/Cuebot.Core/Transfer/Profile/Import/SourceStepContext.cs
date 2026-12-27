@@ -60,6 +60,7 @@ public sealed class SourceStepContext
 
     /// <summary>A text holds codes only the resolver for imported items can answer.</summary>
     internal bool NeedsResolver { get; private set; }
+    internal void UseResolver() => NeedsResolver = true;
 
     /// <summary>A text as Cuebot writes it. Every text of the source has to go through here.</summary>
     public string Text(string? text)
@@ -146,6 +147,8 @@ internal sealed class SourceStepTranslators
 
     public SubActionDefinition Translate(SourceStep step, SourceStepContext context)
     {
+        if (step.Enabled && LocalReview.Difference(step) is { } note) context.Item.Note(note);
+        if (step.Enabled && LocalReview.MissingFile(step) is { } problem) context.Item.KeepOff(problem);
         var result = Find(step, context);
         SubActionDefinition made;
         if (result.IsPlaceholder) made = Placeholder(step, result.Problem!, context);

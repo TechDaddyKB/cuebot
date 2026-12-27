@@ -211,6 +211,8 @@ Check the text codes in your replies too. Cuebot updates references when it give
 If it cannot fill in a code, the command stays off until you check the text.
 For rewards, check the ID. A reward created by the other bot needs a new link after you recreate it.
 Give each imported webhook a new address. Check the key combinations on the Hotkeys page before turning them on.
+Read scripts, program arguments and web request headers before approving each step. A scan can miss a key in free text.
+Check file paths on this computer. A file search checks the first 10,000 lines.
 
 **To do** lists what only you can do, each thing once. Below it is everything Cuebot found. Click a line to see why, or
 search for a name.
