@@ -142,6 +142,7 @@ public sealed class AppHost : IAsyncDisposable
         var pruned = Cuebot.Core.Storage.DataRetention.PruneDataFolder(Get<AppPaths>(), DateTime.Now);
         if (pruned > 0) log.Info("Cuebot", $"Deleted {pruned} report(s) and cached image(s) older than {Cuebot.Core.Storage.DataRetention.KeepDays} days");
         PruneModLog(log);
+        Get<Cuebot.Core.Transfer.Profile.SourceProfileReader>().CleanUp();   // private copies a crash left behind
 
         WireKickEvents();   // before Kick and the portal relay start, so the first connection already registers
 

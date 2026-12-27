@@ -2,7 +2,7 @@ using System.Text.Json.Nodes;
 
 namespace Cuebot.Tests.Transfer.Profile;
 
-internal sealed partial class SourceProfile
+internal sealed partial class ProfileMaker
 {
     private IEnumerable<JsonObject> Commands()
     {
@@ -61,7 +61,7 @@ internal sealed partial class SourceProfile
         hook["ID"] = webhook;
         hook["JSONParameters"] = new JsonArray(new JsonObject
         {
-            ["JSONParameterName"] = Secret("Webhook.JSONParameterName"), ["SpecialIdentifierName"] = "crop",
+            ["JSONParameterName"] = TextKey("Webhook.JSONParameterName"), ["SpecialIdentifierName"] = "crop",
         });
         yield return hook;
     }
@@ -89,11 +89,11 @@ internal sealed partial class SourceProfile
             };
             void Mark(params string[] fields)
             {
-                foreach (var field in fields) action[field] = Secret(name + "." + field);
+                foreach (var field in fields) action[field] = TextKey(name + "." + field);
             }
             switch (name)
             {
-                case "Chat": action["ChatText"] = "Welcome 🍐 " + Secret("Chat.ChatText"); break;
+                case "Chat": action["ChatText"] = "Welcome 🍐 " + TextKey("Chat.ChatText"); break;
                 case "Counter": action["CounterName"] = "apples"; action["Amount"] = "1"; break;
                 case "ExternalProgram": Mark("FilePath", "Arguments"); break;
                 case "File": Mark("FilePath", "TransferText", "SearchText"); break;
@@ -108,8 +108,8 @@ internal sealed partial class SourceProfile
                     action["OverlayItemV3"] = new JsonObject
                     {
                         ["$type"] = Full("OverlayImageV3Model"), ["ID"] = Id(22), ["Type"] = 1, ["OverlayEndpointID"] = Id(7),
-                        ["FilePath"] = "https://example.invalid/picture?key=" + Secret("Overlay.Item.FilePath"),
-                        ["HTML"] = Secret("Overlay.Item.HTML"),
+                        ["FilePath"] = "https://example.invalid/picture?key=" + TextKey("Overlay.Item.FilePath"),
+                        ["HTML"] = TextKey("Overlay.Item.HTML"),
                     };
                     action["RunWidgetFunctionID"] = Id(8);
                     action["RunWidgetFunctionParameters"] = new JsonObject { ["token"] = Secret("Overlay.Parameters.token") };
@@ -118,21 +118,21 @@ internal sealed partial class SourceProfile
                 case "SpecialIdentifier": Mark("ReplacementText"); break;
                 case "Serial":
                     action["PortName"] = Secret("Serial.Action.PortName");
-                    action["Message"] = Secret("Serial.Action.Message");
+                    action["Message"] = TextKey("Serial.Action.Message");
                     break;
                 case "IFTTT": Mark("EventName", "EventValue1", "EventValue2", "EventValue3"); break;
                 case "Twitch": Mark("Text"); break;
                 case "YouTube": Mark("Description"); break;
                 case "TextToSpeech": Mark("Text"); break;
                 case "Conditional":
-                    action["Clauses"] = new JsonArray(new JsonObject { ["Value1"] = Secret("Conditional.Value1"), ["Value2"] = "1" });
+                    action["Clauses"] = new JsonArray(new JsonObject { ["Value1"] = TextKey("Conditional.Value1"), ["Value2"] = "1" });
                     break;
                 case "SAMMI":
                     Mark("GlobalVariableValue");
-                    action["ButtonVariables"] = new JsonObject { ["key"] = Secret("SAMMI.ButtonVariables.key") };
+                    action["ButtonVariables"] = new JsonObject { ["key"] = TextKey("SAMMI.ButtonVariables.key") };
                     break;
                 case "PolyPop" or "OvrStream":
-                    action["Variables"] = new JsonObject { ["key"] = Secret(name + ".Variables.key") };
+                    action["Variables"] = new JsonObject { ["key"] = TextKey(name + ".Variables.key") };
                     break;
                 // Mode 20 sets a stream key, mode 19 (added below) a server address.
                 case "Aitum": action["ActionType"] = 20; action["Value"] = Secret("Aitum.StreamKey"); break;
@@ -140,17 +140,17 @@ internal sealed partial class SourceProfile
                     Mark("FilePath", "EmbedURL", "EmbedThumbnailURL", "EmbedImageURL", "EmbedAuthorURL", "EmbedAuthorIconURL", "EmbedFooterIconURL");
                     break;
                 case "WebRequest":
-                    action["Url"] = "https://example.invalid/" + Secret("WebRequest.Url");
+                    action["Url"] = "https://example.invalid/" + TextKey("WebRequest.Url");
                     action["CustomHeaders"] = new JsonObject
                     {
                         ["Authorization"] = "Bearer " + Secret("WebRequest.Authorization"),
-                        [Secret("WebRequest.HeaderName")] = Secret("WebRequest.HeaderValue"),
+                        [TextKey("WebRequest.HeaderName")] = Secret("WebRequest.HeaderValue"),
                     };
                     action["RequestBody"] = new JsonObject
                     {
-                        ["Id"] = webhook, ["Secret"] = Secret("Webhook.Secret"), ["body"] = Secret("WebRequest.RequestBody"),
+                        ["Id"] = webhook, ["Secret"] = Secret("Webhook.Secret"), ["body"] = TextKey("WebRequest.RequestBody"),
                     }.ToJsonString();
-                    action["JSONToSpecialIdentifiers"] = new JsonObject { ["result"] = Secret("WebRequest.Mapping") };
+                    action["JSONToSpecialIdentifiers"] = new JsonObject { ["result"] = TextKey("WebRequest.Mapping") };
                     break;
             }
             actions.Add(action);

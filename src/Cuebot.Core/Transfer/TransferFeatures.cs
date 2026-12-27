@@ -23,6 +23,7 @@ public static class TransferFeatures
         {
             ActiveProfile = () => sp.GetService<ProfileSwitcher>() is { } switcher ? (switcher.Current?.Id, switcher.IsSwitching) : (null, false),
         });
+        services.AddSingleton(sp => new Profile.SourceProfileReader(sp.GetRequiredService<AppPaths>(), sp.GetService<AppLog>()));
         services.AddSingleton<IImportDependencySource>(sp => new CoreDependencySource(sp.GetServices<ImportAccount>, sp.GetServices<IConnectionStatus>,
             sp.GetService<OverlayStore>, sp.GetService<ElementStore>));
         services.AddSingleton<IScriptFunctionProvider>(sp => new TransferScriptFunctions(sp.GetRequiredService<TransferService>(),

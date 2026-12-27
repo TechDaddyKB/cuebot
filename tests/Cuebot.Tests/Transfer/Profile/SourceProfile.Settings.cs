@@ -2,7 +2,7 @@ using System.Text.Json.Nodes;
 
 namespace Cuebot.Tests.Transfer.Profile;
 
-internal sealed partial class SourceProfile
+internal sealed partial class ProfileMaker
 {
     private JsonObject Settings(string prefix = "")
     {
@@ -27,8 +27,8 @@ internal sealed partial class SourceProfile
             auth[name] = new JsonObject
             {
                 ["$type"] = "StreamingPlatformAuthenticationSettingsModel", ["Type"] = type,
-                ["UserID"] = Mark(name + ".UserID"), ["BotID"] = Mark(name + ".BotID"),
-                ["ChannelID"] = Mark(name + ".ChannelID"),
+                ["UserID"] = TextKey(prefix + name + ".UserID"), ["BotID"] = TextKey(prefix + name + ".BotID"),
+                ["ChannelID"] = TextKey(prefix + name + ".ChannelID"),
                 ["UserOAuthToken"] = Token(name + ".UserOAuthToken"),
                 ["BotOAuthToken"] = Token(name + ".BotOAuthToken"),
             };
@@ -82,9 +82,9 @@ internal sealed partial class SourceProfile
             },
             ["OverlayEndpointsV3"] = new JsonArray(new JsonObject
             {
-                ["ID"] = Id(7), ["Name"] = "Glasshouse", ["Head"] = "<!-- " + Mark("Endpoint.Head") + " -->",
-                ["HTML"] = Mark("Endpoint.HTML"), ["CSS"] = "/* " + Mark("Endpoint.CSS") + " */",
-                ["Javascript"] = "// " + Mark("Endpoint.Javascript"),
+                ["ID"] = Id(7), ["Name"] = "Glasshouse", ["Head"] = "<!-- " + TextKey(prefix + "Endpoint.Head") + " -->",
+                ["HTML"] = TextKey(prefix + "Endpoint.HTML"), ["CSS"] = "/* " + TextKey(prefix + "Endpoint.CSS") + " */",
+                ["Javascript"] = "// " + TextKey(prefix + "Endpoint.Javascript"),
             }),
             ["OverlayWidgetsV3"] = new JsonArray(Widget(8, "HTML", 4), Widget(9, "Chat", 12),
                 Widget(20, "Image", 1, "FilePath"), Widget(21, "Video", 2, "FilePath")),
@@ -96,10 +96,10 @@ internal sealed partial class SourceProfile
             {
                 ["$type"] = Full("Overlay" + name + "V3Model"), ["Type"] = type,
                 ["ID"] = Id(id), ["OverlayEndpointID"] = Id(7),
-                ["HTML"] = "<p>Edited " + Mark(name + ".HTML") + "</p>",
-                ["CSS"] = "p { color: green } /* " + Mark(name + ".CSS") + " */",
-                ["Javascript"] = "// " + Mark(name + ".Javascript"),
-                ["OldCustomHTML"] = Mark(name + ".OldCustomHTML"),
+                ["HTML"] = "<p>Edited " + TextKey(prefix + name + ".HTML") + "</p>",
+                ["CSS"] = "p { color: green } /* " + TextKey(prefix + name + ".CSS") + " */",
+                ["Javascript"] = "// " + TextKey(prefix + name + ".Javascript"),
+                ["OldCustomHTML"] = TextKey(prefix + name + ".OldCustomHTML"),
             };
             if (address is not null) item[address] = "https://example.invalid/media?key=" + Mark(name + "." + address);
             return new() { ["$type"] = "OverlayWidgetV3Model", ["Name"] = name, ["IsEnabled"] = true, ["Item"] = item };
@@ -121,6 +121,9 @@ internal sealed partial class SourceProfile
         foreach (var field in new[]
         {
             "DiscordServer", "TiltifyCampaignV5", "DonorDriveParticipantID", "JustGivingPageShortName",
+        }) root[field] = TextKey(prefix + field);
+        foreach (var field in new[]
+        {
             "TelemetryUserID", "OBSStudioServerPassword", "DiscordCustomClientID", "DiscordCustomClientSecret",
             "DiscordCustomBotToken", "StreamfogRemoteKey", "SAMMIAPIPassword", "AmazonPollyCustomAccessKey",
             "AmazonPollyCustomSecretKey", "MicrosoftAzureSpeechCustomSubscriptionKey", "ElevenLabsAPIKey",
