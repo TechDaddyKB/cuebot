@@ -185,9 +185,7 @@ public sealed partial class ImportedViewers
     {
         if (state.Given.Count == 0) return import;
         var all = new ViewerImportRecord { Run = import.Run, State = import.State, Variables = [.. import.Variables], Rows = import.Rows, Links = new(import.Links), Notes = new(import.Notes), Group = import.Group, GroupBefore = import.GroupBefore, LeftOutBefore = import.LeftOutBefore };
-        all.Strikes = import.Strikes;
-        foreach (var gift in state.Given)
-            if (gift.Strikes is { } strikes) (all.Strikes ??= []).AddRange(strikes);
+        all.Strikes = WithGifts(import.Strikes, state);
         var rows = import.Rows.ToDictionary(r => r.Key, r => Values(r, import.Variables), StringComparer.Ordinal);
         var who = import.Rows.ToDictionary(r => r.Key, StringComparer.Ordinal);
         foreach (var gift in state.Given)

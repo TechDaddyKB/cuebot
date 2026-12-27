@@ -29,8 +29,12 @@ Imported rules start in **Only watch**. If you already set up rules here, Cuebot
 links, capitals, symbols, emotes and who may chat. Words that used to trigger a ban go under **The worst words**.
 Choose the consequence yourself. Read and approve each strike action before switching it on.
 
+Limits and exempt viewers work as they did before. If VIPs and subscribers were exempt together, both stay ticked.
+If Cuebot cannot tell who was exempt, the rule stays off and the report tells you to choose.
+
 Strikes come over once per matched viewer. Cuebot keeps counts you already had or changed here. A name alone
-never gives someone a strike. Check **Strikes** before turning moderation on. Imported rules keep strikes until
+never gives someone a strike. If you match a waiting viewer to an account yourself, that account also gets
+their strikes and personal welcome. Check **Strikes** before turning moderation on. Imported rules keep strikes until
 you remove them, unless the backup called for a reset at startup.
 
 ## Who is never touched

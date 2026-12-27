@@ -135,7 +135,7 @@ public sealed partial class ImportedViewers : IViewerDataStore
                     if (record.State is { } old) record.State = Moved(old, moves);
                     _files.SaveRecord(record);
                 }
-            if (moves.Any(m => _state.Accounts.ContainsKey(m.SourceKey) || _state.Given.Exists(g => g.Rows.Exists(r => r.Key == m.SourceKey)))) Save(Moved(_state, moves));
+            if (moves.Any(m => _state.Accounts.ContainsKey(m.SourceKey) || _state.Welcomes?.ContainsKey(m.SourceKey) == true || _state.Given.Exists(g => g.Rows.Exists(r => r.Key == m.SourceKey)))) Save(Moved(_state, moves));
         }
     }
 
@@ -147,6 +147,12 @@ public sealed partial class ImportedViewers : IViewerDataStore
         now.Recipients = state.Recipients.ToDictionary(k => k.Key, k => targets.GetValueOrDefault(k.Value, k.Value));
         foreach (var gift in now.Given)
             foreach (var move in moves) Move(gift, move);
+        if (state.Welcomes is not null)
+        {
+            now.Welcomes = new(state.Welcomes);
+            foreach (var move in moves)
+                if (now.Welcomes.Remove(move.SourceKey, out var welcome)) now.Welcomes.TryAdd(KeyOf(move.To), welcome);
+        }
         foreach (var move in moves)
         {
             if (!now.Accounts.Remove(move.SourceKey, out var from)) continue;
@@ -246,6 +252,7 @@ public sealed partial class ImportedViewers : IViewerDataStore
                 ["platform"] = a.Platform, ["userId"] = a.UserId, ["minutesBefore"] = known.MinutesBefore,
                 ["pointsBefore"] = Amounts(known.Before), ["pointsAtLastImport"] = Amounts(known.Wrote),
                 ["minutesAtLastImport"] = known.MinutesWrote,
+                ["strikesAtLastImport"] = state.Strikes?.GetValueOrDefault(KeyOf(a)).Count ?? 0, ["hasWelcome"] = state.Welcomes?.ContainsKey(KeyOf(a)) == true,
             };
         })]);
         return waiting.Count + before.Count == 0 ? null : new JsonObject { ["waiting"] = waiting, ["beforeTheImport"] = before };

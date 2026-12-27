@@ -5,6 +5,7 @@ using Cuebot.Core.Commands;
 using Cuebot.Core.Events;
 using Cuebot.Core.Transfer.Profile.Import;
 using Cuebot.Core.Transfer.Profile.Reports;
+using Cuebot.Core.Users;
 using static Cuebot.Tests.Transfer.Profile.Import.ImportWorld;
 
 namespace Cuebot.Tests.Transfer.Profile.Import;
@@ -232,18 +233,141 @@ public sealed class ImportModerationTests
     }
 
     [Fact]
-    public async Task A_manual_points_match_cannot_move_strikes_or_welcomes_by_name()
+    public async Task A_waiting_viewer_gets_strikes_and_welcome_once_the_streamer_names_the_account()
     {
         await using var w = new ViewerWorld();
-        var welcome = w.Source.AddCommand("CustomCommandModel", 0, new() { ["Name"] = "Hello" }, [Say("Hi")]);
-        w.Source.AddViewer("", "alex", fields: new() { ["ModerationStrikes"] = 3, ["EntranceCommandID"] = welcome });
+        var hello = w.Source.AddCommand("CustomCommandModel", 0, new() { ["Name"] = "Hello" }, [Say("Hi")]);
+        var other = w.Source.AddCommand("CustomCommandModel", 0, new() { ["Name"] = "Other" }, [Say("Hey")]);
+        w.Source.AddViewer("", "alex", fields: new() { ["ModerationStrikes"] = 3, ["EntranceCommandID"] = hello });
+        w.Source.AddViewer("88", "kim", fields: new() { ["ModerationStrikes"] = 1, ["EntranceCommandID"] = other });
+        w.Source.AddViewer("", "kim", fields: new() { ["ModerationStrikes"] = 9, ["EntranceCommandID"] = hello });
+        w.Host.Get<AutoModService>().SetStrikes([new() { Platform = "Twitch", UserId = "99", Count = 2 }]);
         await w.ImportAsync();
-        var waiting = Assert.Single(w.Viewers.Waiting());
-        Assert.True(waiting.HasWelcome);
-        Assert.True(await w.Viewers.GiveAsync(waiting.Id, new("Twitch", "77", "alex")));
+        var mod = w.Host.Get<AutoModService>();
+        Assert.Equal((0, 1), (mod.GetStrikes("Twitch", "77", "alex"), mod.GetStrikes("Twitch", "88")));
+        var waiting = w.Viewers.Waiting();
+        Assert.Equal([3, 9], waiting.Select(v => v.Strikes));
+        Assert.All(waiting, v => Assert.True(v.HasWelcome));
+
+        Assert.True(await w.Viewers.GiveAsync(waiting[0].Id, new("Twitch", "77", "alex")));
+        Assert.False(await w.Viewers.GiveAsync(waiting[0].Id, new("Twitch", "77", "alex")));
+        Assert.True(await w.Viewers.GiveAsync(waiting[1].Id, new("Twitch", "88", "kim")));
+        // What belongs to exactly this account goes before what was matched by hand.
+        Check();
         await w.ImportAsync();
-        Assert.Empty(w.Host.Get<AutoModService>().AllStrikes());
-        Assert.Null(w.Viewers.State.Welcomes);
+        Check();
+        mod.RemoveStrike("Twitch", "77", "alex");
+        await w.ImportAsync();
+        Assert.Equal(2, mod.GetStrikes("Twitch", "77"));
+
+        void Check()
+        {
+            Assert.Equal((3, 1, 2), (mod.GetStrikes("Twitch", "77"), mod.GetStrikes("Twitch", "88"), mod.GetStrikes("Twitch", "99")));
+            Assert.Equal("alex", mod.AllStrikes()[0].UserName);
+            Assert.True(w.Viewers.Welcomes("Twitch", "77", IdOf("Hello")));
+            Assert.True(w.Viewers.Welcomes("Twitch", "88", IdOf("Other")));
+            Assert.False(w.Viewers.Welcomes("Twitch", "88", IdOf("Hello")));
+        }
+
+        Guid IdOf(string name) => Guid.Parse(w.Host.Action(name).Triggers.Single(t => t.Type == "users.firstWords").Settings["welcome"]);
+    }
+
+    [Fact]
+    public async Task An_undo_after_a_gift_goes_back_to_the_strikes_before_the_import()
+    {
+        await using var w = new ViewerWorld();
+        var kim = w.Source.AddViewer("88", "kim", fields: new() { ["ModerationStrikes"] = 2 });
+        w.Source.AddViewer("", "kim", fields: new() { ["ModerationStrikes"] = 4 });
+        await w.ImportAsync();
+        var mod = w.Host.Get<AutoModService>();
+        Assert.Equal(2, mod.GetStrikes("Twitch", "88"));
+        var at = w.Source.Viewers.FindIndex(v => v.Id == kim);
+        var json = JsonNode.Parse((string)w.Source.Viewers[at].Data!)!;
+        json["ModerationStrikes"] = 0;
+        w.Source.Viewers[at] = w.Source.Viewers[at] with { Data = json.ToJsonString() };
+        await w.ImportAsync();
+        Assert.Equal(0, mod.GetStrikes("Twitch", "88"));
+        Assert.True(await w.Viewers.GiveAsync(Assert.Single(w.Viewers.Waiting()).Id, new("Twitch", "88", "kim")));
+        Assert.Equal(4, mod.GetStrikes("Twitch", "88"));
+        Assert.Contains(w.Host.Import.PreviewUndo()!.Lost, text => text.StartsWith("Strike counts restored: 1. ", StringComparison.Ordinal) && text.EndsWith(": 0.", StringComparison.Ordinal));
+        await w.Host.Import.UndoAsync();
+        Assert.Equal(2, mod.GetStrikes("Twitch", "88"));
+    }
+
+    [Fact]
+    public async Task Strikes_and_welcomes_are_exported_forgotten_and_follow_a_linked_account()
+    {
+        await using var w = new ViewerWorld();
+        var hello = w.Source.AddCommand("CustomCommandModel", 0, new() { ["Name"] = "Hello" }, [Say("Hi")]);
+        foreach (var id in new[] { "11", "12" }) w.Source.AddViewer(id, "alex", fields: new() { ["ModerationStrikes"] = 3, ["EntranceCommandID"] = hello });
+        await w.ImportAsync();
+        IViewerDataStore store = w.Viewers;
+        var mine = store.Export([new("Twitch", "11", "alex")])!["beforeTheImport"]![0]!;
+        Assert.Equal((3, true), ((int)mine["strikesAtLastImport"]!, (bool)mine["hasWelcome"]!));
+        var welcome = w.Viewers.State.Welcomes!["twitch:11"];
+        store.MoveTo([new(new("Twitch", "11", "alex"), new("Kick", "5", "alex"))]);
+        Assert.Equal((false, true), (w.Viewers.Welcomes("Twitch", "11", welcome), w.Viewers.Welcomes("Kick", "5", welcome)));
+        store.Forget(v => v.UserId is "5" or "12");
+        Assert.Empty(w.Viewers.State.Welcomes!);
+        Assert.DoesNotContain("12", w.Viewers.State.Strikes!.Keys.Select(k => k[(k.IndexOf(':') + 1)..]));
+    }
+
+    /// <summary>Cuebot starts again after a crash, with the setting that clears all strikes at every start.</summary>
+    [Fact]
+    public async Task Strikes_are_whole_after_a_crash_at_any_step()
+    {
+        await using var w = new ViewerWorld();
+        string[] steps = ["record", "marker", "points", "minutes", "links", "groups", "notes", "strikes", "state", "done"];
+        var mod = w.Host.Get<AutoModService>();
+        mod.SetStrikes([new() { Platform = "Twitch", UserId = "456", Count = 2 }]);
+        mod.UpdateSettings(s => s.ResetStrikesAtStart = true);
+        mod.Flush();
+        w.Source.AddViewer("123", "test", coins: 5, fields: new() { ["ModerationStrikes"] = 3 });
+        w.Source.AddViewer("", "alex", coins: 5, fields: new() { ["ModerationStrikes"] = 4 });
+        var phase = "import";
+        w.Viewers.Written = step => w.World.Copy(phase + step);
+        await w.ImportAsync();
+        phase = "gift";
+        Assert.True(await w.Viewers.GiveAsync(Assert.Single(w.Viewers.Waiting()).Id, new("Twitch", "77", "alex")));
+        phase = "undo";
+        await w.Host.Import.UndoAsync();
+        Assert.Equal((2, 0, 0), Of(w.Host));
+        foreach (var step in steps)
+        {
+            foreach (var (during, before) in new[] { ("import", (2, 0, 0)), ("undo", (2, 3, 4)) })
+            {
+                var host = w.World.Open(during + step);
+                host.Import.Recover();
+                Assert.Equal((during, step, before), (during, step, Of(host)));
+            }
+            // Outside an import only a write that was cut off holds back the clearing.
+            var gift = w.World.Open("gift" + step);
+            gift.Get<ImportedViewers>();
+            Assert.Equal((step, step is "record" or "done" ? (0, 0, 0) : step == "state" ? (2, 3, 4) : (2, 3, 0)), (step, Of(gift)));
+        }
+
+        static (int, int, int) Of(ImportHost host) => host.Get<AutoModService>() is var m ? (m.GetStrikes("Twitch", "456"), m.GetStrikes("Twitch", "123"), m.GetStrikes("Twitch", "77")) : default;
+    }
+
+    [Fact]
+    public async Task After_the_switch_a_later_import_leaves_strikes_alone()
+    {
+        await using var w = new ViewerWorld();
+        w.Source.AddViewer("1", "one", fields: new() { ["ModerationStrikes"] = 3 });
+        w.Source.AddViewer("", "two", fields: new() { ["ModerationStrikes"] = 5 });
+        await w.ImportAsync();
+        w.Viewers.SetSwitched(true);
+        w.Source.AddViewer("3", "three", fields: new() { ["ModerationStrikes"] = 1 });
+        w.Source.Json["ModerationBlockLinks"] = true;
+        await w.ImportAsync();
+        var mod = w.Host.Get<AutoModService>();
+        Assert.True(mod.Settings.Links.Enabled);
+        Assert.Equal((3, 0), (mod.GetStrikes("Twitch", "1"), mod.GetStrikes("Twitch", "3")));
+        Assert.True(await w.Viewers.GiveAsync(Assert.Single(w.Viewers.Waiting()).Id, new("Twitch", "2", "two")));
+        Assert.Equal(5, mod.GetStrikes("Twitch", "2"));
+        w.Viewers.SetSwitched(false);
+        await w.ImportAsync();
+        Assert.Equal((3, 5, 1), (mod.GetStrikes("Twitch", "1"), mod.GetStrikes("Twitch", "2"), mod.GetStrikes("Twitch", "3")));
     }
 
     [Fact]

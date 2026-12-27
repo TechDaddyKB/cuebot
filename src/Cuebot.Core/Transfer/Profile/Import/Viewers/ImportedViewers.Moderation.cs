@@ -12,42 +12,52 @@ public sealed partial class ImportedViewers
     internal bool Welcomes(string platform, string id, Guid welcome) => id.Length > 0 && welcome != Guid.Empty &&
         _state.Welcomes?.GetValueOrDefault(ViewerMove.Key(platform, id)) == welcome;
 
+    /// <summary>
+    /// A viewer who waited without an account of their own gets both once the streamer says which account is theirs. What the
+    /// source kept for exactly that account goes first.
+    /// </summary>
     private void AssignViewers(List<ViewerDecision> decisions, ViewerImportState state, Change change)
     {
         change.After.Welcomes = null;
-        var strikes = new List<(ViewerRef, int)>();
-        foreach (var d in decisions)
+        var strikes = new Dictionary<string, (ViewerRef Account, int Count)>(StringComparer.Ordinal);
+        foreach (var d in decisions.Where(d => d.Fate != ViewerFate.LeftOut).OrderBy(d => d.Fate == ViewerFate.Written && !IsOwn(d.Person.Accounts, d.Accounts[0])))
         {
-            if (d.Fate == ViewerFate.LeftOut) continue;
-            if (d.Fate == ViewerFate.Written && d.Person.Welcome is { } welcome && welcome != Guid.Empty)
-                foreach (var account in d.Accounts)
-                    if (d.Person.Accounts.Any(a => KeyOf(a) == KeyOf(account)))
-                        (change.After.Welcomes ??= [])[KeyOf(account)] = welcome;
-            // Linked accounts share the count. A manual match for points cannot transfer strikes from a different ID.
+            var written = d.Fate == ViewerFate.Written ? d.Accounts : [];
+            if (d.Person.Welcome is { } welcome && welcome != Guid.Empty)
+                foreach (var account in written) (change.After.Welcomes ??= []).TryAdd(KeyOf(account), welcome);
             if (d.Person.Strikes < 0) continue;
-            foreach (var account in d.Person.Accounts)
+            // Linked accounts share the count.
+            foreach (var account in d.Person.Accounts.Concat(written).DistinctBy(KeyOf))
             {
-                var count = d.Fate == ViewerFate.Written && KeyOf(account) == KeyOf(d.Accounts[0]) ? d.Person.Strikes : 0;
-                if (count != 0 || state.Strikes?.ContainsKey(KeyOf(account)) == true) strikes.Add((account, count));
+                var key = KeyOf(account);
+                var count = written.Length > 0 && key == KeyOf(written[0]) ? d.Person.Strikes : 0;
+                if (strikes.GetValueOrDefault(key).Count == 0 && (count != 0 || state.Strikes?.ContainsKey(key) == true)) strikes[key] = (account, count);
             }
         }
-        SetCounts(strikes, state, change);
+        SetCounts(strikes.Values, state, change);
     }
+
+    private static bool IsOwn(ViewerRef[] accounts, ViewerRef account) => Array.Exists(accounts, a => KeyOf(a) == KeyOf(account));
 
     private void AssignWaiting(IReadOnlyList<(WaitingEntry Entry, ViewerRef Account)> gifts, ViewerImportState state, Change change)
     {
         if (state.Welcomes is not null) change.After.Welcomes = new(state.Welcomes);
-        var strikes = new List<(ViewerRef, int)>();
-        foreach (var (entry, account) in gifts)
+        var strikes = new Dictionary<string, (ViewerRef Account, int Count)>(StringComparer.Ordinal);
+        foreach (var (entry, account) in gifts.OrderBy(g => !IsOwn(g.Entry.Accounts, g.Account)))
         {
-            if (!entry.Accounts.Any(a => KeyOf(a) == KeyOf(account))) continue;
-            if (entry.Welcome is { } welcome && welcome != Guid.Empty) (change.After.Welcomes ??= [])[KeyOf(account)] = welcome;
-            if (entry.Strikes > 0) strikes.Add((account, entry.Strikes));
+            var key = KeyOf(account);
+            if (entry.Welcome is { } welcome && welcome != Guid.Empty)
+            {
+                var welcomes = change.After.Welcomes ??= [];
+                if (IsOwn(entry.Accounts, account)) welcomes[key] = welcome;
+                else welcomes.TryAdd(key, welcome);
+            }
+            if (entry.Strikes > 0 && !(state.Strikes?.GetValueOrDefault(key).Count > 0)) strikes.TryAdd(key, (account, entry.Strikes));
         }
-        SetCounts(strikes, state, change);
+        SetCounts(strikes.Values, state, change);
     }
 
-    private void SetCounts(List<(ViewerRef Account, int Count)> wanted, ViewerImportState state, Change change)
+    private void SetCounts(IReadOnlyCollection<(ViewerRef Account, int Count)> wanted, ViewerImportState state, Change change)
     {
         if (wanted.Count == 0) return;
         var current = _to.Moderation.StrikeSnapshot();
@@ -74,8 +84,18 @@ public sealed partial class ImportedViewers
     private bool WriteStrikes(List<StrikeChange> rows) => _to.Moderation.SetStrikes(
         [.. rows.Select(r => new AutoModStrikes
         {
-            Platform = r.Who.Platform, UserId = r.Who.UserId, Count = r.After.Count, Last = r.After.Last,
+            Platform = r.Who.Platform, UserId = r.Who.UserId, UserName = r.Who.UserName, Count = r.After.Count, Last = r.After.Last,
         })], current => rows.All(r => Stamp(current.GetValueOrDefault(KeyOf(r.Who))) == r.Before));
+
+    /// <summary>What an import and the gifts since then did to each account, as one step. The records stay as they are.</summary>
+    private static List<StrikeChange>? WithGifts(List<StrikeChange>? import, ViewerImportState state)
+    {
+        if (!state.Given.Exists(g => g.Strikes is not null)) return import;
+        var all = new Dictionary<string, StrikeChange>(StringComparer.Ordinal);
+        foreach (var row in (import ?? []).Concat(state.Given.SelectMany(g => g.Strikes ?? [])))
+            all[KeyOf(row.Who)] = all.TryGetValue(KeyOf(row.Who), out var first) ? first with { After = row.After } : row;
+        return [.. all.Values];
+    }
 
     private void RestoreStrikes(ViewerImportRecord record, ViewerImportState state, Change change)
     {
@@ -88,10 +108,9 @@ public sealed partial class ImportedViewers
 
     private void DescribeStrikes(ViewerImportRecord record, List<string> lost)
     {
-        if (record.Strikes is null && !_state.Given.Any(g => g.Strikes is not null)) return;
+        if (WithGifts(record.Strikes, _state) is not { } rows) return;
         var now = _to.Moderation.StrikeSnapshot();
-        var rows = (record.Strikes ?? []).Concat(_state.Given.SelectMany(g => g.Strikes ?? [])).ToArray();
         var kept = rows.Count(r => Stamp(now.GetValueOrDefault(KeyOf(r.Who))) != r.After);
-        lost.Add(FormattableString.Invariant($"Strike counts restored: {rows.Length - kept}. Changed or cleared since the import and kept as they are: {kept}."));
+        lost.Add(FormattableString.Invariant($"Strike counts restored: {rows.Count - kept}. Changed or cleared since the import and kept as they are: {kept}."));
     }
 }
