@@ -174,6 +174,119 @@ public sealed class WheelTests : IDisposable
         Assert.Equal("Dance", (await run).Args["prize"]);
     }
 
+    private (ActionDefinition Action, List<ActionRunStart> Runs) Prize(bool enabled = true)
+    {
+        var action = new ActionDefinition { Name = "Award", Enabled = enabled };
+        _profile.Profile.Actions.Add(action);
+        _profile.NotifyChanged();
+        var runs = new List<ActionRunStart>();
+        _engine.RunStarted += runs.Add;
+        _service.Save(_id, "Test", Wheel.Sample() with { Fallback = action.Id });
+        return (action, runs);
+    }
+
+    [Fact]
+    public void A_prize_whose_action_never_started_is_named_after_a_restart_and_can_be_given_once()
+    {
+        var (_, runs) = Prize();
+        _engine.Queues.Pause(null);
+        var spin = _service.SpinWheel(_id, _actor).Id;
+        _time.Advance(6);
+        Assert.Empty(_service.Status(_id).Checks);   // still in line, so there is nothing to ask yet
+        Restart();
+        _engine.Queues.Clear(null);
+        _engine.Queues.Resume(null);
+        var check = Assert.Single(_service.Status(_id).Checks);
+        Assert.Equal((spin, "Dance", _actor.UserName), (check.Result.Id, check.Result.Prize, check.Result.Actor.UserName));
+        Assert.Contains(_log.Recent(), e => e.Level == LogLevel.Warning && e.Message.Contains("give them again or tick them off", StringComparison.Ordinal));
+        Assert.DoesNotContain(_log.Recent(), e => e.Message.Contains(_actor.UserName, StringComparison.Ordinal));
+        Assert.Empty(runs);
+        Assert.NotNull(_service.Export([_actor]));
+        _service.GiveAgain(_id, spin);
+        Assert.Equal(spin.ToString(), Assert.Single(runs).Args["spinId"]);
+        Assert.Equal("%prize%", runs[0].Args["user"]);
+        Assert.Throws<InvalidOperationException>(() => _service.GiveAgain(_id, spin));
+        Assert.Empty(_service.Status(_id).Checks);
+        Restart();
+        Assert.Empty(_service.Status(_id).Checks);
+        Assert.Null(_service.Export([_actor]));
+        Assert.Single(_events, e => e.Type == WheelService.ResultEvent);
+    }
+
+    [Fact]
+    public void A_prize_with_a_switched_off_action_waits_for_the_streamer_and_forgetting_the_viewer_removes_it()
+    {
+        var (action, runs) = Prize(enabled: false);
+        var spin = _service.SpinWheel(_id, _actor).Id;
+        _service.SpinWheel(_id, new("Twitch", "2", "Bea"));
+        _time.Advance(20);
+        Assert.Equal(2, _service.Status(_id).Checks.Count);
+        Assert.Throws<InvalidOperationException>(() => _service.GiveAgain(_id, spin));
+        Assert.Equal(1, _service.Forget(v => v == _actor));
+        Assert.DoesNotContain(_actor.UserName, File.ReadAllText(_paths.File("wheel-spins.json")));
+        var other = Assert.Single(_service.Status(_id).Checks).Result.Id;
+        Assert.False(Assert.Single(_service.Holdings("twitch")).WorthKeeping);
+        _service.Save(_id, "Test", Wheel.Sample());   // an edited wheel still owes what was won before
+        Assert.Single(_service.Status(_id).Checks);
+        _service.TickOff(_id, other);
+        Assert.Empty(_service.Status(_id).Checks);
+        Assert.Empty(runs);
+        Assert.False(action.Enabled);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_clock_that_was_set_back_never_holds_up_the_line(bool restart)
+    {
+        var first = _service.SpinWheel(_id, _actor);
+        _service.SpinWheel(_id, _actor);
+        _time.SetBack(TimeSpan.FromDays(1));
+        if (restart) Restart();
+        Assert.InRange((double)_service.Snapshot(_id)["remaining"]!, 1, 6000);
+        _time.Advance(6);
+        if (!restart) Assert.Equal("Dance", (await first.Completion)!.Prize);
+        Assert.Single(_events);
+        _time.Advance(8);
+        Assert.Equal(2, _events.Count);
+        Assert.False(_service.IsOpen);
+    }
+
+    [Fact]
+    public async Task Deleting_a_wheel_ends_its_line_but_the_spin_on_screen_still_gives_its_prize()
+    {
+        var (_, runs) = Prize();
+        var spinning = _service.SpinWheel(_id, _actor);
+        var waiting = _service.SpinWheel(_id, _actor);
+        Assert.True(_service.IsOpen);
+        _elements.Delete(_id);
+        Assert.Null(await waiting.Completion);
+        Assert.True(_service.IsOpen);
+        _time.Advance(20);
+        Assert.Equal("Dance", (await spinning.Completion)!.Prize);
+        Assert.Single(runs);
+        Assert.False(_service.IsOpen);
+        Assert.Empty(_service.Holdings("twitch"));
+        Assert.Equal("{}", File.ReadAllText(_paths.File("wheel-spins.json")).Trim());
+    }
+
+    [Fact]
+    public void A_result_that_cannot_be_saved_runs_nothing_until_it_is()
+    {
+        var (_, runs) = Prize();
+        _service.SpinWheel(_id, _actor);
+        var blocker = Directory.CreateDirectory(_paths.File("wheel-spins.json.tmp"));
+        _time.Advance(7);
+        Assert.Throws<UnauthorizedAccessException>(() => _service.SpinWheel(_id, _actor));
+        Assert.Empty(runs);
+        Assert.Empty(_events);
+        blocker.Delete();
+        _time.Advance(20);
+        Assert.Single(runs);
+        Assert.Single(_events);
+        Assert.False(_service.IsOpen);
+    }
+
     public void Dispose()
     {
         _service.Dispose();
@@ -186,7 +299,7 @@ public sealed class WheelTests : IDisposable
 
     private sealed class Clock : TimeProvider
     {
-        private DateTimeOffset _now = DateTimeOffset.UnixEpoch;
+        private DateTimeOffset _now = DateTimeOffset.UnixEpoch.AddYears(50);
         private readonly List<Alarm> _alarms = [];
         public override DateTimeOffset GetUtcNow() => _now;
         public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
@@ -195,6 +308,12 @@ public sealed class WheelTests : IDisposable
             alarm.Change(dueTime, period);
             _alarms.Add(alarm);
             return alarm;
+        }
+
+        public void SetBack(TimeSpan time)
+        {
+            _now -= time;
+            foreach (var alarm in _alarms.Where(a => a.Due != DateTimeOffset.MaxValue)) alarm.Move(-time);   // timers count on
         }
 
         public void Advance(int seconds)
@@ -213,6 +332,7 @@ public sealed class WheelTests : IDisposable
         {
             public Action Fire => fire;
             public DateTimeOffset Due { get; private set; }
+            public void Move(TimeSpan by) => Due += by;
             public bool Change(TimeSpan dueTime, TimeSpan period)
             {
                 Due = dueTime == Timeout.InfiniteTimeSpan ? DateTimeOffset.MaxValue : clock._now + dueTime;

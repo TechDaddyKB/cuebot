@@ -147,6 +147,12 @@ internal sealed class OverlayEditor(Func<ServerSettings> settings, ServerService
                 var mode = body?["mode"]?.GetValue<string>();
                 if (mode == "reset") wheels.ResetOdds(id);
                 else if (mode == "cancel") wheels.CancelPending(id);
+                else if (mode is "give" or "done")
+                {
+                    if (!Guid.TryParse(body?["spin"]?.GetValue<string>(), out var spin)) throw new JsonException();
+                    if (mode == "give") wheels.GiveAgain(id, spin);
+                    else wheels.TickOff(id, spin);
+                }
                 else
                 {
                     var design = body?["design"]?.Deserialize<Wheel>(JsonSerializerOptions.Web) ?? throw new JsonException();
@@ -170,7 +176,10 @@ internal sealed class OverlayEditor(Func<ServerSettings> settings, ServerService
                     if (rename) services.Widgets?.Rename(id, name);
                 }
             }
-            var response = JsonSerializer.SerializeToNode(wheels.Status(id), JsonSerializerOptions.Web)!.AsObject();
+            var status = wheels.Status(id);
+            var response = JsonSerializer.SerializeToNode(status, JsonSerializerOptions.Web)!.AsObject();
+            response["checks"] = JsonSerializer.SerializeToNode(status.Checks.Select(c =>
+                new { spin = c.Result.Id, c.Result.Prize, viewer = c.Result.Actor.UserName, c.At, action = c.Action is not null }), JsonSerializerOptions.Web);
             if (!context.Request.Query.ContainsKey("status"))
                 response["actions"] = JsonSerializer.SerializeToNode(services.Engine.Actions.Select(a =>
                     new { a.Id, a.Name, ready = a.Enabled && services.Engine.WhyBlocked(a) is null }), JsonSerializerOptions.Web);

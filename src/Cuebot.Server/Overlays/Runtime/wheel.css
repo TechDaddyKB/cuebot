@@ -25,6 +25,9 @@ output.invalid { color: light-dark(#a62633, #ffacac); }
 #wheel { width: min(100%, 48vh); aspect-ratio: 1; display: block; margin: auto; }
 #results, #live, #chances { overflow-wrap: anywhere; }
 #results { font-weight: 600; }
+h3 { margin: 18px 0 6px; font-size: 15px; }
+#checks ul { margin: 0; padding: 0; list-style: none; }
+#checks li { padding: 10px 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
 @media (max-width: 1120px) {
   .prize { grid-template-columns: 46px 1fr 86px 82px; }
   .prize label:nth-child(5) { grid-column: 1 / 4; }

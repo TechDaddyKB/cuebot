@@ -21,21 +21,32 @@ public sealed record WheelResult(Guid Id, Guid WheelId, string Wheel, string Pri
     };
 }
 
-public sealed record WheelStatus(string Name, Wheel Design, decimal[] Chances, bool Spinning, int Waiting, bool NeedsReset);
+/// <summary>A prize that was won. It stays until its action has run, so a crash in between can be settled by the streamer.</summary>
+public sealed record WheelCheck(WheelResult Result, Guid? Action, DateTimeOffset At);
+
+public sealed record WheelStatus(string Name, Wheel Design, decimal[] Chances, bool Spinning, int Waiting, bool NeedsReset)
+{
+    /// <summary>Prizes Cuebot is not sure were given.</summary>
+    public IReadOnlyList<WheelCheck> Checks { get; init; } = [];
+}
 
 /// <summary>One durable FIFO per library element. No page input can settle a spin or change its deadline.</summary>
 public sealed partial class WheelService : IDisposable, IViewerDataStore
 {
     public const int Limit = 25;
     public const string ResultEvent = "wheel.result";
-    private const int HoldMs = 1800;
+    private const int MaxChecks = 50;
+    private static readonly TimeSpan Hold = TimeSpan.FromMilliseconds(1800);
     private static readonly ViewerRef Anonymous = new("", "", "");
     private sealed record Request(Guid Id, ViewerRef Actor);
     private sealed record Spin(Request Request, int Winner, DateTimeOffset End, string? ActionHash, bool Landed = false);
-    private sealed record State(string Name, Wheel Design, int[] Odds, Request[] Queue, Spin? Spin = null, bool Blocked = false);
+    private sealed record State(string Name, Wheel Design, int[] Odds, Request[] Queue, Spin? Spin = null, bool Blocked = false,
+        WheelCheck[]? Checks = null);
     private readonly Lock _gate = new();
     private readonly Dictionary<Guid, TaskCompletionSource<WheelResult?>> _waiting = [];
     private readonly Dictionary<Guid, ITimer> _timers = [];
+    private readonly HashSet<Guid> _giving = [];   // the prize action runs now
+    private readonly HashSet<Guid> _settled = [];   // given or ticked off, also when that could not be saved yet
     private readonly JsonFile<Dictionary<Guid, State>> _file;
     private readonly ElementStore _elements;
     private readonly EventBus _bus;
@@ -53,17 +64,50 @@ public sealed partial class WheelService : IDisposable, IViewerDataStore
         _clock = clock ?? TimeProvider.System;
         _draw = draw ?? RandomNumberGenerator.GetInt32;
         _file = new(paths.File("wheel-spins.json"), log);
+        _elements.Changed += ElementChanged;
+    }
+
+    /// <summary>Somebody waits for a prize. What they paid for has not happened yet.</summary>
+    public bool IsOpen
+    {
+        get { lock (_gate) return _file.Value.Values.Any(s => s.Queue.Length > 0 || s.Spin is { Landed: false }); }
     }
 
     public void Start()
     {
         lock (_gate)
-            foreach (var (id, state) in _file.Value)
-                if (state.Spin is { } spin)
-                {
-                    if (spin.Landed) _log.Warn("Wheel", $"Spin {spin.Request.Id:D} landed before closing. Check the prize. It will not run again.");
-                    Schedule(id, spin);
-                }
+            foreach (var (id, state) in _file.Value.ToArray())
+            {
+                if (state.Checks is { Length: > 0 } checks)
+                    _log.Warn("Wheel", FormattableString.Invariant($"Cuebot closed before it was sure that {checks.Length} prize(s) of the wheel \"{state.Name}\" were given. ") +
+                        "Open the wheel in the overlay designer to give them again or tick them off.");
+                if (state.Spin is not null) Schedule(id, state);
+                ElementChanged(id);
+            }
+    }
+
+    private bool Exists(Guid id) => BuiltInWidgets.KindOf(_elements.Get(id)) == "wheel";
+
+    // Nobody can see, reset or cancel a deleted wheel. The spin on screen still gives its prize, the others stop waiting.
+    private void ElementChanged(Guid id)
+    {
+        lock (_gate)
+        {
+            if (_disposed || !_file.Value.TryGetValue(id, out var state) || Exists(id)) return;
+            try
+            {
+                if (state.Spin is { Landed: false }) Store(id, state with { Queue = [] });
+                else Remove(id);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _log.Error("Wheel", "Could not clear a deleted wheel. Cuebot tries again at the next start.", ex);
+                return;
+            }
+            foreach (var entry in state.Queue) Complete(entry.Id, null);
+            if (state.Queue.Length > 0)
+                _log.Warn("Wheel", FormattableString.Invariant($"The wheel \"{state.Name}\" was deleted, so its {state.Queue.Length} waiting spin(s) were cancelled."));
+        }
     }
 
     internal Dictionary<string, string> Choices() => _elements.All().Where(e => BuiltInWidgets.KindOf(e) == "wheel")
@@ -89,7 +133,7 @@ public sealed partial class WheelService : IDisposable, IViewerDataStore
         if (Wheel.From(element) is not { } wheel) throw new InvalidOperationException("Choose a wheel in the overlay designer.");
         wheel.Validate();
         return stored is not null && stored.Design.Prizes.SequenceEqual(wheel.Prizes)
-            ? stored with { Name = element!.Name, Design = wheel } : new(element!.Name, wheel, wheel.Base, []);
+            ? stored with { Name = element!.Name, Design = wheel } : new(element!.Name, wheel, wheel.Base, [], Checks: stored?.Checks);
     }
 
     public WheelStatus Status(Guid id)
@@ -97,7 +141,10 @@ public sealed partial class WheelService : IDisposable, IViewerDataStore
         lock (_gate)
         {
             var s = Read(id);
-            return new(s.Name, s.Design with { Prizes = [.. s.Design.Prizes] }, Current(s).Select(n => n / 100m).ToArray(), s.Spin is { Landed: false }, s.Queue.Length, s.Blocked);
+            return new(s.Name, s.Design with { Prizes = [.. s.Design.Prizes] }, Current(s).Select(n => n / 100m).ToArray(), s.Spin is { Landed: false }, s.Queue.Length, s.Blocked)
+            {
+                Checks = (s.Checks ?? []).Where(c => !_giving.Contains(c.Result.Id) && !_settled.Contains(c.Result.Id)).ToArray(),
+            };
         }
     }
 
@@ -108,13 +155,14 @@ public sealed partial class WheelService : IDisposable, IViewerDataStore
         if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > 80 || Guid.TryParse(name, out _)) throw new InvalidOperationException("Name your wheel in 80 letters or fewer.");
         lock (_gate)
         {
-            if (Read(id) is { Spin: not null } or { Queue.Length: > 0 }) throw new InvalidOperationException("Wait for the wheel to finish before saving.");
+            var old = Read(id);
+            if (old is { Spin: not null } or { Queue.Length: > 0 }) throw new InvalidOperationException("Wait for the wheel to finish before saving.");
             if (_elements.All().Any(e => e.Id != id && BuiltInWidgets.KindOf(e) == "wheel" && e.Name.Equals(name.Trim(), StringComparison.OrdinalIgnoreCase)))
                 throw new InvalidOperationException("Another wheel has that name.");
             if (!_elements.Update(id, e => (e.Name, e.Settings["wheel"]) = (name.Trim(), design.Settings())))
                 throw new InvalidOperationException("This wheel is gone.");
             if (_elements.TrySave() is { } error) throw new IOException("Could not save the wheel.", error);
-            Store(id, new(name.Trim(), design, design.Base, []));
+            Store(id, new(name.Trim(), design, design.Base, [], Checks: old.Checks));
         }
         Notify(id);
     }
@@ -179,14 +227,29 @@ public sealed partial class WheelService : IDisposable, IViewerDataStore
 
     private void Store(Guid id, State state)
     {
+        if (state.Checks is { } checks) state = state with { Checks = checks.Where(c => !_settled.Contains(c.Result.Id)).TakeLast(MaxChecks).ToArray() };
         _file.ReplaceNow(new(_file.Value) { [id] = state });
-        if (state.Spin is { } spin) Schedule(id, spin);
+        if (state.Spin is not null) Schedule(id, state);
         else if (_timers.Remove(id, out var timer)) timer.Dispose();
     }
 
-    private void Schedule(Guid id, Spin spin)
+    private void Remove(Guid id)
     {
-        var due = spin.End.AddMilliseconds(spin.Landed ? HoldMs : 0) - _clock.GetUtcNow();
+        var rest = new Dictionary<Guid, State>(_file.Value);
+        rest.Remove(id);
+        _file.ReplaceNow(rest);
+        if (_timers.Remove(id, out var timer)) timer.Dispose();
+    }
+
+    private static TimeSpan Phase(State s) => s.Spin!.Landed ? Hold : TimeSpan.FromSeconds(s.Design.Seconds);
+
+    /// <summary>What is left of the spin, or of the pause after it. More than the whole of it when the clock was set back.</summary>
+    private TimeSpan Left(State s) => s.Spin!.End + (s.Spin.Landed ? Hold : TimeSpan.Zero) - _clock.GetUtcNow();
+
+    private void Schedule(Guid id, State state)
+    {
+        // Nobody waits longer than one full spin for a clock that was set back.
+        var due = TimeSpan.FromTicks(Math.Min(Left(state).Ticks, Phase(state).Ticks));
         if (!_timers.TryGetValue(id, out var timer))
             _timers[id] = timer = _clock.CreateTimer(_ => Advance(id), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         timer.Change(TimeSpan.FromMilliseconds(Math.Max(0, Math.Ceiling(due.TotalMilliseconds))), Timeout.InfiniteTimeSpan);
@@ -198,33 +261,38 @@ public sealed partial class WheelService : IDisposable, IViewerDataStore
         {
             State state;
             Spin spin;
-            WheelResult? result = null;
+            WheelCheck? won = null;
             lock (_gate)
             {
                 if (_disposed || !_file.Value.TryGetValue(id, out state!) || state.Spin is null) return;
                 spin = state.Spin;
-                if (_clock.GetUtcNow() < spin.End.AddMilliseconds(spin.Landed ? HoldMs : 0))
+                if (Left(state) is var left && left > TimeSpan.Zero && left <= Phase(state))
                 {
                     // Timers can fire early, including a stale callback after a reset.
-                    Schedule(id, spin);
+                    Schedule(id, state);
                     return;
                 }
-                if (spin.Landed)
+                if (spin.Landed && !Exists(id)) Remove(id);
+                else if (spin.Landed)
                     Store(id, Begin(state with { Odds = Current(state), Spin = null }));
                 else
                 {
                     var prize = state.Design.Prizes[spin.Winner];
-                    result = new(spin.Request.Id, id, state.Name, prize.Name, state.Odds[spin.Winner] / 100m, spin.Request.Actor);
+                    var result = new WheelResult(spin.Request.Id, id, state.Name, prize.Name, state.Odds[spin.Winner] / 100m, spin.Request.Actor);
+                    won = new(result, prize.Action ?? state.Design.Fallback, _clock.GetUtcNow());
                     // Claim before dispatch. A crash after this write must never replay a possibly paid prize.
+                    // The claim stays in the file until the prize action is over.
                     Store(id, state with
                     {
                         Spin = spin with { Landed = true, Request = spin.Request with { Actor = Anonymous } },
                         Blocked = state.Design.Next(state.Odds, spin.Winner) is null,
+                        Checks = [.. state.Checks ?? [], won],
                     });
+                    _giving.Add(result.Id);
                     Complete(spin.Request.Id, result);
                 }
             }
-            if (result is not null) Dispatch(state, spin, result);
+            if (won is not null) _ = GiveAsync(won, spin.ActionHash, first: true);
             Notify(id);
         }
         catch (Exception ex)
@@ -235,16 +303,76 @@ public sealed partial class WheelService : IDisposable, IViewerDataStore
         }
     }
 
-    private void Dispatch(State s, Spin spin, WheelResult result)
+    /// <summary>Runs the prize action, and takes the claim out of the file when it went well.</summary>
+    private async Task GiveAsync(WheelCheck won, string? hash, bool first)
     {
-        var args = result.Arguments();
-        var actionId = s.Design.Prizes[spin.Winner].Action ?? s.Design.Fallback;
-        _bus.Publish(new BotEvent(ResultEvent, args) { ReservedAction = actionId });
-        if (actionId is null) return;
-        if (spin.ActionHash is { Length: > 0 } hash && ActionFor(s, spin.Winner) is { Enabled: true } action &&
-            ActionDefinitionHash.Of(action) == hash && _engine().WhyBlocked(action) is null)
-            _ = _engine().RunAsync(action, args, source: "Wheel result");
-        else _log.Warn("Wheel", $"Prize action for spin {result.Id:D} is off, locked, changed or missing. Check the prize.");
+        var (id, given) = (won.Result.Id, false);
+        try
+        {
+            var args = won.Result.Arguments();
+            if (first) _bus.Publish(new BotEvent(ResultEvent, args) { ReservedAction = won.Action });
+            if (won.Action is not { } key) given = true;
+            else if (hash is { Length: > 0 } && Ready(key) is { } action && ActionDefinitionHash.Of(action) == hash)
+                given = await _engine().RunAsync(action, args, source: "Wheel result").ConfigureAwait(false);
+            else _log.Warn("Wheel", $"The action for the prize \"{won.Result.Prize}\" is off, locked, changed or missing. Open the wheel in the overlay designer to give it.");
+        }
+        catch (Exception ex)
+        {
+            _log.Error("Wheel", $"The action for the prize \"{won.Result.Prize}\" could not run. Open the wheel in the overlay designer to give it.", ex);
+        }
+        lock (_gate)
+        {
+            _giving.Remove(id);
+            if (given) Settle(won.Result.WheelId, id);
+        }
+    }
+
+    private ActionDefinition? Ready(Guid id) =>
+        _engine().Actions.FirstOrDefault(a => a.Id == id) is { Enabled: true } action && _engine().WhyBlocked(action) is null ? action : null;
+
+    private void Settle(Guid wheel, Guid spin)
+    {
+        _settled.Add(spin);
+        if (_disposed || !_file.Value.TryGetValue(wheel, out var state)) return;
+        try
+        {
+            Store(wheel, state);
+            _settled.Remove(spin);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _log.Error("Wheel", "Could not save that a prize was given. Cuebot may ask about it after a restart.", ex);
+        }
+    }
+
+    private WheelCheck Unsure(Guid wheel, Guid spin) =>
+        !_giving.Contains(spin) && !_settled.Contains(spin) && _file.Value.GetValueOrDefault(wheel)?.Checks?.FirstOrDefault(c => c.Result.Id == spin) is { } check
+            ? check : throw new InvalidOperationException("This prize is already settled.");
+
+    /// <summary>The streamer checked: the viewer did not get this prize. Runs its action as it is now.</summary>
+    public void GiveAgain(Guid wheel, Guid spin)
+    {
+        WheelCheck check;
+        string hash;
+        lock (_gate)
+        {
+            check = Unsure(wheel, spin);
+            if (check.Action is not { } id || Ready(id) is not { } action)
+                throw new InvalidOperationException("Turn on and approve the prize action first.");
+            hash = ActionDefinitionHash.Of(action);
+            _giving.Add(spin);
+        }
+        _ = GiveAsync(check, hash, first: false);
+    }
+
+    /// <summary>The streamer checked: nothing is left to do for this prize.</summary>
+    public void TickOff(Guid wheel, Guid spin)
+    {
+        lock (_gate)
+        {
+            Unsure(wheel, spin);
+            Settle(wheel, spin);
+        }
     }
 
     private void Complete(Guid id, WheelResult? result)
@@ -264,7 +392,7 @@ public sealed partial class WheelService : IDisposable, IViewerDataStore
                 s.Design.AlwaysShow, s.Design.Tick, s.Design.Chime, s.Design.Seconds,
                 prizes = s.Design.Prizes.Select((p, i) => new { p.Name, p.Color, chance = s.Odds[i] / 100m }),
                 spin = s.Spin?.Request.Id, winner = s.Spin?.Winner,
-                remaining = s.Spin is null ? 0 : (s.Spin.End - _clock.GetUtcNow()).TotalMilliseconds,
+                remaining = s.Spin is null ? 0 : Math.Min(s.Spin.Landed ? 0 : 1000 * s.Design.Seconds, (s.Spin.End - _clock.GetUtcNow()).TotalMilliseconds),
             }, JsonSerializerOptions.Web)!;
         }
     }
@@ -275,6 +403,7 @@ public sealed partial class WheelService : IDisposable, IViewerDataStore
         {
             if (_disposed) return;
             _disposed = true;
+            _elements.Changed -= ElementChanged;
             foreach (var timer in _timers.Values) timer.Dispose();
             foreach (var t in _waiting.Values) t.TrySetCanceled();
             _file.Dispose();

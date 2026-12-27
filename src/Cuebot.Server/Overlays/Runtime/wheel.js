@@ -5,7 +5,7 @@
   const $ = id => document.getElementById(id);
   const { post, status } = window.CuebotCommon;
   const rows = () => Array.from($("prizes").children);
-  let actions, timer, dirty = false;
+  let actions, timer, shownChecks = "[]", dirty = false;
   $("page").textContent = cfg.overlayName;
 
   function choices(select, selected) {
@@ -77,12 +77,37 @@
     $("chances").textContent = s.design.prizes.map((p, i) => p.name + " " + s.chances[i] + "%").join(" · ");
     $("cancel").disabled = !s.waiting;
     $("reset").disabled = s.spinning;
+    checks(s.checks);
   }
 
-  async function send(mode) {
+  // Names come from viewers and are only ever set as text. The list is left alone while it is the same, so focus stays.
+  function checks(list) {
+    if (JSON.stringify(list) === shownChecks) return;
+    const box = $("checks"), focused = box.contains(document.activeElement);
+    shownChecks = JSON.stringify(list);
+    box.hidden = !list.length;
+    box.querySelector("ul").replaceChildren(...list.map(check => {
+      const item = document.createElement("li"), row = document.createElement("div");
+      const what = check.prize + " for " + (check.viewer || "an unknown viewer");
+      item.append(what + " · " + new Date(check.at).toLocaleString());
+      row.className = "line";
+      for (const [mode, text] of check.action ? [["give", "Give again"], ["done", "Tick off"]] : [["done", "Tick off"]]) {
+        const button = document.createElement("button");
+        button.textContent = text;
+        button.setAttribute("aria-label", text + ", " + what);
+        button.onclick = () => send(mode, check.spin);
+        row.append(button);
+      }
+      item.append(row);
+      return item;
+    }));
+    if (focused) (list.length ? box.querySelector("h3") : $("live").parentElement.querySelector("h2")).focus();
+  }
+
+  async function send(mode, spin) {
     const d = design();
     try {
-      const result = await post(url, { mode, name: $("name").value.trim(), design: d });
+      const result = await post(url, { mode, spin, name: $("name").value.trim(), design: d });
       if (mode === "test") {
         $("results").textContent = "Spinning…";
         window.cuebotDrawWheel({ ...d, spin: performance.now(), audio: true, winner: result.winner, remaining: d.seconds * 1000 });
@@ -94,7 +119,7 @@
       } else {
         live(result);
         if (mode === "save") { dirty = false; update(); }
-        status({ save: "Saved", reset: "Chances reset", cancel: "Waiting spins cancelled" }[mode]);
+        status({ save: "Saved", reset: "Chances reset", cancel: "Waiting spins cancelled", give: "Prize action started", done: "Ticked off" }[mode]);
       }
     } catch (e) { status(e.message, true); }
   }

@@ -54,12 +54,18 @@
       <p class="muted">Only you see these tests. No actions run.</p>
       <div id="results" role="status"></div>
       <section aria-label="Live wheel">
-        <h2>Live wheel</h2>
+        <h2 tabindex="-1">Live wheel</h2>
         <p id="live"></p>
         <p id="chances" class="muted"></p>
         <div class="line">
           <button id="reset">Reset chances</button>
           <button id="cancel">Cancel waiting spins</button>
+        </div>
+        <p class="muted">Cancelling gives no points back, except to actions that wait for the result.</p>
+        <div id="checks" hidden>
+          <h3 tabindex="-1">Prizes to check</h3>
+          <p>Cuebot closed, or the prize action was off or had a problem. Check what the viewer got. Then give the prize again or tick it off.</p>
+          <ul></ul>
         </div>
       </section>
     </div>
