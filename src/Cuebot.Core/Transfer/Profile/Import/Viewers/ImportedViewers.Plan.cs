@@ -182,6 +182,8 @@ public sealed partial class ImportedViewers
         var gone = people.Losses.Where(l => l.Currency == -2).Select(l => new ViewerImportSum("Points that no longer exist", l.Sum, 0, 0, [new(l.Why, l.Count, l.Sum)]));
         return new ViewerImportPreview
         {
+            StrikesWritten = change.Record.Strikes?.Count ?? 0, StrikesKept = change.StrikesKept,
+            StrikesWaiting = change.After.Waiting.Count(w => w.Strikes > 0),
             Entries = people.Rows, Written = comes, Merged = merged,
             Waiting = [.. waits.Select(w => new ViewerImportCount(WhyWaiting(w.Key), w.Value))], LeftOut = [.. outs.Select(o => new ViewerImportCount(o.Key, o.Value))],
             Points = [.. columns.Select((c, i) => Sum(i, c.Name, people.Totals[i])), .. gone], Minutes = Sum(columns.Length, "Watch time in minutes", people.Minutes),

@@ -33,8 +33,9 @@ public sealed partial class ImportedViewers
 
         /// <summary>Accounts whose numbers changed in Cuebot since the last import, and are set again.</summary>
         public int Dropped { get; set; }
+        public int StrikesKept { get; set; }
 
-        public bool IsEmpty => Values.Count == 0 && Minutes.Count == 0 && Links.Count == 0 && Notes.Count == 0 && Record.Group is null && LeaveOut is null;
+        public bool IsEmpty => Record.Strikes is null && Values.Count == 0 && Minutes.Count == 0 && Links.Count == 0 && Notes.Count == 0 && Record.Group is null && LeaveOut is null;
 
         public IReadOnlyCollection<string> Variables => [.. Record.Variables.Concat(Values.Select(v => v.Name)).Distinct(StringComparer.OrdinalIgnoreCase)];
     }
@@ -151,6 +152,7 @@ public sealed partial class ImportedViewers
         cancel.ThrowIfCancellationRequested();
         LinkAccounts(written, groups, groupOf, change);
         MarkExcluded(written, state, change);
+        AssignViewers(import.Decisions, state, change);
         if (import.Notes) WriteNotes(written, change);
         cancel.ThrowIfCancellationRequested();
 
@@ -206,7 +208,7 @@ public sealed partial class ImportedViewers
 
     private static WaitingEntry Waiting(ViewerDecision d, PreparedViewers import, Dictionary<string, DateTimeOffset?> asked)
     {
-        if (d.Link is { } link) return new() { Id = d.Person.Id, Accounts = [link], LinkTo = d.Accounts[0], LastActive = d.Person.LastActive, Asked = asked.GetValueOrDefault(KeyOf(link)), Reason = asked.ContainsKey(KeyOf(link)) ? ViewerWaitReason.NotFound : ViewerWaitReason.NotChecked };
+        if (d.Link is { } link) return new() { Id = d.Person.Id, Accounts = [link], Welcome = d.Person.Welcome, LinkTo = d.Accounts[0], LastActive = d.Person.LastActive, Asked = asked.GetValueOrDefault(KeyOf(link)), Reason = asked.ContainsKey(KeyOf(link)) ? ViewerWaitReason.NotFound : ViewerWaitReason.NotChecked };
         var points = new Dictionary<Guid, long>();
         for (var i = 0; i < import.Columns.Length; i++)
             if (import.Columns[i].Id is { } id && d.Person.Points[i] != 0) points[id] = d.Person.Points[i];
@@ -214,7 +216,7 @@ public sealed partial class ImportedViewers
         {
             Id = d.Person.Id, Reason = d.Reason, Accounts = d.Accounts, Others = d.Person.Others.Length == 0 ? null : d.Person.Others,
             Points = points.Count == 0 ? null : points, Minutes = d.Person.Minutes, Title = import.Notes ? d.Person.Title : null, Note = import.Notes ? d.Person.Note : null,
-            Excluded = d.Person.Excluded, LastActive = d.Person.LastActive, Asked = d.Accounts.Select(a => asked.GetValueOrDefault(KeyOf(a))).FirstOrDefault(a => a is not null),
+            Strikes = Math.Max(0, d.Person.Strikes), Welcome = d.Person.Welcome, Excluded = d.Person.Excluded, LastActive = d.Person.LastActive, Asked = d.Accounts.Select(a => asked.GetValueOrDefault(KeyOf(a))).FirstOrDefault(a => a is not null),
         };
     }
 

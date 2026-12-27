@@ -93,7 +93,10 @@ internal static class CommandAndUserFeatures
         services.AddSingleton<ISubActionHandler, SetCommandCooldownSubAction>();
 
         // Users and groups
-        services.AddSingleton<ITriggerProvider, UserTriggers>();
+        services.AddSingleton<ITriggerProvider>(sp => new UserTriggers(sp.GetRequiredService<Chat.ChatHub>())
+        {
+            Imported = sp.GetRequiredService<Transfer.Profile.Import.ImportedViewers>,
+        });
         services.AddSingleton<ITriggerProvider, GroupTriggers>();
         services.AddSingleton<ISubActionHandler, ResetFirstWordsSubAction>();
         services.AddSingleton<ISubActionHandler, AddRandomPresentUserSubAction>();

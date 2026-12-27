@@ -290,7 +290,8 @@
     "users.firstWords": {
       "description": "Runs when a viewer writes in chat for the first time of the stream. Great for a welcome message. It starts over each time you go live, or when you reset it.",
       "fields": {
-        "platform": "Only react to chat on this site. All means every site you are connected to."
+        "platform": "Only react to chat on this site. All means every site you are connected to.",
+        "welcome": "Leave blank for everyone. A personal welcome from another bot fills this in for you. Keep its ID to greet only viewers linked to that welcome by their exact account ID."
       },
       "variables": {
         "user": "The viewer's name",

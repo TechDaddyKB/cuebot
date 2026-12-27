@@ -28,6 +28,8 @@ internal sealed class ViewerPerson
     public string? Note { get; set; }
     public bool Excluded { get; set; }
     public DateTimeOffset? LastActive { get; set; }
+    public int Strikes { get; set; }
+    public Guid? Welcome { get; set; }
     public int Rows { get; set; }
 
     /// <summary>How many of them are in the list of viewers that the other bot was still waiting for.</summary>
@@ -70,6 +72,10 @@ internal sealed class ViewerPeople
     public int LongNotes { get; private set; }
     public int Statistics { get; private set; }
     public int Commands { get; private set; }
+    public int Strikes { get; private set; }
+    public int BadStrikes { get; private set; }
+    public HashSet<Guid> Welcomes { get; } = [];
+    public int ConflictingWelcomes { get; private set; }
     public int Items { get; private set; }
     public int OtherAccounts { get; private set; }
     public decimal[] Totals { get; private set; } = [];
@@ -102,7 +108,7 @@ internal sealed class ViewerPeople
         long done = 0;
         foreach (var viewer in source.Viewers.Concat(source.PendingViewers))
         {
-            if (viewer.ModerationStrikes != 0 || viewer.StreamsWatched != 0 || viewer.AmountDonated != 0 || viewer.SubsGifted != 0 ||
+            if (viewer.StreamsWatched != 0 || viewer.AmountDonated != 0 || viewer.SubsGifted != 0 ||
                 viewer.SubsReceived != 0 || viewer.MessagesSent != 0 || viewer.TimesTagged != 0 || viewer.CommandsRun != 0 ||
                 viewer.MonthsSubscribed != 0 || viewer.BitsCheered != 0) people.Statistics++;
             if (viewer.EntranceCommandId is not null || viewer.CustomCommandIds.Count > 0) people.Commands++;
@@ -110,7 +116,7 @@ internal sealed class ViewerPeople
             var pending = viewer.Id.Section == SourceSection.PendingViewers;
             var idOfRow = pending || viewer.Id.Key.Contains('/')
                 ? SourceProfileIds.Derive(source.Info.Id.ToString("D"), $"{viewer.Id.Section}/{viewer.Id.Key}") : viewer.OwnId;
-            var row = new Row(idOfRow, pending, new long[index.Count]);
+            var row = new Row(idOfRow, pending, new long[index.Count]) { Strikes = viewer.ModerationStrikes, Welcome = viewer.EntranceCommandId };
             foreach (var account in viewer.Accounts) Add(row, account);
             foreach (var (id, amount) in viewer.Currencies)
             {
@@ -156,6 +162,25 @@ internal sealed class ViewerPeople
                 person.Title = Fit(person.Title, ViewerNotes.LongestTitle);
                 person.Note = Fit(person.Note, ViewerNotes.LongestNote);
             }
+            // A strike count is a snapshot. Never add duplicate snapshots or pick one of two different counts.
+            foreach (var row in group)
+            {
+                if (row.Strikes != 0)
+                {
+                    if (row.Strikes is < 0 or > 1_000_000 || person.Strikes != 0 && person.Strikes != row.Strikes) person.Strikes = -1;
+                    else person.Strikes = (int)row.Strikes;
+                }
+                if (row.Welcome is { } welcome)
+                    person.Welcome = person.Welcome is null || person.Welcome == welcome ? welcome : Guid.Empty;
+            }
+            if (person.Strikes > 0) people.Strikes++;
+            if (person.Strikes < 0) people.BadStrikes++;
+            if (person.Welcome == Guid.Empty) people.ConflictingWelcomes++;
+            else if (person.Welcome is { } id)
+            {
+                people.Welcomes.Add(id);
+                person.Welcome = WelcomeKey(source, id);
+            }
             made.Add(person);
         }
         people.People = made;
@@ -186,8 +211,13 @@ internal sealed class ViewerPeople
         }
     }
 
+    internal static Guid WelcomeKey(SourceProfile source, Guid command) =>
+        SourceProfileIds.Derive(source.Info.Id.ToString("D"), $"welcome/{command:D}");
+
     private sealed class Row(Guid id, bool pending, long[] points)
     {
+        public long Strikes { get; init; }
+        public Guid? Welcome { get; init; }
         public Guid Id => id;
         public bool Pending => pending;
         public long[] Points => points;
@@ -264,6 +294,8 @@ internal sealed class ViewerPeople
             line.Clear().Append(p.Id.ToString("N")).Append((int)p.Kind);
             foreach (var a in p.Accounts.Concat(p.Others)) line.Append('|').Append(a.Platform).Append(':').Append(a.UserId).Append(':').Append(a.UserName);
             foreach (var amount in p.Points) line.Append('|').Append(amount.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            if (p.Strikes != 0) line.Append("|s").Append(p.Strikes.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            if (p.Welcome is { } id) line.Append("|w").Append(id.ToString("N"));
             line.Append('|').Append(p.LastActive?.UtcTicks.ToString(System.Globalization.CultureInfo.InvariantCulture));
             line.Append('|').Append(p.Minutes.ToString(System.Globalization.CultureInfo.InvariantCulture)).Append('|').Append(p.Excluded).Append('|').Append(p.Title).Append('|').Append(p.Note).Append('\n');
             hash.AppendData(System.Text.Encoding.UTF8.GetBytes(line.ToString()));

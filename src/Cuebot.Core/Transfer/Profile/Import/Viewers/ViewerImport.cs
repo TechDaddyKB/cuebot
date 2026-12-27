@@ -56,6 +56,8 @@ internal sealed class ViewerImport(ImportedViewers viewers) : IProfileImportPart
 
     private static void Tasks(ProfileImportBuilder builder, ViewerImportPreview preview)
     {
+        if (preview.StrikesWritten + preview.StrikesKept + preview.StrikesWaiting > 0)
+            builder.Tasks.Add(new(MoveTaskKind.Review, FormattableString.Invariant($"Check viewer strikes in Auto-moderation. Accounts to update: {preview.StrikesWritten}. Kept as you set them: {preview.StrikesKept}. Still waiting: {preview.StrikesWaiting}."), []));
         if (preview.YouTubeToCheck > 0)
             builder.Tasks.Add(new(MoveTaskKind.Review, "Sign in to YouTube and leave Cuebot open now and then. It asks YouTube about your YouTube viewers, up to 3,000 a day, and gives each of them their points and watch time after that.", []));
         if (preview.Waiting.Any(w => w.Why == ImportedViewers.WhyWaiting(ViewerWaitReason.NameOnly) || w.Why == ImportedViewers.WhyWaiting(ViewerWaitReason.Unclear)))

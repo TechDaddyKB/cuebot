@@ -68,6 +68,9 @@ public sealed record ViewerImportPreview
     /// <summary>Notes that stay as the streamer has them in Cuebot.</summary>
     public int NotesKept { get; init; }
     public int Excluded { get; init; }
+    public int StrikesWritten { get; init; }
+    public int StrikesWaiting { get; init; }
+    public int StrikesKept { get; init; }
 }
 
 /// <summary>A viewer of the other bot who waits, with everything they own.</summary>
@@ -78,6 +81,8 @@ public sealed record WaitingViewer(Guid Id, ViewerWaitReason Reason, IReadOnlyLi
 {
     /// <summary>The person is in Cuebot already. Only the link to this account waits.</summary>
     public bool OnlyALink { get; init; }
+    public int Strikes { get; init; }
+    public bool HasWelcome { get; init; }
 
     public override string ToString() => $"{nameof(WaitingViewer)} ({Reason})";
 }
