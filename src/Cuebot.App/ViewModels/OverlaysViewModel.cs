@@ -30,6 +30,11 @@ public sealed partial class LayerRowViewModel(Guid overlayId, OverlayLayer layer
     /// <summary>A widget with code the editor can open; text, image, video and slideshow layers are changed in the designer.</summary>
     public bool CanEdit => layer.ElementId is not null && !OverlayLayerTypes.Static.Contains(layer.Type);
 
+    /// <summary>Its imported code waits until the streamer reads and approves it in the widget editor.</summary>
+    public bool NeedsApproval => owner.NeedsApproval(layer);
+
+    public string EditText => NeedsApproval ? "Read and approve…" : "Edit…";
+
     public decimal X { get => (decimal)layer.X; set { layer.X = (double)value; Save(); } }
     public decimal Y { get => (decimal)layer.Y; set { layer.Y = (double)value; Save(); } }
     public decimal Width { get => (decimal)layer.Width; set { layer.Width = (double)value; Save(); } }
@@ -213,6 +218,7 @@ public sealed partial class OverlaysViewModel : PageViewModel
         if (alerts is not null)
             alerts.Changed += () => OnUi(() => { OnPropertyChanged(nameof(AlertsPaused)); OnPropertyChanged(nameof(AlertsMuted)); });
         store.Changed += _ => OnUi(() => { if (!_editing) Refresh(); });
+        if (widgets is not null) widgets.Review.Approved += _ => OnUi(() => { if (!_editing) Refresh(); });
         servers.StatusChanged += () => OnUi(OnServerChanged);
         Refresh();
     }
@@ -267,6 +273,8 @@ public sealed partial class OverlaysViewModel : PageViewModel
     // ---- Packages ----
 
     public bool CanShare => _packages is not null;
+
+    internal bool NeedsApproval(OverlayLayer layer) => _widgets?.MayRun(layer) == false;
 
     internal IReadOnlyList<string> CustomWidgets(Guid overlayId, Guid? layerId = null) => _packages?.CustomWidgets(overlayId, layerId) ?? [];
 

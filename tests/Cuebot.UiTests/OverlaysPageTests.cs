@@ -67,6 +67,27 @@ public sealed class OverlaysPageTests : IAsyncDisposable
         window.Close();
     }
 
+    [AvaloniaFact]
+    public void A_layer_with_code_that_waits_says_so_until_it_is_approved()
+    {
+        var library = _services.GetRequiredService<WidgetLibrary>();
+        var overlay = Store.Create("Main");
+        var own = library.AddCustomWidget(overlay.Id, "Own", new WidgetCode("<b></b>", "", "", "{}", "{}"), null, needsApproval: true)!;
+        library.AddChatBox(overlay.Id);
+        var vm = new OverlaysViewModel(Store, Servers, widgets: library);
+        var window = Open(new OverlaysView(), vm);
+        LayerRowViewModel Row(string name) => vm.Overlays.Single().Layers.Single(l => l.Name == name);
+        Assert.Equal((true, "Read and approve…"), (Row("Own").NeedsApproval, Row("Own").EditText));
+        Assert.All(vm.Overlays.Single().Layers.Where(l => l.Name != "Own"), l => Assert.Equal((false, "Edit…"), (l.NeedsApproval, l.EditText)));
+        SaveBothThemes(window, "overlays-code-needs-approval");
+
+        Assert.True(library.Review.Approve(own, library.Review.Read(own).Hash));
+        Pump();
+        Assert.Equal((false, "Edit…"), (Row("Own").NeedsApproval, Row("Own").EditText));
+        AssertNoBindingErrors();
+        window.Close();
+    }
+
     private static int FreePort()
     {
         using var probe = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
