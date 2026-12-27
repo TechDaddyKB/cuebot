@@ -1,15 +1,15 @@
 {
   "area": "overlayWidget",
   "entries": [
-    {"key":"0:Text","status":"planned","targets":[{"kind":"subAction","id":"overlays.showAlert"}],"reason":"overlay_transient_planned","plan":"phase4.24"},
+    {"key":"0:Text","status":"planned","targets":[{"kind":"subAction","id":"overlays.showAlert"}],"reason":"action_planned_layer","plan":"phase4.24"},
     {"key":"10:StreamBoss","status":"differs","targets":[{"kind":"widget","id":"hypeboss"}],"reason":"overlay_boss_no_step","plan":"phase5"},
     {"key":"11:Goal","status":"differs","targets":[{"kind":"widget","id":"goal"}],"reason":"overlay_live_state_deferred","plan":"phase5"},
     {"key":"12:Chat","status":"differs","targets":[{"kind":"widget","id":"chatbox"}],"reason":"overlay_chat_widget_differs","plan":"phase3.14","sensitive":true},
     {"key":"13:EndCredits","status":"differs","targets":[{"kind":"widget","id":"credits"}],"reason":"overlay_credits_section_trap","plan":"phase5"},
-    {"key":"14:GameQueue","status":"planned","reason":"overlay_queue_planned","plan":"phase4.23"},
+    {"key":"14:GameQueue","status":"planned","reason":"action_planned_queue","plan":"phase4.23"},
     {"key":"15:EventList","status":"differs","targets":[{"kind":"widget","id":"eventlist"}],"reason":"overlay_widget_settings_differ","plan":"phase3.14"},
     {"key":"16:Leaderboard","status":"differs","targets":[{"kind":"widget","id":"topspenders"}],"reason":"overlay_leaderboard_extras","plan":"phase5"},
-    {"key":"17:Wheel","status":"planned","reason":"overlay_wheel_planned","plan":"phase4.25"},
+    {"key":"17:Wheel","status":"planned","reason":"action_planned_wheel","plan":"phase4.25"},
     {"key":"18:EmoteEffect","status":"differs","targets":[{"kind":"widget","id":"emoterain"}],"reason":"overlay_emote_styles_differ","plan":"phase4.24"},
     {"key":"19:PersistentEmoteEffect","status":"differs","targets":[{"kind":"widget","id":"emoterain"}],"reason":"overlay_emote_styles_differ","plan":"phase3.14"},
     {"key":"1:Image","status":"planned","targets":[{"kind":"subAction","id":"overlays.showAlert"}],"reason":"overlay_transient_media","plan":"phase4.24","sensitive":true},
@@ -17,13 +17,13 @@
     {"key":"21:DiscordReactiveVoice","status":"kept","reason":"kept_step","plan":"notPlanned","sensitive":true},
     {"key":"2:Video","status":"planned","targets":[{"kind":"subAction","id":"overlays.showAlert"}],"reason":"overlay_transient_media","plan":"phase4.24","sensitive":true},
     {"key":"3:YouTube","status":"planned","targets":[{"kind":"widget","id":"media"}],"reason":"overlay_transient_youtube","plan":"phase4.24","sensitive":true},
-    {"key":"4:HTML","status":"needsYou","targets":[{"kind":"widget","id":"blank"}],"reason":"overlay_custom_code_review","plan":"phase5","sensitive":true},
+    {"key":"4:HTML","status":"needsYou","targets":[{"kind":"widget","id":"blank"}],"reason":"widget_pane","plan":"phase5","sensitive":true},
     {"key":"5:Timer","status":"differs","targets":[{"kind":"widget","id":"countdown"}],"reason":"overlay_timer_not_temporary","plan":"phase4.24"},
-    {"key":"6:TwitchClip","status":"kept","targets":[{"kind":"subAction","id":"overlays.showAlert"}],"reason":"overlay_clip_player_deferred","plan":"phase5"},
+    {"key":"6:TwitchClip","status":"kept","targets":[{"kind":"subAction","id":"overlays.showAlert"}],"reason":"kept_disabled","plan":"phase5"},
     {"key":"7:Sound","status":"differs","targets":[{"kind":"subAction","id":"audio.playSound"}],"reason":"overlay_sound_uses_audio","plan":"phase3.14","sensitive":true},
     {"key":"8:PersistentTimer","status":"differs","targets":[{"kind":"widget","id":"subathon"}],"reason":"overlay_live_state_deferred","plan":"phase5"},
-    {"key":"998:JavascriptScript","status":"needsYou","reason":"overlay_custom_code_review","plan":"phase1.9","sensitive":true},
-    {"key":"999:Custom","status":"needsYou","targets":[{"kind":"widget","id":"blank"}],"reason":"overlay_custom_code_review","plan":"phase5","sensitive":true},
+    {"key":"998:JavascriptScript","status":"needsYou","reason":"widget_pane","plan":"phase1.9","sensitive":true},
+    {"key":"999:Custom","status":"needsYou","targets":[{"kind":"widget","id":"blank"}],"reason":"widget_pane","plan":"phase5","sensitive":true},
     {"key":"9:Label","status":"differs","targets":[{"kind":"widget","id":"label"}],"reason":"overlay_label_extras","plan":"phase5"}
   ]
 }

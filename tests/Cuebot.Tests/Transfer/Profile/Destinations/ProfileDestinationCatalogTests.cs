@@ -20,7 +20,7 @@ public sealed class ProfileDestinationCatalogTests
     {
         // Expected counts from the storage, action, event, requirement, and overlay research ledgers:
         // - setting: 299 SettingsV3Model + 31 ApplicationSettingsV2Model + 1 hotfix setting (SettingsRestoreRequestID) = 331
-        // - field: 489 non-settings fields across 90 models + 11 hotfix fields (3 TwitchRewardMigrationModel + 8 RecoveryRecord) = 499
+        // - field: 489 non-settings fields across 90 models + 11 hotfix fields (3 TwitchRewardMigrationModel + 8 RecoveryRecord) + 47 nested fields and aliases = 547
         //   (setting + field = 819 ledger rows across 92 models + 12 hotfix members + 8 private aliases and fields + 39 nested fields = 878)
         // - action: 391 action type+mode rows across all 58 action types (0..57) + 5 streaming software target rows = 396
         // - event: 231 numbered event entries
@@ -36,7 +36,7 @@ public sealed class ProfileDestinationCatalogTests
         Assert.Equal(9, Catalog.ByArea[DestinationArea.Requirement].Count);
         Assert.Equal(6, Catalog.ByArea[DestinationArea.DatabaseTable].Count);
         Assert.Equal(153, Catalog.ByArea[DestinationArea.RecordType].Count);
-        Assert.Equal(1694, Catalog.All.Count);
+        Assert.Equal(1697, Catalog.All.Count);
 
         // Every action type number 0..57 is represented.
         for (var typeNum = 0; typeNum <= 57; typeNum++)
@@ -99,6 +99,8 @@ public sealed class ProfileDestinationCatalogTests
             var formatted = Catalog.FormatReason(entry);
             Assert.False(string.IsNullOrWhiteSpace(formatted), $"{entry.Key}: formatted reason is empty");
             Assert.DoesNotContain("{0}", formatted, StringComparison.Ordinal);
+            Assert.DoesNotContain("phase", formatted, StringComparison.OrdinalIgnoreCase);
+            Assert.InRange(formatted.Length, 1, 140);
             used.Add(entry.Reason);
         }
 
@@ -109,13 +111,18 @@ public sealed class ProfileDestinationCatalogTests
     [Fact]
     public void Status_and_plan_stage_invariants_hold()
     {
-        var validStagePrefix = new[] { "done", "phase1.", "phase2.", "phase3.", "phase4.", "phase5", "notPlanned" };
+        string[] validStages =
+        [
+            "done", "notPlanned", "phase1.5", "phase1.6", "phase1.7", "phase1.8", "phase1.9", "phase2.12",
+            "phase3.14", "phase3.16", "phase3.17", "phase3.18", "phase3.19", "phase3.20", "phase4.22",
+            "phase4.23", "phase4.24", "phase4.25", "phase4.26", "phase4.27", "phase5",
+        ];
 
         foreach (var entry in Catalog.All)
         {
             Assert.NotEqual(DestinationStatus.Unknown, entry.Status);
             Assert.True(
-                validStagePrefix.Any(p => entry.PlanStage.StartsWith(p, StringComparison.Ordinal)),
+                validStages.Contains(entry.PlanStage, StringComparer.Ordinal),
                 $"{entry.Key}: unexpected PlanStage '{entry.PlanStage}'");
 
             if (entry.Status == DestinationStatus.Secret)
