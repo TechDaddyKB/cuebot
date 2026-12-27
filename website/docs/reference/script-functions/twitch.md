@@ -2183,6 +2183,7 @@ Sends a message in your Twitch chat. Empty text is skipped. Fails when Twitch is
 | --- | --- | --- |
 | `message` | `message` | What to say, like "Thanks for the follow!" |
 | `sendAs` | `send_as` | Optional. Who sends it: "Default" (your bot account when it is signed in, otherwise you), "Bot" or "Broadcaster". |
+| `messageIdVariable` | `message_id_variable` | Optional. A variable name, without percent signs. The id of the sent message is saved in it. |
 
 **Gives back:** Nothing.
 

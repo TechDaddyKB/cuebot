@@ -4,7 +4,8 @@
       "description": "Sends a message in your Twitch chat. Empty text is skipped. Fails when Twitch is not connected.",
       "parameters": {
         "message": "What to say, like \"Thanks for the follow!\"",
-        "sendAs": "Optional. Who sends it: \"Default\" (your bot account when it is signed in, otherwise you), \"Bot\" or \"Broadcaster\"."
+        "sendAs": "Optional. Who sends it: \"Default\" (your bot account when it is signed in, otherwise you), \"Bot\" or \"Broadcaster\".",
+        "messageIdVariable": "Optional. A variable name, without percent signs. The id of the sent message is saved in it."
       },
       "returns": "Nothing.",
       "example": {

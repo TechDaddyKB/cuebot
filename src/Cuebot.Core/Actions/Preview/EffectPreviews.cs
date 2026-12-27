@@ -126,7 +126,7 @@ internal static class EffectPreviews
     [
         // ---- chat ----
         new("chat.send", "", new("platform", "All") { OpenList = true }, Message, new("sameAsTrigger", "false")) { Say = SendTo, Fills = ["sentTo"] },
-        new("twitch.sendMessage", "Send to Twitch chat: {message}", Message, SendAs),
+        new("twitch.sendMessage", "Send to Twitch chat: {message}", Message, SendAs, new("messageIdVariable")) { FillsSetting = "messageIdVariable" },
         new("twitch.replyToMessage", "Reply in Twitch chat: {message}", Message, ReplyTo, SendAs),
         new("twitch.sendAnnouncement", "Announce in Twitch chat: {message}", Message,
             new("color", "primary", "primary", "blue", "green", "orange", "purple")),
