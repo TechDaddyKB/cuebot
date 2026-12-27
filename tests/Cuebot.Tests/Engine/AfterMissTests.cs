@@ -157,6 +157,15 @@ public sealed class AfterMissTests : IDisposable
     }
 
     [Fact]
+    public async Task A_missing_channel_clears_the_viewer_in_the_skipped_lookup_branch()
+    {
+        var assign = Step("core.setArgument", ("name", "targetUserName"), ("value", "%channelTitle%"));
+        var lookup = Group(Miss(AfterMiss.EndList, type: "youtube.getChannelInfo"), If("1", "equals", "1", [assign]));
+        var run = await Run(_h.Add("Lookup", lookup, Record("after")), ["after"], new() { ["targetUserName"] = "old" });
+        Assert.False(run.ArgsAfterRun!.ContainsKey("targetUserName"));
+    }
+
+    [Fact]
     public async Task Other_steps_only_say_that_they_did_not_work()
     {
         var entry = await Run(_h.Add("Clip", Miss(type: "twitch.createClip")), [], new() { ["createClipSuccess"] = true, ["user"] = "stays" });

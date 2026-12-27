@@ -42,16 +42,17 @@ public sealed class ModerateStepTests : IDisposable
     }
 
     [Theory]
-    [InlineData(false, "")]
-    [InlineData(true, "after")]
-    public async Task A_refusal_ends_an_own_action_but_not_a_command_from_another_bot(bool moved, string ran)
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_refusal_ends_the_list_even_when_marked(bool moved)
     {
         var action = _engine.Add("roulette", EngineHarness.Step(ModerateSubAction.Id), EngineHarness.Record("after"));
+        if (moved) action.SubActions[0].AfterMiss = AfterMiss.NextStep;
         if (moved) action.Review = new ActionReview { FromProfile = true, Approved = true, ApprovedSteps = [.. StepApproval.Risky(action.SubActions).Select(s => s.Hash)] };
         var mod = Event();
         mod["isModerator"] = true;
-        Assert.Equal(moved, await _engine.Run(action, mod));
-        Assert.Equal(ran, string.Join(",", _engine.Calls));
+        Assert.False(await _engine.Run(action, mod));
+        Assert.Empty(_engine.Calls);
         Assert.Empty(_twitch.Calls);
     }
 

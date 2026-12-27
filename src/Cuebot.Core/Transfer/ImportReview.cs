@@ -90,7 +90,8 @@ internal static class ImportReview
             if (RawRequests.Contains(step.Type)) return "Sends raw requests to another app, which can do anything that app can.";
             if (importSends && Reads.Contains(step.Type)) return "Reads files, the clipboard or your stream key, and the import can send them away.";
         }
-        return null;
+        return TransferReferences.Walk(action.SubActions).Any(s => s.AfterMiss is not null)
+            ? "Can carry on when a program, file or viewer is missing." : null;
     }
 
     /// <summary>A target only known at run time (a variable, a group) could be any action of the import.</summary>

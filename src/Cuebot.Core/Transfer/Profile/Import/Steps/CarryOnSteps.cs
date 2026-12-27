@@ -15,12 +15,15 @@ internal static class CarryOnSteps
         ("obs", "callVendorRequest getCurrentScene recording replayBuffer screenshot setBrowserUrl setFilterState setImageFile setInputMute setMediaFile setScene setSceneCollection setSourceTransform setSourceVisibility streaming"),
         ("slobs", "getCurrentScene recording replayBuffer setBrowserUrl setFilterState setScene setSceneCollection setSourceMute setSourceVisibility streaming"),
         ("meldstudio", "recordClip recording setEffectState setLayerVisibility setTrackGain setTrackMonitoring setTrackMuted showScene streaming takeScreenshot"),
-        ("twitch", "addSuspiciousStatus addVip blockUser clearTags createClip createMarker createPoll createPrediction emoteOnly followerMode getUserInfo removeSuspiciousStatus removeVip runAd sendAnnouncement sendMessage"
+        ("twitch", "addModerator removeModerator addSuspiciousStatus addVip blockUser clearTags createClip createMarker createPoll createPrediction emoteOnly followerMode getUserInfo removeSuspiciousStatus removeVip runAd sendAnnouncement sendMessage"
             + " sendShoutout setContentLabel setGame setRewardColor setRewardCooldown setRewardEnabled setRewardMaxPerStream setRewardMaxPerUser setRewardPaused setShieldMode setTags setTitle slowMode snoozeAd startRaid"
             + " subscriberMode unblockUser uniqueChat unpinMessage updateRedemption updateReward warn"),
         ("kick", "getUserInfo sendMessage setCategory setRewardColor setRewardCost setRewardDescription setRewardEnabled setRewardPaused setTags setTitle"),
-        ("youtube", "getChannelInfo sendMessage setTitleAndDescription"),
-        ("chat", "send"),
+        ("youtube", "addModerator removeModerator getChannelInfo sendMessage setTitleAndDescription"),
+        ("chat", "send moderate"),
+        ("points", "add remove transfer"),
+        ("overlays", "layer showOnce"),
+        ("speech", "speak"),
         ("discord", "sendFile sendMessage"),
         ("audio", "playSound"),
         ("subathon", "addTime control"),

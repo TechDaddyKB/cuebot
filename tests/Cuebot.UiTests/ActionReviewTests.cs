@@ -199,6 +199,32 @@ public sealed class ActionReviewTests : IAsyncDisposable
     }
 
     [AvaloniaFact]
+    public void Layer_review_names_the_change_and_undo_and_copy_keep_the_miss_rule()
+    {
+        var (window, actions, _) = Open();
+        try
+        {
+            var step = Step("overlays.layer", ("mode", "Hide"));
+            step.AfterMiss = AfterMiss.EndList;
+            Profile.Profile.Actions.Add(new ActionDefinition { Name = "Layers", Review = new ActionReview(), SubActions = [step] });
+            Profile.NotifyChanged();
+            Pump();
+            var layer = actions.SelectedAction = actions.Actions.Single(a => a.Name == "Layers");
+            Assert.Equal("Hides an overlay layer.", Assert.Single(layer.Review.Steps).Reason);
+            layer.Steps.Items[0].CarryOn = false;
+            Assert.Null(layer.Definition.SubActions[0].AfterMiss);
+            actions.UndoCommand.Execute(null);
+            Assert.Equal(AfterMiss.EndList, actions.SelectedAction!.Definition.SubActions[0].AfterMiss);
+            actions.RedoCommand.Execute(null);
+            Assert.Null(actions.SelectedAction!.Definition.SubActions[0].AfterMiss);
+            actions.UndoCommand.Execute(null);
+            actions.DuplicateActionCommand.Execute(null);
+            Assert.Equal(AfterMiss.EndList, actions.SelectedAction!.Definition.SubActions[0].AfterMiss);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public async Task A_locked_action_shows_why_and_opens_after_each_risky_step_was_read()
     {
         var (window, actions, item) = Open();

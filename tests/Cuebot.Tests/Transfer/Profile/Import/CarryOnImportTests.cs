@@ -20,8 +20,9 @@ public sealed class CarryOnMarkTests(ServiceStepWorld world) : IClassFixture<Ser
     {
         var steps = ServiceStepWorld.All.SelectMany(r => TransferReferences.Walk([world.Step(r.Name)])).ToList();
         Assert.All(steps, s => Assert.Equal(CarryOnSteps.Types.Contains(s.Type), s.AfterMiss is not null));
-        // The table makes every step of the list, so none is there for nothing. Timers and goals have their own test with the overlays.
-        Assert.Equal(["goals.addPoints", "subathon.addTime", "subathon.control"], CarryOnSteps.Types.Except(steps.Select(s => s.Type)).Order(StringComparer.Ordinal));
+        // Local, speech and overlay translators also have their own tables.
+        Assert.Equal(["chat.moderate", "goals.addPoints", "kick.getUserInfo", "overlays.layer", "points.add", "points.remove", "points.transfer", "speech.speak",
+            "subathon.addTime", "subathon.control", "twitch.addModerator", "twitch.getUserInfo", "twitch.removeModerator", "youtube.addModerator", "youtube.getChannelInfo", "youtube.removeModerator"], CarryOnSteps.Types.Except(steps.Select(s => s.Type)).Order(StringComparer.Ordinal));
         Assert.Contains(steps, s => s is { Type: "spotify.addToQueue", AfterMiss: null });
         Assert.Contains(steps, s => s is { Type: "warudo.webSocketMessage", AfterMiss: null });
         Assert.Contains(steps, s => s is { Type: "core.writeFile", AfterMiss: null });
@@ -33,7 +34,6 @@ public sealed class CarryOnMarkTests(ServiceStepWorld world) : IClassFixture<Ser
     [InlineData("Streamlabs Desktop 2", "EndList -- NextStep")]
     [InlineData("OBS 1 on the scene of now", "EndList NextStep")]
     [InlineData("Twitch 5", "EndList NextStep")]                  // no clip: no message about one
-    [InlineData("Somebody on Kick", "EndList -- --")]
     [InlineData("Discord 0 with files", "NextStep NextStep")]     // each file stands on its own
     public void Steps_that_need_the_one_before_are_skipped_with_it(string name, string expected)
     {

@@ -67,14 +67,28 @@ public static class StepMisses
             case "obs.getCurrentScene" or "slobs.getCurrentScene" or "youtube.getChannelInfo":
                 foreach (var name in known) Forget(name);
                 break;
+            case "overlays.layer" or "overlays.showOnce" or "speech.speak" or "chat.moderate":
+                foreach (var name in known) Forget(name);
+                if (step.Type == "speech.speak") args["success"] = false;
+                if (step.Type == "chat.moderate") args["moderationSuccess"] = false;
+                return;
+            case "points.add" or "points.remove" or "points.transfer":
+                foreach (var suffix in new[] { "", "Formatted", "User", "UserId", "Platform" })
+                {
+                    Forget("points" + suffix);
+                    if (step.Type == "points.transfer") Forget("targetPoints" + suffix);
+                }
+                args[step.Type switch { "points.add" => "pointsAdded", "points.remove" => "pointsRemoved", _ => "pointsTransferred" }] = 0L;
+                args["pointsSkipped"] = true;
+                return;
             default:
                 foreach (var name in known)
                     if (name.EndsWith("success", StringComparison.OrdinalIgnoreCase)) args[name] = false;
                 return;
         }
-        foreach (var next in skipped)
+        foreach (var next in Transfer.TransferReferences.Walk(skipped))
         {
-            if (next.Type != "core.setArgument" || next.Parameters.GetValueOrDefault("name")?.Trim() is not { Length: > 0 } name) continue;
+            if (!next.Enabled || next.Type != "core.setArgument" || next.Parameters.GetValueOrDefault("name")?.Trim() is not { Length: > 0 } name) continue;
             if (name.EndsWith("Found", StringComparison.OrdinalIgnoreCase)) args[name] = false;
             else Forget(name);
         }

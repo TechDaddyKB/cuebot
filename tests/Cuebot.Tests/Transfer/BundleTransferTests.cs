@@ -62,6 +62,27 @@ public sealed class BundleTransferTests : IDisposable
     };
 
     [Fact]
+    public async Task A_shared_marked_action_keeps_the_rule_but_waits_for_local_review()
+    {
+        var action = new ActionDefinition
+        {
+            Name = "Shared", SubActions =
+            [
+                new() { Type = "points.remove", AfterMiss = AfterMiss.NextStep },
+                new() { Type = "core.log", AfterMiss = AfterMiss.EndList },
+            ],
+        };
+        _source.Edit(p => p.Actions.Add(action));
+        var plan = _target.Service.Preview(_source.Service.ExportString(new ExportSelection { ActionIds = { action.Id } }));
+        Assert.True(Assert.Single(plan.Of(TransferKind.Action)).StartsOff);
+        await _target.Service.ApplyAsync(plan);
+        var copy = _target.Profile.Snapshot.FindAction("Shared")!;
+        Assert.True(StepApproval.IsLocked(copy));
+        Assert.Equal(AfterMiss.NextStep, copy.SubActions[0].AfterMiss);
+        Assert.Null(copy.SubActions[1].AfterMiss);
+    }
+
+    [Fact]
     public async Task Group_bundles_include_their_actions_and_relink_copied_groups_and_actions()
     {
         var group = new TimerGroupDefinition

@@ -59,6 +59,13 @@ public sealed class CarryOnStepsTests(NothingConnected app) : IClassFixture<Noth
     /// <summary>Settings that are right, so that only the missing program can be the reason. The rest is filled in by its kind.</summary>
     private static readonly Dictionary<string, (string Key, string Value)[]> Settings = new()
     {
+        ["points.add"] = [("userName", "Nobody")],
+        ["points.remove"] = [("userName", "Nobody")],
+        ["points.transfer"] = [("userName", "Nobody")],
+        ["chat.moderate"] = [("user", "Nobody")],
+        ["overlays.layer"] = [("layer", "10000000-1000-4000-8000-000000000001/10000000-1000-4000-8000-000000000002/Title")],
+        ["overlays.showOnce"] = [("overlay", "10000000-1000-4000-8000-000000000001")],
+        ["speech.speak"] = [("alias", "Missing"), ("sourceAlias", "Missing"), ("sourceVoiceId", "10000000-1000-4000-8000-000000000001"), ("silent", "true"), ("text", "Hello")],
         ["obs.callVendorRequest"] = [("requestData", "{}")],
         ["obs.screenshot"] = [("file", Path.Combine(Path.GetTempPath(), "cuebot-no-shot.png")), ("width", ""), ("height", "")],
         ["obs.setSourceTransform"] = [("scene", "Game"), ("source", "Cam"), ("positionX", "10")],
@@ -76,7 +83,7 @@ public sealed class CarryOnStepsTests(NothingConnected app) : IClassFixture<Noth
     };
 
     /// <summary>These take only what is listed above: all their other settings may stay empty.</summary>
-    private static readonly string[] OnlyListed = ["obs.setSourceTransform"];
+    private static readonly string[] OnlyListed = ["obs.setSourceTransform", "points.add", "points.remove", "points.transfer", "chat.moderate", "overlays.layer", "overlays.showOnce", "speech.speak"];
 
     /// <summary>Without these it is the streamer's own connection, canvas and key, which are not set up here.</summary>
     private static readonly string[] LeftOut = ["connection", "canvas", "key"];

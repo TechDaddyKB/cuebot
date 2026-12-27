@@ -1043,7 +1043,7 @@ public sealed class ActionEngine : IDisposable
             }
             resolved[d.Key] = d.Kind == ParameterKind.Code || !d.ResolveVariables ? raw : d.Canonical(context.Resolve(raw));
         }
-        return new ParameterValues(resolved);
+        return new ParameterValues(resolved) { CarriesOnAfterMiss = step.AfterMiss is not null };
     }
 
     /// <summary>
