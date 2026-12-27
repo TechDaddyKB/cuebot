@@ -553,12 +553,17 @@ public sealed class OverlayImportTests : IAsyncLifetime
         Told(item, told);
     }
 
-    [Fact]
-    public async Task The_queue_is_as_high_as_all_its_names()
+    [Theory]
+    [InlineData("'TotalToShow':3,", 3)]
+    [InlineData("", 5)]
+    public async Task The_queue_is_as_high_as_all_its_names(string fields, int count)
     {
-        Add("GameQueue", 14, "'TotalToShow':3," + Place);
+        System.Globalization.CultureInfo.CurrentCulture = new("de-DE");
+        Add("GameQueue", 14, fields + Place);
         await _w.ImportAsync();
-        Assert.Equal((500, 240), (Assert.Single(Overlay.Layers).Width, Overlay.Layers[0].Height));
+        var layer = Assert.Single(Overlay.Layers);
+        Assert.Equal((500, 80 * count), (layer.Width, layer.Height));
+        Assert.True(Host.Get<WidgetLibrary>().MayRun(layer));
     }
 
     [Theory]

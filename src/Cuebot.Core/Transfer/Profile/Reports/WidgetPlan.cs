@@ -455,12 +455,14 @@ internal sealed partial class WidgetPlan
     }
 
     /// <summary>The other bot showed names only, each in a box of the saved size.</summary>
+    internal static double QueueRows(SourceFields item) => Math.Floor(Clamp(item.Number("TotalToShow"), 1, 50, 5));
+
     private void QueueWidget()
     {
         Target = "viewerqueue";
         foreach (var text in new[] { "title", "joinText", "closedText", "moreText" }) Settings[text] = "";
         foreach (var extra in new[] { "showNumbers", "showTotal", "showPlatform" }) Settings[extra] = false;
-        Settings["maxItems"] = Clamp(_item.Number("TotalToShow"), 1, 50, 5);
+        Settings["maxItems"] = QueueRows(_item);
         Style("textSize", "textColor", 10, 120);
         Settings["bold"] = _item.Flag("Bold");
         Settings["align"] = Align();
@@ -593,7 +595,7 @@ internal sealed record WidgetPlace(double X, double Y, double Width, double Heig
         };
         double w = Size("Width", width), h = Size("Height", height), x = At("XPosition"), y = At("YPosition");
         // The saved height is that of one name.
-        if (target == "viewerqueue") h = Math.Min(h * Math.Clamp(Math.Floor(item.Number("TotalToShow")), 1, 50), OverlayStore.MaxSize);
+        if (target == "viewerqueue") h = Math.Min(h * WidgetPlan.QueueRows(item), OverlayStore.MaxSize);
         if (target == "wheel") w = h = Size("Size", 720);
         if (IsCentred(item)) return new(Math.Round(CanvasWidth * x / 100 - w / 2), Math.Round(CanvasHeight * y / 100 - h / 2), w, h, null);
         var random = item.Choice("PositionType")!.Number == Random;

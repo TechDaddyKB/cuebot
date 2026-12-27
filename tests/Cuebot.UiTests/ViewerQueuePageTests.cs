@@ -205,9 +205,9 @@ public sealed class ViewerQueuePageTests : IAsyncDisposable
         var (window, _, page) = Open();
         try
         {
-            await Fill([.. Enumerable.Range(1, 103).Select(i => $"Viewer{i}")]);
+            await Fill([.. Enumerable.Range(1, 1000).Select(i => $"Viewer{i}")]);
             Assert.Equal(ViewerQueueViewModel.MostRows, page.Rows.Count);
-            Assert.Equal("And 3 more.", page.MoreText);
+            Assert.Equal("And 900 more.", page.MoreText);
             page.NextCommand.Execute(null);
             Assert.Equal("Viewer101", page.Rows[^1].Name);
         }
@@ -252,5 +252,20 @@ public sealed class ViewerQueuePageTests : IAsyncDisposable
     {
         await _host.DisposeAsync();
         _root.Delete(true);
+    }
+
+    [AvaloniaFact]
+    public async Task A_changed_name_reaches_the_row_and_its_accessible_buttons()
+    {
+        var (window, _, page) = Open();
+        try
+        {
+            await Fill("Cass");
+            ((Core.Users.IViewerDataStore)Queue).Rename("youtube", new Dictionary<string, Core.Users.ViewerName> { ["id-Cass"] = new("Nova", "@nova") });
+            UiPump.Pump();
+            Assert.Equal("Nova", Assert.Single(page.Rows).Name);
+            Assert.NotNull(Named(window, "Remove Nova"));
+        }
+        finally { window.Close(); }
     }
 }

@@ -14,20 +14,18 @@
   function num(value, fallback) { var n = Number(value); return isFinite(n) && n > 0 ? n : fallback; }
   function text(id, value) { document.getElementById(id).textContent = value; }
 
-  function build(viewer) {
+  function build() {
     var row = document.createElement("div");
     row.className = "row";
     row.place = document.createElement("span");
     row.place.className = "place";
-    var name = document.createElement("span");
-    name.className = "name";
-    name.textContent = viewer.name;
-    var platform = document.createElement("span");
-    platform.className = "platform";
-    platform.textContent = bool(settings.showPlatform) ? viewer.platform : "";
+    row.viewerName = document.createElement("span");
+    row.viewerName.className = "name";
+    row.platform = document.createElement("span");
+    row.platform.className = "platform";
     row.appendChild(row.place);
-    row.appendChild(name);
-    row.appendChild(platform);
+    row.appendChild(row.viewerName);
+    row.appendChild(row.platform);
     return row;
   }
 
@@ -74,7 +72,9 @@
     viewers.forEach(function (v, i) {
       var row = rows[v.id];
       var isNew = !row;
-      if (isNew) row = rows[v.id] = build(v);
+      if (isNew) row = rows[v.id] = build();
+      row.viewerName.textContent = v.name;
+      row.platform.textContent = bool(settings.showPlatform) ? v.platform : "";
       row.place.textContent = bool(settings.showNumbers) ? (i + 1) + "." : "";
       at = staying(at);
       if (list.children[at] !== row) list.insertBefore(row, list.children[at] || null);

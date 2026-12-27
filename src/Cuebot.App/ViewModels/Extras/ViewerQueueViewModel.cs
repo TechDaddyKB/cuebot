@@ -13,8 +13,20 @@ namespace Cuebot.App.ViewModels.Extras;
 public sealed partial class QueuedViewerRow(QueuedViewer viewer, ViewerQueueViewModel page) : ObservableObject
 {
     public string Id { get; } = viewer.Id;
-    public string Name { get; } = viewer.ShownName;
-    public string Detail { get; } = $"{AccountLinks.DisplayName(viewer.Platform)} · since {viewer.JoinedAt.ToLocalTime():t}" + (viewer.Input is { Length: > 0 } typed ? $" · {typed}" : "");
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RowName), nameof(PlayName), nameof(UpName), nameof(DownName), nameof(RemoveName))]
+    private string _name = viewer.ShownName;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RowName))]
+    private string _detail = Details(viewer);
+
+    private static string Details(QueuedViewer viewer) => $"{AccountLinks.DisplayName(viewer.Platform)} · since {viewer.JoinedAt.ToLocalTime():t}" + (viewer.Input is { Length: > 0 } typed ? $" · {typed}" : "");
+
+    internal void Refresh(QueuedViewer current)
+    {
+        Name = current.ShownName;
+        Detail = Details(current);
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanMoveUp), nameof(CanMoveDown), nameof(RowName))]
@@ -107,6 +119,7 @@ public sealed partial class ViewerQueueViewModel : PageViewModel
                 if (Rows[j].Id == shown[i].Id) { at = j; break; }
             if (at < 0) Rows.Insert(i, new(shown[i], this));
             else if (at != i) Rows.Move(at, i);
+            Rows[i].Refresh(shown[i]);
             Rows[i].Position = i + 1;
             Rows[i].Total = viewers.Count;
         }

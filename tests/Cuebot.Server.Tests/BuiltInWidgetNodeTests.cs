@@ -275,4 +275,15 @@ public sealed class BuiltInWidgetNodeTests
     [Fact]
     public void The_media_player_does_not_send_youtubes_retired_modestbranding() =>
         Assert.DoesNotContain("modestbranding", WidgetNode.BuiltIn("media"));
+
+    [NodeFact]
+    public async Task A_queue_place_can_change_its_name_and_platform_without_reloading()
+    {
+        var result = await WidgetNode.RunAsync(WidgetNode.BuiltIn("viewerqueue"), QueueSetup + """
+            H.load({ ...fields, showPlatform: true }, { queue: queue(true, 1, "a") });
+            H.event("cuebot-queue", { open: true, total: 1, viewers: [{ id: "a", name: "<New>", platform: "Kick" }] });
+            return rows();
+            """);
+        Assert.Equal("1. <New> Kick", result.GetValue<string>());
+    }
 }
