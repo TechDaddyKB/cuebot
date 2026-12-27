@@ -107,6 +107,7 @@ public sealed class RunActionSubAction(ProfileService profile, IRunActionCheck? 
         if (p.GetBool("skipDisabled") && !target.Enabled) return Skipped(context, $"'{target.Name}' is off, so it was not run");
 
         // The child receives a copy of the current arguments, with the values of this step on top.
+        if (check is not null && context.Engine.WhyBlocked(target) is { } block) throw new ActionLockedException(block);
         var args = ArgumentsFor(context, p["arguments"]);
         if (check is not null && await check.WhyNotAsync(context, target, args, p, ct).ConfigureAwait(false) is { } why) return Skipped(context, why);
 

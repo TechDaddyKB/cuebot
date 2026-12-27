@@ -147,6 +147,31 @@ public sealed class RunActionOptionsTests : IDisposable
         Assert.Equal(["child"], _h.Calls);
     }
 
+    [Fact]
+    public async Task A_requirement_check_only_runs_for_an_available_target()
+    {
+        var check = new Check();
+        var step = new RunActionSubAction(_h.Profile, check);
+        _h.Add("Child", x => x.Review = new ActionReview(), Record("child"));
+        var context = _h.Engine.CreateDetachedContext("Parent");
+        var settings = new ParameterValues(new Dictionary<string, string> { ["action"] = "Child", ["arguments"] = "x=one" });
+        await Assert.ThrowsAsync<ActionLockedException>(() => step.ExecuteAsync(context, settings, CancellationToken.None));
+        Assert.Empty(check.Asked);
+        Assert.Empty(_h.Completed);
+    }
+
+    [Fact]
+    public async Task Two_actions_waiting_for_each_other_on_one_blocking_queue_stop_at_the_depth_limit()
+    {
+        _h.AddQueue("Q", blocking: true);
+        _h.Add("Child", a => a.Queue = "Q", Step("core.runAction", ("action", "Parent"), ("useQueue", "true")));
+        var parent = _h.Add("Parent", a => a.Queue = "Q", RunChild(("useQueue", "true")));
+        Assert.False(await _h.Run(parent).WaitAsync(TestTimeout));
+        Assert.Equal(ActionEngine.MaxDepth + 1, _h.Completed.Count);
+        Assert.All(_h.Completed, run => Assert.Equal(ActionRunState.Failed, run.State));
+        Assert.Equal(0, _h.Queues.GetPendingCount("Q"));
+    }
+
     private sealed class Check : IRunActionCheck
     {
         public List<string> Asked { get; } = [];
