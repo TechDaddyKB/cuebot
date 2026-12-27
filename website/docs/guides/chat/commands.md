@@ -58,7 +58,7 @@ walks you through `!hello` step by step.
 
 ## Making a command
 
-![Chat > Chat Commands](../../assets/screens/page-commands.png)
+![Chat > Chat Commands](../../assets/screens/page-chat-commands.png)
 
 1. Go to **Chat** › **Chat Commands** and click **+**.
 2. **Name**: a name just for you, like `discord`. Viewers never see it.
