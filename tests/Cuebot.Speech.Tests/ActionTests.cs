@@ -65,6 +65,19 @@ public class ActionTests
         catch (IOException) { }
     }
 
+    [Fact]
+    public async Task Speak_can_change_speed_pitch_and_volume_for_one_line()
+    {
+        await using var h = await SpeechHarness.StartAsync();
+
+        await RunAsync(h, "speech.speak", new() { ["text"] = "own", ["wait"] = "true", ["rate"] = "", ["volume"] = "" });
+        var usual = h.Player.LastOptions!.Volume;
+        await RunAsync(h, "speech.speak", new() { ["text"] = "changed", ["wait"] = "true", ["rate"] = "5", ["pitch"] = "-20", ["volume"] = "30" });
+
+        Assert.Equal([(0, 0), (5, -10)], h.Engine.History.Select(c => (c.Rate, c.Pitch)));
+        Assert.Equal(usual * 0.3f, h.Player.LastOptions!.Volume, 3);
+    }
+
     /// <summary>Runs one speech sub-action in a real action engine and returns the action's final arguments.</summary>
     private static async Task<Dictionary<string, object?>> RunAsync(SpeechHarness h, string type, Dictionary<string, string> parameters)
     {

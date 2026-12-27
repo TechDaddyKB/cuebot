@@ -28,14 +28,14 @@ internal sealed class VoiceResolver(IReadOnlyList<ITtsEngine> engines, Random? r
 
     /// <summary>
     /// Resolves <paramref name="aliasName"/> case-insensitively. A missing or unknown name uses
-    /// <paramref name="defaultAlias"/>, then the first alias; with no aliases at all, the first available engine's
-    /// first voice.
+    /// <paramref name="defaultAlias"/>, then the first alias that was not imported; with none, the first available
+    /// engine's first voice.
     /// </summary>
     /// <exception cref="InvalidOperationException">Nothing can speak.</exception>
     public async Task<ResolvedVoice> ResolveAsync(string? aliasName, IReadOnlyList<VoiceAlias> aliases, CancellationToken ct,
         string? defaultAlias = null)
     {
-        var alias = FindAlias(aliasName, aliases) ?? FindAlias(defaultAlias, aliases) ?? aliases.FirstOrDefault();
+        var alias = FindAlias(aliasName, aliases) ?? FindAlias(defaultAlias, aliases) ?? aliases.FirstOrDefault(a => !a.Imported);
         if (alias is not null) return Resolve(alias);
 
         foreach (var engine in engines.Where(e => e.IsAvailable))
@@ -57,6 +57,7 @@ internal sealed class VoiceResolver(IReadOnlyList<ITtsEngine> engines, Random? r
         var usable = voices.Where(v => FindEngine(v.EngineId)?.IsAvailable == true).ToArray();
         if (usable.Length == 0)
         {
+            if (alias.StandIn is { } standIn && FindEngine(standIn.EngineId) is { IsAvailable: true, IsLocal: true }) return Build(alias, standIn);
             var first = voices.FirstOrDefault() ?? new AliasVoice();
             var engine = FindEngine(first.EngineId)
                 ?? throw new InvalidOperationException($"Voice '{alias.Name}' uses unknown engine '{first.EngineId}'.");

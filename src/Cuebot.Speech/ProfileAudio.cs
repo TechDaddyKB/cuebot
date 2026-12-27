@@ -7,7 +7,7 @@ using Cuebot.Core.Transfer.Profile.Import;
 namespace Cuebot.Speech;
 
 /// <summary>Voice aliases take part in the same check, save and undo as imported actions.</summary>
-internal sealed class ProfileAudio(JsonFile<SpeechSettings> file, Func<AudioService> audio) : IImportAudio, IImportStore
+internal sealed partial class ProfileAudio(JsonFile<SpeechSettings> file, Func<AudioService> audio, Func<SpeechService> speech) : IImportAudio, IImportStore
 {
     private static readonly JsonSerializerOptions Options = new(Json.Options) { WriteIndented = false };
     public string Kind => "voiceAlias";
@@ -21,8 +21,24 @@ internal sealed class ProfileAudio(JsonFile<SpeechSettings> file, Func<AudioServ
         item.Put(Kind, "voice", new VoiceAlias
         {
             Name = name, EngineId = voice.Engine, VoiceId = voice.Voice, Rate = voice.Rate,
-            Pitch = voice.Pitch, Volume = voice.Volume, DeviceId = voice.Device,
+            Pitch = voice.Pitch, Volume = voice.Volume, DeviceId = voice.Device, Imported = true,
+            StandIn = voice.StandInEngine.Length == 0 ? null : new AliasVoice { EngineId = voice.StandInEngine, VoiceId = voice.StandInVoice },
         }, name);
+
+    /// <summary>The two differ only in which voice of this computer was picked.</summary>
+    public bool SamePick(string now, string imported)
+    {
+        return WithoutPick(now) is { } a && WithoutPick(imported) is { } b && a == b;
+
+        string? WithoutPick(string json)
+        {
+            if (JsonSerializer.Deserialize<VoiceAlias>(json, Options) is not { } alias) return null;
+            if (speech().Engines.Any(e => e.IsLocal && string.Equals(e.Id, alias.EngineId, StringComparison.OrdinalIgnoreCase)))
+                (alias.EngineId, alias.VoiceId) = ("", "");
+            if (alias.StandIn is { } standIn) (standIn.EngineId, standIn.VoiceId) = ("", "");
+            return JsonSerializer.Serialize(alias, Options);
+        }
+    }
 
     public IReadOnlyDictionary<string, string> Read(IReadOnlyCollection<string> keys)
     {

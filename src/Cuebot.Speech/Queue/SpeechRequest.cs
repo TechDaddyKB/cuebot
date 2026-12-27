@@ -22,6 +22,9 @@ public sealed record SpeakOptions
     public int? Rate { get; init; }
     public int? Pitch { get; init; }
 
+    /// <summary>Volume override (0..100) replacing the alias value.</summary>
+    public int? Volume { get; init; }
+
     /// <summary>Speaking style replacing the alias's, for voices that have styles (Azure, VoxCPM2).</summary>
     public string Style { get; init; } = "";
 
