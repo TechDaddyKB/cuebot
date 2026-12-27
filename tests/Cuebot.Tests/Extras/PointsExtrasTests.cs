@@ -102,6 +102,11 @@ public sealed class PointsExtrasTests : IDisposable
         Assert.Equal((11L, 0L), (Balance("1"), Balance("2")));
         _points.Add("Twitch", "2", "v2", 5);   // by hand still works
         Assert.Equal(["1"], _points.Leaderboard().Select(e => e.UserId));
+        Assert.Equal(0, _points.Rank("Twitch", "2"));
+        // A viewer can still spend their own balance in a game.
+        Assert.True(_points.TrySpend("Twitch", "2", "v2", 3, out var left));
+        Assert.Equal(2, left);
+        Assert.False(_points.TrySpend("Twitch", "2", "v2", 3, out _));
         _points.UpdateSettings(s => s.IgnoredGroups = null);
         Assert.Equal(2, _points.Leaderboard().Count);
     }

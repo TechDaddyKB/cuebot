@@ -34,16 +34,18 @@ public sealed class ImportPlanner
 
     /// <param name="report">The report the streamer read; made here when there is none.</param>
     public ProfileImportPlan Plan(SourceProfile source, MoveReport? report = null, ProfileImportOptions? options = null, CancellationToken cancel = default) =>
-        Plan(source, report ?? MoveReportBuilder.Build(source, links: Links, audio: Audio, cancel: cancel), options ?? new(), ViewerAccounts.Of(source, cancel), cancel);
+        Plan(source, report, options ?? new(), ViewerAccounts.Of(source, cancel), cancel);
 
     /// <summary>The same plan for Cuebot as it is now.</summary>
     internal ProfileImportPlan Again(ProfileImportPlan plan, CancellationToken cancel = default) => Plan(plan.Profile, plan.Report, plan.Options, plan.Accounts, cancel);
 
-    private ProfileImportPlan Plan(SourceProfile source, MoveReport report, ProfileImportOptions options, ViewerAccounts accounts, CancellationToken cancel)
+    private ProfileImportPlan Plan(SourceProfile source, MoveReport? report, ProfileImportOptions options, ViewerAccounts accounts, CancellationToken cancel)
     {
         var builder = new ProfileImportBuilder(source, options, _profile.Snapshot, _commands.Snapshot, _globals, _stores, _ledger, accounts, cancel);
         foreach (var part in _parts().OrderBy(p => p.Order)) part.Plan(builder);
 
+        // The currency part has now resolved names and the streamer's choices for this plan.
+        report ??= MoveReportBuilder.Build(source, links: Links, audio: Audio, cancel: cancel);
         var drafts = builder.Drafts.ToDictionary(d => d.Source);
         var current = drafts.Values.SelectMany(d => d.Parts).GroupBy(p => p.Store)
             .ToDictionary(g => g.Key, g => g.Key.Read([.. g.Select(p => p.Key)]));

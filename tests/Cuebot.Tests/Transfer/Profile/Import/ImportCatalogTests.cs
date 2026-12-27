@@ -148,6 +148,7 @@ public sealed class ImportCatalogTests
         {
             s.AddSingleton<IImportAudio>(new Audio());
             if (linked) s.AddSingleton<IImportLinks, Links>();
+            else s.AddSingleton<IImportLinks, NoImportLinks>();
         });
         // Overlay steps need widgets to point at; OverlayImportTests has a row for each of them.
         var steps = (await StepsAsync(w)).Where(s => !s.Row.Key.StartsWith("5:", StringComparison.Ordinal)).ToList();
