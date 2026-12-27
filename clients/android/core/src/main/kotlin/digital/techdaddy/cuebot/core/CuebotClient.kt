@@ -63,6 +63,14 @@ class CuebotClient(val endpoint: CuebotEndpoint, client: OkHttpClient = defaultH
 
     suspend fun dashboard(): Dashboard = Dashboard.from(getJson(api("/api/v1/dashboard")))
 
+    /** The top spenders for the days somebody picked, one board per platform ("all" and lowercase names). */
+    suspend fun spenders(days: SpenderDays, limit: Int = 10): Map<String, SpenderBoard> {
+        // LocalDate prints as YYYY-MM-DD in every language and calendar.
+        val query = listOfNotNull("from" to "${days.from}", days.to?.let { "to" to "$it" }, "limit" to "$limit")
+        val answer = getJson(api("/api/v1/spenders", *query.toTypedArray())).obj()
+        return TopSpenders.boards(answer?.get("platforms").obj() ?: throw CuebotException.InvalidResponse("no spenders"))
+    }
+
     suspend fun actions(): List<ActionSummary> = listed(getJson(api("/api/v1/actions")), "actions").map(ActionSummary::from)
 
     suspend fun decks(): List<DeckSummary> = listed(getJson(api("/api/v1/decks")), "decks").map(DeckSummary::from)

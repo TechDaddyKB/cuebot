@@ -14,6 +14,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
+import java.time.LocalDate
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 class ClientTest {
@@ -41,6 +43,28 @@ class ClientTest {
         val r = server.takeRequest()
         assertEquals("/api/v1/dashboard", r.url.encodedPath)
         assertEquals("Bearer api-token", r.headers["Authorization"])
+    }
+
+    @Test fun asksForTheSpendersOfThePickedDays() = runBlocking {
+        val answer = """{"currency":"USD","from":"2026-03-02","to":null,"platforms":{
+            "all":{"total":12,"formattedTotal":"$12.00","spenders":[{"rank":1,"name":"Ben","platform":"Kick","amount":7,"formatted":"$7.00","count":1}]},
+            "kick":{"total":7,"formattedTotal":"$7.00","spenders":[]}}}"""
+        repeat(2) { server.enqueue(json(answer)) }
+        server.enqueue(json("""{"error":"no"}"""))
+        val boards = client().spenders(SpenderDays(LocalDate.of(2026, 3, 2)))
+        assertEquals(setOf("all", "kick"), boards.keys)
+        assertEquals("Ben" to "$12.00", boards.getValue("all").spenders.single().name to boards.getValue("all").formattedTotal)
+        assertEquals("/api/v1/spenders?from=2026-03-02&limit=10", server.takeRequest().target)
+        // A phone set to another script still sends plain digits.
+        val locale = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("ar-EG-u-nu-arab"))
+            client().spenders(SpenderDays(LocalDate.of(2026, 3, 2), LocalDate.of(2026, 12, 4)), limit = 5)
+        } finally {
+            Locale.setDefault(locale)
+        }
+        assertEquals("/api/v1/spenders?from=2026-03-02&to=2026-12-04&limit=5", server.takeRequest().target)
+        assertTrue(runCatching { client().spenders(SpenderDays(LocalDate.of(2026, 3, 2))) }.exceptionOrNull() is CuebotException.InvalidResponse)
     }
 
     @Test fun listsActionsAndDecksFromWrappedAnswers() = runBlocking {

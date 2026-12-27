@@ -6,6 +6,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import java.time.LocalDate
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
@@ -203,11 +204,15 @@ data class SpenderBoard(val total: Double = 0.0, val formattedTotal: String = ""
  * Top spenders: `periods[period][platform]`, where platform is "all" or a lowercase platform name. Keys come from the
  * snapshot (never hard-coded); "stream" is listed first. Null in the snapshot when spending tracking is off.
  */
-data class TopSpenders(val currency: String = "", val periods: Map<String, Map<String, SpenderBoard>> = emptyMap()) {
+data class TopSpenders(
+    val currency: String = "",
+    val periods: Map<String, Map<String, SpenderBoard>> = emptyMap(),
+    /** This Cuebot can also count the days somebody picks ([CuebotClient.spenders]); an older one cannot. */
+    val canPickDays: Boolean = false,
+) {
     val periodKeys: List<String> get() = periods.keys.sortedWith(compareBy({ ORDER.indexOf(it).let { i -> if (i < 0) 99 else i } }, { it }))
 
-    fun platformKeys(period: String): List<String> =
-        (periods[period]?.keys ?: emptySet()).sortedWith(compareBy({ if (it == "all") 0 else 1 }, { it }))
+    fun platformKeys(period: String): List<String> = platformOrder(periods[period]?.keys ?: emptySet())
 
     fun board(period: String, platform: String = "all") = periods[period]?.get(platform) ?: SpenderBoard()
 
@@ -217,12 +222,22 @@ data class TopSpenders(val currency: String = "", val periods: Map<String, Map<S
         fun from(e: JsonElement?): TopSpenders {
             val o = e.obj() ?: return TopSpenders()
             val periods = o["periods"].obj()?.mapNotNull { (period, value) ->
-                value.obj()?.let { boards -> period to boards.mapNotNull { (platform, b) -> b.obj()?.let { platform to SpenderBoard.from(it) } }.toMap() }
+                value.obj()?.let { period to boards(it) }
             }?.toMap() ?: emptyMap()
-            return TopSpenders(o.str("currency"), periods)
+            return TopSpenders(o.str("currency"), periods, o.bool("canPickDays"))
         }
+
+        /** "all" first, then the platforms by name. */
+        fun platformOrder(keys: Set<String>): List<String> = keys.sortedWith(compareBy({ if (it == "all") 0 else 1 }, { it }))
+
+        /** One board per platform key. */
+        fun boards(o: JsonObject): Map<String, SpenderBoard> =
+            o.mapNotNull { (platform, b) -> b.obj()?.let { platform to SpenderBoard.from(it) } }.toMap()
     }
 }
+
+/** Calendar days to count spenders for: since [from], or from [from] to [to] with both days included. */
+data class SpenderDays(val from: LocalDate, val to: LocalDate? = null)
 
 /** One line of the activity feed. */
 data class FeedItem(

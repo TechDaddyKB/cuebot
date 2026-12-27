@@ -5,8 +5,8 @@ import android.Manifest
 import android.os.Build
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.assertIsEnabled
@@ -80,7 +80,7 @@ class CompanionUiTest {
         "totals":{"cheer-session":{"count":2,"amount":600},"raid-session":{"count":1,"amount":1},"raid-latest":{"name":"bob","amount":42}},
         "subathon":{"timers":[{"id":"main","name":"Subathon","state":"paused","remaining":3600,"added":0,"multiplier":1}],
                     "goals":[{"id":"subgoal","name":"Sub goal","points":12,"steps":[{"name":"Emote","points":10},{"name":"Cosplay","points":25}]}]},
-        "topSpenders":{"currency":"USD","periods":{"stream":{"all":{"total":0,"spenders":[]}}}},
+        "topSpenders":{"currency":"USD","canPickDays":true,"periods":{"stream":{"all":{"total":0,"spenders":[]}}}},
         "feed":[{"platform":"Twitch","kind":"Cheer","user":"ann","title":"ann cheered 500 bits","isTest":true}]}""".replace("\n", "")
 
     private val chat = """{"messages":[{"platform":"Twitch","id":"m1","user":"Ann","userId":"u1","text":"hello from chat","time":"2026-11-16T10:00:00+00:00"},
@@ -94,6 +94,7 @@ class CompanionUiTest {
 
     private val change = """{"id":"c1","member":"Sam","area":"command","kind":"update","target":"!hello","summary":"Sam changed the command '!hello'","at":1,"expires":2}"""
     @Volatile private var approved = false
+    @Volatile private var spendersFail = false
 
     @Before fun setUp() {
         server.dispatcher = object : Dispatcher() {
@@ -105,6 +106,8 @@ class CompanionUiTest {
                     "GET /deck/d1/events" -> sse("event: state\ndata: $deck\n\n")
                     "POST /deck/d1/press", "POST /deck/d1/page" -> json("{}")
                     "GET /api/v1/dashboard" -> json(dashboard)
+                    "GET /api/v1/spenders" -> if (spendersFail) json("boom", 500) else json("""{"platforms":{"all":{"total":7,"formattedTotal":"$7.00",
+                        "spenders":[{"rank":1,"name":"Zoe","platform":"Kick","amount":7,"formatted":"$7.00","count":1}]},"kick":{"total":7,"formattedTotal":"$7.00","spenders":[]}}}""")
                     "GET /api/v1/events" -> sse(": connected\n\n")
                     "GET /api/v1/portal/changes" -> json(if (approved) """{"changes":[]}""" else """{"changes":[$change]}""")
                     "POST /api/v1/portal/changes/c1/approve" -> { approved = true; json("""{"result":"applied","changes":[]}""") }
@@ -228,6 +231,43 @@ class CompanionUiTest {
         compose.onNodeWithTag("test-badge", useUnmergedTree = true).assertExists()
     }
 
+    /** The calendar opens for both choices, Cancel changes nothing, Show asks Cuebot for the dates, a fixed period goes back. */
+    @Test fun topSpendersCanBeCountedForChosenDates() {
+        fun last() = requests.last { it.url.encodedPath == "/api/v1/spenders" }.url
+        pairWithServer()
+        launch()
+        openTab("dashboard")
+        compose.waitUntilExactlyOneExists(hasTestTag("subathon-main"), 10_000)
+        compose.onNodeWithTag("dashboard").performScrollToNode(hasTestTag("top-spenders"))
+        compose.onNodeWithTag("spenders-Range").performScrollTo().performClick()
+        compose.waitUntilExactlyOneExists(hasTestTag("date-picker"), 5_000)
+        compose.onNodeWithText("Cancel").performClick()
+        compose.waitUntilDoesNotExist(hasTestTag("date-picker"), 5_000)
+        assertEquals(0, count("GET /api/v1/spenders"))
+        compose.onNodeWithTag("spenders-dates").assertDoesNotExist()
+
+        spendersFail = true
+        compose.onNodeWithTag("spenders-Range").performScrollTo().performClick()
+        compose.waitUntilExactlyOneExists(hasTestTag("date-picker"), 5_000)
+        compose.onNodeWithTag("show-dates").assertIsDisplayed().performClick()   // the last seven days, ready to use
+        compose.waitUntilExactlyOneExists(hasText("Couldn't load these dates."), 5_000)
+        val today = java.time.LocalDate.now()
+        assertEquals("from=${today.minusDays(6)}&to=$today&limit=10", last().query)
+        spendersFail = false
+        compose.onNodeWithText("Try again").performScrollTo().performClick()
+        compose.waitUntilExactlyOneExists(hasText("Zoe"), 5_000)
+
+        compose.onNodeWithTag("spenders-Since").performScrollTo().performClick()
+        compose.waitUntilExactlyOneExists(hasTestTag("date-picker"), 5_000)
+        compose.onNodeWithTag("show-dates").assertIsDisplayed().performClick()
+        compose.waitUntil(5_000) { last().query == "from=${today.minusDays(6)}&limit=10" }
+        compose.waitUntilExactlyOneExists(hasText("Since", substring = true) and hasTestTag("spenders-dates"), 5_000)
+
+        compose.onNodeWithText("Stream").performScrollTo().performClick()
+        compose.waitUntilDoesNotExist(hasTestTag("spenders-dates"), 5_000)
+        compose.onNodeWithTag("spenders-empty").assertExists()
+    }
+
     @Test fun chatShowsMessagesSendsAsTheBotAndModerates() {
         pairWithServer()
         launch()
@@ -237,8 +277,10 @@ class CompanionUiTest {
 
         // The events card: a strip above chat on a phone, the newest event in one line; a tap opens the list.
         compose.waitUntilExactlyOneExists(hasText("ann cheered 500 bits"), 10_000)
-        // On a big tablet the list is always open beside chat instead, without a toggle.
-        val wide = ApplicationProvider.getApplicationContext<CuebotApp>().resources.configuration.screenWidthDp >= 1100
+        // On a big tablet the list is always open beside chat instead, without a toggle: 800 dp next to the menu, when that is kept open.
+        val width = ApplicationProvider.getApplicationContext<CuebotApp>().resources.configuration.screenWidthDp
+        val menuOpen = compose.onAllNodesWithTag("menu-button").fetchSemanticsNodes().isEmpty()
+        val wide = width >= if (menuOpen) 1100 else 800
         if (wide) {
             compose.onNodeWithTag("events-toggle").assertDoesNotExist()
             compose.onNodeWithTag("event-0").assertIsDisplayed()

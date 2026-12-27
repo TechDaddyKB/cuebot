@@ -624,7 +624,7 @@ public sealed class ExtrasPagesTests : IAsyncDisposable
         Buy("Ann", 1, 6);
         await ledger.RatesTask;
 
-        vm.Period = TopSpendersViewModel.SinceDay;
+        vm.Period = TopSpendersViewModel.SinceDate;
         Pump();
         Assert.True(from.IsEffectivelyVisible);
         Assert.False(to.IsEffectivelyVisible);
@@ -636,6 +636,8 @@ public sealed class ExtrasPagesTests : IAsyncDisposable
         vm.Period = TopSpendersViewModel.DateRange;
         Pump();
         Assert.True(from.IsEffectivelyVisible && to.IsEffectivelyVisible);
+        Assert.Equal(DateTime.Today.AddDays(-6), from.SelectedDate);   // the range has its own dates, at first the last seven days
+        Assert.Equal(DateTime.Today, to.SelectedDate);
         from.SelectedDate = new DateTime(2026, 3, 2);
         to.SelectedDate = new DateTime(2026, 3, 4);
         Pump();
@@ -655,10 +657,39 @@ public sealed class ExtrasPagesTests : IAsyncDisposable
         Assert.Equal(new DateTime(2026, 3, 1), from.SelectedDate);
         Assert.Equal("Nobody spent anything on 1 Mar 2026.", vm.Summary);
 
+        vm.Period = TopSpendersViewModel.SinceDate;
+        Assert.Equal(new DateTime(2026, 3, 4), vm.From);   // what was picked before
+        vm.Period = TopSpendersViewModel.DateRange;
+        Assert.Equal((new DateTime(2026, 3, 1), new DateTime(2026, 3, 1)), (vm.From, vm.To));
+
+        Assert.Equal(DateTime.Today, to.DisplayDateEnd);
+        vm.To = DateTime.Today.AddDays(1);
+        Assert.True(vm.IsEmpty);
+        Assert.Equal("Choose today or an earlier date.", vm.Summary);
+        vm.To = new DateTime(2026, 3, 6);
+        Assert.False(vm.IsEmpty);
+        vm.Selected = vm.Rows[0];
         from.SelectedDate = null;
         Pump();
         Assert.True(vm.IsEmpty);
-        Assert.Equal("Pick a day in the calendar.", vm.Summary);
+        Assert.Equal("Choose a date.", vm.Summary);
+        vm.RemoveSelectedCommand.Execute(null);   // without dates nothing is removed
+        Assert.Equal(3, ledger.Top(SpendingPeriod.AllTime).Spenders.Count);
+
+        // Chosen from the list, the calendar opens by itself; stepping through with the arrow keys leaves it closed.
+        from.SelectedDate = new DateTime(2026, 3, 1);
+        var periods = window.GetVisualDescendants().OfType<ComboBox>().Single(c => c.Name == "PeriodBox");
+        vm.Period = TopSpendersViewModel.Periods[0];
+        Pump();
+        Assert.False(from.IsDropDownOpen);
+        periods.IsDropDownOpen = true;
+        Pump();
+        periods.SelectedItem = TopSpendersViewModel.DateRange;
+        periods.IsDropDownOpen = false;
+        Pump();
+        Assert.True(from.IsDropDownOpen);
+        SaveBothThemes(window, "top-spenders-calendar");
+        from.IsDropDownOpen = false;
         AssertNoBindingErrors();
         window.Close();
     }

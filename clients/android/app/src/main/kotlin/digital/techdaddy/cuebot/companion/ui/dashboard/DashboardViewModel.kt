@@ -13,6 +13,8 @@ import digital.techdaddy.cuebot.core.PointsGoal
 import digital.techdaddy.cuebot.core.ProfileInfo
 import digital.techdaddy.cuebot.core.ProfileSwitch
 import digital.techdaddy.cuebot.core.Profiles
+import digital.techdaddy.cuebot.core.SpenderBoard
+import digital.techdaddy.cuebot.core.SpenderDays
 import digital.techdaddy.cuebot.core.StreamState
 import digital.techdaddy.cuebot.core.SubathonState
 import digital.techdaddy.cuebot.core.SubathonTimer
@@ -48,6 +50,9 @@ class DashboardViewModel(
     @Serializable
     data class Pinned(val id: String, val name: String, val askFirst: Boolean = false)
 
+    /** What Cuebot answered for [days]: null [boards] until the first answer; [failed] when the last question got none. */
+    data class PickedSpenders(val days: SpenderDays, val boards: Map<String, SpenderBoard>? = null, val failed: Boolean = false)
+
     sealed interface RunResult {
         data object Started : RunResult
         data class Failed(val message: String) : RunResult
@@ -71,6 +76,11 @@ class DashboardViewModel(
         val profiles: Profiles? = null,
         /** A switch this phone asked for, until Cuebot is back on that profile. */
         val switchingTo: ProfileInfo? = null,
+        /** The top spenders for days picked in the calendar; null while a fixed period shows. */
+        val picked: PickedSpenders? = null,
+        /** The dates last shown for "Since date" and for "Date range", so the calendar opens on them again. */
+        val lastSince: SpenderDays? = null,
+        val lastRange: SpenderDays? = null,
     ) {
         /** The profile row shows once there is more than one profile to switch between. */
         val showsProfiles: Boolean get() = (profiles?.profiles?.size ?: 0) > 1
@@ -149,8 +159,10 @@ class DashboardViewModel(
             _state.update { st ->
                 val old = st.dashboard
                 val newer = old == null || snapshot.revision >= old.revision || snapshot.instanceId != old.instanceId
-                st.copy(dashboard = if (newer) snapshot else old, error = null)
+                // Another profile, or an older Cuebot, may not know picked days.
+                st.copy(dashboard = if (newer) snapshot else old, error = null, picked = st.picked.takeIf { snapshot.topSpenders.canPickDays })
             }
+            fetchPicked(s)
         } catch (e: CuebotException.NotFound) {
             _state.update { it.copy(tooOld = true) }
         } catch (e: CuebotException) {
@@ -158,6 +170,42 @@ class DashboardViewModel(
             _state.update { it.copy(error = e.message) }
         } finally {
             _state.update { it.copy(refreshing = false) }
+        }
+    }
+
+    /** Counts top spenders for [days] from now on; null goes back to the fixed periods. */
+    fun pickDays(days: SpenderDays?) {
+        _state.update { st ->
+            when {
+                days == null -> st.copy(picked = null)
+                // The same dates again (Try again): what is on screen may stay until the answer.
+                days == st.picked?.days -> st.copy(picked = st.picked.copy(failed = false))
+                else -> st.copy(picked = PickedSpenders(days))
+            }.let { if (days == null) it else if (days.to == null) it.copy(lastSince = days) else it.copy(lastRange = days) }
+        }
+        val s = session ?: return
+        if (days != null) viewModelScope.launch { fetchPicked(s, days) }
+    }
+
+    /** Answers can overtake each other; only a newer request than the one on screen may replace it. */
+    private var pickedAsked = 0
+    private var pickedShown = 0
+
+    private suspend fun fetchPicked(s: Session, days: SpenderDays? = _state.value.picked?.days) {
+        if (days == null || days != _state.value.picked?.days) return   // other days were picked before this began
+        val request = ++pickedAsked
+        val boards = try {
+            s.client.spenders(days)
+        } catch (e: CuebotException) {
+            connection.report(e)
+            null
+        }
+        if (session !== s || request < pickedShown) return
+        pickedShown = request
+        _state.update { st ->
+            val now = st.picked
+            if (now?.days != days) st   // other days were picked meanwhile
+            else st.copy(picked = if (boards != null) PickedSpenders(days, boards) else now.copy(failed = true))
         }
     }
 

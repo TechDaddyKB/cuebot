@@ -568,4 +568,37 @@
     <Setter Property="BorderBrush" Value="{DynamicResource CuebotLine}" />
     <Setter Property="CornerRadius" Value="8" />
   </Style>
+
+  <!-- Calendar popups (Top Spenders): an edge like the other popups, this month's days clearer than its neighbours'. -->
+  <Style Selector="Calendar">
+    <Setter Property="Background" Value="{DynamicResource CuebotRaised}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CuebotLine}" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="CalendarItem /template/ Border#BackgroundLayer">
+    <Setter Property="Opacity" Value="0" />
+  </Style>
+  <Style Selector="CalendarItem /template/ Button">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="FontSize" Value="15" />
+  </Style>
+  <Style Selector="CalendarDayButton">
+    <Setter Property="FontSize" Value="14" />
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="CalendarDayButton /template/ Border#Root, CalendarDayButton /template/ Border#Border">
+    <Setter Property="CornerRadius" Value="6" />
+  </Style>
+  <Style Selector="CalendarDayButton:inactive /template/ Border#Root">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="CalendarDayButton:inactive /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Opacity" Value="0.5" />
+  </Style>
+  <Style Selector="CalendarDayButton:selected /template/ Border#Root">
+    <Setter Property="Background" Value="{DynamicResource CuebotAccentFill}" />
+  </Style>
+  <Style Selector="CalendarDayButton:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Foreground" Value="White" />
+  </Style>
 </Styles>

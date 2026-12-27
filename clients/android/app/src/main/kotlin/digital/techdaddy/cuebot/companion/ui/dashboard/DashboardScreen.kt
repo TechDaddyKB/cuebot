@@ -1,9 +1,11 @@
 package digital.techdaddy.cuebot.companion.ui.dashboard
 
 import androidx.compose.runtime.key
+import digital.techdaddy.cuebot.core.SpenderBoard
 import digital.techdaddy.cuebot.core.StreamState
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.ui.platform.LocalDensity
@@ -211,14 +213,14 @@ private fun Content(vm: DashboardViewModel, state: DashboardViewModel.UiState, e
                             }
                             item(key = "numbers") {
                                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    if (spenders.periodKeys.isNotEmpty()) TopSpendersCard(spenders)
+                                    if (spenders.periodKeys.isNotEmpty()) TopSpendersCard(vm, state, spenders)
                                     TotalsCard(dashboard.totals)
                                 }
                             }
                         } else {
                             items(timers.size, key = { "timer-${timers[it].id}" }) { SubathonCard(vm, timers[it]) }
                             items(goals.size, key = { "goal-${goals[it].id}" }) { GoalCard(vm, goals[it]) }
-                            if (spenders.periodKeys.isNotEmpty()) item(key = "spenders") { TopSpendersCard(spenders) }
+                            if (spenders.periodKeys.isNotEmpty()) item(key = "spenders") { TopSpendersCard(vm, state, spenders) }
                             item(key = "totals") { TotalsCard(dashboard.totals) }
                         }
                         item(key = "feed", span = StaggeredGridItemSpan.FullLine) { FeedCard(dashboard.feed) }
@@ -569,19 +571,31 @@ private fun GoalCard(vm: DashboardViewModel, goal: PointsGoal) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TopSpendersCard(spenders: TopSpenders) {
+private fun TopSpendersCard(vm: DashboardViewModel, state: DashboardViewModel.UiState, spenders: TopSpenders) {
     val colors = LocalCuebotColors.current
     var period by rememberSaveable { mutableStateOf("stream") }
     var platform by rememberSaveable { mutableStateOf("all") }
     val periods = spenders.periodKeys
     val current = if (period in periods) period else periods.firstOrNull() ?: "stream"
-    val platforms = spenders.platformKeys(current)
+    val picked = state.picked
+    var choosing by rememberSaveable { mutableStateOf<DateChoice?>(null) }
+    val platforms = if (picked == null) spenders.platformKeys(current) else TopSpenders.platformOrder(picked.boards?.keys ?: emptySet())
     val shownPlatform = if (platform in platforms) platform else "all"
-    val board = spenders.board(current, shownPlatform)
+    val board = if (picked == null) spenders.board(current, shownPlatform) else picked.boards?.let { it[shownPlatform] ?: SpenderBoard() }
     Card("Top spenders", Icons.Filled.EmojiEvents, Modifier.testTag("top-spenders")) {
-        // Up to six periods: chips that scroll sideways fit a phone where segments would cut the names off.
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            periods.forEach { key -> FilterChip(selected = key == current, onClick = { period = key }, label = { Text(periodName(key)) }) }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            periods.forEach { key ->
+                FilterChip(selected = picked == null && key == current, onClick = { period = key; vm.pickDays(null) }, label = { Text(periodName(key)) })
+            }
+            if (spenders.canPickDays) DateChoice.entries.forEach { choice ->
+                FilterChip(selected = picked != null && DateChoice.of(picked.days) == choice, onClick = { choosing = choice }, label = { Text(choice.title) },
+                    modifier = Modifier.testTag("spenders-${choice.name}"))
+            }
+        }
+        if (picked != null) TextButton(onClick = { choosing = DateChoice.of(picked.days) }, modifier = Modifier.testTag("spenders-dates")) {
+            Icon(Icons.Filled.CalendarMonth, contentDescription = "Change dates", modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(picked.days.text())
         }
         if (platforms.size > 1) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -591,8 +605,15 @@ private fun TopSpendersCard(spenders: TopSpenders) {
                 }
             }
         }
-        if (board.spenders.isEmpty()) {
-            Text("No spenders for this period.", color = colors.muted, modifier = Modifier.testTag("spenders-empty"))
+        if (board == null) {
+            if (picked!!.failed) SpendersFailed("Couldn't load these dates.") { vm.pickDays(picked.days) }
+            else Row(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.width(10.dp))
+                Text("Loading spenders…", color = colors.muted)
+            }
+        } else if (board.spenders.isEmpty()) {
+            Text(if (picked == null) "No spenders for this period." else "No spenders for these dates.", color = colors.muted, modifier = Modifier.testTag("spenders-empty"))
         } else {
             board.spenders.take(5).forEach { s ->
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics(mergeDescendants = true) {}) {
@@ -604,7 +625,23 @@ private fun TopSpendersCard(spenders: TopSpenders) {
                 }
             }
         }
-        if (board.formattedTotal.isNotEmpty()) Text("Total ${board.formattedTotal}", color = colors.muted, style = MaterialTheme.typography.labelSmall)
+        if (!board?.formattedTotal.isNullOrEmpty()) Text("Total ${board.formattedTotal}", color = colors.muted, style = MaterialTheme.typography.labelSmall)
+        if (board != null && picked?.failed == true) SpendersFailed("Couldn't refresh.") { vm.pickDays(picked.days) }
+    }
+    choosing?.let { choice ->
+        SpenderDaysPicker(choice, if (choice == DateChoice.Since) state.lastSince else state.lastRange, onCancel = { choosing = null }) { days ->
+            choosing = null
+            vm.pickDays(days)
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SpendersFailed(text: String, retry: () -> Unit) {
+    FlowRow(verticalArrangement = Arrangement.Center, itemVerticalAlignment = Alignment.CenterVertically) {
+        Text(text, color = LocalCuebotColors.current.bad, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        TextButton(onClick = retry) { Text("Try again") }
     }
 }
 

@@ -69,7 +69,7 @@ class ModelTest {
                             { "id": "t3", "name": "Done", "state": "ended", "remaining": 0 } ],
                 "goals": [ { "id": "g1", "name": "Points", "points": 12, "steps": [ { "name": "Emote", "points": 10, "reached": true }, { "name": "Second", "points": 20 } ],
                              "next": { "name": "Second", "points": 20 }, "previous": 10 } ] },
-              "topSpenders": { "currency": "USD", "periods": {
+              "topSpenders": { "currency": "USD", "canPickDays": true, "periods": {
                 "week": { "all": { "total": 1, "formattedTotal": "$1.00", "spenders": [] } },
                 "stream": { "all": { "total": 22.34, "formattedTotal": "$22.34", "spenders": [
                     { "rank": 1, "name": "ann", "platform": "Twitch", "amount": 22.34, "formatted": "$22.34", "count": 2 } ] },
@@ -89,12 +89,13 @@ class ModelTest {
         assertEquals(listOf("all", "twitch"), d.topSpenders.platformKeys("stream"))
         assertEquals("$22.34", d.topSpenders.board("stream").spenders.first().formatted)
         assertTrue(d.topSpenders.board("day").spenders.isEmpty())
+        assertTrue(d.topSpenders.canPickDays)
         assertTrue(d.feed[0].isTest && d.feed[0].detail == "Cheer100 hype")
     }
 
     @Test fun aBrokenPartFallsBackInsteadOfFailingTheSnapshot() {
         val d = Dashboard.from(parseJson("""{ "revision": 7, "subathon": "nope", "feed": { }, "topSpenders": null }"""))
-        assertTrue(d.revision == 7L && d.subathon.timers.isEmpty() && d.feed.isEmpty() && d.topSpenders.periodKeys.isEmpty())
+        assertTrue(d.revision == 7L && d.subathon.timers.isEmpty() && d.feed.isEmpty() && d.topSpenders.periodKeys.isEmpty() && !d.topSpenders.canPickDays)
     }
 
     @Test fun apiEventsUnwrapTypeTimeAndArgs() {

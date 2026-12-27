@@ -12,12 +12,17 @@ import digital.techdaddy.cuebot.core.ActionSummary
 import digital.techdaddy.cuebot.core.EventsCardSettings
 import digital.techdaddy.cuebot.core.FeedGroup
 import digital.techdaddy.cuebot.core.ProfileSwitch
+import digital.techdaddy.cuebot.core.SpenderDays
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.time.LocalDate
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 class DashboardViewModelTest {
@@ -71,6 +76,93 @@ class DashboardViewModelTest {
         open = "night-owl"   // Cuebot is back, on the other profile
         vm.refresh()
         eventually("switched") { vm.state.value.switchingTo == null && vm.state.value.profiles?.current?.id == "night-owl" }
+    }
+
+    private fun spending(revision: Int, canPick: Boolean = true) = json("""{"instanceId":"inst-1","revision":$revision,
+        "topSpenders":{"currency":"USD","canPickDays":$canPick,"periods":{"stream":{"all":{"total":0,"spenders":[]}}}}}""")
+    private fun spenders(total: String) = json("""{"platforms":{"all":{"total":1,"formattedTotal":"$total","spenders":[]}}}""")
+    private val march = SpenderDays(LocalDate.of(2026, 3, 2), LocalDate.of(2026, 3, 4))
+    private fun DashboardViewModel.total() = state.value.picked?.boards?.get("all")?.formattedTotal
+
+    @Test fun pickedDaysLoadAndFollowTheDashboard() {
+        val boards = AtomicInteger()
+        cuebot.route("GET /api/v1/dashboard") { spending(boards.incrementAndGet()) }
+        cuebot.route("GET /api/v1/events", sse(": hi\n\n"))
+        val asked = AtomicInteger()
+        cuebot.route("GET /api/v1/spenders") { if (asked.incrementAndGet() == 3) json("boom", 500) else spenders("$${asked.get()}") }
+        val vm = viewModel()
+        cuebot.pair()
+        eventually("loaded") { vm.state.value.dashboard != null }
+        assertEquals(0, asked.get())   // a fixed period asks for nothing more
+        vm.pickDays(march)
+        eventually("the picked days") { vm.total() == "$1" }
+        assertEquals("from=2026-03-02&to=2026-03-04&limit=10", cuebot.requests.last { it.url.encodedPath == "/api/v1/spenders" }.url.query)
+        vm.refresh()
+        eventually("counted again") { vm.total() == "$2" }
+        vm.refresh()   // this one fails: the list on screen stays
+        eventually("asked a third time") { vm.state.value.picked!!.failed }
+        assertEquals("$2", vm.total())
+        vm.pickDays(march)   // Try again
+        assertEquals("$2", vm.total())
+        eventually("worked again") { vm.total() == "$4" && !vm.state.value.picked!!.failed }
+        vm.pickDays(null)
+        assertNull(vm.state.value.picked)
+        vm.refresh()
+        eventually("refreshed") { boards.get() == 4 && !vm.state.value.refreshing }
+        assertEquals(4, asked.get())
+        assertEquals(march, vm.state.value.lastRange)   // where the calendar opens next time
+        assertNull(vm.state.value.lastSince)
+    }
+
+    @Test fun aLateAnswerForOtherDaysIsDropped() {
+        cuebot.route("GET /api/v1/dashboard", spending(1))
+        cuebot.route("GET /api/v1/events", sse(": hi\n\n"))
+        val slow = CountDownLatch(1)
+        val answered = CountDownLatch(1)
+        cuebot.route("GET /api/v1/spenders") { r ->
+            if (r.url.queryParameter("to") != null) { slow.await(5, TimeUnit.SECONDS); answered.countDown(); spenders("$1") } else spenders("$2")
+        }
+        val vm = viewModel()
+        cuebot.pair()
+        eventually("loaded") { vm.state.value.dashboard != null }
+        vm.pickDays(march)
+        eventually("asked for the range") { cuebot.requested("GET /api/v1/spenders") == 1 }
+        vm.pickDays(SpenderDays(march.from))
+        eventually("since the day") { vm.total() == "$2" }
+        slow.countDown()
+        assertTrue(answered.await(5, TimeUnit.SECONDS))
+        Thread.sleep(200)
+        assertEquals("$2", vm.total())
+        assertEquals(SpenderDays(march.from), vm.state.value.picked!!.days)
+    }
+
+    @Test fun pickedDaysThatFailCanBeTriedAgain() {
+        cuebot.route("GET /api/v1/dashboard", spending(1))
+        cuebot.route("GET /api/v1/events", sse(": hi\n\n"))
+        cuebot.route("GET /api/v1/spenders", json("boom", 500))
+        val vm = viewModel()
+        cuebot.pair()
+        eventually("loaded") { vm.state.value.dashboard != null }
+        vm.pickDays(march)
+        eventually("failed") { vm.state.value.picked!!.failed }
+        cuebot.route("GET /api/v1/spenders", spenders("$5"))
+        vm.pickDays(march)
+        eventually("worked") { vm.total() == "$5" && !vm.state.value.picked!!.failed }
+    }
+
+    @Test fun aCuebotThatCannotPickDaysGoesBackToTheFixedPeriods() {
+        var can = true
+        cuebot.route("GET /api/v1/dashboard") { spending(1, can) }
+        cuebot.route("GET /api/v1/events", sse(": hi\n\n"))
+        cuebot.route("GET /api/v1/spenders", spenders("$5"))
+        val vm = viewModel()
+        cuebot.pair()
+        eventually("loaded") { vm.state.value.dashboard != null }
+        vm.pickDays(march)
+        eventually("picked") { vm.total() == "$5" }
+        can = false
+        vm.refresh()
+        eventually("fixed periods") { vm.state.value.picked == null }
     }
 
     @Test fun oneProfileOrNoneShowsNoProfileRow() {

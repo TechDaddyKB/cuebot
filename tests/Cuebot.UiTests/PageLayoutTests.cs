@@ -72,8 +72,17 @@ public sealed class PageLayoutTests : IAsyncDisposable
         var filters = window.GetVisualDescendants().OfType<WrapPanel>().Single(c => c.Name == "Filters");
         var currency = window.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == "Currency" && t.IsEffectivelyVisible);
         var edge = In(currency, window).Left;
-        Assert.Equal(4, filters.Children.Count);
-        Assert.All(filters.Children, c => Assert.True(In(c, window).Right <= edge, $"{c.GetType().Name} ends at {In(c, window).Right:0}, the settings start at {edge:0}"));
+        AllBeside(4);
+        ((Cuebot.App.ViewModels.Extras.TopSpendersViewModel)vm.SelectedPage!).Period = Cuebot.App.ViewModels.Extras.TopSpendersViewModel.DateRange;
+        CardPump.Pump();
+        AllBeside(6);   // with the two dates
+
+        void AllBeside(int count)
+        {
+            var shown = filters.Children.Where(c => c.IsVisible).ToList();
+            Assert.Equal(count, shown.Count);
+            Assert.All(shown, c => Assert.True(In(c, window).Right <= edge, $"{c.GetType().Name} ends at {In(c, window).Right:0}, the settings start at {edge:0}"));
+        }
         window.Close();
     }
 
