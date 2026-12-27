@@ -1,5 +1,6 @@
 package digital.techdaddy.cuebot.core
 
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -19,9 +20,10 @@ enum class ConnectionState(val label: String) {
     }
 }
 
-data class ConnectionInfo(val name: String, val state: ConnectionState, val status: String = "") {
+data class ConnectionInfo(val name: String, val state: ConnectionState, val status: String = "", val setUp: Boolean? = null) {
     companion object {
-        fun from(o: JsonObject) = ConnectionInfo(o.str("name"), ConnectionState.of(o.str("state")), o.str("status"))
+        fun from(o: JsonObject) = ConnectionInfo(o.str("name"), ConnectionState.of(o.str("state")), o.str("status"),
+            (o["setUp"] as? JsonPrimitive)?.takeUnless { it.isString }?.booleanOrNull)
     }
 }
 
