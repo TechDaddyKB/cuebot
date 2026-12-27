@@ -22,6 +22,7 @@ public sealed class ImportLocalTests
     [InlineData("Script", 38, """{"ActionType":0,"Script":"return true;"}""", "code.csharp", "code", "return true;", "entry point")]
     [InlineData("Script", 38, """{"ActionType":1,"Script":"print('$username')"}""", "code.python", "code", "print('$username')", "entry point")]
     [InlineData("WebRequest", 11, """{"ResponseType":0,"HttpMethod":1,"Url":"https://example.invalid/","RequestBody":"$username"}""", "core.httpRequest", "body", "%userName%", "headers")]
+    [InlineData("WebRequest", 11, """{"ResponseType":1,"HttpMethod":0,"Url":"https://example.invalid/","JSONToSpecialIdentifiers":{"user":"name"}}""", "core.jsonGetValue", "variable", "name", "headers")]
     [InlineData("Input", 4, """{"ActionType":0,"Control":true,"Shift":true,"VirtualKey":112}""", "input.keyboardPress", "keys", "Ctrl+Shift+F1", "")]
     [InlineData("Input", 4, """{"ActionType":1,"VirtualKey":65}""", "input.keyboardPress", "hold", "250", "quarter")]
     [InlineData("File", 13, """{"ActionType":0,"FilePath":"x.txt","TransferText":"$username"}""", "core.writeFile", "content", "%userName%", "file")]
@@ -264,5 +265,36 @@ public sealed class ImportLocalTests
         var plan = (await w.ImportAsync()).Plan;
         Assert.Contains(plan.Items.Single(i => i.Name == "Audio").KeptOff, r => r.Contains("one device"));
         Assert.Equal("", Assert.Single(w.Host.Action("Audio").SubActions).Parameters["device"]);
+    }
+
+    [Theory]
+    [InlineData("InventoryID", Bag)]
+    [InlineData("StreamPassID", Pass)]
+    public async Task Inventory_and_pass_are_never_treated_as_currency(string field, string id)
+    {
+        await using var w = new ImportWorld(s => s.AddSingleton<IImportLinks, Links>());
+        w.AddChat("Item", "item", [Step("ConsumablesActionModel", 2, new() { [field] = id, ["ActionType"] = 0, ["Amount"] = "1" })]);
+        var plan = (await w.ImportAsync()).Plan;
+        var item = plan.Items.Single(i => i.Name == "Item");
+        Assert.Single(item.Placeholders);
+        Assert.Equal(plan.Report.Items.Single(i => i.Name == "Item").Outcome, item.Outcome);
+        Assert.Equal(MoveOutcome.StaysOff, item.Outcome);
+        Assert.Equal("core.comment", Assert.Single(w.Host.Action("Item").SubActions).Type);
+    }
+
+    [Fact]
+    public async Task A_custom_label_is_a_literal_note_and_cannot_win_a_random_pick()
+    {
+        await using var w = new ImportWorld();
+        var named = Step("ChatActionModel", 1, new() { ["Name"] = "Greeting $note", ["ChatText"] = "Hello!" });
+        w.AddChat("Notes", "notes", [Step("RandomActionModel", 37, new() { ["Amount"] = "1", ["Actions"] = new JsonArray(named) })]);
+        var plan = (await w.ImportAsync()).Plan;
+        Assert.Empty(plan.Items.Single(i => i.Name == "Notes").KeptOff);
+        var pick = Assert.Single(w.Host.Action("Notes").SubActions);
+        var chain = Assert.Single(pick.Branches["Steps"]).Branches["Steps"];
+        Assert.Equal(["core.comment", "chat.send"], chain.Select(s => s.Type));
+        Assert.False(chain[0].Enabled);
+        Assert.Equal("Greeting $note", chain[0].Parameters["text"]);
+        Assert.True(chain[1].Enabled);
     }
 }

@@ -84,7 +84,7 @@ public sealed class SourceStepContext
     /// <summary>A variable name for this action only, for a step that needs one of its own.</summary>
     public string OwnVariable(string stem) => stem + Commands.ChatArgs.Invariant(++_variables);
 
-    /// <summary>Steps inside a step, or the steps of a command: one Cuebot step for each, in order.</summary>
+    /// <summary>Steps inside a step, or the steps of a command, in order.</summary>
     public List<SubActionDefinition> Steps(IEnumerable<SourceStep> steps)
     {
         var made = new List<SubActionDefinition>();
@@ -93,7 +93,18 @@ public sealed class SourceStepContext
             var (place, count, enabled) = (_place, _made, _enabled);
             _enabled &= step.Enabled;
             (_place, _made) = (step.Id.Key, 0);
-            made.Add(_translators.Translate(step, this));
+            var translated = _translators.Translate(step, this);
+            if (translated.Type is not (GroupSubAction.Id or CommentSubAction.Id) && LocalReview.Label(step) is { } label)
+            {
+                // Notes are literal, even if the label happens to look like a code. Never give a random group an extra choice.
+                var note = Make(CommentSubAction.Id, ("text", label));
+                note.Enabled = false;
+                var group = Make(GroupSubAction.Id, ("name", StepDestinations.Title(step)));
+                group.Enabled = translated.Enabled;
+                group.Branches[GroupSubAction.Steps] = [note, translated];
+                translated = group;
+            }
+            made.Add(translated);
             (_place, _made, _enabled) = (place, count, enabled);
         }
         return made;

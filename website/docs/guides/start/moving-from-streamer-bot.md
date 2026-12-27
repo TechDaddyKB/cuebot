@@ -207,6 +207,7 @@ The report starts with big numbers for your commands, timers and events. Click a
 
 An item gets the answer of its worst part. If one step of a command cannot work, the whole command says so.
 Check who sends replies in each chat. Cuebot uses the account you choose for that chat.
+Your own step labels appear as notes or group names. Cuebot leaves text codes in notes as you wrote them.
 Check the text codes in your replies too. Cuebot updates references when it gives a counter or shared variable a new name.
 If it cannot fill in a code, the command stays off until you check the text.
 For Twitch subscriptions and renewals, Cuebot checks the tier on the event. A command can also reset the wait for an event.

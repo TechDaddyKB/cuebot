@@ -3,6 +3,13 @@ namespace Cuebot.Core.Transfer.Profile.Import;
 /// <summary>Checks shared by the read-only report and the move. Never put a private path in a reason.</summary>
 internal static class LocalReview
 {
+    internal static string? Label(SourceStep step)
+    {
+        var label = Reports.MoveTexts.Line(step.Name);
+        return label.Length == 0 || label.Equals(step.Kind, StringComparison.OrdinalIgnoreCase) ||
+            label.Equals(Reports.StepDestinations.Title(step), StringComparison.OrdinalIgnoreCase) ? null : label;
+    }
+
     public static string? Difference(SourceStep step) => step.Kind switch
     {
         "FileActionModel" => step.Fields.Choice("ActionType")?.Number switch
