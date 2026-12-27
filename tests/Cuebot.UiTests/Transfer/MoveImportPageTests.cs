@@ -50,6 +50,22 @@ public sealed class MoveImportPageTests : IAsyncDisposable
     }
 
     [AvaloniaFact]
+    public async Task A_group_that_comes_with_its_commands_is_not_said_to_be_left_out()
+    {
+        _p.Chat("hello", fields: new() { ["GroupName"] = "Fun" });
+        _p.Source.Json["CommandGroups"] = new JsonObject { ["Fun"] = new JsonObject { ["Name"] = "Fun", ["TimerInterval"] = 0 }, ["Lonely"] = new JsonObject { ["Name"] = "Lonely", ["TimerInterval"] = 0 } };
+        await _p.OpenAsync();
+        Assert.Contains(_p.Import.Rows, r => r.Title == "Part of other items" && r.Items.Any(i => i.Name == "Fun"));
+        Assert.Contains(_p.Import.Rows, r => r.Title == "Does not come in" && r.Items.Any(i => i.Name == "Lonely"));
+
+        await _p.Import.ImportAsync();
+        await _p.After.RefreshAsync();
+        Assert.DoesNotContain(_p.After.ResultRows, r => r.Items.Any(i => i.Name == "Fun"));
+        Assert.Contains(_p.After.ResultRows, r => r.Title == "Did not come in" && r.Items.Any(i => i.Name == "Lonely"));
+        _p.Source.AssertNothingLeft();
+    }
+
+    [AvaloniaFact]
     public async Task Pressing_Import_twice_imports_once()
     {
         _p.Chat("hello");

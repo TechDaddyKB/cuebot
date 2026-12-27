@@ -108,17 +108,28 @@ public sealed class SourceFields : IReadOnlyCollection<KeyValuePair<string, Sour
     /// <summary>The short type name of the object these fields come from, or null for a plain map.</summary>
     public string? Kind { get; }
     internal bool HasUnreadDetails { get; init; }
+
+    /// <summary>The record type whose table these fields were read with; null for a plain list of names and values.</summary>
+    internal string? Record { get; init; }
     public int Count => _items.Length;
 
     public SourceValue? this[string name]
     {
         get
         {
-            if (_index is not null) return _index.TryGetValue(name, out var at) ? _items[at].Value : null;
-            foreach (var item in _items)
-                if (string.Equals(item.Key, name, StringComparison.Ordinal)) return item.Value;
-            return null;
+            var at = IndexOf(name);
+            if (at < 0) return null;
+            SourceReads.Mark(this, at);
+            return _items[at].Value;
         }
+    }
+
+    internal int IndexOf(string name)
+    {
+        if (_index is not null) return _index.GetValueOrDefault(name, -1);
+        for (var i = 0; i < _items.Length; i++)
+            if (string.Equals(_items[i].Key, name, StringComparison.Ordinal)) return i;
+        return -1;
     }
 
     public string? Text(string name) => this[name]?.Text;

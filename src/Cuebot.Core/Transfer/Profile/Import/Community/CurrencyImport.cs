@@ -29,6 +29,7 @@ internal sealed class CurrencyImport(PointsService points, UserVariables variabl
         List<string>? leaveOut = movingViewers && ViewerPeople.Of(builder.Source, cancel: builder.Cancel).People.Any(p => p.Excluded) ? [viewers.GroupName()] : null;
         foreach (var source in builder.Source.Currencies)
         {
+            using var reads = builder.Reads.Follow();
             var item = builder.Item(source.Id);
             if (!builder.IsFirst(source.Id, Role))
             {

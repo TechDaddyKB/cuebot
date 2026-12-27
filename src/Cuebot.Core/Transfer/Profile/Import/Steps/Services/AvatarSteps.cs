@@ -14,8 +14,8 @@ internal sealed class AvatarSteps() : ServiceStep("VTubeStudioActionModel", "Voi
             // A place that was left empty stays where the model is.
             1 => [context.Make("vtubestudio.moveModel", [("time", StepChecks.Words(f, "MovementTimeInSeconds") is { Length: > 0 } time ? time : "0"), ("relative", YesNo(f.Flag("MovementRelative"))),
                 .. Filled(("positionX", StepChecks.Words(f, "MovementX")), ("positionY", StepChecks.Words(f, "MovementY")), ("rotation", StepChecks.Words(f, "Rotation")), ("size", StepChecks.Words(f, "Size")))])],
-            2 => [context.Make("vtubestudio.triggerHotkey", ("hotkey", f.Text("HotKeyID") ?? ""))],
-            3 => [context.Make("vtubestudio.triggerHotkey", ("hotkey", context.Text(f.Text("HotKeyName"))))],
+            2 => [context.Make("vtubestudio.triggerHotkey", ("hotkey", Hotkey(f, "HotKeyID")))],
+            3 => [context.Make("vtubestudio.triggerHotkey", ("hotkey", context.Text(Hotkey(f, "HotKeyName"))))],
             _ => null,
         },
         "VoicemodActionModel" => mode switch
@@ -37,8 +37,18 @@ internal sealed class AvatarSteps() : ServiceStep("VTubeStudioActionModel", "Voi
         _ => null,
     };
 
-    private static string Avatar(SourceFields f, SourceStepContext context) =>
-        context.Text(f.Text("StateName")) is { } name && name.Trim().Length > 0 ? name : f.Text("StateID") ?? "";
+    private static string Avatar(SourceFields f, SourceStepContext context)
+    {
+        SourceReads.Same(f, "StateID");
+        return context.Text(f.Text("StateName")) is { } name && name.Trim().Length > 0 ? name : f.Text("StateID") ?? "";
+    }
+
+    /// <summary>The model is only where the streamer found the hotkey.</summary>
+    private static string Hotkey(SourceFields f, string name)
+    {
+        SourceReads.Same(f, "ModelID", "HotKeyID", "HotKeyName");
+        return f.Text(name) ?? "";
+    }
 }
 
 /// <summary>What a command does on the overlay. Changes widgets, shows temporary items, adjusts timers and adds goal points.</summary>

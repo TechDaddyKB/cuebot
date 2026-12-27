@@ -169,6 +169,8 @@ internal sealed class SourceStepTranslators
         var result = Find(step, context);
         CarryOnSteps.Mark(result.Steps);
         SubActionDefinition made;
+        // The note says that the step did not come over, and holds what it was set to.
+        if (result.Problem is not null) SourceReads.Cover(step.Fields);
         if (result.IsPlaceholder) made = Placeholder(step, result.Problem!, context);
         else if (result.Steps.Count == 0) made = context.Make(CommentSubAction.Id, ("text", $"{Title(step)}: {result.Problem}"));
         else if (result.Steps.Count == 1) made = result.Steps[0];

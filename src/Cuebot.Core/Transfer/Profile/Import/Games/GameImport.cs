@@ -12,6 +12,7 @@ internal static class GameImport
     internal static void Add(ProfileImportBuilder builder, SourceCommand command, ProfileImportDraft item, SourceStepTranslators steps,
         Func<IEnumerable<string>>? reserved = null)
     {
+        using var reads = builder.Reads.Follow();
         var mapping = new GameMapping(builder.Source, command, id => builder.Source.Currencies.Count(c => c.OwnId == id) == 1
             ? builder.Currencies.GetValueOrDefault(id)?.Variable : null);
         var game = mapping.Read();

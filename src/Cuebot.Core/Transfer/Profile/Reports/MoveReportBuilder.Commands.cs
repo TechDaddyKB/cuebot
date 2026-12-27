@@ -10,6 +10,8 @@ public sealed partial class MoveReportBuilder
     private const string RecordPrefix = "Record:";
     internal const string ViewerTargetNote = "When Run action checks this command’s rules, it runs only for the last viewer to join. Only that viewer pays. In chat it runs for each viewer.";
 
+    internal const string InventoryCode = "Inventories do not come over, so Cuebot cannot answer this text code.";
+
     internal static string? TierProblem(SourceFields fields, bool exact)
     {
         var list = fields.List("UserRoleList");
@@ -99,14 +101,16 @@ public sealed partial class MoveReportBuilder
                 _ => false,
             }) draft.Add(MoveOutcome.NeedsALook, where, "Part of this rule is missing. Check who can use the command and what it costs.");
             Ask(draft, fields, where);
+            Details(draft, fields, where);
         }
         Steps(draft, command.Steps, inside + "Step ");
         // Command names, rule names and reward identifiers are literals. Costs and feedback settings are numbers.
         Ask(draft, command.Fields, inside);
+        Details(draft, command.Fields, inside.TrimEnd(',', ' '));
 
         _names.EndCommand();
         var number = 0;
-        foreach (var inner in command.Inner()) Command(draft, inner, $"{inside}Inside {(++number).ToString(CultureInfo.InvariantCulture)}, ");
+        foreach (var inner in command.Inner().Where(c => !_untouched.Contains(c))) Command(draft, inner, $"{inside}Inside {(++number).ToString(CultureInfo.InvariantCulture)}, ");
     }
 
     private void Steps(Draft draft, IReadOnlyList<SourceStep> steps, string prefix)
@@ -116,6 +120,7 @@ public sealed partial class MoveReportBuilder
             var step = steps[i];
             var number = prefix + (i + 1).ToString(CultureInfo.InvariantCulture);
             var where = $"{number} ({StepDestinations.Title(step)})";
+            Details(draft, step.Fields, where);
             if (!step.Enabled && step.IsKnown)
             {
                 // It does nothing in the other bot either, so it cannot make the command worse.
@@ -342,8 +347,8 @@ public sealed partial class MoveReportBuilder
                         draft.Add(MoveOutcome.Differs, "$" + name, "Cuebot has this text code in another form. Check what it says.");
                         break;
                     case TextCodeStatus.NotYet:
-                        draft.Add(MoveOutcome.Later, "$" + name, name.EndsWith("usernotes", StringComparison.Ordinal)
-                            ? "Viewer notes are private. Cuebot leaves this code as text." : "Cuebot cannot answer this text code yet.");
+                        draft.Add(MoveOutcome.Later, "$" + name, name.EndsWith("usernotes", StringComparison.Ordinal) ? "Viewer notes are private. Cuebot leaves this code as text."
+                            : _names.IsInventory(name) ? InventoryCode : "Cuebot cannot answer this text code yet.");
                         break;
                     case TextCodeStatus.Unknown:
                         draft.Add(MoveOutcome.NeedsALook, "$" + name, "Cuebot does not know this text code. It may be ordinary text.");

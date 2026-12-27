@@ -95,6 +95,7 @@ internal sealed class CommandImport(IEnumerable<ISourceStepTranslator> translato
 
         void Add(SourceCommand command, ProfileImportDraft item)
         {
+            using var reads = builder.Reads.Follow();
             var id = builder.IdOf(command.Id, ActionRole);
             if (converter is SourceTextConverter scoped) scoped.BeginCommand(command);
             var context = new SourceStepContext(builder, item, steps, converter);
@@ -282,6 +283,7 @@ internal sealed class QueueImport(ProfileImportBuilder builder)
     /// <summary>Itself, or a command it runs and waits for.</summary>
     private bool ShowsSomething(SourceCommand command)
     {
+        using var reads = SourceReads.Pause();
         if (command.OwnId is not { } own) return Any(command);
         if (_shows.TryGetValue(own, out var known)) return known;
         _shows[own] = false;   // while looking: commands can call each other in a circle

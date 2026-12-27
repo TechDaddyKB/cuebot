@@ -156,6 +156,7 @@ internal sealed partial class WidgetPlan
         }
         Target = Code;
         NeedsYou("It is your own code, made for the other bot. Read and approve it in the widget editor, change what does not work in Cuebot, then show the layer.");
+        if (new[] { "Width", "Height", "XPosition", "YPosition" }.Any(f => _item.Number(f) > 0)) Differs("The layer fills the whole overlay. Place your code inside it.");
     }
 
     private const string TooMuchCode = "The widget code is larger than 5 MB. Shorten it before importing again.";
@@ -193,7 +194,10 @@ internal sealed partial class WidgetPlan
                 SourceValueKind.Decimal => double.IsFinite(value.Number!.Value) ? value.Number : null,
                 _ => null,
             };
-            if (node is not null) values[name] = node;
+            if (node is null) continue;
+            values[name] = node;
+            // Next to a widget of Cuebot this code is only a hidden copy: a setting in it does nothing.
+            if (Target == Code) SourceReads.Mark(_item, name);
         }
         return values;
     }
@@ -536,14 +540,19 @@ internal sealed partial class WidgetPlan
     private static double Clamp(double value, double least, double most, double missing) =>
         double.IsFinite(value) && value > 0 ? Math.Round(Math.Clamp(value, least, most), 2) : missing;
 
-    private string Align() => _item.Choice("TextAlignment")?.Number switch
+    private string Align()
     {
-        2 => "right",
-        3 => "left",
-        // Without a width the box was as wide as its text, so its middle is what stays in place.
-        0 when _item.Number("Width") > 0 || !WidgetPlace.IsCentred(_item) => "left",
-        _ => "center",
-    };
+        var align = _item.Choice("TextAlignment")?.Number;
+        if (align == 3) Differs("Its text was stretched to both sides. In Cuebot it starts on the left.");
+        return align switch
+        {
+            2 => "right",
+            3 => "left",
+            // Without a width the box was as wide as its text, so its middle is what stays in place.
+            0 when _item.Number("Width") > 0 || !WidgetPlace.IsCentred(_item) => "left",
+            _ => "center",
+        };
+    }
 
     private static string? Font(SourceFields item) => item.Text("FontName")?.Trim() is { Length: > 0 and < 65 } font && FontName().IsMatch(font) ? font : null;
 
@@ -569,6 +578,7 @@ internal sealed record WidgetPlace(double X, double Y, double Width, double Heig
 {
     public const int CanvasWidth = 1920, CanvasHeight = 1080;
     private const int Pixels = 2, Random = 3;
+    private const string WholePage = "It fills the whole overlay in Cuebot, whatever its place and size were.";
 
     /// <summary>The saved place is the middle of the widget, in percent.</summary>
     public static bool IsCentred(SourceFields item) => (item.Choice("PositionType")?.Number ?? 0) is not (Pixels or Random);
@@ -576,7 +586,13 @@ internal sealed record WidgetPlace(double X, double Y, double Width, double Heig
     public static WidgetPlace For(SourceFields item, string target)
     {
         // These draw over the whole page and place things themselves.
-        if (target is WidgetPlan.Code or "credits" or "emoterain") return new(0, 0, CanvasWidth, CanvasHeight, null);
+        if (target is WidgetPlan.Code or "credits" or "emoterain")
+        {
+            string[] own = ["Width", "Height", "XPosition", "YPosition", "XMaximum", "YMaximum"];
+            var had = target != WidgetPlan.Code && own.Any(f => item.Number(f) > 0);
+            if (had) SourceReads.Same(item, [.. own, "PositionType"]);
+            return new(0, 0, CanvasWidth, CanvasHeight, had ? WholePage : null);
+        }
         var (width, height) = target switch
         {
             "label" => (700, 70),
@@ -593,10 +609,10 @@ internal sealed record WidgetPlace(double X, double Y, double Width, double Heig
             OverlayLayerTypes.Image => (400, 300),
             _ => (600, 120),
         };
-        double w = Size("Width", width), h = Size("Height", height), x = At("XPosition"), y = At("YPosition");
+        var isWheel = target == "wheel";
+        double w = isWheel ? Size("Size", 720) : Size("Width", width), h = isWheel ? w : Size("Height", height), x = At("XPosition"), y = At("YPosition");
         // The saved height is that of one name.
         if (target == "viewerqueue") h = Math.Min(h * WidgetPlan.QueueRows(item), OverlayStore.MaxSize);
-        if (target == "wheel") w = h = Size("Size", 720);
         if (IsCentred(item)) return new(Math.Round(CanvasWidth * x / 100 - w / 2), Math.Round(CanvasHeight * y / 100 - h / 2), w, h, null);
         var random = item.Choice("PositionType")!.Number == Random;
         return new(x, y, w, h, random ? "It was somewhere else each time. In Cuebot it stays in one place." : null);

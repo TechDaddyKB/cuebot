@@ -72,7 +72,7 @@ public sealed class ServiceStepTests(ServiceStepWorld world) : IClassFixture<Ser
         }
         // Nothing the import says about a difference may be missing in the table or the report.
         var told = item.Notes.Concat(item.KeptOff).Where(t => !t.StartsWith("Reward \"", StringComparison.Ordinal)).ToList();
-        if (!isNote) Assert.Equal(row.Told.Length, told.Count);
+        if (!isNote) Assert.True(row.Told.Length == told.Count, string.Join('\n', told));
         Assert.All(told.Concat(item.Placeholders), t => Assert.Contains(report, r => t.EndsWith(r, StringComparison.Ordinal)));
         if (StepApproval.Risky([world.Step(name)]).Any()) Assert.True(item.Outcome >= MoveOutcome.NeedsYou, "It has to be approved, and the report does not say so.");
         if (isNote) Assert.True(item.Outcome >= MoveOutcome.NeedsYou, item.Outcome.ToString());

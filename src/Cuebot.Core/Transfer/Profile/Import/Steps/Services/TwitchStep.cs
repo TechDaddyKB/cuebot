@@ -12,13 +12,14 @@ internal sealed class TwitchStep() : ServiceStep("TwitchActionModel")
     protected override IReadOnlyList<SubActionDefinition>? Make(SourceStep step, SourceFields f, long? mode, SourceStepContext context)
     {
         SubActionDefinition Do(string type, params (string, string)[] settings) => context.Make("twitch." + type, settings);
-        var user = context.Text(f.Text("Username"));   // no name means the viewer who started it, in both bots
-        var text = context.Text(f.Text("Text"));
+        // Read only by the steps that use them, so that the report can tell what was not used.
+        string User() => context.Text(f.Text("Username"));   // no name means the viewer who started it, in both bots
+        string Title() => context.Text(f.Text("Text"));
         IReadOnlyList<SubActionDefinition>? steps = mode switch
         {
-            1 => [Do("startRaid", ("user", user))],
-            2 => [Do("addVip", ("user", user))],
-            3 => [Do("removeVip", ("user", user))],
+            1 => [Do("startRaid", ("user", User()))],
+            2 => AddVip(),
+            3 => [Do("removeVip", ("user", User()))],
             4 => [Do("runAd", ("length", Commands.ChatArgs.Invariant((int)f.Integer("AdLength", 60))))],
             5 => Clip(f, context),
             6 => [Do("createMarker", ("description", context.Text(f.Text("StreamMarkerDescription"))))],
@@ -33,26 +34,33 @@ internal sealed class TwitchStep() : ServiceStep("TwitchActionModel")
             14 => [Do("slowMode", [("enabled", StepTexts.Yes), .. Filled(("seconds", Text(f, "TimeLength", context)))])],
             15 => [Do("slowMode", ("enabled", StepTexts.No))],
             16 or 17 => [Do("subscriberMode", ("enabled", YesNo(mode == 16)))],
-            18 => [Do("setTitle", ("title", text))],
-            19 => [Do("setGame", ("game", text))],
+            18 => [Do("setTitle", ("title", Title()))],
+            19 => [Do("setGame", ("game", Title()))],
             20 when f.List("CustomTags").Count == 0 => [Do("clearTags")],
             20 => [Do("setTags", ("tags", Tags(f, context)))],
             21 => [Do("sendAnnouncement", ("message", context.Text(f.Text("Message"))), ("color", Color(f)))],
-            22 => [Do("sendShoutout", ("user", user))],
+            22 => [Do("sendShoutout", ("user", User()))],
             23 => Labels(f, Do),
             24 => [Do("snoozeAd")],
             25 => ChatSettings(f, context),
-            26 => [Do("warn", ("user", user), ("reason", context.Text(f.Text("WarnReason")) is { } reason && reason.Trim().Length > 0 ? reason : "Please follow the rules of this chat."))],
+            26 => [Do("warn", ("user", User()), ("reason", context.Text(f.Text("WarnReason")) is { } reason && reason.Trim().Length > 0 ? reason : "Please follow the rules of this chat."))],
             27 or 28 => [Do("setShieldMode", ("enabled", YesNo(mode == 27)))],
             29 => [Do("sendPinnedMessage", ("message", context.Text(f.Text("PinMessageText"))))],
             30 => [Do("unpinMessage")],
-            31 => [Do("addSuspiciousStatus", ("user", user), ("status", f.Choice("SuspiciousUserStatus")?.Number == 1 ? "Restricted" : "Active Monitoring"))],
-            32 => [Do("removeSuspiciousStatus", ("user", user))],
-            33 => [Do("blockUser", ("user", user))],
-            34 => [Do("unblockUser", ("user", user))],
+            31 => [Do("addSuspiciousStatus", ("user", User()), ("status", f.Choice("SuspiciousUserStatus")?.Number == 1 ? "Restricted" : "Active Monitoring"))],
+            32 => [Do("removeSuspiciousStatus", ("user", User()))],
+            33 => [Do("blockUser", ("user", User()))],
+            34 => [Do("unblockUser", ("user", User()))],
             35 => [Do("updateRedemption", ("status", f.Choice("RedemptionStatus")?.Number == 1 ? "Cancel" : "Fulfil"))],
             _ => null,
         };
+        IReadOnlyList<SubActionDefinition> AddVip()
+        {
+            SourceReads.Cover(f.Map("VIPUserAutomaticRemovalDurationSpan"));   // the check says that Cuebot never ends it
+            SourceReads.Same(f, "VIPUserAutomaticRemovalDurationSpan");
+            return [Do("addVip", ("user", User()))];
+        }
+
         // The fallback userId and redemptionId belong to the platform that started this action.
         if (steps is null || mode != 35 && !StepChecks.UsesTwitchViewer(f, mode)) return steps;
         var guard = context.Make(SwitchSubAction.Id, ("input", "%platform%"), ("cases", "Twitch"));
@@ -120,6 +128,7 @@ internal sealed class TwitchStep() : ServiceStep("TwitchActionModel")
     {
         // Cuebot has to make the reward again, and that gives it a new id. Its name stays.
         var reward = context.Text(f.Text("ChannelPointRewardName"));
+        SourceReads.Same(f, "ChannelPointRewardID");
         var (prompt, cost) = (context.Text(f.Text("ChannelPointRewardDescription")), Price(f, context));
         var color = context.Text(f.Text("ChannelPointRewardBackgroundColor"));
         var steps = new List<SubActionDefinition>

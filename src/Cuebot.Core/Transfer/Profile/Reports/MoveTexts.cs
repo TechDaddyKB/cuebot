@@ -69,6 +69,9 @@ public static class MoveTexts
         _ => "Check these yourself",
     };
 
+    /// <summary>"Not brought over: volume, end time."</summary>
+    internal static string NotBroughtOver(IReadOnlyList<string> names) => $"Not brought over: {string.Join(", ", names)}.";
+
     internal static string Title(SourceSection section) => section switch
     {
         SourceSection.PendingViewers => "Viewers not seen yet",

@@ -19,8 +19,8 @@ public sealed partial class MoveReportBuilder
 
     private void Settings()
     {
-        foreach (var (name, _) in _profile.Settings)
-            if (IsSet(_profile.Settings[name]!) && _catalog.LookupSetting(SettingsModel, name) is { Reason: "setting_service_toggle_reconnect" or "secret_oauth_token", ReasonArg: { } service })
+        foreach (var (name, value) in _profile.Settings)
+            if (SourceDetails.IsSet(SettingsModel, name, value) && _catalog.LookupSetting(SettingsModel, name) is { Reason: "setting_service_toggle_reconnect" or "secret_oauth_token", ReasonArg: { } service })
                 _services.Add(Compact(service));
 
         var moderation = _profile.Settings.Count(f => ModerationImport.Mapped(f.Key));
@@ -44,7 +44,7 @@ public sealed partial class MoveReportBuilder
                 CountKind(entry);
                 continue;
             }
-            if (!IsSet(value))
+            if (!SourceDetails.IsSet(SettingsModel, name, value))
             {
                 CountKind(entry);
                 unused++;
@@ -77,6 +77,7 @@ public sealed partial class MoveReportBuilder
             {
                 if (value.Kind == SourceValueKind.Removed && OutcomeOf(entry) == MoveOutcome.NeedsYou) JudgeLogin(draft, name, entry);
                 else Judge(draft, entry);
+                draft.IsPartOfOthers = OutcomeOf(entry) <= MoveOutcome.Differs || entry.Reason == "setting_audio";
                 Ask(draft, name, value, "");
                 Codes(draft, value);
             }
@@ -85,7 +86,7 @@ public sealed partial class MoveReportBuilder
             Add(new Draft { Section = SourceSection.Settings, Group = MoveGroup.Settings, Name = "Unrecognised settings", Kind = "Setting", Count = UnknownSettings })
                 .Add(MoveOutcome.NeedsALook, "", "Cuebot cannot move these settings. Their names and values are private.");
         if (unused > 0)
-            Add(new Draft { Section = SourceSection.Settings, Group = MoveGroup.Settings, Name = "Settings you did not use", Kind = "Setting", Count = unused }).Add(MoveOutcome.Ready, "", "They are empty or switched off, so there is nothing to move.");
+            Add(new Draft { Section = SourceSection.Settings, Group = MoveGroup.Settings, Name = "Settings you did not use", Kind = "Setting", Count = unused }).Add(MoveOutcome.Ready, "", "They are empty, switched off or just as the other bot started with, so there is nothing to do.");
     }
 
     private static string SettingName(string name, ProfileDestinationEntry entry) => name switch

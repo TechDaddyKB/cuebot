@@ -34,6 +34,9 @@ public sealed class ProfileImportBuilder
     public GlobalVariables Globals { get; }
     internal ViewerAccounts Accounts { get; }
     internal CancellationToken Cancel { get; }
+
+    /// <summary>What was used of each item. Follow it only while one item is being made.</summary>
+    internal SourceReads Reads { get; } = new();
     internal IReadOnlyCollection<ProfileImportDraft> Drafts => _drafts.Values;
 
     /// <summary>What has to be done afterwards, besides the tasks of the report.</summary>
