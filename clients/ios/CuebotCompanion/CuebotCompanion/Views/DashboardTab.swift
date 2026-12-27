@@ -7,6 +7,10 @@ struct DashboardTab: View {
     @Environment(DashboardStore.self) private var store
     @Environment(ConnectionStore.self) private var connection
     @Environment(ProfileStore.self) private var profiles
+    @State private var amount: NumberPrompt?
+    @State private var resetting: PointsGoal?
+    @State private var period = "stream"
+    @State private var platform = "all"
     @State private var editingActions = false
 
     @Environment(\.dynamicTypeSize) private var type
@@ -58,6 +62,7 @@ struct DashboardTab: View {
                 let leaders = !dashboard.topSpenders.periodKeys.isEmpty
                 let groups = [!timers.isEmpty, !goals.isEmpty, leaders, true].filter { $0 }.count
                 let count = CompanionLayout.columns(width: geo.size.width, groups: groups, accessible: type.isAccessibilitySize)
+                let placement = CompanionLayout.placement(timers: timers.count, goals: goals.count, leaders: leaders, columns: count)
                 ScrollView {
                     VStack(spacing: 0) {
                         if store.isReconnecting { ReconnectingBar() }
@@ -71,16 +76,16 @@ struct DashboardTab: View {
                             HStack(alignment: .top, spacing: 16) {
                                 ForEach(0..<min(count, groups), id: \.self) { column in
                                     VStack(spacing: 16) {
-                                        let goalColumn = count == 3 && !timers.isEmpty ? 1 : 0
-                                        let last = min(count, groups) - 1
-                                        let leaderColumn = timers.isEmpty && goals.isEmpty ? 0 : min(last, goalColumn + 1)
-                                        if column == 0 { ForEach(timers) { SubathonCard(timer: $0) } }
-                                        if column == goalColumn { ForEach(goals) { GoalCard(goal: $0) } }
-                                        if leaders && column == leaderColumn { TopSpendersCard(spenders: dashboard.topSpenders) }
-                                        // In three columns the leaderboard is usually tallest. Keep totals
-                                        // with the smaller live-control group when all four groups are present.
-                                        let totalsColumn = count == 3 && groups == 4 ? (timers.count <= goals.count ? 0 : 1) : last
-                                        if column == totalsColumn { TotalsCard(totals: dashboard.totals) }
+                                        if placement.timers == column {
+                                            ForEach(timers) { SubathonCard(timer: $0, amount: $amount) }
+                                        }
+                                        if placement.goals == column {
+                                            ForEach(goals) { GoalCard(goal: $0, amount: $amount, resetting: $resetting) }
+                                        }
+                                        if placement.leaders == column {
+                                            TopSpendersCard(spenders: dashboard.topSpenders, period: $period, platform: $platform)
+                                        }
+                                        if placement.totals == column { TotalsCard(totals: dashboard.totals) }
                                     }.frame(maxWidth: .infinity)
                                 }
                             }
@@ -91,6 +96,13 @@ struct DashboardTab: View {
                 }
             }
             .background(Color.cuebotGround)
+            .sheet(item: $amount) { NumberEntry(prompt: $0) }
+            .confirmationDialog("Reset \(resetting?.name ?? "")?", isPresented: Binding(
+                get: { resetting != nil }, set: { if !$0 { resetting = nil } }
+            ), titleVisibility: .visible, presenting: resetting) { goal in
+                Button("Cancel", role: .cancel) {}
+                Button("Reset to 0", role: .destructive) { Task { await store.reset(goal) } }
+            } message: { _ in Text("This sets points to 0 and starts the steps over.") }
             .refreshable {
                 async let board: Void = store.refresh()
                 async let personas: Void = profiles.refresh()
@@ -235,7 +247,7 @@ struct WrappingControls: Layout {
 struct SubathonCard: View {
     @Environment(DashboardStore.self) private var store
     let timer: SubathonTimer
-    @State private var asking: Ask?
+    @Binding var amount: NumberPrompt?
 
     enum Ask: Identifiable { case minutes, multiplier; var id: Self { self } }
 
@@ -284,12 +296,12 @@ struct SubathonCard: View {
                 Button("+1 min") { Task { await store.addTime(timer, seconds: 60) } }
                 Button("+5 min") { Task { await store.addTime(timer, seconds: 300) } }
                 Menu {
-                    Button("Add or remove minutes…") { asking = .minutes }
+                    Button("Add or remove minutes…") { amount = prompt(.minutes) }
                     Divider()
                     ForEach([0.5, 1, 2], id: \.self) { value in
                         Button(Self.multiplierText(value)) { Task { await store.setMultiplier(timer, value) } }
                     }
-                    Button("Other multiplier…") { asking = .multiplier }
+                    Button("Other multiplier…") { amount = prompt(.multiplier) }
                 } label: {
                     Image(systemName: "ellipsis.circle").imageScale(.large).frame(minWidth: 24, minHeight: 24)
                 }
@@ -301,23 +313,20 @@ struct SubathonCard: View {
                 Label(error, systemImage: "exclamationmark.triangle").font(.callout)
             }
         }
-        .numberPrompt(item: $asking) { ask in
-            switch ask {
-            case .minutes:
-                NumberPrompt(
-                    title: "Add time", message: "Minutes to add (negative takes time off).", placeholder: "10",
-                    preview: { minutes in
-                        let seconds = max(0, timer.remaining(at: .now) + minutes * 60)
-                        guard seconds < Double(Int.max) else { return "Enter a smaller number." }
-                        return "Time left: " + SubathonTimer.format(seconds)
-                    }
-                ) { value in
-                    Task { await store.addTime(timer, seconds: value * 60) }
-                }
-            case .multiplier:
-                NumberPrompt(title: "Set multiplier", message: "How much each event adds, e.g. 1.5.", placeholder: "1.5") { value in
-                    if value > 0 { Task { await store.setMultiplier(timer, value) } }
-                }
+    }
+
+    private func prompt(_ ask: Ask) -> NumberPrompt {
+        switch ask {
+        case .minutes:
+            NumberPrompt(id: "timer:\(timer.id)",
+                title: "Add time", message: "Minutes to add (negative takes time off).", placeholder: "10",
+                remaining: timer.remaining(at: .now)
+            ) { value in
+                Task { await store.addTime(timer, seconds: value * 60) }
+            }
+        case .multiplier:
+            NumberPrompt(id: "timer:\(timer.id)", title: "Set multiplier", message: "How much each event adds, e.g. 1.5.", placeholder: "1.5") { value in
+                if value > 0 { Task { await store.setMultiplier(timer, value) } }
             }
         }
     }
@@ -350,8 +359,8 @@ extension SubathonTimer.State {
 struct GoalCard: View {
     @Environment(DashboardStore.self) private var store
     let goal: PointsGoal
-    @State private var asking: Ask?
-    @State private var confirmReset = false
+    @Binding var amount: NumberPrompt?
+    @Binding var resetting: PointsGoal?
 
     enum Ask: Identifiable { case add, set, multiplier; var id: Self { self } }
 
@@ -390,11 +399,11 @@ struct GoalCard: View {
                 Button("+5") { Task { await store.addPoints(goal, 5) } }
                 Button("+10") { Task { await store.addPoints(goal, 10) } }
                 Menu {
-                    Button("Add points…") { asking = .add }
-                    Button("Set points…") { asking = .set }
-                    Button("Multiplier…") { asking = .multiplier }
+                    Button("Add points…") { amount = prompt(.add) }
+                    Button("Set points…") { amount = prompt(.set) }
+                    Button("Multiplier…") { amount = prompt(.multiplier) }
                     Divider()
-                    Button("Reset", role: .destructive) { confirmReset = true }
+                    Button("Reset", role: .destructive) { resetting = goal }
                 } label: {
                     Image(systemName: "ellipsis.circle").imageScale(.large).frame(minWidth: 44, minHeight: 44)
                 }
@@ -406,27 +415,22 @@ struct GoalCard: View {
                 Label(error, systemImage: "exclamationmark.triangle").font(.callout)
             }
         }
-        .numberPrompt(item: $asking) { ask in
-            switch ask {
-            case .add:
-                NumberPrompt(title: "Add points", message: "Negative takes points off.", placeholder: "25") { value in
-                    Task { await store.addPoints(goal, value) }
-                }
-            case .set:
-                NumberPrompt(title: "Set points", message: "The goal's new total.", placeholder: "100") { value in
-                    Task { await store.setPoints(goal, value) }
-                }
-            case .multiplier:
-                NumberPrompt(title: "Set multiplier", message: "How much each event counts, e.g. 2.", placeholder: "2") { value in
-                    if value > 0 { Task { await store.setMultiplier(goal, value) } }
-                }
+    }
+
+    private func prompt(_ ask: Ask) -> NumberPrompt {
+        switch ask {
+        case .add:
+            NumberPrompt(id: "goal:\(goal.id)", title: "Add points", message: "Negative takes points off.", placeholder: "25") { value in
+                Task { await store.addPoints(goal, value) }
             }
-        }
-        .confirmationDialog("Reset \(goal.name)?", isPresented: $confirmReset, titleVisibility: .visible) {
-            Button("Cancel", role: .cancel) {}
-            Button("Reset to 0", role: .destructive) { Task { await store.reset(goal) } }
-        } message: {
-            Text("This sets points to 0 and starts the steps over.")
+        case .set:
+            NumberPrompt(id: "goal:\(goal.id)", title: "Set points", message: "The goal's new total.", placeholder: "100") { value in
+                Task { await store.setPoints(goal, value) }
+            }
+        case .multiplier:
+            NumberPrompt(id: "goal:\(goal.id)", title: "Set multiplier", message: "How much each event counts, e.g. 2.", placeholder: "2") { value in
+                if value > 0 { Task { await store.setMultiplier(goal, value) } }
+            }
         }
     }
 }
@@ -435,8 +439,8 @@ struct GoalCard: View {
 
 struct TopSpendersCard: View {
     let spenders: TopSpenders
-    @State private var period = "stream"
-    @State private var platform = "all"
+    @Binding var period: String
+    @Binding var platform: String
 
     var body: some View {
         let periods = spenders.periodKeys
@@ -762,31 +766,30 @@ struct QuickActionsEditor: View {
 // MARK: Number prompt
 
 /// A validated, signed amount.
-struct NumberPrompt {
+struct NumberPrompt: Identifiable {
+    let id: String
     var title: String
     var message: String
     var placeholder: String
-    var preview: ((Double) -> String)? = nil
+    var remaining: Double? = nil
     var done: (Double) -> Void
-}
-
-private struct NumberPromptModifier<Item: Identifiable>: ViewModifier {
-    @Binding var item: Item?
-    let prompt: (Item) -> NumberPrompt
-    func body(content: Content) -> some View {
-        content.sheet(item: $item) { NumberEntry(prompt: prompt($0)) }
-    }
 }
 
 private struct NumberEntry: View {
     let prompt: NumberPrompt
+    @Environment(\.verticalSizeClass) private var vertical
     @Environment(\.dismiss) private var dismiss
     @State private var text = ""
-    @State private var invalid = false
     @FocusState private var focused: Bool
 
     var body: some View {
         let multiplier = prompt.title == "Set multiplier"
+        let value = CompanionLayout.number(text, multiplier: multiplier)
+        let tooLarge = prompt.remaining.map { remaining in
+            value.map { !CompanionLayout.validMinutes($0, remaining: remaining) } ?? false
+        } ?? false
+        let warning = tooLarge ? "Enter a smaller number." : value == nil && !text.isEmpty
+            ? (multiplier ? "Enter a multiplier greater than 0." : "Enter a number.") : nil
         NavigationStack {
             Form {
                 HStack {
@@ -796,35 +799,30 @@ private struct NumberEntry: View {
                             .accessibilityLabel("Change sign").buttonStyle(.bordered)
                     }
                 }
-                if invalid {
-                    Text(multiplier ? "Enter a multiplier greater than 0." : "Enter a number.").foregroundStyle(Color.cuebotBad)
-                } else if let preview = prompt.preview, let n = CompanionLayout.number(text, multiplier: false) {
-                    Text(preview(n))
+                if let warning {
+                    if vertical != .compact { Text(warning).foregroundStyle(Color.cuebotBad) }
+                } else if let remaining = prompt.remaining, let value {
+                    Text("Time left: " + SubathonTimer.format(max(0, remaining + value * 60)))
                 }
                 Text(prompt.message).font(.footnote)
             }
             .onAppear { focused = true }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                if vertical == .compact, let warning {
+                    ToolbarItem(placement: .principal) {
+                        Text(warning).font(.callout).foregroundStyle(Color.cuebotBad)
+                    }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(prompt.title) {
-                        guard let value = CompanionLayout.number(text, multiplier: multiplier) else {
-                            invalid = true
-                            focused = true
-                            return
-                        }
+                        guard let value, !tooLarge else { return }
                         prompt.done(value)
                         dismiss()
-                    }
+                    }.disabled(value == nil || tooLarge)
                 }
             }
         }
-    }
-}
-
-extension View {
-    func numberPrompt<Item: Identifiable>(item: Binding<Item?>, prompt: @escaping (Item) -> NumberPrompt) -> some View {
-        modifier(NumberPromptModifier(item: item, prompt: prompt))
     }
 }
 

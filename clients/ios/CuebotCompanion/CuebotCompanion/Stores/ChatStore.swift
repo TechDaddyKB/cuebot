@@ -54,15 +54,19 @@ final class ChatStore {
     private(set) var tooOld = false
     private(set) var error: String?
     private(set) var streamState: StreamState = .connecting
-    private(set) var sending = false
+    private var pending: Set<String> = []
+    var sending: Bool { computer.map(pending.contains) ?? false }
+    private var ready = false
+    private var revision = UUID()
     var outcome: Outcome?
 
     /// The platform shown, or nil for all of them.
     var filter: String?
-    var draft = ""
+    var draft = "" { didSet { if draft != oldValue { revision = UUID() } } }
     private(set) var sendersKnown = false
 
     var sendProblem: String? {
+        guard ready else { return "Waiting for chat…" }
         if sendersKnown && sendablePlatforms.isEmpty { return "No platform can send right now." }
         if sendTo != Self.all && !sendablePlatforms.contains(where: { $0.caseInsensitiveCompare(sendTo) == .orderedSame }) {
             return "Choose where to send this message."
@@ -76,7 +80,7 @@ final class ChatStore {
 
     private var client: CuebotClient?
     private var streamTask: Task<Void, Never>?
-    private var drafts: [String: (text: String, target: String, identity: SendAs)] = [:]
+    private var drafts: [String: (text: String, target: String, identity: SendAs, revision: UUID)] = [:]
     private var computer: String?
     private var generation = 0
     private var noticeCount = 0
@@ -105,11 +109,18 @@ final class ChatStore {
     func capabilities(for platform: String) -> PlatformCapabilities { capabilities.of(platform) }
 
     func load(client: CuebotClient?, computer: String?) async {
+        ready = false
+        platforms = []
+        sendablePlatforms = []
+        botPlatforms = []
+        sendersKnown = false
+        capabilities = ChatCapabilities()
         if computer != self.computer {
-            if let previous = self.computer { drafts[previous] = (draft, sendTo, sendAs) }
+            if let previous = self.computer { drafts[previous] = (draft, sendTo, sendAs, revision) }
             self.computer = computer
             let saved = computer.flatMap { drafts[$0] }
             draft = saved?.text ?? ""
+            revision = saved?.revision ?? UUID()
             sendTo = saved?.target ?? Self.all
             sendAs = saved?.identity ?? .broadcaster
             filter = nil
@@ -139,6 +150,7 @@ final class ChatStore {
             let messages = snapshot.messages.map(Row.message)
             let notices = snapshot.moderation.compactMap(noticeRow)
             rows = Array((messages + notices).sorted { $0.time < $1.time }.suffix(Self.maxRows))
+            ready = true
             applyPlatforms(snapshot, capabilities)
             loaded = true
             error = nil
@@ -147,7 +159,7 @@ final class ChatStore {
             if generation == mine { tooOld = true; loaded = true }
         } catch {
             guard generation == mine, !Task.isCancelled else { return false }
-            self.error = ConnectionStore.describe(error)
+            self.error = ConnectionMessage.describe(error)
             loaded = true
         }
         return false
@@ -164,7 +176,6 @@ final class ChatStore {
         sendablePlatforms = snapshot.sendablePlatforms
         botPlatforms = snapshot.botPlatforms
         self.capabilities = capabilities
-        if draft.isEmpty && sendProblem != nil { sendTo = Self.all }
         fixSendAs()
     }
 
@@ -194,10 +205,11 @@ final class ChatStore {
 
     private func startStream() {
         guard let client else { return }
+        let mine = generation
         streamTask = Task { [weak self] in
             let events = client.chatEvents { state in
                 Task { @MainActor in
-                    guard let self else { return }
+                    guard let self, self.generation == mine else { return }
                     let wasReconnecting = self.isReconnecting
                     self.streamState = state
                     if state == .connected && wasReconnecting { await self.refresh() }   // catch up on what was missed
@@ -205,7 +217,7 @@ final class ChatStore {
             }
             do {
                 for try await event in events {
-                    guard let self else { return }
+                    guard let self, self.generation == mine else { return }
                     let e = event.apiEvent
                     guard let data = try? JSONEncoder().encode(e.args) else { continue }
                     switch e.type {
@@ -220,7 +232,8 @@ final class ChatStore {
                     }
                 }
             } catch {
-                self?.error = ConnectionStore.describe(error as? CuebotError ?? .unreachable("\(error)"))
+                guard let self, self.generation == mine, !Task.isCancelled else { return }
+                self.error = ConnectionMessage.describe(error as? CuebotError ?? .unreachable("\(error)"))
             }
         }
     }
@@ -232,8 +245,9 @@ final class ChatStore {
 
     func resume() {
         guard streamTask == nil, client != nil, !tooOld else { return }
+        let mine = generation
         Task {
-            if await refresh() { startStream() }
+            if await refresh(), generation == mine, streamTask == nil { startStream() }
         }
     }
 
@@ -275,7 +289,7 @@ final class ChatStore {
 
     /// Bot is only kept while the chosen target has a bot account.
     private func fixSendAs() {
-        if draft.isEmpty && sendAs == .bot && !canSendAsBot { sendAs = .broadcaster }
+        if ready && draft.isEmpty && sendAs == .bot && !canSendAsBot { sendAs = .broadcaster }
     }
 
     // MARK: Sending
@@ -283,13 +297,20 @@ final class ChatStore {
     /// Sends `text`; true when Cuebot took it (the box can be cleared).
     func send(_ text: String) async -> Bool {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let client, !sending, sendProblem == nil, !trimmed.isEmpty else { return false }
+        guard let client, let owner = computer, !sending, sendProblem == nil, !trimmed.isEmpty else { return false }
         let mine = generation
-        sending = true
-        defer { sending = false }
+        let submitted = revision
+        pending.insert(owner)
+        defer { pending.remove(owner) }
         do {
             let sent = try await client.sendChat(platform: sendTo, text: trimmed, as: sendAs)
-            guard generation == mine else { return false }
+            // The acknowledgement belongs to the submitted edit, even after a profile reload.
+            if owner == computer {
+                if revision == submitted && draft == text { draft = ""; fixSendAs() }
+            } else if drafts[owner]?.revision == submitted && drafts[owner]?.text == text {
+                drafts[owner]?.text = ""
+            }
+            guard generation == mine else { return true }
             outcome = Outcome(text: sent.isEmpty ? "Message accepted" : "Sent to " + sent.joined(separator: ", "), ok: true)
             return true
         } catch {
@@ -321,6 +342,6 @@ final class ChatStore {
             let text = (try? JSONDecoder().decode(JSONValue.self, from: Data(message.utf8)))?["error"]?.string
             if let text, !text.isEmpty { return text }
         }
-        return ConnectionStore.describe(error)
+        return ConnectionMessage.describe(error)
     }
 }

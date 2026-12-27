@@ -36,15 +36,30 @@ struct DeckButton: View {
 
     private var backing: Color {
         let ink = HexColor(item.titleColor) ?? HexColor(scheme == .dark ? "#fff" : "#000")!
-        let patch = ink.luminance > 0.179 ? Color.black : .white
-        if !item.backgroundImage.isEmpty { return patch.opacity(0.55) }
-        guard let fill = HexColor(item.background), ink.contrast(with: fill) < 3 else { return .clear }
-        return patch.opacity(0.35)
+        let ground = HexColor(deck.view?.background ?? "") ?? HexColor(scheme == .dark ? "#000" : "#fff")!
+        let raised = HexColor(scheme == .dark ? "#16213a" : "#e5e5ea")!
+        let fill = (HexColor(item.background) ?? raised).over(ground)
+        guard let patch = ink.titlePatch(on: fill, picture: !item.backgroundImage.isEmpty) else { return .clear }
+        return (patch.red == 0 ? Color.black : .white).opacity(patch.alpha)
+    }
+
+    private func fitsWithIcon(_ iconHeight: CGFloat) -> Bool {
+        guard !item.title.isEmpty else { return true }
+        let width = max(1, size.width - 16)
+        let font = UIFont.systemFont(ofSize: 10, weight: .semibold)
+        let attributes: [NSAttributedString.Key: Any] = [.font: font]
+        let bounds = (item.title as NSString).boundingRect(
+            with: CGSize(width: width, height: .greatestFiniteMagnitude),
+            options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: attributes, context: nil)
+        return ceil(bounds.height) <= min(ceil(font.lineHeight * 3), size.height - iconHeight - 16)
+            && item.title.split(whereSeparator: \.isWhitespace).allSatisfy {
+                (String($0) as NSString).size(withAttributes: attributes).width <= width
+            }
     }
 
     var body: some View {
         let font = max(10, min(size.width, size.height) * 0.15)
-        let showIcon = item.title.isEmpty || (size.height * 0.6 > font * 2.5 && CGFloat(item.title.count) * font * 0.55 < size.width * 1.8)
+        let showIcon = fitsWithIcon(min(size.width, size.height) * (item.iconUrl.isEmpty ? 0.34 : 0.38))
         let background = Color(cuebot: item.background, fallback: .cuebotRaised)
         let titleColor = Color(cuebot: item.titleColor, fallback: .primary)
         Button {

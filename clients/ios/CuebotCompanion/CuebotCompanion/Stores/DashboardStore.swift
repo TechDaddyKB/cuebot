@@ -38,13 +38,16 @@ final class DashboardStore {
         stop()
         generation += 1
         fetching = false
+        controlError = nil
+        failedControl = nil
         self.client = client
         dashboard = nil
         tooOld = false
         error = nil
         guard client != nil else { return }
+        let mine = generation
         await refresh()
-        if !tooOld { startStream() }
+        if generation == mine && !tooOld && streamTask == nil { startStream() }
     }
 
     /// Fetches the snapshot; calls that arrive while a fetch runs are folded into one more fetch afterwards.
@@ -68,18 +71,19 @@ final class DashboardStore {
                 if generation == mine { tooOld = true }
             } catch {
                 guard generation == mine, !Task.isCancelled else { return }   // a cancelled load is not an error
-                self.error = ConnectionStore.describe(error)
+                self.error = ConnectionMessage.describe(error)
             }
         } while fetchAgain && generation == mine
     }
 
     private func startStream() {
         guard let client else { return }
+        let mine = generation
         streamTask = Task { [weak self] in
             let types = ["dashboard.changed", CuebotClient.actionsChanged, CuebotClient.profilesChanged]
             let events = client.apiEvents(types: types) { state in
                 Task { @MainActor in
-                    guard let self else { return }
+                    guard let self, self.generation == mine else { return }
                     let wasReconnecting = self.isReconnecting
                     self.streamState = state
                     guard state == .connected else { return }
@@ -92,7 +96,7 @@ final class DashboardStore {
             }
             do {
                 for try await event in events {
-                    guard let self else { return }
+                    guard let self, self.generation == mine else { return }
                     switch event.apiEvent.type {
                     case CuebotClient.actionsChanged:
                         await self.onActionsChanged?(false)
@@ -104,7 +108,8 @@ final class DashboardStore {
                     }
                 }
             } catch {
-                self?.error = ConnectionStore.describe(error as? CuebotError ?? .unreachable("\(error)"))
+                guard let self, self.generation == mine, !Task.isCancelled else { return }
+                self.error = ConnectionMessage.describe(error as? CuebotError ?? .unreachable("\(error)"))
             }
         }
     }
@@ -116,8 +121,10 @@ final class DashboardStore {
 
     func resume() {
         guard streamTask == nil, client != nil, !tooOld else { return }
+        let mine = generation
         Task {
             await refresh()
+            guard generation == mine, streamTask == nil else { return }
             startStream()
         }
     }
@@ -154,13 +161,17 @@ final class DashboardStore {
 
     private func control(_ id: String, _ call: (CuebotClient) async throws -> SubathonState) async {
         guard let client else { return }
+        let mine = generation
         do {
             let state = try await call(client)
+            guard generation == mine else { return }
+            failedControl = nil
             if !state.timers.isEmpty || !state.goals.isEmpty { dashboard?.subathon = state }
             controlError = nil
         } catch {
+            guard generation == mine else { return }
             failedControl = id
-            controlError = ConnectionStore.describe(error as? CuebotError ?? .unreachable(error.localizedDescription))
+            controlError = ConnectionMessage.describe(error as? CuebotError ?? .unreachable(error.localizedDescription))
         }
     }
 }

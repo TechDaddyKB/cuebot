@@ -97,6 +97,8 @@ struct SideMenuList: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel(tab == .mods && !approvals.pending.isEmpty
+                            ? "Mods, \(approvals.pending.count) waiting" : tab.title)
                         .accessibilityIdentifier(tab.title)
                         .accessibilityAddTraits(selection == tab ? .isSelected : [])
                     }

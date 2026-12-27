@@ -226,7 +226,7 @@ struct PairingView: View {
                             layout {
                                 VStack(alignment: .leading, spacing: 12) {
                                     if scanning {
-                                        Scanner(height: min(300, geo.size.height * 0.35)) { pair($0) }
+                                        Scanner(height: min(300, geo.size.height * 0.35), accepts: Self.accepts) { pair($0) }
                                         Button("Enter the details instead") { scanning = false }
                                     } else {
                                         if !QRScannerView.isAvailable {
@@ -271,7 +271,8 @@ struct PairingView: View {
                         error = "That photo could not be opened."
                         return
                     }
-                    guard let code = QRImageReader.codes(in: data).first else {
+                    let codes = QRImageReader.codes(in: data)
+                    guard let code = codes.first(where: Self.accepts) ?? codes.first else {
                         error = "No QR code found. Choose a picture that shows the whole code."
                         return
                     }
@@ -294,6 +295,8 @@ struct PairingView: View {
             }
         }
     }
+
+    nonisolated private static func accepts(_ text: String) -> Bool { (try? PairingLink.parse(text)) != nil }
 
     private func pair(_ link: String) {
         do {

@@ -120,7 +120,11 @@ struct RootView: View {
             guard scenePhase == .active else { return }
             await approvals.poll(connection)
         }
-        .onChange(of: alerts.openModsCount) { tab = .mods }
+        .onChange(of: alerts.openModsCount) {
+            menu.close()
+            if alerts.openApprovals, case .portal = mods.state { mods.home() }
+            tab = .mods
+        }
         .onChange(of: scenePhase) { _, phase in
             mods.foreground = phase == .active
             switch phase {

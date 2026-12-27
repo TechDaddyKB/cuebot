@@ -46,16 +46,19 @@ struct ChatTab: View {
     private var withEvents: some View {
         let events = FeedGroup.filter(dashboard.dashboard?.feed ?? [], groups: FeedGroup.parse(eventGroups))
         return GeometryReader { geo in
-            let beside = eventsVisible && !keyboard && geo.size.width >= EventsCardSettings.wideWidth && !type.isAccessibilitySize
+            let sideways = eventsVisible && !keyboard && geo.size.height < 480 && geo.size.width >= 520
+            let wide = eventsVisible && !keyboard && !sideways && geo.size.width >= EventsCardSettings.wideWidth && !type.isAccessibilitySize
+            let beside = wide || (sideways && eventsExpanded)
+            let panel: CGFloat = sideways ? 240 : 320
             let compact = keyboard || geo.size.height < 480 || type.isAccessibilitySize
             HStack(spacing: 0) {
                 VStack(spacing: 0) {
                     if eventsVisible && !beside && !compact {
                         EventsStrip(events: events, expanded: $eventsExpanded, limit: min(220, geo.size.height / 3))
                     }
-                    content(folded: eventsVisible && !beside && compact, short: compact, typingSideways: keyboard && geo.size.height < 210, width: geo.size.width - (beside ? 320 : 0))
+                    content(folded: eventsVisible && !wide && compact, sideways: sideways, short: compact, typingSideways: keyboard && geo.size.height < 210, width: geo.size.width - (beside ? panel : 0))
                 }
-                if beside { EventsPanel(events: events) }
+                if beside { EventsPanel(width: panel, events: events) }
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboard = true }
@@ -70,7 +73,7 @@ struct ChatTab: View {
         }
     }
 
-    @ViewBuilder private func content(folded: Bool, short: Bool, typingSideways: Bool, width: CGFloat) -> some View {
+    @ViewBuilder private func content(folded: Bool, sideways: Bool, short: Bool, typingSideways: Bool, width: CGFloat) -> some View {
         if store.tooOld {
             ContentUnavailableView {
                 Label("Update Cuebot", systemImage: "arrow.down.circle")
@@ -83,9 +86,17 @@ struct ChatTab: View {
                     if store.isReconnecting { ReconnectingBar() }
                     HStack {
                         if folded {
-                            Button("Events") { showingEvents = true }.fixedSize().frame(minHeight: 44)
-                                .accessibilityIdentifier("events-toggle")
-                                .padding(.leading, 8)
+                            Button {
+                                if sideways { eventsExpanded.toggle() } else { showingEvents = true }
+                            } label: {
+                                HStack(spacing: 3) {
+                                    Text("Events")
+                                    if sideways { Image(systemName: eventsExpanded ? "chevron.left" : "chevron.right").accessibilityHidden(true) }
+                                }.fixedSize().frame(minHeight: 44)
+                            }
+                            .accessibilityValue(sideways && eventsExpanded ? "Expanded" : "Collapsed")
+                            .accessibilityIdentifier("events-toggle")
+                            .padding(.leading, 8)
                         }
                         PlatformFilter()
                     }
@@ -331,7 +342,7 @@ private struct SendBox: View {
 
     private func send() {
         let message = store.draft
-        Task { if await store.send(message), store.draft == message { store.draft = "" } }
+        Task { _ = await store.send(message) }
     }
 }
 

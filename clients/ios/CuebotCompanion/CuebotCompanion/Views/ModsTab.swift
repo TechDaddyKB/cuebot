@@ -168,10 +168,14 @@ private struct ChangeRow: View {
                     .font(.footnote).foregroundStyle(Color.cuebotWarn)
             }
             WrappingControls {
-                Button(conflict ? "Approve anyway" : "Approve") { Task { await approvals.decide(change, approve: true, connection) } }
+                Button { Task { await approvals.decide(change, approve: true, connection) } } label: {
+                    Text(conflict ? "Approve anyway" : "Approve").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                }
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("approve-\(change.id)")
-                Button("Reject") { Task { await approvals.decide(change, approve: false, connection) } }
+                Button { Task { await approvals.decide(change, approve: false, connection) } } label: {
+                    Text("Reject").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                }
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("reject-\(change.id)")
             }
@@ -193,7 +197,7 @@ struct JoinSheet: View {
             SetupColumns {
                 if let error { Text(error).foregroundStyle(Color.cuebotBad).accessibilityIdentifier("join-error") }
                 if QRScannerView.isAvailable {
-                    Scanner(height: 200) { open($0) }
+                    Scanner(height: 200, accepts: { PortalTarget.parse($0) != nil }) { open($0) }
                 } else {
                     Text("Camera access is off. Choose a picture or paste a link.")
                 }

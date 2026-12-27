@@ -14,6 +14,7 @@ enum EventsCardSettings {
 
 /// The events card beside chat (wide screens): every recent event, newest first.
 struct EventsPanel: View {
+    var width: CGFloat = 320
     let events: [FeedItem]
 
     var body: some View {
@@ -22,13 +23,13 @@ struct EventsPanel: View {
                 Label("Events", systemImage: "party.popper").font(.headline)
                 Spacer()
                 EventSettingsButton()
-                if !events.isEmpty { Text("\(events.count)").font(.footnote).foregroundStyle(Color.cuebotMuted) }
+                if width >= 320 && !events.isEmpty { Text("\(events.count)").font(.footnote).foregroundStyle(Color.cuebotMuted) }
             }
-            EventList(events: events)
+            EventList(events: events, narrow: width < 320)
             Spacer(minLength: 0)
         }
         .padding(12)
-        .frame(width: 304)
+        .frame(width: width - 16)
         .frame(maxHeight: .infinity, alignment: .top)
         .background(Color.cuebotCard, in: RoundedRectangle(cornerRadius: 16))
         .padding(8)
@@ -95,6 +96,7 @@ struct EventList: View {
     @Environment(DashboardStore.self) private var board
     @Environment(\.dismiss) private var dismissIfNeeded
     let events: [FeedItem]
+    var narrow = false
 
     var body: some View {
         if FeedGroup.parse(groups).isEmpty {
@@ -110,7 +112,7 @@ struct EventList: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(events.enumerated()), id: \.offset) { index, item in
-                        EventRow(item: item).accessibilityIdentifier("event-\(index)")
+                        EventRow(item: item, narrow: narrow).accessibilityIdentifier("event-\(index)")
                         Divider()
                     }
                 }
@@ -122,6 +124,7 @@ struct EventList: View {
 /// One event: platform, what happened (with the name), its type, the amount and when.
 private struct EventRow: View {
     let item: FeedItem
+    let narrow: Bool
 
     /// What happened: Cuebot's title ("ann cheered 500 bits"), else who and what.
     static func summary(_ item: FeedItem) -> String {
@@ -139,16 +142,21 @@ private struct EventRow: View {
         HStack(alignment: .top, spacing: 8) {
             PlatformIcon(platform: item.platform)
             VStack(alignment: .leading, spacing: 2) {
-                Text(Self.headline(item)).font(.subheadline.weight(.semibold)).lineLimit(2)
+                Text(narrow ? Self.summary(item) : Self.headline(item)).font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
                 if !item.detail.isEmpty { Text(item.detail).font(.footnote) }
                 let about = [item.platform, FeedGroup.kindLabel(item.kind), item.isTest ? "TEST" : ""].filter { !$0.isEmpty }.joined(
                     separator: " · ")
                 if !about.isEmpty { Text(about).font(.caption2).foregroundStyle(Color.cuebotMuted) }
+                if narrow, let date = FeedCard.date(item.time) {
+                    RelativeTime(date: date).font(.caption2).foregroundStyle(Color.cuebotMuted)
+                }
             }
-            Spacer(minLength: 4)
-            VStack(alignment: .trailing, spacing: 2) {
-                if !item.amount.isEmpty { Text(item.amount).font(.footnote.weight(.semibold)) }
-                if let date = FeedCard.date(item.time) { RelativeTime(date: date).font(.caption2).foregroundStyle(Color.cuebotMuted) }
+            if !narrow {
+                Spacer(minLength: 4)
+                VStack(alignment: .trailing, spacing: 2) {
+                    if !item.amount.isEmpty { Text(item.amount).font(.footnote.weight(.semibold)) }
+                    if let date = FeedCard.date(item.time) { RelativeTime(date: date).font(.caption2).foregroundStyle(Color.cuebotMuted) }
+                }
             }
         }
         .padding(.vertical, 6)

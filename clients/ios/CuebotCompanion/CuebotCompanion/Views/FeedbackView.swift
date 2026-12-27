@@ -12,6 +12,8 @@ struct FeedbackView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
+    @Environment(\.verticalSizeClass) private var vertical
+    @State private var reviewing = false
     @State private var kind = FeedbackKind.problem
     @State private var title = ""
     @State private var details = ""
@@ -42,12 +44,30 @@ struct FeedbackView: View {
             .navigationBarTitleDisplayMode(.inline)
             .scrollDismissesKeyboard(.interactively)
             .interactiveDismissDisabled(sending)
+            .alert("Send publicly?", isPresented: $reviewing) {
+                Button("Cancel", role: .cancel) {}
+                Button("Send publicly") { Task { await send() } }
+            } message: {
+                Text("This is posted publicly on Cuebot’s GitHub issues.\n\nAlso included\n" +
+                    context.rows.map { "\($0.name): \($0.value)" }.joined(separator: "\n"))
+            }
             .toolbar {
+                if vertical == .compact && sent == nil {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Send publicly") { reviewing = true }
+                            .disabled(!canSend)
+                    }
+                }
                 ToolbarItem(placement: .cancellationAction) {
                     Button(sent == nil ? "Cancel" : "Done") { dismiss() }.disabled(sending)
                 }
             }
         }
+    }
+
+    private var canSend: Bool {
+        !sending && title.trimmingCharacters(in: .whitespacesAndNewlines).count >= 3
+            && !details.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     @ViewBuilder private var form: some View {
@@ -76,8 +96,7 @@ struct FeedbackView: View {
             if sending { ProgressView() }
             else {
                 Button("Send publicly") { Task { await send() } }
-                    .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).count < 3
-                              || details.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .disabled(!canSend)
                     .accessibilityIdentifier("feedback-send")
             }
         }

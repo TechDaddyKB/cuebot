@@ -23,7 +23,7 @@ struct DeckTab: View {
             ConnectionGate {
                 content
             }
-            .navigationTitle(deck.decks.count > 1 && deck.view != nil ? "" : deck.view?.name ?? "Deck")
+            .navigationTitle(deck.decks.count > 1 ? "" : deck.view?.name ?? "Deck")
             .navigationBarTitleDisplayMode(.inline)
             .sideMenuButton()
             .toolbar { if !streamMode { toolbar } }
@@ -86,11 +86,11 @@ struct DeckTab: View {
             } description: {
                 Text(deck.refused ? "The deck code changed. Pair again with a fresh code." : error)
             } actions: {
-                if deck.removed && !deck.decks.isEmpty { Button("Choose deck") { Task { await deck.retry() } } }
+                if !deck.decks.isEmpty { Button("Back to decks") { deck.showChooser() } }
                 if deck.refused { Button("Pair again") { pairing = true } } else { Button("Retry") { Task { await deck.retry() } } }
                 Button("Paired Cuebots") { menu.destination = .settings }
             }
-        } else if deck.decks.count > 1 && deck.deckId == nil {
+        } else if !deck.decks.isEmpty && deck.deckId == nil {
             DeckChooser().frame(maxWidth: 600)
         } else if deck.listed && deck.decks.isEmpty {
             ContentUnavailableView {
@@ -109,8 +109,9 @@ struct DeckTab: View {
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .principal) {
-            if deck.decks.count > 1 && deck.view != nil {
+            if deck.decks.count > 1 {
                 Menu {
+                    Button("Back to decks") { deck.showChooser() }
                     ForEach(deck.decks) { summary in
                         Button {
                             deck.open(summary.id)

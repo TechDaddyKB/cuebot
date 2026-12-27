@@ -93,7 +93,7 @@ final class DeckStore {
             decksError = nil
         } catch {
             if Task.isCancelled || mine != listGeneration { return }  // a newer load is on its way
-            decksError = ConnectionStore.describe(error)
+            decksError = ConnectionMessage.describe(error)
             return
         }
         if let id = CompanionLayout.deck(saved: deckId, available: decks.map(\.id)) {
@@ -104,6 +104,14 @@ final class DeckStore {
             deckId = nil
             view = nil
         }
+    }
+
+    func showChooser() {
+        stop()
+        deckId = nil
+        view = nil
+        decksError = nil
+        refused = false
     }
 
     func retry() async {
@@ -124,7 +132,7 @@ final class DeckStore {
         streamState = .connecting
         let generation = streamGeneration
         deckId = id
-        view = nil
+        if view?.id != id { view = nil }
         streamTask = Task { [weak self] in
             let events = client.deckEvents(id) { state in
                 Task { @MainActor in
@@ -155,7 +163,7 @@ final class DeckStore {
                     return
                 }
                 self.refused = reason == .unauthorized
-                self.decksError = ConnectionStore.describe(reason)
+                self.decksError = ConnectionMessage.describe(reason)
             }
         }
     }
