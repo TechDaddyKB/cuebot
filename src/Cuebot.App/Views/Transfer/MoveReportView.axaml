@@ -122,6 +122,16 @@
               </StackPanel>
             </Grid>
           </DataTemplate>
+          <DataTemplate x:DataType="vm:MoveVoiceRow">
+            <Grid ColumnDefinitions="*,Auto" Margin="20,0,0,0">
+              <StackPanel>
+                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                <TextBlock Classes="muted" Text="{Binding Notes}" TextWrapping="Wrap" IsVisible="{Binding HasNotes}" />
+              </StackPanel>
+              <Button Grid.Column="1" Content="Listen" Command="{Binding ListenCommand}" IsVisible="{Binding CanListen}" Margin="12,0,0,0" VerticalAlignment="Top"
+                      AutomationProperties.Name="{Binding ListenSpoken}" ToolTip.Tip="Says a short sentence with this voice on your computer. Nothing is sent to your chat or stream." />
+            </Grid>
+          </DataTemplate>
           <DataTemplate x:DataType="vm:MoveGroupRow">
             <Border Background="{DynamicResource CuebotRaised}" CornerRadius="6" Padding="8,6">
               <Grid ColumnDefinitions="20,*,Auto">
