@@ -58,6 +58,8 @@ public sealed class SourceStepContext
     /// <summary>All settings of the source.</summary>
     public SourceFields Settings => Builder.Source.Settings;
 
+    /// <summary>The step being translated and all steps around it were switched on in the other bot.</summary>
+    internal bool Enabled => _enabled;
     internal StepDestinations Rules => _translators.Rules;
 
     /// <summary>A text holds codes only the resolver for imported items can answer.</summary>
@@ -181,6 +183,8 @@ internal sealed class SourceStepTranslators
     private StepTranslation Find(SourceStep step, SourceStepContext context)
     {
         if (!step.IsKnown) return StepTranslation.NotYet("Cuebot does not know this step.");
+        // Speech has its own rule for every service, the same one the report uses.
+        if (step.Kind == "TextToSpeechActionModel" && _byKind.TryGetValue(step.Kind, out var speech)) return speech.Translate(step, context);
         if (_rules.Checks(step).FirstOrDefault(c => c.Blocks) is { } check) return StepTranslation.NotYet(check.Text);
         if (step.Fields.Choice("ProviderType")?.IsUncertain == true || step.Fields.Choice("ActionType")?.IsUncertain == true)
             return StepTranslation.NotYet("This number meant different things in different versions. Choose the setting again.");

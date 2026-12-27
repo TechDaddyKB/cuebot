@@ -1,6 +1,7 @@
 using Cuebot.Core.Actions;
 using Cuebot.Core.Commands;
 using Cuebot.Core.Transfer.Profile.Reports;
+using Cuebot.Core.Transfer.Profile.Voices;
 
 namespace Cuebot.Core.Transfer.Profile.Import;
 
@@ -19,29 +20,39 @@ public sealed class ImportPlanner
     private readonly Func<IEnumerable<IProfileImportPart>> _parts;
     private readonly TimeProvider _time;
     private readonly Func<string?> _profileId;
+    private readonly Func<ImportVoiceList?> _voices;
 
     /// <summary>What the parts know about currencies, for the report.</summary>
     internal IImportLinks? Links { get; init; }
-    internal IImportAudio? Audio { get; init; }
 
     internal ImportPlanner(ProfileService profile, CommandStore commands, GlobalVariables globals, IReadOnlyList<IImportStore> stores, ImportLedger ledger,
-        ImportToDoList toDo, Func<IEnumerable<IProfileImportPart>> parts, TimeProvider time, Func<string?> profileId) =>
-        (_profile, _commands, _globals, _stores, _ledger, _toDo, _parts, _time, _profileId) = (profile, commands, globals, stores, ledger, toDo, parts, time, profileId);
+        ImportToDoList toDo, Func<IEnumerable<IProfileImportPart>> parts, TimeProvider time, Func<string?> profileId, Func<ImportVoiceList?> voices) =>
+        (_profile, _commands, _globals, _stores, _ledger, _toDo, _parts, _time, _profileId, _voices) = (profile, commands, globals, stores, ledger, toDo, parts, time, profileId, voices);
 
     /// <summary>For the window: read the source and plan away from the UI thread.</summary>
     public Task<ProfileImportPlan> PlanAsync(SourceProfile source, MoveReport? report = null, ProfileImportOptions? options = null, CancellationToken cancel = default) =>
         Task.Run(() => Plan(source, report, options, cancel), cancel);
 
     /// <param name="report">The report the streamer read; made here when there is none.</param>
-    public ProfileImportPlan Plan(SourceProfile source, MoveReport? report = null, ProfileImportOptions? options = null, CancellationToken cancel = default) =>
-        Plan(source, report ?? MoveReportBuilder.Build(source, links: Links, audio: Audio, cancel: cancel), options ?? new(), ViewerAccounts.Of(source, cancel));
+    public ProfileImportPlan Plan(SourceProfile source, MoveReport? report = null, ProfileImportOptions? options = null, CancellationToken cancel = default)
+    {
+        options ??= new();
+        var voices = _voices();
+        // Answers, voices, output devices or alias names may have changed since the report was shown.
+        if (report is null || report.SpeechChoices != options.Speech || report.VoiceNames?.Voices != voices)
+            report = MoveReportBuilder.Build(source, cancel: cancel, voices: voices, speech: options.Speech, links: Links);
+        return Plan(source, report, options, ViewerAccounts.Of(source, cancel));
+    }
 
     /// <summary>The same plan for Cuebot as it is now.</summary>
     internal ProfileImportPlan Again(ProfileImportPlan plan) => Plan(plan.Profile, plan.Report, plan.Options, plan.Accounts);
 
     private ProfileImportPlan Plan(SourceProfile source, MoveReport report, ProfileImportOptions options, ViewerAccounts accounts)
     {
-        var builder = new ProfileImportBuilder(source, options, _profile.Snapshot, _commands.Snapshot, _globals, _stores, _ledger, accounts);
+        var builder = new ProfileImportBuilder(source, options, _profile.Snapshot, _commands.Snapshot, _globals, _stores, _ledger, accounts)
+        {
+            VoiceNames = report.VoiceNames, AudioDevices = report.VoiceNames?.Voices.Devices,
+        };
         foreach (var part in _parts().OrderBy(p => p.Order)) part.Plan(builder);
 
         var drafts = builder.Drafts.ToDictionary(d => d.Source);
@@ -108,10 +119,11 @@ public sealed class ImportPlanner
         foreach (var part in draft.Parts)
         {
             var now = current[part.Store].GetValueOrDefault(part.Key);
-            var state = new Part(part, now, part.Store.Print(part.Json));
-            parts.Add(state);
             var entry = _ledger.Find(part.Entry);
             var known = entry?.Print;
+            // What a later look would merely pick differently, such as which voice of this computer, is decided once.
+            var state = new Part(part, now, known is not null && now is not null && part.Store.SamePick(now, part.Json) ? known : part.Store.Print(part.Json));
+            parts.Add(state);
             state.SwitchChanged = entry is not null && entry.WasOn != part.WasOn;
             var differs = known is not null && (state.SwitchChanged || !part.Store.SamePrint(known, state.Print));
             older |= differs && saved < entry?.SourceSaved;

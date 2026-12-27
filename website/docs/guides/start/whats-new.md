@@ -35,7 +35,8 @@ Cuebot is easier to find your way in. Everything you made keeps working, and not
 - **Get last quote.** A new step gives the quote with the highest number. See [Quotes](../chat/quotes.md#triggers-and-sub-actions).
 - **More for the Run action step.** Pass your own values or words to the other action, check the rules of its command first, skip it when it is switched off, or let it wait in its own queue. See [Logic and branches](../actions/logic-and-branches.md).
 - **A lock for actions from others.** An action can wait until you have read its risky steps and approved it. See [Locked: approve an imported action](../actions/action-editor.md#locked-approve-an-imported-action).
-- **See what you could bring from another bot.** Choose a backup or settings folder to see what should work when the move is available. The report tells you what to check and changes nothing. See [Coming from another bot](moving-from-streamer-bot.md#coming-from-another-bot).
+- **Speed, pitch and volume for one line.** The **Speak** step can change them without a second voice alias. See [Make an action talk](../sound/text-to-speech.md#3-make-an-action-talk).
+- **See what you could bring from another bot.** Choose a backup or settings folder to see what should work when the move is available. The report tells you what to check and changes nothing. It also says which voice will speak for each of your old voices, and lets you listen to local voices. See [Coming from another bot](moving-from-streamer-bot.md#coming-from-another-bot).
 
 The phone apps, for Android, iPhone and iPad:
 

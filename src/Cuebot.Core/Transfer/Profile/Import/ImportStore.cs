@@ -37,6 +37,12 @@ public interface IImportStore
     bool SamePrint(string imported, string now) => string.Equals(imported, now, StringComparison.Ordinal);
 
     /// <summary>
+    /// Whether <paramref name="imported"/> differs from <paramref name="now"/> only in what Cuebot picks from this computer,
+    /// which a later import leaves as it was picked the first time.
+    /// </summary>
+    bool SamePick(string now, string imported) => false;
+
+    /// <summary>
     /// What a newer import writes over an item that is there: <paramref name="imported"/>, as on or off as the item is now.
     /// </summary>
     /// <param name="mayBeOn">False when something in the import has to keep it off.</param>

@@ -27,7 +27,7 @@ public static class SpeechServiceCollectionExtensions
         services.AddSingleton<IAudioPlayer>(sp => sp.GetRequiredService<AudioOutput>());
         services.AddSingleton<IAudioInput>(sp => sp.GetRequiredService<AudioOutput>());
         services.AddSingleton<AudioService>();
-        services.AddSingleton(sp => new ProfileAudio(sp.GetRequiredService<JsonFile<SpeechSettings>>(), sp.GetRequiredService<AudioService>));
+        services.AddSingleton(sp => new ProfileAudio(sp.GetRequiredService<JsonFile<SpeechSettings>>(), sp.GetRequiredService<AudioService>, sp.GetRequiredService<SpeechService>));
         services.AddSingleton<IImportAudio>(sp => sp.GetRequiredService<ProfileAudio>());
         services.AddSingleton<IImportStore>(sp => sp.GetRequiredService<ProfileAudio>());
 
