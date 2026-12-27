@@ -242,6 +242,7 @@ public sealed class TransferService(ProfileService profile, CommandStore command
                         var undoGroups = Upsert(p, x => x.TimerGroups ??= [], changes.TimerGroups, g => g.Id);
                         putBack.Add(wasMissing ? x => x.TimerGroups = null : undoGroups);
                     }
+                    KeepReviews(p, changes.Actions);
                     putBack.Add(Upsert(p, x => x.Actions, changes.Actions, a => a.Id));
                 }).ConfigureAwait(false);
                 ThrowIfUnsaved(profile.TrySave());
@@ -378,6 +379,13 @@ public sealed class TransferService(ProfileService profile, CommandStore command
                 if (!plan.Report.Warnings.Contains(message)) plan.Report.Warnings.Add(message);
             }
         }
+    }
+
+    /// <summary>Replacing a reviewed action from a file does not lift its review: what came in has to be approved.</summary>
+    private static void KeepReviews(BotProfile profile, IEnumerable<ActionDefinition> incoming)
+    {
+        foreach (var action in incoming.Where(a => a.Review is null))
+            action.Review = ActionReview.Unapproved(profile.Actions.FirstOrDefault(a => a.Id == action.Id)?.Review);
     }
 
     /// <summary>Adds or replaces the items and returns what undoes it (the replaced objects themselves go back).</summary>

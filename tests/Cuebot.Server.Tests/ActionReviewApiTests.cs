@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Cuebot.Core.Actions;
+using Cuebot.Core.Store;
 using Cuebot.Server.Api;
 using Cuebot.Server.StreamerBot;
 
@@ -41,6 +42,36 @@ public sealed class ActionReviewApiTests : IAsyncLifetime
         var error = Assert.Throws<RequestException>(() => requests.DoAction(JsonSerializer.SerializeToElement(new { action = new { name } })));
         Assert.Contains("is locked", error.Message);
         Assert.Empty(Bot.Runs);
+    }
+
+    [Fact]
+    public async Task One_off_steps_cannot_be_used_to_run_it()
+    {
+        var steps = new JsonArray(new JsonObject { ["type"] = "core.runAction", ["parameters"] = new JsonObject { ["action"] = "Locked" } });
+
+        var error = await Assert.ThrowsAsync<ApiException>(() => new ApiOperations(Bot.Services).RunSubActionsAsync(steps, null, null, 10, "test"));
+
+        Assert.Contains("is locked", error.Message);
+        Assert.Empty(Bot.Runs);
+    }
+
+    [Fact]
+    public void Approving_a_purchase_of_a_locked_action_is_refused_with_the_reason()
+    {
+        Bot.Points.Add("Twitch", "ann-id", "Ann", 500);
+        Bot.Store.Add(new StoreItem { Name = "Song", Cost = 100, NeedsApproval = true });
+        var id = Bot.Store.Redeem("Song", "Twitch", "ann-id", "Ann").Redemption!.Id;
+        var locked = Bot.Profile.Profile.Actions.Single(a => a.Name == "Locked");
+        locked.Triggers.Add(new TriggerDefinition { Type = StoreEvents.Redeemed, Settings = { ["item"] = "Song" } });
+        Bot.Profile.NotifyChanged();
+        var ops = new ApiOperations(Bot.Services);
+
+        var error = Assert.Throws<ApiException>(() => ops.ReviewRedemption(id, "approve"));
+
+        Assert.Contains("is locked", error.Message);
+        Assert.Single(Bot.Store.Pending);
+        ops.ReviewRedemption(id, "reject");
+        Assert.Empty(Bot.Store.Pending);
     }
 
     [Fact]

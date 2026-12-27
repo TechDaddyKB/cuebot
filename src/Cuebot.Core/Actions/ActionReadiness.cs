@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using Cuebot.Core.Commands;
+using Cuebot.Core.Store;
 using Cuebot.Core.Transfer;
 
 namespace Cuebot.Core.Actions;
@@ -45,6 +46,28 @@ public static class ActionReadiness
     {
         var commands = Cache.GetValue(profile, static p => new Blocks(p)).Commands;
         return commands.Count == 0 ? null : commands.GetValueOrDefault(command.Name.Trim()) ?? commands.GetValueOrDefault(command.Id.ToString());
+    }
+
+    /// <summary>
+    /// Why a store item may not be sold now, or null: a switched-on action that waits for this item is blocked, or every
+    /// action that would answer the purchase is. Ask before taking points, stock or a cooldown.
+    /// </summary>
+    public static ActionBlock? OfPurchase(ProfileSnapshot profile, string item, bool needsApproval)
+    {
+        ActionBlock? forAnyItem = null;
+        var answered = false;
+        foreach (var action in profile.Actions.Where(a => a.Enabled))
+            foreach (var trigger in action.Triggers.Where(t => t.Enabled && (Is(t, StoreEvents.Redeemed) || (needsApproval && Is(t, StoreEvents.Pending)))))
+            {
+                var wanted = trigger.Settings.GetValueOrDefault("item")?.Trim() ?? "";
+                if (wanted.Length > 0 && !wanted.Equals(item, StringComparison.OrdinalIgnoreCase)) continue;
+                if (Of(profile, action) is not { } block) answered = true;
+                else if (wanted.Length > 0) return block;
+                else forAnyItem ??= block;
+            }
+        return answered ? null : forAnyItem;
+
+        static bool Is(TriggerDefinition trigger, string type) => string.Equals(trigger.Type, type, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>Worked out once per snapshot, which never changes.</summary>

@@ -26,7 +26,7 @@ public static class GiveawayFeatures
             sp.GetRequiredService<OverlayFeed>(), sp.GetService<PointsService>(), sp.GetService<ChatHub>()));
         services.AddSingleton<IPeriodicService>(sp => sp.GetRequiredService<Giveaways>());
         services.AddSingleton(sp => new PointsStore(sp.GetRequiredService<AppPaths>(), sp.GetRequiredService<AppLog>(), sp.GetRequiredService<EventBus>(),
-            sp.GetRequiredService<PointsService>(), sp.GetRequiredService<OverlayFeed>()));
+            sp.GetRequiredService<PointsService>(), sp.GetRequiredService<OverlayFeed>(), profile: sp.GetRequiredService<ProfileService>()));
         services.AddSingleton<ISubActionHandler, OpenGiveawaySubAction>();
         services.AddSingleton<ISubActionHandler, GiveawaySubAction>();
         services.AddSingleton<ISubActionHandler, SetStoreItemSubAction>();
