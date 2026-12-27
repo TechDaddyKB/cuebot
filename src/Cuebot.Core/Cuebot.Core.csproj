@@ -13,6 +13,8 @@
     <!-- The session-bus client (Desktop/DBus) for MPRIS now playing, and its tests. -->
     <InternalsVisibleTo Include="Cuebot.Integrations" />
     <InternalsVisibleTo Include="Cuebot.Integrations.Tests" />
+    <!-- The check that can keep a chat message back (EventBus.Allows). -->
+    <InternalsVisibleTo Include="Cuebot.Twitch.Tests" />
   </ItemGroup>
   <ItemGroup>
     <!-- Widgets Cuebot ships (e.g. the chat box), as Cuebot.Core.Widgets.{Folder}.{file}. -->

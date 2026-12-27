@@ -6,10 +6,13 @@ using Cuebot.Core.Chat.AutoModeration;
 using Cuebot.Core.Commands;
 using Cuebot.Core.Events;
 using Cuebot.Core.Giveaways;
+using Cuebot.Core.Logging;
 using Cuebot.Core.Overlays;
 using Cuebot.Core.Overlays.Events;
 using Cuebot.Core.Points;
+using Cuebot.Core.Storage;
 using Cuebot.Core.Users;
+using Cuebot.Speech;
 
 namespace Cuebot.UiTests.Chat;
 
@@ -80,6 +83,65 @@ public sealed class AutoModPipelineTests : IAsyncDisposable
         Assert.NotEmpty(overlay);
         Assert.Equal(5, points.Get("twitch", "8"));
         Assert.Single(_host.Get<UserRegistry>().All());
+    }
+
+    [Fact]
+    public async Task A_blocked_message_is_not_read_out()
+    {
+        _host.Get<ChatHub>();
+        using var settings = new JsonFile<SpeechSettings>(Path.Combine(_dataDir, "test-speech.json"), _host.Get<AppLog>());
+        settings.Value.SpeakChat.Enabled = true;
+        await using var speech = new SpeechService(settings, [], new Speech.FakePlayer(), _host.Get<EventBus>(), _host.Get<AppLog>());
+        var queued = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        speech.StateChanged += () =>
+        {
+            if (speech.QueueLength > 0) queued.TrySetResult();
+        };
+        speech.Paused = true;
+        await speech.StartAsync(TestContext.Current.CancellationToken);
+        var mod = _host.Get<AutoModService>();
+        mod.UpdateSettings(s => (s.Words.Enabled, s.Words.Words) = (true, ["badword"]));
+        mod.SetMode(AutoModMode.WatchOnly);
+        mod.SetMode(AutoModMode.On);
+
+        Say("twitch", "7", "read this badword");
+        Say("twitch", "8", "read this please");
+
+        await queued.Task.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
+        Assert.Contains("please", Assert.Single(speech.Queue).Text);
+    }
+
+    [Fact]
+    public async Task A_strike_runs_the_action_of_its_level()
+    {
+        var action = new ActionDefinition
+        {
+            Name = "Tell the mods",
+            SubActions = [new SubActionDefinition { Type = "core.setGlobal", Parameters = { ["name"] = "struck", ["value"] = "%userName% %strikes% %reason%", ["persisted"] = "false" } }],
+        };
+        _host.Get<ProfileService>().Profile.Actions.Add(action);
+        _host.Get<ProfileService>().NotifyChanged();
+        var globals = _host.Get<GlobalVariables>();
+        var ran = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _host.Get<ActionHistory>().Changed += (_, _) =>
+        {
+            if (globals.Get("struck") is not null) ran.TrySetResult();
+        };
+        var mod = _host.Get<AutoModService>();
+        mod.UpdateSettings(s =>
+        {
+            (s.Words.Enabled, s.Words.Words) = (true, ["badword"]);
+            s.Strikes[1].ActionId = action.Id;
+        });
+        mod.SetMode(AutoModMode.WatchOnly);
+        mod.SetMode(AutoModMode.On);
+
+        Say("rumble", "7", "badword");
+        await mod.WhenIdle();
+        Assert.Null(globals.Get("struck"));   // that was only the first
+        Say("rumble", "7", "badword");
+        await ran.Task.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
+        Assert.Equal("viewer7 2 a blocked word", globals.Get("struck"));
     }
 
     [Fact]
