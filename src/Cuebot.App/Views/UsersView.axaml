@@ -123,15 +123,15 @@
           </DockPanel>
           <StackPanel DockPanel.Dock="Bottom" Spacing="6" Margin="0,8,0,0" IsVisible="{Binding ShowsNote}">
             <Grid ColumnDefinitions="Auto,8,*,8,Auto">
-              <TextBlock Text="{Binding NoteOwner}" VerticalAlignment="Center" />
-              <TextBox x:Name="NoteTitle" Grid.Column="2" Text="{Binding NoteTitle}" MaxLength="200" PlaceholderText="Title, e.g. Gardener"
+              <TextBlock Text="{Binding NoteOwner}" MaxWidth="150" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding NoteOwner}" VerticalAlignment="Center" />
+              <TextBox x:Name="NoteTitle" AutomationProperties.Name="Viewer title" Grid.Column="2" Text="{Binding NoteTitle}" MaxLength="200" PlaceholderText="Title, e.g. Gardener"
                        ToolTip.Tip="Your own title for this viewer. Only you see it, unless a command writes it in chat." />
               <Button Grid.Column="4" Content="Save note" Command="{Binding SaveNoteCommand}"
                       ToolTip.Tip="Saves the title and the note. Empty both boxes and save to remove them." />
             </Grid>
-            <TextBox x:Name="NoteText" Text="{Binding NoteText}" MaxLength="20000" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="56" MaxHeight="110"
+            <TextBox x:Name="NoteText" AutomationProperties.Name="Private note" Text="{Binding NoteText}" MaxLength="20000" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="56" MaxHeight="110"
                      PlaceholderText="Your private note about this viewer"
-                     ToolTip.Tip="Only you see this note. Moderators and viewers do not, unless a command writes it in chat." />
+                     ToolTip.Tip="Only you see this note. It is included when you export this viewer’s data." />
           </StackPanel>
           <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0" IsVisible="{Binding ShowsSelectedTime}">
             <Button DockPanel.Dock="Right" Content="Set time" Command="{Binding SetSelectedTimeCommand}" Margin="8,0,0,0"

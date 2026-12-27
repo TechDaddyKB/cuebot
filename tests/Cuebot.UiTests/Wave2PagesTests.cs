@@ -697,6 +697,42 @@ public sealed class Wave2PagesTests : IAsyncDisposable
     }
 
     [AvaloniaFact]
+    public void Notes_are_named_and_reachable_in_a_narrow_window()
+    {
+        _host.Get<ViewerNotes>().Set("kick", "77", new string('W', 100), "Gardener", "likes tea");
+        var (window, vm) = Open();
+        window.Width = window.MinWidth;
+        window.Height = window.MinHeight;
+        var page = Page<UsersViewModel>(vm);
+        vm.SelectedPage = page;
+        page.SelectedUser = page.Users.Single(u => u.User.UserId == "77");
+        foreach (var theme in new[] { AppTheme.Dark, AppTheme.Light })
+        {
+            vm.Settings.Theme = theme;
+            Pump();
+            var fields = window.GetVisualDescendants().OfType<TextBox>().ToList();
+            var title = fields.Single(t => t.Name == "NoteTitle");
+            var note = fields.Single(t => t.Name == "NoteText");
+            Assert.True(title.Bounds.Width >= 100, $"Title width {title.Bounds.Width}");
+            Assert.Equal("Viewer title", Avalonia.Automation.AutomationProperties.GetName(title));
+            Assert.Equal("Private note", Avalonia.Automation.AutomationProperties.GetName(note));
+            Assert.True(title.Focus(NavigationMethod.Tab));
+            var save = window.GetVisualDescendants().OfType<Button>().Single(b => b.Content as string == "Save note");
+            var reached = false;
+            for (var i = 0; i < 5 && !note.IsKeyboardFocusWithin; i++)
+            {
+                window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
+                window.KeyRelease(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
+                Pump();
+                reached |= save.IsKeyboardFocusWithin;
+            }
+            Assert.True(reached && note.IsKeyboardFocusWithin);
+            Save(window, $"users-narrow-note-{theme}");
+        }
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void Tab_reaches_the_settings_below_watch_time_in_the_smallest_window()
     {
         var (window, vm) = Open();
