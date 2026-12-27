@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Cuebot.Core.Actions;
 
 namespace Cuebot.Webhooks.Outgoing;
 
@@ -309,7 +310,7 @@ public sealed class IftttWebhookClient(HttpClient http, Uri? baseUri = null)
     {
         key = key.Trim();
         eventName = eventName.Trim();
-        if (key.Length == 0) throw new ArgumentException("An IFTTT Webhooks key is required (ifttt.com/maker_webhooks → Documentation).");
+        if (key.Length == 0) throw new ArgumentException("An IFTTT Webhooks key is required (ifttt.com/maker_webhooks → Documentation).").AsMiss(StepMiss.NotConnected);
         if (eventName.Length == 0) throw new ArgumentException("Event name is required.");
         var path = string.Create(CultureInfo.InvariantCulture,
             $"trigger/{Uri.EscapeDataString(eventName)}/{(json ? "json/" : "")}with/key/{Uri.EscapeDataString(key)}");

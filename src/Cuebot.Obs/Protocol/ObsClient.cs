@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Net.WebSockets;
 using System.Text.Json;
+using Cuebot.Core.Actions;
 
 namespace Cuebot.Obs.Protocol;
 
@@ -139,7 +140,7 @@ public sealed class ObsClient : IAsyncDisposable
     {
         var wait = timeout ?? TimeoutFor(requestType);
         var socket = _socket;
-        if (socket is null || !IsConnected) throw new ObsConnectionException(_closeReason ?? "Not connected to OBS.");
+        if (socket is null || !IsConnected) throw new ObsConnectionException(_closeReason ?? "Not connected to OBS.").AsMiss(StepMiss.NotConnected);
 
         var requestId = Guid.NewGuid().ToString("N");
         var response = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -147,7 +148,7 @@ public sealed class ObsClient : IAsyncDisposable
         try
         {
             // The session may have ended between the check above and registering; fail now instead of timing out.
-            if (_closeReason is { } reason) throw new ObsConnectionException(reason);
+            if (_closeReason is { } reason) throw new ObsConnectionException(reason).AsMiss(StepMiss.NotConnected);
 
             var payload = new Dictionary<string, object> { ["requestType"] = requestType, ["requestId"] = requestId };
             if (requestData is not null) payload["requestData"] = requestData;
@@ -179,14 +180,14 @@ public sealed class ObsClient : IAsyncDisposable
         CancellationToken ct = default, ObsBatchExecution executionType = ObsBatchExecution.SerialRealtime)
     {
         var socket = _socket;
-        if (socket is null || !IsConnected) throw new ObsConnectionException(_closeReason ?? "Not connected to OBS.");
+        if (socket is null || !IsConnected) throw new ObsConnectionException(_closeReason ?? "Not connected to OBS.").AsMiss(StepMiss.NotConnected);
 
         var requestId = Guid.NewGuid().ToString("N");
         var response = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
         _pending[requestId] = response;
         try
         {
-            if (_closeReason is { } reason) throw new ObsConnectionException(reason);
+            if (_closeReason is { } reason) throw new ObsConnectionException(reason).AsMiss(StepMiss.NotConnected);
             var payload = new Dictionary<string, object>
             {
                 ["requestId"] = requestId, ["haltOnFailure"] = haltOnFailure, ["requests"] = requests,
@@ -216,7 +217,7 @@ public sealed class ObsClient : IAsyncDisposable
     public async Task ReidentifyAsync(int eventSubscriptions, CancellationToken ct = default)
     {
         var socket = _socket;
-        if (socket is null || !IsConnected) throw new ObsConnectionException(_closeReason ?? "Not connected to OBS.");
+        if (socket is null || !IsConnected) throw new ObsConnectionException(_closeReason ?? "Not connected to OBS.").AsMiss(StepMiss.NotConnected);
         try
         {
             await socket.SendAsync(ObsOpCode.Reidentify, new Dictionary<string, object> { ["eventSubscriptions"] = eventSubscriptions }, ct)

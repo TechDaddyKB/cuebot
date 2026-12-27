@@ -196,12 +196,13 @@ public sealed class StreamlabsApiTests
     {
         On("POST /api/v2.0/credits/roll", $$"""{"message":"not live for {{Access}}"}""", (HttpStatusCode)422);
         var ex = await Assert.ThrowsAsync<StreamlabsApiException>(() => _api.RollCreditsAsync(Access, default));
+        Assert.Null(ex.Miss());
         Assert.Equal(422, ex.Status);
         Assert.DoesNotContain(Access, ex.Message);
 
         On("POST /api/v2.0/wheel/spin", "{}", HttpStatusCode.TooManyRequests);
         Assert.Contains("5 requests a minute", (await Assert.ThrowsAsync<StreamlabsApiException>(() => _api.SpinWheelAsync(Access, default))).Message);
-        await Assert.ThrowsAsync<StreamlabsApiException>(() => _api.EmptyJarAsync("", default));
+        Assert.Equal(StepMiss.NotConnected, (await Assert.ThrowsAsync<StreamlabsApiException>(() => _api.EmptyJarAsync("", default))).Miss());
     }
 
     [Fact]
@@ -361,6 +362,7 @@ public sealed class StreamlabsFeatureTests : IAsyncLifetime
     public async Task Rest_steps_say_to_connect_the_app_first()
     {
         var ex = await Assert.ThrowsAsync<StreamlabsApiException>(() => _service.AlertCommandAsync("skip"));
+        Assert.Equal(StepMiss.NotConnected, ex.Miss());
         Assert.Contains("Connect Cuebot to your Streamlabs app", ex.Message);
         Assert.Empty(_http.Requests);
     }

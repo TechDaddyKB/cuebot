@@ -55,4 +55,28 @@ public sealed class SendFileTests : IAsyncDisposable
         Assert.False(await Run(path));
         Assert.Empty(_env.Http.Matching(HttpMethod.Post, "channels/"));
     }
+
+    [Theory]
+    [InlineData("missing.txt", AfterMiss.NextStep, true)]
+    [InlineData("missing.txt", null, false)]
+    [InlineData("", AfterMiss.NextStep, false)]   // a setting that is not filled in is a mistake, not a miss
+    public async Task An_imported_step_goes_on_with_the_next_file_when_one_is_missing(string name, AfterMiss? after, bool goesOn)
+    {
+        var there = Path.Combine(_env.Dir, "there.txt");
+        await File.WriteAllTextAsync(there, "made-up file content");
+        SubActionDefinition Send(string path) => new() { Type = DiscordSubActions.SendFile, AfterMiss = after, Parameters = new() { ["channel"] = Ids.General, ["path"] = path } };
+        using var engine = new ActionEngine(_env.Bus, new ProfileService(null, _env.Log), new Registry(DiscordSubActions.Create(_env.Bot), []),
+            new GlobalVariables(null, _env.Log), _env.Log);
+
+        Assert.False(await engine.RunAsync(new ActionDefinition { Name = "Send", SubActions = [Send(name.Length == 0 ? "" : Path.Combine(_env.Dir, name)), Send(there)] }));
+
+        Assert.Equal(goesOn ? 1 : 0, _env.Http.Matching(HttpMethod.Post, "channels/").Count());
+    }
+
+    [Fact]
+    public async Task A_channel_name_the_bot_cannot_see_is_a_miss()
+    {
+        var error = await Assert.ThrowsAsync<ArgumentException>(() => DiscordTargets.ChannelAsync(_env.Bot, "#nowhere", default));
+        Assert.Equal(StepMiss.TargetNotFound, error.Miss());
+    }
 }

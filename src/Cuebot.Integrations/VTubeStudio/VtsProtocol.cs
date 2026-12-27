@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using Cuebot.Core.Actions;
 using Cuebot.Integrations.Common;
 
 namespace Cuebot.Integrations.VTubeStudio;
@@ -92,8 +93,10 @@ internal static partial class VtsProtocol
         var id = (int)(message.Data.Num("errorID") ?? 0);
         var text = message.Data.Str("message");
         var hint = Hint(id);
-        return new IntegrationRequestException(
+        var error = new IntegrationRequestException(
             $"VTube Studio error {id}: {(text.Length > 0 ? text : "request failed")}{(hint is null ? "" : " " + hint)}", id);
+        // No model is loaded, or the model has no such hotkey.
+        return id is 201 or 202 or 250 or 300 ? error.AsMiss(StepMiss.TargetNotFound) : error;
     }
 
     /// <summary>

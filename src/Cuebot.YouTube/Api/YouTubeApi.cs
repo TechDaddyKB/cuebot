@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Cuebot.Core.Actions;
 using Cuebot.YouTube.Auth;
 
 namespace Cuebot.YouTube.Api;
@@ -190,7 +191,7 @@ internal sealed class YouTubeApi(YouTubeApiClient client)
         var current = await Get(account, "videos", [Q("part", "snippet,status"), Q("id", videoId)], QuotaCosts.VideosList, ct)
             .ConfigureAwait(false);
         var item = current.Items().FirstOrDefault();
-        if (!item.Exists()) throw new YouTubeApiException($"YouTube video {videoId} was not found.", 404, "videoNotFound");
+        if (!item.Exists()) throw new YouTubeApiException($"YouTube video {videoId} was not found.", 404, "videoNotFound").AsMiss(StepMiss.TargetNotFound);
 
         var parts = new List<string> { "snippet" };
         var body = new Dictionary<string, object?> { ["id"] = videoId, ["snippet"] = BuildSnippet(item.Prop("snippet"), change) };

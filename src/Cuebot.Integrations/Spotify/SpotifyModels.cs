@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Cuebot.Core.Actions;
 using Cuebot.Integrations.NowPlaying;
 
 namespace Cuebot.Integrations.Spotify;
@@ -216,7 +217,7 @@ public static class SpotifyErrors
                     return new SpotifySignInRequiredException("Cuebot needs more Spotify permissions. Sign out and sign in again on the Music page.", "scope");
                 return new SpotifyException($"Spotify said no{Detail(message)}. Make sure Spotify is playing on a device you can control.", status, reason);
             case (int)HttpStatusCode.NotFound when player || reason == "NO_ACTIVE_DEVICE" || lower.Contains("device"):
-                return new SpotifyException(NoDevice, status, "NO_ACTIVE_DEVICE");
+                return new SpotifyException(NoDevice, status, "NO_ACTIVE_DEVICE").AsMiss(StepMiss.NotConnected);
             case (int)HttpStatusCode.NotFound:
                 return new SpotifyException($"Spotify could not find that{Detail(message)}.", status, reason);
             case (int)HttpStatusCode.TooManyRequests:

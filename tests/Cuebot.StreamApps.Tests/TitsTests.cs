@@ -98,6 +98,7 @@ public sealed class TitsServiceTests : IAsyncLifetime
         Assert.Equal(3, request.GetProperty("amountOfThrows").GetInt32());
 
         var unknown = await Assert.ThrowsAsync<StreamAppRequestException>(() => _tits.ThrowItemsByNameAsync(["pear"]));
+        Assert.Equal(StepMiss.TargetNotFound, unknown.Miss());
         Assert.Contains("pear", unknown.Message);
 
         await _tits.ActivateTriggerAsync("throw bananas");
@@ -110,7 +111,7 @@ public sealed class TitsServiceTests : IAsyncLifetime
         Assert.Equal("New Follow", byName.GetProperty("triggerName").GetString());
 
         // Text that is neither a cached id nor a cached name goes in both fields.
-        await Assert.ThrowsAsync<StreamAppRequestException>(() => _tits.ActivateTriggerAsync("f00d"));
+        Assert.Null((await Assert.ThrowsAsync<StreamAppRequestException>(() => _tits.ActivateTriggerAsync("f00d"))).Miss());
         var raw = _fake.Requests.Last(r => r.Str("messageType") == "TITSTriggerActivateRequest").GetProperty("data");
         Assert.Equal("f00d", raw.GetProperty("triggerID").GetString());
         Assert.Equal("f00d", raw.GetProperty("triggerName").GetString());

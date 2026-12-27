@@ -302,11 +302,13 @@ public sealed class RumbleServiceTests : IAsyncLifetime
     public async Task Sending_needs_a_sign_in_and_a_live_stream()
     {
         var notSignedIn = await Assert.ThrowsAsync<InvalidOperationException>(() => _service.SendChatMessageAsync("hi"));
+        Assert.Equal(StepMiss.NotConnected, notSignedIn.Miss());
         Assert.Contains("Sign in", notSignedIn.Message);
 
         _settings.Value.SessionCookie = "tok";
         await _service.ConnectAsync();
         var notLive = await Assert.ThrowsAsync<InvalidOperationException>(() => _service.SendChatMessageAsync("hi"));
+        Assert.Equal(StepMiss.TargetNotFound, notLive.Miss());
         Assert.Contains("live", notLive.Message);
     }
 

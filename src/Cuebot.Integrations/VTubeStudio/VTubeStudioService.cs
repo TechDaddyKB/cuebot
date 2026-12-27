@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
+using Cuebot.Core.Actions;
 using Cuebot.Core;
 using Cuebot.Core.Events;
 using Cuebot.Core.Logging;
@@ -650,7 +651,7 @@ public sealed partial class VTubeStudioService : IntegrationConnection
         nameOrId = Steps.Require(nameOrId, "Model");
         var models = _models.Length > 0 ? _models : (await GetModelsAsync(ct).ConfigureAwait(false)).ToArray();
         var model = Find(models) ?? Find((await GetModelsAsync(ct).ConfigureAwait(false)).ToArray())
-            ?? throw new ArgumentException($"VTube Studio has no model named '{nameOrId}'.");
+            ?? throw new ArgumentException($"VTube Studio has no model named '{nameOrId}'.").AsMiss(StepMiss.TargetNotFound);
         await LoadModelByIdAsync(model.Id, revertAfter, ct).ConfigureAwait(false);
         return model.Id;
 

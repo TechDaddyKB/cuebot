@@ -1,3 +1,4 @@
+using Cuebot.Core.Actions;
 using Cuebot.Core.Commands;
 using Cuebot.Core.Events;
 using Cuebot.Core.Logging;
@@ -146,19 +147,22 @@ public sealed class ChatHub : IDisposable, Users.IViewerDataStore
             ? _senders.Where(s => s.CanSend).ToArray()
             : _senders.Where(s => string.Equals(s.Platform, platform, StringComparison.OrdinalIgnoreCase)).ToArray();
         return await SendToAsync(targets, text, options,
-            platform == AllPlatforms ? "No chat platform is connected" : $"{platform} cannot send chat messages", ct).ConfigureAwait(false);
+            platform == AllPlatforms ? new InvalidOperationException("No chat platform is connected").AsMiss(StepMiss.NotConnected)
+                : new InvalidOperationException($"{platform} cannot send chat messages"), ct).ConfigureAwait(false);
     }
 
     internal Task<IReadOnlyList<string>> SendToPlatformsAsync(IReadOnlyCollection<string> platforms, string text, CancellationToken ct) =>
         SendToAsync(_senders.Where(s => s.CanSend && (platforms.Count == 0 || platforms.Contains(s.Platform, StringComparer.OrdinalIgnoreCase)))
-            .ToArray(), text, ChatSendOptions.Default, "No selected chat platform is connected", ct);
+            .ToArray(), text, ChatSendOptions.Default,
+            new InvalidOperationException("No selected chat platform is connected").AsMiss(StepMiss.NotConnected), ct);
 
     private async Task<IReadOnlyList<string>> SendToAsync(IChatSender[] targets, string text, ChatSendOptions options,
-        string noTargets, CancellationToken ct)
+        InvalidOperationException noTargets, CancellationToken ct)
     {
-        if (targets.Length == 0) throw new InvalidOperationException(noTargets);
+        if (targets.Length == 0) throw noTargets;
         var sent = new List<string>();
         var errors = new List<string>();
+        var misses = new List<StepMiss?>();
         foreach (var sender in targets)
         {
             try
@@ -170,10 +174,15 @@ public sealed class ChatHub : IDisposable, Users.IViewerDataStore
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 errors.Add($"{sender.Platform}: {ex.Message}");
+                misses.Add(ex.Miss());
                 _log.Warn("Chat", $"Could not send to {sender.Platform}: {ex.Message}");
             }
         }
-        if (sent.Count == 0) throw new InvalidOperationException(string.Join("; ", errors));
+        if (sent.Count == 0)
+        {
+            var error = new InvalidOperationException(string.Join("; ", errors));
+            throw misses.TrueForAll(m => m is not null) ? error.AsMiss(misses[0]!.Value) : error;   // one real failure is a failure
+        }
         return sent;
     }
 

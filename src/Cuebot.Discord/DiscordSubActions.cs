@@ -46,7 +46,7 @@ public static class DiscordSubActions
         var path = setting.Trim();
         if (path.Length == 0) throw new ArgumentException("No file given.");
         var file = new FileInfo(path);
-        if (!file.Exists) throw new ArgumentException($"There is no file '{path}'.");
+        if (!file.Exists) throw new ArgumentException($"There is no file '{path}'.").AsMiss(StepMiss.InputFileMissing);
         // A link reports its own size, so ask the file it points to.
         if (file.ResolveLinkTarget(returnFinalTarget: true) is FileInfo target) path = target.FullName;
         if (new FileInfo(path).Length > MaxFileBytes) throw new ArgumentException($"'{file.Name}' is bigger than {MaxFileBytes / 1024 / 1024} MB.");

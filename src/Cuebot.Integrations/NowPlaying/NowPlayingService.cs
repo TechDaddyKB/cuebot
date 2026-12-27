@@ -1,4 +1,5 @@
 using System.Globalization;
+using Cuebot.Core.Actions;
 using Cuebot.Core;
 using Cuebot.Core.Events;
 using Cuebot.Core.Logging;
@@ -177,9 +178,9 @@ public sealed class NowPlayingService : IConnectionStatus, IAsyncDisposable
         var wanted = player.Trim();
         var target = wanted.Length > 0
             ? Sessions.Where(s => SessionPicker.Matches(s, wanted)).OrderByDescending(s => s.IsPlaying).FirstOrDefault()
-              ?? throw new InvalidOperationException($"No open music player is called \"{wanted}\".")
+              ?? throw new InvalidOperationException($"No open music player is called \"{wanted}\".").AsMiss(StepMiss.TargetNotFound)
             : Current ?? Sessions.FirstOrDefault(s => !s.FromSpotify)
-              ?? throw new InvalidOperationException("No music player is open.");
+              ?? throw new InvalidOperationException("No music player is open.").AsMiss(StepMiss.NotConnected);
         if (target.FromSpotify)
         {
             switch (command)

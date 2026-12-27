@@ -60,7 +60,7 @@ internal static class SubathonParams
         }
         catch (ArgumentException ex)
         {
-            throw new InvalidOperationException(ex.Message);
+            throw new InvalidOperationException(ex.Message).AsMissOf(ex);
         }
         return Task.FromResult(SubActionResult.Next);
     }

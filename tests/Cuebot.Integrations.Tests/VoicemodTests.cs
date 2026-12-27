@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
+using Cuebot.Core.Actions;
 using Cuebot.Core;
 using Cuebot.Integrations.Common;
 using Cuebot.Integrations.Tests.Support;
@@ -215,7 +216,7 @@ public sealed class VoicemodTests : IAsyncLifetime
         Assert.Equal("Clean", changed.Args["previousVoiceName"]);
         Assert.Equal("baby", changed.Args["voice.id"]);
         Assert.Equal("Baby", changed.Args["voice.name"]);
-        await Assert.ThrowsAsync<ArgumentException>(() => _voicemod.SelectVoiceAsync("Robot"));
+        Assert.Equal(StepMiss.TargetNotFound, (await Assert.ThrowsAsync<ArgumentException>(() => _voicemod.SelectVoiceAsync("Robot"))).Miss());
 
         // On while already on: no toggle. Off: toggles once.
         Assert.True(await _voicemod.SetSwitchAsync(VoicemodSwitch.VoiceChanger, SwitchMode.On));
@@ -269,7 +270,7 @@ public sealed class VoicemodTests : IAsyncLifetime
         await ConnectAsync();
         _socket.Close();
         await _env.WaitForEventAsync(VoicemodEvents.Disconnected);
-        await Assert.ThrowsAsync<IntegrationNotConnectedException>(() => _voicemod.StopAllSoundsAsync());
+        Assert.Equal(StepMiss.NotConnected, (await Assert.ThrowsAsync<IntegrationNotConnectedException>(() => _voicemod.StopAllSoundsAsync())).Miss());
         var second = await _env.Server.NextAsync();
         _ = new FakeVoicemod(second);
         // The state turns Connected just before the connected event is published: wait for the event.

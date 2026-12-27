@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
+using Cuebot.Core.Actions;
 using Cuebot.Core;
 using Cuebot.Core.Events;
 using Cuebot.Core.Logging;
@@ -350,7 +351,7 @@ public sealed class TitsService : StreamAppConnection
         if (namesOrIds.Count == 0) throw new ArgumentException("At least one item is required.");
         if (namesOrIds.Any(n => Find(_items, n) is null)) await GetItemsAsync(ct).ConfigureAwait(false);
         var items = _items;
-        return namesOrIds.Select(n => Find(items, n)?.Id ?? throw new StreamAppRequestException($"T.I.T.S. has no item '{n}'.")).ToArray();
+        return namesOrIds.Select(n => Find(items, n)?.Id ?? throw new StreamAppRequestException($"T.I.T.S. has no item '{n}'.").AsMiss(StepMiss.TargetNotFound)).ToArray();
     }
 
     /// <summary>

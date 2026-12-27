@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
+using Cuebot.Core.Actions;
 using Cuebot.Core.Events;
 using Cuebot.Core.Logging;
 using Cuebot.Core.Storage;
@@ -342,7 +343,7 @@ public sealed class MeldStudioService : StreamAppConnection
     public async Task<JsonElement> InvokeAsync(string method, IReadOnlyList<object?> args, CancellationToken ct = default)
     {
         EnsureConnected();
-        var meld = _meld ?? throw new StreamAppNotConnectedException(Name);
+        var meld = _meld ?? throw new StreamAppNotConnectedException(Name).AsMiss(StepMiss.NotConnected);
         if (!meld.HasMethod(method))
             throw new StreamAppRequestException($"This Meld Studio version does not offer '{method}' (WebChannel API v{ApiVersion}). Update Meld Studio.");
         var id = Interlocked.Increment(ref _nextId);

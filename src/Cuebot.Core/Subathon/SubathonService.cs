@@ -901,7 +901,7 @@ public sealed class SubathonService : IPeriodicService, Users.IViewerDataStore, 
     {
         lock (_gate)
         {
-            var t = FindTimer(name) ?? throw new ArgumentException(string.IsNullOrWhiteSpace(name) ? "There is no subathon timer yet" : $"No subathon timer named '{name}'");
+            var t = FindTimer(name) ?? throw new ArgumentException(string.IsNullOrWhiteSpace(name) ? "There is no subathon timer yet" : $"No subathon timer named '{name}'").AsMiss(StepMiss.TargetNotFound);
             action(t, _time.GetUtcNow());
             Save();
         }
@@ -912,7 +912,7 @@ public sealed class SubathonService : IPeriodicService, Users.IViewerDataStore, 
     {
         lock (_gate)
         {
-            var g = FindGoal(name) ?? throw new ArgumentException(string.IsNullOrWhiteSpace(name) ? "There is no goal yet" : $"No goal named '{name}'");
+            var g = FindGoal(name) ?? throw new ArgumentException(string.IsNullOrWhiteSpace(name) ? "There is no goal yet" : $"No goal named '{name}'").AsMiss(StepMiss.TargetNotFound);
             action(g);
             Save();
         }

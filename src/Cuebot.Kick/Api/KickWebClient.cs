@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Cuebot.Core.Actions;
 
 namespace Cuebot.Kick.Api;
 
@@ -22,7 +23,7 @@ internal sealed class KickWebClient(HttpClient http, KickEndpoints endpoints)
         request.Headers.TryAddWithoutValidation("Accept", "application/json");
         using var response = await http.SendAsync(request, ct).ConfigureAwait(false);
         var body = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
-        if (response.StatusCode == HttpStatusCode.NotFound) throw new KickApiException($"Kick channel '{slug}' was not found", 404);
+        if (response.StatusCode == HttpStatusCode.NotFound) throw new KickApiException($"Kick channel '{slug}' was not found", 404).AsMiss(StepMiss.TargetNotFound);
         if (!response.IsSuccessStatusCode)
             throw new KickApiException(
                 $"kick.com refused the channel lookup ({(int)response.StatusCode}); it is probably blocking automated requests. " +

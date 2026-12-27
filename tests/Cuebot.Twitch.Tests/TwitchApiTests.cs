@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Cuebot.Core.Actions;
 using Cuebot.Twitch.Tests.Support;
 
 namespace Cuebot.Twitch.Tests;
@@ -16,6 +17,7 @@ public sealed class TwitchApiTests : IDisposable
         _h.Settings.Value.AccessToken = "";
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => _h.Api.GetChannelAsync());
+        Assert.Equal(StepMiss.NotConnected, error.Miss());
 
         Assert.Contains("Sign in", error.Message);
         Assert.Empty(_h.Http.Requests);
@@ -38,6 +40,7 @@ public sealed class TwitchApiTests : IDisposable
 
         Assert.Contains(scope, error.Message);
         Assert.Contains("Settings", error.Message);
+        Assert.Null(error.Miss());   // a missing permission is never carried on after
         Assert.Equal(403, error.StatusCode);
         Assert.Empty(_h.Http.Requests);
     }
@@ -239,6 +242,7 @@ public sealed class TwitchApiTests : IDisposable
     {
         using var offline = new ApiHarness(connected: false);
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => offline.Api.SendChatMessageAsync("hi"));
+        Assert.Equal(StepMiss.NotConnected, error.Miss());
         Assert.Contains("not connected", error.Message);
     }
 
@@ -254,6 +258,7 @@ public sealed class TwitchApiTests : IDisposable
     {
         _h.On("GET /helix/users", """{"data":[]}""");
         var error = await Assert.ThrowsAsync<TwitchApiException>(() => _h.Api.SendShoutoutAsync("ghost"));
+        Assert.Equal(StepMiss.TargetNotFound, error.Miss());
         Assert.Contains("'ghost' was not found", error.Message);
     }
 

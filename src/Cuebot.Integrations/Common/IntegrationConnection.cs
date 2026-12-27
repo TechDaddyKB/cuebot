@@ -1,4 +1,5 @@
 using System.Net.WebSockets;
+using Cuebot.Core.Actions;
 using Cuebot.Core;
 using Cuebot.Core.Events;
 using Cuebot.Core.Logging;
@@ -135,13 +136,13 @@ public abstract class IntegrationConnection : IConnectable, IAsyncDisposable
     /// <exception cref="IntegrationNotConnectedException">No session is connected.</exception>
     private protected Task SendAsync(string text, CancellationToken ct)
     {
-        if (_transport is not { } transport || !_sessionConnected) throw new IntegrationNotConnectedException(Name);
+        if (_transport is not { } transport || !_sessionConnected) throw new IntegrationNotConnectedException(Name).AsMiss(StepMiss.NotConnected);
         return transport.SendAsync(text, ct);
     }
 
     private protected void EnsureConnected()
     {
-        if (_transport is null || !_sessionConnected) throw new IntegrationNotConnectedException(Name);
+        if (_transport is null || !_sessionConnected) throw new IntegrationNotConnectedException(Name).AsMiss(StepMiss.NotConnected);
     }
 
     /// <summary>Reports the handshake as complete: status Connected and a "connected" bot event once per session.</summary>

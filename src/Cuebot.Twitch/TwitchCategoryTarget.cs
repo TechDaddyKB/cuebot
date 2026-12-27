@@ -1,3 +1,4 @@
+using Cuebot.Core.Actions;
 using Cuebot.Core.Games;
 using Cuebot.Twitch.Helix;
 
@@ -23,7 +24,7 @@ internal sealed class TwitchCategoryTarget(TwitchService twitch) : IStreamCatego
     public async Task<string> SetAsync(string category, CancellationToken ct = default)
     {
         var found = await twitch.Api.FindCategoryAsync(category, ct).ConfigureAwait(false)
-                    ?? throw new TwitchApiException($"No Twitch category matches '{category}'.");
+                    ?? throw new TwitchApiException($"No Twitch category matches '{category}'.").AsMiss(StepMiss.TargetNotFound);
         await twitch.Api.UpdateChannelAsync(new ChannelUpdate { GameId = found.Id }, ct).ConfigureAwait(false);
         return found.Name;
     }

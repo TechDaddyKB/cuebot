@@ -1,6 +1,7 @@
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
+using Cuebot.Core.Actions;
 using Cuebot.Core;
 using Cuebot.StreamApps.Common;
 using Cuebot.StreamApps.PolyPop;
@@ -89,7 +90,7 @@ public sealed class PolyPopServerTests : IAsyncLifetime
     {
         Assert.Equal(ConnectionState.Connecting, _polyPop.State);
         Assert.Contains("Waiting for PolyPop", _polyPop.StatusMessage);
-        await Assert.ThrowsAsync<StreamAppNotConnectedException>(() => _polyPop.TriggerAlertAsync("Follow", new Dictionary<string, string>()));
+        Assert.Equal(StepMiss.NotConnected, (await Assert.ThrowsAsync<StreamAppNotConnectedException>(() => _polyPop.TriggerAlertAsync("Follow", new Dictionary<string, string>()))).Miss());
 
         using var plugin = await PluginAsync();
         await _env.WaitForEventAsync(PolyPopService.ConnectedEvent);

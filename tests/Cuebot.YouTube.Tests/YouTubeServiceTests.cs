@@ -232,10 +232,12 @@ public sealed class YouTubeServiceTests : IAsyncLifetime
     {
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _service.SendChatMessageAsync("hi"));
         Assert.Contains("not connected", ex.Message);
+        Assert.Equal(StepMiss.NotConnected, ex.Miss());
         await _service.ConnectAsync();
         await Wait.UntilAsync(() => _http.To("/liveBroadcasts").Count >= 1, "first broadcast check");
         ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _service.SendChatMessageAsync("hi"));
         Assert.Contains("no live", ex.Message);
+        Assert.Equal(StepMiss.TargetNotFound, ex.Miss());
     }
 
     [Fact]

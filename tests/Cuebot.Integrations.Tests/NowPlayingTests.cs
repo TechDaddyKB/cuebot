@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Text;
 using System.Threading.Channels;
+using Cuebot.Core.Actions;
 using Cuebot.Core.Desktop.DBus;
 using Cuebot.Core.Logging;
 using Cuebot.Integrations.NowPlaying;
@@ -541,7 +542,7 @@ public sealed class NowPlayingServiceTests : IDisposable
         var target = await service.ControlAsync(MediaCommand.Next);
         Assert.Equal("VLC", target.Name);
         Assert.Equal(("vlc", MediaCommand.Next), Assert.Single(system.Keys));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.ControlAsync(MediaCommand.Next, "winamp"));
+        Assert.Equal(StepMiss.TargetNotFound, (await Assert.ThrowsAsync<InvalidOperationException>(() => service.ControlAsync(MediaCommand.Next, "winamp"))).Miss());
     }
 
     [Fact]

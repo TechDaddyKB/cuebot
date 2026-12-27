@@ -136,7 +136,7 @@ internal static partial class TwitchSubActions
             async (api, c, p, ct) =>
             {
                 var category = await api.FindCategoryAsync(p["game"], ct).ConfigureAwait(false)
-                               ?? throw new TwitchApiException($"No Twitch category matches '{p["game"]}'.");
+                               ?? throw new TwitchApiException($"No Twitch category matches '{p["game"]}'.").AsMiss(StepMiss.TargetNotFound);
                 await api.UpdateChannelAsync(new ChannelUpdate { GameId = category.Id }, ct).ConfigureAwait(false);
                 c.Args["gameId"] = category.Id;
                 c.Args["gameName"] = category.Name;
@@ -186,7 +186,7 @@ internal static partial class TwitchSubActions
                 string? gameId = null;
                 if (p["game"].Trim().Length > 0)
                     gameId = (await api.FindCategoryAsync(p["game"], ct).ConfigureAwait(false)
-                              ?? throw new TwitchApiException($"No Twitch category matches '{p["game"]}'.")).Id;
+                              ?? throw new TwitchApiException($"No Twitch category matches '{p["game"]}'.").AsMiss(StepMiss.TargetNotFound)).Id;
                 await api.UpdateChannelAsync(new ChannelUpdate
                 {
                     Title = p["title"].Trim().Length > 0 ? p["title"] : null,
@@ -840,7 +840,7 @@ internal static partial class TwitchSubActions
     private static async Task<string> PinnedIdAsync(TwitchApi api, ParameterValues p, CancellationToken ct)
     {
         if (p["messageId"].Trim().Length > 0) return p["messageId"].Trim();
-        return (await api.GetPinnedMessageAsync(ct).ConfigureAwait(false))?.MessageId ?? throw new TwitchApiException("No chat message is pinned.");
+        return (await api.GetPinnedMessageAsync(ct).ConfigureAwait(false))?.MessageId ?? throw new TwitchApiException("No chat message is pinned.").AsMiss(StepMiss.TargetNotFound);
     }
 
     private static void WriteSubCounter(ActionRunContext c, SubCounterState s)
@@ -1048,7 +1048,7 @@ internal static partial class TwitchSubActions
         else
         {
             var user = await api.GetUserAsync(target, ct).ConfigureAwait(false)
-                       ?? throw new TwitchApiException($"Twitch user '{target}' was not found.");
+                       ?? throw new TwitchApiException($"Twitch user '{target}' was not found.").AsMiss(StepMiss.TargetNotFound);
             (id, login, name) = (user.Id, user.Login, user.DisplayName);
             await run(id, ct).ConfigureAwait(false);
         }

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using Cuebot.Core.Actions;
 using Cuebot.Core;
 using Cuebot.Core.Chat.Emotes;
 using Cuebot.Core.Events;
@@ -650,12 +651,12 @@ public sealed class KickService : IConnectable, IAsyncDisposable, Cuebot.Core.Ch
     {
         if (useBot && IsBotSignedIn) return KickAccount.Bot;
         if (useBot && !fallback) throw new InvalidOperationException("The Kick bot account is not signed in.");
-        if (!IsBroadcasterSignedIn) throw new InvalidOperationException("Sign in to Kick (Kick settings) to send chat messages.");
+        if (!IsBroadcasterSignedIn) throw new InvalidOperationException("Sign in to Kick (Kick settings) to send chat messages.").AsMiss(StepMiss.NotConnected);
         return KickAccount.Broadcaster;
     }
 
     private long RequireBroadcasterId() =>
-        Settings.Broadcaster.UserId > 0 ? Settings.Broadcaster.UserId : throw new InvalidOperationException("Sign in to Kick first.");
+        Settings.Broadcaster.UserId > 0 ? Settings.Broadcaster.UserId : throw new InvalidOperationException("Sign in to Kick first.").AsMiss(StepMiss.NotConnected);
 
     // ---- channel ----
 
@@ -670,7 +671,7 @@ public sealed class KickService : IConnectable, IAsyncDisposable, Cuebot.Core.Ch
     public async Task<KickCategory> SetCategoryAsync(string category, CancellationToken ct = default)
     {
         var found = await FindCategoryAsync(category, ct).ConfigureAwait(false)
-                    ?? throw new KickApiException($"No Kick category matches '{category}'");
+                    ?? throw new KickApiException($"No Kick category matches '{category}'").AsMiss(StepMiss.TargetNotFound);
         await _api.UpdateChannelAsync(null, found.Id, ct).ConfigureAwait(false);
         _log.Info("Kick", $"Category set to {found.Name}");
         return found;
@@ -711,7 +712,7 @@ public sealed class KickService : IConnectable, IAsyncDisposable, Cuebot.Core.Ch
         else if (long.TryParse(user, NumberStyles.Integer, CultureInfo.InvariantCulture, out var numeric) && numeric > 0)
             channel = await _api.GetChannelByIdAsync(numeric, ct).ConfigureAwait(false);
         else channel = await _api.GetChannelAsync(user, ct).ConfigureAwait(false);
-        if (channel is null) throw new KickApiException($"Kick has no channel '{user}'");
+        if (channel is null) throw new KickApiException($"Kick has no channel '{user}'").AsMiss(StepMiss.TargetNotFound);
         return new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
         {
             [prefix + "Slug"] = channel.Slug,
@@ -776,7 +777,7 @@ public sealed class KickService : IConnectable, IAsyncDisposable, Cuebot.Core.Ch
     {
         long? categoryId = null;
         if (category.Trim().Length > 0)
-            categoryId = (await FindCategoryAsync(category, ct).ConfigureAwait(false) ?? throw new KickApiException($"No Kick category matches '{category}'")).Id;
+            categoryId = (await FindCategoryAsync(category, ct).ConfigureAwait(false) ?? throw new KickApiException($"No Kick category matches '{category}'").AsMiss(StepMiss.TargetNotFound)).Id;
         var (items, _) = await _api.GetLivestreamsAsync(categoryId, language, 100, null, ct).ConfigureAwait(false);
         return items.OrderByDescending(l => l.ViewerCount).Take(Math.Clamp(count, 1, 100)).ToArray();
     }
@@ -850,7 +851,7 @@ public sealed class KickService : IConnectable, IAsyncDisposable, Cuebot.Core.Ch
         if (long.TryParse(user, NumberStyles.Integer, CultureInfo.InvariantCulture, out var numeric) && numeric > 0) return numeric;
         if (_hub.FindUserId(user) is { } seen && long.TryParse(seen, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id)) return id;
         var ids = await _web.GetChannelIdsAsync(user, ct).ConfigureAwait(false);
-        return ids.UserId > 0 ? ids.UserId : throw new KickApiException($"Could not find the Kick user '{user}'");
+        return ids.UserId > 0 ? ids.UserId : throw new KickApiException($"Could not find the Kick user '{user}'").AsMiss(StepMiss.TargetNotFound);
     }
 
     /// <summary>Profile and channel of a user (name or id) as action arguments prefixed with <paramref name="prefix"/>.</summary>
@@ -858,7 +859,7 @@ public sealed class KickService : IConnectable, IAsyncDisposable, Cuebot.Core.Ch
     {
         var id = await ResolveUserIdAsync(user, ct).ConfigureAwait(false);
         var profile = (await _api.GetUsersAsync([id], ct).ConfigureAwait(false)).FirstOrDefault()
-                      ?? throw new KickApiException($"Kick has no user with id {id}");
+                      ?? throw new KickApiException($"Kick has no user with id {id}").AsMiss(StepMiss.TargetNotFound);
         KickChannel? channel = null;
         try
         {
@@ -966,7 +967,7 @@ public sealed class KickService : IConnectable, IAsyncDisposable, Cuebot.Core.Ch
         var all = await GetRewardsAsync(ct).ConfigureAwait(false);
         return all.FirstOrDefault(r => string.Equals(r.Id, reward, StringComparison.OrdinalIgnoreCase))
                ?? all.FirstOrDefault(r => string.Equals(r.Title, reward, StringComparison.OrdinalIgnoreCase))
-               ?? throw new KickApiException($"No Kick reward matches '{reward}'");
+               ?? throw new KickApiException($"No Kick reward matches '{reward}'").AsMiss(StepMiss.TargetNotFound);
     }
 
     public async Task<KickReward> CreateRewardAsync(KickRewardUpdate reward, CancellationToken ct = default)

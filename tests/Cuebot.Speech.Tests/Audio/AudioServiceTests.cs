@@ -47,6 +47,17 @@ public sealed class AudioServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task A_sound_file_that_is_gone_is_a_miss_and_a_broken_one_is_a_failure()
+    {
+        var gone = await Assert.ThrowsAsync<FileNotFoundException>(() => _audio.StartFileAsync(Path.Combine(_folder, "gone.wav"), PlaybackOptions.Default, null, default));
+        Assert.Equal(StepMiss.InputFileMissing, gone.Miss());
+
+        var broken = Path.Combine(_folder, "broken.wav");
+        File.WriteAllText(broken, "no sound");
+        Assert.Null((await Assert.ThrowsAnyAsync<Exception>(() => _audio.StartFileAsync(broken, PlaybackOptions.Default, null, default))).Miss());
+    }
+
+    [Fact]
     public async Task Stop_by_tag_stops_only_matching_sounds()
     {
         var a = await _audio.StartFileAsync(WriteWav("a.wav"), PlaybackOptions.Default, "Alerts", default);

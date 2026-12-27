@@ -1,4 +1,5 @@
 using System.Globalization;
+using Cuebot.Core.Actions;
 using Cuebot.Core;
 using Cuebot.Core.Auth;
 using Cuebot.Core.Commands;
@@ -497,7 +498,7 @@ public sealed class YouTubeService : IConnectable, IAsyncDisposable, Cuebot.Core
         RequireSignedIn();
         var id = string.IsNullOrWhiteSpace(videoId) ? DefaultVideoId() : videoId.Trim();
         var videos = await _api.GetVideosAsync(_broadcaster, [id], ct).ConfigureAwait(false);
-        return videos.FirstOrDefault() ?? throw new InvalidOperationException($"YouTube video {id} was not found.");
+        return videos.FirstOrDefault() ?? throw new InvalidOperationException($"YouTube video {id} was not found.").AsMiss(StepMiss.TargetNotFound);
     }
 
     /// <summary>A channel by channel id, @handle or recent chatter's display name.</summary>
@@ -506,7 +507,7 @@ public sealed class YouTubeService : IConnectable, IAsyncDisposable, Cuebot.Core
         RequireSignedIn();
         var (channelId, _) = await ResolveUserAsync(user, ct).ConfigureAwait(false);
         return await _api.GetChannelAsync(_broadcaster, channelId, ct).ConfigureAwait(false)
-            ?? throw new InvalidOperationException($"YouTube channel {channelId} was not found.");
+            ?? throw new InvalidOperationException($"YouTube channel {channelId} was not found.").AsMiss(StepMiss.TargetNotFound);
     }
 
     /// <summary>Current names of up to 50 channels, asked as the broadcaster (1 quota unit).</summary>
@@ -528,7 +529,7 @@ public sealed class YouTubeService : IConnectable, IAsyncDisposable, Cuebot.Core
         if (_chatters.IdOf(text) is { } known) return (known, text.TrimStart('@'));
         RequireSignedIn();
         var channel = await _api.GetChannelByHandleAsync(_broadcaster, text, ct).ConfigureAwait(false)
-            ?? throw new InvalidOperationException($"No YouTube channel found for \"{text}\".");
+            ?? throw new InvalidOperationException($"No YouTube channel found for \"{text}\".").AsMiss(StepMiss.TargetNotFound);
         _chatters.Remember(channel.Id, channel.Title);
         return (channel.Id, channel.Title);
     }
@@ -550,33 +551,33 @@ public sealed class YouTubeService : IConnectable, IAsyncDisposable, Cuebot.Core
     private YouTubeBroadcast RequireChat(string? liveChatId)
     {
         if (string.IsNullOrWhiteSpace(liveChatId)) return RequireBroadcast(null);
-        if (_connection is null) throw new InvalidOperationException("YouTube is not connected.");
+        if (_connection is null) throw new InvalidOperationException("YouTube is not connected.").AsMiss(StepMiss.NotConnected);
         return BroadcastForChat(liveChatId)
             ?? throw new InvalidOperationException("The chat this message came from has ended or is no longer monitored.");
     }
 
     private YouTubeBroadcast RequireBroadcast(string? broadcastId)
     {
-        var connection = _connection ?? throw new InvalidOperationException("YouTube is not connected.");
+        var connection = _connection ?? throw new InvalidOperationException("YouTube is not connected.").AsMiss(StepMiss.NotConnected);
         if (!string.IsNullOrWhiteSpace(broadcastId))
             return connection.Broadcasts.Find(broadcastId.Trim())
-                ?? throw new InvalidOperationException($"YouTube broadcast {broadcastId} is not live or not monitored.");
-        return connection.Broadcasts.Latest ?? throw new InvalidOperationException("There is no live YouTube broadcast.");
+                ?? throw new InvalidOperationException($"YouTube broadcast {broadcastId} is not live or not monitored.").AsMiss(StepMiss.TargetNotFound);
+        return connection.Broadcasts.Latest ?? throw new InvalidOperationException("There is no live YouTube broadcast.").AsMiss(StepMiss.TargetNotFound);
     }
 
     /// <summary>The latest live broadcast, else the next upcoming one.</summary>
     private string DefaultVideoId() =>
         LatestBroadcast?.Id ?? UpcomingBroadcasts.FirstOrDefault()?.Id
-        ?? throw new InvalidOperationException("There is no live or upcoming YouTube broadcast; give a video id.");
+        ?? throw new InvalidOperationException("There is no live or upcoming YouTube broadcast; give a video id.").AsMiss(StepMiss.TargetNotFound);
 
     private void RequireConnected()
     {
-        if (_connection is null) throw new InvalidOperationException("YouTube is not connected.");
+        if (_connection is null) throw new InvalidOperationException("YouTube is not connected.").AsMiss(StepMiss.NotConnected);
     }
 
     private void RequireSignedIn()
     {
-        if (!IsBroadcasterSignedIn) throw new InvalidOperationException("Sign in the YouTube broadcaster account first.");
+        if (!IsBroadcasterSignedIn) throw new InvalidOperationException("Sign in the YouTube broadcaster account first.").AsMiss(StepMiss.NotConnected);
     }
 
     private const string NoClientMessage =

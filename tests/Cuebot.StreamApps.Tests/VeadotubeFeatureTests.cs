@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using Cuebot.Core.Actions;
 using Cuebot.Core;
 using Cuebot.StreamApps.Tests.Support;
 using Cuebot.StreamApps.Veadotube;
@@ -172,7 +173,7 @@ public sealed class VeadotubeFeatureTests : IAsyncLifetime
             Assert.Equal("set", (await NextCommandAsync(socket)).GetProperty("payload").Str("event"));
         }
         Assert.Equal("angry", await _veado.ChangeStateAsync("Random", "idle, angry", "", "", null));
-        await Assert.ThrowsAsync<StreamAppRequestException>(() => _veado.ChangeStateAsync("Random", "nope", "", "", null));
+        Assert.Equal(StepMiss.TargetNotFound, (await Assert.ThrowsAsync<StreamAppRequestException>(() => _veado.ChangeStateAsync("Random", "nope", "", "", null))).Miss());
     }
 
     [Fact]
@@ -200,7 +201,7 @@ public sealed class VeadotubeFeatureTests : IAsyncLifetime
         Assert.Equal("#1", state);
         Assert.Equal(2, states.Count);
         Assert.Equal("", image);
-        await Assert.ThrowsAsync<StreamAppRequestException>(() => _veado.ChangeStateAsync("Set", "#1", "", "nonexistent", null));
+        Assert.Equal(StepMiss.TargetNotFound, (await Assert.ThrowsAsync<StreamAppRequestException>(() => _veado.ChangeStateAsync("Set", "#1", "", "nonexistent", null))).Miss());
     }
 
     [Fact]
