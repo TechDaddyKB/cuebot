@@ -56,12 +56,13 @@ public static class StepApproval
         ["obs.getStreamService"] = StepApprovalKind.PrivateData, ["obs.getProfileParameter"] = StepApprovalKind.PrivateData,
         ["obs.getInputSettings"] = StepApprovalKind.PrivateData, ["obs.getOutputSettings"] = StepApprovalKind.PrivateData,
         ["obs.getPersistentData"] = StepApprovalKind.PrivateData,
-        // Many of Cuebot's own records or settings at once. Points stay with the action's approval.
+        // Many of Cuebot's own records or settings at once. Changing one viewer's points stays with the action's approval.
         ["core.setActionGroupState"] = StepApprovalKind.OwnData, ["core.clearTemporaryGlobals"] = StepApprovalKind.OwnData,
         ["core.clearTemporaryUserVariables"] = StepApprovalKind.OwnData, ["core.deleteUserVariable"] = StepApprovalKind.OwnData,
         ["commands.resetCounters"] = StepApprovalKind.OwnData, ["commands.setGroupState"] = StepApprovalKind.OwnData,
         ["groups.clear"] = StepApprovalKind.OwnData, ["credits.reset"] = StepApprovalKind.OwnData,
         ["kofi.clearCommissions"] = StepApprovalKind.OwnData, ["spending.newStream"] = StepApprovalKind.OwnData,
+        ["points.changeMany"] = StepApprovalKind.OwnData, ["points.resetAll"] = StepApprovalKind.OwnData,
         ["streamTotals.reset"] = StepApprovalKind.OwnData, ["streamTotals.removeEvents"] = StepApprovalKind.OwnData,
     };
 

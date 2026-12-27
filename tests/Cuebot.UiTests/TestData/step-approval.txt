@@ -9,6 +9,7 @@ animaze.virtualCamera Device
 audio.playSound File
 audio.playSoundFromFolder File
 audio.stopSounds -
+chat.moderate -
 chat.refreshEmotes -
 chat.send -
 code.csharp Script
@@ -18,6 +19,7 @@ commands.getCommands -
 commands.getGroupState -
 commands.getState -
 commands.resetCounters OwnData
+commands.setCooldown -
 commands.setGroupState OwnData
 commands.setState -
 controller.getList Device
@@ -33,6 +35,7 @@ core.delay -
 core.deleteFile File
 core.deleteGlobal -
 core.deleteUserVariable OwnData
+core.editFileLines File
 core.fileExists File
 core.getActionGroupState -
 core.getActionState -
@@ -104,6 +107,7 @@ discord.editWebhookMessage WebRequest
 discord.removeRole -
 discord.replyToSlashCommand -
 discord.sendDirectMessage -
+discord.sendFile File
 discord.sendMessage -
 discord.setStatus -
 elgato.cameraHub.webcam.getSettings Device
@@ -423,6 +427,7 @@ points.add -
 points.awardAll -
 points.awardGroup -
 points.awardPresent -
+points.changeMany OwnData
 points.check -
 points.delete -
 points.get -
@@ -430,7 +435,7 @@ points.getDefinition -
 points.getMultiplier -
 points.leaderboard -
 points.remove -
-points.resetAll -
+points.resetAll OwnData
 points.resetUser -
 points.set -
 points.setGroupMultiplier -
