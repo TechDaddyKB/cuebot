@@ -133,7 +133,7 @@ public sealed class CompanionLiveDemo
         }
     }
 
-    /// <summary>A small stream deck with the demo's actions.</summary>
+    /// <summary>A stream deck of two pages with the demo's actions, and two smaller decks, so the app has something to choose.</summary>
     private static void Deck(AppHost host)
     {
         DeckItem Button(string name, int row, int column, string action, string icon, string color) => new()
@@ -141,26 +141,45 @@ public sealed class CompanionLiveDemo
             Name = name, Row = row, Column = column, Action = action,
             States = [new DeckItemState { Title = name, Icon = icon, Background = color }],
         };
-        host.Get<DeckService>().Save(new DeckDefinition
+        var decks = host.Get<DeckService>();
+        decks.Save(new DeckDefinition
         {
             Name = "Stream deck",
-            Rows = 2,
+            Rows = 3,
             Columns = 4,
             Pages =
             [
                 new DeckPage
                 {
+                    Name = "Live",
                     Items =
                     [
-                        Button("Starting", 0, 0, "Stream starting", "play", "#2e7d32"),
-                        Button("BRB", 0, 1, "BRB scene", "coffee", "#6a1b9a"),
-                        Button("Hydrate", 0, 2, "Hydration break", "droplet", "#0277bd"),
-                        Button("Hype!", 0, 3, "Random hype sound", "zap", "#ef6c00"),
-                        Button("Death +1", 1, 0, "Death counter (Python)", "skull", "#c62828"),
-                        Button("Raid thanks", 1, 1, "Raid thank-you (C#)", "heart", "#ad1457"),
+                        Button("Starting", 0, 0, "Stream starting", "mdi:play", "#2e7d32"),
+                        Button("BRB", 0, 1, "BRB scene", "mdi:coffee", "#6a1b9a"),
+                        Button("Gameplay", 0, 2, "Gameplay scene", "mdi:gamepad-variant", "#1565c0"),
+                        Button("Hype!", 0, 3, "Random hype sound", "mdi:flash", "#ef6c00"),
+                        Button("Hydrate", 1, 0, "Hydration break", "mdi:water", "#0277bd"),
+                        Button("Death +1", 1, 1, "Death counter (Python)", "mdi:skull", "#c62828"),
+                        Button("Raid thanks", 1, 2, "Raid thank-you (C#)", "mdi:heart", "#ad1457"),
+                        Button("Shout-out", 1, 3, "Thank new followers", "mdi:bullhorn", "#5d4037"),
                     ],
                 },
+                new DeckPage
+                {
+                    Name = "Sounds",
+                    Items = [Button("Hype!", 0, 0, "Random hype sound", "mdi:flash", "#ef6c00"), Button("Big entrance", 0, 1, "Big entrance", "mdi:trumpet", "#283593")],
+                },
             ],
+        });
+        decks.Save(new DeckDefinition
+        {
+            Name = "Games", Rows = 3, Columns = 2,
+            Pages = [new DeckPage { Items = [Button("Death +1", 0, 0, "Death counter (Python)", "mdi:skull", "#c62828"), Button("Gameplay", 0, 1, "Gameplay scene", "mdi:gamepad-variant", "#1565c0")] }],
+        });
+        decks.Save(new DeckDefinition
+        {
+            Name = "Moderation", Rows = 2, Columns = 2,
+            Pages = [new DeckPage { Items = [Button("Hydrate", 0, 0, "Hydration break", "mdi:water", "#0277bd")] }],
         });
     }
 }
