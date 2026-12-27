@@ -56,7 +56,9 @@ public sealed partial class CommandRequirements
                     if (!Enum.IsDefined(rule.Comparison) || string.IsNullOrWhiteSpace(rule.Name)
                         || ranks?.Meets(viewer.Platform, viewer.Id, rule.Currency ?? "", rule.Name, rule.Comparison) is not bool met)
                         return new("That rank isn't set up.", index);
-                    if (!met) return new("You don't have the required rank.", index);
+                    var standing = ranks.Variables(viewer.Platform, viewer.Id, rule.Currency ?? "");
+                    if (!met) return new("You don't have the required rank.", index) { Variables = standing };
+                    viewer.Rank ??= standing;
                     break;
                 case RequirementKind.Viewers:
                     if (seenThreshold || rule.Amount < 1 || rule.Seconds < 0)

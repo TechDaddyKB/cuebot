@@ -21,17 +21,27 @@ internal sealed class ReviewedActions(ProfileService profile) : ICommandActionRe
 public interface ICommandRanks
 {
     bool? Meets(string platform, string userId, string currency, string rank, RankComparison comparison);
+
+    /// <summary>The viewer's rank as variables for the command's action and replies (%rankName%, %nextRankName%...).</summary>
+    IReadOnlyDictionary<string, object?>? Variables(string platform, string userId, string currency) => null;
 }
 
 public sealed record CommandParticipant(IReadOnlyDictionary<string, object?> Chat, CommandMatch Match)
 {
     public Dictionary<string, object?> Inputs { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>From the first rank rule. A typed word with the same name wins.</summary>
+    internal IReadOnlyDictionary<string, object?>? Rank { get; set; }
     internal string Platform => Chat.GetString("platform");
     internal string Id => Chat.GetString("userId");
     internal string User => Chat.GetString("userName") is { Length: > 0 } name ? name : Chat.GetString("user");
 }
 
-public sealed record CommandFailure(string Reason, int Index = -1, TimeSpan Remaining = default);
+public sealed record CommandFailure(string Reason, int Index = -1, TimeSpan Remaining = default)
+{
+    /// <summary>What the reply to this failure can use besides the command's own variables.</summary>
+    internal IReadOnlyDictionary<string, object?>? Variables { get; init; }
+}
 
 /// <summary>
 /// What was charged, with one receipt per run. Refund a run that never started, or on an explicit later refund.

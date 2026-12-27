@@ -40,7 +40,7 @@ public sealed partial class CommandService
         try
         {
             var events = admission.Runs.Select(run => Trigger(command, run.Match,
-                CommandStore.UserKey(run.Platform, run.Id, run.User), CommandArgs(command, run.Match, run.Chat), run.Inputs)).ToArray();
+                CommandStore.UserKey(run.Platform, run.Id, run.User), CommandArgs(command, run.Match, run.Chat), run.Inputs, run.Rank)).ToArray();
             results.AddRange(events);
             if (engine is null)
             {
@@ -137,6 +137,7 @@ public sealed partial class CommandService
             TimeSpan.Zero).Allowed) return null;
         var text = !string.IsNullOrWhiteSpace(rule?.FailureReply) ? rule.FailureReply :
             !waiting && !string.IsNullOrWhiteSpace(feedback.DefaultReply) ? feedback.DefaultReply : failure.Reason;
+        foreach (var (key, value) in failure.Variables ?? new Dictionary<string, object?>()) args.TryAdd(key, value);
         // A template, so the viewer's name goes in as a variable and is never read as one.
         var name = args.GetString("userName").Length > 0 ? "userName" : "user";
         string? reply = null;
