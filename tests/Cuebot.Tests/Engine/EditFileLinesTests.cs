@@ -45,6 +45,19 @@ public sealed class EditFileLinesTests : IDisposable
         Assert.Equal("bob\n", File.ReadAllText(File_));
     }
 
+    [Theory]
+    [InlineData("one\r\ntwo\nthree\r\n", "one\r\nchanged\nthree\r\n")]
+    [InlineData("one\rtwo\rthree", "one\rchanged\rthree")]
+    public async Task Replacing_a_line_keeps_each_original_line_ending(string original, string expected)
+    {
+        var encoding = new UTF8Encoding(true);
+        File.WriteAllText(File_, original, encoding);
+
+        Assert.True(await Edit(("action", EditFileLinesSubAction.Replace), ("lineNumber", "2"), ("content", "changed")));
+
+        Assert.Equal(encoding.GetPreamble().Concat(encoding.GetBytes(expected)), File.ReadAllBytes(File_));
+    }
+
     [Fact]
     public async Task Refuses_bad_requests_and_leaves_the_file_alone()
     {

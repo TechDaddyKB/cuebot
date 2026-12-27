@@ -28,6 +28,8 @@ public sealed class EditFileLinesSubAction(Random? random = null) : ISubActionHa
     private static readonly ConcurrentDictionary<string, SemaphoreSlim> Locks =
         new(OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase);
 
+    private readonly record struct Line(string Text, string Ending = "");
+
     public string TypeId => Id;
     public string Category => SystemCategories.Files;
     public string DisplayName => "Change lines in a file";
@@ -93,7 +95,7 @@ public sealed class EditFileLinesSubAction(Random? random = null) : ISubActionHa
         var rng = random ?? Random.Shared;
         if (action == Add)
         {
-            lines.Add(content);
+            lines.Add(new Line(content));
             context.Args["lineNumber"] = lines.Count;
             changed = true;
             endsWithNewLine = true;
@@ -108,7 +110,7 @@ public sealed class EditFileLinesSubAction(Random? random = null) : ISubActionHa
                     : throw new ArgumentException($"Cannot insert at line {Number(p)}: the file has {lines.Count} line(s)."),
                 _ => throw new ArgumentException($"Insert needs \"{AtNumber}\" or \"{AtRandom}\"."),
             };
-            lines.Insert(index, content);
+            lines.Insert(index, new Line(content));
             context.Args["lineNumber"] = index + 1;
             changed = true;
             if (!exists) endsWithNewLine = true;
@@ -118,12 +120,12 @@ public sealed class EditFileLinesSubAction(Random? random = null) : ISubActionHa
             var found = Matches(p, lines, where, rng);
             if (found.Count > 0)
             {
-                context.Args["removedLine"] = lines[found[0]];
+                context.Args["removedLine"] = lines[found[0]].Text;
                 context.Args["lineNumber"] = found[0] + 1;
                 changed = true;
                 for (var i = found.Count - 1; i >= 0; i--)
                 {
-                    if (action == Replace) lines[found[i]] = content;
+                    if (action == Replace) lines[found[i]] = lines[found[i]] with { Text = content };
                     else lines.RemoveAt(found[i]);
                 }
             }
@@ -135,8 +137,15 @@ public sealed class EditFileLinesSubAction(Random? random = null) : ISubActionHa
 
         context.Args["lineCount"] = lines.Count;
         if (!changed) return;
-        var text = string.Join(newLine, lines) + (endsWithNewLine && lines.Count > 0 ? newLine : "");
-        await WriteAsync(path, text, encoding, ct).ConfigureAwait(false);
+        var text = new StringBuilder();
+        for (var i = 0; i < lines.Count; i++)
+        {
+            var line = lines[i];
+            text.Append(line.Text);
+            if (i < lines.Count - 1 || endsWithNewLine)
+                text.Append(line.Ending.Length > 0 ? line.Ending : newLine);
+        }
+        await WriteAsync(path, text.ToString(), encoding, ct).ConfigureAwait(false);
         context.Args["fileChanged"] = true;
     }
 
@@ -146,7 +155,7 @@ public sealed class EditFileLinesSubAction(Random? random = null) : ISubActionHa
             : throw new ArgumentException($"'{p["lineNumber"]}' is not a line number.");
 
     /// <summary>The 0-based lines to change, in order.</summary>
-    private static List<int> Matches(ParameterValues p, List<string> lines, string where, Random rng)
+    private static List<int> Matches(ParameterValues p, List<Line> lines, string where, Random rng)
     {
         if (where == AtNumber)
             return Number(p) is var n && n >= 1 && n <= lines.Count ? [n - 1] : [];
@@ -156,12 +165,12 @@ public sealed class EditFileLinesSubAction(Random? random = null) : ISubActionHa
         // An empty search text would match every line.
         if (find.Length == 0) throw new ArgumentException("No text to look for.");
         var found = Enumerable.Range(0, lines.Count).Where(i => where == Equal
-            ? lines[i].Equals(find, StringComparison.OrdinalIgnoreCase)
-            : lines[i].Contains(find, StringComparison.OrdinalIgnoreCase));
+            ? lines[i].Text.Equals(find, StringComparison.OrdinalIgnoreCase)
+            : lines[i].Text.Contains(find, StringComparison.OrdinalIgnoreCase));
         return [.. p.GetBool("every") ? found : found.Take(1)];
     }
 
-    private static async Task<(List<string> Lines, Encoding Encoding, string NewLine, bool EndsWithNewLine)> ReadAsync(
+    private static async Task<(List<Line> Lines, Encoding Encoding, string NewLine, bool EndsWithNewLine)> ReadAsync(
         string path, bool exists, CancellationToken ct)
     {
         Encoding encoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
@@ -183,11 +192,27 @@ public sealed class EditFileLinesSubAction(Random? random = null) : ISubActionHa
         }
         if (text.Contains('\0')) throw new InvalidOperationException($"{path} is not a text file, so Cuebot will not change it.");
 
-        var newLine = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : text.Contains('\n') ? "\n" : Environment.NewLine;
-        var ends = text.EndsWith('\n');
-        var body = ends ? text[..^(text.EndsWith("\r\n", StringComparison.Ordinal) ? 2 : 1)] : text;
-        List<string> lines = text.Length == 0 ? [] : [.. body.Split('\n').Select(l => l.EndsWith('\r') ? l[..^1] : l)];
-        return (lines, encoding, newLine, ends);
+        var lines = new List<Line>();
+        for (var start = 0; start < text.Length;)
+        {
+            var length = text.AsSpan(start).IndexOfAny('\r', '\n');
+            if (length < 0)
+            {
+                lines.Add(new Line(text[start..]));
+                break;
+            }
+            var end = start + length;
+            var ending = text[end] switch
+            {
+                '\n' => "\n",
+                _ when end + 1 < text.Length && text[end + 1] == '\n' => "\r\n",
+                _ => "\r",
+            };
+            lines.Add(new Line(text[start..end], ending));
+            start = end + ending.Length;
+        }
+        var newLine = lines.Count > 0 && lines[0].Ending.Length > 0 ? lines[0].Ending : Environment.NewLine;
+        return (lines, encoding, newLine, lines.Count > 0 && lines[^1].Ending.Length > 0);
     }
 
     private static async Task WriteAsync(string path, string text, Encoding encoding, CancellationToken ct)
