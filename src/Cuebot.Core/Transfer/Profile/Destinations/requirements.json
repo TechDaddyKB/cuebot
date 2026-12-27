@@ -1,14 +1,14 @@
 {
   "area": "requirement",
   "entries": [
-    {"key":"ArgumentsRequirementModel","status":"planned","targets":[{"kind":"feature","id":"CommandMatcher"}],"reason":"req_typed_arguments","plan":"phase1.6"},
-    {"key":"CooldownRequirementModel","status":"planned","targets":[{"kind":"feature","id":"CooldownTracker"}],"reason":"req_cooldown_groups","plan":"phase1.6"},
-    {"key":"CurrencyRequirementModel","status":"planned","targets":[{"kind":"subAction","id":"points.check"},{"kind":"subAction","id":"points.spend"}],"reason":"req_check_charge_refund","plan":"phase1.6"},
-    {"key":"InventoryRequirementModel","status":"kept","reason":"req_inventory_deferred","plan":"phase5"},
-    {"key":"RankRequirementModel","status":"planned","targets":[{"kind":"store","id":"PointsService"}],"reason":"req_rank_tables","plan":"phase3.17"},
-    {"key":"RequirementsSetModel","status":"planned","targets":[{"kind":"feature","id":"CommandService"}],"reason":"req_check_charge_refund","plan":"phase1.6"},
-    {"key":"RoleRequirementModel","status":"planned","targets":[{"kind":"setting","id":"CommandDefinition.AllowedGroups"},{"kind":"setting","id":"CommandDefinition.MinimumRole"}],"reason":"req_role_explicit_groups","plan":"phase1.6"},
-    {"key":"SettingsRequirementModel","status":"planned","targets":[{"kind":"feature","id":"CommandService"}],"reason":"req_chat_options","plan":"phase3.14"},
-    {"key":"ThresholdRequirementModel","status":"planned","targets":[{"kind":"feature","id":"CommandService"}],"reason":"req_threshold_viewers","plan":"phase1.6"}
+    {"key":"ArgumentsRequirementModel","status":"works","targets":[{"kind":"feature","id":"CommandMatcher"}],"reason":"req_typed_arguments","plan":"done"},
+    {"key":"CooldownRequirementModel","status":"works","targets":[{"kind":"feature","id":"CooldownTracker"}],"reason":"req_cooldown_groups","plan":"done"},
+    {"key":"CurrencyRequirementModel","status":"works","targets":[{"kind":"store","id":"CommandStore"}],"reason":"req_check_charge_refund","plan":"done"},
+    {"key":"InventoryRequirementModel","status":"needsYou","reason":"req_inventory_deferred","plan":"done"},
+    {"key":"RankRequirementModel","status":"works","targets":[{"kind":"store","id":"PointsService"}],"reason":"req_rank_tables","plan":"done"},
+    {"key":"RequirementsSetModel","status":"works","targets":[{"kind":"feature","id":"CommandService"}],"reason":"req_check_charge_refund","plan":"done"},
+    {"key":"RoleRequirementModel","status":"works","targets":[{"kind":"store","id":"CommandStore"}],"reason":"req_role_explicit_groups","plan":"done"},
+    {"key":"SettingsRequirementModel","status":"differs","reason":"req_chat_options","plan":"done"},
+    {"key":"ThresholdRequirementModel","status":"works","targets":[{"kind":"feature","id":"CommandService"}],"reason":"req_threshold_viewers","plan":"done"}
   ]
 }

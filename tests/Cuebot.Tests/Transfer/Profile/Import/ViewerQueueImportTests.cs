@@ -170,6 +170,7 @@ public sealed class ViewerQueueImportTests : IAsyncLifetime
         var plan = (await _w.ImportAsync()).Plan;
         Assert.True(Queue.Settings.SubscribersFirst);
         Assert.Contains(plan.Report.Items, i => i.Name == "Subscribers first in the viewer queue" && i.Outcome == MoveOutcome.Ready);
+        Assert.True(Assert.Single(plan.Items, i => i.Name == "Subscribers first in the viewer queue").IsWritten);
         Assert.False((await _w.ImportAsync()).Plan.HasChanges);
         await H.Import.UndoAsync();
         Assert.False(Queue.Settings.SubscribersFirst);

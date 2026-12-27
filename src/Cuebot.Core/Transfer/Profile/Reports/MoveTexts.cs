@@ -29,7 +29,7 @@ public static class MoveTexts
         MoveOutcome.NeedsYou => "Something only you can do, like pick a file or sign in.",
         MoveOutcome.NeedsALook => "Cuebot cannot tell if it will work. Check it yourself.",
         MoveOutcome.Later => "Cuebot cannot do this yet. It is kept as a note and does not run.",
-        MoveOutcome.StaysOff => "Cuebot has nothing for a part of it. It is kept, but does not run.",
+        MoveOutcome.StaysOff => "Check the reason for each item. Some stay in your original backup. Others come over switched off.",
         _ => "The backup is damaged here.",
     };
 

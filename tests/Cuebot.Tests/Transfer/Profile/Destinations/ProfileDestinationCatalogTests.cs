@@ -21,22 +21,22 @@ public sealed class ProfileDestinationCatalogTests
         // Expected counts from the storage, action, event, requirement, and overlay research ledgers:
         // - setting: 299 SettingsV3Model + 31 ApplicationSettingsV2Model + 1 hotfix setting (SettingsRestoreRequestID) = 331
         // - field: 489 non-settings fields across 90 models + 11 hotfix fields (3 TwitchRewardMigrationModel + 8 RecoveryRecord) + 47 nested fields and aliases = 547
-        //   plus 877 action, overlay and nested fields from the reader.
+        //   plus 877 reader fields and 78 additional columns and nested fields.
         // - action: 391 action type+mode rows across all 58 action types (0..57) + 5 streaming software target rows = 396
         // - event: 231 numbered event entries
         // - overlayWidget: 24 overlay item/widget kinds (0..21, 998, 999)
         // - requirement: 9 (8 concrete requirement kinds + RequirementsSetModel container)
         // - databaseTable: 6 SQLite tables (Commands, ImportedUsers, Quotes, SettingsBackupHistory, Statistics, Users)
-        // - recordType: 278 (22 command types + 18 game types + 113 stored record types + 125 reader types)
+        // - recordType: 287 (22 command types + 18 game types + 113 stored record types + 125 reader types + 9 further records)
         Assert.Equal(331, Catalog.ByArea[DestinationArea.Setting].Count);
-        Assert.Equal(1424, Catalog.ByArea[DestinationArea.Field].Count);
+        Assert.Equal(1502, Catalog.ByArea[DestinationArea.Field].Count);
         Assert.Equal(396, Catalog.ByArea[DestinationArea.Action].Count);
         Assert.Equal(231, Catalog.ByArea[DestinationArea.Event].Count);
         Assert.Equal(24, Catalog.ByArea[DestinationArea.OverlayWidget].Count);
         Assert.Equal(9, Catalog.ByArea[DestinationArea.Requirement].Count);
         Assert.Equal(6, Catalog.ByArea[DestinationArea.DatabaseTable].Count);
-        Assert.Equal(278, Catalog.ByArea[DestinationArea.RecordType].Count);
-        Assert.Equal(2699, Catalog.All.Count);
+        Assert.Equal(287, Catalog.ByArea[DestinationArea.RecordType].Count);
+        Assert.Equal(2786, Catalog.All.Count);
 
         // Every action type number 0..57 is represented.
         for (var typeNum = 0; typeNum <= 57; typeNum++)
@@ -46,13 +46,16 @@ public sealed class ProfileDestinationCatalogTests
     [Fact]
     public void Every_field_has_a_record_and_private_content_requires_review()
     {
+        var oldHtml = Catalog.LookupField("OverlayItemV3ModelBase", "OldCustomHTML");
+        Assert.True(oldHtml.Sensitive);
+        Assert.Equal(DestinationStatus.LeftOut, oldHtml.Status);
         foreach (var field in Catalog.ByArea[DestinationArea.Field])
         {
             var model = field.Key.Split('.')[0];
             Assert.True(Catalog.Lookup(DestinationArea.RecordType, $"Record:{model}").IsKnown, model);
         }
         foreach (var key in new[] { "WebRequestActionModel.CustomHeaders", "ScriptActionModel.Script",
-            "OverlayEndpointV3Model.Head", "OverlayOutputV3Model.Javascript", "OverlayItemV3ModelBase.OldCustomHTML" })
+            "OverlayEndpointV3Model.Head", "OverlayOutputV3Model.Javascript" })
         {
             var field = Catalog.Lookup(key);
             Assert.Equal(DestinationStatus.NeedsYou, field.Status);
@@ -139,7 +142,7 @@ public sealed class ProfileDestinationCatalogTests
 
             if (entry.Status == DestinationStatus.Planned)
             {
-                Assert.StartsWith("phase", entry.PlanStage, StringComparison.Ordinal);
+                Assert.Equal("phase5", entry.PlanStage);
             }
         }
     }
@@ -223,7 +226,7 @@ public sealed class ProfileDestinationCatalogTests
         foreach (var field in new[] { "UserID", "BotID", "ChannelID" })
         {
             var entry = Catalog.LookupField("StreamingPlatformAuthenticationSettingsModel", field);
-            Assert.Equal(DestinationStatus.Kept, entry.Status);
+            Assert.Equal(DestinationStatus.LeftOut, entry.Status);
             Assert.True(entry.Sensitive);
         }
 
@@ -241,7 +244,7 @@ public sealed class ProfileDestinationCatalogTests
             Assert.Equal(DestinationStatus.Secret, Catalog.Lookup(key).Status);
 
         Assert.Equal(DestinationStatus.LeftOut, Catalog.LookupSetting("SettingsV3Model", "AdditionalSettings").Status);
-        Assert.Equal(DestinationStatus.Kept, Catalog.LookupField("YouTubeUserPlatformV2Model", "MemberLevels").Status);
+        Assert.Equal(DestinationStatus.LeftOut, Catalog.LookupField("YouTubeUserPlatformV2Model", "MemberLevels").Status);
 
         var historyTable = Catalog.LookupDatabaseTable("SettingsBackupHistory");
         Assert.Equal(DestinationStatus.Secret, historyTable.Status);
@@ -323,13 +326,13 @@ public sealed class ProfileDestinationCatalogTests
     }
 
     [Theory]
-    [InlineData("1:Chat/message as bot", DestinationStatus.Differs, "phase3.14")]
+    [InlineData("1:Chat/message as bot", DestinationStatus.Differs, "done")]
     [InlineData("20:Command/1 Disable", DestinationStatus.Works, "done")]
     [InlineData("25:Twitch/4 RunAd", DestinationStatus.Differs, "done")]
     [InlineData("25:Twitch/26 WarnUser", DestinationStatus.Works, "done")]
     [InlineData("18:StreamingSoftware (OBS target)/12 SaveSourceScreenshot", DestinationStatus.NeedsYou, "done")]
     [InlineData("53:Aitum/4 GetStatus", DestinationStatus.Kept, "phase5")]
-    [InlineData("UserV2Model.OnlineViewingMinutes", DestinationStatus.Planned, "phase3.20")]
+    [InlineData("UserV2Model.OnlineViewingMinutes", DestinationStatus.Differs, "done")]
     [InlineData("998:JavascriptScript", DestinationStatus.NeedsYou, "done")]
     [InlineData("54:Streamfog/0 ApplyLens", DestinationStatus.Kept, "notPlanned")]
     [InlineData("211:TwitchChannelUnfollowed", DestinationStatus.Kept, "notPlanned")]
@@ -346,7 +349,7 @@ public sealed class ProfileDestinationCatalogTests
     {
         Assert.Equal("points.spend", Catalog.Lookup("2:Consumables/1 SubtractFromUser").Destination?.Id);
         var shared = Catalog.LookupSetting("SettingsV3Model", "TwitchAllowSharedChatEvents");
-        Assert.Equal(DestinationStatus.Differs, shared.Status);
+        Assert.Equal(DestinationStatus.LeftOut, shared.Status);
         Assert.Empty(shared.Targets);
     }
 

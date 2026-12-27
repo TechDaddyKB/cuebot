@@ -104,6 +104,13 @@ Keep the original backup private. It can contain passwords, viewer names and not
 and leaves the original alone. The copy stays out of Cuebot backups and problem reports. If Cuebot closes unexpectedly,
 it tries to remove the copy the next time it starts.
 
+Inventories, stream passes, shop purchases and past statistics stay only in your original backup.
+Keep it if you need those records. Check the report for settings you need to set up again, including giveaways.
+
+During a trial both bots can answer chat. Cuebot starts with `!points`, `!top` and `!slots` on.
+An enabled command with the same word takes the built-in command’s place in Cuebot.
+Turn off duplicate replies before you test.
+
 After an import, Cuebot keeps old points, notes and strikes of your viewers for at least 60 days, so that you can undo it. You get at least a week after the notice. The viewers who
 still wait for a match stay until you give them their points, leave them out or finish the import.
 [Finish for good](../start/moving-from-streamer-bot.md#undo-or-finish) deletes both now. Older Cuebot backups can still

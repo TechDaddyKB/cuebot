@@ -22,7 +22,7 @@ public sealed record ServiceStepRow(string Name, string Kind, int Type, string F
 public static class ServiceStepTable
 {
     private const string Note = "note";
-    private const string Default = "one global default", RewardAgain = "must recreate Twitch channel point rewards", KickAgain = "must recreate Kick channel point rewards";
+    private const string Default = "no global default", RewardAgain = "Check your Twitch rewards", KickAgain = "Check your Kick rewards";
     private const string OtherPlayer = "controls another player", NoAnswer = "does not automatically tell chat", KickNoAnswer = "does not post the error in chat";
     private const string BottomCopy = "bottom copy", Test = "Test it first", Json = "sent through a local web request", Failure = "can stop the rest of the steps";
 

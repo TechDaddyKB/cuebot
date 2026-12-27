@@ -82,8 +82,7 @@ public sealed class MoveReportCatalogTests
     {
         DestinationStatus.Works => MoveOutcome.Ready,
         DestinationStatus.Differs => MoveOutcome.Differs,
-        DestinationStatus.Planned when entry.PlanStage.StartsWith("phase4", StringComparison.Ordinal) => MoveOutcome.Later,
-        DestinationStatus.Planned => MoveOutcome.Ready,
+        DestinationStatus.Planned => MoveOutcome.Later,
         DestinationStatus.NeedsYou or DestinationStatus.Secret => MoveOutcome.NeedsYou,
         DestinationStatus.Kept or DestinationStatus.LeftOut => MoveOutcome.StaysOff,
         _ => MoveOutcome.NeedsALook,
