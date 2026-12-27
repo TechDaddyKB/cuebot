@@ -4,6 +4,7 @@ using Cuebot.Core.Actions;
 using Cuebot.Core.Overlays;
 using Cuebot.Core.Overlays.Widgets;
 using Cuebot.Core.Subathon;
+using Cuebot.Core.Transfer;
 using Cuebot.Core.Transfer.Profile;
 using Cuebot.Core.Transfer.Profile.Destinations;
 using Cuebot.Core.Transfer.Profile.Import;
@@ -193,6 +194,49 @@ public sealed class OverlayImportTests : IAsyncLifetime
         Assert.DoesNotContain("doNotLoad", Host.Get<WidgetCodeStore>().Read(layer.ElementId.Value).Js);
         Assert.Contains(plan.Items.Single(i => i.Kind == "Widget").Notes, note => note.Contains("changed page code"));
         Assert.False(Host.Import.Planner.Plan(source).HasChanges);
+    }
+
+    [Fact]
+    public async Task Import_and_undo_wait_until_nobody_has_a_spin_open()
+    {
+        Add("Wheel", 17, "'EqualProbabilityForOutcomes':true,'Outcomes':[{'Name':'A'},{'Name':'B'}]");
+        var source = await _w.ReadAsync();
+        await Host.ImportAsync(source);
+        var wheels = Host.Get<Cuebot.Core.Overlays.Wheels.WheelService>();
+        var id = Assert.Single(Overlay.Layers).ElementId!.Value;
+        wheels.SpinWheel(id, new("twitch", "1", "Ann"));
+        _w.AddChat("Later", "later", [ImportWorld.Say("Hi")]);
+        var newer = Host.Import.Planner.Plan(await _w.ReadAsync());
+        var before = Host.State();
+        var refused = await Assert.ThrowsAsync<ImportFailedException>(() => Host.Import.ApplyAsync(newer));
+        Assert.Contains("prize wheel", refused.Message);
+        Assert.Contains("prize wheel", (await Assert.ThrowsAsync<ImportFailedException>(Host.Import.UndoAsync)).Message);
+        Assert.Equal(before, Host.State());
+        Host.Get<ElementStore>().Delete(id);   // the spin on screen still counts
+        Assert.True(wheels.IsOpen);
+    }
+
+    [Theory]
+    [InlineData("'Outcomes':[{'Name':'A','Probability':50},{'Name':'B','Probability':40}]")]
+    [InlineData("'Outcomes':[{'Name':'A','Probability':-10},{'Name':'B','Probability':110}]")]
+    [InlineData("'Outcomes':[{'Name':'A','Probability':'NaN'},{'Name':'B','Probability':100}]")]
+    [InlineData("'Outcomes':[{'Name':'A','Probability':33.333},{'Name':'B','Probability':66.667}]")]
+    [InlineData("'Outcomes':[{'Name':'A','Probability':1e300},{'Name':'B','Probability':0}]")]
+    [InlineData("'Outcomes':[{'Name':'A','Probability':50,'Modifier':-5},{'Name':'B','Probability':50}]")]
+    [InlineData("'Outcomes':[{'Name':'A','Probability':100}]")]
+    public async Task A_wheel_whose_chances_do_not_fit_stays_behind_and_the_report_says_the_same(string fields)
+    {
+        Add("Wheel", 17, fields);
+        _w.AddChat("Spin", "spin", [Step("OverlayActionModel", 5, new() { ["WheelID"] = Id(10) })]);
+        var source = await _w.ReadAsync();
+        var report = MoveReportText.Text(MoveReportBuilder.Build(source));
+        var plan = (await Host.ImportAsync(source)).Plan;
+        var item = plan.Items.Single(i => i.Kind == "Widget");
+        Assert.Equal(ProfileImportStatus.Skipped, item.Status);
+        Assert.False(string.IsNullOrWhiteSpace(item.Why));
+        Assert.Contains(item.Why!, report);
+        Assert.False(Host.Action("Spin").Enabled);
+        Assert.DoesNotContain(Host.Action("Spin").SubActions, s => s.Type == "wheel.spin");
     }
 
     [Fact]
