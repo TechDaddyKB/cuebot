@@ -183,7 +183,7 @@ internal sealed partial class WidgetPlan
     private void TimerWidget()
     {
         var seconds = _item.Number("InitialAmount");
-        if (!double.IsFinite(seconds) || seconds < 1)
+        if (!double.IsFinite(seconds) || seconds is < 1 or > int.MaxValue)
         {
             None("Its starting time could not be read.");
             return;
@@ -212,12 +212,20 @@ internal sealed partial class WidgetPlan
         // Each amount counts from the last one, unless they were saved as totals.
         if (_item.Integer("SegmentType") == 0)
             for (var i = 1; i < steps.Count; i++) steps[i] = steps[i] with { Points = steps[i].Points + steps[i - 1].Points };
+        if (steps.Any(s => !double.IsFinite(s.Points)))
+        {
+            None("The goal amounts add up to a number that is too large.");
+            return;
+        }
         var start = _item.Number("StartingAmountCustom") is var n && double.IsFinite(n) && n > 0 ? n : 0;
         switch (_item.Choice("GoalType")?.Number ?? 0)
         {
             case 0:
                 Target = "goalladder";
-                Ladder = new GoalLadder { Points = start, Steps = SubathonService.SortSteps(steps.Select(s => new GoalStep { Name = s.Name, Points = s.Points })), Values = Values() };
+                Ladder = new GoalLadder { Points = start, Steps = SubathonService.SortSteps(steps.Select((s, i) => new GoalStep
+                {
+                    Name = s.Name.Length > 0 ? s.Name : "Goal " + (i + 1).ToString(CultureInfo.InvariantCulture), Points = s.Points,
+                })), Values = Values() };
                 Settings["flash"] = true;
                 Style("textSize", "textColor", 8, 80);
                 break;

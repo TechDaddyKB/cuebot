@@ -45,6 +45,41 @@ public sealed class OverlayImportTests : IAsyncLifetime
     }
 
     private JsonObject Data(OverlayLayer layer) => WidgetCode.ParseObject(Host.Get<WidgetCodeStore>().Read(layer.ElementId!.Value).Data);
+    [Fact]
+    public async Task Timers_and_goals_with_matching_names_each_show_their_own_progress()
+    {
+        Add("PersistentTimer", 8, "'InitialAmount':60", "Live", 10);
+        Add("PersistentTimer", 8, "'InitialAmount':120", "LIVE", 11);
+        Add("Goal", 11, "'Segments':[{'Amount':10}]", "Target", 12);
+        Add("Goal", 11, "'Segments':[{'Amount':20}]", "Target", 13);
+        await _w.ImportAsync();
+        var service = Host.Get<SubathonService>();
+        Assert.Equal(["Live", "LIVE (2)"], service.Timers().Select(t => t.Name));
+        Assert.Equal(["Target", "Target (2)"], service.Goals().Select(g => g.Name));
+        Assert.Equal(["Live", "LIVE (2)", "Target", "Target (2)"], Overlay.Layers.Select(l => (Data(l)["timer"] ?? Data(l)["goal"])!.ToString()));
+        Assert.False((await _w.ImportAsync()).Plan.HasChanges);
+    }
+
+    [Fact]
+    public async Task Unnamed_goals_keep_their_thresholds()
+    {
+        Add("Goal", 11, "'Segments':[{'Amount':10},{'Name':'Finish','Amount':25}]");
+        await _w.ImportAsync();
+        Assert.Equal([10d, 35d], Host.Get<SubathonService>().Goals().Single().Steps.Select(s => s.Points));
+    }
+
+    [Theory]
+    [InlineData("PersistentTimer", 8, "'InitialAmount':1e100")]
+    [InlineData("Goal", 11, "'Segments':[{'Name':'A','Amount':1e308},{'Name':'B','Amount':1e308}]")]
+    public async Task Impossible_amounts_are_reported_before_a_timer_or_goal_is_created(string type, int number, string fields)
+    {
+        Add(type, number, fields);
+        var item = (await _w.ImportAsync()).Plan.Items.Single(i => i.Kind == "Widget");
+        Assert.Equal(ProfileImportStatus.Skipped, item.Status);
+        Assert.Contains(item.Reasons, r => r.Text == item.Why);
+        Assert.Empty(Overlay.Layers);
+    }
+
 
     // One row for each kind of widget that comes over: its settings, what it becomes, and the differences told.
     [Theory]
