@@ -176,6 +176,8 @@ public sealed class GlobalVariables : IDisposable
 
     private string? ValidateTextFile(string path)
     {
+        if (!OperatingSystem.IsWindows() && path.StartsWith("//", StringComparison.Ordinal))
+            return "Pick a local file using a path that starts with a single slash.";
         if (!Path.IsPathFullyQualified(path)) return "Give the whole path of the file, starting from the drive or the top folder.";
         try
         {

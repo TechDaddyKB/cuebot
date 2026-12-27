@@ -123,6 +123,15 @@ public sealed class CounterTests : IDisposable
     }
 
     [Fact]
+    public void Mac_rejects_Windows_counter_paths_instead_of_treating_a_share_as_local()
+    {
+        if (!OperatingSystem.IsMacOS()) return;
+        using var globals = Open();
+        foreach (var path in new[] { @"C:\stream\count.txt", @"\\host\share\count.txt", "//host/share/count.txt" })
+            Assert.NotNull(globals.TextFileProblem(path));
+    }
+
+    [Fact]
     public void Mac_accented_paths_cannot_use_one_file_for_two_counters()
     {
         if (!OperatingSystem.IsMacOS()) return;
