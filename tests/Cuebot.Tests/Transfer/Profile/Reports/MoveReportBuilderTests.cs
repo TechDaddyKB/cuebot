@@ -288,6 +288,17 @@ public sealed class MoveReportBuilderTests : IDisposable
     }
 
     [Fact]
+    public async Task Unsupported_names_and_ranks_cannot_hide_behind_a_shorter_working_code()
+    {
+        Chat("check", Text("$usernamex $usercoinsrank $userid $musicplayertitle $arg0text"));
+        var item = Item(await ReportAsync(), "check");
+        Assert.NotEqual(MoveOutcome.Ready, item.Outcome);
+        Assert.Contains(item.TextCodes, c => c.Name == "username" && c.Status == TextCodeStatus.Answered);
+        foreach (var missing in new[] { "usercoinsrank", "userid", "musicplayertitle", "arg0text" })
+            Assert.Contains(item.TextCodes, c => c.Name == missing && c.Status == TextCodeStatus.NotYet);
+    }
+
+    [Fact]
     public async Task Viewers_are_counted_by_what_happens_to_them()
     {
         _f.AddViewer("1", "one", 5);

@@ -1,0 +1,175 @@
+using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
+using Cuebot.Core.Actions;
+using Cuebot.Core.Transfer.Profile.Reports;
+
+namespace Cuebot.Core.Transfer.Profile.Import;
+
+/// <summary>Only the stored field is scanned. Each answer goes straight to the output, never into another template.</summary>
+internal sealed partial class SourceTextField(SourceTextRun run, ActionRunContext context)
+{
+    internal const int MaxLength = 65_536;
+    private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+    private readonly DateTimeOffset _now = context.Globals.Text.LocalNow();
+    private readonly Dictionary<string, string?> _answers = new(StringComparer.Ordinal);
+    private int _calls;
+
+    private string? Arg(string key) => context.Args.TryGetValue(key, out var value) ? VariableResolver.Format(value) : null;
+    private string? _platform;
+    private string Platform => _platform ??= PlatformOf();
+    private string PlatformOf()
+    {
+        // Direct platform events can carry just the event type. Chat and commands supply a platform.
+        var explicitName = Arg("platform");
+        var name = string.IsNullOrEmpty(explicitName) ? Arg("eventType")?.Split('.', 2)[0] : explicitName;
+        return name?.ToLowerInvariant() switch
+        {
+            "twitch" => "Twitch", "kick" => "Kick", "youtube" => "YouTube",
+            _ => explicitName ?? "",
+        };
+    }
+    private string? Value(string key) => Arg(key) ?? run.Read(Platform, "", key);
+
+    [GeneratedRegex(@"\\[\\%~$]|%[\p{L}\p{Nd}_.\[\]]+(?::[^%\r\n]{1,100})?%|~[\p{L}\p{Nd}_.\[\]]+(?::[^~\r\n]{1,100})?~|\$\p{L}[\p{L}\p{Nd}_]*(?::[0-9]+(?:[A-Za-z][A-Za-z0-9]*)?)?", RegexOptions.CultureInvariant)]
+    internal static partial Regex Token();
+
+    public string Render(string text, int depth = 0, bool math = false)
+    {
+        if (text.Length > MaxLength || depth > 8) throw new InvalidOperationException("The imported text is too long or nested too deeply.");
+        var output = new StringBuilder(text.Length);
+        var start = 0;
+        for (var token = Token().Match(text); token.Success; token = Token().Match(text, start))
+        {
+            if (++_calls > 1024) throw new InvalidOperationException("Too many text codes in one field.");
+            output.Append(text.AsSpan(start, token.Index - start));
+            start = token.Index + token.Length;
+            var raw = token.Value;
+            string? answer;
+            if (raw[0] == '\\') answer = raw[1..];
+            else if (raw[0] is '%' or '~')
+            {
+                // Resolve one authored variable in isolation. Unicode custom keys are outside the native grammar.
+                answer = raw.All(char.IsAscii) ? VariableResolver.Resolve(raw, context.Args, context.Globals.Get)
+                    : raw[0] == '%' ? Arg(raw[1..^1]) : context.Globals.Get(raw[1..^1]);
+            }
+            else if (start < text.Length && text[start] == '(' && IsFunction(raw) &&
+                TryCall(text, start, raw, depth, out var result, out var end))
+            {
+                answer = result;
+                start = end;
+            }
+            else
+            {
+                var code = TextCodes.Read(raw[1..], run.Names);
+                if (code.Status is TextCodeStatus.Unknown or TextCodeStatus.NotYet) answer = null;
+                else
+                {
+                    if (!_answers.TryGetValue(code.Name, out answer)) _answers[code.Name] = answer = Answer(code.Name);
+                    if (answer is not null) start = token.Index + 1 + code.Name.Length;
+                }
+            }
+            if (math && answer is not null && !decimal.TryParse(answer, NumberStyles.Float, Inv, out _))
+                return "?"; // an inserted value cannot supply operators or another expression
+            if (output.Length + (long)(answer ?? raw).Length > MaxLength) throw new InvalidOperationException("The imported text is too long.");
+            output.Append(answer ?? raw);
+        }
+        if (output.Length + text.Length - start > MaxLength) throw new InvalidOperationException("The imported text is too long.");
+        return output.Append(text.AsSpan(start)).ToString();
+    }
+
+    private string? Answer(string name)
+    {
+        if (TextCodes.Variables.TryGetValue(name, out var key)) return VariableResolver.Resolve("%" + key + "%", context.Args, context.Globals.Get);
+        if (TextCodes.Clock.Contains(name)) return _now.ToString(name switch
+        {
+            "date" => "d", "dateday" => "dd", "datemonth" => "MM", "datemonthname" => "MMMM",
+            "datetime" => "g", "dateyear" => "yyyy", "dayoftheweek" or "dayoftheweekname" => "dddd",
+            "time" => "t", "timedigits" => "HHmm", "timehour" => "HH", "timeminute" => "mm", "timesecond" => "ss",
+            _ => throw new InvalidOperationException(),
+        }, Inv);
+        if (TextCodes.Numbered().Match(name) is { Success: true } match) return Numbered(match);
+        if (name.StartsWith("lookup", StringComparison.Ordinal))
+        {
+            if (name == "lookupsuccess") return Arg("targetFound");
+            if (Same(Arg("targetFound"), "false")) return "";
+            return name switch
+            {
+                "lookupusername" => Arg("targetUserName"), "lookupdisplayname" => Arg("targetUser"),
+                "lookupid" => Arg("targetUserId"), "lookupavatarurl" => Arg("targetProfileImageUrl"), _ => null,
+            };
+        }
+        if (name.Contains("user", StringComparison.Ordinal)) return UserValue(name);
+        if (name.StartsWith("top", StringComparison.Ordinal)) return Leaders(name);
+        return name switch
+        {
+            "allargs" => string.Join(' ', Words),
+            "argcount" => Words.Length.ToString(Inv),
+            "argdelimitedcount" => Words.Length == 0 ? null : Delimited.Length.ToString(Inv),
+            "message" => Arg("userInput") ?? Arg("message"),
+            "lastmessage" => run.Services.Chat?.RecentMessages().LastOrDefault(m =>
+                (Platform.Length == 0 || Same(m.Platform, Platform)) && !run.Services.Chat.IsDeleted(m))?.Text,
+            "subsgiftedlifetimeamount" => Arg("cumulativeTotal") ?? Arg("totalGifted"),
+            "subsgiftedamount" => Arg("total") ?? Arg("gifts"),
+            "donationamount" => Arg("formattedAmount"),
+            "amountnumberdigits" when decimal.TryParse(Arg("amount"), NumberStyles.Float, Inv, out var amount)
+                && Math.Abs(amount) <= decimal.MaxValue / 100 => (decimal.Truncate(amount) * 100).ToString(Inv),
+            "donationamountnumberdigits" when decimal.TryParse(Arg("amount"), NumberStyles.Float, Inv, out var n)
+                && Math.Abs(n) <= decimal.MaxValue / 100 => (n * 100).ToString("G29", Inv),
+            "quotedatetime" => Date(Arg("quoteDate"))?.ToString("d", Inv),
+            "quotetotal" => run.Services.Quotes?.Count.ToString(Inv),
+            "quotelatest" => run.LastQuote.Value,
+            "quoterandom" => run.Services.Quotes?.RandomQuote()?.Text,
+            "streamingplatform" => Platform.Length == 0 ? null : Platform,
+            "streamcurrentscene" => Arg("obsScene") ?? Arg("slobsScene"),
+            "streamchattercount" => run.Services.Users is null || run.Present.Value is null ? null : Present.Count().ToString(Inv),
+            "streamstartdate" => Started?.ToString("d", Inv),
+            "streamstarttime" => Started?.ToString("t", Inv),
+            "streamstartdatetime" => Started?.ToString("g", Inv),
+            "streamuptimehours" => Uptime is { } h ? (h / 3600).ToString(Inv) : null,
+            "streamuptimeminutes" => Uptime is { } m ? (m / 60 % 60).ToString("00", Inv) : null,
+            "streamuptimeseconds" => Uptime is { } s ? (s % 60).ToString("00", Inv) : null,
+            "streamuptimetotal" => Uptime is { } t ? FormattableString.Invariant($"{t / 3600}:{t / 60 % 60:00}") : null,
+            _ => StreamValue(name),
+        };
+    }
+
+    private DateTimeOffset? Date(string? text) => DateTimeOffset.TryParse(text, Inv, DateTimeStyles.AssumeUniversal, out var date)
+        ? TimeZoneInfo.ConvertTime(date, context.Globals.Text.Clock.LocalTimeZone) : null;
+    private DateTimeOffset? Started => Date(Value("streamStartedAt") ?? Arg("startedAt"));
+    private long? Uptime => Same(Value("isLive"), "false") ? null
+        : long.TryParse(Arg("uptimeSeconds"), NumberStyles.None, Inv, out var t) ? t
+        : Started is { } start && start <= _now ? (long)(_now - start).TotalSeconds : null;
+    private static bool Same(string? a, string? b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+
+    private string[]? _words;
+    private string[] Words => _words ??= Arguments();
+    private string[] Arguments()
+    {
+        if (TextCodes.Number(Arg("inputCount") ?? "") is { } count)
+            return Enumerable.Range(0, Math.Min(4096, count)).Select(i => Arg("input" + i.ToString(Inv)) ?? "").ToArray();
+        if (Arg("input0") is not null)
+            return Enumerable.Range(0, 4096).Select(i => Arg("input" + i.ToString(Inv))).TakeWhile(s => s is not null).Cast<string>().ToArray();
+        return (Arg("rawInput") ?? Arg("input") ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+    }
+    private string[] Delimited => string.Join(' ', Words).Split('|', StringSplitOptions.RemoveEmptyEntries).Select(s => s.Trim()).ToArray();
+
+    private string? Numbered(Match match)
+    {
+        var first = int.Parse(match.Groups[2].Value, Inv);
+        var last = TextCodes.Number(match.Groups[3].Value);
+        switch (match.Groups[1].Value)
+        {
+            case "quote": return run.Services.Quotes?.Get(first)?.Text;
+            case "unicode": return ((char)first).ToString();
+            case "randomnumber":
+                return context.Globals.Text.Random.NextInt64(last.HasValue ? first : 1, (long)(last ?? Math.Max(1, first)) + 1).ToString(Inv);
+            case "argdelimited": return Delimited.ElementAtOrDefault(first - 1);
+            default:
+                if (last is { } end) return string.Join(' ', Words.Skip(first - 1).Take(end - first + 1));
+                var word = Words.ElementAtOrDefault(first - 1);
+                return match.Groups[4].Value == "text" ? word
+                    : decimal.TryParse(word, NumberStyles.Number, Inv, out var n) ? n.ToString(n == decimal.Truncate(n) ? "N0" : "N2", Inv) : null;
+        }
+    }
+}

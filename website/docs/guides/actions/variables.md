@@ -214,6 +214,17 @@ type is never run as a function. If a viewer writes `$math(1+1)$` in chat, it st
 To write a function name as plain text, put a `\` in front: `\$math(` stays `$math(`. Inside a function, `\,`, `\(`
 and `\)` write a comma or a bracket that is not part of the function.
 
+## Old codes in imported actions
+
+If the action editor says it understands old `$codes`, you can keep using them in that action.
+For example, `$targetusername` gives the name of the person you picked and `$arg1text` gives the first word after a command.
+Chat messages stay plain text, even when someone types a code.
+
+Cuebot changes matching codes like `$username` to `%userName%` when it brings the action over.
+A backslash before a percent sign or a tilde keeps that sign in the message.
+Check the move report for codes that need a different trigger or that Cuebot cannot fill in yet.
+If a lookup fails, the code stays in the text.
+
 ## Something wrong?
 
 | Problem | Fix |

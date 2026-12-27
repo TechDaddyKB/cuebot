@@ -6,6 +6,7 @@ using Cuebot.Core.BuiltIn;
 using Cuebot.Core.Chat;
 using Cuebot.Core.Events;
 using Cuebot.Core.Logging;
+using Cuebot.Core.Transfer.Profile.Import;
 using Cuebot.Core.Transfer.StreamerBot;
 using Cuebot.Core.Variables;
 
@@ -87,9 +88,13 @@ public sealed class ActionEngine : IDisposable
     private readonly bool _ownsQueues;
     private IDisposable? _subscription;
 
+    internal Func<SourceTextServices>? TextServices { get; }
+
     public ActionEngine(EventBus bus, ProfileService profile, Registry registry, GlobalVariables globals, AppLog log,
-        QueueService? queues = null, ActionHistory? history = null, IRandomSource? random = null, StreamLiveState? live = null)
+        QueueService? queues = null, ActionHistory? history = null, IRandomSource? random = null, StreamLiveState? live = null,
+        Func<SourceTextServices>? textServices = null)
     {
+        TextServices = textServices;
         _triggers = new TriggerEvaluator(registry, live ?? new StreamLiveState(), log, Source);
         _bus = bus;
         _profile = profile;
@@ -846,6 +851,7 @@ public sealed class ActionEngine : IDisposable
         }
         SubActionStarting?.Invoke(new SubActionStart(context.Action, step, handler, context.Args));
         ModInfluence.BeforeStep(context, handler, step);
+        if (context.Source is { } source) await source.PrepareAsync(context, handler, step, ct).ConfigureAwait(false);
         SubActionResult result;
         try
         {
@@ -897,6 +903,7 @@ public sealed class ActionEngine : IDisposable
         SubActionStarting?.Invoke(new SubActionStart(context.Action, step, handler, context.Args));
 
         ModInfluence.BeforeStep(context, handler, step);
+        if (context.Source is { } source) await source.PrepareAsync(context, handler, step, ct).ConfigureAwait(false);
         if (handler is IFlowContainerHandler container)
         {
             try

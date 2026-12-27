@@ -30,6 +30,7 @@ public static class YouTubeServiceCollectionExtensions
         services.AddSingleton(sp => new Cuebot.Core.Transfer.ImportAccount("YouTube", () => sp.GetRequiredService<YouTubeService>().IsBroadcasterSignedIn, CanChat: true));
         services.AddSingleton(sp => new Cuebot.Core.Transfer.ImportAccount("YouTube bot", () => sp.GetRequiredService<YouTubeService>().IsBotSignedIn));
         services.AddSingleton<Cuebot.Core.Chat.IStreamLiveStatus>(sp => sp.GetRequiredService<YouTubeService>());
+        services.AddSingleton<Cuebot.Core.Transfer.Profile.Import.ISourceTextProvider, YouTubeSourceText>();
         services.AddSingleton<Cuebot.Core.Games.IStreamCategoryTarget>(sp => new YouTubeCategoryTarget(sp.GetRequiredService<YouTubeService>()));
         services.AddSingleton<IChatEventAdapter, YouTubeChatAdapter>();
         services.AddSingleton<Cuebot.Core.Overlays.Events.IOverlayEventAdapter, YouTubeOverlayAdapter>();
