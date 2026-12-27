@@ -40,6 +40,8 @@ public sealed class ProfileImportBuilder
     /// <summary>The shared names of imported command and action groups, also used by steps that switch groups.</summary>
     internal Dictionary<string, string> CommandGroups { get; } = new(StringComparer.OrdinalIgnoreCase);
 
+    internal bool UsesDefaultOverlay { get; set; }
+
     internal Dictionary<string, ImportedCounter> Counters { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     internal IImportStore Store(string kind) => _stores[kind];

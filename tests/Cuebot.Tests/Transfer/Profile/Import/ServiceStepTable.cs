@@ -265,9 +265,9 @@ public static class ServiceStepTable
         Row("VTSPog", 41, 2, "'AudioFilePath':'Z:\\\\a.mp3'", "audio.playSound(file=Z:\\a.mp3, wait=false)", "output through the pet"),
 
         // The overlay
-        new("Fractional sound volume", "Overlay", 5, "'OverlayItemV3':{'$type':'OverlaySoundV3Model','Type':7,'FilePath':'ding.wav','Volume':0.333}", "audio.playSound(file=ding.wav, volume=33, wait=false)", "not in the overlay"),
+        new("Fractional sound volume", "Overlay", 5, "'OverlayItemV3':{'$type':'OverlaySoundV3Model','Type':7,'FilePath':'ding.wav','Volume':0.333}", "overlays.showOnce(overlay=page, kind=Sound, seconds=0, media=, volume=33.3)", "temporary items play above", "Choose the picture"),
         new("Remote overlay sound", "Overlay", 5, "'OverlayItemV3':{'$type':'OverlaySoundV3Model','Type':7,'FilePath':'https://example.invalid/sound.mp3'}", Note),
-        new("An overlay sound", "Overlay", 5, "'OverlayItemV3':{'$type':'OverlaySoundV3Model','Type':7,'FilePath':'Z:\\\\a.mp3','Volume':0.4}", "audio.playSound(file=Z:\\a.mp3, volume=40, wait=false)", "not in the overlay"),
+        new("An overlay sound", "Overlay", 5, "'OverlayItemV3':{'$type':'OverlaySoundV3Model','Type':7,'FilePath':'Z:\\\\a.mp3','Volume':0.4}", "overlays.showOnce(overlay=page, kind=Sound, seconds=0, media=, volume=40)", "temporary items play above", "Choose the picture"),
     ];
 
     /// <summary>"type(key=value, key=value) + type()", with a slash for a new line.</summary>
@@ -275,6 +275,6 @@ public static class ServiceStepTable
     {
         if (TransferReferences.Walk([step]).Any(s => s.Parameters.GetValueOrDefault(BundleImporter.PlaceholderMarkerKey) == SourceStepTranslators.PlaceholderSource)) return step.Enabled ? "a note that runs" : Note;
         var steps = step.Type == "core.group" ? step.Branches.Values.Single() : [step];
-        return string.Join(" + ", steps.Select(s => $"{s.Type}({string.Join(", ", s.Parameters.Select(p => $"{p.Key}={p.Value.ReplaceLineEndings("/")}"))})"));
+        return string.Join(" + ", steps.Select(s => $"{s.Type}({string.Join(", ", s.Parameters.Select(p => $"{p.Key}={(s.Type == "overlays.showOnce" && p.Key == "overlay" && Guid.TryParse(p.Value, out _) ? "page" : p.Value.ReplaceLineEndings("/"))}"))})"));
     }
 }

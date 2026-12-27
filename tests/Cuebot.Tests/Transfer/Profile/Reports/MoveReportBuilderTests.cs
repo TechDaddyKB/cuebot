@@ -72,13 +72,13 @@ public sealed class MoveReportBuilderTests : IDisposable
             ["Requirements"] = new JsonArray(new JsonObject { ["$type"] = "CooldownRequirementModel" }),
         } });
         Chat("wrong chat", Step("PlatformMessageActionModel", 47, new() { ["Platform"] = 8 }));
-        Chat("image", Step("OverlayActionModel", 5, new() { ["OverlayItemV3"] = new JsonObject
+        Chat("image", Step("OverlayActionModel", 5, new() { ["Duration"] = "4", ["OverlayItemV3"] = new JsonObject
             { ["$type"] = "OverlayImageV3Model", ["Type"] = 1, ["FilePath"] = "Z:\\flowers.png" } }));
         Chat("post", Step("DiscordActionModel", 14, new() { ["ActionType"] = 0, ["FilePath"] = "Z:\\file.txt" }));
         var report = await ReportAsync();
         foreach (var name in new[] { "unknown rules", "no mode", "wrong chat" })
             Assert.Equal(MoveOutcome.NeedsALook, Item(report, name).Outcome);
-        Assert.Equal(MoveOutcome.Later, Item(report, "image").Outcome);   // Cuebot cannot show it for a moment yet
+        Assert.Equal(MoveOutcome.NeedsYou, Item(report, "image").Outcome);
         Assert.DoesNotContain(report.Kinds, k => k.Key.Contains("File/0 Save", StringComparison.Ordinal));
     }
 

@@ -110,9 +110,9 @@ public sealed partial class MoveReportBuilder
             foreach (var check in _steps.Checks(step))
             {
                 draft.Add(check.Outcome, where, check.Text);
-                if (check.Outcome == MoveOutcome.NeedsYou) _tasks.Add(MoveTaskKind.Question, check.Text, draft.Name);
+                if (check.Outcome == MoveOutcome.NeedsYou) _tasks.Add(check.Task, check.Text, draft.Name);
             }
-            if (step.Risk.HasFlag(SourceRisk.PageCode))
+            if (step.Risk.HasFlag(SourceRisk.PageCode) && !OverlayStepPlan.Temporary(step.Fields.Map("OverlayItemV3")))
                 draft.Add(MoveOutcome.Differs, where, "This overlay has its own page code. Cuebot cannot tell yet if you changed it. Your changes stay off until you read them.");
             if (step.IsKnown) _services.Add(Compact(step.Kind[..^"ActionModel".Length]));
             Ask(draft, step.Fields, where);
@@ -125,12 +125,6 @@ public sealed partial class MoveReportBuilder
     private void CheckSetup(Draft draft, SourceStep step, string where)
     {
         var fields = step.Fields;
-        if (step.Kind == "OverlayActionModel" && fields.Map("OverlayItemV3").Text("FilePath") is { Length: > 0 })
-        {
-            const string pick = "Choose the picture, video or sound again on this computer.";
-            draft.Add(MoveOutcome.NeedsYou, where, pick);
-            _tasks.Add(MoveTaskKind.PickFile, pick, draft.Name);
-        }
         if (step.Kind == "ConditionalActionModel" && (fields.Choice("Operator") is null || fields.List("Clauses").Count == 0
             || fields.List("Clauses").Any(c => c.Fields.Choice("ComparisionType") is null)))
             draft.Add(MoveOutcome.NeedsALook, where, "Part of the condition is missing. Check when this step should run.");

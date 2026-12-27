@@ -303,8 +303,12 @@ In **Actions**, choose **Add step › Overlays**.
 
 **Live changes** stay through browser reloads. **Reset** returns the layer to its design.
 When the last streaming platform goes offline, you switch profiles or Cuebot restarts, live changes and temporary
-items go away. Tick **Save in the design** to keep just the change you are making. Review imported widget code
-in the designer and show it there yourself before a step can show it.
+items go away. Tick **Save in the design** to keep just the change you are making. A step cannot change a layer
+that needs a code review. Showing the layer yourself does not approve its code.
+
+When you move a profile, steps can switch a matching widget on or off and show temporary items on their
+original overlay. Pick local files again. The move report lists differences in text styles and animations.
+Steps that show your own HTML once stay off.
 
 ### Timing and placement
 
@@ -319,7 +323,8 @@ Only the first connected page plays temporary audio. Closing it hands sound to t
 **Together** starts now. **Replace** clears the other temporary items on this overlay. **Queue** waits until
 the playing items finish. Tick **Wait for it to finish** to hold the next action step. Its separate limit includes
 time in line. When that runs out the action continues and the item keeps its turn. `%overlayItemStatus%` tells you
-why the wait ended. A finished timer cannot tell you whether OBS played the file.
+why the wait ended. If a local file has gone, the action continues with **File missing**.
+A finished timer cannot tell you whether OBS played the file.
 
 ## Alerts and polls on this page
 
