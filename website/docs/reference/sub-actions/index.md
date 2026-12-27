@@ -45,7 +45,7 @@ A **sub-action** is one step of an action: the "then do this" part. An action ru
 | [Overlays](overlays.md) | 2 |
 | [Patreon](patreon.md) | 3 |
 | [PNGTuber Remix](pngtuber-remix.md) | 12 |
-| [Points](points.md) | 19 |
+| [Points](points.md) | 20 |
 | [Polls](polls.md) | 4 |
 | [PolyPop](polypop.md) | 1 |
 | [Pronouns](pronouns.md) | 1 |

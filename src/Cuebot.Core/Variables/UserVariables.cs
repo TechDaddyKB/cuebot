@@ -103,6 +103,32 @@ public sealed class UserVariables : IViewerDataStore, IDisposable
         BulkChanged?.Invoke();
     }
 
+    /// <summary>One variable of every user, in no order. Unlike <see cref="Snapshot"/> it holds the lock only briefly with many viewers.</summary>
+    internal IReadOnlyList<(string Platform, string UserId, string UserName, object? Value)> ValuesOf(string name)
+    {
+        var found = new List<(string, string, string, object?)>();
+        lock (_gate)
+            foreach (var u in _users.Values)
+                if (u.Vars.TryGetValue(name, out var e)) found.Add((u.Platform, u.UserId, u.UserName, e.Value));
+        return found;
+    }
+
+    /// <summary>Deletes one variable of every user like <see cref="SetMany"/>: <see cref="BulkChanged"/> once, no <see cref="Changed"/> each.</summary>
+    internal int DeleteMany(string name)
+    {
+        var count = 0;
+        lock (_gate)
+            foreach (var user in _users.Values.ToArray())
+            {
+                if (!user.Vars.Remove(name, out var old)) continue;
+                count++;
+                if (old.Persisted) MarkDirty();
+                RemoveIfEmpty(user);
+            }
+        if (count > 0) BulkChanged?.Invoke();
+        return count;
+    }
+
     public object? Get(string platform, string userId, string name)
     {
         TryGet(platform, userId, name, out var value);

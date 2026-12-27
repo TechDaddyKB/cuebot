@@ -20,7 +20,9 @@ public static class PointsFeatures
         services.AddSingleton(sp => new PointsService(sp.GetRequiredService<UserVariables>(),
             sp.GetRequiredService<Storage.JsonFile<PointsSettings>>(), sp.GetRequiredService<EventBus>(), sp.GetRequiredService<AppLog>(),
             sp.GetRequiredService<UserRegistry>(), sp.GetServices<IChatEventAdapter>(), groups: sp.GetService<GroupStore>(),
-            liveSources: () => sp.GetServices<IStreamLiveStatus>(), links: sp.GetService<AccountLinks>()));
+            liveSources: () => sp.GetServices<IStreamLiveStatus>(), links: sp.GetService<AccountLinks>(),
+            status: () => sp.GetService<ViewerStatusCache>()));
+        services.AddSingleton<ICommandRanks>(sp => sp.GetRequiredService<PointsService>());
         services.AddSingleton<Users.IViewerDataStore>(sp => sp.GetRequiredService<PointsService>());
         // Ticked by the timer service (presence payouts); resolving TimerService at start-up creates the service.
         services.AddSingleton<IPeriodicService>(sp => sp.GetRequiredService<PointsService>());
@@ -38,6 +40,7 @@ public static class PointsFeatures
         services.AddSingleton<ISubActionHandler, RemovePointsSubAction>();
         services.AddSingleton<ISubActionHandler, SetPointsSubAction>();
         services.AddSingleton<ISubActionHandler, GetPointsSubAction>();
+        services.AddSingleton<ISubActionHandler, GetRankSubAction>();
         services.AddSingleton<ISubActionHandler, SpendPointsSubAction>();
         services.AddSingleton<ISubActionHandler, TransferPointsSubAction>();
         services.AddSingleton<ISubActionHandler, PointsLeaderboardSubAction>();
@@ -82,7 +85,23 @@ public sealed class PointsTriggers(Storage.JsonFile<PointsSettings> settings) : 
                 return (wanted.Length == 0 || string.Equals(e.Args.GetString("threshold"), wanted, StringComparison.Ordinal))
                        && (currency.Length == 0 || IsCurrency(e.Args.GetString("currency"), currency));
             }),
+        RankTrigger(PointsEvents.RankUp, "Rank up"),
+        RankTrigger(PointsEvents.RankDown, "Rank down"),
     ];
+
+    private EventTriggerType RankTrigger(string type, string name) =>
+        new(type, ExtrasCategories.Points, name, type,
+            [
+                new ParameterDescriptor("rank", "New rank") { Suggestions = () => All().SelectMany(c => c.Ranks ?? []).Select(r => r.Name).Distinct() },
+                new ParameterDescriptor("currency", "Currency") { Suggestions = () => All().Select(c => c.Name) },
+            ],
+            (e, s, _) =>
+            {
+                var rank = s["rank"].Trim();
+                var currency = s["currency"].Trim();
+                return (rank.Length == 0 || string.Equals(e.Args.GetString("rankName"), rank, StringComparison.OrdinalIgnoreCase))
+                       && (currency.Length == 0 || IsCurrency(e.Args.GetString("currency"), currency));
+            });
 
     private PointsCurrency[] All() => settings.Value.Currencies.Prepend(settings.Value).ToArray();
 
@@ -317,6 +336,28 @@ public sealed class GetPointsSubAction(PointsService points) : PointsSubActionBa
         var balance = Points.Get(user.Platform, user.UserId, currency);
         PointsParameters.Store(context, Points, user, balance, currency: currency);
         context.Args["pointsRank"] = Points.Rank(user.Platform, user.UserId, currency);
+        return Task.FromResult(SubActionResult.Next);
+    }
+}
+
+/// <summary>
+/// A viewer's named rank: %rankName%, %rankAmount%, %nextRankName%, %nextRankAmount%, %pointsToNextRank%, their place in
+/// %leaderboardPlace% (0 = not on it) and the balance variables of "Get points".
+/// </summary>
+public sealed class GetRankSubAction(PointsService points) : PointsSubActionBase(points)
+{
+    public override string TypeId => "points.getRank";
+    public override string DisplayName => "Get rank";
+    public override IReadOnlyList<ParameterDescriptor> Parameters { get; } = [.. PointsParameters.User("%input0%"), PointsParameters.Currency(points)];
+
+    public override Task<SubActionResult> ExecuteAsync(ActionRunContext context, ParameterValues p, CancellationToken ct)
+    {
+        var currency = PointsParameters.CurrencyOf(Points, p);
+        var user = PointsParameters.Require(Points, context, p, currency: currency);
+        var standing = Points.GetRank(user.Platform, user.UserId, currency);
+        PointsParameters.Store(context, Points, user, standing.Points, currency: currency);
+        PointsService.StoreRank(context.Args, standing);
+        context.Args["leaderboardPlace"] = Points.Rank(user.Platform, user.UserId, currency);
         return Task.FromResult(SubActionResult.Next);
     }
 }

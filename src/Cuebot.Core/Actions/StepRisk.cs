@@ -132,7 +132,7 @@ public static class StepRiskCatalog
         ["goxlr.sendCommand"] = L4,
 
         // Community features.
-        ["points.*"] = L2, ["points.check"] = L1, ["points.get"] = L1, ["points.getDefinition"] = L1,
+        ["points.*"] = L2, ["points.check"] = L1, ["points.get"] = L1, ["points.getRank"] = L1, ["points.getDefinition"] = L1,
         ["points.leaderboard"] = L1, ["points.getMultiplier"] = L1, ["points.resetAll"] = L3, ["points.changeMany"] = L3, ["points.delete"] = L3,
         ["polls.*"] = L2, ["goals.*"] = L2, ["goals.get"] = L1, ["subathon.*"] = L2, ["subathon.get"] = L1,
         ["credits.*"] = L2, ["credits.get"] = L1, ["giveaways.*"] = L2, ["media.*"] = L2, ["spotify.*"] = L2,

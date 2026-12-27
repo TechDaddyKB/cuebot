@@ -341,7 +341,8 @@ public sealed partial class CommandService : IPeriodicService, IDisposable
     }
 
     private BotEvent Trigger(CommandDefinition command, CommandMatch match, string userKey,
-        Dictionary<string, object?> args, IReadOnlyDictionary<string, object?>? inputs = null)
+        Dictionary<string, object?> args, IReadOnlyDictionary<string, object?>? inputs = null,
+        IReadOnlyDictionary<string, object?>? rank = null)
     {
         var (counter, userCounter) = _store.Increment(command.Id, userKey);
         args["counter"] = counter;
@@ -363,6 +364,8 @@ public sealed partial class CommandService : IPeriodicService, IDisposable
         }
         if (inputs is not null)
             foreach (var (name, input) in inputs) args.TryAdd(name, input);
+        if (rank is not null)
+            foreach (var (name, value) in rank) args.TryAdd(name, value);
         // Presets come last so they can use the input, and never replace what the chat event set.
         foreach (var (name, value) in command.Arguments)
             if (name.Trim().Length > 0) args.TryAdd(name.Trim(), VariableResolver.Resolve(value, args));
