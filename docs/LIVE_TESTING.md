@@ -275,8 +275,9 @@ again afterwards.
 - [ ] **Forget viewer**: on Users & Groups, **Export data** for the Twitch test account writes a JSON file listing the
       linked accounts, notes and mod log rows. **Forget viewer…** then removes the links and notes; a still-active ban
       keeps its mod log row (name blank, user id kept) and still works on the platform.
-- [ ] **YouTube 30-day refresh**: not practical live; covered by tests (`IdentityLinksTests`). With a YouTube test
-      account linked, check the log after a day for no "could not refresh" warnings while signed in.
+- [ ] **YouTube 30-day refresh**: not practical live; covered by tests (`YouTubeViewerKeeperTests`, `ChannelLookupTests`,
+      `IdentityLinksTests`). With a YouTube test account linked, check the log after a day for no
+      "could not refresh" warnings while signed in.
 
 ### 4e. While live: stream data and the companion app (#44, #45)
 

@@ -213,14 +213,17 @@ them. You can make them shorter (never longer) in `moderation.json` in your data
 | Who was linked, in the mod log | While linked, then 24 months | `BanMonthsAfterEnd` |
 | A link marked wrong | 24 months | `BanMonthsAfterEnd` |
 | A note | 24 months after its last edit | `NoteMonthsAfterEdit` |
-| A **YouTube** account in a link | Refreshed every 30 days (seeing them in chat counts), or removed | |
+| A **YouTube** account in a link or with a note | Checked with YouTube at least every 30 days (seeing them in chat counts), or removed. Erased after 12 months without activity | **Users & Groups** › **YouTube viewers** |
 
 Why the YouTube row? YouTube's rules allow keeping data from YouTube only while it is refreshed at least every 30 days.
 So:
 
-- Cuebot reads a linked YouTube account again after 25 days (1 quota unit).
-- It removes the account from the link if YouTube no longer has it, or if it could not be refreshed within 30 days.
-- Notes on YouTube accounts that are in no link go when the viewer has not chatted for 30 days.
+- Cuebot checks a linked YouTube account again after about 25 days, together with your other YouTube viewers.
+- It removes the account from the link, with its notes, if YouTube no longer has it, or if it could not be checked in
+  time. Points earned on YouTube move to the linked Twitch or Kick account first.
+- You choose how long viewers who stay away are kept: see
+  [YouTube viewers who stay away](users-and-groups.md#youtube-viewers-who-stay-away). If you turn that off, notes on YouTube
+  accounts that are in no link go when the viewer has not chatted for 30 days.
 
 ## Privacy
 

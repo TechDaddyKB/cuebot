@@ -62,7 +62,7 @@ public sealed class ChatPollDocument
 /// running poll and prediction are kept in chat-polls.json, so bets survive a restart. States go to the
 /// <see cref="PollTracker"/> as source "cuebot"; starts and ends are published as <see cref="PollEvents"/>.
 /// </summary>
-public sealed class ChatPolls : IPeriodicService, IDisposable
+public sealed partial class ChatPolls : IPeriodicService, Users.IViewerDataStore, IDisposable
 {
     public const string Source = "cuebot";
     public const int MinChoices = 2;
@@ -265,7 +265,7 @@ public sealed class ChatPolls : IPeriodicService, IDisposable
             Save();
             state = ToPredictionState(prediction, PollState.Ended) with { Winner = winner };
         }
-        foreach (var (bet, payout) in payouts)
+        foreach (var (bet, payout) in payouts.Where(p => p.Bet.UserId.Length > 0))   // empty: the viewer was erased
             _points!.Add(bet.Platform, bet.UserId, bet.UserName, payout, "prediction won", Currency(currency));
         _tracker.Set(state);
         var args = PredictionArgs(state);
@@ -291,7 +291,7 @@ public sealed class ChatPolls : IPeriodicService, IDisposable
             Save();
             state = ToPredictionState(prediction, PollState.Canceled);
         }
-        foreach (var bet in bets) _points?.Add(bet.Platform, bet.UserId, bet.UserName, bet.Amount, "prediction refund", Currency(currency));
+        foreach (var bet in bets.Where(b => b.UserId.Length > 0)) _points?.Add(bet.Platform, bet.UserId, bet.UserName, bet.Amount, "prediction refund", Currency(currency));
         _tracker.Set(state);
         _bus.Publish(new BotEvent(PollEvents.PredictionCanceled, PredictionArgs(state)));
         return state;

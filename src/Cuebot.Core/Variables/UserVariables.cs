@@ -309,6 +309,30 @@ public sealed class UserVariables : IViewerDataStore, IDisposable
 
     string IViewerDataStore.Name => "user variables";
 
+    /// <summary>Worth keeping: any saved value that is not empty, zero or false (points, minutes, custom values).</summary>
+    IEnumerable<ViewerHolding> IViewerDataStore.Holdings(string platform)
+    {
+        var p = NormalizePlatform(platform);
+        lock (_gate)
+            return _users.Values.Where(u => u.Platform == p).Select(u => new ViewerHolding(u.UserId, u.UserName == u.UserId ? "" : u.UserName,
+                u.Vars.Values.Any(e => e.Persisted && HasValue(e.Value)),
+                Written: u.Vars.Values.Max(e => e.LastWrite) is var last && last == default ? null : last)).ToArray();
+
+        static bool HasValue(object? value) => value switch
+        {
+            null or false => false,
+            string text => text.Length > 0,
+            _ => !VariableValues.TryGetNumber(value, out var number) || number != 0,
+        };
+    }
+
+    void IViewerDataStore.Rename(string platform, IReadOnlyDictionary<string, ViewerName> names)
+    {
+        lock (_gate)
+            foreach (var (id, name) in names)
+                if (_users.TryGetValue(Key(platform, id), out var user)) GetOrAddUser(platform, id, name.Replace(user.UserName));
+    }
+
     int IViewerDataStore.Forget(Func<ViewerRef, bool> match)
     {
         var users = 0;

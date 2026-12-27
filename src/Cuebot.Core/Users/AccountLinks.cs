@@ -62,7 +62,7 @@ public sealed record LinkResult(LinkOutcome Outcome, AccountLinkGroup? Group = n
 /// <see cref="AccountLinksData.RequestMinutes"/>. Linked accounts share one points wallet. Saved in account-links.json.
 /// Thread-safe.
 /// </summary>
-public sealed class AccountLinks
+public sealed class AccountLinks : IViewerDataStore
 {
     /// <summary>Platforms that can be linked, lower case, with the words viewers may use for them.</summary>
     public static readonly IReadOnlyDictionary<string, string> PlatformWords = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
@@ -214,6 +214,48 @@ public sealed class AccountLinks
             if (Find(key)?.Accounts.FirstOrDefault(a => a.Key == key) is not { } account || account.UserName == userName) return;
             account.UserName = userName;
             Save();
+        }
+    }
+
+    string IViewerDataStore.Name => "linked accounts";
+
+    /// <summary>Takes the accounts out of their groups, and drops link requests they made.</summary>
+    int IViewerDataStore.Forget(Func<ViewerRef, bool> match)
+    {
+        var removed = 0;
+        lock (_gate)
+        {
+            foreach (var group in _data.Groups) removed += group.Accounts.RemoveAll(Matches);
+            var asked = _pending.RemoveAll(p => Matches(p.From));
+            if (removed == 0) return asked;
+            _data.Groups.RemoveAll(g => g.Accounts.Count < 2);
+            Save();
+        }
+        Changed?.Invoke();
+        return removed;
+
+        bool Matches(LinkedAccount a) => match(new ViewerRef(a.Platform, a.UserId, a.UserName));
+    }
+
+    IEnumerable<ViewerHolding> IViewerDataStore.Holdings(string platform)
+    {
+        lock (_gate)
+            return _data.Groups.SelectMany(g => g.Accounts.Select(a => (a, g.LinkedAt))).Where(x => x.a.Platform == UserVariables.NormalizePlatform(platform))
+                .Select(x => new ViewerHolding(x.a.UserId, x.a.UserName, true, Written: x.LinkedAt)).ToArray();
+    }
+
+    void IViewerDataStore.Rename(string platform, IReadOnlyDictionary<string, ViewerName> names)
+    {
+        lock (_gate)
+        {
+            var changed = false;
+            foreach (var a in _data.Groups.SelectMany(g => g.Accounts).Where(a => a.Platform == UserVariables.NormalizePlatform(platform)))
+            {
+                if (!names.TryGetValue(a.UserId, out var name) || name.Replace(a.UserName) is var now && now == a.UserName) continue;
+                a.UserName = name.Replace(a.UserName);
+                changed = true;
+            }
+            if (changed) Save();
         }
     }
 

@@ -260,6 +260,15 @@ public sealed class CommandStore : Users.IViewerDataStore, IDisposable
 
     string Users.IViewerDataStore.Name => "command counters";
 
+    /// <summary>Counts alone are not worth keeping someone for. The ids are in lower case here.</summary>
+    IEnumerable<Users.ViewerHolding> Users.IViewerDataStore.Holdings(string platform)
+    {
+        var prefix = platform.ToLowerInvariant() + ":";
+        lock (_gate)
+            return _userCounters.Values.SelectMany(u => u.Keys).Where(k => k.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                .Distinct(StringComparer.OrdinalIgnoreCase).Select(k => new Users.ViewerHolding(k[prefix.Length..], "", false)).ToArray();
+    }
+
     int Users.IViewerDataStore.Forget(Func<Users.ViewerRef, bool> match)
     {
         lock (_gate)

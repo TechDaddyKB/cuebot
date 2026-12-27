@@ -563,6 +563,38 @@ public sealed class Wave2PagesTests : IAsyncDisposable
         }));
 
     [AvaloniaFact]
+    public async Task Keeping_youtube_viewers_is_set_and_explained_on_the_users_page()
+    {
+        var keeper = _host.Get<Cuebot.Core.Users.YouTube.YouTubeViewerKeeper>();
+        _host.Get<Cuebot.Core.Variables.UserVariables>().Set("youtube", "UC0000000000000000000001", "Ytviewer", "points", 5, true);
+        var (window, vm) = Open();
+        var page = Page<UsersViewModel>(vm);
+        vm.SelectedPage = page;
+        Assert.True(page.HasYouTubeKeeper);
+        Assert.True(page.KeepYouTubeViewers);
+        Assert.Equal(12, page.KeepYouTubeMonths);
+
+        // The app's own keeper, erase and YouTube lookup are wired together; nobody is due, so nothing is asked.
+        await keeper.RunAsync(_host.Get<ViewerData>());
+        Dispatcher.UIThread.RunJobs();
+        Assert.StartsWith("1 YouTube viewer kept.", page.YouTubeViewersLine);
+        Assert.Contains("Next check with YouTube", page.YouTubeViewersLine);
+        Assert.Equal("", page.YouTubeViewersWarning);
+
+        TestApp.BindingErrors.Clear();
+        Save(window, "users-youtube");
+        Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), t => t.Name == "YouTubeViewersLine" && t.Text == page.YouTubeViewersLine);
+        AssertNoBindingErrors();
+
+        page.KeepYouTubeMonths = 6;
+        page.KeepYouTubeViewers = false;
+        Assert.Equal((false, 6), (keeper.KeepInactive, keeper.Months));
+        page.KeepYouTubeMonths = null;   // emptied while typing
+        page.KeepYouTubeViewers = true;
+        Assert.Equal((true, 6), (keeper.KeepInactive, keeper.Months));
+    }
+
+    [AvaloniaFact]
     public void Users_and_groups_write_through()
     {
         Chat("twitch", "1", "Alice", moderator: true);
