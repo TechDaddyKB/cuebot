@@ -66,3 +66,43 @@ public sealed class GetTimerStateSubAction(TimerService timers, ProfileService p
         return Task.FromResult(SubActionResult.Next);
     }
 }
+
+public sealed class SetTimerGroupStateSubAction(TimerService timers, ProfileService profile) : ISubActionHandler
+{
+    public string TypeId => "timers.setGroupState";
+    public string Category => "Timers";
+    public string DisplayName => "Set timer group state";
+
+    public IReadOnlyList<ParameterDescriptor> Parameters =>
+    [
+        new("group", "Timer group") { Suggestions = () => profile.Snapshot.TimerGroups.Select(g => g.Name) },
+        new("state", "State", ParameterKind.Choice) { DefaultValue = "Enable", Choices = CommandCategories.States },
+    ];
+
+    public async Task<SubActionResult> ExecuteAsync(ActionRunContext context, ParameterValues p, CancellationToken ct)
+    {
+        if (!await timers.SetGroupEnabledAsync(p["group"], enabled => CommandCategories.Apply(p["state"], enabled)).ConfigureAwait(false))
+            throw new InvalidOperationException($"No timer group named '{p["group"]}'");
+        return SubActionResult.Next;
+    }
+}
+
+public sealed class RunNextTimerGroupSubAction(TimerService timers, ProfileService profile) : ISubActionHandler
+{
+    public string TypeId => "timers.runNextInGroup";
+    public string Category => "Timers";
+    public string DisplayName => "Run next timer group item";
+
+    public IReadOnlyList<ParameterDescriptor> Parameters =>
+    [
+        new("group", "Timer group") { Suggestions = () => profile.Snapshot.TimerGroups.Select(g => g.Name) },
+    ];
+
+    public Task<SubActionResult> ExecuteAsync(ActionRunContext context, ParameterValues p, CancellationToken ct)
+    {
+        var group = timers.FindGroup(p["group"]) ?? throw new InvalidOperationException($"No timer group named '{p["group"]}'");
+        var scope = context.Args.GetValueOrDefault(TimerService.GroupScopeArgument) as TimerService.GroupScope;
+        context.Args["timerGroupStarted"] = timers.TryRunNextGroup(group.Id.ToString(), scope?.Path ?? []);
+        return Task.FromResult(SubActionResult.Next);
+    }
+}

@@ -214,7 +214,12 @@ public sealed partial class TimersViewModel : PageViewModel
         _service = service;
         Timers = new ObservableCollection<TimerItemViewModel>(profile.Profile.Timers.Select(Wrap));
         if (service is not null) service.StateChanged += _ => OnUi(RefreshStates);
-        profile.Changed += () => OnUi(SyncWithProfile);
+        SyncGroups();
+        profile.Changed += () => OnUi(() =>
+        {
+            SyncWithProfile();
+            SyncGroups();
+        });
         // Countdowns tick while the page is shown (the view starts and stops the clock).
         _clock = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) => RefreshStates());
         _clock.Stop();

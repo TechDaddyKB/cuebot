@@ -62,6 +62,59 @@ public sealed class BundleTransferTests : IDisposable
     };
 
     [Fact]
+    public async Task Group_bundles_include_their_actions_and_relink_copied_groups_and_actions()
+    {
+        var group = new TimerGroupDefinition
+        {
+            Name = "Default", IntervalSeconds = 90, MinChatLines = 2, OnlyWhileLive = true, Shuffle = true,
+            Platforms = ["Kick", "Twitch"],
+            Members =
+            [
+                new() { ActionId = _mainId },
+                new() { Message = "Remember to hydrate", Enabled = false },
+            ],
+        };
+        var empty = new TimerGroupDefinition { Name = "Empty" };
+        _source.Edit(p =>
+        {
+            p.TimerGroups = [group, empty];
+            p.Actions.Single(a => a.Id == _mainId).SubActions.Add(new SubActionDefinition
+            {
+                Type = "timers.runNextInGroup", Parameters = { ["group"] = group.Id.ToString() },
+            });
+        });
+        _target.Edit(p =>
+        {
+            p.TimerGroups = [new TimerGroupDefinition { Name = group.Name }];
+            p.Actions.Add(new ActionDefinition { Name = "Main" });
+        });
+
+        var actionExport = _source.Service.Export(new ExportSelection { ActionIds = { _mainId } });
+        Assert.Equal(group.Id, Assert.Single(actionExport.TimerGroups!).Id);
+        var bareExport = _source.Service.Export(new ExportSelection { TimerGroupIds = { group.Id }, IncludeDependencies = false });
+        Assert.Empty(bareExport.Actions);
+        var plan = _target.Service.Preview(_source.Service.ExportString(new ExportSelection { TimerGroupIds = { group.Id, empty.Id } }));
+        Assert.Equal(2, plan.Of(TransferKind.TimerGroup).Count());
+        Assert.Contains(plan.Bundle.Actions, a => a.Id == _mainId);
+        Assert.Contains(plan.Bundle.Actions, a => a.Id == _helperId);
+        await _target.Service.ApplyAsync(plan);
+
+        var imported = _target.Profile.Snapshot.TimerGroups.Single(g => g.Name == "Default (2)");
+        Assert.False(imported.Enabled);
+        Assert.Equal(90, imported.IntervalSeconds);
+        Assert.Equal(2, imported.MinChatLines);
+        Assert.True(imported.OnlyWhileLive);
+        Assert.True(imported.Shuffle);
+        Assert.Equal(group.Platforms, imported.Platforms);
+        Assert.False(imported.Members[1].Enabled);
+        Assert.Equal("Remember to hydrate", imported.Members[1].Message);
+        Assert.Empty(_target.Profile.Snapshot.TimerGroups.Single(g => g.Name == "Empty").Members);
+        var action = _target.Profile.Snapshot.FindAction("Main (2)")!;
+        Assert.Equal(action.Id, imported.Members[0].ActionId);
+        Assert.Equal(imported.Id.ToString(), action.SubActions.Single(s => s.Type == "timers.runNextInGroup").Parameters["group"]);
+    }
+
+    [Fact]
     public void Export_includes_dependencies_of_the_selected_actions()
     {
         var bundle = _source.Service.Export(SelectMain());

@@ -43,6 +43,7 @@ public enum DependencyKind
 
     /// <summary>Code or a raw request. Reported only: Cuebot neither looks inside nor changes it.</summary>
     Script,
+    TimerGroup,
 }
 
 public enum DependencyState
@@ -100,6 +101,7 @@ public sealed record ImportDependency(DependencyKey Key, DependencyState State, 
     /// <summary>"Scene", "Voice"...: what it is, in the words the app uses.</summary>
     public string KindText => Key.Kind switch
     {
+        DependencyKind.TimerGroup => "Timer group",
         DependencyKind.ObsConnection => "OBS connection",
         DependencyKind.ObsScene => "OBS scene",
         DependencyKind.ObsSource => "OBS source",

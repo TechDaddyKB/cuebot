@@ -2,6 +2,7 @@ using Cuebot.Core.Chat;
 using Cuebot.Core.Commands;
 using Cuebot.Core.Events;
 using Cuebot.Core.Logging;
+using Cuebot.Core.Storage;
 
 namespace Cuebot.Core.Actions;
 
@@ -21,7 +22,7 @@ public sealed record TimerState(Guid Id, string Name, bool Enabled, int Interval
 /// overrides (not saved to actions.json) and are dropped when the timer is edited in the profile.
 /// Also ticks registered <see cref="IPeriodicService"/>s.
 /// </summary>
-public sealed class TimerService : IDisposable
+public sealed partial class TimerService : IDisposable
 {
     public const string EventType = "core.timer";
 
@@ -40,7 +41,8 @@ public sealed class TimerService : IDisposable
     private bool _disposed;
 
     public TimerService(ProfileService profile, EventBus bus, TimeProvider? time = null,
-        IEnumerable<IPeriodicService>? periodic = null, AppLog? log = null, Random? random = null, StreamLiveState? live = null)
+        IEnumerable<IPeriodicService>? periodic = null, AppLog? log = null, Random? random = null, StreamLiveState? live = null,
+        Func<ActionEngine>? engine = null, Func<ChatHub>? chat = null, AppPaths? paths = null)
     {
         _profile = profile;
         _bus = bus;
@@ -49,6 +51,10 @@ public sealed class TimerService : IDisposable
         _log = log;
         _random = random ?? new Random();
         _live = live ?? new StreamLiveState();
+        _groupEngine = engine;
+        _groupChat = chat;
+        _groupProgress = paths is not null && log is not null ? new(paths.File("timer-group-progress.json"), log) : null;
+        _stop = _cts.Token;
         _subscription = bus.Subscribe(OnEvent);
     }
 
@@ -76,6 +82,8 @@ public sealed class TimerService : IDisposable
         }
         foreach (var e in due) _bus.Publish(e);
         foreach (var id in fired) StateChanged?.Invoke(id);
+
+        _ = TickGroupsAsync();
 
         foreach (var service in _periodic)
         {
@@ -240,6 +248,7 @@ public sealed class TimerService : IDisposable
         {
             foreach (var rt in _state.Values) rt.Lines++;
         }
+        CountGroupChat();
     }
 
     private async Task LoopAsync()
@@ -263,6 +272,7 @@ public sealed class TimerService : IDisposable
         _subscription.Dispose();
         _cts.Cancel();
         _cts.Dispose();
+        lock (_groupGate) _groupProgress?.Dispose();
     }
 
     private sealed class Runtime

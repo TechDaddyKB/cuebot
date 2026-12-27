@@ -3,7 +3,7 @@ using Cuebot.Core.Actions;
 namespace Cuebot.Core.Transfer;
 
 /// <summary>Kinds of item a bundle carries.</summary>
-public enum TransferKind { Action, Queue, Command, Timer, Global }
+public enum TransferKind { Action, Queue, Command, Timer, Global, TimerGroup }
 
 /// <summary>
 /// Where actions point at other items. Cuebot links by name (or, for commands, name or id), so these are the
@@ -24,6 +24,8 @@ public static class TransferReferences
             ["core.setSubActionWeight"] = ("action", TransferKind.Action),
             ["timers.getState"] = ("timer", TransferKind.Timer),
             ["timers.setState"] = ("timer", TransferKind.Timer),
+            ["timers.setGroupState"] = ("group", TransferKind.TimerGroup),
+            ["timers.runNextInGroup"] = ("group", TransferKind.TimerGroup),
             ["commands.getState"] = ("command", TransferKind.Command),
             ["commands.setState"] = ("command", TransferKind.Command),
             ["commands.resetCounters"] = ("command", TransferKind.Command),

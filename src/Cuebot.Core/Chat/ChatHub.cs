@@ -111,9 +111,18 @@ public sealed class ChatHub : IDisposable
         var targets = string.Equals(platform, AllPlatforms, StringComparison.OrdinalIgnoreCase)
             ? _senders.Where(s => s.CanSend).ToArray()
             : _senders.Where(s => string.Equals(s.Platform, platform, StringComparison.OrdinalIgnoreCase)).ToArray();
-        if (targets.Length == 0)
-            throw new InvalidOperationException(platform == AllPlatforms ? "No chat platform is connected" : $"{platform} cannot send chat messages");
+        return await SendToAsync(targets, text, options,
+            platform == AllPlatforms ? "No chat platform is connected" : $"{platform} cannot send chat messages", ct).ConfigureAwait(false);
+    }
 
+    internal Task<IReadOnlyList<string>> SendToPlatformsAsync(IReadOnlyCollection<string> platforms, string text, CancellationToken ct) =>
+        SendToAsync(_senders.Where(s => s.CanSend && (platforms.Count == 0 || platforms.Contains(s.Platform, StringComparer.OrdinalIgnoreCase)))
+            .ToArray(), text, ChatSendOptions.Default, "No selected chat platform is connected", ct);
+
+    private async Task<IReadOnlyList<string>> SendToAsync(IChatSender[] targets, string text, ChatSendOptions options,
+        string noTargets, CancellationToken ct)
+    {
+        if (targets.Length == 0) throw new InvalidOperationException(noTargets);
         var sent = new List<string>();
         var errors = new List<string>();
         foreach (var sender in targets)

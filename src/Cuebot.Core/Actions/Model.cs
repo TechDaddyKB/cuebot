@@ -154,6 +154,12 @@ public sealed class BotProfile
     public List<ActionDefinition> Actions { get; set; } = [];
     public List<TimerDefinition> Timers { get; set; } = [];
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<TimerGroupDefinition>? TimerGroups { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool TimerGroupsPaused { get; set; }
+
     /// <summary>User-created action queues (the built-in "Default" queue is implicit). JSON: "queues".</summary>
     public List<QueueDefinition> Queues { get; set; } = [];
 }

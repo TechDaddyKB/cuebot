@@ -82,6 +82,8 @@ public static class TransferCodec
         bundle.Queues ??= [];
         bundle.Commands ??= [];
         bundle.Timers ??= [];
+        if (bundle.TimerGroups is { } groups)
+            foreach (var group in groups) group.Members ??= [];
         bundle.Globals ??= [];
         return bundle;
     }

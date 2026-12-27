@@ -20,6 +20,33 @@ The quick way to a message every so many minutes:
 Cuebot makes the timer and the action that posts the message. It posts only while you are live, and only when someone
 has chatted since the last one, so it never talks to an empty room.
 
+## Take turns with a timer group
+
+Open **Timer groups** on the Timers page. Choose **+ Default group** for your main rotation, or **+ Timer group**
+to make another. Each group has one clock and takes one turn at a time.
+
+1. Name the group and set **Every … seconds**. Cuebot waits one full interval before the first turn.
+2. Use **+ Message** for text to post or **+ Action** to pick an action you already made. Use the arrows to set
+   the order, or tick **Shuffle** to give each enabled item a turn in random order.
+3. Set **Min chat lines** to make the group wait for chat activity. Each group counts the messages Cuebot sees
+   since its last run. The default is 0. **Only while live** checks whether you are live before taking a turn.
+4. Tick the **Platforms** you want to use. With all boxes clear, messages can go to every connected platform.
+   When **Only while live** is on, one of the selected platforms must be live.
+
+The platform boxes apply to message items and the **Send chat message (any platform)** step in a group action.
+A platform-specific step uses its own settings. Group messages are sent as typed. Disabled, deleted and empty
+items are skipped. A refused action uses its turn. Cuebot remembers the rotation across restarts and starts a
+fresh wait. While an item runs, its group waits for it to finish before starting the next interval.
+
+Use the switch by the group name to pause one group. Use **Timer groups** at the top of the card to pause them all.
+In an action, **Set timer group state** saves an on or off change. **Run next timer group item** skips the clock
+wait and keeps the group's chat and live rules in force. It gives the next step `%timerGroupStarted%` to say
+whether it took a turn. A group action also gets `%timerGroupName%`, `%timerGroupId%` and `%chatLines%`.
+
+To share a group, select it under **Timer groups** on the **Export** tab of **Import / Export**. Leave
+**Include dependencies** ticked to bring the actions it runs. Groups come in switched off unless you choose to
+enable them during import.
+
 ## Make a timer
 
 For everything else a timer can start:

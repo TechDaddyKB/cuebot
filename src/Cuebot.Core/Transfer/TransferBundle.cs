@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Cuebot.Core.Actions;
 using Cuebot.Core.Commands;
 
@@ -25,9 +26,11 @@ public sealed class TransferBundle
     public List<QueueDefinition> Queues { get; set; } = [];
     public List<CommandDefinition> Commands { get; set; } = [];
     public List<TimerDefinition> Timers { get; set; } = [];
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<TimerGroupDefinition>? TimerGroups { get; set; }
     public List<TransferGlobal> Globals { get; set; } = [];
 
-    public bool IsEmpty => Actions.Count + Queues.Count + Commands.Count + Timers.Count + Globals.Count == 0;
+    public bool IsEmpty => Actions.Count + Queues.Count + Commands.Count + Timers.Count + (TimerGroups?.Count ?? 0) + Globals.Count == 0;
 }
 
 /// <summary>Who made a bundle and what it is for. Purely informational.</summary>

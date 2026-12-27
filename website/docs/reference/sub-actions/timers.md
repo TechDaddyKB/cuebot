@@ -24,6 +24,33 @@ Looks up a timer from the Timers page and tells you if it is on, how often it ru
 
 <small>Type id: `timers.getState`</small>
 
+## Run next timer group item
+
+Gives the next item in a timer group its turn now. The group still needs to be on, meet its chat and live rules, and finish any item already running.
+
+| Setting | What to put in |
+| --- | --- |
+| **Timer group** | The name from the Timer groups card, like Default. |
+
+**Variables it adds**
+
+| Variable | What it holds |
+| --- | --- |
+| `%timerGroupStarted%` | True when Cuebot took a turn. You can use it in the next step while the item runs. |
+
+<small>Type id: `timers.runNextInGroup`</small>
+
+## Set timer group state
+
+Turns a timer group on or off. Cuebot saves the change on the Timers page.
+
+| Setting | What to put in |
+| --- | --- |
+| **Timer group** | The name from the Timer groups card, like Default. |
+| **State** | Pick Enable to turn it on, Disable to turn it off, or Toggle to flip its switch. Options: Enable, Disable, Toggle. Starts as: `Enable`. |
+
+<small>Type id: `timers.setGroupState`</small>
+
 ## Set timer state
 
 Turns a timer from the Timers page on, off or flips it, and can change how often it runs. Handy to speed up reminders when chat is busy. Not saved after a restart.

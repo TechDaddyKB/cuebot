@@ -151,7 +151,7 @@ public sealed class TransferService(ProfileService profile, CommandStore command
         foreach (var item in items) ThrowIfOtherProfile(item.ProfileId);
         if (!evenUnresolved && Recheck(items) is { Count: > 0 } unresolved) throw new ImportUnresolvedException(unresolved);
         var count = 0;
-        var ids = items.Where(i => i.Kind is TransferKind.Action or TransferKind.Timer).Select(i => (i.Kind, i.Id)).ToHashSet();
+        var ids = items.Where(i => i.Kind is TransferKind.Action or TransferKind.Timer or TransferKind.TimerGroup).Select(i => (i.Kind, i.Id)).ToHashSet();
         if (ids.Count > 0)
         {
             await profile.EditAsync(p =>
@@ -164,6 +164,11 @@ public sealed class TransferService(ProfileService profile, CommandStore command
                 foreach (var timer in p.Timers.Where(t => !t.Enabled && ids.Contains((TransferKind.Timer, t.Id))))
                 {
                     timer.Enabled = true;
+                    count++;
+                }
+                foreach (var group in (p.TimerGroups ?? []).Where(g => !g.Enabled && ids.Contains((TransferKind.TimerGroup, g.Id))))
+                {
+                    group.Enabled = true;
                     count++;
                 }
             }).ConfigureAwait(false);
@@ -223,7 +228,7 @@ public sealed class TransferService(ProfileService profile, CommandStore command
             }
 
             store = "actions, queues and timers";
-            if (changes.Queues.Count + changes.Timers.Count + changes.Actions.Count > 0)
+            if (changes.Queues.Count + changes.Timers.Count + changes.TimerGroups.Count + changes.Actions.Count > 0)
             {
                 List<Action<BotProfile>> putBack = [];
                 undo.Push((store, () => PutBackProfile(putBack)));
@@ -231,6 +236,12 @@ public sealed class TransferService(ProfileService profile, CommandStore command
                 {
                     putBack.Add(Upsert(p, x => x.Queues, changes.Queues, q => q.Id));
                     putBack.Add(Upsert(p, x => x.Timers, changes.Timers, t => t.Id));
+                    if (changes.TimerGroups.Count > 0)
+                    {
+                        var wasMissing = p.TimerGroups is null;
+                        var undoGroups = Upsert(p, x => x.TimerGroups ??= [], changes.TimerGroups, g => g.Id);
+                        putBack.Add(wasMissing ? x => x.TimerGroups = null : undoGroups);
+                    }
                     putBack.Add(Upsert(p, x => x.Actions, changes.Actions, a => a.Id));
                 }).ConfigureAwait(false);
                 ThrowIfUnsaved(profile.TrySave());
