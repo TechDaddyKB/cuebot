@@ -1,5 +1,4 @@
 using System.Text.Json.Serialization;
-using Cuebot.Core.Variables;
 
 namespace Cuebot.Core.Actions;
 
@@ -25,7 +24,21 @@ public static class CounterValues
     /// </summary>
     public static object? FromNumber(double number)
     {
-        if (!VariableValues.TryGetNumber(number, out var exact)) return null;
-        return exact == decimal.Truncate(exact) && exact >= long.MinValue && exact <= long.MaxValue ? (object)(long)exact : exact;
+        if (!double.IsFinite(number)) return null;
+
+        // Convert whole numbers directly. The double-to-decimal cast can round off integer digits.
+        // The positive limit is exclusive because long.MaxValue rounds up when converted to double.
+        if (number == Math.Truncate(number) && number >= long.MinValue && number < -(double)long.MinValue)
+            return (long)number;
+
+        try
+        {
+            var value = (decimal)number;
+            return value == 0 ? null : value;
+        }
+        catch (OverflowException)
+        {
+            return null;
+        }
     }
 }

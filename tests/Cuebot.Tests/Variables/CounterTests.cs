@@ -181,6 +181,8 @@ public sealed class CounterTests : IDisposable
     [InlineData(5d, "5")]
     [InlineData(-2.25, "-2.25")]
     [InlineData(1e15, "1000000000000000")]
+    [InlineData(9007199254740991d, "9007199254740991")]
+    [InlineData(1e28, "10000000000000000000000000000")]
     public void Numbers_from_another_program_become_exact(double number, string text) =>
         Assert.Equal(text, VariableResolver.Format(CounterValues.FromNumber(number)));
 
@@ -190,6 +192,7 @@ public sealed class CounterTests : IDisposable
         Assert.Null(CounterValues.FromNumber(double.NaN));
         Assert.Null(CounterValues.FromNumber(double.PositiveInfinity));
         Assert.Null(CounterValues.FromNumber(1e40));
+        Assert.Null(CounterValues.FromNumber(double.Epsilon));
         Assert.IsType<long>(CounterValues.FromNumber(7));
     }
 
