@@ -111,6 +111,7 @@ public static class StepRiskCatalog
 
         // Alerts, sound, speech.
         ["audio.*"] = L1, ["overlays.*"] = L1,
+        ["overlays.layer"] = No, ["overlays.showOnce"] = L4, ["overlays.stopOnce"] = L2,
         ["speech.*"] = L2, ["speech.speak"] = L1, ["speech.setEnabled"] = L3,
 
         // Broadcasting software: scenes and sources are stream control, going live is show-critical, raw requests never.

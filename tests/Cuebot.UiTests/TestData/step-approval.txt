@@ -407,7 +407,10 @@ obsbot.triggerPreset Device
 obsbot.wakeSleep Device
 obsbot.zoomLimit Device
 overlays.alertQueue -
+overlays.layer WidgetCode
 overlays.showAlert -
+overlays.showOnce WebRequest
+overlays.stopOnce -
 patreon.getCampaign -
 patreon.getPatron -
 patreon.syncMembers -

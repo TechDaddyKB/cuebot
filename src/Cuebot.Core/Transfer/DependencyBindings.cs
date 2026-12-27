@@ -188,6 +188,11 @@ internal static partial class DependencyBindings
 
     private static IEnumerable<DependencyUse> OfOverlays(string type, Dictionary<string, string> p)
     {
+        if (Is(type, "overlays.layer") || Is(type, "overlays.showOnce") || Is(type, "overlays.stopOnce"))
+        {
+            var target = p.GetValueOrDefault(Is(type, "overlays.layer") ? "layer" : "overlay");
+            if (!string.IsNullOrEmpty(target)) yield return new DependencyUse(new DependencyKey(DependencyKind.Overlay, target), false, null);
+        }
         if (Is(type, "overlays.showAlert")) yield return new DependencyUse(new DependencyKey(DependencyKind.Overlay, CoreDependencySource.AlertBox), false, null);
         if (p.TryGetValue("url", out var url) && OverlayUrl().Match(url.Trim()) is { Success: true } match)
             yield return new DependencyUse(new DependencyKey(DependencyKind.Overlay, match.Groups["id"].Value), false, null);
