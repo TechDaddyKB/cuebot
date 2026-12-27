@@ -40,7 +40,7 @@ internal sealed class SourceCleaner(SecretScanner scanner, IReadOnlyDictionary<G
                 if (IsEmpty(value)) continue;
                 if (rule is null)
                 {
-                    log.Unknown(at.Item.Section, type.Name, name);   // the report checks unknown names before it keeps them
+                    log.Unknown(at.Item.Section, type.Name, name);
                     continue;
                 }
                 log.Login(name);
@@ -64,7 +64,7 @@ internal sealed class SourceCleaner(SecretScanner scanner, IReadOnlyDictionary<G
 
     public string Text(string text, SecretTextKind kind, SourcePlace at) => scanner.Clean(text, kind, Number(at));
 
-    public bool HasLongKnown(string text) => scanner.HasLongKnown(text);
+    public bool HasKnown(string text) => scanner.HasKnown(text);
 
     /// <summary>An id, with webhook ids replaced.</summary>
     public Guid? IdIn(JsonElement json, string field = "ID") =>
@@ -366,6 +366,8 @@ internal sealed class SourceCleaner(SecretScanner scanner, IReadOnlyDictionary<G
             // The key can be anything the streamer typed, so places use its number.
             var place = at.At(items.Count);
             var name = Guid.TryParse(key, out var id) && webhooks.TryGetValue(id, out var changed) ? changed.ToString("D") : Text(key, SecretTextKind.Plain, place);
+            if (rule.Name == "CustomHeaders" && SecretScanner.LooksRandom(name))
+                name = SecretScanner.Mark(log.Redaction(place.Item, place.Path, SecretReason.Header));
             SourceValue cleaned;
             if (value.ValueKind == JsonValueKind.String && rule.Type is null && rule.Numbers is null && rule.Name != "JSONToSpecialIdentifiers")
             {
@@ -401,7 +403,7 @@ internal sealed class SourceCleaner(SecretScanner scanner, IReadOnlyDictionary<G
     private SourceValue Text(JsonElement json, string field, SourcePlace at)
     {
         if (String(json) is not { } text) return BadText(at);
-        if (field == "PreMadeType") return SourceValue.Of(SourceSchema.ShortName(text) ?? "");
+        if (field == "PreMadeType") text = SourceSchema.ShortName(text) ?? "";
         return SourceValue.Of(WebhookId(text) ?? Text(text, KindOf(field), at));
     }
 

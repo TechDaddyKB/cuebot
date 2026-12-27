@@ -24,7 +24,7 @@ public enum SecretTextKind
 /// whose name says they are secret. It can miss a secret without any of these signs, so text it passed still needs the
 /// streamer's eye before it is shared.
 /// </summary>
-public sealed class SecretScanner
+public sealed partial class SecretScanner
 {
     private const string Marker = "[[redacted:", OldMarker = "[[redacted-text:";
     private const int ShortSecret = 6, WordSecret = 12, RandomLength = 16;
@@ -47,7 +47,7 @@ public sealed class SecretScanner
 
     /// <summary>Hosts whose addresses have random-looking parts that are public.</summary>
     private static readonly string[] PublicHosts =
-        ["twitch.tv", "jtvnw.net", "youtube.com", "ytimg.com", "youtu.be", "ggpht.com", "googleusercontent.com", "discordapp.com", "discordapp.net", "jsdelivr.net", "cdnjs.cloudflare.com", "unpkg.com", "giphy.com", "imgur.com", "7tv.app", "betterttv.net", "fonts.gstatic.com"];
+        ["discord.gg", "discord.com", "instagram.com", "x.com", "twitter.com", "bsky.app", "tiktok.com", "twitch.tv", "jtvnw.net", "youtube.com", "ytimg.com", "youtu.be", "ggpht.com", "googleusercontent.com", "discordapp.com", "discordapp.net", "jsdelivr.net", "cdnjs.cloudflare.com", "unpkg.com", "giphy.com", "imgur.com", "7tv.app", "betterttv.net", "fonts.gstatic.com"];
 
     private static readonly string[] PublicHeaders = ["Accept", "Accept-Language", "Accept-Encoding", "Content-Type", "User-Agent", "Cache-Control"];
 
@@ -84,6 +84,7 @@ public sealed class SecretScanner
         if (_whole.Contains(text.Trim())) return Mark(number(SecretReason.KnownSecret));
         var found = new List<(int Start, int End, SecretReason Reason)>();
         FindKnown(text, found);
+        FindEncoded(text, kind, found);
         if (text.Length >= ShortSecret) FindLikely(text, kind, found);
         FindUserFolders(text, found);
         return Replace(text, found, number);
@@ -97,10 +98,10 @@ public sealed class SecretScanner
         return Clean(value, SecretTextKind.Plain, number);
     }
 
-    /// <summary>For names of viewers: only the longer known secrets, because a short one can simply be a name.</summary>
-    internal bool HasLongKnown(string text) =>
-        text.Length >= WordSecret && _any is not null && text.AsSpan().ContainsAny(_any)
-        && _known.Exists(k => k.Text.Length >= WordSecret && text.Contains(k.Text, StringComparison.OrdinalIgnoreCase));
+    /// <summary>For names of viewers: short secrets count only when they match the whole name.</summary>
+    internal bool HasKnown(string text) =>
+        _whole.Contains(text) || text.Length >= ShortSecret && _any is not null && text.AsSpan().ContainsAny(_any)
+        && _known.Exists(k => text.Contains(k.Text, StringComparison.OrdinalIgnoreCase));
 
     internal static string Mark(int number) => string.Create(CultureInfo.InvariantCulture, $"{Marker}{number}]]");
 
@@ -192,16 +193,19 @@ public sealed class SecretScanner
             int end;
             if (value < text.Length && text[value] is '"' or '\'')
             {
+                var escaped = value > 0 && text[value - 1] == '\\';
                 var quote = text[value++];
                 end = IndexOfAny(text, quote == '"' ? "\"\\\r\n" : "'\\\r\n", value, text.Length);
-                if (end - value < 4) continue;
+                while (!escaped && end + 1 < text.Length && text[end] == '\\')
+                    end = IndexOfAny(text, quote == '"' ? "\"\\\r\n" : "'\\\r\n", end + 2, text.Length);
+                if (end == value) continue;
             }
             else
             {
                 if (kind == SecretTextKind.Code || sign == ',') continue;
                 end = IndexOfAny(text, ValueEnd, value, text.Length);
                 // Without quotes "password: please" is a sentence.
-                if (end - value < ShortSecret || (sign == ':' && !text.AsSpan(value, end - value).ContainsAnyInRange('0', '9'))) continue;
+                if (end == value || (sign == ':' && !text.AsSpan(value, end - value).ContainsAnyInRange('0', '9'))) continue;
             }
             if (!IsVariable(AfterScheme(text[value..end]))) found.Add((value, end, SecretReason.FieldName));
             at = end;
@@ -231,7 +235,7 @@ public sealed class SecretScanner
             var value = equals < 0 ? part : equals + 1;
             if (next > value && !IsVariable(text[value..next]))
             {
-                if (equals > 0 && SecretNames.SoundsSecret(text[part..equals])) found.Add((value, next, SecretReason.FieldName));
+                if (equals > 0 && (SecretNames.SoundsSecret(text[part..equals]) || text[part..equals].Equals("code", StringComparison.OrdinalIgnoreCase))) found.Add((value, next, SecretReason.FieldName));
                 else if (!isPublic && LooksRandom(text.AsSpan(value, next - value)) && !IsFileName(text.AsSpan(value, next - value))) found.Add((value, next, SecretReason.Address));
             }
             at = next;

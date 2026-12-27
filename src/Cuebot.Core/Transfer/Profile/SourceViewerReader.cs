@@ -284,7 +284,7 @@ internal sealed class SourceViewerReader(SourceCleaner cleaner, SourceReadLog lo
         if (SourceCleaner.Property(json, field) is not { ValueKind: not JsonValueKind.Null } value) return null;
         var text = value.ValueKind switch { JsonValueKind.String => SourceCleaner.String(value), JsonValueKind.Number => value.GetRawText(), _ => null };
         if (text is null) log.Problem(SourceProblemCode.BadText, item, field);
-        else if (cleaner.HasLongKnown(text)) return cleaner.Text(text, SecretTextKind.Plain, new SourcePlace(item).In(field));
+        else if (cleaner.HasKnown(text)) return cleaner.Text(text, SecretTextKind.Plain, new SourcePlace(item).In(field));
         return Filled(text);
     }
 

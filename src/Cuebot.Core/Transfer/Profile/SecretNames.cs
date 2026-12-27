@@ -24,7 +24,7 @@ internal static class SecretNames
     {
         "token", "tokens", "secret", "secrets", "password", "passwd", "passphrase", "passcode", "pwd", "apikey", "accesskey", "secretkey", "privatekey",
         "streamkey", "authkey", "credential", "credentials", "authorization", "auth", "bearer", "signature", "jwt", "oauth", "accesstoken", "authtoken",
-        "refreshtoken", "clientsecret", "apitoken", "sessionid", "cookie",
+        "refreshtoken", "sig", "clientsecret", "apitoken", "sessionid", "cookie",
     };
 
     private static readonly HashSet<string> KeyWords = new(StringComparer.Ordinal)

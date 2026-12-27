@@ -3,7 +3,7 @@ namespace Cuebot.Core.Transfer.Profile;
 /// <summary>Collects the <see cref="SourceReport"/> while reading. Takes only codes, ids and names from the source schema.</summary>
 internal sealed class SourceReadLog
 {
-    private const int MaxExamples = 20, MaxNames = 1000;
+    private const int MaxExamples = 20;
     private const string OtherName = "(other)";
 
     private readonly Dictionary<SourceSection, (SourceSectionState State, long Found, long Read)> _sections = [];
@@ -29,15 +29,14 @@ internal sealed class SourceReadLog
     {
         var key = (code, item.Section, field);
         if (!_problems.TryGetValue(key, out var known)) known = (0, []);
-        if (known.Examples.Count < MaxExamples && item.Key.Length > 0) known.Examples.Add(item);
+        if (known.Examples.Count < MaxExamples && item.Key.Length > 0 && !Named(item)) known.Examples.Add(item);
         _problems[key] = (known.Count + 1, known.Examples);
     }
 
-    /// <summary>The names come from the file, so anything that is not a plain identifier is left out.</summary>
+    /// <summary>Only the declaring type of an unknown field comes from the schema. Never echo an input name.</summary>
     public void Unknown(SourceSection section, string type, string? field)
     {
-        var key = (section, Safe(type), field is null ? null : Safe(field));
-        if (_unknown.Count >= MaxNames && !_unknown.ContainsKey(key)) key = (section, OtherName, null);
+        var key = (section, field is null ? OtherName : type, field is null ? null : OtherName);
         _unknown[key] = _unknown.GetValueOrDefault(key) + 1;
     }
 
@@ -51,7 +50,7 @@ internal sealed class SourceReadLog
     public int Redaction(SourceId item, string place, SecretReason reason)
     {
         var number = ++_redactionCount;
-        if (number <= SourceReport.MaxRedactions) _redactions.Add(new SourceRedaction(number, item, place, reason));
+        if (number <= SourceReport.MaxRedactions) _redactions.Add(new SourceRedaction(number, Named(item) ? new SourceId(item.Section, "") : item, place, reason));
         return number;
     }
 
@@ -70,7 +69,6 @@ internal sealed class SourceReadLog
         RedactionCount = _redactionCount,
     };
 
-    private static string Safe(string name) =>
-        name.Length is > 0 and <= 64 && !char.IsAsciiDigit(name[0]) && name.All(c => char.IsAsciiLetterOrDigit(c) || c == '_')
-        && !SecretScanner.LooksRandom(name) && name.Count(char.IsAsciiDigit) <= 4 ? name : OtherName;
+    private static bool Named(SourceId item) => item.Section is
+        SourceSection.Counters or SourceSection.HotKeys or SourceSection.CooldownGroups or SourceSection.CommandGroups;
 }

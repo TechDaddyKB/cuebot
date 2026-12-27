@@ -14,38 +14,29 @@ internal sealed class SourceCommandReader(SourceDatabase database, SourceReadLog
     /// <summary>
     /// The new id of each webhook. The old one is half of a public address that runs the command, so it does not enter the model.
     /// </summary>
-    public IReadOnlyDictionary<Guid, Guid> Prepare(HashSet<string> secrets, CancellationToken cancel)
+    public IReadOnlyDictionary<Guid, Guid> Prepare(JsonElement settings, HashSet<string> secrets, CancellationToken cancel)
     {
         var webhooks = new Dictionary<Guid, Guid>();
+        Collect(settings, secrets, webhooks);
         var columns = database.Columns(Table);
         _present = columns is not null && columns.Contains("ID") && columns.Contains("Data");
         if (!_present) return webhooks;
         _hasType = columns!.Contains("TypeID");
+        long rows = 0, size = 0;
         foreach (var row in Rows(cancel))
         {
+            var bytes = row.Bytes(1);
+            size += bytes?.Length ?? 0;
+            if (++rows > limits.Commands || size > limits.CommandBytes) throw SourceProfileException.TooLarge("The list of commands");
+            var saved = Guid.TryParse(row.Text(0), out var id) ? id : Guid.Empty;
             var webhook = _hasType && row.Integer(2) == WebhookTypeId;
-            if (row.Bytes(1) is not { } bytes)
+            using var json = bytes is null ? null : Parse(bytes);
+            if (json is not null) Collect(json.RootElement, secrets, webhooks, saved, webhook);
+            else
             {
-                if (webhook && Guid.TryParse(row.Text(0), out var lone)) webhooks.TryAdd(lone, SourceProfileIds.Derive(profileId, lone.ToString("D")));
-                continue;
+                if (webhook && saved != Guid.Empty) webhooks.TryAdd(saved, SourceProfileIds.Derive(profileId, saved.ToString("D")));
+                if (bytes is not null) CollectPrefix(bytes, secrets);
             }
-            webhook |= bytes.AsSpan().IndexOf("WebhookCommandModel"u8) >= 0;
-            if (!webhook && bytes.AsSpan().IndexOf("AitumActionModel"u8) < 0) continue;
-            Guid? inner = null;
-            if (Parse(bytes) is { } json)
-            {
-                using (json)
-                {
-                    CollectStreamKeys(json.RootElement, secrets);
-                    if (SourceCleaner.Property(json.RootElement, "ID") is { } value && value.TryGetGuidLoose(out var own)) inner = own;
-                }
-            }
-            if (!webhook) continue;
-            var saved = Guid.TryParse(row.Text(0), out var id) ? id : inner;
-            if (saved is not { } old || old == Guid.Empty) continue;
-            var changed = SourceProfileIds.Derive(profileId, old.ToString("D"));
-            webhooks.TryAdd(old, changed);
-            if (inner is { } other && other != Guid.Empty) webhooks.TryAdd(other, changed);
         }
         return webhooks;
     }
@@ -114,19 +105,63 @@ internal sealed class SourceCommandReader(SourceDatabase database, SourceReadLog
         }
     }
 
-    /// <summary>One kind of step can hold the stream key.</summary>
-    private static void CollectStreamKeys(JsonElement json, HashSet<string> secrets)
+    // Read labels as JSON, including escapes. A nested command has its own id, not its parent's.
+    private void Collect(JsonElement json, HashSet<string> secrets, Dictionary<Guid, Guid> webhooks, Guid saved = default, bool webhook = false)
     {
         if (json.ValueKind == JsonValueKind.Array)
         {
-            foreach (var item in json.EnumerateArray()) CollectStreamKeys(item, secrets);
+            foreach (var item in json.EnumerateArray()) Collect(item, secrets, webhooks);
+            return;
         }
-        else if (json.ValueKind == JsonValueKind.Object)
+        if (json.ValueKind != JsonValueKind.Object) return;
+        var kind = SourceCleaner.Property(json, "$type") is { ValueKind: JsonValueKind.String } label ? SourceSchema.ShortName(SourceCleaner.String(label)) : null;
+        if (webhook || kind == "WebhookCommandModel" || SourceCleaner.Property(json, "Type") is { } type && SourceCleaner.Whole(type) == WebhookTypeId
+            && SourceCleaner.Property(json, "IsEnabled") is not null && SourceCleaner.Property(json, "Actions") is not null)
         {
-            if (SourceCleaner.Property(json, "$type") is { ValueKind: JsonValueKind.String } label && SourceSchema.ShortName(SourceCleaner.String(label)) == "AitumActionModel"
-                && SourceCleaner.Property(json, "ActionType") is { } type && SourceCleaner.Whole(type) is 20
-                && SourceCleaner.Property(json, "Value") is { ValueKind: JsonValueKind.String } value && SourceCleaner.String(value) is { Length: > 0 } key) secrets.Add(key);
-            foreach (var property in json.EnumerateObject()) CollectStreamKeys(property.Value, secrets);
+            var own = SourceCleaner.Property(json, "ID") is { } value && value.TryGetGuidLoose(out var id) ? id : Guid.Empty;
+            var old = saved == Guid.Empty ? own : saved;
+            var changed = SourceProfileIds.Derive(profileId, old.ToString("D"));
+            if (old != Guid.Empty) webhooks.TryAdd(old, changed);
+            if (own != Guid.Empty) webhooks.TryAdd(own, changed);
         }
+        var privateValue = kind == "AitumActionModel" && SourceCleaner.Property(json, "ActionType") is { } mode
+            && SourceCleaner.Whole(mode) is 19 or 20;
+        foreach (var property in json.EnumerateObject())
+        {
+            if (property.Value.ValueKind != JsonValueKind.String)
+            {
+                Collect(property.Value, secrets, webhooks);
+                continue;
+            }
+            string name;
+            try { name = property.Name; }
+            catch (InvalidOperationException) { continue; }
+            if (privateValue && name == "Value" || IsSecret(name))
+                Remember(secrets, SourceCleaner.String(property.Value));
+        }
+    }
+
+    // A truncated command can still identify a key pasted into a different, readable command.
+    private void CollectPrefix(byte[] bytes, HashSet<string> secrets)
+    {
+        var reader = new Utf8JsonReader(bytes, new JsonReaderOptions { MaxDepth = limits.JsonDepth, CommentHandling = JsonCommentHandling.Skip });
+        try
+        {
+            while (reader.Read())
+                if (reader.TokenType == JsonTokenType.PropertyName && IsSecret(reader.GetString()!) && reader.Read() && reader.TokenType == JsonTokenType.String)
+                    Remember(secrets, reader.GetString());
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException) { }   // counted on the second pass
+    }
+
+    private static bool IsSecret(string name) => SecretNames.IsNeverRead(name) || SecretNames.SoundsSecret(name);
+
+    private static void Remember(HashSet<string> secrets, string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return;
+        if (text.Length > 65536 || secrets.Count > 4096) throw SourceProfileException.TooLarge("The list of private values");
+        secrets.Add(text);
+        if (text.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) || text.StartsWith("Basic ", StringComparison.OrdinalIgnoreCase))
+            secrets.Add(text[(text.IndexOf(' ') + 1)..].Trim());
     }
 }

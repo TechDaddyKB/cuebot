@@ -36,37 +36,6 @@ internal sealed class SourceSettingsReader(JsonElement root, SourceReadLog log)
         };
     }
 
-    /// <summary>The logins in <paramref name="json"/>, to look for them in all other text.</summary>
-    public static void CollectSecrets(JsonElement json, HashSet<string> secrets, bool inside = false)
-    {
-        switch (json.ValueKind)
-        {
-            case JsonValueKind.Object:
-                foreach (var property in json.EnumerateObject())
-                {
-                    string name;
-                    try
-                    {
-                        name = property.Name;
-                    }
-                    catch (InvalidOperationException)
-                    {
-                        continue;
-                    }
-                    var credential = SecretNames.IsCredential(name);
-                    if (property.Value.ValueKind == JsonValueKind.String)
-                    {
-                        if ((credential || (inside && (SecretNames.SoundsSecret(name) || name == "authorizationCode"))) && SourceCleaner.String(property.Value) is { Length: > 0 } secret) secrets.Add(secret);
-                    }
-                    else CollectSecrets(property.Value, secrets, inside || credential);
-                }
-                break;
-            case JsonValueKind.Array:
-                foreach (var item in json.EnumerateArray()) CollectSecrets(item, secrets, inside);
-                break;
-        }
-    }
-
     public IReadOnlyList<SourceConnection> Connections()
     {
         var found = new List<SourceConnection>();

@@ -117,7 +117,7 @@ public sealed class SourceProfileReadTests : IDisposable
     }
 
     [Fact]
-    public async Task Unknown_types_and_fields_are_counted_by_name_and_never_make_a_command_look_complete()
+    public async Task Unknown_types_and_fields_are_counted_without_names_and_never_make_a_command_look_complete()
     {
         _f.Json["BrandNewSetting"] = "private value";
         _f.AddCommand("ChatCommandModel", 1, new() { ["Requirements"] = new JsonObject { ["Requirements"] = new JsonArray(new JsonObject { ["$type"] = Space + "MoonRequirementModel, Other" }) } });
@@ -127,9 +127,8 @@ public sealed class SourceProfileReadTests : IDisposable
         using var p = await _f.ReadAsync();
         Assert.All(p.Commands.Take(3), c => Assert.True(c.HasUnknownParts));
         Assert.False(p.Commands[3].HasUnknownParts);
-        Assert.Contains(p.Report.Unknown, u => u is { Type: "SettingsV3Model", Field: "BrandNewSetting", Count: 1 });
-        Assert.Contains(p.Report.Unknown, u => u is { Type: "MoonRequirementModel", Field: null });
-        Assert.Contains(p.Report.Unknown, u => u is { Type: "Process", Field: null });
+        Assert.Contains(p.Report.Unknown, u => u is { Type: "SettingsV3Model", Field: "(other)", Count: 1 });
+        Assert.Contains(p.Report.Unknown, u => u is { Type: "(other)", Field: null, Count: 2 });
         Assert.Contains(p.Report.Unknown, u => u is { Type: "ChatCommandModel", Field: "(other)" });
         Assert.Null(p.Settings["BrandNewSetting"]);
     }

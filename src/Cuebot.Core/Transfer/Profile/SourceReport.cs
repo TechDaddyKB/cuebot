@@ -88,7 +88,7 @@ public enum SourceWarning
     ProfileIdMismatch,
 }
 
-/// <summary>A type or field this reader does not know: its name (when that is safe to show) and how often, never its value.</summary>
+/// <summary>A type or field this reader does not know: only its known parent and count, never its name or value.</summary>
 public sealed record SourceUnknown(SourceSection Section, string Type, string? Field, long Count);
 
 /// <summary>Known data that was left out on purpose, because it can be fetched again or names people it need not name.</summary>
@@ -146,6 +146,9 @@ public sealed record SourceSum(SourceSection Section, Guid Id, Guid? ItemId, boo
 /// </summary>
 public sealed class SourceReport
 {
+    public string PrivacyNotice => "Keep this profile private. Check scripts, web requests and other text before sharing. "
+        + "Cuebot can miss hidden keys and short passwords inside longer text. Viewer names and notes are private too.";
+
     public IReadOnlyList<SourceSectionCount> Sections { get; init; } = [];
     public IReadOnlyList<SourceSum> Sums { get; init; } = [];
 

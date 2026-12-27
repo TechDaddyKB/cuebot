@@ -98,9 +98,8 @@ public sealed class SourceProfileReader(AppPaths paths, AppLog? log = null)
         if (Guid.TryParse(stem, out var named) && named != id) report.Warn(SourceWarning.ProfileIdMismatch);
 
         var secrets = new HashSet<string>(StringComparer.Ordinal);
-        SourceSettingsReader.CollectSecrets(root, secrets);
         var commands = new SourceCommandReader(database, report, Limits, id.ToString("D"));
-        var webhooks = commands.Prepare(secrets, cancel);
+        var webhooks = commands.Prepare(root, secrets, cancel);
         var scanner = new SecretScanner(secrets, webhooks.Keys.SelectMany(w => new[] { w.ToString("D"), w.ToString("N") }));
         var cleaner = new SourceCleaner(scanner, webhooks, report, Limits);
         settings.Cleaner = cleaner;
