@@ -16,6 +16,7 @@ Cuebot is easier to find your way in. Everything you made keeps working, and not
 - **Read chat aloud** is a switch at the top of **Text to Speech**.
 - **Cards you need first are open.** A sign-in card is open until you are signed in, and folds away after that.
 - **Plainer words.** "Live readiness" is now **Ready to stream?**, sub-actions are called **steps**, "Input" is **MIDI & Controllers**, "Stream Data" is **Totals & Corrections**.
+- **A short tray menu.** The menu of the tray icon no longer lists every app and service. Want to see what is connected, or what you set up that is not? Tick it on **Settings › Settings › General**, card **Window and tray**. See [The tray icon](../help/linux.md#the-tray-icon).
 - **No more overlapping parts.** Pages keep their margins, and text no longer runs over buttons in a small window.
 
 ## 1.1.1

@@ -72,6 +72,12 @@ public sealed class GeneralSettings
     /// <summary>Show an icon in the system tray (StatusNotifierItem on Linux).</summary>
     public bool ShowTrayIcon { get; set; } = true;
 
+    /// <summary>The tray menu lists the apps and services that are connected.</summary>
+    public bool TrayShowsConnected { get; set; }
+
+    /// <summary>The tray menu lists the apps and services that are set up but not connected.</summary>
+    public bool TrayShowsDisconnected { get; set; }
+
     /// <summary>The close button hides the window to the tray instead of quitting.</summary>
     public bool CloseToTray { get; set; }
 

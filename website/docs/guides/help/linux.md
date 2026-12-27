@@ -41,6 +41,13 @@ waybar and most other panels show it. Plain GNOME needs the extension
 If your desktop has no tray, Cuebot minimizes its window instead of hiding it, so you never lose it. The card then says
 "No system tray was found". Starting Cuebot again always brings the window back.
 
+Right-click the icon for its menu: show or hide the window, switch [profile](../platforms/profiles.md), or quit. The menu
+does not list your apps and services, unless you want it to. On the same card, under **Show in the tray icon's menu**,
+tick one or both:
+
+- **Apps and services that are connected**, like `Twitch: Connected`.
+- **Apps and services that are not connected**, like `OBS: Error`. Only the ones you set up are listed.
+
 ## Quitting
 
 Logging out, or closing the terminal you started Cuebot from, closes Cuebot properly and saves everything, just like

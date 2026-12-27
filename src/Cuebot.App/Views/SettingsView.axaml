@@ -16,6 +16,13 @@
               <c:CollapsibleCard CardId="settings.window" Title="Window and tray" Status="Tray icon, closing and starting">
                 <StackPanel Spacing="10">
                   <CheckBox Content="Show an icon in the system tray" IsChecked="{Binding ShowTrayIcon}" ToolTip.Tip="Ticked: Cuebot shows a small icon next to your clock (the system tray), where you can open or close it." />
+                  <StackPanel Spacing="4" Margin="28,0,0,0" IsEnabled="{Binding ShowTrayIcon}">
+                    <TextBlock Classes="muted" Text="Show in the tray icon's menu:" />
+                    <CheckBox x:Name="TrayConnected" Content="Apps and services that are connected" IsChecked="{Binding TrayShowsConnected}"
+                              ToolTip.Tip="Ticked: the tray menu lists what is connected now, like Twitch: Connected." />
+                    <CheckBox x:Name="TrayDisconnected" Content="Apps and services that are not connected" IsChecked="{Binding TrayShowsDisconnected}"
+                              ToolTip.Tip="Ticked: the tray menu lists what you set up but is not connected now, like OBS: Error. What you never set up is not listed." />
+                  </StackPanel>
                   <CheckBox Content="Closing the window keeps Cuebot running in the tray" IsChecked="{Binding CloseToTray}"
                             IsEnabled="{Binding ShowTrayIcon}"
                             ToolTip.Tip="Ticked: the X button hides the window and Cuebot keeps running (and keeps your actions working). Quit it from the tray icon." />

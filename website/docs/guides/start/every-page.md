@@ -374,7 +374,7 @@ Buttons, keys and knobs that run your actions.
 ## Settings (at the bottom of the rail)
 
 - **Settings**: Cuebot itself. Sub-pages:
-    - **General**: cards **Window and tray** (**Show an icon in the system tray**, **Closing the window keeps Cuebot
+    - **General**: cards **Window and tray** (**Show an icon in the system tray**, what its menu shows, **Closing the window keeps Cuebot
       running in the tray**, **Start minimized**) and **Appearance** (**Theme**, **Zoom**, **Compact layout**). See
       [Make Cuebot bigger or smaller](finding-your-way.md#make-cuebot-bigger-or-smaller) and
       [Linux](../help/linux.md) for the tray.

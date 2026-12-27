@@ -32,7 +32,7 @@ public sealed class DesktopShell : IShellHost, IDisposable
     private TrayIcon? _tray;
     private NativeMenuItem? _toggleItem;
     private NativeMenuItem? _profilesItem;
-    private readonly List<(IConnectionStatus Status, NativeMenuItem Item)> _statusItems = [];
+    private TrayConnections? _trayConnections;
     private readonly List<PosixSignalRegistration> _signals = [];
     private bool _trayAvailable;
     private bool _quitting;
@@ -351,17 +351,11 @@ public sealed class DesktopShell : IShellHost, IDisposable
             menu.Items.Add(new NativeMenuItemSeparator());
             UpdateTrayProfiles();
         }
-        foreach (var status in _connections)
-        {
-            var item = new NativeMenuItem { IsEnabled = false };
-            _statusItems.Add((status, item));
-            menu.Items.Add(item);
-            status.StatusChanged += OnStatusChanged;
-        }
-        if (_connections.Length > 0) menu.Items.Add(new NativeMenuItemSeparator());
         var quit = new NativeMenuItem("Quit Cuebot");
         quit.Click += (_, _) => Quit();
         menu.Items.Add(quit);
+        _trayConnections = new TrayConnections(menu, quit, _connections, _store);
+        foreach (var status in _connections) status.StatusChanged += OnStatusChanged;
 
         try
         {
@@ -399,8 +393,7 @@ public sealed class DesktopShell : IShellHost, IDisposable
     private void DestroyTray()
     {
         if (_tray is null) return;
-        foreach (var (status, _) in _statusItems) status.StatusChanged -= OnStatusChanged;
-        _statusItems.Clear();
+        foreach (var status in _connections) status.StatusChanged -= OnStatusChanged;
         TrayIcon.SetIcons(_app, []);
         _tray.Dispose();
         _tray = null;
@@ -415,8 +408,8 @@ public sealed class DesktopShell : IShellHost, IDisposable
         if (_tray is null) return;
         var hidden = _window is null || !_window.IsVisible || _window.WindowState == WindowState.Minimized;
         if (_toggleItem is not null) _toggleItem.Header = hidden ? "Show Cuebot" : "Hide Cuebot";
-        foreach (var (status, item) in _statusItems) item.Header = $"{status.Name}: {status.State}";
-        var summary = string.Join(", ", _connections.Select(c => $"{c.Name} {c.State.ToString().ToLowerInvariant()}"));
+        _trayConnections?.Update();
+        var summary = _trayConnections?.Summary ?? "";
         _tray.ToolTipText = summary.Length == 0 ? "Cuebot" : $"Cuebot - {summary}";
     }
 
@@ -427,6 +420,7 @@ public sealed class DesktopShell : IShellHost, IDisposable
         Theme.Apply(_app, General.Theme);
         if (General.ShowTrayIcon) CreateTray();
         else DestroyTray();
+        UpdateTrayMenu();
     }
 
     public void OpenFolder(string path) => FolderLauncher.Open(path);
@@ -435,7 +429,7 @@ public sealed class DesktopShell : IShellHost, IDisposable
     {
         foreach (var signal in _signals) signal.Dispose();
         _signals.Clear();
-        foreach (var (status, _) in _statusItems) status.StatusChanged -= OnStatusChanged;
+        foreach (var status in _connections) status.StatusChanged -= OnStatusChanged;
         _tray?.Dispose();
         _tray = null;
     }
