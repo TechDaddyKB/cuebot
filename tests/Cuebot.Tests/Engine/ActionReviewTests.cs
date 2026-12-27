@@ -314,6 +314,8 @@ public sealed class ActionReviewTests : IDisposable
     [InlineData("streamTotals.removeEvents", StepApprovalKind.OwnData)]
     [InlineData("points.resetAll", StepApprovalKind.OwnData)]
     [InlineData("points.changeMany", StepApprovalKind.OwnData)]
+    [InlineData("users.resetWatchTime", StepApprovalKind.OwnData)]
+    [InlineData("users.setWatchTime", null)]
     [InlineData("points.add", null)]
     [InlineData("obs.setFilterState", null)]
     [InlineData("audio.stopSounds", null)]

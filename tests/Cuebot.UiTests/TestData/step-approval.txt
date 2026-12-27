@@ -725,7 +725,12 @@ twitch.updateReward -
 twitch.updateStreamInfo -
 twitch.warn -
 users.addRandomPresentUser -
+users.addWatchTime -
+users.getWatchTime -
 users.resetFirstWords -
+users.resetWatchTime OwnData
+users.setWatchTime -
+users.watchTimeLeaderboard -
 veadotube.changeState Device
 veadotube.getNumber Device
 veadotube.getState Device

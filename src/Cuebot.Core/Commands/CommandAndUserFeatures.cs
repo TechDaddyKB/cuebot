@@ -95,6 +95,12 @@ internal static class CommandAndUserFeatures
         services.AddSingleton<ITriggerProvider, GroupTriggers>();
         services.AddSingleton<ISubActionHandler, ResetFirstWordsSubAction>();
         services.AddSingleton<ISubActionHandler, AddRandomPresentUserSubAction>();
+        services.AddSingleton<ITriggerProvider, WatchTimeTriggers>();
+        services.AddSingleton<ISubActionHandler, GetWatchTimeSubAction>();
+        services.AddSingleton<ISubActionHandler, AddWatchTimeSubAction>();
+        services.AddSingleton<ISubActionHandler, SetWatchTimeSubAction>();
+        services.AddSingleton<ISubActionHandler, WatchTimeLeaderboardSubAction>();
+        services.AddSingleton<ISubActionHandler, ResetWatchTimeSubAction>();
         services.AddSingleton<ISubActionHandler, AddUserToGroupSubAction>();
         services.AddSingleton<ISubActionHandler, RemoveUserFromGroupSubAction>();
         services.AddSingleton<ISubActionHandler, UserInGroupSubAction>();
