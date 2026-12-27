@@ -107,7 +107,7 @@ public sealed partial class MoveReportBuilder
                 }
             }
             CheckSetup(draft, step, where);
-            foreach (var check in StepChecks.For(step, _steps.SoftwareTarget(step.Fields)))
+            foreach (var check in _steps.Checks(step))
             {
                 draft.Add(check.Outcome, where, check.Text);
                 if (check.Outcome == MoveOutcome.NeedsYou) _tasks.Add(MoveTaskKind.Question, check.Text, draft.Name);

@@ -26,7 +26,7 @@ public sealed partial class MoveReportBuilder
     private bool _hasChatReplies;
 
     private MoveReportBuilder(SourceProfile profile, ProfileDestinationCatalog catalog, CancellationToken cancel) =>
-        (_profile, _catalog, _cancel, _steps, _names) = (profile, catalog, cancel, new StepDestinations(catalog, profile.Settings.Choice("DefaultStreamingSoftware")?.Number), new TextCodeNames(profile));
+        (_profile, _catalog, _cancel, _steps, _names) = (profile, catalog, cancel, new StepDestinations(catalog, profile.Settings.Choice("DefaultStreamingSoftware")?.Number, profile.Widgets), new TextCodeNames(profile));
 
     /// <param name="viewers">Told now and then how many viewers were looked at.</param>
     public static MoveReport Build(SourceProfile profile, IProgress<long>? viewers = null, CancellationToken cancel = default) =>

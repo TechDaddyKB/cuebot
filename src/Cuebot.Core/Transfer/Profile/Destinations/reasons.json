@@ -71,7 +71,6 @@
     "overlay_live_state_deferred": "The widget can move. Live totals and timers start fresh.",
     "overlay_sound_uses_audio": "Cuebot plays the sound on this computer. Choose the file again if it moved.",
     "overlay_timer_not_temporary": "Cuebot's countdown widget stays on the overlay instead of popping up for one action run.",
-    "overlay_transient_media": "Cuebot cannot show this media just once yet. Check that the files are on this computer.",
     "overlay_transient_youtube": "Cuebot cannot play a YouTube clip just once on an overlay yet.",
     "overlay_widget_settings_differ": "Cuebot has a similar widget. Check the layout after moving it.",
     "points_reset": "Cuebot can reset points. Inventory items and stream passes stay unchanged.",

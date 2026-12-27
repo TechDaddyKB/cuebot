@@ -17,9 +17,13 @@ internal sealed class StepDestinations
 
     private readonly long? _defaultSoftware;
 
-    public StepDestinations(ProfileDestinationCatalog catalog, long? defaultSoftware = null)
+    private readonly IReadOnlyList<SourceWidget> _widgets;
+
+    /// <param name="widgets">The overlay widgets of the source, for steps that change one.</param>
+    public StepDestinations(ProfileDestinationCatalog catalog, long? defaultSoftware = null, IReadOnlyList<SourceWidget>? widgets = null)
     {
         _catalog = catalog;
+        _widgets = widgets ?? [];
         _defaultSoftware = defaultSoftware;
         _modes = catalog.ByArea[DestinationArea.Action].Select(e =>
         {
@@ -102,6 +106,25 @@ internal sealed class StepDestinations
         };
     }
 
+    /// <summary>What the settings of a step mean for the move.</summary>
+    public IEnumerable<StepCheck> Checks(SourceStep step)
+    {
+        var checks = StepChecks.For(step, SoftwareTarget(step.Fields));
+        if (step.Kind != "OverlayActionModel") return checks;
+        if (step.Fields.Id("PersistentTimerID") is not null && Timer(step.Fields) is null) checks = checks.Append(new(MoveOutcome.NeedsYou, "The timer of this step did not come over.", true));
+        if (step.Fields.Id("GoalID") is not null && Goal(step.Fields) is null) checks = checks.Append(new(MoveOutcome.NeedsYou, "Cuebot counts this goal by itself, or it did not come over, so a step cannot add to it.", true));
+        return checks;
+    }
+
+    /// <summary>The widget whose subathon timer an overlay step changes, or null.</summary>
+    public SourceWidget? Timer(SourceFields step) => Widget(step, "PersistentTimerID", p => p.Timer is not null);
+
+    /// <summary>The widget whose goal with points an overlay step changes, or null.</summary>
+    public SourceWidget? Goal(SourceFields step) => Widget(step, "GoalID", p => p.Ladder is not null);
+
+    private SourceWidget? Widget(SourceFields step, string field, Func<WidgetPlan, bool> fits) =>
+        step.Id(field) is { } id && _widgets.FirstOrDefault(w => w.OwnId == id) is { } widget && fits(WidgetPlan.For(widget)) ? widget : null;
+
     private IReadOnlyList<ProfileDestinationEntry> Overlay(Mode[] modes, SourceFields f)
     {
         var found = new List<ProfileDestinationEntry>();
@@ -117,7 +140,7 @@ internal sealed class StepDestinations
         if (f.Id("WidgetID") is not null) found.Add(Named(modes, "widget on/off"));
         if (f.Id("StreamBossID") is not null) found.Add(Named(modes, "stream boss damage/heal"));
         if (f.Id("GoalID") is not null) found.Add(Named(modes, "goal add"));
-        if (f.Id("PersistentTimerID") is not null) found.Add(Named(modes, f.Flag("PauseUnpausePersistentTimer") ? "timer pause/unpause" : "timer add time"));
+        if (f.Id("PersistentTimerID") is not null) found.Add(Named(modes, f["PauseUnpausePersistentTimer"]?.Flag is not null ? "timer pause/unpause" : "timer add time"));
         if (f.Id("EndCreditsID") is not null) found.Add(Named(modes, f.Id("EndCreditsSectionID") is null ? "end credits play" : "end credits add line"));
         if (f.Id("EventListID") is not null) found.Add(Named(modes, "event list add"));
         if (f.Id("WheelID") is not null) found.Add(Named(modes, "wheel spin"));

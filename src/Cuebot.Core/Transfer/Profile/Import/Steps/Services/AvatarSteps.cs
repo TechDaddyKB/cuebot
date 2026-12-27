@@ -48,6 +48,15 @@ internal sealed class OverlayStep() : ServiceStep("OverlayActionModel")
 
     protected override IReadOnlyList<SubActionDefinition>? Make(SourceStep step, SourceFields f, long? mode, SourceStepContext context)
     {
+        if (context.Rules.Timer(f) is { } timer)
+        {
+            var id = OverlayImport.TimerId(context.Builder, timer);
+            return f["PauseUnpausePersistentTimer"]?.Flag is { } pause
+                ? [context.Make("subathon.control", ("timer", id), ("mode", pause ? "Pause" : "Resume"))]
+                : [context.Make("subathon.addTime", ("timer", id), ("seconds", Text(f, "TimeAmount", context)), ("useMultiplier", StepTexts.No))];
+        }
+        if (context.Rules.Goal(f) is { } goal)
+            return [context.Make("goals.addPoints", ("goal", OverlayImport.TimerId(context.Builder, goal)), ("points", Text(f, "GoalAmount", context)), ("useMultiplier", StepTexts.No))];
         var item = f.Map("OverlayItemV3");
         if (item.Choice("Type")?.Number != Sound) return null;
         var volume = Math.Clamp(item.Number("Volume", 1) * 100, 0, 100);   // saved as a part of 1

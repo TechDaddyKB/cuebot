@@ -23,7 +23,7 @@ internal static class ServiceSteps
 
 /// <summary>
 /// A translator that tells the streamer the same differences as the report: the reasons of the rules for the step and what
-/// <see cref="StepChecks"/> says about its settings.
+/// <see cref="StepDestinations.Checks"/> says about its settings.
 /// </summary>
 internal abstract class ServiceStep(params string[] kinds) : ISourceStepTranslator
 {
@@ -52,7 +52,7 @@ internal abstract class ServiceStep(params string[] kinds) : ISourceStepTranslat
         var catalog = ProfileDestinationCatalog.Default;
         return context.Rules.Find(step).Select(r => (Outcome: MoveReportBuilder.OutcomeOf(r), Text: catalog.FormatReason(r)))
             .Where(r => r.Outcome is MoveOutcome.Differs or MoveOutcome.NeedsYou)
-            .Concat(StepChecks.For(step, context.Rules.SoftwareTarget(step.Fields)).Select(c => (c.Outcome, c.Text)));
+            .Concat(context.Rules.Checks(step).Select(c => (c.Outcome, c.Text)));
     }
 
     protected static string YesNo(bool value) => value ? StepTexts.Yes : StepTexts.No;

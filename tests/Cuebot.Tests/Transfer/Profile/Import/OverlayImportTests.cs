@@ -1,0 +1,300 @@
+using System.Text.Json.Nodes;
+using Cuebot.Core;
+using Cuebot.Core.Actions;
+using Cuebot.Core.Overlays;
+using Cuebot.Core.Overlays.Widgets;
+using Cuebot.Core.Subathon;
+using Cuebot.Core.Transfer.Profile;
+using Cuebot.Core.Transfer.Profile.Import;
+using Cuebot.Core.Transfer.Profile.Reports;
+using static Cuebot.Tests.Transfer.Profile.SourceFixture;
+using TimerState = Cuebot.Core.Subathon.TimerState;
+
+namespace Cuebot.Tests.Transfer.Profile.Import;
+
+public sealed class OverlayImportTests : IAsyncLifetime
+{
+    private const string Place = "'Width':500,'Height':80,'PositionType':2,'XPosition':30,'YPosition':40";
+    private const string Style = "'FontName':'Bebas Neue','FontSize':40,'FontColor':'#112233','Bold':true,'TextAlignment':0," + Place;
+    private readonly ImportWorld _w = new();
+    private readonly string _page = Id(1);
+
+    private ImportHost Host => _w.Host;
+    private OverlayStore Overlays => Host.Get<OverlayStore>();
+    private Overlay Overlay => Assert.Single(Overlays.All());
+
+    public Task InitializeAsync()
+    {
+        _w.Source.Json["OverlayEndpointsV3"] = new JsonArray(new JsonObject { ["ID"] = _page, ["Name"] = "Main", ["HTML"] = "{HTML}" });
+        _w.Source.Json["OverlayWidgetsV3"] = new JsonArray();
+        return Task.CompletedTask;
+    }
+
+    public Task DisposeAsync() => _w.DisposeAsync().AsTask();
+
+    private static string Id(int number) => $"00000000-0000-4000-8000-{number:D12}";
+
+    private JsonObject Add(string type, int number, string fields, string name = "Mine", int id = 10)
+    {
+        var item = JsonNode.Parse("{" + fields.Replace('\'', '"') + "}")!.AsObject();
+        item["$type"] = Space + "Overlay" + type + "V3Model, Other";
+        (item["ID"], item["OverlayEndpointID"], item["Type"]) = (Id(id), _page, number);
+        _w.Source.Json["OverlayWidgetsV3"]!.AsArray().Add(new JsonObject { ["Name"] = name, ["IsEnabled"] = true, ["Item"] = item });
+        return item;
+    }
+
+    private JsonObject Data(OverlayLayer layer) => WidgetCode.ParseObject(Host.Get<WidgetCodeStore>().Read(layer.ElementId!.Value).Data);
+
+    // One row for each kind of widget that comes over: its settings, what it becomes, and the differences told.
+    [Theory]
+    [InlineData("Label", 9, "'Displays':{'2':{'Type':2,'IsEnabled':true,'Format':'New: {Username}!'}}", "label", "{'type':'follower','show':'latest','prefix':'New: ','suffix':'!','fontSize':40,'fontWeight':'700','align':'left','fontFamily':'Bebas Neue','textColor':'#112233'}")]
+    [InlineData("Label", 9, "'Displays':{'7':{'Type':7,'IsEnabled':true,'Format':'{Username} - {Amount}'},'8':{'Type':8,'IsEnabled':true}}", "label", "{'type':'tip','show':'latestAmount'}", "several texts in turn")]
+    [InlineData("StreamBoss", 10, "'BaseHealth':5000,'KillBonusHealth':250,'SelfHealingMultiplier':1,'FollowAmount':5,'TwitchSubscriptionsAmount':{'1':100,'2':200,'3':500},'TwitchBitsAmount':2,'KickKicksAmount':2,'RaidPerViewAmount':3,'HealthColor':'red'", "hypeboss", "{'startHp':5000,'hpIncrease':250,'selfHeal':true,'perFollow':5,'perSub':100,'perBit':2,'perRaider':3,'hpColor':'red'}", "damage of tier 1")]
+    [InlineData("Goal", 11, "'GoalType':2,'Segments':[{'Name':'Next','Amount':500}],'ProgressColor':'#00ff00'", "goal", "{'type':'follower','title':'Next','goal':500,'period':'total','measure':'count','barColor':'#00ff00'}", "counts all platforms")]
+    [InlineData("Goal", 11, "'GoalType':0,'SegmentType':0,'Segments':[{'Name':'One','Amount':10},{'Name':'Two','Amount':20}],'FollowAmount':1", "goalladder", "{'goal':'Mine'}")]
+    [InlineData("Chat", 12, "'AddMessagesToTop':true,'MessageRemovalTime':30,'HideExclamationMessages':true,'UsernamesToIgnore':['one','two'],'BackgroundColor':'#000000'", "", "{'direction':'top','hideAfter':30,'hideCommands':true,'ignoredUsers':'one, two','background':'#000000','showAlerts':false}")]
+    [InlineData("EndCredits", 13, "'RunEndlessly':true,'Header':{'Text':'Thanks'},'Sections':[{'Type':21}]", "credits", "{'title':'Thanks','loop':true,'nameSize':40}", "speed")]
+    [InlineData("EndCredits", 13, "'Sections':[{'Type':60},{'Type':900}]", "credits", "{'loop':false}", "speed", "cannot tell what it showed", "other parts stay behind")]
+    [InlineData("EventList", 15, "'Follows':true,'KickSubscriptions':true,'TotalToShow':9,'AddToTop':true", "eventlist", "{'showFollower':true,'showSubscriber':true,'showRaid':false,'maxItems':9,'direction':'top'}", "writes the lines")]
+    [InlineData("Leaderboard", 16, "'LeaderboardType':2,'TwitchBitsDataRange':1,'TotalToShow':5,'Header':{'Text':'Top'}", "topspenders", "{'period':'week','platform':'Twitch','count':5,'title':'Top'}", "all spending on Twitch")]
+    [InlineData("PersistentEmoteEffect", 19, "'AnimationType':1,'PerEmoteShown':4,'EmoteWidth':50,'Duration':8", "emoterain", "{'style':'float','perMessage':4,'size':50,'duration':8,'command':'','alertBursts':false}")]
+    [InlineData("PersistentEmoteEffect", 19, "'AnimationType':4", "emoterain", "{'style':'rain'}", "fall like rain")]
+    [InlineData("Poll", 20, "'UseWithTwitchPolls':true,'BarColor':'#abcdef'", "poll", "{'show':'poll','source':'twitch','barColor':'#abcdef','textSize':40}")]
+    [InlineData("PersistentTimer", 8, "'InitialAmount':3600", "subathon", "{'timer':'Mine','timeSize':40,'timeColor':'#112233'}", "waits until you start it")]
+    public async Task A_widget_becomes_the_widget_of_Cuebot(string type, int number, string fields, string kind, string settings, params string[] told)
+    {
+        Add(type, number, fields + "," + (number == 19 ? Place : Style));
+        var item = (await _w.ImportAsync()).Plan.Items.Single(i => i.Kind == "Widget");
+        var layer = Assert.Single(Overlay.Layers);
+        Assert.Equal(("Mine", OverlayLayerTypes.Custom, true), (layer.Name, layer.Type, layer.Visible));
+        Assert.Equal(kind, Host.Get<ElementStore>().Get(layer.ElementId!.Value)!.Settings["builtIn"]?.ToString() ?? "");
+        Assert.NotEmpty(Host.Get<WidgetCodeStore>().Read(layer.ElementId.Value).Js);
+        Assert.Equal(kind is "credits" or "emoterain" ? (0, 0, 1920, 1080) : (30, 40, 500, 80), (layer.X, layer.Y, layer.Width, layer.Height));
+        var data = Data(layer);
+        var known = Host.Get<WidgetCodeStore>().Read(layer.ElementId.Value).FieldData();
+        foreach (var (name, value) in JsonNode.Parse(settings.Replace('\'', '"'))!.AsObject()) Assert.Equal((name, value!.ToJsonString()), (name, data[name]?.ToJsonString()));
+        Assert.All(data, d => Assert.Contains($"\"{d.Key}\"", Host.Get<WidgetCodeStore>().Read(layer.ElementId.Value).Fields));
+        Assert.NotEmpty(known);
+        Told(item, told);
+    }
+
+    [Theory]
+    [InlineData("Text", 0, "'Text':'Hello'," + Style, "text", "{'text':'Hello','font':'Bebas Neue','size':40,'color':'#112233','weight':'700','align':'left'}", true)]
+    [InlineData("Text", 0, "'Text':'Now: $streamgame'," + Style, "text", "{'text':'Now: $streamgame'}", false, "does not fill those in")]
+    [InlineData("Image", 1, "'FilePath':'https://example.invalid/a.png'," + Place, "image", "{'url':'https://example.invalid/a.png'}", true)]
+    [InlineData("Image", 1, "'FilePath':'C:\\\\Users\\\\Somebody\\\\a.png'," + Place, "image", "{'url':''}", false, "Choose the image again in the overlay: a.png")]
+    [InlineData("Video", 2, "'FilePath':'https://example.invalid/a.mp4','Loop':true,'Volume':0.5," + Place, "video", "{'url':'https://example.invalid/a.mp4','loop':true,'muted':false,'volume':50}", true)]
+    public async Task Text_and_media_become_layers(string type, int number, string fields, string kind, string settings, bool visible, params string[] told)
+    {
+        Add(type, number, fields);
+        var item = (await _w.ImportAsync()).Plan.Items.Single(i => i.Kind == "Widget");
+        var layer = Assert.Single(Overlay.Layers);
+        Assert.Equal((kind, visible), (layer.Type, layer.Visible));
+        Assert.Empty(Host.Get<ElementStore>().All());
+        foreach (var (name, value) in JsonNode.Parse(settings.Replace('\'', '"'))!.AsObject()) Assert.Equal(value!.ToJsonString(), layer.Settings![name]?.ToJsonString());
+        Told(item, told);
+        Assert.DoesNotContain(item.Notes.Concat(item.KeptOff), t => t.Contains("Somebody", StringComparison.Ordinal));
+    }
+
+    /// <summary>The import tells these differences and no others, and the report tells them too.</summary>
+    private static void Told(ProfileImportItem item, string[] told)
+    {
+        string[] import = [.. item.Notes, .. item.KeptOff];
+        Assert.Equal(told.Length, import.Length);
+        Assert.All(told, words => Assert.Contains(import, t => t.Contains(words, StringComparison.Ordinal)));
+        Assert.All(import, t => Assert.Contains(item.Reasons, r => r.Text == t));
+        Assert.True(item.Outcome is MoveOutcome.Differs or MoveOutcome.NeedsYou, item.Outcome.ToString());
+    }
+
+    [Theory]
+    [InlineData("YouTube", 3, "'VideoID':'x'")]
+    [InlineData("GameQueue", 14, "'TotalToShow':1")]
+    [InlineData("Wheel", 17, "'Size':1")]
+    [InlineData("DiscordReactiveVoice", 21, "'UserWidth':1")]
+    [InlineData("Label", 9, "'Displays':{'100':{'Type':100,'IsEnabled':true}}")]
+    [InlineData("Label", 9, "'Displays':{'10':{'Type':10,'IsEnabled':true}}")]
+    [InlineData("Goal", 11, "'GoalType':1,'Segments':[{'Amount':5}]")]
+    [InlineData("Leaderboard", 16, "'LeaderboardType':0")]
+    [InlineData("Poll", 20, "'UseWithBetGameCommand':true")]
+    [InlineData("HTML", 4, "'HTML':'\\n'")]
+    [InlineData("Timer", 5, "'CountUp':true")]
+    public async Task A_widget_without_an_equal_is_listed_with_the_reason(string type, int number, string fields)
+    {
+        Add(type, number, fields);
+        var item = (await _w.ImportAsync()).Plan.Items.Single(i => i.Kind == "Widget");
+        Assert.Equal(ProfileImportStatus.Skipped, item.Status);
+        Assert.True(item.Outcome >= MoveOutcome.NeedsYou, item.Outcome.ToString());
+        Assert.Contains(item.Reasons, r => r.Text == item.Why);
+        Assert.Empty(Overlay.Layers);
+    }
+
+    [Fact]
+    public async Task Your_own_code_is_kept_and_hidden()
+    {
+        Add("Custom", 999, "'HTML':'<b>{Word}</b>','CSS':'b{}','Javascript':'go()','Properties':{'Word':'Hi'}", "Own", 10);
+        Add("Chat", 12, "'HTML':'<i>changed</i>'," + Style, "Chat", 11);
+        _w.Source.Json["OverlayEndpointsV3"]![0]!["Head"] = "<style>p{}</style>";
+        var plan = (await _w.ImportAsync()).Plan;
+        var layers = Overlay.Layers.ToDictionary(l => l.Name);
+        Assert.Equal(["Chat", "Chat (your code)", "Main (your code)", "Own"], layers.Keys.Order());
+        Assert.Equal(["Chat"], layers.Values.Where(l => l.Visible).Select(l => l.Name));
+        var own = Host.Get<WidgetCodeStore>().Read(layers["Own"].ElementId!.Value);
+        Assert.Equal(("<b>{Word}</b>", "b{}", "go()", "Hi"), (own.Html, own.Css, own.Js, own.FieldData()["Word"]!.ToString()));
+        Assert.Contains("p{}", Host.Get<WidgetCodeStore>().Read(layers["Main (your code)"].ElementId!.Value).Html);
+        Assert.NotEmpty(plan.Items.Single(i => i.Name == "Own").KeptOff);
+        Assert.Contains(plan.Items.Single(i => i.Name == "Chat").Notes, n => n.Contains("second, hidden layer", StringComparison.Ordinal));
+
+        // It is the streamer's to show. A new import of the same backup leaves that alone.
+        Overlays.Update(Overlay.Id, o => o.Layers.Single(l => l.Name == "Own").Visible = true);
+        Assert.False((await _w.ImportAsync()).Plan.HasChanges);
+        Assert.True(Overlay.Layers.Single(l => l.Name == "Own").Visible);
+    }
+
+    [Fact]
+    public void Standard_code_is_known_by_its_digest_and_only_for_its_own_type()
+    {
+        const string digest = "03515b2682948b0c9bb65c60cebf6033dfb22d56a8171b935d2f686147d43b72";
+        Assert.Empty(StandardWidgetCode.Own(Widget(8, digest)));
+        Assert.Equal(["Javascript"], StandardWidgetCode.Own(Widget(9, digest)));
+        Assert.Equal(["Javascript"], StandardWidgetCode.Own(Widget(8, new string('0', 64))));
+
+        static SourceWidget Widget(long type, string hash) => new()
+        {
+            Id = new(SourceSection.Widgets, "x"), Kind = "x", Type = new SourceChoice(type, "x", []), CodeHashes = new Dictionary<string, string> { ["Javascript"] = hash },
+            Fields = new SourceFields([new("Item", SourceValue.Of(new SourceFields([new("Javascript", SourceValue.Of("code"))])))]),
+        };
+    }
+
+    [Fact]
+    public async Task The_middle_in_percent_becomes_the_corner_in_pixels_and_lower_layers_come_first()
+    {
+        Add("Text", 0, "'Text':'top','Layer':5,'PositionType':0,'XPosition':50,'YPosition':25", "Top", 10);
+        Add("Text", 0, "'Text':'low','Layer':1,'PositionType':1,'XPosition':10,'YPosition':100,'Width':100,'Height':50", "Low", 11);
+        await _w.ImportAsync();
+        Assert.Equal([("Low", 142, 1055, 100, 50), ("Top", 660, 210, 600, 120)], Overlay.Layers.Select(l => (l.Name, l.X, l.Y, l.Width, l.Height)));
+        Assert.Equal("center", Overlay.Layers[1].Settings!["align"]!.ToString());
+    }
+
+    [Fact]
+    public async Task Timers_and_goals_come_over_with_their_values_and_the_steps_find_them()
+    {
+        Add("PersistentTimer", 8, "'InitialAmount':3600,'AllowAdjustmentWhilePaused':true,'TwitchSubscriptionsAmount':{'1':300,'2':600,'3':900},'TwitchBitsAmount':0.5,'DonationAmount':60,'YouTubeSuperChatAmount':30,'YouTubeMembershipsAmount':{'Fan':10}", "Marathon", 10);
+        Add("Goal", 11, "'SegmentType':0,'Segments':[{'Name':'One','Amount':10},{'Name':'Two','Amount':20}],'StartingAmountCustom':4", "Subs", 11);
+        Add("Goal", 11, "'GoalType':2,'Segments':[{'Amount':10}]", "Follows", 12);
+        Step("add", "'PersistentTimerID':'" + Id(10) + "','TimeAmount':'90'");
+        Step("pause", "'PersistentTimerID':'" + Id(10) + "','PauseUnpausePersistentTimer':true");
+        Step("resume", "'PersistentTimerID':'" + Id(10) + "','PauseUnpausePersistentTimer':false");
+        Step("goal", "'GoalID':'" + Id(11) + "','GoalAmount':'2'");
+        Step("follows", "'GoalID':'" + Id(12) + "','GoalAmount':'2'");
+        Step("nobody", "'PersistentTimerID':'" + Id(99) + "','TimeAmount':'90'");
+        var plan = (await _w.ImportAsync()).Plan;
+
+        var service = Host.Get<SubathonService>();
+        var timer = Assert.Single(service.Timers());
+        Assert.Equal(("Marathon", 3600, 3600, true, TimerState.Stopped), (timer.Name, timer.InitialSeconds, timer.RemainingSeconds, timer.AddWhilePaused, timer.State));
+        var v = timer.Values;
+        Assert.Equal((300, 600, 900, 50, 60, 30, 10, 0), (v.TwitchTier1, v.TwitchTier2, v.TwitchTier3, v.Per100Bits, v.PerCurrencyUnit, v.MoneyValue("YouTube"), v.YouTubeMembership, v.KickSub));
+        var goal = Assert.Single(service.Goals());
+        Assert.Equal((4, "One 10, Two 30"), (goal.Points, string.Join(", ", goal.Steps.Select(s => $"{s.Name} {s.Points}"))));
+
+        Assert.Equal($"subathon.addTime(timer={timer.Id}, seconds=90, useMultiplier=false)", Shown("add"));
+        Assert.Equal($"subathon.control(timer={timer.Id}, mode=Pause)", Shown("pause"));
+        Assert.Equal($"subathon.control(timer={timer.Id}, mode=Resume)", Shown("resume"));
+        Assert.Equal($"goals.addPoints(goal={goal.Id}, points=2, useMultiplier=false)", Shown("goal"));
+        Assert.Equal("note", Shown("follows"));
+        Assert.Equal("note", Shown("nobody"));
+        foreach (var name in new[] { "follows", "nobody" })
+        {
+            var item = plan.Items.Single(i => i.Name == name);
+            Assert.Contains(item.Reasons, r => r.Outcome == MoveOutcome.NeedsYou && item.Placeholders.Any(p => p.EndsWith(r.Text, StringComparison.Ordinal)));
+        }
+
+        // A timer that runs is in use: nothing that happened to it is lost.
+        service.Start(timer.Id);
+        await Host.Import.UndoAsync();
+        Assert.Single(service.Timers());
+        Assert.Empty(service.Goals());
+
+        void Step(string name, string fields) => _w.AddChat(name, name, [SourceFixture.Step("OverlayActionModel", 5, JsonNode.Parse("{" + fields.Replace('\'', '"') + "}")!.AsObject())]);
+        string Shown(string name) => ServiceStepTable.Show(Host.Action(name).SubActions.Single());
+    }
+
+    [Fact]
+    public async Task An_import_again_changes_nothing_keeps_your_edits_and_can_be_undone()
+    {
+        Add("Chat", 12, Style, "Chat", 10);
+        var text = Add("Text", 0, "'Text':'Hello'," + Style, "Words", 11);
+        await _w.ImportAsync();
+        var token = Overlay.Token;
+        Assert.StartsWith("ov_", token);
+        foreach (var file in Directory.GetFiles(Host.Folder, "import-*")) Assert.DoesNotContain(token, File.ReadAllText(file));
+        Assert.False((await _w.ImportAsync()).Plan.HasChanges);
+
+        // Only the changed widget is written, on the same overlay with the same address.
+        text["Text"] = "Hello again";
+        Assert.Equal(["Words"], (await _w.ImportAsync()).Plan.Items.Where(i => i.Status == ProfileImportStatus.Changed).Select(i => i.Name));
+        Assert.Equal((token, "Hello again"), (Overlay.Token, Overlay.Layers.Single(l => l.Name == "Words").Settings!["text"]!.ToString()));
+
+        Overlays.Update(Overlay.Id, o => o.Layers.Single(l => l.Name == "Words").X = 900);
+        text["Text"] = "Third";
+        Assert.Equal(ProfileImportStatus.YouChanged, (await _w.ImportAsync()).Plan.Items.Single(i => i.Name == "Words").Status);
+        Assert.Equal(900, Overlay.Layers.Single(l => l.Name == "Words").X);
+    }
+
+    [Fact]
+    public async Task An_undo_takes_everything_away_but_not_what_you_made()
+    {
+        Add("Chat", 12, Style);
+        await _w.ImportAsync();
+        var element = Overlay.Layers.Single().ElementId!.Value;
+        await Host.Import.UndoAsync();
+        Assert.Empty(Overlays.All());
+        Assert.Empty(Host.Get<ElementStore>().All());
+        Assert.False(Host.Get<WidgetCodeStore>().Exists(element));
+
+        await _w.ImportAsync();
+        Overlays.Update(Overlay.Id, o => o.Layers.Add(new OverlayLayer { Name = "Mine too", Type = OverlayLayerTypes.Text }));
+        await Host.Import.UndoAsync();
+        Assert.Equal("Mine too", Assert.Single(Overlay.Layers).Name);
+    }
+
+    [Theory]
+    [InlineData("subathon")]
+    [InlineData("overlay")]
+    public async Task A_crash_in_the_middle_leaves_nothing_behind(string at)
+    {
+        Add("PersistentTimer", 8, "'InitialAmount':60", "Marathon", 10);
+        Host.Import.Transaction.Written = step =>
+        {
+            if (step != at) return;
+            _w.Copy("crashed");
+            var from = Host.Get<WidgetCodeStore>().Folder;
+            var to = Path.Combine(Path.GetDirectoryName(Host.Folder)!, "crashed", Path.GetRelativePath(Host.Folder, from));
+            foreach (var file in Directory.GetFiles(from, "*", SearchOption.AllDirectories))
+            {
+                var copy = Path.Combine(to, Path.GetRelativePath(from, file));
+                Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+                File.Copy(file, copy);
+            }
+        };
+        await _w.ImportAsync();
+        var other = _w.Open("crashed");
+        Assert.Single(other.Get<SubathonService>().Timers());
+        Assert.Equal(at == "overlay" ? 1 : 0, other.Get<OverlayStore>().All().Count);
+        Assert.False(other.Import.Recover()!.Finished);
+        Assert.Empty(other.Get<SubathonService>().Timers());
+        Assert.Empty(other.Get<OverlayStore>().All());
+    }
+
+    [Fact]
+    public async Task A_deleted_overlay_stays_away_with_its_widgets()
+    {
+        Add("Chat", 12, Style);
+        await _w.ImportAsync();
+        Overlays.Delete(Overlay.Id);
+        Add("Text", 0, "'Text':'New'", "New", 11);
+        var plan = (await _w.ImportAsync()).Plan;
+        Assert.Empty(Overlays.All());
+        Assert.Equal("You deleted its overlay in Cuebot.", plan.Items.Single(i => i.Name == "New").Why);
+    }
+}

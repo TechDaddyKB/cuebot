@@ -330,7 +330,7 @@ public sealed class ProfileDestinationCatalogTests
     [InlineData("18:StreamingSoftware (OBS target)/12 SaveSourceScreenshot", DestinationStatus.NeedsYou, "done")]
     [InlineData("53:Aitum/4 GetStatus", DestinationStatus.Kept, "phase5")]
     [InlineData("UserV2Model.OnlineViewingMinutes", DestinationStatus.Planned, "phase3.20")]
-    [InlineData("998:JavascriptScript", DestinationStatus.NeedsYou, "phase1.9")]
+    [InlineData("998:JavascriptScript", DestinationStatus.NeedsYou, "done")]
     [InlineData("54:Streamfog/0 ApplyLens", DestinationStatus.Kept, "notPlanned")]
     [InlineData("211:TwitchChannelUnfollowed", DestinationStatus.Kept, "notPlanned")]
     [InlineData("5:Overlay/stream boss damage/heal", DestinationStatus.Kept, "phase5")]

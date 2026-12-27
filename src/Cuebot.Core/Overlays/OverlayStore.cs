@@ -162,5 +162,8 @@ public sealed class OverlayStore : IDisposable
 
     private void Save() => _file?.ScheduleSave();
 
+    /// <summary>Saves what is waiting now; returns why that failed, or null.</summary>
+    internal Exception? TrySave() => _file?.TrySave();
+
     public void Dispose() => _file?.Dispose();
 }

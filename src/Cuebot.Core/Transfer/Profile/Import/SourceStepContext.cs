@@ -142,7 +142,7 @@ internal sealed class SourceStepTranslators
     {
         foreach (var translator in translators)
             foreach (var kind in translator.Kinds) _byKind[kind] = translator;
-        _rules = new StepDestinations(_catalog, profile.Settings.Choice("DefaultStreamingSoftware")?.Number);
+        _rules = new StepDestinations(_catalog, profile.Settings.Choice("DefaultStreamingSoftware")?.Number, profile.Widgets);
     }
 
     public SubActionDefinition Translate(SourceStep step, SourceStepContext context)
@@ -164,7 +164,7 @@ internal sealed class SourceStepTranslators
     private StepTranslation Find(SourceStep step, SourceStepContext context)
     {
         if (!step.IsKnown) return StepTranslation.NotYet("Cuebot does not know this step.");
-        if (StepChecks.For(step, _rules.SoftwareTarget(step.Fields)).FirstOrDefault(c => c.Blocks) is { } check) return StepTranslation.NotYet(check.Text);
+        if (_rules.Checks(step).FirstOrDefault(c => c.Blocks) is { } check) return StepTranslation.NotYet(check.Text);
         // The report's rules decide what cannot come over, so that the report and the import never disagree.
         foreach (var rule in _rules.Find(step))
             if (!rule.IsKnown) return StepTranslation.NotYet("Cuebot cannot tell what this step does.");
