@@ -141,6 +141,7 @@ public sealed class PortalApi(PortalDirectory directory, PortalChanges changes, 
     {
         if (FindAction(role, request) is not { } action) return Task.FromResult(NotFound());
         if (PortalPolicy.CheckRun(role, action) is { Count: > 0 } problems) return Task.FromResult(Refused(problems));
+        if (engine.WhyBlocked(action) is { } block) return Task.FromResult(Refused([block.Message]));
         // No arguments from the mod: the action runs exactly as the streamer set it up, like a deck button.
         _ = engine.RunAsync(action, source: $"Mod portal: {member.Name}");
         return Task.FromResult(Ok(new JsonObject { ["started"] = true }));

@@ -29,6 +29,9 @@ public sealed partial class ActionsViewModel : PageViewModel
     private readonly List<ActionItemViewModel> _all;
     private readonly Dictionary<Guid, EditHistory> _histories = [];
     private EditorClip? _clip;
+
+    /// <summary>What was last copied here, as text: anything else on the system clipboard came from elsewhere.</summary>
+    private string? _copiedText;
     private bool _restoring;
 
     /// <param name="settings">Where editor preferences (flowchart grid snapping) are remembered; null keeps them in memory.</param>
@@ -323,6 +326,8 @@ public sealed partial class ActionsViewModel : PageViewModel
         item.AddStepRequested += target => PickStep(item, target);
         item.AddTriggerRequested += () => PickTrigger(item);
         item.Edited += key => RecordEdit(item, key);
+        item.Review.ShowStepRequested += step => ShowStep(definition.Id, [step]);
+        item.Review.OpenActionRequested += id => SelectAction(id);
         return item;
     }
 
@@ -460,6 +465,8 @@ public sealed partial class ActionsViewModel : PageViewModel
         step.Parameters["timeoutSeconds"] = "0";
         if (step.Parameters.ContainsKey("description")) step.Parameters["description"] = $"Exported from the action '{source.Name}'.";
         copy.SubActions = [step];
+        // The script does what approved steps did. That of a locked action has to be read like its steps.
+        if (!StepApproval.IsLocked(source.Definition)) StepApproval.Approve(copy, StepApproval.Risky(copy.SubActions).Select(s => s.Hash));
 
         var wasEnabled = source.Enabled;
         source.Enabled = false;
@@ -667,9 +674,14 @@ public sealed partial class ActionsViewModel : PageViewModel
             LastRunResult = $"'{action.Name}' has no steps yet, so there is nothing to run. Add a step first.";
             return;
         }
-        LastRunResult = $"Running '{action.Name}'...";
         // Run the engine's snapshot copy, so the run reflects saved state like a real trigger would.
         var snapshot = _profile.Snapshot.Actions.FirstOrDefault(a => a.Id == action.Definition.Id) ?? action.Definition;
+        if (_engine.WhyBlocked(snapshot) is { } block)
+        {
+            LastRunResult = block.Message;
+            return;
+        }
+        LastRunResult = $"Running '{action.Name}'...";
         bool ok;
         try { ok = await _engine.RunAsync(snapshot); }
         catch (OperationCanceledException) { ok = false; }
@@ -685,6 +697,11 @@ public sealed partial class ActionsViewModel : PageViewModel
         {
             var snapshot = _profile.Snapshot.Actions.FirstOrDefault(a => a.Id == action.Definition.Id) ?? action.Definition;
             var trigger = option.Trigger is null ? null : snapshot.Triggers.FirstOrDefault(t => t.Id == option.Trigger.Id) ?? option.Trigger;
+            if (_engine.WhyBlocked(snapshot) is { } block)
+            {
+                LastRunResult = block.Message;
+                return;
+            }
             LastRunResult = $"Testing '{action.Name}'...";
             bool ok;
             try { ok = await _engine.TestTriggerAsync(snapshot, trigger, args); }
@@ -801,12 +818,19 @@ public sealed partial class ActionsViewModel : PageViewModel
             EditStatus = "That branch is empty; nothing to copy.";
             return null;
         }
+        // Another action has no lock to keep these steps back.
+        if (clip.Kind == ClipKind.SubActions && StepApproval.Pending(action.Definition, clip.SubActions).Count > 0)
+        {
+            EditStatus = $"Approve '{action.Name}' first: these steps need your approval before they can be copied.";
+            return null;
+        }
         _clip = clip;
+        _copiedText = clip.ToJson();
         OnPropertyChanged(nameof(Clip));
         EditStatus = $"Copied {clip.Describe()}.";
         if (WriteSystemClipboard is { } write)
         {
-            try { await write(clip.ToJson()); }
+            try { await write(_copiedText); }
             catch (Exception ex) when (ex is InvalidOperationException or PlatformNotSupportedException or TimeoutException)
             {
                 EditStatus = $"Copied {clip.Describe()} (inside Cuebot only: the system clipboard is unavailable).";
@@ -828,7 +852,12 @@ public sealed partial class ActionsViewModel : PageViewModel
         EditorClip? clip = null;
         if (ReadSystemClipboard is { } read)
         {
-            try { clip = EditorClip.TryParse(await read()); }
+            try
+            {
+                var text = await read();
+                clip = EditorClip.TryParse(text);
+                if (clip is not null && text != _copiedText) clip.ForgetApprovals();
+            }
             catch (Exception ex) when (ex is InvalidOperationException or PlatformNotSupportedException or TimeoutException)
             {
                 // Fall back to the in-app clipboard.

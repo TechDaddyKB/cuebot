@@ -193,7 +193,8 @@ public sealed class DeckService : IDisposable
     /// <summary>
     /// A browser pressed a button: optionally toggles it, fires "Deck item pressed" and runs the item's action with
     /// the deck's and the item's arguments plus deckId, deckName, deckItemId, deckItemName, deckItemState, deckPage and
-    /// deckClient. Returns false when the deck or item is unknown or the deck is disabled.
+    /// deckClient. Returns false when the deck or item is unknown, the deck is disabled or the action is locked
+    /// (<see cref="ActionReadiness"/>); then nothing is toggled or published.
     /// </summary>
     public bool Press(Guid deckId, Guid itemId, string client = "")
     {
@@ -206,6 +207,12 @@ public sealed class DeckService : IDisposable
             if (deck is null || !deck.Enabled) return false;
             var found = deck.Pages.Select((p, i) => (Page: i, Item: p.Items.FirstOrDefault(x => x.Id == itemId))).FirstOrDefault(x => x.Item is not null);
             if (found.Item is not { } item) return false;
+            if (item.Action.Trim() is { Length: > 0 } name && _engine?.Invoke() is { } runner && runner.FindAction(name) is { } runs
+                && runner.WhyBlocked(runs) is { } block)
+            {
+                _log.Warn(LogSource, $"Deck button '{item.Name}' did nothing. {block.Message}");
+                return false;
+            }
             if (item.ToggleOnPress)
             {
                 ToggleLocked(deck.Id, item.Id);

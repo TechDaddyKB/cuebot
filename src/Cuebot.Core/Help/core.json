@@ -592,7 +592,10 @@
       "description": "Runs another action from this one, like calling a helper. Good for reusing the same steps in many actions. The other action gets a copy of this action's variables.",
       "fields": {
         "action": "The other action's name, exactly as in your Actions list, like \"Play alert sound\". A wrong name gives an error.",
-        "wait": "Ticked: this action waits until the other one is done before the next step. Unticked: both run at the same time."
+        "wait": "Ticked: this action waits until the other one is done before the next step. Unticked: both run at the same time.",
+        "arguments": "Extra variables for the other action, one name=value per line, like \"prize=%item%\". The other action then has %prize%. It still gets all variables of this action too.",
+        "skipDisabled": "Ticked: if the other action is switched off, this step does nothing and the next step goes on. Unticked: the other action runs even when it is off.",
+        "useQueue": "Ticked: the other action waits for its turn in its own queue. This only works when \"Wait for it to finish\" is not ticked."
       },
       "variables": {}
     },

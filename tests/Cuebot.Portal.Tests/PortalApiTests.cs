@@ -106,6 +106,31 @@ public sealed class PortalApiTests : IDisposable
     }
 
     [Fact]
+    public async Task A_locked_import_is_not_run_and_a_mod_cannot_unlock_it()
+    {
+        var locked = AddAction("Imported", "chat.send");
+        locked.Review = new ActionReview();
+        _profile.NotifyChanged();
+        var lead = Member(DefaultRoles.LeadModId);
+        var refused = await Call(lead, "actions.run", new JsonObject { ["id"] = locked.Id.ToString() });
+        Assert.False((bool)refused["ok"]!);
+        Assert.Contains("is locked", (string)refused["error"]!);
+
+        var node = PortalChanges.ToNode(locked).AsObject();
+        node["name"] = "Renamed";
+        foreach (var review in new JsonNode?[] { null, new JsonObject { ["approved"] = true } })
+        {
+            node["review"] = review;
+            await new ActionArea(_profile).ApplyAsync(locked.Id, node.DeepClone());
+            Assert.True(StepApproval.IsLocked(_profile.Snapshot.FindAction("Renamed")!));
+        }
+        // A deleted action that is brought back has to be approved again.
+        await new ActionArea(_profile).ApplyAsync(Guid.NewGuid(), node);
+        Assert.All(_profile.Snapshot.Actions, a => Assert.True(StepApproval.IsLocked(a)));
+        Assert.Equal(0, _chat.Runs);
+    }
+
+    [Fact]
     public async Task Saving_stamps_the_member_and_goes_live_for_trusted_roles()
     {
         var tech = Member(DefaultRoles.TechLeadId);

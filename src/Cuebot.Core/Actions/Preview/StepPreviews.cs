@@ -5,6 +5,9 @@ public sealed record PreviewSetting(string Key, string Default = "", params stri
 {
     /// <summary>A list whose options depend on the computer (the platforms with a chat).</summary>
     public bool OpenList { get; init; }
+
+    /// <summary>The step fills in the variables itself (<see cref="ParameterDescriptor.ResolveVariables"/> is off): read it with <see cref="PreviewCall.Raw"/>.</summary>
+    public bool Raw { get; init; }
 }
 
 /// <summary>
@@ -80,6 +83,15 @@ internal sealed class PreviewFlow
     {
         for (var i = 0; i < _ends.Length; i++) Add((End)i, other._ends[i]);
         return this;
+    }
+
+    /// <summary>The same, for a list that carries on after a failure: failing is one more way to come to its end.</summary>
+    public PreviewFlow CarriedOn()
+    {
+        if (this[End.Fail] is not { } failed) return this;
+        var flow = new PreviewFlow();
+        for (var end = End.Completed; end < End.Fail; end++) flow.Add(end, this[end]);
+        return flow.Add(End.Completed, failed);
     }
 
     /// <summary>The variables however it ended; null when it has no end.</summary>

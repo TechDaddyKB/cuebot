@@ -24,6 +24,9 @@ Cuebot is easier to find your way in. Everything you made keeps working, and not
 - **Points are saved during busy streams too.** Changes to points and viewer variables reach the disk within about five seconds, even when
   chat never goes quiet, and Cuebot no longer pauses them while it saves.
 - **No more overlapping parts.** Pages keep their margins, and text no longer runs over buttons in a small window.
+- **Carry on after a failed step.** An action can go on when one part of it fails. It is a tick box in the **More** menu, and off until you tick it. See [When a step fails](../actions/logic-and-branches.md#when-a-step-fails).
+- **More for the Run action step.** Pass your own values to the other action, skip it when it is switched off, or let it wait in its own queue. See [Logic and branches](../actions/logic-and-branches.md).
+- **A lock for actions from others.** An action can wait until you have read its risky steps and approved it. See [Locked: approve an imported action](../actions/action-editor.md#locked-approve-an-imported-action).
 
 The phone apps, for Android, iPhone and iPad:
 

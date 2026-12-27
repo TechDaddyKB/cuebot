@@ -65,7 +65,21 @@ public sealed class StopSubAction : ISubActionHandler
         Task.FromResult(SubActionResult.Stop);
 }
 
-public sealed class RunActionSubAction(ProfileService profile) : ISubActionHandler
+/// <summary>
+/// Optional: a say in whether "Run action" may start its target now, for a rule outside the engine (the requirements of
+/// the target's command, say). Register one through DI. It is asked just before the run, and never for a target that is
+/// skipped because it is off; it should do nothing unless a setting of the step asks for it.
+/// </summary>
+public interface IRunActionCheck
+{
+    /// <param name="args">What the target would start with. Read only.</param>
+    /// <param name="parameters">The step's settings.</param>
+    /// <returns>Why the target is not run (the step then ends normally with this note), or null to run it.</returns>
+    Task<string?> WhyNotAsync(ActionRunContext context, ActionDefinition target, IReadOnlyDictionary<string, object?> args,
+        ParameterValues parameters, CancellationToken ct);
+}
+
+public sealed class RunActionSubAction(ProfileService profile, IRunActionCheck? check = null) : ISubActionHandler
 {
     public string TypeId => "core.runAction";
     public string Category => Categories.Logic;
@@ -75,6 +89,14 @@ public sealed class RunActionSubAction(ProfileService profile) : ISubActionHandl
     [
         new("action", "Action") { Suggestions = () => profile.Snapshot.Actions.Select(a => a.Name) },
         new("wait", "Wait for it to finish", ParameterKind.Boolean) { DefaultValue = "true" },
+        new("arguments", "Values to pass", ParameterKind.Multiline)
+        {
+            Help = "One name=value per line",
+            // Filled in line by line, so a line break in a viewer's text cannot add a value of its own.
+            ResolveVariables = false,
+        },
+        new("skipDisabled", "Skip if the action is off", ParameterKind.Boolean) { DefaultValue = "false" },
+        new("useQueue", "Use the action's queue", ParameterKind.Boolean) { DefaultValue = "false", Help = "Only when it does not wait for it to finish" },
     ];
     private IReadOnlyList<ParameterDescriptor>? _parameters;
 
@@ -82,11 +104,34 @@ public sealed class RunActionSubAction(ProfileService profile) : ISubActionHandl
     {
         var target = profile.Snapshot.FindAction(p["action"])
             ?? throw new InvalidOperationException($"No action named '{p["action"]}'");
-        // The child receives a copy of the current arguments.
-        var run = context.Engine.RunNestedAsync(context, target, $"Run from '{context.Action.Name}'", ct);
-        if (p.GetBool("wait", true)) await run.ConfigureAwait(false);
+        if (p.GetBool("skipDisabled") && !target.Enabled) return Skipped(context, $"'{target.Name}' is off, so it was not run");
+
+        // The child receives a copy of the current arguments, with the values of this step on top.
+        var args = ArgumentsFor(context, p["arguments"]);
+        if (check is not null && await check.WhyNotAsync(context, target, args, p, ct).ConfigureAwait(false) is { } why) return Skipped(context, why);
+
+        // Waiting for a run that itself waits in a queue could never end (this run may hold that queue), so it runs at once.
+        var wait = p.GetBool("wait", true);
+        var run = context.Engine.RunNestedAsync(context, target, $"Run from '{context.Action.Name}'", ct, args, useQueue: !wait && p.GetBool("useQueue"));
+        if (wait) await run.ConfigureAwait(false);
         else _ = LogFailureAsync(run, target.Name, context);
         return SubActionResult.Next;
+    }
+
+    private static SubActionResult Skipped(ActionRunContext context, string why)
+    {
+        context.NoteStep(why);
+        return SubActionResult.Next;
+    }
+
+    /// <summary>Each value is filled in once, here: what a viewer typed is plain text for the action that gets it.</summary>
+    private static IReadOnlyDictionary<string, object?> ArgumentsFor(ActionRunContext context, string text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return context.Args;
+        var args = new Dictionary<string, object?>(context.Args, StringComparer.OrdinalIgnoreCase);
+        foreach (var (name, value) in SendSignalSubAction.ParseArguments(text))
+            if (!name.Equals(ModInfluence.ArgName, StringComparison.OrdinalIgnoreCase)) args[name] = context.Resolve(value);
+        return args;
     }
 
     /// <summary>
@@ -168,7 +213,7 @@ public sealed class CommentSubAction : ISubActionHandler
 public sealed class SendSignalSubAction(SignalService signals) : ISubActionHandler
 {
     /// <summary>Run bookkeeping that never travels with a signal.</summary>
-    private static readonly IReadOnlyList<string> RunArgs = ActionEngine.RunArgumentNames;
+    private static IReadOnlyList<string> RunArgs => ActionEngine.RunArgumentNames;
 
     public string TypeId => "core.sendSignal";
     public string Category => Categories.Core;

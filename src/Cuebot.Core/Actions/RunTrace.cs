@@ -30,7 +30,7 @@ public sealed record ActionStepRun
     public TimeSpan? Duration { get; init; }
     public string? Error { get; init; }
 
-    /// <summary>Why it was skipped, or that it stopped the action.</summary>
+    /// <summary>Why it was skipped, that it stopped the action, or what the step had to say.</summary>
     public string? Note { get; init; }
 
     /// <summary>The branch it took (True, False, a Switch case...); null for steps without a choice.</summary>
@@ -92,7 +92,7 @@ internal sealed class RunTrace
             step.State = state;
             step.Duration = elapsed;
             step.Error = error is { Length: > MaxErrorLength } ? error[..(MaxErrorLength - 3)] + "..." : error;
-            step.Note = note;
+            step.Note = note ?? step.Note;
         }
     }
 
@@ -105,6 +105,13 @@ internal sealed class RunTrace
     {
         if (step is null) return;
         lock (_gate) step.Branch = branch;
+    }
+
+    /// <summary>What there is to know about how the running step went.</summary>
+    public void Note(Step? step, string note)
+    {
+        if (step is null) return;
+        lock (_gate) step.Note = note;
     }
 
     public void Iterated(Step? step)

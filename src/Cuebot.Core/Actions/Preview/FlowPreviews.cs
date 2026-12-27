@@ -280,7 +280,8 @@ internal sealed class GroupPreview : IStepPreview
 internal sealed class RunActionPreview : IStepPreview
 {
     public string TypeId => "core.runAction";
-    public IReadOnlyList<PreviewSetting> Settings { get; } = [new("action"), new("wait", "true")];
+    public IReadOnlyList<PreviewSetting> Settings { get; } =
+        [new("action"), new("wait", "true"), new("arguments") { Raw = true }, new("skipDisabled", "false"), new("useQueue", "false")];
 
     public PreviewFlow Preview(PreviewCall call)
     {
@@ -288,7 +289,19 @@ internal sealed class RunActionPreview : IStepPreview
         var wait = call.KnownBool("wait", true);
         if (call.FindAction(name) is not { } action) throw new PreviewFailException($"No action named '{name}'");
         call.Say($"Run action {FlowPreviews.Quote(action.Name)}");
-        var flow = call.Other(action, call.Scope.Clone());
+        if (call.KnownBool("skipDisabled") && !action.Enabled)
+        {
+            call.Note("It is off, so it is not run");
+            return PreviewFlow.Done(call.Scope);
+        }
+        var start = call.Scope.Clone();
+        foreach (var (key, template) in SendSignalSubAction.ParseArguments(call.Raw("arguments")))
+        {
+            var value = call.Resolve(template);
+            start.Set(key, value.Known ? PreviewValue.Of(value.Display) : PreviewValue.Not(value.Unavailable!));
+        }
+        var queued = !wait && call.KnownBool("useQueue");
+        var flow = call.Other(action, start);
         if (flow is null)
         {
             // It gets a copy of the variables, so only globals can differ afterwards.
@@ -297,7 +310,7 @@ internal sealed class RunActionPreview : IStepPreview
             call.Scope.LoseGlobals("set by a step that is not previewed");
             return PreviewFlow.Done(call.Scope);
         }
-        if (!wait) call.Note("Does not wait for it to finish");
+        if (!wait) call.Note(queued ? "Starts when its queue lets it; does not wait for it to finish" : "Does not wait for it to finish");
         var done = call.Scope;
         if (flow.Any() is { } after) done.LoseGlobalsLike(after);
         if (!wait || flow[PreviewFlow.End.Fail] is null) return PreviewFlow.Done(done);

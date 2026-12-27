@@ -205,6 +205,7 @@ public static class BundleImporter
             if (Decide(item, action.Id, action.Name) is not { } d) continue;
             var copy = Json.Clone(action);
             copy.Name = d.Name;
+            copy.Review = ActionReview.Unapproved(copy.Review);   // a file cannot approve itself
             if (item.HasConflict && item.Mode == ImportMode.AddAsNew) TransferReferences.RenewIds(copy, d.Id);
             else copy.Id = d.Id;
             copy.Enabled = IsOn(item, copy.Id, copy.Name, copy.Enabled);

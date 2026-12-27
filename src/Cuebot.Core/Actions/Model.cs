@@ -40,6 +40,21 @@ public sealed class ActionDefinition
     /// <summary>Keep runs out of the pending list and action history. JSON: "excludeFromHistory".</summary>
     public bool ExcludeFromHistory { get; set; }
 
+    /// <summary>
+    /// "Carry on": a step that fails ends only the list it is in (a branch, a group, one round of a loop, the action's own
+    /// steps); the list around it goes on. The run still counts as failed. Off: a failed step ends the whole action.
+    /// JSON: "continueAfterFailure".
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ContinueAfterFailure { get; set; }
+
+    /// <summary>
+    /// The review of an imported action; null for actions that never need one. While it is not approved the action does
+    /// not start (<see cref="ActionReadiness"/>). JSON: "review".
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ActionReview? Review { get; set; }
+
     public List<TriggerDefinition> Triggers { get; set; } = [];
     public List<SubActionDefinition> SubActions { get; set; } = [];
 

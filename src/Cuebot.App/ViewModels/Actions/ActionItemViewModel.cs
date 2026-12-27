@@ -25,6 +25,7 @@ public sealed partial class ActionItemViewModel : ObservableObject
         Triggers = new ObservableCollection<TriggerItemViewModel>(
             definition.Triggers.Select(t => new TriggerItemViewModel(t, registry.GetTrigger(t.Type), key => MarkChanged(false, key))));
         Steps = new StepListViewModel(definition.SubActions, this);
+        Review = new ActionReviewViewModel(definition, registry, profile);
         RefreshFromProfile();
     }
 
@@ -32,6 +33,9 @@ public sealed partial class ActionItemViewModel : ObservableObject
     public Registry Registry { get; }
     public ObservableCollection<TriggerItemViewModel> Triggers { get; }
     public StepListViewModel Steps { get; }
+
+    /// <summary>Whether an import (or an action this one runs) still has to be approved.</summary>
+    public ActionReviewViewModel Review { get; }
 
     /// <summary>Raised after any edit (structure, layout or parameters), so views can refresh.</summary>
     public event Action? Changed;
@@ -302,6 +306,13 @@ public sealed partial class ActionItemViewModel : ObservableObject
         set => Set(Definition.ExcludeFromHistory, value, v => Definition.ExcludeFromHistory = v);
     }
 
+    /// <summary>A failed step ends only its own list of steps.</summary>
+    public bool ContinueAfterFailure
+    {
+        get => Definition.ContinueAfterFailure;
+        set => Set(Definition.ContinueAfterFailure, value, v => Definition.ContinueAfterFailure = v);
+    }
+
     /// <summary>Short description of how the action runs, for the graph's entry node.</summary>
     public string RunSummary
     {
@@ -311,6 +322,7 @@ public sealed partial class ActionItemViewModel : ObservableObject
             if (RandomAction) parts.Add("one random step");
             else if (ConcurrentSubActions) parts.Add("steps in parallel");
             if (AlwaysRun) parts.Add("always runs");
+            if (ContinueAfterFailure) parts.Add("carries on after a failed step");
             return string.Join(" · ", parts);
         }
     }
@@ -380,6 +392,7 @@ public sealed partial class ActionItemViewModel : ObservableObject
     public void RefreshFromProfile()
     {
         OnPropertyChanged(nameof(Enabled));
+        Review.Refresh();
         var options = new List<string> { QueueService.DefaultQueue };
         foreach (var q in _profile.Profile.Queues)
         {
