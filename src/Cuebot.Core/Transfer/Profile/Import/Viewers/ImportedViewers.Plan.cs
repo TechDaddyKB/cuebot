@@ -81,22 +81,34 @@ public sealed partial class ImportedViewers
     private static ViewerDecision Decide(ViewerPerson person, ViewerImportState state, YouTubeFacts facts)
     {
         ViewerDecision Out(string why) => new(person, ViewerFate.LeftOut, [], Why: why);
-        ViewerDecision Wait(ViewerWaitReason why) => new(person, ViewerFate.Waits, [], why);
 
+        if (state.Erased.Count > 0 && state.Erased.Contains(SourceMark(state, person.Id))) return Out(Erased);
         var all = person.Accounts;
+        ViewerDecision Wait(ViewerWaitReason why) => new(person, ViewerFate.Waits, all, why);
         if (state.Erased.Count > 0 && all.Length > 0)
         {
             if (Array.Exists(all, a => state.Erased.Contains(Mark(state, a, wholePerson: true)))) return Out(Erased);
             all = Array.FindAll(all, a => !state.Erased.Contains(Mark(state, a, wholePerson: false)));
             if (all.Length == 0) return Out(Erased);
         }
-        if (state.Known.TryGetValue(person.Id, out var known)) return state.Erased.Contains(Mark(state, known, true)) || state.Erased.Contains(Mark(state, known, false)) ? Out(Erased) : new(person, ViewerFate.Written, [known]);
+        if (state.Known.TryGetValue(person.Id, out var known))
+        {
+            if (IsErased(state, known)) return Out(Erased);
+            if (known.Platform == ViewerData.YouTube && facts.Of(known.UserId, person.LastActive) is { } reason)
+                return reason == ViewerWaitReason.NoAccount ? Out(facts.TooOld) : Wait(ViewerWaitReason.NameOnly);
+            return new(person, ViewerFate.Written, [known]);
+        }
         switch (person.Kind)
         {
             case ViewerKind.NameOnly: return Wait(ViewerWaitReason.NameOnly);
             case ViewerKind.OtherPlatform: return Wait(ViewerWaitReason.OtherPlatform);
             case ViewerKind.NoAccount: return Wait(ViewerWaitReason.NoAccount);
-            case ViewerKind.Unclear: return Wait(ViewerWaitReason.Unclear);
+            case ViewerKind.Unclear:
+                // Ambiguous rows can include more than one channel. None may outlive the retention limit.
+                all = Array.FindAll(all, a => a.Platform != ViewerData.YouTube || facts.Of(a.UserId, person.LastActive) != ViewerWaitReason.NoAccount);
+                if (all.Length == 0) return Out(facts.TooOld);
+                if (all.DistinctBy(a => a.Platform).Count() < all.Length) return Wait(ViewerWaitReason.Unclear);
+                break;
         }
         var youTube = Array.Find(all, a => a.Platform == ViewerData.YouTube);
         if (youTube is null) return new(person, ViewerFate.Written, all);
@@ -121,10 +133,10 @@ public sealed partial class ImportedViewers
         /// <summary>Null when the viewer can be written, <see cref="ViewerWaitReason.NoAccount"/> when they stayed away too long.</summary>
         public ViewerWaitReason? Of(string channel, DateTimeOffset? lastActive)
         {
-            // Somebody who is in Cuebot already is looked after by the regular checks.
-            if (state.Accounts.GetValueOrDefault(ViewerMove.Key(ViewerData.YouTube, channel))?.Wrote is not null) return null;
             if (owner._to.Users.LastSeen(UserRecord.KeyOf(ViewerData.YouTube, channel, "")) is { } seen && seen > _now - Confirmed) return null;
-            if (lastActive is { } active && (_long ? active.AddMonths(_months) : active + Confirmed) <= _now) return ViewerWaitReason.NoAccount;
+            if (lastActive is { } active && active <= _now && (_long ? active.AddMonths(_months) : active + Confirmed) <= _now) return ViewerWaitReason.NoAccount;
+            // Existing accounts still go through the regular monthly checks.
+            if (state.Accounts.GetValueOrDefault(ViewerMove.Key(ViewerData.YouTube, channel))?.Wrote is not null) return null;
             if (owner._to.YouTube.LastChecked(channel) is { } asked && asked > _now - Confirmed) return null;
             return _missing.Contains(channel) ? ViewerWaitReason.NotFound : ViewerWaitReason.NotChecked;
         }
@@ -187,9 +199,17 @@ public sealed partial class ImportedViewers
 
     private static IEnumerable<(string Channel, DateTimeOffset? LastActive)> ToCheck(IEnumerable<ViewerDecision> decisions) =>
         decisions.Where(d => d.Link is not null || d.Fate == ViewerFate.Waits && d.Reason is ViewerWaitReason.NotChecked or ViewerWaitReason.NotFound)
-            .Select(d => ((d.Link ?? d.Person.Accounts.First(a => a.Platform == ViewerData.YouTube)).UserId, d.Person.LastActive));
+            .Select(d => ((d.Link ?? d.Accounts.First(a => a.Platform == ViewerData.YouTube)).UserId, d.Person.LastActive));
 
-    /// <summary>Recognises an erased viewer (<see cref="ViewerImportState.Salt"/>).</summary>
     private static string Mark(ViewerImportState state, ViewerRef account, bool wholePerson) =>
-        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"{state.Salt}:{(wholePerson ? 'p' : 'a')}:{KeyOf(account)}")).AsSpan(0, 16));
+        ProtectedMark(state, $"{(wholePerson ? 'p' : 'a')}:{KeyOf(account)}");
+
+    private static string SourceMark(ViewerImportState state, Guid id) => ProtectedMark(state, $"source:{id:N}");
+
+    private static string ProtectedMark(ViewerImportState state, string value)
+    {
+        // Without the local key we cannot safely decide whom to bring back.
+        var key = state.ErasureKey ?? throw new IOException("Cannot check forgotten viewers. Open the original profile on this computer.");
+        return Convert.ToHexStringLower(HMACSHA256.HashData(key, Encoding.UTF8.GetBytes(value)).AsSpan(0, 16));
+    }
 }

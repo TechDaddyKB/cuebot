@@ -17,6 +17,21 @@ public sealed class ViewerForgetTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task Forgetting_only_one_account_also_applies_to_the_first_import()
+    {
+        var id = ViewerWorld.Channel(19);
+        _w.Add("YouTube:" + id + " Twitch:1234", 23);
+        var plan = Data.PreviewForget(new("youtube", id, "viewer"), includeLinked: false);
+        Assert.False(Data.Forget(plan).Incomplete);
+        await _w.World.RestartAsync();
+        await _w.ImportAsync();
+        Assert.Empty(_w.Viewers.Waiting());
+        Assert.Empty(_w.Links.Groups);
+        Assert.Equal(23, _w.Own("twitch", "1234"));
+        AssertNowhere(id);
+    }
+
+    [Fact]
     public async Task A_forgotten_viewer_comes_back_neither_by_undo_nor_by_a_new_import()
     {
         _w.Watch.SetMany([new("twitch", "123456", ViewerWorld.MarkerName, 30)]);
@@ -79,12 +94,14 @@ public sealed class ViewerForgetTests : IAsyncDisposable
     }
 
     [Fact]
-    public async Task Without_an_import_nothing_is_remembered_about_an_erased_viewer()
+    public async Task Before_the_first_import_only_a_protected_mark_is_kept()
     {
         _w.Watch.SetMany([new("twitch", "1", "viewer", 30)]);
         Data.Forget("twitch", "1", "viewer");
-        Assert.Empty(_w.Files);
-        await Task.CompletedTask;
+        var state = await File.ReadAllTextAsync(Path.Combine(_w.Host.Folder, Assert.Single(_w.Files)));
+        Assert.DoesNotContain("twitch:", state);
+        Assert.DoesNotContain("viewer", state);
+        Assert.DoesNotContain(Convert.ToHexString(_w.Viewers.State.ErasureKey!), state, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

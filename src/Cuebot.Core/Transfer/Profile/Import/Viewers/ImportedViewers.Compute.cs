@@ -96,6 +96,7 @@ public sealed partial class ImportedViewers
         after.Accounts = new(state.Accounts, StringComparer.Ordinal);
         (after.Linked, after.Marked, after.Noted) = (new(state.Linked, StringComparer.Ordinal), new(state.Marked, StringComparer.Ordinal), new(state.Noted, StringComparer.Ordinal));
         after.Given = [];
+        after.Recipients = new(state.Recipients);
         var numbers = new Numbers(this, [.. after.Currencies.Select(VariableOf)], change);
         var column = import.Columns.Select(c => c.Id is { } id ? after.Currencies.IndexOf(id) : -1).ToArray();
         var comes = new bool[after.Currencies.Count];
@@ -107,11 +108,24 @@ public sealed partial class ImportedViewers
         var groupOf = groups.Values.SelectMany(g => g.Accounts.Select(a => (a.Key, g.Id))).DistinctBy(a => a.Key).ToDictionary(a => a.Key, a => a.Id, StringComparer.Ordinal);
         var wanted = new Dictionary<string, (ViewerRef Who, long[] Points, long Minutes)>(StringComparer.Ordinal);
         var written = import.Decisions.Where(d => d.Fate == ViewerFate.Written).ToList();
+        foreach (var decision in import.Decisions)
+        {
+            if (!after.Recipients.Remove(decision.Person.Id, out var previous) || decision.Fate == ViewerFate.LeftOut) continue;
+            if (decision.Fate == ViewerFate.Written && previous == KeyOf(decision.Accounts[0])) continue;
+            var at = previous.IndexOf(':');
+            if (at > 0) Want(new(previous[..at], previous[(at + 1)..], ""));
+        }
+        // A credit can move from a matched account back to the waiting list, for example
+        // when the next backup adds a second Twitch account to the same person.
+        foreach (var decision in import.Decisions.Where(d => d.Fate == ViewerFate.Waits))
+            foreach (var account in decision.Accounts)
+                if (state.Accounts.GetValueOrDefault(KeyOf(account))?.Wrote is not null) Want(account);
         foreach (var d in written)
         {
+            after.Recipients[d.Person.Id] = KeyOf(d.Accounts[0]);
             var target = Want(d.Accounts[0]);
             for (var i = 0; i < column.Length; i++)
-                if (column[i] >= 0) target.Points[column[i]] += d.Person.Points[i];
+                if (column[i] >= 0) target.Points[column[i]] = checked(target.Points[column[i]] + d.Person.Points[i]);
             wanted[KeyOf(d.Accounts[0])] = target with { Minutes = target.Minutes + d.Person.Minutes };
             // Cuebot adds linked accounts together, so the others go back to their own number.
             foreach (var account in d.Accounts)
@@ -143,6 +157,11 @@ public sealed partial class ImportedViewers
         var asked = state.Waiting.Where(w => w.Asked is not null).SelectMany(w => w.Accounts.Select(a => (Key: KeyOf(a), w.Asked))).DistinctBy(w => w.Key).ToDictionary(w => w.Key, w => w.Asked, StringComparer.Ordinal);
         foreach (var (channel, when) in _missing) asked[ViewerMove.Key(ViewerData.YouTube, channel)] = when;
         after.Waiting = [.. import.Decisions.Where(d => d.Fate == ViewerFate.Waits || d.Link is not null).Select(d => Waiting(d, import, asked))];
+        var noticed = state.Waiting.Where(w => w.Noticed is not null).ToDictionary(w => w.Id, w => w.Noticed);
+        var now = _time.GetUtcNow();
+        foreach (var entry in after.Waiting)
+            if ((entry.LastActive is null || entry.LastActive > now) && entry.Accounts.Any(a => a.Platform == ViewerData.YouTube))
+                entry.Noticed = noticed.GetValueOrDefault(entry.Id) ?? now;
         after.Token = import.Token;
         after.Undo = [.. state.Undo, new(change.Record.Run, state.Token)];
         return change;
@@ -193,9 +212,9 @@ public sealed partial class ImportedViewers
             if (import.Columns[i].Id is { } id && d.Person.Points[i] != 0) points[id] = d.Person.Points[i];
         return new()
         {
-            Id = d.Person.Id, Reason = d.Reason, Accounts = d.Person.Accounts, Others = d.Person.Others.Length == 0 ? null : d.Person.Others,
+            Id = d.Person.Id, Reason = d.Reason, Accounts = d.Accounts, Others = d.Person.Others.Length == 0 ? null : d.Person.Others,
             Points = points.Count == 0 ? null : points, Minutes = d.Person.Minutes, Title = import.Notes ? d.Person.Title : null, Note = import.Notes ? d.Person.Note : null,
-            Excluded = d.Person.Excluded, LastActive = d.Person.LastActive, Asked = d.Person.Accounts.Select(a => asked.GetValueOrDefault(KeyOf(a))).FirstOrDefault(a => a is not null),
+            Excluded = d.Person.Excluded, LastActive = d.Person.LastActive, Asked = d.Accounts.Select(a => asked.GetValueOrDefault(KeyOf(a))).FirstOrDefault(a => a is not null),
         };
     }
 
@@ -221,7 +240,7 @@ public sealed partial class ImportedViewers
     private static void Link(ViewerRef[] accounts, DateTimeOffset now, Dictionary<string, AccountLinkGroup> groups, Dictionary<string, string> groupOf, Change change)
     {
         var there = accounts.Select(a => groupOf.GetValueOrDefault(KeyOf(a))).OfType<string>().Distinct().ToArray();
-        var all = there.SelectMany(id => groups[id].Accounts).Concat(accounts.Select(a => new LinkedAccount(a.Platform, a.UserId, a.UserName))).DistinctBy(a => a.Key).ToList();
+        var all = there.SelectMany(id => groups[id].Accounts).Concat(accounts.Select(a => new LinkedAccount(a.Platform, a.UserId, a.UserName) { Imported = true })).DistinctBy(a => a.Key).ToList();
         if (there.Length == 1 && all.Count == groups[there[0]].Accounts.Count) return;
         if (there.Length > 1 || all.DistinctBy(a => a.Platform).Count() < all.Count)
         {

@@ -39,14 +39,15 @@ public sealed partial class ImportedViewers
     public Task<bool> GiveAsync(Guid waiting, ViewerRef account)
     {
         account = account with { Platform = account.Platform.Trim().ToLowerInvariant(), UserId = account.UserId.Trim() };
-        ArgumentException.ThrowIfNullOrEmpty(account.Platform);
-        ArgumentException.ThrowIfNullOrEmpty(account.UserId);
+        if (!ViewerPeople.IsId(account.Platform, account.UserId)) return Task.FromResult(false);
         return Task.Run(() =>
         {
             lock (_writing)
             {
                 if (IsErased(_state, account) || _state.Waiting.Find(w => w.Id == waiting && w.LinkTo is null) is not { } entry) return false;
-                Give([(entry, account)], known: true);
+                if (account.Platform == ViewerData.YouTube && new YouTubeFacts(this, _state).Of(account.UserId, entry.LastActive) is not null) return false;
+                try { Give([(entry, account)], known: true); }
+                catch (ImportStaleException) { return false; }
             }
             Changed?.Invoke();
             return true;
@@ -155,7 +156,7 @@ public sealed partial class ImportedViewers
     /// <summary>Under <see cref="_writing"/>.</summary>
     private void Give(IReadOnlyList<(WaitingEntry Entry, ViewerRef Account)> gifts, bool known)
     {
-        using var mine = _files.Lock();
+        using var mine = _files.Lock(_state);
         Repair();
         var change = Carry(() => Gift(gifts, known));
         _files.DeleteRecord(change.Record.Run);   // it is in the state now
@@ -171,6 +172,9 @@ public sealed partial class ImportedViewers
         after.Accounts = new(state.Accounts, StringComparer.Ordinal);
         after.Noted = new(state.Noted, StringComparer.Ordinal);
         after.Given = [.. state.Given, change.Record];
+        after.Recipients = new(state.Recipients);
+        foreach (var (entry, account) in gifts)
+            if (entry.LinkTo is null) after.Recipients[entry.Id] = KeyOf(account);
         var done = gifts.Select(g => g.Entry.Id).ToHashSet();
         after.Waiting = [.. state.Waiting.Where(w => !done.Contains(w.Id))];
         if (known) after.Known = gifts.Aggregate(new Dictionary<Guid, ViewerRef>(state.Known), (all, g) => { all[g.Entry.Id] = g.Account; return all; });
@@ -208,7 +212,8 @@ public sealed partial class ImportedViewers
 
     private void OnKeeperChanged()
     {
-        if (_claimable.Count > 0) _ = Task.Run(() => ContinueAsync(_stopping.Token));
+        if (_claimable.Count > 0 || _state.Waiting.Exists(w => w.Accounts.Any(a => a.Platform == ViewerData.YouTube)))
+            _ = Task.Run(() => ContinueAsync(_stopping.Token));
     }
 
     internal async Task ContinueAsync(CancellationToken cancel = default)
@@ -241,6 +246,7 @@ public sealed partial class ImportedViewers
     {
         lock (_writing)
         {
+            using var mine = _files.Lock(_state);
             var now = _state.Copy();
             now.Waiting = [.. now.Waiting.Select(w => w.Reason is ViewerWaitReason.NotChecked or ViewerWaitReason.NotFound && w.Accounts.Any(a => keys.Contains(KeyOf(a))) ? w.Again(_time.GetUtcNow()) : w)];
             Save(now);
@@ -253,14 +259,30 @@ public sealed partial class ImportedViewers
         lock (_writing)
         {
             var facts = new YouTubeFacts(this, _state);
-            var gone = _state.Waiting.Where(w => w.Reason is ViewerWaitReason.NotChecked or ViewerWaitReason.NotFound
-                && facts.Of(w.Accounts.First(a => a.Platform == ViewerData.YouTube).UserId, w.LastActive) == ViewerWaitReason.NoAccount).ToHashSet();
-            if (gone.Count == 0) return;
+            var waiting = new List<WaitingEntry>(_state.Waiting.Count);
+            var expired = 0;
+            foreach (var entry in _state.Waiting)
+            {
+                bool Old(ViewerRef a) => a.Platform == ViewerData.YouTube && facts.Of(a.UserId, entry.Noticed ?? entry.LastActive) == ViewerWaitReason.NoAccount;
+                if (!Array.Exists(entry.Accounts, Old))
+                {
+                    waiting.Add(entry);
+                    continue;
+                }
+                var rest = Array.FindAll(entry.Accounts, a => !Old(a));
+                expired += entry.Accounts.Length - rest.Length;
+                if (rest.Length == 0) continue;
+                var copy = entry.Copy();
+                copy.Accounts = rest;
+                waiting.Add(copy);
+            }
+            if (expired == 0) return;
+            using var mine = _files.Lock(_state);
             var now = _state.Copy();
-            now.Waiting = [.. now.Waiting.Where(w => !gone.Contains(w))];
-            now.Expired += gone.Count;
+            now.Waiting = waiting;
+            now.Expired += expired;
             Save(now);
-            _log.Info("Import", $"{gone.Count} waiting YouTube viewer(s) were not active for too long and are not kept");
+            _log.Info("Import", $"{expired} waiting YouTube accounts were inactive for too long and were removed");
         }
         Changed?.Invoke();
     }

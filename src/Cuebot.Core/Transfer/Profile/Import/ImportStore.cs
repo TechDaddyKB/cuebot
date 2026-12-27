@@ -8,6 +8,8 @@ namespace Cuebot.Core.Transfer.Profile.Import;
 /// <summary>One item to write: what it is now and what it becomes, as JSON. Null means it does not exist.</summary>
 public sealed record ImportWrite(string Key, string? Before, string? After)
 {
+    // A fresh backup can contain exactly the same numbers as an earlier one.
+    internal bool Restoring { get; init; }
     internal int? Position { get; init; }
     public override string ToString() => nameof(ImportWrite);
 }

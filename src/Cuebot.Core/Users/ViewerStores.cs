@@ -66,6 +66,9 @@ public interface IViewerDataStore
     {
     }
 
+    /// <summary>Automatic removal at the end of the retention period.</summary>
+    void Expired(IReadOnlyList<ViewerRef> accounts) => Erased(accounts, wholePerson: false);
+
     /// <summary>Puts current names (by user id) in place of the stored ones.</summary>
     void Rename(string platform, IReadOnlyDictionary<string, ViewerName> names)
     {

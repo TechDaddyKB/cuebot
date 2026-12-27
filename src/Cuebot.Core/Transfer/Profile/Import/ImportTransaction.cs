@@ -136,7 +136,7 @@ internal sealed class ImportTransaction(IReadOnlyList<IImportStore> stores, Impo
                     var current = now.GetValueOrDefault(item.Key);
                     if (string.Equals(current, item.Before, StringComparison.Ordinal)) continue;
                     if (current is null ? item.Print is null : item.Print is not null && store.SamePrint(item.Print, store.Print(current)))
-                        writes.Add(new ImportWrite(item.Key, current, item.Before) { Position = item.Position });
+                        writes.Add(new ImportWrite(item.Key, current, item.Before) { Position = item.Position, Restoring = true });
                     else if (current is not null || item.Before is not null)
                         kept.Add(new ImportKeptItem(store.Title, current is null ? "" : store.Name(item.Key, current)));
                 }

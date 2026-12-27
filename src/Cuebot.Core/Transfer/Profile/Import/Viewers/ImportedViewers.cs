@@ -48,7 +48,7 @@ public sealed partial class ImportedViewers : IImportStore, IDisposable
         {
             if (_files.IsMoving)
             {
-                using var mine = _files.Lock();
+                using var mine = _files.Lock(_state);
                 Repair();
             }
         }
@@ -78,6 +78,7 @@ public sealed partial class ImportedViewers : IImportStore, IDisposable
     {
         lock (_writing)
         {
+            using var mine = _files.Lock(_state);
             if (_state.Switched is not null == switched) return;
             var now = _state.Copy();
             now.Switched = switched ? _time.GetUtcNow() : null;
@@ -101,12 +102,12 @@ public sealed partial class ImportedViewers : IImportStore, IDisposable
 
     Task IImportStore.WriteAsync(IReadOnlyList<ImportWrite> writes, CancellationToken cancel)
     {
-        foreach (var (_, before, after) in writes)
+        foreach (var write in writes)
         {
             lock (_writing)
             {
-                if (Token(before) != _state.Token) throw new ImportStaleException();
-                Write(Token(after), cancel);
+                if (Token(write.Before) != _state.Token) throw new ImportStaleException();
+                Write(Token(write.After), write.Restoring, cancel);
             }
             Changed?.Invoke();
         }
@@ -123,7 +124,7 @@ public sealed partial class ImportedViewers : IImportStore, IDisposable
         {
             lock (_writing)
             {
-                using var mine = _files.Lock();
+                using var mine = _files.Lock(_state);
                 Repair();
             }
             return null;
@@ -138,6 +139,7 @@ public sealed partial class ImportedViewers : IImportStore, IDisposable
     {
         lock (_writing)
         {
+            using var mine = _files.Lock(_state);
             // Nobody can go further back than one import, and what is left would only be old numbers of viewers.
             var now = _state;
             if (now.Undo.Count > (canUndo ? 1 : 0))

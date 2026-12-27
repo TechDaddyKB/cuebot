@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Cuebot.Core.Logging;
+using Cuebot.Core.Storage;
 using Cuebot.Core.Users;
 using Cuebot.Core.Users.WatchTime;
 using Cuebot.Core.Variables;
@@ -38,6 +39,9 @@ internal sealed class WaitingEntry
     public string? Note { get; set; }
     public bool Excluded { get; set; }
     public DateTimeOffset? LastActive { get; set; }
+
+    /// <summary>Start of the wait when the source has no reliable activity date.</summary>
+    public DateTimeOffset? Noticed { get; set; }
 
     /// <summary>When YouTube was asked about the channel and did not know it.</summary>
     public DateTimeOffset? Asked { get; set; }
@@ -106,15 +110,17 @@ internal sealed class ViewerImportState
     /// <summary>The write that made this state.</summary>
     public Guid Run { get; set; }
 
+    /// <summary>Changes even for edits outside an import, like a claim or an erasure.</summary>
+    public Guid Revision { get; set; }
+
     /// <summary>When the streamer stopped using the other bot. Numbers are not imported after that.</summary>
     public DateTimeOffset? Switched { get; set; }
 
-    /// <summary>
-    /// Random, for <see cref="Erased"/>. An erased viewer must not come back with the next import or an undo, so Cuebot has
-    /// to recognise them, but their id may not stay. A salted hash does just that: it can be compared with an id that turns
-    /// up in a file, and says nothing by itself or next to another streamer's list.
-    /// </summary>
+    /// <summary>Random salt for detecting changes to private notes. Erasure uses a separate local key.</summary>
     public string Salt { get; set; } = "";
+    // The key stays in the local encrypted secret store. A backup has only the reference.
+    public string? ErasureKeyId { get; set; }
+    [JsonIgnore] public byte[]? ErasureKey { get; set; }
     public HashSet<string> Erased { get; set; } = new(StringComparer.Ordinal);
 
     public List<Guid> Currencies { get; set; } = [];
@@ -130,6 +136,9 @@ internal sealed class ViewerImportState
 
     /// <summary>Who the streamer said a waiting person is, so the next import knows it too.</summary>
     public Dictionary<Guid, ViewerRef> Known { get; set; } = [];
+
+    /// <summary>Which account received each source credit. A new backup can move the same row elsewhere.</summary>
+    public Dictionary<Guid, string> Recipients { get; set; } = [];
 
     /// <summary>YouTube viewers who were taken off the list because they stayed away too long.</summary>
     public int Expired { get; set; }
@@ -168,22 +177,66 @@ internal sealed class ViewerImportFiles(AppPaths paths, AppLog log)
     private string UndoPath(Guid run) => paths.File($"{UndoPrefix}{run:N}.json");
 
     /// <summary>Held while something is written. A second Cuebot on this folder must not take a write that goes on for one that was cut off.</summary>
-    public FileStream Lock()
+    public FileStream Lock(ViewerImportState state)
     {
+        FileStream lease;
         try
         {
-            return new FileStream(paths.File("import-viewers-lock.tmp"), FileMode.OpenOrCreate, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
+            lease = new FileStream(paths.File("import-viewers-lock.tmp"), FileMode.OpenOrCreate, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             throw new IOException("Another Cuebot is writing viewers in this folder.");
         }
+        try
+        {
+            // A second process may have opened the folder before this one finished writing.
+            var path = paths.File(StateName);
+            var current = File.Exists(path) ? ReadStamp(path) : new Stamp(default, default);
+            if (current.Run != state.Run || current.Revision != state.Revision) throw new ImportStaleException();
+            return lease;
+        }
+        catch
+        {
+            lease.Dispose();
+            throw;
+        }
+    }
+
+    private sealed record Stamp(Guid Run, Guid Revision);
+
+    private static Stamp ReadStamp(string path)
+    {
+        using var file = File.OpenRead(path);
+        return JsonSerializer.Deserialize<Stamp>(file, Options) ?? throw new IOException("Could not check the saved import.");
     }
 
     public bool IsMoving => File.Exists(paths.File(MovingName));
 
-    public ViewerImportState LoadState() => Load<ViewerImportState>(paths.File(StateName)) ?? new();
-    public void SaveState(ViewerImportState state) => Save(paths.File(StateName), state);
+    public ViewerImportState LoadState()
+    {
+        var state = Load<ViewerImportState>(paths.File(StateName)) ?? new();
+        if (state.ErasureKeyId is { } id && SecretStore.For(paths.Root).Get(StateName, "/erasureKey", id) is { Length: 64 } key && key.All(char.IsAsciiHexDigit))
+            state.ErasureKey = Convert.FromHexString(key);
+        return state;
+    }
+
+    public void RequireErasureKey(ViewerImportState state)
+    {
+        if (state.ErasureKey is not null) return;
+        if (state.ErasureKeyId is not null) throw new IOException("Cannot read the local key for forgotten viewers.");
+        var store = SecretStore.For(paths.Root);
+        var key = System.Security.Cryptography.RandomNumberGenerator.GetBytes(32);
+        state.ErasureKeyId = store.Update(StateName, [new SecretSlot("/erasureKey", Convert.ToHexString(key), null, true)])[0]
+            ?? throw new IOException("Cannot save the local key for forgotten viewers.");
+        state.ErasureKey = key;
+    }
+
+    public void SaveState(ViewerImportState state)
+    {
+        state.Revision = Guid.NewGuid();
+        Save(paths.File(StateName), state);
+    }
 
     public Moving? LoadMoving() => Load<Moving>(paths.File(MovingName));
     public void SaveMoving(Guid run) => Save(paths.File(MovingName), new Moving(run));
@@ -220,12 +273,19 @@ internal sealed class ViewerImportFiles(AppPaths paths, AppLog log)
         var options = new FileStreamOptions { Mode = FileMode.Create, Access = FileAccess.Write, Share = FileShare.None, BufferSize = 1 << 16 };
         if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
         File.Delete(temp);
-        using (var stream = new FileStream(temp, options))
+        try
         {
-            JsonSerializer.Serialize(stream, value, Options);
-            stream.Flush(flushToDisk: true);
+            using (var stream = new FileStream(temp, options))
+            {
+                JsonSerializer.Serialize(stream, value, Options);
+                stream.Flush(flushToDisk: true);
+            }
+            File.Move(temp, path, overwrite: true);
         }
-        File.Move(temp, path, overwrite: true);
+        finally
+        {
+            File.Delete(temp);
+        }
     }
 
     private T? Load<T>(string path) where T : class

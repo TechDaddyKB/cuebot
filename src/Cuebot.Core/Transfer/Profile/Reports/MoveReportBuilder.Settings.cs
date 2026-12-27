@@ -159,11 +159,17 @@ public sealed partial class MoveReportBuilder
     {
         if (_hasChatReplies)
             yield return "Check who sends replies in each chat. Cuebot uses the account you choose for that chat, either your own or your bot account.";
+        var people = ViewerPeople.Of(_profile, cancel: _cancel);
+        if (people.LongNotes > 0) yield return $"{Many(people.LongNotes, "viewer")} with a long title or note. Cuebot keeps the first 200 characters of titles and 20,000 of notes.";
+        if (people.Statistics > 0) yield return $"{Many(people.Statistics, "viewer")} with old statistics or moderation strikes. These stay in your original backup.";
+        if (people.Commands > 0) yield return $"{Many(people.Commands, "viewer")} with personal commands. Cuebot does not assign them to viewers.";
+        if (people.Items > 0) yield return $"{Many(people.Items, "viewer")} with inventory items or stream passes. These stay in your original backup.";
+        if (people.OtherAccounts > 0) yield return $"{Many(people.OtherAccounts, "extra account")} without a supported ID. Cuebot cannot add these links.";
         var report = _profile.Report;
         if (report.MinutesWatched is { } minutes and >= 60)
             yield return $"Watch time of all viewers: {Many(minutes / 60, "hour")}, as the other bot estimated them.";
         foreach (var lost in report.Sums.Where(s => !s.IsKnown).GroupBy(s => s.Section))
-            yield return $"{MoveTexts.Title(lost.Key)}: viewers still have amounts of {N(lost.Count())} that no longer exist in the other bot. They are kept, but not used.";
+            yield return $"{MoveTexts.Title(lost.Key)}: viewers still have amounts of {N(lost.Count())} that no longer exist in the other bot. They stay in your original backup.";
         foreach (var problem in report.Problems.GroupBy(p => (p.Section, Text: ProblemText(p.Code))).Where(g => g.Key.Text.Length > 0))
             yield return $"{MoveTexts.Title(problem.Key.Section)}: {N(problem.Sum(p => p.Count))} {problem.Key.Text}";
         if (report.LeftOut.Count > 0)

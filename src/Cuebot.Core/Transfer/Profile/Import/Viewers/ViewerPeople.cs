@@ -11,7 +11,7 @@ internal enum ViewerKind { Matched, YouTube, Shared, NameOnly, OtherPlatform, Un
 /// <summary>One person of the source: all rows that share a platform account, added up.</summary>
 internal sealed class ViewerPerson
 {
-    /// <summary>The id of the first row, and the same in every import while that row exists.</summary>
+    /// <summary>A stable id even if the rows of a shared account change order.</summary>
     public Guid Id { get; init; }
     public ViewerKind Kind { get; set; }
 
@@ -67,6 +67,11 @@ internal sealed class ViewerPeople
     public IReadOnlyList<ViewerPerson> People { get; private set; } = [];
     public IReadOnlyList<ViewerLoss> Losses { get; private set; } = [];
     public long Rows { get; private set; }
+    public int LongNotes { get; private set; }
+    public int Statistics { get; private set; }
+    public int Commands { get; private set; }
+    public int Items { get; private set; }
+    public int OtherAccounts { get; private set; }
     public decimal[] Totals { get; private set; } = [];
     public decimal Minutes { get; private set; }
 
@@ -97,7 +102,15 @@ internal sealed class ViewerPeople
         long done = 0;
         foreach (var viewer in source.Viewers.Concat(source.PendingViewers))
         {
-            var row = new Row(viewer.OwnId, viewer.Id.Section == SourceSection.PendingViewers, new long[index.Count]);
+            if (viewer.ModerationStrikes != 0 || viewer.StreamsWatched != 0 || viewer.AmountDonated != 0 || viewer.SubsGifted != 0 ||
+                viewer.SubsReceived != 0 || viewer.MessagesSent != 0 || viewer.TimesTagged != 0 || viewer.CommandsRun != 0 ||
+                viewer.MonthsSubscribed != 0 || viewer.BitsCheered != 0) people.Statistics++;
+            if (viewer.EntranceCommandId is not null || viewer.CustomCommandIds.Count > 0) people.Commands++;
+            if (viewer.Inventories.Count > 0 || viewer.StreamPasses.Count > 0) people.Items++;
+            var pending = viewer.Id.Section == SourceSection.PendingViewers;
+            var idOfRow = pending || viewer.Id.Key.Contains('/')
+                ? SourceProfileIds.Derive(source.Info.Id.ToString("D"), $"{viewer.Id.Section}/{viewer.Id.Key}") : viewer.OwnId;
+            var row = new Row(idOfRow, pending, new long[index.Count]);
             foreach (var account in viewer.Accounts) Add(row, account);
             foreach (var (id, amount) in viewer.Currencies)
             {
@@ -136,9 +149,17 @@ internal sealed class ViewerPeople
         foreach (var group in all.OrderBy(g => g.Key).Select(g => g.Value))
         {
             if (made.Count % CancelEvery == 0) cancel.ThrowIfCancellationRequested();
-            made.Add(Person(group, Lose));
+            var person = Person(group, Lose);
+            if (person.Title?.Length > ViewerNotes.LongestTitle || person.Note?.Length > ViewerNotes.LongestNote)
+            {
+                people.LongNotes++;
+                person.Title = Fit(person.Title, ViewerNotes.LongestTitle);
+                person.Note = Fit(person.Note, ViewerNotes.LongestNote);
+            }
+            made.Add(person);
         }
         people.People = made;
+        people.OtherAccounts = made.Where(p => p.Accounts.Length > 0 && p.Kind != ViewerKind.Unclear).Sum(p => p.Others.Length);
         people.Rows = rows.Count;
         people.Totals = totals;
         people.Losses = [.. losses.Select(l => new ViewerLoss(l.Key.Item1, l.Key.Item2, l.Value.Count, l.Value.Sum)).OrderBy(l => l.Currency).ThenBy(l => l.Why, StringComparer.Ordinal)];
@@ -192,11 +213,14 @@ internal sealed class ViewerPeople
         else row.Others.Add(new ViewerRef(Name(account.Platform.Name) is { Length: > 0 } other ? other : "Unknown", Name(account.PlatformId), name));
     }
 
-    private static string Name(string? text) => MoveTexts.Line(text ?? "") is var line && line.Length > LongestName ? line[..LongestName] : line;
+    private static string? Fit(string? text, int limit) => text is null || text.Length <= limit ? text
+        : text[..(char.IsHighSurrogate(text[limit - 1]) ? limit - 1 : limit)];
+
+    private static string Name(string? text) => Fit(MoveTexts.Line(text ?? ""), LongestName)!;
 
     /// <summary>An id the platform can have given. Anything else would only look like a match.</summary>
-    private static bool IsId(string platform, string id) => platform == ViewerData.YouTube
-        ? YouTubeChannelChecker.IsChannelId(id) : id.Length is > 0 and <= LongestId && id[0] != '0' && id.All(char.IsAsciiDigit);
+    internal static bool IsId(string platform, string id) => platform == ViewerData.YouTube
+        ? YouTubeChannelChecker.IsChannelId(id) : platform is "twitch" or "kick" && id.Length is > 0 and <= LongestId && id[0] != '0' && id.All(char.IsAsciiDigit);
 
     private static ViewerPerson Person(List<Row> rows, Action<int, string, decimal> lose)
     {
@@ -205,7 +229,7 @@ internal sealed class ViewerPeople
         var others = rows.Count == 1 ? [.. rows[0].Others] : rows.SelectMany(r => r.Others).Distinct().ToArray();
         var person = new ViewerPerson
         {
-            Id = rows[0].Id, Accounts = accounts, Others = others, Rows = rows.Count, PendingRows = rows.Count(r => r.Pending),
+            Id = rows.Min(r => r.Id), Accounts = accounts, Others = others, Rows = rows.Count, PendingRows = rows.Count(r => r.Pending),
             Excluded = rows.Exists(r => r.Excluded), LastActive = rows.Max(r => r.LastActive),
             Title = Texts(r => r.Title), Note = Texts(r => r.Note), Points = rows.Count == 1 ? rows[0].Points : new long[rows[0].Points.Length],
         };
@@ -240,6 +264,7 @@ internal sealed class ViewerPeople
             line.Clear().Append(p.Id.ToString("N")).Append((int)p.Kind);
             foreach (var a in p.Accounts.Concat(p.Others)) line.Append('|').Append(a.Platform).Append(':').Append(a.UserId).Append(':').Append(a.UserName);
             foreach (var amount in p.Points) line.Append('|').Append(amount.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            line.Append('|').Append(p.LastActive?.UtcTicks.ToString(System.Globalization.CultureInfo.InvariantCulture));
             line.Append('|').Append(p.Minutes.ToString(System.Globalization.CultureInfo.InvariantCulture)).Append('|').Append(p.Excluded).Append('|').Append(p.Title).Append('|').Append(p.Note).Append('\n');
             hash.AppendData(System.Text.Encoding.UTF8.GetBytes(line.ToString()));
         }
@@ -252,9 +277,9 @@ internal sealed class ViewerPeople
         ViewerKind.Matched => ("Known by their account ID", MoveOutcome.Ready, "Their points, watch time, notes and linked accounts come over."),
         ViewerKind.YouTube => ("Known only on YouTube", MoveOutcome.Ready, "Cuebot asks YouTube about each of them first. Until YouTube answers they wait, and lose nothing."),
         ViewerKind.Shared => ("Same account saved more than once", MoveOutcome.Differs, "Cuebot will put the entries of one person together and add up their points."),
-        ViewerKind.NameOnly => ("Known only by name", MoveOutcome.Differs, "They wait in a list with everything they own. Cuebot never matches by name, because anybody can take a name."),
+        ViewerKind.NameOnly => ("Known only by name", MoveOutcome.Differs, "They wait in a list with their points and minutes. Cuebot never matches by name, because anybody can take a name."),
         ViewerKind.OtherPlatform => ("Only on platforms Cuebot does not support", MoveOutcome.StaysOff, "They are kept, but Cuebot cannot meet them in chat."),
-        ViewerKind.Unclear => ("More than one account on the same platform", MoveOutcome.NeedsALook, "Cuebot cannot tell which account should get the points. They wait in a list with everything they own."),
+        ViewerKind.Unclear => ("More than one account on the same platform", MoveOutcome.NeedsALook, "Cuebot cannot tell which account should get the points. They wait in a list with their points and minutes."),
         _ => ("No account saved", MoveOutcome.NeedsALook, "The backup does not say who they are, so Cuebot cannot match them to anyone."),
     };
 }

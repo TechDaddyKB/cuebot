@@ -65,7 +65,7 @@ public sealed class ViewerData(IEnumerable<IViewerDataStore> stores, UserRegistr
     {
         var gone = viewers.Where(v => v.UserId.Length > 0 && match(v)).ToArray();
         if (!MoveShared(MovesFor(gone), out var moved)) return new ForgetResult(new Dictionary<string, int>()) { Incomplete = true };
-        if (!TellErased(gone, wholePerson: false)) return new ForgetResult(new Dictionary<string, int>()) { Incomplete = true };
+        if (gone.Length > 0 && !stores.All(s => Try(s.Name, "erase viewers in", () => s.Expired(gone)))) return new ForgetResult(new Dictionary<string, int>()) { Incomplete = true };
         var result = ForgetWhere(v => IsYouTube(v.Platform) && match(v), moved);
         if (gone.Length > 0)
             foreach (var store in _persons)

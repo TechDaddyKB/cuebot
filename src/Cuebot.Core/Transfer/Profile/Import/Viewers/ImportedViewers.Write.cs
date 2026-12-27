@@ -16,17 +16,18 @@ public sealed partial class ImportedViewers
     internal Action<string>? Written { get; set; }
 
     /// <summary>Under <see cref="_writing"/>: the import with this token, or the way back to it.</summary>
-    private void Write(string? token, CancellationToken cancel)
+    private void Write(string? token, bool restoring, CancellationToken cancel)
     {
-        using var mine = _files.Lock();
+        using var mine = _files.Lock(_state);
         Repair();
-        if (_state.Undo.LastOrDefault() is { } step && step.From == token)
+        if (restoring)
         {
+            if (_state.Undo.LastOrDefault() is not { } step || step.From != token) throw new ImportStaleException();
             var record = _files.LoadRecord(step.Run) ?? throw new IOException("The undo data of the viewers is missing.");
             Carry(() => Back(record), cancel);
             return;
         }
-        if (token is null || !_prepared.TryGetValue(token, out var weak) || !weak.TryGetTarget(out var import)) throw new ImportStaleException();
+        if (_state.Switched is not null || token is null || !_prepared.TryGetValue(token, out var weak) || !weak.TryGetTarget(out var import)) throw new ImportStaleException();
         // Somebody may have been erased, or have come to chat, since the plan was made.
         var change = Carry(() => Compute(Renew(import), _state, cancel), cancel);
         // Their year counts from what the other bot saw, not from today.
@@ -142,6 +143,7 @@ public sealed partial class ImportedViewers
         {
             _broken = true;
             PutBack(_files.LoadRecord(moving.Run) ?? throw new IOException("The undo data of the viewers is missing."));
+            _files.DeleteMoving();
             _files.DeleteRecord(moving.Run);
             _log.Warn("Import", "Writing viewers was interrupted. Their numbers were put back as they were before.");
         }
@@ -161,6 +163,22 @@ public sealed partial class ImportedViewers
     private Change Back(ViewerImportRecord import)
     {
         var state = _state;
+        var change = Restore(WithGifts(import, state), state);
+        var after = import.State ?? new ViewerImportState();
+        // Who was erased since stays away. Their other data is in none of these files any more.
+        after.Run = change.After.Run;
+        after.Salt = state.Salt;
+        after.Erased = state.Erased;
+        after.ErasureKeyId = state.ErasureKeyId;
+        after.ErasureKey = state.ErasureKey;
+        after.Undo = [.. after.Undo, new(change.Record.Run, state.Token)];
+        change.After = after;
+        return change;
+    }
+
+    private static ViewerImportRecord WithGifts(ViewerImportRecord import, ViewerImportState state)
+    {
+        if (state.Given.Count == 0) return import;
         var all = new ViewerImportRecord { Run = import.Run, State = import.State, Variables = [.. import.Variables], Rows = import.Rows, Links = new(import.Links), Notes = new(import.Notes), Group = import.Group, GroupBefore = import.GroupBefore, LeftOutBefore = import.LeftOutBefore };
         var rows = import.Rows.ToDictionary(r => r.Key, r => Values(r, import.Variables), StringComparer.Ordinal);
         var who = import.Rows.ToDictionary(r => r.Key, StringComparer.Ordinal);
@@ -179,16 +197,7 @@ public sealed partial class ImportedViewers
         }
         all.Variables = [.. rows.Values.SelectMany(r => r.Keys).Distinct(StringComparer.OrdinalIgnoreCase)];
         all.Rows = [.. who.Values.Select(r => Full(r, rows[r.Key], all.Variables))];
-
-        var change = Restore(all, state);
-        var after = import.State ?? new ViewerImportState();
-        // Who was erased since stays away. Their other data is in none of these files any more.
-        after.Run = change.After.Run;
-        after.Salt = state.Salt;
-        after.Erased = state.Erased;
-        after.Undo = [.. after.Undo, new(change.Record.Run, state.Token)];
-        change.After = after;
-        return change;
+        return all;
 
         static Dictionary<string, StoredVariable?> Values(ViewerRecordRow row, List<string> variables) =>
             (row.At ?? []).Select((at, i) => (Name: variables[at], Value: row.Before![i])).ToDictionary(v => v.Name, v => v.Value, StringComparer.OrdinalIgnoreCase);

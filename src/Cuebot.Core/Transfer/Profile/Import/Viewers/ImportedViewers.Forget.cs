@@ -5,23 +5,39 @@ using Cuebot.Core.Variables;
 namespace Cuebot.Core.Transfer.Profile.Import;
 
 /// <remarks>
-/// A viewer who is erased goes from the state, the waiting list and the undo data. What stays is a salted hash, only to
-/// recognise them (<see cref="ViewerImportState.Salt"/>), so that neither the next import nor an undo brings them back.
+/// A viewer who is erased goes from the state, the waiting list and the undo data. What stays is a keyed hash, only to
+/// recognise them, so that neither the next import nor an undo brings them back.
 /// </remarks>
 public sealed partial class ImportedViewers : IViewerDataStore
 {
     string IViewerDataStore.Name => "viewers from another bot";
 
-    void IViewerDataStore.Erased(IReadOnlyList<ViewerRef> accounts, bool wholePerson)
+    void IViewerDataStore.Erased(IReadOnlyList<ViewerRef> accounts, bool wholePerson) => Erase(accounts, wholePerson, automatic: false);
+
+    void IViewerDataStore.Expired(IReadOnlyList<ViewerRef> accounts) => Erase(accounts, wholePerson: false, automatic: true);
+
+    private void Erase(IReadOnlyList<ViewerRef> accounts, bool wholePerson, bool automatic)
     {
         lock (_writing)
         {
-            // Without an import there is nothing that could bring somebody back, and no reason to keep even a hash.
-            if (_state.Salt.Length == 0) return;
-            var marks = accounts.Where(a => a.UserId.Length > 0).Select(a => Mark(_state, a, wholePerson)).Where(m => !_state.Erased.Contains(m)).ToArray();
-            if (marks.Length == 0) return;
+            using var mine = _files.Lock(_state);
+            // An explicit request also applies to backups imported for the first time later.
+            if (automatic && _state.Salt.Length == 0) return;
             var now = _state.Copy();
-            now.Erased = new(_state.Erased.Concat(marks), StringComparer.Ordinal);
+            _files.RequireErasureKey(now);
+            var keys = accounts.Where(a => a.UserId.Length > 0).Select(KeyOf).ToHashSet(StringComparer.Ordinal);
+            now.Erased = new(_state.Erased, StringComparer.Ordinal);
+            foreach (var account in accounts.Where(a => a.UserId.Length > 0)) now.Erased.Add(Mark(now, account, wholePerson));
+            if (wholePerson)
+            {
+                foreach (var (id, recipient) in now.Recipients)
+                    if (keys.Contains(recipient)) now.Erased.Add(SourceMark(now, id));
+                foreach (var waiting in now.Waiting)
+                    if (waiting.Accounts.Any(a => keys.Contains(KeyOf(a)))) now.Erased.Add(SourceMark(now, waiting.Id));
+            }
+            foreach (var (id, account) in now.Known)
+                if (keys.Contains(KeyOf(account))) now.Erased.Add(SourceMark(now, id));
+            if (now.Erased.Count == _state.Erased.Count) return;
             Save(now);
         }
     }
@@ -31,6 +47,7 @@ public sealed partial class ImportedViewers : IViewerDataStore
         var count = 0;
         lock (_writing)
         {
+            using var mine = _files.Lock(_state);
             foreach (var run in _files.Records())
             {
                 if (_files.LoadRecord(run) is not { } record) continue;
@@ -61,6 +78,7 @@ public sealed partial class ImportedViewers : IViewerDataStore
         now.Linked = new(state.Linked.Where(k => !gone.Contains(k)), StringComparer.Ordinal);
         now.Marked = new(state.Marked.Where(k => !gone.Contains(k)), StringComparer.Ordinal);
         now.Noted = new(state.Noted.Where(n => !gone.Contains(n.Key)), StringComparer.Ordinal);
+        now.Recipients = state.Recipients.Where(k => !gone.Contains(k.Value)).ToDictionary();
         now.Known = state.Known.Where(k => !people.Contains(k.Key)).ToDictionary(k => k.Key, k => k.Value);
         now.Waiting = [.. state.Waiting.Where(w => !waiting.Contains(w))];
         now.Given = given;
@@ -106,6 +124,7 @@ public sealed partial class ImportedViewers : IViewerDataStore
     {
         lock (_writing)
         {
+            using var mine = _files.Lock(_state);
             foreach (var run in _files.Records())
                 if (_files.LoadRecord(run) is { } record)
                 {
@@ -121,6 +140,8 @@ public sealed partial class ImportedViewers : IViewerDataStore
     {
         var now = state.Copy();
         now.Accounts = new(state.Accounts, StringComparer.Ordinal);
+        var targets = moves.ToDictionary(m => m.SourceKey, m => KeyOf(m.To), StringComparer.Ordinal);
+        now.Recipients = state.Recipients.ToDictionary(k => k.Key, k => targets.GetValueOrDefault(k.Value, k.Value));
         foreach (var gift in now.Given)
             foreach (var move in moves) Move(gift, move);
         foreach (var move in moves)
@@ -184,6 +205,7 @@ public sealed partial class ImportedViewers : IViewerDataStore
         platform = UserVariables.NormalizePlatform(platform);
         lock (_writing)
         {
+            using var mine = _files.Lock(_state);
             if (!_state.Waiting.Exists(w => w.Accounts.Any(Renamed))) return;
             var now = _state.Copy();
             now.Waiting = [.. now.Waiting.Select(w =>
@@ -211,13 +233,16 @@ public sealed partial class ImportedViewers : IViewerDataStore
             ["points"] = new JsonObject((w.Points ?? []).GroupBy(p => NameOf(p.Key)).Select(p => KeyValuePair.Create(p.Key, (JsonNode?)p.Sum(x => x.Value)))),
             ["minutes"] = w.Minutes, ["title"] = w.Title, ["note"] = w.Note, ["lastActive"] = w.LastActive?.ToString("O"),
         })]);
+        JsonObject Amounts(long[]? values) => new((values ?? []).Select((b, i) => (Name: NameOf(state.Currencies[i]), Value: b))
+            .GroupBy(b => b.Name).Select(b => KeyValuePair.Create(b.Key, (JsonNode?)b.Sum(x => x.Value))));
         var before = new JsonArray([.. accounts.Where(a => a.UserId.Length > 0 && state.Accounts.ContainsKey(KeyOf(a))).Select(a =>
         {
             var known = state.Accounts[KeyOf(a)];
             return (JsonNode)new JsonObject
             {
                 ["platform"] = a.Platform, ["userId"] = a.UserId, ["minutesBefore"] = known.MinutesBefore,
-                ["pointsBefore"] = new JsonObject((known.Before ?? []).Select((b, i) => (Name: NameOf(state.Currencies[i]), Value: b)).GroupBy(b => b.Name).Select(b => KeyValuePair.Create(b.Key, (JsonNode?)b.Sum(x => x.Value)))),
+                ["pointsBefore"] = Amounts(known.Before), ["pointsAtLastImport"] = Amounts(known.Wrote),
+                ["minutesAtLastImport"] = known.MinutesWrote,
             };
         })]);
         return waiting.Count + before.Count == 0 ? null : new JsonObject { ["waiting"] = waiting, ["beforeTheImport"] = before };
