@@ -46,6 +46,11 @@ public static class ActionCodeExporter
             writer.Warn("The action carries on after a failed step. Code does not: a step that fails here ends the script, " +
                         "unless you catch the error yourself.");
         }
+        if (action.SourceText == true)
+        {
+            writer.Warn("The action understands old $codes, such as $targetusername. Code does not: they stay in the text as they are. " +
+                        "Use a value of your own there, like %targetUserName%.");
+        }
 
         foreach (var other in otherActions ?? [])
         {

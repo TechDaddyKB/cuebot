@@ -1,4 +1,6 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 using Cuebot.Core.Actions;
 using Cuebot.Core.Storage;
 
@@ -10,7 +12,7 @@ public enum ClipKind { Actions, SubActions, Triggers }
 /// What the actions editor copies: whole actions, sub-actions (with their branches and group children) or triggers,
 /// as model JSON. The same text goes on the system clipboard, so it can be pasted into another Cuebot instance.
 /// </summary>
-public sealed class EditorClip
+public sealed partial class EditorClip
 {
     public const string FormatName = "cuebot.editor-clip";
 
@@ -19,6 +21,9 @@ public sealed class EditorClip
 
     public int Version { get; set; } = 1;
     public ClipKind Kind { get; set; }
+    /// <summary>True when loose steps come from an action that understands old $codes.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? SourceText { get; set; }
     public List<ActionDefinition> Actions { get; set; } = [];
     public List<SubActionDefinition> SubActions { get; set; } = [];
     public List<TriggerDefinition> Triggers { get; set; } = [];
@@ -43,6 +48,21 @@ public sealed class EditorClip
     public static EditorClip Of(ActionDefinition action) => new() { Kind = ClipKind.Actions, Actions = [Json.Clone(action)] };
     public static EditorClip Of(SubActionDefinition step) => new() { Kind = ClipKind.SubActions, SubActions = [Json.Clone(step)] };
     public static EditorClip Of(TriggerDefinition trigger) => new() { Kind = ClipKind.Triggers, Triggers = [Json.Clone(trigger)] };
+
+    [GeneratedRegex(@"\$\p{L}|\\[%~$]")]
+    private static partial Regex OldText();
+
+    /// <summary>What changes for the text of loose steps in this action; empty when nothing does.</summary>
+    public string TextNote(ActionDefinition target)
+    {
+        var (from, to) = (SourceText == true, target.SourceText == true);
+        if (from == to || !SubActions.Any(HasOldText)) return "";
+        return from ? " This action does not understand old $codes: they stay in the text there. Use %variables% instead."
+            : " This action understands old $codes: check the $ signs in the pasted steps.";
+    }
+
+    private static bool HasOldText(SubActionDefinition step) =>
+        step.Parameters.Values.Any(v => OldText().IsMatch(v)) || step.Branches.Values.Any(b => b.Any(HasOldText));
 
     public string ToJson() => JsonSerializer.Serialize(this, Json.Options);
 

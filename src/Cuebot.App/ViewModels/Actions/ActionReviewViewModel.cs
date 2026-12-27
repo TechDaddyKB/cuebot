@@ -36,6 +36,8 @@ public sealed partial class ActionReviewViewModel(ActionDefinition definition, R
 {
     [GeneratedRegex(@"%[A-Za-z_~][^%\r\n]*%|~[A-Za-z_][^~\r\n]*~")]
     private static partial Regex Variable();
+    [GeneratedRegex(@"\$\p{L}[\p{L}\p{Nd}_]*(?::[0-9]+\w*)?|%[A-Za-z_~][^%\r\n]*%|~[A-Za-z_][^~\r\n]*~")]
+    private static partial Regex VariableOrOldCode();
     private ActionBlock? _block;
 
     /// <summary>A view should bring this step into view.</summary>
@@ -109,7 +111,8 @@ public sealed partial class ActionReviewViewModel(ActionDefinition definition, R
         if (Find(definition.SubActions, step.StepId) is not { } found || registry.GetSubAction(step.Type) is not { } handler) return "";
         var values = handler.Parameters.Where(p => p.ResolveVariables && p.Kind != ParameterKind.Code)
             .Select(p => found.Parameters.GetValueOrDefault(p.Key) ?? p.DefaultValue);
-        var names = values.SelectMany(v => Variable().Matches(v ?? "").Select(m => m.Value)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        var pattern = definition.SourceText == true ? VariableOrOldCode() : Variable();
+        var names = values.SelectMany(v => pattern.Matches(v ?? "").Select(m => m.Value)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         var notes = new List<string>();
         if (names.Length > 0)
             notes.Add($"Filled in only when it runs: {string.Join(", ", names)}. It may come from a viewer, so you cannot see here what it will be.");

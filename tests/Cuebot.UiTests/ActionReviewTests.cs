@@ -114,6 +114,60 @@ public sealed class ActionReviewTests : IAsyncDisposable
     }
 
     [AvaloniaFact]
+    public async Task Copies_and_undo_keep_the_marker_and_loose_steps_say_when_it_is_missing()
+    {
+        var (window, actions, imported) = Open(sourceText: true);
+        imported.Definition.Review = null;
+        imported.Definition.SubActions[1].Parameters["value"] = "$targetusername";
+        actions.DuplicateActionCommand.Execute(null);
+        Assert.True(actions.SelectedAction!.Definition.SourceText);
+        var whole = await actions.CopySelectionAsync(wholeAction: true);
+        Assert.True(actions.PasteClip(EditorClip.TryParse(whole!.ToJson())!));
+        Assert.True(actions.SelectedAction.Definition.SourceText);
+        Pump();
+        actions.SelectedAction.Enabled = false;
+        actions.UndoCommand.Execute(null);
+        actions.UndoCommand.Execute(null);
+        actions.RedoCommand.Execute(null);
+        Pump();
+        Assert.Equal(3, Profile.Profile.Actions.Count(a => a.SourceText == true));
+
+        actions.SelectedAction = imported = actions.Actions.Single(a => a.Name == "Imported");
+        imported.Selected = imported.Steps.Items[1];
+        var steps = EditorClip.TryParse((await actions.CopySelectionAsync(wholeAction: false))!.ToJson())!;
+        Assert.Equal(ClipKind.SubActions, steps.Kind);
+        actions.PasteClip(steps);
+        Assert.DoesNotContain("$codes", actions.EditStatus, StringComparison.Ordinal);
+        actions.SelectedAction = actions.Actions.Single(a => a.Name == "Caller");
+        actions.PasteClip(steps);
+        Assert.Contains("does not understand old $codes", actions.EditStatus, StringComparison.Ordinal);
+        Assert.Null(actions.SelectedAction.Definition.SourceText);
+        // The other way round, a $ sign that was only a sign can become a code.
+        steps.SourceText = null;
+        actions.SelectedAction = actions.Actions.Single(a => a.Name == "Imported");
+        actions.PasteClip(steps);
+        Assert.Contains("understands old $codes", actions.EditStatus, StringComparison.Ordinal);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void The_review_names_old_codes_as_text_that_is_filled_in_later()
+    {
+        var (window, _, item) = Open(sourceText: true);
+        item.Definition.SubActions[2].Parameters["url"] = "https://example.com/$targetusername?q=%message%";
+        string Unseen()
+        {
+            item.Review.Refresh();
+            return item.Review.Steps.Single(s => s.Step.Kind == StepApprovalKind.WebRequest).Unseen;
+        }
+        Assert.Contains("$targetusername, %message%", Unseen(), StringComparison.Ordinal);
+        item.Definition.SourceText = null;
+        item.Definition.SubActions[2].Parameters["url"] += "&x=1";
+        Assert.DoesNotContain("$targetusername", Unseen(), StringComparison.Ordinal);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void Review_explains_approval_and_fits_the_smallest_window()
     {
         var (window, _, item) = Open();

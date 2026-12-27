@@ -241,7 +241,7 @@ internal sealed class PreviewRun
         var keys = setting.Split('|');
         foreach (var key in keys)
         {
-            var name = _text.Resolve(step.Parameters.GetValueOrDefault(key) ?? "", scope);
+            var name = Text(step.Parameters.GetValueOrDefault(key) ?? "", scope);
             if (!name.Known)
             {
                 loseAll(Unpreviewed);
@@ -453,7 +453,7 @@ internal sealed class PreviewRun
         return true;
     }
 
-    public PreviewString Text(string template, PreviewScope scope) => _text.Resolve(template, scope);
+    public PreviewString Text(string template, PreviewScope scope) => _action.SourceText == true ? _text.ResolveSource(template, scope) : _text.Resolve(template, scope);
 
     public PreviewValue? Global(string name, PreviewScope scope) => _text.FindGlobal(name, scope);
 

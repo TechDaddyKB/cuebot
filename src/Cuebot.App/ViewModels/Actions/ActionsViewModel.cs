@@ -824,6 +824,7 @@ public sealed partial class ActionsViewModel : PageViewModel
             EditStatus = $"Approve '{action.Name}' first: these steps need your approval before they can be copied.";
             return null;
         }
+        if (clip.Kind == ClipKind.SubActions) clip.SourceText = action.Definition.SourceText;
         _clip = clip;
         _copiedText = clip.ToJson();
         OnPropertyChanged(nameof(Clip));
@@ -895,7 +896,7 @@ public sealed partial class ActionsViewModel : PageViewModel
                 return false;
             case ClipKind.SubActions when SelectedAction is { } action:
                 action.InsertSteps(fresh.SubActions, action.DefaultInsertTarget());
-                EditStatus = $"Pasted {fresh.Describe()} into '{action.Name}'.";
+                EditStatus = $"Pasted {fresh.Describe()} into '{action.Name}'.{fresh.TextNote(action.Definition)}";
                 return true;
             case ClipKind.Triggers when SelectedAction is { } action:
                 var index = action.Selected is TriggerItemViewModel t ? action.Triggers.IndexOf(t) + 1 : action.Triggers.Count;

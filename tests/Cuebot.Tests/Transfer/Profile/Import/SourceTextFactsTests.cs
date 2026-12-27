@@ -169,6 +169,18 @@ public sealed class SourceTextFactsTests : IDisposable
         Assert.Equal(expected, await _bench.Text(text));
     }
 
+    [Theory]
+    [InlineData("$upper(%user% x)$", "ADA X")]
+    [InlineData("$replace(%message%,a,b)$!", "$usernbme %user%!")]
+    [InlineData("$length(ab)$$username", "2ada")]
+    [InlineData("$upper(%message%)$", "$USERNAME %USER%")]
+    [InlineData(@"\$upper(x)$ $upper(x", "$upper(x)$ $upper(x")]
+    public async Task Cuebots_own_functions_work_when_the_streamer_adds_them_later(string text, string expected)
+    {
+        _bench.Args["message"] = "$username %user%";
+        Assert.Equal(expected, await _bench.Text(text));
+    }
+
     [Fact]
     public async Task A_bracket_after_an_own_counter_named_count_is_only_a_bracket()
     {
