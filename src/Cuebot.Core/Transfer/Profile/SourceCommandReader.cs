@@ -17,7 +17,7 @@ internal sealed class SourceCommandReader(SourceDatabase database, SourceReadLog
     public IReadOnlyDictionary<Guid, Guid> Prepare(JsonElement settings, HashSet<string> secrets, CancellationToken cancel)
     {
         var webhooks = new Dictionary<Guid, Guid>();
-        Collect(settings, secrets, webhooks);
+        Collect(settings, secrets, webhooks, profileId);
         var columns = database.Columns(Table);
         _present = columns is not null && columns.Contains("ID") && columns.Contains("Data");
         if (!_present) return webhooks;
@@ -31,7 +31,7 @@ internal sealed class SourceCommandReader(SourceDatabase database, SourceReadLog
             var saved = Guid.TryParse(row.Text(0), out var id) ? id : Guid.Empty;
             var webhook = _hasType && row.Integer(2) == WebhookTypeId;
             using var json = bytes is null ? null : Parse(bytes);
-            if (json is not null) Collect(json.RootElement, secrets, webhooks, saved, webhook);
+            if (json is not null) Collect(json.RootElement, secrets, webhooks, profileId, saved, webhook);
             else
             {
                 if (webhook && saved != Guid.Empty) webhooks.TryAdd(saved, SourceProfileIds.Derive(profileId, saved.ToString("D")));
@@ -106,11 +106,11 @@ internal sealed class SourceCommandReader(SourceDatabase database, SourceReadLog
     }
 
     // Read labels as JSON, including escapes. A nested command has its own id, not its parent's.
-    private void Collect(JsonElement json, HashSet<string> secrets, Dictionary<Guid, Guid> webhooks, Guid saved = default, bool webhook = false)
+    internal static void Collect(JsonElement json, HashSet<string> secrets, Dictionary<Guid, Guid> webhooks, string profileId, Guid saved = default, bool webhook = false)
     {
         if (json.ValueKind == JsonValueKind.Array)
         {
-            foreach (var item in json.EnumerateArray()) Collect(item, secrets, webhooks);
+            foreach (var item in json.EnumerateArray()) Collect(item, secrets, webhooks, profileId);
             return;
         }
         if (json.ValueKind != JsonValueKind.Object) return;
@@ -130,7 +130,7 @@ internal sealed class SourceCommandReader(SourceDatabase database, SourceReadLog
         {
             if (property.Value.ValueKind != JsonValueKind.String)
             {
-                Collect(property.Value, secrets, webhooks);
+                Collect(property.Value, secrets, webhooks, profileId);
                 continue;
             }
             string name;

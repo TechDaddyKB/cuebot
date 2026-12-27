@@ -5,6 +5,7 @@ namespace Cuebot.Core.Transfer.Profile;
 /// <summary>A profile found in a folder. The path is private: show the file name at most.</summary>
 public sealed record SourceProfileChoice(string Path, DateTimeOffset Changed, long Bytes)
 {
+    public string? Name { get; init; }
     public string FileName => System.IO.Path.GetFileName(Path);
 
     public override string ToString() => nameof(SourceProfileChoice);

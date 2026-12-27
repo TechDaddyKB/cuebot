@@ -30,6 +30,7 @@ internal sealed class SourceCleaner(SecretScanner scanner, IReadOnlyDictionary<G
     /// <summary>The object's fields that <paramref name="type"/> knows, cleaned. The result's kind is <paramref name="kind"/>.</summary>
     public SourceFields Fields(JsonElement json, SourceType type, SourcePlace at, string? kind = null, bool countUnknown = true, IReadOnlySet<string>? except = null)
     {
+        var before = log.UnreadDetails;
         var items = new List<KeyValuePair<string, SourceValue>>();
         foreach (var (name, value) in Properties(json, at))
         {
@@ -55,7 +56,7 @@ internal sealed class SourceCleaner(SecretScanner scanner, IReadOnlyDictionary<G
                 items.Add(new(name, Value(value, rule, at.In(name))));
             }
         }
-        return new SourceFields(Together(items, type.Name, at), kind);
+        return new SourceFields(Together(items, type.Name, at), kind) { HasUnreadDetails = log.UnreadDetails != before };
     }
 
     /// <summary>The text of a field, cleaned; empty when it is missing or no text.</summary>
@@ -147,7 +148,9 @@ internal sealed class SourceCleaner(SecretScanner scanner, IReadOnlyDictionary<G
             return [new SourceRequirement { Id = at.Item.Inside("r", 0), Kind = SourceRequirement.Unknown }];
         }
         var section = at.Item.Section;
-        return [.. List(list).Select((r, i) =>
+        var unknown = json.EnumerateObject().Any(p => !p.NameEquals("Requirements") && !p.NameEquals(TypeLabel) && !p.NameEquals("$id"));
+        if (unknown) log.Unknown(section, SourceSchema.Requirements, "");
+        var rules = List(list).Select((r, i) =>
         {
             var id = at.Item.Inside("r", i);
             if (r.ValueKind != JsonValueKind.Object)
@@ -162,7 +165,9 @@ internal sealed class SourceCleaner(SecretScanner scanner, IReadOnlyDictionary<G
                 Kind = type is null || type.Name == SourceSchema.Requirement ? SourceRequirement.Unknown : type.Name,
                 Fields = Fields(r, type ?? SourceSchema.Find(SourceSchema.Requirement)!, new SourcePlace(id), countUnknown: type is not null),
             };
-        })];
+        }).ToList();
+        if (unknown) rules.Add(new SourceRequirement { Id = at.Item.Inside("r", rules.Count), Kind = SourceRequirement.Unknown });
+        return rules;
     }
 
     /// <summary>SHA-256 of each code field as saved, with line ends as LF.</summary>
@@ -251,6 +256,8 @@ internal sealed class SourceCleaner(SecretScanner scanner, IReadOnlyDictionary<G
         var known = type is not null && type.Name != SourceSchema.Step;
         var fields = Fields(json, type ?? SourceSchema.Find(SourceSchema.Step)!, at, countUnknown: known, except: StepParts);
         var kind = known ? type!.Name : SourceStep.Unknown;
+        var children = Property(json, "Actions");
+        if (children is { } list && !IsList(list) && !IsEmpty(list)) log.Problem(SourceProblemCode.BadValue, id, "Actions");
         return new SourceStep
         {
             Id = id,
@@ -259,7 +266,7 @@ internal sealed class SourceCleaner(SecretScanner scanner, IReadOnlyDictionary<G
             Type = Choice(json, "Type", SourceSchema.StepTypes),
             Name = TextIn(json, "Name", at),
             Enabled = Property(json, "Enabled") is not { ValueKind: JsonValueKind.False },
-            Children = Steps(Property(json, "Actions"), id, "c", depth + 1),
+            Children = children is { } saved && !IsList(saved) && !IsEmpty(saved) ? [UnknownStep(id.Inside("c", 0))] : Steps(children, id, "c", depth + 1),
             Risk = Risk(kind, fields),
             Fields = kind == "AitumActionModel" ? WithoutAitumSecrets(fields) : fields,
         };
@@ -270,7 +277,7 @@ internal sealed class SourceCleaner(SecretScanner scanner, IReadOnlyDictionary<G
     {
         if (fields["Value"] is not { Kind: not SourceValueKind.None } || (fields.Choice("ActionType") is { Name: not null } type && !IsAitumSecret(type.Number))) return fields;
         log.Login("AitumActionModel.Value");
-        return new SourceFields([.. fields.Select(f => f.Key == "Value" ? new(f.Key, SourceValue.Removed) : f)], fields.Kind);
+        return new SourceFields([.. fields.Select(f => f.Key == "Value" ? new(f.Key, SourceValue.Removed) : f)], fields.Kind) { HasUnreadDetails = fields.HasUnreadDetails };
     }
 
     public static bool IsAitumSecret(long actionType) => actionType is 19 or 20;

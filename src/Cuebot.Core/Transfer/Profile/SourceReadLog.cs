@@ -15,6 +15,9 @@ internal sealed class SourceReadLog
     private readonly SortedSet<SourceWarning> _warnings = [];
     private int _redactionCount;
 
+    // Keep the link to the affected item even after the list of examples fills up.
+    public long UnreadDetails { get; private set; }
+
     public void State(SourceSection section, SourceSectionState state) => _sections[section] = (state, 0, 0);
 
     public void Row(SourceSection section, bool read)
@@ -27,6 +30,8 @@ internal sealed class SourceReadLog
 
     public void Problem(SourceProblemCode code, SourceId item, string? field = null)
     {
+        if (code is SourceProblemCode.BadNumber or SourceProblemCode.BadValue or SourceProblemCode.BadText or SourceProblemCode.TooDeep)
+            UnreadDetails++;
         var key = (code, item.Section, field);
         if (!_problems.TryGetValue(key, out var known)) known = (0, []);
         if (known.Examples.Count < MaxExamples && item.Key.Length > 0 && !Named(item)) known.Examples.Add(item);
@@ -36,6 +41,7 @@ internal sealed class SourceReadLog
     /// <summary>Only the declaring type of an unknown field comes from the schema. Never echo an input name.</summary>
     public void Unknown(SourceSection section, string type, string? field)
     {
+        UnreadDetails++;
         var key = (section, field is null ? OtherName : type, field is null ? null : OtherName);
         _unknown[key] = _unknown.GetValueOrDefault(key) + 1;
     }

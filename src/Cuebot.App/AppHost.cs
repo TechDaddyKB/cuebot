@@ -80,6 +80,7 @@ public sealed class AppHost : IAsyncDisposable
         services.AddSingleton<Cuebot.Core.Desktop.Clipboard.IClipboardService, Cuebot.App.Views.Extras.Desktop.AvaloniaClipboardService>();
         services.AddSingleton<Cuebot.Core.Desktop.Notifications.IToastPresenter, Cuebot.App.Views.Extras.Desktop.AvaloniaToastPresenter>();
         services.AddSingleton(settings);
+        services.AddSingleton<ViewModels.Transfer.MoveReportViewModel>();
         services.AddSettingsFile<ViewModels.Chat.ChatPageSettings>("chat-page.json");
         services.AddSettingsFile<ViewModels.Home.DashboardSettings>("dashboard.json");
         services.AddSingleton(_ => new BackupService(paths, () => settings.Settings.Backups.Keep));

@@ -391,8 +391,8 @@ Buttons, keys and knobs that run your actions.
       options](../help/command-line-options.md)), **Keyboard shortcuts** (see [Keyboard
       shortcuts](finding-your-way.md#keyboard-shortcuts)).
 - **Import / Export** ([Moving from Streamer.bot](moving-from-streamer-bot.md)): bring in Streamer.bot data or a
-  Cuebot code, or share your own.
-    - Tabs **Import** | **Export**.
+  Cuebot code, share your own, or see what you could bring from [another bot](moving-from-streamer-bot.md#coming-from-another-bot).
+    - Tabs **Import** | **Export** | **Import from another bot**.
 - **Support** ([Troubleshooting](../help/troubleshooting.md), [Updating Cuebot](updating.md)): report a problem, and
   check for updates. ++f1++ opens it.
     - Tab **Report a problem**: cards **What went wrong?**, **Include**, **Preview (exactly what will be sent)**.

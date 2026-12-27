@@ -34,6 +34,8 @@
     <Compile Include="..\Cuebot.Twitch.Tests\Support\FakeTimeProvider.cs" Link="Fakes\Twitch\FakeTimeProvider.cs" />
     <Compile Include="..\Cuebot.Obs.Tests\Fakes\FakeObsServer.cs" Link="Fakes\Obs\FakeObsServer.cs" />
     <Compile Include="..\Cuebot.Scripting.Tests\TestPython.cs" Link="Fakes\Scripting\TestPython.cs" />
+    <Compile Include="..\Cuebot.Tests\Transfer\Profile\SourceFixture.cs" Link="Fakes\Transfer\SourceFixture.cs" />
+    <Compile Include="..\Cuebot.Tests\Transfer\Profile\SourceProfile*.cs" Exclude="..\Cuebot.Tests\Transfer\Profile\*Tests.cs" Link="Fakes\Transfer\%(Filename)%(Extension)" />
     <Compile Include="..\Cuebot.Discord.Tests\Support\Fakes.cs" Link="Fakes\Discord\Fakes.cs" />
     <Compile Include="..\Cuebot.Obs.Tests\Fakes\FakeObsState.cs" Link="Fakes\Obs\FakeObsState.cs" />
     <Compile Include="..\Cuebot.Obs.Tests\Fakes\FakeStreamlabsServer.cs" Link="Fakes\Obs\FakeStreamlabsServer.cs" />

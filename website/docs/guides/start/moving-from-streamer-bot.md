@@ -181,3 +181,36 @@ needs; **Check again** looks again. It can have three more lists:
    a **Version (optional)** and a **Description** too.
 4. Click **Build string**. You get a code that starts with `CUEBOT1:`.
 5. Click **Copy** to share it, or **Save file…** for a `.cuebot` file.
+
+## Coming from another bot
+
+!!! tip "Where to find it"
+    **Settings** › **Import / Export** › tab **Import from another bot**.
+
+Cuebot can read the backup of one more bot: a `.miubackup` file, or a folder with a `.miu3` and a `.db3` file. For now it
+**only looks**. It shows what would work in Cuebot, and changes nothing. The move itself comes in a later version, so
+keep your backup and keep using your other bot.
+
+1. In the other bot, make a backup of your settings.
+2. In Cuebot, click **Choose a backup file…** and pick it. Or close the other bot first and click **Choose a folder…**.
+   If you see several profiles, check the name and date before choosing one. Some files only show a file name.
+3. Wait a moment. **Cancel** stops the check. Leaving the tab also stops a check in progress.
+
+The report starts with big numbers for your commands, timers and events. Click a number to see only those.
+
+- **Will work** means when the move is available. Some features are still being built.
+- **Works a little differently**: it works, but not exactly as before. Open it to read how.
+- **Needs you**: pick a file, sign in, or answer a question.
+- **Needs a look**: Cuebot cannot tell. Check it yourself.
+- **Waits for a later version**: a part is still missing in Cuebot.
+- **Stays off** means the item won’t run. For settings, **Not moved** means Cuebot won’t use that choice.
+
+An item gets the answer of its worst part. If one step of a command cannot work, the whole command says so.
+Check who sends replies in each chat. Cuebot uses the account you choose for that chat.
+
+**To do** lists what only you can do, each thing once. Below it is everything Cuebot found. Click a line to see why, or
+search for a name.
+
+**Save report…** makes a web page or text file for you. It has the names of your commands in it, so do not share it.
+**Copy anonymous summary…** shows only counts and your Cuebot version. You read it first, then you can copy it. Cuebot
+sends nothing.
