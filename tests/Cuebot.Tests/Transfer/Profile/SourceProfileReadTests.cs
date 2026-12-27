@@ -42,7 +42,6 @@ public sealed class SourceProfileReadTests : IDisposable
         try
         {
             CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(culture);
-            CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture;
             _f.Json["Counters"] = new JsonObject { ["INDIGO"] = new JsonObject { ["Name"] = "INDIGO", ["Amount"] = 1.5 } };
             _f.Quotes.Add((12, "Hi", "Game", "3/25/2024 8:05:00 PM -05:00"));
             _f.AddCommand("ChatCommandModel", 1, steps: [Step("WaitActionModel", 7, new() { ["Amount"] = "2.5" })]);
@@ -58,7 +57,6 @@ public sealed class SourceProfileReadTests : IDisposable
         finally
         {
             CultureInfo.CurrentCulture = before;
-            CultureInfo.DefaultThreadCurrentCulture = null;
         }
     }
 

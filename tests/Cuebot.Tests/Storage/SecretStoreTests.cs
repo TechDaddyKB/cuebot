@@ -3,6 +3,11 @@ using Cuebot.Core.Storage;
 
 namespace Cuebot.Tests.Storage;
 
+// The warning callback is process-wide. Other storage tests also emit warnings.
+[CollectionDefinition(nameof(SecretStoreTests), DisableParallelization = true)]
+public sealed class SecretStoreWarningsCollection;
+
+[Collection(nameof(SecretStoreTests))]
 public sealed class SecretStoreTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "cuebot-secrets-" + Guid.NewGuid().ToString("N"));
