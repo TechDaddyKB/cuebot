@@ -83,6 +83,30 @@ public sealed class WatchTimeUseTests : IDisposable
         Assert.Equal((13L, 10L), (points.Get("twitch", "1"), points.Get("twitch", "2")));
     }
 
+    [Fact]
+    public void Watch_time_and_a_group_named_Regulars_pay_separately()
+    {
+        _h.Groups.AddUser("Regulars", "Twitch", "2", "bob", createGroup: true);
+        Assert.Equal(["2"], Allowed(c => c.AllowedGroups = ["Regulars"]));
+        Assert.Equal(["1"], Allowed(c => c.AllowedGroups = ["@Regulars"]));
+        using var vars = new UserVariables(null, _h.Log, _h.Clock);
+        using var points = new PointsService(vars, null, _h.Bus, _h.Log, _h.Users, [], _h.Clock, _h.Groups, watch: _h.Watch);
+        points.UpdateSettings(s =>
+        {
+            (s.OnlyWhileLive, s.MessageAmount, s.PresentAmount, s.PresentIntervalMinutes) = (false, 0, 10, 1);
+            s.GroupExtras = new() { ["@Regulars"] = 3, ["Regulars"] = 4 };
+            s.GroupMultipliers = new() { ["@regulars"] = 2, ["Regulars"] = 3 };
+        });
+        _h.Chat("1");
+        _h.Chat("2");
+        points.Tick(_h.Clock.Now);
+        _h.Clock.Run(TimeSpan.FromMinutes(1));
+        points.Tick(_h.Clock.Now);
+        Assert.Equal((23L, 34L), (points.Get("twitch", "1"), points.Get("twitch", "2")));
+        _h.Groups.AddUser("@Regulars", "Twitch", "2", "bob", createGroup: true);
+        Assert.Equal(1, points.Multiplier("twitch", "1"));
+    }
+
     [Theory]
     [InlineData("1", "", "@Regulars", true)]
     [InlineData("", "ann", "@regulars", true)]

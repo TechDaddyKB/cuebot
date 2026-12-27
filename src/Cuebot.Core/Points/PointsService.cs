@@ -626,10 +626,12 @@ public sealed partial class PointsService : IPeriodicService, IViewerDataStore, 
     public decimal Multiplier(string platform, string userId, string? userName = null, string? currency = null, ChatRoles? roles = null)
     {
         var r = roles ?? _users?.RolesOf(platform, userId) ?? ChatRoles.None;
-        lock (_gate) return Multiplier(Resolve(currency), platform, userId, userName, r);
+        // Watch time reads the points bot list while counting. Never take its lock under the points lock.
+        var regular = _watch?.IsRegular(platform, userId) == true && _groups?.Exists(BuiltInGroups.Regulars) != true;
+        lock (_gate) return Multiplier(Resolve(currency), platform, userId, userName, r, regular);
     }
 
-    private decimal Multiplier(PointsCurrency c, string platform, string userId, string? userName, ChatRoles r)
+    private decimal Multiplier(PointsCurrency c, string platform, string userId, string? userName, ChatRoles r, bool regular)
     {
         var tier = _tiers.GetValueOrDefault(UserKey(platform, userId));
         var candidates = new List<decimal>();
@@ -644,6 +646,7 @@ public sealed partial class PointsService : IPeriodicService, IViewerDataStore, 
                 if (Lookup(c.GroupMultipliers, group) is { } m) candidates.Add(m);
             }
         }
+        if (regular && Lookup(c.GroupMultipliers, BuiltInGroups.Regulars) is { } factor) candidates.Add(factor);
         var baseMultiplier = candidates.Where(m => m != 1).DefaultIfEmpty(1).Max();
         var own = Lookup(c.UserMultipliers, UserKey(platform, userId)) ?? 1;
         return Math.Max(0, baseMultiplier * own);

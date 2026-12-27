@@ -77,6 +77,10 @@ public sealed partial class PointsService
             .Where(w => group is null || _groups!.GroupsOf(w.Platform, w.UserId, w.User?.UserName ?? w.Name).Contains(group, StringComparer.OrdinalIgnoreCase))
             .ToArray();
 
+        // Read watch-time membership before taking the wallet lock.
+        var factors = applyMultipliers && mode == PointsBulkChange.Add && amount > 0
+            ? chosen.ToDictionary(w => UserKey(w.Platform, w.UserId), w => Multiplier(w.Platform, w.UserId, w.Name, currency, w.User?.Roles))
+            : null;
         var writes = new List<(string Platform, string UserId, string? UserName, object? Value)>();
         var changed = 0;
         lock (_gate)
@@ -90,9 +94,9 @@ public sealed partial class PointsService
                 if (!wallets.Add(members?[0].Key ?? key)) continue;
                 LinkedAccount[] wallet = [new(who.Platform, who.UserId, who.Name), .. members?.Where(a => a.Key != key) ?? []];
                 var paid = amount;
-                if (applyMultipliers && mode == PointsBulkChange.Add && amount > 0)
+                if (factors is not null)
                 {
-                    var factor = Multiplier(who.Platform, who.UserId, who.Name, currency, who.User?.Roles);
+                    var factor = factors[key];
                     paid = factor >= (decimal)long.MaxValue / amount ? long.MaxValue
                         : (long)Math.Round(amount * factor, MidpointRounding.AwayFromZero);
                 }

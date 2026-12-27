@@ -117,7 +117,7 @@
               <NumericUpDown Grid.Row="8" Grid.Column="2" Value="{Binding ModeratorMultiplier}" Minimum="0" Increment="0.25" FormatString="0.##" ToolTip.Tip="How much faster moderators earn. 1 means the same as everyone." />
             </Grid>
             <TextBlock Text="User groups (group=multiplier)" />
-            <TextBox Text="{Binding GroupMultipliers, UpdateSourceTrigger=LostFocus}" PlaceholderText="e.g. Regulars=1.5, Supporters=2" ToolTip.Tip="Give a whole user group a multiplier. Write the group name, an equals sign and the number, with commas between groups." />
+            <TextBox Text="{Binding GroupMultipliers, UpdateSourceTrigger=LostFocus}" PlaceholderText="e.g. @Regulars=1.5, Supporters=2" ToolTip.Tip="Use @Regulars for watch time, or type the name of your own group. Write the group name, an equals sign and the number, with commas between groups." />
             <TextBlock Classes="error" Text="{Binding GroupMultipliersError}"
                        IsVisible="{Binding GroupMultipliersError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding UserMultipliersSummary}" />
@@ -164,7 +164,7 @@
               <NumericUpDown Grid.Row="8" Grid.Column="2" Value="{Binding RegularExtra}" Minimum="0" FormatString="0" ToolTip.Tip="Extra points for regulars. Set how many hours that takes on Users &amp; Groups, under Watch time." />
             </Grid>
             <TextBlock Text="User groups (group=points)" />
-            <TextBox Text="{Binding GroupExtras, UpdateSourceTrigger=LostFocus}" PlaceholderText="e.g. Regulars=2, Supporters=5" ToolTip.Tip="Extra points for a whole user group. Write the group name, an equals sign and a whole number, with commas between groups." />
+            <TextBox Text="{Binding GroupExtras, UpdateSourceTrigger=LostFocus}" PlaceholderText="e.g. Helpers=2, Supporters=5" ToolTip.Tip="Extra points for a whole user group. Write the group name, an equals sign and a whole number, with commas between groups." />
             <TextBlock Classes="error" TextWrapping="Wrap" Text="{Binding GroupExtrasError}"
                        IsVisible="{Binding GroupExtrasError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
           </StackPanel>

@@ -119,7 +119,7 @@ public sealed partial class PointsViewModel
         {
             var at = part.LastIndexOf('=');
             if (at > 0 && long.TryParse(part[(at + 1)..].Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var amount)) result[part[..at].Trim()] = amount;
-            else if (error.Length == 0) error = $"'{part}' is not group=points (e.g. Regulars=2)";
+            else if (error.Length == 0) error = $"'{part}' is not group=points (e.g. Helpers=2)";
         }
         GroupExtrasError = error;
         if (error.Length > 0) return null;
