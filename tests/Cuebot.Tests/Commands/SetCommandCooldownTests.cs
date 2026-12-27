@@ -1,6 +1,7 @@
 using Cuebot.Core.Commands;
 using Cuebot.Core.Events;
 using Cuebot.Core.Logging;
+using Cuebot.Core.Users;
 
 namespace Cuebot.Tests.Commands;
 
@@ -127,5 +128,27 @@ public sealed class SetCommandCooldownTests : IDisposable
         Assert.Equal(20, Cooldowns.UserRemaining("group:GAMES", "twitch:1").TotalSeconds);
         Assert.Equal(40, Cooldowns.UserRemaining("group:GAMES", "twitch:2").TotalSeconds);
         Assert.Equal(30, Cooldowns.GlobalRemaining("group:GAMES").TotalSeconds);
+    }
+
+    [Fact]
+    public async Task One_viewer_uses_the_linked_person_for_rules_and_the_account_for_classic_timers()
+    {
+        var command = _store.Find("Hello")!;
+        command.ExtraRules = new() { Requirements = [
+            new() { Kind = RequirementKind.Cooldown, Cooldown = CommandCooldown.PersonInGroup, Name = "Fun", Seconds = 60 },
+        ] };
+        _store.Save(command);
+        var links = new AccountLinks(null, _log, _clock);
+        links.Link(new("Twitch", "1", "a"), new("Kick", "k", "other"));
+        var requirements = new CommandRequirements(links: links, cooldowns: Cooldowns);
+        var bus = new EventBus(_log);
+        var service = new CommandService(_store, new GroupStore(null, _log, bus), bus, _log, _clock,
+            requirements: () => requirements, cooldowns: Cooldowns);
+        var result = await SubActionHarness.RunAsync(new SetCommandCooldownSubAction(_store, service),
+            new() { ["command"] = "Hello", ["change"] = "Set to", ["which"] = SetCommandCooldownSubAction.OneViewer },
+            new() { ["platform"] = "Twitch", ["userId"] = "1" });
+        Assert.True(result.Success);
+        Assert.Equal(30, One);
+        Assert.Equal(30, Cooldowns.UserRemaining("group:FUN", "linked:" + links.GroupOf("kick", "k")!.Id).TotalSeconds);
     }
 }

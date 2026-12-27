@@ -436,4 +436,21 @@ public sealed class ActionReviewTests : IDisposable
         Assert.True(decks.Press(deck.Id, item.Id));
         Assert.Single(pressed.Events);
     }
+
+    [Fact]
+    public void Reading_editing_and_uploading_each_require_approval_again_after_path_changes()
+    {
+        string[] types = ["core.readRandomLine", "core.editFileLines", "discord.sendFile"];
+        Imported("Files", types.Select(type => Step(type, ("path", "old.txt"))).ToArray());
+        var live = _h.Profile.Profile.Actions.Single();
+        Assert.Equal(3, StepApproval.Pending(live).Count);
+        Approve("Files");
+        for (var i = 0; i < types.Length; i++)
+        {
+            Edit("Files", action => action.SubActions[i].Parameters["path"] = "new.txt");
+            Assert.NotNull(Block("Files"));
+            Assert.Equal(types[i], Assert.Single(StepApproval.Pending(live)).Type);
+            Approve("Files");
+        }
+    }
 }
