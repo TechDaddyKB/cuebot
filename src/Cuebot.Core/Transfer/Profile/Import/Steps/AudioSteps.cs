@@ -1,16 +1,24 @@
 using System.Globalization;
 using Cuebot.Core.BuiltIn;
 using Cuebot.Core.Transfer.Profile.Reports;
+using Cuebot.Core.Transfer.Profile.Voices;
 
 namespace Cuebot.Core.Transfer.Profile.Import;
 
 /// <summary>Only voice settings cross the module boundary. There is no account, key or speech request.</summary>
-public sealed record ImportedVoice(string Engine, string Voice, int Volume, int Rate, int Pitch, string Device);
+/// <param name="StandInEngine">A voice on this computer that speaks until the alias's own voice can, or "".</param>
+public sealed record ImportedVoice(string Engine, string Voice, int Volume, int Rate, int Pitch, string Device, string StandInEngine = "", string StandInVoice = "");
 
 public interface IImportAudio
 {
     IReadOnlyList<(string Id, string Name)> Devices();
     void AddVoice(ProfileImportDraft item, string name, ImportedVoice voice);
+
+    /// <summary>What this computer can speak with. It downloads nothing and asks no service.</summary>
+    ImportVoiceList Voices() => ImportVoiceList.Empty;
+
+    /// <summary>Says a sample sentence with a voice on this computer.</summary>
+    Task ListenAsync(ImportedVoice voice, CancellationToken cancel) => Task.CompletedTask;
 }
 
 internal sealed class AudioSteps(IImportAudio? audio = null) : ISourceStepTranslator
@@ -31,9 +39,6 @@ internal sealed class AudioSteps(IImportAudio? audio = null) : ISourceStepTransl
         if (voice.StartsWith("__", StringComparison.Ordinal) && voice.EndsWith("_RANDOM_VOICE__", StringComparison.Ordinal))
             return "Choose the voices that Cuebot should pick from at random.";
         if (fields.Flag("SSML")) return "Replace speech markup with plain text before speaking it.";
-        if (fields["Volume"] is { Integer: null or < 0 or > 100 }) return "Choose a volume between 0 and 100.";
-        if (fields["Rate"] is { Integer: null or < -10 or > 10 } || fields["Pitch"] is { Integer: null or < -10 or > 10 })
-            return "The speech speed or pitch is outside Cuebot’s range. Check the voice.";
         return null;
     }
 
@@ -44,11 +49,11 @@ internal sealed class AudioSteps(IImportAudio? audio = null) : ISourceStepTransl
         if (!speech && fields.Integer("ActionType") == 1)
             return StepTranslation.Of(context.Make("audio.stopSounds", ("tag", "")), context.Make("speech.clearQueue"), context.Make("speech.skip"));
 
-        var device = Device(fields.Text("OutputDevice"), context);
         var wait = LocalReview.Flag(fields.Flag("WaitForFinish"));
-        var volume = fields.Integer(speech ? "Volume" : "VolumeScale", 100);
         if (Problem(step) is { } problem) return StepTranslation.NotYet(problem);
-        if (speech) return Speak(fields, context, device, wait, (int)volume);
+        if (speech) return Speak(step, context, wait);
+        var device = Device(fields.Text("OutputDevice"), context);
+        var volume = fields.Integer("VolumeScale", 100);
         var paths = (fields.Text("FilePath") ?? "").Split('|');
         var sounds = paths.Select(p => context.Make("audio.playSound", ("file", context.Text(p)), ("device", device),
             ("wait", wait), ("volume", volume.ToString(CultureInfo.InvariantCulture)))).ToList();
@@ -71,22 +76,33 @@ internal sealed class AudioSteps(IImportAudio? audio = null) : ISourceStepTransl
         return "";
     }
 
-    private StepTranslation Speak(SourceFields fields, SourceStepContext context, string device, string wait, int volume)
+    private StepTranslation Speak(SourceStep step, SourceStepContext context, string wait)
     {
-        var engine = fields.Choice("ProviderType")?.Number switch
+        if (audio is null) return StepTranslation.NotYet("Choose a speech service and voice in Cuebot.");
+        var fields = step.Fields;
+        // The same rule as the report.
+        var plan = SpeechPlan.For(step, context.Builder.Voices ?? ImportVoiceList.Empty, context.Builder.Options.Speech);
+        if (plan.Voice is not { } voice) return StepTranslation.NotYet(plan.Problem);
+        if (context.Enabled)
         {
-            0 => "windows", 2 or 10 => "ttsmonster", 3 => "polly", 4 => "azure", _ => null,
-        };
-        if (engine is null || audio is null) return StepTranslation.NotYet("Choose a speech service and voice in Cuebot.");
-        var voice = fields.Text("Voice") ?? "";
-        var rate = fields.Integer("Rate");
-        var pitch = fields.Integer("Pitch");
-        var settings = new ImportedVoice(engine, voice, volume, (int)rate, (int)pitch, device);
-        var id = new SourceId(SourceSection.Settings, "voice/" + ImportJson.Hash(ImportJson.Write(settings)));
-        var name = "Imported " + engine + " " + context.Builder.IdOf(id, "voice").ToString("N")[..12];
-        if (context.Builder.IsFirst(id, "voice"))
-            audio.AddVoice(context.Builder.Item(id, name, MoveGroup.Settings, "Voice alias"), name, settings);
-        return StepTranslation.Of(context.Make("speech.speak", ("alias", name), ("text", context.Text(fields.Text("Text"))),
-            ("wait", wait), ("badWordFilter", StepTexts.No)));
+            foreach (var note in plan.Notes) context.Item.Note(note);
+            if (plan.KeepOff.Length > 0) context.Item.KeepOff(plan.KeepOff);
+        }
+        var settings = voice with { Device = plan.UsesDevice ? Device(fields.Text("OutputDevice"), context) : "" };
+
+        // One alias for each source voice: the streamer changes it in one place. A step set differently says so itself.
+        if (!context.Builder.SpeechAliases.TryGetValue(plan.Alias, out var shared))
+        {
+            var id = new SourceId(SourceSection.Settings, "voice/" + ImportJson.Hash(plan.Alias.ToUpperInvariant()));
+            context.Builder.SpeechAliases[plan.Alias] = shared = settings;
+            audio.AddVoice(context.Builder.Item(id, plan.Alias, MoveGroup.Settings, "Voice alias"), plan.Alias, settings);
+        }
+        var made = context.Make("speech.speak", ("alias", plan.Alias), ("text", context.Text(fields.Text("Text"))),
+            ("wait", wait), ("badWordFilter", StepTexts.No));
+        if (settings.Rate != shared.Rate) made.Parameters["rate"] = settings.Rate.ToString(CultureInfo.InvariantCulture);
+        if (settings.Pitch != shared.Pitch) made.Parameters["pitch"] = settings.Pitch.ToString(CultureInfo.InvariantCulture);
+        if (settings.Volume != shared.Volume) made.Parameters["volume"] = settings.Volume.ToString(CultureInfo.InvariantCulture);
+        if (plan.Silent) made.Enabled = false;
+        return StepTranslation.Of(made);
     }
 }

@@ -58,6 +58,9 @@ public sealed class SourceStepContext
     /// <summary>All settings of the source.</summary>
     public SourceFields Settings => Builder.Source.Settings;
 
+    /// <summary>The step being translated and all steps around it were switched on in the other bot.</summary>
+    internal bool Enabled => _enabled;
+
     /// <summary>A text holds codes only the resolver for imported items can answer.</summary>
     internal bool NeedsResolver { get; private set; }
     internal void UseResolver() => NeedsResolver = true;
@@ -177,6 +180,8 @@ internal sealed class SourceStepTranslators
     private StepTranslation Find(SourceStep step, SourceStepContext context)
     {
         if (!step.IsKnown) return StepTranslation.NotYet("Cuebot does not know this step.");
+        // Speech has its own rule for every service, the same one the report uses.
+        if (step.Kind == "TextToSpeechActionModel" && _byKind.TryGetValue(step.Kind, out var speech)) return speech.Translate(step, context);
         if (step.Fields.Choice("ProviderType")?.IsUncertain == true || step.Fields.Choice("ActionType")?.IsUncertain == true)
             return StepTranslation.NotYet("This number meant different things in different versions. Choose the setting again.");
         // The report's rules decide what cannot come over, so that the report and the import never disagree.

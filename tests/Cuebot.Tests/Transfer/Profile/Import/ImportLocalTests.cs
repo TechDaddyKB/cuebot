@@ -4,6 +4,7 @@ using Cuebot.Core.Transfer;
 using Cuebot.Core.Transfer.Profile;
 using Cuebot.Core.Transfer.Profile.Import;
 using Cuebot.Core.Transfer.Profile.Reports;
+using Cuebot.Core.Transfer.Profile.Voices;
 using Microsoft.Extensions.DependencyInjection;
 using static Cuebot.Tests.Transfer.Profile.Import.ImportWorld;
 using static Cuebot.Tests.Transfer.Profile.SourceFixture;
@@ -168,13 +169,18 @@ public sealed class ImportLocalTests
     private sealed class Audio : IImportAudio
     {
         public int Reads { get; private set; }
-        public Dictionary<string, ImportedVoice> Voices { get; } = [];
+        public Dictionary<string, ImportedVoice> Aliases { get; } = [];
+        public ImportVoiceList Voices() => new()
+        {
+            Local = [new("windows", "Local", "Local", "en-US"), new("windows", "Test", "Test", "en-US")],
+            Ready = ["azure", "polly", "ttsmonster"],
+        };
         public IReadOnlyList<(string Id, string Name)> Devices()
         {
             Reads++;
             return [("id1", "Output"), ("id2", "Long output name cut at thirty one characters"), ("id3", "Other"), ("id4", "Other")];
         }
-        public void AddVoice(ProfileImportDraft item, string name, ImportedVoice voice) => Voices[name] = voice;
+        public void AddVoice(ProfileImportDraft item, string name, ImportedVoice voice) => Aliases[name] = voice;
     }
 
     [Fact]
@@ -189,8 +195,9 @@ public sealed class ImportLocalTests
         var plan = w.Host.Import.Planner.Plan(await w.ReadAsync());
         Assert.Equal(1, audio.Reads);
         await w.Host.Import.ApplyAsync(plan);
-        var voice = Assert.Single(audio.Voices);
-        Assert.Equal(new ImportedVoice("windows", "Test", 35, 10, -3, "id1"), voice.Value);
+        var voice = Assert.Single(audio.Aliases);
+        // Windows voices had no pitch in the other bot, so a saved one did nothing.
+        Assert.Equal(new ImportedVoice("windows", "Test", 35, 10, 0, "id1"), voice.Value);
         var steps = TransferReferences.Walk(w.Host.Action("Play").SubActions).ToList();
         Assert.Equal([voice.Key, voice.Key], steps.Where(s => s.Type == "speech.speak").Select(s => s.Parameters["alias"]));
         Assert.Equal(["first.wav", "second.wav"], steps.Where(s => s.Type == "audio.playSound").Select(s => s.Parameters["file"]));
@@ -204,12 +211,8 @@ public sealed class ImportLocalTests
     }
 
     [Theory]
-    [InlineData("TextToSpeech", 10, "ProviderType", 1)]
-    [InlineData("TextToSpeech", 10, "ProviderType", 5)]
     [InlineData("TextToSpeech", 10, "ProviderType", 6)]
     [InlineData("TextToSpeech", 10, "ProviderType", 7)]
-    [InlineData("TextToSpeech", 10, "ProviderType", 8)]
-    [InlineData("TextToSpeech", 10, "ProviderType", 9)]
     [InlineData("Voicemod", 28, "ActionType", 2)]
     [InlineData("Voicemod", 28, "ActionType", 3)]
     [InlineData("Voicemod", 28, "ActionType", 4)]
@@ -238,13 +241,12 @@ public sealed class ImportLocalTests
         Assert.True(report.Outcome >= MoveOutcome.NeedsYou);
         Assert.Single(item.Placeholders);
         Assert.False(Assert.Single(w.Host.Action("Check").SubActions).Enabled);
-        Assert.Empty(audio.Voices);
+        Assert.Empty(audio.Aliases);
     }
 
     [Theory]
     [InlineData("Sound", 6, """{"ActionType":0,"FilePath":"https://example.invalid/sample.wav"}""", "web address")]
     [InlineData("Sound", 6, """{"ActionType":0,"FilePath":"file.wav","VolumeScale":101}""", "volume")]
-    [InlineData("TextToSpeech", 10, """{"ProviderType":0,"Rate":11}""", "pitch")]
     [InlineData("TextToSpeech", 10, """{"ProviderType":0,"SSML":true}""", "plain text")]
     [InlineData("TextToSpeech", 10, """{"ProviderType":0,"Voice":"__ANY_RANDOM_VOICE__"}""", "random")]
     public async Task Audio_settings_that_cannot_be_kept_get_the_same_explanation(string kind, int number, string json, string reason)

@@ -1,5 +1,6 @@
 using System.Globalization;
 using Cuebot.Core.Transfer.Profile.Destinations;
+using Cuebot.Core.Transfer.Profile.Voices;
 
 namespace Cuebot.Core.Transfer.Profile.Reports;
 
@@ -25,12 +26,15 @@ public sealed partial class MoveReportBuilder
     private readonly CancellationToken _cancel;
     private bool _hasChatReplies;
 
-    private MoveReportBuilder(SourceProfile profile, ProfileDestinationCatalog catalog, CancellationToken cancel) =>
-        (_profile, _catalog, _cancel, _steps, _names) = (profile, catalog, cancel, new StepDestinations(catalog, profile.Settings.Choice("DefaultStreamingSoftware")?.Number), new TextCodeNames(profile));
+    private MoveReportBuilder(SourceProfile profile, ProfileDestinationCatalog catalog, ImportVoiceList? voices, SpeechChoices speech, CancellationToken cancel) =>
+        (_profile, _catalog, _cancel, _voices, _speech, _steps, _names) = (profile, catalog, cancel, voices, speech, new StepDestinations(catalog, profile.Settings.Choice("DefaultStreamingSoftware")?.Number), new TextCodeNames(profile));
 
     /// <param name="viewers">Told now and then how many viewers were looked at.</param>
-    public static MoveReport Build(SourceProfile profile, IProgress<long>? viewers = null, CancellationToken cancel = default) =>
-        new MoveReportBuilder(profile, ProfileDestinationCatalog.Default, cancel).Build(viewers);
+    /// <param name="voices">What this computer can speak with; null when speech is not judged by it.</param>
+    /// <param name="speech">The streamer's answers about speech.</param>
+    public static MoveReport Build(SourceProfile profile, IProgress<long>? viewers = null, CancellationToken cancel = default,
+        ImportVoiceList? voices = null, SpeechChoices? speech = null) =>
+        new MoveReportBuilder(profile, ProfileDestinationCatalog.Default, voices, speech ?? new(), cancel).Build(viewers);
 
     private MoveReport Build(IProgress<long>? viewers)
     {
@@ -55,6 +59,8 @@ public sealed partial class MoveReportBuilder
             Saved = _profile.Info.Saved,
             Items = [.. _drafts.Select(d => d.Finish()).OrderBy(i => i.Group).ThenBy(i => Urgency(i.Outcome))],
             Tasks = _tasks.Finish(),
+            Voices = SpokenVoices(),
+            SpeechChoices = _speech,
             Totals = [.. _profile.Report.Sections.Select(Total)],
             Warnings = [.. Warnings()],
             Unknown = [.. _profile.Report.Unknown.GroupBy(u => (u.Section, Whole: u.Field is null)).Select(g => UnknownText(g.Key.Section, g.Key.Whole, g.Sum(u => u.Count)))],
