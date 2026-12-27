@@ -114,7 +114,7 @@ public sealed partial class SubActionItemViewModel : EditorItemViewModel
         Handler = owner.Registry.GetSubAction(definition.Type);
         Help = Handler is null ? null : ActionHelp.SubAction(Handler.TypeId);
         Parameters = Handler is null ? [] : ActionHelp.WithHelp(Help, Handler.Parameters)
-            .Select(d => ParameterViewModel.Create(d, definition.Parameters, OnParameterChanged, definition.Type)).ToArray();
+            .Select(Editor).ToArray();
         Branches = new ObservableCollection<BranchViewModel>(
             CurrentBranchNames().Select(name => new BranchViewModel(this, name, new StepListViewModel(definition.Branch(name), owner, this))));
     }
@@ -153,6 +153,13 @@ public sealed partial class SubActionItemViewModel : EditorItemViewModel
         get
         {
             if (IsParallel) return $"{Branches.Count} lanes at once, then the next step";
+            if (Handler is Core.Overlays.OverlayStep)
+            {
+                var p = Definition.Parameters;
+                return Handler is Core.Overlays.LayerStep ? $"{p.GetValueOrDefault("mode", "Show")} · {p.GetValueOrDefault("layer")?.Split('/', 3).Last()}"
+                    : Handler is Core.Overlays.ShowOnceStep ? $"{p.GetValueOrDefault("kind", "Text")} · {p.GetValueOrDefault("overlap", "Together")}"
+                    : p.GetValueOrDefault("which", "One");
+            }
             if (!IsGroup) return Summaries.Describe(Handler?.Parameters, Definition.Parameters);
             var count = Branches.Sum(b => b.Steps.Items.Count);
             return IsRandomGroup ? $"Runs one of {count} sub-action(s), picked by weight" : $"{count} sub-action(s), run in order";

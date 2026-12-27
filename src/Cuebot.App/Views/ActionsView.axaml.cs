@@ -228,7 +228,8 @@ public partial class ActionsView : UserControl
         IStorageItem? chosen = setting.BrowsesFolder == true
             ? (await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = setting.Label })).FirstOrDefault()
             : (await storage.OpenFilePickerAsync(new FilePickerOpenOptions { Title = setting.Label })).FirstOrDefault();
-        if (chosen?.TryGetLocalPath() is { } path) setting.Value = path;
+        if (setting.OverlayAssets is not null && chosen is IStorageFile file) await setting.AddOverlayFileAsync(file);
+        else if (chosen?.TryGetLocalPath() is { } path) setting.Value = path;
     }
 
     /// <summary>Copy and Paste in the More menu close it, as menu items do.</summary>

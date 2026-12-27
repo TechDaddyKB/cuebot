@@ -289,6 +289,38 @@ pictures, videos and slideshows, and line everything up. Changes save on their o
 
 The designer has its own page: [The overlay designer](overlay-designer.md).
 
+## Change an overlay from an action
+
+In **Actions**, choose **Add step › Overlays**.
+
+- **Show, hide or change a layer** picks one layer by name. **Toggle** switches it on or off.
+  **Read** gives the next step `%layerVisible%`. You can move or resize any layer, change text or its colour,
+  or swap a picture or video for one of the same kind. Pick the layer again if you rename it.
+- **Show once on an overlay** plays a sound or puts text, an image, a video or a YouTube video above the design.
+  Try `Welcome, %user%!` for five seconds. It leaves alerts, recent events, credits and totals alone.
+- **Stop temporary overlay items** stops the last item in this action with `%overlayItemId%`.
+  Pick **All** to clear this overlay's playing and waiting items.
+
+**Live changes** stay through browser reloads. **Reset** returns the layer to its design.
+When the last streaming platform goes offline, you switch profiles or Cuebot restarts, live changes and temporary
+items go away. Tick **Save in the design** to keep just the change you are making. Review imported widget code
+in the designer and show it there yourself before a step can show it.
+
+### Timing and placement
+
+**Percent** puts the centre of the item at that point on the canvas. Use 50 across and 50 down for the middle.
+**Pixels** places the top left corner. Choose a file with **Browse** to copy it into Cuebot (up to 200 MB),
+or paste a fixed HTTP or HTTPS link. A YouTube video must allow embedding.
+
+Set a time up to 600 seconds. Each entrance or exit adds one second. Use 0 for a sound or video to use its length
+after the start point, up to 600 seconds. If no page reports a length, Cuebot allows 12 seconds.
+Only the first connected page plays temporary audio. Closing it hands sound to the next page.
+
+**Together** starts now. **Replace** clears the other temporary items on this overlay. **Queue** waits until
+the playing items finish. Tick **Wait for it to finish** to hold the next action step. Its separate limit includes
+time in line. When that runs out the action continues and the item keeps its turn. `%overlayItemStatus%` tells you
+why the wait ended. A finished timer cannot tell you whether OBS played the file.
+
 ## Alerts and polls on this page
 
 ### The Alerts box
