@@ -178,7 +178,7 @@ public sealed record StreamEventEdit(string? Name = null, double? Amount = null,
 /// are cleared when the next stream starts.
 /// </para>
 /// </summary>
-public sealed class SessionDataStore : IPeriodicService, IDisposable
+public sealed partial class SessionDataStore : IPeriodicService, Users.IViewerDataStore, IDisposable
 {
     public static readonly TimeSpan ResetDelay = TimeSpan.FromMinutes(15);
     public const int RecentSize = 25;

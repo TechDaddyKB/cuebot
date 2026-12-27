@@ -114,7 +114,7 @@ public static class MediaEvents
 /// Queue, settings and the latest played are kept in media-requests.json; the state goes to overlays as
 /// <c>cuebot-media</c> (and in their hello as <c>media</c>).
 /// </summary>
-public sealed partial class MediaRequests : IDisposable
+public sealed partial class MediaRequests : Users.IViewerDataStore, IDisposable
 {
     public const string Listener = "cuebot-media";
     public const int HistorySize = 20;
@@ -518,7 +518,7 @@ public sealed partial class MediaRequests : IDisposable
 
     private void Refund(MediaItem item)
     {
-        if (item.Cost > 0) _points?.Add(item.Platform, item.UserId, item.UserName, item.Cost, "media request refund", Currency(item.Currency));
+        if (item.Cost > 0 && item.UserId.Length > 0) _points?.Add(item.Platform, item.UserId, item.UserName, item.Cost, "media request refund", Currency(item.Currency));
     }
 
     private static Dictionary<string, object?> Args(MediaItem i) => new(StringComparer.OrdinalIgnoreCase)
