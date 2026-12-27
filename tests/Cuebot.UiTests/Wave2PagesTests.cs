@@ -603,6 +603,54 @@ public sealed class Wave2PagesTests : IAsyncDisposable
     }
 
     [AvaloniaFact]
+    public void Watch_time_is_set_and_shown_on_the_users_page()
+    {
+        var watch = _host.Get<Cuebot.Core.Users.WatchTime.WatchTimeService>();
+        Chat("Twitch", "1", "Alice");
+        Chat("YouTube", "UC0000000000000000000001", "Robin");
+        var (window, vm) = Open();
+        var page = Page<UsersViewModel>(vm);
+        vm.SelectedPage = page;
+        page.SelectedUser = page.Users.Single(u => u.Name == "Alice");
+        Assert.Equal((false, 0m, 15m, false, true), (page.CountWatchTime, page.RegularHours, page.WatchChatMinutes, page.CountOfflineTime, page.LeaveOutBots));
+        Assert.False(page.ShowsSelectedTime);   // nothing new on the page until it is used
+        Assert.False(File.Exists(Path.Combine(_dataDir, "watch-time.json")));
+
+        page.CountWatchTime = true;
+        page.RegularHours = 10;
+        page.LeftOutNames = "bob, carol,";
+        page.LeftOutGroups = "Friends";
+        page.WatchChatMinutes = null;   // emptied while typing
+        var saved = watch.Settings;
+        Assert.Equal((true, 10, 15), (saved.Enabled, saved.RegularHours, saved.ChatMinutes));
+        Assert.Equal(["bob", "carol"], saved.IgnoredUsers);
+        Assert.Equal(["Friends"], saved.IgnoredGroups);
+        page.WatchChatMinutes = 15;
+
+        page.SelectedMinutes = 725;
+        page.SetSelectedTimeCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("Alice watched 12 hours 5 minutes. A regular.", page.SelectedTime);
+        page.SelectedUser = page.Users.Single(u => u.Name == "Robin");
+        Assert.Equal("Robin watched 0 minutes. 10 hours to go to be a regular.", page.SelectedTime);
+        page.SelectedUser = page.Users.Single(u => u.Name == "Alice");
+        Assert.Contains("only people who chat", page.WatchTimeTwitchLine);   // not signed in here
+
+        TestApp.BindingErrors.Clear();
+        foreach (var (theme, name) in new[] { (AppTheme.Dark, "users-watch-time"), (AppTheme.Light, "users-watch-time-light") })
+        {
+            vm.Settings.Theme = theme;
+            Pump();
+            window.GetVisualDescendants().OfType<CheckBox>().Single(c => c.Name == "CountWatchTime").BringIntoView(new Avalonia.Rect(0, -90, 200, 700));
+            Save(window, name);
+        }
+        vm.Settings.Theme = AppTheme.Dark;
+        Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), t => t.Name == "SelectedTime" && t.IsEffectivelyVisible);
+        AssertNoBindingErrors();
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public async Task Forget_says_where_YouTube_points_go_and_clears_recent_chat()
     {
         const string id = "UC0000000000000000000001";

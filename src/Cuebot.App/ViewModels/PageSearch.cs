@@ -24,7 +24,7 @@ public static class PageSearch
         ["Chat"] = ["messages", "moderate", "ban", "timeout"],
         ["Chat Commands"] = ["reply", "answer", "!discord", "bot command"],
         ["Timers"] = ["reminder", "repeat", "schedule", "every few minutes"],
-        ["Users & Groups"] = ["viewers", "regulars", "moderators", "roles", "permissions"],
+        ["Users & Groups"] = ["viewers", "regulars", "watch time", "hours", "moderators", "roles", "permissions"],
         [ModPortalViewModel.PageTitle] = ["invite moderators"],
         ["Actions"] = ["alert sound", "play a sound", "follow", "subscribe", "trigger", "channel points", "redeem", "automation"],
         ["Queues"] = ["wait", "one at a time"],

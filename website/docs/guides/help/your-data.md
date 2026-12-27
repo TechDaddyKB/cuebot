@@ -96,6 +96,9 @@ The [privacy policy](https://techdaddydigital.com/privacy/) lists exactly what g
   YouTube the channel ids of those viewers and nothing else about them.
 - **Twitch, Kick and others**: until you forget them.
 
+**Watch time**, if you turn it on, is a number of minutes for each viewer, with their name and the date it last changed.
+Cuebot does not save when they watched or what. It stays on your computer and in your backups. Forgetting a viewer erases it.
+
 ## When a viewer asks what you hold about them
 
 When a viewer asks what you hold about them, or to be forgotten:

@@ -86,6 +86,8 @@ The card **Extra points for groups** adds a fixed number of points each time wat
 - Multipliers do not change the extra. It is added after them.
 - It counts for watching only, not for chat messages or bonuses.
 - For your own groups, use **User groups (group=points)**, like `Regulars=2, Supporters=5`.
+- **Regulars (watch time)** are viewers who watched long enough. You set the hours on
+  [Users & Groups](users-and-groups.md#watch-time-and-regulars).
 - **Followers** works on Twitch only. Cuebot may wait for Twitch to answer before paying. If Twitch cannot say, the viewer still gets the other points they earned.
 
 Everything is 0 at first, which means no extra.

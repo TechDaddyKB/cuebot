@@ -187,8 +187,8 @@ public sealed class ViewerData(IEnumerable<IViewerDataStore> stores, UserRegistr
 
     /// <summary>
     /// What Cuebot holds about a viewer, for an access request (section 9.2 of the mod chat plan): their accounts, what
-    /// the viewer list knows, and each person store's data (links, notes, mod log rows). Other stores (variables, quotes,
-    /// voice settings) are listed by name only.
+    /// the viewer list knows, their watch time, and each person store's data (links, notes, mod log rows). Other stores
+    /// (variables, quotes, voice settings) are listed by name only.
     /// </summary>
     public JsonObject Export(string platform, string userId, string userName)
     {
@@ -208,6 +208,14 @@ public sealed class ViewerData(IEnumerable<IViewerDataStore> stores, UserRegistr
             ["viewers"] = viewers,
             ["otherStores"] = new JsonArray(stores.Select(s => (JsonNode)JsonValue.Create(s.Name)).ToArray()),
         };
+        foreach (var store in stores)
+        {
+            try
+            {
+                if (store.Export(accounts) is { } held) result[store.Name] = held;
+            }
+            catch (Exception ex) { log.Error("Users", $"Could not export from {store.Name}", ex); }
+        }
         foreach (var store in _persons)
         {
             try { result[store.Name] = store.Export(accounts); }

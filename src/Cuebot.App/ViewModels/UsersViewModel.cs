@@ -85,8 +85,9 @@ public sealed partial class UsersViewModel : PageViewModel
     private bool _loading;
 
     public UsersViewModel(UserRegistry users, GroupStore groups, ViewerData? viewerData = null, string? exportFolder = null,
-        YouTubeViewerKeeper? youTube = null) : base("Users & Groups")
+        YouTubeViewerKeeper? youTube = null, Cuebot.Core.Users.WatchTime.WatchTimeService? watch = null) : base("Users & Groups")
     {
+        _watch = watch;
         _exportFolder = exportFolder;
         _users = users;
         _groups = groups;
@@ -100,6 +101,7 @@ public sealed partial class UsersViewModel : PageViewModel
         _resetFirstWordsOnStreamOnline = settings.ResetFirstWordsOnStreamOnline;
         _keepYouTubeViewers = youTube?.KeepInactive ?? false;
         _keepYouTubeMonths = youTube?.Months ?? YouTubeViewerKeeper.MaxMonths;
+        LoadWatchTime();
         _loading = false;
 
         users.UserSeen += _ => OnUi(ScheduleUsersRefresh);
@@ -134,6 +136,7 @@ public sealed partial class UsersViewModel : PageViewModel
         ForgetSelectedUserCommand.NotifyCanExecuteChanged();
         ExportSelectedUserCommand.NotifyCanExecuteChanged();
         IsConfirmingForget = false;
+        SelectTimeOf(value);
     }
 
     // ---- forget a viewer ----

@@ -1,6 +1,7 @@
 using Cuebot.Core.Chat;
 using Cuebot.Core.Commands;
 using Cuebot.Core.Users;
+using Cuebot.Core.Users.WatchTime;
 using Cuebot.Core.Variables;
 
 namespace Cuebot.Core.Points;
@@ -9,6 +10,7 @@ namespace Cuebot.Core.Points;
 public sealed partial class PointsService
 {
     private readonly Func<ViewerStatusCache?>? _status;
+    private readonly WatchTimeService? _watch;
     private readonly object _lookupGate = new();
     private volatile bool _disposed;
 
@@ -81,6 +83,7 @@ public sealed partial class PointsService
             else if (Is(group, BuiltInGroups.Moderators) && (roles & (ChatRoles.Moderator | ChatRoles.Broadcaster)) != 0
                      || Is(group, BuiltInGroups.Vips) && roles.HasFlag(ChatRoles.Vip)
                      || Is(group, BuiltInGroups.Subscribers) && (roles.HasFlag(ChatRoles.Subscriber) || tier > 0)
+                     || BuiltInGroups.IsRegulars(group) && _watch?.IsRegular(user.Platform, user.UserId) == true
                      || Is(group, BuiltInGroups.SubscribersT2) && tier >= 2
                      || Is(group, BuiltInGroups.SubscribersT3) && tier >= 3)
                 best = Math.Max(best, amount);

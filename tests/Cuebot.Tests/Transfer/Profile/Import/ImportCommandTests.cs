@@ -41,7 +41,8 @@ public sealed class ImportCommandTests : IAsyncLifetime
 
     [Theory]
     [InlineData(100, null)]
-    [InlineData(300, "@Followers @VIPs @Subscribers @Moderators @Broadcasters")]
+    [InlineData(300, "@Followers @Regulars @VIPs @Subscribers @Moderators @Broadcasters")]
+    [InlineData(400, "@Regulars @VIPs @Subscribers @Moderators @Broadcasters")]
     [InlineData(500, "@VIPs @Subscribers @Moderators @Broadcasters")]
     [InlineData(600, "@Subscribers @Moderators @Broadcasters")]   // a VIP who is no subscriber was not let in
     [InlineData(800, "@Moderators @Broadcasters")]

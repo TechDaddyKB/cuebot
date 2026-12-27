@@ -9,10 +9,10 @@ namespace Cuebot.Core.Transfer.Profile.Import;
 /// </summary>
 internal sealed class CommandRulesImport(ProfileImportBuilder builder, IImportLinks links, IEnumerable<CommandDefinition> others)
 {
-    private static readonly (long Role, string Group)[] LowToHigh = [(300, BuiltInGroups.Followers), (500, BuiltInGroups.Vips), (600, BuiltInGroups.Subscribers), (800, BuiltInGroups.Moderators), (900, "@Broadcasters")];
+    private static readonly (long Role, string Group)[] LowToHigh = [(300, BuiltInGroups.Followers), (400, BuiltInGroups.Regulars), (500, BuiltInGroups.Vips), (600, BuiltInGroups.Subscribers), (800, BuiltInGroups.Moderators), (900, "@Broadcasters")];
     private static readonly Dictionary<long, string> Groups = new()
     {
-        [100] = "@Everyone", [300] = BuiltInGroups.Followers, [301] = BuiltInGroups.Followers, [500] = BuiltInGroups.Vips, [501] = BuiltInGroups.Vips,
+        [100] = "@Everyone", [300] = BuiltInGroups.Followers, [301] = BuiltInGroups.Followers, [400] = BuiltInGroups.Regulars, [500] = BuiltInGroups.Vips, [501] = BuiltInGroups.Vips,
         [600] = BuiltInGroups.Subscribers, [601] = BuiltInGroups.Subscribers, [800] = BuiltInGroups.Moderators, [900] = "@Broadcasters",
     };
 
@@ -121,6 +121,7 @@ internal sealed class CommandRulesImport(ProfileImportBuilder builder, IImportLi
                     return;
                 }
             }
+            if (listed.Contains(400) || listed.Count == 0 && fields.Choice("UserRole")?.Number == 400) item.Note("Regulars are viewers with enough watch time. Set the hours on the Users & Groups page.");
             rules.Add(new() { Kind = RequirementKind.Roles, Groups = groups });
         }
 

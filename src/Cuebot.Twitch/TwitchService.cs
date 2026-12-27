@@ -15,7 +15,7 @@ namespace Cuebot.Twitch;
 /// WebSocket for incoming events, Helix (<see cref="Api"/>) for everything Cuebot does on Twitch, and the periodic
 /// token validation Twitch requires.
 /// </summary>
-public sealed class TwitchService : IConnectable, IAsyncDisposable, Cuebot.Core.Chat.IStreamLiveStatus
+public sealed class TwitchService : IConnectable, IAsyncDisposable, Cuebot.Core.Chat.IStreamLiveStatus, Cuebot.Core.Users.WatchTime.IViewerListSource
 {
     private static readonly TimeSpan ValidationInterval = TimeSpan.FromHours(1);
     private static readonly TimeSpan SignOutGrace = TimeSpan.FromSeconds(5);
@@ -503,6 +503,16 @@ public sealed class TwitchService : IConnectable, IAsyncDisposable, Cuebot.Core.
     /// <summary>Live per Helix when the broadcaster connected, then per stream online/offline events; null until checked.</summary>
     public bool? IsLive => Volatile.Read(ref _streamLive) switch { 1 => true, 2 => false, _ => null };
 
+    string Cuebot.Core.Users.WatchTime.IViewerListSource.Platform => TwitchChatAdapter.PlatformName;
+
+    TimeSpan? Cuebot.Core.Users.WatchTime.IViewerListSource.Interval =>
+        IsAuthorized && Settings.PresentViewersIntervalSeconds > 0 && Settings.Scopes.Contains(TwitchScopes.ReadChatters)
+            ? TwitchPoller.IntervalOf(Settings.PresentViewersIntervalSeconds) : null;
+
+    int Cuebot.Core.Users.WatchTime.IViewerListSource.Limit => TwitchApi.MaxChatters;
+
+    IReadOnlyCollection<string> Cuebot.Core.Users.WatchTime.IViewerListSource.OwnUserIds => [Settings.UserId, Settings.Bot.UserId];
+
     private void SetStreamLive(bool live) => Volatile.Write(ref _streamLive, live ? 1 : 2);
 
     /// <summary>Publishes an event through the router, which adds Streamer.bot's argument names and memory-based values.</summary>
@@ -714,11 +724,14 @@ internal sealed class TwitchPoller(TwitchApi api, TwitchSettings settings, Actio
         LoopAsync(settings.PresentViewersIntervalSeconds, PollPresentAsync, "present viewers", ct),
         LoopAsync(settings.UpcomingAdWarnings ? AdScheduleIntervalSeconds : 0, PollAdScheduleAsync, "ad schedule", ct));
 
+    /// <summary>Asked for more often than this, it stays at 15 seconds.</summary>
+    internal static TimeSpan IntervalOf(int seconds) => TimeSpan.FromSeconds(Math.Max(15, seconds));
+
     private async Task LoopAsync(int seconds, Func<CancellationToken, Task> poll, string what, CancellationToken ct)
     {
         if (seconds <= 0) return;
         var warned = false;
-        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(Math.Max(15, seconds)), time);
+        using var timer = new PeriodicTimer(IntervalOf(seconds), time);
         try
         {
             while (await timer.WaitForNextTickAsync(ct).ConfigureAwait(false))
