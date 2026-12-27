@@ -53,6 +53,11 @@ public sealed partial class CphProxy
 
     private bool Run(ActionDefinition action, bool runImmediately)
     {
+        if (_services.Engine?.WhyBlocked(action) is { } block)
+        {
+            LogWarn(block.Message);
+            return false;
+        }
         if (runImmediately && _context is not null && HasFunction("actions.run"))
         {
             // Nested like the "Run action" sub-action: bypasses queues (no deadlock) and counts towards the depth limit.

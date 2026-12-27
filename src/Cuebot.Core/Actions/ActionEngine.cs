@@ -124,18 +124,20 @@ public sealed class ActionEngine : IDisposable
     {
         var matches = new List<TriggerMatch>();
         DispatchRecorder? record = null;
-        foreach (var action in _profile.Snapshot.Actions)
+        var profile = _profile.Snapshot;
+        foreach (var action in profile.Actions)
         {
-            if (!action.Enabled)
+            var block = ActionReadiness.Of(profile, action);
+            if (!action.Enabled || block is not null)
             {
-                NoteTurnedOff(action, action.Triggers, e, ref record);
+                NoteHeldOff(action, action.Triggers, e, block, ref record);
                 continue;
             }
             foreach (var trigger in action.Triggers)
             {
                 if (!trigger.Enabled)
                 {
-                    NoteTurnedOff(action, [trigger], e, ref record);
+                    NoteHeldOff(action, [trigger], e, null, ref record);
                     continue;
                 }
                 if (_triggers.Listener(trigger, e) is not { } type) continue;
@@ -165,15 +167,15 @@ public sealed class ActionEngine : IDisposable
         return started;
     }
 
-    /// <summary>Remembers the triggers that would have listened if they were on. Never throws: what is off must stay harmless.</summary>
-    private void NoteTurnedOff(ActionDefinition action, IReadOnlyList<TriggerDefinition> triggers, BotEvent e, ref DispatchRecorder? record)
+    /// <summary>Remembers the triggers that would have listened if they were on (or the action not locked). Never throws: what is off must stay harmless.</summary>
+    private void NoteHeldOff(ActionDefinition action, IReadOnlyList<TriggerDefinition> triggers, BotEvent e, ActionBlock? block, ref DispatchRecorder? record)
     {
         try
         {
             foreach (var trigger in triggers)
             {
                 if (_triggers.Listener(trigger, e) is not { } type) continue;
-                var outcome = _triggers.Evaluate(action, trigger, type, e, commit: true, report: null, out _, out var detail);
+                var outcome = _triggers.Evaluate(action, trigger, type, e, commit: true, report: null, out _, out var detail, block: block);
                 (record ??= new DispatchRecorder(e)).Add(action, trigger, type, outcome, detail);
             }
         }
@@ -239,7 +241,8 @@ public sealed class ActionEngine : IDisposable
     {
         // The other actions count too: one of their triggers can be the narrower one. The asked one is first, so that it
         // is explained even when there is no time for all.
-        var actions = _profile.Snapshot.Actions.Where(a => a.Id != action.Id).Prepend(action).ToList();
+        var profile = _profile.Snapshot;
+        var actions = profile.Actions.Where(a => a.Id != action.Id).Prepend(action).ToList();
         var skipped = false;
         var matches = new List<TriggerMatch>();
         var reports = new List<(TriggerDefinition Trigger, string Title, List<TriggerCheck> Checks, DispatchOutcome Outcome, TriggerMatch? Match)>();
@@ -258,7 +261,8 @@ public sealed class ActionEngine : IDisposable
                 TriggerMatch? match = null;
                 if (_triggers.Listener(trigger, e) is { } listener)
                 {
-                    outcome = _triggers.Evaluate(candidate, trigger, listener, e, commit: false, report, out match, out _, limit);
+                    outcome = _triggers.Evaluate(candidate, trigger, listener, e, commit: false, report, out match, out _, limit,
+                        ActionReadiness.Of(profile, candidate));
                     if (match is not null) matches.Add(match);
                 }
                 else if (report is not null)
@@ -317,6 +321,9 @@ public sealed class ActionEngine : IDisposable
             : new Dictionary<string, object?>(args, StringComparer.OrdinalIgnoreCase), this, _globals, _log, depth: 0);
 
     public ActionDefinition? FindAction(string name) => _profile.Snapshot.FindAction(name);
+
+    /// <summary>Why the action would be refused now (<see cref="ActionReadiness"/>), or null. For whoever acts or answers before a run starts.</summary>
+    public ActionBlock? WhyBlocked(ActionDefinition action) => ActionReadiness.Of(_profile.Snapshot, action);
 
     public Task<bool> RunByNameAsync(string name, IReadOnlyDictionary<string, object?>? args = null,
         CancellationToken ct = default)
@@ -445,9 +452,11 @@ public sealed class ActionEngine : IDisposable
     /// <summary>Runs another action from inside a run, with a copy of its arguments; the step running now is its parent.</summary>
     /// <param name="args">Start with these instead of the parent's arguments.</param>
     /// <param name="useQueue">Wait in the action's queue first. Only for a run nobody waits for: the parent may hold that queue.</param>
+    /// <exception cref="ActionLockedException">The action is blocked. Thrown at once, so a caller that does not wait learns it too.</exception>
     internal Task<bool> RunNestedAsync(ActionRunContext parent, ActionDefinition action, string source, CancellationToken ct,
         IReadOnlyDictionary<string, object?>? args = null, bool useQueue = false)
     {
+        if (WhyBlocked(action) is { } block) throw new ActionLockedException(block);
         var runId = Guid.NewGuid();
         parent.Trace?.Started(parent.CurrentStep, runId);
         return RunAsync(action, args ?? parent.Args, parent.Depth + 1, source, ct, parent.RunId, runId, useQueue);
@@ -460,6 +469,12 @@ public sealed class ActionEngine : IDisposable
         {
             throw new NestingLimitException(
                 $"'{action.Name}' exceeded the maximum nesting depth of {MaxDepth}; is an action running itself?");
+        }
+
+        if (depth == 0 && WhyBlocked(action) is { } block)
+        {
+            _log.Warn(Source, $"Nothing was run ({source}): {block.Message}");
+            return false;
         }
 
         var runId = newRunId ?? Guid.NewGuid();

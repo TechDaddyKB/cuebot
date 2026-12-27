@@ -1,0 +1,217 @@
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Cuebot.App;
+using Cuebot.App.ViewModels;
+using Cuebot.App.ViewModels.Actions;
+using Cuebot.App.ViewModels.History;
+using Cuebot.App.ViewModels.Home;
+using Cuebot.App.Views;
+using Cuebot.Core;
+using Cuebot.Core.Actions;
+using Cuebot.Core.Events;
+using Cuebot.VoiceControl.Wake;
+
+namespace Cuebot.UiTests;
+
+/// <summary>The lock of an imported action in the editor: badge, reasons, approving, and that copies cannot get around it.</summary>
+public sealed class ActionReviewTests : IAsyncDisposable
+{
+    private readonly string _dataDir = Directory.CreateTempSubdirectory("cuebot-ui-review-").FullName;
+    private readonly AppHost _host;
+
+    public ActionReviewTests() => _host = AppHost.Create(new AppPaths(_dataDir));
+
+    public async ValueTask DisposeAsync()
+    {
+        await _host.DisposeAsync();
+        Directory.Delete(_dataDir, true);
+    }
+
+    private ProfileService Profile => _host.Get<ProfileService>();
+    private ActionEngine Engine => _host.Get<ActionEngine>();
+
+    private static SubActionDefinition Step(string type, params (string Key, string Value)[] parameters)
+    {
+        var step = new SubActionDefinition { Type = type };
+        foreach (var (key, value) in parameters) step.Parameters[key] = value;
+        return step;
+    }
+
+    /// <summary>A locked import with a file step and a web request, and an action that runs it.</summary>
+    private (Window Window, ActionsViewModel Actions, ActionItemViewModel Item) Open()
+    {
+        Profile.Profile.Actions.Add(new ActionDefinition
+        {
+            Name = "Imported", Review = new ActionReview(),
+            SubActions = [Step("core.fileExists", ("path", "none.txt")), Step("core.setArgument", ("name", "v"), ("value", "1")), Step("core.httpRequest", ("url", "https://example.com"))],
+        });
+        Profile.Profile.Actions.Add(new ActionDefinition { Name = "Caller", SubActions = [Step("core.runAction", ("action", "Imported"))] });
+        Profile.NotifyChanged();
+        TestApp.BindingErrors.Clear();
+        var vm = new MainWindowViewModel(_host);
+        var window = new MainWindow { DataContext = vm, Width = 1360, Height = 860 };
+        window.Show();
+        var actions = vm.Pages.OfType<ActionsViewModel>().Single();
+        vm.SelectedPage = actions;
+        actions.SelectedAction = actions.Actions.Single(a => a.Name == "Imported");
+        Pump();
+        return (window, actions, actions.SelectedAction);
+    }
+
+    private static void Approve(ActionItemViewModel item)
+    {
+        foreach (var step in item.Review.Steps) step.IsRead = true;
+        item.Review.ApproveCommand.Execute(null);
+        Pump();
+    }
+
+    private static void Pump()
+    {
+        Dispatcher.UIThread.RunJobs();
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static T Named<T>(Window window, string name) where T : Control => window.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
+
+    [AvaloniaFact]
+    public async Task A_locked_action_shows_why_and_opens_after_each_risky_step_was_read()
+    {
+        var (window, actions, item) = Open();
+        Assert.True(Named<Border>(window, "ReviewPanel").IsEffectivelyVisible);
+        Assert.Equal(2, window.GetVisualDescendants().OfType<Border>().Count(b => b.Name == "LockedBadge" && b.IsEffectivelyVisible));
+        Assert.Equal([StepApproval.Reason(StepApprovalKind.File), StepApproval.Reason(StepApprovalKind.WebRequest)], item.Review.Steps.Select(s => s.Reason));
+
+        await actions.RunActionCommand.ExecuteAsync(null);
+        Assert.Contains("is locked", actions.LastRunResult);
+
+        var approve = Named<Button>(window, "ApproveButton");
+        Assert.False(approve.IsEffectivelyEnabled);
+        item.Review.Steps[0].IsRead = true;
+        Pump();
+        Assert.False(approve.IsEffectivelyEnabled);
+        item.Review.Steps[1].ShowCommand.Execute(null);
+        Assert.Equal(item.Steps.Items[2], item.Selected);
+        item.Review.Steps[1].IsRead = true;
+        Pump();
+        Assert.True(approve.IsEffectivelyEnabled);
+        approve.Command!.Execute(null);
+        Pump();
+
+        Assert.False(item.Review.IsBlocked);
+        Assert.False(Named<Border>(window, "ReviewPanel").IsEffectivelyVisible);
+        Assert.DoesNotContain(window.GetVisualDescendants().OfType<Border>(), b => b.Name == "LockedBadge" && b.IsEffectivelyVisible);
+        Assert.Null(Engine.WhyBlocked(Profile.Snapshot.FindAction("Caller")!));
+        Assert.True(TestApp.BindingErrors.Errors.Count == 0, string.Join("\n", TestApp.BindingErrors.Errors));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void An_action_that_runs_it_leads_to_the_one_to_approve()
+    {
+        var (window, actions, item) = Open();
+        actions.SelectedAction = actions.Actions.Single(a => a.Name == "Caller");
+        Pump();
+        var review = actions.SelectedAction.Review;
+        Assert.True(review.IsDependent);
+        Assert.False(Named<Button>(window, "ApproveButton").IsEffectivelyVisible);
+        Assert.Equal("Open 'Imported'", Named<Button>(window, "OpenLockedButton").Content);
+        review.OpenLockedCommand.Execute(null);
+        Assert.Same(item, actions.SelectedAction);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Changing_a_risky_step_locks_it_again_and_undo_keeps_the_approval()
+    {
+        var (window, actions, item) = Open();
+        item.Group = "before";
+        Approve(item);
+        Assert.False(item.Review.IsBlocked);
+
+        item.Name = "Imported 2";
+        Assert.False(item.Review.IsBlocked);
+        actions.UndoCommand.Execute(null);
+        actions.UndoCommand.Execute(null);   // back to before the approval
+        Pump();
+        item = actions.SelectedAction!;
+        Assert.Equal(("Imported", ""), (item.Name, item.Group));
+        Assert.False(item.Review.IsBlocked);
+
+        item.Steps.Items[2].Parameters.OfType<TextParameterViewModel>().Single(p => p.Descriptor.Key == "url").Value = "https://example.org";
+        Pump();
+        Assert.True(item.Review.IsLocked);
+        Assert.Equal("Locked: a step needs your approval", item.Review.Title);
+        Assert.Equal("core.httpRequest", Assert.Single(item.Review.Steps).Step.Type);
+        actions.UndoCommand.Execute(null);
+        Pump();
+        Assert.False(actions.SelectedAction!.Review.IsBlocked);   // what was approved is back
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task Copies_keep_the_state_and_nothing_gets_around_it()
+    {
+        var (window, actions, item) = Open();
+        string? clipboard = null;
+        actions.WriteSystemClipboard = text => { clipboard = text; return Task.CompletedTask; };
+        actions.ReadSystemClipboard = () => Task.FromResult(clipboard);
+
+        actions.DuplicateActionCommand.Execute(null);
+        Assert.True(actions.SelectedAction!.Review.IsLocked);
+
+        // Its risky steps cannot be carried into an action without a lock; harmless ones can.
+        actions.SelectedAction = item;
+        item.Selected = item.Steps.Items[0];
+        Assert.Null(await actions.CopySelectionAsync(wholeAction: false));
+        Assert.Contains("Approve 'Imported' first", actions.EditStatus);
+        Assert.Null(clipboard);
+        item.Selected = item.Steps.Items[1];
+        Assert.NotNull(await actions.CopySelectionAsync(wholeAction: false));
+
+        actions.ExportToCodeCommand.Execute("csharp");
+        Assert.True(actions.SelectedAction!.Review.IsLocked);
+
+        actions.SelectedAction = item;
+        Approve(item);
+        await actions.CopySelectionAsync(wholeAction: true);
+        await actions.PasteCommand.ExecuteAsync(null);
+        Assert.False(actions.SelectedAction!.Review.IsBlocked);   // our own copy
+
+        clipboard = clipboard!.Replace("\"Imported\"", "\"Forged\"", StringComparison.Ordinal);
+        await actions.PasteCommand.ExecuteAsync(null);
+        Assert.Equal("Forged", actions.SelectedAction!.Name);
+        Assert.True(actions.SelectedAction!.Review.IsLocked);     // text from elsewhere
+
+        actions.SelectedAction = item;
+        actions.ExportToCodeCommand.Execute("csharp");
+        Assert.False(actions.SelectedAction!.Review.IsBlocked);   // made from steps that were read
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task The_other_places_that_run_actions_say_it_is_locked()
+    {
+        Profile.Profile.Actions.Add(new ActionDefinition { Name = "Later locked", SubActions = [Step("core.setArgument", ("name", "v"), ("value", "1"))] });
+        Profile.NotifyChanged();
+        Assert.True(await Engine.RunByNameAsync("Later locked"));
+        var run = Engine.History.Entries.First();
+        Profile.Profile.Actions.Single(a => a.Name == "Later locked").Review = new ActionReview();
+        Profile.NotifyChanged();
+
+        var status = "";
+        await new RerunPromptViewModel(Engine, text => status = text).StartAsync(run);
+        Assert.Contains("is locked", status);
+
+        var pins = new PinnedActionsViewModel(new DashboardMemory(), Engine, [], _host.Get<Cuebot.Core.Logging.AppLog>());
+        pins.Pin(run.ActionId);
+        Assert.Contains("is locked", Assert.Single(pins.Items).Reason);
+
+        using var voice = new VoiceFunctions(Engine, _host.Get<Registry>(), _host.Get<EventBus>());
+        Assert.Equal("Later locked is locked until you approve it in Cuebot.", voice.Run(Profile.Snapshot.FindAction("Later locked")!, "x").Text);
+        Assert.Single(Engine.History.Entries);
+    }
+}

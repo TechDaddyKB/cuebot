@@ -79,9 +79,16 @@ public sealed partial class ApiOperations(ServerServices services, Func<IReadOnl
         if (action.Id == Guid.Empty) action.Id = Guid.NewGuid();
         if (Profile.Snapshot.FindAction(action.Id) is not null) throw ApiException.Conflict($"An action with id {action.Id} already exists");
         var result = ValidateOrThrow(action);
+        action.Review = ActionReview.Unapproved(action.Review);
         await Profile.EditAsync(p => p.Actions.Add(action)).ConfigureAwait(false);
         services.Log.Info(LogSource, $"Action '{action.Name}' created");
         return Saved("action", Profile.Snapshot.FindAction(action.Id) ?? action, result.Warnings);
+    }
+
+    /// <summary>Only the streamer approves an imported action, in Cuebot. Say so before anything is started or answered.</summary>
+    private void ThrowIfBlocked(ActionDefinition action)
+    {
+        if (services.Engine.WhyBlocked(action) is { } block) throw ApiException.Conflict(block.Message);
     }
 
     /// <summary>Replaces an action (<paramref name="merge"/> false) or changes only the given top-level fields.</summary>
@@ -97,6 +104,7 @@ public sealed partial class ApiOperations(ServerServices services, Func<IReadOnl
         {
             var index = p.Actions.FindIndex(a => a.Id == existing.Id);
             if (index < 0) return false;
+            action.Review = p.Actions[index].Review;   // nothing sent here approves or unlocks an action
             p.Actions[index] = action;
             return true;
         }).ConfigureAwait(false);
@@ -134,6 +142,7 @@ public sealed partial class ApiOperations(ServerServices services, Func<IReadOnl
     {
         var action = FindAction(idOrName);
         if (!action.Enabled) throw ApiException.Conflict($"Action '{action.Name}' is disabled; enable it first");
+        ThrowIfBlocked(action);
         if (args is not null and not JsonObject) throw ApiException.BadRequest("args must be a JSON object");
         var runArgs = StreamerBotRequests.ToArgs(args is null ? default : JsonSerializer.SerializeToElement(args));
         services.Log.Info(LogSource, $"{source} runs action '{action.Name}'");
@@ -274,6 +283,7 @@ public sealed partial class ApiOperations(ServerServices services, Func<IReadOnl
         if (Profile.Snapshot.FindAction(action.Id) is not null) throw ApiException.Conflict($"An action with id {action.Id} already exists");
         var result = ValidateOrThrow(action);
 
+        action.Review = ActionReview.Unapproved(action.Review);
         Commands.Save(command);
         await Profile.EditAsync(p => p.Actions.Add(action)).ConfigureAwait(false);
         services.Log.Info(LogSource, $"Command '{command.Name}' and its action '{action.Name}' created");

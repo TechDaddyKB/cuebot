@@ -185,6 +185,7 @@ public sealed class VoiceFunctions : IDisposable
     /// <summary>Starts the action and does not wait for it: actions may take minutes.</summary>
     internal VoiceReply Run(ActionDefinition action, string said)
     {
+        if (_engine.WhyBlocked(action) is not null) return new VoiceReply($"{action.Name} is locked until you approve it in Cuebot.");
         _ = _engine.RunAsync(action, new Dictionary<string, object?> { ["spokenText"] = said }, CancellationToken.None, "Voice control");
         return new VoiceReply($"Running {action.Name}.");
     }

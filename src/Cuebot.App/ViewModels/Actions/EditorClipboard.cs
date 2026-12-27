@@ -65,6 +65,12 @@ public sealed class EditorClip
         }
     }
 
+    /// <summary>Text from elsewhere cannot say that its actions were approved here.</summary>
+    public void ForgetApprovals()
+    {
+        foreach (var action in Actions) action.Review = ActionReview.Unapproved(action.Review);
+    }
+
     /// <summary>A fresh copy of the clip (so one clip can be pasted many times), with new ids everywhere.</summary>
     public EditorClip CloneWithNewIds()
     {

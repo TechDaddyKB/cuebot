@@ -23,6 +23,8 @@ public sealed class ActionArea(ProfileService profile) : IPortalArea
         return profile.EditAsync(p =>
         {
             var i = p.Actions.FindIndex(a => a.Id == id);
+            // Only the streamer approves an imported action: what is saved keeps the review it has here.
+            if (action is not null) action.Review = i >= 0 ? p.Actions[i].Review : ActionReview.Unapproved(action.Review);
             if (action is null) { if (i >= 0) p.Actions.RemoveAt(i); }
             else if (i >= 0) p.Actions[i] = action;
             else p.Actions.Add(action);

@@ -39,6 +39,9 @@ public enum DispatchOutcome
 
     /// <summary>Another trigger of the same action already started it for this event.</summary>
     AlreadyStarted,
+
+    /// <summary>The action, or one it runs, waits for approval (<see cref="ActionReadiness"/>).</summary>
+    Locked,
 }
 
 /// <summary>
@@ -114,7 +117,7 @@ internal sealed class TriggerEvaluator(Registry registry, StreamLiveState live, 
     /// made and written down.
     /// </summary>
     public DispatchOutcome Evaluate(ActionDefinition action, TriggerDefinition trigger, ITriggerType type, BotEvent e, bool commit,
-        List<TriggerCheck>? report, out TriggerMatch? match, out string? detail, ExplainLimit? limit = null)
+        List<TriggerCheck>? report, out TriggerMatch? match, out string? detail, ExplainLimit? limit = null, ActionBlock? block = null)
     {
         match = null;
         detail = null;
@@ -123,6 +126,14 @@ internal sealed class TriggerEvaluator(Registry registry, StreamLiveState live, 
         if (!action.Enabled) failed = DispatchOutcome.ActionOff;
         if (report is null && failed is not null) return failed.Value;
         report?.Add(new(TriggerCheckKind.Action, action.Enabled, action.Enabled ? "The action is on." : "The action is turned off."));
+
+        if (block is not null)
+        {
+            if (failed is null) detail = block.Message;
+            failed ??= DispatchOutcome.Locked;
+            if (report is null) return failed.Value;
+            report.Add(new(TriggerCheckKind.Action, false, block.Message));
+        }
 
         if (!trigger.Enabled) failed ??= DispatchOutcome.TriggerOff;
         if (report is null && failed is not null) return failed.Value;
@@ -232,6 +243,7 @@ internal sealed class TriggerEvaluator(Registry registry, StreamLiveState live, 
         DispatchOutcome.Failed => "Checking the trigger failed.",
         DispatchOutcome.LessSpecific => "A trigger of the same type with a narrower range took this event.",
         DispatchOutcome.AlreadyStarted => "Another trigger already started this action for this event.",
+        DispatchOutcome.Locked => "The action is locked until you approve it.",
         _ => outcome.ToString(),
     };
 }

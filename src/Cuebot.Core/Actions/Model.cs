@@ -48,6 +48,13 @@ public sealed class ActionDefinition
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool ContinueAfterFailure { get; set; }
 
+    /// <summary>
+    /// The review of an imported action; null for actions that never need one. While it is not approved the action does
+    /// not start (<see cref="ActionReadiness"/>). JSON: "review".
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ActionReview? Review { get; set; }
+
     public List<TriggerDefinition> Triggers { get; set; } = [];
     public List<SubActionDefinition> SubActions { get; set; } = [];
 

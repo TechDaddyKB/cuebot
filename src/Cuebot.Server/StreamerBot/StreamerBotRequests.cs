@@ -142,6 +142,7 @@ public sealed class StreamerBotRequests(ServerServices services)
         var action = FindAction(message.ValueKind == JsonValueKind.Object && message.TryGetProperty("action", out var a) ? a : default)
                      ?? throw new RequestException("Action not found");
         if (!action.Enabled) throw new RequestException($"Action '{action.Name}' is disabled");
+        if (services.Engine.WhyBlocked(action) is { } block) throw new RequestException(block.Message);
         var args = ToArgs(message.ValueKind == JsonValueKind.Object && message.TryGetProperty("args", out var raw) ? raw : default);
         _ = RunAsync(action, args, source);
         return [];

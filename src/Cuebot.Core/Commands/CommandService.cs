@@ -22,6 +22,9 @@ public sealed class CommandService : IPeriodicService, IDisposable
     /// <summary>One "denied" event per viewer and command in this time, so spamming cannot flood chat with replies.</summary>
     private static readonly TimeSpan DeniedThrottle = TimeSpan.FromSeconds(5);
 
+    /// <summary>A command that is held back says so in the log once in this time.</summary>
+    private static readonly TimeSpan LockedThrottle = TimeSpan.FromMinutes(1);
+
     private readonly CommandStore _store;
     private readonly GroupStore _groups;
     private readonly EventBus _bus;
@@ -30,11 +33,14 @@ public sealed class CommandService : IPeriodicService, IDisposable
     private readonly IDisposable _subscription;
     private readonly ViewerStatusCache? _status;
     private readonly AccountStandings? _standings;
+    private readonly ProfileService? _profile;
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> _lookups = new(StringComparer.Ordinal);
 
     public CommandService(CommandStore store, GroupStore groups, EventBus bus, AppLog log, TimeProvider? time = null,
-        ViewerStatusCache? status = null, AccountStandings? standings = null, Chat.StreamLiveState? live = null)
+        ViewerStatusCache? status = null, AccountStandings? standings = null, Chat.StreamLiveState? live = null,
+        ProfileService? profile = null)
     {
+        _profile = profile;
         _live = live ?? new Chat.StreamLiveState();
         _status = status;
         _standings = standings;
@@ -81,6 +87,7 @@ public sealed class CommandService : IPeriodicService, IDisposable
                 continue;
             }
             if (match is null) continue;
+            if (IsHeldBack(command)) continue;
 
             var decision = Decide(command, args, finalAnswer: false);
             if (decision.NeedsLookup)
@@ -94,6 +101,18 @@ public sealed class CommandService : IPeriodicService, IDisposable
             _bus.Publish(e);
         }
         return results;
+    }
+
+    /// <summary>
+    /// The command starts an action that may not run (<see cref="ActionReadiness.OfCommand"/>). Asked before anything is
+    /// looked up, counted, answered or put on a cooldown: the command does nothing at all, and the log says why.
+    /// </summary>
+    private bool IsHeldBack(CommandDefinition command)
+    {
+        if (_profile is null || ActionReadiness.OfCommand(_profile.Snapshot, command) is not { } block) return false;
+        if (Cooldowns.TryStart("locked:" + command.Id, "", LockedThrottle, TimeSpan.Zero).Allowed)
+            _log.Warn(Source, $"The command '{command.Name}' did nothing. {block.Message}");
+        return true;
     }
 
     /// <summary>
@@ -111,6 +130,7 @@ public sealed class CommandService : IPeriodicService, IDisposable
             try
             {
                 await _status.RefreshAsync(platform, userId, decision.NeedsFollower, decision.NeedsTier).ConfigureAwait(false);
+                if (IsHeldBack(command)) return;   // locked meanwhile
                 var final = Decide(command, args, finalAnswer: true);
                 var e = final.Allowed ? Evaluate(command, match, args) : Denied(command, match, args, final.Reason);
                 if (e is not null) _bus.Publish(e);

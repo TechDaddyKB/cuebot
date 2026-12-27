@@ -198,6 +198,7 @@ public sealed partial class PinnedActionsViewModel : ObservableObject
     {
         if (action is null) return "This action was deleted. Unpin it, or bring it back on the Actions page.";
         if (!action.Enabled) return "This action is turned off.";
+        if (_engine.WhyBlocked(action) is { } block) return block.Message;
         var steps = action.SubActions.Where(s => s.Enabled).ToList();
         if (steps.Count == 0) return "This action has no steps that are on.";
         foreach (var step in steps)

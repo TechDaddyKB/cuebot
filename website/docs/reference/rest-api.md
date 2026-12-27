@@ -1277,6 +1277,7 @@ The objects the answers above name, with their fields.
 | `alwaysRun` | true/false | true: the action still starts while its queue is paused. |
 | `excludeFromHistory` | true/false | true: runs of this action are left out of the history and the pending list. Good for actions that run very often. |
 | `continueAfterFailure` | true/false | true: a step that fails ends only the list it is in (a branch, a group, one round of a loop), and the steps after that list still run. The run still counts as failed. Left out: a failed step ends the whole action. |
+| `review` | object | Only on imported actions that somebody must read first. Until the streamer approves the action in Cuebot, it does not start. You can read this, but what you send here is not used to approve an action. |
 | `triggers` | list of [Trigger](#trigger) | What starts the action, like a follow or a chat command. Each one has a type and its settings. With no triggers it only runs when you or another action start it. |
 | `subActions` | list of [SubAction](#subaction) | The steps the action does, in order, like "send a chat message" then "wait 2 seconds". Steps can hold more steps in their branches. |
 | `layout` | [NodeLayout](#nodelayout) | Where this box sits on the flowchart view, as x and y. Only for looks; leave it out and Cuebot places it. |
