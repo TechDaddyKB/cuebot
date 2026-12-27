@@ -20,7 +20,7 @@ internal sealed class ViewerSteps(IImportLinks links) : ISourceStepTranslator
     {
         var f = step.Fields;
         var mode = f.Integer("ActionType", -1);
-        if (step.Kind == "ModerationActionModel") return mode is < 0 or > 6 ? "Cuebot cannot change the other bot’s moderation strikes or chat switch." : null;
+        if (step.Kind == "ModerationActionModel") return mode is not (>= 0 and <= 8 or 11) ? "Cuebot cannot switch chat on or off this way." : null;
         if (mode is 6 or 7) return null;
         if (mode is < 0 or > 7) return "Cuebot does not know this points change.";
         var amount = (f.Text("Amount") ?? "").Trim();
@@ -91,7 +91,15 @@ internal sealed class ViewerSteps(IImportLinks links) : ISourceStepTranslator
     {
         var mode = fields.Integer("ActionType", -1);
         if (mode == 2) return StepTranslation.Of(context.Make(ModerateSubAction.Id, ("action", ModerateSubAction.Clear)));
+        if (mode == 11) return StepTranslation.Of(context.Make("automod.resetStrikes", ("who", "Everyone")));
         var user = context.Text(fields.Text("TargetUsername"));
+        if (mode is 7 or 8)
+        {
+            var target = string.IsNullOrWhiteSpace(user) || user is "%user%" or "%userName%" or "%userId%" ? ("userId", "%userId%") : ("userName", user);
+            return StepTranslation.Of(mode == 7
+                ? context.Make("automod.addStrike", target, ("reason", context.Text(fields.Text("ModerationReason"))))
+                : context.Make("automod.removeStrike", target, ("count", "1")));
+        }
         if (string.IsNullOrWhiteSpace(user)) user = "%userId%";
         if (mode is 5 or 6)
         {

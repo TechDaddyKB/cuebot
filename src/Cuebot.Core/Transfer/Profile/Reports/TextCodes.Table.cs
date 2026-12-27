@@ -7,6 +7,15 @@ internal static partial class TextCodes
     // Direct argument bindings. Event-specific ones still need the right trigger.
     internal static readonly FrozenDictionary<string, string> Variables = new Dictionary<string, string>(StringComparer.Ordinal)
     {
+        ["moderationreason"] = "reason",
+        ["usermoderationstrikes"] = "strikes",
+        ["gamebet"] = "bet",
+        ["gamepayout"] = "payout",
+        ["gameallpayout"] = "totalPayout",
+        ["gamewinners"] = "winners",
+        ["gamewinnerscount"] = "winnerCount",
+        ["gametotalamount"] = "pot",
+        ["gameslotsoutcome"] = "reels",
         ["adduration"] = "duration",
         ["amount"] = "amountText",
         ["amountnumber"] = "amount",
@@ -135,13 +144,13 @@ internal static partial class TextCodes
         clipduration clipfeaturedrank clipid clipthumbnail cliptitle currencyname donordriveeventdonationamount
         donordriveeventdonationcount donordriveeventdonationgoal donordrivemilestoneamount donordrivemilestoneamountnumber
         donordrivemilestonedescription donordriveteamdonationamount donordriveteamdonationcount donordriveteamdonationgoal emoteurl
-        externalprogramresult gameallpayout gameanswers gamebet gamebetoption gamebetoptions gamebettype gamebetwinningoption
+        externalprogramresult gameanswers gamebetoption gamebetoptions gamebettype gamebetwinningoption
         gamecorrectanswer gamecorrectanswernumber gamehangmananswer gamehangmancurrent gamehangmanfailedguesses gamehitmanname
-        gamelockboxhint gamelockboxinspection gamepayout gamequestion gameslotsoutcome gametotalamount gameusertype
-        gamevalidbettypes gamewinners gamewinnerscount gamewinningbettype gamewordscrambleanswer gamewordscrambleword giveawaytimelimit
+        gamelockboxhint gamelockboxinspection gamequestion gameusertype
+        gamevalidbettypes gamewinningbettype gamewordscrambleanswer gamewordscrambleword giveawaytimelimit
         goalnextsegmentamount goalnextsegmentname goalprogressamount goalprogressremaining goalsegmentamount goalsegmentname
         goaltotalamount itemcost itemname itemtotal joysticktokens latestbitscheeredamount latestdonationamount latestraidviewercount
-        latestsubscribersubmonths messageemoteurls messageid moderationreason musicplayeralbumart musicplayeralbumcover musicplayerartist
+        latestsubscribersubmonths messageemoteurls messageid musicplayeralbumart musicplayeralbumcover musicplayerartist
         musicplayerdisplay musicplayerduration musicplayerlength musicplayerstate musicplayertitle patreontieramount
         patreontierimage pixelsamount rahituberstatestatus razoboostminutes razoeventid razogift razosamount razotest
         redemptionid result resultlinenumber rewardid scriptresult shoutouttarget spellname spellquantity spellvalue spellvaluetotal
@@ -152,7 +161,7 @@ internal static partial class TextCodes
         tiltifyrewarddescription tiltifyrewardid tiltifyrewardname timersecondsadjusted topsubgifteramount topsubscriberamount
         topsubstreakamount topsubstreaklength totalitems totalspent twitchclipduration twitchcliprandom twitchclipurl useralejopronouns
         useraltstreamcolor useraltstreamid userbitslifetimeamount userdisplayroles userfulldisplayname
-        userisspecialtyexcluded userjoystickcolor userjoystickid usermoderationstrikes usernotes userpatreontier userprimaryrole
+        userisspecialtyexcluded userjoystickcolor userjoystickid usernotes userpatreontier userprimaryrole
         userrazoid userroles userstreamgameimage usersubage usersubbadge usersubdate usersubdays usertotalamountdonated
         usertotalbitscheered usertotalcommandsrun usertotalmonthssubbed usertotalstreamswatched usertotalsubsgifted usertotalsubsreceived
         usertotaltimestagged usertrovocustomroles usertrovoid userveloracolor userveloraid uservipremainingseconds uservpzonecolor

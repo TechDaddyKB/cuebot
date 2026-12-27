@@ -31,6 +31,7 @@ Runs when a viewer writes in chat for the first time of the stream. Great for a 
 | Setting | What to put in |
 | --- | --- |
 | **Platform** | Only react to chat on this site. All means every site you are connected to. Options: All, Twitch, Rumble, YouTube, Kick, Streamlabs, StreamElements, TipeeeStream, DonorDrive, TreatStream, Pally.gg, StreamLoots, Crowd Control, Ko-fi, Patreon, Shopify, Fourthwall, Throne. Starts as: `All`. |
+| **Imported welcome ID** | Leave blank for everyone. A personal welcome from another bot fills this in for you. Keep its ID to greet only viewers linked to that welcome by their exact account ID. |
 
 **Variables you get**
 

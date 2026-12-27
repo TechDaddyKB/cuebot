@@ -50,11 +50,11 @@ public sealed partial class MoveReportBuilder
     private MoveReport Build(IProgress<long>? viewers)
     {
         _cancel.ThrowIfCancellationRequested();
+        Viewers(viewers);
         Commands();
         Community();
         Overlays();
         Settings();
-        Viewers(viewers);
         Logins();
         HiddenTexts();
         Problems();

@@ -117,6 +117,11 @@ public sealed partial class ImportedViewers
         _to.Notes.Replace(change.Notes);
         Check(_to.Notes.TrySave());
         Written?.Invoke("notes");
+        if (change.Record.Strikes is { } strikes)
+        {
+            if (!WriteStrikes(strikes)) return false;
+            Written?.Invoke("strikes");
+        }
         return true;
     }
 
@@ -180,6 +185,7 @@ public sealed partial class ImportedViewers
     {
         if (state.Given.Count == 0) return import;
         var all = new ViewerImportRecord { Run = import.Run, State = import.State, Variables = [.. import.Variables], Rows = import.Rows, Links = new(import.Links), Notes = new(import.Notes), Group = import.Group, GroupBefore = import.GroupBefore, LeftOutBefore = import.LeftOutBefore };
+        all.Strikes = WithGifts(import.Strikes, state);
         var rows = import.Rows.ToDictionary(r => r.Key, r => Values(r, import.Variables), StringComparer.Ordinal);
         var who = import.Rows.ToDictionary(r => r.Key, StringComparer.Ordinal);
         foreach (var gift in state.Given)
@@ -215,6 +221,7 @@ public sealed partial class ImportedViewers
     private Change Restore(ViewerImportRecord record, ViewerImportState state)
     {
         var change = Start(state, keepsState: true);
+        RestoreStrikes(record, state, change);
         change.Record.Variables = record.Variables;
         var values = record.Variables.Select(_to.Variables.ExactValues).ToArray();
         var minutes = _to.Watch.ExactMinutes();

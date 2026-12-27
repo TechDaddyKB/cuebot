@@ -18,6 +18,9 @@ public sealed record SourceTextServices(UserRegistry? Users = null, PointsServic
 {
     /// <summary>How long one question to a platform, or one large local list, may take.</summary>
     internal TimeSpan ReadLimit { get; init; } = TimeSpan.FromSeconds(2);
+
+    /// <summary>Whether an account (platform, ID, name) is in the group of viewers the other bot left out.</summary>
+    internal Func<string, string, string, bool>? LeftOut { get; init; }
 }
 
 /// <summary>Channel information a platform can supply without running an action or changing its arguments.</summary>

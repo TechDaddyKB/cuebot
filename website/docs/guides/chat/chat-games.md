@@ -19,6 +19,18 @@ a percentage like `25%` or `all`. **Fixed** takes the minimum. **Percentage** ta
 balance, rounded down. **All** takes the balance. For these last three, leave the amount out of chat.
 The minimum and maximum still apply. A bet outside them is refused.
 
+## Bringing games over from another bot
+
+Spin, Slots, Duel, Steal and Heist start **off**. Check each game’s command, currency, waits, chances and returns.
+Read and approve its reply actions before switching them on. Steal also needs your separate permission to take points.
+
+Subscribers and VIPs could have different chances and returns before. Cuebot keeps both and asks you to check them,
+because someone can be both here. A game’s word can also belong to a command. Cuebot tells you before you switch either on.
+
+Keep the original backup. If a bet or payout is unclear, the game stays there and the report tells you what to check.
+Cuebot never runs a formula from the backup. Heist can read one viewer balance for a chance. Otherwise the game
+uses the saved percentage. Finish or cancel open rounds before importing or undoing a move.
+
 ## What happens in chat
 
 | Game | Example | What happens |

@@ -190,7 +190,7 @@ public sealed class ImportPlanner
         foreach (var part in parts.Where(p => p.SwitchChanged || p.Now is null || !p.Planned.Store.SamePrint(p.Print, p.Planned.Store.Print(p.Now))))
             part.Write = part.Now is null ? part.Planned.Json : part.Planned.Store.Update(part.Now, part.Planned.Json, draft.KeptOff.Count == 0 && part.Planned.WasOn);
         // A change of words or price is a new way to run the action, even when all its steps are identical.
-        if (parts.Any(p => p.Planned.Store.Kind == ChatCommandStore.Id && p.Write is not null))
+        if (parts.Any(p => p.Planned.Store.Kind is ChatCommandStore.Id or GameStore.Id && p.Write is not null))
             foreach (var action in parts.Where(p => p.Planned.Store.Kind == ActionStore.Id && p.Write is null && p.Now is not null))
                 action.Write = ActionStore.Lock(action.Now!);
         return new(status, "", false, parts);
@@ -252,7 +252,7 @@ public sealed class ImportPlanner
         Source = line.Id ?? new SourceId(line.Section, ""), Name = line.Name, Group = line.Group, Kind = line.Kind, Count = line.Count, Outcome = Held(line.Outcome, draft), Reasons = line.Reasons,
         Status = decision?.Status ?? ProfileImportStatus.Skipped,
         Why = decision?.Why ?? (line.Outcome == MoveOutcome.NotRead ? "It could not be read." : "It comes with a later part of the move."),
-        BackupIsNewer = decision?.Newer ?? false, WasOn = draft?.Parts.Any(p => p.WasOn) ?? false,
+        BackupIsNewer = decision?.Newer ?? false, WasOn = draft?.Parts.FirstOrDefault(p => p.Store.Kind == GameStore.Id)?.WasOn ?? draft?.Parts.Any(p => p.WasOn) ?? false,
         KeptOff = draft?.KeptOff ?? [], Notes = draft?.Notes ?? [], Placeholders = draft?.Placeholders ?? [],
     };
 

@@ -65,7 +65,7 @@ public sealed partial class ImportedViewers : IViewerDataStore
     private static ViewerImportState? Without(ViewerImportState state, Func<ViewerRef, bool> match, out int count)
     {
         var known = new Dictionary<string, bool>(StringComparer.Ordinal);
-        var gone = state.Accounts.Keys.Concat(state.Linked).Concat(state.Marked).Concat(state.Noted.Keys).Where(Goes).ToHashSet(StringComparer.Ordinal);
+        var gone = state.Accounts.Keys.Concat(state.Strikes?.Keys.AsEnumerable() ?? []).Concat(state.Welcomes?.Keys.AsEnumerable() ?? []).Concat(state.Linked).Concat(state.Marked).Concat(state.Noted.Keys).Where(Goes).ToHashSet(StringComparer.Ordinal);
         // All that somebody owns goes with any of their accounts.
         var waiting = state.Waiting.Where(w => w.Accounts.Concat(w.Others ?? []).Append(w.LinkTo).Any(a => a is not null && match(a))).ToHashSet();
         var given = state.Given.Select(Copy).ToList();
@@ -75,6 +75,8 @@ public sealed partial class ImportedViewers : IViewerDataStore
         if (count == 0 && !changed && people.Count == 0) return null;
         var now = state.Copy();
         now.Accounts = new(state.Accounts.Where(a => !gone.Contains(a.Key)), StringComparer.Ordinal);
+        now.Strikes = state.Strikes?.Where(s => !gone.Contains(s.Key)).ToDictionary();
+        now.Welcomes = state.Welcomes?.Where(s => !gone.Contains(s.Key)).ToDictionary();
         now.Linked = new(state.Linked.Where(k => !gone.Contains(k)), StringComparer.Ordinal);
         now.Marked = new(state.Marked.Where(k => !gone.Contains(k)), StringComparer.Ordinal);
         now.Noted = new(state.Noted.Where(n => !gone.Contains(n.Key)), StringComparer.Ordinal);
@@ -93,7 +95,7 @@ public sealed partial class ImportedViewers : IViewerDataStore
 
         static ViewerImportRecord Copy(ViewerImportRecord r) => new()
         {
-            Run = r.Run, Variables = r.Variables, Rows = [.. r.Rows], Links = new(r.Links), Notes = new(r.Notes), Group = r.Group,
+            Run = r.Run, Strikes = r.Strikes?.ToList(), Variables = r.Variables, Rows = [.. r.Rows], Links = new(r.Links), Notes = new(r.Notes), Group = r.Group,
             GroupBefore = r.GroupBefore is null ? null : new() { Name = r.GroupBefore.Name, Users = [.. r.GroupBefore.Users] }, LeftOutBefore = r.LeftOutBefore,
         };
     }
@@ -101,6 +103,7 @@ public sealed partial class ImportedViewers : IViewerDataStore
     private static bool Strip(ViewerImportRecord record, Func<ViewerRef, bool> match)
     {
         var removed = record.Rows.RemoveAll(r => match(new(r.Platform, r.UserId, r.Name)));
+        removed += record.Strikes?.RemoveAll(s => match(s.Who)) ?? 0;
         foreach (var (id, group) in record.Links.ToArray())
         {
             if (group is null || !group.Accounts.Exists(Goes)) continue;
@@ -132,7 +135,7 @@ public sealed partial class ImportedViewers : IViewerDataStore
                     if (record.State is { } old) record.State = Moved(old, moves);
                     _files.SaveRecord(record);
                 }
-            if (moves.Any(m => _state.Accounts.ContainsKey(m.SourceKey) || _state.Given.Exists(g => g.Rows.Exists(r => r.Key == m.SourceKey)))) Save(Moved(_state, moves));
+            if (moves.Any(m => _state.Accounts.ContainsKey(m.SourceKey) || _state.Welcomes?.ContainsKey(m.SourceKey) == true || _state.Given.Exists(g => g.Rows.Exists(r => r.Key == m.SourceKey)))) Save(Moved(_state, moves));
         }
     }
 
@@ -144,6 +147,12 @@ public sealed partial class ImportedViewers : IViewerDataStore
         now.Recipients = state.Recipients.ToDictionary(k => k.Key, k => targets.GetValueOrDefault(k.Value, k.Value));
         foreach (var gift in now.Given)
             foreach (var move in moves) Move(gift, move);
+        if (state.Welcomes is not null)
+        {
+            now.Welcomes = new(state.Welcomes);
+            foreach (var move in moves)
+                if (now.Welcomes.Remove(move.SourceKey, out var welcome)) now.Welcomes.TryAdd(KeyOf(move.To), welcome);
+        }
         foreach (var move in moves)
         {
             if (!now.Accounts.Remove(move.SourceKey, out var from)) continue;
@@ -231,7 +240,7 @@ public sealed partial class ImportedViewers : IViewerDataStore
         {
             ["accounts"] = new JsonArray([.. w.Accounts.Concat(w.Others ?? []).Select(a => (JsonNode)new JsonObject { ["platform"] = a.Platform, ["userId"] = a.UserId, ["name"] = a.UserName })]),
             ["points"] = new JsonObject((w.Points ?? []).GroupBy(p => NameOf(p.Key)).Select(p => KeyValuePair.Create(p.Key, (JsonNode?)p.Sum(x => x.Value)))),
-            ["minutes"] = w.Minutes, ["title"] = w.Title, ["note"] = w.Note, ["lastActive"] = w.LastActive?.ToString("O"),
+            ["strikes"] = w.Strikes, ["hasWelcome"] = w.Welcome is not null, ["minutes"] = w.Minutes, ["title"] = w.Title, ["note"] = w.Note, ["lastActive"] = w.LastActive?.ToString("O"),
         })]);
         JsonObject Amounts(long[]? values) => new((values ?? []).Select((b, i) => (Name: NameOf(state.Currencies[i]), Value: b))
             .GroupBy(b => b.Name).Select(b => KeyValuePair.Create(b.Key, (JsonNode?)b.Sum(x => x.Value))));
@@ -243,6 +252,7 @@ public sealed partial class ImportedViewers : IViewerDataStore
                 ["platform"] = a.Platform, ["userId"] = a.UserId, ["minutesBefore"] = known.MinutesBefore,
                 ["pointsBefore"] = Amounts(known.Before), ["pointsAtLastImport"] = Amounts(known.Wrote),
                 ["minutesAtLastImport"] = known.MinutesWrote,
+                ["strikesAtLastImport"] = state.Strikes?.GetValueOrDefault(KeyOf(a)).Count ?? 0, ["hasWelcome"] = state.Welcomes?.ContainsKey(KeyOf(a)) == true,
             };
         })]);
         return waiting.Count + before.Count == 0 ? null : new JsonObject { ["waiting"] = waiting, ["beforeTheImport"] = before };

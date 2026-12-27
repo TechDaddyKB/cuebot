@@ -23,6 +23,7 @@ internal abstract class ProfileStore<T>(ProfileService profile) : IImportStore, 
     protected abstract Guid IdOf(T item);
     protected abstract string NameOf(T item);
     protected abstract string Print(T item);
+    protected virtual void AfterWrite(BotProfile profile) { }
 
     public IReadOnlyDictionary<string, string> Read(IReadOnlyCollection<string> keys) => Read(Items(Profile.Snapshot), keys.ToHashSet(StringComparer.Ordinal));
 
@@ -54,6 +55,7 @@ internal abstract class ProfileStore<T>(ProfileService profile) : IImportStore, 
                 if (items.Remove(IdOf(list[i]).ToString("D"), out var item)) list[i] = item;
             foreach (var write in writes.OrderBy(w => w.Position))
                 if (items.TryGetValue(write.Key, out var item)) list.Insert(Math.Min(write.Position ?? list.Count, list.Count), item);
+            AfterWrite(p);
         });
     }
 

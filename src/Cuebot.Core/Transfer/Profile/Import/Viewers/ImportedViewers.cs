@@ -9,7 +9,7 @@ namespace Cuebot.Core.Transfer.Profile.Import;
 
 /// <summary>What the import of viewers writes to.</summary>
 internal sealed record ViewerImportServices(PointsService Points, UserVariables Variables, WatchTimeService Watch, AccountLinks Links, GroupStore Groups,
-    ViewerNotes Notes, YouTubeViewerKeeper YouTube, UserRegistry Users);
+    ViewerNotes Notes, YouTubeViewerKeeper YouTube, UserRegistry Users, Chat.AutoModeration.AutoModService Moderation);
 
 /// <summary>
 /// The viewers of the other bot: their points, watch time, notes, links and marks, the ones who still wait, and what the
@@ -158,6 +158,7 @@ public sealed partial class ImportedViewers : IImportStore, IDisposable
         {
             if (_state.Undo.LastOrDefault() is not { } step || _files.LoadRecord(step.Run) is not { } record) return [];
             var lost = new List<string>();
+            DescribeStrikes(record, lost);
             Say(ChangedSince(record), "1 viewer earned, spent or watched something in Cuebot since the import. That is taken back too.",
                 "{0:N0} viewers earned, spent or watched something in Cuebot since the import. That is taken back too.");
             var notes = _to.Notes.All();

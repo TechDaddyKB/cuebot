@@ -17,7 +17,10 @@ public static class ProfileImportFeatures
     public static IServiceCollection AddProfileImport(this IServiceCollection services)
     {
         services.TryAddSingleton<ISourceTextConverter, SourceTextConverter>();
+        services.AddSingleton<IImportStore, ModerationStore>();
+        services.AddSingleton<IProfileImportPart, ModerationImport>();
         services.AddCommunityImport();
+        services.AddSingleton<IImportStore, GameStore>();
         services.AddSingleton<ISourceStepTranslator, ChatStep>();
         services.AddSingleton<ISourceStepTranslator, WaitStep>();
         services.AddSingleton<ISourceStepTranslator, ContainerSteps>();
@@ -38,7 +41,8 @@ public static class ProfileImportFeatures
         ViewerQueueImport.Register(services);
         services.AddSingleton<IProfileImportPart, CounterImport>();
         services.AddSingleton<IProfileImportPart>(sp => new CommandImport(sp.GetServices<ISourceStepTranslator>(), sp.GetServices<ISourceStartTranslator>(),
-            sp.GetRequiredService<ISourceTextConverter>(), sp.GetRequiredService<IImportLinks>()));
+            sp.GetRequiredService<ISourceTextConverter>(), sp.GetRequiredService<IImportLinks>(),
+            sp.GetService<ChatGames.RoundCoordinator>()?.Reserved));
         services.AddSingleton<IProfileImportPart, TimerImport>();
         services.AddSingleton(sp => new ProfileImportService(sp.GetRequiredService<ProfileService>(), sp.GetRequiredService<CommandStore>(),
             sp.GetRequiredService<GlobalVariables>(), sp.GetRequiredService<AppPaths>(), sp.GetRequiredService<AppLog>(),

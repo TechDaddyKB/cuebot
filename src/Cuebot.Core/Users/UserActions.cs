@@ -27,10 +27,14 @@ internal static class UserParameters
 /// <summary>"First words" and "People in chat (every few minutes)" triggers.</summary>
 public sealed class UserTriggers(ChatHub hub) : ITriggerProvider
 {
+    internal Func<Transfer.Profile.Import.ImportedViewers>? Imported { get; init; }
+
     public IEnumerable<ITriggerType> GetTriggers() =>
     [
         new EventTriggerType("users.firstWords", UserParameters.Users, "First words", UserEvents.FirstWords,
-            [UserParameters.Platform(hub)], (e, s, _) => UserParameters.PlatformMatches(e.Args, s["platform"])),
+            [UserParameters.Platform(hub), new("welcome", "Imported welcome ID")],
+            (e, s, _) => UserParameters.PlatformMatches(e.Args, s["platform"]) && (s["welcome"].Length == 0 ||
+                Guid.TryParse(s["welcome"], out var id) && Imported?.Invoke().Welcomes(e.Args.GetString("platform"), e.Args.GetString("userId"), id) == true)),
         new EventTriggerType("users.presentViewers", UserParameters.Users, "People in chat (every few minutes)", UserEvents.PresentViewers,
             [UserParameters.Platform(hub)], (e, s, _) => UserParameters.PlatformMatches(e.Args, s["platform"])),
     ];

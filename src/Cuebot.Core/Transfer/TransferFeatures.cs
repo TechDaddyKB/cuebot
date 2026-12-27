@@ -27,7 +27,11 @@ public static class TransferFeatures
         services.AddSingleton<Func<SourceTextServices>>(sp => () => new(
             sp.GetService<Users.UserRegistry>(), sp.GetService<Points.PointsService>(), sp.GetService<Quotes.QuoteStore>(),
             sp.GetService<Chat.ChatHub>(), sp.GetService<Users.AccountLinks>(), sp.GetServices<ISourceTextProvider>(),
-            sp.GetService<Users.WatchTime.WatchTimeService>(), sp.GetService<Users.ViewerNotes>(), sp.GetService<ViewerQueues.ViewerQueue>()));
+            sp.GetService<Users.WatchTime.WatchTimeService>(), sp.GetService<Users.ViewerNotes>(), sp.GetService<ViewerQueues.ViewerQueue>())
+        {
+            LeftOut = (platform, id, name) => sp.GetService<Profile.Import.ImportedViewers>()?.State.Group is { } group &&
+                sp.GetService<Users.GroupStore>()?.GroupsOf(platform, id, name).Contains(group, StringComparer.OrdinalIgnoreCase) == true,
+        });
         services.AddSingleton(sp => new Profile.SourceProfileReader(sp.GetRequiredService<AppPaths>(), sp.GetService<AppLog>()));
         services.AddProfileImport();
         services.AddSingleton<IImportDependencySource>(sp => new CoreDependencySource(sp.GetServices<ImportAccount>, sp.GetServices<IConnectionStatus>,
