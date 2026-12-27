@@ -11,7 +11,7 @@ internal sealed record ImportedLayer(Guid Overlay, OverlayLayer Layer, OverlayEl
 
 /// <summary>
 /// Overlays and the layers an import puts on them. They share one store, because a layer needs its overlay: "page/id" is an
-/// overlay, "layer/id" a layer. A layer and its library item have the same id.
+/// overlay, "layer/id" a layer. Edited scripts get a separate library item for each version.
 /// </summary>
 internal sealed class OverlayImportStore(Func<OverlayStore> allOverlays, Func<ElementStore> allElements, Func<WidgetCodeStore> allCode, Func<WidgetLibrary> allItems) : IImportStore
 {
@@ -74,26 +74,53 @@ internal sealed class OverlayImportStore(Func<OverlayStore> allOverlays, Func<El
             var done = 0;
             try
             {
-                for (; done < steps.Count; done++) Apply(steps[done].Key, steps[done].After);
+                for (; done < steps.Count; done++)
+                {
+                    if (NewStatic(steps[done]) is not { } first)
+                    {
+                        Apply(steps[done].Key, steps[done].Before, steps[done].After);
+                        continue;
+                    }
+                    // Each update saves the whole page. Add neighbouring static layers in drawing order in one edit.
+                    var layers = new List<OverlayLayer> { first.Layer };
+                    while (done + 1 < steps.Count && NewStatic(steps[done + 1]) is { } next && next.Overlay == first.Overlay)
+                    {
+                        layers.Add(next.Layer);
+                        done++;
+                    }
+                    if (!Overlays.Update(first.Overlay, o => o.Layers.AddRange(layers)))
+                        throw new InvalidOperationException("The overlay of a layer is gone.");
+                }
             }
             catch
             {
                 for (; done >= 0; done--)
-                    if (done < steps.Count) Apply(steps[done].Key, steps[done].Before);
+                    if (done < steps.Count) Apply(steps[done].Key, steps[done].After, steps[done].Before);
                 throw;
             }
         }
         return Task.CompletedTask;
     }
 
+    private static ImportedLayer? NewStatic(ImportWrite write) =>
+        write.Before is null && write.After is not null && !IsPage(write.Key) &&
+        ImportJson.Read<ImportedLayer>(write.After) is { Element: null, Layer.ElementId: null } item ? item : null;
+
     public Exception? TrySave() => Elements.TrySave() ?? Overlays.TrySave();
 
-    private void Apply(string key, string? json)
+    private void Apply(string key, string? before, string? json)
     {
         var id = IdOf(key);
         if (IsPage(key)) ApplyPage(id, json is null ? null : ImportJson.Read<ImportedOverlay>(json));
-        else if (json is null) Remove(id);
-        else Put(ImportJson.Read<ImportedLayer>(json));
+        else
+        {
+            // The stale check verified this placement. Avoid copying every overlay for each layer.
+            var previous = before is null ? null : ImportJson.Read<ImportedLayer>(before);
+            var next = json is null ? null : ImportJson.Read<ImportedLayer>(json);
+            if (previous is not null && previous.Overlay != next?.Overlay) Library.RemoveLayer(previous.Overlay, id);
+            if (next is not null) Put(next, previous?.Layer.ElementId);
+            if (previous?.Layer.ElementId is { } old && old != next?.Layer.ElementId) DeleteOwned(id, old);
+        }
     }
 
     private void ApplyPage(Guid id, ImportedOverlay? page)
@@ -107,28 +134,36 @@ internal sealed class OverlayImportStore(Func<OverlayStore> allOverlays, Func<El
             Overlays.Put(new Overlay { Id = id, Name = page.Name, Width = page.Width, Height = page.Height });
     }
 
-    private void Put(ImportedLayer item)
+    // New code must never replace the version on a visible layer, including one reused from the library.
+    internal static Guid CodeId(Guid layer, WidgetCode code) =>
+        SourceProfileIds.Derive(layer.ToString("D"), ImportJson.Hash(ImportJson.Write(code)));
+
+    private void DeleteOwned(Guid layer, Guid element)
     {
-        if (Overlays.Get(item.Overlay) is null) throw new InvalidOperationException("The overlay of a layer is gone.");
+        if (element == layer || element == CodeId(layer, Code.Read(element))) Library.Delete(element);
+    }
+
+    private void Put(ImportedLayer item, Guid? previous)
+    {
         if (item is { Element: { } element, Code: { } panes })
         {
-            Code.Write(element.Id, panes);
-            if (!Elements.Update(element.Id, e => (e.Name, e.Type, e.Settings) = (element.Name, element.Type, element.Settings))) Elements.Add(element);
+            if (previous != element.Id && Elements.Get(element.Id) is not null)
+            {
+                // Undo can point back at a version that another layer still uses. Leave the streamer's edits alone.
+                if (Code.Read(element.Id) != panes) throw new ImportStaleException();
+            }
+            else
+            {
+                Code.Write(element.Id, panes);
+                if (!Elements.Update(element.Id, e => (e.Name, e.Type, e.Settings) = (element.Name, element.Type, element.Settings))) Elements.Add(element);
+            }
         }
-        foreach (var other in Overlays.All().Where(o => o.Id != item.Overlay && o.Layers.Any(l => l.Id == item.Layer.Id)))
-            Overlays.Update(other.Id, o => o.Layers.RemoveAll(l => l.Id == item.Layer.Id));
-        Overlays.Update(item.Overlay, o =>
+        if (!Overlays.Update(item.Overlay, o =>
         {
             var at = o.Layers.FindIndex(l => l.Id == item.Layer.Id);
             if (at < 0) o.Layers.Add(item.Layer);
             else o.Layers[at] = item.Layer;
-        });
-    }
-
-    private void Remove(Guid id)
-    {
-        foreach (var overlay in Overlays.All().Where(o => o.Layers.Any(l => l.Id == id))) Library.RemoveLayer(overlay.Id, id);
-        Library.Delete(id);   // stays when the streamer uses it on another layer
+        })) throw new InvalidOperationException("The overlay of a layer is gone.");
     }
 
     private static string Shown(string json, Func<bool, bool> visible)

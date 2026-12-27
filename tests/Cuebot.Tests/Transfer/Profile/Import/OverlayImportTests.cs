@@ -5,6 +5,7 @@ using Cuebot.Core.Overlays;
 using Cuebot.Core.Overlays.Widgets;
 using Cuebot.Core.Subathon;
 using Cuebot.Core.Transfer.Profile;
+using Cuebot.Core.Transfer.Profile.Destinations;
 using Cuebot.Core.Transfer.Profile.Import;
 using Cuebot.Core.Transfer.Profile.Reports;
 using Microsoft.Extensions.DependencyInjection;
@@ -45,6 +46,275 @@ public sealed class OverlayImportTests : IAsyncLifetime
     }
 
     private JsonObject Data(OverlayLayer layer) => WidgetCode.ParseObject(Host.Get<WidgetCodeStore>().Read(layer.ElementId!.Value).Data);
+    [Fact]
+    public async Task Secrets_in_widget_code_and_settings_do_not_reach_files_logs_reports_or_exports()
+    {
+        const string marker = "SamplePrivateValue123456789";
+        var widget = Add("Custom", 999, "");
+        widget["HTML"] = "<p>https://discord.com/api/webhooks/123/" + marker + "</p>";
+        widget["CSS"] = "body{background:url(https://streamelements.com/overlay/" + marker + ")}";
+        widget["Javascript"] = "const token = '" + marker + "';";
+        Add("Image", 1, "", "Image", 11)["FilePath"] = "https://example.invalid/media?token=" + marker;
+        var source = await _w.ReadAsync();
+        var report = MoveReportBuilder.Build(source);
+        await Host.ImportAsync(source);
+        var texts = new List<string> { Host.State(), MoveReportText.Text(report), MoveReportText.Html(report), MoveReportText.Anonymous(report) };
+        texts.AddRange(Host.Log.Recent().Select(e => e.ToString()));
+        texts.AddRange(Directory.GetFiles(Host.Folder, "*", SearchOption.AllDirectories).Select(File.ReadAllText));
+        using var file = new MemoryStream();
+        Host.Get<Cuebot.Core.Overlays.Sharing.OverlayPackages>().ExportOverlay(Overlay.Id, file, includeCustomCode: true);
+        using var package = new System.IO.Compression.ZipArchive(file, System.IO.Compression.ZipArchiveMode.Read);
+        foreach (var entry in package.Entries)
+        {
+            using var reader = new StreamReader(entry.Open());
+            var text = await reader.ReadToEndAsync();
+            Assert.DoesNotContain(Overlay.Token, text);
+            texts.Add(text);
+        }
+        Assert.DoesNotContain(texts, text => text.Contains(marker, StringComparison.Ordinal));
+        Assert.DoesNotContain(Overlay.Layers, l => l.Visible);
+    }
+
+    [Fact]
+    public async Task Thousands_of_widgets_are_imported_in_layer_order_and_do_not_change_on_repeat()
+    {
+        var updates = 0;
+        Overlays.Changed += _ => updates++;
+        for (var i = 0; i < 2000; i++) Add("Text", 0, $"'Text':'{i}'", "Text", i + 10)["Layer"] = 2000 - i;
+        var source = await _w.ReadAsync();
+        var plan = Host.Import.Planner.Plan(source);
+        Assert.Equal(2000, plan.Items.Count(i => i.Kind == "Widget" && i.IsWritten));
+        await Host.Import.ApplyAsync(plan);
+        var layers = Overlay.Layers;
+        Assert.Equal(2000, layers.Count);
+        Assert.Equal("1999", layers[0].Settings!["text"]!.ToString());
+        Assert.Equal("0", layers[^1].Settings!["text"]!.ToString());
+        Assert.InRange(updates, 1, 2);
+        Assert.False(Host.Import.Planner.Plan(source).HasChanges);
+    }
+
+    [Fact]
+    public async Task A_missing_widget_id_cannot_bind_to_another_widget_by_position()
+    {
+        Add("Text", 0, "'Text':'A'").Remove("ID");
+        var item = (await _w.ImportAsync()).Plan.Items.Single(i => i.Kind == "Widget");
+        Assert.Equal(ProfileImportStatus.Skipped, item.Status);
+        Assert.Contains(item.Reasons, r => r.Text == item.Why);
+    }
+
+    [Fact]
+    public async Task A_step_with_two_different_overlay_targets_never_changes_the_wrong_one()
+    {
+        Add("PersistentTimer", 8, "'InitialAmount':60", "Clock", 10);
+        Add("Goal", 11, "'Segments':[{'Name':'Finish','Amount':10}]", "Goal", 11);
+        _w.AddChat("Both", "both", [Step("OverlayActionModel", 5, new()
+        {
+            ["PersistentTimerID"] = Id(10), ["TimeAmount"] = "30", ["GoalID"] = Id(11), ["GoalAmount"] = "2",
+        })]);
+        var item = (await _w.ImportAsync()).Plan.Items.Single(i => i.Name == "Both");
+        Assert.Equal("note", ServiceStepTable.Show(Host.Action("Both").SubActions.Single()));
+        Assert.Contains(item.Reasons, r => r.Outcome >= MoveOutcome.NeedsYou);
+    }
+
+    [Fact]
+    public async Task Every_service_mode_reaches_the_report_and_import_through_the_reader()
+    {
+        var catalog = ProfileDestinationCatalog.Default;
+        var entries = catalog.ByArea[DestinationArea.Action].Where(e =>
+            int.Parse(e.Key.Split(':')[0], System.Globalization.CultureInfo.InvariantCulture) is 5 or 14 or 18 or 19 or >= 23 and <= 36 or >= 41 and <= 57).ToList();
+        Assert.Equal(296, entries.Count);
+        var seen = new HashSet<string>();
+        _w.Source.Json["DefaultStreamingSoftware"] = 1;
+        Add("PersistentTimer", 8, "'InitialAmount':60", "Clock", 10);
+        Add("Goal", 11, "'Segments':[{'Name':'Next','Amount':10}]", "Goals", 11);
+        foreach (var row in ServiceStepWorld.All) Chat(row.Step());
+        foreach (var target in new[] { 2, 5 })
+            Chat(Step("StreamingSoftwareActionModel", 18, new() { ["StreamingSoftwareType"] = target, ["ActionType"] = 0, ["ItemName"] = "Game" }));
+        Chat(Step("StreamingSoftwareActionModel", 18, new() { ["StreamingSoftwareType"] = 1, ["ActionType"] = 17, ["ItemName"] = "Game" }));
+        Chat(Step("VelumAvatarsActionModel", 57, new()));
+        foreach (var number in new[] { 0, 1, 2, 3, 4, 5, 6, 18 })
+        {
+            var type = catalog.LookupOverlayWidget(number).Key.Split(':')[1];
+            OverlayAction(new() { ["OverlayItemV3"] = new JsonObject { ["$type"] = $"Overlay{type}V3Model", ["Type"] = number } });
+        }
+        foreach (var field in new[] { "WidgetID", "StreamBossID", "EndCreditsID", "EventListID", "WheelID", "RunWidgetFunctionID" })
+            OverlayAction(new() { [field] = Id(10) });
+        OverlayAction(new() { ["EndCreditsID"] = Id(10), ["EndCreditsSectionID"] = Id(11) });
+        OverlayAction(new() { ["GoalID"] = Id(11), ["GoalAmount"] = "5" });
+        OverlayAction(new() { ["PersistentTimerID"] = Id(10), ["TimeAmount"] = "5" });
+        OverlayAction(new() { ["PersistentTimerID"] = Id(10), ["PauseUnpausePersistentTimer"] = true });
+
+        var source = await _w.ReadAsync();
+        var rules = new StepDestinations(catalog, 1, source.Widgets);
+        var items = (await Host.ImportAsync(source)).Plan.Items.Where(i => i.Group == MoveGroup.ChatCommands).ToDictionary(i => i.Name);
+        foreach (var command in source.Commands)
+        {
+            var step = Assert.Single(command.Steps);
+            var item = items[command.Name];
+            var matches = rules.Find(step);
+            foreach (var entry in matches.Where(e => e.IsKnown)) seen.Add(entry.Key);
+            var note = matches.Any(e => !e.IsKnown || e.Status is DestinationStatus.Kept or DestinationStatus.Secret or DestinationStatus.Planned)
+                || rules.Checks(step).Any(c => c.Blocks);
+            Assert.Equal((command.Name, note), (command.Name, ServiceStepTable.Show(Host.Action(command.Name).SubActions.Single()) == "note"));
+            Assert.Equal(note, item.Placeholders.Count != 0);
+            Assert.All(item.Placeholders, reason => Assert.Contains(item.Reasons, r => reason.EndsWith(r.Text, StringComparison.Ordinal)));
+        }
+        Assert.Empty(entries.Select(e => e.Key).Except(seen));
+
+        void Chat(JsonObject step)
+        {
+            var name = "command" + _w.Source.Commands.Count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            _w.AddChat(name, name, [step]);
+        }
+        void OverlayAction(JsonObject fields) => Chat(Step("OverlayActionModel", 5, fields));
+    }
+
+    [Fact]
+    public async Task Every_widget_kind_has_a_matching_report_and_import_decision()
+    {
+        var entries = ProfileDestinationCatalog.Default.ByArea[DestinationArea.OverlayWidget];
+        Assert.Equal(24, entries.Count);
+        foreach (var entry in entries)
+        {
+            var number = int.Parse(entry.Key.Split(':')[0], System.Globalization.CultureInfo.InvariantCulture);
+            var fields = number switch
+            {
+                0 => "'Text':'Hello'",
+                1 or 2 => "'FilePath':'https://example.invalid/media'",
+                4 or 998 or 999 => "'Javascript':'hello()'",
+                8 => "'InitialAmount':60",
+                9 => "'Displays':{'2':{'Type':2,'IsEnabled':true}}",
+                11 => "'Segments':[{'Name':'Finish','Amount':10}]",
+                16 => "'LeaderboardType':2",
+                20 => "'UseWithTwitchPolls':true",
+                _ => "",
+            };
+            Add(entry.Key.Split(':')[1], number, fields, entry.Key, number + 100);
+        }
+        var items = (await _w.ImportAsync()).Plan.Items.Where(i => i.Kind == "Widget").ToDictionary(i => i.Name);
+        Assert.Equal(entries.Count, items.Count);
+        foreach (var entry in entries)
+        {
+            var item = items[entry.Key];
+            var kept = item.Status == ProfileImportStatus.Skipped;
+            Assert.Equal(kept, Overlay.Layers.All(l => l.Name != item.Name));
+            if (kept) Assert.Contains(item.Reasons, r => r.Text == item.Why);
+            else Assert.All(item.Notes.Concat(item.KeptOff), text => Assert.Contains(item.Reasons, r => text == r.Text));
+            Assert.Equal((entry.Key, entry.Status is DestinationStatus.Kept or DestinationStatus.Planned), (entry.Key, kept));
+        }
+    }
+
+    [Fact]
+    public async Task A_changed_script_is_hidden_before_the_overlay_can_reload_it()
+    {
+        var widget = Add("Custom", 999, "'Javascript':'first()'");
+        await _w.ImportAsync();
+        Overlays.Update(Overlay.Id, o => o.Layers.Single().Visible = true);
+        var shownAtReload = false;
+        Host.Get<WidgetCodeStore>().Changed += id => shownAtReload |= Overlay.Layers.Any(l => l.Visible && l.ElementId == id);
+        widget["Javascript"] = "second()";
+        await _w.ImportAsync();
+        Assert.False(shownAtReload);
+        Assert.False(Overlay.Layers.Single().Visible);
+        await Host.Import.UndoAsync();
+        Assert.False(Overlay.Layers.Single().Visible);
+    }
+
+    [Fact]
+    public async Task New_code_cannot_run_on_a_layer_the_streamer_added_from_the_library()
+    {
+        var widget = Add("Custom", 999, "'Javascript':'first()'");
+        await _w.ImportAsync();
+        var second = Overlays.Create("Second");
+        var element = Overlays.All().First(o => o.Id != second.Id).Layers.Single().ElementId!.Value;
+        var copy = Host.Get<WidgetLibrary>().AddFromLibrary(second.Id, element)!;
+        widget["Javascript"] = "second()";
+        await _w.ImportAsync();
+        Assert.Equal("first()", Host.Get<WidgetCodeStore>().Read(copy.ElementId!.Value).Js);
+        Assert.True(Overlays.Get(second.Id)!.Layers.Single().Visible);
+    }
+
+    [Fact]
+    public async Task Changes_to_a_running_timer_keep_its_deadline_and_undo_keeps_the_streamers_layer()
+    {
+        var timer = Add("PersistentTimer", 8, "'InitialAmount':60", "Timer", 10);
+        Add("Goal", 11, "'Segments':[{'Name':'Finish','Amount':10}]", "Goal", 11);
+        await _w.ImportAsync();
+        var service = Host.Get<SubathonService>();
+        var id = service.Timers().Single().Id;
+        service.Start(id);
+        var deadline = service.Timer(id)!.EndsAt;
+        timer["InitialAmount"] = 500;
+        Overlays.Update(Overlay.Id, o => o.Layers.Single(l => l.Name == "Goal").X = 123);
+        await _w.ImportAsync();
+        Assert.Equal(deadline, service.Timer(id)!.EndsAt);
+        await Host.Import.UndoAsync();
+        Assert.Equal(deadline, service.Timer(id)!.EndsAt);
+        Assert.Equal(123, Overlay.Layers.Single(l => l.Name == "Goal").X);
+    }
+
+    [Fact]
+    public async Task Undo_preserves_the_streamers_goal_progress_and_manual_time_changes()
+    {
+        Add("PersistentTimer", 8, "'InitialAmount':60", "Timer", 10);
+        Add("Goal", 11, "'Segments':[{'Name':'Finish','Amount':10}]", "Goal", 11);
+        await _w.ImportAsync();
+        var service = Host.Get<SubathonService>();
+        service.SetTime(service.Timers().Single().Id, 120);
+        service.AddPoints(service.Goals().Single().Id, 3);
+        Assert.Equal(2, service.History(new()).Count);
+        await Host.Import.UndoAsync();
+        Assert.Equal(2, service.History(new()).Count);
+        Assert.Equal(3, Assert.Single(service.Goals()).Points);
+        Assert.Equal(120, Assert.Single(service.Timers()).RemainingSeconds);
+        Assert.Equal(2, Overlay.Layers.Count);
+    }
+
+    [Fact]
+    public async Task Very_large_widget_code_is_reported_and_never_written()
+    {
+        Add("Custom", 999, "")["HTML"] = new string('a', WidgetCode.MaxBytes + 1);
+        var item = (await _w.ImportAsync()).Plan.Items.Single(i => i.Kind == "Widget");
+        Assert.Equal(ProfileImportStatus.Skipped, item.Status);
+        Assert.Contains(item.Reasons, r => r.Text == item.Why);
+        Assert.Empty(Overlay.Layers);
+    }
+
+    [Fact]
+    public async Task Timers_and_goals_with_matching_names_each_show_their_own_progress()
+    {
+        Add("PersistentTimer", 8, "'InitialAmount':60", "Live", 10);
+        Add("PersistentTimer", 8, "'InitialAmount':120", "LIVE", 11);
+        Add("Goal", 11, "'Segments':[{'Amount':10}]", "Target", 12);
+        Add("Goal", 11, "'Segments':[{'Amount':20}]", "Target", 13);
+        await _w.ImportAsync();
+        var service = Host.Get<SubathonService>();
+        Assert.Equal(["Live", "LIVE (2)"], service.Timers().Select(t => t.Name));
+        Assert.Equal(["Target", "Target (2)"], service.Goals().Select(g => g.Name));
+        Assert.Equal(["Live", "LIVE (2)", "Target", "Target (2)"], Overlay.Layers.Select(l => (Data(l)["timer"] ?? Data(l)["goal"])!.ToString()));
+        Assert.False((await _w.ImportAsync()).Plan.HasChanges);
+    }
+
+    [Fact]
+    public async Task Unnamed_goals_keep_their_thresholds()
+    {
+        Add("Goal", 11, "'Segments':[{'Amount':10},{'Name':'Finish','Amount':25}]");
+        await _w.ImportAsync();
+        Assert.Equal([10d, 35d], Host.Get<SubathonService>().Goals().Single().Steps.Select(s => s.Points));
+    }
+
+    [Theory]
+    [InlineData("PersistentTimer", 8, "'InitialAmount':1e100")]
+    [InlineData("Goal", 11, "'Segments':[{'Name':'A','Amount':1e308},{'Name':'B','Amount':1e308}]")]
+    public async Task Impossible_amounts_are_reported_before_a_timer_or_goal_is_created(string type, int number, string fields)
+    {
+        Add(type, number, fields);
+        var item = (await _w.ImportAsync()).Plan.Items.Single(i => i.Kind == "Widget");
+        Assert.Equal(ProfileImportStatus.Skipped, item.Status);
+        Assert.Contains(item.Reasons, r => r.Text == item.Why);
+        Assert.Empty(Overlay.Layers);
+    }
+
 
     // One row for each kind of widget that comes over: its settings, what it becomes, and the differences told.
     [Theory]
@@ -265,6 +535,7 @@ public sealed class OverlayImportTests : IAsyncLifetime
     public async Task A_crash_in_the_middle_leaves_nothing_behind(string at)
     {
         Add("PersistentTimer", 8, "'InitialAmount':60", "Marathon", 10);
+        Add("Goal", 11, "'Segments':[{'Name':'Finish','Amount':10}]", "Goal", 11);
         Host.Import.Transaction.Written = step =>
         {
             if (step != at) return;
@@ -281,9 +552,11 @@ public sealed class OverlayImportTests : IAsyncLifetime
         await _w.ImportAsync();
         var other = _w.Open("crashed");
         Assert.Single(other.Get<SubathonService>().Timers());
+        Assert.Single(other.Get<SubathonService>().Goals());
         Assert.Equal(at == "overlay" ? 1 : 0, other.Get<OverlayStore>().All().Count);
         Assert.False(other.Import.Recover()!.Finished);
         Assert.Empty(other.Get<SubathonService>().Timers());
+        Assert.Empty(other.Get<SubathonService>().Goals());
         Assert.Empty(other.Get<OverlayStore>().All());
     }
 

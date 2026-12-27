@@ -33,6 +33,8 @@ internal sealed class OverlayImport(OverlayStore overlays, SubathonService subat
     {
         var pages = new Dictionary<Guid, (Guid Overlay, string? Problem)>();
         foreach (var page in builder.Source.OverlayPages) pages.TryAdd(page.OwnId, Page(builder, page.Id, page.Name, page.Fields));
+        var timerNames = subathon.Timers().ToDictionary(t => t.Id, t => t.Name);
+        var goalNames = subathon.Goals().ToDictionary(g => g.Id, g => g.Name);
         // Lower layers first, as the overlay draws them.
         foreach (var widget in builder.Source.Widgets.Where(w => w.Id.Section == SourceSection.Widgets).OrderBy(w => w.Fields.Map("Item").Number("Layer")))
         {
@@ -52,7 +54,7 @@ internal sealed class OverlayImport(OverlayStore overlays, SubathonService subat
             if (!pages.TryGetValue(pageId, out var page))
                 pages[pageId] = page = Page(builder, new SourceId(SourceSection.OverlayPages, pageId.ToString("D")), "", SourceFields.Empty);
             if (page.Problem is { } problem) item.Skip(problem);
-            else Widget(builder, widget, plan, item, page.Overlay);
+            else Widget(builder, widget, plan, item, page.Overlay, timerNames, goalNames);
         }
         foreach (var widget in builder.Source.Widgets.Where(w => w.Id.Section == SourceSection.OldWidgets)) builder.Item(widget.Id).Skip("It is a widget of an old kind that the other bot no longer uses. Make it again in Cuebot.");
     }
@@ -68,15 +70,18 @@ internal sealed class OverlayImport(OverlayStore overlays, SubathonService subat
         {
             var code = builder.IdOf(id, CodeRole);
             var title = name + " (your code)";
-            var layer = new OverlayLayer { Id = code, Name = title, Type = OverlayLayerTypes.Custom, ElementId = code, Visible = false, Width = WidgetPlace.CanvasWidth, Height = WidgetPlace.CanvasHeight };
-            item.Put(OverlayImportStore.Id, CodeRole, new ImportedLayer(overlay, layer, Element(code, title), Panes(fields, fields.Text("Head"), [])), key: OverlayImportStore.LayerKey(code));
+            var panes = Panes(fields, fields.Text("Head"), []);
+            var element = OverlayImportStore.CodeId(code, panes);
+            var layer = new OverlayLayer { Id = code, Name = title, Type = OverlayLayerTypes.Custom, ElementId = element, Visible = false, Width = WidgetPlace.CanvasWidth, Height = WidgetPlace.CanvasHeight };
+            item.Put(OverlayImportStore.Id, CodeRole, new ImportedLayer(overlay, layer, Element(element, title), panes), key: OverlayImportStore.LayerKey(code));
         }
         if (builder.Options.Leave.Contains(id)) return (overlay, "You left out its overlay.");
         var gone = builder.IsKnown(id, PageRole) && overlays.Get(overlay) is null && !builder.Options.TakeBackupVersion.Contains(id);
         return (overlay, gone ? "You deleted its overlay in Cuebot." : null);
     }
 
-    private void Widget(ProfileImportBuilder builder, SourceWidget widget, WidgetPlan plan, ProfileImportDraft item, Guid overlay)
+    private void Widget(ProfileImportBuilder builder, SourceWidget widget, WidgetPlan plan, ProfileImportDraft item, Guid overlay,
+        Dictionary<string, string> timerNames, Dictionary<string, string> goalNames)
     {
         var name = MoveTexts.Line(widget.Name) is { Length: > 0 } line ? line : "Widget";
         var place = WidgetPlace.For(widget.Fields.Map("Item"), plan.Target);
@@ -90,12 +95,12 @@ internal sealed class OverlayImport(OverlayStore overlays, SubathonService subat
             var id = TimerId(builder, widget);
             if (plan.Timer is { } timer)
             {
-                (timer.Id, timer.Name) = (id, Free(subathon.Timers().Select(t => (t.Id, t.Name)), id, name));
+                (timer.Id, timer.Name) = (id, Free(timerNames, id, name));
                 plan.Settings["timer"] = timer.Name;
             }
             if (plan.Ladder is { } ladder)
             {
-                (ladder.Id, ladder.Name) = (id, Free(subathon.Goals().Select(g => (g.Id, g.Name)), id, name));
+                (ladder.Id, ladder.Name) = (id, Free(goalNames, id, name));
                 plan.Settings["goal"] = ladder.Name;
             }
             item.Put(SubathonImportStore.Id, TimerRole, new ImportedSubathon(plan.Timer, plan.Ladder), key: id);
@@ -112,13 +117,14 @@ internal sealed class OverlayImport(OverlayStore overlays, SubathonService subat
         {
             var id = builder.IdOf(widget.Id, role);
             var whole = role == CodeRole;
+            var element = whole ? OverlayImportStore.CodeId(id, made!) : id;
             var layer = new OverlayLayer
             {
-                Id = id, Name = title, Type = made is null ? plan.Target : OverlayLayerTypes.Custom, ElementId = made is null ? null : id, Visible = visible,
+                Id = id, Name = title, Type = made is null ? plan.Target : OverlayLayerTypes.Custom, ElementId = made is null ? null : element, Visible = visible,
                 X = whole ? 0 : place.X, Y = whole ? 0 : place.Y, Width = whole ? WidgetPlace.CanvasWidth : place.Width, Height = whole ? WidgetPlace.CanvasHeight : place.Height,
                 Settings = made is null ? plan.Settings : null,
             };
-            item.Put(OverlayImportStore.Id, role, new ImportedLayer(overlay, layer, made is null ? null : Element(id, title, whole || plan.Target == "chatbox" ? null : plan.Target), made), key: OverlayImportStore.LayerKey(id), wasOn: wasOn);
+            item.Put(OverlayImportStore.Id, role, new ImportedLayer(overlay, layer, made is null ? null : Element(element, title, whole || plan.Target == "chatbox" ? null : plan.Target), made), key: OverlayImportStore.LayerKey(id), wasOn: wasOn);
         }
     }
 
@@ -135,11 +141,11 @@ internal sealed class OverlayImport(OverlayStore overlays, SubathonService subat
         string.Join('\n', new[] { head, from.Text("HTML") }.Where(p => !string.IsNullOrWhiteSpace(p))), from.Text("CSS") ?? "", from.Text("Javascript") ?? "", "{}", values.ToJsonString());
 
     /// <summary>A name that no other timer has: steps find timers by name too.</summary>
-    private static string Free(IEnumerable<(string Id, string Name)> all, string id, string wanted)
+    private static string Free(Dictionary<string, string> names, string id, string wanted)
     {
-        var list = all.ToList();
-        if (list.FirstOrDefault(t => t.Id == id) is { Name: not null } own && own.Name.StartsWith(wanted, StringComparison.Ordinal)) return own.Name;
-        return BundleImporter.UniqueName(wanted, list.Where(t => t.Id != id).Select(t => t.Name).ToHashSet(StringComparer.OrdinalIgnoreCase));
+        if (names.TryGetValue(id, out var own) && own.StartsWith(wanted, StringComparison.Ordinal)) return own;
+        names.Remove(id);
+        return names[id] = BundleImporter.UniqueName(wanted, names.Values.ToHashSet(StringComparer.OrdinalIgnoreCase));
     }
 
     private static string Reason(SourceWidget widget)

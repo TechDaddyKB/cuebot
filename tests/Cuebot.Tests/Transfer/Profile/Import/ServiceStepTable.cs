@@ -48,6 +48,11 @@ public static class ServiceStepTable
             "obs.setBrowserUrl(input=Web, url=https://example.org) + obs.setSourceVisibility(scene=Game, source=Web, state=Visible)"),
         Obs(4, "'ItemName':'Cam','ParentName':'Game','Visible':true,'SourceDimensions':{'X':10,'Y':-20,'Rotation':90,'XScale':0.5,'YScale':1.5}",
             "obs.setSourceTransform(scene=Game, source=Cam, positionX=10, positionY=-20, scaleX=0.5, scaleY=1.5, rotation=90) + obs.setSourceVisibility(scene=Game, source=Cam, state=Visible)"),
+        Obs(1, "'ItemName':'Cam','Visible':'no'", Note) with { Name = "Invalid visibility" },
+        Obs(4, "'ItemName':'Cam','SourceDimensions':{'X':false}", Note) with { Name = "Invalid dimensions" },
+        Obs(0, "'ItemName':42", Note, "No scene") with { Name = "Numeric scene name" },
+        Obs(8, "'ItemName':'Blur','ParentName':['Cam'],'Visible':true", Note, "No source") with { Name = "List for a filter source" },
+        Obs(1, "'ItemName':'Cam','ParentName':42,'Visible':true", Note) with { Name = "Invalid parent is not the live scene" },
         Obs(5, "'Visible':false", "obs.streaming(mode=Toggle)"),
         Obs(6, "'Visible':false", "obs.replayBuffer(mode=Save)"),
         Obs(7, "'ItemName':'Show'", "obs.setSceneCollection(sceneCollection=Show)"),
@@ -94,13 +99,25 @@ public static class ServiceStepTable
         MeldScene(8, "'ItemName':'Blur','ParentName':'Cam'", Note, "could not do this in Meld Studio either"),
 
         // Twitch
+        Twitch(2, "'Username':42", Note) with { Name = "Malformed VIP target" },
+        Twitch(33, "'Username':'$username'", "core.switch(input=%platform%, cases=Twitch)", "only runs for a Twitch viewer") with { Name = "Twitch viewer name from another chat" },
         Twitch(1, "'Username':'bob'", "twitch.startRaid(user=bob)"),
         Twitch(2, "'Username':'bob'", "twitch.addVip(user=bob)"),
         Twitch(2, "'Username':'bob','VIPUserAutomaticRemovalDurationSpan':{'Amount':3,'Type':3}", "twitch.addVip(user=bob)", "does not take the VIP status away") with { Name = "Twitch 2 for some days" },
-        Twitch(3, "'Username':''", "twitch.removeVip(user=)"),
+        Twitch(3, "'Username':''", "core.switch(input=%platform%, cases=Twitch)", "only runs for a Twitch viewer"),
         Twitch(4, "'AdLength':60", "twitch.runAd(length=60)", NoAnswer),
+        Twitch(4, "", "twitch.runAd(length=60)", NoAnswer) with { Name = "Default ad length" },
+        Twitch(4, "'AdLength':4294967326", Note, "length of the ad") with { Name = "Invalid ad length" },
+        Twitch(20, "'CustomTags':[]", "twitch.clearTags()") with { Name = "Remove all tags" },
+        Twitch(23, "'ContentClassificationLabelIDs':false", Note) with { Name = "Malformed labels" },
+        Twitch(25, "'ChatSettingsNonModeratorChatDuration':2", Note) with { Name = "Only chat delay" },
+        Twitch(8, "'PollTitle':'Next?','PollDurationSeconds':0,'PollChoices':['A','B']", Note) with { Name = "Invalid poll length" },
+        Twitch(9, "'PredictionTitle':'Win?','PredictionDurationSeconds':2000,'PredictionOutcomes':['A','B']", Note) with { Name = "Invalid prediction length" },
+        Twitch(4, "'AdLength':'bad'", Note) with { Name = "Unreadable ad length" },
         Twitch(5, "'ClipTitle':'Wow','ShowInfoInChat':true", "twitch.createClip(title=Wow) + twitch.sendMessage(message=New clip: %clipUrl%)", "with its own words"),
         Twitch(6, "'StreamMarkerDescription':'Here'", "twitch.createMarker(description=Here)", NoAnswer),
+        Twitch(7, "'ChannelPointRewardID':'obsolete'", Note, "choose the new reward") with { Name = "Old Twitch reward ID" },
+        Twitch(7, "'ChannelPointRewardName':'Stretch','ChannelPointRewardUpdateCooldownsAndLimits':true,'ChannelPointRewardGlobalCooldownString':'9999999999'", Note) with { Name = "Impossible reward cooldown" },
         Twitch(7, "'ChannelPointRewardID':'r1','ChannelPointRewardName':'Hydrate','ChannelPointRewardDescription':'Drink','ChannelPointRewardState':true,'ChannelPointRewardPaused':false,'ChannelPointRewardBackgroundColor':'#112233','ChannelPointRewardCostString':'250','ChannelPointRewardUpdateCooldownsAndLimits':true,'ChannelPointRewardMaxPerStreamString':'5','ChannelPointRewardMaxPerUserString':'2','ChannelPointRewardGlobalCooldownString':'3'",
             "twitch.setRewardEnabled(reward=Hydrate, enabled=true) + twitch.setRewardPaused(reward=Hydrate, paused=false) + twitch.updateReward(reward=Hydrate, prompt=Drink, cost=250) + twitch.setRewardColor(reward=Hydrate, color=#112233)" +
             " + twitch.setRewardMaxPerStream(reward=Hydrate, max=5) + twitch.setRewardMaxPerUser(reward=Hydrate, max=2) + twitch.setRewardCooldown(reward=Hydrate, seconds=180)", RewardAgain),
@@ -117,7 +134,8 @@ public static class ServiceStepTable
         Twitch(18, "'Text':'New title'", "twitch.setTitle(title=New title)"),
         Twitch(19, "'Text':'Chess'", "twitch.setGame(game=Chess)"),
         Twitch(20, "'CustomTags':['cozy','english']", "twitch.setTags(tags=cozy, english)"),
-        Twitch(21, "'Message':'Hi','Color':2", "twitch.sendAnnouncement(message=Hi, color=green)", "uses the default sender"),
+        Twitch(21, "'Message':'Hi','Color':2", "twitch.sendAnnouncement(message=Hi, color=green)"),
+        Twitch(21, "'Message':'Hi','SendAnnouncementAsStreamer':false", "twitch.sendAnnouncement(message=Hi, color=primary)", "as the streamer") with { Name = "Announce as bot" },
         Twitch(22, "'Username':'bob'", "twitch.sendShoutout(user=bob)"),
         Twitch(23, "'ContentClassificationLabelIDs':['Gambling']", "twitch.setContentLabel(label=DrugsIntoxication, enabled=false) + twitch.setContentLabel(label=SexualThemes, enabled=false)" +
             " + twitch.setContentLabel(label=ViolentGraphic, enabled=false) + twitch.setContentLabel(label=Gambling, enabled=true) + twitch.setContentLabel(label=ProfanityVulgarity, enabled=false)"),
@@ -132,13 +150,15 @@ public static class ServiceStepTable
         Twitch(32, "'Username':'bob'", "twitch.removeSuspiciousStatus(user=bob)"),
         Twitch(33, "'Username':'bob','BlockUserReason':1", "twitch.blockUser(user=bob)", "reason for the block"),
         Twitch(34, "'Username':'bob'", "twitch.unblockUser(user=bob)"),
-        Twitch(35, "'RedemptionStatus':1", "twitch.updateRedemption(status=Cancel)", RewardAgain),
+        Twitch(35, "'RedemptionStatus':1", "core.switch(input=%platform%, cases=Twitch)", RewardAgain),
 
         // The other platforms
         Row("YouTube", 29, 0, "'Title':'T','Description':'D'", "youtube.setTitleAndDescription(title=T, description=D)"),
         Row("Kick", 44, 0, "'Text':'T'", "kick.setTitle(title=T)", KickNoAnswer),
         Row("Kick", 44, 1, "'Text':'Chess'", "kick.setCategory(category=Chess)", KickNoAnswer),
         Row("Kick", 44, 2, "'CustomTags':['cozy','english']", "kick.setTags(tags=cozy, english)", KickNoAnswer),
+        Row("Kick", 44, 2, "'CustomTags':[]", "kick.setTags(tags=)", KickNoAnswer) with { Name = "Remove Kick tags" },
+        Row("Kick", 44, 3, "'ChannelPointRewardID':'old'", Note, "choose the new reward") with { Name = "Old Kick reward ID" },
         Row("Kick", 44, 3, "'ChannelPointRewardID':'r1','ChannelPointRewardName':'Hydrate','ChannelPointRewardDescription':'Drink','ChannelPointRewardState':true,'ChannelPointRewardPaused':true,'ChannelPointRewardBackgroundColor':'#112233','ChannelPointRewardCostString':'250'",
             "kick.setRewardEnabled(reward=Hydrate, enabled=true) + kick.setRewardPaused(reward=Hydrate, paused=true) + kick.setRewardDescription(reward=Hydrate, description=Drink) + kick.setRewardCost(reward=Hydrate, cost=250) + kick.setRewardColor(reward=Hydrate, color=#112233)", KickAgain),
         new("A message to YouTube", "PlatformMessage", 47, "'ChatText':'Hi','Platform':3", "chat.send(platform=YouTube, message=Hi)"),
@@ -156,6 +176,7 @@ public static class ServiceStepTable
         new("Somebody anywhere", "UserLookup", 48, "'UsernameOrID':'bob','Platform':99999", Note, "Choose which one"),
 
         // Services
+        Row("Discord", 14, 0, "'ChannelID':12,'MessageText':'Hi'", Note, "No channel") with { Name = "Numeric Discord channel" },
         Row("Discord", 14, 0, "'ChannelID':'12','MessageText':'Hi'", "discord.sendMessage(channel=12, text=Hi)"),
         Row("Discord", 14, 0, "'ChannelID':'12','MessageText':'Hi','FilePath':'Z:\\\\a.png|Z:\\\\b.png|https://example.org/c.png'",
             "discord.sendFile(channel=12, path=Z:\\a.png, text=Hi) + discord.sendFile(channel=12, path=Z:\\b.png)", "from this computer only", "message of its own") with { Name = "Discord 0 with files" },
@@ -203,12 +224,17 @@ public static class ServiceStepTable
         Meld(3, "'AudioTrackName':'Mic','State':true", "meldstudio.setTrackMuted(track=Mic, state=Muted)"),
         Meld(4, "'AudioTrackName':'Mic','State':null", "meldstudio.setTrackMonitoring(track=Mic, state=Toggle)"),
         Meld(5, "'AudioTrackName':'Mic','AudioTrackGain':-20", "meldstudio.setTrackGain(track=Mic, gain=0.1)"),
+        Meld(1, "'SceneName':false,'LayerName':'Cam'", Note) with { Name = "Invalid Meld scene" },
+        Meld(2, "'EffectName':'Blur'", Note) with { Name = "Meld effect without a layer" },
+        Meld(5, "'AudioTrackName':'Mic','AudioTrackGain':'bad'", Note) with { Name = "Invalid gain is not full volume" },
+        Meld(7, "'State':'false'", Note) with { Name = "Invalid stream state is not a toggle" },
         Meld(6, "", "meldstudio.takeScreenshot()"),
         Meld(7, "'State':true", "meldstudio.streaming(state=Start)"),
         Meld(8, "'State':false", "meldstudio.recording(state=Stop)"),
         Meld(9, "", "meldstudio.recordClip()"),
         Row("LumiaStream", 36, 0, "'CommandType':1,'CommandName':'Party'", "lumia.sendCommand(command=Party, commandType=twitch-points)"),
         Row("LumiaStream", 36, 0, "'CommandType':3,'CommandName':'Party'", Note, "no longer exist") with { Name = "LumiaStream 0 for a platform that closed" },
+        Row("LumiaStream", 36, 1, "'ColorDuration':1000000000000000000000000000", Note) with { Name = "Impossible light duration" },
         Row("LumiaStream", 36, 1, "'ColorHex':'#112233','ColorBrightness':80,'ColorTransition':0.5,'ColorDuration':3,'ColorHold':true",
             "lumia.setColor(color=#112233, brightness=80, duration=3000, transition=500, hold=true)"),
         new("PolyPop", "PolyPop", 31, "'AlertName':'Boom','Variables':{'who':'bob','n':'2'}", "polypop.triggerAlert(alertName=Boom, variables=who=bob/n=2)"),
@@ -216,6 +242,7 @@ public static class ServiceStepTable
             "mtion.sendTrigger(trigger=t1, parameters=0=a/2=3)", "right clubhouse is open"),
         Row("TITS", 34, 0, "'ThrowItemID':'i1','ThrowDelayTime':0.25,'ThrowAmount':'5'", "tits.throwItem(item=i1, delay=0.25, amount=5)"),
         Row("TITS", 34, 1, "'TriggerID':'t1'", "tits.activateTrigger(trigger=t1)"),
+        Row("Warudo", 55, 0, "'Message':'$message'", Note) with { Name = "Viewer text in Warudo" },
         Row("Warudo", 55, 0, "'Message':'{}'", "warudo.webSocketMessage(message={})", "Check the message before enabling it"),
 
         // Avatars and voices
@@ -238,6 +265,8 @@ public static class ServiceStepTable
         Row("VTSPog", 41, 2, "'AudioFilePath':'Z:\\\\a.mp3'", "audio.playSound(file=Z:\\a.mp3, wait=false)", "output through the pet"),
 
         // The overlay
+        new("Fractional sound volume", "Overlay", 5, "'OverlayItemV3':{'$type':'OverlaySoundV3Model','Type':7,'FilePath':'ding.wav','Volume':0.333}", "audio.playSound(file=ding.wav, volume=33, wait=false)", "not in the overlay"),
+        new("Remote overlay sound", "Overlay", 5, "'OverlayItemV3':{'$type':'OverlaySoundV3Model','Type':7,'FilePath':'https://example.invalid/sound.mp3'}", Note),
         new("An overlay sound", "Overlay", 5, "'OverlayItemV3':{'$type':'OverlaySoundV3Model','Type':7,'FilePath':'Z:\\\\a.mp3','Volume':0.4}", "audio.playSound(file=Z:\\a.mp3, volume=40, wait=false)", "not in the overlay"),
     ];
 

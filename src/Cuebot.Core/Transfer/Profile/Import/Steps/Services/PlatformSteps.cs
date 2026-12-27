@@ -26,8 +26,7 @@ internal sealed class PlatformSteps() : ServiceStep("YouTubeActionModel", "KickA
 
     private static List<SubActionDefinition> Reward(SourceFields f, SourceStepContext context)
     {
-        var name = context.Text(f.Text("ChannelPointRewardName"));
-        var reward = name.Trim().Length > 0 ? name : f.Text("ChannelPointRewardID") ?? "";
+        var reward = context.Text(f.Text("ChannelPointRewardName"));
         var (text, cost) = (context.Text(f.Text("ChannelPointRewardDescription")), TwitchStep.Price(f, context));
         var color = context.Text(f.Text("ChannelPointRewardBackgroundColor"));
         var steps = new List<SubActionDefinition>

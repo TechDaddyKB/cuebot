@@ -1,7 +1,9 @@
 using System.Globalization;
+using System.Text;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Cuebot.Core.Overlays;
+using Cuebot.Core.Overlays.Widgets;
 using Cuebot.Core.Subathon;
 
 namespace Cuebot.Core.Transfer.Profile.Reports;
@@ -44,7 +46,17 @@ internal sealed partial class WidgetPlan
     {
         var plan = new WidgetPlan(widget);
         if (widget.Id.Section != SourceSection.Widgets || !widget.IsKnown || widget.Type is not { } type) return plan;
+        if (widget.OwnId is null || widget.OwnId == Guid.Empty)
+        {
+            plan.None("This widget has no ID. Save it again before importing.");
+            return plan;
+        }
         plan.HasOwnCode = StandardWidgetCode.Own(widget).Count > 0;
+        if (plan.HasOwnCode && TooLarge(plan._item, plan.OwnValues().ToJsonString()))
+        {
+            plan.None(TooMuchCode);
+            return plan;
+        }
         plan.Make(type.Number);
         if (plan.Target.Length == 0) return plan;
         plan.Shared();
@@ -69,7 +81,6 @@ internal sealed partial class WidgetPlan
             case Leaderboard: LeaderWidget(); break;
             case PersistentEmotes: EmoteWidget(); break;
             case Poll: PollWidget(); break;
-            case 5 or 7 or 18: None("Cuebot shows or plays this only when an action does it, not as a widget that stays."); break;
         }
     }
 
@@ -128,7 +139,8 @@ internal sealed partial class WidgetPlan
             if (_item.Text("StartTime") is { Length: > 0 } start && start is not ("0" or "00:00:00") || _item.Number("StartTime") > 0) Differs("The video starts at its beginning.");
         }
         var file = _item.Text("FilePath") ?? "";
-        if (Uri.TryCreate(file, UriKind.Absolute, out var address) && address.Scheme is "http" or "https" && !HasTextCodes(file)) Settings["url"] = file;
+        if (file.Contains("[[redacted:", StringComparison.Ordinal)) NeedsYou($"Choose the {name} again. Its address contained private information.");
+        else if (Uri.TryCreate(file, UriKind.Absolute, out var address) && address.Scheme is "http" or "https" && !HasTextCodes(file)) Settings["url"] = file;
         else if (FileName(file) is { Length: > 0 } own) NeedsYou($"Choose the {name} again in the overlay: {own}");
         else NeedsYou($"Choose the {name} in the overlay.");
     }
@@ -141,21 +153,27 @@ internal sealed partial class WidgetPlan
             return;
         }
         Target = Code;
-        OwnValues();
         NeedsYou("It is your own code, made for the other bot. Read it, change what does not work in Cuebot, then show the layer.");
     }
 
+    private const string TooMuchCode = "The widget code is larger than 5 MB. Shorten it before importing again.";
+
+    private static bool TooLarge(SourceFields fields, string data) =>
+        new[] { "Head", "HTML", "CSS", "Javascript" }.Sum(key => Encoding.UTF8.GetByteCount(fields.Text(key) ?? ""))
+        + Encoding.UTF8.GetByteCount(data) + 3 > WidgetCode.MaxBytes;
+
     /// <summary>A page of the source that nobody changed holds only the places where the widgets go.</summary>
-    public static bool HasPageCode(SourceFields page) =>
+    public static bool HasPageCode(SourceFields page) => !TooLarge(page, "{}") && (
         !string.IsNullOrWhiteSpace(page.Text("Head"))
-        || new[] { "HTML", "CSS", "Javascript" }.Any(p => page.Text(p)?.Trim() is { Length: > 0 } text && text != "{" + p + "}");
+        || new[] { "HTML", "CSS", "Javascript" }.Any(p => page.Text(p)?.Trim() is { Length: > 0 } text && text != "{" + p + "}"));
 
     /// <summary>What an overlay page is told, besides the reason of the list.</summary>
     public static IEnumerable<string> PageNotes(SourceFields page)
     {
         yield return "The overlay is 1920 by 1080. Change its size if your page had another one.";
         yield return "Add the new address of the overlay to your streaming program.";
-        if (HasPageCode(page)) yield return "The page had code of its own. It is kept as a hidden layer. Read it before you show it.";
+        if (TooLarge(page, "{}")) yield return TooMuchCode;
+        else if (HasPageCode(page)) yield return "The page had code of its own. It is kept as a hidden layer. Read it before you show it.";
     }
 
     /// <summary>What the saved code gets where it names a setting between braces.</summary>
@@ -183,7 +201,7 @@ internal sealed partial class WidgetPlan
     private void TimerWidget()
     {
         var seconds = _item.Number("InitialAmount");
-        if (!double.IsFinite(seconds) || seconds < 1)
+        if (!double.IsFinite(seconds) || seconds is < 1 or > int.MaxValue)
         {
             None("Its starting time could not be read.");
             return;
@@ -212,12 +230,20 @@ internal sealed partial class WidgetPlan
         // Each amount counts from the last one, unless they were saved as totals.
         if (_item.Integer("SegmentType") == 0)
             for (var i = 1; i < steps.Count; i++) steps[i] = steps[i] with { Points = steps[i].Points + steps[i - 1].Points };
+        if (steps.Any(s => !double.IsFinite(s.Points)))
+        {
+            None("The goal amounts add up to a number that is too large.");
+            return;
+        }
         var start = _item.Number("StartingAmountCustom") is var n && double.IsFinite(n) && n > 0 ? n : 0;
         switch (_item.Choice("GoalType")?.Number ?? 0)
         {
             case 0:
                 Target = "goalladder";
-                Ladder = new GoalLadder { Points = start, Steps = SubathonService.SortSteps(steps.Select(s => new GoalStep { Name = s.Name, Points = s.Points })), Values = Values() };
+                Ladder = new GoalLadder { Points = start, Steps = SubathonService.SortSteps(steps.Select((s, i) => new GoalStep
+                {
+                    Name = s.Name.Length > 0 ? s.Name : "Goal " + (i + 1).ToString(CultureInfo.InvariantCulture), Points = s.Points,
+                })), Values = Values() };
                 Settings["flash"] = true;
                 Style("textSize", "textColor", 8, 80);
                 break;

@@ -78,6 +78,18 @@ public sealed class ServiceStepTests(ServiceStepWorld world) : IClassFixture<Ser
         else Assert.True(item.Outcome <= MoveOutcome.NeedsYou, item.Outcome.ToString());
     }
 
+    [Theory]
+    [InlineData("Twitch 3", "twitch.removeVip", "user", "")]
+    [InlineData("Twitch 35", "twitch.updateRedemption", "status", "Cancel")]
+    public void A_viewer_or_redemption_id_only_reaches_its_own_platform(string name, string type, string key, string value)
+    {
+        var guard = world.Step(name);
+        Assert.Equal("core.switch", guard.Type);
+        Assert.Empty(guard.Branches["Default"]);
+        var step = Assert.Single(guard.Branches["Twitch"]);
+        Assert.Equal((type, value), (step.Type, step.Parameters[key]));
+    }
+
     [Fact]
     public void Every_mode_of_the_list_has_a_row()
     {

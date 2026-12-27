@@ -3,7 +3,7 @@ using Cuebot.Core.Subathon;
 namespace Cuebot.Core.Transfer.Profile.Import;
 
 /// <summary>A subathon timer or a goal as import data: one of the two, without how far it is.</summary>
-/// <param name="InUse">The timer was started. Then an undo leaves it alone.</param>
+/// <param name="InUse">The timer was started or there is history to keep. Undo leaves it alone.</param>
 internal sealed record ImportedSubathon(SubathonTimer? Timer, GoalLadder? Goal, bool InUse = false);
 
 /// <summary>Subathon timers and goals, by id. An import only writes their settings: the time left and the points stay as they are.</summary>
@@ -17,8 +17,9 @@ internal sealed class SubathonImportStore(Func<SubathonService> service) : IImpo
     public IReadOnlyDictionary<string, string> Read(IReadOnlyCollection<string> keys)
     {
         var found = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var timer in service().Timers().Where(t => keys.Contains(t.Id))) found[timer.Id] = ImportJson.Write(Settings(new(timer, null, timer.State != TimerState.Stopped)));
-        foreach (var goal in service().Goals().Where(g => keys.Contains(g.Id))) found[goal.Id] = ImportJson.Write(Settings(new(null, goal)));
+        var history = service().HistoryOwners();
+        foreach (var timer in service().Timers().Where(t => keys.Contains(t.Id))) found[timer.Id] = ImportJson.Write(Settings(new(timer, null, timer.State != TimerState.Stopped || history.Contains(timer.Id))));
+        foreach (var goal in service().Goals().Where(g => keys.Contains(g.Id))) found[goal.Id] = ImportJson.Write(Settings(new(null, goal, history.Contains(goal.Id))));
         return found;
     }
 

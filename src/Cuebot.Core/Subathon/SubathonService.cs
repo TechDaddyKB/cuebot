@@ -1008,6 +1008,12 @@ public sealed class SubathonService : IPeriodicService, Users.IViewerDataStore, 
 
     private void Save() => _file?.ScheduleSave();
 
+    /// <summary>Undo must not delete timers or goals with a history of their own.</summary>
+    internal HashSet<string> HistoryOwners()
+    {
+        lock (_gate) return Log.Select(e => e.OwnerId).ToHashSet(StringComparer.Ordinal);
+    }
+
     /// <summary>For an import: changes the timers and goals themselves, all in one go. Nothing starts because of it.</summary>
     internal void Import(Action<List<SubathonTimer>, List<GoalLadder>> change)
     {

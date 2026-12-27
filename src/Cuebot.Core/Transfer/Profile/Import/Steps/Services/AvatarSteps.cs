@@ -41,7 +41,7 @@ internal sealed class AvatarSteps() : ServiceStep("VTubeStudioActionModel", "Voi
         context.Text(f.Text("StateName")) is { } name && name.Trim().Length > 0 ? name : f.Text("StateID") ?? "";
 }
 
-/// <summary>What a command does on the overlay. Cuebot can only play its sounds so far; the rest is kept as a note.</summary>
+/// <summary>What a command does on the overlay. Plays sounds, adjusts timers and adds goal points.</summary>
 internal sealed class OverlayStep() : ServiceStep("OverlayActionModel")
 {
     private const long Sound = 7;
@@ -60,6 +60,6 @@ internal sealed class OverlayStep() : ServiceStep("OverlayActionModel")
         var item = f.Map("OverlayItemV3");
         if (item.Choice("Type")?.Number != Sound) return null;
         var volume = Math.Clamp(item.Number("Volume", 1) * 100, 0, 100);   // saved as a part of 1
-        return [context.Make("audio.playSound", ("file", context.Text(item.Text("FilePath"))), ("volume", StepTexts.Text((decimal)Math.Round(volume, 2))), ("wait", StepTexts.No))];
+        return [context.Make("audio.playSound", ("file", context.Text(item.Text("FilePath"))), ("volume", Commands.ChatArgs.Invariant((int)Math.Round(volume, MidpointRounding.AwayFromZero))), ("wait", StepTexts.No))];
     }
 }
