@@ -176,7 +176,7 @@ public sealed class PreviewArchitectureTests : IAsyncLifetime
             Assert.DoesNotContain(id, StepPreviews.TypeIds);
         }
         // The same for planned effects, except those that declare what they fill.
-        string[] fills = ["overlays.layer", "overlays.showOnce", "chatGame.cancel", "chatGame.close", "chatGame.status", "chat.send", "kick.sendMessage", "kick.replyToMessage", "obs.randomSceneSource", "obs.randomGroupSource", "obs.setSourceOrder",
+        string[] fills = ["wheel.spin", "wheel.get", "wheel.cancelPending", "wheel.resetOdds", "overlays.layer", "overlays.showOnce", "chatGame.cancel", "chatGame.close", "chatGame.status", "chat.send", "kick.sendMessage", "kick.replyToMessage", "obs.randomSceneSource", "obs.randomGroupSource", "obs.setSourceOrder",
             "obs.addSceneItem", "obs.duplicateSceneItem", "obs.setRandomFilterState"];
         foreach (var id in StepPreviews.EffectTypeIds.Except(fills))
             Assert.True(inert.Contains(id), $"{id} is previewed as if it changed no variable, but {WhyNotInert(registry.GetSubAction(id)!)}");

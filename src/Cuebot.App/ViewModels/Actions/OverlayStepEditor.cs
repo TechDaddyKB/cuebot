@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using Cuebot.Core.Overlays;
+using Cuebot.Core.Overlays.Wheels;
 
 namespace Cuebot.App.ViewModels.Actions;
 
@@ -13,10 +14,12 @@ public sealed partial class SubActionItemViewModel
     {
         get
         {
-            if (Handler is not OverlayStep step) return Parameters;
+            if (Handler is not (OverlayStep or WheelStep)) return Parameters;
             var settings = Definition.Parameters;
             var target = Parameters[0].Descriptor;
-            var picker = ParameterViewModel.Create(step.Picker(target, settings.GetValueOrDefault(target.Key, "")), settings, OnParameterChanged);
+            var value = settings.GetValueOrDefault(target.Key, "");
+            var descriptor = Handler is WheelStep wheel ? wheel.Picker(target, value) : ((OverlayStep)Handler).Picker(target, value);
+            var picker = ParameterViewModel.Create(descriptor, settings, OnParameterChanged);
             if (_shown.Count == 0) _shown.Add(picker);
             else if (!((ChoiceParameterViewModel)_shown[0]).Options.SequenceEqual(((ChoiceParameterViewModel)picker).Options)) _shown[0] = picker;
             var at = 1;

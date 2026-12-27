@@ -58,6 +58,7 @@ public sealed class ActionLockArchitectureTests
         ["Cuebot.Core.ChatGames.RoundCoordinator -> ActionEngine.RunAsync"] = "gate, checks readiness before running a result action",
         ["Cuebot.Core.Decks.DeckService -> ActionEngine.RunAsync"] = "gate, asked before the button toggles",
         ["Cuebot.Core.Desktop.DesktopFeatures -> ActionEngine.RunByNameAsync"] = "gate: global hotkeys",
+        ["Cuebot.Core.Overlays.Wheels.WheelService -> ActionEngine.RunAsync"] = "gate, checks the prize action at the start and again at landing",
         ["Cuebot.Core.Profiles.ProfileSwitcher -> ActionEngine.Dispatch"] = "gate",
         ["Cuebot.Portal.PortalApi -> ActionEngine.RunAsync"] = "gate, asked first to refuse the mod",
         ["Cuebot.Server.Api.ApiOperations -> ActionEngine.RunAsync"] = "gate, asked first to answer 409",

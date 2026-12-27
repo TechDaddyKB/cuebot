@@ -5,6 +5,7 @@ using Cuebot.Core.Logging;
 using Cuebot.Core.Overlays;
 using Cuebot.Core.Overlays.Sharing;
 using Cuebot.Core.Overlays.Widgets;
+using Cuebot.Core.Overlays.Wheels;
 
 namespace Cuebot.Tests.Overlays;
 
@@ -96,6 +97,23 @@ public sealed class OverlayPackagesTests : IDisposable
         Assert.Equal("Latest: ", _library.CodeFor(copy.Layers[1]).FieldData()["prefix"]!.GetValue<string>());
         var picture = copy.Layers[2];
         Assert.Equal(("/assets/" + image, 15.0, "fadeIn", 2.0), (picture.Settings!["url"]!.GetValue<string>(), picture.Rotation, picture.Enter.Name, picture.Enter.Duration));
+    }
+
+    [Fact]
+    public async Task A_shared_wheel_keeps_its_prizes_but_never_links_to_local_actions()
+    {
+        var overlay = _overlays.Create("Test");
+        var layer = _library.AddBuiltIn(overlay.Id, "wheel")!;
+        var design = Wheel.Sample() with { Fallback = Guid.NewGuid() };
+        design.Prizes[0] = design.Prizes[0] with { Name = "Tea", Action = Guid.NewGuid() };
+        _elements.Update(layer.ElementId!.Value, e => e.Settings["wheel"] = design.Settings());
+        using var package = await Bytes(s => _packages.ExportOverlay(overlay.Id, s, includeCustomCode: false));
+        var result = await _packages.ImportAsync(package);
+        var copy = Assert.Single(result.Overlay.Layers);
+        var saved = Wheel.From(_elements.Get(copy.ElementId!.Value))!;
+        Assert.Equal("Tea", saved.Prizes[0].Name);
+        Assert.Null(saved.Fallback);
+        Assert.Null(saved.Prizes[0].Action);
     }
 
     [Fact]

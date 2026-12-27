@@ -57,7 +57,14 @@
     Object.keys(layers).forEach(function (id) { postToLayer(layers[id], message); });
   }
 
+  // Account for the time spent fetching and starting a late widget frame.
+  function wheelDetail(entry) {
+    const view = (latest?.wheels || hello?.wheels)?.[entry.layer.id];
+    return view && { ...view, remaining: view.remaining - (performance.now() - (latest?.received || hello.received)) };
+  }
+
   function loadDetail(entry) {
+    const wheel = wheelDetail(entry);
     return {
       channel: { username: "", apiToken: "", id: "", providerId: "", avatar: "" },
       currency: hello?.currency || CURRENCY,   // the streamer's currency (Cuebot's Spending settings)
@@ -68,6 +75,7 @@
       polls: (hello && hello.polls) || [],   // Cuebot: the latest poll and prediction per source
       giveaway: (hello && hello.giveaway) || null,   // Cuebot: the current giveaway
       media: (hello && hello.media) || null,         // Cuebot: media requests
+      ...(wheel ? { wheel } : {}),
       emulated: false
     };
   }
@@ -212,13 +220,19 @@
   }
 
   function render(state) {
+    if (state.wheels) state.received ??= performance.now();
     latest = state;
     if (!stage) return;
     if (state.version && state.version !== config.version) { reloadWithExits(); return; }
     var changes = new Map(state.layers.map(function (layer) { return [layer.id, layer]; }));
     (config.layers || []).forEach(function (saved, index) {
       var layer = changes.get(saved.id) || saved;
-      if (!layer.visible) { hideLayer(layer); return; }
+      if (!layer.visible) {
+        const previous = layers[layer.id];
+        if (previous?.wheel) postToLayer(previous, { type: "event", listener: "alertService:toggleSound", event: { muted: true } });
+        hideLayer(layer);
+        return;
+      }
       var old = mounted.get(layer.id);
       if (old && !old.leaving && JSON.stringify(old.layer.settings) === JSON.stringify(layer.settings)) {
         old.box.style.left = layer.x + "px";
@@ -260,6 +274,13 @@
         })
         .catch(function (e) { console.error("[Cuebot] could not load layer " + layer.name, e); });
     });
+    if (state.wheels) Object.values(layers).forEach(entry => {
+      const view = wheelDetail(entry);
+      if (view) {
+        entry.wheel = true;
+        postToLayer(entry, { type: "event", listener: "cuebot-wheel", event: view });
+      }
+    });
     if (config.live) window.cuebotItems(stage, state.items, state.audio, send);
   }
 
@@ -281,6 +302,7 @@
         return;
       case "hello":
         hello = message;
+        if (hello.wheels) hello.received = performance.now();
         if (message.alerts) {
           setMuted(!!message.alerts.muted);
           setPaused(!!message.alerts.paused);
@@ -377,6 +399,10 @@
       socket = null;
       if (config.live) {
         // Without Cuebot nothing can stop a temporary item. The design stays on stream, as it was last shown.
+        if (latest?.wheels) Object.values(layers).forEach(entry => {
+          const view = wheelDetail(entry);
+          if (view) postToLayer(entry, { type: "event", listener: "cuebot-wheel", event: { ...view, audio: false } });
+        });
         window.cuebotItems(stage, [], false, send);
         if (!latest) render({ layers: [], items: [], audio: false });
       }

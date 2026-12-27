@@ -259,6 +259,8 @@
                                 ToolTip.Tip="Follows, subs, bits, Kicks and tips fill a cup with balls" />
                       <MenuItem Header="Hype boss" Command="{Binding AddBuiltInCommand}" CommandParameter="hypeboss"
                                 ToolTip.Tip="Support damages the boss; the final hit makes you the next boss" />
+                      <MenuItem Header="Wheel" Command="{Binding AddBuiltInCommand}" CommandParameter="wheel"
+                                ToolTip.Tip="Spin for a prize and run an action when the wheel stops" />
                       <MenuItem Header="Poll and prediction" Command="{Binding AddBuiltInCommand}" CommandParameter="poll"
                                 ToolTip.Tip="Twitch and YouTube polls and predictions, and Cuebot chat polls on every platform" />
                       <MenuItem Header="Giveaway" Command="{Binding AddBuiltInCommand}" CommandParameter="giveaway"

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}} · Cuebot wheel</title>
+<link rel="stylesheet" href="/runtime/editor.css">
+<link rel="stylesheet" href="/runtime/wheel.css">
+<script>window.CUEBOT_EDITOR = /*CUEBOT_EDITOR*/{};</script>
+<script src="/runtime/common.js" defer></script>
+<script src="/runtime/wheel-draw.js" defer></script>
+<script src="/runtime/wheel.js" defer></script>
+</head>
+<body>
+<header class="bar">
+  <div class="title"><strong>Prize wheel</strong><span class="muted" id="page"></span></div>
+  <span id="status" role="status"></span>
+  <button class="primary" id="save" disabled>Save wheel</button>
+</header>
+<main>
+  <section aria-label="Wheel settings">
+    <div class="settings">
+      <label>Wheel name<input id="name" maxlength="80" required></label>
+      <label>Spin time (seconds)<input id="seconds" type="number" min="1" max="60" required></label>
+    </div>
+    <div class="line">
+      <label><input id="alwaysShow" type="checkbox"> Keep on screen</label>
+      <label><input id="tick" type="checkbox"> Tick as it turns</label>
+      <label><input id="chime" type="checkbox"> Play a win sound</label>
+    </div>
+    <h2>Prizes <output id="total"></output></h2>
+    <p class="muted">Chances must add up to 100%. A prize with 0% stays out of the draw.</p>
+    <div id="prizes"></div>
+    <div class="line">
+      <button id="add">Add prize</button>
+      <button id="equal">Split chances equally</button>
+    </div>
+    <label>Action for prizes with no action<select id="fallback"></select></label>
+    <p class="muted">Only actions that are on and ready can run. Saving resets the chances.</p>
+    <details>
+      <summary>How do changes work?</summary>
+      <p>Leave changes at 0 for fixed chances. If a prize with a minus sign wins, all changes apply. For example, −5 takes 60% to 55%. Give another prize +5 to balance it.</p>
+      <p>A win with a plus sign resets all chances. A win with 0 leaves them alone. If a change would go below 0% or above 100%, reset the chances to keep spinning.</p>
+    </details>
+  </section>
+  <aside aria-label="Wheel preview">
+    <div class="preview-wheel">
+      <canvas id="wheel" role="img" aria-label="Prize wheel"></canvas>
+      <div class="line">
+        <button id="test">Test spin</button>
+        <button id="simulate">Simulate 1,000 spins</button>
+      </div>
+      <p class="muted">Only you see these tests. No actions run.</p>
+      <div id="results" role="status"></div>
+      <section aria-label="Live wheel">
+        <h2>Live wheel</h2>
+        <p id="live"></p>
+        <p id="chances" class="muted"></p>
+        <div class="line">
+          <button id="reset">Reset chances</button>
+          <button id="cancel">Cancel waiting spins</button>
+        </div>
+      </section>
+    </div>
+  </aside>
+</main>
+<template id="prize">
+  <div class="prize">
+    <label>Colour<input type="color"></label>
+    <label>Prize<input maxlength="80" required></label>
+    <label>Chance %<input type="number" min="0" max="100" step=".01" required></label>
+    <label>Change<input type="number" min="-100" max="100" step=".01" required></label>
+    <label>Action<select></select></label>
+    <button>Remove</button>
+  </div>
+</template>
+</body>
+</html>

@@ -106,6 +106,7 @@ public sealed partial class MoveReportBuilder
                 : widget.Type is { Number: >= 0 and <= int.MaxValue } known && widget.IsKnown ? _catalog.LookupOverlayWidget((int)known.Number) : _catalog.Lookup(DestinationArea.OverlayWidget, "");
             Judge(draft, entry);
             var plan = WidgetPlan.For(widget);
+            plan.BindWheel(_profile, c => c.OwnId);
             foreach (var (outcome, text) in plan.Notes) draft.Add(outcome, "", text);
             if (plan.Target.Length > 0 && WidgetPlace.For(widget.Fields.Map("Item"), plan.Target).Note is { } moved) draft.Add(MoveOutcome.Differs, "", moved);
             if (plan.Problem is { } problem) draft.Add(MoveOutcome.StaysOff, "", problem);

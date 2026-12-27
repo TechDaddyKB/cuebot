@@ -141,6 +141,7 @@ public sealed class AppHost : IAsyncDisposable
         Get<Cuebot.Core.Store.PointsStore>();
         Get<Cuebot.Core.Media.MediaRequests>();   // media requests from chat
         Get<ActionEngine>().Start();
+        Get<Cuebot.Core.Overlays.Wheels.WheelService>().Start();
         Get<TimerService>().Start();
         Get<Cuebot.Core.Users.ViewerData>().Start();   // YouTube data retention
         GetAll<Cuebot.Core.Users.IdentityLinks>().FirstOrDefault()?.Start();   // link and note retention, YouTube 30-day refresh
