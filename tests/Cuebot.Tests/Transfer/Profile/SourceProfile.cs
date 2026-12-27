@@ -62,6 +62,15 @@ internal sealed partial class ProfileMaker
         return marker;
     }
 
+    // A key in otherwise ordinary words must have some sign a scanner can recognize.
+    // Keep bare, unpredictable markers in login fields to test that those are actually omitted.
+    private string TextKey(string location)
+    {
+        var marker = "live" + FormattableString.Invariant($"_{Secrets.Count:D6}_OrchardSample");
+        Secrets.Add(location, marker);
+        return marker;
+    }
+
     private string Private(string marker)
     {
         PrivateMarkers.Add(marker);
