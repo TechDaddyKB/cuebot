@@ -15,6 +15,7 @@ internal sealed record CommandCandidate(CommandDefinition Command, CommandMatch 
     {
         var routing = command.ExtraRules!.Routing!;
         var wildcard = command.Location == CommandLocation.Anywhere;
+        text = text.Trim();
         foreach (var alias in command.Commands)
         {
             if (string.IsNullOrWhiteSpace(alias)) continue;

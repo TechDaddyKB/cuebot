@@ -81,6 +81,33 @@ public sealed class CommandRoutingTests : IDisposable
         Assert.Empty(_service.Handle(Chat.Message("say! hi")));
     }
 
+    [Theory]
+    [InlineData("!play ", 0)]
+    [InlineData("  !PLAY 5 ", 1)]
+    public void Spaces_around_a_message_are_not_words(string text, int words)
+    {
+        Add("play", "!play");
+        Assert.Equal(words, One(text).Args["inputCount"]);
+        Add("exact", "!play", CommandLocation.Exact);
+        Assert.Equal("exact", One("!play ").Args["commandName"]);
+    }
+
+    [Fact]
+    public void Changing_the_added_prefix_or_the_platforms_changes_what_competes()
+    {
+        Add("plain", "bonjour ça");
+        Add("bang", "bonjour ÇA va", routing: new() { AutoPrefix = true });
+        Assert.Equal("plain", One("BONJOUR ÇA va").Args["commandName"]);
+        Assert.Equal("bang", One("!bonjour ça VA 👋").Args["commandName"]);
+        Assert.Empty(_service.Handle(Chat.Message("!bonjour ça")));
+        var bang = _store.Find("bang")!;
+        bang.ExtraRules!.Routing!.AutoPrefix = false;
+        bang.Sources = ["Kick"];
+        _store.Save(bang);
+        Assert.Equal("plain", One("bonjour ça va").Args["commandName"]);
+        Assert.Equal("bang", Assert.Single(_service.Handle(Chat.Message("bonjour ça va", platform: "Kick"))).Args["commandName"]);
+    }
+
     public void Dispose()
     {
         _service.Dispose();
