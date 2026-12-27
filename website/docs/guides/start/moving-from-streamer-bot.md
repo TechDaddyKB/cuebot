@@ -208,6 +208,7 @@ The report starts with big numbers for your commands, timers and events. Click a
 An item gets the answer of its worst part. If one step of a command cannot work, the whole command says so.
 Check who sends replies in each chat. Cuebot uses the account you choose for that chat.
 If a step has only an old reward ID, recreate the reward and select it in Cuebot.
+Your other bot went on when a program was closed, or when a scene, reward, person or file was missing. Moved actions will do the same: the next step runs, and [History](../actions/history.md#the-steps-of-a-run) shows **Carried on**. A refused permission, a timeout or a wrong setting still stops the list.
 Twitch announcements come from the streamer. Twitch steps that take a viewer from the event, fill in a username from text codes or update a redemption only run for Twitch events.
 For overlays, check the timer and goal names. If two have the same name, Cuebot adds a number to the second one so each layer shows its own progress. Undo keeps timers and goals with a record of changes to their time or points.
 Code from a widget or overlay page stays hidden and does not run. Read it and [approve it in the widget editor](../overlays/widget-editor.md#approve-imported-code), then show the layer. A changed script gets its own copy, so another layer using the old copy keeps it. Cuebot leaves out code larger than 5 MB.

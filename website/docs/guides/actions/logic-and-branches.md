@@ -277,6 +277,9 @@ Do you want the rest to run anyway? Tick **Carry on after a failed step** under 
 **Stop action** still ends the action. Cancelling a run still marks it as cancelled. If a step throws a timeout error,
 the action stops. [History](history.md) marks failed runs as failed even when later steps ran.
 
+Steps that came from another bot can say **Carried on** in the [History](history.md#the-steps-of-a-run): they skip only
+what is missing, because the other bot did that too.
+
 Some steps report a problem without failing: they set a variable like `%success%` to `false` instead (look under
 **Variables this adds for the next steps**). Check it with an **If** to react to it.
 
