@@ -13,7 +13,11 @@ public sealed record GlobalVariableInfo(string Name, object? Value, bool Persist
     public string TypeName => VariableValues.TypeName(Value);
 }
 
-public sealed record GlobalVariableChange(string Name, VariableChangeKind Kind, object? OldValue, object? NewValue, bool Persisted);
+public sealed record GlobalVariableChange(string Name, VariableChangeKind Kind, object? OldValue, object? NewValue, bool Persisted)
+{
+    /// <summary>An import or its undo changed it: lists show the new value, but no trigger fires.</summary>
+    internal bool Quiet { get; init; }
+}
 
 /// <summary>
 /// Named values shared between action runs. Persisted ones survive restarts (globals.json, a JSON object of
@@ -108,13 +112,15 @@ public sealed class GlobalVariables : IDisposable
     public void Set(string name, string value, bool persist) => SetValue(name, value, persist);
 
     /// <summary>Stores a value (normalized to a stored type). Switching to temporary removes it from the file.</summary>
-    public void SetValue(string name, object? value, bool persist)
+    public void SetValue(string name, object? value, bool persist) => SetValue(name, value, persist, quiet: false);
+
+    internal void SetValue(string name, object? value, bool persist, bool quiet)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         value = VariableValues.Normalize(value);
         GlobalVariableChange change;
         lock (_gate) change = Store(name, value, persist);
-        Raise(change);
+        Raise(quiet ? change with { Quiet = true } : change);
     }
 
     /// <summary>
@@ -144,14 +150,16 @@ public sealed class GlobalVariables : IDisposable
         return result;
     }
 
-    public bool Remove(string name)
+    public bool Remove(string name) => Remove(name, quiet: false);
+
+    internal bool Remove(string name, bool quiet)
     {
         GlobalVariableChange? change = null;
         lock (_gate)
         {
             if (_values.Remove(name, out var old))
             {
-                change = new GlobalVariableChange(old.Name, VariableChangeKind.Deleted, old.Value, null, old.Persisted);
+                change = new GlobalVariableChange(old.Name, VariableChangeKind.Deleted, old.Value, null, old.Persisted) { Quiet = quiet };
                 if (old.Persisted && _file is not null)
                 {
                     _file.Value.Remove(old.Name);

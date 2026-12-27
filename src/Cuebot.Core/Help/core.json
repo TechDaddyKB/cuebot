@@ -597,7 +597,9 @@
         "wait": "Ticked: this action waits until the other one is done before the next step. Unticked: both run at the same time.",
         "arguments": "Extra variables for the other action, one name=value per line, like \"prize=%item%\". The other action then has %prize%. It still gets all variables of this action too.",
         "skipDisabled": "Ticked: if the other action is switched off, this step does nothing and the next step goes on. Unticked: the other action runs even when it is off.",
-        "useQueue": "Ticked: the other action waits for its turn in its own queue. This only works when \"Wait for it to finish\" is not ticked."
+        "useQueue": "Ticked: the other action waits for its turn in its own queue. This only works when \"Wait for it to finish\" is not ticked.",
+        "input": "Words the other action gets as if a viewer typed them after its command, like \"cozycass 50\". It then has them in %rawInput%, %input0% and so on. Empty: it gets this action's own words.",
+        "checkRules": "Ticked: the other action only runs if the viewer may use its chat command: allowed groups, waiting times and points count. Unticked: it always runs."
       },
       "variables": {}
     },

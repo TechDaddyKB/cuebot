@@ -80,6 +80,7 @@ public sealed partial class MoveReportBuilder
     /// <summary>An item while its parts are being judged.</summary>
     private sealed class Draft
     {
+        public SourceId? Id { get; set; }
         public required SourceSection Section { get; init; }
         public required MoveGroup Group { get; init; }
         public required string Name { get; init; }
@@ -104,7 +105,7 @@ public sealed partial class MoveReportBuilder
 
         public MoveItem Finish() => new()
         {
-            Section = Section, Group = Group, Name = Name, Kind = Kind, Detail = Detail, Count = Count, Outcome = Outcome,
+            Id = Id, Section = Section, Group = Group, Name = Name, Kind = Kind, Detail = Detail, Count = Count, Outcome = Outcome,
             Reasons = [.. Reasons.GroupBy(r => (r.Outcome, r.Text)).Select(g => new MoveReason(g.Key.Outcome, Places([.. g.Select(r => r.Where).Where(w => w.Length > 0).Distinct()]), g.Key.Text))
                 .OrderByDescending(r => r.Outcome)],
             TextCodes = [.. TextCodes.Select(c => new MoveTextCode(c.Key, c.Value)).OrderByDescending(c => c.Status).ThenBy(c => c.Name, StringComparer.Ordinal)],
@@ -117,11 +118,12 @@ public sealed partial class MoveReportBuilder
     private Draft Add(Draft draft, SourceId? id = null)
     {
         _drafts.Add(draft);
+        draft.Id = id;
         if (id is { } own) _byId.TryAdd(own, draft);
         return draft;
     }
 
-    private static MoveOutcome OutcomeOf(ProfileDestinationEntry entry) => entry.Status switch
+    internal static MoveOutcome OutcomeOf(ProfileDestinationEntry entry) => entry.Status switch
     {
         DestinationStatus.Works => MoveOutcome.Ready,
         DestinationStatus.Differs => MoveOutcome.Differs,

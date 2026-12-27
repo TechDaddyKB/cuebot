@@ -35,6 +35,7 @@ internal static class CommandAndUserFeatures
         services.AddSingleton<CooldownTracker>();
         services.AddSingleton<ICommandActionReadiness, ReviewedActions>();
         services.AddSingleton<CommandRequirements>();
+        services.AddSingleton<BuiltIn.IRunActionCheck>(sp => new CommandRunCheck(sp.GetRequiredService<CommandStore>(), sp.GetRequiredService<CommandService>));
         services.AddSingleton(sp => new CommandService(sp.GetRequiredService<CommandStore>(), sp.GetRequiredService<GroupStore>(),
             sp.GetRequiredService<EventBus>(), sp.GetRequiredService<AppLog>(), status: sp.GetRequiredService<ViewerStatusCache>(),
             standings: sp.GetRequiredService<Chat.AccountStandings>(), live: sp.GetRequiredService<Chat.StreamLiveState>(),

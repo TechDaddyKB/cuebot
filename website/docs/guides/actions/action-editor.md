@@ -240,6 +240,9 @@ If the name comes from a variable, Cuebot can check it only when that step runs.
 A chat command linked to a locked action by a trigger for that specific command uses no cooldown. A trigger for
 any command doesn’t hold other commands back.
 
+If you bring an action over from another bot’s profile, a copy of it starts off and needs your approval too.
+The same applies when you replace the action or its command rules, or undo that replacement.
+
 A copy of a locked action is locked as well. Only you can approve an action, here in Cuebot: a mod or another app cannot.
 
 ## The Triggers column

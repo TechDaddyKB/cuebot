@@ -104,6 +104,11 @@ public sealed partial class EditorClip
     public static void NewIds(ActionDefinition action)
     {
         action.Id = Guid.NewGuid();
+        if (action.Review is { FromProfile: true })
+        {
+            action.Enabled = false;
+            action.Review = ActionReview.Unapproved(action.Review);
+        }
         foreach (var t in action.Triggers) NewIds(t, clearLayout: false);
         foreach (var s in action.SubActions) NewIds(s, clearLayout: false);
     }

@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json.Serialization;
 using Cuebot.Core.Transfer;
 
 namespace Cuebot.Core.Actions;
@@ -10,6 +11,10 @@ namespace Cuebot.Core.Actions;
 /// </summary>
 public sealed class ActionReview
 {
+    /// <summary>Copies and replacements from a profile each need their own review.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool FromProfile { get; set; }
+
     /// <summary>The streamer read the action and approved it. JSON: "approved".</summary>
     public bool Approved { get; set; }
 
@@ -20,7 +25,7 @@ public sealed class ActionReview
     /// What an action from outside (a file, the API, pasted text, a mod) keeps of the review it says it has: that it needs
     /// one, never that it passed it.
     /// </summary>
-    public static ActionReview? Unapproved(ActionReview? claimed) => claimed is null ? null : new ActionReview();
+    public static ActionReview? Unapproved(ActionReview? claimed) => claimed is null ? null : new ActionReview { FromProfile = claimed.FromProfile };
 }
 
 /// <summary>Why a step has to be approved by itself.</summary>
@@ -163,6 +168,6 @@ public static class StepApproval
     public static void Approve(ActionDefinition action, IEnumerable<string> read)
     {
         if (action.Review is not { } review) return;
-        action.Review = new ActionReview { Approved = true, ApprovedSteps = (review.ApprovedSteps ?? []).Union(read, StringComparer.Ordinal).ToList() };
+        action.Review = new ActionReview { FromProfile = review.FromProfile, Approved = true, ApprovedSteps = (review.ApprovedSteps ?? []).Union(read, StringComparer.Ordinal).ToList() };
     }
 }

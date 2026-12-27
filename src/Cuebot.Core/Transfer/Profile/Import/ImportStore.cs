@@ -1,0 +1,83 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Cuebot.Core.Storage;
+
+namespace Cuebot.Core.Transfer.Profile.Import;
+
+/// <summary>One item to write: what it is now and what it becomes, as JSON. Null means it does not exist.</summary>
+public sealed record ImportWrite(string Key, string? Before, string? After)
+{
+    internal int? Position { get; init; }
+    public override string ToString() => nameof(ImportWrite);
+}
+
+/// <summary>
+/// One kind of item an import can write, seen as JSON texts by key. Add a store to give a new kind of item the same safety:
+/// all or nothing with the others, undo, and repair after a crash.
+/// </summary>
+public interface IImportStore
+{
+    /// <summary>Its short, fixed name in the undo data and the ledger ("action").</summary>
+    string Kind { get; }
+
+    /// <summary>What to call it in a message ("actions").</summary>
+    string Title { get; }
+
+    /// <summary>The items with these keys as they are now; a missing one is left out.</summary>
+    IReadOnlyDictionary<string, string> Read(IReadOnlyCollection<string> keys);
+
+    /// <summary>
+    /// Stands for what the streamer can edit. It ignores what using an item changes, such as switching it on or approving it,
+    /// so only a real edit makes it differ.
+    /// </summary>
+    string Print(string json);
+
+    /// <summary>Whether an item still counts as the one that was brought in.</summary>
+    bool SamePrint(string imported, string now) => string.Equals(imported, now, StringComparison.Ordinal);
+
+    /// <summary>
+    /// What a newer import writes over an item that is there: <paramref name="imported"/>, as on or off as the item is now.
+    /// </summary>
+    /// <param name="mayBeOn">False when something in the import has to keep it off.</param>
+    string Update(string now, string imported, bool mayBeOn) => imported;
+
+    /// <summary>
+    /// What an undo writes over <paramref name="now"/> to get <paramref name="before"/> back: nothing that is off now may be
+    /// switched on by it.
+    /// </summary>
+    string Restore(string now, string before) => before;
+
+    /// <summary>What the streamer calls the item, for lists on the screen.</summary>
+    string Name(string key, string json);
+
+    /// <summary>
+    /// Writes all items, or none and throws <see cref="ImportStaleException"/> when one of them is no longer as it was
+    /// (<see cref="ImportWrite.Before"/>). Nothing may run or fire because of it.
+    /// </summary>
+    Task WriteAsync(IReadOnlyList<ImportWrite> writes);
+
+    /// <summary>Puts everything on the disk now; returns why that failed, or null.</summary>
+    Exception? TrySave();
+}
+
+/// <summary>Something in Cuebot changed between looking at it and writing it.</summary>
+public sealed class ImportStaleException() : Exception("Something in Cuebot changed in the meantime. Check the import again.");
+
+/// <summary>The one way items become text in import data, so that texts can be compared.</summary>
+internal static class ImportJson
+{
+    public static readonly JsonSerializerOptions Options = new(Json.Options) { WriteIndented = false };
+
+    public static string Write<T>(T value) => JsonSerializer.Serialize(value, Options);
+
+    public static T Read<T>(string json) => JsonSerializer.Deserialize<T>(json, Options) ?? throw new JsonException("Empty item");
+
+    public static string Hash(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
+
+    public static void ThrowIfStale(IEnumerable<ImportWrite> writes, IReadOnlyDictionary<string, string> now)
+    {
+        foreach (var write in writes)
+            if (!string.Equals(now.GetValueOrDefault(write.Key), write.Before, StringComparison.Ordinal)) throw new ImportStaleException();
+    }
+}

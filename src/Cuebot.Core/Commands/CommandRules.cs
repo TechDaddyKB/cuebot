@@ -5,6 +5,10 @@ namespace Cuebot.Core.Commands;
 
 public sealed class CommandRules
 {
+    /// <summary>Only charge or dispatch when the imported action for this command is ready.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool RequireReviewedAction { get; set; }
+
     /// <summary>Only commands with this option compete for one place per message.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public CommandRouting? Routing { get; set; }

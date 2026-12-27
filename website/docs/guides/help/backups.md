@@ -15,15 +15,19 @@ backups by itself, and how to get one back.
 A **backup** is a zip file (a packed folder) with a copy of your [data folder](your-data.md), with every
 [profile](../platforms/profiles.md) in it. Backups are kept in the `backups` folder inside the data folder.
 
-Left out, so a backup stays small:
+Cuebot leaves the following files out of the backup.
 
 - log files;
+- the private copy of earlier actions that lets you undo a profile import;
 - what Cuebot can download again: Python, the voice engine, Piper and the voices you downloaded from Piper's list,
   VoxCPM2, speech-recognition models, caches and update files;
 - your sign-ins, tokens and keys (see [Your data and privacy](your-data.md#your-sign-ins-are-locked)).
 
 Voices you imported, copied into the voices folder yourself, or made with VoxCPM2 are included, since they may exist nowhere else.
 Restoring a backup keeps what is downloaded on this computer.
+
+When you import another bot’s profile again, Cuebot checks the date of the file. If it looks older than the file
+you used last time, Cuebot skips changed items unless you choose to replace them. Copying a file can change its date.
 
 ## Every setting
 

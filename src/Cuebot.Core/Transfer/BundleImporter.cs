@@ -43,7 +43,7 @@ public static class BundleImporter
             var reason = review.GetValueOrDefault(action, "");
             var item = Item(TransferKind.Action, action.Id, action.Name, action.Group, target.Actions.Select(a => (a.Id, a.Name)),
                 containsCode: steps.Any(s => s.Type.StartsWith("code.", StringComparison.OrdinalIgnoreCase)),
-                placeholders: steps.Count(IsPlaceholder), startsOff: action.Triggers.Count > 0 || reason.Length > 0, reviewReason: reason);
+                placeholders: steps.Count(IsPlaceholder), startsOff: action.Review is { FromProfile: true } || action.Triggers.Count > 0 || reason.Length > 0, reviewReason: reason);
             foreach (var trigger in action.Triggers)
                 item.Details.Add($"Trigger: {trigger.Type}{Describe(trigger.Settings)}{(trigger.Enabled ? "" : " (disabled)")}");
             foreach (var step in steps)

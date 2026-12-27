@@ -1,0 +1,86 @@
+using Cuebot.Core.Transfer.Profile.Reports;
+
+namespace Cuebot.Core.Transfer.Profile.Import;
+
+/// <summary>
+/// One part of an import: it turns some rows of the source into Cuebot items. Register one through DI to bring over another
+/// kind of thing. A part only plans; whether an item is new, changed or edited, and all writing, is not its business.
+/// </summary>
+public interface IProfileImportPart
+{
+    /// <summary>Parts that others look at come first: counters 10, commands 20, timers 30.</summary>
+    int Order { get; }
+
+    void Plan(ProfileImportBuilder builder);
+}
+
+/// <summary>
+/// Links to things that other parts bring over, for the rules of commands. Answers null while Cuebot has no such thing: the
+/// rule then keeps its command off.
+/// </summary>
+public interface IImportLinks
+{
+    /// <summary>Cuebot's name for a currency of the source ("" is the main one), or null.</summary>
+    string? Currency(SourceCurrency currency) => null;
+
+    /// <summary>Cuebot's names for a rank system and one of its ranks, or null.</summary>
+    (string Currency, string Rank)? Rank(SourceCurrency system, string rank) => null;
+}
+
+internal sealed class NoImportLinks : IImportLinks;
+
+/// <summary>A Cuebot item as the source has it, before anyone looked at what is in Cuebot.</summary>
+internal sealed record ImportPart(IImportStore Store, string Key, Guid Entry, string Json, bool WasOn);
+
+/// <summary>One source item while it is being planned.</summary>
+public sealed class ProfileImportDraft
+{
+    private readonly ProfileImportBuilder _builder;
+
+    internal ProfileImportDraft(ProfileImportBuilder builder, SourceId source) => (_builder, Source) = (builder, source);
+
+    public SourceId Source { get; }
+
+    /// <summary>Used for an item the report has no line for.</summary>
+    internal string Name { get; init; } = "";
+    internal MoveGroup Group { get; init; }
+    internal string Kind { get; init; } = "";
+
+    internal List<ImportPart> Parts { get; } = [];
+    internal string? Skipped { get; private set; }
+    internal string? Clashes { get; private set; }
+
+    internal List<string> Notes { get; } = [];
+    internal List<string> KeptOff { get; } = [];
+    internal List<string> Placeholders { get; } = [];
+
+    /// <summary>Something is a little different, or was left out.</summary>
+    public void Note(string text) => AddOnce(Notes, text);
+
+    /// <summary>The item must stay off, and this is why.</summary>
+    public void KeepOff(string why) => AddOnce(KeptOff, why);
+
+    private static void AddOnce(List<string> list, string text)
+    {
+        if (!list.Contains(text, StringComparer.Ordinal)) list.Add(text);
+    }
+
+    /// <summary>The item is not brought over.</summary>
+    public void Skip(string why) => Skipped ??= why;
+
+    /// <summary>Cuebot has something of its own there. The item is not brought over.</summary>
+    public void Clash(string why) => Clashes ??= why;
+
+    /// <summary>
+    /// Adds a Cuebot item. <paramref name="role"/> tells the parts of one source item apart ("action", "command"): with the
+    /// source id it makes the id that stays the same in every import.
+    /// </summary>
+    /// <param name="store">The kind of the store (<see cref="IImportStore.Kind"/>).</param>
+    /// <param name="key">Its key there; null for the id made from <paramref name="role"/>.</param>
+    /// <param name="wasOn">It was switched on in the other bot.</param>
+    public void Put<T>(string store, string role, T item, string? key = null, bool wasOn = false)
+    {
+        var entry = _builder.IdOf(Source, role);
+        Parts.Add(new ImportPart(_builder.Store(store), key ?? entry.ToString("D"), entry, ImportJson.Write(item), wasOn));
+    }
+}

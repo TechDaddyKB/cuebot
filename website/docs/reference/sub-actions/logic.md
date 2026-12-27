@@ -79,6 +79,8 @@ Runs another action from this one, like calling a helper. Good for reusing the s
 | **Values to pass** | Extra variables for the other action, one name=value per line, like "prize=%item%". The other action then has %prize%. It still gets all variables of this action too. |
 | **Skip if the action is off** | Ticked: if the other action is switched off, this step does nothing and the next step goes on. Unticked: the other action runs even when it is off. Starts as: `false`. |
 | **Use the action's queue** | Ticked: the other action waits for its turn in its own queue. This only works when "Wait for it to finish" is not ticked. Starts as: `false`. |
+| **Words to pass** | Words the other action gets as if a viewer typed them after its command, like "cozycass 50". It then has them in %rawInput%, %input0% and so on. Empty: it gets this action's own words. |
+| **Check the rules of its command** | Ticked: the other action only runs if the viewer may use its chat command: allowed groups, waiting times and points count. Unticked: it always runs. Starts as: `false`. |
 
 <small>Type id: `core.runAction`</small>
 

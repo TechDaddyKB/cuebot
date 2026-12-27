@@ -77,6 +77,20 @@ public interface IRunActionCheck
     /// <returns>Why the target is not run (the step then ends normally with this note), or null to run it.</returns>
     Task<string?> WhyNotAsync(ActionRunContext context, ActionDefinition target, IReadOnlyDictionary<string, object?> args,
         ParameterValues parameters, CancellationToken ct);
+
+    /// <summary>The same for a rule that also hands values to the target or has to know how the run ended.</summary>
+    async Task<RunAdmission> AdmitAsync(ActionRunContext context, ActionDefinition target, IReadOnlyDictionary<string, object?> args,
+        ParameterValues parameters, CancellationToken ct) =>
+        new(await WhyNotAsync(context, target, args, parameters, ct).ConfigureAwait(false));
+}
+
+/// <summary>The answer of an <see cref="IRunActionCheck"/>.</summary>
+/// <param name="WhyNot">Why the target is not run, or null to run it.</param>
+/// <param name="Values">More values the target starts with.</param>
+/// <param name="Ended">Told once when an admitted run is over: whether it started at all, and whether it went well.</param>
+public sealed record RunAdmission(string? WhyNot, IReadOnlyDictionary<string, object?>? Values = null, Action<bool, bool>? Ended = null)
+{
+    public static RunAdmission Free { get; } = new((string?)null);
 }
 
 public sealed class RunActionSubAction(ProfileService profile, IRunActionCheck? check = null) : ISubActionHandler
@@ -97,6 +111,8 @@ public sealed class RunActionSubAction(ProfileService profile, IRunActionCheck? 
         },
         new("skipDisabled", "Skip if the action is off", ParameterKind.Boolean) { DefaultValue = "false", OmitDefault = true },
         new("useQueue", "Use the action's queue", ParameterKind.Boolean) { DefaultValue = "false", OmitDefault = true, Help = "Only when it does not wait for it to finish" },
+        new("input", "Words to pass") { OmitDefault = true, Help = "As if a viewer typed them after the command" },
+        new("checkRules", "Check the rules of its command", ParameterKind.Boolean) { DefaultValue = "false", OmitDefault = true, Help = "Who may use it, waiting times and costs" },
     ];
     private IReadOnlyList<ParameterDescriptor>? _parameters;
 
@@ -108,12 +124,20 @@ public sealed class RunActionSubAction(ProfileService profile, IRunActionCheck? 
 
         // The child receives a copy of the current arguments, with the values of this step on top.
         if (check is not null && context.Engine.WhyBlocked(target) is { } block) throw new ActionLockedException(block);
-        var args = ArgumentsFor(context, p["arguments"]);
-        if (check is not null && await check.WhyNotAsync(context, target, args, p, ct).ConfigureAwait(false) is { } why) return Skipped(context, why);
+        var args = ArgumentsFor(context, p["arguments"], p["input"]);
+        var admission = check is null ? RunAdmission.Free : await check.AdmitAsync(context, target, args, p, ct).ConfigureAwait(false);
+        if (admission.WhyNot is { } why) return Skipped(context, why);
+        if (admission.Values is { Count: > 0 } more)
+        {
+            var all = new Dictionary<string, object?>(args, StringComparer.OrdinalIgnoreCase);
+            foreach (var (name, value) in more) all[name] = value;
+            args = all;
+        }
 
         // Waiting for a run that itself waits in a queue could never end (this run may hold that queue), so it runs at once.
         var wait = p.GetBool("wait", true);
         var run = context.Engine.RunNestedAsync(context, target, $"Run from '{context.Action.Name}'", ct, args, useQueue: !wait && p.GetBool("useQueue"));
+        if (admission.Ended is { } ended) run = TellEnd(run, ended);
         if (!wait) _ = LogFailureAsync(run, target.Name, context);
         else if (!await run.ConfigureAwait(false))
         {
@@ -131,11 +155,39 @@ public sealed class RunActionSubAction(ProfileService profile, IRunActionCheck? 
         return SubActionResult.Next;
     }
 
-    /// <summary>Each value is filled in once, here: what a viewer typed is plain text for the action that gets it.</summary>
-    private static IReadOnlyDictionary<string, object?> ArgumentsFor(ActionRunContext context, string text)
+    private static async Task<bool> TellEnd(Task<bool> run, Action<bool, bool> ended)
     {
-        if (string.IsNullOrWhiteSpace(text)) return context.Args;
+        var (started, ok) = (true, false);
+        try
+        {
+            return ok = await run.ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or ActionLockedException or ActionEngine.NestingLimitException)
+        {
+            started = false;   // or was cut off, which is no better for whoever paid
+            throw;
+        }
+        finally
+        {
+            ended(started, ok);
+        }
+    }
+
+    /// <summary>Each value is filled in once, here: what a viewer typed is plain text for the action that gets it.</summary>
+    private static IReadOnlyDictionary<string, object?> ArgumentsFor(ActionRunContext context, string text, string input)
+    {
+        if (string.IsNullOrWhiteSpace(text) && string.IsNullOrWhiteSpace(input)) return context.Args;
         var args = new Dictionary<string, object?>(context.Args, StringComparer.OrdinalIgnoreCase);
+        if (!string.IsNullOrWhiteSpace(input))
+        {
+            var words = input.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            for (var i = words.Length; args.Remove($"input{i}"); i++)
+            {
+            }
+            for (var i = 0; i < words.Length; i++) args[$"input{i}"] = words[i];
+            args["inputCount"] = words.Length;
+            args["input"] = args["rawInput"] = string.Join(' ', words);
+        }
         foreach (var (name, value) in SendSignalSubAction.ParseArguments(text))
             if (!name.Equals(ModInfluence.ArgName, StringComparison.OrdinalIgnoreCase)) args[name] = context.Resolve(value);
         return args;
@@ -338,7 +390,7 @@ public sealed class SetActionStateSubAction(ProfileService profile) : ISubAction
             Toggle => !current.Enabled,
             _ => true,
         };
-        await profile.SetActionEnabledAsync(name, enabled).ConfigureAwait(false);
+        await profile.SetActionEnabledAsync(current.Id, enabled).ConfigureAwait(false);   // it may have been named by its id
         return SubActionResult.Next;
     }
 }

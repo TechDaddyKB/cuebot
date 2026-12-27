@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Cuebot.Core.Actions;
+using Cuebot.Core.BuiltIn;
 using Cuebot.Core.Events;
 
 namespace Cuebot.Core.Commands;
@@ -25,16 +26,16 @@ public sealed partial class CommandService
             CommandTriggers.Matches(args, t.Settings.GetValueOrDefault("command") ?? "")) &&
             // A locked action made for this command has already held it back. One that listens to every command must not.
             engine.WhyBlocked(a) is null).ToArray() ?? [];
+        // An unrelated listener for every command must not make a disabled import chargeable.
+        if (command.ExtraRules!.RequireReviewedAction && !targets.Any(a => a.Review is { FromProfile: true } && a.Triggers.Any(t =>
+            t.Enabled && t.Type == TriggeredEvent && _live.Allows(t.OnlyWhileLive, t.LivePlatforms) &&
+            t.Settings.GetValueOrDefault("command") is { Length: > 0 } name && CommandTriggers.Matches(args, name)))) return;
         var admission = engine is not null && targets.Length == 0 && string.IsNullOrWhiteSpace(command.Reply)
             ? new CommandAdmission(new("There isn't an action or reply ready for this command."))
             : _requirements.Value.CheckAndCharge(command, chat, match, targets);
         if (!admission.Allowed)
         {
-            var failure = admission.Failure ?? new($"This needs {ChatArgs.Invariant(admission.Needed)} more viewer{(admission.Needed == 1 ? "" : "s")}.",
-                command.ExtraRules!.Requirements!.FindIndex(r => r.Kind == RequirementKind.Viewers));
-            if (FailureEvent(command, args, failure, admission.Waiting) is not { } hint) return;
-            if (!admission.Waiting) results.Add(hint);
-            _bus.Publish(hint);
+            Refuse(command, args, admission, results);
             return;
         }
         try
@@ -61,6 +62,50 @@ public sealed partial class CommandService
             admission.Refund();
             throw;
         }
+    }
+
+    /// <summary>Tells the viewer why not, unless that was said a moment ago. Returns the reason.</summary>
+    private string Refuse(CommandDefinition command, Dictionary<string, object?> args, CommandAdmission admission, List<BotEvent> results)
+    {
+        var failure = admission.Failure ?? new($"This needs {ChatArgs.Invariant(admission.Needed)} more viewer{(admission.Needed == 1 ? "" : "s")}.",
+            command.ExtraRules!.Requirements!.FindIndex(r => r.Kind == RequirementKind.Viewers));
+        if (FailureEvent(command, args, failure, admission.Waiting) is not { } hint) return failure.Reason;
+        if (!admission.Waiting) results.Add(hint);
+        _bus.Publish(hint);
+        return failure.Reason;
+    }
+
+    /// <summary>
+    /// The command's rules for a run another action asks for: the same checks and charges as from chat, with what that run
+    /// knows about the viewer. A turn of a timer group has no viewer and counts as the streamer's own.
+    /// </summary>
+    internal async Task<RunAdmission> AdmitAsync(CommandDefinition command, ActionDefinition target,
+        IReadOnlyDictionary<string, object?> values, CancellationToken ct)
+    {
+        var chat = new Dictionary<string, object?>(values, StringComparer.OrdinalIgnoreCase);
+        if (chat.Remove(TimerService.GroupScopeArgument, out var scope) && scope is TimerService.GroupScope) chat["isBroadcaster"] = true;
+        if (!SourceMatches(command, chat)) return new("This command is not available on this platform.");
+        var decision = Decide(command, chat, finalAnswer: false);
+        var names = (command.ExtraRules?.Requirements ?? []).Where(r => r?.Kind == RequirementKind.Roles).SelectMany(r => r.Groups ?? []).ToArray();
+        var follower = decision.NeedsFollower || names.Any(BuiltInGroups.NeedsFollower);
+        var tier = decision.NeedsTier || chat.GetBool("isSubscriber") && names.Any(BuiltInGroups.NeedsTier);
+        if (_status is not null && (follower || tier))
+            await _status.RefreshAsync(chat.GetString("platform"), chat.GetString("userId"), follower, tier, ct).ConfigureAwait(false);
+        if (!Decide(command, chat, finalAnswer: true).Allowed) return new("The viewer may not use this command.");
+
+        var input = chat.GetString("rawInput");
+        var match = new CommandMatch(command.Commands.FirstOrDefault() ?? command.Name, input, input.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        var admission = _requirements.Value.CheckAndCharge(command, chat, match, target);
+        if (!admission.Allowed)
+            return new(command.ExtraRules is null ? admission.Failure!.Reason : Refuse(command, CommandArgs(command, match, chat), admission, []));
+
+        // The step runs its action once, for the viewer who asked.
+        var own = admission.Runs.FirstOrDefault(r => ReferenceEquals(r.Chat, chat)) ?? admission.Runs[^1];
+        foreach (var other in admission.Runs.Where(r => r != own)) admission.Refund(other);
+        return new(null, own.Inputs, (started, ok) =>
+        {
+            if (!started || !ok && command.ExtraRules?.RefundOnFailure == true) admission.Refund(own);
+        });
     }
 
     // Dispatch is synchronous, but a selected run may wait in a queue or finish before Publish returns.

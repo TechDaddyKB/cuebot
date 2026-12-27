@@ -28,6 +28,7 @@ public static class TransferFeatures
             sp.GetService<Users.UserRegistry>(), sp.GetService<Points.PointsService>(), sp.GetService<Quotes.QuoteStore>(),
             sp.GetService<Chat.ChatHub>(), sp.GetService<Users.AccountLinks>(), sp.GetServices<ISourceTextProvider>()));
         services.AddSingleton(sp => new Profile.SourceProfileReader(sp.GetRequiredService<AppPaths>(), sp.GetService<AppLog>()));
+        services.AddProfileImport();
         services.AddSingleton<IImportDependencySource>(sp => new CoreDependencySource(sp.GetServices<ImportAccount>, sp.GetServices<IConnectionStatus>,
             sp.GetService<OverlayStore>, sp.GetService<ElementStore>));
         services.AddSingleton<IScriptFunctionProvider>(sp => new TransferScriptFunctions(sp.GetRequiredService<TransferService>(),
