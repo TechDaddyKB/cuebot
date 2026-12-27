@@ -245,8 +245,8 @@ public sealed class WheelTests : IDisposable
         if (restart) Restart();
         Assert.InRange((double)_service.Snapshot(_id)["remaining"]!, 1, 6000);
         _time.Advance(6);
-        if (!restart) Assert.Equal("Dance", (await first.Completion)!.Prize);
         Assert.Single(_events);
+        if (!restart) Assert.Equal("Dance", (await first.Completion)!.Prize);
         _time.Advance(8);
         Assert.Equal(2, _events.Count);
         Assert.False(_service.IsOpen);
@@ -260,9 +260,11 @@ public sealed class WheelTests : IDisposable
         var waiting = _service.SpinWheel(_id, _actor);
         Assert.True(_service.IsOpen);
         _elements.Delete(_id);
+        Assert.True(waiting.Completion.IsCompletedSuccessfully);
         Assert.Null(await waiting.Completion);
         Assert.True(_service.IsOpen);
         _time.Advance(20);
+        Assert.True(spinning.Completion.IsCompletedSuccessfully);
         Assert.Equal("Dance", (await spinning.Completion)!.Prize);
         Assert.Single(runs);
         Assert.False(_service.IsOpen);
