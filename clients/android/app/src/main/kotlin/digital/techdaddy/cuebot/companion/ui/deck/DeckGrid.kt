@@ -1,5 +1,6 @@
 package digital.techdaddy.cuebot.companion.ui.deck
 
+import androidx.compose.ui.graphics.lerp
 import digital.techdaddy.cuebot.companion.ui.margin
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -95,11 +96,21 @@ data class DeckLayout(val cellWidth: Float, val cellHeight: Float, val originX: 
     }
 }
 
-/** How strong the patch behind a key's title is: none where bold text reads well (3:1), more over a picture. */
-internal fun titleBacking(contrast: Float, picture: Boolean): Float = when {
-    picture -> 0.55f
-    contrast >= 3f -> 0f
-    else -> 0.35f
+private fun contrast(a: Float, b: Float) = (maxOf(a, b) + 0.05f) / (minOf(a, b) + 0.05f)
+
+/** Black or white, whichever is further from the title's own colour. */
+private fun behindTitle(title: Color) = if (title.luminance() > 0.18f) Color.Black else Color.White
+
+/**
+ * How strong the patch behind a key's title is. None where the deck's own colours read well (3:1). Otherwise as faint as
+ * still gives 4.5:1. Over a picture, whose colours are unknown, at least 0.55.
+ */
+internal fun titleBacking(title: Color, background: Color, picture: Boolean): Float {
+    if (!picture && contrast(title.luminance(), background.luminance()) >= 3f) return 0f
+    val least = if (picture) 0.55f else 0.35f
+    val behind = behindTitle(title)
+    return generateSequence(least) { it + 0.05f }.takeWhile { it < 1f }
+        .firstOrNull { contrast(title.luminance(), lerp(background, behind, it).luminance()) >= 4.5f } ?: 0.95f
 }
 
 /** The deck's grid: `columns × rows` cells with the deck's gap. Empty cells are left blank. */
@@ -132,11 +143,9 @@ private fun DeckButton(vm: DeckViewModel, container: AppContainer, item: DeckIte
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val background = cuebotColor(item.background, colors.raised)
-    val light = maxOf(background.luminance(), titleColor.luminance())
-    val dark = minOf(background.luminance(), titleColor.luminance())
     // The deck's own colours stay as they were made. A title that is hard to read on them gets a soft patch behind it.
-    val behind = if (titleColor.luminance() > 0.18f) Color.Black else Color.White
-    val backing = titleBacking((light + 0.05f) / (dark + 0.05f), item.backgroundImage.isNotEmpty())
+    val behind = behindTitle(titleColor)
+    val backing = titleBacking(titleColor, background, item.backgroundImage.isNotEmpty())
     val iconUrl = RemoteImages.url(item.iconUrl, base)
     val iconSize = side * when {
         iconUrl != null -> 0.38f
@@ -157,7 +166,8 @@ private fun DeckButton(vm: DeckViewModel, container: AppContainer, item: DeckIte
                 return result.size.height <= (height - (16 + icon).dp).roundToPx() &&
                     item.title.split(' ').all { measurer.measure(it, style).size.width <= room.maxWidth }
             }
-            val withIcon = (largest downTo least).firstOrNull { fits(it, iconSize) }
+            // The icon goes before the letters get smaller than 10sp.
+            val withIcon = (largest downTo 10).firstOrNull { fits(it, iconSize) }
             val size = withIcon ?: (largest downTo least).firstOrNull { fits(it, 0f) } ?: least
             size to (withIcon != null || item.title.isEmpty())
         }

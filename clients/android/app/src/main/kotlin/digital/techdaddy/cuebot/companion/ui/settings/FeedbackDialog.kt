@@ -1,5 +1,20 @@
 package digital.techdaddy.cuebot.companion.ui.settings
 
+import digital.techdaddy.cuebot.companion.ui.DialogBarIcons
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.Alignment
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -42,13 +57,13 @@ import digital.techdaddy.cuebot.companion.ui.theme.LocalCuebotColors
 import kotlinx.coroutines.launch
 
 /** Send feedback: what the user writes and the listed app facts become a public GitHub issue, after they tap Send. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FeedbackDialog(vm: SettingsViewModel, close: () -> Unit) {
     val colors = LocalCuebotColors.current
     val androidContext = LocalContext.current
     val uri = LocalUriHandler.current
     val scope = rememberCoroutineScope()
-    val roomy = LocalConfiguration.current.screenHeightDp >= 480
     var kind by rememberSaveable { mutableStateOf(FeedbackKind.Problem) }
     var title by rememberSaveable { mutableStateOf("") }
     var details by rememberSaveable { mutableStateOf("") }
@@ -68,60 +83,81 @@ fun FeedbackDialog(vm: SettingsViewModel, close: () -> Unit) {
         return
     }
 
+    val form: @Composable (Modifier) -> Unit = { modifier ->
+        Column(modifier.verticalScroll(rememberScrollState()).testTag("feedback-form"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            ChoiceRow(FeedbackKind.entries, kind, { kind = it }, { it.label }, { "feedback-kind-${it.wire}" })
+            OutlinedTextField(
+                title, { title = it.take(FeedbackText.MAX_TITLE - 20) }, singleLine = true, label = { Text("Short summary") },
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                modifier = Modifier.fillMaxWidth().testTag("feedback-title"),
+            )
+            OutlinedTextField(
+                details, { details = it.take(FeedbackText.MAX_DETAILS) }, minLines = 4, maxLines = 8, label = { Text(kind.prompt) },
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                modifier = Modifier.fillMaxWidth().testTag("feedback-details"),
+            )
+            Text(
+                "This is posted publicly on Cuebot's GitHub issues. Links, email addresses, IP addresses and tokens we recognize are removed, but check your message and don't include personal or private details.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Text("Also included:", style = MaterialTheme.typography.labelMedium, color = colors.muted)
+            Text(
+                context.rows().joinToString("\n") { (name, value) -> "$name: $value" },
+                style = MaterialTheme.typography.bodySmall, color = colors.muted, modifier = Modifier.testTag("feedback-included"),
+            )
+            error?.let {
+                Text(it, color = colors.bad, style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("feedback-error"))
+            }
+        }
+    }
+    val send: @Composable () -> Unit = {
+        TextButton(
+            enabled = !sending && title.trim().length >= 3 && details.isNotBlank(),
+            modifier = Modifier.testTag("feedback-send"),
+            onClick = {
+                sending = true
+                error = null
+                scope.launch {
+                    when (val result = vm.sendFeedback(kind, title, details, context)) {
+                        is FeedbackResult.Sent -> sent = result
+                        is FeedbackResult.Failed -> error = result.message
+                    }
+                    sending = false
+                }
+            },
+        ) { if (sending) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Send publicly") }
+    }
+    if (LocalConfiguration.current.screenHeightDp < 480) {
+        // Sideways on a phone the keyboard leaves room for one field: the whole screen, with Send at the top beside the title.
+        Dialog(onDismissRequest = { if (!sending) close() }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+            DialogBarIcons()
+            Scaffold(
+                containerColor = colors.ground, contentColor = colors.text,
+                topBar = {
+                    TopAppBar(
+                        title = { Text("Send feedback") }, expandedHeight = 48.dp,
+                        navigationIcon = { IconButton(enabled = !sending, onClick = close) { Icon(Icons.Filled.Close, contentDescription = "Cancel") } },
+                        actions = { send() },
+                        colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.ground),
+                    )
+                },
+            ) { padding ->
+                Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding(), contentAlignment = Alignment.TopCenter) {
+                    form(Modifier.widthIn(max = 640.dp).padding(horizontal = 16.dp))
+                }
+            }
+        }
+        return
+    }
     AlertDialog(
         onDismissRequest = { if (!sending) close() },
         // The long form shrinks above the keyboard, so Send and Cancel stay in reach while typing.
-        // Sideways on a phone there is no room for that: the dialog is wider, its title scrolls, and Android moves the
-        // field being typed in into view.
-        modifier = if (roomy) Modifier.imePadding() else Modifier.padding(horizontal = 24.dp),
-        properties = DialogProperties(decorFitsSystemWindows = !roomy, usePlatformDefaultWidth = roomy),
-        title = if (roomy) ({ Text("Send feedback") }) else null,
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()).testTag("feedback-form"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (!roomy) Text("Send feedback", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
-                ChoiceRow(FeedbackKind.entries, kind, { kind = it }, { it.label }, { "feedback-kind-${it.wire}" })
-                OutlinedTextField(
-                    title, { title = it.take(FeedbackText.MAX_TITLE - 20) }, singleLine = true, label = { Text("Short summary") },
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    modifier = Modifier.fillMaxWidth().testTag("feedback-title"),
-                )
-                OutlinedTextField(
-                    details, { details = it.take(FeedbackText.MAX_DETAILS) }, minLines = 4, maxLines = 8, label = { Text(kind.prompt) },
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    modifier = Modifier.fillMaxWidth().testTag("feedback-details"),
-                )
-                Text(
-                    "This is posted publicly on Cuebot's GitHub issues. Links, email addresses, IP addresses and tokens we recognize are removed, but check your message and don't include personal or private details.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                Text("Also included:", style = MaterialTheme.typography.labelMedium, color = colors.muted)
-                Text(
-                    context.rows().joinToString("\n") { (name, value) -> "$name: $value" },
-                    style = MaterialTheme.typography.bodySmall, color = colors.muted, modifier = Modifier.testTag("feedback-included"),
-                )
-                error?.let {
-                    Text(it, color = colors.bad, style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("feedback-error"))
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = !sending && title.trim().length >= 3 && details.isNotBlank(),
-                modifier = Modifier.testTag("feedback-send"),
-                onClick = {
-                    sending = true
-                    error = null
-                    scope.launch {
-                        when (val result = vm.sendFeedback(kind, title, details, context)) {
-                            is FeedbackResult.Sent -> sent = result
-                            is FeedbackResult.Failed -> error = result.message
-                        }
-                        sending = false
-                    }
-                },
-            ) { if (sending) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Send publicly") }
-        },
+        modifier = Modifier.imePadding(),
+        properties = DialogProperties(decorFitsSystemWindows = false),
+        title = { Text("Send feedback") },
+        text = { form(Modifier) },
+        confirmButton = send,
         dismissButton = { TextButton(enabled = !sending, onClick = close) { Text("Cancel") } },
     )
 }

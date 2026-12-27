@@ -1,5 +1,9 @@
 package digital.techdaddy.cuebot.companion
 
+import mockwebserver3.SocketEffect
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.Color
 import digital.techdaddy.cuebot.companion.FakeCuebot.Companion.json
 import digital.techdaddy.cuebot.companion.FakeCuebot.Companion.sse
 import digital.techdaddy.cuebot.companion.data.ConnectionStatus
@@ -155,6 +159,42 @@ class DeckViewModelTest {
         assertTrue(session === cuebot.connection.session.value)
     }
 
+    @Test fun aButtonRemovedInCuebotDoesNotCloseTheDeck() = runBlocking {
+        oneDeck()
+        cuebot.route("POST /deck/d1/press", json("""{"error":"not found"}""", 404))
+        val vm = viewModel()
+        cuebot.pair()
+        eventually { vm.state.value.view != null }
+        assertEquals(DeckViewModel.PressResult.Failed, vm.press(vm.state.value.view!!.items.single()))
+        eventually("says which button") { vm.state.value.notification?.title?.endsWith("is no longer on this deck.") == true }
+        assertEquals("d1", vm.state.value.view?.id)
+        assertNull(vm.state.value.deckError)
+    }
+
+    @Test fun pressingOnARemovedDeckSaysSo() = runBlocking {
+        oneDeck()
+        val vm = viewModel()
+        cuebot.pair()
+        eventually { vm.state.value.view != null }
+        cuebot.route("POST /deck/d1/press", json("""{"error":"not found"}""", 404))
+        cuebot.route("GET /api/v1/decks", json("""{"decks":[]}"""))
+        assertEquals(DeckViewModel.PressResult.Failed, vm.press(vm.state.value.view!!.items.single()))
+        eventually("deck gone") { vm.state.value.noDecks && vm.state.value.view == null }
+        eventually { vm.state.value.notification?.title == "This deck is off or was removed." }
+    }
+
+    @Test fun aPageChangeCutOffAfterItArrivedIsNotSentAgain() {
+        oneDeck()
+        cuebot.route("POST /deck/d1/page", MockResponse.Builder().onResponseStart(SocketEffect.ShutdownConnection).build())
+        val vm = viewModel()
+        cuebot.pair()
+        eventually { vm.state.value.view != null }
+        vm.page(1)
+        eventually { vm.state.value.notification?.title == "Couldn’t change page. Try again." }
+        Thread.sleep(500)
+        assertEquals(1, cuebot.requested("POST /deck/d1/page"))
+    }
+
     @Test fun failedPageChangeDoesNotReplay() {
         oneDeck()
         cuebot.route("POST /deck/d1/page", json("busy", 500))
@@ -196,10 +236,28 @@ class DeckLayoutTest {
     }
 
     @Test fun onlyHardToReadTitlesGetAPatch() {
-        assertEquals(0f, titleBacking(4.6f, picture = false), 0f)
-        assertEquals(0f, titleBacking(3f, picture = false), 0f)
-        assertTrue(titleBacking(2.9f, picture = false) > 0f)
-        assertTrue(titleBacking(21f, picture = true) > titleBacking(1f, picture = false))
+        assertEquals(0f, titleBacking(Color.White, Color(0xFF1565C0), picture = false), 0f)
+        assertEquals(0f, titleBacking(Color.Black, Color.White, picture = false), 0f)
+        assertTrue(titleBacking(Color.White, Color(0xFFEF6C00), picture = false) == 0f || contrastOn(Color.White, Color(0xFFEF6C00)) >= 4.5f)
+        assertTrue(titleBacking(Color.White, Color.Black, picture = true) >= 0.55f)
+    }
+
+    @Test fun aPatchIsStrongEnoughToReadTheTitle() {
+        val hard = listOf(Color.White to Color(0xFFFFB300), Color.White to Color.White, Color.Black to Color.Black,
+            Color(0xFF808080) to Color(0xFF808080), Color(0xFF909090) to Color(0xFFB0B0B0), Color.Yellow to Color.White)
+        for ((title, background) in hard) {
+            val backing = titleBacking(title, background, picture = false)
+            assertTrue("$title on $background has no patch", backing > 0f)
+            assertTrue("$title on $background reads at ${contrastOn(title, background)}", contrastOn(title, background) >= 4.5f)
+        }
+    }
+
+    /** The contrast between a title and what is behind it once its patch is drawn. */
+    private fun contrastOn(title: Color, background: Color): Float {
+        val behind = if (title.luminance() > 0.18f) Color.Black else Color.White
+        val seen = lerp(background, behind, titleBacking(title, background, picture = false)).luminance() + 0.05f
+        val own = title.luminance() + 0.05f
+        return maxOf(seen, own) / minOf(seen, own)
     }
 
     @Test fun degenerateSizesStayAtZero() {

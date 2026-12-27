@@ -191,12 +191,20 @@ class DeckViewModel(
             PressResult.Ok
         } catch (e: CuebotException) {
             if (session === s && chosen.value == deck) {
-                deckFailure(e)
-                if (e is CuebotException.NotFound) refreshDecks()
+                if (e is CuebotException.NotFound) viewModelScope.launch { buttonNotFound(s, deck, item) } else deckFailure(e)
                 if (e is CuebotException.Unreachable) show(DeckNotification("Couldn’t confirm ${item.accessibilityName}. Check before trying again."))
             }
             PressResult.Failed
         }
+    }
+
+    /** Cuebot says "not found" for a button that is gone and for a deck that is gone: only the second closes the deck. */
+    private suspend fun buttonNotFound(s: Session, deck: String, item: DeckItem) {
+        loadDecks(s)
+        if (session !== s) return
+        if (_state.value.decks.none { it.id == deck }) return show(DeckNotification("This deck is off or was removed."))
+        show(DeckNotification("${item.accessibilityName} is no longer on this deck."))
+        retryStream()
     }
 
     fun page(delta: Int) {

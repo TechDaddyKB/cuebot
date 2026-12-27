@@ -1,5 +1,6 @@
 package digital.techdaddy.cuebot.companion.ui.chat
 
+import kotlinx.coroutines.async
 import digital.techdaddy.cuebot.core.ConnectionInfo
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -262,7 +263,9 @@ class ChatViewModel(
     // Sending
 
     /** Sends [text]; true when Cuebot took it (the box can be cleared). */
-    suspend fun send(text: String): Boolean {
+    suspend fun send(text: String): Boolean = viewModelScope.async { sendNow(text) }.await()
+
+    private suspend fun sendNow(text: String): Boolean {
         val s = session ?: return false
         if (text.isBlank()) return false
         val st = _state.value

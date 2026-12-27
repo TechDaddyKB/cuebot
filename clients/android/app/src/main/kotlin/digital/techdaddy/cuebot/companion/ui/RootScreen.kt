@@ -1,5 +1,6 @@
 package digital.techdaddy.cuebot.companion.ui
 
+import digital.techdaddy.cuebot.companion.Alert
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -133,7 +134,7 @@ private const val LOCAL_NETWORK_SDK = 37
 
 @Composable
 fun RootScreen(container: AppContainer, startTab: Tab, pendingLink: String?, onLinkHandled: () -> Unit,
-    openMods: Boolean = false, onModsHandled: () -> Unit = {},
+    openMods: String? = null, onModsHandled: () -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableStateOf(startTab) }
     var streamMode by rememberSaveable { mutableStateOf(false) }
@@ -186,7 +187,8 @@ fun RootScreen(container: AppContainer, startTab: Tab, pendingLink: String?, onL
         scope.launch { drawer.close() }
     }
     LaunchedEffect(openMods) {
-        if (openMods) {
+        if (openMods != null) {
+            if (openMods == Alert.APPROVALS) mods.showApprovals()
             pairing = false
             joining = false
             navigate(Tab.Mods)
@@ -226,8 +228,11 @@ fun RootScreen(container: AppContainer, startTab: Tab, pendingLink: String?, onL
         ModalNavigationDrawer(
             drawerState = drawer, gesturesEnabled = drawer.isOpen && !pinned,
             drawerContent = {
-                ModalDrawerSheet(Modifier.width(drawerWidth), drawerContainerColor = colors.card) {
-                    if (!pinned && !streamMode) MenuItems(tab, waiting, navigate)
+                // As below: over a deck, the open menu matches the deck so the clock stays readable on both.
+                CuebotTheme(dark = deckDark.takeIf { tab == Tab.Deck } ?: colors.isDark) {
+                    ModalDrawerSheet(Modifier.width(drawerWidth), drawerContainerColor = LocalCuebotColors.current.card) {
+                        if (!pinned && !streamMode) MenuItems(tab, waiting, navigate)
+                    }
                 }
             },
         ) {

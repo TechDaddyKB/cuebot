@@ -1,5 +1,7 @@
 package digital.techdaddy.cuebot.companion
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
 import digital.techdaddy.cuebot.companion.ui.chat.eventLayout
 import digital.techdaddy.cuebot.core.ConnectionInfo
 import digital.techdaddy.cuebot.core.ConnectionState
@@ -108,6 +110,31 @@ class ChatViewModelTest {
         assertEquals("Kick cannot send chat messages", vm.state.value.outcome?.text)
     }
 
+    @Test fun aMessageStillFinishesSendingWhenTheChatPageCloses() = runBlocking {
+        cuebot.route("GET /api/v1/chat", chat)
+        cuebot.route("GET /api/v1/events", sse(": hi\n\n"))
+        val arrived = java.util.concurrent.CountDownLatch(1)
+        val answer = java.util.concurrent.CountDownLatch(1)
+        cuebot.route("POST /api/v1/chat/send") {
+            arrived.countDown()
+            answer.await(5, java.util.concurrent.TimeUnit.SECONDS)
+            json("""{"sent":true,"platforms":["Twitch"],"as":"broadcaster"}""")
+        }
+        val vm = viewModel()
+        cuebot.pair()
+        eventually("loaded") { vm.state.value.loaded }
+        vm.draft("hello all")
+        val page = launch(Dispatchers.IO) { vm.send("hello all") }   // the page's own coroutine
+        assertTrue(arrived.await(5, java.util.concurrent.TimeUnit.SECONDS))
+        page.cancel()   // turned sideways, or another section opened
+        assertTrue(vm.state.value.sending)
+        answer.countDown()
+        eventually("receipt") { vm.state.value.outcome?.text == "Sent to Twitch" }
+        assertEquals("", vm.state.value.draft)
+        eventually("ready again") { !vm.state.value.sending }
+        assertEquals(1, cuebot.requested("POST /api/v1/chat/send"))
+    }
+
     @Test fun moderatesAsTheStreamerAndShowsTheOutcome() {
         cuebot.route("GET /api/v1/chat", chat)
         cuebot.route("GET /api/v1/chat/capabilities", capabilities)
@@ -132,7 +159,7 @@ class ChatViewModelTest {
         assertFalse(vm.state.value.outcome!!.ok)
     }
 
-    @Test fun eventLayoutUsesRemainingWidthAndNeverPersistsAKeyboardCollapse() {
+    @Test fun eventLayoutUsesRemainingWidthAndIsCompactAboveTheKeyboard() {
         assertFalse(eventLayout(799f, 640f, 1f, false).panel)
         assertTrue(eventLayout(800f, 360f, 1f, false).panel)
         assertTrue(eventLayout(640f, 360f, 1f, false).compact)

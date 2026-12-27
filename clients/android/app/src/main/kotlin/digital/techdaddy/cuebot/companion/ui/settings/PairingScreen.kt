@@ -130,7 +130,7 @@ fun PairingScreen(vm: SettingsViewModel, close: () -> Unit) {
                 if (!split) PairHelp()
                 if (scanning) {
                     if (hasCamera && cameraAllowed) {
-                        QrScanner(onCode = { alternative = false; pair(it) }, modifier = Modifier.fillMaxWidth().height(minOf(300.dp, height * 0.35f))
+                        QrScanner(onCode = { alternative = false; pair(it) }, wanted = { it.trim().startsWith("cuebot://pair", ignoreCase = true) }, modifier = Modifier.fillMaxWidth().height(minOf(300.dp, height * 0.35f))
                             .clip(RoundedCornerShape(12.dp)).testTag("qr-scanner"))
                     } else Hint("Camera access is off. Choose a picture, paste a link or enter the details.")
                     TextButton(onClick = { scanning = false; error = null }) { Text("Enter the details instead") }

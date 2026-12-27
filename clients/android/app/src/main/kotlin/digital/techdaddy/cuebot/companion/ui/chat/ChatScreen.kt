@@ -1,5 +1,8 @@
 package digital.techdaddy.cuebot.companion.ui.chat
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.layout.Layout
 import digital.techdaddy.cuebot.companion.ui.shortWindow
 import digital.techdaddy.cuebot.core.StreamState
 import androidx.compose.foundation.layout.FlowRow
@@ -137,9 +140,11 @@ fun ChatScreen(vm: ChatViewModel, container: AppContainer, board: DashboardViewM
                 val compact = layout.compact
                 val limit = layout.listHeight.dp
                 val filters = state.filters(board.dashboard?.connections.orEmpty())
+                // A low, wide window (a phone held sideways) opens the events next to the messages, so chat stays in view.
+                val beside = compact && !keyboard && !panel && maxWidth >= 520.dp
                 val strip: @Composable () -> Unit = {
-                    if (card.visible && !panel) EventsStrip(shown, card.expanded && !compact, limit, empty, settings) {
-                        if (compact) sheet = true
+                    if (card.visible && !panel) EventsStrip(shown, card.expanded && (beside || !compact), limit, empty, settings, list = !beside) {
+                        if (compact && !beside) sheet = true
                         else container.store.put(EventsCardSettings.EXPANDED_KEY, (!card.expanded).toString())
                     }
                 }
@@ -171,7 +176,11 @@ fun ChatScreen(vm: ChatViewModel, container: AppContainer, board: DashboardViewM
                                     TextButton(onClick = vm::retry) { Text("Retry") }
                                 }
                             } else {
-                                Messages(state, Modifier.weight(1f), { vm.showPlatform(null) }) { dismissHint(); acting = it }
+                                Row(Modifier.weight(1f)) {
+                                    Messages(state, Modifier.weight(1f), { vm.showPlatform(null) }) { dismissHint(); acting = it }
+                                    if (beside && card.visible && card.expanded)
+                                        EventList(shown, Modifier.width(240.dp).fillMaxHeight().padding(horizontal = 8.dp), empty, settings)
+                                }
                                 if (state.error != null) TextButton(onClick = vm::retry) { Text("${state.error} · Retry") }
                             }
                             OutcomeLine(state.outcome, vm::dismissOutcome)
@@ -364,28 +373,45 @@ private fun SendBox(vm: ChatViewModel, state: ChatViewModel.UiState, compact: Bo
                 !state.validSender -> Text("Choose who to send as.")
                 state.filter != null && state.sendTo == ChatViewModel.ALL -> Text("Sending to all platforms", style = MaterialTheme.typography.labelSmall)
             }
-            if (inline) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Row(Modifier.widthIn(max = this@BoxWithConstraints.maxWidth * 0.6f).horizontalScroll(rememberScrollState()),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        val brief = this@BoxWithConstraints.maxWidth < 640.dp
-                        target(brief)
-                        sender(brief)
+            // One layout for both arrangements: the opening keyboard changes the arrangement, and a field that moved to
+            // another place in the tree would lose the focus and close the keyboard again.
+            BesideOrBelow(inline, controls = {
+                val scroll = rememberScrollState()
+                if (inline || compact) Row(verticalAlignment = Alignment.CenterVertically) {
+                    val brief = this@BoxWithConstraints.maxWidth < 640.dp
+                    Row(Modifier.weight(1f, fill = false).horizontalScroll(scroll), verticalAlignment = Alignment.CenterVertically) {
+                        target(if (inline) brief else room < 300)
+                        sender(if (inline) brief else narrow)
                     }
-                    Box(Modifier.weight(1f).padding(start = 8.dp)) { input() }
-                }
-            } else {
-                if (compact) {
-                    val scroll = rememberScrollState()
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Row(Modifier.weight(1f).horizontalScroll(scroll), verticalAlignment = Alignment.CenterVertically) {
-                            target(room < 300)
-                            sender(narrow)
-                        }
-                        if (scroll.canScrollForward) Text("›")
-                    }
+                    if (scroll.canScrollForward) Text("›")
                 } else FlowRow { target(room < 300); sender(narrow) }
-                input()
+            }, input = input)
+        }
+    }
+}
+
+/** The send controls with the message field beside them ([inline]) or below them, without ever recreating the field. */
+@Composable
+private fun BesideOrBelow(inline: Boolean, controls: @Composable () -> Unit, input: @Composable () -> Unit) {
+    Layout(content = { Box { controls() }; Box { input() } }) { children, constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val width = constraints.maxWidth
+        if (inline) {
+            val first = children[0].measure(loose.copy(maxWidth = width * 6 / 10))
+            val gap = 8.dp.roundToPx()
+            val field = (width - first.width - gap).coerceAtLeast(0)
+            val second = children[1].measure(loose.copy(minWidth = field, maxWidth = field))
+            val height = maxOf(first.height, second.height)
+            layout(width, height) {
+                first.placeRelative(0, (height - first.height) / 2)
+                second.placeRelative(first.width + gap, (height - second.height) / 2)
+            }
+        } else {
+            val first = children[0].measure(loose)
+            val second = children[1].measure(loose.copy(minWidth = width))
+            layout(width, first.height + second.height) {
+                first.placeRelative(0, 0)
+                second.placeRelative(0, first.height)
             }
         }
     }
