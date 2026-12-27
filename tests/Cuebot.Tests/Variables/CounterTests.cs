@@ -1,0 +1,257 @@
+using System.Globalization;
+using Cuebot.Core;
+using Cuebot.Core.Actions;
+using Cuebot.Core.Logging;
+using Cuebot.Core.Variables;
+
+namespace Cuebot.Tests.Variables;
+
+public sealed class CounterTests : IDisposable
+{
+    private readonly TempDir _data = new();
+    private readonly TempDir _out = new();
+    private readonly AppLog _log = new();
+    private readonly ManualTimers _time = new();
+    private readonly List<string> _warnings = [];
+
+    public CounterTests() => _log.EntryAdded += e => { if (e.Level == LogLevel.Warning) _warnings.Add(e.Message); };
+
+    private GlobalVariables Open() => new(new AppPaths(_data.Path), _log, new TextEnvironment { Log = _log, Clock = _time });
+
+    private string Output(string name = "deaths.txt") => Path.Combine(_out.Path, name);
+
+    [Theory]
+    [InlineData("de-DE")]
+    [InlineData("fr-FR")]
+    public void Decimals_are_exact_and_written_with_a_point_in_any_language(string culture)
+    {
+        var before = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = new CultureInfo(culture);
+        try
+        {
+            using (var globals = Open())
+            {
+                globals.SetCounterOptions("km", new CounterOptions(TextFile: Output()));
+                globals.Increment("km", 0.1m, persist: true);
+                globals.Increment("km", 0.2m, persist: true);
+                Assert.Equal("0.3", globals.Get("km"));
+            }
+            Assert.Equal("0.3", File.ReadAllText(Output()));
+            Assert.Contains("\"km\": 0.3", File.ReadAllText(Path.Combine(_data.Path, "globals.json")));
+            using var reloaded = Open();
+            Assert.Equal(0.3m, reloaded.GetValue("km"));
+        }
+        finally { CultureInfo.CurrentCulture = before; }
+    }
+
+    [Fact]
+    public void Two_changes_at_once_are_both_counted()
+    {
+        using var globals = Open();
+        globals.SetCounterOptions("n", new CounterOptions(TextFile: Output()));
+        Parallel.For(0, 1000, _ => globals.Increment("n", 0.1m, persist: true));
+        Assert.Equal(100.0m, globals.GetValue("n"));
+        _time.Advance(TimeSpan.FromSeconds(1));
+        Assert.Equal("100.0", File.ReadAllText(Output()));
+    }
+
+    [Theory]
+    [InlineData(0.30000000000000004, "0.3")]
+    [InlineData(5d, "5")]
+    [InlineData(-2.25, "-2.25")]
+    [InlineData(1e15, "1000000000000000")]
+    public void Numbers_from_another_program_become_exact(double number, string text) =>
+        Assert.Equal(text, VariableResolver.Format(CounterValues.FromNumber(number)));
+
+    [Fact]
+    public void Unusable_numbers_are_not_guessed()
+    {
+        Assert.Null(CounterValues.FromNumber(double.NaN));
+        Assert.Null(CounterValues.FromNumber(double.PositiveInfinity));
+        Assert.Null(CounterValues.FromNumber(1e40));
+        Assert.IsType<long>(CounterValues.FromNumber(7));
+    }
+
+    [Fact]
+    public void Without_extras_nothing_new_is_saved_and_whole_numbers_stay_whole()
+    {
+        using (var globals = Open())
+        {
+            globals.Increment("deaths", 1, persist: true);
+            globals.Increment("deaths", 1, persist: true);
+            globals.SetCounterOptions("deaths", new CounterOptions());
+        }
+        Assert.Equal("{\n  \"deaths\": 2\n}", File.ReadAllText(Path.Combine(_data.Path, "globals.json")).ReplaceLineEndings("\n"));
+        Assert.False(File.Exists(Path.Combine(_data.Path, "counters.json")));
+        using var reloaded = Open();
+        Assert.Equal(2L, reloaded.GetValue("deaths"));
+    }
+
+    [Fact]
+    public void A_counter_that_starts_over_is_zero_at_the_next_start_and_the_others_keep_their_value()
+    {
+        using (var globals = Open())
+        {
+            globals.SetValue("today", 7L, persist: true);
+            globals.SetValue("ever", 7L, persist: true);
+            globals.SetCounterOptions("Today", new CounterOptions(ResetOnStart: true, TextFile: Output()));
+            globals.SetCounterOptions("gone", new CounterOptions(ResetOnStart: true));
+            Assert.Equal(7L, globals.GetValue("today"));
+        }
+        using (var next = Open())
+        {
+            Assert.Equal(0L, next.GetValue("today"));
+            Assert.Equal(7L, next.GetValue("ever"));
+            Assert.False(next.Contains("gone"));
+            Assert.True(next.GetCounterOptions("today").ResetOnStart);
+        }
+        Assert.Equal("0", File.ReadAllText(Output()));
+        Assert.DoesNotContain("\"today\": 7", File.ReadAllText(Path.Combine(_data.Path, "globals.json")));
+    }
+
+    [Fact]
+    public void The_text_file_follows_the_value_at_most_a_few_times_a_second()
+    {
+        using var globals = Open();
+        globals.SetValue("deaths", 1L, persist: true);
+        globals.SetCounterOptions("deaths", new CounterOptions(TextFile: Output()));
+        Assert.False(File.Exists(Output()));   // never written on the caller's thread
+        _time.Advance(TimeSpan.Zero);
+        Assert.Equal("1", File.ReadAllText(Output()));
+
+        for (var i = 0; i < 50; i++) globals.Increment("deaths", 1, persist: true);
+        _time.Advance(TimeSpan.FromMilliseconds(200));
+        Assert.Equal("1", File.ReadAllText(Output()));
+        _time.Advance(TimeSpan.FromMilliseconds(50));
+        Assert.Equal("51", File.ReadAllText(Output()));
+
+        _time.Advance(TimeSpan.FromSeconds(1));
+        globals.Remove("deaths");
+        _time.Advance(TimeSpan.Zero);
+        Assert.Equal("", File.ReadAllText(Output()));
+        globals.Increment("deaths", 1, persist: true);
+        _time.Advance(TimeSpan.FromSeconds(1));
+        Assert.Equal("1", File.ReadAllText(Output()));
+        globals.Clear();
+        _time.Advance(TimeSpan.FromSeconds(1));
+        Assert.Equal("", File.ReadAllText(Output()));
+        Assert.Empty(Directory.GetFiles(_out.Path, "*.cuebot-tmp"));
+    }
+
+    [Fact]
+    public void A_read_only_text_file_is_left_alone_reported_once_and_tried_again()
+    {
+        using var globals = Open();
+        File.WriteAllText(Output(), "old");
+        File.SetAttributes(Output(), FileAttributes.ReadOnly);
+        try
+        {
+            globals.SetCounterOptions("deaths", new CounterOptions(TextFile: Output()));
+            globals.SetCounterOptions("other", new CounterOptions(TextFile: Output("other.txt")));
+            globals.SetValue("deaths", 3L, persist: true);
+            _time.Advance(TimeSpan.Zero);
+            _time.Advance(TimeSpan.FromSeconds(5));
+            Assert.Equal("old", File.ReadAllText(Output()));
+            Assert.Single(_warnings);
+            Assert.Equal(3L, globals.GetValue("deaths"));
+
+            globals.SetValue("other", 9L, persist: true);   // the failing file does not hold this one back
+            _time.Advance(TimeSpan.FromMilliseconds(250));
+            Assert.Equal("9", File.ReadAllText(Output("other.txt")));
+        }
+        finally { File.SetAttributes(Output(), FileAttributes.Normal); }
+        _time.Advance(TimeSpan.FromSeconds(31));
+        Assert.Equal("3", File.ReadAllText(Output()));
+    }
+
+    [Fact]
+    public void The_path_is_used_as_typed_and_must_be_a_whole_path_outside_Cuebots_own_files()
+    {
+        using var globals = Open();
+        var literal = Output("%user% ~deaths~.txt");
+        globals.SetCounterOptions("deaths", new CounterOptions(TextFile: "  " + literal + " "));
+        globals.SetValue("deaths", 1L, persist: true);
+        _time.Advance(TimeSpan.FromSeconds(1));
+        Assert.Equal("1", File.ReadAllText(literal));
+
+        foreach (var bad in new[] { "deaths.txt", _out.Path, Path.Combine(_data.Path, "globals.json") })
+            Assert.Throws<ArgumentException>(() => globals.SetCounterOptions("deaths", new CounterOptions(TextFile: bad)));
+        Assert.Equal(literal, globals.GetCounterOptions("deaths").TextFile);
+    }
+
+    [Fact]
+    public void A_save_that_dies_half_way_leaves_the_earlier_files()
+    {
+        using (var globals = Open())
+        {
+            globals.SetCounterOptions("deaths", new CounterOptions(ResetOnStart: false, TextFile: Output()));
+            globals.SetValue("deaths", 4L, persist: true);
+        }
+        File.WriteAllText(Path.Combine(_data.Path, "counters.json.tmp"), "{\"deaths\":");
+        File.WriteAllText(Output() + ".cuebot-tmp", "");
+        using var reloaded = Open();
+        Assert.Equal(Output(), reloaded.GetCounterOptions("deaths").TextFile);
+        _time.Advance(TimeSpan.Zero);
+        Assert.Equal("4", File.ReadAllText(Output()));
+    }
+
+    public void Dispose()
+    {
+        _log.Dispose();
+        _data.Dispose();
+        _out.Dispose();
+    }
+
+    /// <summary>A clock whose timers run on the test's thread when it is moved on.</summary>
+    private sealed class ManualTimers : TimeProvider
+    {
+        private readonly List<ManualTimer> _timers = [];
+        private TimeSpan _now = TimeSpan.FromHours(1);
+
+        public override DateTimeOffset GetUtcNow() => DateTimeOffset.UnixEpoch + _now;
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+        public override long GetTimestamp() => _now.Ticks;
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            var timer = new ManualTimer(this, () => callback(state));
+            timer.Change(dueTime, period);
+            lock (_timers) _timers.Add(timer);
+            return timer;
+        }
+
+        public void Advance(TimeSpan by)
+        {
+            var end = _now + by;
+            while (true)
+            {
+                ManualTimer? next;
+                lock (_timers) next = _timers.Where(t => t.Due <= end).MinBy(t => t.Due);
+                if (next is null) break;
+                if (next.Due > _now) _now = next.Due.Value;
+                next.Due = null;
+                next.Fire();
+            }
+            _now = end;
+        }
+
+        private sealed class ManualTimer(ManualTimers clock, Action fire) : ITimer
+        {
+            public TimeSpan? Due { get; set; }
+            public Action Fire { get; } = fire;
+
+            public bool Change(TimeSpan dueTime, TimeSpan period)
+            {
+                Due = dueTime == Timeout.InfiniteTimeSpan ? null : clock._now + dueTime;
+                return true;
+            }
+
+            public void Dispose() => Due = null;
+            public ValueTask DisposeAsync()
+            {
+                Dispose();
+                return ValueTask.CompletedTask;
+            }
+        }
+    }
+}

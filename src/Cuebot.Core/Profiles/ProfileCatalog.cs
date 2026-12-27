@@ -73,7 +73,7 @@ public sealed class ProfileCatalog
         [ProfileParts.Commands] = ["commands.json"],
         [ProfileParts.Overlays] = ["overlays.json", "elements.json", "widget-store.json", "overlays"],
         [ProfileParts.DecksAndHotkeys] = ["decks.json", "hotkeys.json", "controllers.json", "midi.json", "streamdeck-usb.json"],
-        [ProfileParts.Variables] = ["globals.json"],
+        [ProfileParts.Variables] = ["globals.json", "counters.json"],
         [ProfileParts.AppsAndDevices] =
             ["obs.json", "streamapps.json", "streamlabs-desktop.json", "elgato.json", "wavelink.json", "goxlr.json", "desktop.json"],
         [ProfileParts.Voices] = ["speech.json", "voices.json", "voicecontrol.json"],

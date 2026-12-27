@@ -28,6 +28,10 @@ public sealed class GlobalVariables : IDisposable
     private readonly JsonFile<Dictionary<string, object?>>? _file;
     private readonly JsonFile<List<string>>? _modFile;
     private readonly HashSet<string> _setByMod = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, CounterOptions> _counters = new(StringComparer.OrdinalIgnoreCase);
+    private readonly JsonFile<Dictionary<string, CounterOptions>>? _countersFile;
+    private readonly CounterFiles? _textFiles;
+    private readonly string _dataFolder = "";
 
     public GlobalVariables(AppPaths? paths, AppLog log, TextEnvironment? text = null)
     {
@@ -43,6 +47,92 @@ public sealed class GlobalVariables : IDisposable
         }
         _modFile = new JsonFile<List<string>>(paths.File("mod-marks.json"), log);
         _setByMod.UnionWith(_modFile.Value);
+
+        _dataFolder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(paths.Shared));
+        _countersFile = new JsonFile<Dictionary<string, CounterOptions>>(paths.File("counters.json"), log);
+        _textFiles = new CounterFiles(log, Text.Clock);
+        foreach (var (name, options) in _countersFile.Value)
+            if (options is not null) _counters[name] = options;
+        StartCounters(loadedAt, log);
+    }
+
+    /// <summary>Puts the counters that start over at 0 and writes every counter's text file once.</summary>
+    private void StartCounters(DateTimeOffset now, AppLog log)
+    {
+        foreach (var (name, options) in _counters.ToArray())
+        {
+            if (options.ResetOnStart && _values.TryGetValue(name, out var entry))
+            {
+                _values[entry.Name] = entry with { Value = 0L, LastWrite = now };
+                _file!.Value[entry.Name] = 0L;
+                _file.ScheduleSave();
+            }
+            if (options.TextFile is not { } path) continue;
+            if (TextFileProblem(path) is { } problem)
+            {
+                log.Warn("Counters", $"The text file of counter {name} is not written: {problem}");
+                _counters[name] = options with { TextFile = null };
+            }
+            else WriteTextFile(name);
+        }
+    }
+
+    /// <summary>The extras of a counter; all off when it has none.</summary>
+    public CounterOptions GetCounterOptions(string name)
+    {
+        lock (_gate) return _counters.GetValueOrDefault(name.Trim()) ?? new CounterOptions();
+    }
+
+    /// <summary>Sets the extras of a counter, by variable name. All off removes them.</summary>
+    /// <exception cref="ArgumentException">The text file cannot be used (see <see cref="TextFileProblem"/>).</exception>
+    public void SetCounterOptions(string name, CounterOptions options)
+    {
+        name = name.Trim();
+        ArgumentException.ThrowIfNullOrEmpty(name);
+        var path = string.IsNullOrWhiteSpace(options.TextFile) ? null : options.TextFile.Trim();
+        if (path is not null && TextFileProblem(path) is { } problem) throw new ArgumentException(problem);
+        options = options with { TextFile = path };
+        lock (_gate)
+        {
+            var old = _counters.GetValueOrDefault(name);
+            if (old == options || (old is null && options.IsDefault)) return;
+            if (old?.TextFile is { } previous && previous != path) _textFiles?.Forget(previous);
+            if (options.IsDefault) _counters.Remove(name);
+            else _counters[name] = options;
+            if (_countersFile is not null)
+            {
+                _countersFile.Value.Clear();
+                foreach (var (key, value) in _counters) _countersFile.Value[key] = value;
+                _countersFile.ScheduleSave();
+            }
+            WriteTextFile(name);
+        }
+    }
+
+    /// <summary>Why this path cannot be a counter's text file, in words for the streamer; null when it can.</summary>
+    public string? TextFileProblem(string path)
+    {
+        path = path.Trim();
+        if (!Path.IsPathFullyQualified(path)) return "Give the whole path of the file, starting from the drive or the top folder.";
+        try
+        {
+            var full = Path.GetFullPath(path);
+            if (Directory.Exists(full)) return "That is a folder. Name a file inside it.";
+            if (_dataFolder.Length > 0 && full.EndsWith(".json", StringComparison.OrdinalIgnoreCase)
+                && full.StartsWith(_dataFolder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                return "That is one of Cuebot's own files. Pick another one.";
+        }
+        catch (Exception ex) when (ex is ArgumentException or PathTooLongException or NotSupportedException)
+        {
+            return "That is not a usable file path.";
+        }
+        return null;
+    }
+
+    private void WriteTextFile(string name)
+    {
+        if (_textFiles is not null && _counters.TryGetValue(name, out var options) && options.TextFile is { } path)
+            _textFiles.Write(path, _values.TryGetValue(name, out var e) ? VariableResolver.Format(e.Value) : "");
     }
 
     /// <summary>Clock, culture and error log used when text is resolved against these globals.</summary>
@@ -152,6 +242,7 @@ public sealed class GlobalVariables : IDisposable
             if (_values.Remove(name, out var old))
             {
                 change = new GlobalVariableChange(old.Name, VariableChangeKind.Deleted, old.Value, null, old.Persisted);
+                WriteTextFile(old.Name);
                 if (old.Persisted && _file is not null)
                 {
                     _file.Value.Remove(old.Name);
@@ -177,6 +268,7 @@ public sealed class GlobalVariables : IDisposable
             {
                 if (persisted is not null && entry.Persisted != persisted) continue;
                 _values.Remove(name);
+                WriteTextFile(name);
                 if (entry.Persisted) _file?.Value.Remove(name);
                 changes.Add(new GlobalVariableChange(name, VariableChangeKind.Deleted, entry.Value, null, entry.Persisted));
             }
@@ -211,6 +303,8 @@ public sealed class GlobalVariables : IDisposable
     {
         _file?.Flush();
         _modFile?.Flush();
+        _countersFile?.Flush();
+        _textFiles?.Flush();
     }
 
     /// <summary>Writes pending changes to disk now; returns why that failed, or null.</summary>
@@ -222,6 +316,7 @@ public sealed class GlobalVariables : IDisposable
         // Keep the original spelling of an existing name.
         var key = old?.Name ?? name;
         _values[key] = new Entry(key, value, persist, Text.Clock.GetUtcNow());
+        WriteTextFile(key);
         if (_file is not null && (persist || old?.Persisted == true))
         {
             if (persist) _file.Value[key] = value;
@@ -241,6 +336,8 @@ public sealed class GlobalVariables : IDisposable
     {
         _file?.Dispose();
         _modFile?.Dispose();
+        _countersFile?.Dispose();
+        _textFiles?.Dispose();
     }
 
     private sealed record Entry(string Name, object? Value, bool Persisted, DateTimeOffset LastWrite);
