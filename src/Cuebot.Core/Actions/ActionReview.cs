@@ -48,6 +48,10 @@ public static class StepApproval
         if (Is("core.runProgram")) return StepApprovalKind.Program;
         if (In("input.")) return StepApprovalKind.Input;
         if (ImportReview.RawRequests.Contains(type)) return StepApprovalKind.RawRequest;
+        if (Is("obs.triggerHotkey") || Is("obs.triggerHotkeyKeys")
+            || ((In("goxlr.") || In("wavelink.")) && StepRiskCatalog.ForStep(type) != StepRisk.Basic)) return StepApprovalKind.Device;
+        if (Is("obs.setBrowserUrl") || Is("slobs.setBrowserUrl") || Is("meldstudio.setBrowserLayerUrl")) return StepApprovalKind.WebRequest;
+        if (Is("obs.setImageFile") || Is("obs.setMediaFile")) return StepApprovalKind.File;
         if (Is("core.httpRequest") || Is("core.udpBroadcast") || In("websocket.") || In("remote.") || In("ifttt.")
             || (In("discord.") && type.Contains("webhook", StringComparison.OrdinalIgnoreCase))) return StepApprovalKind.WebRequest;
         if (Is("fourthwall.sendThankYou") || Is("obs.screenshot") || Is("obs.setRecordDirectory") || Is("desktop.getClipboard") || Is("desktop.setClipboard")
