@@ -65,6 +65,7 @@ public sealed class ModerateStepTests : IDisposable
     private sealed class Moderator(string platform) : IChatModerator
     {
         public List<string> Calls { get; } = [];
+        public bool Refuse { get; set; }
         public string Platform => platform;
         public ChatModerationActions Available => ChatModerationActions.Ban | ChatModerationActions.Timeout | ChatModerationActions.DeleteMessage;
         public Task DeleteMessageAsync(string messageId, CancellationToken ct = default) { Calls.Add($"Delete {messageId}"); return Task.CompletedTask; }
@@ -75,8 +76,43 @@ public sealed class ModerateStepTests : IDisposable
         }
         public Task BanAsync(string userId, string userName, string? reason, CancellationToken ct = default)
         {
-            Calls.Add($"Ban {userId} {reason}".TrimEnd());
+            if (Refuse) throw new InvalidOperationException("permission denied"); Calls.Add($"Ban {userId} {reason}".TrimEnd());
             return Task.CompletedTask;
         }
+    }
+
+    [Fact]
+    public async Task Requires_an_id_on_the_target_platform()
+    {
+        Assert.False(await Run(Event("Kick"), ("user", "unseen")));
+        Assert.False(await Run(Event(), ("platform", "Kick")));
+        Assert.False(await Run(Event("")));
+        Assert.True(await Run(Event(), ("user", "%userId%")));
+        Assert.Equal(["Timeout u1 600"], _twitch.Calls);
+        Assert.Empty(_kick.Calls);
+    }
+
+    [Fact]
+    public async Task Refuses_cross_platform_message_ids_and_a_broadcaster_and_reports_platform_failure()
+    {
+        Assert.False(await Run(Event(), ("action", "Delete message"), ("platform", "Kick")));
+        var owner = Event();
+        owner["isBroadcaster"] = true;
+        Assert.False(await Run(owner, ("action", "Ban")));
+        Assert.Empty(_twitch.Calls);
+        Assert.Empty(_kick.Calls);
+        _twitch.Refuse = true;
+        Assert.False(await Run(Event(), ("action", "Ban")));
+        Assert.Contains(_engine.Log.Recent(), e => e.Message.Contains("permission denied", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task A_message_without_a_verified_author_cannot_be_deleted()
+    {
+        var args = Event();
+        args.Remove("userId");
+        Assert.False(await Run(args, ("action", "Delete message")));
+        Assert.False(await Run(Event(), ("action", "Delete message"), ("messageId", "other")));
+        Assert.Empty(_twitch.Calls);
     }
 }

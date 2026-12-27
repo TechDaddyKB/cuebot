@@ -11,10 +11,10 @@ Times out, bans, unbans, deletes a message or clears chat on the platform the ac
 | --- | --- |
 | **Do** | What to do. Options: Time out, Ban, Unban, Delete message, Clear chat. Starts as: `Time out`. |
 | **Platform** | Leave %platform% to use the platform the action came from, or type one, like Twitch or Kick. Starts as: `%platform%`. |
-| **Viewer** | Who to act on. Leave %user% for the viewer who started the action, or type a name such as %input0%. Twitch viewers must have been seen in chat. An empty name stops the step. Starts as: `%user%`. |
+| **Viewer** | Leave %user% for the viewer who started the action, or give a known viewer’s name or ID. Cuebot must know their ID on the selected platform. Starts as: `%user%`. |
 | **Time out for (seconds)** | How long a time out lasts, in seconds. 1 is enough to clear someone's messages. Starts as: `600`. |
 | **Reason** | Why, shown in the moderation log. Can be left empty. |
-| **Message to delete** | Leave %messageId% to delete the message that started the action. Starts as: `%messageId%`. |
+| **Message to delete** | Leave %messageId%. Only the message that started the action can be deleted, and it must include the viewer’s ID. Starts as: `%messageId%`. |
 
 **Variables it adds**
 

@@ -160,10 +160,10 @@
       "fields": {
         "action": "What to do.",
         "platform": "Leave %platform% to use the platform the action came from, or type one, like Twitch or Kick.",
-        "user": "Who to act on. Leave %user% for the viewer who started the action, or type a name such as %input0%. Twitch viewers must have been seen in chat. An empty name stops the step.",
+        "user": "Leave %user% for the viewer who started the action, or give a known viewer’s name or ID. Cuebot must know their ID on the selected platform.",
         "duration": "How long a time out lasts, in seconds. 1 is enough to clear someone's messages.",
         "reason": "Why, shown in the moderation log. Can be left empty.",
-        "messageId": "Leave %messageId% to delete the message that started the action."
+        "messageId": "Leave %messageId%. Only the message that started the action can be deleted, and it must include the viewer’s ID."
       },
       "variables": {
         "moderationSuccess": "True when the platform accepted it",

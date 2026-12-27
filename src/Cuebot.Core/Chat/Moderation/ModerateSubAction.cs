@@ -35,6 +35,7 @@ public sealed class ModerateSubAction(Func<ModerationService> moderation, Func<U
 
     public async Task<SubActionResult> ExecuteAsync(ActionRunContext context, ParameterValues p, CancellationToken ct)
     {
+        context.Args["moderationSuccess"] = false;
         var action = p["action"] switch
         {
             Timeout => ModerationAction.Timeout,
@@ -55,13 +56,17 @@ public sealed class ModerateSubAction(Func<ModerationService> moderation, Func<U
             var message = Given(p["messageId"]) ?? Arg(context, "msgId")
                 ?? throw new InvalidOperationException("No message to delete: this event did not come with a message.");
             var own = message == Arg(context, "messageId") || message == Arg(context, "msgId");
+            if (!own || Arg(context, "userId") is not { } author)
+                throw new InvalidOperationException("Only the triggering message with a known viewer ID can be deleted.");
+            if (!string.Equals(UserVariables.PlatformFromArgs(context.Args), platform, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("The message belongs to a different platform.");
             command = command with
             {
                 MessageId = message,
-                MessageText = own ? Arg(context, "message") ?? "" : "",
-                TargetUserId = own ? Arg(context, "userId") ?? "" : "",
-                TargetName = own ? Arg(context, "user") ?? "" : "",
-                TargetRoles = own ? RolesOf(context) : ChatRoles.None,
+                MessageText = Arg(context, "message") ?? "",
+                TargetUserId = author,
+                TargetName = Arg(context, "user") ?? "",
+                TargetRoles = RolesOf(context) | (users()?.Get(platform, author)?.Roles ?? ChatRoles.None),
             };
         }
         if (action == ModerationAction.Timeout)
@@ -87,17 +92,17 @@ public sealed class ModerateSubAction(Func<ModerationService> moderation, Func<U
         var name = Given(value)?.TrimStart('@') ?? "";
         if (name.Length == 0) throw new InvalidOperationException("No viewer given.");
         bool Same(string key) => Arg(context, key)?.Equals(name, StringComparison.OrdinalIgnoreCase) == true;
-        var samePlatform = UserVariables.PlatformFromArgs(context.Args) is not { } origin
-                           || origin.Equals(command.Platform, StringComparison.OrdinalIgnoreCase);
-        if (samePlatform && Arg(context, "userId") is { } callerId && (Same("user") || Same("userName")))
+        var samePlatform = string.Equals(UserVariables.PlatformFromArgs(context.Args), command.Platform, StringComparison.OrdinalIgnoreCase);
+        if (samePlatform && Arg(context, "userId") is { } callerId && (Same("user") || Same("userName") || name == callerId))
             return command with
             {
                 TargetUserId = callerId,
                 TargetName = Arg(context, "user") ?? name,
                 TargetLogin = Arg(context, "userName") ?? "",
-                TargetRoles = RolesOf(context),
+                TargetRoles = RolesOf(context) | (users()?.Get(command.Platform, callerId)?.Roles ?? ChatRoles.None),
             };
-        if (users()?.FindByName(command.Platform, name) is { } known)
+        var registry = users();
+        if ((registry?.Get(command.Platform, name) ?? registry?.FindByName(command.Platform, name)) is { UserId.Length: > 0 } known)
             return command with
             {
                 TargetUserId = known.UserId,
@@ -105,10 +110,7 @@ public sealed class ModerateSubAction(Func<ModerationService> moderation, Func<U
                 TargetLogin = known.UserName,
                 TargetRoles = known.Roles,
             };
-        // Twitch moderates by id only; the others also accept a name.
-        if (command.Platform.Equals("Twitch", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException($"Cuebot has not seen a Twitch viewer named '{name}', so it cannot moderate them.");
-        return command with { TargetName = name, TargetLogin = name };
+        throw new InvalidOperationException($"Cuebot does not know the viewer ID for '{name}' on {command.Platform}.");
     }
 
     private static ChatRoles RolesOf(ActionRunContext context)
