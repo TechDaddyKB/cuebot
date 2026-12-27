@@ -246,8 +246,19 @@ public sealed class MoveReportViewModel : ObservableObject, IAsyncDisposable
     /// <summary>The report as a file for the streamer: a web page or plain text.</summary>
     public string? FileContent(bool html) => _report is { } report ? html ? MoveReportText.Html(report) : MoveReportText.Text(report) : null;
 
-    internal async Task SaveAsync(Func<Task<Stream>> open, bool html)
+    internal async Task SaveAsync(string fileName, Func<Task<Stream>> open)
     {
+        var html = fileName.EndsWith(".html", StringComparison.OrdinalIgnoreCase);
+        if (!html && !fileName.EndsWith(".txt", StringComparison.OrdinalIgnoreCase))
+        {
+            Status = "Choose a name ending in .html or .txt for the report.";
+            return;
+        }
+        if (OperatingSystem.IsWindows() && IsReservedWindowsName(fileName))
+        {
+            Status = "That name is reserved by Windows. Choose a different name for the report.";
+            return;
+        }
         if (FileContent(html) is not { } content) return;
         try
         {
@@ -264,6 +275,14 @@ public sealed class MoveReportViewModel : ObservableObject, IAsyncDisposable
         {
             Status = "Could not save the report. Choose a folder you can write to and try again.";
         }
+    }
+
+    private static bool IsReservedWindowsName(string fileName)
+    {
+        var stem = fileName[..fileName.IndexOf('.')].TrimEnd(' ').ToUpperInvariant();
+        return stem is "CON" or "PRN" or "AUX" or "NUL"
+            || (stem.Length == 4 && (stem[..3] is "COM" or "LPT")
+                && stem[3] is (>= '1' and <= '9') or '¹' or '²' or '³');
     }
 
     /// <summary>Opens or closes a section, an item or a task.</summary>

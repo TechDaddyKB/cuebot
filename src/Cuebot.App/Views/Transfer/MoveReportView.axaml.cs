@@ -65,13 +65,7 @@ public partial class MoveReportView : UserControl
                 Title = "Save report", SuggestedFileName = "Cuebot move report.html", FileTypeChoices = [WebPage, PlainText], DefaultExtension = "html",
             });
             if (file is null) return;
-            var text = file.Name.EndsWith(".txt", StringComparison.OrdinalIgnoreCase);
-            if (!text && !file.Name.EndsWith(".html", StringComparison.OrdinalIgnoreCase))
-            {
-                vm.Status = "Choose a name ending in .html or .txt for the report.";
-                return;
-            }
-            await vm.SaveAsync(file.OpenWriteAsync, html: !text);
+            await vm.SaveAsync(file.Name, file.OpenWriteAsync);
         }
         catch (OperationCanceledException) { }
         catch (Exception ex) when (ex is not OutOfMemoryException)

@@ -380,19 +380,41 @@ public sealed class MoveReportPageTests : IDisposable
     {
         var vm = new MoveReportViewModel(_f.Reader(), _clipboard);
         await vm.CheckAsync(Garden());
-        await vm.SaveAsync(() => throw new UnauthorizedAccessException("private-marker"), html: true);
+        await vm.SaveAsync("report.html", () => throw new UnauthorizedAccessException("private-marker"));
         Assert.Contains("Could not save", vm.Status);
         Assert.DoesNotContain("private-marker", vm.Status);
         var stream = new MemoryStream();
         stream.Write(new byte[100_000]);
         stream.Position = 0;
-        await vm.SaveAsync(() => Task.FromResult<Stream>(stream), html: true);
+        await vm.SaveAsync("report.html", () => Task.FromResult<Stream>(stream));
         Assert.Equal(vm.FileContent(true), System.Text.Encoding.UTF8.GetString(stream.ToArray()));
         vm.ShowAnonymousCommand.Execute(null);
         _clipboard.Fail = true;
         await vm.CopyAnonymousCommand.ExecuteAsync(null);
         Assert.DoesNotContain("private-marker", vm.Status);
         Assert.Null(_clipboard.Text);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("NUL.html")]
+    [InlineData("aux.backup.txt")]
+    [InlineData("LPT².txt")]
+    public async Task Saving_rejects_reserved_windows_names_before_opening_the_file(string fileName)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        await using var vm = new MoveReportViewModel(_f.Reader());
+        await vm.CheckAsync(Garden());
+        Assert.True(vm.IsResult);
+
+        var opened = false;
+        await vm.SaveAsync(fileName, () =>
+        {
+            opened = true;
+            return Task.FromResult<Stream>(new MemoryStream());
+        });
+
+        Assert.False(opened);
+        Assert.Contains("reserved by Windows", vm.Status);
     }
 
     [AvaloniaFact]
