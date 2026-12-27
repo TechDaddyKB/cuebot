@@ -1,6 +1,7 @@
 using Cuebot.Core.Chat;
 using Cuebot.Core.Commands;
 using Cuebot.Core.Events;
+using Cuebot.Core.Overlays.Session;
 
 namespace Cuebot.Core.Overlays;
 
@@ -14,6 +15,7 @@ public sealed partial class OverlayLive : IDisposable
     private readonly IDisposable _subscription;
     private readonly HashSet<string> _online = new(StringComparer.OrdinalIgnoreCase);
     private readonly Queue<long> _changes = [];
+    private ITimer? _streamEnd;
     private bool _disposed;
 
     public OverlayLive(OverlayStore store, ElementStore elements, EventBus bus, TimeProvider? time = null)
@@ -42,14 +44,31 @@ public sealed partial class OverlayLive : IDisposable
         var platform = e.Args.GetString("platform");
         lock (_gate)
         {
+            if (_disposed) return;
             switch (e.Args.GetString("kind"))
             {
-                case nameof(FeedKind.StreamOnline): _online.Add(platform); break;
+                case nameof(FeedKind.StreamOnline):
+                    _online.Add(platform);
+                    _streamEnd?.Dispose();
+                    _streamEnd = null;
+                    break;
                 case nameof(FeedKind.StreamOffline):
                     _online.Remove(platform);
-                    if (_online.Count == 0) Clear();
+                    // A platform can drop for a minute mid-stream. That must not bring a hidden layer back on stream.
+                    if (_online.Count == 0) _streamEnd ??= _clock.CreateTimer(_ => EndStream(), null, SessionDataStore.ResetDelay, Timeout.InfiniteTimeSpan);
                     break;
             }
+        }
+    }
+
+    private void EndStream()
+    {
+        lock (_gate)
+        {
+            if (_streamEnd is null || _online.Count != 0) return;
+            _streamEnd.Dispose();
+            _streamEnd = null;
+            Clear();
         }
     }
 
@@ -79,6 +98,7 @@ public sealed partial class OverlayLive : IDisposable
         lock (_gate)
         {
             _disposed = true;
+            _streamEnd?.Dispose();
             Clear();
         }
     }

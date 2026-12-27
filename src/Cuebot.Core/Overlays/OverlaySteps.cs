@@ -110,7 +110,7 @@ public sealed class StopOnceStep(OverlayLive live, OverlayStore store, AssetStor
             throw new ArgumentException("Choose an overlay that still exists.");
         if (parameters["which"] == "All") live.Stop(page, null);
         else if (Guid.TryParse(parameters["item"], out var id)) live.Stop(page, id);
-        else throw new ArgumentException("Use the item from a Show once step, or choose All.");
+        else if (parameters["item"].Length != 0) throw new ArgumentException("Use the item from a Show once step, or choose All.");
         return Task.FromResult(SubActionResult.Next);
     }
 }

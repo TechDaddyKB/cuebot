@@ -50,7 +50,7 @@ public sealed partial class OverlayLive
             if (!MayRunCode(layer))
                 throw new InvalidOperationException("A step cannot change imported widget code that needs review.");
             var fields = Changes(p, assets, layer);
-            if (p["save"] == "true")
+            if (p.GetBool("save"))
             {
                 if (!_store.Update(page, o =>
                 {

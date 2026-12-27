@@ -70,7 +70,7 @@ public sealed class OverlayLiveTests : IDisposable
         Assert.Equal("#0088ff", (string?)Saved.Layers[0].Settings!["color"]);
         Assert.Equal("#ffffff", (string?)Saved.Layers[1].Settings!["color"]);
         Assert.True(Change("Toggle"));
-        Assert.False(Change("Toggle", ("save", "true")));
+        Assert.False(Change("Toggle", ("save", "True")));
         Assert.False(Change("Reset"));
         Assert.Empty(_live.Overrides(Saved));
         using var restarted = new OverlayLive(_store, _elements, _bus, _time);
@@ -165,7 +165,7 @@ public sealed class OverlayLiveTests : IDisposable
     }
 
     [Fact]
-    public async Task Stop_replace_and_last_platform_offline_release_waiters()
+    public async Task Stop_replace_and_the_end_of_the_stream_release_waiters()
     {
         var first = Show();
         var next = Show(("overlap", "Queue"));
@@ -176,18 +176,52 @@ public sealed class OverlayLiveTests : IDisposable
         Assert.Equal("Replaced", await next.Finished);
         _live.Stop(_page.Id, null);
         Assert.Equal("Stopped", await replace.Finished);
-        void Event(string platform, string kind) => _bus.Publish(new BotEvent(ChatHub.ActivityEvent,
-            new Dictionary<string, object?> { ["platform"] = platform, ["kind"] = kind }));
         Event("one", "StreamOnline");
         Event("two", "StreamOnline");
         Change("Hide");
-        var last = Show();
         Event("one", "StreamOffline");
+        _time.Advance(3600);
         Assert.False(Change("Read"));
         Event("two", "StreamOffline");
+        _time.Advance(600);
+        var last = Show(("seconds", "600"));
+        _time.Advance(300);
         Assert.True(Change("Read"));
-        Assert.Equal("Stopped", await last.Finished);
+        Assert.Equal("Stopped", await last.Finished.WaitAsync(TestTimeout));
     }
+
+    [Fact]
+    public void A_short_drop_of_the_only_platform_never_brings_a_hidden_layer_back()
+    {
+        Event("one", "StreamOnline");
+        Change("Hide");
+        for (var i = 0; i < 3; i++)
+        {
+            Event("one", "StreamOffline");
+            _time.Advance(600);
+            Event("one", "StreamOnline");
+            _time.Advance(600);
+        }
+        Assert.False(Change("Read"));
+        Event("one", "StreamOffline");
+        _time.Advance(600);
+        Event("one", "StreamOffline");   // the same news twice does not start the wait again
+        _time.Advance(300);
+        Assert.True(Change("Read"));
+    }
+
+    [Fact]
+    public async Task Stopping_after_a_missing_file_does_not_end_the_action()
+    {
+        using var h = new EngineHarness(extra: [_show, new StopOnceStep(_live, _store, _assets)]);
+        var action = h.Add("Sound", Step("overlays.showOnce", ("overlay", _page.Id.ToString()), ("kind", "Sound"),
+            ("media", "/assets/" + new string('a', 64) + ".wav")), Step("overlays.stopOnce", ("overlay", _page.Id.ToString())), Record("next"));
+        await h.Run(action).WaitAsync(TestTimeout);
+        Assert.Equal(["next"], h.Calls);
+    }
+
+    private void Event(string platform, string kind) => _bus.Publish(new BotEvent(ChatHub.ActivityEvent,
+        new Dictionary<string, object?> { ["platform"] = platform, ["kind"] = kind }));
 
     [Theory]
     [InlineData("file:///secret")]
