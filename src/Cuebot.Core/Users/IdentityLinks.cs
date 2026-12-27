@@ -783,16 +783,15 @@ public sealed class IdentityLinks : IPersonDataStore, IDisposable
         if (stale.Count > 0) removed += RemoveSilently(stale);
         removed += _log.DeleteRejections(now.AddMonths(-r.LinkMonthsAfterEnd));
         removed += _log.DeleteNotes(editedBefore: now.AddMonths(-r.NoteMonthsAfterEdit));
-        // With "keep viewers who stay away" on, YouTubeViewerKeeper checks these accounts and erases their notes.
-        if (_users is not null && _youTube?.KeepInactive != true)
+        // The viewer keeper owns these deadlines even when the streamer turns monthly checks off.
+        if (_users is not null && _youTube is null)
         {
             // YouTube's 30-day rule for notes on accounts in no link: kept while the viewer is seen in chat.
             var cutoff = now.AddDays(-IdentityRetention.YouTubeRefreshDays);
             var linked = _log.AccountsWhere(null, null, null, "YouTube").Select(a => a.UserId).ToHashSet(StringComparer.Ordinal);
             var seen = _users.All().Where(u => LinkPlatforms.IsYouTube(u.Platform) && u.LastSeen >= cutoff).Select(u => u.UserId)
                 .ToHashSet(StringComparer.Ordinal);
-            foreach (var note in _log.NotesForPlatform("YouTube").Where(n => !linked.Contains(n.UserId) && !seen.Contains(n.UserId)
-                         && !(_youTube?.LastChecked(n.UserId) >= cutoff)))
+            foreach (var note in _log.NotesForPlatform("YouTube").Where(n => !linked.Contains(n.UserId) && !seen.Contains(n.UserId)))
                 removed += _log.DeleteNotes(note.Id);
         }
         if (removed > 0)
@@ -811,7 +810,7 @@ public sealed class IdentityLinks : IPersonDataStore, IDisposable
     /// </summary>
     public async Task<int> RefreshYouTubeAsync(DateTimeOffset now, CancellationToken ct = default)
     {
-        if (_youTube?.KeepInactive == true) return 0;
+        if (_youTube is not null) return 0;
         var lookup = _lookups.FirstOrDefault(l => LinkPlatforms.IsYouTube(l.Platform));
         var due = _log.AccountsWhere(null, null, now.AddDays(-IdentityRetention.YouTubeRefreshStartDays), "YouTube");
         var dropped = new List<IdentityAccount>();

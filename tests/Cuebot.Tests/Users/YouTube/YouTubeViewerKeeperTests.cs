@@ -129,7 +129,7 @@ public sealed class YouTubeViewerKeeperTests : IDisposable
         await _h.Run();
         Assert.Equal(3, _h.Keeper.Status.Waiting);
         Assert.Equal(_h.Clock.Now.AddDays(3), _h.Keeper.Status.ErasedFrom);
-        Assert.Contains(_h.Warnings, w => w.Contains("not signed in") && w.Contains("erase them, with their points"));
+        Assert.Contains(_h.Warnings, w => w.Contains("not signed in") && w.Contains("Shared points stay"));
         await _h.Days(2);
         Assert.Equal(100, _h.PointsOf(Id(1)));
 
@@ -182,6 +182,7 @@ public sealed class YouTubeViewerKeeperTests : IDisposable
 
         Assert.Equal((100, 100, 100), (_h.PointsOf(Id(1)), _h.PointsOf(Id(2)), _h.PointsOf(Id(3))));
         Assert.Null(_h.Keeper.LastChecked(Id(2)));
+        Assert.Contains("did not return", _h.Keeper.Status.Problem);
         _h.YouTube.Gone.Clear();
         await _h.Days(6);
         Assert.Equal(100, _h.PointsOf(Id(2)));

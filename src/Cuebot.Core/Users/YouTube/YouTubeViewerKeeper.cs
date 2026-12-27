@@ -360,7 +360,7 @@ public sealed class YouTubeViewerKeeper : IViewerDataStore
                 if (++unsaved >= perSave) Keep();
             }, ct).ConfigureAwait(false);
             gone.UnionWith(result.Gone);
-            return result.Problem;
+            return result.Problem ?? (result.NotChecked.Count > 0 ? "YouTube did not return every channel. Cuebot will try again." : null);
         }
         finally
         {

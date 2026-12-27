@@ -25,7 +25,7 @@ public static class YouTubeKeepText
         if (s.Problem is not { } problem || s.Waiting == 0 || s.ErasedFrom is not { } from) return "";
         var who = s.Waiting == 1 ? "1 YouTube viewer needs" : $"{Number(s.Waiting)} YouTube viewers need";
         return $"{who} a monthly check with YouTube, and Cuebot cannot do it now. {problem} "
-            + $"Without the check, YouTube's rules make Cuebot erase them, with their points, from {Day(from)}.";
+            + $"Without the check, Cuebot will start erasing them on {Day(from)}. Shared points stay on the linked account. Other points are lost.";
     }
 
     private static string Number(int n) => n.ToString("N0", CultureInfo.CurrentCulture);

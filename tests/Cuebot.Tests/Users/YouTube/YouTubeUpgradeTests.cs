@@ -66,6 +66,20 @@ public sealed class YouTubeUpgradeTests : IDisposable
     }
 
     [Fact]
+    public async Task Turning_checks_off_also_stops_the_older_identity_lookup()
+    {
+        using var identity = new Moderation.LinkHarness();
+        await identity.LinkAsync(new("YouTube", Id(1), "Viewer"), new("Twitch", "7", "Other"));
+        _h.Keeper.UpdateSettings(false, 12);
+        using var links = new IdentityLinks(identity.Log, () => identity.Settings, users: identity.Users,
+            lookups: [identity.Lookup], time: identity.Time, youTube: _h.Keeper);
+        identity.Time.Advance(TimeSpan.FromDays(26));
+        await links.RefreshYouTubeAsync(identity.Time.GetUtcNow());
+        Assert.Equal(0, identity.Lookup.Calls);
+        Assert.NotNull(links.PersonOf("YouTube", Id(1)));
+    }
+
+    [Fact]
     public async Task A_profile_without_YouTube_does_not_create_a_dates_file_or_ask_for_a_connection()
     {
         _h.See("1", platform: "twitch");
