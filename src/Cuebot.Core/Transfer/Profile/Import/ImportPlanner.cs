@@ -71,7 +71,8 @@ public sealed class ImportPlanner
         var drafts = builder.Drafts.ToDictionary(d => d.Source);
         var current = drafts.Values.SelectMany(d => d.Parts).GroupBy(p => p.Store)
             .ToDictionary(g => g.Key, g => g.Key.Read([.. g.Select(p => p.Key)]));
-        var decided = drafts.Values.ToDictionary(d => d.Source, d => Decide(d, options, current, source.Info.Saved));
+        var edits = new List<ProfileImportEdit>();
+        var decided = drafts.Values.ToDictionary(d => d.Source, d => Decide(d, options, current, source.Info.Saved, edits));
         var written = decided.Values.SelectMany(d => d.Parts).Where(p => p.Write is not null).ToList();
         NameTargets(written);
 
@@ -102,13 +103,14 @@ public sealed class ImportPlanner
         if (decided.Values.SelectMany(d => d.Parts).Any(p => p.Planned.Store.Kind == ActionStore.Id))
             tasks.Add(new(MoveTaskKind.Review, "Read the imported actions, approve them, and switch them on.", []));
 
-        var changes = Changes(decided.Values, tasks, source.Info.Saved);
+        var off = SwitchedOff(items, decided, drafts).DistinctBy(i => i.Id).ToArray();
+        var changes = Changes(decided.Values, tasks, source.Info.Saved, off.Where(i => i.WasOn).Select(i => i.Id).ToHashSet());
         var age = !decided.Values.Any(d => d.Older) ? ImportSourceAge.Newer : source.Info.Saved is null ? ImportSourceAge.Unknown : ImportSourceAge.Older;
         return new ProfileImportPlan
         {
             ProfileId = _profileId(), Profile = source, Report = report, Options = options, Accounts = accounts, Items = items, Tasks = tasks,
             Questions = ImportQuestions.Of(source, voices, options.Speech, age, cancel),
-            Prepared = builder.Viewers, Changes = changes, SwitchedOff = [.. SwitchedOff(items, decided, drafts)],
+            Prepared = builder.Viewers, Edits = edits, Changes = changes, SwitchedOff = off,
             Signature = ImportJson.Hash($"{builder.Viewers?.BalanceStamp:X8} " + string.Join('\n', decided.Values.SelectMany(d => d.Parts.Select(p => $"{p.Planned.Entry:D} {d.Status} {p.Write is not null} {p.Print} {(p.Now is null ? "-" : ImportJson.Hash(p.Now))}")))),
         };
 
@@ -154,7 +156,7 @@ public sealed class ImportPlanner
     private sealed record Decision(ProfileImportStatus Status, string Why, bool Newer, List<Part> Parts, bool Older = false);
 
     private Decision Decide(ProfileImportDraft draft, ProfileImportOptions options,
-        Dictionary<IImportStore, IReadOnlyDictionary<string, string>> current, DateTimeOffset? saved)
+        Dictionary<IImportStore, IReadOnlyDictionary<string, string>> current, DateTimeOffset? saved, List<ProfileImportEdit> edits)
     {
         if (draft.Clashes is { } clash) return new(ProfileImportStatus.Clash, clash, false, []);
         if (draft.Skipped is { } why) return new(ProfileImportStatus.Skipped, why, false, []);
@@ -196,6 +198,18 @@ public sealed class ImportPlanner
         if (options.Leave.Contains(draft.Source)) return new(ProfileImportStatus.Skipped, "You left it out.", false, []);
         var status = deleted ? ProfileImportStatus.YouDeleted : edited ? ProfileImportStatus.YouChanged
             : changed || added && parts.Any(p => p.Now is not null) ? ProfileImportStatus.Changed : added ? ProfileImportStatus.New : ProfileImportStatus.Unchanged;
+        // A counted line (for example quotes) can stand for many independent choices.
+        if ((deleted || edited) && draft.Source != ViewerImport.All && parts.Any(p => _ledger.Find(p.Planned.Entry) is not null))
+        {
+            var first = parts[0].Planned;
+            var label = first.Store.Kind switch
+            {
+                QuoteImportStore.Id when first.Key != QuoteImportStore.Numbering => $"Quote #{first.Key}",
+                GlobalStore.Id => $"Counter {first.Key} (backup value {ImportJson.Read<ImportedGlobal>(first.Json).Value})",
+                _ => $"{first.Store.Title} — {first.Store.Name(first.Key, first.Json)}",
+            };
+            edits.Add(new(draft.Source, label, deleted));
+        }
         if ((deleted || edited) && !options.TakeBackupVersion.Contains(draft.Source))
             return new(status, deleted ? "You deleted it in Cuebot, so it stays away." : "You changed it in Cuebot, so it stays as it is.", newer, []);
         older &= !deleted && !edited;
@@ -241,7 +255,7 @@ public sealed class ImportPlanner
         }
     }
 
-    private List<ImportChange> Changes(IEnumerable<Decision> decisions, List<MoveTask> tasks, DateTimeOffset? saved)
+    private List<ImportChange> Changes(IEnumerable<Decision> decisions, List<MoveTask> tasks, DateTimeOffset? saved, HashSet<Guid> offered)
     {
         var changes = new List<ImportChange>();
         var at = _time.GetUtcNow();
@@ -253,7 +267,7 @@ public sealed class ImportPlanner
                 if (part.Write is { } json) changes.Add(new(part.Planned.Store, owner, new(part.Planned.Key, part.Now, json), part.Print));
                 if (part.Write is null && !part.Adopt) continue;
                 var key = part.Planned.Entry.ToString("D");
-                var entry = ImportJson.Write(new ImportLedgerEntry { Source = owner, Kind = part.Planned.Store.Kind, Print = part.Print, WasOn = part.Planned.WasOn, At = at, SourceSaved = saved });
+                var entry = ImportJson.Write(new ImportLedgerEntry { Source = owner, Kind = part.Planned.Store.Kind, Print = part.Print, WasOn = part.Planned.WasOn, OfferSwitchOn = offered.Contains(part.Planned.Entry), At = at, SourceSaved = saved });
                 changes.Add(new(_ledger, owner, new(key, _ledger.Read([key]).GetValueOrDefault(key), entry), _ledger.Print(entry)));
             }
         var list = _toDo.From(tasks);

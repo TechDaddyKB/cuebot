@@ -20,6 +20,10 @@ public sealed class ImportLedgerEntry
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool WasOn { get; set; }
 
+    /// <summary>Eligible, still off and not dismissed. Written in the same transaction as the item.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool OfferSwitchOn { get; set; }
+
     public DateTimeOffset At { get; set; }
 
     /// <summary>The source file date, when known. An earlier date warrants a check before replacing this item.</summary>
@@ -109,7 +113,41 @@ internal sealed class ImportLedger : IImportStore, IDisposable
         }
     }
 
-    public string Print(string json) => ImportJson.Hash(json);
+    public string Print(string json)
+    {
+        // Dismissing a suggestion is not an edit to the imported item. Undo must still remove it.
+        if (!json.StartsWith('{')) return ImportJson.Hash(json);   // run id
+        var entry = ImportJson.Read<ImportLedgerEntry>(json);
+        entry.OfferSwitchOn = false;
+        return ImportJson.Hash(ImportJson.Write(entry));
+    }
+
+    internal Dictionary<Guid, string> Offered()
+    {
+        lock (_gate)
+        {
+            if (!_file.Value.Items.Values.Any(i => i.OfferSwitchOn)) return [];
+            // Another window can dismiss an offer without making a new import.
+            var saved = ImportJson.Read<ImportLedgerFile>(File.ReadAllText(_file.FilePath));
+            if (saved.LastRun != LastRun) throw new ImportStaleException();
+            return saved.Items.Where(i => i.Value.OfferSwitchOn).ToDictionary(i => i.Key, i => i.Value.Kind);
+        }
+    }
+
+    internal void Dismiss(IEnumerable<Guid> ids)
+    {
+        lock (_gate)
+        {
+            CheckCurrent();
+            var saved = ImportJson.Read<ImportLedgerFile>(File.ReadAllText(_file.FilePath));
+            foreach (var id in ids)
+                if (saved.Items.TryGetValue(id, out var item)) item.OfferSwitchOn = false;
+            foreach (var (id, item) in _file.Value.Items)
+                item.OfferSwitchOn &= saved.Items.GetValueOrDefault(id)?.OfferSwitchOn == true;
+            _file.ScheduleSave();
+            if (_file.TrySave() is { } error) throw new IOException("Could not save the list.", error);
+        }
+    }
     public string Name(string key, string json) => "";
 
     public Task WriteAsync(IReadOnlyList<ImportWrite> writes)

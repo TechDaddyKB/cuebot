@@ -43,6 +43,8 @@ public sealed class ProfileImportUndo
 
     /// <summary>The numbers and notes of viewers go back too.</summary>
     public bool RestoresViewers => Changes.Any(c => c.Store.Kind == ImportedViewers.Id);
+    internal string? ProfileId { get; init; }
+    internal Guid? ViewerRevision { get; init; }
     internal ImportJournalFile File { get; init; } = new();
     internal IReadOnlyList<ImportChange> Changes { get; init; } = [];
 }
@@ -54,6 +56,7 @@ public sealed class ProfileImportUndo
 public sealed partial class ProfileImportService : IDisposable
 {
     private readonly ProfileService _profile;
+    private readonly CommandStore _commands;
     private readonly ImportLedger _ledger;
     private readonly ImportToDoList _toDo;
     private readonly ImportJournal _journal;
@@ -69,6 +72,7 @@ public sealed partial class ProfileImportService : IDisposable
         Func<IEnumerable<IProfileImportPart>> parts, IEnumerable<IImportStore>? moreStores = null, TimeProvider? time = null, IImportLinks? links = null, Func<ImportVoiceList?>? voices = null)
     {
         (_profile, _paths, _log, _time) = (profile, paths, log, time ?? TimeProvider.System);
+        _commands = commands;
         _ledger = new ImportLedger(paths, log);
         _toDo = new ImportToDoList(paths, log);
         _journal = new ImportJournal(paths, log);
@@ -153,7 +157,7 @@ public sealed partial class ProfileImportService : IDisposable
             if (!_journal.HasFiles) return null;
             using var lease = _journal.Acquire();
             var found = Task.Run(RecoverAllAsync).GetAwaiter().GetResult();
-            LimitUndo();
+            LimitUndo(showNotice: false);
             return found;
         }
         catch (Exception)
@@ -169,7 +173,7 @@ public sealed partial class ProfileImportService : IDisposable
     /// <exception cref="ImportFailedException">A file could not be written. It says whether everything is as it was.</exception>
     /// <exception cref="OperationCanceledException">It was cancelled. Everything is as it was.</exception>
     public async Task<ProfileImportResult> ApplyAsync(ProfileImportPlan plan, bool continueWithoutBackup = false, CancellationToken cancel = default,
-        IProgress<ProfileImportProgress>? progress = null)
+        IProgress<ProfileImportProgress>? progress = null, Func<bool>? sourceChanged = null)
     {
         // Even an uncontended import has a plan to check and files to write. Only profile edits need the UI thread.
         await _busy.WaitAsync(cancel).ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
@@ -184,7 +188,8 @@ public sealed partial class ProfileImportService : IDisposable
 
             progress?.Report(new("", 0, 0));
             var backup = continueWithoutBackup || plan.Options.ContinueWithoutBackup ? null : await BackUpAsync().ConfigureAwait(false);
-            // The backup can take a while.
+            // The backup can take a while. Check the source before holding back chat.
+            if (sourceChanged?.Invoke() == true) throw new ImportStaleException();
             using var held = Hold is null ? null : await Hold().ConfigureAwait(false);
             now = Again(plan);
             ThrowIfOtherProfile(plan.ProfileId);
@@ -238,6 +243,7 @@ public sealed partial class ProfileImportService : IDisposable
         var gone = things.Where(c => c.Write.After is null).Select(c => c.Write.Key).ToHashSet(StringComparer.Ordinal);
         return new ProfileImportUndo
         {
+            ProfileId = ActiveProfile?.Invoke().Id, ViewerRevision = _stores.OfType<ImportedViewers>().FirstOrDefault()?.State.Revision,
             ImportedAt = file.At, File = file, Changes = changes, Removed = gone.Count, PutBack = things.Count - gone.Count,
             Kept = [.. edited.Where(s => s.Store != _ledger).Select(s => new ImportKeptItem(s.Store.Title, s.Now is null ? "" : s.Store.Name(s.Item.Key, s.Now)))],
             StillUsing = [.. StillUsing(gone)], Lost = [.. changes.Select(c => c.Store).Distinct().SelectMany(s => s.LostByRestore())],
@@ -281,7 +287,7 @@ public sealed partial class ProfileImportService : IDisposable
     /// <exception cref="ImportFailedException">A file could not be written. It says whether everything is as it was.</exception>
     public Task<ProfileImportUndo?> UndoAsync() => UndoAsync(null);
 
-    public async Task<ProfileImportUndo?> UndoAsync(IProgress<ProfileImportProgress>? progress)
+    public async Task<ProfileImportUndo?> UndoAsync(IProgress<ProfileImportProgress>? progress, ProfileImportUndo? expected = null)
     {
         // Even an uncontended import has a plan to check and files to write. Only profile edits need the UI thread.
         await _busy.WaitAsync().ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
@@ -296,6 +302,9 @@ public sealed partial class ProfileImportService : IDisposable
             ThrowIfPlaying();
             ThrowIfOtherProfile(open?.Id);
             if (PreviewUndo() is not { } undo) return null;
+            if (expected is not null && (expected.File.Id != undo.File.Id || expected.ProfileId != undo.ProfileId || expected.ViewerRevision != undo.ViewerRevision
+                || !expected.Lost.SequenceEqual(undo.Lost) || !expected.Kept.SequenceEqual(undo.Kept) || !expected.StillUsing.SequenceEqual(undo.StillUsing)
+                || !expected.Changes.SequenceEqual(undo.Changes))) throw new ImportStaleException();
             await _transaction.RunAsync(new ImportJournalFile { Id = Guid.NewGuid(), At = _time.GetUtcNow(), Undo = true }, undo.Changes, () => ThrowIfOtherProfile(open?.Id), progress: progress).ConfigureAwait(false);
             _log.Info("Import", $"Took the last import back: {undo.Removed} removed, {undo.PutBack} put back, {undo.Kept.Count} kept because they were changed");
             return undo;

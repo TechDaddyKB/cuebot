@@ -2,7 +2,6 @@ using Cuebot.Core.Transfer;
 using Cuebot.Core.Transfer.Profile;
 using Cuebot.Core.Transfer.Profile.Import;
 using Cuebot.Core.Users;
-using Cuebot.Tests.Commands;
 using static Cuebot.Tests.Transfer.Profile.Import.ImportWorld;
 
 namespace Cuebot.Tests.Transfer.Profile.Import;
@@ -173,7 +172,16 @@ public sealed class ImportFinishTests : IAsyncDisposable
 
     // ---- 60 days ----
 
-    private readonly TestClock _clock = new();
+    private sealed class ClockWithJump : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; }
+        public TimeSpan Jump { get; set; }
+        public override DateTimeOffset GetUtcNow() => Now + Jump;
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+        public override long GetTimestamp() => Now.UtcTicks;
+    }
+
+    private readonly ClockWithJump _clock = new();
 
     private void Clock(ImportHost host) => host.Import.Time = _clock;
 
@@ -219,7 +227,9 @@ public sealed class ImportFinishTests : IAsyncDisposable
         _clock.Now = _clock.Now.AddDays(200);
         var later = _clock.Now;
         Clock(H);
-        H.Import.Recover();   // the start tells it first
+        H.Import.Recover();   // a log at startup is not a notice on the page
+        _clock.Now = later = later.AddDays(20);
+        Assert.Equal(later.AddDays(7), (await H.Import.CheckUndoLimitAsync())!.Ends);
         _clock.Now = later.AddDays(6);
         Assert.Equal(later.AddDays(7), (await H.Import.CheckUndoLimitAsync())!.Ends);
         // A clock that was in the future does not count.
@@ -246,5 +256,53 @@ public sealed class ImportFinishTests : IAsyncDisposable
         host.Import.Recover();
         Assert.Empty(Private(host));
         Assert.Equal(1, host.Get<ImportedViewers>().WaitingCount);
+    }
+
+    [Fact]
+    public async Task Jumping_far_forward_after_the_notice_cannot_erase_an_import()
+    {
+        await ImportAtNoonAsync();
+        _clock.Now = _clock.Now.AddDays(54);
+        Assert.True((await H.Import.CheckUndoLimitAsync())!.EndsSoon);
+        _clock.Jump = TimeSpan.FromDays(500);
+        Assert.NotNull(await H.Import.CheckUndoLimitAsync());
+        _clock.Jump = TimeSpan.Zero;
+        Assert.NotNull(await H.Import.CheckUndoLimitAsync());
+        _clock.Now = _clock.Now.AddDays(6);
+        Assert.NotNull(await H.Import.CheckUndoLimitAsync());
+        _clock.Now = _clock.Now.AddDays(1);
+        Assert.Null(await H.Import.CheckUndoLimitAsync());
+    }
+
+    [Fact]
+    public async Task A_clock_far_in_the_future_at_startup_needs_a_new_notice()
+    {
+        await ImportAtNoonAsync();
+        _clock.Now = _clock.Now.AddDays(54);
+        await H.Import.CheckUndoLimitAsync();
+        await _w.World.RestartAsync();
+        Clock(H);
+        _clock.Jump = TimeSpan.FromDays(500);
+        H.Import.Recover();
+        Assert.NotNull(H.Import.PreviewUndo());
+        Assert.Equal(_clock.GetUtcNow().AddDays(7), (await H.Import.CheckUndoLimitAsync())!.Ends);
+    }
+
+    [Fact]
+    public async Task Finish_does_not_claim_to_have_deleted_a_locked_working_copy()
+    {
+        await ImportAsync();
+        var root = SourceWorkFolder.RootOf(new Cuebot.Core.AppPaths(H.Folder));
+        using (var work = SourceWorkFolder.Create(root))
+        {
+            File.WriteAllText(work.File("data.db"), ViewerWorld.Marker);
+            var failure = await Assert.ThrowsAsync<ImportFailedException>(() => H.Import.FinishAsync());
+            Assert.False(failure.RolledBack);
+            Assert.True(File.Exists(Path.Combine(H.Folder, ImportJournal.FinishingName)));
+        }
+        H.Import.Recover();
+        Assert.Empty(Directory.GetDirectories(root));
+        Assert.Empty(Private(H));
+        Assert.DoesNotContain(H.Log.Recent(), entry => entry.Message.Contains(ViewerWorld.Marker, StringComparison.Ordinal));
     }
 }

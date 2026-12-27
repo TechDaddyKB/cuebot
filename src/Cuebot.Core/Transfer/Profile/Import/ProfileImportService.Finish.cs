@@ -11,6 +11,9 @@ public sealed class ProfileImportFinish
 
     /// <summary>Finishing also says "I have switched", because the numbers of viewers cannot be imported again after it.</summary>
     public bool Switches { get; init; }
+    internal Guid? Run { get; init; }
+    internal Guid? Viewers { get; init; }
+    internal string? ProfileId { get; init; }
 }
 
 /// <summary>How long the last import can be undone.</summary>
@@ -44,6 +47,7 @@ public sealed partial class ProfileImportService
         if (undo is null && !_stores.Any(s => s.HasImportData)) return null;
         return new()
         {
+            Run = _ledger.LastRun, Viewers = viewers?.State.Revision, ProfileId = ActiveProfile?.Invoke().Id,
             ImportedAt = undo?.At, WaitingViewers = viewers?.WaitingCount ?? 0,
             Switches = viewers is { Switched: null } && ((IImportStore)viewers).HasImportData,
         };
@@ -56,7 +60,9 @@ public sealed partial class ProfileImportService
     /// <exception cref="ImportFailedException">
     /// Not everything could be deleted. When it is not rolled back, it has begun and is completed at the next start or try.
     /// </exception>
-    public async Task<ProfileImportFinish?> FinishAsync()
+    public Task<ProfileImportFinish?> FinishAsync() => FinishAsync(null);
+
+    public async Task<ProfileImportFinish?> FinishAsync(ProfileImportFinish? expected)
     {
         await _busy.WaitAsync().ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
         try
@@ -69,6 +75,8 @@ public sealed partial class ProfileImportService
             ThrowIfOtherProfile(open?.Id);
             await RecoverAllAsync().ConfigureAwait(false);
             if (PreviewFinish() is not { } finish) return null;
+            if (expected is not null && (expected.Run != finish.Run || expected.Viewers != finish.Viewers || expected.ProfileId != finish.ProfileId))
+                throw new ImportStaleException();
             try
             {
                 ThrowIfOtherProfile(open?.Id);
@@ -109,7 +117,11 @@ public sealed partial class ProfileImportService
             }
             _journal.DeleteForGood();
             FinishStep?.Invoke("undo");
-            SourceWorkFolder.CleanUp(SourceWorkFolder.RootOf(_paths));
+            var root = SourceWorkFolder.RootOf(_paths);
+            SourceWorkFolder.CleanUp(root);
+            // A reader or a locked file can prevent cleanup. Keep the finish marker and retry.
+            if (Directory.Exists(root) && Directory.EnumerateDirectories(root).Any())
+                throw new IOException("A private working copy is still open.");
             _journal.EndFinish();
             FinishStep?.Invoke("done");
         }
@@ -141,8 +153,10 @@ public sealed partial class ProfileImportService
         }
     }
 
-    /// <summary>Under the journal's lock.</summary>
-    private ProfileImportUndoLimit? LimitUndo()
+    private (TimeProvider Clock, DateTimeOffset At, long Ticks)? _lastCheck;
+
+    /// <summary>Under the journal's lock. Startup can expire a notice, but a log line alone must not start the week.</summary>
+    private ProfileImportUndoLimit? LimitUndo(bool showNotice = true)
     {
         if (_journal.Undoable is not { } file)
         {
@@ -150,21 +164,38 @@ public sealed partial class ProfileImportService
             return null;
         }
         var now = _time.GetUtcNow();
-        var ends = file.At.AddDays(UndoDays);
-        if (now < ends.AddDays(-NoticeDays)) return new(file.At, ends, false);
-        // A clock that was wrong for a while must not delete anything: the days count from a notice that is not in the future.
-        if (file.Noticed is not { } noticed || noticed > now)
+        var ticks = _time.GetTimestamp();
+        var previous = _lastCheck;
+        _lastCheck = (_time, now, ticks);
+        // While running, compare the wall clock to elapsed time. After a long absence
+        // there is no trusted elapsed time, so err on the side of another week's notice.
+        var jumped = previous is { } last && last.Clock == _time
+            ? now - last.At > _time.GetElapsedTime(last.Ticks, ticks) + TimeSpan.FromMinutes(1)
+            : now - file.Noticed > TimeSpan.FromDays(2 * NoticeDays);
+        var ends = PlusDays(file.At, UndoDays);
+        if (file.Noticed is { } earlier && (earlier > now || jumped))
         {
+            file.Noticed = null;
+            _journal.SaveUndoable(file);
+        }
+        if (now < ends.AddDays(-NoticeDays)) return new(file.At, ends, false);
+        if (file.Noticed is not { } noticed)
+        {
+            if (!showNotice) return null;
             file.Noticed = noticed = now;
             _journal.SaveUndoable(file);
             _log.Warn("Import", $"The import from another bot can be undone for {NoticeDays} more days or a little longer. See Import from another bot");
         }
-        if (noticed.AddDays(NoticeDays) is var least && least > ends) ends = least;
-        if (now < ends) return new(file.At, ends, true);
+        if (PlusDays(noticed, NoticeDays) is var least && least > ends) ends = least;
+        if (now < ends || now - noticed < TimeSpan.FromDays(NoticeDays) || now - file.At < TimeSpan.FromDays(UndoDays))
+            return new(file.At, ends, true);
         _transaction.NothingToUndo();
         FinishStep?.Invoke("expired");
         _journal.DropUndo();   // last, so a start after a crash comes here again
         _log.Info("Import", $"The import from another bot is older than {UndoDays} days, so its undo data was deleted");
         return null;
     }
+
+    private static DateTimeOffset PlusDays(DateTimeOffset at, int days) =>
+        at >= DateTimeOffset.MaxValue.AddDays(-days) ? DateTimeOffset.MaxValue : at.AddDays(days);
 }

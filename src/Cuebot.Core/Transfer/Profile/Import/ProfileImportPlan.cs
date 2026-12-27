@@ -104,6 +104,9 @@ public sealed record ProfileImportOptions
     public string? CounterFolder { get; init; }
 }
 
+/// <summary>An edit to an earlier import, including edits the streamer has elected to replace.</summary>
+public sealed record ProfileImportEdit(SourceId Source, string Label, bool Deleted);
+
 /// <summary>What an import would do. Making it changed nothing.</summary>
 public sealed class ProfileImportPlan
 {
@@ -120,6 +123,8 @@ public sealed class ProfileImportPlan
 
     /// <summary>What to ask the streamer about this source. The same whatever was answered.</summary>
     public ImportQuestions Questions { get; init; } = new();
+
+    public IReadOnlyList<ProfileImportEdit> Edits { get; init; } = [];
 
     /// <summary>An import would write something.</summary>
     public bool HasChanges => Changes.Count > 0;
