@@ -49,7 +49,13 @@ final class EventsCardTests: XCTestCase {
         app.launchArguments = ["-resetPairing", "-pair", link, "-tab", "chat", "-resetEventsChoice", "-menu.pinned", "NO"]
         app.launch()
 
-        // A strip above chat on iPhone, a panel beside it on iPad: either way the event is there.
+        // In a short landscape window the list opens beside chat on demand.
+        if app.frame.height < 480 && app.frame.width >= 520 {
+            let toggle = app.buttons["events-toggle"]
+            XCTAssertTrue(toggle.waitForExistence(timeout: wait))
+            if toggle.value as? String == "Collapsed" { toggle.tap() }
+            XCTAssertTrue(app.textFields["chat-input"].isHittable)
+        }
         let event = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "ann cheered 500 bits")).firstMatch
         XCTAssertTrue(event.waitForExistence(timeout: wait))
         XCTAssertTrue(app.descendants(matching: .any)["events-card"].exists)
@@ -58,14 +64,20 @@ final class EventsCardTests: XCTestCase {
         SideMenuHelper.section(app, "Settings", wait: wait).tap()
         XCTAssertTrue(SideMenuHelper.waitUntilGone(app.buttons.matching(identifier: "Chat").firstMatch, timeout: wait))
         // Menu now comes before Chat events. Stop at each section in reading order.
-        let pinned = app.switches["menu-pinned"]
-        for _ in 0..<6 where !pinned.exists { app.swipeUp() }
-        XCTAssertTrue(pinned.waitForExistence(timeout: wait))
+        let list = app.collectionViews.firstMatch
+        func reveal(_ row: XCUIElement) {
+            for _ in 0..<15 where !row.isHittable {
+                let start = list.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.76))
+                let end = list.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.46))
+                start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
+            }
+            XCTAssertTrue(row.waitForExistence(timeout: wait))
+            XCTAssertTrue(row.isHittable)
+        }
+        reveal(app.switches["menu-pinned"])
         let visible = app.switches["events-visible"]
-        for _ in 0..<6 where !visible.exists { app.swipeUp() }
-        XCTAssertTrue(visible.waitForExistence(timeout: wait))
         for expected in [false, true] {
-            if !visible.isHittable { app.swipeUp() }
+            reveal(visible)
             visible.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
             XCTAssertEqual(visible.value as? String, expected ? "1" : "0")
             SideMenuHelper.section(app, "Chat", wait: wait).tap()
@@ -73,7 +85,7 @@ final class EventsCardTests: XCTestCase {
             XCTAssertEqual(app.descendants(matching: .any)["events-card"].exists, expected)
             if !expected {
                 SideMenuHelper.section(app, "Settings", wait: wait).tap()
-                for _ in 0..<6 where !visible.isHittable { app.swipeUp() }
+                XCTAssertTrue(app.buttons["pair-button"].waitForExistence(timeout: wait))
             }
         }
     }
