@@ -129,7 +129,7 @@ internal sealed class GameMapping(SourceProfile source, SourceCommand command, F
                     if (role || source.Settings.Flag("ExplicitUserRoleRequirements") || f.List("UserRoleList").Count > 0 ||
                         f.Integer("StreamingPlatform") is not (0 or ViewerAccounts.EveryPlatform) || f.Integer("SubscriberTier", 1) > 1 ||
                         !string.IsNullOrEmpty(f.Text("YouTubeMembershipLevelID")) || !string.IsNullOrEmpty(f.Text("PatreonBenefitID")) ||
-                        !string.IsNullOrEmpty(f.Text("TrovoCustomRole")) || f.Integer("UserRole") is not (100 or 500 or 501 or 800))
+                        !string.IsNullOrEmpty(f.Text("TrovoCustomRole")) || f.Integer("UserRole") is not (100 or 500 or 800))
                         Review.Add("Check who can start this game. The role or platform requirement has no exact match.");
                     else game.StarterRole = f.Integer("UserRole") switch { 800 => ChatPermission.Moderator, 100 => ChatPermission.Everyone, _ => ChatPermission.Subscriber };
                     role = true;
@@ -161,7 +161,7 @@ internal sealed class GameMapping(SourceProfile source, SourceCommand command, F
         var slots = game.Kind == ChatGameKind.Slots;
         var outcome = new GameOutcome { Name = MoveTexts.Line(fields.Text("Name") ?? ""), Reply = Hook(fields, "Command") };
         if (slots) (outcome.Symbols, outcome.AnyOrder) = (Symbols(fields), fields.Flag("AnyOrder"));
-        var rates = new Dictionary<ChatPermission, GameRate>();
+        var rates = new SortedDictionary<long, GameRate>();
         foreach (var (key, value) in fields.Map("UserRoleProbabilityPayouts"))
         {
             var f = value.Fields;
@@ -171,44 +171,52 @@ internal sealed class GameMapping(SourceProfile source, SourceCommand command, F
                 Reject("A payout role does not match its saved key. Check the chances and returns.");
                 continue;
             }
-            ChatPermission? permission = role.Number switch
-            {
-                100 => ChatPermission.Everyone, 600 or 601 => ChatPermission.Subscriber, 500 or 501 => ChatPermission.Vip, 800 => ChatPermission.Moderator, _ => null,
-            };
-            if (permission is null)
-            {
+            if (role.Number is not (100 or 500 or 600 or 601 or 800))
                 Review.Add($"Check the payout for role {role.Number.ToString(CultureInfo.InvariantCulture)}. Cuebot has no matching betting role.");
-                continue;
-            }
             if (!slots && f["Probability"]?.Integer is not (>= 0 and <= 100))
             {
                 Reject("Each chance must be a whole percentage from 0 to 100.");
                 continue;
             }
-            if (f["Payout"]?.Number is not (>= 0 and <= 1000000 and var payout) ||
-                !decimal.TryParse(payout.ToString("R", CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture, out var gross) || (double)gross != payout)
+            var gross = 2m; // Duel and Steal always paid two stakes, whatever was saved.
+            if (!game.Versus && (f["Payout"]?.Number is not (>= 0 and <= 1000000 and var payout) ||
+                !decimal.TryParse(payout.ToString("R", CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture, out gross) || (double)gross != payout))
             {
                 Reject("A return is missing or cannot be represented exactly. Check the payout.");
                 continue;
             }
-            if (game.Versus && gross != 2) Review.Add("Duel and Steal always pay two stakes on success. Check the different return in your backup.");
             if (slots && f.Number("Probability") != 0) Review.Add("Slots uses the reels for chances. The saved chance does not apply.");
-            var rate = new GameRate { Chance = slots ? 0 : (int)f.Integer("Probability"), Return = game.Versus ? 2 : gross };
-            if (f.Text("ProbabilityExpression") is { Length: > 0 } expression)
+            var rate = new GameRate { Chance = slots ? 0 : (int)f.Integer("Probability"), Return = gross };
+            if (f.Text("ProbabilityExpression") is { } expression && !string.IsNullOrWhiteSpace(expression))
             {
-                if (game.Kind == ChatGameKind.Heist && ChanceVariable(expression) is { } variable) rate.ChanceVariable = variable;
+                // A viewer without points had a chance of zero, not the saved one.
+                if (game.Kind == ChatGameKind.Heist && ChanceVariable(expression.Trim()) is { } variable) (rate.Chance, rate.ChanceVariable) = (0, variable);
                 else Review.Add("A chance formula stays in the backup. Cuebot uses only the saved percentage or the reels.");
             }
-            if (!rates.TryAdd(permission.Value, rate)) Reject("Two payouts map to the same role. Choose one.");
+            if (!rates.TryAdd(role.Number, rate)) Reject("Two payouts map to the same role. Choose one.");
         }
-        GameRate? last = null;
-        foreach (var role in Roles)
+
+        // The highest entry a viewer reached counted, and a subscriber stood above a VIP there.
+        var only = source.Settings.Flag("ExplicitUserRoleRequirements");
+        GameRate? Reached(long most, params long[] own) =>
+            rates.LastOrDefault(r => r.Key <= most && (!only || r.Key == 100 || own.Contains(r.Key))).Value;
+        var vip = Reached(500, 500);
+        var subscriber = Reached(601, 600, 601);
+        foreach (var (role, rate) in new[]
         {
-            last = rates.GetValueOrDefault(role) ?? last;
-            if (last is null) Reject("Set the base chances and returns for everyone.");
-            else outcome.Rates[role] = new() { Chance = last.Chance, Return = last.Return, ChanceVariable = last.ChanceVariable };
+            (ChatPermission.Everyone, Reached(100)), (ChatPermission.Subscriber, subscriber), (ChatPermission.Vip, vip), (ChatPermission.Moderator, Reached(800, 800)),
+        })
+        {
+            if (rate is null) Reject("Set the base chances and returns for everyone.");
+            else outcome.Rates[role] = new() { Chance = rate.Chance, Return = rate.Return, ChanceVariable = rate.ChanceVariable };
         }
+        if (!Same(vip, subscriber))
+            Review.Add("Check the VIP chances and returns. A VIP who also subscribes had the subscriber ones. In Cuebot they get the VIP ones.");
+        if (only && !rates.ContainsKey(800) && !Same(Reached(100), subscriber))
+            Review.Add("Check the moderator chances and returns. A moderator who also subscribes had the subscriber ones.");
         return outcome;
+
+        static bool Same(GameRate? a, GameRate? b) => (a?.Chance, a?.Return, a?.ChanceVariable) == (b?.Chance, b?.Return, b?.ChanceVariable);
     }
 
     private string? ChanceVariable(string expression)

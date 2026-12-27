@@ -1,9 +1,11 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Cuebot.Core.Actions;
+using Cuebot.Core.Chat;
 using Cuebot.Core.Chat.AutoModeration;
 using Cuebot.Core.ChatGames;
 using Cuebot.Core.Commands;
+using Cuebot.Core.Events;
 using Cuebot.Core.Transfer;
 using Cuebot.Core.Transfer.Profile.Import;
 using Cuebot.Core.Transfer.Profile.Reports;
@@ -97,6 +99,7 @@ public sealed class ImportGameTests
         var win = game.Outcomes[0];
         Assert.Equal(type switch { 12 => 2.75m, 11 => 3.75m, 5 => 1.25m, _ => 2m }, win.Rates[ChatPermission.Subscriber].Return);
         Assert.Equal(type switch { 11 => 0, 5 => 51, _ => 50 }, win.Rates[ChatPermission.Moderator].Chance);
+        Assert.Equal(win.Rates[ChatPermission.Vip].Chance, win.Rates[ChatPermission.Subscriber].Chance);
         Assert.Equal(0, game.Outcomes[1].Rates[ChatPermission.Vip].Return);
         if (type is 3 or 5) Assert.Equal(123, game.Seconds);
         if (game.Versus) Assert.Equal(Opponents.Either, game.Selection);
@@ -110,7 +113,7 @@ public sealed class ImportGameTests
         if (type == 5)
         {
             Assert.Equal((120, 120), (game.MinimumPlayers, game.PlayerLimit));
-            Assert.Equal(game.Currency, win.Rates[ChatPermission.Everyone].ChanceVariable);
+            Assert.Equal((0, game.Currency), (win.Rates[ChatPermission.Everyone].Chance, win.Rates[ChatPermission.Everyone].ChanceVariable));
             Assert.Equal(["NoneSucceed", "LowThirdsSucceed", "MiddleThirdsSucceed", "TopThirdsSucceed", "AllSucceed"],
                 game.CrewResults.Select(r => w.Host.Profile.Snapshot.FindAction(r.ActionId!.Value)!.Name.Split(" - ")[1]));
         }
@@ -129,6 +132,100 @@ public sealed class ImportGameTests
         await w.Host.Import.UndoAsync();
         Assert.Empty(w.Host.Profile.Snapshot.ChatGames);
         Assert.Empty(w.Host.Profile.Snapshot.Actions);
+    }
+
+    /// <summary>Per role: everyone, subscriber, VIP, moderator. A viewer got the highest entry they reached, and VIP was below subscriber.</summary>
+    [Theory]
+    [InlineData(false, "100=10 600=20 800=30", 10, 20, 10, 30, "VIP")]
+    [InlineData(false, "100=10 500=20", 10, 20, 20, 20, "")]
+    [InlineData(false, "100=10 601=20", 10, 20, 10, 20, "VIP")]
+    [InlineData(false, "100=10 600=20 601=25", 10, 25, 10, 25, "VIP")]
+    [InlineData(false, "100=10 300=20", 10, 20, 20, 20, "role 300")]
+    [InlineData(false, "100=10 500=20 701=30", 10, 20, 20, 30, "role 701")]
+    [InlineData(false, "100=10 501=20", 10, 20, 10, 20, "role 501")]
+    [InlineData(false, "100=10 900=20", 10, 10, 10, 10, "role 900")]
+    [InlineData(true, "100=10 500=20", 10, 10, 20, 10, "VIP")]
+    [InlineData(true, "100=10 600=20", 10, 20, 10, 10, "moderator")]
+    [InlineData(true, "100=10 300=20 800=30", 10, 10, 10, 30, "role 300")]
+    public async Task Each_role_keeps_the_chance_and_return_it_had(bool only, string saved, int everyone, int subscriber, int vip, int moderator, string review)
+    {
+        await using var w = new ImportWorld();
+        w.Source.Json["ExplicitUserRoleRequirements"] = only;
+        var f = Fields(12);
+        f["Requirements"]!["Requirements"]!.AsArray().RemoveAt(3);
+        JsonObject win = [], lose = [];
+        foreach (var entry in saved.Split(' ').Select(e => e.Split('=')))
+        {
+            var (role, chance) = (int.Parse(entry[0], CultureInfo.InvariantCulture), int.Parse(entry[1], CultureInfo.InvariantCulture));
+            win[entry[0]] = Rate(role, chance, chance / 10m);
+            lose[entry[0]] = Rate(role, 100 - chance, 0);
+        }
+        f["Outcomes"]![0]!["UserRoleProbabilityPayouts"] = win;
+        f["Outcomes"]![1]!["UserRoleProbabilityPayouts"] = lose;
+        w.Source.AddCommand("SpinGameCommandModel", 5, f);
+        var plan = (await w.ImportAsync()).Plan;
+        var rates = Assert.Single(w.Host.Profile.Snapshot.ChatGames).Outcomes[0].Rates;
+        foreach (var (role, chance) in new[] { (ChatPermission.Everyone, everyone), (ChatPermission.Subscriber, subscriber), (ChatPermission.Vip, vip), (ChatPermission.Moderator, moderator) })
+            Assert.Equal((role, chance, chance / 10m), (role, rates[role].Chance, rates[role].Return));
+        var kept = plan.Items.Single(i => i.Group == MoveGroup.Games).KeptOff;
+        if (review.Length == 0) Assert.Empty(kept);
+        else Assert.Contains(kept, text => text.Contains(review, StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("Duel", 3)]
+    [InlineData("Steal", 13)]
+    public async Task The_unused_return_of_a_duel_or_steal_does_not_matter(string name, int type)
+    {
+        await using var w = new ImportWorld();
+        foreach (var saved in new decimal?[] { 0, null, 7.5m })
+        {
+            var f = Fields(type);
+            (f["Name"], f["Triggers"]) = ($"Game {saved}", new JsonArray("play" + saved?.ToString("0", CultureInfo.InvariantCulture)));
+            foreach (var rate in f["SuccessfulOutcome"]!["UserRoleProbabilityPayouts"]!.AsObject()) rate.Value!["Payout"] = saved;
+            w.Source.AddCommand(name + "GameCommandModel", 5, f);
+        }
+        var plan = (await w.ImportAsync()).Plan;
+        Assert.Equal(3, w.Host.Profile.Snapshot.ChatGames.Count);
+        Assert.All(w.Host.Profile.Snapshot.ChatGames, g => Assert.Equal(2, g.Outcomes[0].Rates[ChatPermission.Vip].Return));
+        Assert.All(plan.Items.Where(i => i.Group == MoveGroup.Games), i => Assert.Empty(i.KeptOff));
+    }
+
+    [Fact]
+    public async Task An_imported_duel_plays_with_the_same_stakes_and_names_both_players()
+    {
+        await using var w = new ImportWorld();
+        var f = Fields(3);
+        f["Requirements"]!["Requirements"]!.AsArray().RemoveAt(3);
+        foreach (var rate in f["SuccessfulOutcome"]!["UserRoleProbabilityPayouts"]!.AsObject()) rate.Value!["Probability"] = 100;
+        f["SuccessfulOutcome"]!["Command"]!["Actions"] = new JsonArray(SourceFixture.Step("SpecialIdentifierActionModel", 12, new()
+        {
+            ["SpecialIdentifierName"] = "output", ["ReplacementText"] = "$username beat $targetusername for $gamepayout", ["MakeGloballyUsable"] = true,
+        }));
+        w.Source.AddCommand("DuelGameCommandModel", 5, f);
+        await w.ImportAsync();
+        w.Host.Edit(p =>
+        {
+            p.ChatGames!.Single().Enabled = true;
+            foreach (var a in p.Actions)
+            {
+                a.Enabled = true;
+                StepApproval.Approve(a, StepApproval.Pending(a).Select(s => s.Hash));
+            }
+        });
+        var coins = w.Host.Points.Currencies.Single(c => c.Imported is not null).Name;
+        foreach (var id in new[] { "11", "22" }) w.Host.Points.Set("twitch", id, "viewer" + id, 100, currency: coins);
+        w.Host.Get<RoundCoordinator>();
+        Type("hello", "22");
+        Type("!play @viewer22 20", "11");
+        Assert.Equal(80, w.Host.Points.Get("twitch", "11", coins));
+        Type("!play", "22");
+        Assert.Equal((120, 80), (w.Host.Points.Get("twitch", "11", coins), w.Host.Points.Get("twitch", "22", coins)));
+        for (var i = 0; i < 500 && w.Host.Globals.Get("output") is null; i++) await Task.Yield();
+        Assert.Equal("viewer11 beat viewer22 for 20", w.Host.Globals.Get("output"));
+
+        void Type(string text, string id) => w.Host.Bus.Publish(new BotEvent(ChatHub.MessageEvent, Commands.Chat.Message(text, "viewer" + id, id, "twitch").Args)
+            { ChatSource = ChatMessage.Create("twitch", Guid.NewGuid().ToString(), "viewer" + id, id, text, DateTimeOffset.UtcNow) });
     }
 
     [Fact]
