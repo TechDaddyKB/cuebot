@@ -207,7 +207,7 @@ lock of an action that had one.
 4. Click **Approve**. It stays greyed out until every step in the box is ticked.
 
 **Approve** lets the whole action run, including steps that post in chat, change points, moderate viewers, switch scenes,
-play sounds or use a paid voice. Check those too. They don’t have a separate tick.
+or use a paid voice. Check those too. They don’t have a separate tick.
 
 These steps need their own tick even when they are switched off.
 
@@ -216,17 +216,24 @@ These steps need their own tick even when they are switched off.
 | Runs script code on your computer. | **Run C# code**, **Run Python code** |
 | Runs a program on your computer. | **Run program** |
 | Presses keys or moves the mouse. | Keyboard and mouse steps |
-| Reads or changes files or the clipboard on your computer. | **Write file**, or reading and deleting a file |
-| Sends requests to the internet or to devices on your network. | Web requests, WebSocket, Discord webhooks, browser source addresses |
-| Controls a device or another app. | Lights, audio mixers and OBS hotkeys |
-| Sends raw requests to another app, which can do anything that app can. | Raw OBS requests |
+| Reads or changes files or the clipboard on your computer. | **Write file**, reading and deleting a file, **Play sound** |
+| Sends requests to the internet or to devices on your network. | Web requests, WebSocket, Discord webhooks, browser source addresses, deck button pictures, custom Streamlabs alerts |
+| Controls a device or another app. | Lights, audio mixers, the microphone and OBS hotkeys |
+| Sends raw requests to another app, which can do anything that app can. | Raw OBS requests, OBS filter and transition settings, Meld item properties |
+| Reads OBS settings, which can hold your stream key or other logins. | **Get stream destination**, **Get input settings** |
+| Can change or clear a lot of what Cuebot has saved, all at once. | **Clear users from group**, resetting counters or stream totals, switching a whole action group |
 | Changes things on your computer that Cuebot cannot check. | Everything else that can change your computer |
 
 **After you approve it**, the action locks again only when a step like these is added or its settings change. Then the box
 asks about that step alone. A new name, another trigger, a different chat message, or moving steps does not lock it.
 You approve the saved settings. Cuebot won’t ask again if a file or program changes on disk, or if a variable gets
 a new value. For example, if a web address includes `%message%`, a viewer can change where the request goes.
-Check who controls each variable before approving.
+The box says so under each such step: which values are filled in only when it runs, and when a file or program outside
+Cuebot can change. Check who controls each value before approving.
+
+Code inside a locked action does not run either: not at startup, and not through **Run C# method** from another action.
+A store item whose action is locked is not sold, so nobody pays for nothing. If an import replaces an action that had a
+lock, you approve the new version.
 
 An action that names a locked action in **Run action** is locked too. Click **Open** to go to the action it needs.
 If the name comes from a variable, Cuebot can check it only when that step runs. Earlier steps may already have run.

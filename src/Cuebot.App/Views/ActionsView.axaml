@@ -418,6 +418,8 @@
                             <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
                           </CheckBox>
                           <TextBlock Text="{Binding Reason}" Classes="error" FontSize="12" TextWrapping="Wrap" Margin="28,0,0,0" />
+                          <TextBlock Text="{Binding Unseen}" IsVisible="{Binding HasUnseen}" FontWeight="SemiBold" FontSize="12"
+                                     TextWrapping="Wrap" Margin="28,0,0,0" />
                         </StackPanel>
                         <Button Grid.Column="1" Content="Show" Command="{Binding ShowCommand}" VerticalAlignment="Top" Margin="8,0,12,0"
                                 AutomationProperties.Name="{Binding ShowName}" ToolTip.Tip="Opens this step below, so you can read it." />
