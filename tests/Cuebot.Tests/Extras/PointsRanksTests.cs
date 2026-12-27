@@ -65,6 +65,17 @@ public sealed class PointsRanksTests : IDisposable
     }
 
     [Fact]
+    public void Ranks_and_places_are_right_with_a_hundred_thousand_viewers()
+    {
+        _vars.SetMany("points", [.. Enumerable.Range(1, 100_000).Select(i => ("twitch", i.ToString(), (string?)$"viewer{i}", (object?)(long)i))], persist: true);
+
+        for (var i = 1; i <= 10_000; i++) Assert.Equal(i >= 1000 ? "Gold" : i >= 500 ? "Silver" : i >= 100 ? "Bronze" : null, _points.GetRank("twitch", i.ToString()).Rank?.Name);
+        for (var i = 1; i <= 10_000; i++) _points.Add("twitch", "5", "viewer5", 1);
+        Assert.Equal(1, _points.Rank("twitch", "100000"));
+        Assert.Equal(3, _up.Events.Count);
+    }
+
+    [Fact]
     public void Rank_up_and_rank_down_run_once_with_the_rank_the_viewer_ends_on()
     {
         _points.Add("Twitch", "1", "Alice", 99);
