@@ -4,11 +4,17 @@ using Cuebot.Core.Variables;
 
 namespace Cuebot.Core.Transfer.Profile.Import;
 
+internal interface IOrderedImportStore
+{
+    IEnumerable<Guid> OrderedIds { get; }
+}
+
 /// <summary>Queues, actions and timer groups all live in actions.json: this holds what they share.</summary>
-internal abstract class ProfileStore<T>(ProfileService profile) : IImportStore where T : class
+internal abstract class ProfileStore<T>(ProfileService profile) : IImportStore, IOrderedImportStore where T : class
 {
     protected ProfileService Profile { get; } = profile;
 
+    public IEnumerable<Guid> OrderedIds => Items(Profile.Snapshot).Select(IdOf);
     public abstract string Kind { get; }
     public abstract string Title { get; }
     protected abstract IReadOnlyList<T> Items(ProfileSnapshot snapshot);
@@ -45,8 +51,8 @@ internal abstract class ProfileStore<T>(ProfileService profile) : IImportStore w
             list.RemoveAll(i => IdOf(i).ToString("D") is var key && keys.Contains(key) && !items.ContainsKey(key));
             for (var i = 0; i < list.Count; i++)
                 if (items.Remove(IdOf(list[i]).ToString("D"), out var item)) list[i] = item;
-            foreach (var write in writes)
-                if (items.TryGetValue(write.Key, out var item)) list.Add(item);
+            foreach (var write in writes.OrderBy(w => w.Position))
+                if (items.TryGetValue(write.Key, out var item)) list.Insert(Math.Min(write.Position ?? list.Count, list.Count), item);
         });
     }
 
@@ -188,8 +194,9 @@ internal sealed class TimerGroupStore(ProfileService profile) : ProfileStore<Tim
     }
 }
 
-internal sealed class ChatCommandStore(CommandStore commands) : IImportStore
+internal sealed class ChatCommandStore(CommandStore commands) : IImportStore, IOrderedImportStore
 {
+    public IEnumerable<Guid> OrderedIds => commands.Snapshot.Select(c => c.Id);
     public const string Id = "command";
     public string Kind => Id;
     public string Title => "commands";
@@ -232,7 +239,8 @@ internal sealed class ChatCommandStore(CommandStore commands) : IImportStore
     {
         var keys = writes.Select(w => w.Key).ToHashSet(StringComparer.Ordinal);
         commands.Change(writes.ToDictionary(w => Guid.Parse(w.Key), w => w.After is null ? null : ImportJson.Read<CommandDefinition>(w.After)),
-            now => ImportJson.ThrowIfStale(writes, Read(now, keys)));
+            now => ImportJson.ThrowIfStale(writes, Read(now, keys)),
+            writes.Where(w => w.Position.HasValue).ToDictionary(w => Guid.Parse(w.Key), w => w.Position!.Value));
         return Task.CompletedTask;
     }
 

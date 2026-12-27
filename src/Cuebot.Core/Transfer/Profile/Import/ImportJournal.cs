@@ -14,6 +14,10 @@ internal sealed class ImportJournalItem
     /// <summary>Stands for the source item this belongs to. Its parts are kept or undone together.</summary>
     public Guid Owner { get; set; }
 
+    /// <summary>Where to reinsert a removed item if undo is interrupted. Order affects command matching.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? Position { get; set; }
+
     /// <summary>The item as it was; null when it did not exist.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Before { get; set; }
@@ -46,16 +50,39 @@ internal sealed class ImportJournal(AppPaths paths, AppLog log)
     private string RunningPath => paths.File(RunningName);
     private string UndoPath => paths.File(UndoName);
 
+    public bool NeedsRecovery => File.Exists(RunningPath) || File.Exists(RunningPath + ".tmp");
+
+    // Covers recovery as well as writing. A second host must not mistake a live import for a crash.
+    public FileStream Acquire()
+    {
+        try
+        {
+            return new FileStream(paths.File("import-lock.tmp"), FileMode.OpenOrCreate, FileAccess.Write, FileShare.None);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new ImportFailedException("Cannot lock this profile for import. Check that no other Cuebot is using it.", true, new IOException());
+        }
+    }
+
+    public void ClearTemporary() => Try(() => File.Delete(RunningPath + ".tmp"), "clear");
+
     /// <summary>On the disk before the first item is written. Throws when that is not possible.</summary>
     public void Begin(ImportJournalFile file)
     {
         var temp = RunningPath + ".tmp";
-        using (var stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
+        var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None };
+        if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        try
         {
-            stream.Write(Encoding.UTF8.GetBytes(ImportJson.Write(file)));
-            stream.Flush(flushToDisk: true);
+            using (var stream = new FileStream(temp, options))
+            {
+                stream.Write(Encoding.UTF8.GetBytes(ImportJson.Write(file)));
+                stream.Flush(flushToDisk: true);
+            }
+            File.Move(temp, RunningPath);
         }
-        File.Move(temp, RunningPath, overwrite: true);
+        finally { ClearTemporary(); }
     }
 
     /// <summary>Everything is written. An import can be undone from now on; an undo leaves nothing to undo.</summary>
@@ -101,7 +128,7 @@ internal sealed class ImportJournal(AppPaths paths, AppLog log)
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            log.Warn("Import", $"Could not {what} the import's undo data: {ex.Message}");
+            log.Warn("Import", $"Could not {what} the import's undo data ({ex.GetType().Name})");
         }
     }
 }

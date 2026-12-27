@@ -90,10 +90,11 @@ internal sealed class ImportWorld : IAsyncDisposable
     }
 
     /// <summary>The data folder as it is on the disk now, for a Cuebot that starts after a crash.</summary>
-    public string Copy(string name)
+    public string Copy(string name, ImportHost? from = null)
     {
         var to = Directory.CreateDirectory(Path.Combine(_root.Path, name)).FullName;
-        foreach (var file in Directory.GetFiles(Host.Folder)) File.Copy(file, Path.Combine(to, Path.GetFileName(file)));
+        foreach (var file in Directory.GetFiles((from ?? Host).Folder))
+            if (!file.EndsWith(".tmp", StringComparison.Ordinal)) File.Copy(file, Path.Combine(to, Path.GetFileName(file)));
         return name;
     }
 

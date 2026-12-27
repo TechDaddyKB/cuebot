@@ -25,18 +25,21 @@ internal sealed class ImportTransaction(IReadOnlyList<IImportStore> stores, Impo
 
     /// <exception cref="ImportFailedException">It did not work. It says whether everything is as it was.</exception>
     /// <exception cref="ImportStaleException">Something changed meanwhile. Everything is as it was.</exception>
-    public async Task RunAsync(ImportJournalFile file, IReadOnlyList<ImportChange> changes)
+    public async Task RunAsync(ImportJournalFile file, IReadOnlyList<ImportChange> changes, Action checkProfile)
     {
+        var positions = changes.Where(c => c.Write.After is null).Select(c => c.Store).OfType<IOrderedImportStore>().Distinct()
+            .ToDictionary(s => s, s => s.OrderedIds.Select((id, index) => (id, index)).ToDictionary(p => p.id.ToString("D"), p => p.index));
         var last = new ImportWrite(ImportLedger.Run, ledger.Read([ImportLedger.Run]).GetValueOrDefault(ImportLedger.Run), ImportJson.Write(file.Id));
         changes = [.. changes, new ImportChange(ledger, Guid.Empty, last, ledger.Print(last.After!))];
-        file.Items = [.. changes.Select(c => new ImportJournalItem { Store = c.Store.Kind, Key = c.Write.Key, Owner = c.Owner, Before = c.Write.Before, Print = c.Print })];
+        file.Items = [.. changes.Select(c => new ImportJournalItem { Store = c.Store.Kind, Key = c.Write.Key, Owner = c.Owner, Before = c.Write.Before, Print = c.Print,
+            Position = c.Write.After is null && c.Store is IOrderedImportStore ordered ? positions[ordered][c.Write.Key] : null })];
         try
         {
             journal.Begin(file);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            throw new ImportFailedException($"The import could not start, so nothing was changed: {ex.Message}", true, ex);
+            throw new ImportFailedException($"The import could not start, so nothing was changed ({ex.GetType().Name}).", true, new IOException());
         }
         Written?.Invoke("begin");
 
@@ -47,6 +50,7 @@ internal sealed class ImportTransaction(IReadOnlyList<IImportStore> stores, Impo
             {
                 var writes = changes.Where(c => c.Store == store).Select(c => c.Write).ToArray();
                 if (writes.Length == 0) continue;
+                checkProfile();
                 current = store.Title;
                 await store.WriteAsync(writes).ConfigureAwait(false);
                 if (store.TrySave() is { } unsaved) throw new IOException(unsaved.Message, unsaved);
@@ -57,13 +61,13 @@ internal sealed class ImportTransaction(IReadOnlyList<IImportStore> stores, Impo
         {
             var (kept, notSaved) = await PutBackAsync(file).ConfigureAwait(false);
             if (kept.Count == 0 && notSaved is null) journal.Drop();   // otherwise the next start tries again
-            if (ex is ImportStaleException && kept.Count == 0) throw;
-            var message = $"The import stopped while saving your {current}: {ex.Message} "
+            if (ex is ImportStaleException or ImportProfileChangedException && kept.Count == 0) throw;
+            var message = $"The import stopped while saving your {current} ({ex.GetType().Name}). "
                 + (kept.Count == 0
                     ? "Everything is as it was before." + (notSaved is null ? "" : " Cuebot keeps trying to save it.")
                     : $"Cuebot could not put everything back: check your {string.Join(", ", kept.Select(k => k.Kind).Distinct())}.");
-            log.Error("Import", message, ex);
-            throw new ImportFailedException(message, kept.Count == 0, ex);
+            log.Error("Import", message);
+            throw new ImportFailedException(message, kept.Count == 0, new IOException(message));
         }
         journal.Complete(file);
         Written?.Invoke("complete");
@@ -75,6 +79,7 @@ internal sealed class ImportTransaction(IReadOnlyList<IImportStore> stores, Impo
     /// </summary>
     public async Task<ProfileImportRecovery?> RecoverAsync()
     {
+        journal.ClearTemporary();
         if (journal.Running is not { } file) return null;
         if (ledger.LastRun == file.Id)
         {
@@ -83,7 +88,9 @@ internal sealed class ImportTransaction(IReadOnlyList<IImportStore> stores, Impo
             return new ProfileImportRecovery(true, []);
         }
         var (kept, notSaved) = await PutBackAsync(file).ConfigureAwait(false);
-        if (notSaved is null) journal.Drop();
+        if (notSaved is not null)
+            throw new ImportFailedException("The interrupted import could not be saved. Check free space and try again.", false, new IOException());
+        journal.Drop();
         log.Warn("Import", (file.Undo ? "An undo" : "An import") + " was interrupted. Everything was put back as it was before"
             + (kept.Count > 0 ? $", except {kept.Count} item(s) that were changed since." : "."));
         return new ProfileImportRecovery(false, kept);
@@ -110,7 +117,7 @@ internal sealed class ImportTransaction(IReadOnlyList<IImportStore> stores, Impo
                     var current = now.GetValueOrDefault(item.Key);
                     if (string.Equals(current, item.Before, StringComparison.Ordinal)) continue;
                     if (current is null ? item.Print is null : item.Print is not null && store.SamePrint(item.Print, store.Print(current)))
-                        writes.Add(new ImportWrite(item.Key, current, item.Before));
+                        writes.Add(new ImportWrite(item.Key, current, item.Before) { Position = item.Position });
                     else if (current is not null || item.Before is not null)
                         kept.Add(new ImportKeptItem(store.Title, current is null ? "" : store.Name(item.Key, current)));
                 }
@@ -120,7 +127,7 @@ internal sealed class ImportTransaction(IReadOnlyList<IImportStore> stores, Impo
             {
                 // Something that listens to the store can fail after the data is back, so look at the data itself.
                 if (Differs(store, items)) kept.Add(new ImportKeptItem(store.Title, ""));
-                log.Error("Import", $"Putting back your {store.Title} reported a problem", ex);
+                log.Error("Import", $"Putting back your {store.Title} reported a problem ({ex.GetType().Name})");
             }
             notSaved = store.TrySave() ?? notSaved;
             Written?.Invoke("back:" + store.Kind);

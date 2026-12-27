@@ -101,7 +101,8 @@ public sealed class CommandStore : Users.IViewerDataStore, IDisposable
     /// Adds, replaces (a command) or removes (null) many commands in one step, for imports. <paramref name="check"/> sees the
     /// stored commands first and throws to change nothing.
     /// </summary>
-    internal void Change(IReadOnlyDictionary<Guid, CommandDefinition?> changes, Action<IReadOnlyList<CommandDefinition>> check)
+    internal void Change(IReadOnlyDictionary<Guid, CommandDefinition?> changes, Action<IReadOnlyList<CommandDefinition>> check,
+        IReadOnlyDictionary<Guid, int> positions)
     {
         var copies = changes.ToDictionary(c => c.Key, c => c.Value is null ? null : Json.Clone(c.Value));
         Mutate(list =>
@@ -110,11 +111,11 @@ public sealed class CommandStore : Users.IViewerDataStore, IDisposable
             list.RemoveAll(c => copies.TryGetValue(c.Id, out var copy) && copy is null);
             for (var i = 0; i < list.Count; i++)
                 if (copies.Remove(list[i].Id, out var copy)) list[i] = copy!;
-            foreach (var (id, copy) in copies)
+            foreach (var (id, copy) in copies.OrderBy(p => positions.GetValueOrDefault(p.Key, int.MaxValue)))
             {
                 if (copy is not null)
                 {
-                    list.Add(copy);
+                    list.Insert(Math.Min(positions.GetValueOrDefault(id, list.Count), list.Count), copy);
                     continue;
                 }
                 _counters.Remove(id);

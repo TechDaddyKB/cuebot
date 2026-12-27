@@ -94,7 +94,8 @@ public sealed class ProfileImportAppTests : IDisposable
             service.Transaction.Written = step =>
             {
                 if (step != ActionStore.Id) return;
-                foreach (var file in Directory.GetFiles(host.Get<AppPaths>().Root)) File.Copy(file, Path.Combine(crashed, Path.GetFileName(file)));
+                foreach (var file in Directory.GetFiles(host.Get<AppPaths>().Root))
+                    if (!file.EndsWith(".tmp", StringComparison.Ordinal)) File.Copy(file, Path.Combine(crashed, Path.GetFileName(file)));
             };
             using var source = await _source.ReadAsync();
             await service.ApplyAsync(service.Planner.Plan(source));

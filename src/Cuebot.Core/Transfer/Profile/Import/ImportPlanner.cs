@@ -62,7 +62,7 @@ public sealed class ImportPlanner
         {
             Profile = source, Report = report, Options = options, Accounts = accounts, Items = items, Tasks = tasks,
             Changes = changes, SwitchedOff = [.. SwitchedOff(items, decided, drafts)],
-            Signature = ImportJson.Hash(string.Join('\n', decided.Values.SelectMany(d => d.Parts.Select(p => $"{p.Planned.Entry:D} {d.Status} {p.Write is not null} {p.Print}")))),
+            Signature = ImportJson.Hash(string.Join('\n', decided.Values.SelectMany(d => d.Parts.Select(p => $"{p.Planned.Entry:D} {d.Status} {p.Write is not null} {p.Print} {(p.Now is null ? "-" : ImportJson.Hash(p.Now))}")))),
         };
     }
 

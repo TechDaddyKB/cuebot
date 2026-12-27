@@ -90,11 +90,13 @@ public sealed class ProfileImportService : IDisposable
     {
         try
         {
+            if (!_journal.NeedsRecovery) return null;
+            using var lease = _journal.Acquire();
             return Task.Run(_transaction.RecoverAsync).GetAwaiter().GetResult();
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            _log.Error("Import", "Could not repair an interrupted import. Cuebot tries again at the next start", ex);
+            _log.Error("Import", "Could not repair an interrupted import. Cuebot tries again at the next start");
             return null;
         }
     }
@@ -110,6 +112,7 @@ public sealed class ProfileImportService : IDisposable
         {
             var open = ActiveProfile?.Invoke();
             ThrowIfOtherProfile(open?.Id);
+            using var lease = _journal.Acquire();
             await _transaction.RecoverAsync().ConfigureAwait(false);   // of an import a full disk stopped
             var now = Again(plan);
             if (!now.HasChanges) return new ProfileImportResult { Plan = now };
@@ -117,7 +120,7 @@ public sealed class ProfileImportService : IDisposable
             var backup = continueWithoutBackup || plan.Options.ContinueWithoutBackup ? null : await BackUpAsync().ConfigureAwait(false);
             now = Again(plan);   // the backup can take a while
             ThrowIfOtherProfile(open?.Id);
-            await _transaction.RunAsync(new ImportJournalFile { Id = Guid.NewGuid(), At = _time.GetUtcNow() }, now.Changes).ConfigureAwait(false);
+            await _transaction.RunAsync(new ImportJournalFile { Id = Guid.NewGuid(), At = _time.GetUtcNow() }, now.Changes, () => ThrowIfOtherProfile(open?.Id)).ConfigureAwait(false);
             foreach (var item in now.SwitchedOff) (item.ProfileId, item.ImportedActions) = (open?.Id, [.. now.SwitchedOff.Where(i => i.Kind == TransferKind.Action).Select(i => i.Id)]);
             _log.Info("Import", $"Imported another bot's profile: {now.Count(ProfileImportStatus.New)} new, {now.Count(ProfileImportStatus.Changed)} changed, "
                 + $"{now.Count(ProfileImportStatus.Unchanged)} unchanged, {now.Count(ProfileImportStatus.YouChanged) + now.Count(ProfileImportStatus.YouDeleted)} left as you made them");
@@ -197,10 +200,12 @@ public sealed class ProfileImportService : IDisposable
         await _busy.WaitAsync().ConfigureAwait(false);
         try
         {
-            if (ActiveProfile?.Invoke() is { Switching: true }) throw new ImportProfileChangedException();
+            var open = ActiveProfile?.Invoke();
+            ThrowIfOtherProfile(open?.Id);
+            using var lease = _journal.Acquire();
             await _transaction.RecoverAsync().ConfigureAwait(false);
             if (PreviewUndo() is not { } undo) return null;
-            await _transaction.RunAsync(new ImportJournalFile { Id = Guid.NewGuid(), At = _time.GetUtcNow(), Undo = true }, undo.Changes).ConfigureAwait(false);
+            await _transaction.RunAsync(new ImportJournalFile { Id = Guid.NewGuid(), At = _time.GetUtcNow(), Undo = true }, undo.Changes, () => ThrowIfOtherProfile(open?.Id)).ConfigureAwait(false);
             _log.Info("Import", $"Took the last import back: {undo.Removed} removed, {undo.PutBack} put back, {undo.Kept.Count} kept because they were changed");
             return undo;
         }
@@ -230,8 +235,9 @@ public sealed class ProfileImportService : IDisposable
         }
         catch (Exception ex)
         {
-            _log.Error("Import", "The backup before the import failed, so nothing was imported", ex);
-            throw new ImportBackupException($"The backup before the import failed, so nothing was imported: {ex.Message}", ex);
+            var message = $"The backup before the import failed ({ex.GetType().Name}), so nothing was imported.";
+            _log.Error("Import", message);
+            throw new ImportBackupException(message, new IOException(message));
         }
     }
 
