@@ -68,6 +68,7 @@ A **trigger** is the "when" of an action: *when* someone follows, *when* a scene
 | [Users](users.md) | 3 |
 | [Variables](variables.md) | 4 |
 | [veadotube](veadotube.md) | 5 |
+| [Viewer queue](viewer-queue.md) | 5 |
 | [VNyan](vnyan.md) | 1 |
 | [Voice Control](voice-control.md) | 4 |
 | [Voicemod](voicemod.md) | 10 |

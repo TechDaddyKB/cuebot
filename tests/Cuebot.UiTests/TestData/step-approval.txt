@@ -744,6 +744,14 @@ veadotube.getState Device
 veadotube.resetNode Device
 veadotube.setNumber Device
 veadotube.setSwitch Device
+viewerQueue.clear OwnData
+viewerQueue.get -
+viewerQueue.join -
+viewerQueue.leave -
+viewerQueue.move -
+viewerQueue.open OwnData
+viewerQueue.position -
+viewerQueue.take -
 vmc.clearExpressions Device
 vmc.expression Device
 vnyan.send Device

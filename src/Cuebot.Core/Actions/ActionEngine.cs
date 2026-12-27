@@ -30,6 +30,9 @@ public sealed record ActionRunRecord(string ActionName, string Source, bool Succ
 
     /// <summary>The run's arguments when it finished (a copy).</summary>
     public IReadOnlyDictionary<string, object?>? Arguments { get; init; }
+
+    /// <inheritdoc cref="RunFailures.GiveBackCost"/>
+    internal bool GiveBackCost { get; init; }
 }
 
 /// <summary>A run is starting (after any queue wait). <see cref="Args"/> is the live dictionary: copy it before leaving the handler.</summary>
@@ -571,6 +574,7 @@ public sealed class ActionEngine : IDisposable
         string? error = null;
         var state = ActionRunState.Failed;
         DateTimeOffset? startedAtValue = null;
+        RunFailures? failures = null;
         try
         {
             if (depth == 0 || useQueue)
@@ -589,6 +593,7 @@ public sealed class ActionEngine : IDisposable
             }
             RunStarted?.Invoke(new ActionRunStart(runId, action, source, depth, queuedAt, startedAt, runArgs));
             var context = new ActionRunContext(action, runArgs, this, _globals, _log, depth) { RunId = runId, Trace = trace };
+            failures = context.Failures;
             trace?.Begin();
             await RunBodyAsync(context, action, linked.Token).ConfigureAwait(false);
             error = context.Failures.Summary;   // it carried on, but it did not succeed
@@ -614,7 +619,8 @@ public sealed class ActionEngine : IDisposable
         }
         finally
         {
-            admission?.Ended?.Invoke(startedAtValue.HasValue, state == ActionRunState.Completed);
+            var giveBack = failures?.GiveBackCost == true;
+            admission?.Ended?.Invoke(startedAtValue.HasValue && !giveBack, state == ActionRunState.Completed);
             watch.Stop();
             lease?.Dispose();
             _active.TryRemove(runId, out _);
@@ -642,6 +648,7 @@ public sealed class ActionEngine : IDisposable
                 StartedAt = startedAtValue,
                 CompletedAt = completedAt,
                 Arguments = after,
+                GiveBackCost = giveBack,
             });
         }
         return state == ActionRunState.Completed;

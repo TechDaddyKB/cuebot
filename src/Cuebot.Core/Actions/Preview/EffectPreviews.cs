@@ -120,6 +120,8 @@ internal static class EffectPreviews
     private static readonly string[] Transform =
         ["positionX", "positionY", "scaleX", "scaleY", "rotation", "cropLeft", "cropTop", "cropRight", "cropBottom", "boundsWidth", "boundsHeight"];
 
+    private static readonly string[] QueueFills = ["queuePosition", "queueTotal", "queueOpen", "queueReason"];
+
     private static PreviewSetting Result(string variable) => new("resultArgument", variable);
 
     public static IReadOnlyList<EffectPreview> All { get; } =
@@ -130,6 +132,12 @@ internal static class EffectPreviews
             { Fills = ["success", "roundId", "players", "pot"], Note = "Preview only. No bets change." },
         new("chatGame.status", "Check chat game {game}, round {round}", new("game"), new("round"))
             { Fills = ["success", "roundId", "players", "pot"], Note = "Preview only. No bets change." },
+        new("viewerQueue.clear", "Empty the viewer queue") { Fills = ["queueCleared", .. QueueFills], Note = "Preview only. Nobody lost their place." },
+        new("viewerQueue.open", "{mode} the viewer queue", new("mode", "Open", "Open", "Close", "Switch"), new("empty", "false"))
+        {
+            Fills = QueueFills, Note = "Preview only. The queue did not change.",
+            Say = c => $"{(c.Raw("mode") == "Switch" ? "Open or close" : c.Raw("mode"))} the viewer queue{(c.Raw("empty") == "true" ? " and empty it" : "")}",
+        },
         new("overlays.layer", "Overlay layer change", new("layer") { Raw = true, OpenList = true },
             new("mode", "Show", "Show", "Hide", "Toggle", "Read", "Reset", "Text", "Colour", "Image", "Video", "Move or resize") { Raw = true },
             new("text"), new("color", "#ffffff"), new("media") { Raw = true }, new("x"), new("y"), new("width"), new("height"),

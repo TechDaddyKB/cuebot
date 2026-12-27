@@ -7,6 +7,12 @@ internal sealed class RunFailures
     private string? _first;
     private int _count;
 
+    /// <summary>
+    /// The viewer did not get what they asked for, though nothing broke: a step says so, and what the command cost them
+    /// goes back whatever its rules say about failures.
+    /// </summary>
+    public bool GiveBackCost { get; set; }
+
     /// <summary>Notes a failure; returns how many there are now.</summary>
     public int Add(string message)
     {

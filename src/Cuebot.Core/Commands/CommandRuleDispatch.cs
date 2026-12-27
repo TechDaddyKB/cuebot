@@ -126,7 +126,7 @@ public sealed partial class CommandService
         {
             for (var i = 0; i < events.Length && !_closing; i++)
             {
-                var (e, started, failed) = (events[i], false, false);
+                var (e, started, failed, giveBack) = (events[i], false, false, false);
                 e.RunSelected = id => runs[id] = new(TaskCreationOptions.RunContinuationsAsynchronously);
                 try { _bus.Publish(e); }
                 finally { e.RunSelected = null; }
@@ -142,9 +142,10 @@ public sealed partial class CommandService
                     var record = await source.Task.ConfigureAwait(false);
                     started |= record.StartedAt.HasValue;
                     failed |= !record.Success;
+                    giveBack |= record.GiveBackCost;
                 }
                 runs.Clear();
-                if (!started || failed && refundOnFailure) admission.Refund(admission.Runs[i]);
+                if (!started || giveBack || failed && refundOnFailure) admission.Refund(admission.Runs[i]);
                 delivered = i + 1;
             }
         }
