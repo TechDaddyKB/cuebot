@@ -71,10 +71,12 @@ internal sealed partial class SourceTextField
             var max = int.Parse(match.Groups[pair ? 3 : 2].Value, Inv);
             return min > max ? "?" : context.Globals.Text.Random.Next(min, max).ToString(Inv);
         });
+        var floor = numbers.StartsWith("floor(", StringComparison.Ordinal) && numbers.EndsWith(')');
+        if (floor) numbers = numbers[6..^1];
         if (numbers.Any(c => !char.IsAsciiDigit(c) && !char.IsWhiteSpace(c) && !".+-*/%^()".Contains(c)) ||
             numbers.Contains("^^", StringComparison.Ordinal) || Stopwatch.GetElapsedTime(started).TotalMilliseconds > 50) return "0";
         return MathEvaluator.TryEvaluate(numbers, out var value, out _) && Stopwatch.GetElapsedTime(started).TotalMilliseconds <= 50
-            ? MathEvaluator.FormatNumber(value) : "0";
+            ? MathEvaluator.FormatNumber(floor ? Math.Floor(value) : value) : "0";
     }
 
     /// <summary>The second part is a pattern. One that is broken or too slow leaves the call as written.</summary>

@@ -213,6 +213,7 @@ For rewards, check the ID. A reward created by the other bot needs a new link af
 Give each imported webhook a new address. Check the key combinations on the Hotkeys page before turning them on.
 Read scripts, program arguments and web request headers before approving each step. A scan can miss a key in free text.
 Check file paths on this computer. A file search checks the first 10,000 lines.
+Link each currency before moving points steps. Check who counts as present and approve changes to many balances.
 
 **To do** lists what only you can do, each thing once. Below it is everything Cuebot found. Click a line to see why, or
 search for a name.

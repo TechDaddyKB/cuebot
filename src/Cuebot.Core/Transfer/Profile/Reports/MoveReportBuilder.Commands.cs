@@ -274,6 +274,9 @@ public sealed partial class MoveReportBuilder
                     || name == "LineIndex" && mode is 3 or 5 or 7 || name == "SearchText" && mode is 12 or 13,
                 "ExternalProgramActionModel" => name is "FilePath" or "Arguments",
                 "WebRequestActionModel" => name is "Url" or "CustomHeaders" || name == "RequestBody" && fields.Choice("HttpMethod")?.Number is 1 or 2,
+                "ModerationActionModel" => name == "TimeoutAmount" && mode == 0 || name == "TargetUsername" && mode is 0 or 1 or 3 or 4 or 5 or 6
+                    || name == "ModerationReason" && mode is 0 or 1 or 3 or 4,
+                "ConsumablesActionModel" => name == "Amount" && mode is >= 0 and <= 5 || name == "Username" && mode is 2 or 4,
                 "ScriptActionModel" => false, // Code is kept verbatim for review. Never substitute viewer input into code.
                 _ => name is not ("SpecialIdentifierName" or "OutputDevice"),
             };

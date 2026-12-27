@@ -18,7 +18,7 @@ internal static class LocalReview
         "InputActionModel" when step.Fields.Choice("ActionType")?.Number == 1 => "Cuebot releases the key after a quarter of a second.",
         "SoundActionModel" when step.Fields.Integer("ActionType") == 0 => "Check the audio device and file format. Cuebot uses the system output when no device is set.",
         "TextToSpeechActionModel" => "Check the voice, output and speech service. Cuebot queues speech and reads plain text.",
-        "ConsumablesActionModel" => "Check the linked currency and who receives points. Cuebot uses its own list of viewers here now.",
+        "ConsumablesActionModel" => "Check the currency link. Without it, this step stays off. Cuebot uses its own list of viewers here now.",
         "ModerationActionModel" when step.Fields.Integer("ActionType") == 3 => "Banning a viewer does not separately delete the message that started the command.",
         "UserLookupActionModel" => "Cuebot uses the target viewer variables and asks the selected platform for the account.",
         _ => null,

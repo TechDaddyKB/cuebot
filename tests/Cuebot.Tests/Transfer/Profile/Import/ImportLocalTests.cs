@@ -38,6 +38,25 @@ public sealed class ImportLocalTests
     [InlineData("File", 13, """{"ActionType":11,"FilePath":"x.txt","TransferText":"row"}""", "core.while", "maxIterations", "10000", "10,000")]
     [InlineData("File", 13, """{"ActionType":12,"FilePath":"x.txt","TransferText":"row","SearchText":"hi"}""", "core.if", "operator", "contains", "10,000")]
     [InlineData("File", 13, """{"ActionType":13,"FilePath":"x.txt","TransferText":"row","SearchText":"hi","CaseSensitive":true}""", "core.if", "caseSensitive", "true", "10,000")]
+    [InlineData("Moderation", 22, """{"ActionType":0,"TargetUsername":"$username","TimeoutAmount":"42"}""", "chat.moderate", "duration", "42", "")]
+    [InlineData("Moderation", 22, """{"ActionType":1}""", "chat.moderate", "duration", "1", "")]
+    [InlineData("Moderation", 22, """{"ActionType":2}""", "chat.moderate", "action", "Clear chat", "")]
+    [InlineData("Moderation", 22, """{"ActionType":3,"ModerationReason":"$message"}""", "chat.moderate", "reason", "$message", "Banning")]
+    [InlineData("Moderation", 22, """{"ActionType":4}""", "chat.moderate", "action", "Unban", "")]
+    [InlineData("Moderation", 22, """{"ActionType":5}""", "twitch.addModerator", "user", "%userId%", "")]
+    [InlineData("Moderation", 22, """{"ActionType":6}""", "youtube.removeModerator", "user", "%userId%", "")]
+    [InlineData("UserLookup", 48, """{"Platform":2,"UsernameOrID":"$username"}""", "twitch.getUserInfo", "user", "%userName%", "target viewer")]
+    [InlineData("UserLookup", 48, """{"Platform":3,"UsernameOrID":"demo"}""", "youtube.getChannelInfo", "user", "demo", "target viewer")]
+    [InlineData("UserLookup", 48, """{"Platform":7,"UsernameOrID":"demo"}""", "kick.getUserInfo", "user", "demo", "target viewer")]
+    [InlineData("Consumables", 2, """{"ActionType":0,"Amount":"4.8"}""", "points.add", "amount", "4", "currency")]
+    [InlineData("Consumables", 2, """{"ActionType":1,"Amount":"5"}""", "points.spend", "currency", "Stars", "currency")]
+    [InlineData("Consumables", 2, """{"ActionType":2,"Amount":"1","Username":"lee"}""", "points.add", "onlyIfPresent", "true", "currency")]
+    [InlineData("Consumables", 2, """{"ActionType":2,"Amount":"1","Username":"lee","DeductFromUser":true,"UsersMustBePresent":false}""", "points.transfer", "toUserName", "lee", "currency")]
+    [InlineData("Consumables", 2, """{"ActionType":3,"Amount":"2","UserRoleToApplyTo":800}""", "points.changeMany", "role", "Moderators", "currency")]
+    [InlineData("Consumables", 2, """{"ActionType":4,"Amount":"3","Username":"lee"}""", "points.remove", "userName", "lee", "currency")]
+    [InlineData("Consumables", 2, """{"ActionType":5,"Amount":"4"}""", "points.changeMany", "change", "Remove", "currency")]
+    [InlineData("Consumables", 2, """{"ActionType":6}""", "points.resetAll", "currency", "Stars", "currency")]
+    [InlineData("Consumables", 2, """{"ActionType":7}""", "points.resetUser", "currency", "Stars", "currency")]
     public async Task Local_step_and_report_agree(string kind, int number, string json, string type, string key, string expected, string difference)
     {
         await using var w = new ImportWorld(s => s.AddSingleton<IImportLinks, Links>());
@@ -109,5 +128,31 @@ public sealed class ImportLocalTests
         Assert.Equal("X-Name: Guest", resolved["headers"]);
         context.Args["userName"] = "A\nX-Test: 1";
         Assert.Throws<InvalidOperationException>(() => ActionEngine.ResolveParameters(handler, web, context));
+    }
+
+    [Fact]
+    public async Task Missing_currency_never_falls_back_to_default_points()
+    {
+        await using var w = new ImportWorld();
+        w.AddChat("Spend", "spend", [Step("ConsumablesActionModel", 2, new() { ["CurrencyID"] = Coins, ["ActionType"] = 1, ["Amount"] = "2" })]);
+        var plan = (await w.ImportAsync()).Plan;
+        var line = plan.Items.Single(i => i.Name == "Spend");
+        Assert.Contains(line.KeptOff, r => r.Contains("currency"));
+        Assert.Single(line.Placeholders);
+        Assert.Contains(plan.Report.Items.Single(i => i.Name == "Spend").Reasons, r => r.Text.Contains("currency link"));
+        Assert.DoesNotContain(TransferReferences.Walk(w.Host.Action("Spend").SubActions), s => s.Type.StartsWith("points."));
+    }
+
+    [Fact]
+    public async Task A_points_expression_rounds_down_after_substitution()
+    {
+        await using var w = new ImportWorld(s => s.AddSingleton<IImportLinks, Links>());
+        w.AddChat("Add", "add", [Step("ConsumablesActionModel", 2, new() { ["CurrencyID"] = Coins, ["ActionType"] = 0, ["Amount"] = "$arg1text / 2" })]);
+        await w.ImportAsync();
+        var action = w.Host.Action("Add");
+        var set = TransferReferences.Walk(action.SubActions).Single(s => s.Type == "core.setArgument");
+        var context = new ActionRunContext(action, new() { ["input0"] = "5", ["userInput"] = "5" }, w.Host.Get<ActionEngine>(), w.Host.Globals, w.Host.Log, 0);
+        var handler = w.Host.Get<IEnumerable<ISubActionHandler>>().Single(h => h.TypeId == set.Type);
+        Assert.Equal("2", ActionEngine.ResolveParameters(handler, set, context)["value"]);
     }
 }
