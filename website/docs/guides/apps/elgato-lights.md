@@ -9,7 +9,7 @@ comes in, flash your Light Strip red for a few seconds.
     **Connect** (left rail) › **Apps & devices** › **Lights & cameras** (listed under
     **Apps & devices** on the left) › card **Lights (Control Center)**. Or press ++ctrl+k++ and type "lights".
 
-![Connect > Apps & devices > Lights & cameras with the Lights (Control Center) card open](../../assets/shots/devices/apps-apps-devices-lights-cameras.png)
+![Connect > Apps & devices > Lights & cameras with the Lights (Control Center) card open](../../assets/shots/devices/connect-apps-devices-lights-cameras.png)
 
 You do not need Elgato's **Control Center** app. Cuebot talks to each light straight over your network. Control Center
 can stay open next to Cuebot if you like it.

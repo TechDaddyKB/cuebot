@@ -9,7 +9,7 @@ every hit plays an "ouch" sound.
     **Connect** (left rail) › **OBS & Stream Apps** › sub-page **T.I.T.S.** › cards **Connection** and **Items and triggers**.
     Or press ++ctrl+k++ and type "items and triggers".
 
-![The T.I.T.S. sub-page: the Connection card with Host, Port, the two connect boxes, Connect and Reload items and triggers, and the Items and triggers card with the Throw number](../../assets/shots/apps/apps-stream-apps-t-i-t-s.png)
+![T.I.T.S. with the Connection and Items and triggers cards open](../../assets/shots/apps/connect-obs-stream-apps-t-i-t-s.png)
 
 ## What you need
 

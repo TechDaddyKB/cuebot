@@ -4,11 +4,10 @@ This is the heart of Cuebot. Here you learn how to make Cuebot do things by itse
 post a link every 15 minutes, or react to a key you press.
 
 !!! tip "Where to find it"
-    **Automation** (left rail) › **Actions**. The other automation pages sit under it in the page list: **Commands**,
-    **Timers**, **Queues**, **Variables**, **Watchers**, **Hotkeys** and **Scripting**. **History** is under **Home**
-    (left rail) › **History**.
+    Click **Automation** › **Actions**. Below it are **Queues**, **Variables**, **Watchers** and **Scripting**.
+    Find **Chat Commands** and **Timers** under **Chat**, **Hotkeys** under **Buttons** and **History** under **Home**.
 
-![The Actions page: the action list on the left, the Triggers column in the middle, the steps of the selected action on the right](../../assets/shots/actions/automation-actions-editor-list.png)
+![The Actions page: the action list on the left, When this happens in the middle, the steps of the selected action on the right](../../assets/shots/actions/automation-actions-editor-list.png)
 
 ## What's in here
 

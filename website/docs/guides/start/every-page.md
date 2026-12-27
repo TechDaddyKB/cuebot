@@ -52,7 +52,7 @@ These are not pages, but they are always there. See [Finding your way around](fi
 
 ![Home › Assistant](../../assets/shots/start/home-assistant.png)
 
-![Home › History](../../assets/shots/start/chat-history.png)
+![Home › History](../../assets/shots/actions/home-history.png)
 
 </div>
 
@@ -138,23 +138,23 @@ More than one persona? See [Profiles](../platforms/profiles.md).
 
 <div class="grid" markdown>
 
-![Connect › Twitch › Accounts](../../assets/shots/start/platforms-twitch-accounts.png)
+![Connect › Twitch › Accounts](../../assets/shots/start/connect-twitch-accounts.png)
 
-![Connect › YouTube](../../assets/shots/start/platforms-youtube.png)
+![Connect › YouTube](../../assets/shots/start/connect-youtube.png)
 
-![Connect › Kick](../../assets/shots/start/platforms-kick.png)
+![Connect › Kick](../../assets/shots/start/connect-kick.png)
 
-![Connect › Rumble](../../assets/shots/start/platforms-rumble.png)
+![Connect › Rumble](../../assets/shots/start/connect-rumble.png)
 
-![Connect › OBS & Stream Apps › OBS & Streamlabs Desktop](../../assets/shots/start/apps-stream-apps-obs-streamlabs-desktop.png)
+![Connect › OBS & Stream Apps › OBS & Streamlabs Desktop](../../assets/shots/start/connect-obs-stream-apps-obs-streamlabs-desktop.png)
 
-![Connect › Apps & devices › Apps & services](../../assets/shots/start/apps-apps-devices-apps-services.png)
+![Connect › Apps & devices › Apps & services](../../assets/shots/start/connect-apps-devices-apps-services.png)
 
-![Connect › Donations](../../assets/shots/start/apps-donations.png)
+![Connect › Donations](../../assets/shots/start/connect-donations.png)
 
-![Connect › Webhooks](../../assets/shots/start/apps-webhooks.png)
+![Connect › Webhooks](../../assets/shots/start/connect-webhooks.png)
 
-![Connect › Servers](../../assets/shots/start/apps-servers.png)
+![Connect › Servers](../../assets/shots/start/connect-servers.png)
 
 </div>
 
@@ -184,11 +184,11 @@ Your chat, and everything Cuebot says in it.
 
 <div class="grid" markdown>
 
-![Chat › Chat Commands](../../assets/shots/start/automation-commands.png)
+![Chat › Chat Commands](../../assets/shots/start/chat-commands.png)
 
-![Chat › Timers](../../assets/shots/start/automation-timers.png)
+![Chat › Timers](../../assets/shots/actions/chat-timers.png)
 
-![Chat › Chat](../../assets/shots/start/chat-chat.png)
+![Chat › Chat](../../assets/shots/chat/chat-chat.png)
 
 ![Chat › Users & Groups](../../assets/shots/start/chat-users-groups.png)
 
@@ -225,9 +225,9 @@ Your chat, and everything Cuebot says in it.
 
 ![Automation › Queues](../../assets/shots/start/automation-queues.png)
 
-![Automation › Variables](../../assets/shots/start/automation-variables.png)
+![Automation › Variables](../../assets/shots/actions/automation-variables.png)
 
-![Automation › Watchers](../../assets/shots/start/automation-watchers.png)
+![Automation › Watchers](../../assets/shots/actions/automation-watchers.png)
 
 ![Automation › Scripting](../../assets/shots/start/automation-scripting.png)
 
@@ -261,15 +261,15 @@ What your viewers see.
 
 <div class="grid" markdown>
 
-![On stream › Credits](../../assets/shots/start/chat-credits.png)
+![On stream › Credits](../../assets/shots/start/on-stream-credits.png)
 
-![On stream › Top Spenders](../../assets/shots/start/chat-top-spenders.png)
+![On stream › Top Spenders](../../assets/shots/overlays/on-stream-top-spenders.png)
 
-![On stream › Subathon & Goals](../../assets/shots/start/chat-subathon-goals.png)
+![On stream › Subathon & Goals](../../assets/shots/services/on-stream-subathon-goals.png)
 
-![On stream › Game categories](../../assets/shots/start/platforms-game-categories.png)
+![On stream › Game categories](../../assets/shots/platforms/on-stream-game-categories.png)
 
-![On stream › Overlays & Widgets](../../assets/shots/start/overlays-overlays-widgets.png)
+![On stream › Overlays & Widgets](../../assets/shots/overlays/on-stream-overlays-widgets.png)
 
 </div>
 
@@ -303,15 +303,15 @@ What your viewers hear, and Cuebot listening to you.
 
 <div class="grid" markdown>
 
-![Audio › Text to Speech › Overview](../../assets/shots/start/audio-speech-overview.png)
+![Audio › Text to Speech › Overview](../../assets/shots/sound/audio-text-to-speech-overview.png)
 
-![Audio › Text to Speech › Engines, with the sub-pages listed under Text to Speech](../../assets/shots/start/audio-speech-engines.png)
+![Audio › Text to Speech › Engines, with the sub-pages listed under Text to Speech](../../assets/shots/sound/audio-text-to-speech-engines.png)
 
-![Audio › Media Requests](../../assets/shots/start/audio-media-requests.png)
+![Audio › Media Requests](../../assets/shots/sound/audio-media-requests.png)
 
-![Audio › Music](../../assets/shots/start/audio-music.png)
+![Audio › Music](../../assets/shots/sound/audio-music.png)
 
-![Audio › Voice Control](../../assets/shots/start/audio-voice-control.png)
+![Audio › Voice Control](../../assets/shots/sound/audio-voice-control.png)
 
 </div>
 
@@ -331,11 +331,11 @@ Points, games and prizes for your viewers.
 
 <div class="grid" markdown>
 
-![Community › Points](../../assets/shots/start/chat-points.png)
+![Community › Points](../../assets/shots/start/community-points.png)
 
-![Community › Games & Commands › Commands](../../assets/shots/start/chat-games-commands-commands.png)
+![Community › Games & Commands › Commands](../../assets/shots/start/community-games-commands-commands.png)
 
-![Community › Giveaways & Store](../../assets/shots/start/chat-giveaways-store.png)
+![Community › Giveaways & Store](../../assets/shots/start/community-giveaways-store.png)
 
 </div>
 
@@ -360,13 +360,13 @@ Buttons, keys and knobs that run your actions.
 
 <div class="grid" markdown>
 
-![Buttons › Hotkeys](../../assets/shots/start/automation-hotkeys.png)
+![Buttons › Hotkeys](../../assets/shots/actions/buttons-hotkeys.png)
 
-![Buttons › Phone & Web Decks](../../assets/shots/start/input-decks.png)
+![Buttons › Phone & Web Decks](../../assets/shots/apps/buttons-phone-web-decks.png)
 
-![Buttons › Stream Deck](../../assets/shots/start/input-stream-deck.png)
+![Buttons › Stream Deck](../../assets/shots/apps/buttons-stream-deck.png)
 
-![Buttons › MIDI & Controllers › MIDI](../../assets/shots/start/input-input-midi.png)
+![Buttons › MIDI & Controllers › MIDI](../../assets/shots/devices/buttons-midi-controllers-midi.png)
 
 </div>
 
@@ -404,7 +404,7 @@ Buttons, keys and knobs that run your actions.
 
 ![Settings › Import / Export](../../assets/shots/start/settings-import-export.png)
 
-![Settings › Support](../../assets/shots/start/settings-support.png)
+![Settings › Support](../../assets/shots/help/settings-support.png)
 
 </div>
 

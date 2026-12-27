@@ -7,7 +7,7 @@ For example, CozyCass puts a "BRB", a "Hydrate" and a "Hype!" button on her old 
 !!! tip "Where to find it"
     **Buttons** (left rail) › **Phone & Web Decks**. Or press ++ctrl+k++ and type "decks".
 
-![Buttons > Phone & Web Decks: the deck list on the left, the deck's settings at the top, then its page and its buttons](../../assets/shots/apps/input-decks.png)
+![Buttons > Phone & Web Decks: the deck list on the left, the deck's settings at the top, then its page and its buttons](../../assets/shots/apps/buttons-phone-web-decks.png)
 
 The page has three parts: the list of your decks on the left, the deck's own settings at the top, and below them the
 page you are editing with its buttons. Every change is saved straight away, and open deck pages update by themselves.

@@ -7,7 +7,7 @@ to look when an action did not do what you expected. For example: "why didn't my
     **Home** (left rail) › **History**. It is not under Automation. Or press
     ++ctrl+k++ and type "history". The page has two tabs: **Action history** and **Trigger viewer**.
 
-![The History page, Action history tab: the Pending line with Open Queues, the search box, the All runs filter, Clear history, and four completed runs](../../assets/shots/actions/chat-history.png)
+![Action history with the search box, the All runs filter and three completed runs](../../assets/shots/actions/home-history.png)
 
 ## Action history
 
@@ -87,7 +87,7 @@ The preview is gone when you click **Close preview** or select another run.
 The **Trigger viewer** tab shows every event that comes in, like a follow, a chat message or a scene change, even when
 no action uses it.
 
-![The Trigger viewer tab: a search box, Pause and Clear, and a list of events like Twitch › Follow and Twitch › Subscription with their values](../../assets/shots/actions/chat-history-trigger-viewer.png)
+![The Trigger viewer tab: a search box, Pause and Clear, and a list of events like Twitch › Follow and Twitch › Subscription with their values](../../assets/shots/actions/home-history-trigger-viewer.png)
 
 1. Click **Home** in the left rail, then **History**, then the **Trigger viewer** tab.
 2. Wait for the event (or make it happen, for example with **Test…**).

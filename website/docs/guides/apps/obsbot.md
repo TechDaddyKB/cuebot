@@ -9,7 +9,7 @@ on your face for ten seconds.
     **Connect** (left rail) › **OBS & Stream Apps** › sub-page **OBSBOT**, card **OBSBOT Center (OSC)**. ++ctrl+k++ finds pages
     and cards, not this sub-page: type "stream apps" there, then click **OBSBOT** in the list under **OBS & Stream Apps**.
 
-![The OBSBOT sub-page: the OBSBOT Center (OSC) card with Host, Port, UDP, Reply port, Poll every, the camera box, Connect, and the greyed-out Quick controls](../../assets/shots/apps/apps-stream-apps-obsbot.png)
+![The OBSBOT sub-page: the OBSBOT Center (OSC) card with Host, Port, UDP, Reply port, Poll every, the camera box, Connect, and the greyed-out Quick controls](../../assets/shots/apps/connect-obs-stream-apps-obsbot.png)
 
 !!! warning "Experimental"
     OBSBOT support is built from OBSBOT's own OSC sheets and checked by Cuebot's tests, but not yet with a real

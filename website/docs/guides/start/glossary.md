@@ -2,7 +2,7 @@
 
 A small dictionary of the words these guides use. If a word on another page is new to you, look here.
 
-![An action in the editor: its trigger, and its sub-actions with an If and its two branches](../../assets/shots/start/automation-actions-editor-list.png)
+![An action in the editor: its trigger, and its steps with an If and its two branches](../../assets/shots/actions/automation-actions-editor-list.png)
 
 **Action**: A job for Cuebot, with a name, like "Thank new followers". It is a list of steps (sub-actions). See [How
 actions work](../actions/how-actions-work.md).

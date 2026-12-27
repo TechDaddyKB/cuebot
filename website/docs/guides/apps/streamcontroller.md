@@ -9,7 +9,7 @@ example, one key runs your "BRB" action and the key next to it still controls yo
     and card **Connected Stream Deck apps** (to see StreamController once it is connected). Or press ++ctrl+k++ and
     type "set up". The rest happens in StreamController.
 
-![The Set up card on Input > Stream Deck: Turn on the REST API, and the Host, Port and API token to copy](../../assets/shots/apps/card-stream-deck-set-up.png)
+![The Set up card on Buttons > Stream Deck: Turn on the REST API, and the Host, Port and API token to copy](../../assets/shots/apps/card-stream-deck-set-up.png)
 
 It does the same things as Cuebot's plugin for Elgato's Stream Deck app (see [Stream Deck](stream-deck.md)):
 

@@ -9,7 +9,7 @@ you like, each with its own name.
 !!! tip "Where to find it"
     **On stream** (left rail) › **Subathon & Goals** › tab **Goals**. Or press ++ctrl+k++ and type "goals".
 
-![Subathon & Goals, tab Goals, with a two-step goal where both steps are reached](../../assets/shots/services/chat-subathon-goals-goals.png)
+![Subathon & Goals, tab Goals, with a two-step goal where both steps are reached](../../assets/shots/services/on-stream-subathon-goals-goals.png)
 
 ## Make a goal
 

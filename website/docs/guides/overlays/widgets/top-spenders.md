@@ -16,7 +16,7 @@ up bits, subs and gift subs, Super Chats, Jewels, memberships, Kicks, rants, tip
 service, in your own currency. Everything you set there counts here too: your **Currency**, **What things are worth**,
 the **Never list**, **Weeks start on**, and **Count charity donations**.
 
-![On stream > Top Spenders, with the list on the left and the currency and counting settings on the right](../../../assets/shots/overlays/chat-top-spenders.png)
+![On stream > Top Spenders, with the list on the left and the currency and counting settings on the right](../../../assets/shots/overlays/on-stream-top-spenders.png)
 
 ## Set it up
 

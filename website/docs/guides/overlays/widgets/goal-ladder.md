@@ -15,7 +15,7 @@ The **Goal ladder** shows a points goal with steps, like a ladder you climb: a n
 The widget shows a goal you made on **On stream > Subathon & Goals**, tab **Goals**. That is where you write the steps and set
 how many points each sub, bit, tip, follow or raid adds. See [Goals](../../services/goals.md).
 
-![On stream › Subathon & Goals, tab Goals, with a goal, its steps and what events add](../../../assets/shots/overlays/chat-subathon-goals-goals.png)
+![On stream › Subathon & Goals, tab Goals, with a goal, its steps and what events add](../../../assets/shots/services/on-stream-subathon-goals-goals.png)
 
 The widget only shows the goal; it does not count anything itself. So reloading OBS never loses points, and you can show
 the same goal on several overlays.

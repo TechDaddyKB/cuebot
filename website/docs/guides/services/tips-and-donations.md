@@ -8,7 +8,7 @@ alert on your overlay. You connect each site once, and then it works by itself.
     **Connect** (left rail) › **Donations**. Pick a service in the **Services** list on the left; its settings open on
     the right. Or press ++ctrl+k++ and type "donations".
 
-![Connect > Donations with Streamlabs picked in the Services list and its settings on the right](../../assets/shots/donations/apps-donations.png)
+![Connect > Donations with Streamlabs picked in the Services list and its settings on the right](../../assets/shots/donations/connect-donations.png)
 
 Keys and tokens you type in are hidden on screen, stored locked (encrypted) on your computer, and never written to the
 log.

@@ -23,7 +23,7 @@ in order:
    there, for example a Twitch permission you did not give.
 5. **Is the queue paused?** Look at **Automation** › **Queues** (see [Queues](../actions/queues.md)).
 
-![Home › History › Trigger viewer: every event that came in, with its variables](../../assets/shots/help/chat-history-trigger-viewer.png)
+![Home › History › Trigger viewer: every event that came in, with its variables](../../assets/shots/actions/home-history-trigger-viewer.png)
 
 ## Common problems
 
@@ -88,7 +88,7 @@ Then tap **Retry**. Still nothing? Pair again: **Connect** › **Servers** › c
 
 ![The phone app's "Can't reach Cuebot" screen with its checklist and Retry button](../../assets/shots/mobile/phone-error-cant-reach-cuebot.png){ width="320" }
 
-![The Network and security card on Apps › Servers, with Allow LAN connections](../../assets/shots/help/card-servers-network-and-security.png)
+![The Network and security card on Connect › Servers, with Allow LAN connections](../../assets/shots/apps/card-servers-network-and-security.png)
 
 **The phone app, a deck or another computer can't reach Cuebot, but the firewall is set up.**
 Some apps block connections at a deeper level than the firewall, so even turning the Windows firewall off does not help.
@@ -150,7 +150,7 @@ fully) with the real app or service, so a report helps a lot.
 !!! tip "Where to find it"
     **Settings** (left rail, at the bottom) › **Support** › tab **Report a problem**. Or press ++f1++ anywhere in Cuebot.
 
-![Settings › Support › Report a problem: What went wrong?, Include, and the Preview with Send report](../../assets/shots/help/settings-support.png)
+![Settings › Support › Report a problem with the form, Include options and report preview](../../assets/shots/help/settings-support.png)
 
 **Report a problem** builds a report for you: your Cuebot version, your system and the recent log.
 
@@ -211,7 +211,7 @@ Trying an [experimental feature](experimental.md)? Please report how it went, ev
 
 ## Where the log is
 
-![Home › Dashboard › Log: the warnings and errors, with Clear](../../assets/shots/help/home-dashboard-log.png)
+![Home › Dashboard › Log: the warnings and errors, with Clear](../../assets/shots/start/home-dashboard-log.png)
 
 - **Home** › **Dashboard** › tab **Log** shows the current log, with the warnings and errors.
 - The count of warnings and errors at the bottom right of the window (in the status bar) opens that tab when you click

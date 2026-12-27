@@ -9,7 +9,7 @@ when someone raids you, Cuebot can turn your lights red for five seconds.
     **Connect** (left rail) › **OBS & Stream Apps** › sub-page **Lumia Stream** › cards **Connection** and **Commands**. Or
     press ++ctrl+k++ and type "lumia".
 
-![The Lumia Stream sub-page: the Connection card with Host, Port, Token, the two connect boxes, Connect, Lights and the test colour box, and the Commands card below](../../assets/shots/apps/apps-stream-apps-lumia-stream.png)
+![The Lumia Stream sub-page: the Connection card with Host, Port, Token, the two connect boxes, Connect, Lights and the test colour box, and the Commands card below](../../assets/shots/apps/connect-obs-stream-apps-lumia-stream.png)
 
 ## What you need
 

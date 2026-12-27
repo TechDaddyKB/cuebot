@@ -8,7 +8,7 @@ them in chat, plays a charity alert and updates the total on screen.
     **Connect** (left rail) › **Donations** › **DonorDrive** in the **Services** list. Or press ++ctrl+k++ and type
     "donations".
 
-![Connect > Donations with DonorDrive picked: the charity list, the participant or team id box, Check every and Currency](../../assets/shots/donations/apps-donations-donordrive.png)
+![Connect > Donations with DonorDrive picked: the charity list, the participant or team id box, Check every and Currency](../../assets/shots/donations/connect-donations-donordrive.png)
 
 !!! warning "Only for fundraisers on DonorDrive"
     Since 2026, Extra Life also runs fundraisers on **Tiltify**. If you signed up for Extra Life on Tiltify, you have

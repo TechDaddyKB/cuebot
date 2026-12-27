@@ -61,7 +61,7 @@ Any of these works:
 
 - **The top bar**: click the profile name (with its coloured dot) and choose another profile.
 
-    ![The top bar's profile menu open: the other profiles and Manage profiles…](../../assets/shots/platforms/profiles-menu.png)
+    ![The top bar's profile menu open: the other profiles and Manage profiles…](../../assets/shots/start/profiles-menu.png)
 
 - **The tray icon**: right-click it, choose **Profiles**, then the profile.
 - **The jump box**: press ++ctrl+k++ and type the profile's name. It shows as `Profile: Night Owl`. Press ++enter++.

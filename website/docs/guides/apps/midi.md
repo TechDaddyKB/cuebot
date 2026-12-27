@@ -9,7 +9,7 @@ to your Hype scene.
     **Buttons** (left rail) › **MIDI & Controllers** › **MIDI** (listed under
     **MIDI & Controllers** on the left). Or press ++ctrl+k++ and type "MIDI".
 
-![Buttons > MIDI & Controllers > MIDI with the New device settings, MIDI In, Events and MIDI Out cards](../../assets/shots/devices/input-input-midi.png)
+![Buttons > MIDI & Controllers > MIDI with the New device settings, MIDI In, Events and MIDI Out cards](../../assets/shots/devices/buttons-midi-controllers-midi.png)
 
 Two words you will see:
 

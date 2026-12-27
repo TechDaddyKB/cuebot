@@ -53,7 +53,7 @@ Cuebot saves your changes by itself, a moment after you make them. ++ctrl+s++ sa
 
 ## 2. Sign in to Twitch
 
-![Connect › Twitch › Accounts: the Sign in card, open until you are signed in](../../assets/shots/start/platforms-twitch-accounts.png)
+![Connect › Twitch › Accounts: the Sign in card, open until you are signed in](../../assets/shots/start/connect-twitch-accounts.png)
 
 1. Go to **Connect › Twitch** and click the **Accounts** tab.
 2. The **Sign in** card is the first one, and it is open. Click **Sign in with Twitch**.
@@ -69,7 +69,7 @@ works the same on every platform.
 
 ## 3. Connect OBS
 
-![Connect › OBS & Stream Apps › OBS & Streamlabs Desktop, with the Connection card](../../assets/shots/start/apps-stream-apps-obs-streamlabs-desktop.png)
+![Connect › OBS & Stream Apps › OBS & Streamlabs Desktop, with the Connection card](../../assets/shots/start/connect-obs-stream-apps-obs-streamlabs-desktop.png)
 
 First, in **OBS**:
 
@@ -106,7 +106,7 @@ yourself, so you know how it works. If you already used the quick way, pick anot
 
 ### By hand
 
-![The Chat Commands page](../../assets/shots/start/automation-commands.png)
+![The Chat Commands page](../../assets/shots/start/chat-commands.png)
 
 You will make three small things:
 

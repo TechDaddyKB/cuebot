@@ -17,7 +17,7 @@ Nothing connects by itself until you set it up, and most pages have a box to con
 
     Or press ++ctrl+k++ and type the page or card name, like "stream apps" or "stream deck".
 
-![The Stream apps page: the list on the left shows OBS & Streamlabs Desktop, Meld & PolyPop, T.I.T.S., Lumia Stream, OBSBOT, mtion and VTuber apps](../../assets/shots/apps/apps-stream-apps-obs-streamlabs-desktop.png)
+![OBS & Streamlabs Desktop before connecting, with Connection and Scenes and sources open](../../assets/shots/apps/connect-obs-stream-apps-obs-streamlabs-desktop.png)
 
 ## What's in here
 

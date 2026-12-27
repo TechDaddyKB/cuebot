@@ -8,7 +8,7 @@ you change something in Voicemod. For example: a channel point reward gives you 
     **Connect** (left rail) › **Apps & devices** › **Apps & services** (listed under
     **Apps & devices** on the left) › card **Voicemod**. Or press ++ctrl+k++ and type "Voicemod".
 
-![Connect > Apps & devices > Apps & services, with the Voicemod card under VTube Studio](../../assets/shots/devices/apps-apps-devices-apps-services.png)
+![Connect > Apps & devices > Apps & services, with the Voicemod card under VTube Studio](../../assets/shots/devices/connect-apps-devices-apps-services.png)
 
 ## What you need
 

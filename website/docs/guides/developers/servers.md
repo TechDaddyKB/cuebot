@@ -10,7 +10,7 @@ tool asks for it.
 !!! tip "Where to find it"
     **Connect** (left rail) › **Servers**. Or press ++ctrl+k++ and type the server's name, like "REST API".
 
-![Connect > Servers: the list of servers with their state on the left, the Apply and restart servers button under it, and the server cards on the right](../../assets/shots/developers/apps-servers.png)
+![Connect > Servers with the server list on the left and the MCP setup text on the right](../../assets/shots/developers/connect-servers.png)
 
 ## Turning a server on
 
@@ -59,7 +59,7 @@ The page also has [your own WebSocket servers and clients](websocket-clients.md)
 
 ## Keeping it safe
 
-![The Network and security card: Allow LAN connections, the allowed websites box and Allow file:// pages and local overlay files](../../assets/shots/developers/card-servers-network-and-security.png)
+![The Network and security card: Allow LAN connections, the allowed websites box and Allow file:// pages and local overlay files](../../assets/shots/apps/card-servers-network-and-security.png)
 
 The **Network and security** card:
 

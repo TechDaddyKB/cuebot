@@ -7,7 +7,7 @@ your stream's title. For example: thank every new member in chat, or set the tit
     **Connect** (left rail) › **YouTube**. The page has the cards **Connection**, **Accounts**, **Your own Google
     Cloud project**, **Polling and quota** and **Send a test message**. Or press ++ctrl+k++ and type "youtube".
 
-![Connect > YouTube, connected and waiting for a live broadcast, with its cards open: Connection, Accounts, Your own Google Cloud project, Polling and quota and Send a test message](../../assets/shots/platforms/platforms-youtube.png)
+![Connect > YouTube with the account and connection settings open before sign-in](../../assets/shots/platforms/connect-youtube.png)
 
 ## Signing in
 

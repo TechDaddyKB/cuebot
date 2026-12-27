@@ -8,7 +8,7 @@ Helldivers 2. It **asks first**: nothing changes until you, or a mod you trust, 
     **On stream** (left rail) › **Game categories**. The page has the cards **Game detection**, **Switch the stream
     category** and **Try it**. Or press ++ctrl+k++ and type "game".
 
-![On stream > Game categories: Game detection with the Never a game list, and Switch the stream category](../../assets/shots/platforms/platforms-game-categories.png)
+![On stream > Game categories: Game detection with the Never a game list, and Switch the stream category](../../assets/shots/platforms/on-stream-game-categories.png)
 
 ## Game detection
 
@@ -61,7 +61,7 @@ up in every one of these places at once:
 - **In Cuebot:** a strip across the top of the window with **Switch**, **Always for this game** and **Ignore**, and a
   notification.
 
-    ![The request strip at the top of Cuebot: Switch, Always for this game and Ignore](../../assets/shots/platforms/banner-request-dashboard.png)
+    ![The request strip at the top of Cuebot: Switch, Always for this game and Ignore](../../assets/shots/start/banner-request-dashboard.png)
 
 - **In the [mod portal](../mods/mod-portal.md):** a **Needs a yes** card at the top of the Home page, for mods whose
   role may control the stream (**Lead Mod** and **Tech Lead** at first). Its buttons are **Switch** and **Ignore**;

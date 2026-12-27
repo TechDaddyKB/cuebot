@@ -10,7 +10,7 @@ zoom in on your face when someone sends a big tip, and zoom back out after ten s
     **Apps & devices** on the left) › card **Camera Hub (webcams)**. Below it is the **Elgato Studio** card. Or press
     ++ctrl+k++ and type "camera hub".
 
-![Connect > Apps & devices > Lights & cameras, with the Camera Hub (webcams) and Elgato Studio cards](../../assets/shots/devices/apps-apps-devices-lights-cameras.png)
+![Connect > Apps & devices > Lights & cameras, with the Camera Hub (webcams) and Elgato Studio cards](../../assets/shots/devices/connect-apps-devices-lights-cameras.png)
 
 ## Which systems work
 

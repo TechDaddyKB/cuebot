@@ -8,7 +8,7 @@ should have run.
 !!! tip "Where to find it"
     **Home** (left rail) › **Dashboard**. Or press ++ctrl+k++ and type "dashboard".
 
-![The Dashboard: four tiles at the top, the checklist and the Events list on the left, Ready to stream?, Pinned actions and Runs on the right](../../assets/shots/start/home-dashboard.png)
+![Dashboard with four tiles at the top, Events on the left and Ready to stream?, Pinned actions and Runs on the right](../../assets/shots/start/home-dashboard.png)
 
 From top to bottom, the Dashboard has:
 
@@ -78,7 +78,7 @@ want it.
 
 ## Ready to stream?
 
-![The Ready to stream? card, with a line for chat and for each overlay](../../assets/shots/start/card-dashboard-live-readiness.png)
+![The Ready to stream? card, with a line for chat and for each overlay](../../assets/shots/start/card-dashboard-ready-to-stream.png)
 
 The card **Ready to stream?** answers "will my stream work right now?". Its title line shows the result, like "2 of 3
 ready", and names what does not work in red. The card stays folded until there is something to check. It checks, for this profile:

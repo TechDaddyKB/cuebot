@@ -7,7 +7,7 @@ cron schedule, or the [Cron schedule trigger](#the-cron-schedule-trigger), which
 !!! tip "Where to find it"
     **Chat** (left rail) › **Timers**. Or press ++ctrl+k++ and type "timers".
 
-![The Timers page: three timers (Social links, Hydration reminder, Discord plug), each with its name, On switch, Repeat, Remove, Random interval, Every … seconds, Min chat lines, Only while live, Cron and a status line like Next in 12:30](../../assets/shots/actions/automation-timers.png)
+![Chat > Timers with Social links, Hydration reminder and Discord plug](../../assets/shots/actions/chat-timers.png)
 
 ## Post a reminder in chat
 

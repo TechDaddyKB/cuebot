@@ -9,7 +9,7 @@ It uses **MCP** (Model Context Protocol): a common way for AI apps to use other 
 !!! tip "Where to find it"
     **Connect** (left rail) › **Servers** › card **MCP server (AI assistants)**. Or press ++ctrl+k++ and type "MCP".
 
-![Connect > Servers: the server list on the left, with "REST API and MCP server" listening, and the server cards on the right](../../assets/shots/developers/apps-servers.png)
+![Connect > Servers with the server list on the left and the MCP setup text on the right](../../assets/shots/developers/connect-servers.png)
 
 ## Set it up
 

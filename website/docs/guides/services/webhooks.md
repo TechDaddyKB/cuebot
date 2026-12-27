@@ -9,7 +9,7 @@ the other tip sites, see [Tips and donations](tips-and-donations.md).
     **Connect** (left rail) › **Webhooks**. The page has two tabs: **Services** and **Relay**. Or press ++ctrl+k++ and type
     "webhook".
 
-![Connect > Webhooks, tab Services: one card per service, each with an On/Off switch](../../assets/shots/webhooks/apps-webhooks.png)
+![Connect > Webhooks, tab Services: one card per service, each with an On/Off switch](../../assets/shots/webhooks/connect-webhooks.png)
 
 Some services do not "call" Cuebot directly. Instead they send a **webhook**: a small message to a web address. Your
 computer has no public web address, so these services need a helper in between, called a **relay**. You can use
@@ -42,7 +42,7 @@ Cuebot's shared relay, which needs no setup, or set up your own.
 4. Paste that address into the service's webhook settings (each service's page says where).
 5. Click the **Services** tab, open the service's card, paste its secret and leave the switch **On**.
 
-![Connect > Webhooks, tab Relay, with the shared relay card and your own relay card](../../assets/shots/webhooks/apps-webhooks-relay.png)
+![Connect > Webhooks, tab Relay, with the shared relay card and your own relay card](../../assets/shots/webhooks/connect-webhooks-relay.png)
 
 ![The Webhook URLs card: one address and a Copy button per service, Kick included](../../assets/shots/webhooks/card-webhooks-webhook-urls.png)
 

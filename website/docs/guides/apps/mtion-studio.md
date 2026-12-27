@@ -15,7 +15,7 @@ cheers.
     **Connect** (left rail) › **OBS & Stream Apps** › sub-page **mtion**, card **Developer API**. ++ctrl+k++ finds pages and
     cards, not this sub-page: type "stream apps" there, then click **mtion** in the list under **OBS & Stream Apps**.
 
-![The mtion sub-page: the Developer API card with Host, Port, Check every, Start watching, Stop, Check now, the clubhouse and the External triggers list](../../assets/shots/apps/apps-stream-apps-mtion.png)
+![The mtion sub-page: the Developer API card with Host, Port, Check every, Start watching, Stop, Check now, the clubhouse and the External triggers list](../../assets/shots/apps/connect-obs-stream-apps-mtion.png)
 
 !!! warning "Experimental"
     mtion support is checked by Cuebot's tests only, never with a real mtion. mtion shut down its servers in August

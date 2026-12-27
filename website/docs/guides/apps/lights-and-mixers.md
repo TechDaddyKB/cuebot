@@ -9,7 +9,7 @@ over 120, show a warning".
     under it are **Apps & services**, **Lights & cameras**, **Wave Link**, **GoXLR** and **Discord bot**. Or press
     ++ctrl+k++ and type the name of the thing you want, like "Voicemod".
 
-![Connect > Apps & devices > Lights & cameras, with the sub-pages listed under Apps & devices on the left](../../assets/shots/devices/apps-apps-devices-lights-cameras.png)
+![Connect > Apps & devices > Lights & cameras, with the sub-pages listed under Apps & devices on the left](../../assets/shots/devices/connect-apps-devices-lights-cameras.png)
 
 Pick the thing you have below to read how to set it up.
 

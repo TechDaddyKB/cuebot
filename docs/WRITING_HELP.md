@@ -158,7 +158,16 @@ dotnet build tests/Cuebot.UiTests -c Release -p:Version=0.1.0-rc.9
 CUEBOT_WRITE_SCREENSHOTS=1 dotnet test tests/Cuebot.UiTests -c Release --no-build --filter FullyQualifiedName~DocsScreenshots
 ```
 
-Cards start folded in the app; the test opens them all before each picture (`OpenAllCards`), so the pictures show what
+For the desktop walkthroughs in `website/docs/assets/shots`, use the same build, then run:
+
+```bash
+CUEBOT_WRITE_GUIDE_SHOTS=1 dotnet test tests/Cuebot.UiTests -c Release --no-build --filter FullyQualifiedName~GuideShots
+```
+
+`GuideShots.cs` uses fresh and demo profiles, opens the cards each guide shows and saves full windows and card
+close-ups. It leaves `mobile`, connected OBS and VTube Studio examples and the installed VoxCPM2 card alone.
+
+In `screens`, the test opens all cards before each picture (`OpenAllCards`), so the pictures show what
 is in them. A new page gets its picture automatically (`page-<title>.png`). To show a tab or a dialog, add it to the
 test. The generated reference pages (triggers, sub-actions, C#, script functions, REST, MCP) point at these pictures
 from `ActionHelpTests.cs` and `DeveloperReferenceTests.cs`.

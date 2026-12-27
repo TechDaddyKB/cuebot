@@ -5,12 +5,11 @@ buttons: a Stream Deck, buttons in a web page on your phone, music gear with pad
 your keyboard, and even your voice. Pick the one you have below to read how to set it up.
 
 !!! tip "Where to find it"
-    Most of them are in the **Input** section: click **Input** on the left edge (the list next to it then says
-    **Decks & Input**). It has **Decks**, **Stream Deck** and **Input**. The **Input** page has **MIDI** and **Game
-    controllers** listed under it. Keyboard shortcuts are under **Buttons** › **Hotkeys**, and your voice under
-    **Audio** › **Voice Control**. Or press ++ctrl+k++ and type the name.
+    Click **Buttons** on the left. Under **Buttons & Keys** you’ll see **Phone & Web Decks**, **Stream Deck**,
+    **Hotkeys** and **MIDI & Controllers**. Pick **MIDI** or **Game controllers** under **MIDI & Controllers**.
+    For voice commands, go to **Audio** › **Voice Control**. Or press ++ctrl+k++ and type the name.
 
-![The Decks & Input section: Decks, Stream Deck, and Input with MIDI and Game controllers under it](../../assets/shots/devices/input-input-game-controllers.png)
+![Buttons > MIDI & Controllers > Game controllers with Status, Learn an input and Connected controllers](../../assets/shots/devices/buttons-midi-controllers-game-controllers.png)
 
 | Thing | What it does | Where in Cuebot | Works on | Guide |
 | --- | --- | --- | --- | --- |
