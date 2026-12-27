@@ -50,6 +50,9 @@ public static class ServiceStepTable
             "obs.setSourceTransform(scene=Game, source=Cam, positionX=10, positionY=-20, scaleX=0.5, scaleY=1.5, rotation=90) + obs.setSourceVisibility(scene=Game, source=Cam, state=Visible)"),
         Obs(1, "'ItemName':'Cam','Visible':'no'", Note) with { Name = "Invalid visibility" },
         Obs(4, "'ItemName':'Cam','SourceDimensions':{'X':false}", Note) with { Name = "Invalid dimensions" },
+        Obs(0, "'ItemName':42", Note, "No scene") with { Name = "Numeric scene name" },
+        Obs(8, "'ItemName':'Blur','ParentName':['Cam'],'Visible':true", Note, "No source") with { Name = "List for a filter source" },
+        Obs(1, "'ItemName':'Cam','ParentName':42,'Visible':true", Note) with { Name = "Invalid parent is not the live scene" },
         Obs(5, "'Visible':false", "obs.streaming(mode=Toggle)"),
         Obs(6, "'Visible':false", "obs.replayBuffer(mode=Save)"),
         Obs(7, "'ItemName':'Show'", "obs.setSceneCollection(sceneCollection=Show)"),
@@ -96,6 +99,8 @@ public static class ServiceStepTable
         MeldScene(8, "'ItemName':'Blur','ParentName':'Cam'", Note, "could not do this in Meld Studio either"),
 
         // Twitch
+        Twitch(2, "'Username':42", Note) with { Name = "Malformed VIP target" },
+        Twitch(33, "'Username':'$username'", "core.switch(input=%platform%, cases=Twitch)", "only runs for a Twitch viewer") with { Name = "Twitch viewer name from another chat" },
         Twitch(1, "'Username':'bob'", "twitch.startRaid(user=bob)"),
         Twitch(2, "'Username':'bob'", "twitch.addVip(user=bob)"),
         Twitch(2, "'Username':'bob','VIPUserAutomaticRemovalDurationSpan':{'Amount':3,'Type':3}", "twitch.addVip(user=bob)", "does not take the VIP status away") with { Name = "Twitch 2 for some days" },
@@ -171,6 +176,7 @@ public static class ServiceStepTable
         new("Somebody anywhere", "UserLookup", 48, "'UsernameOrID':'bob','Platform':99999", Note, "Choose which one"),
 
         // Services
+        Row("Discord", 14, 0, "'ChannelID':12,'MessageText':'Hi'", Note, "No channel") with { Name = "Numeric Discord channel" },
         Row("Discord", 14, 0, "'ChannelID':'12','MessageText':'Hi'", "discord.sendMessage(channel=12, text=Hi)"),
         Row("Discord", 14, 0, "'ChannelID':'12','MessageText':'Hi','FilePath':'Z:\\\\a.png|Z:\\\\b.png|https://example.org/c.png'",
             "discord.sendFile(channel=12, path=Z:\\a.png, text=Hi) + discord.sendFile(channel=12, path=Z:\\b.png)", "from this computer only", "message of its own") with { Name = "Discord 0 with files" },
@@ -218,6 +224,10 @@ public static class ServiceStepTable
         Meld(3, "'AudioTrackName':'Mic','State':true", "meldstudio.setTrackMuted(track=Mic, state=Muted)"),
         Meld(4, "'AudioTrackName':'Mic','State':null", "meldstudio.setTrackMonitoring(track=Mic, state=Toggle)"),
         Meld(5, "'AudioTrackName':'Mic','AudioTrackGain':-20", "meldstudio.setTrackGain(track=Mic, gain=0.1)"),
+        Meld(1, "'SceneName':false,'LayerName':'Cam'", Note) with { Name = "Invalid Meld scene" },
+        Meld(2, "'EffectName':'Blur'", Note) with { Name = "Meld effect without a layer" },
+        Meld(5, "'AudioTrackName':'Mic','AudioTrackGain':'bad'", Note) with { Name = "Invalid gain is not full volume" },
+        Meld(7, "'State':'false'", Note) with { Name = "Invalid stream state is not a toggle" },
         Meld(6, "", "meldstudio.takeScreenshot()"),
         Meld(7, "'State':true", "meldstudio.streaming(state=Start)"),
         Meld(8, "'State':false", "meldstudio.recording(state=Stop)"),

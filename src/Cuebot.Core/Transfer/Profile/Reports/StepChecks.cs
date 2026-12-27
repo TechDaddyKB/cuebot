@@ -38,6 +38,10 @@ internal static class StepChecks
                 .. f.Choice("CommandType")?.Number is 0 or 1 or 2 ? Array.Empty<StepCheck>() : [Blocked("Lumia Stream commands for this platform no longer exist.")]],
             "LumiaStreamActionModel" when mode == 1 && new[] { "ColorDuration", "ColorTransition" }.Any(key =>
                 f[key] is { } value && value.Number is not (>= 0 and <= int.MaxValue / 1000d)) => [Missing("valid light duration")],
+            "MeldStudioActionModel" when mode is 1 or 2 && f["SceneName"] is { Kind: not (SourceValueKind.Text or SourceValueKind.None) } => [Missing("valid scene name")],
+            "MeldStudioActionModel" when mode == 2 && Empty(f, "LayerName") => [Missing("layer")],
+            "MeldStudioActionModel" when mode == 5 && f["AudioTrackGain"] is { Number: null } => [Missing("valid track volume")],
+            "MeldStudioActionModel" when mode is 1 or 2 or 3 or 4 or 7 or 8 && f["State"] is { Kind: not (SourceValueKind.Flag or SourceValueKind.None) } => [Missing("valid on or off setting")],
             "MeldStudioActionModel" => Filled(f, mode switch { 0 => "SceneName", 1 => "LayerName", 2 => "EffectName", 3 or 4 or 5 => "AudioTrackName", _ => null }, mode switch { 0 => "scene", 1 => "layer", 2 => "effect", _ => "audio track" }),
             "PolyPopActionModel" => [.. Filled(f, "AlertName", "alert"), .. Lines(f.Map("Variables"))],
             "MtionStudioActionModel" => [.. Filled(f, "TriggerID", "trigger"),
@@ -68,7 +72,7 @@ internal static class StepChecks
     };
 
     private static bool Empty(SourceFields fields, string name) =>
-        string.IsNullOrWhiteSpace(Words(fields, name)) && fields.List(name).Count == 0;
+        string.IsNullOrWhiteSpace(fields.Text(name));
 
     private static StepCheck Blocked(string why, MoveOutcome outcome = MoveOutcome.StaysOff) => new(outcome, why, true);
     private static StepCheck Differs(string what) => new(MoveOutcome.Differs, what, false);
@@ -90,18 +94,23 @@ internal static class StepChecks
         if (mode is 1 or 2 or 3 or 4 or 8 or 10 or 11 && f["Visible"] is { Flag: null }) yield return Missing("visibility setting");
         if (mode == 4 && software == 1 && (f.Map("SourceDimensions").Count == 0 || f.Map("SourceDimensions").Any(v => v.Value.Number is null)))
             yield return Missing("valid source position or size");
+        if (mode is 1 or 2 or 3 or 4 or 10 or 11 or 13 && f["ParentName"] is { Kind: not (SourceValueKind.Text or SourceValueKind.None) })
+            yield return Missing("valid scene name");
         if (mode == 8 && Empty(f, "ParentName")) yield return Missing("source");
         if (mode == 12 && (Empty(f, "ImageFilePath") || Empty(f, "ImageFormat"))) yield return Missing("picture file");
     }
 
     public static bool UsesTwitchViewer(SourceFields f, long? mode) =>
-        mode is 2 or 3 or 22 or 26 or 31 or 32 or 33 or 34 && string.IsNullOrWhiteSpace(f.Text("Username"));
+        mode is 1 or 2 or 3 or 22 or 26 or 31 or 32 or 33 or 34 && (Empty(f, "Username") || HasCode(f.Text("Username")));
 
     private static IEnumerable<StepCheck> TwitchStep(SourceStep step, SourceFields f, long? mode)
     {
         foreach (var check in Filled(f, mode switch { 1 => "Username", 18 or 19 => "Text", 21 => "Message", 8 => "PollTitle", 9 => "PredictionTitle", _ => null },
                      mode switch { 1 => "channel", 18 => "title", 19 => "category", 21 => "message", _ => "question" })) yield return check;
-        if (UsesTwitchViewer(f, mode))
+        // A malformed target must not fall back to the viewer who ran the command.
+        if (UsesTwitchViewer(f, mode) && f["Username"] is { Kind: not (SourceValueKind.Text or SourceValueKind.None) })
+            yield return Missing("valid Twitch username");
+        else if (UsesTwitchViewer(f, mode))
             yield return Differs("This step only runs for a Twitch viewer. Other chats use different viewer IDs.");
         switch (mode)
         {
