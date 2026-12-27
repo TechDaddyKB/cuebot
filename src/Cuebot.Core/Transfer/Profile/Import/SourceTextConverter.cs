@@ -18,50 +18,55 @@ public sealed class SourceTextConverter : ISourceTextConverter
 
     public SourceTextResult Convert(string text)
     {
-        var output = new StringBuilder(text.Length);
+        var joined = new StringBuilder(text.Length);
+        var codes = new HashSet<int>(); // where a code starts in the joined text; the rest is the author's own words
         var unknown = new HashSet<string>(StringComparer.Ordinal);
         var resolver = false;
         var start = 0;
         foreach (Match match in TextCodes.Code().Matches(text))
         {
-            Literal(start, match.Index);
+            joined.Append(text, start, match.Index - start);
             start = match.Index + match.Length;
+            codes.Add(joined.Length);
             var raw = match.Groups[1].Value;
             var code = TextCodes.Read(match, text, _names);
             if (code.Replacement is { } replacement)
             {
-                output.Append(replacement).Append(raw.AsSpan(code.Name.Length));
+                joined.Append(replacement).Append(raw.AsSpan(code.Name.Length));
                 resolver |= !replacement.All(char.IsAscii);
+                continue;
             }
-            else
+            // A Cuebot function written in ordinary source text was never a call.
+            if (start < text.Length && text[start] == '(' && TextFunctions.Find(raw) is not null)
             {
-                // A Cuebot function written in ordinary source text was never a call.
-                if (start < text.Length && text[start] == '(' && TextFunctions.Find(raw) is not null)
-                {
-                    output.Append('\\');
-                    resolver = true;
-                }
-                else if (code.Status is TextCodeStatus.NotYet or TextCodeStatus.Unknown)
-                    unknown.Add(code.Name);
-                else resolver = true;
-                output.Append(match.Value);
+                joined.Append('\\');
+                resolver = true;
             }
+            else if (code.Status is TextCodeStatus.NotYet or TextCodeStatus.Unknown) unknown.Add(code.Name);
+            else resolver = true;
+            joined.Append(match.Value);
         }
-        Literal(start, text.Length);
-        return new(output.ToString(), resolver, [.. unknown]);
+        joined.Append(text, start, text.Length - start);
+        return new(Escape(joined.ToString(), codes, ref resolver), resolver, [.. unknown]);
+    }
 
-        // Keep the author's punctuation separate from the native variables we just wrote.
-        void Literal(int from, int to)
+    /// <summary>Puts a backslash before the author's own signs, but only where they would be read as a variable.</summary>
+    private static string Escape(string text, HashSet<int> codes, ref bool resolver)
+    {
+        var output = new StringBuilder(text.Length);
+        var start = 0;
+        for (var token = SourceTextField.Token().Match(text); token.Success; token = SourceTextField.Token().Match(text, start))
         {
-            for (var i = from; i < to; i++)
+            output.Append(text, start, token.Index - start);
+            var written = codes.Contains(token.Index);
+            start = token.Index + (written ? token.Length : 1);
+            if (!written)
             {
-                if (text[i] is '%' or '~' || text[i] == '\\' && i + 1 < text.Length && text[i + 1] is '\\' or '%' or '~' or '$')
-                {
-                    output.Append('\\');
-                    resolver = true;
-                }
-                output.Append(text[i]);
+                output.Append('\\');
+                resolver = true;
             }
+            output.Append(text, token.Index, start - token.Index);
         }
+        return output.Append(text, start, text.Length - start).ToString();
     }
 }
