@@ -281,7 +281,7 @@ undo waits until no turns are open. Spins and chances survive a restart.
 Cuebot never gives a prize twice by itself. If it closes before a prize action is done, or the action was off or had
 a problem, it cannot be sure what the viewer got. The log then shows a warning. Open the wheel with **Edit…** and
 look under **Live wheel › Prizes to check**. It names the prize and the viewer. Find out what they got, then click
-**Give again** to run the prize action or **Tick off** if nothing is left to do.
+**Give again** to run the prize action or **Tick off** if nothing is left to do. The list keeps the last 50 prizes.
 
 #### Change the chances after a spin
 

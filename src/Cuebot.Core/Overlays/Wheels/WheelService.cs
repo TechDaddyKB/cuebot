@@ -107,6 +107,8 @@ public sealed partial class WheelService : IDisposable, IViewerDataStore
             foreach (var entry in state.Queue) Complete(entry.Id, null);
             if (state.Queue.Length > 0)
                 _log.Warn("Wheel", FormattableString.Invariant($"The wheel \"{state.Name}\" was deleted, so its {state.Queue.Length} waiting spin(s) were cancelled."));
+            foreach (var check in (state.Checks ?? []).Where(c => !_giving.Contains(c.Result.Id) && !_settled.Contains(c.Result.Id)))
+                _log.Warn("Wheel", $"The wheel \"{state.Name}\" was deleted with a prize still to check: \"{check.Result.Prize}\", spin {check.Result.Id:D}.");
         }
     }
 

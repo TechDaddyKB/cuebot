@@ -273,6 +273,17 @@ public sealed class WheelTests : IDisposable
     }
 
     [Fact]
+    public void Deleting_a_wheel_with_a_prize_to_check_says_which()
+    {
+        Prize(enabled: false);
+        var spin = _service.SpinWheel(_id, _actor).Id;
+        _time.Advance(20);
+        _elements.Delete(_id);
+        Assert.Contains(_log.Recent(), e => e.Level == LogLevel.Warning && e.Message.Contains("still to check", StringComparison.Ordinal)
+            && e.Message.Contains(spin.ToString(), StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void A_result_that_cannot_be_saved_runs_nothing_until_it_is()
     {
         var (_, runs) = Prize();
