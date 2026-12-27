@@ -15,7 +15,7 @@ namespace Cuebot.UiTests;
 /// nothing is reachable from the network; a USB phone reaches them with <c>adb reverse tcp:17475 tcp:17475</c> and
 /// <c>adb reverse tcp:17474 tcp:17474</c>). It writes the pairing link to that file, fills in the example actions,
 /// profiles, a deck, chat on four platforms and stream events, then keeps chatting and serves until the file is deleted
-/// (at most 30 minutes). Nothing from a real Cuebot is used, so the pictures show no real names.
+/// (at most two hours). Nothing from a real Cuebot is used, so the pictures show no real names.
 /// </summary>
 public sealed class CompanionLiveDemo
 {
@@ -28,7 +28,7 @@ public sealed class CompanionLiveDemo
         var linkFile = Environment.GetEnvironmentVariable("CUEBOT_COMPANION_DEMO_LINK");
         Assert.SkipWhen(string.IsNullOrWhiteSpace(linkFile), "Set CUEBOT_COMPANION_DEMO_LINK to a file to serve the companion demo");
         var data = Directory.CreateTempSubdirectory("cuebot-companion-demo-").FullName;
-        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(30));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(120));
         // Two personas, so the Dashboard shows the profile switcher.
         var profiles = Cuebot.Core.Profiles.ProfileCatalog.Open(data);
         profiles.Rename(Cuebot.Core.Profiles.ProfileCatalog.FirstId, "Kitsune");
