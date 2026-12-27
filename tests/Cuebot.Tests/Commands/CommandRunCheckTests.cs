@@ -9,7 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Cuebot.Tests.Commands;
 
 /// <summary>"Run action" with "Check the rules of its command", over the app's own registration.</summary>
-public sealed class CommandRunCheckTests : IAsyncDisposable
+public sealed class CommandRunCheckTests : IAsyncLifetime
 {
     private readonly TempDir _dir = new();
     private readonly ServiceProvider _services;
@@ -48,7 +48,9 @@ public sealed class CommandRunCheckTests : IAsyncDisposable
         _profile.NotifyChanged();
     }
 
-    public async ValueTask DisposeAsync()
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
     {
         await _services.DisposeAsync();
         _dir.Dispose();
