@@ -18,9 +18,9 @@ internal static class SourceArchive
     /// <summary>Returns the profile's file name without its extension.</summary>
     public static async Task<string> UnpackAsync(FileStream file, SourceWorkFolder folder, SourceProfileLimits limits, Action<long> copied, CancellationToken cancel)
     {
-        await CheckDirectoryAsync(file, limits, cancel).ConfigureAwait(false);
         try
         {
+            await CheckDirectoryAsync(file, limits, cancel).ConfigureAwait(false);
             file.Position = 0;
             using var zip = new ZipArchive(file, ZipArchiveMode.Read, leaveOpen: true);
             var entries = Check(zip);
@@ -37,26 +37,31 @@ internal static class SourceArchive
             if (!stem.Equals(Path.GetFileNameWithoutExtension(database.Name), StringComparison.OrdinalIgnoreCase)) throw Incomplete();
 
             var total = 0L;
+            var buffer = new byte[SourceFiles.CopyBytes];
+            var readEntries = new HashSet<ZipArchiveEntry>();
             await UnpackAsync(settings, SourceFiles.Settings, limits.SettingsBytes).ConfigureAwait(false);
             await UnpackAsync(database, SourceFiles.Database, limits.DatabaseBytes).ConfigureAwait(false);
             foreach (var companion in Companions)
                 if (entries.TryGetValue(database.Name + companion, out var entry)) await UnpackAsync(entry, SourceFiles.Database + companion, limits.DatabaseBytes).ConfigureAwait(false);
+            // Check extra files against the same budget, without saving or opening their contents.
+            foreach (var extra in entries.Values)
+                if (!readEntries.Contains(extra)) await UnpackAsync(extra, null, limits.SettingsBytes).ConfigureAwait(false);
             return stem;
 
-            async Task UnpackAsync(ZipArchiveEntry entry, string name, long most)
+            async Task UnpackAsync(ZipArchiveEntry entry, string? name, long most)
             {
+                readEntries.Add(entry);
                 await using var from = entry.Open();
-                await using var to = SourceFiles.CreateNew(folder.File(name));
-                var buffer = new byte[SourceFiles.CopyBytes];
+                await using var to = name is null ? null : SourceFiles.CreateNew(folder.File(name));
                 var size = 0L;
                 var crc = uint.MaxValue;
                 for (int read; (read = await from.ReadAsync(buffer, cancel).ConfigureAwait(false)) > 0;)
                 {
                     size += read;
                     total += read;
-                    if (size > most || total > limits.TotalBytes || (size > limits.RatioFromBytes && size / limits.Ratio > entry.CompressedLength)) throw SourceProfileException.TooLarge(What);
+                    if (size > most || total > limits.TotalBytes || (size > limits.RatioFromBytes && size > entry.CompressedLength * limits.Ratio)) throw SourceProfileException.TooLarge(What);
                     crc = Crc(crc, buffer.AsSpan(0, read));
-                    await SourceFiles.WriteAsync(to, buffer.AsMemory(0, read), cancel).ConfigureAwait(false);
+                    if (to is not null) await SourceFiles.WriteAsync(to, buffer.AsMemory(0, read), cancel).ConfigureAwait(false);
                     copied(total);
                 }
                 if (size != entry.Length || ~crc != entry.Crc32) throw SourceProfileException.Damaged(What);
@@ -92,6 +97,35 @@ internal static class SourceArchive
         if (BinaryPrimitives.ReadUInt16LittleEndian(end[10..]) > limits.ArchiveEntries || BinaryPrimitives.ReadUInt16LittleEndian(end[8..]) > limits.ArchiveEntries
             || BinaryPrimitives.ReadUInt32LittleEndian(end[12..]) > limits.ArchiveDirectoryBytes)
             throw new SourceProfileException(SourceProfileFailure.TooLarge, "This archive has more files in it than a bot's backup has, so it was not read.");
+        var directorySize = BinaryPrimitives.ReadUInt32LittleEndian(end[12..]);
+        var offset = BinaryPrimitives.ReadUInt32LittleEndian(end[16..]);
+        var count = BinaryPrimitives.ReadUInt16LittleEndian(end[10..]);
+        if ((long)offset + directorySize != file.Length - tail.Length + at || count != BinaryPrimitives.ReadUInt16LittleEndian(end[8..]))
+            throw SourceProfileException.Damaged(What);
+        var directory = new byte[checked((int)directorySize)];
+        file.Position = offset;
+        await file.ReadExactlyAsync(directory, cancel).ConfigureAwait(false);
+        var local = new byte[30];
+        var position = 0;
+        for (var index = 0; index < count; index++)
+        {
+            if (position + 46 > directory.Length || !directory.AsSpan(position).StartsWith("PK\u0001\u0002"u8))
+                throw SourceProfileException.Damaged(What);
+            var start = BinaryPrimitives.ReadUInt32LittleEndian(directory.AsSpan(position + 42));
+            file.Position = start;
+            await file.ReadExactlyAsync(local, cancel).ConfigureAwait(false);
+            var row = directory.AsSpan(position);
+            // Bit 3 allows a streaming writer to leave the sizes and CRC in a following descriptor.
+            var descriptor = (row[8] & 8) != 0;
+            if (!local.AsSpan().StartsWith("PK\u0003\u0004"u8) || !row[8..12].SequenceEqual(local.AsSpan(6, 4))
+                || (!descriptor && !row[16..28].SequenceEqual(local.AsSpan(14, 12)))
+                || (long)start + local.Length + BinaryPrimitives.ReadUInt16LittleEndian(local.AsSpan(26))
+                    + BinaryPrimitives.ReadUInt16LittleEndian(local.AsSpan(28)) + BinaryPrimitives.ReadUInt32LittleEndian(row[20..]) > offset)
+                throw SourceProfileException.Damaged(What);
+            position += 46 + BinaryPrimitives.ReadUInt16LittleEndian(row[28..]) + BinaryPrimitives.ReadUInt16LittleEndian(row[30..])
+                + BinaryPrimitives.ReadUInt16LittleEndian(row[32..]);
+        }
+        if (position != directory.Length) throw SourceProfileException.Damaged(What);
     }
 
     private static Dictionary<string, ZipArchiveEntry> Check(ZipArchive zip)
@@ -100,7 +134,7 @@ internal static class SourceArchive
         foreach (var entry in zip.Entries)
         {
             const int kindMask = 0xF000, link = 0xA000;
-            if (!IsPlainName(entry.FullName) || ((entry.ExternalAttributes >> 16) & kindMask) == link || !entries.TryAdd(entry.FullName, entry))
+            if (!IsPlainName(entry.FullName) || ((entry.ExternalAttributes >> 16) & kindMask) == link || (entry.ExternalAttributes & (int)FileAttributes.ReparsePoint) != 0 || !entries.TryAdd(entry.FullName, entry))
                 throw new SourceProfileException(SourceProfileFailure.Unsafe, "This archive has folders, links or repeated names in it, which a bot's backup never has. It was not read.");
             if (entry.IsEncrypted) throw new SourceProfileException(SourceProfileFailure.Unsafe, "This archive is locked with a password, which a bot's backup never is. It was not read.");
         }

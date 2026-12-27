@@ -29,20 +29,33 @@ internal sealed class SourceQuoteReader(SourceDatabase database, SourceCleaner c
             if (problem is { } code) log.Problem(code, id);
             else
             {
-                size += text!.Length;
-                if (size > limits.QuoteBytes) throw SourceProfileException.TooLarge("The list of quotes");
-                rows.Add((id, number!.Value, Clean(text, "Quote", id), Optional(row, game, "GameName", id), Optional(row, date, "DateTime", id)));
+                rows.Add((id, number!.Value, Clean(text!, "Quote", id), Optional(row, game, "GameName", id), Optional(row, date, "DateTime", id)));
             }
             progress(count);
         }
         var order = SourceQuoteDates.Order(rows.Select(r => r.Date));
         return ([.. rows.Select(r => Quote(r, order))], order);
 
+        string Clean(string text, string field, SourceId id)
+        {
+            size += System.Text.Encoding.UTF8.GetByteCount(text);
+            if (size > limits.QuoteBytes) throw SourceProfileException.TooLarge("The list of quotes");
+            return cleaner.Text(text, SecretTextKind.Plain, new SourcePlace(id).In(field));
+        }
+
         int Add(string name)
         {
             if (!columns.Contains(name)) return -1;
             names.Add(name);
             return names.Count - 1;
+        }
+
+        string? Optional(SourceRow row, int column, string field, SourceId id)
+        {
+            if (column < 0 || (row.IsEmpty(column) && !row.IsTooLarge(column))) return null;
+            if (row.Text(column) is { } text) return string.IsNullOrWhiteSpace(text) ? null : Clean(text, field, id);
+            log.Problem(SourceProblemCode.BadText, id, field);
+            return null;
         }
     }
 
@@ -52,14 +65,4 @@ internal sealed class SourceQuoteReader(SourceDatabase database, SourceCleaner c
         if (status == SourceDateStatus.Unreadable) log.Problem(SourceProblemCode.BadDate, row.Id, "DateTime");
         return new SourceQuote { Id = row.Id, Number = row.Number, Text = row.Text, Game = row.Game, Date = date, DateStatus = status, DateText = row.Date };
     }
-
-    private string? Optional(SourceRow row, int column, string field, SourceId id)
-    {
-        if (column < 0 || (row.IsEmpty(column) && !row.IsTooLarge(column))) return null;
-        if (row.Text(column) is { } text) return string.IsNullOrWhiteSpace(text) ? null : Clean(text, field, id);
-        log.Problem(SourceProblemCode.BadText, id, field);
-        return null;
-    }
-
-    private string Clean(string text, string field, SourceId id) => cleaner.Text(text, SecretTextKind.Plain, new SourcePlace(id).In(field));
 }

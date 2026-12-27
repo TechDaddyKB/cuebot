@@ -78,6 +78,7 @@ public sealed class SourceProfileReader(AppPaths paths, AppLog? log = null)
             using var database = SourceDatabase.Open(folder.File(SourceFiles.Database));
             if (database.JournalApplied) report.Warn(SourceWarning.JournalApplied);
             var profile = Read(json.RootElement, database, folder, format, stem, saved, report, progress, cancel);
+            cancel.ThrowIfCancellationRequested();
             database.Dispose();
             DeleteRawCopy(folder);
             return profile;
