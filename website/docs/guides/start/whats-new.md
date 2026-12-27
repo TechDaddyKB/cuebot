@@ -23,6 +23,8 @@ Cuebot is easier to find your way in. Everything you made keeps working, and not
 - **Profile imports.** [Backups](../help/backups.md) leave out the private copy used to undo the last import.
 - **Extra rules for chat commands.** Charge points, share a wait, check words or let several viewers start an action together. See [Extra rules](../chat/commands.md#extra-rules).
 - **Top spenders for the dates you choose.** Pick **Since date** or **Date range** and a calendar opens, on the computer and in the phone apps. See [Choose the dates yourself](../chat/top-spenders.md#choose-the-dates-yourself).
+- **Watch time and regulars.** Count how long viewers watch, and give the ones who watch a lot their own commands or extra
+  points. It is off until you turn it on. See [Watch time and regulars](../chat/users-and-groups.md#watch-time-and-regulars).
 - **Points are saved during busy streams too.** Changes to points and viewer variables reach the disk within about five seconds, even when
   chat never goes quiet, and Cuebot no longer pauses them while it saves.
 - **Reminders stay quiet in an empty chat.** Cuebot's own posts counted as chat, so a reminder could go on posting with nobody

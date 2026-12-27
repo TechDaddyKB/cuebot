@@ -64,7 +64,7 @@ A **trigger** is the "when" of an action: *when* someone follows, *when* a scene
 | [TipeeeStream](tipeeestream.md) | 8 |
 | [TreatStream](treatstream.md) | 4 |
 | [Twitch](twitch.md) | 141 |
-| [Users](users.md) | 2 |
+| [Users](users.md) | 3 |
 | [Variables](variables.md) | 4 |
 | [veadotube](veadotube.md) | 5 |
 | [VNyan](vnyan.md) | 1 |

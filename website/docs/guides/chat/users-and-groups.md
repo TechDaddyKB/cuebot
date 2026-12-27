@@ -16,6 +16,8 @@ The list shows every viewer Cuebot has seen chat on a connected platform, with *
 
 - The box on the left of the list shows one platform only (**All** = every platform).
 - **Search name or id** narrows the list.
+- Click a viewer to see their [watch time](#watch-time-and-regulars) below the list. Type other minutes and click
+  **Set time** to change it. You see this once Cuebot has counted some watch time.
 - **Export data** saves what Cuebot holds about the selected viewer (and accounts linked to them) as a JSON file, for
   when they ask for a copy. See [When a viewer asks what you hold](identity-links.md#when-a-viewer-asks-what-you-hold-or-to-be-forgotten).
 - **Forget viewer…** shows which accounts will go and where shared points will move. For a YouTube viewer, only
@@ -57,7 +59,7 @@ group in its **Name** box.
 !!! note "Renaming a group"
     If you rename a group, commands that allow or deny it follow the new name by themselves.
 
-Cuebot also has **built-in groups** that fill themselves, like `@Followers`, `@Subscribers` or `@Banned`. They are not
+Cuebot also has **built-in groups** that fill themselves, like `@Followers`, `@Regulars` or `@Banned`. They are not
 listed here, but you can tick them in a command's permissions: see [Built-in groups](commands.md#permissions).
 
 ## First words
@@ -87,6 +89,54 @@ give them points for watching.
     The Twitch trigger **People in Twitch chat (checked regularly)** is a different one: it asks Twitch who is
     connected to your chat, lurkers included. It is set on **Connect** › **Twitch** › tab **Settings**. See
     [Twitch triggers](../../reference/triggers/twitch.md).
+
+## Watch time and regulars
+
+Cuebot can count how long each viewer watches your streams, and make viewers who watch a lot **regulars**. This is off
+until you tick **Count watch time**.
+
+**Example:** set **A viewer is a regular after** to 10 hours, and tick `@Regulars` under **Allowed groups** of `!clip`.
+Now viewers with 10 hours of watch time can use it.
+
+![The Watch time settings](../../assets/screens/card-watch-time.png)
+
+| Setting | What it does | Default |
+| --- | --- | --- |
+| **Count watch time** | Gives everyone who is watching one minute for each minute you are live. Turning it off keeps the time people have. | Off |
+| **Other sites: count after a chat message for** … min | A chat message counts as watching for this many minutes, on sites that do not say who is in chat. | 15 |
+| **Also count time while offline** | Counts time in chat while you are not live. It is kept apart: it makes nobody a regular and is not on the leaderboard. | Off |
+| **A viewer is a regular after** … hours | How long someone must watch to be a regular. 0 means nobody is a regular. | 0 |
+| **Leave out chat bots** | Bots get no time. These are your bot account and the bots Cuebot knows from the Points and Moderation pages. | On |
+| **Leave out these viewers** | Names with commas between them. They get no time and are not on the leaderboard. | empty |
+| **Leave out these groups** | The same, for everyone in these groups of yours. | empty |
+
+You are always left out yourself.
+
+!!! note "Watch time is an estimate"
+    No site tells Cuebot who is really watching.
+
+    - **Twitch** says who is connected to your chat. They all count, also people who never type. For this, sign in to
+      Twitch and leave its viewer list on (**Connect** › **Twitch** › tab **Settings**). Without the list, Twitch works
+      like the other sites.
+    - **YouTube, Kick, Rumble and other sites** do not say it. There, only people who chat count, for 15 minutes after
+      each message. Someone who watches for hours without a word gets nothing.
+
+**Good to know:**
+
+- [Linked accounts](identity-links.md) are one person. Their time is added up, and being in two chats at once counts once.
+- Live on two sites? Each viewer still gets one minute per minute.
+- Time while your computer sleeps or Cuebot is closed is not counted. After a crash, the last minute or two can be
+  missing.
+- If Twitch sends no list for a moment, Cuebot goes on with the last one.
+- **Regulars get no moderator rights.** `@Regulars` is only a group. Use it for
+  [commands](commands.md#permissions), for [extra points](points.md#extra-points-for-groups) and in the step
+  **User in group**.
+- `@Regulars` is not the same as a group you made yourself and called `Regulars`. You can have both.
+
+**Show it in chat:** make a command `!watchtime` with the step **Get watch time**, and then send
+`%watchUser% watched %watchTime%`. **Get watch time leaderboard** lists who watched longest. The trigger
+**Became a regular** runs when someone reaches your hours, handy for a thank-you. It does not run when linking two
+accounts takes someone over the hours.
 
 ## YouTube viewers who stay away
 
@@ -121,7 +171,7 @@ The checks are cheap: about 24 units of your [YouTube quota](../platforms/youtub
 
 ## Triggers and sub-actions
 
-- Triggers: **First words** and **People in chat (every few minutes)**. See
+- Triggers: **First words**, **People in chat (every few minutes)** and **Became a regular**. See
   [Users triggers](../../reference/triggers/users.md).
 - Sub-actions for users and groups: see [Users sub-actions](../../reference/sub-actions/users.md) and
   [Groups sub-actions](../../reference/sub-actions/groups.md).
@@ -130,5 +180,7 @@ The checks are cheap: about 24 units of your [YouTube quota](../platforms/youtub
 
 - **A viewer is missing.** They show up once they chatted on a connected platform. YouTube viewers are erased after a
   while: see [YouTube viewers who stay away](#youtube-viewers-who-stay-away).
+- **A viewer gets no watch time.** Tick **Count watch time** and check that you are live. On sites other than Twitch
+  they must chat. Check that they are not left out.
 - **Everyone got welcomed again.** Cuebot was restarted, or **Reset first words now** was clicked.
 - **A group member's command stops working after they changed their name.** Add them again with their **User id**.

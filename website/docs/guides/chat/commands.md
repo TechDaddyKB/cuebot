@@ -186,6 +186,7 @@ Groups come from **Chat** › **Users & Groups** (see [Users and groups](users-a
 | `@Moderators`, `@VIPs`, `@Subscribers` | Viewers with that role in the chat they typed in (YouTube members count as subscribers) |
 | `@Subscribers T2+`, `@Subscribers T3` | Twitch subscribers at that tier or higher |
 | `@Followers` | Viewers who follow you on Twitch |
+| `@Regulars` | Viewers who watched long enough. You set the hours on [Users & Groups](users-and-groups.md#watch-time-and-regulars) |
 | `@Banned` | Accounts Cuebot knows are banned |
 | `@KnownBots` | Common chat bots and the ones you listed under **Banned accounts and bots** |
 
