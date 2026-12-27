@@ -80,7 +80,15 @@ public sealed class ShowOnceStep(OverlayLive live, OverlayStore store, AssetStor
     public override async Task<SubActionResult> ExecuteAsync(ActionRunContext context, ParameterValues parameters, CancellationToken ct)
     {
         var timeout = parameters.GetBool("wait") ? OverlayInputs.Number(parameters, "timeout", 0.01, 610) : 0;
-        var (id, finished) = live.Show(parameters, Assets);
+        Guid id;
+        Task<string> finished;
+        try { (id, finished) = live.Show(parameters, Assets); }
+        catch (FileNotFoundException)
+        {
+            context.Args["overlayItemId"] = "";
+            context.Args["overlayItemStatus"] = "File missing";
+            return SubActionResult.Next;
+        }
         context.Args["overlayItemId"] = id.ToString("D");
         context.Args["overlayItemStatus"] = timeout == 0 ? "Scheduled" : await live.WaitAsync(finished, timeout, ct).ConfigureAwait(false);
         return SubActionResult.Next;

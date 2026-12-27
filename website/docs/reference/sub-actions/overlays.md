@@ -68,7 +68,7 @@ Shows text, a picture or a video, or plays a sound, without adding an alert. Try
 | Variable | What it holds |
 | --- | --- |
 | `%overlayItemId%` | The item to use with Stop temporary overlay items |
-| `%overlayItemStatus%` | Scheduled, Finished, Stopped, Replaced, No media length or Wait timed out |
+| `%overlayItemStatus%` | Scheduled, Finished, Stopped, Replaced, File missing, No media length or Wait timed out |
 
 <small>Type id: `overlays.showOnce`</small>
 

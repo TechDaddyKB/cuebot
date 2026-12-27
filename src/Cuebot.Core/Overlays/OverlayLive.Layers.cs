@@ -38,7 +38,7 @@ public sealed partial class OverlayLive
             var key = (page, layer.Id);
             var edit = _edits.GetValueOrDefault(key) ?? new Edit(layer.Name, layer.Type, layer.ElementId);
             var original = layer.Visible;
-            if (edit.Matches(design, layer.Id) && (original || !NeedsReview(layer))) edit.Apply(layer);
+            if (edit.Matches(design, layer.Id) && MayRunCode(layer)) edit.Apply(layer);
             else edit = new Edit(layer.Name, layer.Type, layer.ElementId);
             if (p["mode"] == "Read") return layer.Visible;
             if (p["mode"] == "Reset")
@@ -47,16 +47,15 @@ public sealed partial class OverlayLive
                 Changed?.Invoke(page);
                 return original;
             }
+            if (!MayRunCode(layer))
+                throw new InvalidOperationException("A step cannot change imported widget code that needs review.");
             var fields = Changes(p, assets, layer);
-            var showing = p["mode"] == "Show" || p["mode"] == "Toggle" && !layer.Visible;
-            if (!original && showing && NeedsReview(layer))
-                throw new InvalidOperationException("Review the imported widget code and show it in the overlay designer first.");
             if (p["save"] == "true")
             {
                 if (!_store.Update(page, o =>
                 {
                     if (!edit.Matches(o, layer.Id) || Find(o, target) is not { } saved) throw new InvalidOperationException(gone);
-                    if (!saved.Visible && showing && NeedsReview(saved))
+                    if (!MayRunCode(saved))
                         throw new InvalidOperationException("Review this widget in the overlay designer first.");
                     foreach (var (name, set) in fields)
                     {
@@ -78,8 +77,8 @@ public sealed partial class OverlayLive
         }
     }
 
-    private bool NeedsReview(OverlayLayer layer) => layer.Type == OverlayLayerTypes.Custom &&
-        (layer.ElementId is not { } id || _elements.Get(id) is not { } element || element.Settings.ContainsKey("reviewBeforeShow"));
+    private bool MayRunCode(OverlayLayer layer) => layer.Type != OverlayLayerTypes.Custom ||
+        layer.ElementId is { } id && _elements.Get(id) is { } element && !element.Settings.ContainsKey("reviewBeforeShow");
 
     private static Dictionary<string, Action<OverlayLayer>> Changes(ParameterValues p, AssetStore assets, OverlayLayer layer)
     {
@@ -131,7 +130,7 @@ public sealed partial class OverlayLive
             foreach (var layer in design.Layers)
             {
                 if (!_edits.TryGetValue((design.Id, layer.Id), out var edit) || !edit.Matches(design, layer.Id)) continue;
-                if (!layer.Visible && NeedsReview(layer)) continue;
+                if (!MayRunCode(layer)) continue;
                 edit.Apply(layer);
                 result.Add(layer);
             }

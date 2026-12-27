@@ -27,8 +27,9 @@ internal static class OverlayInputs
         if (url.StartsWith("/assets/", StringComparison.Ordinal))
         {
             var name = url[8..];
-            if (assets.PathOf(name) is not { } path || new FileInfo(path) is { LinkTarget: not null } or { Length: > AssetStore.MaxBytes })
-                throw new ArgumentException("This overlay file is missing. Choose the file again.");
+            if (!AssetStore.IsAssetName(name)) throw new ArgumentException("Choose a file from the overlay library.");
+            if (assets.PathOf(name) is not { } path || new FileInfo(path).Length > AssetStore.MaxBytes)
+                throw new FileNotFoundException("This overlay file is missing. Choose the file again.");
             var ok = AssetStore.ExtensionOf(name) switch
             {
                 "png" or "jpg" or "jpeg" or "gif" or "webp" or "avif" or "apng" => kind == "Image",
@@ -38,10 +39,13 @@ internal static class OverlayInputs
             };
             return ok ? url : throw new ArgumentException("Choose a file of the right kind.");
         }
-        if (Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" &&
-            uri.UserInfo.Length == 0 && uri.Host.Length > 0 && uri.IsWellFormedOriginalString()) return uri.AbsoluteUri;
-        throw new ArgumentException("Use an HTTP or HTTPS link, or choose a file with Browse.");
+        return WebLink(url) ?? throw new ArgumentException("Use an HTTP or HTTPS link, or choose a file with Browse.");
     }
+
+    internal static string? WebLink(string url) =>
+        !url.Any(char.IsControl) && !url.Contains('\\') && Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
+        uri.Scheme is "http" or "https" && uri.UserInfo.Length == 0 && uri.Host.Length > 0 && uri.IsWellFormedOriginalString()
+            && uri.AbsoluteUri.Length <= 2048 ? uri.AbsoluteUri : null;
 
     public static OverlayItem Item(ParameterValues p, AssetStore assets)
     {

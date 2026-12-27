@@ -96,13 +96,13 @@ public sealed class OverlayLiveTests : IDisposable
         var custom = new OverlayLayer { Type = "custom", ElementId = element.Id, Visible = false };
         var target = OverlayLive.Target(_page.Id, custom.Id, custom.Name);
         _store.Update(_page.Id, o => o.Layers.Add(custom));
-        foreach (var mode in new[] { "Show", "Toggle" })
+        foreach (var mode in new[] { "Show", "Toggle", "Hide", "Move or resize" })
             foreach (var save in new[] { "true", "false" })
                 Assert.Throws<InvalidOperationException>(() => Change(mode, ("layer", target), ("save", save)));
         Assert.False(Saved.Layers.Last().Visible);
         _store.Update(_page.Id, o => o.Layers.Last().Visible = true);
-        Assert.False(Change("Hide", ("layer", target)));
-        Assert.True(Change("Show", ("layer", target)));
+        Assert.True(Change("Read", ("layer", target)));
+        Assert.Throws<InvalidOperationException>(() => Change("Show", ("layer", target)));
     }
 
     [Fact]
@@ -122,6 +122,25 @@ public sealed class OverlayLiveTests : IDisposable
         Assert.Equal(["next Wait timed out"], h.Calls);
         _time.Advance(9);
         Assert.Empty(_live.Playing(_page.Id));
+    }
+
+    [Fact]
+    public async Task A_deleted_asset_releases_the_next_step_without_publishing_a_path()
+    {
+        using var h = new EngineHarness(extra: [_show]);
+        var name = await _assets.AddAsync(new MemoryStream([1, 2]), "chime.wav");
+        var action = h.Add("Sound", Step("overlays.showOnce", ("overlay", _page.Id.ToString()), ("kind", "Sound"),
+            ("media", "/assets/" + name), ("wait", "true")), Record("next %overlayItemStatus%"));
+        Assert.True(_assets.Delete(name));
+        Assert.True(await h.Run(action).WaitAsync(TestTimeout));
+        Assert.Equal(["next File missing"], h.Calls);
+        Assert.Empty(_live.Playing(_page.Id));
+        if (!OperatingSystem.IsWindows())
+        {
+            var other = await _assets.AddAsync(new MemoryStream([3, 4]), "other.wav");
+            File.CreateSymbolicLink(Path.Combine(_assets.Folder, name), _assets.PathOf(other)!);
+            Assert.Null(_assets.PathOf(name));
+        }
     }
 
     [Fact]

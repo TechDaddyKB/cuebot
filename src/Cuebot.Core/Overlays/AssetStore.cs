@@ -80,10 +80,13 @@ public sealed partial class AssetStore : IDisposable
     /// <summary>The file for an asset name, or null when the name is not a valid asset name or the file is gone.</summary>
     public string? PathOf(string? name)
     {
-        if (name is null || !AssetName().IsMatch(name) || !Extensions.Contains(name[(name.IndexOf('.') + 1)..])) return null;
-        var path = Path.Combine(Folder, name);
-        return File.Exists(path) ? path : null;
+        if (name is null || !IsAssetName(name)) return null;
+        var file = new FileInfo(Path.Combine(Folder, name));
+        return file.Exists && file.LinkTarget is null ? file.FullName : null;
     }
+
+    internal static bool IsAssetName(string name) =>
+        AssetName().IsMatch(name) && Extensions.Contains(name[(name.IndexOf('.') + 1)..]);
 
     public bool Delete(string name)
     {
