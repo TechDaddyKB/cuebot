@@ -112,6 +112,11 @@ enum UITestSupport {
 
     @MainActor static func applyLaunchArguments(to paired: PairedCuebots) {
         let args = ProcessInfo.processInfo.arguments
+        #if DEBUG
+        if args.contains("-saveMenuOff") { UserDefaults.standard.set(false, forKey: SideMenu.pinnedKey) }
+        if args.contains("-resetMenuChoice") { UserDefaults.standard.removeObject(forKey: SideMenu.pinnedKey) }
+        if args.contains("-resetEventsChoice") { UserDefaults.standard.removeObject(forKey: EventsCardSettings.visibleKey) }
+        #endif
         if args.contains("-resetPairing") { for entry in paired.all { paired.remove(entry.id) } }
         if let index = args.firstIndex(of: "-pair"), index + 1 < args.count, let endpoint = try? PairingLink.parse(args[index + 1]) {
             paired.pair(endpoint)

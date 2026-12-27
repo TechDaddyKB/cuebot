@@ -41,12 +41,12 @@ final class EventsCardTests: XCTestCase {
 
     @MainActor
     func testChatShowsTheNewestEventsAndSettingsCanHideTheCard() throws {
-        let server = try FakeProfilesCuebot(feed: #"[{"platform":"Twitch","kind":"Cheer","user":"ann","title":"ann cheered 500 bits","amount":"500 bits"}]"#)
+        let server = try FakeProfilesCuebot(feed: #"[{"platform":"Twitch","kind":"Cheer","user":"ann","title":"ann cheered 500 bits","amount":"500 bits"}]"#, chat: "{}")
         defer { server.stop() }
         let app = XCUIApplication()
         let link = "cuebot://pair?v=1&name=Fake&host=127.0.0.1&api=\(server.port)&http=\(server.port)&token=test-token"
         // Settings come from the command line too (the argument domain), so earlier runs cannot hide the card.
-        app.launchArguments = ["-resetPairing", "-pair", link, "-tab", "chat", "-eventsCard.visible", "YES", "-menu.pinned", "NO"]
+        app.launchArguments = ["-resetPairing", "-pair", link, "-tab", "chat", "-resetEventsChoice", "-menu.pinned", "NO"]
         app.launch()
 
         // A strip above chat on iPhone, a panel beside it on iPad: either way the event is there.
@@ -64,5 +64,17 @@ final class EventsCardTests: XCTestCase {
         let visible = app.switches["events-visible"]
         for _ in 0..<6 where !visible.exists { app.swipeUp() }
         XCTAssertTrue(visible.waitForExistence(timeout: wait))
+        for expected in [false, true] {
+            if !visible.isHittable { app.swipeUp() }
+            visible.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+            XCTAssertEqual(visible.value as? String, expected ? "1" : "0")
+            SideMenuHelper.section(app, "Chat", wait: wait).tap()
+            XCTAssertTrue(app.textFields["chat-input"].waitForExistence(timeout: wait))
+            XCTAssertEqual(app.descendants(matching: .any)["events-card"].exists, expected)
+            if !expected {
+                SideMenuHelper.section(app, "Settings", wait: wait).tap()
+                for _ in 0..<6 where !visible.isHittable { app.swipeUp() }
+            }
+        }
     }
 }

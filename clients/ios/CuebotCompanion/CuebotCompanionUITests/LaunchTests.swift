@@ -89,7 +89,30 @@ final class LaunchTests: XCTestCase {
 
     @MainActor
     func testPairingByHandAddsTheCuebot() {
-        let app = launchUnpaired(tab: "settings")
+        // Seed a persisted choice rather than locking the switch through the launch argument domain.
+        let app = XCUIApplication()
+        app.launchArguments = ["-resetPairing", "-saveMenuOff", "-noNotifications", "-tab", "settings"]
+        app.launch()
+        pairByHand(app)
+        XCTAssertTrue(app.buttons["menu-button"].waitForExistence(timeout: wait))
+    }
+
+    @MainActor
+    func testFirstPairUsesTabletDefault() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-resetPairing", "-resetMenuChoice", "-noNotifications", "-tab", "settings"]
+        app.launch()
+        pairByHand(app)
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            XCTAssertTrue(app.buttons["Deck"].waitForExistence(timeout: wait))
+            XCTAssertFalse(app.buttons["menu-button"].exists)
+        } else {
+            XCTAssertTrue(app.buttons["menu-button"].waitForExistence(timeout: wait))
+        }
+    }
+
+    @MainActor
+    private func pairByHand(_ app: XCUIApplication) {
         XCTAssertTrue(app.buttons["pair-button"].waitForExistence(timeout: wait))
         app.buttons["pair-button"].tap()
         if app.buttons["Enter the details instead"].waitForExistence(timeout: 3) { app.buttons["Enter the details instead"].tap() }

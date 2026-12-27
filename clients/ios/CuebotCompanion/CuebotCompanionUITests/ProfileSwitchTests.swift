@@ -78,7 +78,18 @@ final class FakeProfilesCuebot: @unchecked Sendable {
     private let live: [String]
     private let profiles: [(id: String, name: String, color: String)]
     private let unavailable: Bool
-    private let chat: String?
+    private var chat: String?
+    private var decks = "[]"
+    private var held: [(NWConnection, Data)] = []
+    func setChat(_ json: String?) { queue.sync { chat = json } }
+    func setDecks(_ json: String) { queue.sync { decks = json } }
+    var pendingRequest: Data? { queue.sync { held.first?.1 } }
+    func finish(_ status: Int, _ body: String) {
+        queue.sync {
+            let (connection, _) = held.removeFirst()
+            reply(connection, status, body)
+        }
+    }
     private let feed: String
     private let changes: String
     private var _activations: [String] = []
@@ -153,6 +164,10 @@ final class FakeProfilesCuebot: @unchecked Sendable {
             return
         case ("GET", "/api/v1/status"):
             reply(connection, 200, #"{"app":{"instanceId":"i-\#(open)"},"connections":[]}"#)
+        case ("POST", "/api/v1/chat/send"), ("POST", "/api/v1/subathon/live/time"):
+            held.append((connection, body))
+        case ("GET", "/deck/slow/events"):
+            streams.append(connection)
         case ("GET", "/api/v1/chat"):
             if let chat { reply(connection, 200, chat) }
             else { reply(connection, 404, "{}") }
@@ -180,7 +195,9 @@ final class FakeProfilesCuebot: @unchecked Sendable {
             streams = []
         case ("GET", Self.portalChangesPath):
             reply(connection, 200, #"{"changes":\#(changes),"revision":1}"#)
-        case ("GET", "/api/v1/decks"), ("GET", "/api/v1/actions"):
+        case ("GET", "/api/v1/decks"):
+            reply(connection, 200, decks)
+        case ("GET", "/api/v1/actions"):
             reply(connection, 200, "[]")
         default:
             reply(connection, 404, #"{"error":"Not found"}"#)
