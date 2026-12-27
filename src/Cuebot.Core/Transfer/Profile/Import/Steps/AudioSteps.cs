@@ -25,6 +25,8 @@ internal sealed class AudioSteps(IImportAudio? audio = null) : ISourceStepTransl
             if (fields["VolumeScale"] is { Integer: null or < 0 or > 100 }) return "Choose a volume between 0 and 100.";
             if ((fields.Text("FilePath") ?? "").Split('|').Any(p => string.IsNullOrWhiteSpace(p) || LocalReview.Remote(p)))
                 return "Choose a sound file on this computer. Cuebot cannot play a web address.";
+            if ((fields.Text("FilePath") ?? "").Split('|').Any(p => Path.GetExtension(p.Trim()).ToLowerInvariant() is ".m4a" or ".mp4" or ".aac" or ".wma"))
+                return "Convert this sound to MP3 first. Cuebot plays MP3, WAV, OGG and FLAC files.";
         }
         if (step.Kind != "TextToSpeechActionModel") return null;
         var voice = fields.Text("Voice") ?? "";
@@ -47,9 +49,8 @@ internal sealed class AudioSteps(IImportAudio? audio = null) : ISourceStepTransl
         var device = Device(fields.Text("OutputDevice"), context);
         var wait = LocalReview.Flag(fields.Flag("WaitForFinish"));
         var volume = fields.Integer(speech ? "Volume" : "VolumeScale", 100);
-        if (Problem(step) is { } problem) return StepTranslation.NotYet(problem);
         if (speech) return Speak(fields, context, device, wait, (int)volume);
-        var paths = (fields.Text("FilePath") ?? "").Split('|');
+        var paths = LocalReview.PathOf(fields).Split('|');
         var sounds = paths.Select(p => context.Make("audio.playSound", ("file", context.Text(p)), ("device", device),
             ("wait", wait), ("volume", volume.ToString(CultureInfo.InvariantCulture)))).ToList();
         if (sounds.Count == 1) return StepTranslation.Of(sounds);

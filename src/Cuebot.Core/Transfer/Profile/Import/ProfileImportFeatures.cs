@@ -38,7 +38,7 @@ public static class ProfileImportFeatures
         services.AddSingleton<IProfileImportPart, TimerImport>();
         services.AddSingleton(sp => new ProfileImportService(sp.GetRequiredService<ProfileService>(), sp.GetRequiredService<CommandStore>(),
             sp.GetRequiredService<GlobalVariables>(), sp.GetRequiredService<AppPaths>(), sp.GetRequiredService<AppLog>(),
-            sp.GetServices<IProfileImportPart>, sp.GetServices<IImportStore>())
+            sp.GetServices<IProfileImportPart>, sp.GetServices<IImportStore>(), links: sp.GetRequiredService<IImportLinks>())
         {
             ActiveProfile = () => sp.GetService<ProfileSwitcher>() is { } switcher ? (switcher.Current?.Id, switcher.IsSwitching) : (null, false),
         });

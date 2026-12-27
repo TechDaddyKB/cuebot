@@ -324,7 +324,7 @@ public sealed class ProfileDestinationCatalogTests
 
     [Theory]
     [InlineData("1:Chat/message as bot", DestinationStatus.Differs, "phase3.14")]
-    [InlineData("20:Command/1 Disable", DestinationStatus.Differs, "phase1.5")]
+    [InlineData("20:Command/1 Disable", DestinationStatus.Works, "done")]
     [InlineData("25:Twitch/5 Clip", DestinationStatus.Differs, "phase3.14")]
     [InlineData("25:Twitch/26 WarnUser", DestinationStatus.NeedsYou, "phase3.14")]
     [InlineData("18:StreamingSoftware (OBS target)/12 SaveSourceScreenshot", DestinationStatus.NeedsYou, "phase3.14")]
@@ -342,9 +342,9 @@ public sealed class ProfileDestinationCatalogTests
     }
 
     [Fact]
-    public void Subtraction_clamps_at_zero_and_shared_chat_display_cannot_gate_events()
+    public void Subtraction_needs_enough_points_and_shared_chat_display_cannot_gate_events()
     {
-        Assert.Equal("points.remove", Catalog.Lookup("2:Consumables/1 SubtractFromUser").Destination?.Id);
+        Assert.Equal("points.spend", Catalog.Lookup("2:Consumables/1 SubtractFromUser").Destination?.Id);
         var shared = Catalog.LookupSetting("SettingsV3Model", "TwitchAllowSharedChatEvents");
         Assert.Equal(DestinationStatus.Differs, shared.Status);
         Assert.Empty(shared.Targets);

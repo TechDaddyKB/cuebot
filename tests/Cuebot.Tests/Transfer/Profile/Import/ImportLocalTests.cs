@@ -18,57 +18,57 @@ public sealed class ImportLocalTests
     }
 
     [Theory]
-    [InlineData("ExternalProgram", 3, """{"FilePath":"Z:\\tools\\run.exe","Arguments":"--who $username","SaveOutput":true}""", "core.runProgram", "waitSeconds", "30", "arguments")]
+    [InlineData("ExternalProgram", 3, """{"FilePath":"Z:\\tools\\run.exe","Arguments":"--who $username","SaveOutput":true}""", "core.runProgram", "waitSeconds", "30", "1,000 lines")]
     [InlineData("Script", 38, """{"ActionType":0,"Script":"return true;"}""", "code.csharp", "code", "return true;", "entry point")]
     [InlineData("Script", 38, """{"ActionType":1,"Script":"print('$username')"}""", "code.python", "code", "print('$username')", "entry point")]
-    [InlineData("WebRequest", 11, """{"ResponseType":0,"HttpMethod":1,"Url":"https://example.invalid/","RequestBody":"$username"}""", "core.httpRequest", "body", "%userName%", "headers")]
-    [InlineData("WebRequest", 11, """{"ResponseType":1,"HttpMethod":0,"Url":"https://example.invalid/","JSONToSpecialIdentifiers":{"user":"name"}}""", "core.jsonGetValue", "variable", "name", "headers")]
+    [InlineData("WebRequest", 11, """{"ResponseType":0,"HttpMethod":1,"Url":"https://example.invalid/","RequestBody":"$username"}""", "core.httpRequest", "body", "%userName%", "&amp;")]
+    [InlineData("WebRequest", 11, """{"ResponseType":1,"HttpMethod":0,"Url":"https://example.invalid/","JSONToSpecialIdentifiers":{"user":"name"}}""", "core.jsonGetValue", "variable", "name", "")]
     [InlineData("Input", 4, """{"ActionType":0,"Control":true,"Shift":true,"VirtualKey":112}""", "input.keyboardPress", "keys", "Ctrl+Shift+F1", "")]
     [InlineData("Input", 4, """{"ActionType":1,"VirtualKey":65}""", "input.keyboardPress", "hold", "250", "quarter")]
-    [InlineData("File", 13, """{"ActionType":0,"FilePath":"x.txt","TransferText":"$username"}""", "core.writeFile", "content", "%userName%", "file")]
-    [InlineData("File", 13, """{"ActionType":1,"FilePath":"x.txt","TransferText":"ok"}""", "core.writeFile", "mode", "Append", "line break")]
-    [InlineData("File", 13, """{"ActionType":2,"FilePath":"x.txt","TransferText":"my result"}""", "core.readFile", "variable", "myresult", "file")]
-    [InlineData("File", 13, """{"ActionType":3,"FilePath":"x.txt","TransferText":"line","LineIndex":"3"}""", "core.readSpecificLine", "lineNumber", "3", "file")]
-    [InlineData("File", 13, """{"ActionType":4,"FilePath":"x.txt","TransferText":"line"}""", "core.readRandomLine", "skipEmpty", "false", "file")]
-    [InlineData("File", 13, """{"ActionType":5,"FilePath":"x.txt","TransferText":"line","LineIndex":"3"}""", "core.editFileLines", "lineNumber", "3", "one line")]
-    [InlineData("File", 13, """{"ActionType":6,"FilePath":"x.txt","TransferText":"line"}""", "core.editFileLines", "where", "Random line", "one line")]
-    [InlineData("File", 13, """{"ActionType":7,"FilePath":"x.txt","TransferText":"$username","LineIndex":"2"}""", "core.editFileLines", "content", "%userName%", "one line")]
-    [InlineData("File", 13, """{"ActionType":8,"FilePath":"x.txt","TransferText":"hello"}""", "core.editFileLines", "action", "Insert a line", "one line")]
-    [InlineData("File", 13, """{"ActionType":9,"FilePath":"x.txt","TransferText":"ok"}""", "core.editFileLines", "find", "ok", "one line")]
-    [InlineData("File", 13, """{"ActionType":10,"FilePath":"x.txt","TransferText":"rows"}""", "core.setArgument", "name", "rows", "10,000")]
+    [InlineData("File", 13, """{"ActionType":0,"FilePath":"x.txt","TransferText":"$username"}""", "core.writeFile", "content", "%userName%", "")]
+    [InlineData("File", 13, """{"ActionType":1,"FilePath":"x.txt","TransferText":"ok"}""", "core.writeFile", "mode", "Append on a new line", "")]
+    [InlineData("File", 13, """{"ActionType":2,"FilePath":"x.txt","TransferText":"my result"}""", "core.readFile", "variable", "myresult", "")]
+    [InlineData("File", 13, """{"ActionType":3,"FilePath":"x.txt","TransferText":"line","LineIndex":"3"}""", "core.readSpecificLine", "lineNumber", "3", "")]
+    [InlineData("File", 13, """{"ActionType":4,"FilePath":"x.txt","TransferText":"line"}""", "core.readRandomLine", "skipEmpty", "false", "")]
+    [InlineData("File", 13, """{"ActionType":5,"FilePath":"x.txt","TransferText":"line","LineIndex":"3"}""", "core.editFileLines", "lineNumber", "3", "")]
+    [InlineData("File", 13, """{"ActionType":6,"FilePath":"x.txt","TransferText":"line"}""", "core.editFileLines", "where", "Random line", "")]
+    [InlineData("File", 13, """{"ActionType":7,"FilePath":"x.txt","TransferText":"$username","LineIndex":"2"}""", "core.editFileLines", "content", "%userName%", "")]
+    [InlineData("File", 13, """{"ActionType":8,"FilePath":"x.txt","TransferText":"hello"}""", "core.editFileLines", "action", "Insert a line", "")]
+    [InlineData("File", 13, """{"ActionType":9,"FilePath":"x.txt","TransferText":"ok"}""", "core.editFileLines", "find", "ok", "")]
+    [InlineData("File", 13, """{"ActionType":10,"FilePath":"x.txt","TransferText":"rows"}""", "core.setArgument", "name", "rows", "")]
     [InlineData("File", 13, """{"ActionType":11,"FilePath":"x.txt","TransferText":"row"}""", "core.while", "maxIterations", "10000", "10,000")]
     [InlineData("File", 13, """{"ActionType":12,"FilePath":"x.txt","TransferText":"row","SearchText":"hi"}""", "core.if", "operator", "contains", "10,000")]
     [InlineData("File", 13, """{"ActionType":13,"FilePath":"x.txt","TransferText":"row","SearchText":"hi","CaseSensitive":true}""", "core.if", "caseSensitive", "true", "10,000")]
-    [InlineData("Moderation", 22, """{"ActionType":0,"TargetUsername":"$username","TimeoutAmount":"42"}""", "chat.moderate", "duration", "42", "")]
-    [InlineData("Moderation", 22, """{"ActionType":1}""", "chat.moderate", "duration", "1", "")]
+    [InlineData("Moderation", 22, """{"ActionType":0,"TargetUsername":"$username","TimeoutAmount":"42"}""", "chat.moderate", "duration", "42", "moderators and VIPs")]
+    [InlineData("Moderation", 22, """{"ActionType":1}""", "chat.moderate", "duration", "1", "moderators and VIPs")]
     [InlineData("Moderation", 22, """{"ActionType":2}""", "chat.moderate", "action", "Clear chat", "")]
-    [InlineData("Moderation", 22, """{"ActionType":3,"ModerationReason":"$message"}""", "chat.moderate", "reason", "$message", "Banning")]
+    [InlineData("Moderation", 22, """{"ActionType":3,"ModerationReason":"$message"}""", "chat.moderate", "reason", "$message", "moderators and VIPs")]
     [InlineData("Moderation", 22, """{"ActionType":4}""", "chat.moderate", "action", "Unban", "")]
     [InlineData("Moderation", 22, """{"ActionType":5}""", "twitch.addModerator", "user", "%userId%", "")]
     [InlineData("Moderation", 22, """{"ActionType":6}""", "youtube.removeModerator", "user", "%userId%", "")]
-    [InlineData("UserLookup", 48, """{"Platform":2,"UsernameOrID":"$username"}""", "twitch.getUserInfo", "user", "%userName%", "target viewer")]
-    [InlineData("UserLookup", 48, """{"Platform":3,"UsernameOrID":"demo"}""", "youtube.getChannelInfo", "user", "demo", "target viewer")]
-    [InlineData("UserLookup", 48, """{"Platform":7,"UsernameOrID":"demo"}""", "kick.getUserInfo", "user", "demo", "target viewer")]
-    [InlineData("Consumables", 2, """{"ActionType":0,"Amount":"4.8"}""", "points.add", "amount", "4", "currency")]
-    [InlineData("Consumables", 2, """{"ActionType":1,"Amount":"5"}""", "points.spend", "currency", "Stars", "currency")]
-    [InlineData("Consumables", 2, """{"ActionType":2,"Amount":"1"}""", "points.add", "userName", "$targetusername", "currency")]
-    [InlineData("Consumables", 2, """{"ActionType":4,"Amount":"1","UsersMustBePresent":true}""", "points.remove", "onlyIfPresent", "false", "currency")]
-    [InlineData("Consumables", 2, """{"ActionType":2,"Amount":"1","DeductFromUser":true}""", "points.transfer", "toUserName", "$targetusername", "currency")]
-    [InlineData("Consumables", 2, """{"ActionType":2,"Amount":"1","Username":"lee"}""", "points.add", "onlyIfPresent", "true", "currency")]
-    [InlineData("Consumables", 2, """{"ActionType":2,"Amount":"1","Username":"lee","DeductFromUser":true,"UsersMustBePresent":false}""", "points.transfer", "toUserName", "lee", "currency")]
-    [InlineData("Consumables", 2, """{"ActionType":3,"Amount":"2","UserRoleToApplyTo":800}""", "points.changeMany", "role", "Moderators", "currency")]
-    [InlineData("Consumables", 2, """{"ActionType":4,"Amount":"3","Username":"lee"}""", "points.remove", "userName", "lee", "currency")]
-    [InlineData("Consumables", 2, """{"ActionType":5,"Amount":"4"}""", "points.changeMany", "change", "Remove", "currency")]
-    [InlineData("Consumables", 2, """{"ActionType":6}""", "points.resetAll", "currency", "Stars", "currency")]
-    [InlineData("Consumables", 2, """{"ActionType":7}""", "points.resetUser", "currency", "Stars", "currency")]
-    [InlineData("Sound", 6, """{"ActionType":0,"VolumeScale":37,"FilePath":"x.wav"}""", "audio.playSound", "volume", "37", "audio device")]
-    [InlineData("Sound", 6, """{"FilePath":"x.wav"}""", "audio.playSound", "wait", "false", "audio device")]
+    [InlineData("UserLookup", 48, """{"Platform":2,"UsernameOrID":"$username"}""", "twitch.getUserInfo", "user", "%userName%", "")]
+    [InlineData("UserLookup", 48, """{"Platform":3,"UsernameOrID":"demo"}""", "youtube.getChannelInfo", "user", "demo", "")]
+    [InlineData("UserLookup", 48, """{"Platform":7,"UsernameOrID":"demo"}""", "kick.getUserInfo", "user", "demo", "")]
+    [InlineData("Consumables", 2, """{"ActionType":0,"Amount":"4.8"}""", "points.add", "amount", "4", "")]
+    [InlineData("Consumables", 2, """{"ActionType":1,"Amount":"5"}""", "points.spend", "currency", "Stars", "")]
+    [InlineData("Consumables", 2, """{"ActionType":2,"Amount":"1"}""", "points.add", "userName", "$targetusername", "")]
+    [InlineData("Consumables", 2, """{"ActionType":4,"Amount":"1","UsersMustBePresent":true}""", "points.remove", "onlyIfPresent", "false", "")]
+    [InlineData("Consumables", 2, """{"ActionType":2,"Amount":"1","DeductFromUser":true}""", "points.transfer", "toUserName", "$targetusername", "")]
+    [InlineData("Consumables", 2, """{"ActionType":2,"Amount":"1","Username":"lee"}""", "points.add", "onlyIfPresent", "true", "short while ago")]
+    [InlineData("Consumables", 2, """{"ActionType":2,"Amount":"1","Username":"lee","DeductFromUser":true,"UsersMustBePresent":false}""", "points.transfer", "toUserName", "lee", "")]
+    [InlineData("Consumables", 2, """{"ActionType":3,"Amount":"2","UserRoleToApplyTo":800}""", "points.changeMany", "role", "Moderators", "short while ago")]
+    [InlineData("Consumables", 2, """{"ActionType":4,"Amount":"3","Username":"lee"}""", "points.remove", "userName", "lee", "short while ago")]
+    [InlineData("Consumables", 2, """{"ActionType":5,"Amount":"4"}""", "points.changeMany", "change", "Remove", "short while ago")]
+    [InlineData("Consumables", 2, """{"ActionType":6}""", "points.resetAll", "currency", "Stars", "")]
+    [InlineData("Consumables", 2, """{"ActionType":7}""", "points.resetUser", "currency", "Stars", "")]
+    [InlineData("Sound", 6, """{"ActionType":0,"VolumeScale":37,"FilePath":"x.wav"}""", "audio.playSound", "volume", "37", "")]
+    [InlineData("Sound", 6, """{"FilePath":"x.wav"}""", "audio.playSound", "wait", "false", "")]
     [InlineData("Sound", 6, """{"ActionType":1}""", "audio.stopSounds", "tag", "", "")]
-    [InlineData("TextToSpeech", 10, """{"ProviderType":0,"Voice":"Local","Text":"$username"}""", "speech.speak", "text", "%userName%", "voice")]
-    [InlineData("TextToSpeech", 10, """{"ProviderType":2,"Voice":"Demo","Text":"hey"}""", "speech.speak", "wait", "false", "voice")]
-    [InlineData("TextToSpeech", 10, """{"ProviderType":3,"Voice":"Example:neural","WaitForFinish":true}""", "speech.speak", "wait", "true", "voice")]
-    [InlineData("TextToSpeech", 10, """{"ProviderType":4,"Text":"example"}""", "speech.speak", "badWordFilter", "false", "voice")]
-    [InlineData("TextToSpeech", 10, """{"ProviderType":10,"Voice":"Demo","Text":"hi"}""", "speech.speak", "text", "hi", "voice")]
+    [InlineData("TextToSpeech", 10, """{"ProviderType":0,"Voice":"Local","Text":"$username"}""", "speech.speak", "text", "%userName%", "")]
+    [InlineData("TextToSpeech", 10, """{"ProviderType":2,"Voice":"Demo","Text":"hey"}""", "speech.speak", "wait", "false", "")]
+    [InlineData("TextToSpeech", 10, """{"ProviderType":3,"Voice":"Example:neural","WaitForFinish":true}""", "speech.speak", "wait", "true", "")]
+    [InlineData("TextToSpeech", 10, """{"ProviderType":4,"Text":"example"}""", "speech.speak", "badWordFilter", "false", "")]
+    [InlineData("TextToSpeech", 10, """{"ProviderType":10,"Voice":"Demo","Text":"hi"}""", "speech.speak", "text", "hi", "")]
     public async Task Local_step_and_report_agree(string kind, int number, string json, string type, string key, string expected, string difference)
     {
         await using var w = new ImportWorld(s => s.AddSingleton<IImportLinks, Links>().AddSingleton<IImportAudio>(new Audio()));
@@ -84,7 +84,11 @@ public sealed class ImportLocalTests
         var report = plan.Report.Items.Single(i => i.Name == "Local");
         Assert.Equal(report.Outcome, item.Outcome);
         Assert.Empty(item.Placeholders);
-        if (difference.Length > 0) Assert.Contains(report.Reasons, r => r.Text.Contains(difference) && item.Notes.Contains(r.Text));
+        // A warning that says nothing new teaches people to skip the ones that matter.
+        var differences = report.Reasons.Where(r => r.Outcome == MoveOutcome.Differs).ToArray();
+        if (difference.Length > 0) Assert.Contains(difference, Assert.Single(differences).Text);
+        else Assert.Empty(differences);
+        Assert.Equal(differences.Select(r => r.Text), item.Notes);
         if (kind is "File" or "ExternalProgram" or "Script" or "Input" or "WebRequest" || type == "audio.playSound")
         {
             Assert.Equal(MoveOutcome.NeedsYou, item.Outcome);
@@ -110,6 +114,73 @@ public sealed class ImportLocalTests
         action = w.Host.Action("Search");
         Assert.True(await engine.RunAsync(action, new Dictionary<string, object?> { ["user"] = "private" }));
         Assert.Equal("2 yes %user%", w.Host.Globals.Get("found"));
+    }
+
+    private static async Task<bool> RunFilesAsync(ImportWorld w, Dictionary<string, object?>? args, params JsonObject[] steps)
+    {
+        w.AddChat("Files", "files", [.. steps]);
+        await w.ImportAsync();
+        w.Host.Edit(p => p.Actions.ForEach(a => StepApproval.Approve(a, StepApproval.Pending(a).Select(s => s.Hash))));
+        return await w.Host.Get<ActionEngine>().RunAsync(w.Host.Action("Files"), args ?? []);
+    }
+
+    private static JsonObject FileStep(int mode, string path, string text, string line = "") =>
+        Step("FileActionModel", 13, new() { ["ActionType"] = mode, ["FilePath"] = path, ["TransferText"] = text, ["LineIndex"] = line });
+
+    [Fact]
+    public async Task Text_added_to_a_file_starts_on_a_new_line_and_a_line_past_the_end_becomes_the_last()
+    {
+        await using var w = new ImportWorld();
+        var path = Path.Combine(w.Host.Folder, "log.txt");
+        Assert.True(await RunFilesAsync(w, null, FileStep(1, path, "one"), FileStep(1, path, "two"), FileStep(7, path, "three", "99")));
+        Assert.Equal(["one", "two", "three"], await File.ReadAllLinesAsync(path));
+    }
+
+    [Fact]
+    public async Task A_missing_file_reads_as_empty_and_the_next_steps_run()
+    {
+        await using var w = new ImportWorld();
+        var path = Path.Combine(w.Host.Folder, "new.txt");
+        Assert.True(await RunFilesAsync(w, null, FileStep(2, path, "old"), FileStep(0, path, "first")));
+        Assert.Equal("first", await File.ReadAllTextAsync(path));
+    }
+
+    [Theory]
+    [InlineData("a?b", "a_b.txt")]
+    [InlineData("../out", null)]
+    [InlineData("..", null)]
+    [InlineData("%PATH%", "%PATH%.txt")]
+    public async Task What_a_viewer_types_cannot_leave_the_folder_of_a_file(string typed, string? expected)
+    {
+        await using var w = new ImportWorld();
+        var folder = Path.Combine(w.Host.Folder, "notes");
+        var ok = await RunFilesAsync(w, new() { ["input0"] = typed, ["userInput"] = typed }, FileStep(0, folder + (typed == ".." ? "/$arg1text/x.txt" : "/$arg1text.txt"), "note"));
+        Assert.Equal(expected is not null, ok);
+        Assert.Equal(expected is null ? [] : new[] { expected }, Directory.Exists(folder) ? Directory.GetFiles(folder).Select(f => Path.GetFileName(f)!) : []);
+        Assert.Empty(Directory.GetFiles(w.Host.Folder, "*.txt"));
+    }
+
+    [Fact]
+    public async Task A_path_can_start_with_a_place_that_windows_knows()
+    {
+        await using var w = new ImportWorld();
+        Environment.SetEnvironmentVariable("CUEBOT_TEST_NOTES", w.Host.Folder);
+        Assert.True(await RunFilesAsync(w, null, FileStep(0, "%CUEBOT_TEST_NOTES%/here.txt", "yes")));
+        Assert.True(File.Exists(Path.Combine(w.Host.Folder, "here.txt")));
+    }
+
+    [Theory]
+    [InlineData("File", 13, """{"ActionType":0,"FilePath":"/nowhere/new.txt","TransferText":"x"}""", false)]
+    [InlineData("File", 13, """{"ActionType":2,"FilePath":"/nowhere/old.txt","TransferText":"x"}""", true)]
+    [InlineData("ExternalProgram", 3, """{"FilePath":"notepad"}""", false)]
+    [InlineData("ExternalProgram", 3, """{"FilePath":"C:\\nowhere\\tool.exe"}""", true)]
+    public async Task Only_a_file_that_has_to_be_there_is_missing(string kind, int number, string json, bool missing)
+    {
+        await using var w = new ImportWorld();
+        w.AddChat("Local", "local", [Step(kind + "ActionModel", number, JsonNode.Parse(json)!.AsObject())]);
+        var plan = (await w.ImportAsync()).Plan;
+        Assert.Equal(missing, plan.Items.Single(i => i.Name == "Local").KeptOff.Any(r => r.Contains("could not find")));
+        Assert.Equal(missing, plan.Report.Items.Single(i => i.Name == "Local").Reasons.Any(r => r.Text.Contains("could not find")));
     }
 
     [Fact]
@@ -151,7 +222,7 @@ public sealed class ImportLocalTests
         var line = plan.Items.Single(i => i.Name == "Spend");
         Assert.Contains(line.KeptOff, r => r.Contains("currency"));
         Assert.Single(line.Placeholders);
-        Assert.Contains(plan.Report.Items.Single(i => i.Name == "Spend").Reasons, r => r.Text.Contains("currency link"));
+        Assert.Contains(plan.Report.Items.Single(i => i.Name == "Spend").Reasons, r => r.Text.Contains("Link this currency"));
         Assert.DoesNotContain(TransferReferences.Walk(w.Host.Action("Spend").SubActions), s => s.Type.StartsWith("points."));
     }
 

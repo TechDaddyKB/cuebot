@@ -16,29 +16,48 @@ internal sealed class ViewerSteps(IImportLinks links) : ISourceStepTranslator
         _ => Points(step.Fields, context),
     };
 
+    internal static string? Problem(SourceStep step)
+    {
+        var f = step.Fields;
+        var mode = f.Integer("ActionType", -1);
+        if (step.Kind == "ModerationActionModel") return mode is < 0 or > 6 ? "Cuebot cannot change the other bot’s moderation strikes or chat switch." : null;
+        if (mode is 6 or 7) return null;
+        if (mode is < 0 or > 7) return "Cuebot does not know this points change.";
+        var amount = (f.Text("Amount") ?? "").Trim();
+        if (amount.Length == 0 || StepTexts.TryNumber(amount, out var number) && number is < 0 or > long.MaxValue) return "Check the number of points. It must be zero or more.";
+        if (f.Flag("DeductFromUser") && mode != 1 && (mode != 2 || f.Flag("UsersMustBePresent", true) && !string.IsNullOrWhiteSpace(f.Text("Username"))))
+            return "This step charges one viewer and changes other balances. Cuebot cannot check all recipients before charging.";
+        return mode is 3 or 5 && Role(f) is null ? "Cuebot cannot limit this change to the selected role." : null;
+    }
+
+    private static string? Role(SourceFields fields) => fields.Integer("UserRoleToApplyTo", 100) switch
+    {
+        100 => "Anyone", 500 or 501 => "VIPs", 600 or 601 => "Subscribers", 800 => "Moderators", _ => null,
+    };
+
+    /// <summary>Whether a step about points names a currency that has a place in Cuebot.</summary>
+    internal static string? LinkProblem(SourceFields fields, SourceProfile profile, IImportLinks links) =>
+        fields.Id("CurrencyID") is { } id && profile.Currencies.FirstOrDefault(c => c.OwnId == id) is { } source && links.Currency(source) is not null ? null
+            : "Link this currency before moving its points steps. No other points will be used.";
+
     private StepTranslation Points(SourceFields fields, SourceStepContext context)
     {
-        if (fields.Id("CurrencyID") is not { } id || context.Builder.Source.Currencies.FirstOrDefault(c => c.OwnId == id) is not { } source
-            || links.Currency(source) is not { } currency)
+        if (LinkProblem(fields, context.Builder.Source, links) is { } why)
         {
-            const string why = "Link this currency before moving its points steps. No other points will be used.";
             context.Item.KeepOff(why);
             return StepTranslation.NotYet(why);
         }
+        var currency = links.Currency(context.Builder.Source.Currencies.First(c => c.OwnId == fields.Id("CurrencyID")))!;
         var mode = fields.Integer("ActionType", -1);
         if (mode == 6) return StepTranslation.Of(context.Make("points.resetAll", ("currency", currency)));
         if (mode == 7) return StepTranslation.Of(context.Make("points.resetUser", ("currency", currency)));
         var amount = context.Text(fields.Text("Amount")).Trim();
         var dynamicAmount = !StepTexts.TryNumber(amount, out var number);
-        if (!dynamicAmount && number is < 0 or > long.MaxValue || amount.Length == 0)
-            return StepTranslation.NotYet("Check the number of points. It must be zero or more.");
         if (!dynamicAmount) amount = StepTexts.Text(decimal.Floor(number));
         var variable = context.OwnVariable("pointAmount");
         var value = dynamicAmount ? $"%{variable}%" : amount;
         var deduct = fields.Flag("DeductFromUser");
         var present = fields.Flag("UsersMustBePresent", true);
-        if (deduct && mode != 1 && (mode != 2 || present && !string.IsNullOrWhiteSpace(fields.Text("Username"))))
-            return StepTranslation.NotYet("This step charges one viewer and changes other balances. Cuebot cannot check all recipients before charging.");
         SubActionDefinition change;
         switch (mode)
         {
@@ -56,12 +75,7 @@ internal sealed class ViewerSteps(IImportLinks links) : ISourceStepTranslator
                         ("onlyIfPresent", LocalReview.Flag(present)), ("currency", currency));
                 break;
             case 3 or 5:
-                var role = fields.Integer("UserRoleToApplyTo", 100) switch
-                {
-                    100 => "Anyone", 500 or 501 => "VIPs", 600 or 601 => "Subscribers", 800 => "Moderators", _ => null,
-                };
-                if (role is null) return StepTranslation.NotYet("Cuebot cannot limit this change to the selected role.");
-                change = context.Make("points.changeMany", ("who", ChangePointsForManySubAction.Present), ("role", role), ("currency", currency),
+                change = context.Make("points.changeMany", ("who", ChangePointsForManySubAction.Present), ("role", Role(fields)!), ("currency", currency),
                     ("change", mode == 3 ? "Add" : "Remove"), ("amount", value), ("applyMultipliers", "false"));
                 break;
             default: return StepTranslation.NotYet("Cuebot does not know this points change.");
@@ -77,7 +91,6 @@ internal sealed class ViewerSteps(IImportLinks links) : ISourceStepTranslator
     {
         var mode = fields.Integer("ActionType", -1);
         if (mode == 2) return StepTranslation.Of(context.Make(ModerateSubAction.Id, ("action", ModerateSubAction.Clear)));
-        if (mode is < 0 or > 6) return StepTranslation.NotYet("Cuebot cannot change the other bot’s moderation strikes or chat switch.");
         var user = context.Text(fields.Text("TargetUsername"));
         if (string.IsNullOrWhiteSpace(user)) user = "%userId%";
         if (mode is 5 or 6)

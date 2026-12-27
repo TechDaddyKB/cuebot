@@ -54,7 +54,7 @@ public sealed class ProfileImportService : IDisposable
 
     /// <param name="moreStores">Stores of further kinds of items. They are written before the ledger.</param>
     internal ProfileImportService(ProfileService profile, CommandStore commands, GlobalVariables globals, AppPaths paths, AppLog log,
-        Func<IEnumerable<IProfileImportPart>> parts, IEnumerable<IImportStore>? moreStores = null, TimeProvider? time = null)
+        Func<IEnumerable<IProfileImportPart>> parts, IEnumerable<IImportStore>? moreStores = null, TimeProvider? time = null, IImportLinks? links = null)
     {
         (_profile, _log, _time) = (profile, log, time ?? TimeProvider.System);
         _ledger = new ImportLedger(paths, log);
@@ -63,7 +63,7 @@ public sealed class ProfileImportService : IDisposable
         // Actions name queues, commands and timers name actions. The ledger is last: it says that all of it is there.
         _stores = [new QueueStore(profile), new ActionStore(profile), new ChatCommandStore(commands), new TimerGroupStore(profile), new GlobalStore(globals), .. moreStores ?? [], _toDo, _ledger];
         _transaction = new ImportTransaction(_stores, _ledger, _journal, log);
-        Planner = new ImportPlanner(profile, commands, globals, _stores, _ledger, _toDo, parts, _time, () => ActiveProfile?.Invoke().Id);
+        Planner = new ImportPlanner(profile, commands, globals, _stores, _ledger, _toDo, parts, _time, () => ActiveProfile?.Invoke().Id) { Links = links };
     }
 
     public ImportPlanner Planner { get; }

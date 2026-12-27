@@ -110,12 +110,12 @@ public sealed partial class MoveReportBuilder
                 }
             }
             CheckSetup(draft, step, where);
-            if (Import.AudioSteps.Problem(step) is { } voice) draft.Add(MoveOutcome.NeedsYou, where, voice);
+            if (Import.LocalReview.Problem(step) is { } problem) draft.Add(MoveOutcome.NeedsYou, where, problem);
             if (Import.LocalReview.Difference(step) is { } note) draft.Add(MoveOutcome.Differs, where, note);
             if (Import.LocalReview.MissingFile(step) is { } missing)
             {
                 draft.Add(MoveOutcome.NeedsYou, where, missing);
-                if (step.Kind != "SoundActionModel") _tasks.Add(MoveTaskKind.PickFile, missing, draft.Name);
+                _tasks.Add(MoveTaskKind.PickFile, missing, draft.Name);
             }
             if (step.Risk.HasFlag(SourceRisk.PageCode))
                 draft.Add(MoveOutcome.Differs, where, "This overlay has its own page code. Cuebot cannot tell yet if you changed it. Your changes stay off until you read them.");
@@ -141,6 +141,8 @@ public sealed partial class MoveReportBuilder
         if (step.Kind == "ConditionalActionModel" && (fields.Choice("Operator") is null || fields.List("Clauses").Count == 0
             || fields.List("Clauses").Any(c => c.Fields.Choice("ComparisionType") is null)))
             draft.Add(MoveOutcome.NeedsALook, where, "Part of the condition is missing. Check when this step should run.");
+        if (step.Kind == "ConsumablesActionModel" && fields.Id("CurrencyID") is not null && Import.ViewerSteps.LinkProblem(fields, _profile, _links) is { } link)
+            draft.Add(MoveOutcome.NeedsYou, where, link);
         if (step.Kind == "ConsumablesActionModel" && fields.Id("CurrencyID") is not null && fields.Choice("ActionType")?.Number is 3 or 5 or 6)
         {
             const string review = "Check and approve changes to many viewers’ points before running this step.";

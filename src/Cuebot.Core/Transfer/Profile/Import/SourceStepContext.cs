@@ -183,6 +183,7 @@ internal sealed class SourceStepTranslators
         foreach (var rule in _rules.Find(step))
             if (!rule.IsKnown) return StepTranslation.NotYet("Cuebot cannot tell what this step does.");
             else if (MoveReportBuilder.OutcomeOf(rule) is MoveOutcome.Later or MoveOutcome.StaysOff) return StepTranslation.NotYet(_catalog.FormatReason(rule));
+        if (LocalReview.Problem(step) is { } problem) return StepTranslation.NotYet(problem);
         return _byKind.TryGetValue(step.Kind, out var translator) ? translator.Translate(step, context)
             : StepTranslation.NotYet("Cuebot cannot bring this kind of step over yet.");
     }

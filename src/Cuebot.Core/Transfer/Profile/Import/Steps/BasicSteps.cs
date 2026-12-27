@@ -85,6 +85,19 @@ internal sealed class ContainerSteps : ISourceStepTranslator
 
     public IReadOnlyCollection<string> Kinds { get; } = ["GroupActionModel", "RandomActionModel", "RepeatActionModel"];
 
+    internal static string? Problem(SourceStep step)
+    {
+        if (step.Kind == "GroupActionModel") return null;
+        var amount = (step.Fields.Text("Amount") ?? "").Trim();
+        if (!amount.Contains('$'))
+        {
+            if (!int.TryParse(amount, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) || number <= 0) return "How many times it runs is not a whole number.";
+            if (number > MostRounds) return $"It runs more than {MostRounds.ToString("N0", CultureInfo.InvariantCulture)} times.";
+            if (number == 1) return null;
+        }
+        return step.Kind == "RandomActionModel" && step.Fields.Flag("NoDuplicates") ? "Cuebot cannot pick several different steps at random yet." : null;
+    }
+
     public StepTranslation Translate(SourceStep step, SourceStepContext context)
     {
         if (step.Kind == "GroupActionModel") return StepTranslation.Of(Group(step, context, null));
@@ -93,16 +106,12 @@ internal sealed class ContainerSteps : ISourceStepTranslator
         int? times = null;
         if (StepTexts.IsFixed(amount))
         {
-            if (!int.TryParse(amount, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) || number <= 0)
-                return StepTranslation.NotYet("How many times it runs is not a whole number.");
-            if (number > MostRounds) return StepTranslation.NotYet($"It runs more than {MostRounds.ToString("N0", CultureInfo.InvariantCulture)} times.");
-            times = number;
+            times = int.Parse(amount, NumberStyles.Integer, CultureInfo.InvariantCulture); // see Problem
         }
         if (!random) return Repeat(times, amount, context, () => context.Steps(step.Children));
 
         var (once, remember) = (step.Fields.Flag("NoDuplicates"), step.Fields.Flag("PersistNoDuplicates"));
         if (times == 1) return StepTranslation.Of(Group(step, context, once && remember));
-        if (once) return StepTranslation.NotYet("Cuebot cannot pick several different steps at random yet.");
         return Repeat(times, amount, context, () => [Group(step, context, false)]);
     }
 
@@ -143,6 +152,10 @@ internal sealed class CounterStep : ISourceStepTranslator
 {
     public IReadOnlyCollection<string> Kinds { get; } = ["CounterActionModel"];
 
+    internal static string? Problem(SourceStep step) => step.Fields.Choice("ActionType")?.Number is 0 or 2
+        && StepTexts.TryNumber(step.Fields.Text("Amount") ?? step.Fields["Amount"]?.Number?.ToString(CultureInfo.InvariantCulture) ?? "", out var number) && number != decimal.Truncate(number)
+        ? "Counters with decimals come with a later part of the move." : null;
+
     public StepTranslation Translate(SourceStep step, SourceStepContext context)
     {
         var name = step.Fields.Text("CounterName") ?? "";
@@ -155,7 +168,6 @@ internal sealed class CounterStep : ISourceStepTranslator
         var amount = context.Text(step.Fields.Text("Amount") ?? (step.Fields["Amount"]?.Number is { } saved ? saved.ToString(CultureInfo.InvariantCulture) : "")).Trim();
         if (StepTexts.TryNumber(amount, out var number))
         {
-            if (number != decimal.Truncate(number)) return StepTranslation.NotYet("Counters with decimals come with a later part of the move.");
             amount = StepTexts.Text(number);
         }
         else if (StepTexts.IsFixed(amount)) return StepTranslation.Nothing("Its amount is not a number.");

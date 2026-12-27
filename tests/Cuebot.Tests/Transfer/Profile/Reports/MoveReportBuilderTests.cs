@@ -145,8 +145,11 @@ public sealed class MoveReportBuilderTests : IDisposable
         var report = await ReportAsync();
         foreach (var name in new[] { "edit", "post", "wheel", "bulk" })
             Assert.Equal(MoveOutcome.NeedsYou, Item(report, name).Outcome);
-        foreach (var name in new[] { "purge", "reset", "random", "if" })
-            Assert.Equal(MoveOutcome.Differs, Item(report, name).Outcome);
+        Assert.Equal(MoveOutcome.Differs, Item(report, "purge").Outcome);
+        // These do what they did, so they need no words.
+        Assert.Equal(MoveOutcome.Ready, Item(report, "reset").Outcome);
+        Assert.Equal(MoveOutcome.Ready, Item(report, "if").Outcome);
+        Assert.Equal(MoveOutcome.NeedsYou, Item(report, "random").Outcome);
         Assert.Contains(report.Tasks, t => t.Kind == MoveTaskKind.SignIn && t.Text.Contains("Streamlabs"));
         Assert.DoesNotContain("old.txt", MoveReportText.Text(report));
     }
@@ -159,7 +162,7 @@ public sealed class MoveReportBuilderTests : IDisposable
         Chat("own", streamer);
         Chat("bot", Text("hi"));
         Chat("private", Step("ChatActionModel", 1, new() { ["IsWhisper"] = true }));
-        Chat("different", Text("hi"), Wait());
+        Chat("different", Text("hi"), Step("CommandActionModel", 20, new() { ["ActionType"] = 6 }));
         var report = await ReportAsync();
         Assert.Equal(2, report.Commands(MoveOutcome.Ready));
         Assert.Equal(2, report.Commands(MoveOutcome.Differs));
@@ -191,7 +194,7 @@ public sealed class MoveReportBuilderTests : IDisposable
         Chat("group", Step("GroupActionModel", 39, new() { ["Actions"] = new JsonArray(Wait(), Step("RepeatActionModel", 40, new() { ["Amount"] = "2", ["Actions"] = new JsonArray(Step("FutureActionModel", 901)) })) }));
         Chat("plain", Wait());
         var report = await ReportAsync();
-        Assert.Equal(MoveOutcome.Differs, Item(report, "plain").Outcome);
+        Assert.Equal(MoveOutcome.Ready, Item(report, "plain").Outcome);
         var horn = Item(report, "horn");
         Assert.Equal(MoveOutcome.NeedsYou, horn.Outcome);
         Assert.Contains(horn.Reasons, r => r is { Outcome: MoveOutcome.NeedsYou, Where: "Step 2 (Sound)" });

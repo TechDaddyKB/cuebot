@@ -12,22 +12,28 @@ internal static class LocalReview
 
     public static string? Difference(SourceStep step) => step.Kind switch
     {
-        "FileActionModel" => step.Fields.Choice("ActionType")?.Number switch
-        {
-            1 => "Cuebot adds a line break after the text. Check the last line of an existing file before appending.",
-            5 or 6 or 7 or 8 or 9 => "Cuebot edits one line at a time. Check line endings and the first matching line.",
-            10 or 11 or 12 or 13 => "Cuebot counts all lines and checks up to 10,000 lines in a loop.",
-            _ => "Check the file and the name used to save its contents. A missing file can leave the result empty.",
-        },
-        "ExternalProgramActionModel" => "Review the program and its arguments. Cuebot chooses how to open the window and captures up to 1,000 lines from each output.",
-        "WebRequestActionModel" => "Review the address, headers and body. Cuebot keeps HTML escapes and leaves missing JSON values blank.",
+        "FileActionModel" when step.Fields.Choice("ActionType")?.Number is 11 or 12 or 13 => "Cuebot looks at the first 10,000 lines of the file.",
+        "ExternalProgramActionModel" when step.Fields.Flag("SaveOutput") => "Cuebot keeps the first 1,000 lines that the program prints.",
+        "ExternalProgramActionModel" when !step.Fields.Flag("ShowWindow") => "The program may show its window. The other bot opened it hidden.",
+        "WebRequestActionModel" when step.Fields.Integer("ResponseType") == 0 => "Cuebot leaves codes such as &amp; in the answer as they are.",
         "ScriptActionModel" => "Review the code and adapt its entry point and result. Use Cuebot variables in code. Viewer text is never pasted into a script.",
         "InputActionModel" when step.Fields.Choice("ActionType")?.Number == 1 => "Cuebot releases the key after a quarter of a second.",
-        "SoundActionModel" when step.Fields.Integer("ActionType") == 0 => "Check the audio device and file format. Cuebot uses the system output when no device is set.",
-        "TextToSpeechActionModel" => "Check the voice, output and speech service. Cuebot queues speech and reads plain text.",
-        "ConsumablesActionModel" => "Check the currency link. Without it, this step stays off. Cuebot uses its own list of viewers here now.",
-        "ModerationActionModel" when step.Fields.Integer("ActionType") == 3 => "Banning a viewer does not separately delete the message that started the command.",
-        "UserLookupActionModel" => "Cuebot uses the target viewer variables and asks the selected platform for the account.",
+        "ConsumablesActionModel" when step.Fields.Integer("ActionType") is 3 or 5 => "Cuebot changes the points of viewers who chatted a short while ago. It does not know who only watches.",
+        "ConsumablesActionModel" when step.Fields.Integer("ActionType") is 2 or 4 && step.Fields.Flag("UsersMustBePresent", true)
+            && !string.IsNullOrWhiteSpace(step.Fields.Text("Username")) => "Cuebot changes these points only for a viewer who chatted a short while ago.",
+        "ModerationActionModel" when step.Fields.Integer("ActionType") is 0 or 1 or 3 => "Cuebot never times out or bans moderators and VIPs.",
+        _ => null,
+    };
+
+    /// <summary>Why this step comes over as a note. The report and the import ask the same question.</summary>
+    public static string? Problem(SourceStep step) => step.Kind switch
+    {
+        "SoundActionModel" or "TextToSpeechActionModel" => AudioSteps.Problem(step),
+        "FileActionModel" => FileStep.Problem(step.Fields),
+        "ExternalProgramActionModel" or "ScriptActionModel" or "InputActionModel" or "WebRequestActionModel" => SystemSteps.Problem(step),
+        "ConsumablesActionModel" or "ModerationActionModel" => ViewerSteps.Problem(step),
+        "RandomActionModel" or "RepeatActionModel" => ContainerSteps.Problem(step),
+        "CounterActionModel" => CounterStep.Problem(step),
         _ => null,
     };
 
@@ -35,16 +41,23 @@ internal static class LocalReview
     {
         if (step.Kind is not ("FileActionModel" or "ExternalProgramActionModel" or "SoundActionModel")
             || step.Kind == "SoundActionModel" && step.Fields.Integer("ActionType") != 0) return null;
-        var path = step.Fields.Text("FilePath") ?? "";
+        // Writing makes the file.
+        if (step.Kind == "FileActionModel" && step.Fields.Integer("ActionType", -1) is 0 or 1) return null;
+        var path = PathOf(step.Fields);
         foreach (var part in path.Split('|'))
         {
-            if (Remote(part) || part.Contains('$')) continue;
+            if (part.Length == 0 || Remote(part) || part.Contains('$')) continue;
+            // Windows finds a program such as "notepad" by itself.
+            if (step.Kind == "ExternalProgramActionModel" && part.IndexOfAny(['/', '\\']) < 0) continue;
             // No network shares or relative paths are probed from a backup.
             if (!Path.IsPathFullyQualified(part) || part.StartsWith(@"\\", StringComparison.Ordinal) || part.StartsWith("//", StringComparison.Ordinal)
                 || !File.Exists(part)) return "Cuebot could not find this file on this computer. Check its path before switching the command on.";
         }
         return null;
     }
+
+    /// <summary>A path as it is on this computer: it may start with %USERPROFILE%.</summary>
+    public static string PathOf(SourceFields fields) => Environment.ExpandEnvironmentVariables(fields.Text("FilePath") ?? "");
 
     public static bool Remote(string path) => path.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || path.StartsWith("http://", StringComparison.OrdinalIgnoreCase);
     public static string Flag(bool value) => value ? StepTexts.Yes : StepTexts.No;
