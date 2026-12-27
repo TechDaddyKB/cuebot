@@ -63,6 +63,7 @@ public sealed class SourceTextWaitTests : IDisposable
     [Fact]
     public async Task A_platform_that_hangs_is_asked_once_and_logged_once()
     {
+        _bench.Limit = TimeSpan.FromMilliseconds(40);
         _bench.Twitch.Before = (_, _) => Task.Delay(Timeout.Infinite, CancellationToken.None);
         var text = "$streamtitle/$streamislive/$streamfollowercount/$userfollowage/$usercolor";
         Assert.Equal("$streamtitle/$streamislive/$streamfollowercount/$userfollowage/#000000", await _bench.Text(text));

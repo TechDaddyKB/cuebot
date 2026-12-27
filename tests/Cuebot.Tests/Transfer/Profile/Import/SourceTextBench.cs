@@ -53,6 +53,9 @@ internal sealed class SourceTextBench : IDisposable
     /// <summary>What the "test.do" step does.</summary>
     public Action? Do { get; set; }
 
+    /// <summary>Only a test of a platform that never answers makes this short.</summary>
+    public TimeSpan Limit { get; set; } = TimeSpan.FromSeconds(30);
+
     public readonly AppLog Log = new();
     public readonly EventBus Bus;
     public readonly ProfileService Profile;
@@ -86,7 +89,7 @@ internal sealed class SourceTextBench : IDisposable
         var registry = new Registry([new SetArgumentSubAction(), new SetGlobalSubAction(), new RunActionSubAction(Profile), new WhileSubAction(),
             new SwitchSubAction(), new DoStep(this), .. more], []);
         Engine = new(Bus, Profile, registry, Globals, Log, textServices: () =>
-            new(Users, Points, Quotes, Chat, Providers: [Twitch, YouTube]) { ReadLimit = TimeSpan.FromMilliseconds(40) });
+            new(Users, Points, Quotes, Chat, Providers: [Twitch, YouTube]) { ReadLimit = Limit });
         Engine.RunCompleted += run => { if (run.ActionName == "Imported") Final = run.Arguments ?? Final; };
     }
 
