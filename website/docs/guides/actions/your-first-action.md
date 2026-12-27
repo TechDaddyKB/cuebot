@@ -19,7 +19,7 @@ fails and tells you so.
 ## 1. Make the action
 
 1. Click **Automation** in the left rail, then **Actions** in the page list.
-2. In the **Actions** column, click the blue **+** button (it says **New action** when you point at it). A new action
+2. In the **Actions** column, click the blue **+ New** button (it says **New action** when you point at it). A new action
    called `New action` appears and is selected.
 3. In the editor on the right, click the name box at the top and type `Welcome raiders`.
 4. In the box next to it (it says **Group** when empty), type `Alerts`. Groups are folders: the action now sits in an
@@ -30,7 +30,7 @@ There is no Save button: Cuebot saves every change by itself a moment later. (++
 
 ## 2. Add the trigger: "when someone raids"
 
-1. Click **+ Add trigger** at the top of the **Triggers** column.
+1. Click **+ Add trigger** at the top of the **When this happens** column.
 2. The **Add trigger** window opens. Type `raid`. The list shrinks to the triggers with "raid" in their name.
 
     ![The Add trigger window: a search box at the top, the matching triggers below, the description of the selected one at the bottom, and the Add button](../../assets/shots/actions/automation-actions-trigger-picker.png)
@@ -46,7 +46,7 @@ There is no Save button: Cuebot saves every change by itself a moment later. (++
     or service yet. It still works the same way; point at it to read why. [What's experimental](../help/experimental.md)
     lists them all.
 
-The trigger appears in the **Triggers** column, and its settings show underneath:
+The trigger appears in the **When this happens** column, and its settings show underneath:
 
 ![The Raid trigger selected: its explanation, the On switch, Only while live, the Minimum viewers setting and Variables this gives your action](../../assets/shots/actions/automation-actions-trigger-details.png)
 
@@ -61,7 +61,7 @@ The trigger appears in the **Triggers** column, and its settings show underneath
 1. Click **+ Add step** (the blue button above the step list, on the **Steps** tab).
 2. The **Add step** window opens. Type `logic if`. Each word you type must appear, so this finds **Logic › If**.
 
-    ![The Add sub-action window, here searching for "obs scene": every line with both words is listed](../../assets/shots/actions/automation-actions-sub-action-picker.png)
+    ![The Add step window, here searching for "obs scene": every line with both words is listed](../../assets/shots/actions/automation-actions-step-picker.png)
 
 3. Pick **Logic › If** and click **Add**.
 
@@ -83,7 +83,7 @@ In plain words: *if the number of viewers is greater than 10, do the True steps,
 1. Click the **↳ True** line under the If. The panel below now says **BRANCH** and **True**: *Sub-actions added now go
    into this branch*.
 
-    ![The True branch selected: the panel at the bottom says new sub-actions now go into this branch](../../assets/shots/actions/automation-actions-branch-selected.png)
+    ![The True branch selected: the panel at the bottom says new steps now go into this branch](../../assets/shots/actions/automation-actions-branch-selected.png)
 
 2. Click **+ Add step**, type `twitch send chat`, pick **Twitch › Send chat message** and click **Add**.
 3. In **Message** type: `RAID! Welcome %viewers% friends from %user%!`

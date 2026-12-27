@@ -8,7 +8,7 @@ trigger. Example: a viewer plays the card "Hydrate", and Cuebot plays a gulping 
     **Connect** (left rail) › **Apps & devices** › sub-page **Apps & services** › card **StreamLoots**. Or press
     ++ctrl+k++ and type "StreamLoots".
 
-![Apps & devices, sub-page Apps & services, with its cards open](../../assets/shots/services/apps-apps-devices-apps-services.png)
+![Connect > Apps & devices > Apps & services with the cards folded](../../assets/shots/start/connect-apps-devices-apps-services.png)
 
 ## What you need
 

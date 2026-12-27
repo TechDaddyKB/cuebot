@@ -8,7 +8,7 @@ to your "Raid" scene and back again after 20 seconds.
     **Connect** (left rail) › **OBS & Stream Apps** › sub-page **OBS & Streamlabs Desktop** › card **Connection**. Or press
     ++ctrl+k++ and type "OBS & Streamlabs".
 
-![The OBS & Streamlabs Desktop sub-page connected to OBS 33: the OBS (default) chip says Connected, and the Connection, Controls and Scenes and sources cards are filled in](../../assets/shots/apps/apps-stream-apps-obs-streamlabs-desktop.png)
+![OBS & Streamlabs Desktop before connecting, with Connection and Scenes and sources open](../../assets/shots/apps/connect-obs-stream-apps-obs-streamlabs-desktop.png)
 
 The sub-page names are in the list on the left, under **OBS & Stream Apps**. They are not tabs along the top.
 

@@ -4,7 +4,7 @@ Cuebot has a lot of pages, but every one of them is built the same way. This pag
 what each part is called, how to get anywhere fast, and how to read the paths like **Connect › Twitch › Accounts ›
 Sign in** that every guide on this site uses.
 
-![The Cuebot window on the Dashboard: top bar, icon rail, page list, the page itself and the status bar](../../assets/shots/start/home-dashboard.png)
+![Dashboard with four tiles at the top, Events on the left and Ready to stream?, Pinned actions and Runs on the right](../../assets/shots/start/home-dashboard.png)
 
 The window has five parts:
 
@@ -68,7 +68,7 @@ Click a sub-page in the list to open it. Its name is shown as a heading at the t
 
 ### Tabs: a strip of names on the page
 
-![The Twitch page with its tab strip: Accounts, Channel, Rewards, Power-ups, Polls & predictions, Moderation and Settings](../../assets/shots/start/platforms-twitch-accounts.png)
+![The Twitch page with its tab strip: Accounts, Channel, Rewards, Power-ups, Polls & predictions, Moderation and Settings](../../assets/shots/start/connect-twitch-accounts.png)
 
 Other pages have **tabs**: a row of names along the top of the page itself, like **Accounts**, **Channel** and
 **Rewards** on the Twitch page. Click a name to switch. Tabs are on the page, not in the page list. That is how you

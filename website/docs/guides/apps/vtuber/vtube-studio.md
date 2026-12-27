@@ -13,7 +13,7 @@ example: a viewer redeems "Bonk" and ten hammers fly at your model's face.
     **Connect** (left rail) › **Apps & devices** › **Apps & services** (in the list
     on the left) › card **VTube Studio**. Or press ++ctrl+k++ and type "vtube".
 
-![Connect > Apps & devices > Apps & services with the VTube Studio card at the top, connected to VTube Studio 1.35.10](../../../assets/shots/vtuber/apps-apps-devices-apps-services.png)
+![The VTube Studio card connected to VTube Studio 1.35.10, with the current model and its hotkeys](../../../assets/shots/vtuber/connect-apps-devices-apps-services.png)
 
 **What you need:** VTube Studio for Windows or macOS (from Steam). Cuebot itself can run on Windows, macOS or Linux;
 with **Host** it can also reach VTube Studio on another computer. Cuebot uses VTube Studio's official, documented

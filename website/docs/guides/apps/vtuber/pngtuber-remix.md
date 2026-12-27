@@ -8,7 +8,7 @@ changes. For example: a viewer cheers 500 bits, and five items fly at your avata
     **Connect** (left rail) › **OBS & Stream Apps** › **VTuber apps** (in the list on the
     left) › card **PNGTuber Remix**. Or press ++ctrl+k++ and type "pngtuber".
 
-![Connect > OBS & Stream Apps > VTuber apps with every card folded; PNGTuber Remix is the second card](../../../assets/shots/vtuber/cards-folded.png)
+![Connect > OBS & Stream Apps > VTuber apps with every card folded; PNGTuber Remix is the second card](../../../assets/shots/start/cards-folded.png)
 
 **What you need:** [PNGTuber Remix](https://mudkipworld.itch.io/pngremix), a free PNGTuber app for **Windows and
 Linux**. (A macOS build exists only for version 1.4.0 and the nightly builds; Cuebot was not tried with it.)

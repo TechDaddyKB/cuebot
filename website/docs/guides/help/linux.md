@@ -32,7 +32,7 @@ You can choose yourself:
     **Settings** (left rail, at the bottom) › **Settings** › **General** (a sub-page, listed under the page name) › card
     **Window and tray**.
 
-![The Window and tray card: Show an icon in the system tray, Closing the window keeps Cuebot running in the tray, Start minimized](../../assets/shots/help/card-settings-window-and-tray.png)
+![Window and tray with the two choices for which apps and services to show in the tray menu](../../assets/shots/help/card-settings-window-and-tray.png)
 
 The **tray** is the row of small icons in your desktop's panel. Cuebot puts its icon there. KDE Plasma, Cinnamon, XFCE,
 waybar and most other panels show it. Plain GNOME needs the extension

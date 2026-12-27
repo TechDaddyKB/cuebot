@@ -15,7 +15,7 @@ online while Cuebot is open. There is no website or server to rent.
     switches (only if you need them)**, **3. Invite the bot and connect**, **Your bot's servers** and **Slash commands**.
     Or press ++ctrl+k++ and type "Discord".
 
-![Apps & devices, sub-page Discord bot, with its cards open](../../assets/shots/services/apps-apps-devices-discord-bot.png)
+![Discord bot with the first three setup cards open](../../assets/shots/services/connect-apps-devices-discord-bot.png)
 
 !!! warning "Not checked yet"
     The Discord bot is built and checked by Cuebot's own tests, with a pretend Discord. It has not been tried with a

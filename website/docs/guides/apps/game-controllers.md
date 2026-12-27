@@ -9,7 +9,7 @@ change its light. For example: hold both bumpers to start a clip, or make your c
     **MIDI & Controllers** on the left). The cards are **Status**, **Learn an input** and **Connected controllers**. Or press
     ++ctrl+k++ and type "game controllers".
 
-![Buttons > MIDI & Controllers > Game controllers with the Status, Learn an input and Connected controllers cards](../../assets/shots/devices/input-input-game-controllers.png)
+![Buttons > MIDI & Controllers > Game controllers with Status, Learn an input and Connected controllers](../../assets/shots/devices/buttons-midi-controllers-game-controllers.png)
 
 It works with **Xbox**, **PlayStation** (DualShock 4, DualSense), **Switch Pro** and **Joy-Con**, and normal USB or
 Bluetooth joysticks, including flight sticks, wheels and button boxes.

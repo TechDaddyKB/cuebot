@@ -138,7 +138,7 @@ also shows its weight.
 2. Click it. The search window opens (**Add step** or **Add trigger**).
 3. Type a few words, like `obs scene`.
 
-    ![The Add step window that opens from a + port, searching for "obs scene"](../../assets/shots/actions/automation-actions-sub-action-picker.png)
+    ![The Add step window that opens from a + port, searching for "obs scene"](../../assets/shots/actions/automation-actions-step-picker.png)
 
 4. Pick a line with the mouse or the arrow keys, and click **Add** (or press ++enter++). ++esc++ closes the window
    without adding anything.

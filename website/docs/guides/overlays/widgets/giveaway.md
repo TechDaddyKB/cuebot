@@ -17,7 +17,7 @@ From Cuebot's giveaway on **Community > Giveaways & Store**, which viewers enter
 prize, the join command, the ticket cost and the timer there, and you close entries and draw the winners there. See
 [Giveaways](../../chat/giveaways.md).
 
-![The Giveaway card on Chat › Giveaways & Store, with the prize, the join command and the buttons](../../../assets/shots/overlays/card-giveaways-store-giveaway.png)
+![The Giveaway card on Community › Giveaways & Store, with the prize, the join command and the buttons](../../../assets/shots/chat/card-giveaways-store-giveaway.png)
 
 The widget shows nothing while no giveaway runs. It appears when you click **Open giveaway**.
 

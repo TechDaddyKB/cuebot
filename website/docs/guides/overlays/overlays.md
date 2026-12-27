@@ -16,7 +16,7 @@ plain **layers**: a line of text, a picture, a video or a slideshow. You arrange
     **On stream** (left rail) › **Overlays & Widgets**. It is the only page in that section. Or press ++ctrl+k++ and
     type "overlays" (or a card's name, like "Alerts").
 
-![The Overlays & Widgets page: the new-overlay box at the top, the Alerts box, the poll expander, and the overlay Main with its widget rows](../../assets/shots/overlays/overlays-overlays-widgets.png)
+![Overlays & Widgets with New overlay open and the widgets in Main listed below](../../assets/shots/overlays/on-stream-overlays-widgets.png)
 
 From top to bottom the page has:
 
@@ -52,7 +52,7 @@ stream**, **Alerts for follows, subs and tips** or **Both**. Cuebot makes the ov
 The new overlay shows up in the list, and the status line says `Created "Main". Copy its link into an OBS browser
 source of 1920 × 1080.` It is empty: add widgets next, or open the designer.
 
-![The Overlays & Widgets page before any overlay exists: "No overlays yet. Create one above"](../../assets/shots/overlays/overlays-first-run.png)
+![Put something on your stream offers Chat on stream, Alerts for follows, subs and tips, or Both](../../assets/shots/overlays/overlays-first-run.png)
 
 ### Canvas sizes
 

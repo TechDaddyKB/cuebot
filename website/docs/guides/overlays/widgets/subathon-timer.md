@@ -16,7 +16,7 @@ over.
 The widget shows a timer you made on **On stream > Subathon & Goals**, tab **Timers**. That is where you set how much time
 each event adds, and where you start, pause and reset it. See [Subathon timers](../../services/subathon-timers.md).
 
-![On stream › Subathon & Goals, tab Timers, with one timer and its buttons](../../../assets/shots/overlays/chat-subathon-goals.png)
+![Subathon & Goals with Settings and What events add (seconds) open under the timer](../../../assets/shots/services/on-stream-subathon-goals.png)
 
 The widget only shows the timer; it does not count anything itself. So you can show the same timer on several
 overlays, and reloading OBS never loses time.

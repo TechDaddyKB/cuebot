@@ -12,7 +12,7 @@ Streamlabs Desktop (the streaming app) is a separate connection: see [Streamlabs
     **Connect** (left rail) › **Donations** › **Streamlabs** in the **Services** list. Or press ++ctrl+k++ and type
     "donations".
 
-![Connect > Donations with Streamlabs picked: the Socket API token box, the own-app section opened, Connect and Send test event](../../assets/shots/donations/apps-donations.png)
+![Connect > Donations with Streamlabs picked: the Socket API token box, the own-app section opened, Connect and Send test event](../../assets/shots/donations/connect-donations.png)
 
 ## Set it up (donations only)
 

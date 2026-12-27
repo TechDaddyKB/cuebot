@@ -17,7 +17,7 @@ Kick and Rumble have no polls for apps, so use Cuebot's own there.
     **On stream** (left rail) › **Overlays & Widgets** › the box **Chat poll and prediction (every platform)**. Click
     its title to open it. ++ctrl+k++ does not find this box.
 
-![Overlays & Widgets with Chat poll and prediction (every platform) open: Poll with Question, Choices and Start poll; Prediction (Cuebot points) with Question, Outcomes, Start, Lock bets, Winner, Pay out and Cancel](../../assets/shots/chat/overlays-overlays-widgets.png)
+![Overlays & Widgets with Chat poll and prediction (every platform) open: Poll with Question, Choices and Start poll; Prediction (Cuebot points) with Question, Outcomes, Start, Lock bets, Winner, Pay out and Cancel](../../assets/shots/chat/on-stream-overlays-widgets.png)
 
 !!! warning "Cuebot's polls and predictions say nothing in chat"
     Cuebot writes **nothing** in chat for its own polls and predictions: not when they start, not for a vote or a bet,

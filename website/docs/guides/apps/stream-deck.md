@@ -12,7 +12,7 @@ change what a key shows, for example turn the "Mute" key red while your mic is m
     **Buttons** (left rail) › **Stream Deck**. The cards, from top to bottom: **Direct USB (no Stream Deck app)**,
     **Set up** and **Connected Stream Deck apps**. Or press ++ctrl+k++ and type "stream deck".
 
-![Buttons > Stream Deck: the Stream Deck plugin status at the top, then the Direct USB card and the Set up card](../../assets/shots/apps/input-stream-deck.png)
+![Buttons > Stream Deck: the Stream Deck plugin status at the top, then the Direct USB card and the Set up card](../../assets/shots/apps/buttons-stream-deck.png)
 
 The line at the very top, **Stream Deck plugin**, shows whether a Stream Deck app with Cuebot's plugin is connected.
 

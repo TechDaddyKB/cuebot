@@ -10,7 +10,7 @@ watches what you copy (the **Clipboard changed** trigger). See [The Desktop sett
 !!! tip "Where to find it"
     **Buttons** (left rail) › **Hotkeys**. Or press ++ctrl+k++ and type "hotkeys".
 
-![The Hotkeys page: the status line X11: Using X11 key grabs, the + Hotkey and + Group buttons, one hotkey without a group and two in a Scenes group, each Registered, and the Desktop card at the bottom](../../assets/shots/actions/automation-hotkeys.png)
+![Hotkeys with one shortcut on its own and two in the Scenes group, above the Desktop settings](../../assets/shots/actions/buttons-hotkeys.png)
 
 ## Make a hotkey
 

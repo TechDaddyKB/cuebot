@@ -8,7 +8,7 @@ becomes a trigger. Example: a viewer sends "Spawn Creeper", and Cuebot plays a h
     **Connect** (left rail) › **Apps & devices** › sub-page **Apps & services** › card **Crowd Control**. Or press
     ++ctrl+k++ and type "Crowd Control".
 
-![Apps & devices, sub-page Apps & services, with its cards open](../../assets/shots/services/apps-apps-devices-apps-services.png)
+![Apps & services with Crowd Control open and the other apps listed by name](../../assets/shots/services/connect-apps-devices-apps-services.png)
 
 ## What you need
 

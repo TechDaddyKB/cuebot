@@ -3,13 +3,13 @@
 The action editor is where you make and change actions: give them a name, pick what starts them (triggers) and list
 what they do (steps; Streamer.bot calls them sub-actions). For example: a **Welcome raiders** action with a **Raid** trigger and a chat message step.
 This page walks through every part of it, step by step: the list of actions, the action's header and its **More**
-menu, the **Triggers** column, and the **Steps** tab (the list editor). The **Flowchart** tab has
+menu, the **When this happens** column, and the **Steps** tab (the list editor). The **Flowchart** tab has
 [its own page](flowchart.md). New here? Do [Your first action](your-first-action.md) first.
 
 !!! tip "Where to find it"
     **Automation** (left rail) › **Actions**. Or press ++ctrl+k++ and type "actions".
 
-![The Actions page: the action list on the left, the Triggers column in the middle, the editor with the Steps tab on the right](../../assets/shots/actions/automation-actions-editor-list.png)
+![The Actions page: the action list on the left, When this happens in the middle, the editor with the Steps tab on the right](../../assets/shots/actions/automation-actions-editor-list.png)
 
 ## Start from nothing
 
@@ -35,15 +35,15 @@ The page has three columns:
 | **Editor** (right) | The selected action: its name, buttons, and the **Steps** and **Flowchart** tabs. |
 
 !!! note "Narrow window"
-    When the Cuebot window is narrower than about 1280 pixels, the **Triggers** column folds away and becomes a
+    When the Cuebot window is narrower than about 1280 pixels, the **When this happens** column folds away and becomes a
     **Triggers** tab next to **Steps** and **Flowchart**. Everything in it works the same.
 
     ![A narrow window: the Triggers column has become a tab between Steps and Flowchart](../../assets/screens/actions-narrow.png)
 
 ## The actions list
 
-At the top you see **Actions** and how many there are, like `13 actions`. While you search it shows how many match,
-like `4 of 13`.
+At the top you see **Actions** and how many there are, like `12 actions`. While you search it shows how many match,
+like `4 of 12`.
 
 | Button | What it does |
 | --- | --- |
@@ -58,7 +58,7 @@ like `4 of 13`.
    `alerts` shows every action in the **Alerts** folder.
 3. Clear the box to see every action again.
 
-![Typing alert in the search box: the count says 4 of 13 and only the Alerts folder is left](../../assets/shots/actions/automation-actions-search.png)
+![Typing alert in the search box: the count says 4 of 12 and only the Alerts folder is left](../../assets/shots/actions/automation-actions-search.png)
 
 ### Folders
 
@@ -269,7 +269,7 @@ On the left it counts the steps of the main list, like `2 top-level` (steps insi
 2. Click **+ Add step**.
 3. In the **Add step** window, type a few words, like `obs scene`.
 
-    ![The Add sub-action window, searching for "obs scene": every OBS step with "scene" in it, and the description of the selected one](../../assets/shots/actions/automation-actions-sub-action-picker.png)
+    ![The Add step window, searching for "obs scene": every OBS step with "scene" in it, and the description of the selected one](../../assets/shots/actions/automation-actions-step-picker.png)
 
 4. Pick a line and click **Add**. The new step is selected, and its settings open under the list.
 5. Fill in its settings. They save by themselves.
@@ -302,9 +302,9 @@ See [Branch steps in the list](#branch-steps-in-the-list).
 
 Click a step and its details open under the list:
 
-![The If step selected: under the list, SUB-ACTION · Logic, its explanation, the On switch, and the settings Value and Operator](../../assets/shots/actions/automation-actions-step-details.png)
+![The If step selected: under the list, STEP · Logic, its explanation, the On switch, and the settings Value and Operator](../../assets/shots/actions/automation-actions-step-details.png)
 
-- **SUB-ACTION · Logic** and the step's name, then a plain explanation of what it does.
+- **STEP · Logic** and the step's name, then a plain explanation of what it does.
 - **On** / **Off**: the same as the switch in the list.
 - **Weight**: only when one step of the list is picked at random. *0 = never picked.*
 - Its **settings**. There are text boxes (some suggest values as you type), bigger boxes for long text, tick boxes,

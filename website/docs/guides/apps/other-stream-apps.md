@@ -12,7 +12,7 @@ Each app has its own entry in that list, and its own triggers and sub-actions, l
 bottom: **OBS & Streamlabs Desktop**, **Meld & PolyPop**, **T.I.T.S.**, **Lumia Stream**, **OBSBOT**, **mtion**
 and **VTuber apps**.
 
-![The Stream apps page, with its sub-pages listed on the left: OBS & Streamlabs Desktop, Meld & PolyPop, T.I.T.S., Lumia Stream, OBSBOT, mtion and VTuber apps](../../assets/shots/apps/apps-stream-apps-obs-streamlabs-desktop.png)
+![OBS & Streamlabs Desktop before connecting, with Connection and Scenes and sources open](../../assets/shots/apps/connect-obs-stream-apps-obs-streamlabs-desktop.png)
 
 | App | What it is | Sub-page | Guide |
 | --- | --- | --- | --- |

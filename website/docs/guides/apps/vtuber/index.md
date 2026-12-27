@@ -11,7 +11,7 @@ prop, or shows a new face.
     **Connect** (left rail) › **OBS & Stream Apps** › **VTuber apps** (in the list on the
     left, under **OBS & Stream Apps**). Or press ++ctrl+k++ and type the app's name, like "vnyan".
 
-![Connect > OBS & Stream Apps > VTuber apps with every card folded: veadotube, PNGTuber Remix, RahiTuber, VNyan, VRChat, Warudo, nizima LIVE, Animaze and VMC](../../../assets/shots/vtuber/cards-folded.png)
+![Connect > OBS & Stream Apps > VTuber apps with every card folded: veadotube, PNGTuber Remix, RahiTuber, VNyan, VRChat, Warudo, nizima LIVE, Animaze and VMC](../../../assets/shots/start/cards-folded.png)
 
 ## The basics
 
@@ -27,7 +27,7 @@ None of these apps needs a password. The settings of the cards on this page are 
 The quickest way to a card is the jump box: press ++ctrl+k++ and type the app's name. It shows the card as
 "Stream apps › VTuber apps › VNyan", and a click opens it.
 
-![The Ctrl+K jump box with "vnyan" typed, showing Stream apps › VTuber apps › VNyan](../../../assets/shots/vtuber/search-ctrl-k-vnyan.png)
+![The Ctrl+K jump box with "vnyan" typed, showing OBS & Stream Apps › VTuber apps › VNyan](../../../assets/shots/vtuber/search-ctrl-k-vnyan.png)
 
 The cards are called, from top to bottom: **veadotube (mini or full)**, **PNGTuber Remix**, **RahiTuber**, **VNyan**,
 **VRChat (OSC)**, **Warudo**, **nizima LIVE**, **Animaze** and **VMC (VSeeFace, VMagicMirror and other 3D apps)**.

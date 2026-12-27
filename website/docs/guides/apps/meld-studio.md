@@ -9,7 +9,7 @@ For example: when you switch to your "Be right back" scene, Cuebot can mute your
     **Connect** (left rail) › **OBS & Stream Apps** › sub-page **Meld & PolyPop** › card **Meld Studio**. Or press ++ctrl+k++
     and type "meld".
 
-![The Stream apps page with the Meld & PolyPop sub-page picked in the list on the left: the Meld Studio card on top, the PolyPop card below it](../../assets/shots/apps/apps-stream-apps-meld-polypop.png)
+![The OBS & Stream Apps page with the Meld & PolyPop sub-page picked in the list on the left: the Meld Studio card on top, the PolyPop card below it](../../assets/shots/apps/connect-obs-stream-apps-meld-polypop.png)
 
 ## What you need
 

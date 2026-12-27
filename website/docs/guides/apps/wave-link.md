@@ -10,7 +10,7 @@ something changes in Wave Link. For example: when you mute your Music channel, s
     **Apps & devices** on the left). Cards: **Connection**, **Channels** and **Level meters**. Or press ++ctrl+k++ and
     type "wave link".
 
-![Connect > Apps & devices > Wave Link. On Linux, as here, the page only says that Wave Link is not available](../../assets/shots/devices/apps-apps-devices-wave-link.png)
+![Connect > Apps & devices > Wave Link. On Linux, as here, the page only says that Wave Link is not available](../../assets/shots/devices/connect-apps-devices-wave-link.png)
 
 Cuebot works with both kinds of Wave Link:
 

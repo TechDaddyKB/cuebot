@@ -8,7 +8,7 @@ shows a tip alert that says "Pizza".
     **Connect** (left rail) › **Donations** › **TreatStream** in the **Services** list. Or press ++ctrl+k++ and type
     "donations".
 
-![Connect > Donations with TreatStream picked: Sign in with TreatStream, the Advanced section opened, the access token box and Connect](../../assets/shots/donations/apps-donations-treatstream.png)
+![Connect > Donations with TreatStream picked: Sign in with TreatStream, the Advanced section opened, the access token box and Connect](../../assets/shots/donations/connect-donations-treatstream.png)
 
 ## What you need
 

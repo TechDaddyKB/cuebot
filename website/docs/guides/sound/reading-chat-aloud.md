@@ -13,7 +13,7 @@ Start with [Text-to-speech](text-to-speech.md) to pick an engine and make a voic
     **Speaking commands**, **Moderation**), sub-page **Events** (cards **Speak events**, **Variables**) and sub-page
     **Users**. Or press ++ctrl+k++ and type "read chat aloud".
 
-![Audio > Text to Speech > Chat & commands, with the Read chat aloud and The !tts command cards open](../../assets/shots/sound/audio-speech-chat-commands.png)
+![Audio > Text to Speech > Chat & commands, with the Read chat aloud and The !tts command cards open](../../assets/shots/sound/audio-text-to-speech-chat-commands.png)
 
 ## Read chat out loud
 
@@ -102,7 +102,7 @@ or to mark them **Ignored** (never read), **Forced** (always read), **Regular** 
 
 ## Read events out loud
 
-![Audio > Text to Speech > Events: the Speak events card, the Event kinds list and the Variables card](../../assets/shots/sound/audio-speech-events.png)
+![Audio > Text to Speech > Events: the Speak events card, the Event kinds list and the Variables card](../../assets/shots/sound/audio-text-to-speech-events.png)
 
 1. Open the **Events** sub-page.
 2. On the **Speak events** card, flip the switch to **On**. (The same switch is **Speak events (follows, subs,

@@ -421,7 +421,7 @@ public sealed class DocsScreenshots : IAsyncDisposable
     /// A new, unsaved "Bonk" reward in the Twitch and Kick reward editors, so their pictures show the form (the demo has
     /// no signed-in channel to load rewards from).
     /// </summary>
-    private static void DemoRewards(MainWindowViewModel vm)
+    internal static void DemoRewards(MainWindowViewModel vm)
     {
         foreach (var page in vm.Pages)
         {
@@ -483,7 +483,7 @@ public sealed class DocsScreenshots : IAsyncDisposable
     internal static string FileSlug(string title) =>
         string.Join('-', System.Text.RegularExpressions.Regex.Split(title.ToLowerInvariant(), "[^a-z0-9]+").Where(s => s.Length > 0));
 
-    private static string RepoRoot()
+    internal static string RepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Cuebot.slnx"))) dir = dir.Parent;

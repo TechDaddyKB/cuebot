@@ -8,7 +8,7 @@ alert on your overlay.
     **Connect** (left rail) › **Donations** › **Pally.gg** in the **Services** list. Or press ++ctrl+k++ and type
     "donations".
 
-![Connect > Donations with Pally.gg picked: the API key box, the page slug box, Connect, Send test event and Test through Pally.gg](../../assets/shots/donations/apps-donations-pally-gg.png)
+![Connect > Donations with Pally.gg picked: the API key box, the page slug box, Connect, Send test event and Test through Pally.gg](../../assets/shots/donations/connect-donations-pally-gg.png)
 
 ## What you need
 

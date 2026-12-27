@@ -9,7 +9,7 @@ you like, each with its own name. The same page also has [goals](goals.md): a la
 !!! tip "Where to find it"
     **On stream** (left rail) › **Subathon & Goals** › tab **Timers**. Or press ++ctrl+k++ and type "subathon".
 
-![Subathon & Goals, tab Timers, with a new timer and its Settings and What events add (seconds) open](../../assets/shots/services/chat-subathon-goals.png)
+![Subathon & Goals with Settings and What events add (seconds) open under the timer](../../assets/shots/services/on-stream-subathon-goals.png)
 
 ## Make a timer
 
@@ -122,7 +122,7 @@ The **History** tab lists every change to your timers and goals, newest first. F
 - what it was, like `Wishlist gift, $10.00`
 - how much time or how many points it added
 
-![The History tab, with its filters and a list of subs added to a goal](../../assets/shots/services/chat-subathon-goals-history.png)
+![The History tab, with its filters and a list of subs added to a goal](../../assets/shots/services/on-stream-subathon-goals-history.png)
 
 ### Look at a day, a week, a month or a year
 
