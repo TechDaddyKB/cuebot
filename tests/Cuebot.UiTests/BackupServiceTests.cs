@@ -52,7 +52,7 @@ public sealed class BackupServiceTests : IDisposable
         {
             queue.UpdateSettings(s => s.MaxSize = 3);
             queue.SetOpen(true);
-            await queue.JoinAsync(QueuedViewer.Of("twitch", "7", "Bird"));
+            await queue.JoinAsync(QueuedViewer.Of("twitch", "7", "Bird"), ct: TestContext.Current.CancellationToken);
             Assert.Null(queue.TrySave());
             backup = Service().Create("manual").Path;
             queue.UpdateSettings(s => s.MaxSize = 0);

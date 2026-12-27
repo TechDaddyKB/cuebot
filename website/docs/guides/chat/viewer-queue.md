@@ -10,7 +10,7 @@ Let viewers line up in chat to play with you. They type `!join`, and you pick wh
 
 ## Start your queue
 
-1. Open **Community › Viewer queue**. In the card **Chat commands**, click **Add** next to **!join**.
+1. Open **Community › Viewer queue**. Open the card **Chat commands** and click **Add** next to **!join**.
    Add **!leave**, **!position** and **!queue** too if you want them.
 2. Click **Open queue**. Viewers can join now.
 3. When you have a free spot, click **Next viewer**. The page says who plays now, with what they typed after `!join`.

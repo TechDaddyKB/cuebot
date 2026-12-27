@@ -176,13 +176,11 @@ public sealed partial class ViewerQueueViewModel : PageViewModel
     public IReadOnlyList<Home.StarterViewModel> Commands { get; }
 
     public string CommandsSummary => Commands.Count(c => c.IsOn) is var on && on == 0 ? "None on yet" : $"On: {string.Join(", ", Commands.Where(c => c.IsOn).Select(c => c.Word))}";
-    public bool CommandsToAdd => Commands.Any(c => !c.IsMade);
 
     private void RefreshCommands()
     {
         foreach (var command in Commands) command.Refresh();
         OnPropertyChanged(nameof(CommandsSummary));
-        OnPropertyChanged(nameof(CommandsToAdd));
     }
 
     /// <summary>One click: made and switched on. When something else answers the word, it stays off and says so.</summary>

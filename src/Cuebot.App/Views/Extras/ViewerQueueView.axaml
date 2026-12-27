@@ -8,7 +8,7 @@
   <DockPanel Margin="24,24,24,16">
     <StackPanel DockPanel.Dock="Top" Spacing="6">
       <TextBlock Classes="h1" Text="Viewer queue" />
-      <TextBlock Classes="muted" TextWrapping="Wrap" Text="Add the !join command below and open the queue. When you have a free spot, click Next viewer." />
+      <TextBlock Classes="muted" TextWrapping="Wrap" Text="Open Chat commands below and add !join. Then open the queue. When you have a free spot, click Next viewer." />
       <c:PageMessages Info="{Binding Info}" Error="{Binding Error}" />
     </StackPanel>
 
@@ -57,7 +57,7 @@
         </Border>
 
         <!-- Chat commands -->
-        <c:CollapsibleCard CardId="queue.commands" Title="Chat commands" Status="{Binding CommandsSummary}" ExpandedByDefault="{Binding CommandsToAdd}">
+        <c:CollapsibleCard CardId="queue.commands" Title="Chat commands" Status="{Binding CommandsSummary}">
           <StackPanel Spacing="8">
             <TextBlock Classes="muted" TextWrapping="Wrap"
                        Text="Add the commands you want. They then show up on the Chat Commands page, where you can change what they say, who can use them, and what they cost." />
