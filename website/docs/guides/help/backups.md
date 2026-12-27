@@ -15,9 +15,10 @@ backups by itself, and how to get one back.
 A **backup** is a zip file (a packed folder) with a copy of your [data folder](your-data.md), with every
 [profile](../platforms/profiles.md) in it. Backups are kept in the `backups` folder inside the data folder.
 
-Left out, so a backup stays small:
+Cuebot leaves the following files out of the backup.
 
 - log files;
+- the private copy of earlier actions that lets you undo a profile import;
 - what Cuebot can download again: Python, the voice engine, Piper and the voices you downloaded from Piper's list,
   VoxCPM2, speech-recognition models, caches and update files;
 - your sign-ins, tokens and keys (see [Your data and privacy](your-data.md#your-sign-ins-are-locked)).

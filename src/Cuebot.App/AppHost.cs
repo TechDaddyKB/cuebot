@@ -105,7 +105,7 @@ public sealed class AppHost : IAsyncDisposable
             () => settings.Settings.Backups.BeforeImport && host.Backups.HasData ? host.Backups.Create("import").Name : null;
         // The move from another bot always backs up first. One that was cut off is repaired before anything runs or is shown.
         var move = host.Get<Cuebot.Core.Transfer.Profile.Import.ProfileImportService>();
-        move.Backup = () => host.Backups.HasData ? host.Backups.Create("import").Name : null;
+        move.Backup = () => host.Backups.HasData ? host.Backups.CreateComplete("import").Name : null;
         move.Recover();
         return host;
     }
