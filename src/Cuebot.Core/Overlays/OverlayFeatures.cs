@@ -33,6 +33,7 @@ public static class OverlayFeatures
         services.AddSingleton<ISubActionHandler, AlertQueueSubAction>();
         services.AddSingleton<ISubActionHandler, ShowAlertSubAction>();
         services.AddSingleton<OverlayLive>();
+        Wheels.WheelStep.Register(services);
         services.AddSingleton<ISubActionHandler, LayerStep>();
         services.AddSingleton<ISubActionHandler, ShowOnceStep>();
         services.AddSingleton<ISubActionHandler, StopOnceStep>();

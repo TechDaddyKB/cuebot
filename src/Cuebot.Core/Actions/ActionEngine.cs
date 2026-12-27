@@ -16,6 +16,7 @@ namespace Cuebot.Core.Actions;
 /// <summary>A finished run (dashboard "recent runs"). <see cref="ActionHistory"/> has the full picture.</summary>
 public sealed record ActionRunRecord(string ActionName, string Source, bool Success, TimeSpan Duration, string? Error)
 {
+    internal bool RefundCommand { get; init; }
     public Guid RunId { get; init; }
     public string Queue { get; init; } = QueueService.DefaultQueue;
     public ActionRunState State { get; init; }
@@ -138,6 +139,7 @@ public sealed class ActionEngine : IDisposable
         var profile = _profile.Snapshot;
         foreach (var action in profile.Actions)
         {
+            if (e.ReservedAction == action.Id) continue;
             var block = ActionReadiness.Of(profile, action);
             if (!action.Enabled || block is not null)
             {
@@ -570,6 +572,7 @@ public sealed class ActionEngine : IDisposable
         var watch = new Stopwatch();
         string? error = null;
         var state = ActionRunState.Failed;
+        ActionRunContext? context = null;
         DateTimeOffset? startedAtValue = null;
         try
         {
@@ -588,7 +591,7 @@ public sealed class ActionEngine : IDisposable
                 History.Update(runId, e => e with { State = ActionRunState.Running, StartedAt = startedAt });
             }
             RunStarted?.Invoke(new ActionRunStart(runId, action, source, depth, queuedAt, startedAt, runArgs));
-            var context = new ActionRunContext(action, runArgs, this, _globals, _log, depth) { RunId = runId, Trace = trace };
+            context = new ActionRunContext(action, runArgs, this, _globals, _log, depth) { RunId = runId, Trace = trace };
             trace?.Begin();
             await RunBodyAsync(context, action, linked.Token).ConfigureAwait(false);
             error = context.Failures.Summary;   // it carried on, but it did not succeed
@@ -614,7 +617,7 @@ public sealed class ActionEngine : IDisposable
         }
         finally
         {
-            admission?.Ended?.Invoke(startedAtValue.HasValue, state == ActionRunState.Completed);
+            admission?.Ended?.Invoke(startedAtValue.HasValue && context?.Failures.RefundCommand != true, state == ActionRunState.Completed);
             watch.Stop();
             lease?.Dispose();
             _active.TryRemove(runId, out _);
@@ -640,6 +643,7 @@ public sealed class ActionEngine : IDisposable
                 ActionId = action.Id,
                 QueuedAt = queuedAt,
                 StartedAt = startedAtValue,
+                RefundCommand = context?.Failures.RefundCommand == true,
                 CompletedAt = completedAt,
                 Arguments = after,
             });

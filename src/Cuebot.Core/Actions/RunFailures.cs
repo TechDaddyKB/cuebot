@@ -6,6 +6,7 @@ internal sealed class RunFailures
     private readonly object _gate = new();
     private string? _first;
     private int _count;
+    internal volatile bool RefundCommand;
 
     /// <summary>Notes a failure; returns how many there are now.</summary>
     public int Add(string message)

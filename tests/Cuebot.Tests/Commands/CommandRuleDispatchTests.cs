@@ -284,6 +284,35 @@ public sealed class CommandRuleDispatchTests : IDisposable
     }
 
     [Fact]
+    public async Task A_rejected_wheel_spin_returns_the_charge_and_wait_even_without_refund_on_failure()
+    {
+        using var dir = new TempDir();
+        await using var services = new ServiceCollection().AddCuebotCore(new AppPaths(dir.Path)).BuildServiceProvider();
+        var points = services.GetRequiredService<PointsService>();
+        points.Set("Twitch", "1", "alice", 10);
+        var profile = services.GetRequiredService<ProfileService>();
+        profile.Profile.Actions.Add(new()
+        {
+            Name = "Try wheel", ContinueAfterFailure = true,
+            Triggers = [new() { Type = CommandService.TriggeredEvent, Settings = { ["command"] = "Play" } }],
+            SubActions = [new() { Type = "wheel.spin", Parameters = { ["wheel"] = "Friday" } }],
+        });
+        profile.NotifyChanged();
+        services.GetRequiredService<ActionEngine>().Start();
+        services.GetRequiredService<CommandStore>().Save(_command);
+        var commands = services.GetRequiredService<CommandService>();
+        var refunded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        points.Changed += c => { if (c.Reason == "refund") refunded.TrySetResult(); };
+        commands.Handle(Chat.Message("!play"));
+        await refunded.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(10, points.Get("Twitch", "1"));
+        var wheel = services.GetRequiredService<Core.Overlays.ElementStore>().Add(new() { Name = "Friday", Settings = new() { ["builtIn"] = "wheel" } });
+        Assert.Equal(CommandService.TriggeredEvent, Assert.Single(commands.Handle(Chat.Message("!play"))).Type);
+        Assert.Equal(6, points.Get("Twitch", "1"));
+        Assert.True(services.GetRequiredService<Core.Overlays.Wheels.WheelService>().Status(wheel.Id).Spinning);
+    }
+
+    [Fact]
     public async Task App_registration_shares_admission_and_uses_the_review_hook()
     {
         using var dir = new TempDir();

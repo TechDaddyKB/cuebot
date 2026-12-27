@@ -3,6 +3,22 @@
 
 ![Adding a sub-action: on the Actions page, click + Sub-action and search for it](../../assets/screens/actions-sub-action-picker.png)
 
+## Cancel waiting spins
+
+Cancels all waiting spins. The spin you see still finishes and gives its prize. This does not return points for accepted spins.
+
+| Setting | What to put in |
+| --- | --- |
+| **Wheel** | Choose the wheel whose waiting list you want to clear. |
+
+**Variables it adds**
+
+| Variable | What it holds |
+| --- | --- |
+| `%queueDepth%` | How many spins are still waiting |
+
+<small>Type id: `wheel.cancelPending`</small>
+
 ## Pause, skip or mute overlay alerts
 
 Controls the line of alerts on your stream overlay: pause or resume it, skip the alert playing now, or mute alert sounds and videos. This is the line of on-screen alerts, not the action queues on the Queues page.
@@ -19,6 +35,42 @@ Controls the line of alerts on your stream overlay: pause or resume it, skip the
 | `%alertsMuted%` | True if the alerts are muted now |
 
 <small>Type id: `overlays.alertQueue`</small>
+
+## Read a wheel
+
+Checks whether a wheel is spinning and lists its current chances.
+
+| Setting | What to put in |
+| --- | --- |
+| **Wheel** | Choose a wheel by its saved name, like Friday prizes. |
+
+**Variables it adds**
+
+| Variable | What it holds |
+| --- | --- |
+| `%wheel%` | The wheel's name |
+| `%spinning%` | Whether the wheel is turning |
+| `%queueDepth%` | How many spins are waiting |
+| `%chances%` | The prizes and their chances in percent |
+| `%needsReset%` | Whether a chance went out of range and the wheel needs a reset |
+
+<small>Type id: `wheel.get`</small>
+
+## Reset wheel chances
+
+Puts the chances back to the ones you saved. Wait for the wheel to stop first. Waiting spins can then continue.
+
+| Setting | What to put in |
+| --- | --- |
+| **Wheel** | Choose the wheel to reset, like Friday prizes. |
+
+**Variables it adds**
+
+| Variable | What it holds |
+| --- | --- |
+| `%chances%` | The prizes and their chances in percent |
+
+<small>Type id: `wheel.resetOdds`</small>
 
 ## Show alert
 
@@ -96,6 +148,26 @@ Shows, hides or changes a layer. You can also check whether viewers can see it. 
 | `%layerVisible%` | True if the layer is shown after this step |
 
 <small>Type id: `overlays.layer`</small>
+
+## Spin a wheel
+
+Spins a prize wheel. If it is busy, up to 25 spins can wait. Cuebot runs the prize action when the wheel stops, even with no overlay open.
+
+| Setting | What to put in |
+| --- | --- |
+| **Wheel** | Use the wheel name you saved under Overlays & Widgets, like Friday prizes. |
+| **Wait for the result** | Tick to wait for your turn and get the prize and its chance before the next step runs. Starts as: `false`. |
+
+**Variables it adds**
+
+| Variable | What it holds |
+| --- | --- |
+| `%spinId%` | The ID of this spin |
+| `%wheel%` | The name of the wheel, if you waited |
+| `%prize%` | What the viewer won, if you waited |
+| `%chance%` | The chance of this prize in percent, if you waited |
+
+<small>Type id: `wheel.spin`</small>
 
 ## Stop temporary overlay items
 

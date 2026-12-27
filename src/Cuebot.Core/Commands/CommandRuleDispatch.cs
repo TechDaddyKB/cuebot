@@ -140,6 +140,7 @@ public sealed partial class CommandService
                 foreach (var source in runs.Values)
                 {
                     var record = await source.Task.ConfigureAwait(false);
+                    if (record.RefundCommand) admission.Refund(admission.Runs[i]);
                     started |= record.StartedAt.HasValue;
                     failed |= !record.Success;
                 }

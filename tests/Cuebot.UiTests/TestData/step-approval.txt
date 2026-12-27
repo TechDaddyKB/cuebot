@@ -863,6 +863,10 @@ websocket.clientSend WebRequest
 websocket.clientState WebRequest
 websocket.serverSend WebRequest
 websocket.serverState WebRequest
+wheel.cancelPending OwnData
+wheel.get -
+wheel.resetOdds OwnData
+wheel.spin OwnData
 youtube.addBroadcasterInfo -
 youtube.addModerator -
 youtube.banUser -
