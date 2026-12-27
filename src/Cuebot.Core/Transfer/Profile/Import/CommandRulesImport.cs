@@ -23,6 +23,56 @@ internal sealed class CommandRulesImport(ProfileImportBuilder builder, IImportLi
         .Select(r => r.Name?.Trim() ?? "").ToHashSet(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _groupNames = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>The setting of the source that takes roles literally: without it, a role also means every role above it.</summary>
+    internal const string ExactRoles = "ExplicitUserRoleRequirements";
+
+    /// <summary>The groups a role of the source means; none for everybody.</summary>
+    /// <param name="exactTier">Only one subscriber tier fits, not the ones above it.</param>
+    /// <param name="problem">What Cuebot cannot check, and how to say that about a command.</param>
+    internal static List<string> GroupsOf(SourceFields fields, bool exact, bool exactTier, out (string What, string Why)? problem)
+    {
+        const string unknown = "Who may use it is not clear: Cuebot has no group for that role.";
+        problem = null;
+        if (fields.Text("PatreonBenefitID") is { Length: > 0 }) return No("Patreon benefits", "Only some Patreon members may use it. Cuebot cannot check that.", out problem);
+        if (fields.Text("TrovoCustomRole") is { Length: > 0 }) return No("a role it does not have", unknown, out problem);
+
+        List<string> groups;
+        var listed = fields.List("UserRoleList").Select(r => r.Choice?.Number ?? -1).ToList();
+        if (MoveReportBuilder.TierProblem(fields, exactTier) is { } tierProblem) return No("its subscriber tier", tierProblem, out problem);
+        if (listed.Count == 0 && fields.Choice("UserRole")?.Number is { } single)
+        {
+            if (single == 100) return [];
+            if (!exact)
+            {
+                // Everybody from this role up. In the other bot a subscriber stands above a VIP.
+                var from = single switch { 301 => 300, 501 => 500, 601 => 600, _ => single };
+                if (LowToHigh.All(r => r.Role != from)) return No("a role it does not have", unknown, out problem);
+                groups = [.. LowToHigh.Where(r => r.Role >= from).Select(r => r.Group)];
+            }
+            else groups = [Groups.GetValueOrDefault(single, "")];
+        }
+        else groups = [.. listed.Select(r => Groups.GetValueOrDefault(r, "")).Distinct()];
+        if (groups.Contains("@Everyone")) return [];
+        if (groups.Count == 0 || groups.Contains("")) return No("a role it does not have", unknown, out problem);
+
+        var subscribers = groups.IndexOf(BuiltInGroups.Subscribers);
+        if (subscribers >= 0)
+        {
+            var lowest = listed.Count == 0 && fields.Choice("UserRole")?.Number is 600 or 601 || listed.Any(r => r is 600 or 601);
+            if (lowest && fields.Integer("SubscriberTier") is var tier && tier >= 2) groups[subscribers] = tier == 2 ? BuiltInGroups.SubscribersT2 : BuiltInGroups.SubscribersT3;
+            // Nobody may be let in who could not use it before.
+            if (lowest && fields.Text("YouTubeMembershipLevelID") is { Length: > 0 })
+                return No("one YouTube membership level", "Only one YouTube membership level may use it. Cuebot cannot check that.", out problem);
+        }
+        return groups;
+
+        static List<string> No(string what, string why, out (string What, string Why)? problem)
+        {
+            problem = (what, why);
+            return [];
+        }
+    }
+
     /// <summary>The rules, or null when everybody may run it at any time.</summary>
     /// <param name="platform">Set when only one platform may use it.</param>
     public CommandRules? Read(SourceCommand command, ProfileImportDraft item, out string? platform)
@@ -85,48 +135,18 @@ internal sealed class CommandRulesImport(ProfileImportBuilder builder, IImportLi
 
         void Role(SourceFields fields)
         {
-            const string unknown = "Who may use it is not clear: Cuebot has no group for that role.";
-            if (fields.Text("PatreonBenefitID") is { Length: > 0 }) { Unsupported("Patreon benefits", "Only some Patreon members may use it. Cuebot cannot check that."); return; }
-            if (fields.Text("TrovoCustomRole") is { Length: > 0 }) { Unsupported("a role it does not have", unknown); return; }
-
-            List<string> groups;
-            var listed = fields.List("UserRoleList").Select(r => r.Choice?.Number ?? -1).ToList();
-            var exact = builder.Source.Settings.Flag("ExplicitUserRoleRequirements");
+            var exact = builder.Source.Settings.Flag(ExactRoles);
             var eventTier = command.EventType?.Number is 220 or 221;
-            if (MoveReportBuilder.TierProblem(fields, exact && !eventTier) is { } problem) { Unsupported("its subscriber tier", problem); return; }
-            if (listed.Count == 0 && fields.Choice("UserRole")?.Number is { } single)
-            {
-                if (single == 100) return;
-                if (!exact)
-                {
-                    // Everybody from this role up. In the other bot a subscriber stands above a VIP.
-                    var from = single switch { 301 => 300, 501 => 500, 601 => 600, _ => single };
-                    if (LowToHigh.All(r => r.Role != from)) { Unsupported("a role it does not have", unknown); return; }
-                    groups = [.. LowToHigh.Where(r => r.Role >= from).Select(r => r.Group)];
-                }
-                else groups = [Groups.GetValueOrDefault(single, "")];
-            }
-            else groups = [.. listed.Select(r => Groups.GetValueOrDefault(r, "")).Distinct()];
-            if (groups.Contains("@Everyone")) return;
-            if (groups.Count == 0 || groups.Contains("")) { Unsupported("a role it does not have", unknown); return; }
-
-            var subscribers = groups.IndexOf(BuiltInGroups.Subscribers);
-            if (subscribers >= 0)
-            {
-                var lowest = listed.Count == 0 && fields.Choice("UserRole")?.Number is 600 or 601 || listed.Any(r => r is 600 or 601);
-                if (lowest && fields.Integer("SubscriberTier") is var tier && tier >= 2) groups[subscribers] = tier == 2 ? BuiltInGroups.SubscribersT2 : BuiltInGroups.SubscribersT3;
-                if (lowest && fields.Text("YouTubeMembershipLevelID") is { Length: > 0 })
-                {
-                    // Nobody may be let in who could not use it before.
-                    Unsupported("one YouTube membership level", "Only one YouTube membership level may use it. Cuebot cannot check that.");
-                    return;
-                }
-            }
-            if (listed.Contains(400) || listed.Count == 0 && fields.Choice("UserRole")?.Number == 400) item.Note("Regulars are viewers with enough watch time. Set the hours on the Users & Groups page.");
+            var groups = GroupsOf(fields, exact, exact && !eventTier, out var problem);
+            if (problem is { } p) { Unsupported(p.What, p.Why); return; }
+            if (groups.Count == 0) return;
+            if (fields.List("UserRoleList") is var listed && listed.Any(r => r.Choice?.Number == 400) || listed.Count == 0 && fields.Choice("UserRole")?.Number == 400)
+                item.Note("Regulars are viewers with enough watch time. Set the hours on the Users & Groups page.");
             rules.Add(new()
             {
                 Kind = RequirementKind.Roles, Groups = groups,
-                ExactEventTier = eventTier && exact && subscribers >= 0 ? (int)fields.Integer("SubscriberTier", 1) : null,
+                ExactEventTier = eventTier && exact && groups.Any(g => g is BuiltInGroups.Subscribers or BuiltInGroups.SubscribersT2 or BuiltInGroups.SubscribersT3)
+                    ? (int)fields.Integer("SubscriberTier", 1) : null,
             });
         }
 

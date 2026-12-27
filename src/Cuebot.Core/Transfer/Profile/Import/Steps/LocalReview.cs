@@ -48,6 +48,7 @@ internal static class LocalReview
         "RandomActionModel" or "RepeatActionModel" => ContainerSteps.Problem(step),
         "WaitActionModel" => WaitStep.Problem(step),
         "CounterActionModel" => CounterStep.Problem(step),
+        "GameQueueActionModel" => QueueSteps.Problem(step),
         _ => null,
     };
 

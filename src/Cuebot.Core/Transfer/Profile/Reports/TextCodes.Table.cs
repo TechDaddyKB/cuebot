@@ -67,6 +67,7 @@ internal static partial class TextCodes
         ["powerupname"] = "rewardTitle",
         ["predictionoutcome"] = "winningOutcome",
         ["productname"] = "item",
+        ["queueposition"] = "queuePosition",
         ["quotegame"] = "quoteGame",
         ["quotenumber"] = "quoteId",
         ["quotetext"] = "quote",
@@ -99,7 +100,7 @@ internal static partial class TextCodes
 
     private const string RuntimeNames = """
         adisautomatic adnextduration adnextminutes adnexttime adsnoozecount allargs amountnumberdigits argcount argdelimitedcount
-        commandname donationamount donationamountnumberdigits gifthasvisualeffect goalachieved isanonymous lookupavatarurl lookupdisplayname
+        commandname donationamount donationamountnumberdigits gamequeuetotal gifthasvisualeffect goalachieved isanonymous lookupavatarurl lookupdisplayname
         lookupid lookupsuccess lookupusername message messageemotecount messageemotes messageinmychannel messageissharedchat
         messagenocheermotes messagenoemotes messagesourcechannel messagesourcechannelid obsfiltervisible obssourcevisible quotedatetime
         quotelatest quoterandom quotetotal streamchattercount streamcurrentscene streamfollowercount streamgame streamgameid streamgamename
@@ -122,7 +123,7 @@ internal static partial class TextCodes
 
     private const string UserNames = """
         useraccountage useraccountdate useraccountdays useravatar usercolor userfollowage userfollowdate userfollowdays userfollowmonths
-        userfollowyears userinchat userisfollower userismod userissubscriber userisvip userkickid userlastseenage userlastseendate
+        userfollowyears usergamequeueposition userinchat userisfollower userismod userissubscriber userisvip userkickid userlastseenage userlastseendate
         userlastseendays userlastseenprecise userstreamgame userstreamgamename userstreamislive userstreamtitle usersubdurationmonths
         usersubmonths usersubplan usersubstreak usersubtier usertotalchatmessagessent usertwitchcolor usertwitchid userurl useryoutubeid
         userhours userisregular usermins usertime
@@ -136,13 +137,13 @@ internal static partial class TextCodes
         donordrivemilestonedescription donordriveteamdonationamount donordriveteamdonationcount donordriveteamdonationgoal emoteurl
         externalprogramresult gameallpayout gameanswers gamebet gamebetoption gamebetoptions gamebettype gamebetwinningoption
         gamecorrectanswer gamecorrectanswernumber gamehangmananswer gamehangmancurrent gamehangmanfailedguesses gamehitmanname
-        gamelockboxhint gamelockboxinspection gamepayout gamequestion gamequeuetotal gameslotsoutcome gametotalamount gameusertype
+        gamelockboxhint gamelockboxinspection gamepayout gamequestion gameslotsoutcome gametotalamount gameusertype
         gamevalidbettypes gamewinners gamewinnerscount gamewinningbettype gamewordscrambleanswer gamewordscrambleword giveawaytimelimit
         goalnextsegmentamount goalnextsegmentname goalprogressamount goalprogressremaining goalsegmentamount goalsegmentname
         goaltotalamount itemcost itemname itemtotal joysticktokens latestbitscheeredamount latestdonationamount latestraidviewercount
         latestsubscribersubmonths messageemoteurls messageid moderationreason musicplayeralbumart musicplayeralbumcover musicplayerartist
         musicplayerdisplay musicplayerduration musicplayerlength musicplayerstate musicplayertitle outcomename patreontieramount
-        patreontierimage pixelsamount queueposition rahituberstatestatus razoboostminutes razoeventid razogift razosamount razotest
+        patreontierimage pixelsamount rahituberstatestatus razoboostminutes razoeventid razogift razosamount razotest
         redemptionid result resultlinenumber rewardid scriptresult shoutouttarget spellname spellquantity spellvalue spellvaluetotal
         spellvaluetype streambossdamage streambosshealing streambosshealth streamdescription streamfogactivelensid streamfogbeautyon
         streamfogconnected streamfogplayinganim streamfogsource streamgameimage streamissharedchat streamthumbnail
@@ -150,7 +151,7 @@ internal static partial class TextCodes
         targetitemtotal tiltifycampaignurl tiltifydonationamount tiltifydonationgoal tiltifydonationurl tiltifyrewardamount
         tiltifyrewarddescription tiltifyrewardid tiltifyrewardname timersecondsadjusted topsubgifteramount topsubscriberamount
         topsubstreakamount topsubstreaklength totalitems totalspent twitchclipduration twitchcliprandom twitchclipurl useralejopronouns
-        useraltstreamcolor useraltstreamid userbitslifetimeamount userdisplayroles userfulldisplayname usergamequeueposition userid
+        useraltstreamcolor useraltstreamid userbitslifetimeamount userdisplayroles userfulldisplayname userid
         userisspecialtyexcluded userjoystickcolor userjoystickid usermoderationstrikes usernotes userpatreontier userprimaryrole
         userrazoid userroles userstreamgameimage usersubage usersubbadge usersubdate usersubdays usertitle usertotalamountdonated
         usertotalbitscheered usertotalcommandsrun usertotalmonthssubbed usertotalstreamswatched usertotalsubsgifted usertotalsubsreceived

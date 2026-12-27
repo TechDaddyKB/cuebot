@@ -50,10 +50,10 @@ internal sealed class CommandStep : ISourceStepTranslator
     }
 
     /// <summary>The same question for the report. A step that runs a command follows it there.</summary>
-    internal static string? Problem(SourceStep step, Func<Guid, SourceCommand?> find)
+    internal static string? Problem(SourceStep step, SourceProfile source, Func<Guid, SourceCommand?> find)
     {
         if (step.Kind != "CommandActionModel" || step.Fields.Choice("ActionType")?.Number is not (1 or 2 or 8 or 10)) return null;
-        return step.Fields.Id("CommandID") is not { } id ? NotChosen(step.Fields) : find(id) is not { } target ? Gone : CommandImport.HasAction(target) ? null : NotHere;
+        return step.Fields.Id("CommandID") is not { } id ? NotChosen(step.Fields) : find(id) is not { } target ? Gone : CommandImport.HasAction(target, source) ? null : NotHere;
     }
 
     private static string NotChosen(SourceFields fields) =>

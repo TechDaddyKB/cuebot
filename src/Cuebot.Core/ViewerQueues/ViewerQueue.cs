@@ -84,6 +84,9 @@ public sealed partial class ViewerQueue : IPeriodicService, IViewerDataStore, ID
         Changed?.Invoke();
     }
 
+    /// <summary>Writes the settings down now, for an import. Returns why that failed, or null.</summary>
+    internal Exception? TrySave() => _file?.TrySave();
+
     /// <summary>The groups the settings and the "take" step can name.</summary>
     public IReadOnlyList<string> Groups => _roles.Choices;
 

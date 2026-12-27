@@ -6,7 +6,7 @@
     {"key":"11:Goal","status":"differs","targets":[{"kind":"widget","id":"goalladder"},{"kind":"widget","id":"goal"}],"reason":"overlay_live_state_deferred","plan":"done"},
     {"key":"12:Chat","status":"differs","targets":[{"kind":"widget","id":"chatbox"}],"reason":"overlay_chat_widget_differs","plan":"done","sensitive":true},
     {"key":"13:EndCredits","status":"differs","targets":[{"kind":"widget","id":"credits"}],"reason":"overlay_credits_section_trap","plan":"done"},
-    {"key":"14:GameQueue","status":"planned","reason":"action_planned_queue","plan":"phase4.23"},
+    {"key":"14:GameQueue","status":"differs","targets":[{"kind":"widget","id":"viewerqueue"}],"reason":"overlay_widget_settings_differ","plan":"done"},
     {"key":"15:EventList","status":"differs","targets":[{"kind":"widget","id":"eventlist"}],"reason":"overlay_widget_settings_differ","plan":"done"},
     {"key":"16:Leaderboard","status":"differs","targets":[{"kind":"widget","id":"topspenders"}],"reason":"overlay_leaderboard_extras","plan":"done"},
     {"key":"17:Wheel","status":"planned","reason":"action_planned_wheel","plan":"phase4.25"},

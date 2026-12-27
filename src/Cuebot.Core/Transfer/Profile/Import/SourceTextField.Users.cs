@@ -4,6 +4,7 @@ using Cuebot.Core.Points;
 using Cuebot.Core.Transfer.Profile.Reports;
 using Cuebot.Core.Users;
 using Cuebot.Core.Users.WatchTime;
+using Cuebot.Core.ViewerQueues;
 
 namespace Cuebot.Core.Transfer.Profile.Import;
 
@@ -141,6 +142,8 @@ internal sealed partial class SourceTextField
             case "hours": return Watch() is { } h ? (h.Minutes / 60).ToString(Inv) : null;
             case "mins": return Watch() is { } m ? (m.Minutes % 60).ToString(Inv) : null;   // what is left after the hours
             case "isregular": return Watch() is { } r ? r.IsRegular ? "True" : "False" : null;
+            case "gamequeueposition" when id.Length > 0 && platform.Length > 0 && run.Services.Queue is { } queue:
+                return queue.PositionOf(QueuedViewer.Of(platform, id, person.Login)) is > 0 and var place ? place.ToString(Inv) : "not in the queue";
             case "totalchatmessagessent": return saved?.MessageCount.ToString(Inv);
             case "inchat" when id.Length > 0 && run.Services.Users is not null && run.Present.Value is not null:
                 return Present.Any(u => Same(u.Platform, platform) && Same(u.UserId, id)) ? "True" : "False";
@@ -219,6 +222,9 @@ internal sealed partial class SourceTextField
     }
 
     private static string HoursAndMinutes(long minutes) => FormattableString.Invariant($"{minutes / 60} Hours & {minutes % 60} Mins");
+
+    private string? QueueUsers(int? count) => count is null || run.Services.Queue is not { } queue ? null
+        : queue.Viewers.Take(Math.Min(count.Value, ViewerQueue.MostShown)).ToArray() is { Length: > 0 } waiting ? GetQueueStep.Mentions(waiting) : "No users found";
 
     private string? TimeLeaders(int? count)
     {

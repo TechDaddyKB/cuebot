@@ -116,7 +116,7 @@ public sealed class SourceStepContext
 
     /// <summary>The Cuebot action of a command of the source, for a setting that names an action. Null when there is none.</summary>
     public string? Action(Guid command) =>
-        Builder.FindCommand(command) is { } found && CommandImport.HasAction(found) ? Builder.IdOf(found.Id, CommandImport.ActionRole).ToString("D") : null;
+        Builder.FindCommand(command) is { } found && CommandImport.HasAction(found, Builder.Source) ? Builder.IdOf(found.Id, CommandImport.ActionRole).ToString("D") : null;
 
     /// <summary>The Cuebot chat command of a command of the source, or null when it has none.</summary>
     public string? Command(Guid command) =>
@@ -164,7 +164,7 @@ internal sealed class SourceStepTranslators
 
     public SubActionDefinition Translate(SourceStep step, SourceStepContext context)
     {
-        if (step.Enabled && LocalReview.Difference(step) is { } note) context.Item.Note(note);
+        if (step.Enabled && (LocalReview.Difference(step) ?? QueueSteps.Difference(step, context.Settings)) is { } note) context.Item.Note(note);
         if (step.Enabled && LocalReview.MissingFile(step) is { } problem) context.Item.KeepOff(problem);
         var result = Find(step, context);
         SubActionDefinition made;
