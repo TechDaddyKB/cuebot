@@ -80,7 +80,7 @@ internal static class WidgetNode
         globalThis.SE_API = window.SE_API;
         globalThis.document = fake({ createElement: element, getElementById, head: element("head"), readyState: "complete" });
         globalThis.setTimeout = (fn, ms) => { timers.push({ fn, at: clock + (Number(ms) || 0) }); return timers.length; };
-        globalThis.clearTimeout = () => {};
+        globalThis.clearTimeout = (id) => { if (timers[id - 1]) timers[id - 1].done = true; };
         globalThis.setInterval = () => 0;
         globalThis.clearInterval = () => {};
         globalThis.requestAnimationFrame = (fn) => { frames.push(fn); return frames.length; };

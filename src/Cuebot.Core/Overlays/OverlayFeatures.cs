@@ -32,6 +32,10 @@ public static class OverlayFeatures
         services.AddSingleton(sp => new OverlayAlertQueue(sp.GetRequiredService<OverlayFeed>()));
         services.AddSingleton<ISubActionHandler, AlertQueueSubAction>();
         services.AddSingleton<ISubActionHandler, ShowAlertSubAction>();
+        services.AddSingleton<OverlayLive>();
+        services.AddSingleton<ISubActionHandler, LayerStep>();
+        services.AddSingleton<ISubActionHandler, ShowOnceStep>();
+        services.AddSingleton<ISubActionHandler, StopOnceStep>();
         services.AddSingleton(sp => new OverlayEventBridge(sp.GetRequiredService<EventBus>(), sp.GetRequiredService<OverlayFeed>(),
             sp.GetServices<IOverlayEventAdapter>(), sp.GetRequiredService<AppLog>(), sp.GetService<EmoteService>(),
             sp.GetService<Chat.Pronouns.PronounService>(), sp.GetService<Chat.AccountStandings>())

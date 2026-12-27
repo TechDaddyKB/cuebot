@@ -43,7 +43,7 @@ A **sub-action** is one step of an action: the "then do this" part. An action ru
 | [Now playing](now-playing.md) | 2 |
 | [OBS](obs.md) | 99 |
 | [OBSBOT](obsbot.md) | 24 |
-| [Overlays](overlays.md) | 2 |
+| [Overlays](overlays.md) | 5 |
 | [Patreon](patreon.md) | 3 |
 | [PNGTuber Remix](pngtuber-remix.md) | 12 |
 | [Points](points.md) | 20 |

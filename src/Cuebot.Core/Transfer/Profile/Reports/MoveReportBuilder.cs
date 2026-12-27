@@ -32,7 +32,7 @@ public sealed partial class MoveReportBuilder
     {
         (_profile, _catalog, _cancel, _speech, _links, _voiceNames, _steps, _names) = (profile, catalog, cancel, speech, links,
             voices is null ? null : new VoiceNames(profile.Info.Id, voices),
-            new StepDestinations(catalog, profile.Settings.Choice("DefaultStreamingSoftware")?.Number, profile.Widgets), new TextCodeNames(profile));
+            new StepDestinations(catalog, profile.Settings.Choice("DefaultStreamingSoftware")?.Number, profile.Widgets, profile.OverlayPages), new TextCodeNames(profile));
         foreach (var command in profile.Commands)
             if (command.OwnId is { } id) _own.TryAdd(id, command);
     }

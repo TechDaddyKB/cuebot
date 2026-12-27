@@ -159,7 +159,7 @@ internal sealed class SourceStepTranslators
     {
         foreach (var translator in translators)
             foreach (var kind in translator.Kinds) _byKind[kind] = translator;
-        _rules = new StepDestinations(_catalog, profile.Settings.Choice("DefaultStreamingSoftware")?.Number, profile.Widgets);
+        _rules = new StepDestinations(_catalog, profile.Settings.Choice("DefaultStreamingSoftware")?.Number, profile.Widgets, profile.OverlayPages);
     }
 
     public SubActionDefinition Translate(SourceStep step, SourceStepContext context)

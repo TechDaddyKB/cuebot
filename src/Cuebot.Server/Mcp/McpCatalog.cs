@@ -288,6 +288,9 @@ public sealed class McpCatalog(ApiOperations ops, ServerServices services)
           design fields are merged; variations (when given) replace the list. A variation is
           {name, param (amount, tier, platform, name, gifted, bulk, currency, message), op (atLeast, exact, between, is, contains),
           value, value2, chance, design (only the fields that differ)}; the first match wins (randomPick picks among matches).
+        - Use overlays.layer for a layer (overlay GUID/layer GUID/exact layer name), overlays.showOnce for temporary
+          text or media and overlays.stopOnce to stop it. Use the overlay GUID, never the browser source token.
+          Live changes reset 15 minutes after the last platform goes offline, or when Cuebot restarts. Saving changes the design.
         - The custom type is used by actions with the "Show alert" sub-action (overlays.showAlert) for any trigger.
         - emulate_event {platform: twitch, kind: raid} shows a sample on the overlays without running actions. Besides
           twitch, kick, rumble and youtube there are donations (tip, merch, charity), kofi (tip, membership, resub, shop,

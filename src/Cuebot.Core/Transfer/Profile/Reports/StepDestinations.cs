@@ -18,12 +18,18 @@ internal sealed class StepDestinations
     private readonly long? _defaultSoftware;
 
     private readonly IReadOnlyList<SourceWidget> _widgets;
+    private readonly IReadOnlyList<SourceOverlayPage> _pages;
+
+    public OverlayStepPlan OverlayPlan(SourceFields fields) => OverlayStepPlan.For(fields, _widgets, _pages);
 
     /// <param name="widgets">The overlay widgets of the source, for steps that change one.</param>
-    public StepDestinations(ProfileDestinationCatalog catalog, long? defaultSoftware = null, IReadOnlyList<SourceWidget>? widgets = null)
+    /// <param name="pages">Overlay endpoints for temporary items.</param>
+    public StepDestinations(ProfileDestinationCatalog catalog, long? defaultSoftware = null, IReadOnlyList<SourceWidget>? widgets = null,
+        IReadOnlyList<SourceOverlayPage>? pages = null)
     {
         _catalog = catalog;
         _widgets = widgets ?? [];
+        _pages = pages ?? [];
         _defaultSoftware = defaultSoftware;
         _modes = catalog.ByArea[DestinationArea.Action].Select(e =>
         {
@@ -113,6 +119,8 @@ internal sealed class StepDestinations
         if (step.Kind != "OverlayActionModel") return checks;
         if (Find(step).Count > 1)
             return [new(MoveOutcome.NeedsALook, "This step names several overlay items. Choose which one it should change.", true)];
+        if (step.Fields.Id("WidgetID") is not null || OverlayStepPlan.Temporary(step.Fields.Map("OverlayItemV3")))
+            return checks.Concat(OverlayPlan(step.Fields).Checks);
         if (step.Fields.Id("PersistentTimerID") is not null && Timer(step.Fields) is null) checks = checks.Append(new(MoveOutcome.NeedsYou, "The timer of this step did not come over.", true));
         if (step.Fields.Id("GoalID") is not null && Goal(step.Fields) is null) checks = checks.Append(new(MoveOutcome.NeedsYou, "Cuebot counts this goal by itself, or it did not come over, so a step cannot add to it.", true));
         return checks;

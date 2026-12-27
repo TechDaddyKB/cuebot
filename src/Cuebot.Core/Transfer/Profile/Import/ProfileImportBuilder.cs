@@ -49,6 +49,7 @@ public sealed class ProfileImportBuilder
     internal Dictionary<string, ImportedVoice> SpeechAliases { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     internal Dictionary<string, string> SharedVariables { get; } = new(StringComparer.OrdinalIgnoreCase);
+    internal bool UsesDefaultOverlay { get; set; }
 
     internal Dictionary<string, ImportedCounter> Counters { get; } = new(StringComparer.OrdinalIgnoreCase);
 
