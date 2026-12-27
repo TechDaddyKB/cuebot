@@ -177,6 +177,13 @@ click **Set**.
 
 Deleting the variable on this page removes its extras too.
 
+**Counters you move from another bot** keep decimal values and can start over at zero. Cuebot skips numbers above
+1,000,000,000,000,000 or below −1,000,000,000,000,000. If a name is taken, look for a number after it, like **wins2**.
+
+For each text file, check the suggested path in **Cuebot counters** in your documents folder. Create the folder if it
+doesn't exist, or choose a new file in an existing folder. Use a different file for each profile. Click **Set** to allow
+Cuebot to write that file, then point OBS at it. Undoing the import leaves the text file on your computer.
+
 ## Viewer variables
 
 A **user variable** belongs to one viewer. "CozyCass has 3 hugs, Kitsune has 7." They are not written with signs in

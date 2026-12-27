@@ -174,9 +174,31 @@ internal sealed class QueueImport(ProfileImportBuilder builder)
     private readonly bool _allUnlocked = builder.Source.Settings.Flag("UnlockAllCommands");
     private readonly SortedDictionary<string, string> _used = new(StringComparer.Ordinal);
     private readonly Dictionary<Guid, bool> _shows = [];
+    private readonly bool _pausesWelcomes = PausesWelcomes(builder.Source);
+    private bool _welcomesWait;
+
+    internal const string Welcome = "welcome";
+    internal const string WelcomeNote = "Welcome commands share a separate queue so you can pause them together. If one needs to wait, they all run one at a time.";
+
+    internal static bool IsWelcome(SourceCommand command) => command.Kind == "EventCommandModel" && command.EventType?.Number == 59;
+
+    /// <summary>A step pauses or resumes the welcome commands on their own. The report asks the same question.</summary>
+    internal static bool PausesWelcomes(SourceProfile profile) => profile.Commands.Where(CommandImport.HasAction)
+        .SelectMany(c => c.Steps).SelectMany(s => s.All())
+        .Any(s => s.Kind == "CommandActionModel" && s.Fields.Choice("ActionType")?.Number is 11 or 12);
 
     public void Assign(SourceCommand command, ActionDefinition action, ProfileImportDraft item)
     {
+        if (_pausesWelcomes && IsWelcome(command))
+        {
+            var waits = !(_allUnlocked || command.Unlocked || _mode == 4 || _mode == 2 && !ShowsSomething(command));
+            // All welcomes share one queue. Keep it blocking if any of them needs to wait.
+            _welcomesWait |= waits;
+            action.Concurrent = !waits;
+            action.Queue = builder.IdOf(Source, Welcome).ToString("D");
+            item.Note(WelcomeNote);
+            return;
+        }
         if (_allUnlocked || command.Unlocked || _mode == 4)
         {
             action.Concurrent = true;
@@ -208,17 +230,19 @@ internal sealed class QueueImport(ProfileImportBuilder builder)
         }
     }
 
-    private static SourceId Source { get; } = new(SourceSection.Settings, "queues");
+    internal static SourceId Source { get; } = new(SourceSection.Settings, "queues");
 
     public void Finish()
     {
-        if (_used.Count == 0) return;
+        if (_used.Count == 0 && !_pausesWelcomes) return;
         var item = builder.Item(Source, "Queues for imported actions", MoveGroup.Settings, "Queues");
         foreach (var (key, name) in _used)
         {
             var id = builder.IdOf(Source, key);
             item.Put(QueueStore.Id, key, new QueueDefinition { Id = id, Name = builder.NameFor(QueueStore.Id, id, $"{name} (imported)"), Blocking = true });
         }
+        if (_pausesWelcomes)
+            item.Put(QueueStore.Id, Welcome, new QueueDefinition { Id = builder.IdOf(Source, Welcome), Name = builder.WelcomeQueue, Blocking = _welcomesWait });
     }
 
     /// <summary>Itself, or a command it runs and waits for.</summary>

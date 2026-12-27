@@ -44,6 +44,7 @@ internal sealed class TwitchStep() : ServiceStep("TwitchActionModel")
             25 => ChatSettings(f, context),
             26 => [Do("warn", ("user", user), ("reason", context.Text(f.Text("WarnReason")) is { } reason && reason.Trim().Length > 0 ? reason : "Please follow the rules of this chat."))],
             27 or 28 => [Do("setShieldMode", ("enabled", YesNo(mode == 27)))],
+            29 => [Do("sendPinnedMessage", ("message", context.Text(f.Text("PinMessageText"))))],
             30 => [Do("unpinMessage")],
             31 => [Do("addSuspiciousStatus", ("user", user), ("status", f.Choice("SuspiciousUserStatus")?.Number == 1 ? "Restricted" : "Active Monitoring"))],
             32 => [Do("removeSuspiciousStatus", ("user", user))],

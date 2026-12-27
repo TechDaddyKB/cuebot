@@ -3249,13 +3249,21 @@ class Cuebot:
         Gives back: Nothing.
         Same as cb.call(\"twitch.sendGuestStarInvite\", ...).
         """
-    def twitch_send_message(self, message: Any, *, send_as: Any = None) -> Any:
+    def twitch_send_message(self, message: Any, *, send_as: Any = None, message_id_variable: Any = None) -> Any:
         """Sends a message in your Twitch chat. Empty text is skipped. Fails when Twitch is not connected.
 
         message: What to say, like \"Thanks for the follow!\"
         send_as: Optional. Who sends it: \"Default\" (your bot account when it is signed in, otherwise you), \"Bot\" or \"Broadcaster\".
-        Gives back: Nothing.
+        message_id_variable: Optional. A variable name, without percent signs. The id of the sent message is saved in it.
+        Gives back: An object with the variable and its new value if it changed. Otherwise nothing.
         Same as cb.call(\"twitch.sendMessage\", ...).
+        """
+    def twitch_send_pinned_message(self, message: Any) -> Any:
+        """Sends a message as the broadcaster and pins it for 20 minutes. If Twitch cannot pin it, nothing is sent. In Shared Chat, all channels see the message.
+
+        message: What to write in chat, up to 500 characters. Empty text is skipped.
+        Gives back: Nothing.
+        Same as cb.call(\"twitch.sendPinnedMessage\", ...).
         """
     def twitch_send_shoutout(self, *, user: Any = None) -> Any:
         """Sends an official Twitch shoutout to another channel, so your viewers can follow them with one click. Fails when Twitch is not connected.

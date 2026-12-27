@@ -92,6 +92,15 @@ public sealed class ServiceStepTests(ServiceStepWorld world) : IClassFixture<Ser
     }
 
     [Fact]
+    public void A_pinned_message_is_the_one_that_was_just_sent()
+    {
+        var send = world.Step("Twitch 29");
+        Assert.Equal("twitch.sendPinnedMessage", send.Type);
+        Assert.Equal("Read the rules", send.Parameters["message"]);
+        Assert.Equal(StepRiskCatalog.ForStep("twitch.pinMessage"), StepRiskCatalog.ForStep(send.Type));
+    }
+
+    [Fact]
     public void Every_mode_of_the_list_has_a_row()
     {
         var rows = ServiceStepWorld.All.Select(r => r.Kind + "/" + (JsonNode.Parse("{" + r.Fields.Replace('\'', '"') + "}")!["ActionType"]?.ToString() ?? "")).ToHashSet();

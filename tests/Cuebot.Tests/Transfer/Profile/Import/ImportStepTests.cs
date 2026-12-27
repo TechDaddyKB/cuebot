@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Cuebot.Core.Actions;
+using Cuebot.Core.BuiltIn;
 using Cuebot.Core.Commands;
 using Cuebot.Core.Transfer;
 using Cuebot.Core.Transfer.Profile;
@@ -108,7 +109,7 @@ public sealed class ImportStepTests : IAsyncLifetime
         var steps = await StepsAsync(Count(), Count("1.5"), Count(name: "gone"),
             Step("SpecialIdentifierActionModel", 12, new() { ["SpecialIdentifierName"] = "wins", ["ReplacementText"] = "1", ["MakeGloballyUsable"] = true }));
         Assert.Equal("wins2", steps[0].Parameters["name"]);
-        AssertPlaceholder(steps[1]);
+        Assert.Equal(("wins2", "1.5"), (steps[1].Parameters["name"], steps[1].Parameters["value"]));
         Assert.Equal("core.comment", steps[2].Type);
         Assert.Equal("wins3", steps[3].Parameters["name"]);
         Assert.Equal(100, await RunAsync());
@@ -238,7 +239,11 @@ public sealed class ImportStepTests : IAsyncLifetime
         Assert.Equal(["core.setActionQueuePause", "core.setActionQueuePause", "core.stop"], new[] { steps[7], steps[8], steps[9] }.Select(s => s.Type));
         Assert.Equal(("commands.setCooldown", "20"), (steps[10].Type, steps[10].Parameters["seconds"]));
         Assert.Equal("commands.setCooldown", steps[11].Type);
-        foreach (var index in new[] { 6, 12, 13, 14, 15 }) AssertPlaceholder(steps[index]);
+        Assert.Equal(("core.cancelRuns", CancelRunsSubAction.AllActions, "false"), (steps[6].Type, steps[6].Parameters["target"], steps[6].Parameters["keepThisRun"]));
+        Assert.Equal(StepRisk.ShowCritical, StepRiskCatalog.ForStep(steps[6].Type));
+        Assert.True(StepApproval.IsLocked(H.Action("Test")));
+        Assert.Equal("core.setActionQueuePause", steps[13].Type);
+        foreach (var index in new[] { 12, 14, 15 }) AssertPlaceholder(steps[index]);
     }
 
     [Fact]

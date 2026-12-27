@@ -69,9 +69,10 @@ internal sealed class HelixClient(HttpClient http, Uri helixBase, ITwitchTokenSo
     /// Sends a chat message and returns its id; throws when Twitch drops it (e.g. AutoMod, duplicate, rate limit).
     /// </summary>
     public async Task<string> SendChatMessageAsync(string broadcasterId, string senderId, string message, CancellationToken ct,
-        string? replyToMessageId = null)
+        string? replyToMessageId = null, bool pin = false)
     {
-        object body = string.IsNullOrEmpty(replyToMessageId)
+        object body = pin ? new { broadcaster_id = broadcasterId, sender_id = senderId, message, pin = true }
+            : string.IsNullOrEmpty(replyToMessageId)
             ? new { broadcaster_id = broadcasterId, sender_id = senderId, message }
             : new { broadcaster_id = broadcasterId, sender_id = senderId, message, reply_parent_message_id = replyToMessageId };
         var json = await RequestAsync(HttpMethod.Post, "chat/messages", null, body, "Sending chat message", ct).ConfigureAwait(false);

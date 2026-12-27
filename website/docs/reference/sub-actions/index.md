@@ -70,7 +70,7 @@ A **sub-action** is one step of an action: the "then do this" part. An action ru
 | [System](system.md) | 6 |
 | [T.I.T.S.](t-i-t-s.md) | 8 |
 | [Timers](timers.md) | 4 |
-| [Twitch](twitch.md) | 126 |
+| [Twitch](twitch.md) | 127 |
 | [Users](users.md) | 7 |
 | [Variables](variables.md) | 11 |
 | [veadotube](veadotube.md) | 6 |

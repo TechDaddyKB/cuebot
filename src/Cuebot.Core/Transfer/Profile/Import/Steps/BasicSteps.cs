@@ -158,9 +158,9 @@ internal sealed class CounterStep : ISourceStepTranslator
 {
     public IReadOnlyCollection<string> Kinds { get; } = ["CounterActionModel"];
 
-    internal static string? Problem(SourceStep step) => step.Fields.Choice("ActionType")?.Number is 0 or 2
-        && StepTexts.TryNumber(step.Fields.Text("Amount") ?? step.Fields["Amount"]?.Number?.ToString(CultureInfo.InvariantCulture) ?? "", out var number) && number != decimal.Truncate(number)
-        ? "Counters with decimals come with a later part of the move." : null;
+    /// <summary>The step adds or sets a fraction that is written in it.</summary>
+    internal static bool Fraction(SourceStep step) => step.Fields.Choice("ActionType")?.Number is 0 or 2
+        && StepTexts.TryNumber(step.Fields.Text("Amount") ?? step.Fields["Amount"]?.Number?.ToString(CultureInfo.InvariantCulture) ?? "", out var number) && number != decimal.Truncate(number);
 
     public StepTranslation Translate(SourceStep step, SourceStepContext context)
     {
@@ -174,7 +174,7 @@ internal sealed class CounterStep : ISourceStepTranslator
         var amount = context.Text(step.Fields.Text("Amount") ?? (step.Fields["Amount"]?.Number is { } saved ? saved.ToString(CultureInfo.InvariantCulture) : "")).Trim();
         if (StepTexts.TryNumber(amount, out var number))
         {
-            amount = StepTexts.Text(number);
+            amount = number.ToString("0.############################", CultureInfo.InvariantCulture);
         }
         else if (StepTexts.IsFixed(amount)) return StepTranslation.Nothing("Its amount is not a number.");
         return Set(mode == 0 ? "Increment" : "Value", amount);

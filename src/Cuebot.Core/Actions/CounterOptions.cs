@@ -3,17 +3,19 @@ using System.Text.Json.Serialization;
 namespace Cuebot.Core.Actions;
 
 /// <summary>
-/// Extras a saved global variable used as a counter can have, kept apart from its value in counters.json. Both are off
+/// Extras a saved global variable used as a counter can have, kept apart from its value in counters.json. All are off
 /// unless the streamer sets them.
 /// </summary>
 /// <param name="ResetOnStart">The value becomes 0 every time Cuebot starts.</param>
 /// <param name="TextFile">A file (full path, used exactly as typed) that always holds the value, for example for OBS.</param>
+/// <param name="Decimals">The counter counts in fractions: a result that is whole again is kept as 3, not as 3.0.</param>
 public sealed record CounterOptions(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool ResetOnStart = false,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? TextFile = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? TextFile = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Decimals = false)
 {
     [JsonIgnore]
-    public bool IsDefault => !ResetOnStart && TextFile is null;
+    public bool IsDefault => !ResetOnStart && TextFile is null && !Decimals;
 }
 
 public static class CounterValues
@@ -34,6 +36,11 @@ public static class CounterValues
         try
         {
             var value = (decimal)number;
+            // The cast smooths out floating point noise, but can also erase a large number's entire fraction.
+            if (Math.Abs(number) >= 1e13 && value == decimal.Truncate(value) && number != Math.Truncate(number)
+                && decimal.TryParse(number.ToString("R", System.Globalization.CultureInfo.InvariantCulture),
+                    System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var precise))
+                value = precise;
             return value == 0 ? null : value;
         }
         catch (OverflowException)

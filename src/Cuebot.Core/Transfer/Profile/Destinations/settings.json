@@ -91,7 +91,7 @@
     {"key":"SettingsV3Model.CommandGroups","status":"planned","targets":[{"kind":"store","id":"ProfileService"}],"reason":"setting_timer_rules_planned","plan":"phase1.7"},
     {"key":"SettingsV3Model.CommandServiceLockType","status":"planned","targets":[{"kind":"feature","id":"CommandService"}],"reason":"setting_command_rules_planned","plan":"phase1.6"},
     {"key":"SettingsV3Model.CooldownGroupAmounts","status":"planned","targets":[{"kind":"feature","id":"CooldownTracker"}],"reason":"setting_command_rules_planned","plan":"phase1.6"},
-    {"key":"SettingsV3Model.Counters","status":"planned","targets":[{"kind":"store","id":"GlobalVariables"}],"reason":"setting_counters_planned","plan":"phase3.19"},
+    {"key":"SettingsV3Model.Counters","status":"works","targets":[{"kind":"store","id":"GlobalVariables"}],"reason":"exact_match","plan":"done"},
     {"key":"SettingsV3Model.Currency","status":"planned","targets":[{"kind":"store","id":"PointsService"}],"reason":"setting_community_currency","plan":"phase3.17"},
     {"key":"SettingsV3Model.CustomUsernameRoleColors","status":"kept","targets":[{"kind":"store","id":"ChatPageSettings"}],"reason":"setting_chat_appearance_differs","plan":"notPlanned"},
     {"key":"SettingsV3Model.DashboardItems","status":"kept","targets":[{"kind":"store","id":"DashboardSettings"}],"reason":"setting_dashboard_differs","plan":"notPlanned"},

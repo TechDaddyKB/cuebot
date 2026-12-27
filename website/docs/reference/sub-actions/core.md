@@ -5,11 +5,11 @@
 
 ## Cancel running actions
 
-Stops runs of an action that are going on right now, and the ones waiting in its queue. A run stops at its next step or wait, so a step already in progress finishes. An action that is waiting for a cancelled run stops too.
+Stops runs of an action, or of all actions, that are going on right now, and the ones waiting in a queue. A run stops at its next step or wait, so a step already in progress finishes. An action that is waiting for a cancelled run stops too.
 
 | Setting | What to put in |
 | --- | --- |
-| **Cancel runs of** | This action, or Chosen action to name another one. Options: This action, Chosen action. Starts as: `This action`. |
+| **Cancel runs of** | This action, Chosen action to name another one, or All actions to stop everything. Options: This action, Chosen action, All actions. Starts as: `This action`. |
 | **Action** | With Chosen action: the action's name. |
 | **Also cancel queued runs** | Tick to also cancel runs still waiting in a queue. Untick to stop only the ones already running. Starts as: `true`. |
 | **Leave this run alone** | Tick to keep this run (and the action that started it) going. Untick to stop this run as well. Starts as: `true`. |

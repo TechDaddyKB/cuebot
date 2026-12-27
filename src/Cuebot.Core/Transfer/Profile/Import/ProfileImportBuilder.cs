@@ -119,6 +119,20 @@ public sealed class ProfileImportBuilder
         return name;
     }
 
+    private string? _welcomeQueue;
+
+    /// <summary>The name of the queue for welcome commands, which steps pause and resume by themselves.</summary>
+    internal string WelcomeQueue
+    {
+        get
+        {
+            if (_welcomeQueue is not null) return _welcomeQueue;
+            var id = IdOf(QueueImport.Source, QueueImport.Welcome);
+            // A queue from an earlier import keeps the name the streamer gave it since.
+            return _welcomeQueue = Profile.Queues.FirstOrDefault(q => q.Id == id)?.Name ?? NameFor(QueueStore.Id, id, "Welcome commands (imported)");
+        }
+    }
+
     private IEnumerable<(Guid Id, string Name)> Names(string store) => store switch
     {
         ActionStore.Id => Profile.Actions.Select(a => (a.Id, a.Name)),
@@ -140,4 +154,5 @@ internal sealed record CountedRows(SourceId Item, SourceId Source, string Name, 
 /// <summary>A counter of the source.</summary>
 /// <param name="Variable">The global variable that holds it, or null.</param>
 /// <param name="Problem">Why there is none.</param>
-internal sealed record ImportedCounter(string? Variable, string? Problem);
+/// <param name="Decimals">It counts in fractions.</param>
+internal sealed record ImportedCounter(string? Variable, string? Problem, bool Decimals = false);

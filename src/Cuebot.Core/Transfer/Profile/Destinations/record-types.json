@@ -67,7 +67,7 @@
     {"key":"Record:ConsumablesActionModel","status":"needsYou","reason":"check_mode","plan":"phase3.14","sensitive":true},
     {"key":"Record:CooldownRequirementModel","status":"planned","targets":[{"kind":"feature","id":"CooldownTracker"}],"reason":"req_cooldown_groups","plan":"phase1.6"},
     {"key":"Record:CounterActionModel","status":"needsYou","reason":"check_mode","plan":"phase3.14","sensitive":true},
-    {"key":"Record:CounterModel","status":"planned","targets":[{"kind":"store","id":"GlobalVariables"}],"reason":"setting_counters_planned","plan":"phase3.19"},
+    {"key":"Record:CounterModel","status":"works","targets":[{"kind":"store","id":"GlobalVariables"}],"reason":"exact_match","plan":"done"},
     {"key":"Record:CrowdControlEffectCommandModel","status":"needsYou","targets":[{"kind":"trigger","id":"crowdcontrol.effectSuccess"}],"reason":"event_reconnect_service","reasonArg":"Crowd Control","plan":"phase3.14"},
     {"key":"Record:CurrencyModel","status":"planned","targets":[{"kind":"store","id":"PointsService"}],"reason":"setting_community_currency","plan":"phase3.17"},
     {"key":"Record:CurrencyRequirementModel","status":"planned","targets":[{"kind":"subAction","id":"points.check"},{"kind":"subAction","id":"points.spend"}],"reason":"req_check_charge_refund","plan":"phase1.6"},

@@ -35,6 +35,7 @@ internal static class LocalReview
         "ConsumablesActionModel" when step.Fields.Integer("ActionType") is 2 or 4 && step.Fields.Flag("UsersMustBePresent", true)
             && !string.IsNullOrWhiteSpace(step.Fields.Text("Username")) => "Cuebot changes these points only for a viewer who chatted a short while ago.",
         "ModerationActionModel" when step.Fields.Integer("ActionType") is 0 or 1 or 3 => "Cuebot never times out or bans moderators and VIPs.",
+        "CommandActionModel" when step.Fields.Choice("ActionType")?.Number == 11 => "A step that resumes every queue also resumes the welcome queue.",
         _ => null,
     };
 
@@ -47,7 +48,6 @@ internal static class LocalReview
         "ConsumablesActionModel" or "ModerationActionModel" => ViewerSteps.Problem(step),
         "RandomActionModel" or "RepeatActionModel" => ContainerSteps.Problem(step),
         "WaitActionModel" => WaitStep.Problem(step),
-        "CounterActionModel" => CounterStep.Problem(step),
         _ => null,
     };
 

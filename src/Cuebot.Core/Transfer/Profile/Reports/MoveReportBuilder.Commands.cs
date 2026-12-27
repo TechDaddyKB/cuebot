@@ -25,6 +25,7 @@ public sealed partial class MoveReportBuilder
 
     private readonly Dictionary<Guid, Draft> _commands = [];
     private readonly List<(Draft Caller, Guid Called)> _calls = [];
+    private bool? _pausesWelcomes;
 
     private void Commands()
     {
@@ -54,6 +55,8 @@ public sealed partial class MoveReportBuilder
         if (!command.IsKnown) draft.Add(MoveOutcome.NeedsALook, inside, "Cuebot does not know this kind of command.");
         else Judge(draft, _catalog.Lookup(DestinationArea.RecordType, RecordPrefix + command.Kind), inside, silentWhenReady: true);
         if (Import.CommandStarts.Problem(command) is { } startProblem) draft.Add(MoveOutcome.NeedsYou, inside + "Start", startProblem);
+        if (Import.QueueImport.IsWelcome(command) && (_pausesWelcomes ??= Import.QueueImport.PausesWelcomes(_profile)))
+            draft.Add(MoveOutcome.Differs, inside + "Start", Import.QueueImport.WelcomeNote);
         if (command.Kind == "EventCommandModel")
             Judge(draft, command.EventType is { Number: >= 0 and <= int.MaxValue } start ? _catalog.LookupEvent((int)start.Number) : _catalog.Lookup(DestinationArea.Event, ""), inside + "Event");
 

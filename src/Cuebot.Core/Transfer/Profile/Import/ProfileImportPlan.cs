@@ -96,6 +96,9 @@ public sealed record ProfileImportOptions
 
     /// <summary>Go on when the backup of Cuebot's own data fails. Only after asking the streamer.</summary>
     public bool ContinueWithoutBackup { get; init; }
+
+    /// <summary>Where the text files of counters are proposed; null for "Cuebot counters" in the documents folder.</summary>
+    public string? CounterFolder { get; init; }
 }
 
 /// <summary>What an import would do. Making it changed nothing.</summary>
