@@ -522,7 +522,14 @@ public sealed class TwitchService : IConnectable, IAsyncDisposable, Cuebot.Core.
         else if (e.Type == TwitchEventTypes.StreamOffline) SetStreamLive(false);
         var routedEvents = _router.Route(e);   // first, so a session that just ended forgets its channels before the lookup below
         LookUpSharedChatUsers(e);
-        foreach (var routed in routedEvents) _bus.Publish(routed);
+        PublishRouted(_bus, routedEvents);
+    }
+
+    /// <summary>What was made from a chat message (a pyramid) does not go out when auto-moderation kept the message back.</summary>
+    internal static void PublishRouted(EventBus bus, IReadOnlyList<BotEvent> events)
+    {
+        foreach (var e in events)
+            if (!bus.TryPublish(e) && e.Type == TwitchEventTypes.ChatMessage) return;
     }
 
     /// <summary>Fetches the name and picture of shared chat channels Cuebot has not seen, without holding up the event.</summary>
