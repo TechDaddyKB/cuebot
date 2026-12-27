@@ -314,11 +314,12 @@ private fun SendBox(vm: ChatViewModel, state: ChatViewModel.UiState, compact: Bo
     fun submit() {
         if (enabled) scope.launch { vm.send(state.draft) }
     }
-    val target: @Composable () -> Unit = {
+    val target: @Composable (Boolean) -> Unit = { brief ->
         Box {
             TextButton(onClick = { picking = true }, contentPadding = androidx.compose.foundation.layout.PaddingValues(4.dp),
                 modifier = Modifier.testTag("chat-send-to")) {
-                Text(if (state.sendTo == ChatViewModel.ALL) "To: All platforms" else "To: ${state.sendTo}")
+                Text(if (state.sendTo != ChatViewModel.ALL) "To: ${state.sendTo}" else if (brief) "To: All" else "To: All platforms",
+                    maxLines = 1, softWrap = false)
                 Icon(Icons.Filled.ArrowDropDown, contentDescription = "Choose where to send")
             }
             DropdownMenu(expanded = picking, onDismissRequest = { picking = false }) {
@@ -366,18 +367,19 @@ private fun SendBox(vm: ChatViewModel, state: ChatViewModel.UiState, compact: Bo
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Row(Modifier.widthIn(max = this@BoxWithConstraints.maxWidth * 0.6f).horizontalScroll(rememberScrollState()),
                         verticalAlignment = Alignment.CenterVertically) {
-                        target()
-                        sender(this@BoxWithConstraints.maxWidth < 640.dp)
+                        val brief = this@BoxWithConstraints.maxWidth < 640.dp
+                        target(brief)
+                        sender(brief)
                     }
                     Box(Modifier.weight(1f).padding(start = 8.dp)) { input() }
                 }
             } else {
                 if (compact) {
                     Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-                        target()
+                        target(false)
                         sender(narrow)
                     }
-                } else FlowRow { target(); sender(narrow) }
+                } else FlowRow { target(false); sender(narrow) }
                 input()
             }
         }
