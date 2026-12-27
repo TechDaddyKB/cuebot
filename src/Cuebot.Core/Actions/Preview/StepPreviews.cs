@@ -5,6 +5,9 @@ public sealed record PreviewSetting(string Key, string Default = "", params stri
 {
     /// <summary>A list whose options depend on the computer (the platforms with a chat).</summary>
     public bool OpenList { get; init; }
+
+    /// <summary>The step fills in the variables itself (<see cref="ParameterDescriptor.ResolveVariables"/> is off): read it with <see cref="PreviewCall.Raw"/>.</summary>
+    public bool Raw { get; init; }
 }
 
 /// <summary>

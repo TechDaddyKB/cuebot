@@ -540,6 +540,9 @@ internal sealed class PreviewCall(PreviewRun run, IStepPreview preview, SubActio
         return setting.OpenList ? new PreviewString(trimmed, null) : text;
     }
 
+    /// <summary>A setting as it was typed, for a step that fills in the variables itself.</summary>
+    public string Raw(string key) => step.Parameters.GetValueOrDefault(key) ?? "";
+
     public PreviewString Resolve(string template) => run.Text(template, Scope);
 
     /// <summary>A setting the step needs to know.</summary>

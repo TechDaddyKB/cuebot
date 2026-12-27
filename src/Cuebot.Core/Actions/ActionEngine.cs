@@ -443,15 +443,18 @@ public sealed class ActionEngine : IDisposable
     }
 
     /// <summary>Runs another action from inside a run, with a copy of its arguments; the step running now is its parent.</summary>
-    internal Task<bool> RunNestedAsync(ActionRunContext parent, ActionDefinition action, string source, CancellationToken ct)
+    /// <param name="args">Start with these instead of the parent's arguments.</param>
+    /// <param name="useQueue">Wait in the action's queue first. Only for a run nobody waits for: the parent may hold that queue.</param>
+    internal Task<bool> RunNestedAsync(ActionRunContext parent, ActionDefinition action, string source, CancellationToken ct,
+        IReadOnlyDictionary<string, object?>? args = null, bool useQueue = false)
     {
         var runId = Guid.NewGuid();
         parent.Trace?.Started(parent.CurrentStep, runId);
-        return RunAsync(action, parent.Args, parent.Depth + 1, source, ct, parent.RunId, runId);
+        return RunAsync(action, args ?? parent.Args, parent.Depth + 1, source, ct, parent.RunId, runId, useQueue);
     }
 
     private async Task<bool> RunAsync(ActionDefinition action, IReadOnlyDictionary<string, object?>? args, int depth,
-        string source, CancellationToken ct, Guid? parentRunId = null, Guid? newRunId = null)
+        string source, CancellationToken ct, Guid? parentRunId = null, Guid? newRunId = null, bool useQueue = false)
     {
         if (depth > MaxDepth)
         {
@@ -504,9 +507,9 @@ public sealed class ActionEngine : IDisposable
         DateTimeOffset? startedAtValue = null;
         try
         {
-            if (depth == 0)
+            if (depth == 0 || useQueue)
             {
-                // Nested runs (Run action, scripts) bypass queues: waiting would deadlock a blocking queue.
+                // Nested runs (Run action, scripts) bypass queues unless nobody waits for them: waiting would deadlock a blocking queue.
                 lease = await Queues.EnterAsync(queue, action.AlwaysRun, QueueService.ExclusiveKey(action), linked.Token).ConfigureAwait(false);
             }
 

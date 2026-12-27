@@ -231,10 +231,18 @@ your alerts; change it once and every alert changes.
 | --- | --- | --- |
 | **Action** | The other action's name, exactly as in your list. A wrong name makes the step fail with `No action named '...'`. | empty |
 | **Wait for it to finish** | Ticked: this action waits until the other one is done. Unticked: both carry on at the same time. | Ticked |
+| **Values to pass** | Extra variables for the other action, one `name=value` per line. | empty |
+| **Skip if the action is off** | Ticked: a switched off action is not run, and the next step goes on. | Not ticked |
+| **Use the action's queue** | Ticked: the other action waits for its turn in its own queue. Only works when **Wait for it to finish** is not ticked. | Not ticked |
 
 - The other action gets a **copy** of this action's variables, so `%user%` works there too.
-- It starts at once: it doesn't wait in its queue.
-- It runs even if that action is switched **Off**. So a helper action can stay off and have no trigger.
+- With **Values to pass** you give it more, or other, values. With `prize=%item%` and `times=3` the other action has
+  `%prize%` and `%times%`. This action's own variables don't change. Text from a viewer stays plain text: a `%name%`
+  in it is not filled in again.
+- It starts at once: it doesn't wait in its queue, unless you tick **Use the action's queue** and don't wait for it. An
+  action you wait for always runs at once, because both would wait for each other if they share a queue.
+- It runs even if that action is switched **Off**, unless you tick **Skip if the action is off**. So a helper action can
+  stay off and have no trigger.
 - If the other action fails and you wait for it, this action fails too. If you don't wait, this action carries on,
   and the log says which action failed and which one started it, like `'Play alert sound' (started by 'Welcome
   raiders') failed`.

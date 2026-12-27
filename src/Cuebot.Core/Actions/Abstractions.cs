@@ -183,6 +183,9 @@ public sealed class ActionRunContext
 
     public string Resolve(string template) => VariableResolver.Resolve(template, Args, Globals.Get);
 
+    /// <summary>Adds a note to the running step in the run's step list.</summary>
+    internal void NoteStep(string note) => Trace?.Note(CurrentStep, note);
+
     /// <summary>A copy with its own argument dictionary, for steps that run concurrently.</summary>
     internal ActionRunContext Fork(int? lane = null) =>
         new(Action, new Dictionary<string, object?>(Args, StringComparer.OrdinalIgnoreCase), Engine, Globals, Log, Depth)

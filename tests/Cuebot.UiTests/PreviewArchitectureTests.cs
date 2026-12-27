@@ -38,7 +38,7 @@ public sealed class PreviewArchitectureTests : IAsyncLifetime
         "Cuebot.Core.Actions.ActionDefinition", "Cuebot.Core.Actions.SubActionDefinition", "Cuebot.Core.Actions.Conditions",
         "Cuebot.Core.Actions.VariableResolver",
         "Cuebot.Core.BuiltIn.IfSubAction", "Cuebot.Core.BuiltIn.SwitchSubAction", "Cuebot.Core.BuiltIn.ParallelSubAction",
-        "Cuebot.Core.BuiltIn.PickColorSubAction",
+        "Cuebot.Core.BuiltIn.PickColorSubAction", "Cuebot.Core.BuiltIn.SendSignalSubAction",
         "Cuebot.Core.Variables.BuiltInVariables", "Cuebot.Core.Variables.FunctionNode", "Cuebot.Core.Variables.LiteralNode",
         "Cuebot.Core.Variables.TemplateNode", "Cuebot.Core.Variables.VariableNode", "Cuebot.Core.Variables.MathConstants",
         "Cuebot.Core.Variables.MathEvaluator", "Cuebot.Core.Variables.MathException", "Cuebot.Core.Variables.MathSpecialFunctions",
@@ -62,7 +62,7 @@ public sealed class PreviewArchitectureTests : IAsyncLifetime
 
     /// <summary>Single members of types that could do more.</summary>
     private static readonly HashSet<string> PlainMembers =
-        ["System.Type.GetTypeFromHandle", "System.Type.op_Equality", "System.AppContext.TryGetSwitch", "System.AppContext.GetData", "System.Uri.EscapeDataString"];
+        ["System.Environment.get_CurrentManagedThreadId", "System.Type.GetTypeFromHandle", "System.Type.op_Equality", "System.AppContext.TryGetSwitch", "System.AppContext.GetData", "System.Uri.EscapeDataString"];
 
     private static string Name(Type type)
     {
@@ -155,7 +155,7 @@ public sealed class PreviewArchitectureTests : IAsyncLifetime
                 Assert.True(real.TryGetValue(s.Key, out var d), $"{id} has no setting '{s.Key}'");
                 Assert.True(d.DefaultValue == s.Default, $"{id}.{s.Key} starts with '{d.DefaultValue}', its preview with '{s.Default}'");
                 Assert.True(s.OpenList ? d.Kind == ParameterKind.Choice : d.Choices.SequenceEqual(s.Choices), $"{id}.{s.Key} offers {string.Join("/", d.Choices)}");
-                Assert.True(d.ResolveVariables && d.Kind != ParameterKind.Code, $"{id}.{s.Key} is not filled in by the engine");
+                Assert.True(d.ResolveVariables != s.Raw && d.Kind != ParameterKind.Code, $"{id}.{s.Key} is not filled in by the engine");
             }
             Assert.True(real.Count == StepPreviews.Settings(id).Count, $"{id}: its preview misses a setting");
         }
