@@ -123,7 +123,8 @@ internal static partial class DependencyBindings
             if (BundleImporter.IsPlaceholder(step))
             {
                 yield return new DependencyUse(new DependencyKey(DependencyKind.Step,
-                    "Streamer.bot type " + step.Parameters.GetValueOrDefault(BundleImporter.PlaceholderTypeKey)), false, null);
+                    (step.Parameters[BundleImporter.PlaceholderMarkerKey] == Profile.Import.SourceStepTranslators.PlaceholderSource ? "step of your other bot: " : "Streamer.bot type ")
+                    + step.Parameters.GetValueOrDefault(BundleImporter.PlaceholderTypeKey)), false, null);
                 continue;
             }
             if (registry is not null && registry.GetSubAction(step.Type) is null)

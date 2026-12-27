@@ -1,0 +1,41 @@
+using Cuebot.Core.Actions;
+using Cuebot.Core.Commands;
+using Cuebot.Core.Logging;
+using Cuebot.Core.Profiles;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+namespace Cuebot.Core.Transfer.Profile.Import;
+
+/// <summary>
+/// Registers the import of another bot's profile. A module adds what it can bring over with an
+/// <see cref="ISourceStepTranslator"/>, an <see cref="ISourceStartTranslator"/>, an <see cref="IProfileImportPart"/> or an
+/// <see cref="IImportStore"/>; whichever is registered last for a kind is used.
+/// </summary>
+public static class ProfileImportFeatures
+{
+    public static IServiceCollection AddProfileImport(this IServiceCollection services)
+    {
+        // The real converter replaces this one, whether it is registered before or after.
+        services.TryAddSingleton<ISourceTextConverter, PlainSourceText>();
+        services.TryAddSingleton<IImportLinks, NoImportLinks>();
+        services.AddSingleton<ISourceStepTranslator, ChatStep>();
+        services.AddSingleton<ISourceStepTranslator, WaitStep>();
+        services.AddSingleton<ISourceStepTranslator, ContainerSteps>();
+        services.AddSingleton<ISourceStepTranslator, CounterStep>();
+        services.AddSingleton<ISourceStepTranslator, SetTextStep>();
+        services.AddSingleton<ISourceStepTranslator, ConditionStep>();
+        services.AddSingleton<ISourceStepTranslator, CommandStep>();
+        services.AddSingleton<IProfileImportPart, CounterImport>();
+        services.AddSingleton<IProfileImportPart>(sp => new CommandImport(sp.GetServices<ISourceStepTranslator>(), sp.GetServices<ISourceStartTranslator>(),
+            sp.GetRequiredService<ISourceTextConverter>(), sp.GetRequiredService<IImportLinks>()));
+        services.AddSingleton<IProfileImportPart, TimerImport>();
+        services.AddSingleton(sp => new ProfileImportService(sp.GetRequiredService<ProfileService>(), sp.GetRequiredService<CommandStore>(),
+            sp.GetRequiredService<GlobalVariables>(), sp.GetRequiredService<AppPaths>(), sp.GetRequiredService<AppLog>(),
+            sp.GetServices<IProfileImportPart>, sp.GetServices<IImportStore>())
+        {
+            ActiveProfile = () => sp.GetService<ProfileSwitcher>() is { } switcher ? (switcher.Current?.Id, switcher.IsSwitching) : (null, false),
+        });
+        return services;
+    }
+}

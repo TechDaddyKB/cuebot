@@ -1,0 +1,86 @@
+using System.Globalization;
+using Cuebot.Core.BuiltIn;
+using Cuebot.Core.Commands;
+
+namespace Cuebot.Core.Transfer.Profile.Import;
+
+/// <summary>Steps about other commands: run one, switch it on or off, set its waiting time, pause them all.</summary>
+internal sealed class CommandStep : ISourceStepTranslator
+{
+    private const string Gone = "The command it is about is no longer in this backup.";
+    private const string NotHere = "The command it is about does not come over yet.";
+
+    public IReadOnlyCollection<string> Kinds { get; } = ["CommandActionModel"];
+
+    public StepTranslation Translate(SourceStep step, SourceStepContext context)
+    {
+        var fields = step.Fields;
+        switch (fields.Choice("ActionType")?.Number)
+        {
+            case 0: return Run(fields, context);
+            case 1: return State(SetActionStateSubAction.Disable);
+            case 2: return State(SetActionStateSubAction.Enable);
+            case 8: return State(SetActionStateSubAction.Toggle);
+            case 3: return GroupState("Disable");
+            case 4: return GroupState("Enable");
+            case 5: return StepTranslation.NotYet("Cuebot cannot cancel all running commands in one step yet.");
+            case 6: return StepTranslation.Of(context.Make("core.setActionQueuePause", ("queue", QueueChoices.All), ("state", SetActionQueuePauseSubAction.Pause)));
+            case 7: return StepTranslation.Of(context.Make("core.setActionQueuePause", ("queue", QueueChoices.All), ("state", SetActionQueuePauseSubAction.Resume)));
+            case 9: return StepTranslation.Of(context.Make("core.stop"));
+            case 10: return Cooldown(fields, context);
+            case 11 or 12: return StepTranslation.NotYet("Cuebot cannot pause only the entrance commands yet.");
+            default: return StepTranslation.NotYet("Cuebot does not know what it does to the command.");
+        }
+
+        StepTranslation State(string state)
+        {
+            if (Target(fields, context, out var problem) is not { } id) return StepTranslation.NotYet(problem);
+            var action = context.Make("core.setActionState", ("action", context.Action(id)!), ("state", state));
+            // A chat command has two switches in Cuebot. Both have to agree, or viewers are told that nothing is ready.
+            return context.Command(id) is { } command
+                ? StepTranslation.Of(context.Make("commands.setState", ("command", command), ("state", state)), action)
+                : StepTranslation.Of(action);
+        }
+
+        StepTranslation GroupState(string state) => fields.Text("CommandGroupName") is { } group && group.Trim().Length > 0
+            ? StepTranslation.Of(context.Make("commands.setGroupState", ("group", group.Trim()), ("state", state)),
+                context.Make("core.setActionGroupState", ("group", group.Trim()), ("state", state)))
+            : StepTranslation.NotYet("No group is chosen in this step.");
+    }
+
+    private static Guid? Target(SourceFields fields, SourceStepContext context, out string problem)
+    {
+        problem = "";
+        if (fields.Id("CommandID") is { } id)
+        {
+            if (context.Action(id) is not null) return id;
+            problem = context.Builder.FindCommand(id) is null ? Gone : NotHere;
+        }
+        else problem = string.IsNullOrEmpty(fields.Text("PreMadeType")) ? "No command is chosen in this step." : "It is about a built-in command of the other bot.";
+        return null;
+    }
+
+    private static StepTranslation Run(SourceFields fields, SourceStepContext context)
+    {
+        if (Target(fields, context, out var problem) is not { } id) return StepTranslation.NotYet(problem);
+        var wait = fields.Flag("WaitForCommandToFinish");
+        var run = context.Make("core.runAction", ("action", context.Action(id)!), ("wait", wait ? StepTexts.Yes : StepTexts.No), ("skipDisabled", StepTexts.Yes));
+        if (!wait) run.Parameters["useQueue"] = StepTexts.Yes;
+        if (context.Text(fields.Text("Arguments")) is { } words && !string.IsNullOrWhiteSpace(words)) run.Parameters["input"] = words;
+        if (!fields.Flag("IgnoreUsageRequirements")) run.Parameters[CommandRunCheck.Setting] = StepTexts.Yes;
+        return StepTranslation.Of(run);
+    }
+
+    private static StepTranslation Cooldown(SourceFields fields, SourceStepContext context)
+    {
+        if (Target(fields, context, out var problem) is not { } id) return StepTranslation.NotYet(problem);
+        if (context.Command(id) is not { } command) return StepTranslation.NotYet("Cuebot can only set the waiting time of chat commands.");
+        var text = context.Text(fields.Text("Arguments")).Trim();
+        if (text.Length == 0 || int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) && number <= 0)
+            return StepTranslation.Of(context.Make("commands.setCooldown", ("command", command), ("change", SetCommandCooldownSubAction.Clear), ("which", SetCommandCooldownSubAction.Everything)));
+        if (StepTexts.IsFixed(text) && number <= 0) return StepTranslation.Nothing("Its time is not a whole number.");
+        var perPerson = context.Builder.FindCommand(id)!.Requirements.FirstOrDefault(r => r.Kind == "CooldownRequirementModel")?.Fields.Choice("Type")?.Number is 1 or 3;
+        return StepTranslation.Of(context.Make("commands.setCooldown", ("command", command), ("change", SetCommandCooldownSubAction.Set), ("seconds", text),
+            ("which", perPerson ? SetCommandCooldownSubAction.OneViewer : SetCommandCooldownSubAction.Everyone)));
+    }
+}

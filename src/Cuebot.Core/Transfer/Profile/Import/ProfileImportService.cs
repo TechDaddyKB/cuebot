@@ -1,0 +1,244 @@
+using Cuebot.Core.Actions;
+using Cuebot.Core.Commands;
+using Cuebot.Core.Logging;
+
+namespace Cuebot.Core.Transfer.Profile.Import;
+
+/// <summary>What an import did.</summary>
+public sealed class ProfileImportResult
+{
+    public required ProfileImportPlan Plan { get; init; }
+
+    /// <summary>The file name of the backup made before, if one was made.</summary>
+    public string? Backup { get; init; }
+
+    /// <summary>What came in off and can be switched on with <see cref="TransferService.EnableAsync"/>. What has to stay off is not in it.</summary>
+    public IReadOnlyList<ImportedOffItem> SwitchedOff { get; init; } = [];
+}
+
+/// <summary>What an undo of the last import does, or did.</summary>
+public sealed class ProfileImportUndo
+{
+    public required DateTimeOffset ImportedAt { get; init; }
+
+    /// <summary>Items the import brought in, which go away.</summary>
+    public int Removed { get; init; }
+
+    /// <summary>Items the import changed, which get their old content back.</summary>
+    public int PutBack { get; init; }
+
+    /// <summary>Items that were edited, used or deleted since. They stay as they are.</summary>
+    public IReadOnlyList<ImportKeptItem> Kept { get; init; } = [];
+
+    /// <summary>Other items that use something the undo takes away.</summary>
+    public IReadOnlyList<ImportKeptItem> StillUsing { get; init; } = [];
+    internal ImportJournalFile File { get; init; } = new();
+    internal IReadOnlyList<ImportChange> Changes { get; init; } = [];
+}
+
+/// <summary>
+/// Brings a source profile into Cuebot: plan, apply, undo, and the to-do list afterwards. Nothing imported runs or fires
+/// because of it: actions come in switched off and have to be approved.
+/// </summary>
+public sealed class ProfileImportService : IDisposable
+{
+    private readonly ProfileService _profile;
+    private readonly ImportLedger _ledger;
+    private readonly ImportToDoList _toDo;
+    private readonly ImportJournal _journal;
+    private readonly ImportTransaction _transaction;
+    private readonly IReadOnlyList<IImportStore> _stores;
+    private readonly AppLog _log;
+    private readonly TimeProvider _time;
+    private readonly SemaphoreSlim _busy = new(1, 1);
+
+    /// <param name="moreStores">Stores of further kinds of items. They are written before the ledger.</param>
+    internal ProfileImportService(ProfileService profile, CommandStore commands, GlobalVariables globals, AppPaths paths, AppLog log,
+        Func<IEnumerable<IProfileImportPart>> parts, IEnumerable<IImportStore>? moreStores = null, TimeProvider? time = null)
+    {
+        (_profile, _log, _time) = (profile, log, time ?? TimeProvider.System);
+        _ledger = new ImportLedger(paths, log);
+        _toDo = new ImportToDoList(paths, log);
+        _journal = new ImportJournal(paths, log);
+        // Actions name queues, commands and timers name actions. The ledger is last: it says that all of it is there.
+        _stores = [new QueueStore(profile), new ActionStore(profile), new ChatCommandStore(commands), new TimerGroupStore(profile), new GlobalStore(globals), .. moreStores ?? [], _toDo, _ledger];
+        _transaction = new ImportTransaction(_stores, _ledger, _journal, log);
+        Planner = new ImportPlanner(profile, commands, globals, _stores, _ledger, _toDo, parts, _time);
+    }
+
+    public ImportPlanner Planner { get; }
+
+    /// <summary>Makes a backup of Cuebot's own data and returns its file name, or null when there is nothing to back up. The app sets it.</summary>
+    public Func<string?>? Backup { get; set; }
+
+    /// <summary>The open profile, and whether Cuebot is switching to another one. Null without profiles.</summary>
+    public Func<(string? Id, bool Switching)>? ActiveProfile { get; set; }
+
+    internal ImportTransaction Transaction => _transaction;
+
+    /// <summary>What to do after the last import.</summary>
+    public IReadOnlyList<ImportToDoItem> ToDo => _toDo.Items;
+
+    /// <summary>Ticks a task off, or on again. False when it is not on the list.</summary>
+    public bool SetDone(Guid task, bool done) => _toDo.SetDone(task, done);
+
+    /// <summary>
+    /// Finishes or takes back an import that was cut off when Cuebot closed. Call it at the start, before anything runs or
+    /// can be edited. Null when there was nothing. Never throws.
+    /// </summary>
+    public ProfileImportRecovery? Recover()
+    {
+        try
+        {
+            return Task.Run(_transaction.RecoverAsync).GetAwaiter().GetResult();
+        }
+        catch (Exception ex)
+        {
+            _log.Error("Import", "Could not repair an interrupted import. Cuebot tries again at the next start", ex);
+            return null;
+        }
+    }
+
+    /// <summary>Carries out <paramref name="plan"/>: all of it, or nothing.</summary>
+    /// <exception cref="ImportStaleException">Cuebot changed since the plan was made. Make a new one. Nothing was changed.</exception>
+    /// <exception cref="ImportBackupException">The backup failed. Nothing was changed. Ask, then set <see cref="ProfileImportOptions.ContinueWithoutBackup"/>.</exception>
+    /// <exception cref="ImportFailedException">A file could not be written. It says whether everything is as it was.</exception>
+    public async Task<ProfileImportResult> ApplyAsync(ProfileImportPlan plan, bool continueWithoutBackup = false)
+    {
+        await _busy.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            var open = ActiveProfile?.Invoke();
+            ThrowIfOtherProfile(open?.Id);
+            await _transaction.RecoverAsync().ConfigureAwait(false);   // of an import a full disk stopped
+            var now = Again(plan);
+            if (!now.HasChanges) return new ProfileImportResult { Plan = now };
+
+            var backup = continueWithoutBackup || plan.Options.ContinueWithoutBackup ? null : await BackUpAsync().ConfigureAwait(false);
+            now = Again(plan);   // the backup can take a while
+            ThrowIfOtherProfile(open?.Id);
+            await _transaction.RunAsync(new ImportJournalFile { Id = Guid.NewGuid(), At = _time.GetUtcNow() }, now.Changes).ConfigureAwait(false);
+            foreach (var item in now.SwitchedOff) (item.ProfileId, item.ImportedActions) = (open?.Id, [.. now.SwitchedOff.Where(i => i.Kind == TransferKind.Action).Select(i => i.Id)]);
+            _log.Info("Import", $"Imported another bot's profile: {now.Count(ProfileImportStatus.New)} new, {now.Count(ProfileImportStatus.Changed)} changed, "
+                + $"{now.Count(ProfileImportStatus.Unchanged)} unchanged, {now.Count(ProfileImportStatus.YouChanged) + now.Count(ProfileImportStatus.YouDeleted)} left as you made them");
+            return new ProfileImportResult { Plan = now, Backup = backup, SwitchedOff = now.SwitchedOff };
+        }
+        finally
+        {
+            _busy.Release();
+        }
+
+        ProfileImportPlan Again(ProfileImportPlan old)
+        {
+            var again = Planner.Again(old);
+            return again.Signature == old.Signature ? again : throw new ImportStaleException();
+        }
+    }
+
+    /// <summary>What an undo of the last import would do, or null when there is none to undo.</summary>
+    public ProfileImportUndo? PreviewUndo()
+    {
+        if (_journal.Undoable is not { } file) return null;
+        var states = file.Items.Where(i => i.Store != ImportLedger.Id || i.Key != ImportLedger.Run).Select(i =>
+        {
+            var store = _transaction.Store(i.Store);
+            var now = store.Read([i.Key]).GetValueOrDefault(i.Key);
+            var same = now is null ? i.Print is null : i.Print is not null && store.SamePrint(i.Print, store.Print(now));
+            return (Item: i, Store: store, Now: now, Same: same, Undone: string.Equals(now, i.Before, StringComparison.Ordinal));
+        }).ToList();
+
+        // Parts of one item stay together. The records of an item follow the item.
+        var edited = states.Where(s => s is { Same: false, Undone: false } && s.Store != _toDo).ToList();
+        var keep = edited.Select(s => s.Item.Owner).ToHashSet();
+        var leaving = states.Where(s => !keep.Contains(s.Item.Owner)).ToList();
+        KeepUsedQueues();
+
+        var changes = new List<ImportChange>();
+        foreach (var (item, store, now, _, undone) in leaving)
+        {
+            if (undone) continue;
+            var before = item.Before is { } old && now is not null ? store.Restore(now, old) : item.Before;
+            if (!string.Equals(now, before, StringComparison.Ordinal)) changes.Add(new(store, item.Owner, new(item.Key, now, before), before is null ? null : store.Print(before)));
+        }
+        var things = changes.Where(c => c.Store != _ledger && c.Store != _toDo).ToList();
+        var gone = things.Where(c => c.Write.After is null).Select(c => c.Write.Key).ToHashSet(StringComparer.Ordinal);
+        return new ProfileImportUndo
+        {
+            ImportedAt = file.At, File = file, Changes = changes, Removed = gone.Count, PutBack = things.Count - gone.Count,
+            Kept = [.. edited.Where(s => s.Store != _ledger).Select(s => new ImportKeptItem(s.Store.Title, s.Now is null ? "" : s.Store.Name(s.Item.Key, s.Now)))],
+            StillUsing = [.. StillUsing(gone)],
+        };
+
+        // A queue somebody's action waits in may not go: the action would fall out of the line.
+        void KeepUsedQueues()
+        {
+            var removed = leaving.Where(s => s.Store.Kind == ActionStore.Id && s.Item.Before is null).Select(s => s.Item.Key).ToHashSet(StringComparer.Ordinal);
+            var used = _profile.Snapshot.Actions.Where(a => !removed.Contains(a.Id.ToString("D"))).Select(a => a.Queue.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var owners = leaving.Where(s => s.Store.Kind == QueueStore.Id && s.Now is not null && used.Contains(s.Store.Name(s.Item.Key, s.Now))).Select(s => s.Item.Owner).ToHashSet();
+            leaving.RemoveAll(s => owners.Contains(s.Item.Owner));
+        }
+    }
+
+    private IEnumerable<ImportKeptItem> StillUsing(HashSet<string> gone)
+    {
+        var snapshot = _profile.Snapshot;
+        bool Goes(string value) => snapshot.FindAction(value) is { } action && gone.Contains(action.Id.ToString("D"));
+        foreach (var action in snapshot.Actions.Where(a => !gone.Contains(a.Id.ToString("D"))))
+            if (TransferReferences.Find(action).Any(r => r.Kind == TransferKind.Action ? Goes(r.Value) : r.Kind == TransferKind.Command && gone.Contains(r.Value)))
+                yield return new("actions", action.Name);
+        foreach (var group in snapshot.TimerGroups.Where(g => !gone.Contains(g.Id.ToString("D"))))
+            if (group.Members.Any(m => m.ActionId is { } id && gone.Contains(id.ToString("D")))) yield return new("timer groups", group.Name);
+    }
+
+    /// <summary>Takes the last import back, except what was edited since. Null when there is none to undo.</summary>
+    /// <exception cref="ImportFailedException">A file could not be written. It says whether everything is as it was.</exception>
+    public async Task<ProfileImportUndo?> UndoAsync()
+    {
+        await _busy.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            if (ActiveProfile?.Invoke() is { Switching: true }) throw new ImportProfileChangedException();
+            await _transaction.RecoverAsync().ConfigureAwait(false);
+            if (PreviewUndo() is not { } undo) return null;
+            await _transaction.RunAsync(new ImportJournalFile { Id = Guid.NewGuid(), At = _time.GetUtcNow(), Undo = true }, undo.Changes).ConfigureAwait(false);
+            _log.Info("Import", $"Took the last import back: {undo.Removed} removed, {undo.PutBack} put back, {undo.Kept.Count} kept because they were changed");
+            return undo;
+        }
+        finally
+        {
+            _busy.Release();
+        }
+    }
+
+    private void ThrowIfOtherProfile(string? id)
+    {
+        if (ActiveProfile?.Invoke() is { } now && (now.Switching || now.Id != id)) throw new ImportProfileChangedException();
+    }
+
+    private async Task<string?> BackUpAsync()
+    {
+        if (Backup is not { } backup) return null;
+        try
+        {
+            return await Task.Run(() =>
+            {
+                // The backup reads the files, so the latest edits have to be in them.
+                foreach (var store in _stores)
+                    if (store.TrySave() is { } unsaved) throw new IOException(unsaved.Message, unsaved);
+                return backup();
+            }).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            _log.Error("Import", "The backup before the import failed, so nothing was imported", ex);
+            throw new ImportBackupException($"The backup before the import failed, so nothing was imported: {ex.Message}", ex);
+        }
+    }
+
+    public void Dispose()
+    {
+        _ledger.Dispose();
+        _toDo.Dispose();
+        _busy.Dispose();
+    }
+}

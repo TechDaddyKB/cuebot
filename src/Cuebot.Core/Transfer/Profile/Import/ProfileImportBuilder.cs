@@ -1,0 +1,95 @@
+using Cuebot.Core.Actions;
+using Cuebot.Core.Commands;
+using Cuebot.Core.Transfer.Profile.Reports;
+
+namespace Cuebot.Core.Transfer.Profile.Import;
+
+/// <summary>What the parts of an import share while a plan is made: the source, and what is in Cuebot now. Read only.</summary>
+public sealed class ProfileImportBuilder
+{
+    private readonly Dictionary<string, IImportStore> _stores;
+    private readonly Dictionary<string, HashSet<string>> _taken = [];
+    private readonly Dictionary<SourceId, ProfileImportDraft> _drafts = [];
+    private readonly HashSet<(SourceId, string)> _ids = [];
+    private readonly Dictionary<Guid, SourceCommand> _commands = [];
+    private readonly ImportLedger _ledger;
+
+    internal ProfileImportBuilder(SourceProfile source, ProfileImportOptions options, ProfileSnapshot profile, IReadOnlyList<CommandDefinition> commands,
+        GlobalVariables globals, IEnumerable<IImportStore> stores, ImportLedger ledger, ViewerAccounts accounts)
+    {
+        (Source, Options, Profile, Commands, Globals, _ledger, Accounts) = (source, options, profile, commands, globals, ledger, accounts);
+        _stores = stores.ToDictionary(s => s.Kind);
+        foreach (var command in source.Commands)
+            if (command.OwnId is { } id) _commands.TryAdd(id, command);
+    }
+
+    public SourceProfile Source { get; }
+    public ProfileImportOptions Options { get; }
+
+    /// <summary>Cuebot's actions, queues and timers as they are now.</summary>
+    public ProfileSnapshot Profile { get; }
+    public IReadOnlyList<CommandDefinition> Commands { get; }
+    public GlobalVariables Globals { get; }
+    internal ViewerAccounts Accounts { get; }
+    internal IReadOnlyCollection<ProfileImportDraft> Drafts => _drafts.Values;
+
+    /// <summary>What has to be done afterwards, besides the tasks of the report.</summary>
+    internal List<MoveTask> Tasks { get; } = [];
+
+    /// <summary>What became of the source's counters, by their names in any case.</summary>
+    internal Dictionary<string, ImportedCounter> Counters { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    internal IImportStore Store(string kind) => _stores[kind];
+
+    /// <summary>The Cuebot id of a part of a source item: the same in every import of this profile.</summary>
+    public Guid IdOf(SourceId source, string role) =>
+        SourceProfileIds.Derive(Source.Info.Id.ToString("D"), $"{source.Section}/{source.Key}/{role}");
+
+    /// <summary>The plan of a source item, made on first use. Name, group and kind are only for items the report does not list.</summary>
+    public ProfileImportDraft Item(SourceId source, string name = "", MoveGroup group = MoveGroup.Extras, string kind = "")
+    {
+        if (!_drafts.TryGetValue(source, out var draft))
+            _drafts[source] = draft = new ProfileImportDraft(this, source) { Name = name, Group = group, Kind = kind };
+        return draft;
+    }
+
+    /// <summary>The command other items mean with this id.</summary>
+    public SourceCommand? FindCommand(Guid id) => _commands.GetValueOrDefault(id);
+
+    /// <summary>Two rows with one id: only the first can be told from later ones, so the others are left out.</summary>
+    internal bool IsFirst(SourceId source, string role) => _ids.Add((source, role));
+
+    /// <summary>Something with this id was brought in before.</summary>
+    internal bool IsKnown(SourceId source, string role) => _ledger.Find(IdOf(source, role)) is not null;
+
+    /// <summary>
+    /// A free name for an item. An item that is in Cuebot already keeps its name when that is the same but for a number.
+    /// </summary>
+    public string NameFor(string store, Guid id, string wanted)
+    {
+        wanted = MoveTexts.Line(wanted) is { Length: > 0 } line ? line : "(no name)";
+        if (!_taken.TryGetValue(store, out var taken)) _taken[store] = taken = Names(store).Select(n => n.Name.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (Names(store).FirstOrDefault(n => n.Id == id).Name is { } now && IsVersionOf(now, wanted)) return now;
+        var name = BundleImporter.UniqueName(wanted, taken);
+        taken.Add(name);
+        return name;
+    }
+
+    private IEnumerable<(Guid Id, string Name)> Names(string store) => store switch
+    {
+        ActionStore.Id => Profile.Actions.Select(a => (a.Id, a.Name)),
+        QueueStore.Id => Profile.Queues.Select(q => (q.Id, q.Name)).Append((Guid.Empty, QueueService.DefaultQueue)),
+        TimerGroupStore.Id => Profile.TimerGroups.Select(g => (g.Id, g.Name)),
+        ChatCommandStore.Id => Commands.Select(c => (c.Id, c.Name)),
+        _ => [],
+    };
+
+    private static bool IsVersionOf(string name, string wanted) =>
+        string.Equals(name, wanted, StringComparison.Ordinal)
+        || name.StartsWith(wanted + " (", StringComparison.Ordinal) && name[^1] == ')' && name[(wanted.Length + 2)..^1] is { Length: > 0 and < 7 } number && number.All(char.IsAsciiDigit);
+}
+
+/// <summary>A counter of the source.</summary>
+/// <param name="Variable">The global variable that holds it, or null.</param>
+/// <param name="Problem">Why there is none.</param>
+internal sealed record ImportedCounter(string? Variable, string? Problem);
