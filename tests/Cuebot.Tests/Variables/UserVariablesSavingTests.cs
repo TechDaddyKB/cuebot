@@ -2,6 +2,7 @@ using Cuebot.Core;
 using Cuebot.Core.Logging;
 using Cuebot.Core.Storage;
 using Cuebot.Core.Users;
+using Cuebot.Core.Users.WatchTime;
 using Cuebot.Core.Variables;
 
 namespace Cuebot.Tests.Variables;
@@ -15,6 +16,38 @@ public sealed class UserVariablesSavingTests : IDisposable
     public UserVariablesSavingTests() => _paths = new AppPaths(_folder);
 
     public void Dispose() => Directory.Delete(_folder, recursive: true);
+
+    [Fact]
+    public void Watch_time_snapshots_keep_fractional_seconds_and_offset_escaping()
+    {
+        var path = _paths.File(WatchTimeStore.FileName);
+        using var file = new JsonFile<WatchTimeFile>(path, new AppLog());
+        var snapshot = new WatchTimeFile
+        {
+            Revision = 27,
+            Viewers = [new("twitch", "9", "漢字+", 10, DateTimeOffset.UnixEpoch.AddTicks(1234000).ToOffset(TimeSpan.FromHours(5.5))) { OfflineMinutes = 3 },
+                new("kick", "1", "a", 20, DateTimeOffset.UnixEpoch.ToOffset(TimeSpan.FromHours(-4)))],
+        };
+        file.SaveSnapshot(snapshot);
+        Assert.Equal(System.Text.Encoding.UTF8.GetBytes(SecretJson.Serialize(snapshot, path)), File.ReadAllBytes(path));
+    }
+
+    [Fact]
+    public void A_viewer_snapshot_is_byte_for_byte_the_same_as_the_secret_writer()
+    {
+        using var users = new UserVariables(_paths, new AppLog(), new ManualClock());
+        object?[] values = [true, null, 1.250m, -9L, 1.7e-20, "a\n<&🌼\"%$~", "00007"];
+        for (var i = 0; i < values.Length; i++)
+            users.Set("Kick", "7", "e🌱", "v" + i, values[i], persist: true);
+        users.FlushChecked();
+        var file = _paths.File(UserVariables.FileName);
+        var snapshot = new UserVariablesDocument
+        {
+            Users = [new() { Platform = "kick", UserId = "7", UserName = "e🌱", LastWrite = DateTimeOffset.UnixEpoch,
+                Variables = values.Select((v, i) => ("v" + i, v)).ToDictionary(p => p.Item1, p => p.v) }],
+        };
+        Assert.Equal(System.Text.Encoding.UTF8.GetBytes(SecretJson.Serialize(snapshot, file)), File.ReadAllBytes(file));
+    }
 
     [Fact]
     public void A_single_change_is_saved_after_a_short_quiet_time()

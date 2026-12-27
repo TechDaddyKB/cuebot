@@ -12,6 +12,25 @@ namespace Cuebot.Tests.Transfer.Profile.Import;
 public sealed class ViewerScaleTests(ITestOutputHelper output)
 {
     [Fact]
+    public void A_normal_points_save_with_a_hundred_thousand_viewers()
+    {
+        if (Environment.GetEnvironmentVariable("CUEBOT_IMPORT_BENCHMARK") != "1") return;
+        using var dir = new TempDir();
+        using var values = new UserVariables(new(dir.Path), new());
+        foreach (var name in new[] { "coins", "stars", "gems" })
+            values.SetMany(name, [.. Enumerable.Range(1, 100_000).Select(i => ("twitch", i.ToString(CultureInfo.InvariantCulture), (string?)("viewer" + i), (object?)i))], true);
+        values.FlushChecked();
+        using var memory = new Peak();
+        var bytes = GC.GetAllocatedBytesForCurrentThread();
+        var watch = Stopwatch.StartNew();
+        values.Increment("twitch", "1", "viewer1", "coins", 1, true);
+        values.FlushChecked();
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - bytes;
+        output.WriteLine($"One normal save: {watch.ElapsedMilliseconds} ms, {allocated >> 20} MB allocated, {memory.Take()}");
+        Assert.True(allocated < 180L << 20);
+    }
+
+    [Fact]
     public async Task A_hundred_thousand_viewers_with_three_currencies()
     {
         if (Environment.GetEnvironmentVariable("CUEBOT_IMPORT_BENCHMARK") != "1") return;

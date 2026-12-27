@@ -134,10 +134,7 @@ internal sealed class WatchTimeStore : IDisposable
     {
         _needsFile = true;   // until it is on disk
         _changed.Clear();
-        _file!.Value.Revision = ++_revision;
-        _file.Value.Viewers = [.. _entries.Values];
-        _file.ScheduleSave();
-        _file.Value.Viewers = [];
+        _file!.SaveSnapshot(new() { Revision = ++_revision, Viewers = [.. _entries.Values] }, schedule: true);
     }
 
     private bool Append(byte[] line)

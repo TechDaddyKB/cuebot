@@ -38,6 +38,7 @@ public sealed class JsonFile<T> : IDisposable where T : class, new()
     private readonly Timer _timer;
     private readonly object _gate = new();
     private string? _pending;
+    private T? _snapshot;
     private TimeSpan _retryDelay;   // zero while saves are succeeding
     private Exception? _error;      // why the pending save could not be written
     private bool _disposed;
@@ -64,9 +65,23 @@ public sealed class JsonFile<T> : IDisposable where T : class, new()
         var text = SecretJson.Serialize(Value, _path);
         lock (_gate)
         {
+            _snapshot = null;
             _pending = text;
             if (_disposed) Flush();   // no timer any more: a late edit during shutdown is written straight away
             else _timer.Change(Debounce, Timeout.InfiniteTimeSpan);
+        }
+    }
+
+    /// <summary>Transfers ownership of a detached snapshot, including for retries after a failed write.</summary>
+    internal void SaveSnapshot(T snapshot, bool schedule = false)
+    {
+        lock (_gate)
+        {
+            var stream = SecretJson.CanStream(snapshot, _path);
+            _pending = stream ? null : SecretJson.Serialize(snapshot, _path);
+            _snapshot = stream ? snapshot : null;
+            if (schedule && !_disposed) _timer.Change(Debounce, Timeout.InfiniteTimeSpan);
+            else Flush();
         }
     }
 
@@ -82,7 +97,7 @@ public sealed class JsonFile<T> : IDisposable where T : class, new()
         lock (_gate)
         {
             Flush();
-            return _pending is null ? null : _error;
+            return _pending is null && _snapshot is null ? null : _error;
         }
     }
 
@@ -94,13 +109,19 @@ public sealed class JsonFile<T> : IDisposable where T : class, new()
     {
         lock (_gate)
         {
-            if (_pending is not { } text) return;
+            if (_pending is null && _snapshot is null) return;
             try
             {
                 var temp = _path + ".tmp";
-                File.WriteAllText(temp, text);
+                if (_snapshot is { } snapshot)
+                {
+                    using var file = File.Create(temp);
+                    JsonSerializer.Serialize(file, snapshot, SecretJson.SnapshotOptions);
+                }
+                else File.WriteAllText(temp, _pending);
                 File.Move(temp, _path, overwrite: true);
                 _pending = null;
+                _snapshot = null;
                 if (_retryDelay > TimeSpan.Zero) TryLog(LogLevel.Info, $"Saved {Path.GetFileName(_path)} after an earlier failure");
                 _retryDelay = TimeSpan.Zero;
             }
@@ -126,7 +147,7 @@ public sealed class JsonFile<T> : IDisposable where T : class, new()
         if (!File.Exists(_path)) return new T();
         try
         {
-            return SecretJson.Deserialize<T>(File.ReadAllText(_path), _path, out needsSave) ?? new T();
+            return SecretJson.ReadViewers<T>(_path) ?? SecretJson.Deserialize<T>(File.ReadAllText(_path), _path, out needsSave) ?? new T();
         }
         catch (Exception ex)
         {
@@ -185,7 +206,7 @@ public sealed class JsonFile<T> : IDisposable where T : class, new()
             Flush();
             lock (_gate)
             {
-                if (_pending is null) return;
+                if (_pending is null && _snapshot is null) return;
             }
         }
         TryLog(LogLevel.Error, $"Could not save {Path.GetFileName(_path)} before closing; its latest changes were not written");

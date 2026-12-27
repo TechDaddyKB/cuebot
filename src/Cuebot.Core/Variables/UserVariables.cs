@@ -82,6 +82,7 @@ public sealed class UserVariables : IViewerDataStore, IDisposable
                 user.Vars[name] = new Entry(name, VariableValues.Normalize(value), true, record.LastWrite);
             }
         }
+        _file.Value.Users = [];   // the live entries now hold the values
     }
 
     public event Action<UserVariableChange>? Changed;
@@ -527,23 +528,27 @@ public sealed class UserVariables : IViewerDataStore, IDisposable
             {
                 if (!_dirty) return;
                 _dirty = false;
-                users = _users.Values
-                    .Select(u => new UserVariablesRecord
+                users = new(_users.Count);
+                foreach (var user in _users.Values)
+                {
+                    UserVariablesRecord? row = null;
+                    foreach (var entry in user.Vars.Values)
                     {
-                        Platform = u.Platform,
-                        UserId = u.UserId,
-                        UserName = u.UserName,
-                        Variables = u.Vars.Values.Where(e => e.Persisted)
-                            .ToDictionary(e => e.Name, e => e.Value, StringComparer.OrdinalIgnoreCase),
-                        LastWrite = u.Vars.Values.Where(e => e.Persisted).Select(e => e.LastWrite).DefaultIfEmpty().Max(),
-                    })
-                    .Where(r => r.Variables.Count > 0)
-                    .ToList();
+                        if (!entry.Persisted) continue;
+                        row ??= new() { Platform = user.Platform, UserId = user.UserId, UserName = user.UserName };
+                        row.Variables.Add(entry.Name, entry.Value);
+                        if (entry.LastWrite > row.LastWrite) row.LastWrite = entry.LastWrite;
+                    }
+                    if (row is not null) users.Add(row);
+                }
             }
             // Sorting and writing take longest with many viewers, so points and variables stay usable meanwhile.
-            _file.Value.Version = 1;
-            _file.Value.Users = users.OrderBy(r => r.Platform, StringComparer.Ordinal).ThenBy(r => r.UserId, StringComparer.Ordinal).ToList();
-            _file.SaveNow();
+            users.Sort(static (a, b) =>
+            {
+                var order = string.CompareOrdinal(a.Platform, b.Platform);
+                return order != 0 ? order : string.CompareOrdinal(a.UserId, b.UserId);
+            });
+            _file.SaveSnapshot(new() { Users = users });
         }
     }
 
