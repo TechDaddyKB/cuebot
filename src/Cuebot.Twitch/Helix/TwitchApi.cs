@@ -180,6 +180,9 @@ public sealed partial class TwitchApi
         return _helix.RequestAsync(method, "chat/pins", query, null, operation, ct);
     }
 
+    /// <summary>Where <see cref="GetChattersAsync"/> stops; the rest of a longer list is left out.</summary>
+    internal const int MaxChatters = 10_000;
+
     public async Task<IReadOnlyList<TwitchChatter>> GetChattersAsync(CancellationToken ct = default)
     {
         Require(TwitchScopes.ReadChatters);
@@ -193,7 +196,7 @@ public sealed partial class TwitchApi
             chatters.AddRange(json.Items("data").Select(c => new TwitchChatter(c.Str("user_id"), c.Str("user_login"), c.Str("user_name"))));
             cursor = (json.Child("pagination") ?? default).Str("cursor") is { Length: > 0 } next ? next : null;
         }
-        while (cursor is not null && chatters.Count < 10_000);
+        while (cursor is not null && chatters.Count < MaxChatters);
         return chatters;
     }
 

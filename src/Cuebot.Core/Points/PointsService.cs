@@ -7,6 +7,7 @@ using Cuebot.Core.Events;
 using Cuebot.Core.Logging;
 using Cuebot.Core.Storage;
 using Cuebot.Core.Users;
+using Cuebot.Core.Users.WatchTime;
 using Cuebot.Core.Variables;
 
 namespace Cuebot.Core.Points;
@@ -112,8 +113,8 @@ public class PointsCurrency
 
     /// <summary>
     /// Group → extra points with every payout for watching. Only the highest one that applies is added, after the
-    /// multipliers. A group is a user group's name or @Followers, @Subscribers, @Subscribers T2+, @Subscribers T3, @VIPs
-    /// or @Moderators (<see cref="BuiltInGroups"/>; the broadcaster counts as a moderator).
+    /// multipliers. A group is a user group's name or @Followers, @Subscribers, @Subscribers T2+, @Subscribers T3, @VIPs,
+    /// @Moderators or @Regulars (<see cref="BuiltInGroups"/>; the broadcaster counts as a moderator).
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Dictionary<string, long>? GroupExtras { get; set; }
@@ -199,8 +200,9 @@ public sealed partial class PointsService : IPeriodicService, IViewerDataStore, 
     public PointsService(UserVariables vars, JsonFile<PointsSettings>? settings, EventBus bus, AppLog log,
         UserRegistry? users = null, IEnumerable<IChatEventAdapter>? adapters = null, TimeProvider? time = null, GroupStore? groups = null,
         Func<IEnumerable<IStreamLiveStatus>>? liveSources = null, AccountLinks? links = null,
-        Func<ViewerStatusCache?>? status = null)
+        Func<ViewerStatusCache?>? status = null, WatchTimeService? watch = null)
     {
+        _watch = watch;
         _links = links;
         _status = status;
         _liveSourcesFactory = liveSources;

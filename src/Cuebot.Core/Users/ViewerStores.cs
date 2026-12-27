@@ -1,3 +1,5 @@
+using System.Text.Json.Nodes;
+
 namespace Cuebot.Core.Users;
 
 /// <summary>One viewer as a store knows them.</summary>
@@ -59,4 +61,7 @@ public interface IViewerDataStore
     void Rename(string platform, IReadOnlyDictionary<string, ViewerName> names)
     {
     }
+
+    /// <summary>What it holds about these accounts, for a viewer who asks; null when nothing, or when it cannot say.</summary>
+    JsonNode? Export(IReadOnlyList<ViewerRef> accounts) => null;
 }

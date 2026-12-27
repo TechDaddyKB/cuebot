@@ -328,6 +328,26 @@ public sealed class TwitchServiceTests : IAsyncLifetime
         Assert.DoesNotContain(_log.Recent(), e => e.Message.Contains("Could not revoke"));
     }
 
+    [Fact]
+    public void Says_when_a_list_of_viewers_comes_for_watch_time()
+    {
+        Cuebot.Core.Users.WatchTime.IViewerListSource source = _service;
+        _settings.Value.Scopes = ["moderator:read:chatters"];
+        (_settings.Value.UserId, _settings.Value.Bot.UserId) = ("1337", "777");
+        Assert.Equal(("Twitch", TimeSpan.FromMinutes(5), 10_000), (source.Platform, source.Interval, source.Limit));
+        Assert.Equal(["1337", "777"], source.OwnUserIds);
+        _settings.Value.PresentViewersIntervalSeconds = 1;
+        Assert.Equal(TimeSpan.FromSeconds(15), source.Interval);   // as often as Cuebot really asks
+        _settings.Value.PresentViewersIntervalSeconds = 0;
+        Assert.Null(source.Interval);
+        _settings.Value.PresentViewersIntervalSeconds = 300;
+        _settings.Value.Scopes = [];
+        Assert.Null(source.Interval);
+        _settings.Value.Scopes = ["moderator:read:chatters"];
+        _settings.Value.AccessToken = "";
+        Assert.Null(source.Interval);
+    }
+
     private sealed class SlowRevokeHandler(HttpMessageHandler inner) : DelegatingHandler(inner)
     {
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
@@ -355,6 +375,7 @@ public sealed class TwitchRegistrationTests
                 var registry = provider.GetRequiredService<Registry>();
                 Assert.NotNull(registry.GetTrigger("twitch.command"));
                 Assert.NotNull(registry.GetTrigger("twitch.follow"));
+                Assert.Same(provider.GetRequiredService<TwitchService>(), provider.GetRequiredService<Cuebot.Core.Users.WatchTime.IViewerListSource>());
                 var send = registry.GetSubAction("twitch.sendMessage");
                 Assert.NotNull(send);
                 Assert.Equal("Send chat message", send.DisplayName);
