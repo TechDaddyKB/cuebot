@@ -92,14 +92,41 @@ public sealed class CarryOnTests : IDisposable
     }
 
     [Fact]
-    public async Task A_called_action_that_carries_on_does_not_fail_its_caller_but_shows_as_failed()
+    public async Task A_waiting_caller_continues_but_reports_a_carried_failure_for_refunds()
     {
         Add("Child", Group(Throw()), Record("child"));
         var parent = _h.Add("Parent", Step("core.runAction", ("action", "Child")), Record("after"));
-        Assert.True(await _h.Run(parent));
+        Assert.False(await _h.Run(parent));
         Assert.Equal(["child", "after"], _h.Calls);
+        Assert.Equal(2, _h.Completed.Count);
+        Assert.All(_h.Completed, r => Assert.Equal(ActionRunState.Failed, r.State));
         Assert.Equal(ActionRunState.Failed, _h.History.Entries.Single(e => e.ActionName == "Child").State);
     }
+
+    [Fact]
+    public async Task A_failure_in_a_child_nobody_waits_for_belongs_only_to_the_child()
+    {
+        Add("Child", Group(Throw()), Record("child"));
+        var parent = Add("Parent", Step("core.runAction", ("action", "Child"), ("wait", "false")), Record("after"));
+        Assert.True(await _h.Run(parent));
+        await Until(() => _h.Completed.Count == 2);
+        Assert.Equal(ActionRunState.Failed, _h.Completed.Single(r => r.ActionName == "Child").State);
+        Assert.Equal(ActionRunState.Completed, _h.Completed.Single(r => r.ActionName == "Parent").State);
+    }
+
+    [Fact]
+    public async Task An_expired_deadline_stops_even_the_outer_list()
+    {
+        _h.Gates.Get("deadline").SetException(new TimeoutException("deadline reached"));
+        Assert.False(await _h.Run(Add("Slow", Group(Gate("deadline")), Record("no"))));
+        Assert.Empty(_h.Calls);
+        Assert.Equal(ActionRunState.Failed, Assert.Single(_h.Completed).State);
+        Assert.Contains("deadline reached", Assert.Single(_h.History.Entries).Error);
+    }
+
+    [Fact]
+    public Task Stop_after_a_failed_branch_still_ends_the_action_and_keeps_the_failure() =>
+        FailsAfter(Add("Stops", Group(Throw(), Stop()), Record("after"), Stop(), Record("no")), "after");
 
     private async Task FailsAfterChild(ActionDefinition parent)
     {

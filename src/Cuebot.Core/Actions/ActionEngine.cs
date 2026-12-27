@@ -626,11 +626,11 @@ public sealed class ActionEngine : IDisposable
         }
     }
 
-    /// <summary>A cancelled step ends the run as ever, and so does an action that keeps running itself.</summary>
+    /// <summary>Cancellation, an expired deadline and runaway recursion end the whole run.</summary>
     private static bool EndsOnlyItsList(Exception ex)
     {
         for (var e = ex; e is not null; e = e.InnerException)
-            if (e is OperationCanceledException or NestingLimitException) return false;
+            if (e is OperationCanceledException or TimeoutException or NestingLimitException) return false;
         return true;
     }
 

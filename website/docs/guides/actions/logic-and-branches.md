@@ -243,7 +243,8 @@ your alerts; change it once and every alert changes.
   action you wait for always runs at once, because both would wait for each other if they share a queue.
 - It runs even if that action is switched **Off**, unless you tick **Skip if the action is off**. So a helper action can
   stay off and have no trigger.
-- If the other action fails and you wait for it, this action fails too. If you don't wait, this action carries on,
+- If you wait and the other action fails, both runs show as failed. If the other action handled the error with
+  **Carry on after a failed step**, your next step still runs. If you don't wait, this action carries on,
   and the log says which action failed and which one started it, like `'Play alert sound' (started by 'Welcome
   raiders') failed`.
 - An action that runs itself, again and again, is stopped after 16 levels with an error.
@@ -263,8 +264,8 @@ Do you want the rest to run anyway? Tick **Carry on after a failed step** under 
 - In the action's main list: the action ends there, as always. Put steps that may fail in a **Group** to protect the
   steps below them.
 
-**Stop action** and cancelling a run still end everything. [History](history.md) still shows the run as failed, with the
-failed step in red, so you never miss it.
+**Stop action** still ends the action. Cancelling a run still marks it as cancelled. If a step throws a timeout error,
+the action stops. [History](history.md) marks failed runs as failed even when later steps ran.
 
 Some steps report a problem without failing: they set a variable like `%success%` to `false` instead (look under
 **Variables this adds for the next steps**). Check it with an **If** to react to it.

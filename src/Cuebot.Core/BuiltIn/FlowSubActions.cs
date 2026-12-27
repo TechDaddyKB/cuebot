@@ -113,8 +113,14 @@ public sealed class RunActionSubAction(ProfileService profile, IRunActionCheck? 
         // Waiting for a run that itself waits in a queue could never end (this run may hold that queue), so it runs at once.
         var wait = p.GetBool("wait", true);
         var run = context.Engine.RunNestedAsync(context, target, $"Run from '{context.Action.Name}'", ct, args, useQueue: !wait && p.GetBool("useQueue"));
-        if (wait) await run.ConfigureAwait(false);
-        else _ = LogFailureAsync(run, target.Name, context);
+        if (!wait) _ = LogFailureAsync(run, target.Name, context);
+        else if (!await run.ConfigureAwait(false))
+        {
+            // The child already handled this failure. Continue the caller's list, but keep its final outcome for refunds.
+            var note = $"'{target.Name}' carried on after a failure";
+            context.NoteStep(note);
+            context.Failures.Add(note);
+        }
         return SubActionResult.Next;
     }
 
