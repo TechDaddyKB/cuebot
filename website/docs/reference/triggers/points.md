@@ -24,3 +24,53 @@ Runs when a viewer's points reach a goal number, like 1000. You set the goal num
 | `%platform%` | The site the viewer is on, like twitch |
 
 <small>Type id: `points.thresholdCrossed`</small>
+
+## Rank down
+
+Runs when a viewer drops to a lower rank, for example after spending points. Resets and steps that change many viewers do not run it.
+
+| Setting | What to put in |
+| --- | --- |
+| **New rank** | Only react to this new rank, like "Bronze". Empty means any, also when they have no rank left. |
+| **Currency** | Only react to this kind of points, like "Coins". Empty means any. |
+
+**Variables you get**
+
+| Variable | What it holds |
+| --- | --- |
+| `%user%` | The viewer who went down |
+| `%rankName%` | Their rank now. Empty when they have none |
+| `%oldRankName%` | The rank they had before. Empty when they had none |
+| `%nextRankName%` | The next rank. Empty at the top |
+| `%pointsToNextRank%` | How many points they still need for it |
+| `%points%` | How many points they have now |
+| `%previousPoints%` | How many they had before |
+| `%currency%` | The name of the points |
+| `%platform%` | The site the viewer is on, like twitch |
+
+<small>Type id: `points.rankDown`</small>
+
+## Rank up
+
+Runs when a viewer's points bring them to a higher rank. Good for a "you are Gold now!" message. Giving points to many viewers in one step does not run it.
+
+| Setting | What to put in |
+| --- | --- |
+| **New rank** | Only react to this new rank, like "Gold". Someone who skips a rank only counts for the one they end on. Empty means any. |
+| **Currency** | Only react to this kind of points, like "Coins". Empty means any. |
+
+**Variables you get**
+
+| Variable | What it holds |
+| --- | --- |
+| `%user%` | The viewer who went up |
+| `%rankName%` | Their rank now. Empty when they have none |
+| `%oldRankName%` | The rank they had before. Empty when they had none |
+| `%nextRankName%` | The next rank. Empty at the top |
+| `%pointsToNextRank%` | How many points they still need for it |
+| `%points%` | How many points they have now |
+| `%previousPoints%` | How many they had before |
+| `%currency%` | The name of the points |
+| `%platform%` | The site the viewer is on, like twitch |
+
+<small>Type id: `points.rankUp`</small>

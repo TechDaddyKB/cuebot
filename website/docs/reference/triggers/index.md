@@ -41,7 +41,7 @@ A **trigger** is the "when" of an action: *when* someone follows, *when* a scene
 | [Pally.gg](pally-gg.md) | 3 |
 | [Patreon](patreon.md) | 9 |
 | [PNGTuber Remix](pngtuber-remix.md) | 5 |
-| [Points](points.md) | 1 |
+| [Points](points.md) | 3 |
 | [Polls](polls.md) | 6 |
 | [PolyPop](polypop.md) | 3 |
 | [Pulsoid](pulsoid.md) | 6 |
