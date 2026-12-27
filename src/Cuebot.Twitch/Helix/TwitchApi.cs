@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using Cuebot.Core.Actions;
 using Cuebot.Core.Events;
 using Cuebot.Twitch.Auth;
 using Cuebot.Twitch.EventSub;
@@ -94,7 +95,7 @@ public sealed partial class TwitchApi
     public async Task<TwitchSender> SendChatMessageAsync(string message, TwitchSender sender, string? replyToMessageId,
         bool markInternal, CancellationToken ct)
     {
-        if (!_isConnected()) throw new InvalidOperationException("Twitch is not connected.");
+        if (!_isConnected()) throw new InvalidOperationException("Twitch is not connected.").AsMiss(StepMiss.NotConnected);
         if (string.IsNullOrWhiteSpace(message)) return sender;
         CheckLength(message, MaxChatMessageLength, "Twitch chat messages");
         var chosen = Choose(sender, _settings().SendChatAsBot, TwitchScopes.WriteChat);
@@ -473,7 +474,7 @@ public sealed partial class TwitchApi
     public async Task StartRaidAsync(string target, CancellationToken ct = default)
     {
         Require(TwitchScopes.ManageRaids);
-        var user = await GetUserAsync(target, ct).ConfigureAwait(false) ?? throw new TwitchApiException($"Twitch user '{target}' was not found.");
+        var user = await GetUserAsync(target, ct).ConfigureAwait(false) ?? throw new TwitchApiException($"Twitch user '{target}' was not found.").AsMiss(StepMiss.TargetNotFound);
         var json = await _helix.RequestAsync(HttpMethod.Post, "raids", Q(("from_broadcaster_id", BroadcasterId), ("to_broadcaster_id", user.Id)),
             null, "Starting raid", ct).ConfigureAwait(false);
         var result = json.Items("data").FirstOrDefault();
@@ -895,7 +896,7 @@ public sealed partial class TwitchApi
         var rewards = await GetRewardsAsync(ct).ConfigureAwait(false);
         return rewards.FirstOrDefault(r => r.Id == key)
                ?? rewards.FirstOrDefault(r => r.Title.Equals(key, StringComparison.OrdinalIgnoreCase))
-               ?? throw new TwitchApiException($"No channel point reward '{key}' was found.");
+               ?? throw new TwitchApiException($"No channel point reward '{key}' was found.").AsMiss(StepMiss.TargetNotFound);
     }
 
     public async Task<TwitchReward> CreateRewardAsync(RewardUpdate reward, CancellationToken ct = default)
@@ -1093,7 +1094,7 @@ public sealed partial class TwitchApi
         var (key, value) = UserQuery(user);
         if (key == "id") return value;
         var found = await GetUserAsync(user, ct).ConfigureAwait(false);
-        return found?.Id ?? throw new TwitchApiException($"Twitch user '{value}' was not found.");
+        return found?.Id ?? throw new TwitchApiException($"Twitch user '{value}' was not found.").AsMiss(StepMiss.TargetNotFound);
     }
 
     internal static (string Key, string Value) UserQuery(string user)
@@ -1126,7 +1127,7 @@ public sealed partial class TwitchApi
     private void RequireSignedIn()
     {
         if (_tokens.ClientId.Length == 0 || !_tokens.HasToken || _tokens.UserId.Length == 0)
-            throw new InvalidOperationException("Sign in to Twitch first.");
+            throw new InvalidOperationException("Sign in to Twitch first.").AsMiss(StepMiss.NotConnected);
     }
 
     private static void RequireUser(string userId)

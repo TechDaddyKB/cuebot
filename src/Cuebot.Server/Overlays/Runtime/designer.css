@@ -133,6 +133,8 @@ main {
 #layer-list li .lname { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #layer-list li .ltype { font-size: 11px; color: var(--muted); }
 #layer-list li .grouped { font-size: 11px; color: var(--accent); }
+#layer-list li .waiting { font-size: 11px; color: var(--danger); }
+#props .waiting { color: var(--danger); }
 #layer-list li button { padding: 0 5px; border: 0; background: none; font-size: 13px; }
 #layer-list li.hidden .lname { opacity: 0.5; text-decoration: line-through; }
 .layer-actions { display: flex; flex-wrap: wrap; gap: 4px; padding-top: 8px; border-top: 1px solid var(--border); }

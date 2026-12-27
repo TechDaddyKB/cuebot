@@ -19,6 +19,13 @@ public sealed class StreamAppUnavailableException(string message) : Exception(me
 /// <summary>The app does not offer what was asked for (e.g. an API version too old, an unknown scene).</summary>
 public sealed class StreamAppRequestException(string message) : Exception(message);
 
+internal static class StreamAppErrors
+{
+    /// <summary>The app is not open: there was no connection, so it cannot have got the request.</summary>
+    public static bool NobodyAnswers(HttpRequestException error) =>
+        error.HttpRequestError is HttpRequestError.ConnectionError or HttpRequestError.NameResolutionError;
+}
+
 /// <summary>Visible / Hidden / Toggle style switches (labels differ per sub-action, values parse leniently).</summary>
 public enum SwitchMode { Toggle, On, Off }
 

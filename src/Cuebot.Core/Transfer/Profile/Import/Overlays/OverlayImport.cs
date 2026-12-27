@@ -9,7 +9,7 @@ namespace Cuebot.Core.Transfer.Profile.Import;
 
 /// <summary>
 /// Overlay pages become overlays, and the widgets on them layers. A widget without an equal in Cuebot says why it stays
-/// behind. The streamer's own code is kept as a hidden layer, which the overlay page never loads.
+/// behind. The streamer's own code is kept as a hidden layer that does not run until they approve it.
 /// </summary>
 internal sealed class OverlayImport(OverlayStore overlays, SubathonService subathon) : IProfileImportPart
 {
@@ -80,8 +80,8 @@ internal sealed class OverlayImport(OverlayStore overlays, SubathonService subat
             var title = name + " (your code)";
             var panes = Panes(fields, fields.Text("Head"), []);
             var element = OverlayImportStore.CodeId(code, panes);
-            var layer = new OverlayLayer { Id = code, Name = title, Type = OverlayLayerTypes.Custom, ElementId = element, Visible = false, Width = WidgetPlace.CanvasWidth, Height = WidgetPlace.CanvasHeight };
-            item.Put(OverlayImportStore.Id, CodeRole, new ImportedLayer(overlay, layer, Element(element, title, review: true), panes), key: OverlayImportStore.LayerKey(code));
+            var layer = new OverlayLayer { Id = code, Name = title, Type = OverlayLayerTypes.Custom, ElementId = element, Visible = false, CodeNeedsApproval = true, Width = WidgetPlace.CanvasWidth, Height = WidgetPlace.CanvasHeight };
+            item.Put(OverlayImportStore.Id, CodeRole, new ImportedLayer(overlay, layer, Element(element, title, needsApproval: true), panes), key: OverlayImportStore.LayerKey(code));
         }
         if (builder.Options.Leave.Contains(id)) return (overlay, "You left out its overlay.");
         var gone = builder.IsKnown(id, PageRole) && overlays.Get(overlay) is null && !builder.Options.TakeBackupVersion.Contains(id);
@@ -128,21 +128,21 @@ internal sealed class OverlayImport(OverlayStore overlays, SubathonService subat
             var element = whole ? OverlayImportStore.CodeId(id, made!) : id;
             var layer = new OverlayLayer
             {
-                Id = id, Name = title, Type = made is null ? plan.Target : OverlayLayerTypes.Custom, ElementId = made is null ? null : element, Visible = visible,
+                Id = id, Name = title, Type = made is null ? plan.Target : OverlayLayerTypes.Custom, ElementId = made is null ? null : element, Visible = visible, CodeNeedsApproval = whole,
                 X = whole ? 0 : place.X, Y = whole ? 0 : place.Y, Width = whole ? WidgetPlace.CanvasWidth : place.Width, Height = whole ? WidgetPlace.CanvasHeight : place.Height,
                 Settings = made is null ? plan.Settings : null,
             };
-            item.Put(OverlayImportStore.Id, role, new ImportedLayer(overlay, layer, made is null ? null : Element(element, title, whole || plan.Target == "chatbox" ? null : plan.Target, review: whole), made), key: OverlayImportStore.LayerKey(id), wasOn: wasOn);
+            item.Put(OverlayImportStore.Id, role, new ImportedLayer(overlay, layer, made is null ? null : Element(element, title, whole || plan.Target == "chatbox" ? null : plan.Target, whole), made), key: OverlayImportStore.LayerKey(id), wasOn: wasOn);
         }
     }
 
     private static WidgetCode BuiltIn(string kind, JsonObject settings) =>
         (kind == "chatbox" ? BuiltInWidgets.ChatBox() : BuiltInWidgets.For(kind)!) with { Data = settings.ToJsonString() };
 
-    private static OverlayElement Element(Guid id, string name, string? builtIn = null, bool review = false) => new()
+    private static OverlayElement Element(Guid id, string name, string? builtIn = null, bool needsApproval = false) => new()
     {
-        Id = id, Name = name, Type = OverlayLayerTypes.Custom, Created = default, Modified = default,
-        Settings = review ? new JsonObject { ["reviewBeforeShow"] = true } : builtIn is null ? [] : new JsonObject { ["builtIn"] = builtIn },
+        Id = id, Name = name, Type = OverlayLayerTypes.Custom, Settings = builtIn is null ? [] : new JsonObject { ["builtIn"] = builtIn }, Created = default, Modified = default,
+        Review = needsApproval ? new CodeReview() : null,
     };
 
     /// <summary>Code of the streamer, already without logins and keys.</summary>

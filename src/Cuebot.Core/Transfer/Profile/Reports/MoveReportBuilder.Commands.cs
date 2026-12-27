@@ -111,7 +111,11 @@ public sealed partial class MoveReportBuilder
                     draft.Add(MoveOutcome.NeedsYou, where, _catalog.FormatReason(what));
                     draft.Asks.Add(what);
                 }
-                else if (ApprovalOf(entry) is { } kind) draft.Add(MoveOutcome.NeedsYou, where, StepApproval.Reason(kind) + " Read the step and approve it.");
+                else if (ApprovalOf(entry) is { } kind)
+                {
+                    var mode = step.Fields["ShowWidget"]?.Flag switch { true => "Show", false => "Hide", _ => null };
+                    draft.Add(MoveOutcome.NeedsYou, where, StepApproval.Reason(kind, mode) + " Read the step and approve it.");
+                }
             }
             CheckSetup(draft, step, where);
             foreach (var check in _steps.Checks(step))
@@ -129,6 +133,7 @@ public sealed partial class MoveReportBuilder
             }
             if (step.Risk.HasFlag(SourceRisk.PageCode) && !OverlayStepPlan.Temporary(step.Fields.Map("OverlayItemV3")))
                 draft.Add(MoveOutcome.Differs, where, "This overlay has its own page code. Cuebot cannot tell yet if you changed it. Your changes stay off until you read them.");
+            _hasSteps |= step.IsKnown;
             if (step.IsKnown) _services.Add(Compact(step.Kind[..^"ActionModel".Length]));
             // The speech rule asks about the service itself, once for all steps.
             Ask(draft, step.Fields, where, spoken ? "ProviderType" : "");

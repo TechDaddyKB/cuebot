@@ -143,6 +143,70 @@ public sealed class OverlayRuntimeNodeTests
     }
 
     [NodeFact]
+    public async Task Code_that_waits_for_approval_is_text_until_the_streamer_reads_and_approves_it()
+    {
+        var code = Code("""{"pic":{"type":"image-input","label":"Pic","value":"https://example.invalid/a.png"}}""");
+        (code["html"], code["js"], code["needsApproval"], code["hash"]) = ("<img src=x>", "go()", true, "h1");
+        const string page = """
+            globalThis.CALLS = [];
+            const pageFetch = globalThis.fetch;
+            globalThis.fetch = (url, options) => {
+              if (options && options.method === "POST") CALLS.push(url.replace(/\?.*/, "").replace("/edit/api/o/l", "") + (/approve/.test(url) ? " " + JSON.parse(options.body).hash : ""));
+              return pageFetch(url, options);
+            };
+            """;
+        var result = await WidgetNode.RunAsync(WidgetNode.Runtime("common.js") + WidgetNode.Runtime("editor.js"), """
+            const $ = (id) => document.getElementById(id);
+            const settle = async () => { for (let i = 0; i < 8; i++) await H.settle(); };
+            await settle();
+            const shown = H.created.filter((e) => e.tagName === "PRE").map((e) => e.textContent);
+            const before = { calls: CALLS.slice(), frame: typeof $("preview").src === "string" ? $("preview").src : "", approve: $("approve").disabled, hidden: $("review").hidden,
+              images: H.created.filter((e) => e.tagName === "IMG").length };
+            $("review-read").checked = true;
+            $("review-read").dispatch("change");
+            const ready = !$("approve").disabled;
+            $("approve").click();
+            await settle();
+            return { shown, before, ready, calls: CALLS, hidden: $("review").hidden };
+            """, EditorPage(code) + page);
+        Assert.Contains("<img src=x>", result["shown"]!.AsArray().Select(n => n!.GetValue<string>()));
+        Assert.Empty(result["before"]!["calls"]!.AsArray());   // no preview was asked for
+        Assert.Equal("", result["before"]!["frame"]!.GetValue<string>());
+        Assert.Equal(0, result["before"]!["images"]!.GetValue<int>());
+        Assert.Equal((true, false), (result["before"]!["approve"]!.GetValue<bool>(), result["before"]!["hidden"]!.GetValue<bool>()));
+        Assert.True(result["ready"]!.GetValue<bool>());
+        Assert.Equal(["/approve h1", "/preview"], result["calls"]!.AsArray().Select(n => n!.GetValue<string>()));
+        Assert.True(result["hidden"]!.GetValue<bool>());
+    }
+
+    [NodeFact]
+    public async Task The_overlay_page_opens_no_frame_for_code_that_waits_for_approval()
+    {
+        const string page = """
+            globalThis.location = { protocol: "http:", hostname: "h", host: "h:1", pathname: "/o/o" };
+            const layer = (id, more) => Object.assign({ id, name: id, type: "custom", visible: true }, more);
+            window.CUEBOT_OVERLAY = { id: "o", token: "t", width: 10, height: 10, widgetPort: 2,
+              layers: [layer("waits", { needsApproval: true }), layer("runs", {}), layer("late", {})] };
+            globalThis.WebSocket = function () {};
+            globalThis.ASKED = [];
+            globalThis.fetch = (url) => {
+              const id = /\/l\/([a-z]+)/.exec(url)[1];
+              ASKED.push(id);
+              return Promise.resolve({ ok: true, json: () => Promise.resolve(id === "late" ? { needsApproval: true } : { src: "/w/" + id }) });
+            };
+            document.addEventListener = (name, fn) => { globalThis.READY = fn; };
+            """;
+        var result = await WidgetNode.RunAsync(WidgetNode.Runtime("overlay.js"), """
+            READY();
+            for (let i = 0; i < 5; i++) await H.settle();
+            return { asked: ASKED, src: H.created.filter((e) => e.tagName === "IFRAME").map((e) => typeof e.src === "string" ? e.src : "") };
+            """, page);
+        Assert.Equal(["runs", "late"], result["asked"]!.AsArray().Select(n => n!.GetValue<string>()));
+        // One that was locked again after the page loaded keeps an empty frame.
+        Assert.Equal(["http://h:2/w/runs", ""], result["src"]!.AsArray().Select(n => n!.GetValue<string>()));
+    }
+
+    [NodeFact]
     public async Task Alert_designer_number_boxes_keep_typed_values_inside_their_limits()
     {
         var alertBox = Cuebot.Core.Overlays.Widgets.BuiltInWidgets.AlertBox();

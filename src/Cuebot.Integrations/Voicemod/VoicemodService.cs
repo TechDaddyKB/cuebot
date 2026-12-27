@@ -1,3 +1,4 @@
+using Cuebot.Core.Actions;
 using Cuebot.Core.Events;
 using Cuebot.Core.Logging;
 using Cuebot.Core.Storage;
@@ -355,7 +356,7 @@ public sealed class VoicemodService : IntegrationConnection
         if (voice is null)
         {
             await GetVoicesAsync(ct).ConfigureAwait(false);
-            voice = FindVoice(nameOrId) ?? throw new ArgumentException($"Voicemod has no voice named '{nameOrId}'.");
+            voice = FindVoice(nameOrId) ?? throw new ArgumentException($"Voicemod has no voice named '{nameOrId}'.").AsMiss(StepMiss.TargetNotFound);
         }
         await SendCommandAsync("loadVoice", new { voiceID = voice.Id }, ct).ConfigureAwait(false);
         return voice;

@@ -6,6 +6,7 @@ internal sealed class RunFailures
     private readonly object _gate = new();
     private string? _first;
     private int _count;
+    private readonly HashSet<Guid> _missed = [];
 
     /// <summary>Notes a failure; returns how many there are now.</summary>
     public int Add(string message)
@@ -15,6 +16,12 @@ internal sealed class RunFailures
             _first ??= message;
             return ++_count;
         }
+    }
+
+    /// <summary>True for the first miss of a step in this run; a loop would say it in every round.</summary>
+    public bool IsFirstMiss(Guid stepId)
+    {
+        lock (_gate) return _missed.Add(stepId);
     }
 
     /// <summary>The run's error: the first failure and how many more there were. Null when nothing failed.</summary>

@@ -20,6 +20,12 @@
                             ToolTip.Tip="Off: this step is skipped when the action runs." />
             </Grid>
             <TextBlock Classes="about" Text="{Binding Description}" ToolTip.Tip="{Binding Description}" TextWrapping="Wrap" IsVisible="{Binding HasDescription}" />
+            <Grid ColumnDefinitions="*,8,Auto" IsVisible="{Binding HasMissRule}">
+              <TextBlock Text="{Binding MissRuleText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+              <ToggleSwitch Grid.Column="2" Classes="onOff" IsChecked="{Binding CarryOn}"
+                            AutomationProperties.Name="Carry on if something is missing"
+                            ToolTip.Tip="Turn off to stop this list when the step fails. Other errors always stop the list." />
+            </Grid>
             <StackPanel Spacing="4" IsVisible="{Binding ShowsWeight}">
               <TextBlock Text="Weight" />
               <StackPanel Orientation="Horizontal" Spacing="10">

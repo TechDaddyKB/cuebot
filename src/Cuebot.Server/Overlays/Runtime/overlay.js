@@ -218,6 +218,7 @@
     var changes = new Map(state.layers.map(function (layer) { return [layer.id, layer]; }));
     (config.layers || []).forEach(function (saved, index) {
       var layer = changes.get(saved.id) || saved;
+      if (layer.needsApproval) { removeLayer(layer.id); return; }
       if (!layer.visible) { hideLayer(layer); return; }
       var old = mounted.get(layer.id);
       if (old && !old.leaving && JSON.stringify(old.layer.settings) === JSON.stringify(layer.settings)) {
@@ -250,6 +251,7 @@
       fetch(base() + "/l/" + encodeURIComponent(layer.id) + "?" + token(), { cache: "no-store" })
         .then(function (r) { return r.json(); })
         .then(function (doc) {
+          if (doc.needsApproval || !doc.src) return;
           if (layers[layer.id] !== entry) return;
           entry.doc = doc;
           frame.addEventListener("load", function () {

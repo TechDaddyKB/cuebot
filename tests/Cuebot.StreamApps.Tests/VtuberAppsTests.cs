@@ -2,6 +2,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Channels;
+using Cuebot.Core.Actions;
 using Cuebot.Core;
 using Cuebot.StreamApps.Obsbot;
 using Cuebot.StreamApps.Tests.Support;
@@ -145,6 +146,7 @@ public sealed class VeadotubeServiceTests : IAsyncLifetime
         Assert.False(clear.TryGetProperty("state", out _));
 
         var unknown = await Assert.ThrowsAsync<StreamAppRequestException>(() => _veado.ChangeStateAsync("Set", "sleepy"));
+        Assert.Equal(StepMiss.TargetNotFound, unknown.Miss());
         Assert.Contains("idle, happy, angry", unknown.Message);
         await Assert.ThrowsAsync<ArgumentException>(() => _veado.ChangeStateAsync("Wiggle", "idle"));
 

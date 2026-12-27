@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Cuebot.Core.Events;
+using Cuebot.Core.Overlays.Widgets;
 using Cuebot.Server.Mcp;
 
 namespace Cuebot.Server.Tests;
@@ -319,6 +320,29 @@ public sealed class McpCoverageTests : IAsyncLifetime
         Assert.Equal(3, (await Ok("list_overlays", []))["overlays"]![0]!["layers"]!.AsArray().Count);
         await Confirmed("delete_overlay", Args(("overlay", "Gameplay")));
         Assert.Empty(Bot.Overlays.All());
+    }
+
+    [Fact]
+    public async Task Imported_code_is_marked_and_changing_it_from_outside_ends_its_approval()
+    {
+        var overlay = Bot.Overlays.Create("Moved");
+        var layer = Bot.Widgets.AddCustomWidget(overlay.Id, "Own", new WidgetCode("<b>{size}</b>", "", "go()", """{"size":{"type":"number","value":1}}""", "{}"), null, needsApproval: true)!;
+        Bot.Widgets.AddChatBox(overlay.Id);
+        async Task<JsonNode?> Mark() => (await Ok("get_overlay", Args(("overlay", "Moved"))))["layers"]!.AsArray().Single(l => S(l!["name"]) == "Own")!["needsApproval"];
+        void Approve() => Assert.True(Bot.Widgets.Review.Approve(layer, Bot.Widgets.Review.Read(layer).Hash));
+
+        Assert.NotNull(await Mark());
+        Assert.Single((await Ok("get_overlay", Args(("overlay", "Moved"))))["layers"]!.AsArray(), l => l!.AsObject().ContainsKey("needsApproval"));
+        await Ok("update_layer", Args(("overlay", "Moved"), ("layer", "Own"), ("changes", new JsonObject { ["visible"] = true })));
+        Assert.NotNull(await Mark());
+
+        Approve();
+        Assert.Null(await Mark());
+        await Ok("update_widget_code", Args(("overlay", "Moved"), ("layer", "Own"), ("code", new JsonObject { ["js"] = "other()" })));
+        Assert.NotNull(await Mark());
+        Approve();
+        await Ok("update_widget_settings", Args(("overlay", "Moved"), ("layer", "Own"), ("values", new JsonObject { ["size"] = 2 })));
+        Assert.NotNull(await Mark());
     }
 
     [Fact]

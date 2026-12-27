@@ -3,7 +3,7 @@
     "overlays.layer": {
       "description": "Shows, hides or changes a layer. You can also check whether viewers can see it. Changes last until 15 minutes after the stream ends or until Cuebot restarts, unless you save them.",
       "fields": {
-        "layer": "Pick a layer by name. If you rename it in the designer, choose it again here.",
+        "layer": "Pick a layer by name. You can always hide it. To show or change imported code, approve it in the widget editor first. If you rename the layer, choose it again here.",
         "mode": "Toggle switches between shown and hidden. Read checks without changing anything. Reset removes all live changes to this layer.",
         "save": "Tick to keep this change in the design, even after you close Cuebot. Leave off for a live change.",
         "text": "Plain text for a text layer. Try Welcome, %user%!",

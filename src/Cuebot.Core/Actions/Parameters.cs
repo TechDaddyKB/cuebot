@@ -74,6 +74,8 @@ public sealed class ParameterValues
 {
     private readonly IReadOnlyDictionary<string, string> _values;
 
+    internal bool CarriesOnAfterMiss { get; init; }
+
     public ParameterValues(IReadOnlyDictionary<string, string> values) => _values = values;
 
     public static ParameterValues From(IReadOnlyList<ParameterDescriptor> descriptors, IReadOnlyDictionary<string, string> raw)

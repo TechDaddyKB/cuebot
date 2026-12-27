@@ -1,3 +1,4 @@
+using Cuebot.Core.Actions;
 using Cuebot.Core.Logging;
 using Cuebot.Core.Storage;
 
@@ -39,7 +40,7 @@ internal sealed class AccountTokens(
     {
         var account = Account;
         if (!account.IsSignedIn)
-            throw new YouTubeApiException($"The YouTube {Label} account is not signed in.", 401, "signInRequired");
+            throw new YouTubeApiException($"The YouTube {Label} account is not signed in.", 401, "signInRequired").AsMiss(StepMiss.NotConnected);
         if (account.AccessToken.Length > 0 && account.AccessTokenExpiresAt - timings.TokenRefreshMargin > time.GetUtcNow())
             return account.AccessToken;
         await RefreshAsync(account.AccessToken, ct).ConfigureAwait(false);

@@ -78,7 +78,7 @@ Shows, hides or changes a layer. You can also check whether viewers can see it. 
 
 | Setting | What to put in |
 | --- | --- |
-| **Overlay and layer** | Pick a layer by name. If you rename it in the designer, choose it again here. |
+| **Overlay and layer** | Pick a layer by name. You can always hide it. To show or change imported code, approve it in the widget editor first. If you rename the layer, choose it again here. |
 | **Change** | Toggle switches between shown and hidden. Read checks without changing anything. Reset removes all live changes to this layer. Options: Show, Hide, Toggle, Read, Reset, Text, Colour, Image, Video, Move or resize. Starts as: `Show`. |
 | **Text** | Plain text for a text layer. Try Welcome, %user%! |
 | **Text colour** | Use a six-digit colour like #ff9900 on a text layer. Starts as: `#ffffff`. |

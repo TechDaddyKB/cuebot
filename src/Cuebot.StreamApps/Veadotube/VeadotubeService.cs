@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
+using Cuebot.Core.Actions;
 using Cuebot.Core;
 using Cuebot.Core.Events;
 using Cuebot.Core.Logging;
@@ -378,7 +379,7 @@ public sealed class VeadotubeService : StreamAppConnection
         EnsureConnected();
         return FindNode(type, nameOrId) ?? throw new StreamAppRequestException(nameOrId.Trim().Length == 0
             ? $"This veadotube has no {what}."
-            : $"veadotube has no {what} called '{nameOrId.Trim()}'.");
+            : $"veadotube has no {what} called '{nameOrId.Trim()}'.").AsMiss(StepMiss.TargetNotFound);
     }
 
     // ---- Targets ----
@@ -395,7 +396,8 @@ public sealed class VeadotubeService : StreamAppConnection
         var instances = _discover();
         var picked = VeadotubeInstances.Pick(instances, wanted) ?? throw new StreamAppRequestException(instances.Count == 0
             ? "No veadotube is open."
-            : $"No open veadotube matches '{wanted}' (open: {string.Join(", ", instances.Select(i => i.Name))}).");
+            : $"No open veadotube matches '{wanted}' (open: {string.Join(", ", instances.Select(i => i.Name))}).")
+            .AsMiss(instances.Count == 0 ? StepMiss.NotConnected : StepMiss.TargetNotFound);
         return _instance?.Id == picked.Id ? new LiveTarget(this) : new VeadotubeRemoteTarget(_http, picked.Server, picked.Name);
     }
 
@@ -468,7 +470,7 @@ public sealed class VeadotubeService : StreamAppConnection
         {
             var pool = state.Trim().Length == 0 ? states.Select(st => st.Id).ToArray()
                 : state.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Select(w => Resolve(states, w)).ToArray();
-            if (pool.Length == 0) throw new StreamAppRequestException($"{target.Label} has no avatar states to pick from.");
+            if (pool.Length == 0) throw new StreamAppRequestException($"{target.Label} has no avatar states to pick from.").AsMiss(StepMiss.TargetNotFound);
             var others = pool.Where(p => p != before).ToArray();
             id = (others.Length > 0 ? others : pool)[Random.Shared.Next(others.Length > 0 ? others.Length : pool.Length)];
             @event = "set";
@@ -502,7 +504,7 @@ public sealed class VeadotubeService : StreamAppConnection
             var known = list.FirstOrDefault(s => string.Equals(s.Name, wanted, StringComparison.OrdinalIgnoreCase))
                         ?? list.FirstOrDefault(s => string.Equals(s.Id, wanted, StringComparison.OrdinalIgnoreCase));
             if (known is null && list.Count > 0)
-                throw new StreamAppRequestException($"{target.Label} has no avatar state '{wanted}' (it has: {string.Join(", ", list.Select(s => s.Name))}).");
+                throw new StreamAppRequestException($"{target.Label} has no avatar state '{wanted}' (it has: {string.Join(", ", list.Select(s => s.Name))}).").AsMiss(StepMiss.TargetNotFound);
             return known?.Id ?? wanted;
         }
     }

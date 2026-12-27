@@ -27,7 +27,7 @@ public static class PreviewRequests
 
     private static SubActionDefinition Copy(SubActionDefinition s) => new()
     {
-        Id = s.Id, Type = s.Type, Enabled = s.Enabled, Weight = s.Weight, EditedBy = s.EditedBy,
+        Id = s.Id, Type = s.Type, Enabled = s.Enabled, Weight = s.Weight, EditedBy = s.EditedBy, AfterMiss = s.AfterMiss,
         Parameters = new Dictionary<string, string>(s.Parameters),
         Branches = s.Branches.ToDictionary(b => b.Key, b => b.Value.Select(Copy).ToList()),
     };

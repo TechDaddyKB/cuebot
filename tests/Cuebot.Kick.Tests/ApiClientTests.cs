@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Cuebot.Core.Actions;
 using Cuebot.Kick.Api;
 using Cuebot.Kick.Auth;
 using Cuebot.Kick.Tests.Support;
@@ -186,6 +187,7 @@ public sealed class ApiClientTests
             ? FakeHttpHandler.Json("""{"message":"missing scope"}""", HttpStatusCode.Forbidden)
             : new HttpResponseMessage(HttpStatusCode.TooManyRequests));
         var forbidden = await Assert.ThrowsAsync<KickApiException>(() => api.SendChatAsync(KickAccount.Broadcaster, "x", 1, false, null, default));
+        Assert.Null(forbidden.Miss());
         Assert.Equal(403, forbidden.Status);
         Assert.Contains("missing scope", forbidden.Message);
         var limited = await Assert.ThrowsAsync<KickApiException>(() => api.GetChannelAsync(null, default));
@@ -232,6 +234,7 @@ public sealed class ApiClientTests
         var web = new KickWebClient(new HttpClient(new FakeHttpHandler(_ => new HttpResponseMessage(status))), Endpoints);
         var ex = await Assert.ThrowsAsync<KickApiException>(() => web.GetChannelIdsAsync("x", default));
         Assert.Contains(expected, ex.Message);
+        Assert.Equal(status == HttpStatusCode.NotFound ? StepMiss.TargetNotFound : null, ex.Miss());
     }
 
     [Fact]

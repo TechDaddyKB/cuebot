@@ -165,6 +165,8 @@ public sealed partial class MoveReportBuilder
         if (people.Commands > 0) yield return $"{Many(people.Commands, "viewer")} with personal commands. Cuebot does not assign them to viewers.";
         if (people.Items > 0) yield return $"{Many(people.Items, "viewer")} with inventory items or stream passes. These stay in your original backup.";
         if (people.OtherAccounts > 0) yield return $"{Many(people.OtherAccounts, "extra account")} without a supported ID. Cuebot cannot add these links.";
+        if (_hasSteps)
+            yield return "If a program is not connected, or a scene, reward, person or file is missing, an imported action goes on with its next step, as in the other bot. The history then shows \"Carried on\".";
         var report = _profile.Report;
         if (report.MinutesWatched is { } minutes and >= 60)
             yield return $"Watch time of all viewers: {Many(minutes / 60, "hour")}, as the other bot estimated them.";

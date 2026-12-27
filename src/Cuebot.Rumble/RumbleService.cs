@@ -1,3 +1,4 @@
+using Cuebot.Core.Actions;
 using Cuebot.Core;
 using Cuebot.Core.Events;
 using Cuebot.Core.Logging;
@@ -186,9 +187,9 @@ public sealed class RumbleService : IConnectable, IAsyncDisposable, Cuebot.Core.
     /// </summary>
     public async Task SendChatMessageAsync(string message, CancellationToken ct = default)
     {
-        if (!CanSendChat) throw new InvalidOperationException("Sign in to Rumble (Rumble settings) to send chat messages.");
+        if (!CanSendChat) throw new InvalidOperationException("Sign in to Rumble (Rumble settings) to send chat messages.").AsMiss(StepMiss.NotConnected);
         if (_connection?.LiveChatId is not { } chatId)
-            throw new InvalidOperationException("Rumble chat messages can only be sent while you are live on Rumble.");
+            throw new InvalidOperationException("Rumble chat messages can only be sent while you are live on Rumble.").AsMiss(StepMiss.TargetNotFound);
         message = message.Trim();
         if (message.Length == 0) return;
 

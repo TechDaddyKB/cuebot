@@ -87,7 +87,7 @@ internal sealed partial class WidgetPlan
     private void Shared()
     {
         if (HasOwnCode && Target != Code)
-            Differs("Its code is not the standard code this Cuebot knows. The code is kept as a second, hidden layer. Read it before you show it.");
+            Differs("Its code is not the standard code this Cuebot knows. The code is kept as a second, hidden layer. It does not run until you read and approve it in the widget editor.");
         if (_item.Any(f => f.Key.EndsWith("Animation", StringComparison.Ordinal) && Animates(f.Value.Fields))) Differs("Its animations stay behind. Cuebot's widget has its own.");
         if (Target != Code && _item.Any(f => f.Key.EndsWith("CommandID", StringComparison.Ordinal) && _item.Id(f.Key) is not null)
             || _item.List("Segments").Any(s => s.Fields.Id("CommandID") is not null))
@@ -153,7 +153,7 @@ internal sealed partial class WidgetPlan
             return;
         }
         Target = Code;
-        NeedsYou("It is your own code, made for the other bot. Read it, change what does not work in Cuebot, then show the layer.");
+        NeedsYou("It is your own code, made for the other bot. Read and approve it in the widget editor, change what does not work in Cuebot, then show the layer.");
     }
 
     private const string TooMuchCode = "The widget code is larger than 5 MB. Shorten it before importing again.";
@@ -173,7 +173,7 @@ internal sealed partial class WidgetPlan
         yield return "The overlay is 1920 by 1080. Change its size if your page had another one.";
         yield return "Add the new address of the overlay to your streaming program.";
         if (TooLarge(page, "{}")) yield return TooMuchCode;
-        else if (HasPageCode(page)) yield return "The page had code of its own. It is kept as a hidden layer. Read it before you show it.";
+        else if (HasPageCode(page)) yield return "The page had code of its own. It is kept as a hidden layer. It does not run until you read and approve it in the widget editor.";
     }
 
     /// <summary>What the saved code gets where it names a setting between braces.</summary>

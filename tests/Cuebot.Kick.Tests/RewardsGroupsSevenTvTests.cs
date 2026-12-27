@@ -136,6 +136,7 @@ public sealed class RewardsGroupsSevenTvTests : IAsyncLifetime
 
         // A reward made on kick.com: Kick refuses the change.
         var refused = await Assert.ThrowsAsync<KickApiException>(() => rewards.UpdateAsync(listed[0] with { Cost = 5 }));
+        Assert.Null(refused.Miss());
         Assert.Equal(403, refused.Status);
 
         _settings.Value.CreatedRewardIds.Add("01REWARDA");
@@ -160,7 +161,7 @@ public sealed class RewardsGroupsSevenTvTests : IAsyncLifetime
         Assert.True(rewards[1].IsUserInputRequired);
         Assert.Equal("01REWARDB", (await _service.FindRewardAsync("song REQUEST")).Id);
         Assert.Equal("Hydrate", (await _service.FindRewardAsync("01rewarda")).Title);
-        await Assert.ThrowsAsync<KickApiException>(() => _service.FindRewardAsync("nope"));
+        Assert.Equal(StepMiss.TargetNotFound, (await Assert.ThrowsAsync<KickApiException>(() => _service.FindRewardAsync("nope"))).Miss());
     }
 
     [Fact]

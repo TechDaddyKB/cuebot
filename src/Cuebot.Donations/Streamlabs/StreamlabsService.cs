@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
+using Cuebot.Core.Actions;
 using Cuebot.Core;
 using Cuebot.Core.Events;
 using Cuebot.Core.Logging;
@@ -192,7 +193,7 @@ public sealed partial class StreamlabsService : DonationServiceBase
     /// </summary>
     private async Task<T> RestAsync<T>(Func<string, CancellationToken, Task<T>> call, CancellationToken ct, bool alertLimit = false)
     {
-        if (!IsSignedIn) throw new StreamlabsApiException("Connect Cuebot to your Streamlabs app first (Donations → Streamlabs → Connect with Streamlabs)", 401);
+        if (!IsSignedIn) throw new StreamlabsApiException("Connect Cuebot to your Streamlabs app first (Donations → Streamlabs → Connect with Streamlabs)", 401).AsMiss(StepMiss.NotConnected);
         if (alertLimit) await _alertLimiter.WaitAsync(ct).ConfigureAwait(false);
         await _limiter.WaitAsync(ct).ConfigureAwait(false);
         var used = Settings.AccessToken.Trim();

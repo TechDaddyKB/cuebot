@@ -1,3 +1,4 @@
+using Cuebot.Core.Actions;
 using Cuebot.StreamApps.Common;
 
 namespace Cuebot.StreamApps.Veadotube;
@@ -36,7 +37,8 @@ internal sealed class VeadotubeRemoteTarget(HttpClient http, string server, stri
         }
         catch (HttpRequestException ex)
         {
-            throw new StreamAppRequestException($"Could not reach {label} at {server}: {ex.Message}");
+            var error = new StreamAppRequestException($"Could not reach {label} at {server}: {ex.Message}");
+            throw StreamAppErrors.NobodyAnswers(ex) ? error.AsMiss(StepMiss.NotConnected) : error;
         }
     }
 
@@ -55,7 +57,7 @@ internal sealed class VeadotubeRemoteTarget(HttpClient http, string server, stri
             var name = await GetAsync(ct, "nodes", type, id).ConfigureAwait(false);
             if (string.Equals(name, wanted, StringComparison.OrdinalIgnoreCase)) return new VeadotubeNode(type, id, name);
         }
-        throw new StreamAppRequestException(wanted.Length == 0 ? $"{label} has no {what}." : $"{label} has no {what} called '{wanted}'.");
+        throw new StreamAppRequestException(wanted.Length == 0 ? $"{label} has no {what}." : $"{label} has no {what} called '{wanted}'.").AsMiss(StepMiss.TargetNotFound);
     }
 
     public async Task<IReadOnlyList<VeadotubeState>> StatesAsync(VeadotubeNode node, CancellationToken ct) =>

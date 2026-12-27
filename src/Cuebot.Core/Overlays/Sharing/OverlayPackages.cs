@@ -107,6 +107,8 @@ public sealed partial class OverlayPackages(OverlayStore overlays, ElementStore 
                     ["builtIn"] = BuiltInWidgets.KindOf(element),
                     ["cuebot"] = cuebots,
                 };
+                // Whoever opens the package approves the code for themselves, whatever was approved here.
+                if (element?.Review is not null || layer.CodeNeedsApproval) widgets[id]!["needsApproval"] = true;
                 node["widget"] = id;
                 foreach (var (_, get) in Panes) Collect(get(widget), assetNames);
             }
@@ -243,9 +245,10 @@ public sealed partial class OverlayPackages(OverlayStore overlays, ElementStore 
         };
         var builtIn = Str(info["builtIn"]);
         JsonObject? settings = null;
+        WidgetCode? shipped = null;
         if (builtIn.Length > 0)
         {
-            var shipped = builtIn == BuiltInWidgets.AlertBoxKind ? BuiltInWidgets.AlertBox() : BuiltInWidgets.For(builtIn);
+            shipped = builtIn == BuiltInWidgets.AlertBoxKind ? BuiltInWidgets.AlertBox() : BuiltInWidgets.For(builtIn);
             if (shipped is null) builtIn = "";   // a kind this Cuebot does not know: an ordinary widget
             else
             {
@@ -255,7 +258,11 @@ public sealed partial class OverlayPackages(OverlayStore overlays, ElementStore 
             }
         }
         var name = Str(info["name"]) is { Length: > 0 } n ? n : layerName;
-        return library.AddCustomWidget(overlay.Id, name, widget, settings);
+        // Only Cuebot's own panes with ordinary settings can travel without another review.
+        shipped ??= BuiltInWidgets.ChatBox();
+        var needsApproval = widget != (shipped with { Data = widget.Data })
+            || info["needsApproval"] is JsonValue v && v.TryGetValue<bool>(out var needs) && needs;
+        return library.AddCustomWidget(overlay.Id, name, widget, settings, needsApproval);
     }
 
     /// <summary>Copies a packaged layer's place, size and look onto the layer just made.</summary>

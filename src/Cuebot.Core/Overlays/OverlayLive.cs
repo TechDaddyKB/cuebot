@@ -2,6 +2,7 @@ using Cuebot.Core.Chat;
 using Cuebot.Core.Commands;
 using Cuebot.Core.Events;
 using Cuebot.Core.Overlays.Session;
+using Cuebot.Core.Overlays.Widgets;
 
 namespace Cuebot.Core.Overlays;
 
@@ -10,7 +11,7 @@ public sealed partial class OverlayLive : IDisposable
 {
     private readonly object _gate = new();
     private readonly OverlayStore _store;
-    private readonly ElementStore _elements;
+    private readonly WidgetLibrary _widgets;
     private readonly TimeProvider _clock;
     private readonly IDisposable _subscription;
     private readonly HashSet<string> _online = new(StringComparer.OrdinalIgnoreCase);
@@ -18,10 +19,10 @@ public sealed partial class OverlayLive : IDisposable
     private ITimer? _streamEnd;
     private bool _disposed;
 
-    public OverlayLive(OverlayStore store, ElementStore elements, EventBus bus, TimeProvider? time = null)
+    public OverlayLive(OverlayStore store, WidgetLibrary widgets, EventBus bus, TimeProvider? time = null)
     {
         _store = store;
-        _elements = elements;
+        _widgets = widgets;
         _clock = time ?? TimeProvider.System;
         _subscription = bus.Subscribe(OnEvent);
         _store.Changed += DesignChanged;

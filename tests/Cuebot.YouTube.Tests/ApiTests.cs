@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Cuebot.Core.Actions;
 using Cuebot.YouTube.Api;
 using Cuebot.YouTube.Tests.Support;
 
@@ -216,6 +217,7 @@ public sealed class ApiTests
         t.Quota.Exhausted += until => reported = until;
 
         var ex = await Assert.ThrowsAsync<YouTubeApiException>(() => t.Api.ListBroadcastsAsync(t.Broadcaster, "active", default));
+        Assert.Null(ex.Miss());
 
         Assert.True(ex.IsQuotaExceeded);
         Assert.Contains("quota", ex.Message);

@@ -28,6 +28,8 @@
   var tab = "settings";
   var dirty = false;
   var badData = false;   // the saved Data is not a JSON object: the Settings form must not overwrite it with {}
+  var review = null;     // {hash} while imported code waits for approval; it is only shown as text then
+  var reviewedWidget = false;
   var previewTimer = null;
   var previewDoc = null;
 
@@ -57,7 +59,8 @@
   function changed() {
     dirty = true;
     $("save").disabled = false;
-    status("Unsaved changes");
+    updateApprove();
+    status(reviewedWidget ? "Save and approve your changes to preview them." : "Unsaved changes");
     schedulePreview();
   }
 
@@ -171,7 +174,7 @@
           file.value = "";
         });
         var parts = [url, pick, file];
-        if (type === "image-input" && !multiple && value) parts.push(el("img", { class: "thumb", src: value, alt: "" }));
+        if (type === "image-input" && !multiple && value && !review) parts.push(el("img", { class: "thumb", src: value, alt: "" }));
         return el("div", { class: "row" }, parts);
       default:
         var input = el("input", { type: "text", id: id });
@@ -246,6 +249,44 @@
     return true;
   }
 
+  // ---- Approval of imported code ----------------------------------------------------------------------------------
+
+  /** Shows the approval in place of the preview while the saved code waits, with that code as plain text. */
+  function showReview(code) {
+    review = code.needsApproval ? { hash: code.hash } : null;
+    $("review").hidden = !review;
+    $("preview-side").classList.toggle("locked", !!review);
+    $("review-read").checked = false;
+    var box = $("review-code");
+    box.textContent = "";
+    if (review) {
+      Object.keys(PANES).forEach(function (k) {
+        if (!code[k]) return;
+        box.appendChild(el("h3", { text: PANES[k] }));
+        box.appendChild(el("pre", { text: code[k] }));
+      });
+    }
+    updateApprove();
+  }
+
+  function updateApprove() {
+    $("approve").disabled = !review || dirty || !$("review-read").checked;
+    $("review-hint").textContent = dirty ? "Save your changes first, then read and approve what you saved." : "";
+  }
+
+  function approve() {
+    $("approve").disabled = true;
+    post(api + "/approve?" + auth, { hash: review.hash }).then(function () {
+      showReview({});
+      renderForm();
+      refreshPreview();
+      status("Approved. This code can run now.");
+    }).catch(function (e) {
+      updateApprove();
+      status("Not approved: " + e.message, true);
+    });
+  }
+
   // ---- Preview ----------------------------------------------------------------------------------------------------
 
   function schedulePreview() {
@@ -254,7 +295,7 @@
   }
 
   function refreshPreview() {
-    if (!commitCode()) return;
+    if (review || (reviewedWidget && dirty) || !commitCode()) return;
     post(api + "/preview?" + auth, state).then(function (doc) {
       previewDoc = doc;
       preview.show(doc.src);
@@ -310,9 +351,18 @@
     if (!commitCode()) return;
     $("save").disabled = true;
     status("Saving…");
-    post(api + "?" + auth, state).then(function () {
+    post(api + "?" + auth, state).then(function (saved) {
       dirty = false;
-      status("Saved. Overlays using this widget reload now.");
+      if (!review && !saved.needsApproval) {
+        status("Saved. Overlays using this widget reload now.");
+        return;
+      }
+      // The approval is for what is saved now, so show that.
+      return fetch(api + "?" + auth, { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (code) {
+        showReview(code);
+        renderForm();
+        status("Saved. Read and approve the code before it can run.");
+      });
     }).catch(function (e) {
       $("save").disabled = false;
       status("Could not save: " + e.message, true);
@@ -323,11 +373,13 @@
     $("widget-name").textContent = cfg.name || "Widget";
     $("overlay-name").textContent = cfg.overlayName ? "on " + cfg.overlayName : "";
     fetch(api + "?" + auth, { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (code) {
+      reviewedWidget = !!(code.reviewedWidget || code.needsApproval);
       Object.keys(state).forEach(function (k) { state[k] = code[k] || (k === "fields" || k === "data" ? "{}" : ""); });
       fields = parseObject(state.fields) || {};
       var savedData = parseObject(state.data);
       badData = savedData === null;
       data = savedData || {};
+      showReview(code);
       renderForm();
       refreshPreview();
       status(badData ? "Data is not a JSON object. Fix it in the Data tab before changing settings." : "", badData);
@@ -342,7 +394,7 @@
     changed();
   });
   $("code").addEventListener("keydown", function (e) {
-    if (e.key !== "Tab") return;
+    if (e.key !== "Tab" || e.shiftKey || reviewedWidget) return;
     e.preventDefault();
     var t = e.target;
     var start = t.selectionStart;
@@ -350,6 +402,8 @@
     t.dispatchEvent(new Event("input"));
   });
   $("save").addEventListener("click", save);
+  $("review-read").addEventListener("change", updateApprove);
+  $("approve").addEventListener("click", approve);
   // Reset: the preview starts over without what pretend events and test buttons stored (hype cup balls, boss HP).
   $("emulate-clear").addEventListener("click", function () { previewStore = {}; refreshPreview(); });
   common.bindPage(save, function () { return dirty; }, preview.fit);

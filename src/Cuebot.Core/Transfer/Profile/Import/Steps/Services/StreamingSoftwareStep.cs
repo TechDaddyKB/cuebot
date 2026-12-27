@@ -37,7 +37,7 @@ internal sealed class StreamingSoftwareStep() : ServiceStep("StreamingSoftwareAc
                 // The text source of the streaming program reads this file; the other bot never sets the text itself.
                 var (path, text) = (f.Text("SourceTextFilePath") ?? "", f.Text("SourceText") ?? "");
                 return path.Length == 0 || text.Length == 0 ? Show(Visible(f))
-                    : Show(Visible(f), context.Make("core.writeFile", ("path", context.Text(path)), ("content", context.Text(text)), ("mode", "Overwrite"), ("newLine", StepTexts.No)));
+                    : ShowWith(Visible(f), _ => context.Make("core.writeFile", ("path", context.Text(path)), ("content", context.Text(text)), ("mode", "Overwrite"), ("newLine", StepTexts.No)), ask: true);
             case 3: return Show(Visible(f), url.Length == 0 ? null : Do("setBrowserUrl", (app.Input, item), ("url", url)));
             case 4 when app.IsObs:
                 var size = f.Map("SourceDimensions");
@@ -61,16 +61,15 @@ internal sealed class StreamingSoftwareStep() : ServiceStep("StreamingSoftwareAc
 
         IReadOnlyList<SubActionDefinition> Show(string state, SubActionDefinition? before = null) => ShowWith(state, _ => before);
 
-        // No scene means the one that is on now. Cuebot has to ask for its name first.
-        IReadOnlyList<SubActionDefinition> ShowWith(string state, Func<string, SubActionDefinition?> before)
+        // No scene means the one that is on now. Cuebot has to ask for its name first. A step that also writes a file always
+        // asks, because without the program the other bot did not write it either.
+        IReadOnlyList<SubActionDefinition> ShowWith(string state, Func<string, SubActionDefinition?> before, bool ask = false)
         {
             var steps = new List<SubActionDefinition>();
             var scene = parent;
-            if (string.IsNullOrWhiteSpace(scene))
-            {
-                steps.Add(Do("getCurrentScene"));
-                scene = $"%{app.SceneVariable}%";
-            }
+            var isLive = string.IsNullOrWhiteSpace(scene);
+            if (isLive || ask) steps.Add(Do("getCurrentScene"));
+            if (isLive) scene = $"%{app.SceneVariable}%";
             if (before(scene) is { } first) steps.Add(first);
             steps.Add(Do("setSourceVisibility", ("scene", scene), ("source", item), ("state", state)));
             return steps;

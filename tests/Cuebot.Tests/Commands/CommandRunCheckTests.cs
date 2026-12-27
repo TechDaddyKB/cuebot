@@ -127,6 +127,23 @@ public sealed class CommandRunCheckTests : IAsyncLifetime
         Assert.Equal(expected, Balance);
     }
 
+    [Theory]
+    [InlineData("points.add", "userName")]
+    [InlineData("points.remove", "userName")]
+    [InlineData("points.transfer", "toUserName")]
+    public async Task A_missed_viewer_allows_the_next_step_and_still_refunds_the_cost(string type, string target)
+    {
+        _command.ExtraRules!.RefundOnFailure = true;
+        _store.Save(_command);
+        var step = Step(type, (target, "Nobody"), ("amount", "1"));
+        step.AfterMiss = AfterMiss.NextStep;
+        Target.SubActions.Insert(0, step);
+        _profile.NotifyChanged();
+        Assert.False(await Run(null, ("checkRules", "true")));
+        Assert.Equal(("1", 10L), (Ran, Balance));
+        Assert.Contains(_engine.History.Entries.Single(e => e.ActionName == "Song").Steps, s => s.Note == "Carried on");
+    }
+
     [Fact]
     public async Task Typed_words_reach_the_action_by_name()
     {

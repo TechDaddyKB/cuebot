@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Cuebot.Core.Actions;
 using Cuebot.Twitch.Auth;
 using Cuebot.Twitch.EventSub;
 using Cuebot.Twitch.Helix;
@@ -65,6 +66,7 @@ public sealed class HelixClientTests
         var handler = new FakeHttpHandler(_ => FakeHttpHandler.Json(HttpStatusCode.Unauthorized, "{}"));
 
         var error = await Assert.ThrowsAsync<TwitchApiException>(() => Client(handler).SendChatMessageAsync("1", "1", "hi", default));
+        Assert.Null(error.Miss());
 
         Assert.Equal(401, error.StatusCode);
         Assert.Single(handler.Requests);

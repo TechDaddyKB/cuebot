@@ -1,3 +1,4 @@
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -63,6 +64,33 @@ public sealed class OverlaysPageTests : IAsyncDisposable
         var window = Open(new OverlaysView(), vm);
         Assert.False(vm.HasOverlays);
         Assert.Equal("The overlay server is not running, so these links will not load yet.", vm.ServerHint);   // on by default, not started here
+        AssertNoBindingErrors();
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void A_layer_with_code_that_waits_says_so_until_it_is_approved()
+    {
+        var library = _services.GetRequiredService<WidgetLibrary>();
+        var overlay = Store.Create("Main");
+        var own = library.AddCustomWidget(overlay.Id, "Own", new WidgetCode("<b></b>", "", "", "{}", "{}"), null, needsApproval: true)!;
+        library.AddChatBox(overlay.Id);
+        var vm = new OverlaysViewModel(Store, Servers, widgets: library);
+        var window = Open(new OverlaysView(), vm);
+        LayerRowViewModel Row(string name) => vm.Overlays.Single().Layers.Single(l => l.Name == name);
+        Assert.Equal((true, "Read and approve…"), (Row("Own").NeedsApproval, Row("Own").EditText));
+        Assert.All(vm.Overlays.Single().Layers.Where(l => l.Name != "Own"), l => Assert.Equal((false, "Edit…"), (l.NeedsApproval, l.EditText)));
+        var edit = window.GetVisualDescendants().OfType<Button>().Single(b => AutomationProperties.GetName(b) == "Read and approve Own");
+        SaveBothThemes(window, "overlays-code-needs-approval");
+
+        Assert.True(library.Review.Approve(own, library.Review.Read(own).Hash));
+        Pump();
+        Assert.Equal((false, "Edit…"), (Row("Own").NeedsApproval, Row("Own").EditText));
+        Assert.Equal("Edit Own", AutomationProperties.GetName(edit));
+        library.Review.SaveOwn(own, WidgetCode.Empty);
+        Pump();
+        Assert.True(Row("Own").NeedsApproval);
+        Assert.Equal("Read and approve Own", AutomationProperties.GetName(edit));
         AssertNoBindingErrors();
         window.Close();
     }
@@ -520,6 +548,7 @@ public sealed class OverlaysPageTests : IAsyncDisposable
         row = Assert.Single(vm.Overlays);
         var layer = Assert.Single(row.Layers);
         Assert.Equal("pink chat widget", layer.Name);
+        Assert.True(layer.NeedsApproval);
         Assert.Equal((1920m, 1080m), (layer.Width, layer.Height));
         layer.X = 40;
         layer.Width = 600;

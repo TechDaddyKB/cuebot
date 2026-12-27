@@ -20,7 +20,7 @@ public sealed partial class OverlayServer
         {
             ["type"] = "render",
             ["version"] = design.Modified.ToString("O", CultureInfo.InvariantCulture),
-            ["layers"] = new JsonArray([.. live.Overrides(design).Select(OverlayWidgetHost.LayerConfig)]),
+            ["layers"] = new JsonArray([.. live.Overrides(design).Select(l => (JsonNode)OverlayWidgetHost.LayerConfig(l, _services.Widgets))]),
             ["items"] = JsonSerializer.SerializeToNode(live.Playing(id), JsonSerializerOptions.Web),
         };
         var audio = true;

@@ -26,8 +26,8 @@ internal sealed class OverlayStepPlan
         if (step.Id("WidgetID") is { } id)
         {
             var found = widgets.Where(w => w.Id.Section == SourceSection.Widgets && w.OwnId == id).Take(2).ToList();
-            if (found.Count != 1 || WidgetPlan.For(found[0]).Target is "" or WidgetPlan.Code)
-                plan.Block("This widget has no single matching layer. Show your own code in the designer only after reading it.");
+            if (found.Count != 1 || WidgetPlan.For(found[0]).Target == "")
+                plan.Block("This widget has no single matching layer.");
             else if (step["ShowWidget"]?.Flag is not { } show) plan.Block("The step does not say whether to show or hide the widget.");
             else
             {
@@ -55,8 +55,9 @@ internal sealed class OverlayStepPlan
         var id = context.Builder.IdOf(page, OverlayImport.PageRole);
         if (context.Builder.Options.Leave.Contains(page) || Widget is not null && context.Builder.Options.Leave.Contains(Widget.Id))
             context.Item.KeepOff("You left out the overlay or widget this step uses.");
+        var role = Widget is not null && WidgetPlan.For(Widget).Target == WidgetPlan.Code ? OverlayImport.CodeRole : OverlayImport.WidgetRole;
         var target = Widget is null ? ("overlay", id.ToString("D")) :
-            ("layer", OverlayLive.Target(id, context.Builder.IdOf(Widget.Id, OverlayImport.WidgetRole), OverlayImport.LayerName(Widget)));
+            ("layer", OverlayLive.Target(id, context.Builder.IdOf(Widget.Id, role), OverlayImport.LayerName(Widget)));
         return [target, .. _settings.Select(p => (p.Key, p.Key is "text" or "youtube" or "start" or "seconds" or "x" or "y" &&
             !_generated.Contains(p.Key) ? context.Text(p.Value) : p.Value))];
     }

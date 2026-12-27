@@ -63,6 +63,7 @@ public static class ActionDefinitionHash
                 writer.Write(name);
                 Write(writer, children);
             }
+            if (step.AfterMiss is { } after) writer.Write("afterMiss:" + after);
         }
     }
 }

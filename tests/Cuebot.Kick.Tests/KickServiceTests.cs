@@ -387,7 +387,7 @@ public sealed class KickServiceTests : IAsyncLifetime
         Assert.Equal("user", send.GetProperty("type").GetString());
         Assert.Equal(100, send.GetProperty("broadcaster_user_id").GetInt64());
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => _service.SendChatMessageAsync("x", useBot: true, fallback: false));
+        Assert.Null((await Assert.ThrowsAsync<InvalidOperationException>(() => _service.SendChatMessageAsync("x", useBot: true, fallback: false))).Miss());
         await _service.SendChatMessageAsync("fallback", useBot: true, fallback: true);
         Assert.Equal("Bearer AT-1", _http.Requests.Last(r => r.Path == "/public/v1/chat").Authorization);
 
@@ -521,6 +521,9 @@ public sealed class KickServiceTests : IAsyncLifetime
     public async Task Category_by_name_prefers_an_exact_match()
     {
         SignedIn();
+        _extra = r => r.Path == "/public/v1/categories" ? FakeHttpHandler.Json("""{"data":[]}""") : null;
+        Assert.Equal(StepMiss.TargetNotFound, (await Assert.ThrowsAsync<KickApiException>(() => _service.SetCategoryAsync("no such game"))).Miss());
+        _extra = null;
         var category = await _service.SetCategoryAsync("just chatting");
         Assert.Equal(15, category.Id);
         Assert.Equal("""{"category_id":15}""", _http.Requests.Last(r => r.Method == HttpMethod.Patch).Body);

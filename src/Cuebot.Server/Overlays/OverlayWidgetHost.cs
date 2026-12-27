@@ -21,8 +21,18 @@ internal static partial class OverlayWidgetHost
 
     private const string DurationKey = "duration";
 
-    /// <summary>The page config entry for one layer (position, size and look; the document is fetched separately).</summary>
-    public static JsonObject LayerConfig(OverlayLayer layer) => new()
+    /// <summary>
+    /// The page config entry for one layer (position, size and look; the document is fetched separately). A layer whose
+    /// code waits for approval says so, and the page leaves it empty.
+    /// </summary>
+    public static JsonObject LayerConfig(OverlayLayer layer, WidgetLibrary? widgets)
+    {
+        var config = LayerConfig(layer);
+        if (widgets?.MayRun(layer) == false) config["needsApproval"] = true;
+        return config;
+    }
+
+    private static JsonObject LayerConfig(OverlayLayer layer) => new()
     {
         ["id"] = layer.Id.ToString("D"),
         ["name"] = layer.Name,
@@ -88,7 +98,7 @@ internal static partial class OverlayWidgetHost
     /// <summary>
     /// The widget document: panes with field placeholders filled in, after jQuery and Cuebot's SE_API shim. Streamlabs
     /// code (<see cref="StreamlabsWidget"/>) also gets <c>sl-widget.js</c>; a Streamlabs alert box's HTML and JS are
-    /// handed to it to run once per alert with that alert's tokens.
+    /// handed to it to run once per alert with that alert's tokens. Callers ask <see cref="LayerCodeReview"/> first.
     /// </summary>
     public static string Document(WidgetCode code)
     {

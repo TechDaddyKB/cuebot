@@ -215,6 +215,7 @@ public sealed class SpotifyServiceTests : IDisposable
             ? FakeHttpHandler.Json("""{"error":"invalid_grant","error_description":"Refresh token revoked"}""", HttpStatusCode.BadRequest)
             : null);
         var ex = await Assert.ThrowsAsync<SpotifySignInRequiredException>(() => _spotify.GetCurrentlyPlayingAsync());
+        Assert.Null(ex.Miss());
         Assert.Contains("Sign in", ex.Message);
         Assert.False(_spotify.IsSignedIn);
         Assert.Equal("", _spotify.Settings.RefreshToken);
@@ -278,17 +279,20 @@ public sealed class SpotifyServiceTests : IDisposable
         Route(r => r.Path == "/v1/me/player/next"
             ? FakeHttpHandler.Json("""{"error":{"status":404,"message":"Player command failed: No active device found","reason":"NO_ACTIVE_DEVICE"}}""", HttpStatusCode.NotFound)
             : null);
-        Assert.Equal(SpotifyErrors.NoDevice, (await Assert.ThrowsAsync<SpotifyException>(() => _spotify.NextAsync())).Message);
+        var noDevice = await Assert.ThrowsAsync<SpotifyException>(() => _spotify.NextAsync());
+        Assert.Equal((SpotifyErrors.NoDevice, StepMiss.NotConnected), (noDevice.Message, noDevice.Miss()));
 
         Route(r => r.Path == "/v1/me/player/pause"
             ? FakeHttpHandler.Json("""{"error":{"status":403,"message":"Player command failed: Premium required","reason":"PREMIUM_REQUIRED"}}""", HttpStatusCode.Forbidden)
             : null);
-        Assert.Equal(SpotifyErrors.NeedsPremium, (await Assert.ThrowsAsync<SpotifyException>(() => _spotify.PauseAsync())).Message);
+        var needsPremium = await Assert.ThrowsAsync<SpotifyException>(() => _spotify.PauseAsync());
+        Assert.Equal((SpotifyErrors.NeedsPremium, (StepMiss?)null), (needsPremium.Message, needsPremium.Miss()));
 
         Route(r => r.Path == "/v1/me/player/volume"
             ? new HttpResponseMessage(HttpStatusCode.TooManyRequests) { Headers = { RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromSeconds(12)) } }
             : null);
         var busy = await Assert.ThrowsAsync<SpotifyException>(() => _spotify.SetVolumeAsync(150));
+        Assert.Null(busy.Miss());
         Assert.Equal(TimeSpan.FromSeconds(12), busy.RetryAfter);
         Assert.Equal("100", _http.To("/v1/me/player/volume").Single().Query("volume_percent"));   // clamped
 

@@ -18,6 +18,7 @@
   var overlay = null;
   var known = [];   // the layers as Cuebot last had them from, or sent them to, this page
   var elements = [];
+  var waiting = [];   // ids of layers whose imported code waits for approval
   var selected = [];
   var history = [];
   var future = [];
@@ -112,6 +113,7 @@
     postDesign()
       .then(function (state) {
         elements = state.elements || [];
+        setWaiting(state);
         status("Saved");
       })
       .catch(function (e) { status("Could not save: " + e.message, true); })
@@ -121,8 +123,15 @@
       });
   }
 
+  function setWaiting(state) {
+    var before = waiting.join();
+    waiting = state.needsApproval || [];
+    if (waiting.join() !== before) renderList();
+  }
+
   function load(state, select) {
     overlay = state.overlay;
+    waiting = state.needsApproval || [];
     known = clone(overlay.layers);
     elements = state.elements || [];
     if (select) selected = [select];
@@ -325,7 +334,9 @@
         }),
         el("span", { class: "lname", text: l.name }),
         l.groupId ? el("span", { class: "grouped", text: "group" }) : null,
-        el("span", { class: "ltype", text: TYPE_NAMES[l.type] || l.type }),
+        waiting.indexOf(l.id) !== -1
+          ? el("span", { class: "waiting", text: "Not approved", title: "Imported code. It does not run until you read and approve it in the widget editor." })
+          : el("span", { class: "ltype", text: TYPE_NAMES[l.type] || l.type }),
         el("button", {
           title: l.locked ? "Unlock" : "Lock", "aria-label": (l.locked ? "Unlock " : "Lock ") + l.name, text: l.locked ? "🔒" : "🔓",
           onclick: function (e) { e.stopPropagation(); change(function () { l.locked = !l.locked; }); }
@@ -521,9 +532,12 @@
         parts.push(row("Transition", settingInput(l, "transition", "select", { options: { fade: "Fade", none: "None" } })));
         break;
       case "custom":
+        if (waiting.indexOf(l.id) !== -1) {
+          parts.push(el("p", { class: "waiting", text: "Locked: read this imported code first. It does not run, also when you show the layer, until you approve it in the widget editor. Load this page again after that." }));
+        }
         parts.push(el("p", { class: "muted", text: "A widget from the library: other overlays can use the same one. Its settings, code and test events are in the widget editor." }));
         parts.push(el("button", {
-          class: "wide primary", text: "Edit widget…",
+          class: "wide primary", text: waiting.indexOf(l.id) !== -1 ? "Read and approve…" : "Edit widget…",
           onclick: function () { window.open("/edit/" + encodeURIComponent(cfg.overlayId) + "/" + encodeURIComponent(l.id) + "?" + auth, "_blank", "noopener"); }
         }));
         break;

@@ -195,6 +195,7 @@ Under each overlay, every widget and layer has its own row: its name and buttons
 | **W** | How wide it is, in pixels. |
 | **H** | How tall it is, in pixels. |
 | **Edit…** | Opens the widget in the [widget editor](widget-editor.md) (or the [alert designer](alerts.md) for an alert box) in your web browser: settings, code and a preview with pretend events. Only widgets have it: text, picture, video and slideshow layers are changed with **Design…**. |
+| **Read and approve…** | In place of **Edit…** while code from an import waits for you. See [Approve imported code](widget-editor.md#approve-imported-code). |
 | **Share** | Saves just this widget (for example an alert box with all its designs) as one file. The menu has one choice: **Export package…** for Cuebot's own widgets, or **Export with its code (I own the rights to share it)…** for a widget with custom code. |
 | **Remove** | Takes the layer off this overlay. A widget stays in your widget library, so you can add it again. A text, picture, video or slideshow layer is gone for good (only the designer has **Undo**). |
 
@@ -248,6 +249,9 @@ After adding a widget, click **Edit…** on its row to choose what it shows and 
 [widget editor](widget-editor.md) explains that page.
 
 ### Widgets from files
+
+Custom widgets from files and StreamElements wait for you to [read and approve their code](widget-editor.md#approve-imported-code).
+You can still place them on the canvas while they wait.
 
 **Add widget…** on an overlay's row opens a file:
 
@@ -306,8 +310,9 @@ Live changes and temporary items go away when you switch profiles or Cuebot rest
 streaming platform went offline. A short drop during your stream changes nothing. If Cuebot closes, OBS keeps the
 layers as they are until Cuebot is back.
 
-Tick **Save in the design** to keep just the change you are making. A step cannot change a layer that needs a code
-review. Showing the layer yourself does not approve its code.
+Tick **Save in the design** to keep just the change you are making. A step can always hide a layer.
+Before a step can show or change a layer with imported code, [approve the code](widget-editor.md#approve-imported-code).
+Approving the action leaves the code locked.
 
 When you move a profile, steps can switch a matching widget on or off and show temporary items on their
 original overlay. Pick local files again. The move report lists differences in text styles and animations.

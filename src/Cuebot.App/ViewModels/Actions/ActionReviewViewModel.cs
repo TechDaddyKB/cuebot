@@ -11,7 +11,7 @@ public sealed partial class StepApprovalViewModel(StepToApprove step, string nam
 {
     public StepToApprove Step { get; } = step;
     public string Name { get; } = name;
-    public string Reason { get; } = StepApproval.Reason(step.Kind);
+    public string Reason { get; } = StepApproval.Reason(step.Kind, step.LayerMode);
 
     /// <summary>What reading the step cannot tell (a value filled in when it runs, a file outside Cuebot); empty when nothing.</summary>
     public string Unseen { get; } = unseen;

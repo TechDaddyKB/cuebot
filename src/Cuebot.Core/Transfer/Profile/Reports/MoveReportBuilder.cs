@@ -25,7 +25,7 @@ public sealed partial class MoveReportBuilder
     private readonly Import.IImportLinks _links;
     private readonly Dictionary<Guid, SourceCommand> _own = [];
     private readonly CancellationToken _cancel;
-    private bool _hasChatReplies;
+    private bool _hasChatReplies, _hasSteps;
 
     private MoveReportBuilder(SourceProfile profile, ProfileDestinationCatalog catalog, VoiceNames? voices, SpeechChoices speech, Import.IImportLinks links, CancellationToken cancel)
     {

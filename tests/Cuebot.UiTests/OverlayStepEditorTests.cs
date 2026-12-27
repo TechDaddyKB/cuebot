@@ -1,4 +1,6 @@
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Styling;
@@ -34,7 +36,7 @@ public sealed class OverlayStepEditorTests
             Name = "Welcome viewers",
             SubActions =
             [
-                new() { Type = "overlays.layer", Parameters = new() { ["layer"] = OverlayLive.Target(page.Id, title.Id, title.Name) } },
+                new() { Type = "overlays.layer", AfterMiss = AfterMiss.NextStep, Parameters = new() { ["layer"] = OverlayLive.Target(page.Id, title.Id, title.Name) } },
                 new() { Type = "overlays.showOnce", Parameters = new() { ["overlay"] = page.Id.ToString(), ["text"] = "Welcome, %user%!" } },
                 new() { Type = "overlays.stopOnce", Parameters = new() { ["overlay"] = page.Id.ToString() } },
             ],
@@ -59,6 +61,20 @@ public sealed class OverlayStepEditorTests
                     c.SelectedItem is ChoiceOption option && option.Label == picker.SelectedOption.Label);
                 if (step.Handler is LayerStep)
                 {
+                    foreach (var variant in new[] { ThemeVariant.Dark, ThemeVariant.Light })
+                    {
+                        app.RequestedThemeVariant = variant;
+                        Dispatcher.UIThread.RunJobs();
+                        var toggle = window.GetVisualDescendants().OfType<ToggleSwitch>().Single(t =>
+                            t.IsEffectivelyVisible && AutomationProperties.GetName(t) == "Carry on if something is missing");
+                        Assert.True(toggle.Focus(NavigationMethod.Tab));
+                        Assert.True(toggle.IsChecked);
+                        window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
+                        window.KeyRelease(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
+                        Assert.Null(step.Definition.AfterMiss);
+                        toggle.IsChecked = true;
+                        Assert.Equal(AfterMiss.NextStep, step.Definition.AfterMiss);
+                    }
                     Assert.Contains("Welcome", picker.SelectedOption.Label);
                     Assert.DoesNotContain(step.EditorParameters, p => p.Descriptor.Key == "text");
                     Assert.IsType<ChoiceParameterViewModel>(step.Parameters[1]).Selected = "Text";

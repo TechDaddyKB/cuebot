@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using Cuebot.Core.Actions;
 
 namespace Cuebot.Donations.Streamlabs;
 
@@ -368,7 +369,7 @@ internal sealed class StreamlabsApi(HttpClient http, Uri? baseUri = null)
 
     private async Task<JsonElement> SendAsync(HttpMethod method, string path, string accessToken, Dictionary<string, object?>? body, CancellationToken ct)
     {
-        if (accessToken.Trim().Length == 0) throw new StreamlabsApiException("Connect Cuebot to your Streamlabs app first (Donations → Streamlabs)", 401);
+        if (accessToken.Trim().Length == 0) throw new StreamlabsApiException("Connect Cuebot to your Streamlabs app first (Donations → Streamlabs)", 401).AsMiss(StepMiss.NotConnected);
         using var request = new HttpRequestMessage(method, new Uri(_base, path));
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken.Trim());
         AddHeaders(request);

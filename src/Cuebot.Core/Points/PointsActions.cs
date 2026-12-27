@@ -188,9 +188,9 @@ internal static class PointsParameters
         var user = Find(points, context.Args, p[prefix + "platform"], p[prefix + "userId"], p[prefix + "userName"], fallBackToCaller);
         if (user is { } u) return u;
         var name = ExtrasText.Clean(p[prefix + "userName"]);
-        throw new InvalidOperationException(name.Length > 0
-            ? $"Unknown user '{name}': they need to chat (or have {points.NameOf(currency)}) first"
-            : "No user: set the platform and user name, or run from a trigger that provides platform and userId");
+        if (name.Length > 0)
+            throw new InvalidOperationException($"Unknown user '{name}': they need to chat (or have {points.NameOf(currency)}) first").AsMiss(StepMiss.TargetNotFound);
+        throw new InvalidOperationException("No user: set the platform and user name, or run from a trigger that provides platform and userId");
     }
 
     /// <summary>Parses a whole amount; "all" means <paramref name="all"/> (the current balance).</summary>
@@ -422,9 +422,9 @@ public sealed class TransferPointsSubAction(PointsService points) : PointsSubAct
         {
             var toPlatform = ExtrasText.Clean(p["toPlatform"]) is { Length: > 0 } tp ? tp : from.Platform;
             var to = PointsParameters.Find(Points, context.Args, toPlatform, p["toUserId"], p["toUserName"], fallBackToCaller: false)
-                     ?? throw new InvalidOperationException(ExtrasText.Clean(p["toUserName"]) is { Length: > 0 } n
-                         ? $"Unknown user '{n.TrimStart('@')}'"
-                         : "No user to give to");
+                     ?? throw (ExtrasText.Clean(p["toUserName"]) is { Length: > 0 } n
+                         ? new InvalidOperationException($"Unknown user '{n.TrimStart('@')}'").AsMiss(StepMiss.TargetNotFound)
+                         : new InvalidOperationException("No user to give to"));
             var amount = PointsParameters.ParseAmount(p["amount"], Points.Get(from.Platform, from.UserId, currency));
             var (fromBalance, toBalance) = Points.Transfer(from.Platform, from.UserId, from.UserName, to.Platform, to.UserId, to.UserName, amount, currency);
             PointsParameters.Store(context, Points, from, fromBalance, currency: currency);
@@ -438,6 +438,7 @@ public sealed class TransferPointsSubAction(PointsService points) : PointsSubAct
             PointsParameters.Store(context, Points, from, Points.Get(from.Platform, from.UserId, currency), currency: currency);
             context.Args["pointsTransferred"] = 0;
             context.Args["pointsError"] = ex.Message;
+            if (p.CarriesOnAfterMiss && ex.Miss() is not null) throw;
             return Task.FromResult(SubActionResult.TakeBranch(Failed));
         }
     }

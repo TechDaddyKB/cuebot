@@ -1,4 +1,5 @@
 using System.Net.WebSockets;
+using Cuebot.Core.Actions;
 using Cuebot.Core;
 using Cuebot.Core.Events;
 using Cuebot.Core.Logging;
@@ -110,13 +111,13 @@ public abstract class StreamAppConnection : IConnectable, IAsyncDisposable
 
     private protected Task SendAsync(string text, CancellationToken ct)
     {
-        if (_transport is not { } transport || !_sessionConnected) throw new StreamAppNotConnectedException(Name);
+        if (_transport is not { } transport || !_sessionConnected) throw new StreamAppNotConnectedException(Name).AsMiss(StepMiss.NotConnected);
         return transport.SendAsync(text, ct);
     }
 
     private protected void EnsureConnected()
     {
-        if (_transport is null || !_sessionConnected) throw new StreamAppNotConnectedException(Name);
+        if (_transport is null || !_sessionConnected) throw new StreamAppNotConnectedException(Name).AsMiss(StepMiss.NotConnected);
     }
 
     private protected void MarkConnected(string message)

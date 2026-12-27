@@ -109,6 +109,7 @@ public sealed partial class SubActionItemViewModel : EditorItemViewModel
     public SubActionItemViewModel(SubActionDefinition definition, ActionItemViewModel owner, StepListViewModel parent)
     {
         Definition = definition;
+        _importedRule = definition.AfterMiss;
         _owner = owner;
         Parent = parent;
         Handler = owner.Registry.GetSubAction(definition.Type);
@@ -173,6 +174,24 @@ public sealed partial class SubActionItemViewModel : EditorItemViewModel
         {
             if (Definition.Enabled == value) return;
             Definition.Enabled = value;
+            OnPropertyChanged();
+            _owner.MarkChanged();
+        }
+    }
+
+    private readonly AfterMiss? _importedRule;
+    public bool HasMissRule => _importedRule is not null;
+    public string MissRuleText => _importedRule == AfterMiss.EndList
+        ? "If something is missing, skip the rest of this list and carry on outside it."
+        : "Carry on if a program, file or person is missing.";
+
+    public bool CarryOn
+    {
+        get => Definition.AfterMiss is not null;
+        set
+        {
+            if (!HasMissRule || CarryOn == value) return;
+            Definition.AfterMiss = value ? _importedRule : null;
             OnPropertyChanged();
             _owner.MarkChanged();
         }

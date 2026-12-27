@@ -277,6 +277,11 @@ Do you want the rest to run anyway? Tick **Carry on after a failed step** under 
 **Stop action** still ends the action. Cancelling a run still marks it as cancelled. If a step throws a timeout error,
 the action stops. [History](history.md) marks failed runs as failed even when later steps ran.
 
+Some imported steps can carry on when a program is disconnected or a viewer, layer, voice or file is missing.
+Select the step to see what it skips. Turn off **Carry on** there to stop the list instead. **Undo** brings that setting back.
+A refused permission or timeout still stops the list. [History](history.md#the-steps-of-a-run) shows **Carried on**.
+The run counts as failed, so a command set to refund points on failure still pays the viewer back.
+
 Some steps report a problem without failing: they set a variable like `%success%` to `false` instead (look under
 **Variables this adds for the next steps**). Check it with an **If** to react to it.
 

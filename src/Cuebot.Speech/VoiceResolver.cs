@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Cuebot.Core.Actions;
 
 namespace Cuebot.Speech;
 
@@ -38,7 +39,7 @@ internal sealed class VoiceResolver(IReadOnlyList<ITtsEngine> engines, Random? r
         // The step follows a rename, but a missing voice must never send text to a different service.
         if (importId is { } id)
             return Resolve(aliases.SingleOrDefault(a => a.ImportId == id)
-                ?? throw new InvalidOperationException("The imported voice is missing. Choose a voice in the Speak step."));
+                ?? throw new InvalidOperationException("The imported voice is missing. Choose a voice in the Speak step.").AsMiss(StepMiss.TargetNotFound));
         var alias = FindAlias(aliasName, aliases) ?? FindAlias(defaultAlias, aliases) ?? aliases.FirstOrDefault(a => a.ImportId is null);
         if (alias is not null) return Resolve(alias);
 

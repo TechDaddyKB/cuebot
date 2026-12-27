@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
+using Cuebot.Core.Actions;
 
 namespace Cuebot.Obs.Streamlabs;
 
@@ -129,14 +130,14 @@ public sealed class StreamlabsClient : IAsyncDisposable
     {
         var socket = _socket;
         if (socket is null || _receiveLoop is null || _closeReason is not null)
-            throw new StreamlabsException(_closeReason ?? "Not connected to Streamlabs Desktop.");
+            throw new StreamlabsException(_closeReason ?? "Not connected to Streamlabs Desktop.").AsMiss(StepMiss.NotConnected);
 
         var id = Interlocked.Increment(ref _nextId);
         var response = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
         _pending[id] = response;
         try
         {
-            if (_closeReason is { } reason) throw new StreamlabsException(reason);
+            if (_closeReason is { } reason) throw new StreamlabsException(reason).AsMiss(StepMiss.NotConnected);
             var request = JsonSerializer.Serialize(new
             {
                 jsonrpc = "2.0", id, method, @params = new { resource, args = args ?? [] },

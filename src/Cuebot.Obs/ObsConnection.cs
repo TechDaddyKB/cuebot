@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Net.WebSockets;
 using System.Text.Json;
 using Cuebot.Core;
+using Cuebot.Core.Actions;
 using Cuebot.Core.Events;
 using Cuebot.Core.Logging;
 using Cuebot.Obs.Protocol;
@@ -233,7 +234,7 @@ public sealed partial class ObsConnection : IConnectable, IAsyncDisposable
     }
 
     private ObsConnectionException NotConnected() =>
-        new(_isDefault ? "OBS is not connected." : $"OBS connection '{Name}' is not connected.");
+        new ObsConnectionException(_isDefault ? "OBS is not connected." : $"OBS connection '{Name}' is not connected.").AsMiss(StepMiss.NotConnected);
 
     public async ValueTask DisposeAsync()
     {

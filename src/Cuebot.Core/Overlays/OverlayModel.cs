@@ -1,4 +1,6 @@
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
+using Cuebot.Core.Overlays.Widgets;
 
 namespace Cuebot.Core.Overlays;
 
@@ -46,6 +48,14 @@ public sealed class OverlayLayer
     public double Rotation { get; set; }
     public bool Visible { get; set; } = true;
     public bool Locked { get; set; }
+
+    /// <summary>
+    /// Its code came with an import, so it runs only while its library item holds an approval for it
+    /// (<see cref="LayerCodeReview"/>), also when that item lost its review. Not a sign that approval is still missing.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool CodeNeedsApproval { get; set; }
+
     public LayerAnimation Enter { get; set; } = new();
     public LayerAnimation Exit { get; set; } = new();
     public JsonObject? Settings { get; set; }
@@ -74,6 +84,11 @@ public sealed class OverlayElement
     public string Type { get; set; } = "";
 
     public JsonObject Settings { get; set; } = [];
+
+    /// <summary>The review its code needs before it runs; null (and not saved) for everything made in Cuebot.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CodeReview? Review { get; set; }
+
     public DateTimeOffset Created { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset Modified { get; set; } = DateTimeOffset.UtcNow;
 }

@@ -89,7 +89,9 @@ public sealed class StreamElementsOverlayImportTests : IDisposable
         var (_, overlay) = Run();
         var layer = overlay.Layers[0];
         Assert.Equal((27.6, 27.18, 464.99, 597.93, 12.5), (layer.X, layer.Y, layer.Width, layer.Height, layer.Rotation));
-        var code = _library.CodeFor(layer);
+        Assert.False(_library.MayRun(layer));
+        Assert.True(_library.Review.Approve(layer, _library.Review.Read(layer).Hash));
+        var code = _library.CodeToRun(layer)!;
         Assert.Equal("<div class='c'>{title}</div>", code.Html);
         var data = code.FieldData();
         Assert.Equal(("Hello", "#123456"), (data["title"]!.GetValue<string>(), data["color"]!.GetValue<string>()));
@@ -103,12 +105,12 @@ public sealed class StreamElementsOverlayImportTests : IDisposable
         Assert.Equal((4.0, 690.0, 0.5, false), (follower.X, follower.Y, follower.Opacity, follower.Visible));
         Assert.Equal(38, follower.Height);   // "auto": one line of 24px text
         Assert.Equal("label", BuiltInWidgets.KindOf(_elements.Get(follower.ElementId!.Value)));
-        var f = _library.CodeFor(follower).FieldData();
+        var f = _library.CodeToRun(follower)!.FieldData();
         Assert.Equal(("follower", "latest", "Latest follower: ", "!", "nobody yet"),
             (S(f["type"]), S(f["show"]), S(f["prefix"]), S(f["suffix"]), S(f["emptyText"])));
         Assert.Equal(("Orbitron", 24, "700", "#ff0", true), (S(f["fontFamily"]), f["fontSize"]!.GetValue<int>(), S(f["fontWeight"]), S(f["textColor"]), f["shadow"]!.GetValue<bool>()));
 
-        var tips = _library.CodeFor(overlay.Layers[2]).FieldData();
+        var tips = _library.CodeToRun(overlay.Layers[2])!.FieldData();
         Assert.Equal(("tip", "amount", "session", "Tips: "), (S(tips["type"]), S(tips["show"]), S(tips["period"]), S(tips["prefix"])));
     }
 
@@ -119,7 +121,7 @@ public sealed class StreamElementsOverlayImportTests : IDisposable
         var layer = overlay.Layers[3];
         Assert.Equal((20.0, 10.0, 600.0, 400.5), (layer.X, layer.Y, layer.Width, layer.Height));
         Assert.True(BuiltInWidgets.IsAlertBox(_elements.Get(layer.ElementId!.Value)));
-        var types = _library.CodeFor(layer).FieldData()["alerts"]!["types"]!;
+        var types = _library.CodeToRun(layer)!.FieldData()["alerts"]!["types"]!;
 
         var tip = types["tip"]!;
         var design = tip["design"]!;

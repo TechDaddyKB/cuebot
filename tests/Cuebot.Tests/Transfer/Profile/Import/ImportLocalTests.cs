@@ -82,6 +82,10 @@ public sealed class ImportLocalTests
         Assert.False(action.Enabled);
         var made = TransferReferences.Walk(action.SubActions).First(s => s.Type == type);
         Assert.Equal(expected, made.Parameters[key]);
+        if (kind == "UserLookup" && type != "core.switch")
+            Assert.Equal(type == "twitch.getUserInfo" ? AfterMiss.NextStep : AfterMiss.EndList, made.AfterMiss);
+        if (type is "points.add" or "points.remove" or "points.transfer" or "chat.moderate" or "twitch.addModerator" or "youtube.removeModerator" or "speech.speak")
+            Assert.Equal(AfterMiss.NextStep, made.AfterMiss);
         var item = plan.Items.Single(i => i.Name == "Local");
         var report = plan.Report.Items.Single(i => i.Name == "Local");
         Assert.Equal(report.Outcome, item.Outcome);

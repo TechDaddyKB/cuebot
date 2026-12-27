@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Net.Sockets;
+using Cuebot.Core.Actions;
 using Cuebot.Core;
 using Cuebot.Core.Events;
 using Cuebot.Core.Logging;
@@ -130,7 +131,7 @@ public sealed class PolyPopService : IConnectable, IAsyncDisposable
     {
         var title = Steps.Require(alertName, "Alert name");
         var peers = _peers.Values.ToArray();
-        if (peers.Length == 0) throw new StreamAppNotConnectedException(Name);
+        if (peers.Length == 0) throw new StreamAppNotConnectedException(Name).AsMiss(StepMiss.NotConnected);
         var message = PolyPopProtocol.Alert(title, variables);
         var sent = 0;
         foreach (var peer in peers)

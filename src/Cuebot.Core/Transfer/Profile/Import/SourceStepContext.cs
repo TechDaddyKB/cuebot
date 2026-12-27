@@ -167,6 +167,7 @@ internal sealed class SourceStepTranslators
         if (step.Enabled && LocalReview.Difference(step) is { } note) context.Item.Note(note);
         if (step.Enabled && LocalReview.MissingFile(step) is { } problem) context.Item.KeepOff(problem);
         var result = Find(step, context);
+        CarryOnSteps.Mark(result.Steps);
         SubActionDefinition made;
         if (result.IsPlaceholder) made = Placeholder(step, result.Problem!, context);
         else if (result.Steps.Count == 0) made = context.Make(CommentSubAction.Id, ("text", $"{Title(step)}: {result.Problem}"));

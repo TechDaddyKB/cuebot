@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Cuebot.Core.Actions;
 using Cuebot.Core;
 using Cuebot.StreamApps.Meld;
 using Cuebot.StreamApps.Tests.Support;
@@ -121,8 +122,9 @@ public sealed class MeldStudioTests : IAsyncLifetime
         Assert.Empty(fake.Unmatched);
 
         var unknown = await Assert.ThrowsAsync<StreamAppRequestException>(() => _meld.ShowSceneAsync("Nope"));
+        Assert.Equal(StepMiss.TargetNotFound, unknown.Miss());
         Assert.Contains("no scene 'Nope'", unknown.Message);
-        await Assert.ThrowsAsync<StreamAppRequestException>(() => _meld.SetLayerVisibilityAsync("Gaming", "Spoilers", SwitchMode.On));
+        Assert.Equal(StepMiss.TargetNotFound, (await Assert.ThrowsAsync<StreamAppRequestException>(() => _meld.SetLayerVisibilityAsync("Gaming", "Spoilers", SwitchMode.On))).Miss());
     }
 
     [Fact]
@@ -140,6 +142,7 @@ public sealed class MeldStudioTests : IAsyncLifetime
         await _meld.ShowSceneAsync(Ids.GamingVertical);
         Assert.Equal(Ids.GamingVertical, (await fake.NextCallAsync("showScene")).Args[0].GetString());
         var error = await Assert.ThrowsAsync<StreamAppRequestException>(() => _meld.StageSceneAsync(Ids.GamingVertical));
+        Assert.Null(error.Miss());
         Assert.Contains("vertical", error.Message);
     }
 
@@ -332,7 +335,7 @@ public sealed class MeldStudioTests : IAsyncLifetime
     public async Task Commands_fail_cleanly_when_not_connected()
     {
         await Assert.ThrowsAsync<StreamAppNotConnectedException>(() => _meld.ShowSceneAsync("Gaming"));
-        await Assert.ThrowsAsync<StreamAppNotConnectedException>(() => _meld.SetRecordingAsync(SwitchMode.On));
+        Assert.Equal(StepMiss.NotConnected, (await Assert.ThrowsAsync<StreamAppNotConnectedException>(() => _meld.SetRecordingAsync(SwitchMode.On))).Miss());
     }
 
     [Fact]

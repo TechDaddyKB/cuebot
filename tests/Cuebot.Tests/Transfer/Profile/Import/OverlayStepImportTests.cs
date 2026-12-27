@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Cuebot.Core.Actions;
 using Cuebot.Core.Overlays;
+using Cuebot.Core.Overlays.Widgets;
 using Cuebot.Core.Transfer.Profile.Reports;
 using static Cuebot.Tests.Transfer.Profile.SourceFixture;
 
@@ -38,13 +39,26 @@ public sealed class OverlayStepImportTests
         var live = w.Host.Get<OverlayLive>();
         var assets = w.Host.Get<AssetStore>();
         var layer = new LayerStep(live, w.Host.Get<OverlayStore>(), assets);
-        var settings = new Dictionary<string, string> { ["mode"] = "Show", ["layer"] = OverlayLive.Target(overlay.Id, code.Id, code.Name) };
-        Assert.Throws<InvalidOperationException>(() => live.Change(ParameterValues.From(layer.Parameters, settings), assets));
-        foreach (var name in new[] { "own", "gone" })
+        var stepForCode = Assert.Single(w.Host.Action("own").SubActions);
+        Assert.Equal("overlays.layer", stepForCode.Type);
+        Assert.Equal(AfterMiss.NextStep, stepForCode.AfterMiss);
+        bool Change(string mode, bool save = false)
         {
-            Assert.Equal("note", ServiceStepTable.Show(Assert.Single(w.Host.Action(name).SubActions)));
-            Assert.Contains(plan.Items.Single(i => i.Name == name).Reasons, r => r.Text.Contains("no single matching layer", StringComparison.Ordinal));
+            var settings = new Dictionary<string, string>(stepForCode.Parameters) { ["mode"] = mode, ["save"] = save.ToString(), ["x"] = "25" };
+            return live.Change(ParameterValues.From(layer.Parameters, settings), assets);
         }
+        var widgets = w.Host.Get<WidgetLibrary>();
+        Assert.Null(Assert.Throws<InvalidOperationException>(() => Change("Show")).Miss());
+        Assert.False(Change("Hide"));
+        Assert.False(Change("Hide", true));
+        Assert.True(widgets.Review.Approve(code, widgets.Review.Read(code).Hash));
+        Assert.True(Change("Show"));
+        Assert.True(Change("Move or resize", true));
+        w.Host.Get<WidgetCodeStore>().Write(code.ElementId!.Value, WidgetCode.Empty);
+        Assert.Throws<InvalidOperationException>(() => Change("Show", true));
+        Assert.False(Change("Hide"));
+        Assert.Equal("note", ServiceStepTable.Show(Assert.Single(w.Host.Action("gone").SubActions)));
+        Assert.Contains(plan.Items.Single(i => i.Name == "gone").Reasons, r => r.Text.Contains("no single matching layer", StringComparison.Ordinal));
 
         static JsonObject Widget(string id, string kind, int type) => new()
         {

@@ -79,7 +79,7 @@ internal sealed class TestBot : IAsyncDisposable
     public AppLog Log { get; } = new();
     public Cuebot.Core.Overlays.OverlayStore Overlays { get; } = new(null, new AppLog());
     private Cuebot.Core.Overlays.OverlayLive? _live;
-    public Cuebot.Core.Overlays.OverlayLive OverlayLive => _live ??= new(Overlays, Elements, Bus);
+    public Cuebot.Core.Overlays.OverlayLive OverlayLive => _live ??= new(Overlays, Widgets, Bus);
     public Cuebot.Core.Overlays.AssetStore OverlayAssets { get; } = new(null);
     public Cuebot.Core.Overlays.ElementStore Elements { get; } = new(null, new AppLog());
     public Cuebot.Core.Overlays.Widgets.WidgetCodeStore WidgetCode { get; } = new(null);

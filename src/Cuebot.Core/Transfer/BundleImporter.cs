@@ -1,6 +1,7 @@
 using Cuebot.Core.Actions;
 using Cuebot.Core.Commands;
 using Cuebot.Core.Storage;
+using Cuebot.Core.Transfer.Profile.Import;
 
 namespace Cuebot.Core.Transfer;
 
@@ -230,6 +231,11 @@ public static class BundleImporter
             copy.Review = ActionReview.Unapproved(copy.Review);   // a file cannot approve itself
             if (copy.Review is null && TransferReferences.Walk(copy.SubActions).Any(step => ImportReview.ChangesModeration(step.Type)))
                 copy.Review = new ActionReview();
+            foreach (var step in TransferReferences.Walk(copy.SubActions).Where(s => s.AfterMiss is not null))
+            {
+                if (!CarryOnSteps.Types.Contains(step.Type) || !Enum.IsDefined(step.AfterMiss!.Value)) step.AfterMiss = null;
+                else copy.Review ??= new ActionReview();
+            }
             if (item.HasConflict && item.Mode == ImportMode.AddAsNew) TransferReferences.RenewIds(copy, d.Id);
             else copy.Id = d.Id;
             copy.Enabled = IsOn(item, copy.Id, copy.Name, copy.Enabled);

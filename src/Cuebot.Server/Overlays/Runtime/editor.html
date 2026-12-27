@@ -36,7 +36,23 @@
       <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
     </div>
   </section>
-  <section class="preview">
+  <section id="preview-side" class="preview">
+    <div id="review" class="review" hidden>
+      <strong>Locked: read this imported code first</strong>
+      <p>This code came with an import. Cuebot cannot check what it does. When it runs, it can:</p>
+      <ul>
+        <li>Run in your overlay, every time the overlay is open in your streaming program or in a browser.</li>
+        <li>Load things from the internet, like pictures, sounds and more code, and send data there.</li>
+        <li>Read the chat messages, alerts and stream totals your overlay gets.</li>
+      </ul>
+      <p class="muted">Read all of it. Approve lets exactly this code run. If it changes, you have to approve it again. Approving does not show a hidden layer.</p>
+      <div id="review-code" tabindex="0" aria-label="The imported code"></div>
+      <label class="check"><input id="review-read" type="checkbox"> I have read this code</label>
+      <div class="review-actions">
+        <button id="approve" class="primary" disabled>Approve</button>
+        <span id="review-hint" class="muted small"></span>
+      </div>
+    </div>
     <div class="emulate">
       <label>Emulate
         <select id="emulate-platform"></select>

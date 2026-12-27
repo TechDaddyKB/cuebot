@@ -254,6 +254,17 @@ public sealed class StreamlabsTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_closed_program_and_a_missing_scene_or_source_are_misses()
+    {
+        async Task<StepMiss?> Miss(Func<Task> call) => (await Assert.ThrowsAsync<StreamlabsException>(call)).Miss();
+        Assert.Equal(StepMiss.NotConnected, await Miss(() => _slobs.SetSceneAsync("Main")));
+        await _slobs.ConnectAsync();
+        Assert.Equal(StepMiss.TargetNotFound, await Miss(() => _slobs.SetSceneAsync("Nope")));
+        Assert.Equal(StepMiss.TargetNotFound, await Miss(() => _slobs.SetSourceVisibilityAsync("Main", "Nope", VisibilityMode.Toggle)));
+        Assert.Equal(StepMiss.TargetNotFound, await Miss(() => _slobs.SetSceneCollectionAsync("Nope")));
+    }
+
+    [Fact]
     public async Task A_rejected_promise_fails_the_step_instead_of_reporting_success()
     {
         // toggleStreaming returns a promise: the reply is SUBSCRIPTION/PROMISE, then one EVENT with isRejected.
@@ -261,6 +272,7 @@ public sealed class StreamlabsTests : IAsyncLifetime
         await _slobs.ConnectAsync();
 
         var ex = await Assert.ThrowsAsync<StreamlabsException>(() => _slobs.ControlStreamingAsync(OutputCommand.Start));
+        Assert.Null(ex.Miss());
 
         Assert.Contains("No stream key", ex.Message);
         Assert.Equal("offline", _server.StreamingStatus);

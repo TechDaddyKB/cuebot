@@ -38,8 +38,9 @@ public sealed partial class OverlayLive
     internal (Guid Id, Task<string> Finished) Show(ParameterValues p, AssetStore assets)
     {
         var item = OverlayInputs.Item(p, assets);
-        if (!Guid.TryParse(p["overlay"], out var page) || _store.Get(page) is null)
-            throw new ArgumentException("Choose an overlay that still exists.");
+        const string missing = "Choose an overlay that still exists.";
+        if (!Guid.TryParse(p["overlay"], out var page)) throw new ArgumentException(missing);
+        if (_store.Get(page) is null) throw new ArgumentException(missing).AsMiss(StepMiss.TargetNotFound);
         lock (_gate)
         {
             Limit();
