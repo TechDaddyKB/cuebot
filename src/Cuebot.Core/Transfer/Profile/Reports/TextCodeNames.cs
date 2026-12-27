@@ -1,3 +1,5 @@
+using Cuebot.Core.Transfer.Profile.Import;
+
 namespace Cuebot.Core.Transfer.Profile.Reports;
 
 /// <summary>The words of one profile that its text codes are made of: counters, points, and values its steps set.</summary>
@@ -12,14 +14,23 @@ internal sealed class TextCodeNames
     }
 
     private readonly HashSet<string> _globals = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _hook = new(StringComparer.Ordinal);
     private readonly HashSet<string> _values = new(StringComparer.Ordinal);
     private readonly HashSet<string> _counters = new(StringComparer.Ordinal);
     private readonly HashSet<string> _ranked = new(StringComparer.Ordinal);
     private readonly HashSet<string> _points = new(StringComparer.Ordinal);
     private readonly HashSet<string> _extras = new(StringComparer.Ordinal);
 
-    public TextCodeNames(SourceProfile profile)
+    private readonly Dictionary<string, string?> _counterNames = new(StringComparer.OrdinalIgnoreCase);
+    private readonly IReadOnlyDictionary<string, string>? _shared;
+
+    public TextCodeNames(SourceProfile profile, ProfileImportBuilder? builder = null)
     {
+        if (builder is not null)
+        {
+            _shared = builder.SharedVariables;
+            foreach (var (name, counter) in builder.Counters) _counterNames.TryAdd(SetTextStep.NameOf(name), counter.Variable);
+        }
         foreach (var counter in profile.Counters) Add(_counters, counter.Name);
         foreach (var currency in profile.Currencies) AddCurrency(currency.Identifier, currency.IsRankSystem);
         foreach (var inventory in profile.Inventories) Add(_extras, inventory.Identifier);
@@ -42,17 +53,26 @@ internal sealed class TextCodeNames
     {
         foreach (var rule in command.Requirements)
             foreach (var item in rule.Fields.List("Items")) Add(_values, item.Fields.Text("Name"));
-        foreach (var value in command.Fields.List("JSONParameters")) Add(_values, value.Fields.Text("SpecialIdentifierName"));
+        foreach (var value in command.Fields.List("JSONParameters")) Add(_hook, value.Fields.Text("SpecialIdentifierName"));
         foreach (var step in Enabled(command.Steps))
         {
             if (!step.Fields.Flag("MakeGloballyUsable")) Add(_values, step.Fields.Text("SpecialIdentifierName"));
             // Reading from a file keeps the text under this name; when saving to one it is the text itself.
-            if (step.Kind == "FileActionModel" && step.Fields.Choice("ActionType")?.Number is >= 2 and not (5 or 6 or 7 or 8 or 9)) Add(_values, step.Fields.Text("TransferText"));
+            if (step.Kind == "FileActionModel" && step.Fields.Choice("ActionType")?.Number is >= 2 and not (7 or 8 or 9) and var mode)
+            {
+                Add(_values, step.Fields.Text("TransferText"));
+                if (mode >= 11) Add(_values, step.Fields.Text("TransferText") + "linenumber");
+            }
+            if (step.Kind == "ExternalProgramActionModel" && step.Fields.Flag("SaveOutput")) Add(_values, "externalprogramresult");
             foreach (var (_, name) in step.Fields.Map("JSONToSpecialIdentifiers")) Add(_values, name.Text);
         }
     }
 
-    public void EndCommand() => _values.Clear();
+    public void EndCommand()
+    {
+        _values.Clear();
+        _hook.Clear();
+    }
 
     /// <summary>The other bot keeps only letters and digits of a name.</summary>
     private static void Add(HashSet<string> names, string? name)
@@ -68,16 +88,19 @@ internal sealed class TextCodeNames
     public TextCode? Binding(string word)
     {
         if (Starts(_values, word) is { } local) return Bound(word[..local], '%');
-        if (Starts(_globals, word) is { } global) return Bound(word[..global], '~');
+        if (Starts(_hook, word) is { } field) return Bound(word[..field], '%', "hook." + word[..field]);
+        if (Starts(_globals, word) is { } global) return Bound(word[..global], '~', _shared?.GetValueOrDefault(word[..global]));
         if (Starts(_counters, word) is not { } counter) return null;
         var key = word[..counter];
+        var target = _counterNames.GetValueOrDefault(key, key);
+        if (target is null) return new(key, TextCodeStatus.NotYet);
         return word.AsSpan(counter).StartsWith("display", StringComparison.Ordinal)
-            ? new(key + "display", TextCodeStatus.Differs, "~" + key + ":#,0.##~")
-            : Bound(key, '~');
+            ? new(key + "display", TextCodeStatus.Differs, "~" + target + ":#,0.##~")
+            : Bound(key, '~', target);
     }
 
-    private static TextCode Bound(string key, char marker) =>
-        new(key, key.All(char.IsAsciiLetterOrDigit) ? TextCodeStatus.Answered : TextCodeStatus.Differs, marker + key + marker);
+    private static TextCode Bound(string key, char marker, string? target = null) =>
+        new(key, key.All(char.IsAsciiLetterOrDigit) ? TextCodeStatus.Answered : TextCodeStatus.Differs, marker + (target ?? key) + marker);
 
     public string? Currency(string rest) => Starts(_points, rest) is { } length ? rest[..length] : null;
 

@@ -75,12 +75,22 @@ internal sealed class CommandStep : ISourceStepTranslator
     private static StepTranslation Cooldown(SourceFields fields, SourceStepContext context)
     {
         if (Target(fields, context, out var problem) is not { } id) return StepTranslation.NotYet(problem);
-        if (context.Command(id) is not { } command) return StepTranslation.NotYet("Cuebot can only set the waiting time of chat commands.");
+        var target = context.Builder.FindCommand(id)!;
+        var command = context.Command(id);
+        if (command is null && target.Requirements.Any(r => r.Kind == "CooldownRequirementModel" && (r.Fields.Choice("Type")?.Number switch
+        {
+            0 or 1 => r.Fields.Integer("IndividualAmount") > 0,
+            2 or 3 => context.Builder.Source.CooldownGroups.Any(g => g.Seconds > 0 &&
+                string.Equals(g.Name.Trim(), r.Fields.Text("GroupName")?.Trim(), StringComparison.OrdinalIgnoreCase)),
+            _ => false,
+        })))
+            command = context.Builder.IdOf(target.Id, CommandImport.CommandRole).ToString("D");
+        if (command is null) return StepTranslation.NotYet("This command has no waiting time to change.");
         var text = context.Text(fields.Text("Arguments")).Trim();
         if (text.Length == 0 || int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var number) && number <= 0)
             return StepTranslation.Of(context.Make("commands.setCooldown", ("command", command), ("change", SetCommandCooldownSubAction.Clear), ("which", SetCommandCooldownSubAction.Everything)));
         if (StepTexts.IsFixed(text) && number <= 0) return StepTranslation.Nothing("Its time is not a whole number.");
-        var perPerson = context.Builder.FindCommand(id)!.Requirements.FirstOrDefault(r => r.Kind == "CooldownRequirementModel")?.Fields.Choice("Type")?.Number is 1 or 3;
+        var perPerson = target.Requirements.FirstOrDefault(r => r.Kind == "CooldownRequirementModel")?.Fields.Choice("Type")?.Number is 1 or 3;
         return StepTranslation.Of(context.Make("commands.setCooldown", ("command", command), ("change", SetCommandCooldownSubAction.Set), ("seconds", text),
             ("which", perPerson ? SetCommandCooldownSubAction.OneViewer : SetCommandCooldownSubAction.Everyone)));
     }

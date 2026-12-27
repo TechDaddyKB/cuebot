@@ -133,6 +133,7 @@ public sealed class SourceTextRunTests : IDisposable
     [InlineData("$datefrom(2025-03-04 05:06:07)$ / $dateto(2026-03-05 05:06:07)$", "1 year / 1 day")]
     [InlineData("$datefrom(2031-12-01)$ $dateto(bad)$", "That date is still to come Invalid date")]
     [InlineData("$math(+2*$arg2text+0.5)$/$math(randomrange(3,4))$", "2468.5/3")]
+    [InlineData("$math(round(($arg2text / 10)*1000))$", "123400")]
     [InlineData("$math(1/0)$ $math(System.Exit(0))$", "0 0")]
     [InlineData("$quote1", "Quote #1: \"" + Viewer + "\" [03/04/2026]")]
     public void Families(string text, string expected) => Assert.Equal(expected, _context.Resolve(text));

@@ -32,7 +32,7 @@ internal sealed partial class SourceTextField(SourceTextRun run, ActionRunContex
     }
     private string? Value(string key) => Arg(key) ?? run.Read(Platform, "", key);
 
-    public string Render(string text, int depth = 0, bool math = false, bool pattern = false)
+    public string Render(string text, int depth = 0, bool math = false, bool pattern = false, string? webField = null)
     {
         if (text.Length > MaxLength || depth > 8) throw new InvalidOperationException("The imported text is too long or nested too deeply.");
         var output = new StringBuilder(text.Length);
@@ -66,6 +66,11 @@ internal sealed partial class SourceTextField(SourceTextRun run, ActionRunContex
                     if (!_answers.TryGetValue(code.Name, out answer)) _answers[code.Name] = answer = Answer(code.Name);
                     if (answer is not null) start = token.Index + 1 + code.Name.Length;
                 }
+            }
+            if (webField is not null && answer is not null && raw[0] != '\\')
+            {
+                if (webField == "url") answer = System.Net.WebUtility.UrlEncode(answer);
+                else if (answer.IndexOfAny(['\r', '\n']) >= 0) throw new InvalidOperationException("A header value contains a line break.");
             }
             if (math && answer is not null && !decimal.TryParse(answer, NumberStyles.Float, Inv, out _))
                 return "?"; // an inserted value cannot supply operators or another expression
