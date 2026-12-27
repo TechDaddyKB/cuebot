@@ -100,6 +100,8 @@ public sealed partial class PointsViewModel : PageViewModel
     [ObservableProperty] private string _groupMultipliersError = "";
     [ObservableProperty] private string _userMultipliersSummary = "";
 
+    [ObservableProperty] private decimal? _activeMinutes;
+
     // ---- leaderboard / adjust ----
     [ObservableProperty] private string _platformFilter = "All";
     [ObservableProperty] private string _adjustPlatform = "twitch";
@@ -124,6 +126,8 @@ public sealed partial class PointsViewModel : PageViewModel
         nameof(Status), nameof(AdjustUser), nameof(AdjustAmount), nameof(AdjustPlatform), nameof(ThresholdsError), nameof(Preview),
         nameof(LiveStatus), nameof(IsEmpty), nameof(GroupMultipliersError), nameof(UserMultipliersSummary), nameof(NewCurrencyName),
         nameof(CanRemoveCurrency), nameof(PlatformFilter), nameof(SelectedCurrency),
+        nameof(RanksError), nameof(RanksStatus), nameof(GroupExtrasError), nameof(ExtrasStatus),
+        nameof(ResetEvery), nameof(ResetFirst), nameof(ResetText), nameof(ResetStatus), nameof(ResetIsOn), nameof(CanTurnOnReset),
     ];
 
     private void Load()
@@ -159,6 +163,8 @@ public sealed partial class PointsViewModel : PageViewModel
             .Select(g => $"{g.Key}={g.Value.ToString(CultureInfo.InvariantCulture)}"));
         GroupMultipliersError = "";
         ThresholdsError = "";
+        ActiveMinutes = s.ActiveMinutes;
+        LoadRules(s);
         UserMultipliersSummary = s.UserMultipliers.Count == 0
             ? "No per-user multipliers (set them with the 'Set user points multiplier' sub-action)."
             : $"{s.UserMultipliers.Count} user(s) have their own multiplier (set with the 'Set user points multiplier' sub-action).";
@@ -214,6 +220,7 @@ public sealed partial class PointsViewModel : PageViewModel
         ThresholdsError = error;
         var groups = ParseGroupMultipliers(GroupMultipliers, out var groupError);
         GroupMultipliersError = groupError;
+        var extras = ReadExtras();
         var name = CurrencyName.Trim();
         var variable = VariableName.Trim();
         try
@@ -248,6 +255,8 @@ public sealed partial class PointsViewModel : PageViewModel
                 s.VipMultiplier = M(VipMultiplier);
                 s.ModeratorMultiplier = M(ModeratorMultiplier);
                 if (groupError.Length == 0) s.GroupMultipliers = groups;
+                s.ActiveMinutes = (int)Math.Min(int.MaxValue, L(ActiveMinutes));
+                if (extras is not null) s.GroupExtras = extras;
             });
         }
         catch (InvalidOperationException ex)
@@ -262,6 +271,7 @@ public sealed partial class PointsViewModel : PageViewModel
         if (variable.Length > 0 && !variable.Any(char.IsWhiteSpace)) SelectedCurrency.Key = variable;
         OnPropertyChanged(nameof(Preview));
         OnPropertyChanged(nameof(LiveStatus));
+        OnPropertyChanged(nameof(ExtrasStatus));
         RefreshLeaderboard();
     }
 
@@ -309,6 +319,7 @@ public sealed partial class PointsViewModel : PageViewModel
             Leaderboard.Add(new PointsRowViewModel(entry, _points.Format(entry.Points, Currency)));
         OnPropertyChanged(nameof(IsEmpty));
         OnPropertyChanged(nameof(LiveStatus));
+        RefreshReset();
     }
 
     private bool TryAdjustTarget(out string userId)

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json.Serialization;
 using Cuebot.Core.Actions;
 using Cuebot.Core.Chat;
 using Cuebot.Core.Commands;
@@ -75,6 +76,13 @@ public class PointsCurrency
         "BotRix", "BotRixOficial", "Kicklet", "PokemonCommunityGame", "StreamStickers",
     ];
 
+    /// <summary>A currency nobody earns yet: every amount and bonus is 0. Its variable is named after it when it is added.</summary>
+    public static PointsCurrency Blank(string name) => new()
+    {
+        Name = name, SingularName = "", VariableName = "", PresentAmount = 0, MessageAmount = 0,
+        FollowBonus = 0, SubscriptionBonus = 0, GiftBonusPerSub = 0, RaidBonus = 0,
+    };
+
     // ---- multipliers (automatic earning only: presence, chat and bonuses) ----
 
     /// <summary>Subscribers (tier 1, or a subscriber whose tier is not known).</summary>
@@ -92,6 +100,31 @@ public class PointsCurrency
 
     /// <summary>"platform:userId" → a per-user multiplier, applied on top of the role/group one.</summary>
     public Dictionary<string, decimal> UserMultipliers { get; set; } = [];
+
+    // ---- options that are off, and not in the file, until they are used ----
+
+    /// <summary>
+    /// Named ranks, lowest amount first. A viewer has the highest one their balance reaches, up and down; null when the
+    /// currency has none. Names and amounts are unique.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<PointsRank>? Ranks { get; set; }
+
+    /// <summary>
+    /// Group → extra points with every payout for watching. Only the highest one that applies is added, after the
+    /// multipliers. A group is a user group's name or @Followers, @Subscribers, @Subscribers T2+, @Subscribers T3, @VIPs
+    /// or @Moderators (<see cref="BuiltInGroups"/>; the broadcaster counts as a moderator).
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<string, long>? GroupExtras { get; set; }
+
+    /// <summary>Watching pays viewers who chatted within this many minutes; 0 = the Users page's own time.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int ActiveMinutes { get; set; }
+
+    /// <summary>Everyone back to zero on a schedule; null = never.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public PointsReset? Reset { get; set; }
 }
 
 /// <summary>
@@ -123,6 +156,8 @@ public sealed record PointsChange(string Platform, string UserId, string UserNam
 public static class PointsEvents
 {
     public const string ThresholdCrossed = "points.thresholdCrossed";
+    public const string RankUp = "points.rankUp";
+    public const string RankDown = "points.rankDown";
 }
 
 /// <summary>
@@ -139,7 +174,7 @@ public static class PointsEvents
 /// Thread-safe: every balance change runs under one lock.
 /// </para>
 /// </summary>
-public sealed partial class PointsService : IPeriodicService, IViewerDataStore, IDisposable
+public sealed partial class PointsService : IPeriodicService, IViewerDataStore, ICommandRanks, IDisposable
 {
     private readonly UserVariables _vars;
     private readonly JsonFile<PointsSettings>? _file;
@@ -163,9 +198,11 @@ public sealed partial class PointsService : IPeriodicService, IViewerDataStore, 
 
     public PointsService(UserVariables vars, JsonFile<PointsSettings>? settings, EventBus bus, AppLog log,
         UserRegistry? users = null, IEnumerable<IChatEventAdapter>? adapters = null, TimeProvider? time = null, GroupStore? groups = null,
-        Func<IEnumerable<IStreamLiveStatus>>? liveSources = null, AccountLinks? links = null)
+        Func<IEnumerable<IStreamLiveStatus>>? liveSources = null, AccountLinks? links = null,
+        Func<ViewerStatusCache?>? status = null)
     {
         _links = links;
+        _status = status;
         _liveSourcesFactory = liveSources;
         _vars = vars;
         _file = settings;
@@ -176,7 +213,8 @@ public sealed partial class PointsService : IPeriodicService, IViewerDataStore, 
         _groups = groups;
         _adapters = adapters?.ToArray() ?? [];
         _time = time ?? TimeProvider.System;
-        lock (_gate) Normalize(_settings);
+        Normalize(_settings);
+        LoadPermission();
         _subscription = bus.Subscribe(Handle);
     }
 
@@ -197,7 +235,9 @@ public sealed partial class PointsService : IPeriodicService, IViewerDataStore, 
     /// variable is rejected and nothing changes.
     /// </summary>
     /// <exception cref="InvalidOperationException">Duplicate currency name or variable.</exception>
-    public void UpdateSettings(Action<PointsSettings> change)
+    public void UpdateSettings(Action<PointsSettings> change) => UpdateSettings(change, confirmReset: false);
+
+    private void UpdateSettings(Action<PointsSettings> change, bool confirmReset)
     {
         bool renamed;
         lock (_gate)
@@ -207,6 +247,11 @@ public sealed partial class PointsService : IPeriodicService, IViewerDataStore, 
             change(copy);
             Normalize(copy);
             Validate(copy);
+            // Only ScheduleReset can approve a new schedule or a different balance variable.
+            if (!confirmReset)
+                foreach (var c in All(copy))
+                    if (c.Reset is { Confirmed: true } reset && !All(_settings).Any(old =>
+                        old.VariableName == c.VariableName && Json.Same(old.Reset, reset))) reset.Confirmed = false;
             foreach (var p in typeof(PointsSettings).GetProperties())
             {
                 if (p.CanWrite) p.SetValue(_settings, p.GetValue(copy));
@@ -386,16 +431,22 @@ public sealed partial class PointsService : IPeriodicService, IViewerDataStore, 
     }
 
     /// <summary>Adds (or with a negative amount removes) points; the result stays within 0..MaxBalance. Returns the balance.</summary>
-    public long Add(string platform, string userId, string? userName, long amount, string reason = "add", string? currency = null)
+    public long Add(string platform, string userId, string? userName, long amount, string reason = "add", string? currency = null) =>
+        Add(platform, userId, userName, amount, reason, currency, ranks: true);
+
+    /// <param name="ranks">False for one step that pays many viewers: their ranks move without a trigger for each.</param>
+    private long Add(string platform, string userId, string? userName, long amount, string reason, string? currency, bool ranks, bool capAddition = false)
     {
         PointsChange change;
         PointsCurrency c;
         lock (_gate)
         {
             c = Resolve(currency);
-            change = Write(c, platform, userId, userName, Read(c, platform, userId) + amount, reason);
+            var old = Read(c, platform, userId);
+            var value = capAddition && old > 0 && amount > long.MaxValue - old ? long.MaxValue : old + amount;
+            change = Write(c, platform, userId, userName, value, reason, ranks: ranks);
         }
-        Publish(change, c);
+        Publish(change, c, ranks);
         return change.NewPoints;
     }
 
@@ -522,14 +573,6 @@ public sealed partial class PointsService : IPeriodicService, IViewerDataStore, 
         return result;
     }
 
-    /// <summary>1-based rank of a user's whole wallet among everyone (0 when they have no balance).</summary>
-    public int Rank(string platform, string userId, string? currency = null)
-    {
-        var board = Leaderboard(null, 0, currency);
-        var keys = Wallet(platform, userId).Select(a => UserKey(a.Platform, a.UserId)).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return board.FirstOrDefault(e => keys.Contains(UserKey(e.Platform, e.UserId)))?.Rank ?? 0;
-    }
-
     /// <summary>What each account sharing this user's wallet holds itself (this account first).</summary>
     public IReadOnlyList<PointsShare> Shares(string platform, string userId, string? currency = null)
     {
@@ -580,14 +623,13 @@ public sealed partial class PointsService : IPeriodicService, IViewerDataStore, 
     /// </summary>
     public decimal Multiplier(string platform, string userId, string? userName = null, string? currency = null, ChatRoles? roles = null)
     {
-        PointsCurrency c;
-        int tier;
-        lock (_gate)
-        {
-            c = Json.Clone(Resolve(currency));
-            tier = _tiers.GetValueOrDefault(UserKey(platform, userId));
-        }
-        var r = roles ?? _users?.Get(platform, userId)?.Roles ?? ChatRoles.None;
+        var r = roles ?? _users?.RolesOf(platform, userId) ?? ChatRoles.None;
+        lock (_gate) return Multiplier(Resolve(currency), platform, userId, userName, r);
+    }
+
+    private decimal Multiplier(PointsCurrency c, string platform, string userId, string? userName, ChatRoles r)
+    {
+        var tier = _tiers.GetValueOrDefault(UserKey(platform, userId));
         var candidates = new List<decimal>();
         if (r.HasFlag(ChatRoles.Moderator) || r.HasFlag(ChatRoles.Broadcaster)) candidates.Add(c.ModeratorMultiplier);
         if (r.HasFlag(ChatRoles.Vip)) candidates.Add(c.VipMultiplier);
@@ -681,7 +723,7 @@ public sealed partial class PointsService : IPeriodicService, IViewerDataStore, 
             var id = member.UserId.Length > 0 ? member.UserId : FindUserId(member.Platform, member.UserName) ?? "";
             if (id.Length == 0 || member.Platform.Length == 0) continue;
             var value = applyMultipliers ? Multiplied(amount, member.Platform, id, member.UserName, currency) : amount;
-            Add(member.Platform, id, member.UserName.Length > 0 ? member.UserName : null, value, "group", currency);
+            Add(member.Platform, id, member.UserName.Length > 0 ? member.UserName : null, value, "group", currency, ranks: false);
             paid++;
         }
         return paid;
@@ -698,7 +740,7 @@ public sealed partial class PointsService : IPeriodicService, IViewerDataStore, 
             if (user.UserId.Length == 0) continue;
             var name = user.DisplayName.Length > 0 ? user.DisplayName : user.UserName;
             var value = applyMultipliers ? Multiplied(amount, user.Platform, user.UserId, name, currency) : amount;
-            Add(user.Platform, user.UserId, name, value, "award", currency);
+            Add(user.Platform, user.UserId, name, value, "award", currency, ranks: false);
             paid++;
         }
         return paid;
@@ -729,7 +771,7 @@ public sealed partial class PointsService : IPeriodicService, IViewerDataStore, 
         foreach (var (p, id, name) in users.Values)
         {
             var value = applyMultipliers ? Multiplied(amount, p, id, name, currency) : amount;
-            Add(p, id, name.Length > 0 ? name : null, value, "award", currency);
+            Add(p, id, name.Length > 0 ? name : null, value, "award", currency, ranks: false);
         }
         return users.Count;
     }
@@ -737,17 +779,22 @@ public sealed partial class PointsService : IPeriodicService, IViewerDataStore, 
     /// <summary>Deletes one user's balance record (Streamer.bot "Delete Points"). Returns false when they had none.</summary>
     public bool Delete(string platform, string userId, string? currency = null)
     {
-        PointsCurrency c;
-        long old;
-        bool removed;
+        PointsChange change;
         lock (_gate)
         {
-            c = Resolve(currency);
-            old = Read(c, platform, userId);
-            removed = _vars.Delete(platform, userId, c.VariableName);
+            var c = Resolve(currency);
+            var old = Read(c, platform, userId);
+            change = new PointsChange(UserVariables.NormalizePlatform(platform), userId, "", old, 0, "delete", c.Name);
+            if (c.Ranks is not null && _vars.TryGet(platform, userId, c.VariableName, out var own))
+            {
+                var name = _vars.Snapshot(platform, userId).FirstOrDefault()?.UserName;
+                QueueRank(change with { UserName = name ?? userId, NewPoints = old - ToLong(own) }, c);
+            }
+            if (!_vars.Delete(platform, userId, c.VariableName)) return false;
         }
-        if (removed) Changed?.Invoke(new PointsChange(UserVariables.NormalizePlatform(platform), userId, "", old, 0, "delete", c.Name));
-        return removed;
+        try { Changed?.Invoke(change); }
+        finally { PublishRanks(); }
+        return true;
     }
 
     // ---- earning ----
@@ -770,19 +817,20 @@ public sealed partial class PointsService : IPeriodicService, IViewerDataStore, 
 
     void IPeriodicService.Tick(DateTimeOffset now) => Tick(now);
 
-    /// <summary>Pays present viewers for each currency whose interval is due.</summary>
+    /// <summary>Pays present viewers for each currency whose interval is due, and resets the currencies whose day has come.</summary>
     public void Tick(DateTimeOffset now)
     {
+        CheckResets(now);
         SyncLiveStatus();
         if (_users is null) return;
-        var due = new List<(string Currency, long Amount, bool OnlyLive, string[] Ignored)>();
+        var due = new List<(string Currency, long Amount, bool OnlyLive, string[] Ignored, bool Extras, TimeSpan? Active)>();
         string[] live;
         lock (_gate)
         {
             foreach (var c in All(_settings))
             {
                 var interval = c.PresentIntervalMinutes;
-                if (!c.Enabled || c.PresentAmount <= 0 || interval <= 0)
+                if (!c.Enabled || c.PresentAmount <= 0 && c.GroupExtras is null || interval <= 0)
                 {
                     _nextPresentPay.Remove(c.VariableName);
                     continue;
@@ -794,19 +842,21 @@ public sealed partial class PointsService : IPeriodicService, IViewerDataStore, 
                 }
                 if (now < next) continue;
                 _nextPresentPay[c.VariableName] = now + TimeSpan.FromMinutes(interval);
-                due.Add((c.VariableName, c.PresentAmount, c.OnlyWhileLive, c.IgnoredUsers.ToArray()));
+                due.Add((c.VariableName, Math.Max(0, c.PresentAmount), c.OnlyWhileLive, c.IgnoredUsers.ToArray(), c.GroupExtras is not null,
+                    c.ActiveMinutes > 0 ? TimeSpan.FromMinutes(c.ActiveMinutes) : null));
             }
             live = _live.ToArray();
         }
-        foreach (var (currency, amount, onlyLive, ignored) in due)
+        foreach (var (currency, amount, onlyLive, ignored, extras, active) in due)
         {
             if (onlyLive && live.Length == 0) continue;
-            var present = onlyLive ? live.SelectMany(p => _users.PresentUsers(p)) : _users.PresentUsers();
+            var present = onlyLive ? live.SelectMany(p => _users.PresentUsers(p, active)) : _users.PresentUsers(null, active);
             foreach (var user in present)
             {
                 if (user.UserId.Length == 0 || IsIgnored(ignored, user.UserName) || IsIgnored(ignored, user.DisplayName)) continue;
                 var name = user.DisplayName.Length > 0 ? user.DisplayName : user.UserName;
-                Add(user.Platform, user.UserId, name, Multiplied(amount, user.Platform, user.UserId, name, currency), "present", currency);
+                if (extras) PayWithExtra(user, name, amount, currency);
+                else Add(user.Platform, user.UserId, name, Multiplied(amount, user.Platform, user.UserId, name, currency), "present", currency);
             }
         }
     }
@@ -929,11 +979,11 @@ public sealed partial class PointsService : IPeriodicService, IViewerDataStore, 
     /// <summary>True when this account is left off the currency's leaderboards and ranks.</summary>
     private bool HiddenFromBoard(PointsCurrency c, string platform, string userId, string userName)
     {
-        var user = userId.Length > 0 ? _users?.Get(platform, userId) : null;
+        var user = userId.Length > 0 ? _users?.Names(platform, userId) : null;
         bool Named(IEnumerable<string> names) => IsIgnored(names, userName) || IsIgnored(names, user?.UserName) || IsIgnored(names, user?.DisplayName);
         if (Named(c.IgnoredUsers)) return true;
         if (c.HideBots && (user?.IsBotAccount == true || Named(c.KnownBots))) return true;
-        return c.HideBroadcaster && user is not null && user.Roles.HasFlag(ChatRoles.Broadcaster);
+        return c.HideBroadcaster && user is { } known && known.Roles.HasFlag(ChatRoles.Broadcaster);
     }
 
     private static bool IsIgnored(IEnumerable<string> ignored, string? name) =>
@@ -978,6 +1028,7 @@ public sealed partial class PointsService : IPeriodicService, IViewerDataStore, 
             c.KnownBots ??= [];
             c.GroupMultipliers ??= [];
             c.UserMultipliers ??= [];
+            NormalizeOptions(c);
         }
     }
 
@@ -995,6 +1046,7 @@ public sealed partial class PointsService : IPeriodicService, IViewerDataStore, 
                     throw new InvalidOperationException($"'{key}' is already used by the currency '{all[other].Name}'");
                 owner[key] = i;
             }
+            ValidateRanks(all[i]);
         }
     }
 
@@ -1031,8 +1083,9 @@ public sealed partial class PointsService : IPeriodicService, IViewerDataStore, 
         _links?.LinkedTo(platform, userId) ?? [new LinkedAccount(platform, userId, "")];
 
     private PointsChange Write(PointsCurrency c, string platform, string userId, string? userName, long value, string reason,
-        Action<string, string, string?, long>? store = null, IReadOnlyList<LinkedAccount>? wallet = null)
+        Action<string, string, string?, long>? store = null, IReadOnlyList<LinkedAccount>? wallet = null, bool ranks = true)
     {
+        var announce = ranks && store is null;
         store ??= (p, id, name, balance) => _vars.Set(p, id, name, c.VariableName, balance, persist: true);
         if (string.IsNullOrWhiteSpace(platform)) throw new InvalidOperationException("No platform for the points user");
         if (string.IsNullOrEmpty(userId)) throw new InvalidOperationException("No user id for the points user");
@@ -1040,6 +1093,9 @@ public sealed partial class PointsService : IPeriodicService, IViewerDataStore, 
         var old = wallet.Sum(a => ReadOwn(c, a.Platform, a.UserId));
         if (value < 0) value = 0;
         if (c.MaxBalance > 0 && value > c.MaxBalance) value = c.MaxBalance;
+        var name = string.IsNullOrWhiteSpace(userName) ? userId : userName;
+        var change = new PointsChange(UserVariables.NormalizePlatform(platform), userId, name, old, value, reason, c.Name);
+        if (announce) QueueRank(change, c);
         var delta = value - old;
         if (delta >= 0 || wallet.Count == 1)
         {
@@ -1061,13 +1117,21 @@ public sealed partial class PointsService : IPeriodicService, IViewerDataStore, 
                 owed -= take;
             }
         }
-        var name = string.IsNullOrWhiteSpace(userName) ? userId : userName;
-        return new PointsChange(UserVariables.NormalizePlatform(platform), userId, name, old, value, reason, c.Name);
+        return change;
     }
 
-    private void Publish(PointsChange change, PointsCurrency c)
+    private void Publish(PointsChange change, PointsCurrency c, bool ranks = true)
     {
-        Changed?.Invoke(change);
+        try
+        {
+            Changed?.Invoke(change);
+            PublishThresholds(change, c);
+        }
+        finally { if (ranks) PublishRanks(); }
+    }
+
+    private void PublishThresholds(PointsChange change, PointsCurrency c)
+    {
         if (change.NewPoints <= change.OldPoints) return;
         long[] crossed;
         string currency, formatted;
@@ -1098,5 +1162,9 @@ public sealed partial class PointsService : IPeriodicService, IViewerDataStore, 
     internal static long ToLong(object? value) =>
         VariableValues.TryGetNumber(value, out var n) ? (long)decimal.Floor(Math.Clamp(n, long.MinValue, long.MaxValue)) : 0;
 
-    public void Dispose() => _subscription.Dispose();
+    public void Dispose()
+    {
+        _disposed = true;
+        _subscription.Dispose();
+    }
 }

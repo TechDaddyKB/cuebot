@@ -142,7 +142,14 @@ public sealed partial class MediaRequests : Users.IViewerDataStore, IDisposable
         _chat = chat;
         _time = time ?? TimeProvider.System;
         if (paths is not null) _file = new JsonFile<MediaDocument>(paths.File("media-requests.json"), log);
+        if (points is not null) points.CollectRefundableCurrencies += HoldReset;
         _subscription = bus.Subscribe(OnEvent);
+    }
+
+    private void HoldReset(HashSet<string> held)
+    {
+        lock (_gate)
+            foreach (var item in Doc.Queue) if (item.Cost > 0) held.Add(item.Currency);
     }
 
     private MediaDocument Doc => _file?.Value ?? _memory;
@@ -546,6 +553,7 @@ public sealed partial class MediaRequests : Users.IViewerDataStore, IDisposable
 
     public void Dispose()
     {
+        if (_points is not null) _points.CollectRefundableCurrencies -= HoldReset;
         _subscription.Dispose();
         _file?.Dispose();
     }

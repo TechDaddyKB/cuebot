@@ -109,6 +109,17 @@ public class UserRegistryTests : IDisposable
     }
 
     [Fact]
+    public void A_long_currency_window_keeps_the_payout_snapshot_separate_from_chat()
+    {
+        Say("Ann", "1", roles: ChatRoles.Vip);
+        var active = Assert.Single(_users.PresentUsers(null, TimeSpan.FromMinutes(int.MaxValue)));
+        active.DisplayName = "Changed";
+        Assert.Equal("Ann", _users.Get("twitch", "1")!.DisplayName);
+        Say("Ann", "1");
+        Assert.Equal(ChatRoles.Vip, active.Roles);
+    }
+
+    [Fact]
     public void Present_users_are_those_active_within_the_window()
     {
         Say("Old", "1");

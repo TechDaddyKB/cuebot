@@ -240,6 +240,32 @@ Looks up how fast a viewer earns points. 1 is normal, 2 is double. Their group c
 
 <small>Type id: `points.getMultiplier`</small>
 
+## Get rank
+
+Looks up a viewer's rank, what the next one is and how far away it is. You make the ranks on the Points page. Good for a "!rank" command.
+
+| Setting | What to put in |
+| --- | --- |
+| **Platform** | The site, like twitch or kick. Empty = where this action was started from. |
+| **User name** | Whose rank to look up. The default %input0% is the first word after the command, like !rank cozycass. Empty = the viewer who started the action. Starts as: `%input0%`. |
+| **User id** | The viewer's ID, if you have one. Used instead of the name. Most people can leave this empty. |
+| **Currency** | The name of the points, like "Coins". Empty = your normal points. |
+
+**Variables it adds**
+
+| Variable | What it holds |
+| --- | --- |
+| `%rankName%` | Their rank. Empty when they have none yet |
+| `%rankAmount%` | How many points that rank needs |
+| `%nextRankName%` | The next rank. Empty at the top |
+| `%nextRankAmount%` | How many points the next rank needs |
+| `%pointsToNextRank%` | How many points they still need for it |
+| `%leaderboardPlace%` | Their place on the leaderboard, 1 is the top. 0 when they are not on it |
+| `%points%` | How many points they have |
+| `%pointsUser%` | The viewer's name |
+
+<small>Type id: `points.getRank`</small>
+
 ## Remove points
 
 Takes points away from a viewer. Their total never goes below 0. Use "all" to empty their balance.

@@ -39,6 +39,19 @@ public sealed class BackupServiceTests : IDisposable
     }
 
     [Fact]
+    public void Restoring_a_backup_clears_reset_permission_for_each_profile()
+    {
+        var service = Service();
+        var paths = new[] { _root, Directory.CreateDirectory(Path.Combine(_root, "profiles", "second")).FullName }
+            .Select(folder => Path.Combine(folder, "points-reset.local")).ToArray();
+        foreach (var path in paths) File.WriteAllText(path, "yes");
+        var backup = service.Create("manual");
+        Assert.DoesNotContain(Entries(backup.Path), entry => entry.EndsWith("points-reset.local", StringComparison.Ordinal));
+        service.RestoreNow(backup.Path);
+        Assert.All(paths, path => Assert.False(File.Exists(path)));
+    }
+
+    [Fact]
     public void Backup_contains_data_but_not_logs_downloads_backups_or_temp_files()
     {
         foreach (var folder in new[] { _root, Directory.CreateDirectory(Path.Combine(_root, "profiles", "second")).FullName })
@@ -72,6 +85,16 @@ public sealed class BackupServiceTests : IDisposable
         File.WriteAllText(local, """{"count":"my file"}""");
         service.RestoreNow(backup.Path);
         Assert.Equal("""{"count":"my file"}""", File.ReadAllText(local));
+    }
+
+    [Fact]
+    public void A_backup_before_deleting_a_file_must_contain_that_file()
+    {
+        var service = Service();
+        Assert.Contains("globals.json", Entries(service.CreateWith("points-reset", "globals.json", _paths).Path));
+
+        _now = _now.AddMinutes(1);
+        Assert.Throws<IOException>(() => service.CreateWith("points-reset", "not-there.json", _paths));
     }
 
     [Fact]

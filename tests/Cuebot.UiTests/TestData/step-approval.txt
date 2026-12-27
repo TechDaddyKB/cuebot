@@ -433,6 +433,7 @@ points.delete -
 points.get -
 points.getDefinition -
 points.getMultiplier -
+points.getRank -
 points.leaderboard -
 points.remove -
 points.resetAll OwnData

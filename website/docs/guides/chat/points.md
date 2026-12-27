@@ -6,14 +6,13 @@ points, and they work on **every platform** at once: Twitch, YouTube, Kick and R
 for an hour and chats now and then, earns about 120 points, and spends them on `!redeem Hydrate!`.
 
 !!! tip "Where to find it"
-    **Community** (left rail) › **Points**, cards **Names and symbol**, **Earning** and **Multipliers**. Or press
-    ++ctrl+k++ and type "earning".
+    **Community** (left rail) › **Points**, cards **Names and symbol**, **Earning**, **Multipliers**, **Ranks**,
+    **Extra points for groups** and **Automatic reset**. Or press ++ctrl+k++ and type "earning".
 
 ![Community > Points](../../assets/screens/page-points.png)
 
 The page, from top to bottom: the **Currency** row (pick a currency, **Remove**, a name box and **Add currency**), the
-cards **Names and symbol**, **Earning** and **Multipliers**, a row to give or take points by hand, and the
-leaderboard.
+settings cards, a row to give or take points by hand, and the leaderboard.
 
 ## How points work
 
@@ -35,6 +34,7 @@ Open the **Earning** card (these are the starting values; change any of them):
 | **Earning on** | on | Points are handed out at all. |
 | **Only while live** | on | Watching and chatting pay only while you stream. Bonuses for follows, subs, gifts and raids are always paid, also offline. Cuebot checks each platform when it connects, so this works even if you start Cuebot after you go live. The line under it shows which platforms Cuebot thinks are live. |
 | **Watching** | 1 every 1 min | Viewers who are here get 1 point a minute. |
+| **Watching counts for (0 = usual)** | 0 | How many minutes after their last message someone still earns for watching. 0 uses the time set on the **Users & Groups** page. |
 | **Chat message** | 1, at most every 60 s | Chatting gives a point, but not more than once a minute. |
 | **Follow bonus** | 10 | Extra points for following (a YouTube subscribe counts as a follow). |
 | **Subscription bonus** | 100 | Extra points for subscribing, resubscribing or becoming a member. |
@@ -77,13 +77,26 @@ multiplier per group in **User groups (group=multiplier)**, like `Regulars=1.5, 
 
 ![The Multipliers card](../../assets/screens/card-multipliers.png)
 
+### Extra points for groups
+
+The card **Extra points for groups** adds a fixed number of points each time watching pays. **Example:** watching pays
+1 and **Subscribers** is `5`, so a subscriber gets 6 each time.
+
+- If someone is in several groups, only the **highest** extra counts.
+- Multipliers do not change the extra. It is added after them.
+- It counts for watching only, not for chat messages or bonuses.
+- For your own groups, use **User groups (group=points)**, like `Regulars=2, Supporters=5`.
+- **Followers** works on Twitch only. Cuebot may wait for Twitch to answer before paying. If Twitch cannot say, the viewer still gets the other points they earned.
+
+Everything is 0 at first, which means no extra.
+
 ### Who is on the leaderboard
 
 Some accounts sit in chat all stream and would end up at the top. These settings are at the bottom of the **Earning**
 card. The accounts keep whatever they have, but they are left off every leaderboard (the Points page, `!top`, the
-leaderboard sub-action and widgets) and get no rank:
+leaderboard sub-action and widgets). They can still have a named rank based on their balance.
 
-- **Ignored users** never earn points by themselves and are never ranked. Use it for a test account or anyone else.
+- **Ignored users** never earn points by themselves and have no place on the leaderboard. Use it for a test account or anyone else.
 - **Hide the broadcaster from leaderboards** (on by default): your own accounts on every platform. Cuebot knows them
   once you have chatted from them.
 - **Hide bots from leaderboards** (on by default): Cuebot's own bot account, plus the bots in the list below the box.
@@ -91,6 +104,54 @@ leaderboard sub-action and widgets) and get no rank:
   SoundAlerts, BotRix, Kicklet, PokemonCommunityGame, StreamStickers and more), and you can add or remove names.
 
 A viewer whose linked accounts include a hidden one is hidden as a whole.
+
+## Ranks
+
+Ranks give names to amounts of points, like **Bronze** for 100 and **Gold** for 1000. Open the **Ranks** card, click
+**Add rank**, type a name and how many points it needs. The order does not matter. Every kind of points has its own
+ranks, and there are none at first.
+
+- A viewer has the highest rank they have enough points for. **If they spend points, they can lose the rank again.**
+- Linked accounts have one balance together, so they have one rank.
+- Two ranks cannot have the same name or the same amount.
+
+What you can do with ranks:
+
+- **Start an action.** The triggers **Rank up** and **Rank down** run when someone's rank changes, once for each
+  change. They stay quiet when many viewers change at once (giving points to everyone or to a group, a reset, an
+  import) and when you edit the ranks. See [Points triggers](../../reference/triggers/points.md).
+- **Ask for a rank in a command.** Add the check **Named rank** under
+  [Extra rules](commands.md#extra-rules).
+- **Show a rank.** The **Get rank** sub-action gives you the rank, the next rank, how many points are missing and the
+  place on the leaderboard. **Example** for a `!rank` command: "%user% is %rankName%, %pointsToNextRank% points to go
+  for %nextRankName%."
+
+For actions from another bot, the move report recognises rank names and amounts. For example, with ranks for
+**Coins**, `$usercoinsrank` gives the current name and `$usercoinsnextrank` gives the next one. `$usercoinsnext`
+gives the full amount needed for that next rank. At the top, the next name is "No rank" and the amount is 0.
+Counts of viewers in a rank still need checking.
+
+## Automatic reset
+
+Let everyone start again from zero, for example each month. Open the **Automatic reset** card:
+
+1. Pick how often under **Back to zero**: every day, week, month or year.
+2. Pick the day of the first reset under **First time on**. Later ones fall on the same weekday or date. If a month is
+   too short, its last day is used.
+3. Read the line below, which says when it will happen, and click **Yes, reset like this**. Nothing is reset before
+   you click that.
+
+Pick **Never** to turn it off. It is off at first, also after an update.
+
+- The reset happens at midnight on your computer. If Cuebot is closed or the computer sleeps, it happens when Cuebot
+  runs again, and only **once**, even if you missed several. The reset waits for chat predictions and paid giveaways to end,
+  paid media requests to leave the queue and pending store purchases to be settled.
+- After copying or restoring a profile, changing the balance variable or time zone, or a gap of more than 90 days
+  between calendar checks, confirm the schedule again. Until then everyone keeps their points.
+- When you edit a schedule, the old one stays on until you confirm the new one or pick **Never**.
+- Cuebot backs up the balances before deleting them. If the backup fails or someone earns or spends these points
+  during the backup, Cuebot keeps the balances and tries again in ten minutes.
+- Only this kind of points goes back to zero. Ranks start again too, but the **Rank down** trigger does not run.
 
 ## Linked accounts
 

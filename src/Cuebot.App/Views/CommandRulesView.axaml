@@ -51,7 +51,7 @@
                 <CheckBox Content="This word may be left out" IsChecked="{Binding Rule.Optional}" />
               </StackPanel>
               <TextBlock IsVisible="{Binding Unsupported}" Classes="warning" TextWrapping="Wrap" Text="This command cannot run while it needs a feature Cuebot does not have." />
-              <TextBlock IsVisible="{Binding IsRank}" Classes="warning" TextWrapping="Wrap" Text="Named ranks need a rank list. Until one is available the command cannot run." />
+              <TextBlock IsVisible="{Binding IsRank}" Classes="muted" TextWrapping="Wrap" Text="Type a rank from the Ranks card on the Points page. If there is no such rank, the command cannot run." />
               <StackPanel IsVisible="{Binding HasName}" Spacing="4">
                 <TextBlock Text="{Binding NameLabel}" />
                 <TextBox Text="{Binding Rule.Name}" AutomationProperties.Name="{Binding NameLabel}" />

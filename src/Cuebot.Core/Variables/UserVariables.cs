@@ -103,6 +103,48 @@ public sealed class UserVariables : IViewerDataStore, IDisposable
         BulkChanged?.Invoke();
     }
 
+    /// <summary>One variable of every user, in no order. Unlike <see cref="Snapshot"/> it holds the lock only briefly with many viewers.</summary>
+    internal IReadOnlyList<(string Platform, string UserId, string UserName, object? Value)> ValuesOf(string name)
+    {
+        var found = new List<(string, string, string, object?)>();
+        lock (_gate)
+            foreach (var u in _users.Values)
+                if (u.Vars.TryGetValue(name, out var e)) found.Add((u.Platform, u.UserId, u.UserName, e.Value));
+        return found;
+    }
+
+    // The backup runs without holding either store lock. Compare immutable entry identities under Locked
+    // before deleting anything, including balances first created while the backup was running.
+    internal (bool Any, Func<bool> Unchanged) BeforeReset(string name)
+    {
+        lock (_gate)
+        {
+            var entries = Entries().ToArray();
+            if (entries.Any(e => !e.Persisted)) throw new IOException("Temporary balances cannot be backed up.");
+            return (entries.Length > 0, () => entries.SequenceEqual(Entries(), ReferenceEqualityComparer.Instance));
+        }
+
+        IEnumerable<Entry> Entries() => _users.Values.Select(u => u.Vars.GetValueOrDefault(name)).OfType<Entry>();
+    }
+
+    /// <summary>Deletes one variable of every user like <see cref="SetMany"/>: <see cref="BulkChanged"/> once, no <see cref="Changed"/> each.</summary>
+    internal int DeleteMany(string name)
+    {
+        var count = 0;
+        lock (_gate)
+            foreach (var user in _users.Values.ToArray())
+            {
+                if (!user.Vars.Remove(name, out var old)) continue;
+                count++;
+                if (old.Persisted) MarkDirty();
+                RemoveIfEmpty(user);
+            }
+        if (count > 0) Interlocked.Increment(ref _version);
+        return count;
+    }
+
+    internal void NotifyReset() => BulkChanged?.Invoke();
+
     public object? Get(string platform, string userId, string name)
     {
         TryGet(platform, userId, name, out var value);
@@ -184,10 +226,10 @@ public sealed class UserVariables : IViewerDataStore, IDisposable
         };
     }
 
-    internal void SaveMovedBalances()
+    internal void FlushChecked()
     {
         Save();
-        if (_file?.TrySave() is { } error) throw new IOException("Could not save moved balances.", error);
+        if (_file?.TrySave() is { } error) throw new IOException("Could not save viewer balances.", error);
     }
 
     /// <summary>Atomically adds <paramref name="amount"/> (negative to decrement); missing starts at 0. Returns the new value.</summary>

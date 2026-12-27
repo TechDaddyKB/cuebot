@@ -25,7 +25,7 @@ public sealed class CommandRequirementsTests : IDisposable
         _vars = new(null, _log, _clock);
         _links = new(null, _log, _clock);
         _points = new(_vars, null, new EventBus(_log), _log, time: _clock, links: _links);
-        _service = new(_points, _clock, links: _links);
+        _service = new(_points, _clock, links: _links, ranks: _points);
         _points.AddCurrency("stars");
         _points.Set("Twitch", "1", "alice", 10);
     }
@@ -216,6 +216,27 @@ public sealed class CommandRequirementsTests : IDisposable
         _links.Unlink("Kick", "9");
         paid.Refund();
         Assert.Equal((10L, 6L), (Points(), _points.Get("Kick", "9")));
+    }
+
+    [Theory]
+    [InlineData(RankComparison.AtLeast, false, true, true)]
+    [InlineData(RankComparison.Equal, false, true, false)]
+    [InlineData(RankComparison.AtMost, true, true, false)]
+    public void A_rank_rule_lets_the_right_ranks_in_and_charges_only_them(RankComparison comparison, bool below, bool same, bool above)
+    {
+        _points.UpdateCurrency("stars", c => c.Ranks = [new("Bronze", 10), new("Silver", 20), new("Gold", 30)]);
+        Rules.Add(new() { Kind = RequirementKind.Cost, Amount = 1 });
+        Rules.Add(new() { Kind = RequirementKind.Rank, Name = "silver", Currency = "stars", Comparison = comparison });
+        foreach (var (stars, allowed) in new[] { (10, below), (25, same), (30, above) })
+        {
+            _points.Set("Twitch", "1", "alice", 10);
+            _points.Set("Twitch", "1", "alice", stars, "stars");
+            var admission = Admit();
+            Assert.Equal((allowed, allowed ? 9L : 10L), (admission.Allowed, Points()));
+            if (!allowed) Assert.Equal(1, admission.Failure!.Index);
+            admission.Refund();
+            Assert.Equal(10L, Points());
+        }
     }
 
     [Fact]

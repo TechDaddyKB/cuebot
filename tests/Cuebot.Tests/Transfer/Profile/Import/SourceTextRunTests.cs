@@ -138,6 +138,29 @@ public sealed class SourceTextRunTests : IDisposable
     public void Families(string text, string expected) => Assert.Equal(expected, _context.Resolve(text));
 
     [Fact]
+    public void Named_ranks_use_their_own_amounts_and_do_not_expand_their_names()
+    {
+        _points.UpdateCurrency("Coins", c => c.Ranks = [new(Viewer, 100), new("Gold", 3000)]);
+        const string codes = "$usercoinsrank/$usercoinsnextrank/$usercoinsnext/$usercoinsnextdisplay";
+        Assert.Equal(Viewer + "/Gold/3000/3,000", _context.Resolve(codes));
+        _points.Set("Twitch", "11", "ada", 3000, "Coins");
+        Assert.Equal("Gold/No rank/0/0", _context.Resolve(codes));
+        _points.Set("Twitch", "11", "ada", 0, "Coins");
+        Assert.Equal("No rank/" + Viewer + "/100/100", _context.Resolve(codes));
+    }
+
+    [Fact]
+    public void Two_currency_names_that_make_the_same_rank_code_are_not_guessed()
+    {
+        _points.UpdateCurrency("Coins", c => c.Ranks = [new("Gold", 1)]);
+        var other = PointsCurrency.Blank("Co-ins");
+        other.VariableName = "other";
+        other.Ranks = [new("Silver", 1)];
+        _points.CreateCurrency(other);
+        Assert.Equal("$usercoinsrank", _context.Resolve("$usercoinsrank"));
+    }
+
+    [Fact]
     public void The_original_punctuation_stays_literal_even_next_to_a_generated_variable()
     {
         var source = @"\$username $$username %user% %$username% ~secret~ $math(2)$ $parse(secret)$ $targetusername";

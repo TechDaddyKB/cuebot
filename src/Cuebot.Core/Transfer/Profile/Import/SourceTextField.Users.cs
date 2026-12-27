@@ -149,15 +149,38 @@ internal sealed partial class SourceTextField
 
     private string Days(DateTimeOffset since) => (_now.Date - since.Date).Days.ToString(Inv);
 
-    private PointsCurrency? Currency(string key) => run.Services.Points?.Currencies.FirstOrDefault(c =>
-        Same(key, string.Concat(c.VariableName.Where(char.IsLetterOrDigit))) || Same(key, string.Concat(c.Name.Where(char.IsLetterOrDigit))));
+    private IReadOnlyList<PointsCurrency>? _currencies;
+    private readonly Dictionary<(string Platform, string Id, string Currency), PointsStanding> _standings = [];
+
+    private PointsCurrency? Currency(string key)
+    {
+        _currencies ??= run.Services.Points?.Currencies ?? [];
+        var matches = _currencies.Where(c => Same(key, string.Concat(c.VariableName.Where(char.IsLetterOrDigit))) ||
+            Same(key, string.Concat(c.Name.Where(char.IsLetterOrDigit)))).Take(2).ToArray();
+        return matches.Length == 1 ? matches[0] : null;
+    }
 
     private string? Points(string suffix, string platform, string id)
     {
         if (platform.Length == 0 || id.Length == 0 || run.Services.Points is not { } points ||
             run.Names.Currency(suffix) is not { } key || Currency(key) is not { } currency) return null;
-        var amount = points.Get(platform, id, currency.VariableName);
         var format = suffix[key.Length..];
+        if (currency.Ranks is { Count: > 0 })
+        {
+            var wallet = (platform, id, currency.VariableName);
+            if (!_standings.TryGetValue(wallet, out var standing))
+                _standings[wallet] = standing = points.GetRank(platform, id, currency.VariableName);
+            switch (format)
+            {
+                case "": return standing.Points.ToString(Inv);
+                case "display": return standing.Points.ToString("N0", Inv);
+                case "rank": return standing.Rank?.Name ?? "No rank";
+                case "nextrank": return standing.Next?.Name ?? "No rank";
+                case "next": return (standing.Next?.Amount ?? 0).ToString(Inv);
+                case "nextdisplay": return (standing.Next?.Amount ?? 0).ToString("N0", Inv);
+            }
+        }
+        if (format is "rank" or "nextrank") return null;
         if (format == "position")
         {
             var accounts = run.Services.Links?.LinkedTo(platform, id) ?? [new LinkedAccount(platform, id, "")];
@@ -165,6 +188,7 @@ internal sealed partial class SourceTextField
             var row = board.FirstOrDefault(r => accounts.Any(a => Same(r.Platform, a.Platform) && Same(r.UserId, a.UserId)));
             return (row?.Rank ?? 0).ToString(Inv);
         }
+        var amount = points.Get(platform, id, currency.VariableName);
         if (format is "next" or "nextdisplay") amount = currency.Thresholds.Where(n => n > amount).DefaultIfEmpty().Min();
         return amount.ToString(format.EndsWith("display", StringComparison.Ordinal) ? "N0" : "0", Inv);
     }

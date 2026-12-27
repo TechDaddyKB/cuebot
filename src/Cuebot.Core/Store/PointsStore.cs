@@ -119,7 +119,14 @@ public sealed partial class PointsStore : Users.IViewerDataStore, IDisposable
         _feed = feed;
         _time = time ?? TimeProvider.System;
         if (paths is not null) _file = new JsonFile<StoreDocument>(paths.File("store.json"), log);
+        if (points is not null) points.CollectRefundableCurrencies += HoldReset;
         _subscription = bus.Subscribe(OnEvent);
+    }
+
+    private void HoldReset(HashSet<string> held)
+    {
+        lock (_gate)
+            foreach (var r in Doc.Pending) if (r.Cost > 0) held.Add(r.Currency);
     }
 
     private StoreDocument Doc => _file?.Value ?? _memory;
@@ -400,6 +407,7 @@ public sealed partial class PointsStore : Users.IViewerDataStore, IDisposable
 
     public void Dispose()
     {
+        if (_points is not null) _points.CollectRefundableCurrencies -= HoldReset;
         _subscription.Dispose();
         _file?.Dispose();
     }

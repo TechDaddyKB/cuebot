@@ -63,7 +63,7 @@ public sealed partial class PointsService
                 return _vars.MoveBalances(writes, moves);
             }));
         }
-        _vars.SaveMovedBalances();
+        _vars.FlushChecked();
         raise();
     }
 }

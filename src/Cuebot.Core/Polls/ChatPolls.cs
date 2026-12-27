@@ -89,7 +89,14 @@ public sealed partial class ChatPolls : IPeriodicService, Users.IViewerDataStore
             if (Doc.Poll is { } poll) _tracker.Set(ToPollState(poll, PollState.Active));
             if (Doc.Prediction is { } prediction) _tracker.Set(ToPredictionState(prediction, prediction.Locked ? PollState.Locked : PollState.Active));
         }
+        if (points is not null) points.CollectRefundableCurrencies += HoldReset;
         _subscription = bus.Subscribe(OnEvent);
+    }
+
+    private void HoldReset(HashSet<string> held)
+    {
+        lock (_gate)
+            if (Doc.Prediction is { } p) held.Add(p.Currency);
     }
 
     private ChatPollDocument Doc => _file?.Value ?? _memory;
@@ -450,6 +457,7 @@ public sealed partial class ChatPolls : IPeriodicService, Users.IViewerDataStore
 
     public void Dispose()
     {
+        if (_points is not null) _points.CollectRefundableCurrencies -= HoldReset;
         _subscription.Dispose();
         _file?.Dispose();
     }

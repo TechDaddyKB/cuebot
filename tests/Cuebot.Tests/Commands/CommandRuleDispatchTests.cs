@@ -54,7 +54,7 @@ public sealed class CommandRuleDispatchTests : IDisposable
         _engine.Start();
         _hub = new(bus, _log, [], [_sender]);
         _replier = new(_store, _hub, bus, _log);
-        var requirements = new CommandRequirements(_points, _clock, readiness: _gate);
+        var requirements = new CommandRequirements(_points, _clock, ranks: _points, readiness: _gate);
         _service = new(_store, _groups, bus, _log, _clock, requirements: () => requirements, engine: () => _engine);
         _store.Save(_command);
     }
@@ -71,6 +71,23 @@ public sealed class CommandRuleDispatchTests : IDisposable
 
     private long Balance => _points.Get("Twitch", "1");
     private IReadOnlyList<BotEvent> Send(string text = "!play") => _service.Handle(Chat.Message(text));
+
+    [Fact]
+    public void A_rank_rule_gives_the_action_and_the_refusal_the_viewers_rank()
+    {
+        _points.UpdateCurrency(null, c => c.Ranks = [new("Bronze", 5), new("Gold", 50)]);
+        _command.ExtraRules!.Requirements!.Insert(0, new() { Kind = RequirementKind.Rank, Name = "Gold", FailureReply = "Still %rankName%, %pointsToNextRank% to %nextRankName%." });
+        _store.Save(_command);
+        Target();
+        var refused = Assert.Single(Send());
+        Assert.Equal((CommandService.DeniedEvent, "Bronze", 40L), (refused.Type, refused.Args["rankName"], refused.Args["pointsToNextRank"]));
+        Assert.Equal("Still %rankName%, %pointsToNextRank% to %nextRankName%.", refused.FailureReply);
+        Assert.Equal(10, Balance);
+        _points.Set("Twitch", "1", "alice", 60);
+        var run = Assert.Single(Send());
+        Assert.Equal((CommandService.TriggeredEvent, "Gold", "", 0L), (run.Type, run.Args["rankName"], run.Args["nextRankName"], run.Args["pointsToNextRank"]));
+        Assert.Equal(56, Balance);
+    }
 
     [Fact]
     public void Missing_or_locked_target_never_charges_or_starts_cooldowns()

@@ -346,6 +346,88 @@ public sealed class ExtrasPagesTests : IAsyncDisposable
     }
 
     [AvaloniaFact]
+    public void Points_page_edits_ranks_extras_and_the_automatic_reset()
+    {
+        var points = Get<PointsService>();
+        points.Set("twitch", "1", "Alice", 1500);
+        points.Set("twitch", "2", "Bob", 320);
+        var vm = new PointsViewModel(points);
+        var window = Open(new PointsView(), vm);
+        Assert.Equal(("None", "Off", "Never", false), (vm.RanksStatus, vm.ExtrasStatus, vm.ResetStatus, vm.CanTurnOnReset));
+        vm.FollowBonus = 11;   // saving other settings leaves the new ones out of the file
+        Assert.Equal((null, null, null), (points.Settings.Ranks, points.Settings.GroupExtras, points.Settings.Reset));
+
+        foreach (var (name, amount) in new[] { ("Gold", 1000m), ("Bronze", 100m) })
+        {
+            vm.AddRankCommand.Execute(null);
+            vm.Ranks[^1].Name = name;
+            Assert.Contains(name, vm.RanksError);
+            vm.Ranks[^1].Amount = amount;
+            Assert.Equal("", vm.RanksError);
+        }
+        vm.AddRankCommand.Execute(null);   // an empty line changes nothing
+        Assert.Equal(["Bronze", "Gold"], points.Settings.Ranks!.Select(r => r.Name));
+        Assert.Equal("Gold", points.GetRank("twitch", "1").Rank!.Name);
+        vm.Ranks[^1].Amount = 100;
+        vm.Ranks[^1].Name = "Silver";
+        Assert.Contains("own amount", vm.RanksError);
+        Assert.Equal(2, points.Settings.Ranks!.Count);
+        vm.Ranks[^1].Amount = 500;
+        Assert.Equal("3 ranks", vm.RanksStatus);
+
+        vm.SubscriberExtra = 5;
+        vm.GroupExtras = "Regulars=2, oops";
+        Assert.Contains("oops", vm.GroupExtrasError);
+        vm.GroupExtras = "Regulars=2";
+        Assert.Equal((5L, 2L, "2 groups"), (points.Settings.GroupExtras!["@Subscribers"], points.Settings.GroupExtras["Regulars"], vm.ExtrasStatus));
+        vm.ActiveMinutes = 15;
+        Assert.Equal(15, points.Settings.ActiveMinutes);
+
+        vm.ResetEvery = 3;
+        Assert.True(vm.CanTurnOnReset);
+        Assert.Null(points.Settings.Reset);   // only a proposal until the button is clicked
+        Assert.StartsWith("Not on yet", vm.ResetText);
+        Assert.Contains("zero", vm.ResetText);
+        vm.TurnOnResetCommand.Execute(null);
+        Assert.Equal((PointsResetEvery.Month, true, false), (points.Settings.Reset!.Every, points.Settings.Reset.Confirmed, vm.CanTurnOnReset));
+        Assert.StartsWith("Next: ", vm.ResetStatus);
+        Assert.Equal(1500, points.Get("twitch", "1"));
+
+        Pump();
+        var scroll = window.GetVisualDescendants().OfType<ScrollViewer>().First(s => s.Width == 360);
+        foreach (var card in window.GetVisualDescendants().OfType<Cuebot.App.Controls.CollapsibleCard>())
+            card.IsVisible = card.CardId is "points.ranks" or "points.extras" or "points.reset";
+        Pump();
+        scroll.ScrollToHome();
+        SaveBothThemes(window, "points-ranks");
+        scroll.ScrollToEnd();
+        SaveBothThemes(window, "points-reset");
+        vm.ResetEvery = 2;
+        Assert.Contains("still on", vm.ResetText);
+        window.Width = 850;
+        Pump();
+        scroll.ScrollToHome();
+        var nameBox = window.GetVisualDescendants().OfType<TextBox>().Single(b => b.PlaceholderText == "User name");
+        Assert.True(nameBox.Bounds.Width >= 120);
+        SaveBothThemes(window, "points-ranks-narrow");
+        scroll.ScrollToEnd();
+        SaveBothThemes(window, "points-reset-narrow");
+
+        vm.NewCurrencyName = "gems";
+        vm.AddCurrencyCommand.Execute(null);
+        Assert.Empty(vm.Ranks);
+        Assert.Equal((0, 0m, "Never"), (vm.ResetEvery, vm.SubscriberExtra, vm.ResetStatus));
+        vm.SelectedCurrency = vm.Currencies[0];
+        Assert.Equal((3, 3, "Regulars=2"), (vm.Ranks.Count, vm.ResetEvery, vm.GroupExtras));
+        vm.Ranks[0].RemoveCommand.Execute(null);
+        Assert.Equal(["Silver", "Gold"], points.Settings.Ranks!.Select(r => r.Name));
+        vm.ResetEvery = 0;
+        Assert.Null(points.Settings.Reset);
+        AssertNoBindingErrors();
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public async Task Hotkeys_page_groups_hotkeys_and_has_a_set_action_context_menu()
     {
         var service = Get<HotkeyService>();

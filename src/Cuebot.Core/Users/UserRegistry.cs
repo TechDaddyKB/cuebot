@@ -22,6 +22,9 @@ public sealed class UserRecord
     /// <summary>True once this account chatted as Cuebot's own bot account (it stays true).</summary>
     public bool IsBotAccount { get; set; }
 
+    // Strings and value types only. A payout can copy a large active list without a JSON round trip.
+    internal UserRecord Copy() => (UserRecord)MemberwiseClone();
+
     /// <summary>Identity within the registry: "platform:userId" (user name when there is no id), lower case.</summary>
     public string Key => KeyOf(Platform, UserId, UserName);
 
@@ -137,6 +140,15 @@ public sealed class UserRegistry : IPeriodicService, IViewerDataStore, IDisposab
         lock (_gate) return _users.TryGetValue(UserRecord.KeyOf(platform, userId, ""), out var u) ? Json.Clone(u) : null;
     }
 
+    /// <summary>What ranking and paying a viewer needs, without the copy <see cref="Get"/> makes.</summary>
+    internal (string UserName, string DisplayName, bool IsBotAccount, ChatRoles Roles)? Names(string platform, string userId)
+    {
+        lock (_gate)
+            return _users.TryGetValue(UserRecord.KeyOf(platform, userId, ""), out var u) ? (u.UserName, u.DisplayName, u.IsBotAccount, u.Roles) : null;
+    }
+
+    internal ChatRoles? RolesOf(string platform, string userId) => Names(platform, userId)?.Roles;
+
     /// <summary>When the user with this <see cref="UserRecord.Key"/> was last seen; null when unknown.</summary>
     internal DateTimeOffset? LastSeen(string key)
     {
@@ -184,11 +196,13 @@ public sealed class UserRegistry : IPeriodicService, IViewerDataStore, IDisposab
     {
         lock (_gate)
         {
-            var since = _time.GetUtcNow() - (window ?? TimeSpan.FromMinutes(Math.Max(0, _data.Settings.PresentMinutes)));
-            return Json.Clone(_users.Values
+            var now = _time.GetUtcNow();
+            var age = window ?? TimeSpan.FromMinutes(Math.Max(0, _data.Settings.PresentMinutes));
+            var since = age >= now - DateTimeOffset.MinValue ? DateTimeOffset.MinValue : now - age;
+            return _users.Values
                 .Where(u => u.LastSeen >= since && PlatformMatches(u.Platform, platform))
                 .OrderByDescending(u => u.LastSeen)
-                .ToList());
+                .Select(u => u.Copy()).ToArray();
         }
     }
 

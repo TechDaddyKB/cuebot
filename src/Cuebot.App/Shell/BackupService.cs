@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO.Compression;
 using System.Text.Json;
 using Cuebot.Core;
+using Cuebot.Core.Points;
 using Cuebot.Core.Storage;
 using Cuebot.Speech;
 
@@ -145,6 +146,16 @@ public sealed class BackupService
     /// <exception cref="IOException">A file could not be read, or changed while it was.</exception>
     public BackupInfo CreateComplete(string reason) => Create(reason, prune: true, complete: true);
 
+    /// <summary>Like <see cref="Create(string)"/>, but fails when this file of the open profile is not in it: for data about to be deleted.</summary>
+    /// <exception cref="IOException">The file could not be read. The backup of everything else stays.</exception>
+    public BackupInfo CreateWith(string reason, string file, AppPaths profile)
+    {
+        var info = CreateComplete(reason);
+        var entry = Path.GetRelativePath(Root, profile.File(file)).Replace('\\', '/');
+        using var zip = ZipFile.OpenRead(info.Path);
+        return zip.GetEntry(entry) is null ? throw new IOException($"{file} could not be put in the backup {info.Name}") : info;
+    }
+
     private BackupInfo Create(string reason, bool prune, bool complete = false)
     {
         BackupInfo info;
@@ -163,7 +174,7 @@ public sealed class BackupService
                 {
                     var skipped = new List<string>();
                     foreach (var file in DataFiles())
-                        if (!AddFile(zip, file, complete)) skipped.Add(Relative(file));
+                        if (!IsResetPermission(file) && !AddFile(zip, file, complete)) skipped.Add(Relative(file));
                     if (skipped.Count > 0)
                     {
                         var comment = SkippedComment + JsonSerializer.Serialize(skipped);
@@ -437,7 +448,7 @@ public sealed class BackupService
         return DataFiles().Where(file =>
         {
             var relative = Relative(file);
-            return restored.Contains(relative) || (!skipped.Contains(relative) && File.GetLastWriteTime(file) > made);
+            return IsResetPermission(file) || restored.Contains(relative) || (!skipped.Contains(relative) && File.GetLastWriteTime(file) > made);
         }).Select(Relative).ToArray();
     }
 
@@ -451,12 +462,18 @@ public sealed class BackupService
 
     private string Relative(string file) => Path.GetRelativePath(Root, file).Replace('\\', '/');
 
-    /// <summary>What of a backup is put back: never an excluded folder or file, or a secret store or key at any depth.</summary>
+    /// <summary>Belongs to this computer: never backed up, and a restore leaves it alone.</summary>
     private static bool IsLocalFile(string name) => IsSecretFile(name)
         || string.Equals(name, Cuebot.Core.Actions.GlobalVariables.CounterApprovalsFileName, StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>Never backed up either, but a restore removes it, so scheduled resets ask again. Do not add it to <see cref="IsLocalFile"/>.</summary>
+    private static bool IsResetPermission(string path) =>
+        string.Equals(Path.GetFileName(path), PointsService.ResetPermissionFile, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>What of a backup is put back: never an excluded folder or file, or a local file or secret at any depth.</summary>
     private static bool IsRestored(string relative) =>
-        !ExcludedFolders.Contains(relative.Split('/', 2)[0]) && !ExcludedFiles.Contains(relative) && !IsLocalFile(Path.GetFileName(relative));
+        !ExcludedFolders.Contains(relative.Split('/', 2)[0]) && !ExcludedFiles.Contains(relative)
+        && !IsLocalFile(Path.GetFileName(relative)) && !IsResetPermission(relative);
 
     private void ClearPending()
     {

@@ -50,8 +50,8 @@ internal sealed class SourceTextRun(SourceTextServices services)
         var names = new TextCodeNames();
         foreach (var currency in services.Points?.Currencies ?? [])
         {
-            names.AddCurrency(currency.VariableName);
-            names.AddCurrency(currency.Name);
+            names.AddCurrency(currency.VariableName, currency.Ranks is { Count: > 0 });
+            names.AddCurrency(currency.Name, currency.Ranks is { Count: > 0 });
         }
         return names;
     });
