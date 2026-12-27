@@ -37,7 +37,9 @@ public sealed class ProfileImportBuilder
     /// <summary>What has to be done afterwards, besides the tasks of the report.</summary>
     internal List<MoveTask> Tasks { get; } = [];
 
-    /// <summary>What became of the source's counters, by their names in any case.</summary>
+    /// <summary>The shared names of imported command and action groups, also used by steps that switch groups.</summary>
+    internal Dictionary<string, string> CommandGroups { get; } = new(StringComparer.OrdinalIgnoreCase);
+
     internal Dictionary<string, ImportedCounter> Counters { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     internal IImportStore Store(string kind) => _stores[kind];

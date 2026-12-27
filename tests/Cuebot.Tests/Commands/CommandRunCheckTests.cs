@@ -88,11 +88,13 @@ public sealed class CommandRunCheckTests : IAsyncLifetime
     [InlineData("command gone")]
     [InlineData("unknown rule")]
     [InlineData("other group")]
+    [InlineData("other platform")]
     public async Task What_may_not_run_costs_nothing(string why)
     {
         if (why == "locked") Target.Review = new ActionReview();
         if (why == "action off") Target.Enabled = false;
         _profile.NotifyChanged();
+        if (why == "other platform") _command.Sources = ["YouTube"];
         if (why == "command off") _command.Enabled = false;
         if (why == "unknown rule") _command.ExtraRules!.Requirements!.Add(new() { Kind = RequirementKind.Unsupported, Name = "an item" });
         if (why == "other group") _command.ExtraRules!.Requirements!.Add(new() { Kind = RequirementKind.Roles, Groups = ["@Moderators"] });

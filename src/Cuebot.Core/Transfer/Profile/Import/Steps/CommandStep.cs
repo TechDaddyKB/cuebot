@@ -42,10 +42,11 @@ internal sealed class CommandStep : ISourceStepTranslator
                 : StepTranslation.Of(action);
         }
 
-        StepTranslation GroupState(string state) => fields.Text("CommandGroupName") is { } group && group.Trim().Length > 0
-            ? StepTranslation.Of(context.Make("commands.setGroupState", ("group", group.Trim()), ("state", state)),
-                context.Make("core.setActionGroupState", ("group", group.Trim()), ("state", state)))
-            : StepTranslation.NotYet("No group is chosen in this step.");
+        StepTranslation GroupState(string state) => fields.Text("CommandGroupName") is { } group
+            && context.Builder.CommandGroups.TryGetValue(group.Trim(), out var name) && TransferReferences.IsLiteral(name)
+            ? StepTranslation.Of(context.Make("commands.setGroupState", ("group", name), ("state", state)),
+                context.Make("core.setActionGroupState", ("group", name), ("state", state)))
+            : StepTranslation.NotYet("Cuebot could not find this group among the imported commands.");
     }
 
     private static Guid? Target(SourceFields fields, SourceStepContext context, out string problem)

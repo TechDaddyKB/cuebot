@@ -179,6 +179,18 @@ public sealed class ImportCommandTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Platform_only_rules_are_kept_even_for_a_command_without_words()
+    {
+        _w.Source.AddCommand("ActionGroupCommandModel", 4, new()
+        {
+            ["Name"] = "Join",
+            ["Requirements"] = new JsonObject { ["Requirements"] = new JsonArray(Rule("RoleRequirementModel", new() { ["UserRole"] = 100, ["StreamingPlatform"] = 2 })) },
+        }, [Say("Hello")]);
+        await _w.ImportAsync();
+        Assert.Equal(["Twitch"], H.Command("Join").Sources);
+    }
+
+    [Fact]
     public async Task Rules_of_a_command_nobody_types_are_kept_for_the_steps_that_run_it()
     {
         _w.Source.AddCommand("ActionGroupCommandModel", 4, new()

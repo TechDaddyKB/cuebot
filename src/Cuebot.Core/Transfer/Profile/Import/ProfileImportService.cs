@@ -63,7 +63,7 @@ public sealed class ProfileImportService : IDisposable
         // Actions name queues, commands and timers name actions. The ledger is last: it says that all of it is there.
         _stores = [new QueueStore(profile), new ActionStore(profile), new ChatCommandStore(commands), new TimerGroupStore(profile), new GlobalStore(globals), .. moreStores ?? [], _toDo, _ledger];
         _transaction = new ImportTransaction(_stores, _ledger, _journal, log);
-        Planner = new ImportPlanner(profile, commands, globals, _stores, _ledger, _toDo, parts, _time);
+        Planner = new ImportPlanner(profile, commands, globals, _stores, _ledger, _toDo, parts, _time, () => ActiveProfile?.Invoke().Id);
     }
 
     public ImportPlanner Planner { get; }
@@ -111,8 +111,7 @@ public sealed class ProfileImportService : IDisposable
         await _busy.WaitAsync().ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
         try
         {
-            var open = ActiveProfile?.Invoke();
-            ThrowIfOtherProfile(open?.Id);
+            ThrowIfOtherProfile(plan.ProfileId);
             using var lease = _journal.Acquire();
             await _transaction.RecoverAsync().ConfigureAwait(false);   // of an import a full disk stopped
             var now = Again(plan);
@@ -120,10 +119,10 @@ public sealed class ProfileImportService : IDisposable
 
             var backup = continueWithoutBackup || plan.Options.ContinueWithoutBackup ? null : await BackUpAsync().ConfigureAwait(false);
             now = Again(plan);   // the backup can take a while
-            ThrowIfOtherProfile(open?.Id);
-            await _transaction.RunAsync(new ImportJournalFile { Id = Guid.NewGuid(), At = _time.GetUtcNow() }, now.Changes, () => ThrowIfOtherProfile(open?.Id)).ConfigureAwait(false);
+            ThrowIfOtherProfile(plan.ProfileId);
+            await _transaction.RunAsync(new ImportJournalFile { Id = Guid.NewGuid(), At = _time.GetUtcNow() }, now.Changes, () => ThrowIfOtherProfile(plan.ProfileId)).ConfigureAwait(false);
             var ids = now.SwitchedOff.Where(i => i.Kind == TransferKind.Action).Select(i => i.Id).ToHashSet();
-            foreach (var item in now.SwitchedOff) (item.ProfileId, item.ImportedActions) = (open?.Id, ids);
+            foreach (var item in now.SwitchedOff) (item.ProfileId, item.ImportedActions) = (plan.ProfileId, ids);
             _log.Info("Import", $"Imported another bot's profile: {now.Count(ProfileImportStatus.New)} new, {now.Count(ProfileImportStatus.Changed)} changed, "
                 + $"{now.Count(ProfileImportStatus.Unchanged)} unchanged, {now.Count(ProfileImportStatus.YouChanged) + now.Count(ProfileImportStatus.YouDeleted)} left as you made them");
             return new ProfileImportResult { Plan = now, Backup = backup, SwitchedOff = now.SwitchedOff };

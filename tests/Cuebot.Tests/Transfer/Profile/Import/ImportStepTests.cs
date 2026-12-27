@@ -219,7 +219,7 @@ public sealed class ImportStepTests : IAsyncLifetime
     [Fact]
     public async Task Steps_about_commands_reach_the_imported_ones()
     {
-        var target = _w.AddChat("Target", "target", [Count("%input0%")]);
+        var target = _w.AddChat("Target", "target", [Count("%input0%")], fields: new() { ["GroupName"] = "Fun" });
         var game = _w.Source.AddCommand("ActionGroupCommandModel", 4, new() { ["Name"] = "Plain" }, []);
         var steps = await StepsAsync(
             Command(0, target, new() { ["Arguments"] = "30 x", ["WaitForCommandToFinish"] = true }),

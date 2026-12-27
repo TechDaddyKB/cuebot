@@ -85,6 +85,16 @@ public sealed class ImportLockTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_action_listening_to_every_command_cannot_charge_for_a_locked_import()
+    {
+        await ImportAsync();
+        H.Edit(p => p.Actions.Add(new() { Name = "Watcher", Triggers = [new() { Type = CommandService.TriggeredEvent }] }));
+        H.Commands.SetEnabled(H.Command("Win").Id, true);
+        Assert.DoesNotContain(Say("!win"), e => e.Type == CommandService.TriggeredEvent);
+        Assert.Equal(10L, Balance);
+    }
+
+    [Fact]
     public async Task After_approval_the_command_works_and_costs_what_it_did()
     {
         await ImportAsync();

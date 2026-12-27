@@ -103,10 +103,10 @@ public sealed class ImportAgainTests : IAsyncLifetime
         _w.Change(_hello, c => c["Actions"] = new JsonArray(Say("New words")));
         var result = await _w.ImportAsync();
 
-        // A newer version keeps the switches as they are now, but its steps have to be read again.
+        // A changed action needs approval and must be switched on again.
         Assert.Equal(ProfileImportStatus.Changed, Item(result.Plan, "Hello").Status);
         var action = H.Action("Hello");
-        Assert.True(action.Enabled);
+        Assert.False(action.Enabled);
         Assert.True(StepApproval.IsLocked(action));
         Assert.Equal("New words", action.SubActions[0].Parameters["message"]);
         Assert.True(H.Command("Hello").Enabled);

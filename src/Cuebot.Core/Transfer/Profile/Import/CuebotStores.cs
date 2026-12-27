@@ -118,17 +118,13 @@ internal sealed class ActionStore(ProfileService profile) : ProfileStore<ActionD
         return a.Zip(b).Skip(1).All(p => p.First == p.Second || p.Second == Nobody && !ids.Contains(p.First));
     }
 
-    public override string Restore(string now, string before)
-    {
-        var action = ImportJson.Read<ActionDefinition>(before);
-        action.Enabled &= ImportJson.Read<ActionDefinition>(now).Enabled;
-        return ImportJson.Write(action);
-    }
+    public override string Restore(string now, string before) => Lock(before);
 
-    public override string Update(string now, string imported, bool mayBeOn)
+    internal static string Lock(string json)
     {
-        var action = ImportJson.Read<ActionDefinition>(imported);
-        action.Enabled = mayBeOn && ImportJson.Read<ActionDefinition>(now).Enabled;
+        var action = ImportJson.Read<ActionDefinition>(json);
+        action.Enabled = false;
+        action.Review = new ActionReview { FromProfile = true };
         return ImportJson.Write(action);
     }
 

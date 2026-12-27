@@ -51,6 +51,15 @@ internal sealed class CommandImport(IEnumerable<ISourceStepTranslator> translato
         // Two commands of the source with the same words are the source's own affair: only Cuebot's own commands can clash.
         var imported = builder.Source.Commands.Select(c => builder.IdOf(c.Id, CommandRole)).ToHashSet();
         var others = builder.Commands.Where(c => !imported.Contains(c.Id)).ToArray();
+        var ownActions = builder.Source.Commands.Select(c => builder.IdOf(c.Id, ActionRole)).ToHashSet();
+        var taken = others.Select(c => c.Group).Concat(builder.Profile.Actions.Where(a => !ownActions.Contains(a.Id)).Select(a => a.Group))
+            .Select(g => g.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var group in builder.Source.Commands.Where(HasAction).Select(GroupOf).Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            var name = BundleImporter.UniqueName(group, taken);
+            builder.CommandGroups[group] = name;
+            taken.Add(name);
+        }
         // An action that runs for every command is no clash of this one.
         var actions = builder.Profile.Actions.Where(a => a.Enabled && !a.Triggers.Any(t => t.Type == CommandService.TriggeredEvent && string.IsNullOrWhiteSpace(t.Settings.GetValueOrDefault("command")))).ToArray();
         foreach (var command in builder.Source.Commands)
@@ -70,14 +79,16 @@ internal sealed class CommandImport(IEnumerable<ISourceStepTranslator> translato
             var context = new SourceStepContext(builder, item, steps, texts);
             var action = new ActionDefinition
             {
-                Id = id, Name = builder.NameFor(ActionStore.Id, id, Named(command)), Group = GroupOf(command), Enabled = false,
-                Review = new ActionReview(), ContinueAfterFailure = true, RandomAction = command.Fields.Flag("RunOneRandomly"),
+                Id = id, Name = builder.NameFor(ActionStore.Id, id, Named(command)), Group = builder.CommandGroups[GroupOf(command)], Enabled = false,
+                Review = new ActionReview { FromProfile = true }, ContinueAfterFailure = true, RandomAction = command.Fields.Flag("RunOneRandomly"),
                 SubActions = context.Steps(command.Steps),
             };
+            if (!string.Equals(action.Group, GroupOf(command), StringComparison.OrdinalIgnoreCase))
+                item.Note($"Cuebot already has this group. This one is called \"{action.Group}\".");
             if (action.Name != MoveTexts.Line(Named(command))) item.Note($"Cuebot already has an action with this name. This one is called \"{action.Name}\".");
             var chat = IsChat(command);
             var made = rules.Read(command, item, out var platform);
-            if (chat || made is not null)
+            if (chat || made is not null || platform is not null)
             {
                 var rule = new CommandDefinition
                 {
@@ -92,7 +103,7 @@ internal sealed class CommandImport(IEnumerable<ISourceStepTranslator> translato
                 else
                 {
                     rule.Description = "The rules of an imported action, for steps that run it. It has no words, so nobody can type it.";
-                    if (platform is not null) item.Note($"Only viewers on {platform} could use it. Cuebot does not check that when another command runs it.");
+                    if (platform is not null) rule.Sources = [platform];
                 }
                 action.Triggers.Add(new TriggerDefinition
                 {
@@ -116,6 +127,7 @@ internal sealed class CommandImport(IEnumerable<ISourceStepTranslator> translato
             made.Location = command.Wildcards ? CommandLocation.Anywhere : CommandLocation.Start;
             var routing = new CommandRouting { ShortestFirst = true };
             (made.ExtraRules ??= new CommandRules()).Routing = routing;
+            made.ExtraRules.RequireReviewedAction = true;
             if (platform is not null) made.Sources = [platform];
             if (made.Commands.Count == 0) item.KeepOff("It has no words viewers could type.");
             if (command.Kind == "UserOnlyChatCommandModel") Owner(command, routing, item);

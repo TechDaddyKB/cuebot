@@ -26,6 +26,10 @@ public sealed partial class CommandService
             CommandTriggers.Matches(args, t.Settings.GetValueOrDefault("command") ?? "")) &&
             // A locked action made for this command has already held it back. One that listens to every command must not.
             engine.WhyBlocked(a) is null).ToArray() ?? [];
+        // An unrelated listener for every command must not make a disabled import chargeable.
+        if (command.ExtraRules!.RequireReviewedAction && !targets.Any(a => a.Review is { FromProfile: true } && a.Triggers.Any(t =>
+            t.Enabled && t.Type == TriggeredEvent && _live.Allows(t.OnlyWhileLive, t.LivePlatforms) &&
+            t.Settings.GetValueOrDefault("command") is { Length: > 0 } name && CommandTriggers.Matches(args, name)))) return;
         var admission = engine is not null && targets.Length == 0 && string.IsNullOrWhiteSpace(command.Reply)
             ? new CommandAdmission(new("There isn't an action or reply ready for this command."))
             : _requirements.Value.CheckAndCharge(command, chat, match, targets);
@@ -80,6 +84,7 @@ public sealed partial class CommandService
     {
         var chat = new Dictionary<string, object?>(values, StringComparer.OrdinalIgnoreCase);
         if (chat.Remove(TimerService.GroupScopeArgument, out var scope) && scope is TimerService.GroupScope) chat["isBroadcaster"] = true;
+        if (!SourceMatches(command, chat)) return new("This command is not available on this platform.");
         var decision = Decide(command, chat, finalAnswer: false);
         var names = (command.ExtraRules?.Requirements ?? []).Where(r => r?.Kind == RequirementKind.Roles).SelectMany(r => r.Groups ?? []).ToArray();
         var follower = decision.NeedsFollower || names.Any(BuiltInGroups.NeedsFollower);

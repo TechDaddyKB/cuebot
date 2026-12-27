@@ -18,10 +18,11 @@ public sealed class ImportPlanner
     private readonly ImportToDoList _toDo;
     private readonly Func<IEnumerable<IProfileImportPart>> _parts;
     private readonly TimeProvider _time;
+    private readonly Func<string?> _profileId;
 
     internal ImportPlanner(ProfileService profile, CommandStore commands, GlobalVariables globals, IReadOnlyList<IImportStore> stores, ImportLedger ledger,
-        ImportToDoList toDo, Func<IEnumerable<IProfileImportPart>> parts, TimeProvider time) =>
-        (_profile, _commands, _globals, _stores, _ledger, _toDo, _parts, _time) = (profile, commands, globals, stores, ledger, toDo, parts, time);
+        ImportToDoList toDo, Func<IEnumerable<IProfileImportPart>> parts, TimeProvider time, Func<string?> profileId) =>
+        (_profile, _commands, _globals, _stores, _ledger, _toDo, _parts, _time, _profileId) = (profile, commands, globals, stores, ledger, toDo, parts, time, profileId);
 
     /// <summary>For the window: read the source and plan away from the UI thread.</summary>
     public Task<ProfileImportPlan> PlanAsync(SourceProfile source, MoveReport? report = null, ProfileImportOptions? options = null, CancellationToken cancel = default) =>
@@ -66,7 +67,7 @@ public sealed class ImportPlanner
         var changes = Changes(decided.Values, tasks);
         return new ProfileImportPlan
         {
-            Profile = source, Report = report, Options = options, Accounts = accounts, Items = items, Tasks = tasks,
+            ProfileId = _profileId(), Profile = source, Report = report, Options = options, Accounts = accounts, Items = items, Tasks = tasks,
             Changes = changes, SwitchedOff = [.. SwitchedOff(items, decided, drafts)],
             Signature = ImportJson.Hash(string.Join('\n', decided.Values.SelectMany(d => d.Parts.Select(p => $"{p.Planned.Entry:D} {d.Status} {p.Write is not null} {p.Print} {(p.Now is null ? "-" : ImportJson.Hash(p.Now))}")))),
         };
@@ -133,6 +134,10 @@ public sealed class ImportPlanner
 
         foreach (var part in parts.Where(p => p.Now is null || !p.Planned.Store.SamePrint(p.Print, p.Planned.Store.Print(p.Now))))
             part.Write = part.Now is null ? part.Planned.Json : part.Planned.Store.Update(part.Now, part.Planned.Json, draft.KeptOff.Count == 0);
+        // A change of words or price is a new way to run the action, even when all its steps are identical.
+        if (parts.Any(p => p.Planned.Store.Kind == ChatCommandStore.Id && p.Write is not null))
+            foreach (var action in parts.Where(p => p.Planned.Store.Kind == ActionStore.Id && p.Write is null && p.Now is not null))
+                action.Write = ActionStore.Lock(action.Now!);
         return new(status, "", false, parts);
     }
 
@@ -202,7 +207,7 @@ public sealed class ImportPlanner
         foreach (var item in items)
         {
             if (!item.IsWritten || item.KeptOff.Count > 0 || !decided.TryGetValue(item.Source, out var decision)) continue;
-            foreach (var part in decision.Parts.Where(p => p.Write is not null && p.Now is null))
+            foreach (var part in decision.Parts.Where(p => p.Write is not null && (p.Now is null || p.Planned.Store.Kind == ActionStore.Id)))
             {
                 (TransferKind Kind, bool On) made = part.Planned.Store.Kind switch
                 {

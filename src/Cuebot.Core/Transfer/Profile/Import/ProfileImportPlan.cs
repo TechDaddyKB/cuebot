@@ -98,6 +98,7 @@ public sealed class ProfileImportPlan
 
     public int Count(ProfileImportStatus status) => Items.Count(i => i.Status == status);
 
+    internal string? ProfileId { get; init; }
     internal IReadOnlyList<ImportChange> Changes { get; init; } = [];
     internal IReadOnlyList<ImportedOffItem> SwitchedOff { get; init; } = [];
 

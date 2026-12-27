@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Avalonia.Headless.XUnit;
 using Cuebot.App;
+using Cuebot.App.ViewModels.Actions;
 using Cuebot.Core;
 using Cuebot.Core.Actions;
 using Cuebot.Core.Transfer;
@@ -81,6 +82,24 @@ public sealed class ProfileImportAppTests : IDisposable
             }
         }
         foreach (var trigger in host.Get<ProfileService>().Snapshot.Actions.SelectMany(a => a.Triggers)) Assert.NotNull(registry.GetTrigger(trigger.Type));
+    }
+
+    [AvaloniaFact]
+    public async Task A_copy_of_an_approved_profile_action_starts_off_and_needs_review()
+    {
+        Fill();
+        await using var host = AppHost.Create(new AppPaths(_dir));
+        var service = host.Get<ProfileImportService>();
+        using var source = await _source.ReadAsync();
+        await service.ApplyAsync(await service.Planner.PlanAsync(source));
+        var action = host.Get<ProfileService>().Profile.Actions.Single(a => a.Name == "Timer");
+        StepApproval.Approve(action, []);
+        action.Enabled = true;
+        var copy = Assert.Single(EditorClip.Of(action).CloneWithNewIds().Actions);
+        Assert.True(StepApproval.IsLocked(copy));
+        Assert.False(copy.Enabled);
+        Assert.True(action.Enabled);
+        Assert.False(StepApproval.IsLocked(action));
     }
 
     [AvaloniaFact]
