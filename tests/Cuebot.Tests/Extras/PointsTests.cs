@@ -239,7 +239,7 @@ public sealed class PointsTests : IDisposable
         Assert.Equal(3, _thresholds.Events.Count);   // crossed 500 again after dropping below
 
         using var file = new Core.Storage.JsonFile<PointsSettings>(Path.Combine(Path.GetTempPath(), $"cuebot-pts-{Guid.NewGuid():N}.json"), _log);
-        var trigger = new PointsTriggers(file).GetTriggers().Single();
+        var trigger = new PointsTriggers(file).GetTriggers().Single(t => t.TypeId == PointsEvents.ThresholdCrossed);
         bool Match(string threshold) => trigger.Matches(e, new Core.Actions.TriggerDefinition(),
             Core.Actions.ParameterValues.From(trigger.Parameters, new Dictionary<string, string> { ["threshold"] = threshold }), new Dictionary<string, object?>());
         Assert.True(Match(""));

@@ -220,6 +220,42 @@
         "platform": "The site the viewer is on, like twitch"
       }
     },
+    "points.rankUp": {
+      "description": "Runs when a viewer's points bring them to a higher rank. Good for a \"you are Gold now!\" message. Giving points to many viewers in one step does not run it.",
+      "fields": {
+        "rank": "Only react to this new rank, like \"Gold\". Someone who skips a rank only counts for the one they end on. Empty means any.",
+        "currency": "Only react to this kind of points, like \"Coins\". Empty means any."
+      },
+      "variables": {
+        "user": "The viewer who went up",
+        "rankName": "Their rank now. Empty when they have none",
+        "oldRankName": "The rank they had before. Empty when they had none",
+        "nextRankName": "The next rank. Empty at the top",
+        "pointsToNextRank": "How many points they still need for it",
+        "points": "How many points they have now",
+        "previousPoints": "How many they had before",
+        "currency": "The name of the points",
+        "platform": "The site the viewer is on, like twitch"
+      }
+    },
+    "points.rankDown": {
+      "description": "Runs when a viewer drops to a lower rank, for example after spending points. Resets and steps that change many viewers do not run it.",
+      "fields": {
+        "rank": "Only react to this new rank, like \"Bronze\". Empty means any, also when they have no rank left.",
+        "currency": "Only react to this kind of points, like \"Coins\". Empty means any."
+      },
+      "variables": {
+        "user": "The viewer who went down",
+        "rankName": "Their rank now. Empty when they have none",
+        "oldRankName": "The rank they had before. Empty when they had none",
+        "nextRankName": "The next rank. Empty at the top",
+        "pointsToNextRank": "How many points they still need for it",
+        "points": "How many points they have now",
+        "previousPoints": "How many they had before",
+        "currency": "The name of the points",
+        "platform": "The site the viewer is on, like twitch"
+      }
+    },
     "cuebot.mediaRequested": {
       "description": "Runs when a song or video request is added to the queue. Good for thanking the viewer who requested it.",
       "fields": {},
@@ -593,6 +629,25 @@
         "pointsRank": "Their place in the points ranking (1 = first)",
         "pointsUser": "The viewer's name",
         "pointsName": "The name of the points"
+      }
+    },
+    "points.getRank": {
+      "description": "Looks up a viewer's rank, what the next one is and how far away it is. You make the ranks on the Points page. Good for a \"!rank\" command.",
+      "fields": {
+        "platform": "The site, like twitch or kick. Empty = where this action was started from.",
+        "userName": "Whose rank to look up. The default %input0% is the first word after the command, like !rank cozycass. Empty = the viewer who started the action.",
+        "userId": "The viewer's ID, if you have one. Used instead of the name. Most people can leave this empty.",
+        "currency": "The name of the points, like \"Coins\". Empty = your normal points."
+      },
+      "variables": {
+        "rankName": "Their rank. Empty when they have none yet",
+        "rankAmount": "How many points that rank needs",
+        "nextRankName": "The next rank. Empty at the top",
+        "nextRankAmount": "How many points the next rank needs",
+        "pointsToNextRank": "How many points they still need for it",
+        "leaderboardPlace": "Their place on the leaderboard, 1 is the top. 0 when they are not on it",
+        "points": "How many points they have",
+        "pointsUser": "The viewer's name"
       }
     },
     "points.getDefinition": {
