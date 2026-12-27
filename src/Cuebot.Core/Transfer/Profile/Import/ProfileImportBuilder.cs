@@ -135,6 +135,7 @@ public sealed class ProfileImportBuilder
 
     private IEnumerable<(Guid Id, string Name)> Names(string store) => store switch
     {
+        GameStore.Id => Profile.ChatGames.Select(g => (g.Id, g.Name)),
         ActionStore.Id => Profile.Actions.Select(a => (a.Id, a.Name)),
         QueueStore.Id => Profile.Queues.Select(q => (q.Id, q.Name)).Append((Guid.Empty, QueueService.DefaultQueue)),
         TimerGroupStore.Id => Profile.TimerGroups.Select(g => (g.Id, g.Name)),

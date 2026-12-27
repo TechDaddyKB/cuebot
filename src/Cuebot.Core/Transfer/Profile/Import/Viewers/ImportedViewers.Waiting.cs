@@ -29,7 +29,7 @@ public sealed partial class ImportedViewers
     {
         var names = _to.Points.Currencies.Where(c => c.Imported is not null).DistinctBy(c => c.Imported!.Id).ToDictionary(c => c.Imported!.Id, c => c.Name);
         return [.. _state.Waiting.Skip(skip).Take(take).Select(w => new WaitingViewer(w.Id, w.Reason, [.. w.Accounts, .. w.Others ?? []],
-            (w.Points ?? []).Where(p => names.ContainsKey(p.Key)).ToDictionary(p => names[p.Key], p => p.Value), w.Minutes, w.Title ?? "", w.Note ?? "", w.LastActive) { OnlyALink = w.LinkTo is not null })];
+            (w.Points ?? []).Where(p => names.ContainsKey(p.Key)).ToDictionary(p => names[p.Key], p => p.Value), w.Minutes, w.Title ?? "", w.Note ?? "", w.LastActive) { OnlyALink = w.LinkTo is not null, Strikes = w.Strikes, HasWelcome = w.Welcome is not null })];
     }
 
     /// <summary>
@@ -204,6 +204,7 @@ public sealed partial class ImportedViewers
                 after.Linked = [.. after.Linked, KeyOf(to), gift.Key];
             }
         }
+        AssignWaiting(gifts, state, change);
         Exclude([.. gifts.Where(g => g.Entry.Excluded || g.Entry.LinkTo is { } to && state.Marked.Contains(KeyOf(to))).Select(g => g.Account)], state, change);
         return change;
     }

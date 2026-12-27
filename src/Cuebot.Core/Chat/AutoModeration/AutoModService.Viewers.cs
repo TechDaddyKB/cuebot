@@ -254,10 +254,19 @@ public sealed partial class AutoModService
     /// Sets the strikes of many accounts and saves them once, for an import; nothing else happens. Without a time they
     /// count as given now. Throws an <see cref="IOException"/> when it cannot be saved.
     /// </summary>
-    public void SetStrikes(IReadOnlyCollection<AutoModStrikes> strikes)
+    public void SetStrikes(IReadOnlyCollection<AutoModStrikes> strikes) => SetStrikes(strikes, _ => true);
+
+    internal Dictionary<string, AutoModStrikes> StrikeSnapshot()
+    {
+        lock (_gate)
+            return _strikes.ToDictionary(s => s.Key, s => new AutoModStrikes { Count = s.Value.Count, Last = s.Value.Last }, StringComparer.Ordinal);
+    }
+
+    internal bool SetStrikes(IReadOnlyCollection<AutoModStrikes> strikes, Func<IReadOnlyDictionary<string, AutoModStrikes>, bool> check)
     {
         lock (_gate)
         {
+            if (!check(_strikes)) return false;
             var now = _time.GetUtcNow();
             foreach (var s in strikes)
             {
@@ -276,6 +285,7 @@ public sealed partial class AutoModService
             SaveNow();
         }
         Changed?.Invoke();
+        return true;
     }
 
     /// <summary>The account as the rules see it: the platform's own spelling, and the id for a name that was seen in chat.</summary>

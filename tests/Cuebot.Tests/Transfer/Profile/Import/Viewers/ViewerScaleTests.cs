@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json.Nodes;
+using Cuebot.Core.Chat.AutoModeration;
 using Cuebot.Core.Transfer.Profile.Reports;
 using Cuebot.Core.Users.WatchTime;
 using Cuebot.Core.Variables;
@@ -108,6 +109,34 @@ public sealed class ViewerScaleTests(ITestOutputHelper output)
         Assert.Equal(0, w.Viewers.WaitingCount);
 
         async Task<bool> Changes() => (await w.Host.Import.Planner.PlanAsync(source)).HasChanges;
+    }
+
+    [Fact]
+    public async Task A_hundred_thousand_strike_counts_use_one_viewer_transaction()
+    {
+        if (Environment.GetEnvironmentVariable("CUEBOT_IMPORT_BENCHMARK") != "1") return;
+        const int count = 100_000;
+        await using var w = new ViewerWorld();
+        for (var i = 1; i <= count; i++)
+            w.Source.AddViewer(i.ToString(CultureInfo.InvariantCulture), "same", fields: new() { ["ModerationStrikes"] = 1 + i % 3, ["OnlineViewingMinutes"] = 0 });
+        var source = await w.World.ReadAsync();
+        w.Source.Viewers.Clear();
+        using var memory = new Peak();
+        var watch = Stopwatch.StartNew();
+        var plan = await w.Host.Import.Planner.PlanAsync(source);
+        Assert.Equal(count, plan.Viewers!.StrikesWritten);
+        Assert.True(plan.Items.Count < 100);
+        await w.Host.Import.ApplyAsync(plan);
+        output.WriteLine($"Preview and import: {watch.ElapsedMilliseconds} ms, {memory.Take()}");
+        Assert.False((await w.Host.Import.Planner.PlanAsync(source)).HasChanges);
+        await w.World.RestartAsync();
+        var mod = w.Host.Get<AutoModService>();
+        Assert.Equal(count, mod.AllStrikes().Count);
+        Assert.Equal(2, mod.GetStrikes("Twitch", "100000"));
+        Assert.False((await w.Host.Import.Planner.PlanAsync(source)).HasChanges);
+        await w.Host.Import.UndoAsync();
+        Assert.Empty(mod.AllStrikes());
+        output.WriteLine($"Including two repeat previews, restart and undo: {watch.ElapsedMilliseconds} ms, {memory.Take()}");
     }
 
     private static long[] Sums(ViewerWorld w)

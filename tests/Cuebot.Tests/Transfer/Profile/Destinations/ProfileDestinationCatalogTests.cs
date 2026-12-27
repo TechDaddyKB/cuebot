@@ -368,8 +368,8 @@ public sealed class ProfileDestinationCatalogTests
         Assert.True(webhook.Sensitive);
 
         var heist = Catalog.LookupGameType(5);
-        Assert.Equal(DestinationStatus.Planned, heist.Status);
-        Assert.Equal("phase4.26", heist.PlanStage);
+        Assert.Equal(DestinationStatus.Differs, heist.Status);
+        Assert.Equal("done", heist.PlanStage);
 
         Assert.Equal(36, Catalog.LookupActionsByType(25).Count);
     }

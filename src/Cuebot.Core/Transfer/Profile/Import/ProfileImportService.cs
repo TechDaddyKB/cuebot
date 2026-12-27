@@ -228,7 +228,9 @@ public sealed class ProfileImportService : IDisposable
                 yield return new("actions", action.Name);
         foreach (var group in snapshot.TimerGroups.Where(g => !gone.Contains(g.Id.ToString("D"))))
             if (group.Members.Any(m => m.ActionId is { } id && gone.Contains(id.ToString("D")))) yield return new("timer groups", group.Name);
-        foreach (var game in snapshot.ChatGames)
+        if (!gone.Contains(ModerationStore.Id) && _stores.OfType<ModerationStore>().Any(s => s.UsesAny(gone)))
+            yield return new("auto-moderation", ModerationImport.Name);
+        foreach (var game in snapshot.ChatGames.Where(g => !gone.Contains(g.Id.ToString("D"))))
             if (game.Replies().Any(r => r.ActionId is { } id && gone.Contains(id.ToString("D")))) yield return new("chat games", game.Name);
     }
 

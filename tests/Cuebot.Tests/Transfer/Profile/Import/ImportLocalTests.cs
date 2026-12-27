@@ -332,11 +332,8 @@ public sealed class ImportLocalTests
     [InlineData("Input", 4, "Mouse", 1)]
     [InlineData("Input", 4, "ActionType", 2)]
     [InlineData("Script", 38, "ActionType", 2)]
-    [InlineData("Moderation", 22, "ActionType", 7)]
-    [InlineData("Moderation", 22, "ActionType", 8)]
     [InlineData("Moderation", 22, "ActionType", 9)]
     [InlineData("Moderation", 22, "ActionType", 10)]
-    [InlineData("Moderation", 22, "ActionType", 11)]
     public async Task Unsupported_or_ambiguous_choice_only_makes_a_disabled_note(string kind, int number, string field, int choice)
     {
         var audio = new Audio();

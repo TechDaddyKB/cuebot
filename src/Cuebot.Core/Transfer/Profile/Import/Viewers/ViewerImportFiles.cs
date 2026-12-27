@@ -38,6 +38,8 @@ internal sealed class WaitingEntry
     public string? Title { get; set; }
     public string? Note { get; set; }
     public bool Excluded { get; set; }
+    public int Strikes { get; set; }
+    public Guid? Welcome { get; set; }
     public DateTimeOffset? LastActive { get; set; }
 
     /// <summary>Start of the wait when the source has no reliable activity date.</summary>
@@ -70,6 +72,7 @@ internal sealed class ViewerImportRecord
     /// <summary>The user variable of each currency.</summary>
     public List<string> Variables { get; set; } = [];
     public List<ViewerRecordRow> Rows { get; set; } = [];
+    public List<StrikeChange>? Strikes { get; set; }
     public Dictionary<string, AccountLinkGroup?> Links { get; set; } = [];
     public Dictionary<string, ViewerNote?> Notes { get; set; } = [];
 
@@ -133,6 +136,8 @@ internal sealed class ViewerImportState
     public Dictionary<string, string> Noted { get; set; } = new(StringComparer.Ordinal);
     public string? Group { get; set; }
     public List<WaitingEntry> Waiting { get; set; } = [];
+    public Dictionary<string, StrikeStamp>? Strikes { get; set; }
+    public Dictionary<string, Guid>? Welcomes { get; set; }
 
     /// <summary>Who the streamer said a waiting person is, so the next import knows it too.</summary>
     public Dictionary<Guid, ViewerRef> Known { get; set; } = [];

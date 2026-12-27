@@ -29,6 +29,9 @@ public sealed partial class MoveReportBuilder
 
     private void Commands()
     {
+        var viewers = Import.ViewerPeople.Of(_profile, cancel: _cancel);
+        if (viewers.ConflictingWelcomes > 0 || viewers.Welcomes.Any(id => !_own.TryGetValue(id, out var c) || !Import.CommandImport.CanLink(c)))
+            _tasks.Add(MoveTaskKind.Review, "Check personal welcomes. Some viewers have conflicting commands or a missing action.", "Viewers");
         foreach (var command in _profile.Commands)
         {
             _cancel.ThrowIfCancellationRequested();
@@ -41,6 +44,19 @@ public sealed partial class MoveReportBuilder
                 const string duplicate = "Two commands have the same ID. Check which one should run.";
                 draft.Add(MoveOutcome.NeedsALook, "", duplicate);
                 _commands[own].Add(MoveOutcome.NeedsALook, "", duplicate);
+            }
+            if (command.OwnId is { } id && viewers.Welcomes.Contains(id) && Import.CommandImport.CanLink(command))
+                draft.Add(MoveOutcome.Differs, "Start", "This welcome runs for the linked viewer’s first words, only after an account ID matches. " + Import.QueueImport.WelcomeNote);
+            if (Import.GameMapping.IsGame(command))
+            {
+                var mapping = new Import.GameMapping(_profile, command, id => _profile.Currencies.Count(c => c.OwnId == id) == 1 ? id.ToString("D") : null);
+                if (mapping.Read() is null) draft.Add(MoveOutcome.NeedsYou, "Game", Import.GameImport.Skipped);
+                else _tasks.Add(MoveTaskKind.Review, Import.GameImport.Check, draft.Name);
+                foreach (var text in mapping.Review.Distinct(StringComparer.Ordinal))
+                {
+                    draft.Add(MoveOutcome.NeedsYou, "Game", text);
+                    _tasks.Add(MoveTaskKind.Review, text, draft.Name);
+                }
             }
             Command(draft, command, "");
         }
@@ -55,7 +71,7 @@ public sealed partial class MoveReportBuilder
         if (!command.IsKnown) draft.Add(MoveOutcome.NeedsALook, inside, "Cuebot does not know this kind of command.");
         else Judge(draft, _catalog.Lookup(DestinationArea.RecordType, RecordPrefix + command.Kind), inside, silentWhenReady: true);
         if (Import.CommandStarts.Problem(command) is { } startProblem) draft.Add(MoveOutcome.NeedsYou, inside + "Start", startProblem);
-        if (Import.QueueImport.IsWelcome(command) && (_pausesWelcomes ??= Import.QueueImport.PausesWelcomes(_profile)))
+        if (Import.QueueImport.IsWelcome(command) && (_pausesWelcomes ??= Import.QueueImport.PausesWelcomes(_profile) || Import.ViewerPeople.Of(_profile).Welcomes.Count > 0))
             draft.Add(MoveOutcome.Differs, inside + "Start", Import.QueueImport.WelcomeNote);
         if (command.Kind == "EventCommandModel")
             Judge(draft, command.EventType is { Number: >= 0 and <= int.MaxValue } start ? _catalog.LookupEvent((int)start.Number) : _catalog.Lookup(DestinationArea.Event, ""), inside + "Event");
@@ -74,7 +90,7 @@ public sealed partial class MoveReportBuilder
             {
                 "CooldownRequirementModel" => fields.Choice("Type") is null
                     || fields.Choice("Type")?.Number is 2 or 3 && string.IsNullOrWhiteSpace(fields.Text("GroupName")),
-                "CurrencyRequirementModel" => fields.Choice("RequirementType") is null || fields.Id("CurrencyID") is null || BadCost(fields),
+                "CurrencyRequirementModel" => fields.Choice("RequirementType") is null || fields.Id("CurrencyID") is null || !command.IsGame && BadCost(fields),
                 "RankRequirementModel" => fields.Choice("MatchType") is null || fields.Id("RankSystemID") is null,
                 "ArgumentsRequirementModel" => fields.List("Items").Any(i => i.Fields.Choice("Type") is null),
                 _ => false,
@@ -292,8 +308,8 @@ public sealed partial class MoveReportBuilder
                     || name == "LineIndex" && mode is 3 or 5 or 7 || name == "SearchText" && mode is 12 or 13,
                 "ExternalProgramActionModel" => name is "FilePath" or "Arguments",
                 "WebRequestActionModel" => name is "Url" or "CustomHeaders" || name == "RequestBody" && fields.Choice("HttpMethod")?.Number is 1 or 2,
-                "ModerationActionModel" => name == "TimeoutAmount" && mode == 0 || name == "TargetUsername" && mode is 0 or 1 or 3 or 4 or 5 or 6
-                    || name == "ModerationReason" && mode is 0 or 1 or 3 or 4,
+                "ModerationActionModel" => name == "TimeoutAmount" && mode == 0 || name == "TargetUsername" && mode is 0 or 1 or 3 or 4 or 5 or 6 or 7 or 8
+                    || name == "ModerationReason" && mode is 0 or 1 or 3 or 4 or 7,
                 "ConsumablesActionModel" => name == "Amount" && mode is >= 0 and <= 5 || name == "Username" && mode is 2 or 4,
                 "ScriptActionModel" => false, // Code is kept verbatim for review. Never substitute viewer input into code.
                 _ => name is not ("SpecialIdentifierName" or "OutputDevice"),

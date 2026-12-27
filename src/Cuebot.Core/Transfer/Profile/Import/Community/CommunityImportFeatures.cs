@@ -16,7 +16,7 @@ internal static class CommunityImportFeatures
     {
         services.AddSingleton(sp => new ImportedViewers(new(sp.GetRequiredService<PointsService>(), sp.GetRequiredService<UserVariables>(), sp.GetRequiredService<WatchTimeService>(),
             sp.GetRequiredService<AccountLinks>(), sp.GetRequiredService<GroupStore>(), sp.GetRequiredService<ViewerNotes>(), sp.GetRequiredService<YouTubeViewerKeeper>(),
-            sp.GetRequiredService<UserRegistry>()), sp.GetRequiredService<AppPaths>(), sp.GetRequiredService<AppLog>()));
+            sp.GetRequiredService<UserRegistry>(), sp.GetRequiredService<Chat.AutoModeration.AutoModService>()), sp.GetRequiredService<AppPaths>(), sp.GetRequiredService<AppLog>()));
         services.AddSingleton<IViewerDataStore>(sp => sp.GetRequiredService<ImportedViewers>());
         services.AddSingleton(sp => new CurrencyImport(sp.GetRequiredService<PointsService>(), sp.GetRequiredService<UserVariables>(), sp.GetRequiredService<ImportedViewers>()));
         services.AddSingleton<IProfileImportPart>(sp => sp.GetRequiredService<CurrencyImport>());

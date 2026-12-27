@@ -125,7 +125,8 @@ and in backups, with the platform, user ID and name. A command can show the titl
 and **Export data** includes it. Forgetting a viewer removes it.
 
 When you import viewers, Cuebot saves who is still waiting, the balances and minutes you started with and the
-last numbers it wrote. These go into your backups. The copy used for **Undo** stays on this computer.
+last numbers it wrote. It also keeps strike counts and links between accounts and personal welcomes.
+Shared welcome actions contain a link code. The account IDs stay with the viewer data. These records go into your backups. The copy used for **Undo** stays on this computer.
 Restoring a backup clears that copy.
 
 To keep an import from bringing a forgotten viewer back, Cuebot saves a mark made from their account ID

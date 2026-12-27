@@ -5,6 +5,7 @@ using Cuebot.Core.Commands;
 using Cuebot.Core.Events;
 using Cuebot.Core.Logging;
 using Cuebot.Core.Storage;
+using Cuebot.Core.Transfer.Profile.Import;
 using Cuebot.Core.Users;
 using Cuebot.Core.Users.WatchTime;
 
@@ -79,7 +80,9 @@ public sealed partial class AutoModService : IPeriodicService, IViewerDataStore,
         _rules = new(settings);
         _facts = NewFacts();
         Load(_dataFile?.Value ?? new());
-        if (settings.ResetStrikesAtStart) ResetAllStrikes();
+        // Recovery compares the saved counts before deciding what to restore. A reset here would erase that evidence.
+        if (settings.ResetStrikesAtStart && (paths is null ||
+            !File.Exists(paths.File(ImportJournal.RunningName)) && !File.Exists(paths.File(ViewerImportFiles.MovingName)))) ResetAllStrikes();
         if (_parts.Groups is not null) _parts.Groups.Renamed += OnGroupRenamed;
         if (_parts.Links is not null) _parts.Links.Changed += OnLinksChanged;
         Connect();
@@ -117,7 +120,17 @@ public sealed partial class AutoModService : IPeriodicService, IViewerDataStore,
     }
 
     /// <summary>Takes over a whole setup from elsewhere, in <see cref="AutoModMode.WatchOnly"/> whatever it says.</summary>
-    public void Import(AutoModSettings settings)
+    public void Import(AutoModSettings settings) => Replace(_ => Imported(settings));
+
+    internal Exception? TrySaveSettings() => _settingsFile?.TrySave();
+
+    internal void ExchangeSettings(Action<AutoModSettings> check, AutoModSettings settings, bool restoring) => Replace(current =>
+    {
+        check(current);
+        return restoring ? settings : Imported(settings);
+    });
+
+    private static AutoModSettings Imported(AutoModSettings settings)
     {
         var copy = Json.Clone(settings);
         (copy.Mode, copy.HasWatched) = (AutoModMode.WatchOnly, true);
@@ -126,7 +139,7 @@ public sealed partial class AutoModService : IPeriodicService, IViewerDataStore,
             if (rule.Action == AutoModAction.Ban) rule.Action = AutoModAction.HideOnly;
         foreach (var level in copy.Strikes)
             if (level.Action == AutoModAction.Ban) level.Action = AutoModAction.HideOnly;
-        Replace(_ => copy);
+        return copy;
     }
 
     private void Update(Action<AutoModSettings> change) => Replace(s =>
