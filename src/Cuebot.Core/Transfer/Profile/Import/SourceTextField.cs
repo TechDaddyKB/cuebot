@@ -70,6 +70,7 @@ internal sealed partial class SourceTextField(SourceTextRun run, ActionRunContex
             if (webField is not null && answer is not null && raw[0] != '\\')
             {
                 if (webField == "url") answer = System.Net.WebUtility.UrlEncode(answer);
+                else if (webField == "path") answer = InFileName().Replace(answer, "_");
                 else if (answer.IndexOfAny(['\r', '\n']) >= 0) throw new InvalidOperationException("A header value contains a line break.");
             }
             if (math && answer is not null && !decimal.TryParse(answer, NumberStyles.Float, Inv, out _))
@@ -154,6 +155,10 @@ internal sealed partial class SourceTextField(SourceTextRun run, ActionRunContex
             _ => StreamValue(name),
         };
     }
+
+    /// <summary>What no file name can hold. A colon is left for a value that starts with a drive.</summary>
+    [GeneratedRegex(@"[<>""|?*\x00-\x1f]|(?<!^[A-Za-z]):", RegexOptions.CultureInvariant)]
+    private static partial Regex InFileName();
 
     private string? InMessage(string value) => Arg("message") is null && Arg("userInput") is null ? null : value;
 

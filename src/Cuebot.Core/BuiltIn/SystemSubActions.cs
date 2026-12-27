@@ -150,7 +150,9 @@ public sealed class ReadFileSubAction : ISubActionHandler
 
     public async Task<SubActionResult> ExecuteAsync(ActionRunContext context, ParameterValues p, CancellationToken ct)
     {
-        var text = await File.ReadAllTextAsync(FileSteps.RequirePath(p), ct).ConfigureAwait(false);
+        var path = FileSteps.RequirePath(p);
+        // In a moved command a missing file is an empty one, and the steps after it still run.
+        var text = context.Action.Review?.FromProfile == true && !File.Exists(path) ? "" : await File.ReadAllTextAsync(path, ct).ConfigureAwait(false);
         context.Args[FileSteps.Variable(p, "fileContent")] = text;
         return SubActionResult.Next;
     }
@@ -161,6 +163,7 @@ public sealed class WriteFileSubAction : ISubActionHandler
 {
     public const string Overwrite = "Overwrite";
     public const string Append = "Append";
+    public const string AppendLine = "Append on a new line";
 
     public string TypeId => "core.writeFile";
     public string Category => SystemCategories.Files;
@@ -169,7 +172,7 @@ public sealed class WriteFileSubAction : ISubActionHandler
     [
         FileSteps.Path,
         new("content", "Text", ParameterKind.Multiline),
-        new("mode", "Mode", ParameterKind.Choice) { DefaultValue = Append, Choices = [Append, Overwrite] },
+        new("mode", "Mode", ParameterKind.Choice) { DefaultValue = Append, Choices = [Append, AppendLine, Overwrite] },
         new("newLine", "End with a new line", ParameterKind.Boolean) { DefaultValue = "true" },
         new("createFolders", "Create missing folders", ParameterKind.Boolean) { DefaultValue = "true" },
     ];
@@ -184,7 +187,12 @@ public sealed class WriteFileSubAction : ISubActionHandler
         if (string.Equals(p["mode"], Overwrite, StringComparison.OrdinalIgnoreCase))
             await File.WriteAllTextAsync(path, text, encoding, ct).ConfigureAwait(false);
         else
+        {
+            // Not before the first line of a file.
+            if (string.Equals(p["mode"], AppendLine, StringComparison.OrdinalIgnoreCase) && new FileInfo(path) is { Exists: true, Length: > 0 })
+                text = Environment.NewLine + text;
             await File.AppendAllTextAsync(path, text, encoding, ct).ConfigureAwait(false);
+        }
         return SubActionResult.Next;
     }
 }

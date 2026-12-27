@@ -984,6 +984,8 @@ public sealed class ActionEngine : IDisposable
         return FlowOutcome.Completed;
     }
 
+    private static int Climbs(string path) => path.Split('/', '\\').Count(part => part.Contains("..", StringComparison.Ordinal) && part.Trim(' ', '.').Length == 0);
+
     internal static ParameterValues ResolveParameters(ISubActionHandler handler, SubActionDefinition step, ActionRunContext context)
     {
         var resolved = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -994,6 +996,13 @@ public sealed class ActionEngine : IDisposable
                 && d.Key is "url" or "headers" or "contentType")
             {
                 resolved[d.Key] = new SourceTextField(run, context).Render(raw, webField: d.Key);
+                continue;
+            }
+            if (context.Source is { } files && d.ResolveVariables && d.Key is "path" or "file" && step.Type is "core.readFile" or "core.writeFile"
+                or "core.readSpecificLine" or "core.readRandomLine" or "core.readLines" or "core.runProgram" or "audio.playSound")
+            {
+                resolved[d.Key] = new SourceTextField(files, context).Render(raw, webField: "path");
+                if (Climbs(resolved[d.Key]) > Climbs(raw)) throw new InvalidOperationException("A value in this file path would lead to another folder.");
                 continue;
             }
             resolved[d.Key] = d.Kind == ParameterKind.Code || !d.ResolveVariables ? raw : d.Canonical(context.Resolve(raw));
