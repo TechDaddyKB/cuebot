@@ -24,15 +24,30 @@ final class LaunchTests: XCTestCase {
     @MainActor
     private func launchUnpaired(tab: String? = nil) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-resetPairing"] + (tab.map { ["-tab", $0] } ?? [])
+        app.launchArguments = ["-resetPairing", "-menu.pinned", "NO", "-noNotifications"] + (tab.map { ["-tab", $0] } ?? [])
         app.launch()
         return app
     }
 
     @MainActor
+    func testOwnerAndModStartSeparatelyAndCanCancel() {
+        let app = launchUnpaired()
+        XCTAssertTrue(app.buttons["gate-join"].waitForExistence(timeout: wait))
+        app.buttons["gate-join"].tap()
+        XCTAssertTrue(app.navigationBars["Join with an invite"].waitForExistence(timeout: wait))
+        XCTAssertFalse(app.textFields["pair-host"].exists)
+        app.buttons["Cancel"].tap()
+        app.buttons["gate-pair"].tap()
+        XCTAssertTrue(app.buttons["pair-paste"].waitForExistence(timeout: wait))
+        XCTAssertTrue(app.buttons["pair-photo"].exists)
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(app.buttons["gate-join"].waitForExistence(timeout: wait))
+    }
+
+    @MainActor
     func testStartsUnpairedWithTheFourTabs() {
         let app = launchUnpaired()
-        XCTAssertTrue(app.staticTexts["Pair with Cuebot"].waitForExistence(timeout: wait))
+        XCTAssertTrue(app.staticTexts["Use your phone as a remote"].waitForExistence(timeout: wait))
         XCTAssertTrue(tab(app, "Deck").exists)
         XCTAssertTrue(tab(app, "Dashboard").exists)
         // Mods works without a paired Cuebot: a mod joins other streamers' portals by invite.
@@ -49,17 +64,24 @@ final class LaunchTests: XCTestCase {
         let app = launchUnpaired(tab: "settings")
         XCTAssertTrue(app.buttons["pair-button"].waitForExistence(timeout: wait))
         let row = app.buttons["settings-feedback"]
-        for _ in 0..<8 where !row.isHittable { app.swipeUp() }
+        let list = app.collectionViews.firstMatch
+        for _ in 0..<8 where !row.exists || !row.isHittable {
+            if list.exists { list.swipeUp() } else { app.swipeUp() }
+        }
         row.tap()
         let send = app.buttons["feedback-send"]
+        for _ in 0..<6 where !send.isHittable { app.swipeUp() }
         XCTAssertTrue(send.waitForExistence(timeout: wait))
         XCTAssertFalse(send.isEnabled)
+        XCTAssertEqual(send.label, "Send publicly")
+        for _ in 0..<6 where !app.textFields["feedback-title"].isHittable { app.swipeDown() }
         let summary = app.descendants(matching: .any)["feedback-title"].firstMatch
         summary.tap()
         summary.typeText("Deck is blank")
         let details = app.descendants(matching: .any)["feedback-details"].firstMatch
         details.tap()
         details.typeText("It went blank")
+        for _ in 0..<6 where !send.isHittable { app.swipeUp() }
         XCTAssertTrue(send.isEnabled)
         app.buttons["Cancel"].tap()
         XCTAssertTrue(app.buttons["settings-feedback"].waitForExistence(timeout: wait))
@@ -76,6 +98,7 @@ final class LaunchTests: XCTestCase {
         host.tap()
         host.typeText("127.0.0.1")
         let token = app.secureTextFields["pair-token"]
+        if !token.isHittable { host.swipeUp() }
         token.tap()
         token.typeText("test-token")
         app.buttons["pair-confirm"].tap()

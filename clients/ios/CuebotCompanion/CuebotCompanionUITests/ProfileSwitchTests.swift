@@ -34,7 +34,7 @@ final class ProfileSwitchTests: XCTestCase {
 
         let confirm = app.alerts["Switch to Night Owl?"]
         XCTAssertTrue(confirm.waitForExistence(timeout: wait))
-        XCTAssertTrue(confirm.staticTexts["Cuebot restarts on that profile; it takes a few seconds."].exists)
+        XCTAssertTrue(confirm.staticTexts["Cuebot restarts with this profile’s accounts, mods and actions. This takes a few seconds."].exists)
         confirm.buttons["profile-switch-confirm"].firstMatch.tap()
 
         let force = app.alerts["You are live on Twitch. Switch anyway?"]
@@ -57,7 +57,7 @@ final class ProfileSwitchTests: XCTestCase {
         for server in [try FakeProfilesCuebot(profileCount: 1), try FakeProfilesCuebot(unavailable: true)] {
             defer { server.stop() }
             let app = launch(server)
-            XCTAssertTrue(app.staticTexts["Quick actions"].waitForExistence(timeout: wait))
+            XCTAssertTrue(app.buttons["Pin quick actions"].waitForExistence(timeout: wait))
             XCTAssertTrue(server.profileFetches > 0)
             XCTAssertFalse(app.buttons["profile-row"].exists)
             app.terminate()
@@ -78,6 +78,7 @@ final class FakeProfilesCuebot: @unchecked Sendable {
     private let live: [String]
     private let profiles: [(id: String, name: String, color: String)]
     private let unavailable: Bool
+    private let chat: String?
     private let feed: String
     private let changes: String
     private var _activations: [String] = []
@@ -90,7 +91,8 @@ final class FakeProfilesCuebot: @unchecked Sendable {
     func dashboardFetches(for profile: String) -> Int { queue.sync { _dashboardFetches[profile] ?? 0 } }
 
     /// `changes`: the approval queue (GET /api/v1/portal/changes) as a JSON array.
-    init(live: [String] = [], profileCount: Int = 2, unavailable: Bool = false, feed: String = "[]", changes: String = "[]") throws {
+    init(live: [String] = [], profileCount: Int = 2, unavailable: Bool = false, feed: String = "[]", changes: String = "[]", chat: String? = nil) throws {
+        self.chat = chat
         self.live = live
         self.feed = feed
         self.changes = changes
@@ -151,6 +153,9 @@ final class FakeProfilesCuebot: @unchecked Sendable {
             return
         case ("GET", "/api/v1/status"):
             reply(connection, 200, #"{"app":{"instanceId":"i-\#(open)"},"connections":[]}"#)
+        case ("GET", "/api/v1/chat"):
+            if let chat { reply(connection, 200, chat) }
+            else { reply(connection, 404, "{}") }
         case ("GET", "/api/v1/dashboard"):
             _dashboardFetches[open, default: 0] += 1
             reply(connection, 200, #"{"instanceId":"i-\#(open)","revision":1,"connections":[],"feed":\#(feed)}"#)
