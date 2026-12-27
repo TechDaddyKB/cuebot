@@ -36,24 +36,37 @@ internal sealed class ImportJournalFile
     public Guid Id { get; set; }
     public DateTimeOffset At { get; set; }
 
+    /// <summary>When the streamer was first told that this undo data goes soon.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DateTimeOffset? Noticed { get; set; }
+
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Undo { get; set; }
     public List<ImportJournalItem> Items { get; set; } = [];
 }
 
 /// <summary>
-/// The two files that make an import safe. import-running.json is there only while an import or undo writes: found at the
-/// start, it tells what to put back. When the import is complete it becomes import-undo.json.
+/// The files that make an import safe. import-running.json is there only while an import or undo writes: found at the
+/// start, it tells what to put back. When the import is complete it becomes import-undo.json. import-finishing.json says that
+/// the streamer keeps the import, and that whatever else is still there has to go.
 /// </summary>
 internal sealed class ImportJournal(AppPaths paths, AppLog log)
 {
     public const string RunningName = "import-running.json";
     public const string UndoName = "import-undo.json";
 
+    public const string FinishingName = "import-finishing.json";
+
+    private string FinishingPath => paths.File(FinishingName);
     private string RunningPath => paths.File(RunningName);
     private string UndoPath => paths.File(UndoName);
 
     public bool NeedsRecovery => File.Exists(RunningPath) || File.Exists(RunningPath + ".tmp");
+
+    /// <summary>There is something to look at when Cuebot starts.</summary>
+    public bool HasFiles => NeedsRecovery || IsFinishing || HasUndo;
+    public bool HasUndo => File.Exists(UndoPath);
+    public bool IsFinishing => File.Exists(FinishingPath);
 
     // Covers recovery as well as writing. A second host must not mistake a live import for a crash.
     public FileStream Acquire()
@@ -73,17 +86,45 @@ internal sealed class ImportJournal(AppPaths paths, AppLog log)
     /// <summary>On the disk before the first item is written. Throws when that is not possible.</summary>
     public void Begin(ImportJournalFile file)
     {
-        var temp = RunningPath + ".tmp";
         try
         {
-            using (var stream = OpenTemporary(temp))
-            {
-                stream.Write(Encoding.UTF8.GetBytes(ImportJson.Write(file)));
-                stream.Flush(flushToDisk: true);
-            }
-            File.Move(temp, RunningPath);
+            Write(RunningPath, file, overwrite: false);
         }
         finally { ClearTemporary(); }
+    }
+
+    /// <summary>From now on the undo data goes, also when Cuebot closes before all of it is gone. Throws when that cannot be written.</summary>
+    public void BeginFinish(DateTimeOffset at) => Write(FinishingPath, new ImportJournalFile { At = at }, overwrite: true);
+
+    /// <summary>When the streamer finished, or null when the mark says nothing.</summary>
+    public DateTimeOffset? Finishing => Load(FinishingPath)?.At;
+
+    /// <summary>Everything that could take an import back, also what was set aside. Throws when a file cannot be deleted.</summary>
+    public void DeleteForGood()
+    {
+        foreach (var file in Directory.GetFiles(paths.Root))
+            if (Path.GetFileName(file) is var name && (name.StartsWith(UndoName, StringComparison.Ordinal) || name.StartsWith(RunningName, StringComparison.Ordinal))) File.Delete(file);
+    }
+
+    public void EndFinish()
+    {
+        foreach (var file in Directory.GetFiles(paths.Root, FinishingName + "*")) File.Delete(file);
+    }
+
+    /// <summary>Notes something in the undo data. The old file stays when that fails.</summary>
+    public void SaveUndoable(ImportJournalFile file) => Try(() => Write(UndoPath, file, overwrite: true), "update");
+    public void DropUndo() => Try(() => File.Delete(UndoPath), "delete");
+
+    private static void Write(string path, ImportJournalFile file, bool overwrite)
+    {
+        var temp = path + ".tmp";
+        if (overwrite) File.Delete(temp);   // of a write that was cut off
+        using (var stream = OpenTemporary(temp))
+        {
+            stream.Write(Encoding.UTF8.GetBytes(ImportJson.Write(file)));
+            stream.Flush(flushToDisk: true);
+        }
+        File.Move(temp, path, overwrite);
     }
 
     private static FileStream OpenTemporary(string path) =>

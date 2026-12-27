@@ -44,7 +44,7 @@ public sealed class ProfileImportUndo
 /// Brings a source profile into Cuebot: plan, apply, undo, and the to-do list afterwards. Nothing imported runs or fires
 /// because of it: actions come in switched off and have to be approved.
 /// </summary>
-public sealed class ProfileImportService : IDisposable
+public sealed partial class ProfileImportService : IDisposable
 {
     private readonly ProfileService _profile;
     private readonly ImportLedger _ledger;
@@ -52,15 +52,16 @@ public sealed class ProfileImportService : IDisposable
     private readonly ImportJournal _journal;
     private readonly ImportTransaction _transaction;
     private readonly IReadOnlyList<IImportStore> _stores;
+    private readonly AppPaths _paths;
     private readonly AppLog _log;
-    private readonly TimeProvider _time;
+    private TimeProvider _time;
     private readonly SemaphoreSlim _busy = new(1, 1);
 
     /// <param name="moreStores">Stores of further kinds of items. They are written before the ledger.</param>
     internal ProfileImportService(ProfileService profile, CommandStore commands, GlobalVariables globals, AppPaths paths, AppLog log,
         Func<IEnumerable<IProfileImportPart>> parts, IEnumerable<IImportStore>? moreStores = null, TimeProvider? time = null, IImportLinks? links = null, Func<ImportVoiceList?>? voices = null)
     {
-        (_profile, _log, _time) = (profile, log, time ?? TimeProvider.System);
+        (_profile, _paths, _log, _time) = (profile, paths, log, time ?? TimeProvider.System);
         _ledger = new ImportLedger(paths, log);
         _toDo = new ImportToDoList(paths, log);
         _journal = new ImportJournal(paths, log);
@@ -80,6 +81,9 @@ public sealed class ProfileImportService : IDisposable
 
     /// <summary>A chat game holds points of viewers right now.</summary>
     internal Func<bool>? GameIsOpen { get; init; }
+
+    /// <summary>Holds back events and actions until the result is disposed: nobody earns and nothing starts while an import or undo writes.</summary>
+    internal Func<Task<IDisposable>>? Hold { get; init; }
 
     // Undo puts exact balances back. A bet that is returned afterwards would add points the viewer never had.
     private void ThrowIfGameIsOpen()
@@ -105,9 +109,11 @@ public sealed class ProfileImportService : IDisposable
     {
         try
         {
-            if (!_journal.NeedsRecovery) return null;
+            if (!_journal.HasFiles) return null;
             using var lease = _journal.Acquire();
-            return Task.Run(_transaction.RecoverAsync).GetAwaiter().GetResult();
+            var found = Task.Run(RecoverAllAsync).GetAwaiter().GetResult();
+            LimitUndo();
+            return found;
         }
         catch (Exception)
         {
@@ -130,12 +136,15 @@ public sealed class ProfileImportService : IDisposable
             ThrowIfOtherProfile(plan.ProfileId);
             ThrowIfGameIsOpen();
             using var lease = _journal.Acquire();
-            await _transaction.RecoverAsync().ConfigureAwait(false);   // of an import a full disk stopped
+            await RecoverAllAsync().ConfigureAwait(false);   // of an import a full disk stopped
             var now = Again(plan);
             if (!now.HasChanges) return new ProfileImportResult { Plan = now };
 
             var backup = continueWithoutBackup || plan.Options.ContinueWithoutBackup ? null : await BackUpAsync().ConfigureAwait(false);
-            now = Again(plan);   // the backup can take a while
+            // The backup can take a while.
+            using var held = Hold is null ? null : await Hold().ConfigureAwait(false);
+            ThrowIfGameIsOpen();
+            now = Again(plan);
             ThrowIfOtherProfile(plan.ProfileId);
             await _transaction.RunAsync(new ImportJournalFile { Id = Guid.NewGuid(), At = _time.GetUtcNow() }, now.Changes, () => ThrowIfOtherProfile(plan.ProfileId), cancel).ConfigureAwait(false);
             var ids = now.SwitchedOff.Where(i => i.Kind == TransferKind.Action).Select(i => i.Id).ToHashSet();
@@ -159,7 +168,7 @@ public sealed class ProfileImportService : IDisposable
     /// <summary>What an undo of the last import would do, or null when there is none to undo.</summary>
     public ProfileImportUndo? PreviewUndo()
     {
-        if (_journal.Undoable is not { } file) return null;
+        if (_journal.IsFinishing || _journal.Undoable is not { } file) return null;
         var current = file.Items.GroupBy(i => i.Store).ToDictionary(g => g.Key, g => _transaction.Store(g.Key).Read([.. g.Select(i => i.Key)]));
         var states = file.Items.Where(i => i.Store != ImportLedger.Id || i.Key != ImportLedger.Run).Select(i =>
         {
@@ -237,7 +246,9 @@ public sealed class ProfileImportService : IDisposable
             ThrowIfOtherProfile(open?.Id);
             ThrowIfGameIsOpen();
             using var lease = _journal.Acquire();
-            await _transaction.RecoverAsync().ConfigureAwait(false);
+            await RecoverAllAsync().ConfigureAwait(false);
+            using var held = Hold is null ? null : await Hold().ConfigureAwait(false);
+            ThrowIfGameIsOpen();
             if (PreviewUndo() is not { } undo) return null;
             await _transaction.RunAsync(new ImportJournalFile { Id = Guid.NewGuid(), At = _time.GetUtcNow(), Undo = true }, undo.Changes, () => ThrowIfOtherProfile(open?.Id)).ConfigureAwait(false);
             _log.Info("Import", $"Took the last import back: {undo.Removed} removed, {undo.PutBack} put back, {undo.Kept.Count} kept because they were changed");

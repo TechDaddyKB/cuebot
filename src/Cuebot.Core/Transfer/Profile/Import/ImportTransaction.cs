@@ -75,13 +75,18 @@ internal sealed class ImportTransaction(IReadOnlyList<IImportStore> stores, Impo
         Completed(file);
     }
 
-    private void Completed(ImportJournalFile file)
+    private void Completed(ImportJournalFile file) => Completed(s => !file.Undo && file.Items.Exists(i => i.Store == s.Kind));
+
+    /// <summary>There is no import to undo any more, so no store has to keep anything for it.</summary>
+    public void NothingToUndo() => Completed(_ => false);
+
+    private void Completed(Func<IImportStore, bool> canUndo)
     {
         foreach (var store in stores)
         {
             try
             {
-                store.Completed(!file.Undo && file.Items.Exists(i => i.Store == store.Kind));
+                store.Completed(canUndo(store));
             }
             catch (Exception ex)
             {

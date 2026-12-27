@@ -74,15 +74,49 @@ public sealed partial class ImportedViewers : IImportStore, IDisposable
     /// to the time before; the next import then puts the other bot's numbers in place again. Can take a moment with very many
     /// viewers, so not on the UI thread.
     /// </summary>
+    /// <exception cref="InvalidOperationException">The import is finished: what is needed to go back was deleted.</exception>
     public void SetSwitched(bool switched)
     {
         lock (_writing)
         {
             using var mine = _files.Lock(_state);
             if (_state.Switched is not null == switched) return;
+            if (_state.Finished is not null) throw new InvalidOperationException("The import is finished.");
             var now = _state.Copy();
             now.Switched = switched ? _time.GetUtcNow() : null;
             Save(now);
+        }
+        Changed?.Invoke();
+    }
+
+    /// <summary>When the import was finished, or null. It cannot be taken back.</summary>
+    public DateTimeOffset? Finished => _state.Finished;
+
+    bool IImportStore.HasImportData => _state is { Finished: null, Token: not null } || _state.Waiting.Count + _state.Accounts.Count + _state.Undo.Count > 0 || _files.HasOthers;
+
+    /// <summary>
+    /// Keeps the numbers as they are in Cuebot and forgets everything about single viewers of the other bot. Without what they had
+    /// before, their numbers could only be added a second time, so this also says that the streamer has switched.
+    /// </summary>
+    void IImportStore.Finish(DateTimeOffset at)
+    {
+        lock (_writing)
+        {
+            using var mine = _files.Lock(_state);
+            Repair();
+            var old = _state;
+            // After an undo there may be nothing imported, and then nobody has switched either.
+            var had = old.Token is not null || old.Waiting.Count + old.Accounts.Count > 0;
+            if (had && (old.Finished is null || old.Waiting.Count + old.Accounts.Count + old.Undo.Count + old.Given.Count > 0))
+                Save(new()
+                {
+                    Token = old.Token, Run = old.Run, Switched = old.Switched ?? at, Finished = at,
+                    // Who asked to be forgotten stays forgotten, also when an old backup is used.
+                    Salt = old.Salt, Erased = old.Erased, ErasureKeyId = old.ErasureKeyId, ErasureKey = old.ErasureKey,
+                });
+            _missing.Clear();
+            _prepared.Clear();
+            _files.DeleteOthers();
         }
         Changed?.Invoke();
     }
@@ -142,10 +176,11 @@ public sealed partial class ImportedViewers : IImportStore, IDisposable
             using var mine = _files.Lock(_state);
             // Nobody can go further back than one import, and what is left would only be old numbers of viewers.
             var now = _state;
-            if (now.Undo.Count > (canUndo ? 1 : 0))
+            if (now.Undo.Count > (canUndo ? 1 : 0) || !canUndo && now.Given.Count > 0)
             {
                 now = now.Copy();
                 now.Undo = canUndo ? [now.Undo[^1]] : [];
+                if (!canUndo) now.Given = [];
                 Save(now);
             }
             foreach (var run in _files.Records().Except(now.Undo.Select(u => u.Run))) _files.DeleteRecord(run);

@@ -36,6 +36,7 @@ public sealed partial class ImportedViewers
 {
     private const string Erased = "You had them erased in Cuebot, or YouTube's rules did, so they stay away.";
     private static readonly TimeSpan AskAgain = TimeSpan.FromDays(7);
+    private static readonly TimeSpan AskAgainNow = TimeSpan.FromHours(1);
     private static readonly TimeSpan Confirmed = TimeSpan.FromDays(ViewerData.YouTubeRetentionDays);
 
     // The plan holds the prepared import. Without it, many thousand viewers would stay in memory.
@@ -83,6 +84,7 @@ public sealed partial class ImportedViewers
         ViewerDecision Out(string why) => new(person, ViewerFate.LeftOut, [], Why: why);
 
         if (state.Erased.Count > 0 && state.Erased.Contains(SourceMark(state, person.Id))) return Out(Erased);
+        if (state.LeftOut?.Contains(person.Id) == true) return Out("You left them out.");
         var all = person.Accounts;
         ViewerDecision Wait(ViewerWaitReason why) => new(person, ViewerFate.Waits, all, why);
         if (state.Erased.Count > 0 && all.Length > 0)

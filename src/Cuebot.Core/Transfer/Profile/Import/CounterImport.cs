@@ -10,7 +10,7 @@ internal sealed class CounterImport : IProfileImportPart
     public int Order => 10;
 
     /// <summary>A folder of its own where streaming programs can read, outside Cuebot's data. Empty when there is none.</summary>
-    private static string DefaultFolder()
+    internal static string DefaultFolder()
     {
         var documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments, Environment.SpecialFolderOption.DoNotVerify);
         if (documents.Length == 0) documents = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);

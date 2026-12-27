@@ -140,6 +140,12 @@ internal sealed class ViewerImportState
     /// <summary>Which account received each source credit. A new backup can move the same row elsewhere.</summary>
     public Dictionary<Guid, string> Recipients { get; set; } = [];
 
+    /// <summary>People the streamer left out for good, by their id in the source.</summary>
+    public HashSet<Guid>? LeftOut { get; set; }
+
+    /// <summary>When the import was finished. Everything about single viewers was deleted then, but who was erased.</summary>
+    public DateTimeOffset? Finished { get; set; }
+
     /// <summary>YouTube viewers who were taken off the list because they stayed away too long.</summary>
     public int Expired { get; set; }
 
@@ -163,6 +169,7 @@ internal sealed class ViewerImportFiles(AppPaths paths, AppLog log)
     public const string MovingName = "import-viewers-moving.json";
     /// <summary>Followed by the run and ".json".</summary>
     public const string UndoPrefix = "import-viewers-undo-";
+    private const string LockName = "import-viewers-lock.tmp";
 
     private static readonly JsonSerializerOptions Options = new(ImportJson.Options)
     {
@@ -182,7 +189,7 @@ internal sealed class ViewerImportFiles(AppPaths paths, AppLog log)
         FileStream lease;
         try
         {
-            lease = new FileStream(paths.File("import-viewers-lock.tmp"), FileMode.OpenOrCreate, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
+            lease = new FileStream(paths.File(LockName), FileMode.OpenOrCreate, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -265,6 +272,22 @@ internal sealed class ViewerImportFiles(AppPaths paths, AppLog log)
             log.Warn("Import", $"Could not delete old undo data of viewers ({ex.GetType().Name})");
         }
     }
+
+    /// <summary>There is a file beside the state that tells something about viewers.</summary>
+    public bool HasOthers => Others().Any();
+
+    /// <summary>All of them, also what was set aside. Throws when one cannot be deleted.</summary>
+    public void DeleteOthers()
+    {
+        foreach (var file in Others())
+        {
+            Writing?.Invoke("delete " + (Path.GetFileName(file).StartsWith(UndoPrefix, StringComparison.Ordinal) ? "record" : Path.GetFileName(file)));
+            File.Delete(file);
+        }
+    }
+
+    private IReadOnlyList<string> Others() =>
+        [.. Directory.EnumerateFiles(paths.Root, "import-viewers*").Where(f => Path.GetFileName(f) is not (StateName or LockName)).Order(StringComparer.Ordinal)];
 
     private void Save<T>(string path, T value)
     {
