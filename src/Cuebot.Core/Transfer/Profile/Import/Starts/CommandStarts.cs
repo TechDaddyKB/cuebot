@@ -11,6 +11,9 @@ public sealed class ImportedStart
     public Guid? Rules { get; set; }
     public string? RewardId { get; set; }
 
+    /// <summary>A reward that was made again has a new ID. One with this title then runs, unless another trigger knows the ID.</summary>
+    public string? RewardName { get; set; }
+
     /// <summary>Of the triggers whose amounts fit, only the one with the smallest range runs. The amounts are ordinary settings.</summary>
     public bool? SmallestRange { get; set; }
     public Dictionary<string, string>? BodyFields { get; set; }
@@ -86,9 +89,10 @@ internal sealed class CommandStarts : ISourceStartTranslator
                     break;
                 case "TwitchChannelPointsCommandModel" or "KickChannelPointsCommandModel" or "TwitchCustomPowerUpCommandModel":
                     if (target.Id == "twitch.customPowerUpRedemption") settings["powerUp"] = command.Fields.Text("CustomPowerUpID")!;
-                    else filter.RewardId = command.RewardId;
+                    else (filter.RewardId, filter.RewardName) = (command.RewardId, command.Name.Length > 0 ? command.Name : null);
                     if (target.Id == "kick.rewardRedemption") settings["status"] = "accepted";
-                    item.Note("It runs for the same reward as before. If you ever make that reward again, choose the new one in the trigger.");
+                    item.Note(target.Id == "twitch.customPowerUpRedemption" ? "It runs for the same power-up as before. If you ever make it again, choose the new one in the trigger."
+                        : "It runs for the same reward as before. If you make that reward again, give it the name of this command or choose it in the trigger.");
                     break;
                 case "StreamlootsCardCommandModel": settings["cardName"] = command.Name; break;
                 case "CrowdControlEffectCommandModel": settings["effectName"] = command.Fields.Text("EffectID")!; break;

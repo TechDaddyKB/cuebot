@@ -204,9 +204,11 @@ internal sealed class TriggerEvaluator(Registry registry, StreamLiveState live, 
         var started = new HashSet<Guid>();
         var winners = matches.Where(m => m.Trigger.Imported?.SmallestRange == true).GroupBy(m => m.Trigger.Type)
             .ToDictionary(g => g.Key, g => g.MinBy(m => Transfer.Profile.Import.ImportedEvents.Width(m.Trigger)));
+        var known = matches.Any(Transfer.Profile.Import.ImportedEvents.ById);
         foreach (var m in matches)
         {
-            yield return m.Trigger.Imported?.SmallestRange == true && winners[m.Trigger.Type] != m ? (m, DispatchOutcome.LessSpecific)
+            yield return known && Transfer.Profile.Import.ImportedEvents.OnlyByTitle(m) ? (m, DispatchOutcome.LessSpecific)
+                : m.Trigger.Imported?.SmallestRange == true && winners[m.Trigger.Type] != m ? (m, DispatchOutcome.LessSpecific)
                 : !RangeTriggers.IsMostSpecific(m, narrowest) ? (m, DispatchOutcome.LessSpecific)
                 : started.Add(m.Action.Id) ? (m, DispatchOutcome.Ran)
                 : (m, DispatchOutcome.AlreadyStarted);

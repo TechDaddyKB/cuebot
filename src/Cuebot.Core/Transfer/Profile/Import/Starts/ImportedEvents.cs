@@ -16,8 +16,7 @@ internal sealed class ImportedEvents
     public static bool Matches(ImportedStart start, IReadOnlyDictionary<string, string> settings, Dictionary<string, object?> args)
     {
         // A reward chosen in the trigger takes the place of the ID that came with the import.
-        if (start.RewardId is { } reward && string.IsNullOrWhiteSpace(settings.GetValueOrDefault("rewardTitle")) && string.IsNullOrWhiteSpace(settings.GetValueOrDefault("reward"))
-            && !string.Equals(reward, args.GetString("rewardId"), StringComparison.OrdinalIgnoreCase)) return false;
+        if (start.RewardId is not null && !Chosen(settings) && !SameReward(start, args) && !SameTitle(start, args)) return false;
         if (start.GiftLimit is > 0 and var limit)
         {
             if (start.Event is 22 or 222 or 322 or 622)
@@ -40,6 +39,19 @@ internal sealed class ImportedEvents
             _ => true,
         };
     }
+
+    private static bool Chosen(IReadOnlyDictionary<string, string> settings) =>
+        !string.IsNullOrWhiteSpace(settings.GetValueOrDefault("rewardTitle")) || !string.IsNullOrWhiteSpace(settings.GetValueOrDefault("reward"));
+    private static bool SameReward(ImportedStart start, IReadOnlyDictionary<string, object?> args) =>
+        string.Equals(start.RewardId, args.GetString("rewardId"), StringComparison.OrdinalIgnoreCase);
+    private static bool SameTitle(ImportedStart start, IReadOnlyDictionary<string, object?> args) =>
+        start.RewardName is { } name && string.Equals(name, args.GetString("rewardTitle"), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Only the title of the reward is the same. A trigger that knows its ID goes first.</summary>
+    public static bool OnlyByTitle(TriggerMatch match) =>
+        match.Trigger.Imported is { RewardId: not null } start && !Chosen(match.Trigger.Settings) && !SameReward(start, match.Args);
+    public static bool ById(TriggerMatch match) =>
+        match.Trigger.Imported is { RewardId: not null } start && !Chosen(match.Trigger.Settings) && SameReward(start, match.Args);
 
     /// <summary>How many amounts a trigger answers to. Only the one with the fewest runs. Zero is no maximum.</summary>
     public static long Width(TriggerDefinition trigger)

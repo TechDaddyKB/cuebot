@@ -86,6 +86,24 @@ public sealed class ImportStartTests
         }
     }
 
+    [Fact]
+    public async Task A_reward_that_was_made_again_is_known_by_its_name()
+    {
+        await using var w = new ImportWorld(s => s.AddSingleton<ITriggerProvider, Events>());
+        var (tea, coffee) = (Guid.NewGuid().ToString(), Guid.NewGuid().ToString());
+        w.Source.AddCommand("TwitchChannelPointsCommandModel", 7, new() { ["Name"] = "Tea", ["ChannelPointRewardID"] = tea }, [Save("tea")]);
+        w.Source.AddCommand("TwitchChannelPointsCommandModel", 7, new() { ["Name"] = "Coffee", ["ChannelPointRewardID"] = coffee }, [Save("coffee")]);
+        await w.ImportAsync();
+        var engine = Enable(w);
+        // The last one has the ID of one command and the title of the other: the ID decides.
+        foreach (var (id, title, expected) in new[] { ("new", "tea", "tea"), ("new", "Coffee", "coffee"), (coffee, "Tea", "coffee") })
+        {
+            Assert.True(await Assert.Single(engine.Dispatch(new("twitch.rewardRedemption", new Dictionary<string, object?> { ["rewardId"] = id, ["rewardTitle"] = title }))));
+            Assert.Equal(expected, w.Host.Globals.Get("output"));
+        }
+        Assert.Empty(engine.Dispatch(new("twitch.rewardRedemption", new Dictionary<string, object?> { ["rewardId"] = "new", ["rewardTitle"] = "Water" })));
+    }
+
     private static JsonObject Save(string text) => SourceFixture.Step("SpecialIdentifierActionModel", 12, new()
     {
         ["SpecialIdentifierName"] = "output", ["ReplacementText"] = text, ["MakeGloballyUsable"] = true,
