@@ -508,14 +508,11 @@ public sealed class YouTubeService : IConnectable, IAsyncDisposable, Cuebot.Core
             ?? throw new InvalidOperationException($"YouTube channel {channelId} was not found.");
     }
 
-    /// <summary>
-    /// The channel's current title, or null when YouTube no longer has it (one channels.list call, 1 quota unit). Throws
-    /// when Cuebot is not signed in or YouTube cannot be asked. Used to refresh linked accounts within 30 days.
-    /// </summary>
-    internal async Task<string?> ChannelTitleAsync(string channelId, CancellationToken ct = default)
+    /// <summary>Current names of up to 50 channels, asked as the broadcaster (1 quota unit).</summary>
+    internal Task<Cuebot.Core.Users.YouTube.YouTubeChannelAnswer> ChannelNamesAsync(IReadOnlyCollection<string> channelIds, CancellationToken ct = default)
     {
         RequireSignedIn();
-        return (await _api.GetChannelAsync(_broadcaster, channelId, ct).ConfigureAwait(false))?.Title;
+        return _api.GetChannelNamesAsync(_broadcaster, channelIds, ct);
     }
 
     /// <summary>
