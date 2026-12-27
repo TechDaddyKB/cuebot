@@ -28,16 +28,13 @@ internal sealed partial class SourceTextField
             switch (name)
             {
                 case "$count" when comma >= 0:
-                    var find = Render(text[(comma + 1)..i], depth + 1);
-                    if (find.Length > 0) result = a.AsSpan().Count(find.AsSpan()).ToString(Inv);
+                    result = Count(a, Render(text[(comma + 1)..i], depth + 1, pattern: true));
                     break;
                 case "$urldecode": result = WebUtility.UrlDecode(a); break;
                 case "$datefrom" or "$dateto":
-                    if (DateTime.TryParse(a, Inv, DateTimeStyles.AllowWhiteSpaces, out var date))
-                    {
-                        var (from, to) = name == "$datefrom" ? (date, _now.DateTime) : (_now.DateTime, date);
-                        if (from <= to) result = Distance(from, to);
-                    }
+                    if (!DateTime.TryParse(a, Inv, DateTimeStyles.AllowWhiteSpaces, out var date)) result = "Invalid date";
+                    else if (name == "$datefrom") result = date <= _now.DateTime ? Distance(date, _now.DateTime) : "That date is still to come";
+                    else result = date >= _now.DateTime ? Distance(_now.DateTime, date) : "That date has passed";
                     break;
                 case "$math": result = Calculate(a); break;
             }
@@ -69,16 +66,27 @@ internal sealed partial class SourceTextField
             ? MathEvaluator.FormatNumber(value) : "0";
     }
 
+    /// <summary>The second part is a pattern. One that is broken or too slow leaves the call as written.</summary>
+    private static string? Count(string text, string pattern)
+    {
+        try { return Regex.Count(text, pattern, RegexOptions.None, TimeSpan.FromMilliseconds(100)).ToString(Inv); }
+        catch (Exception ex) when (ex is ArgumentException or RegexMatchTimeoutException) { return null; }
+    }
+
     private static int Months(DateTime start, DateTime end)
     {
         var months = (end.Year - start.Year) * 12 + end.Month - start.Month;
         return start.AddMonths(months) > end ? months - 1 : months;
     }
 
-    private static string Distance(DateTime start, DateTime end)
+    private static string Age(DateTimeOffset start, DateTimeOffset end) =>
+        end - start < TimeSpan.FromDays(1) ? "<1 day" : Distance(start.DateTime, end.DateTime, time: false);
+
+    private static string Distance(DateTime start, DateTime end, bool time = true)
     {
         var months = Months(start, end);
         var rest = end - start.AddMonths(months);
+        if (!time) rest = TimeSpan.FromDays(rest.Days);
         var parts = new (int Value, string Unit)[]
         {
             (months / 12, "year"), (months % 12, "month"), (rest.Days, "day"), (rest.Hours, "hour"), (rest.Minutes, "minute"), (rest.Seconds, "second"),

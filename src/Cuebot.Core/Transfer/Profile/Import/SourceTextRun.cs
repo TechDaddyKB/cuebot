@@ -28,7 +28,7 @@ internal sealed class SourceTextRun(SourceTextServices services)
     internal SourceTextServices Services => services;
     private readonly ConcurrentDictionary<(string Platform, SourceTextQuery Query, string User), Lazy<Task>> _reads = new();
     private readonly ConcurrentDictionary<(string Platform, string User, string Key), string> _data = new();
-    internal readonly Snapshot<string> LastQuote = new(() => services.Quotes?.All().MaxBy(q => q.Id)?.Text);
+    internal readonly Snapshot<Quote> LastQuote = new(() => services.Quotes?.All().MaxBy(q => q.Id));
     private readonly ConcurrentDictionary<(string Platform, string Login), Lazy<UserRecord?>> _users = new();
     private readonly ConcurrentDictionary<string, Snapshot<IReadOnlyList<PointsEntry>>> _boards = new(StringComparer.Ordinal);
     internal readonly Snapshot<IReadOnlyList<UserRecord>> Present = new(() => services.Users?.PresentUsers() ?? []);

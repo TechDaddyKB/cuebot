@@ -67,7 +67,7 @@ internal sealed class TextCodeNames
         if (Starts(_counters, word) is not { } counter) return null;
         var key = word[..counter];
         return word.AsSpan(counter).StartsWith("display", StringComparison.Ordinal)
-            ? new(key + "display", TextCodeStatus.Differs, "~" + key + ":N0~")
+            ? new(key + "display", TextCodeStatus.Differs, "~" + key + ":#,0.##~")
             : Bound(key, '~');
     }
 

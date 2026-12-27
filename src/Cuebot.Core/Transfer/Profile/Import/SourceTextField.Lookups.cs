@@ -6,12 +6,12 @@ internal sealed partial class SourceTextField
     {
         "adnextduration" or "twitchadnextduration" => Value("adDuration"),
         "adsnoozecount" or "twitchadsnoozecount" => Value("snoozeCount"),
-        "streamtitle" => Value("channelTitle") ?? Value("streamTitle") ?? Arg("title"),
-        "streamgame" or "streamgamename" => Value("channelGame") ?? Value("streamGame") ?? Arg("categoryName"),
-        "streamgameid" => Value("channelGameId") ?? Arg("categoryId"),
-        "streamtwitchtags" => Value("channelTags"),
-        "streamislive" => Value("isLive"),
-        "streamviewercount" => Value("viewerCount"),
+        "streamtitle" => UpdateArg("title") ?? run.Read(Platform, "", "channelTitle"),
+        "streamgame" or "streamgamename" => UpdateArg("categoryName") ?? UpdateArg("category") ?? run.Read(Platform, "", "channelGame"),
+        "streamgameid" => UpdateArg("categoryId") ?? run.Read(Platform, "", "channelGameId"),
+        "streamtwitchtags" => run.Read(Platform, "", "channelTags"),
+        "streamislive" => Flag(Live),
+        "streamviewercount" => run.Read(Platform, "", "viewerCount"),
         "streamfollowercount" => Value("followerCount"),
         "streamsubscribercount" or "twitchsubcount" => Value("subscriberCount"),
         "streamsubscriberpoints" or "twitchsubpoints" => Value("subPoints"),
@@ -21,7 +21,12 @@ internal sealed partial class SourceTextField
     // Read only data used by this step, after the preceding steps have supplied their arguments.
     internal async Task PrepareAsync(string name, CancellationToken ct)
     {
-        if (name.StartsWith("lookup", StringComparison.Ordinal)) return;
+        if (name.StartsWith("lookup", StringComparison.Ordinal) || name == "suspicioususertypes") return;
+        if (name == "streamyoutubeid" && Answer(name) is null)
+        {
+            await run.FetchAsync("YouTube", SourceTextQuery.Stream, "", ct).ConfigureAwait(false);
+            return;
+        }
         var at = name.IndexOf("user", StringComparison.Ordinal);
         if (name == "quotelatest") await run.LastQuote.PrepareAsync(ct).ConfigureAwait(false);
         if (name == "streamchattercount" || at >= 0 && (name.StartsWith("random", StringComparison.Ordinal) || name.EndsWith("userinchat", StringComparison.Ordinal)))
@@ -41,7 +46,7 @@ internal sealed partial class SourceTextField
                 "streamfollowercount" => SourceTextQuery.Followers,
                 "streamsubscribercount" or "streamsubscriberpoints" or "twitchsubcount" or "twitchsubpoints" => SourceTextQuery.Subscribers,
                 _ when name.StartsWith("streamstart", StringComparison.Ordinal) && Started is null => SourceTextQuery.Stream,
-                _ when name.StartsWith("streamuptime", StringComparison.Ordinal) && Uptime is null && !Same(Value("isLive"), "false") => SourceTextQuery.Stream,
+                _ when name.StartsWith("streamuptime", StringComparison.Ordinal) && Uptime is null && !Same(Live, "false") => SourceTextQuery.Stream,
                 _ => null,
             };
             if (query.HasValue) await run.FetchAsync(Platform, query.Value, "", ct).ConfigureAwait(false);
@@ -75,10 +80,10 @@ internal sealed partial class SourceTextField
             "streamgame" or "streamgamename" or "streamtitle" => SourceTextQuery.Channel,
             "streamislive" => SourceTextQuery.Stream,
             "isfollower" or "followage" or "followdate" or "followdays" or "followmonths" or "followyears" => SourceTextQuery.Follow,
-            "issubscriber" or "subtier" or "subplan" => SourceTextQuery.Subscription,
+            "issubscriber" or "subtier" or "subplan" or "submonths" => SourceTextQuery.Subscription,
             _ => null,
         };
         if (detail.HasValue && Select(who) is { Id.Length: > 0 } person && UserValue(name) is null)
-            await run.FetchAsync(Platform, detail.Value, "id:" + person.Id, ct).ConfigureAwait(false);
+            await run.FetchAsync(person.Saved?.Platform ?? Platform, detail.Value, "id:" + person.Id, ct).ConfigureAwait(false);
     }
 }

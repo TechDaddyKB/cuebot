@@ -21,6 +21,7 @@ internal sealed class YouTubeSourceText(YouTubeService service) : ISourceTextPro
             values["isLive"] = service.IsLive;
             if (service.LatestBroadcast is { } live)
             {
+                if (service.IsLive) values["broadcastId"] = live.Id;
                 values["channelTitle"] = live.Title;
                 values["streamStartedAt"] = live.ActualStart;
                 values["viewerCount"] = service.StatisticsOf(live.Id)?.ConcurrentViewers;

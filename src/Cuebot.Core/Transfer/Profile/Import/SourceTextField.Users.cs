@@ -10,7 +10,7 @@ internal sealed partial class SourceTextField
 {
     private sealed record Person(string Login, string Display, string Id, string? Prefix, UserRecord? Saved);
     private readonly Dictionary<string, Person?> _people = new(StringComparer.Ordinal);
-    private IEnumerable<UserRecord> Present => (run.Present.Value ?? []).Where(u => !u.IsBotAccount && (Platform is "" or "All" || Same(u.Platform, Platform)));
+    private IEnumerable<UserRecord> Present => (run.Present.Value ?? []).Where(u => !u.IsBotAccount);
 
     private Person? Select(string who)
     {
@@ -79,11 +79,13 @@ internal sealed partial class SourceTextField
         var suffix = name[(at + 4)..];
         var id = person.Id;
         var platform = person.Saved?.Platform ?? Platform;
-        string? Get(string key) => (person.Prefix is { } prefix ? Arg(prefix + key) : null)
-            ?? (id.Length == 0 ? null : run.Read(Platform, "id:" + id, key));
+        // "createdAt", "title" or "game" of an event are about a quote or a poll, never about the person who caused it.
+        string? Get(string key) => (person.Prefix is { } prefix && !(prefix.Length == 0 && key is "CreatedAt" or "Title" or "Game" or "IsLive")
+            ? Arg(prefix + key) : null) ?? (id.Length == 0 ? null : run.Read(platform, "id:" + id, key));
         string? IdFor(string site) => id.Length == 0 ? null : Same(site, platform) ? id
             : run.Services.Links?.LinkedTo(platform, id).FirstOrDefault(a => Same(a.Platform, site))?.UserId;
-        string? Role(ChatRoles role) => person.Saved is { } u ? VariableResolver.Format((u.Roles & role) != 0) : null;
+        string? Role(ChatRoles role) => person.Saved is { } u ? (u.Roles & role) != 0 ? "True" : "False" : null;
+        var subscribed = Get("IsSubscriber") ?? Get("IsSubscribed") ?? Role(ChatRoles.Subscriber);
         var saved = person.Saved;
         switch (suffix)
         {
@@ -101,47 +103,51 @@ internal sealed partial class SourceTextField
             };
             case "avatar": return Get("ProfileImageUrl") ?? Get("UserProfileImageUrl");
             case "twitchcolor" when !Same(platform, "Twitch"): return null;
-            case "twitchcolor" or "color": return Get("Color") ?? Get("UserColor");
-            case "ismod": return Same(Get("IsBroadcaster"), "true") ? "true" : Get("IsModerator") ?? Role(ChatRoles.Moderator | ChatRoles.Broadcaster);
-            case "isvip": return Get("IsVip") ?? Role(ChatRoles.Vip);
-            case "issubscriber": return Get("IsSubscriber") ?? Get("IsSubscribed") ?? Role(ChatRoles.Subscriber);
-            case "isfollower": return Get("IsFollowing") ?? (Date(Get("FollowedAt")) is null ? null : "true");
-            case "submonths": return Get("CumulativeMonths") ?? Get("Months") ?? Get("MonthsSubscribed");
+            case "twitchcolor" or "color": return Get("Color") is { Length: > 0 } color ? color : Get("UserColor") is { Length: > 0 } other ? other : "#000000";
+            case "ismod": return Same(Get("IsBroadcaster"), "true") ? "True" : Flag(Get("IsModerator")) ?? Role(ChatRoles.Moderator | ChatRoles.Broadcaster);
+            case "isvip": return Flag(Get("IsVip")) ?? Role(ChatRoles.Vip);
+            case "issubscriber": return Flag(subscribed);
+            case "isfollower": return Flag(Get("IsFollowing")) ?? (Date(Get("FollowedAt")) is null ? null : "True");
+            case "submonths": return Get("CumulativeMonths") ?? Get("Months") ?? Get("MonthsSubscribed") ?? (Same(subscribed, "false") ? "0" : null);
             case "subdurationmonths": return Get("DurationMonths");
             case "substreak": return Get("StreakMonths");
             case "subplan" or "subtier":
-                var tier = Get("SubTier") ?? Get("Tier") ?? Get("LevelName");
+                // The tier of a Super Chat is its colour band, not a membership.
+                var tier = Get("SubTier") ?? (Same(platform, "YouTube") ? null : Get("Tier")) ?? Get("LevelName");
+                if (string.IsNullOrEmpty(tier) && Same(subscribed, "false")) return "Not Subscribed";
                 if (tier is null && Same(platform, "Kick") && Get("Months") is not null) return suffix == "subtier" ? "1" : "Tier 1";
                 return tier switch { "1" or "1000" => "Tier 1", "2" or "2000" => "Tier 2", "3" or "3000" => "Tier 3", _ => tier };
             case "totalchatmessagessent": return saved?.MessageCount.ToString(Inv);
             case "inchat" when id.Length > 0 && run.Services.Users is not null && run.Present.Value is not null:
-                return VariableResolver.Format(Present.Any(u => Same(u.Platform, platform) && Same(u.UserId, id)));
-            case "lastseenage": return saved is not null && saved.LastSeen <= _now ? Distance(saved.LastSeen.UtcDateTime, _now.UtcDateTime) : null;
-            case "lastseendate": return saved?.LastSeen.ToString("d", Inv);
-            case "lastseenprecise": return saved?.LastSeen.ToString("G", Inv);
-            case "lastseendays": return saved is null ? null : (_now - saved.LastSeen).Days.ToString(Inv);
-            case "accountage": return Date(Get("CreatedAt")) is { } start && start <= _now ? Distance(start.UtcDateTime, _now.UtcDateTime) : null;
-            case "accountdate": return Date(Get("CreatedAt"))?.ToString("d", Inv);
-            case "accountdays": return Get("AccountAgeDays") ?? (Date(Get("CreatedAt")) is { } created ? (_now - created).Days.ToString(Inv) : null);
+                return Present.Any(u => Same(u.Platform, platform) && Same(u.UserId, id)) ? "True" : "False";
+            case "lastseenage": return saved is not null && saved.LastSeen <= _now ? Age(Local(saved.LastSeen), _now) : null;
+            case "lastseendate": return saved is null ? null : Local(saved.LastSeen).ToString("d", Inv);
+            case "lastseenprecise": return saved is null ? null : Local(saved.LastSeen).ToString("G", Inv);
+            case "lastseendays": return saved is null ? null : Days(Local(saved.LastSeen));
+            case "accountage" or "accountdate" or "accountdays":
+                if (Date(Get("CreatedAt")) is not { } created || created > _now)
+                    return Same(platform, "Twitch") ? null : suffix == "accountdays" ? "0" : "Unknown"; // only Twitch tells
+                return suffix switch { "accountage" => Age(created, _now), "accountdate" => created.ToString("d", Inv), _ => Days(created) };
             case "streamgame" or "streamgamename": return Get("Game");
             case "streamtitle": return Get("Title");
-            case "streamislive": return Get("IsLive");
+            case "streamislive": return Flag(Get("IsLive"));
         }
         if (suffix.StartsWith("follow", StringComparison.Ordinal))
         {
-            if (suffix == "followdays" && Get("FollowAgeDays") is { } days) return days;
             if (Date(Get("FollowedAt")) is not { } date || date > _now)
-                return Same(Get("IsFollowing"), "false") && suffix is "followdays" or "followmonths" or "followyears" ? "0" : null;
-            var months = Months(date.DateTime, _now.DateTime);
+                return !Same(Get("IsFollowing"), "false") ? null : suffix is "followage" or "followdate" ? "Not Following" : "0";
+            var months = Months(date.Date, _now.Date) + 1; // a month counts from its first day
             return suffix switch
             {
-                "followage" => Distance(date.DateTime, _now.DateTime), "followdate" => date.ToString("d", Inv),
-                "followdays" => (_now - date).Days.ToString(Inv), "followmonths" => months.ToString(Inv),
+                "followage" => Age(date, _now), "followdate" => date.ToString("d", Inv),
+                "followdays" => Days(date), "followmonths" => months.ToString(Inv),
                 "followyears" => (months / 12).ToString(Inv), _ => null,
             };
         }
         return Points(suffix, platform, id);
     }
+
+    private string Days(DateTimeOffset since) => (_now.Date - since.Date).Days.ToString(Inv);
 
     private PointsCurrency? Currency(string key) => run.Services.Points?.Currencies.FirstOrDefault(c =>
         Same(key, string.Concat(c.VariableName.Where(char.IsLetterOrDigit))) || Same(key, string.Concat(c.Name.Where(char.IsLetterOrDigit))));
@@ -170,7 +176,7 @@ internal sealed partial class SourceTextField
         if (run.Services.Points is null || TextCodes.Number(name[3..end]) is not { } count ||
             count is < 1 or > 100 || Currency(name[end..]) is not { } currency) return null;
         if (run.Board(currency.VariableName).Value is not { } board) return null;
-        return string.Join(", ", board.Take(count)
-            .Select((row, i) => FormattableString.Invariant($"{i + 1}. {row.UserName} ({row.Points:N0})")));
+        return board.Count == 0 ? "No users found" : string.Join(", ", board.Take(count)
+            .Select((row, i) => FormattableString.Invariant($"#{i + 1}) {row.UserName} - {row.Points:N0}")));
     }
 }

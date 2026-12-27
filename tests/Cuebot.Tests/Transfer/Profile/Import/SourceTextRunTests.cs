@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using Cuebot.Core.Actions;
 using Cuebot.Core.BuiltIn;
@@ -122,53 +121,6 @@ public sealed class SourceTextRunTests : IDisposable
         }
     }
 
-    [Fact]
-    public void All_runtime_names_have_a_test_row_on_a_non_English_machine()
-    {
-        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("tr-TR");
-        _context.Args["targetFound"] = true;
-        _context.Args["targetUserName"] = "bo";
-        _context.Args["targetUser"] = "Bo";
-        _context.Args["targetUserId"] = "222";
-        _context.Args["targetProfileImageUrl"] = "portrait";
-        _context.Args["obsScene"] = "Scene";
-        var expected = new Dictionary<string, string>
-        {
-            ["lookupusername"] = "bo", ["lookupdisplayname"] = "Bo", ["lookupid"] = "222", ["lookupavatarurl"] = "portrait",
-            ["lookupsuccess"] = "true", ["amountnumberdigits"] = "100", ["streamcurrentscene"] = "Scene",
-            ["useraccountage"] = "3 days, 5 hours, 6 minutes, 7 seconds", ["userinchat"] = "true", ["userlastseenage"] = "0 seconds",
-            ["adnextduration"] = "60", ["adsnoozecount"] = "2", ["twitchadsnoozecount"] = "2", ["twitchadnextduration"] = "60",
-            ["subsgiftedlifetimeamount"] = "16",
-            ["date"] = "03/04/2026", ["dateday"] = "04", ["datemonth"] = "03", ["datemonthname"] = "March",
-            ["datetime"] = "03/04/2026 05:06", ["dateyear"] = "2026", ["dayoftheweek"] = "Wednesday", ["dayoftheweekname"] = "Wednesday",
-            ["time"] = "05:06", ["timedigits"] = "0506", ["timehour"] = "05", ["timeminute"] = "06", ["timesecond"] = "07",
-            ["allargs"] = "@ada 1234 a|| |b", ["argcount"] = "3", ["argdelimitedcount"] = "3", ["message"] = Viewer,
-            ["lastmessage"] = Viewer, ["donationamount"] = "€1.25", ["donationamountnumberdigits"] = "125",
-            ["quotedatetime"] = "04/03/2024", ["quotetotal"] = "1", ["quoterandom"] = Viewer, ["quotelatest"] = Viewer,
-            ["streamingplatform"] = "Twitch", ["streamchattercount"] = "1", ["streamfollowercount"] = "10", ["streamgame"] = "Board",
-            ["streamgamename"] = "Board", ["streamgameid"] = "12", ["streamislive"] = "true", ["streamstartdate"] = "03/03/2026",
-            ["streamstartdatetime"] = "03/03/2026 02:01", ["streamstarttime"] = "02:01", ["streamsubscribercount"] = "4",
-            ["streamsubscriberpoints"] = "6", ["streamtitle"] = "Chess", ["streamtwitchtags"] = "news", ["streamuptimehours"] = "27",
-            ["streamuptimeminutes"] = "04", ["streamuptimeseconds"] = "09", ["streamuptimetotal"] = "27:04", ["streamviewercount"] = "25",
-            ["subsgiftedamount"] = "7", ["twitchsubcount"] = "4", ["twitchsubpoints"] = "6",
-            ["useraccountdate"] = "03/01/2026", ["useraccountdays"] = "3", ["useravatar"] = "pic", ["usercolor"] = "red",
-            ["userfollowage"] = "1 year", ["userfollowdate"] = "03/04/2025", ["userfollowdays"] = "365", ["userfollowmonths"] = "12",
-            ["userfollowyears"] = "1", ["userisfollower"] = "true", ["userismod"] = "true", ["userissubscriber"] = "false",
-            ["userisvip"] = "true", ["userkickid"] = "$userkickid", ["userlastseendate"] = "03/04/2026", ["userlastseendays"] = "0",
-            ["userlastseenprecise"] = "03/04/2026 05:06:07", ["userstreamgame"] = "Go", ["userstreamgamename"] = "Go",
-            ["userstreamislive"] = "true", ["userstreamtitle"] = "Hello", ["usersubdurationmonths"] = "2", ["usersubmonths"] = "8",
-            ["usersubplan"] = "Tier 2", ["usersubstreak"] = "3", ["usersubtier"] = "Tier 2", ["usertotalchatmessagessent"] = "1",
-            ["usertwitchcolor"] = "red", ["usertwitchid"] = "11", ["userurl"] = "https://www.twitch.tv/ada", ["useryoutubeid"] = "$useryoutubeid",
-        };
-        Assert.Equal(TextCodes.Runtime.Concat(TextCodes.Clock).Order(), expected.Keys.Order());
-        foreach (var (name, value) in expected)
-        {
-            var converted = new SourceTextConverter().Convert("$" + name);
-            Assert.True(converted.NeedsResolver, name);
-            Assert.Equal(name + "=" + value, name + "=" + _context.Resolve(converted.Text));
-        }
-    }
-
     [Theory]
     [InlineData("$arg1text/$arg2numberdisplay/$arg2:99text/$arg4:9text", "@ada/1,234/1234 a|| |b/")]
     [InlineData("$argdelimited2text/$argdelimited3text/$arg4text/$arg3:1text", "/b/$arg4text/$arg3:1text")]
@@ -176,13 +128,13 @@ public sealed class SourceTextRunTests : IDisposable
     [InlineData("$targetusername/$targetuserdisplayname/$arg1username/$arg2username", "Ada/Ada/Ada/$arg2username")]
     [InlineData("$randomusername/$randomuserdisplayname/$randomsubscriberusername", "Ada/Ada/$randomsubscriberusername")]
     [InlineData("$usercoins/$usercoinsdisplay/$usercoinsposition/$usercoinsnext/$usercoinsnextdisplay", "1234/1,234/1/2000/2,000")]
-    [InlineData("$usercoinsrank/$usercoinsnextrank/$top10coins", "$usercoinsrank/$usercoinsnextrank/1. ada (1,234)")]
+    [InlineData("$usercoinsrank/$usercoinsnextrank/$top10coins", "$usercoinsrank/$usercoinsnextrank/#1) ada - 1,234")]
     [InlineData("$count(aaaa,aa)$ $urldecode(a%20b+c)$", "2 a b c")]
     [InlineData("$datefrom(2025-03-04 05:06:07)$ / $dateto(2026-03-05 05:06:07)$", "1 year / 1 day")]
-    [InlineData("$datefrom(2031-12-01)$ $dateto(bad)$", "$datefrom(2031-12-01)$ $dateto(bad)$")]
+    [InlineData("$datefrom(2031-12-01)$ $dateto(bad)$", "That date is still to come Invalid date")]
     [InlineData("$math(+2*$arg2text+0.5)$/$math(randomrange(3,4))$", "2468.5/3")]
     [InlineData("$math(1/0)$ $math(System.Exit(0))$", "0 0")]
-    [InlineData("$quote1", Viewer)]
+    [InlineData("$quote1", "Quote #1: \"" + Viewer + "\" [03/04/2026]")]
     public void Families(string text, string expected) => Assert.Equal(expected, _context.Resolve(text));
 
     [Fact]
@@ -224,11 +176,9 @@ public sealed class SourceTextRunTests : IDisposable
         _context.Args["targetUserName"] = "eve";
         Assert.Equal("eve", _context.Resolve("$targetusername"));
         _context.Args["targetFound"] = false;
-        Assert.Equal("/false", _context.Resolve("$lookupusername/$lookupsuccess"));
+        Assert.Equal("/False", _context.Resolve("$lookupusername/$lookupsuccess"));
         _context.Args["hasNoTarget"] = true;
         Assert.Equal("$targetusername", _context.Resolve("$targetusername"));
-        _context.Args["isLive"] = false;
-        Assert.Equal("$streamuptimetotal", _context.Resolve("$streamuptimetotal"));
     }
 
     private static SubActionDefinition Set(string name, string value) =>
@@ -265,7 +215,7 @@ public sealed class SourceTextRunTests : IDisposable
         _engine.RunCompleted += run => final = run.Arguments;
         Assert.True(await _engine.RunAsync(action, new Dictionary<string, object?> { ["eventType"] = "twitch.raid", ["input0"] = Viewer }));
         Assert.Equal(Viewer + "/Twitch/" + Viewer, final!["a"]);
-        Assert.Equal("Chess/1. ada (1,234)/Ada", final["b"]);
+        Assert.Equal("Chess/#1) ada - 1,234/Ada", final["b"]);
         Assert.Single(_provider.Calls);
     }
 

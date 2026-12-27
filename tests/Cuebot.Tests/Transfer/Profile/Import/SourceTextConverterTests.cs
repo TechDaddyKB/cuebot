@@ -31,7 +31,7 @@ public sealed class SourceTextConverterTests
             new JsonArray(SourceFixture.Step("SpecialIdentifierActionModel", 1, new() { ["SpecialIdentifierName"] = "user" })));
         using var profile = await fixture.ReadAsync();
         var converter = new SourceTextConverter(profile, profile.Commands.Single());
-        Assert.Equal("%user%name ~hits:N0~ ~hits~", converter.Convert("$username $hitsdisplay $hits").Text);
+        Assert.Equal("%user%name ~hits:#,0.##~ ~hits~", converter.Convert("$username $hitsdisplay $hits").Text);
     }
 
     [Fact]

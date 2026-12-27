@@ -36,6 +36,7 @@ internal static partial class TextCodes
     public static TextCode Read(Match match, string text, TextCodeNames own)
     {
         var raw = match.Groups[1].Value;
+        if (own.Binding(raw.ToLowerInvariant()) is { } binding) return binding; // the profile's own $count, not the function
         if (match.Index + match.Length < text.Length && text[match.Index + match.Length] == '(' &&
             raw.ToLowerInvariant() is "count" or "urldecode" or "datefrom" or "dateto")
             return new(raw.ToLowerInvariant(), TextCodeStatus.Differs);

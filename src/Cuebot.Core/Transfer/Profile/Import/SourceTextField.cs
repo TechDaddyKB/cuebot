@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using Cuebot.Core.Actions;
+using Cuebot.Core.Quotes;
 using Cuebot.Core.Transfer.Profile.Reports;
 
 namespace Cuebot.Core.Transfer.Profile.Import;
@@ -34,7 +35,7 @@ internal sealed partial class SourceTextField(SourceTextRun run, ActionRunContex
     [GeneratedRegex(@"\\[\\%~$]|%[\p{L}\p{Nd}_.\[\]]+(?::[^%\r\n]{1,100})?%|~[\p{L}\p{Nd}_.\[\]]+(?::[^~\r\n]{1,100})?~|\$\p{L}[\p{L}\p{Nd}_]*(?::[0-9]+(?:[A-Za-z][A-Za-z0-9]*)?)?", RegexOptions.CultureInvariant)]
     internal static partial Regex Token();
 
-    public string Render(string text, int depth = 0, bool math = false)
+    public string Render(string text, int depth = 0, bool math = false, bool pattern = false)
     {
         if (text.Length > MaxLength || depth > 8) throw new InvalidOperationException("The imported text is too long or nested too deeply.");
         var output = new StringBuilder(text.Length);
@@ -71,6 +72,7 @@ internal sealed partial class SourceTextField(SourceTextRun run, ActionRunContex
             }
             if (math && answer is not null && !decimal.TryParse(answer, NumberStyles.Float, Inv, out _))
                 return "?"; // an inserted value cannot supply operators or another expression
+            if (pattern && answer is not null && raw[0] != '\\') answer = Regex.Escape(answer); // only the author writes the pattern
             if (output.Length + (long)(answer ?? raw).Length > MaxLength) throw new InvalidOperationException("The imported text is too long.");
             output.Append(answer ?? raw);
         }
@@ -91,7 +93,7 @@ internal sealed partial class SourceTextField(SourceTextRun run, ActionRunContex
         if (TextCodes.Numbered().Match(name) is { Success: true } match) return Numbered(match);
         if (name.StartsWith("lookup", StringComparison.Ordinal))
         {
-            if (name == "lookupsuccess") return Arg("targetFound");
+            if (name == "lookupsuccess") return Flag(Arg("targetFound"));
             if (Same(Arg("targetFound"), "false")) return "";
             return name switch
             {
@@ -99,6 +101,7 @@ internal sealed partial class SourceTextField(SourceTextRun run, ActionRunContex
                 "lookupid" => Arg("targetUserId"), "lookupavatarurl" => Arg("targetProfileImageUrl"), _ => null,
             };
         }
+        if (name == "suspicioususertypes") return Arg("types") is { } types ? string.Join(", ", types.Split(',', StringSplitOptions.TrimEntries)) : null;
         if (name.Contains("user", StringComparison.Ordinal)) return UserValue(name);
         if (name.StartsWith("top", StringComparison.Ordinal)) return Leaders(name);
         return name switch
@@ -107,8 +110,15 @@ internal sealed partial class SourceTextField(SourceTextRun run, ActionRunContex
             "argcount" => Words.Length.ToString(Inv),
             "argdelimitedcount" => Words.Length == 0 ? null : Delimited.Length.ToString(Inv),
             "message" => Arg("userInput") ?? Arg("message"),
-            "lastmessage" => run.Services.Chat?.RecentMessages().LastOrDefault(m =>
-                (Platform.Length == 0 || Same(m.Platform, Platform)) && !run.Services.Chat.IsDeleted(m))?.Text,
+            // An action run by another one still has the name of the command that started it all.
+            "commandname" => context.Depth == 0 ? Arg("commandName") ?? context.Action.Name : context.Action.Name,
+            "adisautomatic" => Flag(Arg("isAutomatic")),
+            "isanonymous" => Flag(Arg("isAnonymous")),
+            "goalachieved" => Flag(Arg("isAchieved")),
+            "gifthasvisualeffect" => Flag(Arg("gift.hasVisualEffect")),
+            "obssourcevisible" => Flag(Arg("visible")),
+            "obsfiltervisible" => Flag(Arg("filterEnabled")),
+            "streamyoutubeid" => Arg("broadcastId") ?? run.Read("YouTube", "", "broadcastId"),
             "subsgiftedlifetimeamount" => Arg("cumulativeTotal") ?? Arg("totalGifted"),
             "subsgiftedamount" => Arg("total") ?? Arg("gifts"),
             "donationamount" => Arg("formattedAmount"),
@@ -118,8 +128,8 @@ internal sealed partial class SourceTextField(SourceTextRun run, ActionRunContex
                 && Math.Abs(n) <= decimal.MaxValue / 100 => (n * 100).ToString("G29", Inv),
             "quotedatetime" => Date(Arg("quoteDate"))?.ToString("d", Inv),
             "quotetotal" => run.Services.Quotes?.Count.ToString(Inv),
-            "quotelatest" => run.LastQuote.Value,
-            "quoterandom" => run.Services.Quotes?.RandomQuote()?.Text,
+            "quotelatest" => Quoted(run.LastQuote.Value),
+            "quoterandom" => Quoted(run.Services.Quotes?.RandomQuote()),
             "streamingplatform" => Platform.Length == 0 ? null : Platform,
             "streamcurrentscene" => Arg("obsScene") ?? Arg("slobsScene"),
             "streamchattercount" => run.Services.Users is null || run.Present.Value is null ? null : Present.Count().ToString(Inv),
@@ -134,12 +144,27 @@ internal sealed partial class SourceTextField(SourceTextRun run, ActionRunContex
         };
     }
 
-    private DateTimeOffset? Date(string? text) => DateTimeOffset.TryParse(text, Inv, DateTimeStyles.AssumeUniversal, out var date)
-        ? TimeZoneInfo.ConvertTime(date, context.Globals.Text.Clock.LocalTimeZone) : null;
-    private DateTimeOffset? Started => Date(Value("streamStartedAt") ?? Arg("startedAt"));
-    private long? Uptime => Same(Value("isLive"), "false") ? null
-        : long.TryParse(Arg("uptimeSeconds"), NumberStyles.None, Inv, out var t) ? t
-        : Started is { } start && start <= _now ? (long)(_now - start).TotalSeconds : null;
+    /// <summary>The default look of a quote. A profile can hold its own, which arrives with the import of quotes.</summary>
+    private string? Quoted(Quote? quote)
+    {
+        if (quote is null) return null;
+        var game = quote.Game.Length > 0 ? $" [{quote.Game}]" : "";
+        var date = quote.CreatedAt.Year > 1 ? $" [{Local(quote.CreatedAt).ToString("d", Inv)}]" : "";
+        return FormattableString.Invariant($"Quote #{quote.Id}: \"{quote.Text}\"{game}{date}");
+    }
+
+    /// <summary>The old codes wrote True and False with a capital, and a later step may compare them.</summary>
+    private static string? Flag(string? value) => Same(value, "true") ? "True" : Same(value, "false") ? "False" : value;
+
+    private DateTimeOffset Local(DateTimeOffset date) => TimeZoneInfo.ConvertTime(date, context.Globals.Text.Clock.LocalTimeZone);
+    private DateTimeOffset? Date(string? text) => DateTimeOffset.TryParse(text, Inv, DateTimeStyles.AssumeUniversal, out var date) ? Local(date) : null;
+
+    // Polls, ads and quotes have a title or a start of their own, so only the stream's own events speak for the stream.
+    private string? OnlineArg(string key) => Arg("eventType") is "twitch.streamOnline" or "kick.streamOnline" ? Arg(key) : null;
+    private string? UpdateArg(string key) => Arg("eventType") is "twitch.streamUpdate" or "kick.channelUpdate" ? Arg(key) : null;
+    private string? Live => OnlineArg("eventType") is null ? run.Read(Platform, "", "isLive") : "True";
+    private DateTimeOffset? Started => Date(OnlineArg("startedAt") ?? run.Read(Platform, "", "streamStartedAt"));
+    private long? Uptime => Same(Live, "false") ? null : Started is { } start && start <= _now ? (long)(_now - start).TotalSeconds : null;
     private static bool Same(string? a, string? b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
     private string[]? _words;
@@ -160,7 +185,7 @@ internal sealed partial class SourceTextField(SourceTextRun run, ActionRunContex
         var last = TextCodes.Number(match.Groups[3].Value);
         switch (match.Groups[1].Value)
         {
-            case "quote": return run.Services.Quotes?.Get(first)?.Text;
+            case "quote": return Quoted(run.Services.Quotes?.Get(first));
             case "unicode": return ((char)first).ToString();
             case "randomnumber":
                 return context.Globals.Text.Random.NextInt64(last.HasValue ? first : 1, (long)(last ?? Math.Max(1, first)) + 1).ToString(Inv);
