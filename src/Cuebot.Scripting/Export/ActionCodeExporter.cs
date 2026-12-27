@@ -246,15 +246,22 @@ public static class ActionCodeExporter
         private void If(SubActionDefinition step)
         {
             var conditions = IfSubAction.ConditionKeys(key => step.Parameters.GetValueOrDefault(key));
-            var joiner = IfSubAction.IsAny(step.Parameters.GetValueOrDefault("combine"))
+            var combine = step.Parameters.GetValueOrDefault("combine")?.Trim() ?? "";
+            var none = combine.Equals(IfSubAction.None, StringComparison.OrdinalIgnoreCase);
+            var one = combine.Equals(IfSubAction.ExactlyOne, StringComparison.OrdinalIgnoreCase);
+            var joiner = IfSubAction.IsAny(combine) || none
                 ? (CSharp ? " || " : " or ")
                 : (CSharp ? " && " : " and ");
-            var test = string.Join(joiner, conditions.Select(c =>
+            var checks = conditions.Select(c =>
                 $"{Await()}{_cb}.{(CSharp ? "Check" : "check")}({Literal(Get(step, c.Left, c.Left == "left" ? "%message%" : ""))}, " +
-                $"{Literal(Get(step, c.Operator, "equals"))}, {Literal(Get(step, c.Right, ""))})"));
+                $"{Literal(Get(step, c.Operator, "equals"))}, {Literal(Get(step, c.Right, ""))})");
+            var test = !one ? string.Join(joiner, checks)
+                : string.Join(" + ", checks.Select(c => CSharp ? $"({c} ? 1 : 0)" : $"int({c})")) + " == 1";
+            if (none) test = CSharp ? $"!({test})" : $"not ({test})";
             var whenTrue = step.Branches.GetValueOrDefault(IfSubAction.True) ?? [];
             var whenFalse = step.Branches.GetValueOrDefault(IfSubAction.False) ?? [];
-            Line(Comment("If"));
+            var caseSensitive = string.Equals(step.Parameters.GetValueOrDefault("caseSensitive"), "true", StringComparison.OrdinalIgnoreCase);
+            Line(Comment(caseSensitive ? "If. The script ignores capital letters; the step did not." : "If"));
             Block(If(test), () => Chain(whenTrue));
             if (whenFalse.Count > 0) Block(Else(), () => Chain(whenFalse));
             EndIf();

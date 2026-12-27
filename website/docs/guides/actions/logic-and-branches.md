@@ -51,6 +51,7 @@ list may stay empty.
 | **Compare to** | What to compare with, like `10` or `hello`. You can use variables here too. | empty |
 | **Combine with** | Check more than one thing (see [Check several things at once](#check-several-things-at-once)). | **Only this condition** |
 | **Value 2** … **Compare to 4** | The extra conditions, only used with **Combine with**. | **Operator 2** to **4**: `not used` |
+| **Capital letters matter** | When on, `Hello` and `hello` are different. | off |
 
 | Operator | True when … |
 | --- | --- |
@@ -61,11 +62,15 @@ list may stay empty.
 | **at least (≥)** / **at most (≤)** | Value is bigger or the same / smaller or the same. |
 | **is empty** / **is not empty** | Value has nothing in it (spaces count as nothing) / has something. |
 | **matches regex** | Value matches a *regular expression*, a search pattern for experts. |
+| **between** / **not between** | Value is a number inside / outside a range like `1..10`. Both ends are inside. |
+| **is one of** / **is not one of** | the whole Value is in a list like `red\|green\|blue` / is not. |
+| **contains any** | at least one item of such a list is inside Value. |
 | **exists** / **does not exist** | a variable with that name is there / is not. Type only the name, like `targetUser`, without `%`. |
 
 Good to know:
 
-- Capital letters never matter: `Hello` equals `hello`.
+- Capital letters do not matter (`Hello` equals `hello`) unless you turn on **Capital letters matter**.
+- If Value is not a number, both **between** and **not between** are false.
 - When **both** sides are numbers, Cuebot compares them as numbers, so `9` is less than `10`. Otherwise it compares
   them as text, letter by letter. Write decimals with a dot: `2.5` is a number, `2,5` is text.
 - A variable that doesn't exist stays as its own text, like `%viewers%`. So when you test an If, give it the values
@@ -83,6 +88,8 @@ Set **Combine with** to check up to four conditions in one If. It starts at **On
 2. Set **Combine with** to:
     - **All must be true (AND)**: the True steps run only when every condition holds.
     - **Any can be true (OR)**: one condition that holds is enough.
+    - **None may be true**: the True steps run only when no condition holds.
+    - **Exactly one must be true**: one holds and all the others do not.
 3. Fill in **Value 2**, **Operator 2** and **Compare to 2**, then **Value 3** … and **Value 4** … if you need them.
    Leave an operator on **not used** to skip that row.
 

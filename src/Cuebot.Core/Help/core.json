@@ -561,9 +561,9 @@
       "description": "Checks something, then runs different steps depending on the answer. Example: IF %message% contains \"hello\" THEN say hi back. Steps go under True (yes) or False (no).",
       "fields": {
         "left": "The thing to look at, usually a %variable% like %user% or %message%. For \"exists\" and \"does not exist\" type only the variable's name, like targetUser.",
-        "operator": "How to compare. \"equals\" = the same. \"contains\" = has it inside. \"greater than\" and \"less than\" compare numbers, and \"at least\" (≥) and \"at most\" (≤) also count an equal number. \"is empty\" = nothing there. \"matches regex\" is an advanced search pattern.",
-        "right": "What to compare with, like hello or 100. Capital letters do not matter. Not used for \"is empty\", \"is not empty\", \"exists\" and \"does not exist\".",
-        "combine": "Check more than one thing. All = every condition must be true (AND). Any = one true condition is enough (OR). Conditions set to \"not used\" are skipped.",
+        "operator": "How to compare. \"equals\" = the same. \"contains\" = has it inside. \"greater than\" and \"less than\" compare numbers, and \"at least\" (≥) and \"at most\" (≤) also count an equal number. \"is empty\" = nothing there. \"matches regex\" is an advanced search pattern. \"between\" and \"not between\" test a number against a range like 1..10, both ends counted; text that is not a number is neither. \"is one of\" and \"is not one of\" look for the whole value in a list like red|green|blue. \"contains any\" is true when one item of such a list is somewhere inside.",
+        "right": "What to compare with, like hello or 100. Capital letters do not matter unless you turn on \"Capital letters matter\". Not used for \"is empty\", \"is not empty\", \"exists\" and \"does not exist\".",
+        "combine": "Check more than one thing. All = every condition must be true (AND). Any = one true condition is enough (OR). None = no condition may be true. Exactly one = one is true and all others are not. Conditions set to \"not used\" are skipped.",
         "left2": "The second condition's value.",
         "operator2": "How to compare the second condition, or \"not used\".",
         "right2": "What the second condition compares with.",
@@ -572,7 +572,8 @@
         "right3": "What the third condition compares with.",
         "left4": "The fourth condition's value.",
         "operator4": "How to compare the fourth condition, or \"not used\".",
-        "right4": "What the fourth condition compares with."
+        "right4": "What the fourth condition compares with.",
+        "caseSensitive": "When on, \"Hello\" and \"hello\" are different."
       },
       "variables": {
         "match.count": "Only with \"matches regex\": how many pieces matched",

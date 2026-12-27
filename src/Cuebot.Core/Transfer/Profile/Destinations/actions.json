@@ -37,7 +37,7 @@
     {"key":"14:Discord/4 ChangeChannelName","status":"kept","reason":"kept_step","plan":"notPlanned","sensitive":true},
     {"key":"15:Translation/–","status":"kept","reason":"kept_step","plan":"notPlanned","sensitive":true},
     {"key":"16:Twitter/–","status":"kept","reason":"kept_step","plan":"notPlanned","sensitive":true},
-    {"key":"17:Conditional/all comparisons","status":"planned","targets":[{"kind":"subAction","id":"core.if"}],"reason":"action_planned_small_step","reasonArg":"extra condition modes","plan":"phase1.8"},
+    {"key":"17:Conditional/all comparisons","status":"differs","targets":[{"kind":"subAction","id":"core.if"}],"reason":"action_adapted","reasonArg":"four conditions per step; nest If steps for more","plan":"done"},
     {"key":"18:StreamingSoftware (OBS target)/0 Scene","status":"works","targets":[{"kind":"subAction","id":"obs.setScene"}],"reason":"exact_match","plan":"done"},
     {"key":"18:StreamingSoftware (OBS target)/1 SourceVisibility","status":"differs","targets":[{"kind":"subAction","id":"obs.setSourceVisibility"}],"reason":"obs_copy","plan":"phase3.14"},
     {"key":"18:StreamingSoftware (OBS target)/10 ImageSource","status":"differs","targets":[{"kind":"subAction","id":"obs.setImageFile"}],"reason":"action_adapted","reasonArg":"two steps","plan":"phase3.14"},

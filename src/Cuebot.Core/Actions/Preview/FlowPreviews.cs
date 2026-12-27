@@ -15,15 +15,15 @@ internal static class FlowPreviews
     ];
 
     /// <summary>True, false, or null when it cannot be known.</summary>
-    internal static bool? Compare(PreviewString left, string op, PreviewString right, out Match? match)
+    internal static bool? Compare(PreviewString left, string op, PreviewString right, out Match? match, bool caseSensitive = false)
     {
         match = null;
         var needsRight = !op.Equals("is empty", StringComparison.OrdinalIgnoreCase) && !op.Equals("is not empty", StringComparison.OrdinalIgnoreCase);
         if (!left.Known || needsRight && !right.Known) return null;
         try
         {
-            if (!op.Equals("matches regex", StringComparison.OrdinalIgnoreCase)) return Conditions.Evaluate(left.Display, op, right.Display);
-            match = Regex.Match(left.Display, right.Display, RegexOptions.IgnoreCase, PreviewLimits.Pattern);
+            if (!op.Equals("matches regex", StringComparison.OrdinalIgnoreCase)) return Conditions.Evaluate(left.Display, op, right.Display, caseSensitive);
+            match = Regex.Match(left.Display, right.Display, Conditions.RegexOptionsFor(caseSensitive), PreviewLimits.Pattern);
             return match.Success;
         }
         catch (RegexMatchTimeoutException)
@@ -49,17 +49,20 @@ internal sealed class IfPreview : IStepPreview
     public IReadOnlyList<PreviewSetting> Settings { get; } =
     [
         new("left", "%message%"), new("operator", "equals", Ops), new("right"),
-        new("combine", IfSubAction.OnlyThis, IfSubAction.OnlyThis, IfSubAction.All, IfSubAction.Any),
+        new("combine", IfSubAction.OnlyThis, IfSubAction.OnlyThis, IfSubAction.All, IfSubAction.Any, IfSubAction.None, IfSubAction.ExactlyOne),
         .. Enumerable.Range(2, IfSubAction.MaxConditions - 1).SelectMany(n => new PreviewSetting[]
         {
             new($"left{n}"), new($"operator{n}", IfSubAction.NotUsed, [IfSubAction.NotUsed, .. Ops]), new($"right{n}"),
         }),
+        new("caseSensitive", "false"),
     ];
 
     public PreviewFlow Preview(PreviewCall call)
     {
-        var any = IfSubAction.IsAny(call.Known("combine"));
-        bool? result = !any;
+        var combine = call.Known("combine").Trim();
+        var caseSensitive = call.Known("caseSensitive").Trim().Equals("true", StringComparison.OrdinalIgnoreCase);
+        bool? result = null;
+        int yes = 0, no = 0;
         string? why = null;
         var texts = new List<string>();
         // All settings are filled in before the first condition is checked (a search pattern sets variables).
@@ -77,7 +80,7 @@ internal sealed class IfPreview : IStepPreview
                 Match? match;
                 try
                 {
-                    answer = FlowPreviews.Compare(left, op, right, out match);
+                    answer = FlowPreviews.Compare(left, op, right, out match, caseSensitive);
                 }
                 catch (PreviewFailException ex) when (why is not null)
                 {
@@ -94,19 +97,18 @@ internal sealed class IfPreview : IStepPreview
                     }
                 }
             }
-            if (answer is null)
-            {
-                why ??= left.Unavailable ?? right.Unavailable ?? "it could not be worked out";
-                result = null;
-                continue;
-            }
-            if (answer == !any) continue;
-            result = any;   // one is enough, whatever the unknown ones before it are
+            if (answer is null) why ??= left.Unavailable ?? right.Unavailable ?? "it could not be worked out";
+            else if (answer == true) yes++;
+            else no++;
+            // Unknown ones count as not checked yet: an answer here holds whatever they turn out to be.
+            if ((result = IfSubAction.Decide(combine, yes, no, conditions.Length - yes - no)) is null) continue;
             why = null;
             break;
         }
 
-        call.Say($"If {string.Join(any ? " or " : " and ", texts)}");
+        var lead = combine.Equals(IfSubAction.None, StringComparison.OrdinalIgnoreCase) ? "none of "
+            : combine.Equals(IfSubAction.ExactlyOne, StringComparison.OrdinalIgnoreCase) ? "exactly one of " : "";
+        call.Say($"If {lead}{string.Join(lead.Length > 0 || IfSubAction.IsAny(combine) ? " or " : " and ", texts)}");
         if (result is { } known)
         {
             var branch = known ? IfSubAction.True : IfSubAction.False;

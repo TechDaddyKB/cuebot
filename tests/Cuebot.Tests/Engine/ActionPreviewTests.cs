@@ -65,6 +65,9 @@ public sealed class ActionPreviewTests : IDisposable
     [InlineData("All", "a", "b", "False")]
     [InlineData("All", "a", "a", "True")]
     [InlineData("Any", "a", "b", "True")]
+    [InlineData("None", "a", "b", "False")]
+    [InlineData("Exactly one", "a", "b", "True")]
+    [InlineData("Exactly one", "a", "a", "False")]
     public void Combined_conditions_follow_the_real_rules(string combine, string second, string other, string branch)
     {
         var step = Step("core.if", ("left", "x"), ("operator", "equals"), ("right", "x"), ("combine", combine),
