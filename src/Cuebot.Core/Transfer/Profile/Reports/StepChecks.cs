@@ -241,9 +241,7 @@ internal static class StepChecks
 
     private static IEnumerable<StepCheck> Lookup(SourceFields f) => f.Choice("Platform")?.Number switch
     {
-        Twitch => [],
-        Kick or YouTube => [Differs("When nobody is found, Cuebot stops the action here.")],
-        AllPlatforms => [Blocked("Cuebot looks people up on one platform. Choose which one.", MoveOutcome.NeedsYou)],
+        Twitch or YouTube or Kick or AllPlatforms => [],
         _ => [Blocked("Check which chat to use. Cuebot supports this on Twitch, YouTube and Kick.", MoveOutcome.NeedsALook)],
     };
 

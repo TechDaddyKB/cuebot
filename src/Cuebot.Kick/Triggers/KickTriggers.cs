@@ -34,8 +34,11 @@ internal sealed class KickTriggers(Func<IEnumerable<string>>? rewardTitles = nul
             (e, s) => (s["reward"].Length == 0 || string.Equals(e.Args.GetString("rewardTitle"), s["reward"].Trim(), StringComparison.OrdinalIgnoreCase))
                       && (s["status"] == "Any" || string.Equals(e.Args.GetString("status"), s["status"], StringComparison.OrdinalIgnoreCase))),
         Event(KickEventTypes.KicksGifted, "Kicks gifted",
-            [new("minKicks", "Minimum Kicks", ParameterKind.Number) { DefaultValue = "0" }],
-            (e, s) => e.Args.GetDouble("kicks") >= s.GetDouble("minKicks")),
+            [
+                new("minKicks", "Minimum Kicks", ParameterKind.Number) { DefaultValue = "0" },
+                new("maxKicks", "Maximum Kicks", ParameterKind.Number) { DefaultValue = "0", Help = "0 means no maximum" },
+            ],
+            (e, s) => e.Args.GetDouble("kicks") is var kicks && kicks >= s.GetDouble("minKicks") && (s.GetDouble("maxKicks") <= 0 || kicks <= s.GetDouble("maxKicks"))),
         Event(KickEventTypes.UserBanned, "User banned"),
         Event(KickEventTypes.UserTimedOut, "User timed out"),
         Event(KickEventTypes.UserUnbanned, "User unbanned"),

@@ -298,6 +298,7 @@ public sealed class VeadotubeService : StreamAppConnection
             ["state"] = StateName(key, stateId),
             ["stateId"] = stateId,
             ["previousState"] = StateName(key, before ?? ""),
+            ["previousStateId"] = before ?? "",
             ["nodeName"] = NodeName(from),
             ["nodeId"] = from.Id,
         });

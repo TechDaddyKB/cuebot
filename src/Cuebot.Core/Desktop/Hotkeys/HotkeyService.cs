@@ -129,6 +129,17 @@ public sealed class HotkeyService : IPeriodicService, IDisposable
         return ReapplyIfStartedAsync();
     }
 
+    internal Task ChangeImported(Action<List<HotkeyDefinition>> change)
+    {
+        lock (_gate)
+        {
+            change(_settings.Hotkeys);
+            _file?.ScheduleSave();
+        }
+        Changed?.Invoke();
+        return ReapplyIfStartedAsync();
+    }
+
     public Task RemoveAsync(Guid id)
     {
         lock (_gate)

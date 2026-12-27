@@ -54,7 +54,7 @@ public sealed class ProfileImportService : IDisposable
 
     /// <param name="moreStores">Stores of further kinds of items. They are written before the ledger.</param>
     internal ProfileImportService(ProfileService profile, CommandStore commands, GlobalVariables globals, AppPaths paths, AppLog log,
-        Func<IEnumerable<IProfileImportPart>> parts, IEnumerable<IImportStore>? moreStores = null, TimeProvider? time = null)
+        Func<IEnumerable<IProfileImportPart>> parts, IEnumerable<IImportStore>? moreStores = null, TimeProvider? time = null, IImportLinks? links = null, IImportAudio? audio = null)
     {
         (_profile, _log, _time) = (profile, log, time ?? TimeProvider.System);
         _ledger = new ImportLedger(paths, log);
@@ -63,7 +63,7 @@ public sealed class ProfileImportService : IDisposable
         // Actions name queues, commands and timers name actions. The ledger is last: it says that all of it is there.
         _stores = [new QueueStore(profile), new ActionStore(profile), new ChatCommandStore(commands), new TimerGroupStore(profile), new GlobalStore(globals), .. moreStores ?? [], _toDo, _ledger];
         _transaction = new ImportTransaction(_stores, _ledger, _journal, log);
-        Planner = new ImportPlanner(profile, commands, globals, _stores, _ledger, _toDo, parts, _time, () => ActiveProfile?.Invoke().Id);
+        Planner = new ImportPlanner(profile, commands, globals, _stores, _ledger, _toDo, parts, _time, () => ActiveProfile?.Invoke().Id) { Links = links, Audio = audio };
     }
 
     public ImportPlanner Planner { get; }
@@ -156,7 +156,7 @@ public sealed class ProfileImportService : IDisposable
         var edited = states.Where(s => !s.Same && (!s.Undone || s.Now is null) && s.Store != _toDo).ToList();
         var keep = edited.Select(s => s.Item.Owner).ToHashSet();
         var leaving = states.Where(s => !keep.Contains(s.Item.Owner)).ToList();
-        KeepUsedQueues();
+        KeepUsed();
 
         var changes = new List<ImportChange>();
         foreach (var (item, store, now, _, undone) in leaving)
@@ -174,12 +174,23 @@ public sealed class ProfileImportService : IDisposable
             StillUsing = [.. StillUsing(gone)],
         };
 
-        // A queue somebody's action waits in may not go: the action would fall out of the line.
-        void KeepUsedQueues()
+        // A queue somebody's action waits in may not go: the action would fall out of the line. The same is true of the
+        // voice it speaks with and the key that starts it.
+        void KeepUsed()
         {
             var removed = leaving.Where(s => s.Store.Kind == ActionStore.Id && s.Item.Before is null).Select(s => s.Item.Key).ToHashSet(StringComparer.Ordinal);
-            var used = _profile.Snapshot.Actions.Where(a => !removed.Contains(a.Id.ToString("D"))).Select(a => a.Queue.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var owners = leaving.Where(s => s.Store.Kind == QueueStore.Id && s.Now is not null && used.Contains(s.Store.Name(s.Item.Key, s.Now))).Select(s => s.Item.Owner).ToHashSet();
+            var staying = _profile.Snapshot.Actions.Where(a => !removed.Contains(a.Id.ToString("D"))).ToList();
+            var used = staying.Select(a => a.Queue.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var voices = staying.SelectMany(a => TransferReferences.Walk(a.SubActions)).Where(s => s.Type == "speech.speak")
+                .Select(s => s.Parameters.GetValueOrDefault("alias", "")).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var keys = staying.SelectMany(a => a.Triggers).Select(t => t.Settings.GetValueOrDefault("hotkey", "")).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var owners = leaving.Where(s => s.Now is not null && s.Store.Kind switch
+            {
+                QueueStore.Id => used.Contains(s.Store.Name(s.Item.Key, s.Now)),
+                "voiceAlias" => voices.Contains(s.Item.Key),
+                HotkeyImportStore.Id => keys.Contains(s.Item.Key),
+                _ => false,
+            }).Select(s => s.Item.Owner).ToHashSet();
             leaving.RemoveAll(s => owners.Contains(s.Item.Owner));
         }
     }

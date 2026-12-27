@@ -32,7 +32,7 @@ internal sealed partial class SourceTextField(SourceTextRun run, ActionRunContex
     }
     private string? Value(string key) => Arg(key) ?? run.Read(Platform, "", key);
 
-    public string Render(string text, int depth = 0, bool math = false, bool pattern = false)
+    public string Render(string text, int depth = 0, bool math = false, bool pattern = false, string? webField = null)
     {
         if (text.Length > MaxLength || depth > 8) throw new InvalidOperationException("The imported text is too long or nested too deeply.");
         var output = new StringBuilder(text.Length);
@@ -67,6 +67,12 @@ internal sealed partial class SourceTextField(SourceTextRun run, ActionRunContex
                     if (answer is not null) start = token.Index + 1 + code.Name.Length;
                 }
             }
+            if (webField is not null && answer is not null && raw[0] != '\\')
+            {
+                if (webField == "url") answer = System.Net.WebUtility.UrlEncode(answer);
+                else if (webField == "path") answer = InFileName().Replace(answer, "_");
+                else if (answer.IndexOfAny(['\r', '\n']) >= 0) throw new InvalidOperationException("A header value contains a line break.");
+            }
             if (math && answer is not null && !decimal.TryParse(answer, NumberStyles.Float, Inv, out _))
                 return "?"; // an inserted value cannot supply operators or another expression
             if (pattern && answer is not null && raw[0] != '\\') answer = Regex.Escape(answer); // only the author writes the pattern
@@ -87,6 +93,7 @@ internal sealed partial class SourceTextField(SourceTextRun run, ActionRunContex
             "time" => "t", "timedigits" => "HHmm", "timehour" => "HH", "timeminute" => "mm", "timesecond" => "ss",
             _ => throw new InvalidOperationException(),
         }, Inv);
+        if (TextCodes.Events.Contains(name)) return Arg(ImportedEventTexts.Prefix + name);
         if (TextCodes.Numbered().Match(name) is { Success: true } match) return Numbered(match);
         if (name.StartsWith("lookup", StringComparison.Ordinal))
         {
@@ -111,6 +118,14 @@ internal sealed partial class SourceTextField(SourceTextRun run, ActionRunContex
             // An action run by another one still has the name of the command that started it all.
             "commandname" => context.Depth == 0 ? Arg("commandName") ?? context.Action.Name : context.Action.Name,
             "adisautomatic" => Flag(Arg("isAutomatic")),
+            "messageemotecount" => Arg("emoteCount") ?? InMessage("0"),
+            "messageemotes" => Arg("emoteNames") ?? InMessage(""),
+            "messagenoemotes" => Arg("messageStripped") ?? InMessage(Arg("userInput") ?? Arg("message") ?? ""),
+            "messagenocheermotes" => Arg("messageCheermotesStripped") ?? InMessage(Arg("message") ?? ""),
+            "messageissharedchat" => Arg("isSharedChat")?.ToLowerInvariant() ?? InMessage("false"),
+            "messageinmychannel" => (Arg("isSharedChat") ?? InMessage("false")) is { } shared ? Same(shared, "true") ? "false" : "true" : null,
+            "messagesourcechannel" => Arg("sourceBroadcasterUserName") ?? InMessage(""),
+            "messagesourcechannelid" => Arg("sourceBroadcasterId") ?? InMessage(""),
             "isanonymous" => Flag(Arg("isAnonymous")),
             "goalachieved" => Flag(Arg("isAchieved")),
             "gifthasvisualeffect" => Flag(Arg("gift.hasVisualEffect")),
@@ -141,6 +156,12 @@ internal sealed partial class SourceTextField(SourceTextRun run, ActionRunContex
             _ => StreamValue(name),
         };
     }
+
+    /// <summary>What no file name can hold. A colon is left for a value that starts with a drive.</summary>
+    [GeneratedRegex(@"[<>""|?*\x00-\x1f]|(?<!^[A-Za-z]):", RegexOptions.CultureInvariant)]
+    private static partial Regex InFileName();
+
+    private string? InMessage(string value) => Arg("message") is null && Arg("userInput") is null ? null : value;
 
     /// <summary>The default look of a quote. A profile can hold its own, which arrives with the import of quotes.</summary>
     private string? Quoted(Quote? quote)

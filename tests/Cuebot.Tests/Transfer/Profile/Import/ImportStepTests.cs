@@ -94,11 +94,11 @@ public sealed class ImportStepTests : IAsyncLifetime
     [InlineData("-3", 0, 4)]
     [InlineData("3", 1, 0)]
     [InlineData("3", 2, 3)]
-    [InlineData("%n%", 0, 12)]
+    [InlineData("$bitsamount", 0, 12)]
     public async Task Counters_count(string amount, int mode, long expected)
     {
         await StepsAsync(Count(amount, mode));
-        Assert.Equal(expected, await RunAsync(("n", 5)));
+        Assert.Equal(expected, await RunAsync(("bits", 5)));
     }
 
     [Fact]
@@ -107,24 +107,24 @@ public sealed class ImportStepTests : IAsyncLifetime
         H.Globals.SetValue("wins", 100L, persist: true);
         var steps = await StepsAsync(Count(), Count("1.5"), Count(name: "gone"),
             Step("SpecialIdentifierActionModel", 12, new() { ["SpecialIdentifierName"] = "wins", ["ReplacementText"] = "1", ["MakeGloballyUsable"] = true }));
-        AssertPlaceholder(steps[0]);
+        Assert.Equal("wins2", steps[0].Parameters["name"]);
         AssertPlaceholder(steps[1]);
         Assert.Equal("core.comment", steps[2].Type);
-        AssertPlaceholder(steps[3]);
+        Assert.Equal("wins3", steps[3].Parameters["name"]);
         Assert.Equal(100, await RunAsync());
     }
 
     [Theory]
     [InlineData("3", 10)]
-    [InlineData("%n%", 11)]
-    [InlineData("%word%", 7)]
+    [InlineData("$bitsamount", 11)]
+    [InlineData("$userdisplayname", 7)]
     [InlineData("0", null)]
     [InlineData("99999", null)]
     public async Task Repeats_run_as_often_as_they_say(string amount, int? expected)
     {
         var steps = await StepsAsync(Step("RepeatActionModel", 40, new() { ["Amount"] = amount, ["Actions"] = new JsonArray(Count()) }));
         if (expected is null) AssertPlaceholder(steps.Single());
-        Assert.Equal(expected ?? 7, await RunAsync(("n", 4), ("word", "many")));
+        Assert.Equal(expected ?? 7, await RunAsync(("bits", 4), ("user", "many")));
     }
 
     [Fact]
@@ -153,25 +153,25 @@ public sealed class ImportStepTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData(0, "%n%", "5", "", true)]
-    [InlineData(1, "%n%", "5", "", false)]
-    [InlineData(2, "%n%", "4", "", true)]
-    [InlineData(3, "%n%", "5", "", true)]
-    [InlineData(4, "%n%", "5", "", false)]
-    [InlineData(5, "%n%", "5", "", true)]
+    [InlineData(0, "$bitsamount", "5", "", true)]
+    [InlineData(1, "$bitsamount", "5", "", false)]
+    [InlineData(2, "$bitsamount", "4", "", true)]
+    [InlineData(3, "$bitsamount", "5", "", true)]
+    [InlineData(4, "$bitsamount", "5", "", false)]
+    [InlineData(5, "$bitsamount", "5", "", true)]
     [InlineData(6, "Hello", "ell", "", true)]
     [InlineData(7, "Hello", "ell", "", false)]
-    [InlineData(8, "%n%", "1", "5", true)]
-    [InlineData(8, "%n%", "6", "9", false)]
-    [InlineData(9, "%n%", "", "", true)]
-    [InlineData(10, "%n%", "", "", false)]
-    [InlineData(11, "%n%", "^[0-9]$", "", true)]
-    [InlineData(12, "%n%", "4|5", "", true)]
-    [InlineData(13, "%n%", "4|5", "", false)]
+    [InlineData(8, "$bitsamount", "1", "5", true)]
+    [InlineData(8, "$bitsamount", "6", "9", false)]
+    [InlineData(9, "$bitsamount", "", "", true)]
+    [InlineData(10, "$bitsamount", "", "", false)]
+    [InlineData(11, "$bitsamount", "^[0-9]$", "", true)]
+    [InlineData(12, "$bitsamount", "4|5", "", true)]
+    [InlineData(13, "$bitsamount", "4|5", "", false)]
     public async Task Conditions_compare_as_before(int compare, string one, string two, string three, bool met)
     {
         await StepsAsync(If(compare, one, two, three, 0, Count()));
-        Assert.Equal(met ? 8 : 7, await RunAsync(("n", "5")));
+        Assert.Equal(met ? 8 : 7, await RunAsync(("bits", "5")));
     }
 
     [Theory]
@@ -196,7 +196,7 @@ public sealed class ImportStepTests : IAsyncLifetime
     [InlineData(2)]
     public async Task A_condition_can_repeat_while_it_is_true(int clauses)
     {
-        var step = If(4, "~wins~", "12", "", 0, Count());
+        var step = If(4, "$wins", "12", "", 0, Count());
         step["RepeatWhileTrue"] = true;
         if (clauses == 2) step["Clauses"]!.AsArray().Add(new JsonObject { ["ComparisionType"] = 0, ["Value1"] = "a", ["Value2"] = "a" });
         await StepsAsync(step);
@@ -208,8 +208,8 @@ public sealed class ImportStepTests : IAsyncLifetime
     {
         var steps = await StepsAsync(
             Step("SpecialIdentifierActionModel", 12, new() { ["SpecialIdentifierName"] = "my total", ["ReplacementText"] = "2 + 3", ["ShouldProcessMath"] = true }),
-            Count("%mytotal%"),
-            Step("SpecialIdentifierActionModel", 12, new() { ["SpecialIdentifierName"] = "shared", ["ReplacementText"] = "%user% ~ran~", ["MakeGloballyUsable"] = true }));
+            Count("$mytotal"),
+            Step("SpecialIdentifierActionModel", 12, new() { ["SpecialIdentifierName"] = "shared", ["ReplacementText"] = "$userdisplayname ~ran~", ["MakeGloballyUsable"] = true }));
         Assert.Equal(("core.setArgument", "mytotal"), (steps[0].Type, steps[0].Parameters["name"]));
         Assert.Equal(12, await RunAsync(("user", "%userId%")));
         Assert.False(H.Globals.IsPersisted("shared"));
@@ -219,7 +219,7 @@ public sealed class ImportStepTests : IAsyncLifetime
     [Fact]
     public async Task Steps_about_commands_reach_the_imported_ones()
     {
-        var target = _w.AddChat("Target", "target", [Count("%input0%")], fields: new() { ["GroupName"] = "Fun" });
+        var target = _w.AddChat("Target", "target", [Count("$arg1text")], fields: new() { ["GroupName"] = "Fun" });
         var game = _w.Source.AddCommand("ActionGroupCommandModel", 4, new() { ["Name"] = "Plain" }, []);
         var steps = await StepsAsync(
             Command(0, target, new() { ["Arguments"] = "30 x", ["WaitForCommandToFinish"] = true }),
@@ -244,7 +244,7 @@ public sealed class ImportStepTests : IAsyncLifetime
     [Fact]
     public async Task A_command_run_with_words_gets_them()
     {
-        var target = _w.AddChat("Target", "target", [Count("%input0%")]);
+        var target = _w.AddChat("Target", "target", [Count("$arg1text")]);
         await StepsAsync(Command(0, target, new() { ["Arguments"] = "30 x", ["WaitForCommandToFinish"] = true, ["IgnoreUsageRequirements"] = true }));
         Assert.Equal(37, await RunAsync());
     }
@@ -344,7 +344,7 @@ public sealed class ImportStepTests : IAsyncLifetime
         var action = w.Host.Action("Codes");
         Assert.Equal((true, "HI $USER"), (action.SourceText, action.SubActions[0].Parameters["message"]));
         Assert.Equal(["A", "b"], action.SubActions[2].Branches["Steps"].Select(s => s.Parameters["text"]));   // the last registered one wins
-        Assert.Contains(plan.Items.Single(i => i.Name == "Codes").Notes, n => n.Contains("$odd"));
+        Assert.Contains(plan.Items.Single(i => i.Name == "Codes").KeptOff, n => n.Contains("$odd"));
         Assert.Null(w.Host.Action("Plain").SourceText);
         Assert.Equal("HI", w.Host.Action("Plain").SubActions[0].Parameters["message"]);
     }

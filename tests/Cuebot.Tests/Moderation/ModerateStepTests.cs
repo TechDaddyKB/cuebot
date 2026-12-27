@@ -41,6 +41,20 @@ public sealed class ModerateStepTests : IDisposable
         Assert.Equal(["Ban u1"], _kick.Calls);
     }
 
+    [Theory]
+    [InlineData(false, "")]
+    [InlineData(true, "after")]
+    public async Task A_refusal_ends_an_own_action_but_not_a_command_from_another_bot(bool moved, string ran)
+    {
+        var action = _engine.Add("roulette", EngineHarness.Step(ModerateSubAction.Id), EngineHarness.Record("after"));
+        if (moved) action.Review = new ActionReview { FromProfile = true, Approved = true, ApprovedSteps = [.. StepApproval.Risky(action.SubActions).Select(s => s.Hash)] };
+        var mod = Event();
+        mod["isModerator"] = true;
+        Assert.Equal(moved, await _engine.Run(action, mod));
+        Assert.Equal(ran, string.Join(",", _engine.Calls));
+        Assert.Empty(_twitch.Calls);
+    }
+
     [Fact]
     public async Task An_empty_name_never_falls_back_to_the_caller()
     {

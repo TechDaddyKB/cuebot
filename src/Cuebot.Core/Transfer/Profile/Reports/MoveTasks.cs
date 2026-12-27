@@ -27,7 +27,8 @@ internal sealed class MoveTasks
         var arg = entry.ReasonArg ?? "";
         var (kind, text) = entry.Reason switch
         {
-            "action_needs_file" => (MoveTaskKind.PickFile, "Pick your sound files again on this PC."),
+            "action_group_switch" => (MoveTaskKind.Review, "Read each step that switches a group of commands and approve it."),
+            "action_sound" => (MoveTaskKind.Review, "Read each sound step and approve it."),
             "setting_pick_audio_or_file" => (MoveTaskKind.PickFile, "Pick your notification sounds and sound devices again."),
             "obs_screenshot" => (MoveTaskKind.PickFile, "Choose where OBS saves its screenshots."),
             "field_counter_file" => (MoveTaskKind.PickFile, "Choose the text files your counters write to."),

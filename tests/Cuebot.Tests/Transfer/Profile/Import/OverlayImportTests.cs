@@ -121,8 +121,8 @@ public sealed class OverlayImportTests : IAsyncLifetime
     {
         var catalog = ProfileDestinationCatalog.Default;
         var entries = catalog.ByArea[DestinationArea.Action].Where(e =>
-            int.Parse(e.Key.Split(':')[0], System.Globalization.CultureInfo.InvariantCulture) is 5 or 14 or 18 or 19 or >= 23 and <= 36 or >= 41 and <= 57).ToList();
-        Assert.Equal(296, entries.Count);
+            int.Parse(e.Key.Split(':')[0], System.Globalization.CultureInfo.InvariantCulture) is 5 or 14 or 18 or 19 or >= 23 and <= 36 or >= 41 and <= 47 or >= 49 and <= 57).ToList();
+        Assert.Equal(295, entries.Count);
         var seen = new HashSet<string>();
         _w.Source.Json["DefaultStreamingSoftware"] = 1;
         Add("PersistentTimer", 8, "'InitialAmount':60", "Clock", 10);
