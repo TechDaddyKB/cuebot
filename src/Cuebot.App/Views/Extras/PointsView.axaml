@@ -209,7 +209,13 @@
       <TextBlock Text="{Binding Status}" Classes="muted" TextWrapping="Wrap"
                  IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
     </DockPanel>
-    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,3*,2*,2*" Margin="12,4,12,4">
+    <Grid DockPanel.Dock="Top" ColumnSpacing="4" Margin="12,4,12,4">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="40" />
+        <ColumnDefinition Width="3*" />
+        <ColumnDefinition Width="2*" MinWidth="66" />
+        <ColumnDefinition Width="2*" MinWidth="58" />
+      </Grid.ColumnDefinitions>
       <TextBlock Classes="muted" Text="RANK" />
       <TextBlock Grid.Column="1" Classes="muted" Text="USER" />
       <TextBlock Grid.Column="2" Classes="muted" Text="PLATFORM" />
@@ -219,7 +225,13 @@
       <ListBox ItemsSource="{Binding Leaderboard}">
         <ListBox.ItemTemplate>
           <DataTemplate DataType="vm:PointsRowViewModel">
-            <Grid ColumnDefinitions="*,3*,2*,2*">
+            <Grid ColumnSpacing="4">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="40" />
+                <ColumnDefinition Width="3*" />
+                <ColumnDefinition Width="2*" MinWidth="66" />
+                <ColumnDefinition Width="2*" MinWidth="58" />
+              </Grid.ColumnDefinitions>
               <TextBlock Text="{Binding Rank}" FontWeight="SemiBold" />
               <TextBlock Grid.Column="1" Text="{Binding UserName}" TextTrimming="CharacterEllipsis" />
               <TextBlock Grid.Column="2" Text="{Binding Platform}" Classes="muted" />

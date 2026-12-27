@@ -103,10 +103,14 @@ public sealed class PageLayoutTests : IAsyncDisposable
         Assert.Equal(6, controls.Count);
         var overflow = controls.Where(c => In(c, window).Right > edge)
             .Select(c => $"{c.GetType().Name} ends at {In(c, window).Right:0}, settings start at {edge:0}").ToList();
+        // Each heading needs its whole word: a cut one runs into the next.
+        var cut = page.GetVisualDescendants().OfType<TextBlock>().Where(t => t.Text is "RANK" or "USER" or "PLATFORM" or "BALANCE")
+            .Where(t => t.TextLayout.WidthIncludingTrailingWhitespace > t.Bounds.Width + 0.5).Select(t => t.Text).ToList();
         var leaderboard = page.GetVisualDescendants().OfType<ListBox>().Single();
         var leaderboardHeight = leaderboard.Bounds.Height;
         window.Close();
         Assert.Empty(overflow);
+        Assert.Empty(cut);
         Assert.True(leaderboardHeight >= 40, $"Only {leaderboardHeight:0}px is left for the leaderboard.");
     }
 
