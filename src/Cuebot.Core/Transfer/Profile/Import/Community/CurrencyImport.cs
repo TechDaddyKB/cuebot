@@ -8,7 +8,7 @@ namespace Cuebot.Core.Transfer.Profile.Import;
 /// Currencies and rank systems. Each becomes a currency of its own: one the streamer made in Cuebot, and a user variable
 /// that holds something else, are never mixed with it. It also tells the commands what a currency is called now.
 /// </summary>
-internal sealed class CurrencyImport(PointsService points, UserVariables variables) : IProfileImportPart, IImportLinks
+internal sealed class CurrencyImport(PointsService points, UserVariables variables, ImportedViewers viewers) : IProfileImportPart, IImportLinks
 {
     public const string Role = "currency";
 
@@ -24,6 +24,9 @@ internal sealed class CurrencyImport(PointsService points, UserVariables variabl
         var taken = now.SelectMany(c => new[] { c.Name, c.VariableName, c.SingularName }).Where(n => n.Length > 0).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var resets = new List<string>();
         var off = new List<string>();
+        // Who the other bot kept out of points is in this group (ImportedViewers).
+        List<string>? leaveOut = !builder.Options.Leave.Contains(ViewerImport.All) && viewers.Switched is null
+            && ViewerPeople.Of(builder.Source, cancel: builder.Cancel).People.Any(p => p.Excluded) ? [viewers.GroupName()] : null;
         foreach (var source in builder.Source.Currencies)
         {
             var item = builder.Item(source.Id);
@@ -38,6 +41,7 @@ internal sealed class CurrencyImport(PointsService points, UserVariables variabl
             var wanted = MoveTexts.Line(source.Name) is { Length: > 0 } line ? line : "(no name)";
             var known = own.GetValueOrDefault(id);
             rules.Imported = new ImportedPoints(id, string.Concat(source.Identifier.Where(char.IsLetterOrDigit)).ToLowerInvariant());
+            rules.IgnoredGroups = leaveOut;
             if (known is not null)
             {
                 rules.Name = ProfileImportBuilder.IsVersionOf(known.Name, wanted) ? known.Name : wanted;

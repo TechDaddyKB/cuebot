@@ -49,6 +49,12 @@ public sealed class ProfileImportDraft
     /// <summary>Set for a row that is counted with others of the same name, reason and status.</summary>
     internal MoveReason? Counted { get; init; }
 
+    /// <summary>False for an item that the plan shows in <see cref="ProfileImportBuilder.Counts"/> only.</summary>
+    internal bool IsListed { get; set; } = true;
+
+    /// <summary>A file without a date may be older than the last one, so the streamer is asked before it replaces this item.</summary>
+    internal bool AsksWithoutDate { get; set; }
+
     internal List<ImportPart> Parts { get; } = [];
     internal string? Skipped { get; private set; }
     internal string? Clashes { get; private set; }

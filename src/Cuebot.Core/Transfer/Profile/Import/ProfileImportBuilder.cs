@@ -16,9 +16,9 @@ public sealed class ProfileImportBuilder
     private readonly ImportLedger _ledger;
 
     internal ProfileImportBuilder(SourceProfile source, ProfileImportOptions options, ProfileSnapshot profile, IReadOnlyList<CommandDefinition> commands,
-        GlobalVariables globals, IEnumerable<IImportStore> stores, ImportLedger ledger, ViewerAccounts accounts)
+        GlobalVariables globals, IEnumerable<IImportStore> stores, ImportLedger ledger, ViewerAccounts accounts, CancellationToken cancel = default)
     {
-        (Source, Options, Profile, Commands, Globals, _ledger, Accounts) = (source, options, profile, commands, globals, ledger, accounts);
+        (Source, Options, Profile, Commands, Globals, _ledger, Accounts, Cancel) = (source, options, profile, commands, globals, ledger, accounts, cancel);
         _stores = stores.ToDictionary(s => s.Kind);
         foreach (var command in source.Commands)
             if (command.OwnId is { } id) _commands.TryAdd(id, command);
@@ -32,6 +32,7 @@ public sealed class ProfileImportBuilder
     public IReadOnlyList<CommandDefinition> Commands { get; }
     public GlobalVariables Globals { get; }
     internal ViewerAccounts Accounts { get; }
+    internal CancellationToken Cancel { get; }
     internal IReadOnlyCollection<ProfileImportDraft> Drafts => _drafts.Values;
 
     /// <summary>What has to be done afterwards, besides the tasks of the report.</summary>
@@ -71,6 +72,12 @@ public sealed class ProfileImportBuilder
     internal void ReplaceLines(SourceSection section) => Replaced.Add(section);
 
     internal HashSet<SourceSection> Replaced { get; } = [];
+
+    /// <summary>Rows that are counted and belong to one item, such as all viewers.</summary>
+    internal List<CountedRows> Counts { get; } = [];
+
+    /// <summary>What becomes of the viewers.</summary>
+    internal PreparedViewers? Viewers { get; set; }
 
     /// <summary>Questions of the report that the streamer has answered.</summary>
     internal HashSet<string> Answered { get; } = new(StringComparer.Ordinal);
@@ -114,6 +121,10 @@ public sealed class ProfileImportBuilder
         string.Equals(name, wanted, StringComparison.Ordinal)
         || name.StartsWith(wanted + " (", StringComparison.Ordinal) && name[^1] == ')' && name[(wanted.Length + 2)..^1] is { Length: > 0 and < 7 } number && number.All(char.IsAsciiDigit);
 }
+
+/// <param name="Item">The item they belong to. When that is not written, they share its fate.</param>
+/// <param name="Status">Null for the status of the item.</param>
+internal sealed record CountedRows(SourceId Item, SourceId Source, string Name, MoveGroup Group, string Kind, MoveReason Reason, long Count, ProfileImportStatus? Status, string Why);
 
 /// <summary>A counter of the source.</summary>
 /// <param name="Variable">The global variable that holds it, or null.</param>

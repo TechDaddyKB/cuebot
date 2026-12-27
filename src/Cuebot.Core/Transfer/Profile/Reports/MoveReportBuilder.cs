@@ -10,7 +10,6 @@ namespace Cuebot.Core.Transfer.Profile.Reports;
 /// </summary>
 public sealed partial class MoveReportBuilder
 {
-    private const int ProgressRows = 1000;
     private const int MostTextCodeTasks = 200;
 
     private readonly ProfileDestinationCatalog _catalog;
@@ -39,8 +38,7 @@ public sealed partial class MoveReportBuilder
         Community();
         Overlays();
         Settings();
-        Viewers(_profile.Viewers, SourceSection.Viewers, MoveGroup.Viewers, viewers);
-        Viewers(_profile.PendingViewers, SourceSection.PendingViewers, MoveGroup.WaitingViewers, null);
+        Viewers(viewers);
         Logins();
         HiddenTexts();
         Problems();

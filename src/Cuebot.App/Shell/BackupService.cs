@@ -531,7 +531,9 @@ public sealed class BackupService
     // Undo data can hold earlier versions of private actions, even after they were edited or removed.
     private static bool IsImportJournal(string name) =>
         name.StartsWith("import-undo.json", StringComparison.OrdinalIgnoreCase)
-        || name.StartsWith("import-running.json", StringComparison.OrdinalIgnoreCase);
+        || name.StartsWith("import-running.json", StringComparison.OrdinalIgnoreCase)
+        // The same for the numbers of viewers, and the marker that belongs to them.
+        || name.StartsWith("import-viewers-", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>A profile's secret store or key (or a kept unreadable store): never in a backup, never replaced by one.</summary>
     private static bool IsSecretFile(string name) =>

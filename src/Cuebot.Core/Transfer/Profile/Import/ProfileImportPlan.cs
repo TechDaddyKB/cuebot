@@ -25,6 +25,9 @@ public enum ProfileImportStatus
 
     /// <summary>It is not brought over; <see cref="ProfileImportItem.Why"/> says why.</summary>
     Skipped,
+
+    /// <summary>It waits in Cuebot, with everything that belongs to it (<see cref="ImportedViewers.Waiting"/>).</summary>
+    Waiting,
 }
 
 /// <summary>One item of the source and what an import does with it.</summary>
@@ -84,6 +87,9 @@ public sealed record ProfileImportOptions
     /// </summary>
     public SourceDateOrder QuoteDates { get; init; }
 
+    /// <summary>Do not bring over the streamer's notes and titles about viewers.</summary>
+    public bool LeaveViewerNotes { get; init; }
+
     /// <summary>Go on when the backup of Cuebot's own data fails. Only after asking the streamer.</summary>
     public bool ContinueWithoutBackup { get; init; }
 }
@@ -99,6 +105,9 @@ public sealed class ProfileImportPlan
     /// <summary>What there is to do afterwards.</summary>
     public IReadOnlyList<MoveTask> Tasks { get; init; } = [];
 
+    /// <summary>The viewers in numbers, or null when the source has none. When they are left out, this is what would come over.</summary>
+    public ViewerImportPreview? Viewers => Prepared?.Preview;
+
     /// <summary>An import would write something.</summary>
     public bool HasChanges => Changes.Count > 0;
 
@@ -110,6 +119,8 @@ public sealed class ProfileImportPlan
 
     /// <summary>The same for two plans that do the same.</summary>
     internal string Signature { get; init; } = "";
+    /// <summary>Kept here, because the store of the viewers holds it only as long as the plan lives.</summary>
+    internal PreparedViewers? Prepared { get; init; }
     internal ViewerAccounts Accounts { get; init; } = ViewerAccounts.None;
 
     public override string ToString() => $"{nameof(ProfileImportPlan)} ({Items.Count})";

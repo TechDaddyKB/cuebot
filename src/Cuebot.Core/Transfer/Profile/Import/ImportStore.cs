@@ -60,6 +60,18 @@ public interface IImportStore
     /// </summary>
     Task WriteAsync(IReadOnlyList<ImportWrite> writes);
 
+    /// <summary>The same for a store with so many items that the streamer may want to stop it. Nothing is written then.</summary>
+    Task WriteAsync(IReadOnlyList<ImportWrite> writes, CancellationToken cancel) => WriteAsync(writes);
+
+    /// <summary>What the streamer loses when an undo restores the store, one sentence each.</summary>
+    IReadOnlyList<string> LostByRestore() => [];
+
+    /// <summary>An import or undo is complete. Undo data of the store's own that nobody can use any more has to go.</summary>
+    /// <param name="canUndo">It was an import that wrote to this store, and can be undone.</param>
+    void Completed(bool canUndo)
+    {
+    }
+
     /// <summary>Puts everything on the disk now; returns why that failed, or null.</summary>
     Exception? TrySave();
 }

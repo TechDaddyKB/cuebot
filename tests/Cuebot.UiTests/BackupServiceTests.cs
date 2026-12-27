@@ -89,7 +89,7 @@ public sealed class BackupServiceTests : IDisposable
     public void Backup_contains_data_but_not_logs_downloads_backups_or_temp_files()
     {
         foreach (var folder in new[] { _root, Directory.CreateDirectory(Path.Combine(_root, "profiles", "second")).FullName })
-            foreach (var journal in new[] { "import-undo.json", "import-undo.json.damaged", "import-running.json" })
+            foreach (var journal in new[] { "import-undo.json", "import-undo.json.damaged", "import-running.json", "import-viewers-moving.json", "import-viewers-undo-1.json" })
                 File.WriteAllText(Path.Combine(folder, journal), "private");
         var service = Service();
         service.Create("startup");

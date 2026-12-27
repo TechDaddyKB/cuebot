@@ -1,0 +1,260 @@
+using System.Runtime.CompilerServices;
+using Cuebot.Core.Transfer.Profile.Reports;
+using Cuebot.Core.Users;
+using Cuebot.Core.Users.YouTube;
+
+namespace Cuebot.Core.Transfer.Profile.Import;
+
+/// <summary>What the source says about the rows of a person. The report and the import count by this.</summary>
+internal enum ViewerKind { Matched, YouTube, Shared, NameOnly, OtherPlatform, Unclear, NoAccount }
+
+/// <summary>One person of the source: all rows that share a platform account, added up.</summary>
+internal sealed class ViewerPerson
+{
+    /// <summary>The id of the first row, and the same in every import while that row exists.</summary>
+    public Guid Id { get; init; }
+    public ViewerKind Kind { get; set; }
+
+    /// <summary>Accounts Cuebot can match, one per platform: Twitch, Kick, YouTube. All of them when the case is unclear.</summary>
+    public ViewerRef[] Accounts { get; set; } = [];
+
+    /// <summary>How else they are known: a name without an id, or a platform Cuebot does not have.</summary>
+    public ViewerRef[] Others { get; set; } = [];
+
+    /// <summary>In the order of <see cref="ViewerPeople.Currencies"/>. Without the amounts that cannot move.</summary>
+    public long[] Points { get; set; } = [];
+    public long Minutes { get; set; }
+    public string? Title { get; set; }
+    public string? Note { get; set; }
+    public bool Excluded { get; set; }
+    public DateTimeOffset? LastActive { get; set; }
+    public int Rows { get; set; }
+
+    /// <summary>How many of them are in the list of viewers that the other bot was still waiting for.</summary>
+    public int PendingRows { get; set; }
+
+    public override string ToString() => nameof(ViewerPerson);
+}
+
+/// <summary>Amounts that cannot move, whoever has them.</summary>
+/// <param name="Currency">The index in <see cref="ViewerPeople.Currencies"/>, -1 for minutes, -2 for a currency that is gone.</param>
+internal sealed record ViewerLoss(int Currency, string Why, long Count, decimal Sum);
+
+/// <summary>
+/// The viewers of a source as people. Rows belong to one person when they have the same id on a platform; a name never
+/// counts, because anybody can take it. The rows are read once, and any number of rows, links in a circle and double ids
+/// come out as whole people whose amounts add up to the source's own sums.
+/// </summary>
+internal sealed class ViewerPeople
+{
+    /// <summary>The most points of one person. Overlays and scripts cannot hold every larger number exactly.</summary>
+    public const long MostPoints = 1_000_000_000_000_000;
+    public const long MostMinutes = 1_000_000_000;
+
+    public const string Negative = "Below zero, which Cuebot does not have.";
+    public const string TooLarge = "Too large to be real.";
+    public const string NoCurrency = "Points that no longer exist in the other bot.";
+
+    private const int CancelEvery = 1000;
+    private const int LongestId = 64;
+    private const int LongestName = 100;
+    private static readonly ConditionalWeakTable<SourceProfile, ViewerPeople> Known = [];
+
+    private ViewerPeople(IReadOnlyList<SourceCurrency> currencies) => Currencies = currencies;
+
+    /// <summary>The currencies of the source, one per id.</summary>
+    public IReadOnlyList<SourceCurrency> Currencies { get; }
+    public IReadOnlyList<ViewerPerson> People { get; private set; } = [];
+    public IReadOnlyList<ViewerLoss> Losses { get; private set; } = [];
+    public long Rows { get; private set; }
+    public decimal[] Totals { get; private set; } = [];
+    public decimal Minutes { get; private set; }
+
+    /// <summary>Stands for everything in here.</summary>
+    public string Print { get; private set; } = "";
+
+    /// <param name="progress">Told now and then how many rows were read.</param>
+    public static ViewerPeople Of(SourceProfile source, IProgress<long>? progress = null, CancellationToken cancel = default)
+    {
+        if (Known.TryGetValue(source, out var known))
+        {
+            progress?.Report(source.Viewers.Count);
+            return known;
+        }
+        var made = Read(source, progress, cancel);
+        return Known.GetValue(source, _ => made);
+    }
+
+    private static ViewerPeople Read(SourceProfile source, IProgress<long>? progress, CancellationToken cancel)
+    {
+        var people = new ViewerPeople([.. source.Currencies.DistinctBy(c => c.OwnId)]);
+        var index = people.Currencies.Select((c, i) => (c.OwnId, i)).ToDictionary(c => c.OwnId, c => c.i);
+        var totals = new decimal[index.Count];
+        var losses = new Dictionary<(int, string), (long Count, decimal Sum)>();
+        var rows = new List<Row>(source.Viewers.Count + source.PendingViewers.Count);
+        var parents = new List<int>(rows.Capacity);
+        var owners = new Dictionary<string, int>(StringComparer.Ordinal);
+        long done = 0;
+        foreach (var viewer in source.Viewers.Concat(source.PendingViewers))
+        {
+            var row = new Row(viewer.OwnId, viewer.Id.Section == SourceSection.PendingViewers, new long[index.Count]);
+            foreach (var account in viewer.Accounts) Add(row, account);
+            foreach (var (id, amount) in viewer.Currencies)
+            {
+                if (index.TryGetValue(id, out var at))
+                {
+                    totals[at] += amount;
+                    if (amount < 0) Lose(at, Negative, amount);
+                    else row.Points[at] = amount;
+                }
+                else if (amount != 0) Lose(-2, NoCurrency, amount);
+            }
+            people.Minutes += viewer.MinutesWatched;
+            if (viewer.MinutesWatched < 0) Lose(-1, Negative, viewer.MinutesWatched);
+            else row.Minutes = viewer.MinutesWatched;
+            (row.Title, row.Note, row.Excluded, row.LastActive) = (viewer.CustomTitle, viewer.Notes, viewer.IsSpecialtyExcluded, viewer.LastActivity);
+
+            var own = rows.Count;
+            rows.Add(row);
+            parents.Add(own);
+            foreach (var account in row.Accounts)
+                if (!owners.TryAdd(account.Platform + ":" + account.UserId, own)) Join(own, owners[account.Platform + ":" + account.UserId]);
+            if (++done % CancelEvery != 0) continue;
+            cancel.ThrowIfCancellationRequested();
+            progress?.Report(done);
+        }
+        progress?.Report(done);
+
+        var all = new Dictionary<int, List<Row>>(rows.Count);
+        for (var i = 0; i < rows.Count; i++)
+        {
+            var root = Root(i);
+            if (!all.TryGetValue(root, out var group)) all[root] = group = new(1);
+            group.Add(rows[i]);
+        }
+        var made = new List<ViewerPerson>(all.Count);
+        foreach (var group in all.OrderBy(g => g.Key).Select(g => g.Value))
+        {
+            if (made.Count % CancelEvery == 0) cancel.ThrowIfCancellationRequested();
+            made.Add(Person(group, Lose));
+        }
+        people.People = made;
+        people.Rows = rows.Count;
+        people.Totals = totals;
+        people.Losses = [.. losses.Select(l => new ViewerLoss(l.Key.Item1, l.Key.Item2, l.Value.Count, l.Value.Sum)).OrderBy(l => l.Currency).ThenBy(l => l.Why, StringComparer.Ordinal)];
+        people.Print = PrintOf(made);
+        return people;
+
+        int Root(int at)
+        {
+            while (parents[at] != at) at = parents[at] = parents[parents[at]];
+            return at;
+        }
+
+        // The earlier row stays the root, so people keep the order of the source.
+        void Join(int a, int b)
+        {
+            (a, b) = (Root(a), Root(b));
+            parents[Math.Max(a, b)] = Math.Min(a, b);
+        }
+
+        void Lose(int currency, string why, decimal amount)
+        {
+            var now = losses.GetValueOrDefault((currency, why));
+            losses[(currency, why)] = (now.Count + 1, now.Sum + amount);
+        }
+    }
+
+    private sealed class Row(Guid id, bool pending, long[] points)
+    {
+        public Guid Id => id;
+        public bool Pending => pending;
+        public long[] Points => points;
+        public List<ViewerRef> Accounts { get; } = new(1);
+        public List<ViewerRef> Others { get; } = [];
+        public long Minutes { get; set; }
+        public string? Title { get; set; }
+        public string? Note { get; set; }
+        public bool Excluded { get; set; }
+        public DateTimeOffset? LastActive { get; set; }
+    }
+
+    private static void Add(Row row, SourceAccount account)
+    {
+        var name = Name(account.DisplayName) is { Length: > 0 } display ? display : Name(account.Username);
+        if (ViewerAccounts.Platforms.TryGetValue(account.Platform.Number, out var platform))
+        {
+            var id = account.PlatformId?.Trim() ?? "";
+            platform = platform.ToLowerInvariant();
+            if (IsId(platform, id)) row.Accounts.Add(new ViewerRef(platform, id, name));
+            else row.Others.Add(new ViewerRef(platform, "", name));
+        }
+        else row.Others.Add(new ViewerRef(Name(account.Platform.Name) is { Length: > 0 } other ? other : "Unknown", Name(account.PlatformId), name));
+    }
+
+    private static string Name(string? text) => MoveTexts.Line(text ?? "") is var line && line.Length > LongestName ? line[..LongestName] : line;
+
+    /// <summary>An id the platform can have given. Anything else would only look like a match.</summary>
+    private static bool IsId(string platform, string id) => platform == ViewerData.YouTube
+        ? YouTubeChannelChecker.IsChannelId(id) : id.Length is > 0 and <= LongestId && id[0] != '0' && id.All(char.IsAsciiDigit);
+
+    private static ViewerPerson Person(List<Row> rows, Action<int, string, decimal> lose)
+    {
+        var accounts = rows.SelectMany(r => r.Accounts).DistinctBy(a => (a.Platform, a.UserId))
+            .OrderBy(a => a.Platform switch { "twitch" => 0, "kick" => 1, _ => 2 }).ToArray();
+        var others = rows.Count == 1 ? [.. rows[0].Others] : rows.SelectMany(r => r.Others).Distinct().ToArray();
+        var person = new ViewerPerson
+        {
+            Id = rows[0].Id, Accounts = accounts, Others = others, Rows = rows.Count, PendingRows = rows.Count(r => r.Pending),
+            Excluded = rows.Exists(r => r.Excluded), LastActive = rows.Max(r => r.LastActive),
+            Title = Texts(r => r.Title), Note = Texts(r => r.Note), Points = rows.Count == 1 ? rows[0].Points : new long[rows[0].Points.Length],
+        };
+        person.Kind = accounts.Length == 0
+            ? others.Length == 0 ? ViewerKind.NoAccount : others.Any(o => ViewerAccounts.Platforms.Values.Contains(o.Platform, StringComparer.OrdinalIgnoreCase)) ? ViewerKind.NameOnly : ViewerKind.OtherPlatform
+            : accounts.DistinctBy(a => a.Platform).Count() < accounts.Length ? ViewerKind.Unclear
+            : rows.Count > 1 ? ViewerKind.Shared
+            : accounts[0].Platform == ViewerData.YouTube ? ViewerKind.YouTube : ViewerKind.Matched;
+        for (var i = 0; i < person.Points.Length; i++) person.Points[i] = Sum(i, r => r.Points[i], MostPoints);
+        person.Minutes = Sum(-1, r => r.Minutes, MostMinutes);
+        return person;
+
+        // Two rows can be a million each and fine, or fill a long together: decimal holds any sum of them.
+        long Sum(int currency, Func<Row, long> of, long most)
+        {
+            var sum = rows.Sum(r => (decimal)of(r));
+            if (sum <= most) return (long)sum;
+            lose(currency, TooLarge, sum);
+            return 0;
+        }
+
+        string? Texts(Func<Row, string?> of) => rows.Count == 1 ? of(rows[0])
+            : string.Join("\n", rows.Select(of).Where(t => !string.IsNullOrWhiteSpace(t)).Distinct(StringComparer.Ordinal)) is { Length: > 0 } all ? all : null;
+    }
+
+    private static string PrintOf(List<ViewerPerson> people)
+    {
+        using var hash = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
+        var line = new System.Text.StringBuilder();
+        foreach (var p in people)
+        {
+            line.Clear().Append(p.Id.ToString("N")).Append((int)p.Kind);
+            foreach (var a in p.Accounts.Concat(p.Others)) line.Append('|').Append(a.Platform).Append(':').Append(a.UserId).Append(':').Append(a.UserName);
+            foreach (var amount in p.Points) line.Append('|').Append(amount.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            line.Append('|').Append(p.Minutes.ToString(System.Globalization.CultureInfo.InvariantCulture)).Append('|').Append(p.Excluded).Append('|').Append(p.Title).Append('|').Append(p.Note).Append('\n');
+            hash.AppendData(System.Text.Encoding.UTF8.GetBytes(line.ToString()));
+        }
+        return Convert.ToHexStringLower(hash.GetHashAndReset())[..32];
+    }
+
+    /// <summary>The line of the report that rows of this kind are counted in.</summary>
+    public static (string Name, MoveOutcome Outcome, string Text) Line(ViewerKind kind) => kind switch
+    {
+        ViewerKind.Matched => ("Known by their account ID", MoveOutcome.Ready, "Their points, watch time, notes and linked accounts come over."),
+        ViewerKind.YouTube => ("Known only on YouTube", MoveOutcome.Ready, "Cuebot asks YouTube about each of them first. Until YouTube answers they wait, and lose nothing."),
+        ViewerKind.Shared => ("Same account saved more than once", MoveOutcome.Differs, "Cuebot will put the entries of one person together and add up their points."),
+        ViewerKind.NameOnly => ("Known only by name", MoveOutcome.Differs, "They wait in a list with everything they own. Cuebot never matches by name, because anybody can take a name."),
+        ViewerKind.OtherPlatform => ("Only on platforms Cuebot does not support", MoveOutcome.StaysOff, "They are kept, but Cuebot cannot meet them in chat."),
+        ViewerKind.Unclear => ("More than one account on the same platform", MoveOutcome.NeedsALook, "Cuebot cannot tell which account should get the points. They wait in a list with everything they own."),
+        _ => ("No account saved", MoveOutcome.NeedsALook, "The backup does not say who they are, so Cuebot cannot match them to anyone."),
+    };
+}

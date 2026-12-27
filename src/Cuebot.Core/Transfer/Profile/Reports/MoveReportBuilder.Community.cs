@@ -108,48 +108,22 @@ public sealed partial class MoveReportBuilder
         }
     }
 
-    /// <summary>Viewers are counted by what happens to them and never named, however many there are.</summary>
-    private void Viewers(SourceViewers viewers, SourceSection section, MoveGroup group, IProgress<long>? progress)
+    /// <summary>
+    /// Viewers are counted by what happens to them and never named, however many there are. The import counts by the same rules.
+    /// </summary>
+    private void Viewers(IProgress<long>? progress)
     {
-        var shared = viewers.SharedAccounts.SelectMany(a => a.Viewers).ToHashSet();
-        var counts = new SortedDictionary<ViewerFate, long>();
-        long done = 0;
-        foreach (var viewer in viewers)
+        var people = ViewerPeople.Of(_profile, progress, _cancel).People;
+        foreach (var (section, group, pending) in new[] { (SourceSection.Viewers, MoveGroup.Viewers, false), (SourceSection.PendingViewers, MoveGroup.WaitingViewers, true) })
         {
-            var fate = FateOf(viewer, shared);
-            counts[fate] = counts.GetValueOrDefault(fate) + 1;
-            if (++done % ProgressRows != 0) continue;
-            _cancel.ThrowIfCancellationRequested();
-            progress?.Report(done);
-        }
-        progress?.Report(done);
-        foreach (var (fate, count) in counts)
-        {
-            var (name, outcome, text) = fate switch
+            foreach (var kind in people.GroupBy(p => p.Kind).OrderBy(g => g.Key))
             {
-                ViewerFate.Matched => ("Known by their account ID", MoveOutcome.Ready, _catalog.FormatReason("record_user_data")),
-                ViewerFate.YouTube => ("Known only on YouTube", MoveOutcome.Ready, _catalog.FormatReason("field_user_youtube_retention")),
-                ViewerFate.Shared => ("Same account saved more than once", MoveOutcome.Differs, "Cuebot will put the entries of one person together and add up their points."),
-                ViewerFate.NameOnly => ("Known only by name", MoveOutcome.Differs, _catalog.FormatReason("table_pending_viewers")),
-                ViewerFate.OtherPlatform => ("Only on platforms Cuebot does not support", MoveOutcome.StaysOff, "They are kept, but Cuebot cannot meet them in chat."),
-                _ => ("No account saved", MoveOutcome.NeedsALook, "The backup does not say who they are, so Cuebot cannot match them to anyone."),
-            };
-            var draft = Add(new Draft { Section = section, Group = group, Name = name, Kind = MoveTexts.Title(section), Count = count });
-            draft.Add(outcome, "", text);
+                var count = kind.Sum(p => (long)(pending ? p.PendingRows : p.Rows - p.PendingRows));
+                if (count == 0) continue;
+                var (name, outcome, text) = ViewerPeople.Line(kind.Key);
+                Add(new Draft { Section = section, Group = group, Name = name, Kind = MoveTexts.Title(section), Count = count }).Add(outcome, "", text);
+            }
         }
-    }
-
-    private enum ViewerFate { Matched, YouTube, Shared, NameOnly, OtherPlatform, NoAccount }
-
-    private static ViewerFate FateOf(SourceViewer viewer, HashSet<SourceId> shared)
-    {
-        if (viewer.Accounts.Count == 0) return ViewerFate.NoAccount;
-        var here = viewer.Accounts.Where(a => a.Platform.Name is { } name && SupportedPlatforms.Contains(name)).ToList();
-        if (here.Count == 0) return ViewerFate.OtherPlatform;
-        if (shared.Contains(viewer.Id)) return ViewerFate.Shared;
-        var known = here.Where(a => !string.IsNullOrEmpty(a.PlatformId)).ToList();
-        if (known.Count == 0) return ViewerFate.NameOnly;
-        return known.TrueForAll(a => a.Platform.Name == "YouTube") ? ViewerFate.YouTube : ViewerFate.Matched;
     }
 
     /// <summary>It was used: not empty, off or zero.</summary>
