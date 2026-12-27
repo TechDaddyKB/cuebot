@@ -169,9 +169,11 @@ The **More** menu holds the action's own settings: which queue it waits in, and 
 | **Concurrent sub-actions** | Runs all top-level sub-actions at the same time instead of one after another. Greyed out (and ignored) while **Random action** is ticked. | Off |
 | **Always run** | Starts even while the action's queue is paused. It does not jump the line of a busy **Blocking** queue. | Off |
 | **Exclude from history** | Keeps runs out of the **Pending** and **History** lists. Handy for actions that run very often, like a chat logger. | Off |
+| **Carry on after a failed step** | A step that fails ends only the list it is in, like one branch or one group. The steps after that list still run. See [When a step fails](logic-and-branches.md#when-a-step-fails). | Off |
 
 The **ACTION** box on the [flowchart](flowchart.md) sums these up in small text, like `Runs queued`,
-`Runs concurrently`, `Queue: Alerts`, `· one random step`, `· steps in parallel` or `· always runs`.
+`Runs concurrently`, `Queue: Alerts`, `· one random step`, `· steps in parallel`, `· always runs` or
+`· carries on after a failed step`.
 
 ### Random action and weights
 
@@ -190,6 +192,48 @@ for "play one of three sounds".
 
 A **Group** step with **Run one random step** ticked does the same for the steps inside it. See
 [Logic and branches](logic-and-branches.md#pick-one-at-random).
+
+## Locked: approve an imported action
+
+An action that came from someone else can carry a lock. It has a **Locked** badge in the list, and nothing starts it until
+you have read it and approved it: no trigger, chat command, timer, **Run** button, hotkey, deck button, script or other
+app. Not every import adds a lock: Streamer.bot imports and Cuebot files work as they always did. A Cuebot file keeps the
+lock of an action that had one.
+
+1. Click the action. The box above its steps says why it is locked.
+2. Read the whole action. The box lists steps that need an extra check. Click **Show** to see a step’s settings.
+   Click **Review** to return to the list.
+3. Tick each step you trust. Delete any step you don’t want to run.
+4. Click **Approve**. It stays greyed out until every step in the box is ticked.
+
+**Approve** lets the whole action run, including steps that post in chat, change points, moderate viewers, switch scenes,
+play sounds or use a paid voice. Check those too. They don’t have a separate tick.
+
+These steps need their own tick even when they are switched off.
+
+| Reason in the box | Steps like |
+| --- | --- |
+| Runs script code on your computer. | **Run C# code**, **Run Python code** |
+| Runs a program on your computer. | **Run program** |
+| Presses keys or moves the mouse. | Keyboard and mouse steps |
+| Reads or changes files or the clipboard on your computer. | **Write file**, or reading and deleting a file |
+| Sends requests to the internet or to devices on your network. | Web requests, WebSocket, Discord webhooks, browser source addresses |
+| Controls a device or another app. | Lights, audio mixers and OBS hotkeys |
+| Sends raw requests to another app, which can do anything that app can. | Raw OBS requests |
+| Changes things on your computer that Cuebot cannot check. | Everything else that can change your computer |
+
+**After you approve it**, the action locks again only when a step like these is added or its settings change. Then the box
+asks about that step alone. A new name, another trigger, a different chat message, or moving steps does not lock it.
+You approve the saved settings. Cuebot won’t ask again if a file or program changes on disk, or if a variable gets
+a new value. For example, if a web address includes `%message%`, a viewer can change where the request goes.
+Check who controls each variable before approving.
+
+An action that names a locked action in **Run action** is locked too. Click **Open** to go to the action it needs.
+If the name comes from a variable, Cuebot can check it only when that step runs. Earlier steps may already have run.
+A chat command linked to a locked action by a trigger for that specific command uses no cooldown. A trigger for
+any command doesn’t hold other commands back.
+
+A copy of a locked action is locked as well. Only you can approve an action, here in Cuebot: a mod or another app cannot.
 
 ## The Triggers column
 
@@ -534,6 +578,7 @@ What each of these steps does when it runs is on [Logic and branches](logic-and-
 | Problem | Fix |
 | --- | --- |
 | The action never starts by itself | Check that the action and its trigger are **On**, and that **Only while live** is not ticked while you are offline. Then open **Home** › **History** › **Trigger viewer**, pick the event and read **Why did (or didn't) this run**. |
+| The action says **Locked** | It came from an import and waits for you. See [Locked: approve an imported action](#locked-approve-an-imported-action). |
 | Only one of two Cheer (or other range) actions runs | That is the [narrowest-range rule](#range-triggers-and-always-run). Tick **Always run** on the trigger that should run too. |
 | `... failed — see Dashboard log` | A step failed. **Home** › **Dashboard**, tab **Log**, says which step and why. [History](history.md) shows the run with the failed step in red. |
 | Chat shows `%user%` as a word | You used **Run**, which has no trigger values. Use **Test…**. |

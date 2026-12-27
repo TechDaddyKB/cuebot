@@ -280,6 +280,53 @@ public sealed class CommandRuleDispatchTests : IDisposable
         Assert.Contains("ready", check.Failure!.Reason);
     }
 
+    /// <summary>With the app's own registration: the review lock and the prices work together.</summary>
+    [Theory]
+    [InlineData("Play", false, 0)]   // made for this command: nothing at all happens
+    [InlineData("", false, 0)]       // listens to every command, and nothing else answers this one
+    [InlineData("", true, 1)]        // listens to every command: the unlocked action runs, and is paid for once
+    public async Task A_locked_action_costs_nothing_and_holds_back_only_its_own_command(string command, bool other, int runs)
+    {
+        using var dir = new TempDir();
+        await using var services = new ServiceCollection().AddCuebotCore(new AppPaths(dir.Path)).BuildServiceProvider();
+        var points = services.GetRequiredService<PointsService>();
+        points.Set("Twitch", "1", "alice", 10);
+        var profile = services.GetRequiredService<ProfileService>();
+        profile.Profile.Actions.Clear();
+        var locked = new ActionDefinition { Name = "Locked", Review = new ActionReview(), Triggers = [Trigger(command)] };
+        profile.Profile.Actions.Add(locked);
+        if (other) profile.Profile.Actions.Add(new() { Name = "Other", Triggers = [Trigger("Play")] });
+        profile.NotifyChanged();
+        var engine = services.GetRequiredService<ActionEngine>();
+        var ran = new List<string>();
+        engine.RunCompleted += r => { if (r.StartedAt.HasValue) lock (ran) ran.Add(r.ActionName); };
+        engine.Start();
+        var store = services.GetRequiredService<CommandStore>();
+        store.Save(_command);
+        var service = services.GetRequiredService<CommandService>();
+
+        service.Handle(Chat.Message("!play"));
+        Assert.Equal(10 - 4 * runs, points.Get("Twitch", "1"));
+        Assert.Equal(runs, store.GetCounter(_command.Id));
+        await Until(() => { lock (ran) return ran.Count == runs; });
+        Assert.DoesNotContain("Locked", ran);
+        if (runs > 0) return;
+
+        locked.Review = null;   // approved: no cooldown was used up meanwhile
+        profile.NotifyChanged();
+        service.Handle(Chat.Message("!play"));
+        Assert.Equal(6, points.Get("Twitch", "1"));
+
+        static TriggerDefinition Trigger(string command) =>
+            new() { Type = CommandService.TriggeredEvent, Settings = { ["command"] = command } };
+
+        static async Task Until(Func<bool> done)
+        {
+            for (var i = 0; i < 500 && !done(); i++) await Task.Delay(10);
+            Assert.True(done());
+        }
+    }
+
     [Fact]
     public async Task Points_of_a_waiting_run_are_in_the_file_after_a_restart()
     {

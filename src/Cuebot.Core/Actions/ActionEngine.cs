@@ -124,18 +124,20 @@ public sealed class ActionEngine : IDisposable
     {
         var matches = new List<TriggerMatch>();
         DispatchRecorder? record = null;
-        foreach (var action in _profile.Snapshot.Actions)
+        var profile = _profile.Snapshot;
+        foreach (var action in profile.Actions)
         {
-            if (!action.Enabled)
+            var block = ActionReadiness.Of(profile, action);
+            if (!action.Enabled || block is not null)
             {
-                NoteTurnedOff(action, action.Triggers, e, ref record);
+                NoteHeldOff(action, action.Triggers, e, block, ref record);
                 continue;
             }
             foreach (var trigger in action.Triggers)
             {
                 if (!trigger.Enabled)
                 {
-                    NoteTurnedOff(action, [trigger], e, ref record);
+                    NoteHeldOff(action, [trigger], e, null, ref record);
                     continue;
                 }
                 if (_triggers.Listener(trigger, e) is not { } type) continue;
@@ -165,15 +167,15 @@ public sealed class ActionEngine : IDisposable
         return started;
     }
 
-    /// <summary>Remembers the triggers that would have listened if they were on. Never throws: what is off must stay harmless.</summary>
-    private void NoteTurnedOff(ActionDefinition action, IReadOnlyList<TriggerDefinition> triggers, BotEvent e, ref DispatchRecorder? record)
+    /// <summary>Remembers the triggers that would have listened if they were on (or the action not locked). Never throws: what is off must stay harmless.</summary>
+    private void NoteHeldOff(ActionDefinition action, IReadOnlyList<TriggerDefinition> triggers, BotEvent e, ActionBlock? block, ref DispatchRecorder? record)
     {
         try
         {
             foreach (var trigger in triggers)
             {
                 if (_triggers.Listener(trigger, e) is not { } type) continue;
-                var outcome = _triggers.Evaluate(action, trigger, type, e, commit: true, report: null, out _, out var detail);
+                var outcome = _triggers.Evaluate(action, trigger, type, e, commit: true, report: null, out _, out var detail, block: block);
                 (record ??= new DispatchRecorder(e)).Add(action, trigger, type, outcome, detail);
             }
         }
@@ -239,7 +241,8 @@ public sealed class ActionEngine : IDisposable
     {
         // The other actions count too: one of their triggers can be the narrower one. The asked one is first, so that it
         // is explained even when there is no time for all.
-        var actions = _profile.Snapshot.Actions.Where(a => a.Id != action.Id).Prepend(action).ToList();
+        var profile = _profile.Snapshot;
+        var actions = profile.Actions.Where(a => a.Id != action.Id).Prepend(action).ToList();
         var skipped = false;
         var matches = new List<TriggerMatch>();
         var reports = new List<(TriggerDefinition Trigger, string Title, List<TriggerCheck> Checks, DispatchOutcome Outcome, TriggerMatch? Match)>();
@@ -258,7 +261,8 @@ public sealed class ActionEngine : IDisposable
                 TriggerMatch? match = null;
                 if (_triggers.Listener(trigger, e) is { } listener)
                 {
-                    outcome = _triggers.Evaluate(candidate, trigger, listener, e, commit: false, report, out match, out _, limit);
+                    outcome = _triggers.Evaluate(candidate, trigger, listener, e, commit: false, report, out match, out _, limit,
+                        ActionReadiness.Of(profile, candidate));
                     if (match is not null) matches.Add(match);
                 }
                 else if (report is not null)
@@ -317,6 +321,9 @@ public sealed class ActionEngine : IDisposable
             : new Dictionary<string, object?>(args, StringComparer.OrdinalIgnoreCase), this, _globals, _log, depth: 0);
 
     public ActionDefinition? FindAction(string name) => _profile.Snapshot.FindAction(name);
+
+    /// <summary>Why the action would be refused now (<see cref="ActionReadiness"/>), or null. For whoever acts or answers before a run starts.</summary>
+    public ActionBlock? WhyBlocked(ActionDefinition action) => ActionReadiness.Of(_profile.Snapshot, action);
 
     public Task<bool> RunByNameAsync(string name, IReadOnlyDictionary<string, object?>? args = null,
         CancellationToken ct = default)
@@ -443,20 +450,31 @@ public sealed class ActionEngine : IDisposable
     }
 
     /// <summary>Runs another action from inside a run, with a copy of its arguments; the step running now is its parent.</summary>
-    internal Task<bool> RunNestedAsync(ActionRunContext parent, ActionDefinition action, string source, CancellationToken ct)
+    /// <param name="args">Start with these instead of the parent's arguments.</param>
+    /// <param name="useQueue">Wait in the action's queue first. Only for a run nobody waits for: the parent may hold that queue.</param>
+    /// <exception cref="ActionLockedException">The action is blocked. Thrown at once, so a caller that does not wait learns it too.</exception>
+    internal Task<bool> RunNestedAsync(ActionRunContext parent, ActionDefinition action, string source, CancellationToken ct,
+        IReadOnlyDictionary<string, object?>? args = null, bool useQueue = false)
     {
+        if (WhyBlocked(action) is { } block) throw new ActionLockedException(block);
         var runId = Guid.NewGuid();
         parent.Trace?.Started(parent.CurrentStep, runId);
-        return RunAsync(action, parent.Args, parent.Depth + 1, source, ct, parent.RunId, runId);
+        return RunAsync(action, args ?? parent.Args, parent.Depth + 1, source, ct, parent.RunId, runId, useQueue);
     }
 
     private async Task<bool> RunAsync(ActionDefinition action, IReadOnlyDictionary<string, object?>? args, int depth,
-        string source, CancellationToken ct, Guid? parentRunId = null, Guid? newRunId = null)
+        string source, CancellationToken ct, Guid? parentRunId = null, Guid? newRunId = null, bool useQueue = false)
     {
         if (depth > MaxDepth)
         {
-            throw new InvalidOperationException(
+            throw new NestingLimitException(
                 $"'{action.Name}' exceeded the maximum nesting depth of {MaxDepth}; is an action running itself?");
+        }
+
+        if (depth == 0 && WhyBlocked(action) is { } block)
+        {
+            _log.Warn(Source, $"Nothing was run ({source}): {block.Message}");
+            return false;
         }
 
         var runId = newRunId ?? Guid.NewGuid();
@@ -504,9 +522,9 @@ public sealed class ActionEngine : IDisposable
         DateTimeOffset? startedAtValue = null;
         try
         {
-            if (depth == 0)
+            if (depth == 0 || useQueue)
             {
-                // Nested runs (Run action, scripts) bypass queues: waiting would deadlock a blocking queue.
+                // Nested runs (Run action, scripts) bypass queues unless nobody waits for them: waiting would deadlock a blocking queue.
                 lease = await Queues.EnterAsync(queue, action.AlwaysRun, QueueService.ExclusiveKey(action), linked.Token).ConfigureAwait(false);
             }
 
@@ -522,7 +540,8 @@ public sealed class ActionEngine : IDisposable
             var context = new ActionRunContext(action, runArgs, this, _globals, _log, depth) { RunId = runId, Trace = trace };
             trace?.Begin();
             await RunBodyAsync(context, action, linked.Token).ConfigureAwait(false);
-            state = ActionRunState.Completed;
+            error = context.Failures.Summary;   // it carried on, but it did not succeed
+            state = error is null ? ActionRunState.Completed : ActionRunState.Failed;
         }
         catch (Exception ex) when (depth > 0)
         {
@@ -584,8 +603,42 @@ public sealed class ActionEngine : IDisposable
         else await RunChainAsync(context, action.SubActions, ct).ConfigureAwait(false);
     }
 
+    /// <summary>Failures written to the log per run that carries on: a loop could fail in every round.</summary>
+    private const int LoggedFailures = 10;
+
+    /// <summary>
+    /// Runs one list of steps. In an action that carries on after a failure
+    /// (<see cref="ActionDefinition.ContinueAfterFailure"/>) a failed step ends this list only: it is noted, and the
+    /// caller goes on as if the list had come to its end. Stop, loop signals and cancellation pass through.
+    /// </summary>
+    private async Task<FlowOutcome> RunListAsync(ActionRunContext context, Func<Task<FlowOutcome>> list, CancellationToken ct)
+    {
+        try
+        {
+            return await list().ConfigureAwait(false);
+        }
+        catch (Exception ex) when (context.Action.ContinueAfterFailure && !ct.IsCancellationRequested && EndsOnlyItsList(ex))
+        {
+            var count = context.Failures.Add(ex.Message);
+            if (count <= LoggedFailures) _log.Error(Source, $"A step of '{context.Action.Name}' failed; the action carries on after that list of steps", ex);
+            if (count == LoggedFailures) _log.Warn(Source, $"More failures in this run of '{context.Action.Name}' are not logged");
+            return FlowOutcome.Completed;
+        }
+    }
+
+    /// <summary>Cancellation, an expired deadline and runaway recursion end the whole run.</summary>
+    private static bool EndsOnlyItsList(Exception ex)
+    {
+        for (var e = ex; e is not null; e = e.InnerException)
+            if (e is OperationCanceledException or TimeoutException or NestingLimitException) return false;
+        return true;
+    }
+
     /// <summary>Runs a chain in order until it ends or a step stops it / signals a loop.</summary>
-    internal async Task<FlowOutcome> RunChainAsync(ActionRunContext context, IReadOnlyList<SubActionDefinition> chain, CancellationToken ct)
+    internal Task<FlowOutcome> RunChainAsync(ActionRunContext context, IReadOnlyList<SubActionDefinition> chain, CancellationToken ct) =>
+        RunListAsync(context, () => RunChainCoreAsync(context, chain, ct), ct);
+
+    private async Task<FlowOutcome> RunChainCoreAsync(ActionRunContext context, IReadOnlyList<SubActionDefinition> chain, CancellationToken ct)
     {
         var next = 0;
         var outcome = FlowOutcome.Stop;   // what a step that throws amounts to
@@ -638,7 +691,7 @@ public sealed class ActionEngine : IDisposable
     {
         var enabled = candidates.Where(s => s.Enabled).ToArray();
         var pick = WeightedRandom.Pick(enabled, s => s.Weight, _random);
-        return pick is null ? FlowOutcome.Completed : await RunStepAsync(context, pick, ct).ConfigureAwait(false);
+        return pick is null ? FlowOutcome.Completed : await RunListAsync(context, () => RunStepAsync(context, pick, ct), ct).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -649,8 +702,8 @@ public sealed class ActionEngine : IDisposable
     {
         foreach (var step in steps)
             if (!step.Enabled) Skipped(context, step, "Turned off");
-        return RunForksAsync(context, steps.Where(s => s.Enabled).Select(step => (Func<ActionRunContext, CancellationToken, Task<FlowOutcome>>)
-            ((fork, token) => RunStepAsync(fork, step, token))).ToArray(), ct);
+        return RunListAsync(context, () => RunForksAsync(context, steps.Where(s => s.Enabled).Select(step => (Func<ActionRunContext, CancellationToken, Task<FlowOutcome>>)
+            ((fork, token) => RunStepAsync(fork, step, token))).ToArray(), ct), ct);
     }
 
     /// <summary>
@@ -804,9 +857,12 @@ public sealed class ActionEngine : IDisposable
         return result.Continue ? (FlowOutcome.Completed, result.Branch) : (result.ToOutcome(), null);
     }
 
-    /// <summary>Runs steps (with their branches) in order inside a run, exactly as the action editor would.</summary>
+    /// <summary>
+    /// Runs steps (with their branches) in order inside a run, exactly as the action editor would. A failure in this list
+    /// itself always reaches the code that asked for it, which decides what to do.
+    /// </summary>
     internal Task<FlowOutcome> RunStepsAsync(ActionRunContext context, IReadOnlyList<SubActionDefinition> steps, CancellationToken ct) =>
-        RunChainAsync(context, steps, ct);
+        RunChainCoreAsync(context, steps, ct);
 
     private async Task<FlowOutcome> RunStepAsync(ActionRunContext context, SubActionDefinition step, CancellationToken ct)
     {
@@ -927,4 +983,7 @@ public sealed class ActionEngine : IDisposable
 
     /// <summary>A sub-action failed; carries "Display name: message" and is not re-wrapped by enclosing containers.</summary>
     internal sealed class SubActionFailedException(string message, Exception? inner = null) : InvalidOperationException(message, inner);
+
+    /// <summary>Actions run each other without end; never carried on after, or every level would try again.</summary>
+    private sealed class NestingLimitException(string message) : InvalidOperationException(message);
 }

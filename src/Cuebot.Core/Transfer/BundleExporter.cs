@@ -78,12 +78,16 @@ public static class BundleExporter
             }
         }
 
+        // Who gets the file has to read it for themselves.
+        var copies = actions.Select(Json.Clone).ToList();
+        foreach (var copy in copies) copy.Review = ActionReview.Unapproved(copy.Review);
+
         var header = Json.Clone(selection.Header);
         if (header.Generator.Length == 0) header.Generator = "Cuebot " + AppVersion.Current;
         return new TransferBundle
         {
             Header = header,
-            Actions = actions.Select(Json.Clone).ToList(),
+            Actions = copies,
             Queues = queues.Select(Json.Clone).ToList(),
             Commands = commands.Where(c => commandIds.Contains(c.Id)).Select(Json.Clone).ToList(),
             Timers = profile.Timers.Where(t => timerIds.Contains(t.Id)).Select(Json.Clone).ToList(),

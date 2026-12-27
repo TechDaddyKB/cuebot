@@ -22,7 +22,9 @@ public sealed partial class CommandService
         var targets = engine?.Actions.Where(a => a.Enabled && a.Triggers.Any(t => t.Enabled &&
             string.Equals(t.Type, TriggeredEvent, StringComparison.OrdinalIgnoreCase) &&
             _live.Allows(t.OnlyWhileLive, t.LivePlatforms) &&
-            CommandTriggers.Matches(args, t.Settings.GetValueOrDefault("command") ?? ""))).ToArray() ?? [];
+            CommandTriggers.Matches(args, t.Settings.GetValueOrDefault("command") ?? "")) &&
+            // A locked action made for this command has already held it back. One that listens to every command must not.
+            engine.WhyBlocked(a) is null).ToArray() ?? [];
         var admission = engine is not null && targets.Length == 0 && string.IsNullOrWhiteSpace(command.Reply)
             ? new CommandAdmission(new("There isn't an action or reply ready for this command."))
             : _requirements.Value.CheckAndCharge(command, chat, match, targets);

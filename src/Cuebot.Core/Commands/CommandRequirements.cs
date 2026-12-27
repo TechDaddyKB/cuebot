@@ -11,6 +11,12 @@ public interface ICommandActionReadiness
     bool CanStart(ActionDefinition action);
 }
 
+/// <summary>An action that waits for the streamer's approval costs nobody anything (<see cref="ActionReadiness"/>).</summary>
+internal sealed class ReviewedActions(ProfileService profile) : ICommandActionReadiness
+{
+    public bool CanStart(ActionDefinition action) => ActionReadiness.Of(profile.Snapshot, action) is null;
+}
+
 /// <summary>Null means the named rank or system isn't available.</summary>
 public interface ICommandRanks
 {

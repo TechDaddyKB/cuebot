@@ -1,0 +1,136 @@
+using System.Security.Cryptography;
+using System.Text;
+using Cuebot.Core.Transfer;
+
+namespace Cuebot.Core.Actions;
+
+/// <summary>
+/// The saved review of an imported action. An action that has one does not start until the streamer approves it, and
+/// again when a risky step is added or changed after that. Actions without one are never locked.
+/// </summary>
+public sealed class ActionReview
+{
+    /// <summary>The streamer read the action and approved it. JSON: "approved".</summary>
+    public bool Approved { get; set; }
+
+    /// <summary>The risky steps that were read, by <see cref="StepApproval.HashOf"/> of what they were then. JSON: "approvedSteps".</summary>
+    public List<string> ApprovedSteps { get; set; } = [];
+
+    /// <summary>
+    /// What an action from outside (a file, the API, pasted text, a mod) keeps of the review it says it has: that it needs
+    /// one, never that it passed it.
+    /// </summary>
+    public static ActionReview? Unapproved(ActionReview? claimed) => claimed is null ? null : new ActionReview();
+}
+
+/// <summary>Why a step has to be approved by itself.</summary>
+public enum StepApprovalKind { Script, Program, Input, File, WebRequest, Device, WidgetCode, RawRequest, Other }
+
+/// <summary>A step that has to be read before the action may run.</summary>
+/// <param name="Hash">Stands for the step as it is now; approving it approves nothing else.</param>
+public sealed record StepToApprove(Guid StepId, string Type, StepApprovalKind Kind, string Hash);
+
+/// <summary>
+/// Which steps of a reviewed action need their own approval, and whether they have it. Built on <see cref="StepRiskCatalog"/>:
+/// every step that is never available to mods counts, and so do web requests, devices and other apps. Switched-off steps
+/// count too: switching one on must not start something nobody read.
+/// </summary>
+public static class StepApproval
+{
+    /// <summary>The kind of a step type, or null when it needs no approval of its own (chat, sounds, scenes, logic, points...).</summary>
+    public static StepApprovalKind? KindOf(string? typeId)
+    {
+        var type = typeId ?? "";
+        bool Is(string id) => type.Equals(id, StringComparison.OrdinalIgnoreCase);
+        bool In(string module) => type.StartsWith(module, StringComparison.OrdinalIgnoreCase);
+
+        if (In("code.")) return StepApprovalKind.Script;
+        if (Is("core.runProgram")) return StepApprovalKind.Program;
+        if (In("input.")) return StepApprovalKind.Input;
+        if (ImportReview.RawRequests.Contains(type)) return StepApprovalKind.RawRequest;
+        if (Is("obs.triggerHotkey") || Is("obs.triggerHotkeyKeys")
+            || ((In("goxlr.") || In("wavelink.")) && StepRiskCatalog.ForStep(type) != StepRisk.Basic)) return StepApprovalKind.Device;
+        if (Is("obs.setBrowserUrl") || Is("slobs.setBrowserUrl") || Is("meldstudio.setBrowserLayerUrl")) return StepApprovalKind.WebRequest;
+        if (Is("obs.setImageFile") || Is("obs.setMediaFile")) return StepApprovalKind.File;
+        if (Is("core.httpRequest") || Is("core.udpBroadcast") || In("websocket.") || In("remote.") || In("ifttt.")
+            || (In("discord.") && type.Contains("webhook", StringComparison.OrdinalIgnoreCase))) return StepApprovalKind.WebRequest;
+        if (Is("fourthwall.sendThankYou") || Is("obs.screenshot") || Is("obs.setRecordDirectory") || Is("desktop.getClipboard") || Is("desktop.setClipboard")
+            || Is("core.fileExists") || Is("core.deleteFile") || Is("core.writeFile") || In("core.read")) return StepApprovalKind.File;
+
+        return StepRiskCatalog.ForStep(type) switch
+        {
+            StepRisk.Never => StepApprovalKind.Other,
+            // What is left at this level in Cuebot itself (variables, running actions, decks, listening) stays inside Cuebot.
+            StepRisk.TrustedTech when !In("core.") && !In("decks.") && !In("voiceControl.") => StepApprovalKind.Device,
+            _ => null,
+        };
+    }
+
+    /// <summary>What such a step can do, in a short sentence.</summary>
+    public static string Reason(StepApprovalKind kind) => kind switch
+    {
+        StepApprovalKind.Script => "Runs script code on your computer.",
+        StepApprovalKind.Program => "Runs a program on your computer.",
+        StepApprovalKind.Input => "Presses keys or moves the mouse.",
+        StepApprovalKind.File => "Reads or changes files or the clipboard on your computer.",
+        StepApprovalKind.WebRequest => "Sends requests to the internet or to devices on your network.",
+        StepApprovalKind.Device => "Controls a device or another app.",
+        StepApprovalKind.WidgetCode => "Brings its own widget code.",
+        StepApprovalKind.RawRequest => "Sends raw requests to another app, which can do anything that app can.",
+        _ => "Changes things on your computer that Cuebot cannot check.",
+    };
+
+    /// <summary>
+    /// A hash of what the step does: its type and settings. Its place, id, on/off state and the steps inside it are left
+    /// out: moving or switching a step the streamer read changes nothing about it, and inner steps have their own hash.
+    /// </summary>
+    public static string HashOf(SubActionDefinition step)
+    {
+        using var buffer = new MemoryStream();
+        using (var writer = new BinaryWriter(buffer, Encoding.UTF8, leaveOpen: true))
+        {
+            writer.Write((step.Type ?? "").ToLowerInvariant());
+            foreach (var (key, value) in (step.Parameters ?? []).OrderBy(p => p.Key, StringComparer.Ordinal))
+            {
+                writer.Write(key);
+                writer.Write(value ?? "");
+            }
+        }
+        return Convert.ToHexStringLower(SHA256.HashData(buffer.GetBuffer().AsSpan(0, (int)buffer.Length)));
+    }
+
+    /// <summary>The risky steps of these steps and of everything inside them, in order.</summary>
+    public static IEnumerable<StepToApprove> Risky(IEnumerable<SubActionDefinition?>? steps)
+    {
+        foreach (var step in steps ?? [])
+        {
+            if (step is null) continue;
+            if (KindOf(step.Type) is { } kind) yield return new StepToApprove(step.Id, step.Type ?? "", kind, HashOf(step));
+            foreach (var inner in (step.Branches ?? []).Values.SelectMany(Risky)) yield return inner;
+        }
+    }
+
+    /// <summary>The risky steps nobody approved as they are now. Empty for an action without a review.</summary>
+    public static IReadOnlyList<StepToApprove> Pending(ActionDefinition action) => Pending(action, action.SubActions);
+
+    /// <summary>The same for some of the action's steps.</summary>
+    public static IReadOnlyList<StepToApprove> Pending(ActionDefinition action, IEnumerable<SubActionDefinition> steps)
+    {
+        if (action.Review is not { } review) return [];
+        var approved = review.ApprovedSteps ?? [];
+        return Risky(steps).Where(s => !approved.Contains(s.Hash, StringComparer.Ordinal)).ToArray();
+    }
+
+    /// <summary>The action waits for its (first or next) approval.</summary>
+    public static bool IsLocked(ActionDefinition action) => action.Review is { } review && (!review.Approved || Pending(action).Count > 0);
+
+    /// <summary>
+    /// The streamer approves the action. <paramref name="read"/> are the hashes of the risky steps they were shown and
+    /// approved: a step that was changed meanwhile, or not approved, keeps the action locked.
+    /// </summary>
+    public static void Approve(ActionDefinition action, IEnumerable<string> read)
+    {
+        if (action.Review is not { } review) return;
+        action.Review = new ActionReview { Approved = true, ApprovedSteps = (review.ApprovedSteps ?? []).Union(read, StringComparer.Ordinal).ToList() };
+    }
+}

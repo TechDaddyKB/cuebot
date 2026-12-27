@@ -75,6 +75,9 @@ Runs another action from this one, like calling a helper. Good for reusing the s
 | --- | --- |
 | **Action** | The other action's name, exactly as in your Actions list, like "Play alert sound". A wrong name gives an error. |
 | **Wait for it to finish** | Ticked: this action waits until the other one is done before the next step. Unticked: both run at the same time. Starts as: `true`. |
+| **Values to pass** | Extra variables for the other action, one name=value per line, like "prize=%item%". The other action then has %prize%. It still gets all variables of this action too. |
+| **Skip if the action is off** | Ticked: if the other action is switched off, this step does nothing and the next step goes on. Unticked: the other action runs even when it is off. Starts as: `false`. |
+| **Use the action's queue** | Ticked: the other action waits for its turn in its own queue. This only works when "Wait for it to finish" is not ticked. Starts as: `false`. |
 
 <small>Type id: `core.runAction`</small>
 

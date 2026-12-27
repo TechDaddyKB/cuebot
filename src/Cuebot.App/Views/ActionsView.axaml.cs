@@ -57,6 +57,7 @@ public partial class ActionsView : UserControl
     {
         var narrow = Bounds.Width < NarrowWidth;
         FoldTriggerPane(narrow);
+        ReviewScroll.MaxHeight = Bounds.Height < ShortHeight ? 132 : 200;
         ShowTriggerColumn(!narrow && !FlowchartTab.IsSelected);
         DockPanel.SetDock(GraphDetails, narrow ? Dock.Bottom : Dock.Right);
         GraphDetails.Width = narrow ? double.NaN : 330;

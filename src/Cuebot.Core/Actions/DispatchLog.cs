@@ -39,7 +39,7 @@ public sealed class DispatchRecord(BotEvent e, IReadOnlyList<DispatchDecision> d
     public IReadOnlyList<string> Explain(DispatchDecision decision, ExplainLimit? limit = null) => decision.Outcome switch
     {
         DispatchOutcome.Filtered => FilterProbe.Explain(decision.Type, decision.Trigger, Event, limit),
-        DispatchOutcome.HeldBack when decision.Detail is { } detail => [detail],
+        DispatchOutcome.HeldBack or DispatchOutcome.Locked when decision.Detail is { } detail => [detail],
         DispatchOutcome.Failed => [$"Checking its settings failed: {decision.Detail}"],
         _ => [TriggerEvaluator.Text(decision.Outcome)],
     };

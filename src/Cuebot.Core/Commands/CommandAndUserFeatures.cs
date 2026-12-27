@@ -33,12 +33,13 @@ internal static class CommandAndUserFeatures
         });
         services.AddSingleton<IPeriodicService>(sp => sp.GetRequiredService<Chat.AccountStandings>());
         services.AddSingleton<CooldownTracker>();
+        services.AddSingleton<ICommandActionReadiness, ReviewedActions>();
         services.AddSingleton<CommandRequirements>();
         services.AddSingleton(sp => new CommandService(sp.GetRequiredService<CommandStore>(), sp.GetRequiredService<GroupStore>(),
             sp.GetRequiredService<EventBus>(), sp.GetRequiredService<AppLog>(), status: sp.GetRequiredService<ViewerStatusCache>(),
             standings: sp.GetRequiredService<Chat.AccountStandings>(), live: sp.GetRequiredService<Chat.StreamLiveState>(),
             requirements: sp.GetRequiredService<CommandRequirements>, engine: sp.GetRequiredService<ActionEngine>,
-            cooldowns: sp.GetRequiredService<CooldownTracker>()));
+            cooldowns: sp.GetRequiredService<CooldownTracker>(), profile: sp.GetRequiredService<ProfileService>()));
         // Created at start-up with the other periodic services, so replies work before any page is opened.
         services.AddSingleton<IPeriodicService>(sp => new CommandReplier(sp.GetRequiredService<CommandStore>(),
             sp.GetRequiredService<Chat.ChatHub>(), sp.GetRequiredService<EventBus>(), sp.GetRequiredService<AppLog>(),

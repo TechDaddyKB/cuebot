@@ -427,7 +427,8 @@ public static class OpenApiDocument
         ["Action"] = Obj(
             ("id", Str("uuid; generated when missing")), ("name", Str()), ("group", Str()), (Enabled, Bool()),
             (KeyQueue, Str("Action queue name; empty = Default")), ("concurrent", Bool()), ("randomAction", Bool()),
-            ("concurrentSubActions", Bool()), ("alwaysRun", Bool()), ("excludeFromHistory", Bool()),
+            ("concurrentSubActions", Bool()), ("alwaysRun", Bool()), ("excludeFromHistory", Bool()), ("continueAfterFailure", Bool()),
+            ("review", Obj(("approved", Bool()), ("approvedSteps", Arr(Str())))),
             ("triggers", Arr(Ref("Trigger"))), ("subActions", Arr(Ref("SubAction"))), ("layout", Ref("NodeLayout"))),
         ["Trigger"] = Obj(("id", Str()), ("type", Str("A trigger type id from GET /triggers")), (Enabled, Bool()),
             ("settings", new JsonObject { ["type"] = TypeObject, [KeyAdditionalProperties] = Str() }),

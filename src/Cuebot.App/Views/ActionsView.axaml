@@ -270,6 +270,10 @@
                               ToolTip.Tip="This action is switched off: nothing starts it. Switch it on at the top of its editor, or with Ctrl+O in this list.">
                         <TextBlock Text="Off" />
                       </Border>
+                      <Border x:Name="LockedBadge" DockPanel.Dock="Right" Classes="offBadge" Margin="6,0,0,0" IsVisible="{Binding Review.IsBlocked}"
+                              ToolTip.Tip="{Binding Review.Tip}">
+                        <TextBlock Text="Locked" />
+                      </Border>
                       <StackPanel Opacity="{Binding Enabled, Converter={x:Static vm:EditorConverters.EnabledOpacity}}">
                         <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                         <TextBlock Classes="muted" FontSize="12" Text="{Binding TriggerSummary}" TextTrimming="CharacterEllipsis" />
@@ -380,6 +384,8 @@
                                   ToolTip.Tip="Start even while the action's queue is paused" />
                         <CheckBox Content="Exclude from history" IsChecked="{Binding SelectedAction?.ExcludeFromHistory}"
                                   ToolTip.Tip="Keep runs out of the Pending and History lists" />
+                        <CheckBox x:Name="CarryOn" Content="Carry on after a failed step" IsChecked="{Binding SelectedAction?.ContinueAfterFailure}"
+                                  ToolTip.Tip="A step that fails ends only the list it is in, like one branch or one group. The steps after that list still run. History still shows the run as failed." />
                       </StackPanel>
                     </Flyout>
                   </DropDownButton.Flyout>
@@ -389,6 +395,43 @@
                          IsVisible="{Binding LastRunResult, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
               <TextBlock x:Name="EditStatusText" Text="{Binding EditStatus}" Classes="muted" FontSize="12" TextTrimming="CharacterEllipsis"
                          IsVisible="{Binding EditStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            </StackPanel>
+          </Border>
+
+          <!-- An imported action waits here until the streamer read and approved it. -->
+          <Border x:Name="ReviewPanel" DockPanel.Dock="Top" Classes="card" Margin="12,10,12,0" Padding="12" IsVisible="{Binding SelectedAction?.Review.IsBlocked, FallbackValue=False, TargetNullValue=False}">
+            <StackPanel DataContext="{Binding SelectedAction?.Review}" x:DataType="vm:ActionReviewViewModel" Spacing="6">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
+                <Button x:Name="ToggleReview" Grid.Column="1" Content="{Binding ToggleText}" Command="{Binding ToggleCommand}"
+                        Margin="6,0,0,0" ToolTip.Tip="Hide the checklist to read the steps, or open it again." />
+              </Grid>
+              <TextBlock Text="{Binding Text}" Classes="muted" TextWrapping="Wrap" IsVisible="{Binding Expanded}" />
+              <ScrollViewer x:Name="ReviewScroll" MaxHeight="200" IsVisible="{Binding Expanded}">
+                <ItemsControl x:Name="ReviewSteps" ItemsSource="{Binding Steps}" IsVisible="{Binding HasSteps}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:StepApprovalViewModel">
+                      <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,4">
+                        <StackPanel>
+                          <CheckBox IsChecked="{Binding IsRead}" AutomationProperties.Name="{Binding ReadName}"
+                                    ToolTip.Tip="Tick this when you have read the step and it is fine.">
+                            <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
+                          </CheckBox>
+                          <TextBlock Text="{Binding Reason}" Classes="error" FontSize="12" TextWrapping="Wrap" Margin="28,0,0,0" />
+                        </StackPanel>
+                        <Button Grid.Column="1" Content="Show" Command="{Binding ShowCommand}" VerticalAlignment="Top" Margin="8,0,12,0"
+                                AutomationProperties.Name="{Binding ShowName}" ToolTip.Tip="Opens this step below, so you can read it." />
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+              <StackPanel IsVisible="{Binding Expanded}">
+                <Button x:Name="ApproveButton" Content="Approve" Classes="accent" Command="{Binding ApproveCommand}" IsVisible="{Binding IsLocked}"
+                      ToolTip.Tip="Allow this action to run with these settings. Cuebot asks again if you change a listed step." />
+                <Button x:Name="OpenLockedButton" Content="{Binding OpenText}" Command="{Binding OpenLockedCommand}" IsVisible="{Binding IsDependent}"
+                      ToolTip.Tip="Goes to the action you still have to approve." />
+              </StackPanel>
             </StackPanel>
           </Border>
 

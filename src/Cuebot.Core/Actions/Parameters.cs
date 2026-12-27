@@ -12,6 +12,9 @@ public sealed record ParameterDescriptor(string Key, string Label, ParameterKind
 {
     public string DefaultValue { get; init; } = "";
 
+    /// <summary>The editor leaves the setting out of saved steps while it has its default value.</summary>
+    public bool OmitDefault { get; init; }
+
     /// <summary>Fixed options for <see cref="ParameterKind.Choice"/>.</summary>
     public IReadOnlyList<string> Choices { get; init; } = [];
 

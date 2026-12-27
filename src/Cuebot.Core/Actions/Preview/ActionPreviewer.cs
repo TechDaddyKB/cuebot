@@ -92,7 +92,7 @@ internal sealed class PreviewRun
         if (action.ConcurrentSubActions)
         {
             SkipTurnedOff(action.SubActions);
-            return Together(action.SubActions.Where(s => s.Enabled).Select(s => (IReadOnlyList<SubActionDefinition>)[s]).ToArray(), scope);
+            return Listed(Together(action.SubActions.Where(s => s.Enabled).Select(s => (IReadOnlyList<SubActionDefinition>)[s]).ToArray(), scope, oneList: true));
         }
         return Chain(action.SubActions, scope);
     }
@@ -103,8 +103,13 @@ internal sealed class PreviewRun
             if (!step.Enabled) Skip(step, "Turned off");
     }
 
+    /// <summary>How a list of steps ended, for the list around it (<see cref="ActionDefinition.ContinueAfterFailure"/>).</summary>
+    private PreviewFlow Listed(PreviewFlow flow) => _action.ContinueAfterFailure ? flow.CarriedOn() : flow;
+
     /// <summary>Steps in order. Takes over the scope.</summary>
-    public PreviewFlow Chain(IReadOnlyList<SubActionDefinition> steps, PreviewScope scope)
+    public PreviewFlow Chain(IReadOnlyList<SubActionDefinition> steps, PreviewScope scope) => Listed(ChainCore(steps, scope));
+
+    private PreviewFlow ChainCore(IReadOnlyList<SubActionDefinition> steps, PreviewScope scope)
     {
         var ends = new PreviewFlow();
         var maybe = _maybe;
@@ -286,12 +291,14 @@ internal sealed class PreviewRun
         var total = even ? pickable.Length : pickable.Sum(s => s.Weight);
         return Ways(scope, pickable.Select(s => (
             string.Create(System.Globalization.CultureInfo.InvariantCulture, $"One of {pickable.Length}, chance {(even ? 1 : s.Weight) / total:0%}"),
-            (Func<PreviewScope, PreviewFlow>)(way => Step(s, way)))).ToArray());
+            (Func<PreviewScope, PreviewFlow>)(way => Listed(Step(s, way))))).ToArray());
     }
 
     /// <summary>Chains that run at the same time: their own copies of the variables, merged in lane order.</summary>
-    public PreviewFlow Together(IReadOnlyList<IReadOnlyList<SubActionDefinition>> lanes, PreviewScope scope)
+    /// <param name="oneList">The lanes are the steps of one list, so a failure ends all of them.</param>
+    public PreviewFlow Together(IReadOnlyList<IReadOnlyList<SubActionDefinition>> lanes, PreviewScope scope, bool oneList = false)
     {
+        PreviewFlow Lane(IReadOnlyList<SubActionDefinition> lane, PreviewScope from) => oneList ? ChainCore(lane, from) : Chain(lane, from);
         var used = lanes.Where(lane => lane.Any(s => s.Enabled)).ToArray();
         if (used.Length == 0) return PreviewFlow.Done(scope);
 
@@ -304,7 +311,7 @@ internal sealed class PreviewRun
             {
                 var shared = scope.Clone();
                 foreach (var lane in used)
-                    if (Chain(lane, scope.Clone()).Any() is { } after) shared.LoseGlobalsLike(after);
+                    if (Lane(lane, scope.Clone()).Any() is { } after) shared.LoseGlobalsLike(after);
                 settled = shared.Matches(scope);
                 scope = shared;
             }
@@ -322,7 +329,7 @@ internal sealed class PreviewRun
             for (var i = 0; i < used.Length; i++)
             {
                 _lane = used.Length > 1 ? i + 1 : outer;
-                flows[i] = Chain(used[i], scope.Clone());
+                flows[i] = Lane(used[i], scope.Clone());
             }
         }
         finally
@@ -532,6 +539,9 @@ internal sealed class PreviewCall(PreviewRun run, IStepPreview preview, SubActio
             if (string.Equals(choice, trimmed, StringComparison.OrdinalIgnoreCase)) return new PreviewString(choice, null);
         return setting.OpenList ? new PreviewString(trimmed, null) : text;
     }
+
+    /// <summary>A setting as it was typed, for a step that fills in the variables itself.</summary>
+    public string Raw(string key) => step.Parameters.GetValueOrDefault(key) ?? "";
 
     public PreviewString Resolve(string template) => run.Text(template, Scope);
 

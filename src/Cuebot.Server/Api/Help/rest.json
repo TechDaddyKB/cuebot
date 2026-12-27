@@ -430,6 +430,8 @@
     "Action.concurrentSubActions": "true: start all top steps at the same time instead of one after another. Ignored when randomAction is true.",
     "Action.alwaysRun": "true: the action still starts while its queue is paused.",
     "Action.excludeFromHistory": "true: runs of this action are left out of the history and the pending list. Good for actions that run very often.",
+    "Action.continueAfterFailure": "true: a step that fails ends only the list it is in (a branch, a group, one round of a loop), and the steps after that list still run. The run still counts as failed. Left out: a failed step ends the whole action.",
+    "Action.review": "Only on imported actions that somebody must read first. Until the streamer approves the action in Cuebot, it does not start. You can read this, but what you send here is not used to approve an action.",
     "Action.triggers": "What starts the action, like a follow or a chat command. Each one has a type and its settings. With no triggers it only runs when you or another action start it.",
     "Action.subActions": "The steps the action does, in order, like \"send a chat message\" then \"wait 2 seconds\". Steps can hold more steps in their branches.",
     "Command.id": "The command's id, a long code. Leave it out for a new command and Cuebot makes one.",

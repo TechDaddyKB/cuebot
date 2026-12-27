@@ -21,6 +21,7 @@ public static class PreviewRequests
     private static ActionDefinition Copy(ActionDefinition a) => new()
     {
         Id = a.Id, Name = a.Name, Enabled = a.Enabled, Queue = a.Queue, RandomAction = a.RandomAction, ConcurrentSubActions = a.ConcurrentSubActions,
+        ContinueAfterFailure = a.ContinueAfterFailure,
         SubActions = [.. a.SubActions.Select(Copy)],
     };
 
