@@ -35,6 +35,7 @@ internal sealed class PreparedViewers
 
 public sealed partial class ImportedViewers
 {
+    private const string OwnStrikes = "You changed these strikes in Cuebot, so they stay as you set them.";
     private const string Erased = "You had them erased in Cuebot, or YouTube's rules did, so they stay away.";
     private static readonly TimeSpan AskAgain = TimeSpan.FromDays(7);
     private static readonly TimeSpan AskAgainNow = TimeSpan.FromHours(1);
@@ -160,9 +161,10 @@ public sealed partial class ImportedViewers
     {
         var (people, decisions) = (prepared.People, prepared.Decisions);
         var columns = prepared.Columns;
-        // One more for the minutes.
-        var written = new decimal[columns.Length + 1];
-        var waiting = new decimal[columns.Length + 1];
+        // Two more for the minutes and the strikes.
+        var (minutes, strikes) = (columns.Length, columns.Length + 1);
+        var written = new decimal[columns.Length + 2];
+        var waiting = new decimal[columns.Length + 2];
         var lost = new Dictionary<(int, string), (long Count, decimal Sum)>();
         long comes = 0, merged = 0;
         var waits = new SortedDictionary<ViewerWaitReason, long>();
@@ -181,8 +183,14 @@ public sealed partial class ImportedViewers
                 else if (d.Fate == ViewerFate.Waits) waiting[i] += amount;
                 else Lose(i, d.Why, 1, amount);
             }
+            if (d.Person.Strikes <= 0) continue;
+            if (d.Fate == ViewerFate.Waits) waiting[strikes] += d.Person.Strikes;
+            else if (d.Fate == ViewerFate.LeftOut) Lose(strikes, d.Why, 1, d.Person.Strikes);
+            else if (change.StrikesFrom.GetValueOrDefault(KeyOf(d.Accounts[0])) != d.Person.Id) Lose(strikes, ViewerPeople.RepeatedStrikes, 1, d.Person.Strikes);
+            else if (change.StrikesKeptFor.Contains(KeyOf(d.Accounts[0]))) Lose(strikes, OwnStrikes, 1, d.Person.Strikes);
+            else written[strikes] += d.Person.Strikes;
         }
-        foreach (var loss in people.Losses.Where(l => l.Currency != -2)) Lose(loss.Currency < 0 ? columns.Length : loss.Currency, loss.Why, loss.Count, loss.Sum);
+        foreach (var loss in people.Losses.Where(l => l.Currency != -2)) Lose(loss.Currency switch { -1 => minutes, -3 => strikes, var at => at }, loss.Why, loss.Count, loss.Sum);
         var gone = people.Losses.Where(l => l.Currency == -2).Select(l => new ViewerImportSum("Points that no longer exist", l.Sum, 0, 0, [new(l.Why, l.Count, l.Sum)]));
         return new ViewerImportPreview
         {
@@ -190,7 +198,8 @@ public sealed partial class ImportedViewers
             StrikesWaiting = change.After.Waiting.Count(w => w.Strikes > 0),
             Entries = people.Rows, Written = comes, Merged = merged,
             Waiting = [.. waits.Select(w => new ViewerImportCount(WhyWaiting(w.Key), w.Value))], LeftOut = [.. outs.Select(o => new ViewerImportCount(o.Key, o.Value))],
-            Points = [.. columns.Select((c, i) => Sum(i, c.Name, people.Totals[i])), .. gone], Minutes = Sum(columns.Length, "Watch time in minutes", people.Minutes),
+            Points = [.. columns.Select((c, i) => Sum(i, c.Name, people.Totals[i])), .. gone], Minutes = Sum(minutes, "Watch time in minutes", people.Minutes),
+            Strikes = Sum(strikes, "Strikes", people.StrikeTotal),
             YouTubeToCheck = ToCheck(prepared.Decisions).Count(), NotNumbers = notNumbers, ChangedInCuebot = change.Dropped,
             Links = change.LinksMade, LinksKept = change.LinksKept, LinksWaiting = decisions.Count(d => d.Link is not null),
             Notes = change.NotesMade, NotesKept = change.NotesKept, Excluded = decisions.Count(d => d.Fate == ViewerFate.Written && d.Person.Excluded),

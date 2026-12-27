@@ -214,10 +214,14 @@ public sealed class MoveAfterPageTests : IAsyncDisposable
     {
         var hello = _p.Source.AddCommand("CustomCommandModel", 0, new() { ["Name"] = "Hello" }, [MovePage.Say("Hi")]);
         _p.Source.AddViewer("88", "kim", fields: new() { ["ModerationStrikes"] = 1 });
+        _p.Source.AddViewer("88", "kim", fields: new() { ["ModerationStrikes"] = 1 });
         _p.AddWaiting("ada", 9, new() { ["ModerationStrikes"] = 3, ["EntranceCommandID"] = hello });
         await _p.OpenAsync();
         Assert.Contains("1 viewer gets their strikes in Auto-moderation.", _p.Import.ViewerLines);
         Assert.Contains("1 viewer with strikes waits.", _p.Import.ViewerLines);
+        Assert.Contains("Strikes: 1 of 5 come in, 3 wait, 1 stay out.", _p.Import.ViewerLines);
+        Assert.Contains(_p.Import.ViewerLines, l => l.StartsWith("Strikes: 1 stay out. The same viewer was saved more than once.", StringComparison.Ordinal));
+        Assert.Contains("1 more entry belongs to one of them. Its points and watch time are added.", _p.Import.ViewerLines);
         await _p.Import.ImportAsync();
         await _p.After.RefreshAsync();
         await _p.After.ShowWaitingCommand.ExecuteAsync(null);
