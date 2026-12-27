@@ -15,7 +15,7 @@
     {"key":"10:TextToSpeech/9 ElevenLabs (was 7)","status":"kept","reason":"kept_step","plan":"notPlanned","sensitive":true},
     {"key":"11:WebRequest/0 PlainText","status":"needsYou","targets":[{"kind":"subAction","id":"core.httpRequest"}],"reason":"action_needs_review","reasonArg":"web request","plan":"phase1.9","sensitive":true},
     {"key":"11:WebRequest/1 JSONToSpecialIdentifiers","status":"needsYou","targets":[{"kind":"subAction","id":"core.httpRequest"},{"kind":"subAction","id":"core.jsonGetValue"}],"reason":"action_needs_review","reasonArg":"web request","plan":"phase1.9","sensitive":true},
-    {"key":"12:SpecialIdentifier/set","status":"planned","targets":[{"kind":"subAction","id":"core.setArgument"},{"kind":"subAction","id":"core.setGlobal"}],"reason":"action_planned_small_step","reasonArg":"text functions and variables","plan":"phase1.8"},
+    {"key":"12:SpecialIdentifier/set","status":"differs","targets":[{"kind":"subAction","id":"core.setArgument"},{"kind":"subAction","id":"core.setGlobal"}],"reason":"action_adapted","reasonArg":"other function syntax; date answers are in English","plan":"done"},
     {"key":"13:File/0 Save","status":"needsYou","targets":[{"kind":"subAction","id":"core.writeFile"}],"reason":"action_needs_review","reasonArg":"local file access","plan":"phase1.9","sensitive":true},
     {"key":"13:File/1 Append","status":"needsYou","targets":[{"kind":"subAction","id":"core.writeFile"}],"reason":"action_needs_review","reasonArg":"local file access","plan":"phase1.9","sensitive":true},
     {"key":"13:File/10 Count lines","status":"needsYou","targets":[{"kind":"subAction","id":"core.readLines"}],"reason":"action_needs_review","reasonArg":"local file access","plan":"phase1.9","sensitive":true},

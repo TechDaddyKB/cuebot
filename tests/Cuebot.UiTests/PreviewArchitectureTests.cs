@@ -62,7 +62,7 @@ public sealed class PreviewArchitectureTests : IAsyncLifetime
 
     /// <summary>Single members of types that could do more.</summary>
     private static readonly HashSet<string> PlainMembers =
-        ["System.Type.GetTypeFromHandle", "System.Type.op_Equality", "System.AppContext.TryGetSwitch", "System.AppContext.GetData", "System.Uri.EscapeDataString"];
+        ["System.Type.GetTypeFromHandle", "System.Type.op_Equality", "System.AppContext.TryGetSwitch", "System.AppContext.GetData", "System.Uri.EscapeDataString", "System.Uri.UnescapeDataString"];
 
     private static string Name(Type type)
     {
