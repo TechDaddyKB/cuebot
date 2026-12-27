@@ -3,12 +3,18 @@ using Cuebot.Core.Chat;
 using Cuebot.Core.Points;
 using Cuebot.Core.Transfer.Profile.Reports;
 using Cuebot.Core.Users;
+using Cuebot.Core.Users.WatchTime;
 
 namespace Cuebot.Core.Transfer.Profile.Import;
 
 internal sealed partial class SourceTextField
 {
-    private sealed record Person(string Login, string Display, string Id, string? Prefix, UserRecord? Saved);
+    private sealed record Person(string Login, string Display, string Id, string? Prefix, UserRecord? Saved)
+    {
+        /// <summary>The platform of somebody who is not on the viewer list, when it is not that of the action.</summary>
+        public string? Site { get; init; }
+    }
+
     private readonly Dictionary<string, Person?> _people = new(StringComparer.Ordinal);
     private IEnumerable<UserRecord> Present => (run.Present.Value ?? []).Where(u => !u.IsBotAccount);
 
@@ -26,6 +32,14 @@ internal sealed partial class SourceTextField
             var pool = Present.Where(u => who == "random" || u.Roles.HasFlag(ChatRoles.Subscriber)).ToArray();
             return pool.Length == 0 ? null : Saved(pool[context.Globals.Text.Random.Next(pool.Length)]);
         }
+        if (who is "randomregular" or "randomanyregular")
+        {
+            var any = who == "randomanyregular";
+            var regulars = run.Watch?.Regulars(absentToo: any, any ? Platform : null) ?? [];
+            return regulars.Count == 0 ? null : Watched(regulars[context.Globals.Text.Random.Next(regulars.Count)]);
+        }
+        if (who == "toptime")
+            return run.Watched.Value?.FirstOrDefault() is { } first && run.Watch is { } watch ? Watched(watch.Get(first.Platform, first.UserId, first.UserName)) : null;
         if (who == "target" && Same(Arg("hasNoTarget"), "true")) return null;
         var prefix = who switch
         {
@@ -65,6 +79,12 @@ internal sealed partial class SourceTextField
         return string.IsNullOrEmpty(login) && id.Length == 0 ? null : new(login ?? "", display ?? record?.DisplayName ?? "", id, prefix, record);
     }
 
+    private Person Watched(WatchTimeStanding s)
+    {
+        if (run.Services.Users?.Get(s.Platform, s.UserId) is { } u) return new(u.UserName, u.DisplayName, u.UserId, null, u);
+        return new(s.UserName, s.UserName, s.UserId, null, null) { Site = AccountLinks.DisplayName(s.Platform) };
+    }
+
     private string LoginWord(string who)
     {
         var index = who == "target" ? 1 : TextCodes.Number(who[3..]) ?? 0;
@@ -78,7 +98,7 @@ internal sealed partial class SourceTextField
         if (person is null) return null;
         var suffix = name[(at + 4)..];
         var id = person.Id;
-        var platform = person.Saved?.Platform ?? Platform;
+        var platform = person.Saved?.Platform ?? person.Site ?? Platform;
         // "createdAt", "title" or "game" of an event are about a quote or a poll, never about the person who caused it.
         string? Get(string key) => (person.Prefix is { } prefix && !(prefix.Length == 0 && key is "CreatedAt" or "Title" or "Game" or "IsLive")
             ? Arg(prefix + key) : null) ?? (id.Length == 0 ? null : run.Read(platform, "id:" + id, key));
@@ -117,6 +137,10 @@ internal sealed partial class SourceTextField
                 if (string.IsNullOrEmpty(tier) && Same(subscribed, "false")) return "Not Subscribed";
                 if (tier is null && Same(platform, "Kick") && Get("Months") is not null) return suffix == "subtier" ? "1" : "Tier 1";
                 return tier switch { "1" or "1000" => "Tier 1", "2" or "2000" => "Tier 2", "3" or "3000" => "Tier 3", _ => tier };
+            case "time": return Watch() is { } w ? HoursAndMinutes(w.Minutes) : null;
+            case "hours": return Watch() is { } h ? (h.Minutes / 60).ToString(Inv) : null;
+            case "mins": return Watch() is { } m ? (m.Minutes % 60).ToString(Inv) : null;   // what is left after the hours
+            case "isregular": return Watch() is { } r ? r.IsRegular ? "True" : "False" : null;
             case "totalchatmessagessent": return saved?.MessageCount.ToString(Inv);
             case "inchat" when id.Length > 0 && run.Services.Users is not null && run.Present.Value is not null:
                 return Present.Any(u => Same(u.Platform, platform) && Same(u.UserId, id)) ? "True" : "False";
@@ -132,6 +156,7 @@ internal sealed partial class SourceTextField
             case "streamtitle": return Get("Title");
             case "streamislive": return Flag(Get("IsLive"));
         }
+        WatchTimeStanding? Watch() => id.Length == 0 || platform.Length == 0 ? null : run.Watch?.Get(platform, id);
         if (suffix.StartsWith("follow", StringComparison.Ordinal))
         {
             if (Date(Get("FollowedAt")) is not { } date || date > _now)
@@ -167,6 +192,15 @@ internal sealed partial class SourceTextField
         }
         if (format is "next" or "nextdisplay") amount = currency.Thresholds.Where(n => n > amount).DefaultIfEmpty().Min();
         return amount.ToString(format.EndsWith("display", StringComparison.Ordinal) ? "N0" : "0", Inv);
+    }
+
+    private static string HoursAndMinutes(long minutes) => FormattableString.Invariant($"{minutes / 60} Hours & {minutes % 60} Mins");
+
+    private string? TimeLeaders(int? count)
+    {
+        if (count is not (>= 1 and <= 100) || run.Watched.Value is not { } board) return null;
+        return board.Count == 0 ? "No users found" : string.Join(", ", board.Take(count.Value)
+            .Select((row, i) => FormattableString.Invariant($"#{i + 1}) {row.UserName} - {HoursAndMinutes(row.Minutes)}")));
     }
 
     private string? Leaders(string name)

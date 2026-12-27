@@ -201,6 +201,7 @@ public sealed class SourceTextFactsTests : IDisposable
         CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("tr-TR");
         _bench.Saw("Twitch", "Ada", "11");
         _bench.Quotes.Add("Hi");
+        _bench.Watch.SetMany([new("twitch", "11", "ada", 725)]);
         foreach (var (key, value) in new Dictionary<string, object?>
         {
             ["message"] = "$username", ["inputCount"] = 3, ["input0"] = "@ada", ["input1"] = "1234", ["input2"] = "a|| |b",
@@ -249,6 +250,7 @@ public sealed class SourceTextFactsTests : IDisposable
             ["usersubplan"] = "Tier 2", ["usersubstreak"] = "3", ["usersubtier"] = "Tier 2", ["usertotalchatmessagessent"] = "1",
             ["adisautomatic"] = "True", ["isanonymous"] = "False", ["goalachieved"] = "True", ["gifthasvisualeffect"] = "False",
             ["obssourcevisible"] = "True", ["obsfiltervisible"] = "False", ["suspicioususertypes"] = "a, b", ["commandname"] = "hug", ["streamyoutubeid"] = "yt1",
+            ["usertime"] = "12 Hours & 5 Mins", ["userhours"] = "12", ["usermins"] = "5", ["userisregular"] = "False",
             ["usertwitchcolor"] = "red", ["usertwitchid"] = "11", ["userurl"] = "https://www.twitch.tv/ada", ["useryoutubeid"] = "$useryoutubeid",
         };
         Assert.Equal(TextCodes.Runtime.Concat(TextCodes.Clock).Order(), expected.Keys.Order());
@@ -265,6 +267,6 @@ public sealed class SourceTextFactsTests : IDisposable
     {
         string[][] lists = [[.. TextCodes.Variables.Keys], [.. TextCodes.Clock], [.. TextCodes.Runtime], [.. TextCodes.Missing]];
         Assert.Equal(lists.Sum(l => l.Length), lists.SelectMany(l => l).Distinct().Count());
-        Assert.Equal((89, 13, 87, 281), (lists[0].Length, lists[1].Length, lists[2].Length, lists[3].Length));
+        Assert.Equal((89, 13, 91, 277), (lists[0].Length, lists[1].Length, lists[2].Length, lists[3].Length));
     }
 }

@@ -6,6 +6,12 @@ namespace Cuebot.Core.Users.WatchTime;
 /// <summary>Reading and changing people's minutes.</summary>
 public sealed partial class WatchTimeService
 {
+    /// <summary>False while watch time has never been used: it is off and nobody has any.</summary>
+    public bool HasData
+    {
+        get { lock (_gate) return _settings.Enabled || _store.All.Count > 0; }
+    }
+
     /// <summary>A person's time over all their linked accounts.</summary>
     public WatchTimeStanding Get(string platform, string userId, string userName = "")
     {
@@ -160,15 +166,17 @@ public sealed partial class WatchTimeService
     /// Regulars who are not left out: the ones watching now, or everybody with <paramref name="absentToo"/>. Empty while
     /// nobody can be a regular.
     /// </summary>
-    public IReadOnlyList<WatchTimeStanding> Regulars(bool absentToo)
+    /// <param name="platform">Only people with an account there; empty = everywhere.</param>
+    public IReadOnlyList<WatchTimeStanding> Regulars(bool absentToo, string? platform = null)
     {
+        platform = string.IsNullOrWhiteSpace(platform) ? null : UserVariables.NormalizePlatform(platform);
         lock (_gate)
         {
             if (_settings.RegularHours <= 0) return [];
             var leftOut = LeftOut();
             var here = absentToo ? null : Here();
             return People().Where(p => IsRegular(p.Minutes) && !p.Accounts.Any(leftOut))
-                .Select(p => (p.Accounts, Shown: here is null ? p.Accounts : p.Accounts.Where(a => here.Contains(a.Key)).ToArray()))
+                .Select(p => (p.Accounts, Shown: p.Accounts.Where(a => here?.Contains(a.Key) != false && (platform is null || a.Platform == platform)).ToArray()))
                 .Where(p => p.Shown.Length > 0)
                 .Select(p => Standing(p.Shown.MaxBy(a => _store.Get(a.Key)?.Minutes ?? 0), p.Accounts)).ToArray();
         }
