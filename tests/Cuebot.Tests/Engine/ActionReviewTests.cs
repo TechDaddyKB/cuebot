@@ -312,7 +312,9 @@ public sealed class ActionReviewTests : IDisposable
     [InlineData("spending.newStream", StepApprovalKind.OwnData)]
     [InlineData("streamTotals.reset", StepApprovalKind.OwnData)]
     [InlineData("streamTotals.removeEvents", StepApprovalKind.OwnData)]
-    [InlineData("points.resetAll", null)]
+    [InlineData("points.resetAll", StepApprovalKind.OwnData)]
+    [InlineData("points.changeMany", StepApprovalKind.OwnData)]
+    [InlineData("points.add", null)]
     [InlineData("obs.setFilterState", null)]
     [InlineData("audio.stopSounds", null)]
     public void Risky_steps_have_a_kind(string type, StepApprovalKind? kind) => Assert.Equal(kind, StepApproval.KindOf(type));
