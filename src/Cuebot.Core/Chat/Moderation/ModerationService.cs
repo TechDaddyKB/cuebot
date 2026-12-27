@@ -483,6 +483,10 @@ public sealed partial class ModerationService : IDisposable
 
     // ---------------------------------------------------------------- safety rules
 
+    /// <summary>Why only the streamer may act against this account (a bot account, a portal member), or null. Quick; roles are not asked.</summary>
+    public string? WhyProtected(string platform, string userId, string userName) =>
+        _protected.Select(p => p.WhyProtected(platform, userId, userName)).FirstOrDefault(why => why is not null);
+
     private async Task<string?> WhyProtectedAsync(ModerationCommand command, CancellationToken ct)
     {
         if (!ModerationCapability.TargetsUser(command.Action) && command.Action != ModerationAction.Delete) return null;
@@ -491,8 +495,7 @@ public sealed partial class ModerationService : IDisposable
         if (command.TargetRoles.HasFlag(ChatRoles.Broadcaster)) return $"{name} is the broadcaster. Only the streamer can do this.";
         if (command.TargetRoles.HasFlag(ChatRoles.Moderator)) return $"{name} is a moderator. Only the streamer can do this.";
         if (command.TargetRoles.HasFlag(ChatRoles.Vip)) return $"{name} is a VIP. Only the streamer can do this.";
-        foreach (var accounts in _protected)
-            if (accounts.WhyProtected(command.Platform, command.TargetUserId, command.TargetName) is { } why) return why;
+        if (WhyProtected(command.Platform, command.TargetUserId, command.TargetName) is { } why) return why;
         if (command.TargetUserId.Length > 0
             && _roles.FirstOrDefault(r => string.Equals(r.Platform, command.Platform, StringComparison.OrdinalIgnoreCase)) is { } roles)
         {

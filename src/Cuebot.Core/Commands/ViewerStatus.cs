@@ -56,6 +56,9 @@ public sealed class ViewerStatusCache : IDisposable
         _subscription = bus?.Subscribe(OnEvent);
     }
 
+    /// <summary>Whether the platform can be asked at all; without a source every answer is No.</summary>
+    public bool HasSource(string platform) => _sources.ContainsKey(platform);
+
     public ViewerFact Follower(string platform, string userId)
     {
         if (!_sources.ContainsKey(platform) || userId.Length == 0) return ViewerFact.No;
