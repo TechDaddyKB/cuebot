@@ -1,4 +1,5 @@
 using Cuebot.Core.Transfer.Profile.Destinations;
+using Cuebot.Core.Transfer.Profile.Import;
 
 namespace Cuebot.Core.Transfer.Profile.Reports;
 
@@ -32,7 +33,7 @@ public sealed partial class MoveReportBuilder
                 unused++;
                 continue;
             }
-            var draft = Add(new Draft { Section = SourceSection.Settings, Group = MoveGroup.Settings, Name = SettingName(name, entry), Kind = "Setting" });
+            var draft = Add(new Draft { Section = SourceSection.Settings, Group = MoveGroup.Settings, Name = SettingName(name, entry), Kind = "Setting" }, name == RegularHoursImport.Setting ? new SourceId(SourceSection.Settings, name) : null);
             if (entry.Reason == "setting_service_port_reconnect" && !_services.Contains(Compact(entry.ReasonArg ?? "")))
             {
                 // Every backup has a port for these programs, used or not.

@@ -18,7 +18,7 @@ public static class ProfileImportFeatures
     {
         // The real converter replaces this one, whether it is registered before or after.
         services.TryAddSingleton<ISourceTextConverter, PlainSourceText>();
-        services.TryAddSingleton<IImportLinks, NoImportLinks>();
+        services.AddCommunityImport();
         services.AddSingleton<ISourceStepTranslator, ChatStep>();
         services.AddSingleton<ISourceStepTranslator, WaitStep>();
         services.AddSingleton<ISourceStepTranslator, ContainerSteps>();

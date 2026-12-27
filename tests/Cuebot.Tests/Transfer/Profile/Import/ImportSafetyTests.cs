@@ -77,8 +77,8 @@ public sealed class ImportSafetyTests : IAsyncLifetime
         await _w.ImportAsync();
         var after = H.State();
 
-        string[] steps = ["begin", "queue", "action", "command", "timerGroup", "global", "todo", "ledger", "complete"];
-        Assert.Equal(steps.Where(s => !second || s is not ("queue" or "todo")), copies.Select(c => c[4..]).Where(s => !second || s != "todo"));
+        string[] steps = ["begin", "queue", "action", "command", "timerGroup", "global", "currency", "todo", "ledger", "complete"];
+        Assert.Equal(steps.Where(s => !second || s is not ("queue" or "currency" or "todo")), copies.Select(c => c[4..]).Where(s => !second || s != "todo"));
         foreach (var copy in copies)
         {
             var host = _w.Open(copy);
@@ -168,8 +168,8 @@ public sealed class ImportSafetyTests : IAsyncLifetime
 
         var undo = H.Import.PreviewUndo()!;
         Assert.Equal((0, 0), (undo.PutBack, undo.Kept.Count));
-        // Two actions, their two queues, a command, a timer group and a counter.
-        Assert.Equal(7, undo.Removed);
+        // Two actions, their two queues, a command, a timer group, a counter and a currency.
+        Assert.Equal(8, undo.Removed);
         await H.Import.UndoAsync();
 
         Assert.Equal(before, H.State());

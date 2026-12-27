@@ -89,6 +89,8 @@ public sealed partial class WatchTimeService : IPeriodicService, IViewerDataStor
         Changed?.Invoke();
     }
 
+    internal Exception? TrySaveSettings() => _file?.TrySave();
+
     /// <summary>Whether a list of viewers is coming from the platform now (otherwise people have to chat to count).</summary>
     public bool HasViewerList(string platform)
     {

@@ -59,6 +59,7 @@ internal sealed class SourceTextRun(SourceTextServices services)
         {
             names.AddCurrency(currency.VariableName, currency.Ranks is { Count: > 0 });
             names.AddCurrency(currency.Name, currency.Ranks is { Count: > 0 });
+            names.AddCurrency(currency.Imported?.Code ?? "", currency.Ranks is { Count: > 0 });
         }
         return names;
     });

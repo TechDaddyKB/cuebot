@@ -1,5 +1,6 @@
 using System.Globalization;
 using Cuebot.Core.Transfer.Profile.Destinations;
+using Cuebot.Core.Transfer.Profile.Import;
 
 namespace Cuebot.Core.Transfer.Profile.Reports;
 
@@ -21,10 +22,9 @@ public sealed partial class MoveReportBuilder
                 Section = SourceSection.Currencies, Group = currency.IsRankSystem ? MoveGroup.Ranks : MoveGroup.Currencies,
                 Name = Named(currency.Name), Kind = currency.IsRankSystem ? "Rank system" : "Points", Detail = detail,
             }, currency.Id);
-            Judge(draft, _catalog.Lookup(DestinationArea.RecordType, "Record:CurrencyModel"));
-            var earning = currency.Fields.Where(f => IsSet(f.Value)).Select(f => _catalog.LookupField("CurrencyModel", f.Key)).FirstOrDefault(e => e.Reason == "field_currency_differs");
-            if (earning is not null) draft.Add(MoveOutcome.Differs, "How viewers earn it", _catalog.FormatReason(earning));
-            if (currency.IsRankSystem) draft.Add(MoveOutcome.Ready, "Ranks", _catalog.FormatReason("req_rank_tables"));
+            CountKind(_catalog.Lookup(DestinationArea.RecordType, "Record:CurrencyModel"));
+            // The import adds the same notes.
+            foreach (var note in CurrencyRules.Of(currency).Notes) draft.Add(MoveOutcome.Differs, "", note);
             Ask(draft, currency.Fields, "");
         }
 

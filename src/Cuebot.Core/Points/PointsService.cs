@@ -126,7 +126,16 @@ public class PointsCurrency
     /// <summary>Everyone back to zero on a schedule; null = never.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public PointsReset? Reset { get; set; }
+
+    /// <summary>Set on a currency that came from another bot, so a later import finds it under any name.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ImportedPoints? Imported { get; set; }
 }
+
+/// <summary>Where an imported currency came from.</summary>
+/// <param name="Id">Made from its id in the other bot, and the same in every import.</param>
+/// <param name="Code">The word its old text codes use ("coins" in $usercoins), lower case; may be empty.</param>
+public sealed record ImportedPoints(Guid Id, string Code);
 
 /// <summary>
 /// points.json. The root object is the default currency, so version-1 files (one currency, no Version field) load

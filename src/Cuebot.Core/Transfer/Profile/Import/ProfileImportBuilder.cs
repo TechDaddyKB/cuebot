@@ -42,6 +42,9 @@ public sealed class ProfileImportBuilder
 
     internal Dictionary<string, ImportedCounter> Counters { get; } = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>By the id of the source.</summary>
+    internal Dictionary<Guid, ImportedCurrency> Currencies { get; } = [];
+
     internal IImportStore Store(string kind) => _stores[kind];
 
     /// <summary>The Cuebot id of a part of a source item: the same in every import of this profile.</summary>
@@ -91,7 +94,7 @@ public sealed class ProfileImportBuilder
         _ => [],
     };
 
-    private static bool IsVersionOf(string name, string wanted) =>
+    internal static bool IsVersionOf(string name, string wanted) =>
         string.Equals(name, wanted, StringComparison.Ordinal)
         || name.StartsWith(wanted + " (", StringComparison.Ordinal) && name[^1] == ')' && name[(wanted.Length + 2)..^1] is { Length: > 0 and < 7 } number && number.All(char.IsAsciiDigit);
 }

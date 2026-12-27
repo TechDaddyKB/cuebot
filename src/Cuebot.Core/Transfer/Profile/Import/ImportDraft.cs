@@ -8,7 +8,7 @@ namespace Cuebot.Core.Transfer.Profile.Import;
 /// </summary>
 public interface IProfileImportPart
 {
-    /// <summary>Parts that others look at come first: counters 10, commands 20, timers 30.</summary>
+    /// <summary>Parts that others look at come first: currencies 5, counters 10, commands 20, timers 30, quotes 40, viewers 50.</summary>
     int Order { get; }
 
     void Plan(ProfileImportBuilder builder);
