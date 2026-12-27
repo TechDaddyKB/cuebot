@@ -173,6 +173,25 @@ public struct PlatformCapabilities: Decodable, Hashable, Sendable {
         timeoutPresets = c.value(.timeoutPresets, [])
     }
 
+    /// Combine only identical unavailable reasons. Different destinations (e.g. Rumble's
+    /// muted users page) and adjusted timeout presets still need their own rows.
+    public var sharedRestriction: [ModAction] {
+        let blocked = ModAction.allCases.filter { action in
+            let capability = tool(action)
+            return !capability.canRun && !capability.note.isEmpty
+        }
+        var largest: [ModAction] = []
+        for action in blocked {
+            let first = tool(action)
+            let group = blocked.filter { other in
+                let next = tool(other)
+                return first.state == next.state && first.note == next.note && first.websiteUrl == next.websiteUrl
+            }
+            if group.count > largest.count { largest = group }
+        }
+        return largest.count > 1 ? largest : []
+    }
+
     /// The tool, or "not available" when Cuebot did not list it.
     public func tool(_ action: ModAction) -> ToolCapability {
         actions.first { $0.action == action.rawValue } ?? ToolCapability(action: action.rawValue, note: "Cuebot did not say.")

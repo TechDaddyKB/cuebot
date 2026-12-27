@@ -54,6 +54,20 @@ final class CompanionLayoutTests: XCTestCase {
         XCTAssertEqual(answer.result, .failed)
     }
 
+    func testModerationGroupsOnlyIdenticalUnavailableTools() throws {
+        let response = #"""
+        {"actions":[
+          {"action":"delete","state":"onWebsite","websiteUrl":"https://example.com/chat","note":"Use chat"},
+          {"action":"timeout","state":"onWebsite","websiteUrl":"https://example.com/chat","note":"Use chat"},
+          {"action":"ban","state":"onWebsite","websiteUrl":"https://example.com/chat","note":"Use chat"},
+          {"action":"unban","state":"onWebsite","websiteUrl":"https://example.com/users","note":"Use chat"},
+          {"action":"warn","state":"works","note":"Use chat"}
+        ]}
+        """#
+        let capabilities = try JSONDecoder().decode(PlatformCapabilities.self, from: Data(response.utf8))
+        XCTAssertEqual(capabilities.sharedRestriction, [.delete, .timeout, .ban])
+    }
+
     func testNumbers() {
         XCTAssertEqual(CompanionLayout.number("-1,5", multiplier: false), -1.5)
         for v in ["0", "-1", "inf", "NaN", ""] { XCTAssertNil(CompanionLayout.number(v, multiplier: true)) }
