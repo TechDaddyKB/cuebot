@@ -45,6 +45,7 @@ public sealed class SourceStepContext
     private readonly SourceStepTranslators _translators;
     private string _place = "";
     private int _made, _variables;
+    private bool _enabled = true;
 
     internal SourceStepContext(ProfileImportBuilder builder, ProfileImportDraft item, SourceStepTranslators translators, ISourceTextConverter texts) =>
         (Builder, Item, _translators, _texts) = (builder, item, translators, texts);
@@ -57,8 +58,11 @@ public sealed class SourceStepContext
     /// <summary>All settings of the source.</summary>
     public SourceFields Settings => Builder.Source.Settings;
 
+    internal StepDestinations Rules => _translators.Rules;
+
     /// <summary>A text holds codes only the resolver for imported items can answer.</summary>
     internal bool NeedsResolver { get; private set; }
+    internal void UseResolver() => NeedsResolver = true;
 
     /// <summary>A text as Cuebot writes it. Every text of the source has to go through here.</summary>
     public string Text(string? text)
@@ -66,7 +70,8 @@ public sealed class SourceStepContext
         if (string.IsNullOrEmpty(text)) return "";
         var result = _texts.Convert(text);
         NeedsResolver |= result.NeedsResolver;
-        foreach (var code in result.Unknown) Item.Note($"Cuebot does not know the text code ${code}.");
+        if (_enabled)
+            foreach (var code in result.Unknown) Item.KeepOff($"Cuebot cannot answer the text code ${code}. Check this text before switching it on.");
         return result.Text;
     }
 
@@ -81,16 +86,28 @@ public sealed class SourceStepContext
     /// <summary>A variable name for this action only, for a step that needs one of its own.</summary>
     public string OwnVariable(string stem) => stem + Commands.ChatArgs.Invariant(++_variables);
 
-    /// <summary>Steps inside a step, or the steps of a command: one Cuebot step for each, in order.</summary>
+    /// <summary>Steps inside a step, or the steps of a command, in order.</summary>
     public List<SubActionDefinition> Steps(IEnumerable<SourceStep> steps)
     {
         var made = new List<SubActionDefinition>();
         foreach (var step in steps)
         {
-            var (place, count) = (_place, _made);
+            var (place, count, enabled) = (_place, _made, _enabled);
+            _enabled &= step.Enabled;
             (_place, _made) = (step.Id.Key, 0);
-            made.Add(_translators.Translate(step, this));
-            (_place, _made) = (place, count);
+            var translated = _translators.Translate(step, this);
+            if (translated.Type is not (GroupSubAction.Id or CommentSubAction.Id) && LocalReview.Label(step) is { } label)
+            {
+                // Notes are literal, even if the label happens to look like a code. Never give a random group an extra choice.
+                var note = Make(CommentSubAction.Id, ("text", label));
+                note.Enabled = false;
+                var group = Make(GroupSubAction.Id, ("name", StepDestinations.Title(step)));
+                group.Enabled = translated.Enabled;
+                group.Branches[GroupSubAction.Steps] = [note, translated];
+                translated = group;
+            }
+            made.Add(translated);
+            (_place, _made, _enabled) = (place, count, enabled);
         }
         return made;
     }
@@ -133,16 +150,20 @@ internal sealed class SourceStepTranslators
     private readonly StepDestinations _rules;
     private readonly Destinations.ProfileDestinationCatalog _catalog = Destinations.ProfileDestinationCatalog.Default;
 
+    internal StepDestinations Rules => _rules;
+
     /// <param name="translators">A later one for the same kind replaces an earlier one.</param>
     public SourceStepTranslators(IEnumerable<ISourceStepTranslator> translators, SourceProfile profile)
     {
         foreach (var translator in translators)
             foreach (var kind in translator.Kinds) _byKind[kind] = translator;
-        _rules = new StepDestinations(_catalog, profile.Settings.Choice("DefaultStreamingSoftware")?.Number);
+        _rules = new StepDestinations(_catalog, profile.Settings.Choice("DefaultStreamingSoftware")?.Number, profile.Widgets);
     }
 
     public SubActionDefinition Translate(SourceStep step, SourceStepContext context)
     {
+        if (step.Enabled && LocalReview.Difference(step) is { } note) context.Item.Note(note);
+        if (step.Enabled && LocalReview.MissingFile(step) is { } problem) context.Item.KeepOff(problem);
         var result = Find(step, context);
         SubActionDefinition made;
         if (result.IsPlaceholder) made = Placeholder(step, result.Problem!, context);
@@ -160,10 +181,14 @@ internal sealed class SourceStepTranslators
     private StepTranslation Find(SourceStep step, SourceStepContext context)
     {
         if (!step.IsKnown) return StepTranslation.NotYet("Cuebot does not know this step.");
+        if (_rules.Checks(step).FirstOrDefault(c => c.Blocks) is { } check) return StepTranslation.NotYet(check.Text);
+        if (step.Fields.Choice("ProviderType")?.IsUncertain == true || step.Fields.Choice("ActionType")?.IsUncertain == true)
+            return StepTranslation.NotYet("This number meant different things in different versions. Choose the setting again.");
         // The report's rules decide what cannot come over, so that the report and the import never disagree.
         foreach (var rule in _rules.Find(step))
             if (!rule.IsKnown) return StepTranslation.NotYet("Cuebot cannot tell what this step does.");
             else if (MoveReportBuilder.OutcomeOf(rule) is MoveOutcome.Later or MoveOutcome.StaysOff) return StepTranslation.NotYet(_catalog.FormatReason(rule));
+        if (LocalReview.Problem(step) is { } problem) return StepTranslation.NotYet(problem);
         return _byKind.TryGetValue(step.Kind, out var translator) ? translator.Translate(step, context)
             : StepTranslation.NotYet("Cuebot cannot bring this kind of step over yet.");
     }

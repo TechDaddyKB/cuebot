@@ -89,7 +89,11 @@ public sealed partial class MoveReportBuilder
 
     private void Overlays()
     {
-        foreach (var page in _profile.OverlayPages) Item(page, MoveGroup.Overlays, page.Name, "Overlay page", "OverlayEndpointV3Model");
+        foreach (var page in _profile.OverlayPages)
+        {
+            var draft = Item(page, MoveGroup.Overlays, page.Name, "Overlay page", "OverlayEndpointV3Model");
+            foreach (var note in WidgetPlan.PageNotes(page.Fields)) draft.Add(MoveOutcome.Differs, "", note);
+        }
         foreach (var widget in _profile.Widgets)
         {
             var old = widget.Id.Section == SourceSection.OldWidgets;
@@ -101,8 +105,10 @@ public sealed partial class MoveReportBuilder
             var entry = old ? _catalog.LookupSetting("SettingsV3Model", "OverlayWidgets")
                 : widget.Type is { Number: >= 0 and <= int.MaxValue } known && widget.IsKnown ? _catalog.LookupOverlayWidget((int)known.Number) : _catalog.Lookup(DestinationArea.OverlayWidget, "");
             Judge(draft, entry);
-            if (widget.CodeHashes.Count > 0 && draft.Outcome < MoveOutcome.NeedsYou)
-                draft.Add(MoveOutcome.Differs, "", "Cuebot cannot tell yet if you changed the code of this widget. Your changes stay off until you read them.");
+            var plan = WidgetPlan.For(widget);
+            foreach (var (outcome, text) in plan.Notes) draft.Add(outcome, "", text);
+            if (plan.Target.Length > 0 && WidgetPlace.For(widget.Fields.Map("Item"), plan.Target).Note is { } moved) draft.Add(MoveOutcome.Differs, "", moved);
+            if (plan.Problem is { } problem) draft.Add(MoveOutcome.StaysOff, "", problem);
             Ask(draft, widget.Fields, "");
             Codes(draft, widget.Fields);
         }

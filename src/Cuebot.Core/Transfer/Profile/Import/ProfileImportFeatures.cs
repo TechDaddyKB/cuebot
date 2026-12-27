@@ -16,8 +16,7 @@ public static class ProfileImportFeatures
 {
     public static IServiceCollection AddProfileImport(this IServiceCollection services)
     {
-        // The real converter replaces this one, whether it is registered before or after.
-        services.TryAddSingleton<ISourceTextConverter, PlainSourceText>();
+        services.TryAddSingleton<ISourceTextConverter, SourceTextConverter>();
         services.AddCommunityImport();
         services.AddSingleton<ISourceStepTranslator, ChatStep>();
         services.AddSingleton<ISourceStepTranslator, WaitStep>();
@@ -26,13 +25,22 @@ public static class ProfileImportFeatures
         services.AddSingleton<ISourceStepTranslator, SetTextStep>();
         services.AddSingleton<ISourceStepTranslator, ConditionStep>();
         services.AddSingleton<ISourceStepTranslator, CommandStep>();
+        services.AddSingleton<ISourceStepTranslator, SystemSteps>();
+        services.AddSingleton<ISourceStepTranslator, FileStep>();
+        services.AddSingleton<ISourceStepTranslator, ViewerSteps>();
+        services.AddSingleton<ISourceStepTranslator, AudioSteps>();
+        services.AddSingleton<ISourceStartTranslator, CommandStarts>();
+        services.AddSingleton<IImportStore, HotkeyImportStore>();
+        services.AddSingleton<Func<CommandService>>(sp => sp.GetRequiredService<CommandService>);
+        services.AddServiceSteps();
+        OverlayImport.Register(services);
         services.AddSingleton<IProfileImportPart, CounterImport>();
         services.AddSingleton<IProfileImportPart>(sp => new CommandImport(sp.GetServices<ISourceStepTranslator>(), sp.GetServices<ISourceStartTranslator>(),
             sp.GetRequiredService<ISourceTextConverter>(), sp.GetRequiredService<IImportLinks>()));
         services.AddSingleton<IProfileImportPart, TimerImport>();
         services.AddSingleton(sp => new ProfileImportService(sp.GetRequiredService<ProfileService>(), sp.GetRequiredService<CommandStore>(),
             sp.GetRequiredService<GlobalVariables>(), sp.GetRequiredService<AppPaths>(), sp.GetRequiredService<AppLog>(),
-            sp.GetServices<IProfileImportPart>, sp.GetServices<IImportStore>())
+            sp.GetServices<IProfileImportPart>, sp.GetServices<IImportStore>(), links: sp.GetRequiredService<IImportLinks>(), audio: sp.GetService<IImportAudio>())
         {
             ActiveProfile = () => sp.GetService<ProfileSwitcher>() is { } switcher ? (switcher.Current?.Id, switcher.IsSwitching) : (null, false),
         });

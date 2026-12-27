@@ -207,6 +207,20 @@ The report starts with big numbers for your commands, timers and events. Click a
 
 An item gets the answer of its worst part. If one step of a command cannot work, the whole command says so.
 Check who sends replies in each chat. Cuebot uses the account you choose for that chat.
+If a step has only an old reward ID, recreate the reward and select it in Cuebot.
+Twitch announcements come from the streamer. Twitch steps that take a viewer from the event, fill in a username from text codes or update a redemption only run for Twitch events.
+For overlays, check the timer and goal names. If two have the same name, Cuebot adds a number to the second one so each layer shows its own progress. Undo keeps timers and goals with a record of changes to their time or points.
+Code from a widget or overlay page stays hidden. Read it before showing the layer. A changed script gets its own copy, so another layer using the old copy keeps it. Cuebot leaves out code larger than 5 MB.
+Your own step labels appear as notes or group names. Cuebot leaves text codes in notes as you wrote them.
+Check the text codes in your replies too. Cuebot updates references when it gives a counter or shared variable a new name.
+If it cannot fill in a code, the command stays off until you check the text. Moving the same profile again keeps the names of temporary variables its commands have set.
+For Twitch subscriptions and renewals, Cuebot checks the tier on the event. A command can also reset the wait for an event.
+A reward you make again in Cuebot starts its imported command if it has the same name as that command. Otherwise choose the reward in the trigger.
+Give each imported webhook a new address. Check the key combinations on the Hotkeys page before turning them on.
+Read scripts, program arguments and web request headers before approving each step. A scan can miss a key in free text.
+Check file paths on this computer. A file search checks the first 10,000 lines.
+Check the audio output and voice aliases. If a speech service or voice changer setting has two possible meanings, choose it again.
+Link each currency before moving points steps. Check who counts as present and approve changes to many balances.
 
 **To do** lists what only you can do, each thing once. Below it is everything Cuebot found. Click a line to see why, or
 search for a name.

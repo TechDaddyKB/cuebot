@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using Cuebot.Core;
 using Cuebot.Core.Actions;
 using Cuebot.Core.Logging;
@@ -95,6 +96,44 @@ public sealed class CounterTests : IDisposable
         Assert.NotNull(globals.TextFileProblem(Path.Combine(alias, "commands.json")));
         File.CreateSymbolicLink(Output("alias.txt"), Path.Combine(_data.Path, "commands.json"));
         Assert.NotNull(globals.TextFileProblem(Output("alias.txt")));
+    }
+
+    [Theory]
+    [InlineData("/tmp")]
+    [InlineData("/var/tmp")]
+    public void Mac_system_links_allow_counter_files_without_allowing_two_paths_to_the_same_file(string folder)
+    {
+        if (!OperatingSystem.IsMacOS()) return;
+        var directory = Directory.CreateDirectory(Path.Combine(folder, $"cuebot-counter-{Guid.NewGuid():N}"));
+        try
+        {
+            using var globals = Open();
+            var path = Path.Combine(directory.FullName, "counter.txt");
+            globals.SetCounterOptions("counter", new CounterOptions(TextFile: path));
+            globals.SetValue("counter", 27L, persist: true);
+            _time.Advance(TimeSpan.Zero);
+            Assert.Equal("27", File.ReadAllText(path));
+            Assert.NotNull(globals.TextFileProblem("/private" + path, "other"));
+            Assert.Equal(path, globals.GetCounterOptions("counter").TextFile);
+            var link = Path.Combine(directory.FullName, "link.txt");
+            File.CreateSymbolicLink(link, path);
+            Assert.NotNull(globals.TextFileProblem(link, "other"));
+        }
+        finally { directory.Delete(recursive: true); }
+    }
+
+    [Fact]
+    public void Mac_accented_paths_cannot_use_one_file_for_two_counters()
+    {
+        if (!OperatingSystem.IsMacOS()) return;
+        var path = Output("café.txt");
+        var alias = path.Normalize(NormalizationForm.FormD);
+        using var globals = Open();
+        globals.SetCounterOptions("counter", new CounterOptions(TextFile: path));
+        _time.Advance(TimeSpan.Zero);
+        Assert.True(File.Exists(alias));
+        Assert.NotNull(globals.TextFileProblem(alias, "other"));
+        Assert.NotNull(globals.TextFileProblem(Output("CAFÉ.TXT"), "other"));
     }
 
     [Fact]
@@ -324,6 +363,19 @@ public sealed class CounterTests : IDisposable
         Assert.Equal(Output(), reloaded.GetCounterOptions("deaths").TextFile);
         _time.Advance(TimeSpan.Zero);
         Assert.Equal("4", File.ReadAllText(Output()));
+    }
+
+    [Theory]
+    [InlineData("CON")]
+    [InlineData("nul.txt")]
+    [InlineData("score.txt:x")]
+    [InlineData("score.txt.")]
+    [InlineData("folder /score.txt")]
+    public void Windows_device_names_streams_and_ambiguous_file_paths_are_rejected(string name)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        using var globals = Open();
+        Assert.Throws<ArgumentException>(() => globals.SetCounterOptions("deaths", new CounterOptions(TextFile: Output(name))));
     }
 
     public void Dispose()

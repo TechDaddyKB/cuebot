@@ -1,10 +1,12 @@
 using System.Text.Json.Nodes;
 using Cuebot.Core.Actions;
 using Cuebot.Core.Commands;
+using Cuebot.Core.Desktop.Hotkeys;
 using Cuebot.Core.Events;
 using Cuebot.Core.Transfer;
 using Cuebot.Core.Transfer.Profile;
 using Cuebot.Core.Transfer.Profile.Import;
+using Microsoft.Extensions.DependencyInjection;
 using static Cuebot.Tests.Transfer.Profile.Import.ImportWorld;
 
 namespace Cuebot.Tests.Transfer.Profile.Import;
@@ -108,6 +110,75 @@ public sealed class ImportSafetyTests : IAsyncLifetime
             AssertRepaired(host, imported, undone, copy);
             Assert.Equal(copy.EndsWith("-ledger", StringComparison.Ordinal) || copy.EndsWith("-complete", StringComparison.Ordinal), host.Import.PreviewUndo() is null);
         }
+    }
+
+    /// <summary>Stands in for the voices of the speech module: the import only knows them as one more store.</summary>
+    private sealed class Voices : IImportAudio, IImportStore
+    {
+        public Dictionary<string, string> Aliases { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public string Kind => "voiceAlias";
+        public string Title => "voice aliases";
+        public IReadOnlyList<(string Id, string Name)> Devices() => [];
+        public void AddVoice(ProfileImportDraft item, string name, ImportedVoice voice) => item.Put(Kind, "voice", voice, name);
+        public string Name(string key, string json) => key;
+        public string Print(string json) => ImportJson.Hash(json);
+        public IReadOnlyDictionary<string, string> Read(IReadOnlyCollection<string> keys) => Aliases.Where(a => keys.Contains(a.Key)).ToDictionary();
+        public Task WriteAsync(IReadOnlyList<ImportWrite> writes)
+        {
+            ImportJson.ThrowIfStale(writes, Read([.. writes.Select(w => w.Key)]));
+            foreach (var write in writes)
+                if (write.After is null) Aliases.Remove(write.Key);
+                else Aliases[write.Key] = write.After;
+            return Task.CompletedTask;
+        }
+        public Exception? TrySave() => null;
+    }
+
+    private static JsonObject Speak(string voice) => SourceFixture.Step("TextToSpeechActionModel", 10, new() { ["ProviderType"] = 0, ["Text"] = "hi", ["Voice"] = voice });
+
+    [Fact]
+    public async Task An_undo_keeps_a_voice_that_something_still_speaks_with()
+    {
+        var voices = new Voices();
+        await using var w = new ImportWorld(s => s.AddSingleton<IImportAudio>(voices).AddSingleton<IImportStore>(voices));
+        w.AddChat("Kept", "kept", [Speak("One")]);
+        w.AddChat("Gone", "gone", [Speak("Two")]);
+        await w.ImportAsync();
+        Assert.Equal(2, voices.Aliases.Count);
+        Assert.False((await w.ImportAsync()).Plan.HasChanges);
+        w.Host.Edit(p => p.Actions.Single(a => a.Name == "Kept").Name = "My own");
+
+        await w.Host.Import.UndoAsync();
+
+        var action = Assert.Single(w.Host.Profile.Snapshot.Actions);
+        Assert.Equal(Assert.Single(voices.Aliases).Key, TransferReferences.Walk(action.SubActions).Single(s => s.Type == "speech.speak").Parameters["alias"]);
+    }
+
+    [Fact]
+    public async Task After_a_crash_the_keys_and_the_actions_they_start_belong_together()
+    {
+        _w.Source.Json["HotKeys"] = new JsonObject { ["Keys"] = new JsonObject { ["CommandID"] = _hello, ["Trigger"] = 0, ["VirtualKey"] = 112, ["Modifiers"] = 6 } };
+        H.Globals.Set("wins", "3", persist: true); // so the counter gets another name
+        H.Save();
+        static int Keys(ImportHost host) => host.Get<HotkeyService>().Hotkeys.Count;
+        foreach (var undo in new[] { false, true })
+        {
+            var (before, keysBefore) = (H.State(), Keys(H));
+            var copies = CrashEverywhere(undo ? "l" : "k");
+            if (undo) await H.Import.UndoAsync();
+            else await _w.ImportAsync();
+            var (after, keysAfter) = (H.State(), Keys(H));
+            Assert.Equal(1, keysBefore + keysAfter);
+            Assert.Contains(copies, c => c.EndsWith("-hotkey", StringComparison.Ordinal));
+            foreach (var copy in copies)
+            {
+                var host = _w.Open(copy);
+                AssertRepaired(host, before, after, copy);
+                Assert.Equal(host.State() == after ? keysAfter : keysBefore, Keys(host));
+            }
+        }
+        Assert.Equal("3", H.Globals.Get("wins")?.ToString());
+        Assert.Null(H.Globals.Get("wins2"));
     }
 
     [Fact]

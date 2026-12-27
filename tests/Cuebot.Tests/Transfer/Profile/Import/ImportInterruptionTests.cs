@@ -1,3 +1,5 @@
+using System.Security.AccessControl;
+using System.Security.Principal;
 using Cuebot.Core.Transfer;
 using Cuebot.Core.Transfer.Profile;
 using Cuebot.Core.Transfer.Profile.Import;
@@ -22,6 +24,14 @@ public sealed class ImportInterruptionTests : IAsyncLifetime
     [Fact]
     public async Task Only_the_owner_can_read_the_journal_and_no_temporary_copy_survives()
     {
+        if (OperatingSystem.IsWindows())
+        {
+            var folder = Directory.CreateDirectory(Host.Folder);
+            var acl = folder.GetAccessControl();
+            acl.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(WellKnownSidType.WorldSid, null),
+                FileSystemRights.Read, InheritanceFlags.ObjectInherit, PropagationFlags.InheritOnly, AccessControlType.Allow));
+            folder.SetAccessControl(acl);
+        }
         var running = Path.Combine(Host.Folder, ImportJournal.RunningName);
         File.WriteAllText(running + ".tmp", "abandoned");
         Host.Import.Recover();
@@ -37,7 +47,24 @@ public sealed class ImportInterruptionTests : IAsyncLifetime
 
         static void Check(string file)
         {
-            if (!OperatingSystem.IsWindows()) Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(file));
+            if (!OperatingSystem.IsWindows())
+            {
+                Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(file));
+                return;
+            }
+
+            using var user = WindowsIdentity.GetCurrent();
+            var allowed = new[]
+            {
+                user.User!,
+                new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null),
+                new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null),
+            };
+            var acl = new FileInfo(file).GetAccessControl();
+            Assert.True(acl.AreAccessRulesProtected);
+            foreach (FileSystemAccessRule rule in acl.GetAccessRules(true, true, typeof(SecurityIdentifier)))
+                if (rule.AccessControlType == AccessControlType.Allow)
+                    Assert.Contains((SecurityIdentifier)rule.IdentityReference, allowed);
         }
     }
 

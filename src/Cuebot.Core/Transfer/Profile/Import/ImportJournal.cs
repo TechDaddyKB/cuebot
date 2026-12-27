@@ -1,3 +1,6 @@
+using System.Runtime.Versioning;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -71,11 +74,9 @@ internal sealed class ImportJournal(AppPaths paths, AppLog log)
     public void Begin(ImportJournalFile file)
     {
         var temp = RunningPath + ".tmp";
-        var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None };
-        if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
         try
         {
-            using (var stream = new FileStream(temp, options))
+            using (var stream = OpenTemporary(temp))
             {
                 stream.Write(Encoding.UTF8.GetBytes(ImportJson.Write(file)));
                 stream.Flush(flushToDisk: true);
@@ -83,6 +84,30 @@ internal sealed class ImportJournal(AppPaths paths, AppLog log)
             File.Move(temp, RunningPath);
         }
         finally { ClearTemporary(); }
+    }
+
+    private static FileStream OpenTemporary(string path) =>
+        OperatingSystem.IsWindows()
+            ? OpenTemporaryOnWindows(path)
+            : new FileStream(path, new FileStreamOptions
+            {
+                Mode = FileMode.CreateNew,
+                Access = FileAccess.Write,
+                Share = FileShare.None,
+                UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite,
+            });
+
+    [SupportedOSPlatform("windows")]
+    private static FileStream OpenTemporaryOnWindows(string path)
+    {
+        // Set the ACL at creation, before any journal contents can be read.
+        var security = new FileSecurity();
+        security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+        using var user = WindowsIdentity.GetCurrent();
+        security.AddAccessRule(new FileSystemAccessRule(user.User!, FileSystemRights.FullControl, AccessControlType.Allow));
+        security.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null),
+            FileSystemRights.FullControl, AccessControlType.Allow));
+        return new FileInfo(path).Create(FileMode.CreateNew, FileSystemRights.Write, FileShare.None, 4096, FileOptions.None, security);
     }
 
     /// <summary>Everything is written. An import can be undone from now on; an undo leaves nothing to undo.</summary>

@@ -110,7 +110,8 @@
     "kick.kicksGifted": {
       "description": "Runs when a viewer sends Kicks (Kick's paid gifts) to your channel. Good for a thank-you or an alert.",
       "fields": {
-        "minKicks": "Only run when at least this many Kicks were sent. 0 runs for every gift. Example: 100."
+        "minKicks": "Only run when at least this many Kicks were sent. 0 runs for every gift. Example: 100.",
+        "maxKicks": "Only run when at most this many Kicks were sent. 0 means no maximum. When several triggers have a maximum and fit, the one with the smallest range runs."
       },
       "variables": {
         "user": "Name of the sender",

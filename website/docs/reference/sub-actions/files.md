@@ -158,7 +158,7 @@ Writes text into a file on your computer, adding to the end or replacing everyth
 | --- | --- |
 | **File** | The file's full location, like C:\Stream\goal.txt. Cuebot creates the file if it is missing. |
 | **Text** | The text to write. You can use %variables%, like "Latest follower: %user%". |
-| **Mode** | Append = add to the end of the file. Overwrite = erase the file and write only this text. Options: Append, Overwrite. Starts as: `Append`. |
+| **Mode** | Append = add to the end of the file. Append on a new line = start a new line first, unless the file is empty. Overwrite = erase the file and write only this text. Options: Append, Append on a new line, Overwrite. Starts as: `Append`. |
 | **End with a new line** | Tick to finish the text with a line break, so the next write starts on a new line. Starts as: `true`. |
 | **Create missing folders** | Tick to create the folders on the way if they do not exist yet. Starts as: `true`. |
 
