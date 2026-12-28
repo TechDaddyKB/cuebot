@@ -27,6 +27,13 @@ public sealed class ElgatoViewModel : ObservableObject
     public CameraHubCardViewModel CameraHub { get; }
     public ElgatoStudioCardViewModel Studio { get; }
 
+    /// <summary>Nothing tells Cuebot when these apps start or stop, so the open page looks again.</summary>
+    internal void RefreshApps()
+    {
+        CameraHub.RefreshApp();
+        Studio.RefreshApp();
+    }
+
     internal static void OnUi(Action action)
     {
         if (Dispatcher.UIThread.CheckAccess()) action();
@@ -273,6 +280,8 @@ public sealed partial class CameraHubCardViewModel : ObservableObject
         ? "The Camera Hub app is running on this PC, but it has no public control API."
         : "The Camera Hub app is not running on this PC.";
 
+    internal void RefreshApp() => OnPropertyChanged(nameof(AppStatus));
+
     public string PrompterNote => ElgatoAppPresence.CameraHubPrompterUnavailable;
 
     public bool AutoConnect
@@ -331,8 +340,10 @@ public sealed class WebcamRowViewModel(Webcam webcam)
     };
 }
 
-public sealed class ElgatoStudioCardViewModel
+public sealed class ElgatoStudioCardViewModel : ObservableObject
 {
+    internal void RefreshApp() => OnPropertyChanged(nameof(AppStatus));
+
     public string AppStatus => ElgatoAppPresence.IsRunning(ElgatoAppPresence.StudioProcesses)
         ? "Elgato Studio is running on this PC."
         : "Elgato Studio is not running on this PC.";

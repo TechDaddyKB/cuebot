@@ -56,7 +56,7 @@ public sealed partial class ApiOperations
             ["concurrent"] = true,
             ["subActions"] = steps.DeepClone(),
         }, "subActions");
-        return (action, ValidateOrThrow(action));
+        return (action, ValidateOrThrow(action, new JsonObject { ["subActions"] = subActions?.DeepClone() }));
     }
 
     /// <summary>

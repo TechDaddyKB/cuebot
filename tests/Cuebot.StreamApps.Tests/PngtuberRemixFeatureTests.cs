@@ -318,6 +318,13 @@ public sealed class PngtuberRemixFeatureTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_missing_state_is_named_as_it_was_typed()
+    {
+        await ConnectAsync();
+        Assert.Contains("no state '99' ", (await Assert.ThrowsAsync<StreamAppRequestException>(() => _remix.SetStateAsync("99"))).Message);
+    }
+
+    [Fact]
     public async Task A_request_Remix_never_answers_fails_as_soon_as_a_later_answer_arrives()
     {
         var fake = await ConnectAsync();

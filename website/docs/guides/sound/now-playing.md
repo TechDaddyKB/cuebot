@@ -20,10 +20,6 @@ There are two ways Cuebot finds your music:
     On a Mac, Cuebot cannot see the players on your computer yet ("Cuebot cannot see music players on macOS yet").
     [Sign in to your Spotify account](spotify.md) to show the songs you play in Spotify.
 
-!!! warning "Experimental"
-    **Now playing on Windows** is built and tested by Cuebot's own tests, but not yet on a real Windows computer. Now
-    playing on **Linux** was tried with real players (mpv and VLC). See [What's experimental](../help/experimental.md).
-
 Want viewers to pick the songs? See [Song requests](song-requests.md) (Spotify) or
 [Media requests](media-requests.md) (YouTube videos).
 

@@ -388,7 +388,10 @@ off) keeps the sources running; the "Get now playing" and "Media control" steps 
 - Lifetime: restarted when it exits (2 s, doubling to 1 min; reset after a run longer than a minute); killed (whole
   tree) when Cuebot stops; it also exits by itself when stdin closes, so it never outlives Cuebot.
 - Thumbnails are stream references, not links, so `artUrl` is empty for Windows players.
-- Not yet run on a real Windows machine; the parsing and the process handling are covered by tests with a fake helper.
+- Verified live on 2026-12-28 on Windows 11 (build 26300) with music in Edge: the player and song show, the song change
+  fires once per track and not on pause or play, and play, pause, next and previous work. Edge gives no album.
+- The commands are read from the raw standard input: `[Console]::In.ReadLineAsync()` of PowerShell 5.1 waits for a whole
+  line, which kept the helper from ever reporting.
 
 ### macOS
 

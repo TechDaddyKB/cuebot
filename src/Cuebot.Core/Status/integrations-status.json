@@ -162,7 +162,9 @@
       "name": "PNGTuber Remix",
       "maturity": "tested",
       "pages": ["OBS & Stream Apps > VTuber apps"],
-      "types": ["pngtuberRemix."]
+      "types": ["pngtuberRemix."],
+      "lastVerified": "2026-12-28",
+      "evidence": "src/Cuebot.StreamApps/PROTOCOL.md"
     },
     {
       "id": "rahituber",
@@ -232,10 +234,12 @@
     {
       "id": "vmc",
       "name": "VMC (VSeeFace, VMagicMirror and other apps)",
-      "maturity": "experimental",
+      "maturity": "partly",
       "pages": ["OBS & Stream Apps > VTuber apps"],
       "types": ["vmc."],
-      "note": "VSeeFace got Cuebot's messages and moved the avatar's head, but the expressions did not visibly change in that test."
+      "lastVerified": "2026-12-28",
+      "evidence": "src/Cuebot.StreamApps/PROTOCOL.md",
+      "note": "Expressions work with VSeeFace on Windows. VMagicMirror and other VMC apps were not tried yet."
     },
     {
       "id": "vtube-studio",
@@ -301,7 +305,7 @@
       "maturity": "untested",
       "pages": ["Apps & devices > Lights & cameras"],
       "types": ["elgato.cameraHub"],
-      "note": "Not tried with a real webcam yet, nor spotting the Camera Hub and Elgato Studio apps."
+      "note": "Not tried with a real webcam yet. Cuebot sees if Camera Hub runs on Windows; Elgato Studio was not tried."
     },
     {
       "id": "wave-link",
@@ -554,18 +558,18 @@
     {
       "id": "now-playing",
       "name": "Now playing",
-      "maturity": "partly",
+      "maturity": "tested",
       "pages": ["Music"],
       "types": ["nowplaying."],
-      "note": "Tried on Linux with real players (mpv and VLC). The Windows helper was not tried on a real Windows computer yet.",
       "capabilities": [
         {
           "id": "now-playing.windows",
           "name": "Now playing on Windows",
-          "maturity": "untested",
+          "maturity": "tested",
           "pages": ["Music"],
           "platforms": ["windows"],
-          "note": "The small Windows helper has never run on a real Windows computer."
+          "lastVerified": "2026-12-28",
+          "evidence": "src/Cuebot.Integrations/PROTOCOL.md"
         },
         {
           "id": "now-playing.linux",
@@ -856,14 +860,6 @@
       "try": "Make the Spotify app, sign in, show the song, add a song with `!sr`"
     },
     {
-      "covers": ["now-playing.windows"],
-      "feature": "[Now playing on Windows](../sound/now-playing.md)",
-      "where": "**Audio > Music**",
-      "checked": "Cuebot's tests, with a pretend helper. (On Linux it was tried with real players: mpv and VLC.)",
-      "notChecked": "The small Windows helper has never run on a real Windows computer",
-      "try": "Tick **Watch what plays**, play a song in Spotify, a browser or another player, and check the name shows"
-    },
-    {
       "covers": ["vrchat"],
       "feature": "[VRChat](../apps/vtuber/vrchat.md)",
       "where": "**Connect > OBS & Stream Apps**, sub-page **VTuber apps**",
@@ -891,9 +887,8 @@
       "covers": ["vmc"],
       "feature": "[VSeeFace, VMagicMirror and other VMC apps](../apps/vtuber/vmc.md)",
       "where": "**Connect > OBS & Stream Apps**, sub-page **VTuber apps**",
-      "checked": "VSeeFace got Cuebot's messages and moved the avatar's head",
-      "notChecked": "The expressions did not visibly change in that test",
-      "try": "Show `Joy` for 3 seconds and watch your avatar's face"
+      "checked": "Showing, holding and clearing expressions with VSeeFace on Windows",
+      "notChecked": "VMagicMirror and other VMC apps"
     },
     {
       "covers": ["vnyan.listen", "vnyan.osc"],
@@ -987,8 +982,8 @@
       "covers": ["elgato-cameras"],
       "feature": "[Elgato Facecam and webcam controls (Linux)](../apps/elgato-cameras.md)",
       "where": "**Connect > Apps & devices**, **Lights & cameras**",
-      "checked": "Cuebot's tests only",
-      "notChecked": "A real webcam; spotting the Camera Hub and Elgato Studio apps",
+      "checked": "Cuebot's tests. Cuebot sees if Camera Hub runs on Windows.",
+      "notChecked": "A real webcam; spotting the Elgato Studio app",
       "try": "Change brightness or zoom from an action"
     },
     {
@@ -1188,8 +1183,8 @@
       "feature": "GoXLR (with the GoXLR Utility on Linux)."
     },
     {
-      "covers": ["now-playing.linux"],
-      "feature": "Now playing on Linux (mpv and VLC)."
+      "covers": ["now-playing.windows", "now-playing.linux"],
+      "feature": "Now playing on Windows (music in a browser) and on Linux (mpv and VLC)."
     },
     {
       "covers": ["piper", "voice-packages", "espeak", "voice-control"],

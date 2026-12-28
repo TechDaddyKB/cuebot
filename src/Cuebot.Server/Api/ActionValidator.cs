@@ -100,6 +100,38 @@ public static class ActionValidator
         }
     }
 
+    /// <summary>Adds a warning for every field of an action, trigger or step that Cuebot does not have, such as "parameters" on a trigger.</summary>
+    public static void WarnUnread(JsonNode? action, JsonArray warnings)
+    {
+        Check(action, "", typeof(ActionDefinition));
+        foreach (var (trigger, i) in Items(action, "triggers")) Check(trigger, $"triggers[{i}]", typeof(TriggerDefinition));
+        Steps(Items(action, "subActions"), "subActions");
+
+        void Steps(IEnumerable<(JsonNode?, int)> steps, string path)
+        {
+            foreach (var (step, i) in steps)
+            {
+                Check(step, $"{path}[{i}]", typeof(SubActionDefinition));
+                if (Field(step, "branches") is not JsonObject branches) continue;
+                foreach (var name in branches.Select(b => b.Key)) Steps(Items(branches, name), $"{path}[{i}].branches.{name}");
+            }
+        }
+
+        void Check(JsonNode? node, string path, Type type)
+        {
+            if (node is not JsonObject obj) return;
+            var known = ApiOperations.JsonOptions.GetTypeInfo(type).Properties.Select(p => p.Name).ToArray();
+            foreach (var (key, _) in obj)
+                if (!known.Contains(key, StringComparer.OrdinalIgnoreCase))
+                    Add(warnings, path.Length > 0 ? $"{path}.{key}" : key, $"Unknown field '{key}' was ignored; known: {string.Join(", ", known)}");
+        }
+
+        static JsonNode? Field(JsonNode? node, string name) =>
+            (node as JsonObject)?.FirstOrDefault(p => p.Key.Equals(name, StringComparison.OrdinalIgnoreCase)).Value;
+
+        static IEnumerable<(JsonNode?, int)> Items(JsonNode? node, string name) => Field(node, name) is JsonArray list ? list.Select((n, i) => (n, i)) : [];
+    }
+
     private static void CheckParameters(IReadOnlyList<ParameterDescriptor> descriptors, Dictionary<string, string> values, string path,
         JsonArray errors, JsonArray warnings)
     {

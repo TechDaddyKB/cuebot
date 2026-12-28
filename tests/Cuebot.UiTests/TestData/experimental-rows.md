@@ -1,10 +1,9 @@
 | [Discord bot](../services/discord-bot.md) | **Connect > Apps & devices**, sub-page **Discord bot** | Cuebot's tests, with a pretend Discord | The whole feature with a real bot token and a real Discord server | Make a bot, connect it, post a message, give a role, register and use a slash command |
 | [Spotify song requests and Spotify now playing](../sound/spotify.md) | **Audio > Music** | Cuebot's tests, with a pretend Spotify | Signing in to a real Spotify account; adding, skipping and showing real songs | Make the Spotify app, sign in, show the song, add a song with `!sr` |
-| [Now playing on Windows](../sound/now-playing.md) | **Audio > Music** | Cuebot's tests, with a pretend helper. (On Linux it was tried with real players: mpv and VLC.) | The small Windows helper has never run on a real Windows computer | Tick **Watch what plays**, play a song in Spotify, a browser or another player, and check the name shows |
 | [VRChat](../apps/vtuber/vrchat.md) | **Connect > OBS & Stream Apps**, sub-page **VTuber apps** | Cuebot's tests only. The real test stopped at VRChat's terms page. | Talking to a real VRChat | Set an avatar parameter, send a chatbox message, change avatar and check the trigger runs |
 | [Animaze](../apps/vtuber/animaze.md) | **Connect > OBS & Stream Apps**, sub-page **VTuber apps** | Cuebot's tests only | Talking to a real Animaze | Connect, play an emote, load another avatar |
 | [nizima LIVE](../apps/vtuber/nizima-live.md) | **Connect > OBS & Stream Apps**, sub-page **VTuber apps** | Cuebot's tests only. nizima LIVE did not start on the test computer. | Talking to a real nizima LIVE | Connect, switch Cuebot on in the Plugin Manager, turn an expression on and off |
-| [VSeeFace, VMagicMirror and other VMC apps](../apps/vtuber/vmc.md) | **Connect > OBS & Stream Apps**, sub-page **VTuber apps** | VSeeFace got Cuebot's messages and moved the avatar's head | The expressions did not visibly change in that test | Show `Joy` for 3 seconds and watch your avatar's face |
+| [VSeeFace, VMagicMirror and other VMC apps](../apps/vtuber/vmc.md) | **Connect > OBS & Stream Apps**, sub-page **VTuber apps** | Showing, holding and clearing expressions with VSeeFace on Windows | VMagicMirror and other VMC apps |
 | [VNyan](../apps/vtuber/vnyan.md): messages from VNyan, and setting parameters over OSC | **Connect > OBS & Stream Apps**, sub-page **VTuber apps** | Cuebot's tests only. Sending to VNyan's API was tried with a real VNyan. | VNyan's Websocket Message node reaching Cuebot; VNyan's OSC receiver and its port | Point a Websocket Message node at Cuebot and check the trigger runs; set a parameter over OSC |
 | [veadotube](../apps/vtuber/veadotube.md): number nodes and the full version's own nodes | **Connect > OBS & Stream Apps**, sub-page **VTuber apps** | Cuebot's tests only. veadotube mini was tried, but it has no number nodes. | A real full veadotube | In the full veadotube, set and read a number node and switch a state node of your own |
 | [Cloud voices except OpenAI](../sound/text-to-speech.md#1-pick-an-engine): ElevenLabs, Microsoft Azure, Google Cloud, Amazon Polly, IBM Watson, Acapela Cloud, CereProc, TTS Monster, UberDuck | **Audio > Text to Speech**, sub-page **Engines** | Cuebot's tests, with pretend services | Speaking with a real account and key | Paste your key, click **Test**, and speak a chat message |
@@ -16,7 +15,7 @@
 | [mtion studio](../apps/mtion-studio.md) | **Connect > OBS & Stream Apps**, sub-page **mtion** | Cuebot's tests only. mtion (later mtion worlds) shut down its servers in August 2025; an offline edition was announced. | A real mtion | Connect and run a **Send trigger** step |
 | [OBSBOT cameras](../apps/obsbot.md) | **Connect > OBS & Stream Apps**, sub-page **OBSBOT** | Cuebot's tests, built from OBSBOT's own instructions | A real OBSBOT Center or camera | Connect, move the camera, zoom, go to a preset |
 | [Elgato Key Light, Ring Light, Light Strip](../apps/elgato-lights.md) | **Connect > Apps & devices**, **Lights & cameras** | Cuebot's tests only | A real light, and finding lights on a real home network | Let Cuebot find your light, or type its address; change brightness and colour |
-| [Elgato Facecam and webcam controls (Linux)](../apps/elgato-cameras.md) | **Connect > Apps & devices**, **Lights & cameras** | Cuebot's tests only | A real webcam; spotting the Camera Hub and Elgato Studio apps | Change brightness or zoom from an action |
+| [Elgato Facecam and webcam controls (Linux)](../apps/elgato-cameras.md) | **Connect > Apps & devices**, **Lights & cameras** | Cuebot's tests. Cuebot sees if Camera Hub runs on Windows. | A real webcam; spotting the Elgato Studio app | Change brightness or zoom from an action |
 | [Elgato Wave Link](../apps/wave-link.md) | **Connect > Apps & devices**, sub-page **Wave Link** | Cuebot's tests, with a pretend Wave Link | A real Wave Link | Connect, mute a channel, change a volume |
 | [Pulsoid](../services/pulsoid.md) and [HypeRate](../services/hyperate.md) (heart rate) | **Connect > Apps & devices**, sub-page **Apps & services** | Cuebot's tests only | A real heart-rate service | Connect and check your heart rate shows up |
 | [Basic Discord webhook](../services/discord-bot.md) and [IFTTT](../services/ifttt.md) | Sub-actions **Discord > Basic webhook** and **IFTTT > Notification** | Cuebot's tests only | Posting to a real Discord webhook or IFTTT | Post a test message to a channel |
@@ -46,7 +45,7 @@
 - VTube Studio and Voicemod.
 - veadotube mini, VNyan, Warudo, PNGTuber Remix and RahiTuber.
 - GoXLR (with the GoXLR Utility on Linux).
-- Now playing on Linux (mpv and VLC).
+- Now playing on Windows (music in a browser) and on Linux (mpv and VLC).
 - Piper, Kokoro, Kitten and Matcha voices, eSpeak NG, and voice control with Whisper.
 - Importing a real Streamer.bot setup, and the Streamer.bot WebSocket server with Streamer.bot's own client.
 - The community overlay gallery.

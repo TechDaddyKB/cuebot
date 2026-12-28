@@ -732,7 +732,9 @@ VRChat only through unit tests (it stopped at its terms page before OSC came up)
 Added 2026-10-31. PNGTuber Remix 1.4.7 was checked live on Linux (every step, against its demo model); the 2026-11-11
 changes are covered by unit tests against a fake modelled on the app's handler, not re-checked live. VMC was checked
 live against VSeeFace 1.13.38c under Wine: VSeeFace received Cuebot's packets (a VMC head bone turned the avatar), but
-in that setup expressions did not visibly change, so blend shapes are covered by unit tests of the documented messages.
+in that setup expressions did not visibly change. On 2026-12-28 expressions were checked with VSeeFace 1.13.38c on
+Windows 11: shown and cleared within 0.4 s, and one held for 3 s ended cleanly. Other VMC apps were not tried.
+On 2026-12-28 PNGTuber Remix 1.4.7 was checked again on Windows 11: all 12 steps, 5 triggers and reconnecting.
 Animaze is covered by unit tests only (it is Windows-only and installs through Steam).
 
 ### PNGTuber Remix (`PngtuberRemix/`)

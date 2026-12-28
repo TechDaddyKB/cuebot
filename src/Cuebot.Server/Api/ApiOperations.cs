@@ -78,7 +78,7 @@ public sealed partial class ApiOperations(ServerServices services, Func<IReadOnl
         var action = FromNode<ActionDefinition>(body, "action");
         if (action.Id == Guid.Empty) action.Id = Guid.NewGuid();
         if (Profile.Snapshot.FindAction(action.Id) is not null) throw ApiException.Conflict($"An action with id {action.Id} already exists");
-        var result = ValidateOrThrow(action);
+        var result = ValidateOrThrow(action, body);
         action.Review = ActionReview.Unapproved(action.Review);
         await Profile.EditAsync(p => p.Actions.Add(action)).ConfigureAwait(false);
         services.Log.Info(LogSource, $"Action '{action.Name}' created");
@@ -99,7 +99,7 @@ public sealed partial class ApiOperations(ServerServices services, Func<IReadOnl
         var obj = merge ? Merge(ToObject(existing), patch) : (JsonObject)patch.DeepClone();
         obj["id"] = existing.Id.ToString();
         var action = FromNode<ActionDefinition>(obj, "action");
-        var result = ValidateOrThrow(action);
+        var result = ValidateOrThrow(action, patch);
         var found = await Profile.EditAsync(p =>
         {
             var index = p.Actions.FindIndex(a => a.Id == existing.Id);
@@ -174,10 +174,12 @@ public sealed partial class ApiOperations(ServerServices services, Func<IReadOnl
         }
     }
 
-    private ActionValidator.Result ValidateOrThrow(ActionDefinition action)
+    /// <param name="sent">What the caller wrote, to name what nothing reads.</param>
+    private ActionValidator.Result ValidateOrThrow(ActionDefinition action, JsonNode? sent)
     {
         var result = ActionValidator.Validate(action, Registry);
         if (!result.Ok) throw ApiException.BadRequest("The action is not valid", result.Errors);
+        ActionValidator.WarnUnread(sent, result.Warnings);
         return result;
     }
 
@@ -281,7 +283,7 @@ public sealed partial class ApiOperations(ServerServices services, Func<IReadOnl
         action.Triggers.RemoveAll(t => string.Equals(t.Type, "command.triggered", StringComparison.OrdinalIgnoreCase));
         action.Triggers.Insert(0, new TriggerDefinition { Type = "command.triggered", Settings = { ["command"] = command.Name } });
         if (Profile.Snapshot.FindAction(action.Id) is not null) throw ApiException.Conflict($"An action with id {action.Id} already exists");
-        var result = ValidateOrThrow(action);
+        var result = ValidateOrThrow(action, actionBody);
 
         action.Review = ActionReview.Unapproved(action.Review);
         Commands.Save(command);

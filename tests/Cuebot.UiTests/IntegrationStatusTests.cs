@@ -200,9 +200,9 @@ public sealed class IntegrationStatusTests : IAsyncDisposable
         Assert.False(new MaturityBadge().IsVisible);
         Assert.False(new MaturityBadge { Platform = "linux", Status = "cuebot-mac" }.IsVisible);
         Assert.True(new MaturityBadge { Platform = "macos", Status = "cuebot-mac" }.IsVisible);
-        // Now playing: tried on Linux, not on Windows.
+        // Now playing: tried on both.
         Assert.False(new MaturityBadge { Platform = "linux", Status = "now-playing" }.IsVisible);
-        Assert.Equal("Untested", new MaturityBadge { Platform = "windows", Status = "now-playing" }.Content);
+        Assert.False(new MaturityBadge { Platform = "windows", Status = "now-playing" }.IsVisible);
         // Rows of pickers stay calm: only what nobody tried.
         Assert.False(new MaturityTag { Status = "streamloots" }.IsVisible);
         Assert.True(new MaturityTag { Status = "vrchat" }.IsVisible);
