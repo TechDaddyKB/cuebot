@@ -207,6 +207,9 @@ public sealed class MoveAfterViewModel : ObservableObject, IAsyncDisposable
     /// <summary>Looks again at what there is. The latest call wins, and every caller waits for it.</summary>
     public Task RefreshAsync() => _reading = ReadAsync();
 
+    /// <summary>The latest look, for whoever has to wait until the files are free.</summary>
+    internal Task Reading => _reading;
+
     private async Task ReadAsync()
     {
         var turn = ++_asked;

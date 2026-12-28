@@ -185,6 +185,8 @@ public sealed class MoveWaitingViewModel : ObservableObject, IAsyncDisposable
     /// <summary>Reads the list again. The latest call wins, and every caller waits for it.</summary>
     public Task RefreshAsync() => _reading = ReadAsync();
 
+    internal Task Reading => _reading;
+
     private async Task ReadAsync()
     {
         var turn = ++_asked;

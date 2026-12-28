@@ -52,8 +52,16 @@ internal sealed class MovePage : IAsyncDisposable
 
     public async Task RestartAsync()
     {
-        await _services.DisposeAsync();
+        await CloseAsync();
         Start();
+    }
+
+    // The result page looks again by itself after an import. Windows cannot delete the folder before that is done.
+    private async Task CloseAsync()
+    {
+        await After.Reading;
+        await Waiting.Reading;
+        await _services.DisposeAsync();
     }
 
     public string Chat(string name, string text = "Hello", JsonObject? fields = null, params JsonObject[] steps)
@@ -114,9 +122,9 @@ internal sealed class MovePage : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        await _services.DisposeAsync();
+        await CloseAsync();
         Source.Dispose();
-        try { Directory.Delete(_dir, recursive: true); } catch (IOException) { }   // Windows may still hold a file for a moment
+        Directory.Delete(_dir, recursive: true);
     }
 
     internal sealed class Voices : IImportAudio
