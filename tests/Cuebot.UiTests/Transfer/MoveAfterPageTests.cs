@@ -159,6 +159,7 @@ public sealed class MoveAfterPageTests : IAsyncDisposable
         _p.AddWaiting("bob", 7);
         await _p.ImportAsync();
         Assert.True(_p.After.HasWaiting);
+        Assert.Contains(_p.After.ToDo, task => task.OpenText == "Open the list");
         await _p.After.FinishCommand.ExecuteAsync(null);
         var asked = string.Join(' ', _p.After.Confirm!.Lines);
         Assert.Contains("no longer undo", asked);
@@ -170,11 +171,16 @@ public sealed class MoveAfterPageTests : IAsyncDisposable
         Assert.Equal("The import is finished. Everything you imported stays.", _p.After.Message);
         Assert.False(_p.After.HasEnd);
         Assert.False(_p.After.HasWaiting);
+        Assert.DoesNotContain(_p.After.ToDo, task => task.OpenText == "Open the list");
         Assert.False(_p.After.CanSwitch);
         Assert.True(_p.After.HasSwitched);
         Assert.Contains("cannot be changed", _p.After.SwitchText);
         Assert.Equal(50, Coins("12"));
         Assert.Contains(_p.Profile.Snapshot.Actions, a => a.Name == "hello");
+
+        await _p.RestartAsync();
+        await _p.Vm.RefreshAsync();
+        Assert.DoesNotContain(_p.After.ToDo, task => task.OpenText == "Open the list");
     }
 
     [AvaloniaFact]

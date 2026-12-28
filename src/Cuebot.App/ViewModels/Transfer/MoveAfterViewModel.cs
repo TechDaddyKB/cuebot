@@ -229,12 +229,14 @@ public sealed class MoveAfterViewModel : ObservableObject, IAsyncDisposable
             return;
         }
         (_limit, _finish) = (limit, finish);
-        ToDo = [.. _service.ToDo.Select(t => new MoveToDoRow(t, MovePlace.Of(t), _service.SetDone, Go, () => OnPropertyChanged(nameof(ToDoText))))];
+        WaitingCount = _viewers.WaitingCount;
+        ToDo = [.. _service.ToDo.Select(task => (Task: task, Place: MovePlace.Of(task)))
+            .Where(item => HasWaiting || item.Place != MovePlace.WaitingList)
+            .Select(item => new MoveToDoRow(item.Task, item.Place, _service.SetDone, Go, () => OnPropertyChanged(nameof(ToDoText))))];
         ToApprove = [.. _profile.Snapshot.Actions.Where(a => a.Review is { FromProfile: true } && StepApproval.IsLocked(a)).OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase)
             .Select(a => new MoveApproveRow(a, id => ActionRequested?.Invoke(id)))];
         _off = off;
         ReadyRows = [.. Ready().Select(i => new MoveReadyRow(i, DismissAsync))];
-        WaitingCount = _viewers.WaitingCount;
         HasSwitched = _viewers.Switched is not null;
         CanSwitch = _viewers.Finished is null && (HasSwitched || finish is { Switches: true });
         SwitchText = _viewers.Switched is not { } since ? "Tell Cuebot when you no longer use your other bot. From then on the points and watch time in Cuebot count, and a later import leaves them alone."
