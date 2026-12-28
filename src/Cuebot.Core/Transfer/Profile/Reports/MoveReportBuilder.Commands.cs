@@ -91,6 +91,8 @@ public sealed partial class MoveReportBuilder
                 draft.Add(MoveOutcome.NeedsALook, where, problem);
             if (rule.Kind == "ThresholdRequirementModel" && fields.Integer("Amount") > 1 && fields.Flag("RunForEachUser"))
                 draft.Add(MoveOutcome.Differs, where, ViewerTargetNote);
+            if (rule.Kind == Import.DeleteMessageRule.Kind && Import.DeleteMessageRule.NoteOf(command, fields, _profile.Settings) is { } deletes)
+                draft.Add(MoveOutcome.Differs, where, deletes);
             if (rule.Kind switch
             {
                 "CooldownRequirementModel" => fields.Choice("Type") is null

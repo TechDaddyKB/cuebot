@@ -26,6 +26,7 @@ public sealed class SourceDetailSettingTests
             Step("SAMMIActionModel", 44, new() { ["ActionType"] = 1, ["ButtonID"] = "b" }),
             Step("ConditionalActionModel", 24, new() { ["Operator"] = 0, ["Clauses"] = new JsonArray(new JsonObject { ["ComparisionType"] = 13, ["Value1"] = "a", ["Value2"] = "a|b;c" }), ["Actions"] = new JsonArray(hi.DeepClone()) }),
         ]);
+        w.AddChat("Clean", "clean", [hi.DeepClone()], [ImportWorld.Rule("SettingsRequirementModel")]);
         w.Source.AddCommand("TimerCommandModel", 3, new() { ["Name"] = "Clock" }, [hi.DeepClone()]);
         foreach (var number in new[] { 220, 222, 250, 1 }) w.Source.AddCommand("EventCommandModel", 2, new() { ["Name"] = "Event " + number, ["EventType"] = number }, [hi.DeepClone()]);
         var welcome = w.AddChat("Welcome", "welcome", [hi.DeepClone()]);

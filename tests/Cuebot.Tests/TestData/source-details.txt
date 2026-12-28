@@ -951,7 +951,7 @@ SerialDeviceModel.PortName text behind
 SerialDeviceModel.BaudRate number behind
 SerialDeviceModel.DTREnabled flag behind
 SerialDeviceModel.RTSEnabled flag behind
-SettingsRequirementModel.DeleteChatMessageWhenRun flag told
+SettingsRequirementModel.DeleteChatMessageWhenRun flag moved
 SettingsRequirementModel.DontDeleteChatMessageWhenRun flag told
 SettingsRequirementModel.ShowOnChatContextMenu flag told
 SettingsV3Model.Version number internal
@@ -1024,7 +1024,7 @@ SettingsV3Model.CustomUsernameRoleColors texts told
 SettingsV3Model.AllowCommandWhispering flag told
 SettingsV3Model.IgnoreBotAccountCommands flag told
 SettingsV3Model.TwitchIgnoreRewardInputCommands flag told
-SettingsV3Model.DeleteChatCommandsWhenRun flag told
+SettingsV3Model.DeleteChatCommandsWhenRun flag moved
 SettingsV3Model.UnlockAllCommands flag moved
 SettingsV3Model.CommandServiceLockType choice moved
 SettingsV3Model.AlwaysUseCommandLocksWhenTestingCommands flag told

@@ -110,6 +110,7 @@ internal sealed class CommandImport(IEnumerable<ISourceStepTranslator> translato
             if (action.Name != MoveTexts.Line(Named(command))) item.Note($"Cuebot already has an action with this name. This one is called \"{action.Name}\".");
             var chat = IsChat(command);
             var made = rules.Read(command, item, out var platform);
+            if (DeleteMessageRule.Applies(command, builder.Source.Settings)) DeleteMessageRule.AddTo(action, builder.IdOf(command.Id, CommandRole), context);
             if (chat || made is not null || platform is not null)
             {
                 var rule = new CommandDefinition

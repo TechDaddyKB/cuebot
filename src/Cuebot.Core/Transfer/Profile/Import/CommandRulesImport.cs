@@ -119,8 +119,8 @@ internal sealed class CommandRulesImport(ProfileImportBuilder builder, IImportLi
                         rules.Add(new() { Kind = RequirementKind.Viewers, Amount = fields.Integer("Amount"), Seconds = Seconds(fields.Integer("TimeSpan")), RunForEachViewer = fields.Flag("RunForEachUser") });
                     }
                     break;
-                case "SettingsRequirementModel":
-                    if (fields.Flag("DeleteChatMessageWhenRun")) item.Note("The other bot deleted the chat message of this command. Cuebot leaves it.");
+                case DeleteMessageRule.Kind:
+                    if (DeleteMessageRule.NoteOf(command, fields, builder.Source.Settings) is { } note) item.Note(note);
                     break;
                 default:
                     Unsupported("a rule it does not know", "It has a rule Cuebot does not know.");
