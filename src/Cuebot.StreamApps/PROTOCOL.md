@@ -850,6 +850,15 @@ under Wine it aborts at start (unimplemented `GDI32.D3DKMTSetProcessSchedulingPr
   StartMotion `{ModelId,MotionPath}`, StopMotion, TriggerModelHotkey `{ModelId,Key}` (QKeySequence text, e.g. "Ctrl+A"),
   AddItem `{SceneId,ItemPath}` -> `{ItemId}`, RemoveItem `{ItemId}`, ChangeModel `{ModelId,ModelPath}`,
   Enable/DisableEffectGroup `{GroupId}`. Steps take names; Cuebot looks up the paths and ids.
+- Tried 2026-12-28 with nizima LIVE 2.7.2 on Windows: every step and trigger, and reconnecting after a restart. Seen:
+    - Models and items that are not downloaded are listed with an empty path. `ChangeModel` with an empty path answers
+      `InvalidModelPath` **and takes the model on screen away**, so Cuebot never sends one.
+    - After `ChangeModel` the new model is selected (with a new id) before the new model list comes.
+    - The effect groups `colorCorrection` and `shaderEffect` exist three times each (background, model, overall). Cuebot
+      adds `Target` to the name, or the id when `Target` is empty; the real `Target` values were not seen yet.
+    - An item from a picture is "Hat.png" in the item list and "Hat" on screen.
+    - `TriggerModelHotkey` gives no error for a hotkey the model does not have.
+    - Not tried: two models on screen, and effects that need a download.
 
 ### RahiTuber (`Rahituber/`)
 

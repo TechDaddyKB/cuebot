@@ -38,8 +38,8 @@ The cards are called, from top to bottom: **veadotube (mini or full)**, **PNGTub
   **Send to VNyan** step (API Message nodes).
 - Not tried with the real app yet: the full veadotube's number nodes and its own nodes, VNyan messages sent to Cuebot,
   and VNyan parameters (OSC).
-- Animaze was tried with the real app, except quickscenes.
-- VRChat and nizima LIVE were only checked by Cuebot's own tests (the card says **Untested**). VMC is
+- Animaze was tried with the real app, except quickscenes, and nizima LIVE on Windows with one model.
+- VRChat was only checked by Cuebot's own tests (the card says **Untested**). VMC is
   **Experimental**: a real try could not confirm it.
 
 The full list is on [What's experimental](../../help/experimental.md).

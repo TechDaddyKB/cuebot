@@ -151,6 +151,71 @@ public sealed class NizimaServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_model_that_is_not_downloaded_is_never_sent()
+    {
+        // 2026-12-28, nizima LIVE 2.7.2: ChangeModel with the empty path took the model on screen away.
+        var change = _nizima.ChangeModelAsync("", "02_Emi");
+        await AnswerAsync("GetRegisteredModels", """{"RegisteredModels":[{"Name":"02_Emi","ModelPath":"","IconPath":""}]}""");
+        Assert.Equal("'02_Emi' is not downloaded in nizima LIVE yet. Download it there first.",
+            (await Assert.ThrowsAsync<StreamAppRequestException>(() => change)).Message);
+
+        // Downloaded meanwhile: the list is read again.
+        change = _nizima.ChangeModelAsync("", "02_Emi");
+        await AnswerAsync("GetRegisteredModels", """{"RegisteredModels":[{"Name":"02_Emi","ModelPath":"C:/m/emi.model3.json"}]}""");
+        Assert.Equal("C:/m/emi.model3.json", (await AnswerAsync("ChangeModel", """{"ModelId":"1"}""")).GetProperty("ModelPath").GetString());
+        await change;
+
+        var add = _nizima.AddItemAsync("", "Hat.png");   // added in nizima LIVE while connected
+        await AnswerAsync("GetRegisteredItems", """{"RegisteredItems":[{"Name":"Hat.png","ItemPath":"C:/i/Hat.png"}]}""");
+        await AnswerAsync("AddItem", """{"ItemId":"10"}""");
+        await add;
+        var remove = _nizima.RemoveItemsAsync("hat.png");   // on screen it has no .png
+        await AnswerAsync("GetItems", """{"Items":[{"Name":"Hat","ItemId":"10","SceneId":"0"},{"Name":"Hatch","ItemId":"11","SceneId":"0"}]}""");
+        Assert.Equal("10", (await AnswerAsync("RemoveItem")).GetProperty("ItemId").GetString());
+        Assert.Equal(1, await remove);
+    }
+
+    [Fact]
+    public async Task Effects_with_the_same_name_are_told_apart()
+    {
+        const string groups = """{"EffectGroups":[{"Name":"colorCorrection","GroupId":"0","Target":"A","Enabled":false},{"Name":"colorCorrection","GroupId":"1","Target":"B","Enabled":false}]}""";
+        foreach (var (name, id) in new[] { ("colorCorrection (B)", "1"), ("colorCorrection", "0"), ("1", "1") })
+        {
+            var effect = _nizima.SetEffectAsync(name, SwitchMode.On);
+            await AnswerAsync("GetEffectGroups", groups);
+            Assert.Equal(id, (await AnswerAsync("EnableEffectGroup")).GetProperty("GroupId").GetString());
+            await effect;
+        }
+        Assert.Equal(["colorCorrection (A)", "colorCorrection (B)"], _nizima.EffectNames);
+        NizimaEffectGroup[] bare = [new("0", "x", false), new("1", "x", false)];
+        Assert.Equal("x (1)", NizimaService.EffectName(bare[1], bare));
+    }
+
+    [Fact]
+    public async Task A_new_models_name_is_looked_up_and_an_empty_screen_shows_in_the_status()
+    {
+        await Event("NotifyCurrentModelChanged", """{"ModelId":"7"}""");
+        await AnswerAsync("GetModels", """{"Models":[{"Name":"Natori","ModelId":"7","SceneId":"0"}]}""");
+        var changed = await _env.WaitForEventAsync(NizimaEvents.ModelChanged);
+        Assert.Equal(("Natori", "Hiyori"), (changed.Args["model"], changed.Args["previousModel"]));
+        await AnswerAsync("GetExpressions", """{"Expressions":[]}""");
+        await AnswerAsync("GetMotions", """{"Motions":[]}""");
+
+        await Event("NotifyModelsChanged", """{"Models":[]}""");
+        await Wait.UntilAsync(() => _nizima.StatusMessage.EndsWith("no model on screen", StringComparison.Ordinal), "status");
+        Assert.Equal("nizima LIVE shows no model.", Assert.Throws<StreamAppRequestException>(() => { _ = _nizima.StopMotionAsync(""); }).Message);
+    }
+
+    [Fact]
+    public async Task Steps_give_the_real_reason_when_not_connected()
+    {
+        await _nizima.DisconnectAsync();
+        Assert.Throws<StreamAppNotConnectedException>(() => { _ = _nizima.StopMotionAsync(""); });
+        await Assert.ThrowsAsync<StreamAppNotConnectedException>(() => _nizima.ChangeModelAsync("", "02_Emi"));
+        await Assert.ThrowsAsync<StreamAppNotConnectedException>(() => _nizima.AddItemAsync("", "Hat"));
+    }
+
+    [Fact]
     public async Task Model_changes_are_triggers_and_switching_the_plugin_off_blocks_steps()
     {
         await Event("NotifyCurrentModelChanged", """{"ModelId":"2"}""");

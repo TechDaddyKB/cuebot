@@ -72,7 +72,7 @@
       "description": "Presses one of the hotkeys you set up for your model in nizima LIVE, so anything a hotkey can do, an action can do too.",
       "fields": {
         "model": "Which model on screen. Leave empty for the selected one.",
-        "key": "The hotkey written the way nizima LIVE shows it, for example F1 or Ctrl+A."
+        "key": "The hotkey written the way nizima LIVE shows it, for example F1 or Ctrl+A. nizima LIVE does not say so when the model has no such hotkey: then nothing happens."
       },
       "variables": {}
     },
@@ -89,16 +89,16 @@
     "nizima.removeItem": {
       "description": "Takes an item off the screen again. Every item with that name goes.",
       "fields": {
-        "item": "The item's name."
+        "item": "The item's name. With or without the ending of its file, like .png."
       },
       "variables": {
-        "nizima.removed": "How many items were taken off"
+        "nizima.removed": "How many items were taken off (0 when none with that name was on screen)"
       }
     },
     "nizima.changeModel": {
       "description": "Swaps your model for another one from nizima LIVE's model list, for example a different outfit.",
       "fields": {
-        "newModel": "The model to change to, as in nizima LIVE's model list.",
+        "newModel": "The model to change to, as in nizima LIVE's model list. It must be downloaded there.",
         "model": "Which model on screen to swap. Leave empty for the selected one."
       },
       "variables": {}
@@ -106,7 +106,7 @@
     "nizima.effect": {
       "description": "Turns one of your nizima LIVE effects on or off, like sparkles or a colour filter.",
       "fields": {
-        "effect": "The effect's name, as in nizima LIVE's effect list.",
+        "effect": "The effect's name. nizima LIVE has the same effects for the background, the model and everything together: pick the right one from the list.",
         "state": "On, Off, or Toggle (the opposite of now)."
       },
       "variables": {

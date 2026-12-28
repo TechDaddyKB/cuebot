@@ -220,10 +220,12 @@
     {
       "id": "nizima-live",
       "name": "nizima LIVE",
-      "maturity": "untested",
+      "maturity": "partly",
       "pages": ["OBS & Stream Apps > VTuber apps"],
       "types": ["nizima."],
-      "note": "Not tried with a real nizima LIVE yet: it did not start on the test computer."
+      "lastVerified": "2026-12-28",
+      "evidence": "src/Cuebot.StreamApps/PROTOCOL.md",
+      "note": "Works with nizima LIVE on Windows. Two models on screen and nizima LIVE on a Mac were not tried yet."
     },
     {
       "id": "animaze",
@@ -893,9 +895,8 @@
       "covers": ["nizima-live"],
       "feature": "[nizima LIVE](../apps/vtuber/nizima-live.md)",
       "where": "**Connect > OBS & Stream Apps**, sub-page **VTuber apps**",
-      "checked": "Cuebot's tests only. nizima LIVE did not start on the test computer.",
-      "notChecked": "Talking to a real nizima LIVE",
-      "try": "Connect, switch Cuebot on in the Plugin Manager, turn an expression on and off"
+      "checked": "nizima LIVE 2.7.2 on Windows: connecting, expressions, motions, hotkeys, items, changing the model and switching effects",
+      "notChecked": "Two models on screen; effects that must be downloaded first; nizima LIVE on a Mac"
     },
     {
       "covers": ["vmc"],
