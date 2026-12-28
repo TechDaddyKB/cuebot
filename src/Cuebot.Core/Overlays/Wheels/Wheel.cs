@@ -7,8 +7,9 @@ namespace Cuebot.Core.Overlays.Wheels;
 public sealed record WheelPrize(string Name, decimal Chance, string Color, decimal Change = 0, Guid? Action = null);
 
 /// <summary>The library element is the wheel's stable identity. Its private settings never go to the widget frame.</summary>
+/// <param name="Refund">Cancelling a waiting spin gives back what the viewer paid for it.</param>
 public sealed record Wheel(WheelPrize[] Prizes, int Seconds = 6, Guid? Fallback = null,
-    bool AlwaysShow = true, bool Tick = false, bool Chime = false)
+    bool AlwaysShow = true, bool Tick = false, bool Chime = false, bool Refund = false)
 {
     public static Wheel Sample() => new([
         new("Dance", 25, "#5B46B9"), new("Shout-out", 25, "#007870"),

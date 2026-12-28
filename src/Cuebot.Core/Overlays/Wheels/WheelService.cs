@@ -10,7 +10,7 @@ using Cuebot.Core.Users;
 
 namespace Cuebot.Core.Overlays.Wheels;
 
-public sealed record WheelTicket(Guid Id, Task<WheelResult?> Completion);
+public sealed record WheelTicket(Guid Id, Task<WheelResult?> Completion, bool Refund = false);
 public sealed record WheelResult(Guid Id, Guid WheelId, string Wheel, string Prize, decimal Chance, ViewerRef Actor)
 {
     internal Dictionary<string, object?> Arguments() => new(StringComparer.OrdinalIgnoreCase)
@@ -183,7 +183,7 @@ public sealed partial class WheelService : IDisposable, IViewerDataStore
             Store(id, s);
             var source = new TaskCompletionSource<WheelResult?>(TaskCreationOptions.RunContinuationsAsynchronously);
             _waiting.Add(request.Id, source);
-            ticket = new(request.Id, source.Task);
+            ticket = new(request.Id, source.Task, s.Design.Refund);
         }
         Notify(id);
         return ticket;

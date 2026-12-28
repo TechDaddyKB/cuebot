@@ -273,8 +273,10 @@ A result cannot start another spin. Cuebot picks the winner. A page opened halfw
 Even if no page is open, the prize action runs when the time is up.
 
 **Read a wheel** tells you the chances, whether the wheel is spinning and how many spins are waiting.
-Up to 25 spins wait their turn. **Cancel waiting spins** leaves the current spin alone. Cancelling a turn gives
-the points back only if the command's action ticks **Wait for the result**. Finish or cancel waiting turns before editing the wheel.
+Up to 25 spins wait their turn. **Cancel waiting spins** leaves the current spin alone. A cancelled
+turn stays paid, unless you tick **Give points back when a waiting spin is cancelled** in the wheel's settings. That
+works until you close Cuebot: a turn that waits through a restart stays paid.
+Finish or cancel waiting turns before editing the wheel.
 If you delete a wheel, the spin on screen still gives its prize and the waiting turns are cancelled. An import or its
 undo waits until no turns are open. Spins and chances survive a restart.
 

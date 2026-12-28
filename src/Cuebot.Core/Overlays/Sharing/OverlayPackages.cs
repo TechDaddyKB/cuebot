@@ -237,11 +237,11 @@ public sealed partial class OverlayPackages(OverlayStore overlays, ElementStore 
         }
     }
 
-    // Shared wheels carry their design only. Never let a package point at an action on the receiving profile.
+    // Shared wheels carry their design only. Never let a package point at an action, or decide about points, on the receiving profile.
     private static JsonNode WithoutActions(Wheel design)
     {
         design.Validate();
-        return (design with { Fallback = null, Prizes = design.Prizes.Select(p => p with { Action = null }).ToArray() }).Settings();
+        return (design with { Fallback = null, Refund = false, Prizes = design.Prizes.Select(p => p with { Action = null }).ToArray() }).Settings();
     }
 
     private OverlayLayer? AddWidget(Overlay overlay, ZipArchive zip, string id, JsonObject info, string layerName)

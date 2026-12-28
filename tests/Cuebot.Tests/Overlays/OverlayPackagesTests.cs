@@ -104,7 +104,7 @@ public sealed class OverlayPackagesTests : IDisposable
     {
         var overlay = _overlays.Create("Test");
         var layer = _library.AddBuiltIn(overlay.Id, "wheel")!;
-        var design = Wheel.Sample() with { Fallback = Guid.NewGuid() };
+        var design = Wheel.Sample() with { Fallback = Guid.NewGuid(), Refund = true };
         design.Prizes[0] = design.Prizes[0] with { Name = "Tea", Action = Guid.NewGuid() };
         _elements.Update(layer.ElementId!.Value, e => e.Settings["wheel"] = design.Settings());
         using var package = await Bytes(s => _packages.ExportOverlay(overlay.Id, s, includeCustomCode: false));
@@ -113,6 +113,7 @@ public sealed class OverlayPackagesTests : IDisposable
         var saved = Wheel.From(_elements.Get(copy.ElementId!.Value))!;
         Assert.Equal("Tea", saved.Prizes[0].Name);
         Assert.Null(saved.Fallback);
+        Assert.False(saved.Refund);
         Assert.Null(saved.Prizes[0].Action);
     }
 

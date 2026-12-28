@@ -319,6 +319,11 @@ public sealed class CommandRuleDispatchTests : IDisposable
     [InlineData("second refused", 6)]
     [InlineData("later step fails", 6)]
     [InlineData("cancelled", 10)]
+    [InlineData("cancelled after the run", 10)]
+    [InlineData("cancelled after a nested run", 10)]
+    [InlineData("cancelled, price stays", 6)]
+    [InlineData("cancelled after the run, price stays", 6)]
+    [InlineData("on screen", 6)]
     [InlineData("run stopped", 6)]
     [InlineData("nested refused", 10)]
     public async Task A_paid_command_gets_either_its_spin_or_its_points_never_both(string what, long balance)
@@ -327,7 +332,10 @@ public sealed class CommandRuleDispatchTests : IDisposable
         await using var services = new ServiceCollection().AddCuebotCore(new AppPaths(dir.Path)).BuildServiceProvider();
         var points = services.GetRequiredService<PointsService>();
         points.Set("Twitch", "1", "alice", 10);
-        var wheel = services.GetRequiredService<Core.Overlays.ElementStore>().Add(new() { Name = "Friday", Settings = new() { ["builtIn"] = "wheel" } }).Id;
+        var wheel = services.GetRequiredService<Core.Overlays.ElementStore>().Add(new() { Name = "Friday", Settings = new()
+        {
+            ["builtIn"] = "wheel", ["wheel"] = (Wheel.Sample() with { Refund = !what.EndsWith("price stays", StringComparison.Ordinal) }).Settings(),
+        } }).Id;
         var wheels = services.GetRequiredService<Core.Overlays.Wheels.WheelService>();
         SubActionDefinition Spin(bool wait = false) => new() { Type = "wheel.spin", Parameters = { ["wheel"] = "Friday", ["wait"] = wait ? "true" : "false" } };
         var action = new ActionDefinition
@@ -335,14 +343,15 @@ public sealed class CommandRuleDispatchTests : IDisposable
             Name = "Try wheel", Triggers = [new() { Type = CommandService.TriggeredEvent, Settings = { ["command"] = "Play" } }],
         };
         var inner = new ActionDefinition { Name = "Inner", ContinueAfterFailure = true, SubActions = [Spin()] };
-        var turns = what switch { "second refused" => WheelService.Limit, "nested refused" => WheelService.Limit + 1, _ => 1 };
+        var turns = what switch { "second refused" => WheelService.Limit, "nested refused" => WheelService.Limit + 1, "on screen" => 0, _ => 1 };
         for (var i = 0; i < turns; i++) wheels.SpinWheel(wheel, new("Twitch", "9", "Bo"));
         action.SubActions = what switch
         {
             "second refused" => [Spin(), Spin()],
             "later step fails" => [Spin(), new() { Type = "test.missing" }],
-            "nested refused" => [new() { Type = "core.runAction", Parameters = { ["action"] = "Inner" } }],
-            _ => [Spin(wait: true)],
+            "nested refused" or "cancelled after a nested run" => [new() { Type = "core.runAction", Parameters = { ["action"] = "Inner" } }],
+            "cancelled" or "cancelled, price stays" or "run stopped" => [Spin(wait: true)],
+            _ => [Spin()],
         };
         var profile = services.GetRequiredService<ProfileService>();
         profile.Profile.Actions.AddRange([action, inner]);
@@ -358,13 +367,54 @@ public sealed class CommandRuleDispatchTests : IDisposable
         using var commands = services.GetRequiredService<CommandService>();
         commands.Handle(Chat.Message("!play"));
         Assert.True(points.Get("Twitch", "1") == 6 || balance == 10);
-        if (what == "cancelled") Assert.Equal(2, wheels.CancelPending(wheel) + 1);
+        var later = what.Contains("after", StringComparison.Ordinal);
+        if (later) await ended.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        if (later) Assert.Equal(6, points.Get("Twitch", "1"));   // still in line
+        if (what.StartsWith("cancelled", StringComparison.Ordinal)) Assert.Equal(1, wheels.CancelPending(wheel));
+        if (what == "on screen") Assert.Equal(0, wheels.CancelPending(wheel));
         if (what == "run stopped") engine.CancelRuns(action.Id);
         await ended.Task.WaitAsync(TimeSpan.FromSeconds(5));
         if (balance == 10) await refunded.Task.WaitAsync(TimeSpan.FromSeconds(5));
         commands.Dispose();   // waits for the receipts
         Assert.Equal(balance, points.Get("Twitch", "1"));
-        Assert.Equal(balance == 10 ? turns - 1 : turns, wheels.Status(wheel).Waiting);
+        Assert.Equal(what.StartsWith("cancelled", StringComparison.Ordinal) || what == "on screen" ? 0 : balance == 10 ? turns - 1 : turns, wheels.Status(wheel).Waiting);
+    }
+
+    [Theory]
+    [InlineData(true, 10)]
+    [InlineData(false, 6)]
+    public async Task A_step_that_pays_for_another_command_gets_the_price_back_when_its_waiting_spin_is_cancelled(bool refund, long balance)
+    {
+        using var dir = new TempDir();
+        await using var services = new ServiceCollection().AddCuebotCore(new AppPaths(dir.Path)).BuildServiceProvider();
+        var points = services.GetRequiredService<PointsService>();
+        points.Set("Twitch", "1", "alice", 10);
+        var wheel = services.GetRequiredService<Core.Overlays.ElementStore>().Add(new() { Name = "Friday", Settings = new()
+        {
+            ["builtIn"] = "wheel", ["wheel"] = (Wheel.Sample() with { Refund = refund }).Settings(),
+        } }).Id;
+        var wheels = services.GetRequiredService<WheelService>();
+        wheels.SpinWheel(wheel, new("Twitch", "9", "Bo"));
+        services.GetRequiredService<CommandStore>().Save(_command);
+        var inner = new ActionDefinition
+        {
+            Name = "Spin", Triggers = [new() { Type = CommandService.TriggeredEvent, Settings = { ["command"] = "Play" } }],
+            SubActions = [new() { Type = "wheel.spin", Parameters = { ["wheel"] = "Friday" } }],
+        };
+        var outer = new ActionDefinition
+        {
+            Name = "Outer", SubActions = [new() { Type = "core.runAction", Parameters = { ["action"] = "Spin", ["checkRules"] = "true" } }],
+        };
+        var profile = services.GetRequiredService<ProfileService>();
+        profile.Profile.Actions.AddRange([inner, outer]);
+        profile.NotifyChanged();
+        var refunded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        points.Changed += c => { if (c.Reason == "refund") refunded.TrySetResult(); };
+        Assert.True(await services.GetRequiredService<ActionEngine>().RunAsync(outer, Chat.Message("!other").Args).WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.Equal((6L, 1), (points.Get("Twitch", "1"), wheels.Status(wheel).Waiting));
+        Assert.Equal(1, wheels.CancelPending(wheel));
+        if (refund) await refunded.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(balance, points.Get("Twitch", "1"));
     }
 
     [Fact]

@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+
 namespace Cuebot.Core.Actions;
 
 /// <summary>
@@ -10,6 +12,7 @@ internal sealed class PaidTurns(PaidTurns? outer = null, Action? keepQueuePrice 
     // A join can finish before the run does. Confirm the price as soon as the place is saved.
     internal Action? KeepQueuePrice { get; } = outer?.KeepQueuePrice + keepQueuePrice;
 
+    private readonly ConcurrentBag<Task> _open = [];
     private int _accepted;
     private volatile bool _refused;
 
@@ -31,8 +34,29 @@ internal sealed class PaidTurns(PaidTurns? outer = null, Action? keepQueuePrice 
         outer?.Refuse();
     }
 
+    /// <summary>Accepts a turn that can still be cancelled after the run: <paramref name="until"/> then ends with true.</summary>
+    public void Accept(Task<bool> until)
+    {
+        Accept();
+        Open(SettleAsync(until));
+    }
+
+    /// <summary>Ends when no accepted turn can be cancelled any more. Never fails.</summary>
+    public Task Settled => Task.WhenAll(_open);
+
+    private void Open(Task turn)
+    {
+        _open.Add(turn);
+        outer?.Open(turn);
+    }
+
+    private async Task SettleAsync(Task<bool> until)
+    {
+        if (await until.ConfigureAwait(false)) TakeBack();
+    }
+
     /// <summary>An accepted turn was cancelled before it was used.</summary>
-    public void TakeBack()
+    private void TakeBack()
     {
         _refused = true;
         Interlocked.Decrement(ref _accepted);

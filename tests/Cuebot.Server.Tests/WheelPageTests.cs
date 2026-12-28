@@ -30,7 +30,7 @@ public sealed class WheelPageTests : IDisposable
         using var forbidden = await http.GetAsync(route + page.Token);
         Assert.Equal(System.Net.HttpStatusCode.NotFound, forbidden.StatusCode);
         var editor = route + bot.Manager.Settings.Overlays.EditorToken;
-        var design = Wheel.Sample() with { Seconds = 60, Tick = true, Chime = true, Fallback = Guid.NewGuid() };
+        var design = Wheel.Sample() with { Seconds = 60, Tick = true, Chime = true, Refund = true, Fallback = Guid.NewGuid() };
         design.Prizes[0] = design.Prizes[0] with { Name = "<em>%user%</em>" };
         foreach (var mode in new[] { "save", "test", "simulate" })
         {
@@ -39,6 +39,7 @@ public sealed class WheelPageTests : IDisposable
             if (mode == "test") Assert.InRange((int)answer!["winner"]!, 0, 3);
             if (mode == "simulate") Assert.Equal(1000, answer!["wins"]!.AsArray().Sum(n => (int)n!));
             Assert.False(wheels.Status(id).Spinning);
+            Assert.True(wheels.Status(id).Design.Refund);
         }
         Task<WsClient> Connect() => WsClient.ConnectAsync(port, $"/o/{page.Id}/ws?token={page.Token}&live=1");
         JsonNode View(JsonObject message) => message["wheels"]![layer.Id.ToString()]!;

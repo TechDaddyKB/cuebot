@@ -41,7 +41,8 @@
         return { name: name.value.trim(), color: color.value, chance: +chance.value, change: +change.value, action: action.value || null };
       }),
       fallback: $("fallback").value || null, seconds: +$("seconds").value,
-      alwaysShow: $("alwaysShow").checked, tick: $("tick").checked, chime: $("chime").checked
+      alwaysShow: $("alwaysShow").checked, tick: $("tick").checked, chime: $("chime").checked,
+      refund: $("refund").checked
     };
   }
 
@@ -131,7 +132,7 @@
     actions = data.actions;
     $("name").value = data.name;
     $("seconds").value = data.design.seconds;
-    for (const key of ["alwaysShow", "tick", "chime"]) $(key).checked = data.design[key];
+    for (const key of ["alwaysShow", "tick", "chime", "refund"]) $(key).checked = data.design[key];
     choices($("fallback"), data.design.fallback);
     data.design.prizes.forEach(add);
     live(data);

@@ -127,7 +127,7 @@ public sealed partial class CommandService
         {
             for (var i = 0; i < events.Length && !_closing; i++)
             {
-                var (e, started, failed, keep, refund) = (events[i], false, false, false, false);
+                var (e, started, failed, turns) = (events[i], false, false, new List<PaidTurns>());
                 var participant = admission.Runs[i];
                 e.KeepQueuePrice = participant.KeepQueuePrice;
                 e.RunSelected = id => runs[id] = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -143,15 +143,23 @@ public sealed partial class CommandService
                 foreach (var source in runs.Values)
                 {
                     var record = await source.Task.ConfigureAwait(false);
-                    keep |= record.Turns?.Keep == true;
-                    refund |= record.Turns?.Refund == true;
+                    if (record.Turns is { } paid) turns.Add(paid);
                     started |= record.StartedAt.HasValue;
                     failed |= !record.Success;
                 }
                 runs.Clear();
-                if (!keep && (!started || refund || failed && (refundOnFailure || participant.KeepQueuePrice is not null))) admission.Refund(participant);
-                else participant.KeepQueuePrice?.Invoke();
+                var settled = Task.WhenAll(turns.Select(t => t.Settled));
+                if (settled.IsCompleted) Settle();
+                // A turn in line can still be cancelled. Neither the next viewer nor closing Cuebot waits for that.
+                else _ = settled.ContinueWith(_ => Settle(), TaskScheduler.Default);
                 delivered = i + 1;
+
+                void Settle()
+                {
+                    if (!turns.Any(t => t.Keep) && (!started || turns.Any(t => t.Refund) || failed && (refundOnFailure || participant.KeepQueuePrice is not null)))
+                        admission.Refund(participant);
+                    else participant.KeepQueuePrice?.Invoke();
+                }
             }
         }
         catch (Exception ex)

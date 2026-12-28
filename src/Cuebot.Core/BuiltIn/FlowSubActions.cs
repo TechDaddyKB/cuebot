@@ -171,8 +171,15 @@ public sealed class RunActionSubAction(ProfileService profile, IRunActionCheck? 
         }
         finally
         {
-            (started, ok) = turns.End(started, ok);
-            ended(started, ok);
+            var settled = turns.Settled;
+            if (settled.IsCompleted) End();
+            else _ = settled.ContinueWith(_ => End(), TaskScheduler.Default);   // a turn in line can still be cancelled
+        }
+
+        void End()
+        {
+            var end = turns.End(started, ok);
+            ended(end.Started, end.Ok);
         }
     }
 
