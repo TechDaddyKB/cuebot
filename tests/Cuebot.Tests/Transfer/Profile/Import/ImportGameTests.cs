@@ -135,6 +135,84 @@ public sealed class ImportGameTests
         Assert.Empty(w.Host.Profile.Snapshot.Actions);
     }
 
+    /// <summary>What the other bot saves when somebody makes a game and changes nothing but its bet.</summary>
+    [Theory]
+    [InlineData("SlotMachine", 11)]
+    [InlineData("Heist", 5)]
+    [InlineData("Spin", 12)]
+    public async Task A_game_nobody_named_the_results_of_comes_over_without_false_alarms(string name, int type)
+    {
+        await using var w = new ImportWorld();
+        var f = Fields(type);
+        var rules = f["Requirements"]!["Requirements"]!.AsArray();
+        rules.Add(Rule("ArgumentsRequirementModel", new() { ["Items"] = new JsonArray(), ["AssignToSpecialIdentifiers"] = true }));
+        rules.Add(Rule("ThresholdRequirementModel", new() { ["Amount"] = 0, ["TimeSpan"] = 0, ["RunForEachUser"] = false }));
+        rules.Add(Rule("SettingsRequirementModel", new() { ["DeleteChatMessageWhenRun"] = false, ["DontDeleteChatMessageWhenRun"] = false, ["ShowOnChatContextMenu"] = false }));
+        if (type == 5) f["UserSuccessOutcome"]!["Name"] = "";
+        if (type == 12) foreach (var outcome in f["Outcomes"]!.AsArray()) outcome!["Name"] = null;
+        if (type == 11)
+        {
+            var again = f["Outcomes"]![0]!.DeepClone();
+            again["Symbols"] = new JsonArray("red", "red", "blue");
+            var third = again.DeepClone();
+            f["Outcomes"]!.AsArray().Add(again);
+            f["Outcomes"]!.AsArray().Add(third);
+            foreach (var outcome in f["Outcomes"]!.AsArray()) outcome!["Name"] = "Outcome";
+        }
+        w.Source.AddCommand(name + "GameCommandModel", 5, f);
+        var plan = (await w.ImportAsync()).Plan;
+        Assert.Empty(plan.Items.Single(i => i.Group == MoveGroup.Games).KeptOff);
+        var game = Assert.Single(w.Host.Profile.Snapshot.ChatGames);
+        Assert.Null(game.Problem());
+        Assert.Equal(type switch
+        {
+            11 => ["Outcome", "Outcome (red red blue)", "Outcome (red red blue) 2", "Miss"],
+            12 => ["Result", "Result 2"],
+            _ => ["Win", "Loss"],
+        }, game.Outcomes.Select(o => o.Name));
+        var said = Assert.Single(plan.Report.Items, i => i.Group == MoveGroup.Games).Reasons;
+        Assert.DoesNotContain(said, r => r.Where.Contains("Rule", StringComparison.Ordinal) || r.Text.Contains("Unused commands", StringComparison.Ordinal));
+        Assert.Contains(said, r => r.Text.Contains("It starts switched off", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task The_first_points_rule_is_the_bet_and_one_of_several_words_starts_the_game()
+    {
+        await using var w = new ImportWorld();
+        var f = Fields(12, bet: 0);
+        f["Requirements"]!["Requirements"]!.AsArray().Add(Cost(2));
+        f["Triggers"] = new JsonArray("two words", "spinme", "whirl");
+        w.Source.AddCommand("SpinGameCommandModel", 5, f);
+        var plan = (await w.ImportAsync()).Plan;
+        var game = Assert.Single(w.Host.Profile.Snapshot.ChatGames);
+        Assert.Equal((BetStyle.Fixed, 5L, 5L, "!spinme"), (game.Bet, game.Minimum, game.Maximum, game.Command));
+        var kept = plan.Items.Single(i => i.Group == MoveGroup.Games).KeptOff;
+        Assert.Contains(kept, k => k.Contains("more than one points rule", StringComparison.Ordinal));
+        Assert.Contains(kept, k => k.Contains("several words", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_game_that_stays_behind_never_asks_to_be_checked_in_Cuebot()
+    {
+        await using var w = new ImportWorld();
+        var free = Fields(12);
+        free["Requirements"] = null;
+        w.Source.AddCommand("SpinGameCommandModel", 5, free);
+        var trivia = Fields(12);
+        (trivia["Name"], trivia["GameType"]) = ("Quiz", 15);
+        w.Source.AddCommand("TriviaGameCommandModel", 5, trivia);
+        var plan = (await w.ImportAsync()).Plan;
+        Assert.Empty(w.Host.Profile.Snapshot.ChatGames);
+        var report = plan.Report.Items.Where(i => i.Group == MoveGroup.Games).ToList();
+        Assert.Equal(2, report.Count);
+        Assert.DoesNotContain(report.SelectMany(i => i.Reasons), r => r.Text.Contains("starts switched off", StringComparison.Ordinal));
+        Assert.Contains(report.Single(i => i.Name == "Test").Reasons, r => r.Text == GameImport.Skipped);
+        var quiz = report.Single(i => i.Name == "Quiz");
+        Assert.Contains("Cuebot cannot import Trivia", Assert.Single(quiz.Reasons, r => r.Outcome == MoveOutcome.StaysOff).Text, StringComparison.Ordinal);
+        Assert.Contains(plan.Items.Single(i => i.Name == "Quiz").Reasons, r => r.Text.Contains("Cuebot cannot import Trivia", StringComparison.Ordinal));
+        Assert.DoesNotContain(plan.Tasks, t => t.Items.Contains("Quiz"));
+    }
+
     /// <summary>Per role: everyone, subscriber, VIP, moderator. A viewer got the highest entry they reached, and VIP was below subscriber.</summary>
     [Theory]
     [InlineData(false, "100=10 600=20 800=30", 10, 20, 10, 30, "VIP")]
@@ -260,9 +338,9 @@ public sealed class ImportGameTests
         await using var w = new ImportWorld();
         Action<JsonObject>[] edits =
         [
-            f => f["GameType"] = 99, f => f["Type"] = 1, f => f["GameType"] = 5, f => f["Triggers"] = new JsonArray("no", "yes"),
+            f => f["GameType"] = 99, f => f["Type"] = 1, f => f["GameType"] = 5, f => f["Triggers"] = new JsonArray("no way", "oh yes"),
             f => f["Triggers"] = new JsonArray("two words"), f => f["Wildcards"] = true, f => f["IncludeExclamation"] = false,
-            f => f["Requirements"] = null, f => f["Requirements"]!["Requirements"]!.AsArray().Add(Cost()),
+            f => f["Requirements"] = null, f => f["Requirements"]!["Requirements"]!.AsArray().RemoveAt(0),
             f => CostOf(f)["CurrencyID"] = Guid.NewGuid().ToString(), f => CostOf(f)["MinAmount"] = 0, f => CostOf(f)["MaxAmount"] = 3,
             f => CostOf(f)["RequirementType"] = 99, f => CostOf(f)["MinAmount"] = 1.5,
             f => Base(f)["Probability"] = 20.1, f => Base(f)["Probability"] = 101, f => Base(f)["Probability"] = null, f => Base(f)["Probability"] = 38,

@@ -118,8 +118,10 @@ public sealed partial class MoveReportBuilder
             }, widget.Id);
             var entry = old ? _catalog.LookupSetting("SettingsV3Model", "OverlayWidgets")
                 : widget.Type is { Number: >= 0 and <= int.MaxValue } known && widget.IsKnown ? _catalog.LookupOverlayWidget((int)known.Number) : _catalog.Lookup(DestinationArea.OverlayWidget, "");
-            Judge(draft, entry);
             var plan = WidgetPlan.For(widget);
+            // A widget that stays behind says why itself. What Cuebot does with others of its kind would be a false promise.
+            if (plan.Problem is not null && OutcomeOf(entry) != MoveOutcome.StaysOff && entry.IsKnown) CountKind(entry);
+            else Judge(draft, entry);
             plan.BindWheel(_profile, c => c.OwnId);
             foreach (var (outcome, text) in plan.Notes) draft.Add(outcome, "", text);
             if (plan.Target.Length > 0 && WidgetPlace.For(widget.Fields.Map("Item"), plan.Target).Note is { } moved) draft.Add(MoveOutcome.Differs, "", moved);

@@ -132,7 +132,7 @@ public sealed partial class MoveReportBuilder
         public void Add(MoveOutcome outcome, string where, string text)
         {
             Raise(outcome);
-            if (text.Length > 0 && !IsClosed) Reasons.Add((outcome, where, text));
+            if (text.Length > 0 && !IsClosed) Reasons.Add((outcome, where.TrimEnd(',', ' '), text));
         }
 
         public void AddDetails(string where, IReadOnlyList<string> names)

@@ -32,7 +32,7 @@ The report in Cuebot tells you this for each of your own commands. This is the o
 | Chat commands and action groups | Come in **off**, with their words, prices, cooldowns and most rules about who may use them. You approve each one before it can run. |
 | Commands for events, like a follow or a raid | The same, for the events Cuebot has. |
 | Timers | Come in as timer groups, **off**. |
-| Points and ranks | Balances, ranks and rules. Earning is **off** until you turn it on. |
+| Points and ranks | Balances, ranks and rules. Earning is **off** until you turn it on. The **On Host** bonus becomes the raid bonus, because Mix It Up paid it for raids. |
 | Watch time | The minutes of each viewer, and how many hours make someone a regular. |
 | Quotes | Text, number, game and date. If the backup uses a number twice, only the first usable quote can move. Your existing quotes keep their numbers. Leaving all quotes out keeps your numbering settings. The layout of your quote messages does not come over. |
 | Counters | The names and numbers. Text files need your yes again. |
@@ -41,14 +41,14 @@ The report in Cuebot tells you this for each of your own commands. This is the o
 | **Works differently** | |
 | Commands that deleted the viewer's message | Review and approve **Delete the chat message** for Twitch, YouTube and Kick. Mix It Up could ask to delete even a refused command. Cuebot tries only when the action starts and it has the message ID. Messages from you, moderators and VIPs stay. On YouTube each one costs [quota](../chat/moderation.md#youtube-quota). Chat games leave the message. |
 | Moderation rules and strikes | Come in **only watching**. Bans are never imported. |
-| Spin, Slots, Duel, Steal and Heist | Come in as [chat games](../chat/chat-games.md), **off**. A game with unclear bets or payouts stays behind. |
+| Spin, Slots, Duel, Steal and Heist | Come in as [chat games](../chat/chat-games.md), **off**. A game with unclear bets or payouts stays behind. If a game had more than one points rule, the first one becomes the bet and the others stay behind. If it had several chat words, one of them starts it. |
 | Overlays | Become overlays with a new address. Most widgets have a Cuebot widget that looks a little different. Live totals and timers start fresh. |
 | Starting the end credits | Hides the credits roll for a second and shows it again, so it rolls from the start. A step that adds a line of text becomes a disabled note. |
 | Code you wrote for a widget or page | Comes in hidden and does not run until you read and approve it. |
 | Prize wheel | Comes over with its prizes and chances. Its prize actions come in **off**. |
 | Voices and sounds | Speech gets the same voice, or a voice on your computer. Sounds need their file on this computer. |
 | Channel rewards | A command stays linked to its Twitch reward. Cuebot can only change rewards it made itself, so make the others again if you want that. |
-| Web links (webhooks) | Get a **new address** that you paste into the other service. |
+| Web links (webhooks) | Need a **new address**. Make a [custom webhook](../services/custom-webhooks.md) with the name from the report, then paste its address into the other service. |
 | C# and Python scripts | Come in, but you have to adapt the code. JavaScript stays off. |
 | **Does not come over** | |
 | Logins, passwords and keys | Never. [Sign in again](#sign-in-again). |
@@ -100,7 +100,7 @@ The report starts with your commands, timers and events. Click a number to see o
 
 Click a line to read why. An item gets the answer of its worst part, so one missing step can mark a whole command.
 
-Look under **Not brought over** for options that stay in your backup. Cuebot groups repeated notes and leaves known
+Lines that start with **Not brought over** name options that stay in your backup. Cuebot groups repeated notes and leaves known
 defaults off the list. Check shared waits before switching on commands. If two waits have names that differ only in
 capital letters or spaces at the ends, Cuebot uses the first time in the backup for both.
 
@@ -151,7 +151,8 @@ These are worth a check:
 - **Overlays**: add the new address to OBS. See [Put it in OBS](../overlays/overlays.md#put-it-in-obs).
 - **Text codes**, like `$username`: most work. If Cuebot cannot fill one in, it tells you, and the command stays off.
 - **Who speaks in chat**: Cuebot uses the account you choose for each chat.
-- **Names**: when a name was already taken, Cuebot adds a number, like "Coins (2)".
+- **Names**: when a name was already taken, Cuebot adds a number, like "Coins (2)". It looks at each kind of item by itself,
+  so a command can become "Hello (2)" while its action is still called "Hello".
 
 If a program is closed or a scene, person or file is missing, imported actions
 [go on with the next step](../actions/logic-and-branches.md). [History](../actions/history.md#the-steps-of-a-run) then
@@ -162,7 +163,7 @@ says **Carried on**.
 **To approve** lists every imported action. None of them can run before you have read it.
 
 1. Click **Open** next to an action.
-2. Read all its steps. Tick the steps in the box that you trust.
+2. Read all its steps. If there is a box with steps to tick, tick the ones you trust. Not every action has one.
 3. Click **Approve**.
 
 Take care with web links, programs and scripts. Cuebot removes the keys it recognises, but it can miss one inside a text.
@@ -305,7 +306,9 @@ You can make the backup on Windows and import it on a Mac or a Linux computer. C
 
 ## Privacy
 
-Cuebot reads your backup on this computer and does not upload it. Only the **channel IDs** of YouTube viewers are sent, to
+Cuebot reads your backup on this computer and does not upload it. While it reads, a copy is in a private folder of your
+Cuebot data. Cuebot deletes the copy before it shows the report. If the computer stops at that moment, Cuebot deletes it
+the next time it starts. Only the **channel IDs** of YouTube viewers are sent, to
 YouTube, to check that the channel still exists. No names, points or notes go with them. That happens when you click
 **Ask YouTube now**, and by itself after an import while you are signed in to YouTube.
 
@@ -316,7 +319,7 @@ Once an action is on, its steps use the services you chose. An online voice, for
 | What you see | What to do |
 | --- | --- |
 | The backup **is damaged and could not be read** | Make a new backup in Mix It Up and try again. |
-| **This archive is not a backup of another bot that Cuebot can read** | You picked another file. Choose the one that ends in `.miubackup`. |
+| **This is not a profile or backup of another bot that Cuebot can read**, or **This archive is not a backup of another bot that Cuebot can read** | You picked another file. Choose the one that ends in `.miubackup`. |
 | It was saved by **an old version of the other bot** | Update Mix It Up, open it once and make a new backup. |
 | It was saved by **a newer version** than Cuebot knows | [Update Cuebot](updating.md). |
 | **The other bot has this profile open** | Close Mix It Up completely, or use a backup file: that works while it is open. |

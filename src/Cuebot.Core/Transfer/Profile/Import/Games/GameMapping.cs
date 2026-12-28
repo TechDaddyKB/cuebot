@@ -14,6 +14,10 @@ internal sealed class GameMapping(SourceProfile source, SourceCommand command, F
 
     public static bool IsGame(SourceCommand c) => c.IsGame || c.Type?.Number == 5 || c.Kind.EndsWith("GameCommandModel", StringComparison.Ordinal);
 
+    /// <summary>Cuebot has a game like this one. Whether its settings fit is up to <see cref="Read"/>.</summary>
+    public static bool Supports(SourceCommand c) => c.Kind is "DuelGameCommandModel" or "HeistGameCommandModel" or "SlotMachineGameCommandModel"
+        or "SpinGameCommandModel" or "StealGameCommandModel";
+
     private void Reject(string problem)
     {
         Review.Add(problem);
@@ -22,6 +26,7 @@ internal sealed class GameMapping(SourceProfile source, SourceCommand command, F
 
     public ChatGame? Read()
     {
+        if (!Supports(command)) return null;   // The game itself is missing, so there is nothing to check in its settings.
         var f = command.Fields;
         ChatGameKind? kind = (command.Kind, command.GameType?.Number) switch
         {
@@ -38,9 +43,12 @@ internal sealed class GameMapping(SourceProfile source, SourceCommand command, F
             return null;
         }
         var game = new ChatGame { Kind = kind.Value, Name = MoveTexts.Line(command.Name), PersonWait = 0, GameWait = 0 };
-        if (command.Triggers is [var word] && !command.Wildcards && word.Length > 0 && !word.Any(char.IsWhiteSpace) && (command.NeedsExclamation || word.StartsWith('!')))
+        if (!command.Wildcards && command.Triggers.FirstOrDefault(w => w.Length > 0 && !w.Any(char.IsWhiteSpace) && (command.NeedsExclamation || w.StartsWith('!'))) is { } word)
+        {
             game.Command = word.StartsWith('!') ? word : "!" + word;
-        else Reject("Choose one literal game command beginning with !. Check aliases, spaces and wildcards.");
+            if (command.Triggers.Count > 1) Review.Add("The game listened to several words. In Cuebot only one of them starts it. Check which one.");
+        }
+        else Reject("Choose one literal game command beginning with !. Check spaces and wildcards.");
         if (game.Command.Equals("!bet", StringComparison.OrdinalIgnoreCase)) Review.Add("Check !bet. Predictions can use the same command.");
         if (command.Group is not null) Review.Add("The original command group does not control the game in Cuebot.");
         if (command.Unlocked) Review.Add("The game was unlocked. Cuebot manages simultaneous rounds itself.");
@@ -93,7 +101,9 @@ internal sealed class GameMapping(SourceProfile source, SourceCommand command, F
     private void Requirements(ChatGame game)
     {
         var costs = command.Requirements.Where(r => r.Kind == "CurrencyRequirementModel").ToList();
-        if (costs is [var cost] && cost.Fields.Id("CurrencyID") is { } id && currency(id) is { Length: > 0 } variable)
+        // The first rule was the bet. More of them only took points on top, and no win was ever counted from those.
+        if (costs.Count > 1) Review.Add("The game had more than one points rule. The first one is the bet in Cuebot. The others also took points each time and do not move.");
+        if (costs is [var cost, ..] && cost.Fields.Id("CurrencyID") is { } id && currency(id) is { Length: > 0 } variable)
         {
             game.Currency = variable;
             var f = cost.Fields;
@@ -105,7 +115,7 @@ internal sealed class GameMapping(SourceProfile source, SourceCommand command, F
             if (f.Integer("RequirementType", -1) == 0) game.Bet = BetStyle.Fixed;
             if (game.Minimum < 1 || game.Maximum < game.Minimum) Reject("Check the bet type and limits. Only positive whole bets can move.");
         }
-        else Reject("Choose exactly one points currency for the bets. Free games and missing or ambiguous currencies cannot move.");
+        else Reject("Choose a points currency for the bets. Free games and missing or ambiguous currencies cannot move.");
 
         var waits = new HashSet<long>();
         var role = false;
@@ -116,6 +126,12 @@ internal sealed class GameMapping(SourceProfile source, SourceCommand command, F
             switch (rule.Kind)
             {
                 case "CurrencyRequirementModel": break;
+                // The other bot saves these with every game, also when nobody set them.
+                case "ArgumentsRequirementModel" when f.List("Items").Count == 0:
+                    _ = f.Flag("AssignToSpecialIdentifiers");   // names for words nobody asks for
+                    break;
+                case "ThresholdRequirementModel" when f.Integer("Amount") <= 1: break;
+                case "SettingsRequirementModel" when !f.Flag("DeleteChatMessageWhenRun") && !f.Flag("DontDeleteChatMessageWhenRun") && !f.Flag("ShowOnChatContextMenu"): break;
                 case "CooldownRequirementModel":
                     var type = f.Integer("Type", -1);
                     if (type is not (0 or 1) || !string.IsNullOrWhiteSpace(f.Text("GroupName")) || !waits.Add(type) ||
@@ -159,8 +175,12 @@ internal sealed class GameMapping(SourceProfile source, SourceCommand command, F
     private GameOutcome Outcome(ChatGame game, SourceFields fields)
     {
         var slots = game.Kind == ChatGameKind.Slots;
-        var outcome = new GameOutcome { Name = MoveTexts.Line(fields.Text("Name") ?? ""), Reply = Hook(fields, "Command") };
+        var outcome = new GameOutcome { Reply = Hook(fields, "Command") };
         if (slots) (outcome.Symbols, outcome.AnyOrder) = (Symbols(fields), fields.Flag("AnyOrder"));
+        // The other bot calls every new slots result the same and leaves the one of a heist without a name.
+        var name = MoveTexts.Line(fields.Text("Name") ?? "");
+        if (string.IsNullOrWhiteSpace(name)) name = game.Kind == ChatGameKind.Spin ? "Result" : "Win";
+        outcome.Name = slots && Taken(game, name) ? Unused(game, MoveTexts.Line($"{name} ({string.Join(' ', outcome.Symbols)})")) : Unused(game, name);
         var rates = new SortedDictionary<long, GameRate>();
         foreach (var (key, value) in fields.Map("UserRoleProbabilityPayouts"))
         {
@@ -231,12 +251,20 @@ internal sealed class GameMapping(SourceProfile source, SourceCommand command, F
         return matches is [var match] ? currency(match.OwnId) : null;
     }
 
+    private static bool Taken(ChatGame game, string name) => game.Outcomes.Any(o => o.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+
+    private static string Unused(ChatGame game, string name)
+    {
+        var free = name;
+        for (var i = 2; Taken(game, free); i++) free = string.Create(CultureInfo.InvariantCulture, $"{name} {i}");
+        return free;
+    }
+
     private static GameOutcome Loss(ChatGame game, string name, GameReply reply)
     {
-        while (game.Outcomes.Any(o => o.Name.Equals(name, StringComparison.OrdinalIgnoreCase))) name += " 2";
         return new()
         {
-            Name = name, Reply = reply, Rates = Roles.ToDictionary(role => role, role => new GameRate
+            Name = Unused(game, name), Reply = reply, Rates = Roles.ToDictionary(role => role, role => new GameRate
             {
                 Chance = game.Kind == ChatGameKind.Slots ? 0 : 100 - (game.Outcomes[0].Rates.GetValueOrDefault(role)?.Chance ?? 0),
             }),

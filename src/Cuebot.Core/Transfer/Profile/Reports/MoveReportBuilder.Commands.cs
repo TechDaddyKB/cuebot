@@ -28,6 +28,7 @@ public sealed partial class MoveReportBuilder
     private readonly Dictionary<Guid, Draft> _commands = [];
     private readonly List<(Draft Caller, Guid Called)> _calls = [];
     private bool? _pausesWelcomes;
+    private bool _gameStays;
     private Import.GroupUse? _groupUse;
     private Import.GroupUse Groups => _groupUse ??= Import.GroupUse.Of(_profile, _reads is null ? null : _planned);
 
@@ -57,10 +58,16 @@ public sealed partial class MoveReportBuilder
             if (_reads is not null && Import.CommandImport.IsTimer(command) && _planned.Contains(command.Id) &&
                 (!_reads.TimerSchedules.TryGetValue(command.Id, out var schedule) || !_planned.Contains(schedule)))
                 draft.Add(MoveOutcome.NeedsALook, "Start", "The action comes over without its schedule and choice of platform from this backup. Check its timer group.");
-            if (Import.GameMapping.IsGame(command))
+            _gameStays = false;
+            if (Import.GameMapping.IsGame(command) && !Import.GameMapping.Supports(command))
+            {
+                if (!command.IsKnown) draft.Add(MoveOutcome.StaysOff, "Game", Import.GameImport.NoSuchGame);
+            }
+            else if (Import.GameMapping.IsGame(command))
             {
                 var mapping = new Import.GameMapping(_profile, command, id => _profile.Currencies.Count(c => c.OwnId == id) == 1 ? id.ToString("D") : null);
-                if (mapping.Read() is null) draft.Add(MoveOutcome.NeedsYou, "Game", Import.GameImport.Skipped);
+                _gameStays = mapping.Read() is null;
+                if (_gameStays) draft.Add(MoveOutcome.NeedsYou, "Game", Import.GameImport.Skipped);
                 else Todo(draft, MoveTaskKind.Review, Import.GameImport.Check);
                 foreach (var text in mapping.Review.Distinct(StringComparer.Ordinal))
                 {
@@ -68,17 +75,19 @@ public sealed partial class MoveReportBuilder
                     Todo(draft, MoveTaskKind.Review, text);
                 }
             }
-            Command(draft, command, "");
+            Command(draft, command, "", Import.GameMapping.IsGame(command));
         }
     }
 
-    private void Command(Draft draft, SourceCommand command, string inside)
+    /// <param name="game">A game or a reply inside one: <see cref="Import.GameMapping"/> has said what happens to its rules and replies.</param>
+    private void Command(Draft draft, SourceCommand command, string inside, bool game)
     {
         _names.BeginCommand(command);
         if (command.Steps.Count == 0 && command.Kind is "ChatCommandModel" or "TimerCommandModel" or "EventCommandModel" or "ActionGroupCommandModel")
             draft.Add(MoveOutcome.NeedsALook, inside, "This command has no steps. Check what it should do.");
         if (!command.Enabled) draft.Add(MoveOutcome.StaysOff, inside, "This command was switched off. It will stay off.");
         if (!command.IsKnown) draft.Add(MoveOutcome.NeedsALook, inside, "Cuebot does not know this kind of command.");
+        else if (game && (inside.Length > 0 || _gameStays)) CountKind(_catalog.Lookup(DestinationArea.RecordType, RecordPrefix + command.Kind));
         else Judge(draft, _catalog.Lookup(DestinationArea.RecordType, RecordPrefix + command.Kind), inside, silentWhenReady: true);
         if (Import.CommandStarts.Problem(command) is { } startProblem) draft.Add(MoveOutcome.NeedsYou, inside + "Start", startProblem);
         if (Import.QueueImport.IsWelcome(command) && (_pausesWelcomes ??= Import.QueueImport.PausesWelcomes(_profile) || Import.ViewerPeople.Of(_profile).Welcomes.Count > 0))
@@ -94,7 +103,8 @@ public sealed partial class MoveReportBuilder
                 CountKind(_catalog.LookupRequirement(rule.Kind));
                 draft.Add(MoveOutcome.NeedsALook, where, wait);
             }
-            else if (Import.GameMapping.IsGame(command) || Import.RuleProblem.Of(command, rule, _profile).ToArray() is not { Length: > 0 } problems)
+            else if (game && rule.IsKnown) CountKind(_catalog.LookupRequirement(rule.Kind));
+            else if (game || Import.RuleProblem.Of(command, rule, _profile).ToArray() is not { Length: > 0 } problems)
             {
                 if (rule.IsKnown) Judge(draft, _catalog.LookupRequirement(rule.Kind), where);
                 else draft.Add(MoveOutcome.NeedsALook, where, "Cuebot does not know this rule. Without it, the wrong people could use the command.");
@@ -129,7 +139,7 @@ public sealed partial class MoveReportBuilder
 
         _names.EndCommand();
         var number = 0;
-        foreach (var inner in command.Inner().Where(c => !_untouched.Contains(c))) Command(draft, inner, $"{inside}Inside {(++number).ToString(CultureInfo.InvariantCulture)}, ");
+        foreach (var inner in command.Inner().Where(c => !_untouched.Contains(c))) Command(draft, inner, $"{inside}Inside {(++number).ToString(CultureInfo.InvariantCulture)}, ", game);
     }
 
     private void Steps(Draft draft, IReadOnlyList<SourceStep> steps, string prefix, bool detailsOnly = false)

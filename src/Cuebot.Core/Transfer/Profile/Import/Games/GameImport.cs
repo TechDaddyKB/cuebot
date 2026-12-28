@@ -1,5 +1,6 @@
 using Cuebot.Core.Actions;
 using Cuebot.Core.ChatGames;
+using Cuebot.Core.Transfer.Profile.Destinations;
 using Cuebot.Core.Transfer.Profile.Reports;
 
 namespace Cuebot.Core.Transfer.Profile.Import;
@@ -8,6 +9,15 @@ internal static class GameImport
 {
     internal const string Check = "Review the bets, chances and replies in Chat games. Games come over switched off. Steal also needs your permission.";
     internal const string Skipped = "This game stays in your backup until its settings can be matched.";
+    internal const string NoSuchGame = "Cuebot has no game like this one. The game and its settings stay in your backup.";
+
+    /// <summary>For a game Cuebot does not have: the same words as in the report.</summary>
+    private static string WhyNoGame(SourceCommand command)
+    {
+        var catalog = ProfileDestinationCatalog.Default;
+        var entry = catalog.Lookup(DestinationArea.RecordType, "Record:" + command.Kind);
+        return entry.IsKnown ? catalog.FormatReason(entry) : NoSuchGame;
+    }
 
     internal static void Add(ProfileImportBuilder builder, SourceCommand command, ProfileImportDraft item, SourceStepTranslators steps,
         Func<IEnumerable<string>>? reserved = null)
@@ -19,7 +29,7 @@ internal static class GameImport
         foreach (var review in mapping.Review.Distinct(StringComparer.Ordinal)) item.KeepOff(review);
         if (game is null)
         {
-            item.Skip(Skipped);
+            item.Skip(GameMapping.Supports(command) ? Skipped : WhyNoGame(command));
             return;
         }
 
