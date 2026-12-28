@@ -21,11 +21,11 @@ public sealed partial class MoveReportBuilder
         if (plan.Question.Length > 0)
         {
             draft.Add(MoveOutcome.NeedsYou, where, plan.Question);
-            _tasks.Add(MoveTaskKind.Question, plan.Question, draft.Name);
+            Todo(draft, MoveTaskKind.Question, plan.Question);
             return true;
         }
         // A service the other bot no longer spoke with asks for nothing until the streamer switches the step on.
-        if (plan.Key.Length > 0 && !plan.Silent) _tasks.Add(MoveTaskKind.EnterKey, $"Enter your {plan.Key} key or password again.", draft.Name);
+        if (plan.Key.Length > 0 && !plan.Silent) Todo(draft, MoveTaskKind.EnterKey, $"Enter your {plan.Key} key or password again.");
         if (plan.Voice is null)
         {
             draft.Add(MoveOutcome.NeedsYou, where, plan.Problem);

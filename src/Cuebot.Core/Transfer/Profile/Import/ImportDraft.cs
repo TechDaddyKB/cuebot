@@ -57,11 +57,17 @@ public sealed class ProfileImportDraft
 
     internal List<ImportPart> Parts { get; } = [];
     internal string? Skipped { get; private set; }
+
+    /// <summary>Skipped because of a choice, whatever its parts could do.</summary>
+    internal bool IsLeftOut { get; private set; }
     internal string? Clashes { get; private set; }
     internal string? Inside { get; private set; }
 
     internal List<string> Notes { get; } = [];
     internal List<string> KeptOff { get; } = [];
+
+    /// <summary>Those of <see cref="KeptOff"/> that Cuebot has no answer to.</summary>
+    internal HashSet<string> Blocked { get; } = new(StringComparer.Ordinal);
     internal List<string> Placeholders { get; } = [];
 
     /// <summary>Something is a little different, or was left out.</summary>
@@ -70,6 +76,13 @@ public sealed class ProfileImportDraft
     /// <summary>The item must stay off, and this is why.</summary>
     public void KeepOff(string why) => AddOnce(KeptOff, why);
 
+    /// <summary>The item must stay off, because Cuebot cannot check or do something it depends on.</summary>
+    internal void Block(string why)
+    {
+        KeepOff(why);
+        Blocked.Add(why);
+    }
+
     private static void AddOnce(List<string> list, string text)
     {
         if (!list.Contains(text, StringComparer.Ordinal)) list.Add(text);
@@ -77,6 +90,13 @@ public sealed class ProfileImportDraft
 
     /// <summary>The item is not brought over.</summary>
     public void Skip(string why) => Skipped ??= why;
+
+    /// <summary>It belongs to something that was left out or deleted.</summary>
+    internal void LeaveOut(string why)
+    {
+        IsLeftOut |= Skipped is null;
+        Skip(why);
+    }
 
     /// <summary>Other items bring it over with them. It has no place of its own in Cuebot.</summary>
     public void ComesInside(string how) => Inside ??= how;

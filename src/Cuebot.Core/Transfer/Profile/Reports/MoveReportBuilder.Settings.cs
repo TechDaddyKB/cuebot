@@ -28,11 +28,11 @@ public sealed partial class MoveReportBuilder
         {
             var rules = Add(new Draft { Section = SourceSection.Settings, Group = MoveGroup.Settings, Name = ModerationImport.Name, Kind = "Settings", Count = moderation }, ModerationImport.Source);
             rules.Add(MoveOutcome.Differs, "", ModerationImport.Watch);
-            _tasks.Add(MoveTaskKind.Review, ModerationImport.Watch, rules.Name);
+            Todo(rules, MoveTaskKind.Review, ModerationImport.Watch);
             ModerationImport.Read(_profile.Settings, null, id => _own.TryGetValue(id, out var c) && CommandImport.CanLink(c) ? id : null, text =>
             {
                 rules.Add(MoveOutcome.NeedsYou, "", text);
-                _tasks.Add(MoveTaskKind.Review, text, rules.Name);
+                Todo(rules, MoveTaskKind.Review, text);
             });
         }
         long unused = 0;
@@ -179,7 +179,7 @@ public sealed partial class MoveReportBuilder
     private void Hide(Draft draft)
     {
         draft.Add(MoveOutcome.NeedsYou, "", "Something in it looked like a key, password or private address and was taken out. Enter it again if it is needed.");
-        _tasks.Add(MoveTaskKind.EnterKey, "Enter the keys, passwords or private addresses again that were taken out of these items.", draft.Name);
+        Todo(draft, MoveTaskKind.EnterKey, "Enter the keys, passwords or private addresses again that were taken out of these items.");
     }
 
     /// <summary>The item a place inside it belongs to: "command/a0/c2" is in "command".</summary>

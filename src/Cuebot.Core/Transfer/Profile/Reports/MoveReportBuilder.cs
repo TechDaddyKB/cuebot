@@ -29,10 +29,9 @@ public sealed partial class MoveReportBuilder
     private string? SkippedViewers { get; init; }
 
     private MoveReportBuilder(SourceProfile profile, ProfileDestinationCatalog catalog, VoiceNames? voices, SpeechChoices speech, Import.IImportLinks links, CancellationToken cancel,
-        SourceReads? reads = null, IEnumerable<SourceId>? planned = null)
+        SourceReads? reads = null, MoveDecisions? decisions = null)
     {
-        _reads = reads;
-        _planned.UnionWith(planned ?? []);
+        (_reads, _decisions, _planned) = (reads, decisions, decisions?.Planned ?? new HashSet<SourceId>());
         (_profile, _catalog, _cancel, _speech, _links, _voiceNames, _steps, _names) = (profile, catalog, cancel, speech, links, voices,
             new StepDestinations(catalog, profile.Settings.Choice("DefaultStreamingSoftware")?.Number, profile.Widgets, profile.OverlayPages), new TextCodeNames(profile));
         foreach (var command in profile.Commands)
@@ -49,10 +48,10 @@ public sealed partial class MoveReportBuilder
 
     /// <summary>For a plan: the report and the import name the voices together.</summary>
     /// <param name="reads">What the plan used of the source.</param>
-    /// <param name="planned">The items it makes something of.</param>
+    /// <param name="decisions">What becomes of each item.</param>
     internal static MoveReport Build(SourceProfile profile, VoiceNames? voices, SpeechChoices speech, Import.IImportLinks? links, CancellationToken cancel, IProgress<long>? viewers,
-        SourceReads reads, IEnumerable<SourceId> planned, Import.ViewerImportPreview? viewerPreview, string? skippedViewers) =>
-        new MoveReportBuilder(profile, ProfileDestinationCatalog.Default, voices, speech, links ?? new Import.NoImportLinks(), cancel, reads, planned)
+        SourceReads reads, MoveDecisions decisions, Import.ViewerImportPreview? viewerPreview, string? skippedViewers) =>
+        new MoveReportBuilder(profile, ProfileDestinationCatalog.Default, voices, speech, links ?? new Import.NoImportLinks(), cancel, reads, decisions)
         { ViewerPreview = viewerPreview, SkippedViewers = skippedViewers }.Build(viewers);
 
     private MoveReport Build(IProgress<long>? viewers)
@@ -66,6 +65,7 @@ public sealed partial class MoveReportBuilder
         Logins();
         HiddenTexts();
         Problems();
+        Settle();
         FollowCalls();
         Unread();
         foreach (var draft in _drafts) AddTasks(draft);
@@ -87,7 +87,7 @@ public sealed partial class MoveReportBuilder
             PrivacyNotice = _profile.Report.PrivacyNotice,
             Kinds = [.. _kinds.OrderBy(k => k.Key, StringComparer.Ordinal).Select(k => new MoveKeyCount(k.Key, k.Value))],
             UnknownCount = _profile.Report.Unknown.Sum(u => u.Count),
-            LeftBehindCount = _detailCount, Detailed = _reads is null ? null : _planned,
+            LeftBehindCount = _detailCount, Decided = _decisions?.Stamp,
         };
     }
 
@@ -120,10 +120,19 @@ public sealed partial class MoveReportBuilder
         public List<ProfileDestinationEntry> Asks { get; } = [];
         public Dictionary<string, TextCodeStatus> TextCodes { get; } = new(StringComparer.Ordinal);
 
+        /// <summary>The plan has said all there is to say about it. What its parts could do no longer matters.</summary>
+        public bool IsClosed { get; private set; }
+
+        public void Close(MoveOutcome outcome, string why)
+        {
+            Add(outcome, "", why);
+            IsClosed = true;
+        }
+
         public void Add(MoveOutcome outcome, string where, string text)
         {
             Raise(outcome);
-            if (text.Length > 0) Reasons.Add((outcome, where, text));
+            if (text.Length > 0 && !IsClosed) Reasons.Add((outcome, where, text));
         }
 
         public void AddDetails(string where, IReadOnlyList<string> names)
@@ -134,7 +143,7 @@ public sealed partial class MoveReportBuilder
 
         public void Raise(MoveOutcome outcome)
         {
-            if (outcome > Outcome) Outcome = outcome;
+            if (outcome > Outcome && !IsClosed) Outcome = outcome;
         }
 
         public MoveItem Finish() => new()
@@ -154,7 +163,8 @@ public sealed partial class MoveReportBuilder
     {
         _drafts.Add(draft);
         draft.Id = id;
-        if (id is { } own) _byId.TryAdd(own, draft);
+        // A second item with the same ID is not the one the plan decided about.
+        if (id is { } own && _byId.TryAdd(own, draft) && _decisions?.Of(own) is { IsFinal: true } decision) draft.Close(MoveOutcome.StaysOff, decision.Why);
         return draft;
     }
 
@@ -174,7 +184,7 @@ public sealed partial class MoveReportBuilder
         CountKind(entry);
         if (entry.Key is "1:Chat/message as bot" or "1:Chat/message as streamer")
         {
-            _hasChatReplies = true;
+            _hasChatReplies |= !draft.IsClosed;
             return;
         }
         var outcome = OutcomeOf(entry);
@@ -194,8 +204,14 @@ public sealed partial class MoveReportBuilder
         _kinds[key] = _kinds.GetValueOrDefault(key) + 1;
     }
 
+    private void Todo(Draft draft, MoveTaskKind kind, string text)
+    {
+        if (!draft.IsClosed) _tasks.Add(kind, text, draft.Name);
+    }
+
     private void AddTasks(Draft draft)
     {
+        if (draft.IsClosed) return;
         foreach (var entry in draft.Asks) _tasks.Add(entry, _catalog.FormatReason(entry), draft.Name, draft.Group == MoveGroup.Settings);
         if (draft.Outcome == MoveOutcome.NeedsALook && draft.Reasons.Any(r => r.Outcome == MoveOutcome.NeedsALook))
             _tasks.Add(MoveTaskKind.Look, "Check the items marked \"Needs a look\". Cuebot cannot judge them.", draft.Name);

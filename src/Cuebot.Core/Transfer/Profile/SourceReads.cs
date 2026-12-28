@@ -60,10 +60,11 @@ internal sealed class SourceReads
         foreach (var name in names) Mark(fields, name);
     }
 
-    /// <summary>A detail that was read to make a decision, and yet does not come over.</summary>
+    /// <summary>A detail that was read to make a decision, and yet does not come over. Without names it is all of them.</summary>
     public static void Forget(SourceFields fields, params ReadOnlySpan<string> names)
     {
         if (_following is not { } reads || !reads._seen.TryGetValue(fields, out var seen)) return;
+        if (names.Length == 0) seen = 0;
         foreach (var name in names)
             if (fields.IndexOf(name) is >= 0 and var at) seen &= ~Bit(at);
         reads._seen[fields] = seen;
@@ -79,8 +80,8 @@ internal sealed class SourceReads
 
     public bool Saw(SourceFields fields, int at) => _seen.TryGetValue(fields, out var seen) && (seen & Bit(at)) != 0;
 
-    public bool UsedSetting(SourceFields settings, string name, HashSet<SourceId> planned) =>
-        _settings.TryGetValue(settings.IndexOf(name), out var owners) && owners.Overlaps(planned);
+    public bool UsedSetting(SourceFields settings, string name, IReadOnlySet<SourceId> planned) =>
+        _settings.TryGetValue(settings.IndexOf(name), out var owners) && owners.Any(planned.Contains);
 
     // Only the settings have more than 128 fields.
     private static UInt128 Bit(int at) => at < 128 ? UInt128.One << at : 0;
