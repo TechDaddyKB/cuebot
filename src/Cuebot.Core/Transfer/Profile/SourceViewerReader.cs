@@ -23,6 +23,8 @@ internal sealed class SourceViewerReader(SourceCleaner cleaner, SourceReadLog lo
 
     internal static IEnumerable<string> ViewerFields => Fields;
     internal static IEnumerable<string> PlatformFields => AccountFields;
+    internal static IEnumerable<string> ViewerFieldsLeftOut => LeftOutFields;
+    internal static IEnumerable<string> PlatformFieldsLeftOut => LeftOutAccountFields;
 
     private static readonly string[] LookupPlatforms = ["Twitch", "YouTube", "Trovo"];
 
@@ -103,9 +105,11 @@ internal sealed class SourceViewerReader(SourceCleaner cleaner, SourceReadLog lo
         foreach (var property in json.EnumerateObject())
         {
             var name = Name(property);
-            if (Fields.Contains(name)) continue;
+            // An account is saved in one way for viewers and in another for those the other bot was still waiting for.
+            var elsewhere = pending ? name == "PlatformData" : name is "Platform" or "PlatformID" or "PlatformUsername";
+            if (Fields.Contains(name) && !(elsewhere && Says(property.Value))) continue;
             if (!LeftOutFields.Contains(name)) log.Unknown(section, "Viewer", name);
-            else if (!SourceCleaner.IsEmpty(property.Value)) log.LeftOut(section, name);
+            else if (Says(property.Value)) log.LeftOut(section, name);
         }
 
         long bits = 0;
@@ -118,7 +122,7 @@ internal sealed class SourceViewerReader(SourceCleaner cleaner, SourceReadLog lo
         var minutes = Number(json, "OnlineViewingMinutes", item);
         sums.AddMinutes(minutes, pending);
         var inventories = new Dictionary<Guid, IReadOnlyDictionary<Guid, long>>();
-        if (SourceCleaner.Property(json, "InventoryAmounts") is { ValueKind: JsonValueKind.Object } all)
+        if (Object(json, "InventoryAmounts", item) is { } all)
         {
             foreach (var property in all.EnumerateObject())
             {
@@ -140,17 +144,17 @@ internal sealed class SourceViewerReader(SourceCleaner cleaner, SourceReadLog lo
             Currencies = Amounts(SourceCleaner.Property(json, "CurrencyAmounts"), item, "CurrencyAmounts", SourceSection.Currencies, pending),
             Inventories = inventories,
             StreamPasses = Amounts(SourceCleaner.Property(json, "StreamPassAmounts"), item, "StreamPassAmounts", SourceSection.StreamPasses, pending),
-            CustomTitle = Filled(cleaner.TextIn(json, "CustomTitle", place)),
-            Notes = Filled(cleaner.TextIn(json, "Notes", place)),
-            IsSpecialtyExcluded = SourceCleaner.Flag(json, "IsSpecialtyExcluded"),
-            EntranceCommandId = cleaner.IdIn(json, "EntranceCommandID") is { } entrance && entrance != Guid.Empty ? entrance : null,
-            CustomCommandIds = [.. SourceCleaner.List(SourceCleaner.Property(json, "CustomCommandIDs")).Select(c => cleaner.Id(c)).OfType<Guid>()],
+            CustomTitle = OwnText(json, "CustomTitle", place),
+            Notes = OwnText(json, "Notes", place),
+            IsSpecialtyExcluded = Flag(json, "IsSpecialtyExcluded", item),
+            EntranceCommandId = Command(json, "EntranceCommandID", item),
+            CustomCommandIds = Entries(json, "CustomCommandIDs", item, cleaner.Id),
             LastActivity = Date(json, "LastActivity", item),
             LastUpdated = Date(json, "LastUpdated", item),
             ModerationStrikes = Number(json, "ModerationStrikes", item, out var hasCount),
             HasStrikeCount = hasCount,
             StreamsWatched = Number(json, "TotalStreamsWatched", item),
-            AmountDonated = SourceCleaner.Property(json, "TotalAmountDonated") is { ValueKind: JsonValueKind.Number } donated && donated.TryGetDouble(out var amount) && double.IsFinite(amount) ? amount : 0,
+            AmountDonated = Money(json, "TotalAmountDonated", item),
             SubsGifted = Number(json, "TotalSubsGifted", item),
             SubsReceived = Number(json, "TotalSubsReceived", item),
             MessagesSent = Number(json, "TotalChatMessageSent", item),
@@ -173,7 +177,7 @@ internal sealed class SourceViewerReader(SourceCleaner cleaner, SourceReadLog lo
     private List<SourceAccount> Accounts(JsonElement json, SourceId item, ref long bits)
     {
         var accounts = new List<SourceAccount>();
-        if (SourceCleaner.Property(json, "PlatformData") is not { ValueKind: JsonValueKind.Object } all) return accounts;
+        if (Object(json, "PlatformData", item) is not { } all) return accounts;
         foreach (var property in all.EnumerateObject())
         {
             if (property.NameEquals("$type") || property.Value.ValueKind == JsonValueKind.Null) continue;
@@ -189,32 +193,42 @@ internal sealed class SourceViewerReader(SourceCleaner cleaner, SourceReadLog lo
                 var fieldName = Name(field);
                 if (AccountFields.Contains(fieldName)) continue;
                 if (!LeftOutAccountFields.Contains(fieldName)) log.Unknown(item.Section, "ViewerAccount", fieldName);
-                else if (!SourceCleaner.IsEmpty(field.Value)) log.LeftOut(item.Section, fieldName);
+                else if (Says(field.Value)) log.LeftOut(item.Section, fieldName);
             }
-            if (SourceCleaner.Property(a, "TotalBitsCheered") is not null) bits = Number(a, "TotalBitsCheered", item);
-            var (id, name) = (PlatformText(a, "ID", item), PlatformText(a, "Username", item));
-            if (id is null && name is null) continue;   // an empty record says nothing
-            accounts.Add(new SourceAccount
+            var cheered = Number(a, "TotalBitsCheered", item);
+            var account = new SourceAccount
             {
                 Platform = platform,
-                PlatformId = id,
-                Username = name,
+                PlatformId = PlatformText(a, "ID", item),
+                Username = PlatformText(a, "Username", item),
                 DisplayName = PlatformText(a, "DisplayName", item),
-                Roles = [.. SourceCleaner.List(SourceCleaner.Property(a, "Roles")).Select(SourceCleaner.Whole).OfType<long>().Select(r => SourceSchema.Choice(SourceSchema.Roles, r))],
+                Roles = [.. Entries(a, "Roles", item, SourceCleaner.Whole).Select(r => SourceSchema.Choice(SourceSchema.Roles, r))],
                 AccountDate = Date(a, "AccountDate", item),
                 FollowDate = Date(a, "FollowDate", item),
                 SubscribeDate = Date(a, "SubscribeDate", item),
                 SubscriberTier = Number(a, "SubscriberTier", item),
-            });
+            };
+            if (account.PlatformId is null && account.Username is null)
+            {
+                // An empty record says nothing. Any other could belong to somebody else, so nobody gets it.
+                if (cheered != 0 || HasDetails(account)) log.Problem(SourceProblemCode.NamelessAccount, item);
+                continue;
+            }
+            if (cheered != 0) bits = cheered;
+            accounts.Add(account);
         }
         return accounts;
     }
 
+    private static bool HasDetails(SourceAccount account) => account.DisplayName is not null || account.SubscriberTier != 0 || account.Roles.Any(r => r.Number != 100)
+        || (account.AccountDate ?? account.FollowDate ?? account.SubscribeDate) is not null;
+
     private List<SourceAccount> PendingAccount(JsonElement json, SourceId item)
     {
         var (id, name) = (PlatformText(json, "PlatformID", item), PlatformText(json, "PlatformUsername", item));
-        return cleaner.Choice(json, "Platform", SourceSchema.Platforms) is { } platform && (id ?? name) is not null
-            ? [new SourceAccount { Platform = platform, PlatformId = id, Username = name }] : [];
+        var platform = cleaner.Choice(json, "Platform", SourceSchema.Platforms);
+        if (platform is null) Expect(false, json, "Platform", item);
+        return platform is not null && (id ?? name) is not null ? [new SourceAccount { Platform = platform, PlatformId = id, Username = name }] : [];
     }
 
     private void Share(SourceAccount account, SourceId item, Guid own)
@@ -261,6 +275,70 @@ internal sealed class SourceViewerReader(SourceCleaner cleaner, SourceReadLog lo
         if (Guid.TryParse(Name(property), out var id)) return id;
         log.Problem(SourceProblemCode.BadValue, item, field);
         return null;
+    }
+
+    /// <summary>Not empty, off, zero or the date that stands for none.</summary>
+    private static bool Says(JsonElement json) => json.ValueKind switch
+    {
+        JsonValueKind.False => false,
+        JsonValueKind.Number => SourceCleaner.Whole(json) != 0,
+        JsonValueKind.String => SourceCleaner.String(json) is not { } text || !(string.IsNullOrWhiteSpace(text) || text.StartsWith("0001-", StringComparison.Ordinal)),
+        _ => !SourceCleaner.IsEmpty(json),
+    };
+
+    /// <summary>Tells that a field holds another kind of value than <paramref name="isExpected"/>, unless it is empty.</summary>
+    private void Expect(bool isExpected, JsonElement json, string field, SourceId item)
+    {
+        if (!isExpected && SourceCleaner.Property(json, field) is { } value && !SourceCleaner.IsEmpty(value)) log.Problem(SourceProblemCode.BadValue, item, field);
+    }
+
+    private JsonElement? Object(JsonElement json, string field, SourceId item)
+    {
+        var value = SourceCleaner.Property(json, field);
+        var isObject = value is { ValueKind: JsonValueKind.Object };
+        Expect(isObject, json, field, item);
+        return isObject ? value : null;
+    }
+
+    private bool Flag(JsonElement json, string field, SourceId item)
+    {
+        Expect(SourceCleaner.Property(json, field) is { ValueKind: JsonValueKind.True or JsonValueKind.False }, json, field, item);
+        return SourceCleaner.Flag(json, field);
+    }
+
+    private Guid? Command(JsonElement json, string field, SourceId item)
+    {
+        var id = cleaner.IdIn(json, field);
+        Expect(id is not null, json, field, item);
+        return id == Guid.Empty ? null : id;
+    }
+
+    /// <summary>The entries of a list that can be read.</summary>
+    private List<T> Entries<T>(JsonElement json, string field, SourceId item, Func<JsonElement, T?> read) where T : struct
+    {
+        var entries = new List<T>();
+        var saved = SourceCleaner.Property(json, field);
+        Expect(saved is { } list && SourceCleaner.IsList(list), json, field, item);
+        foreach (var entry in SourceCleaner.List(saved))
+        {
+            if (read(entry) is { } known) entries.Add(known);
+            else log.Problem(SourceProblemCode.BadValue, item, field);
+        }
+        return entries;
+    }
+
+    private string? OwnText(JsonElement json, string field, SourcePlace place)
+    {
+        Expect(SourceCleaner.Property(json, field) is { ValueKind: JsonValueKind.String }, json, field, place.Item);
+        return Filled(cleaner.TextIn(json, field, place));
+    }
+
+    private double Money(JsonElement json, string field, SourceId item)
+    {
+        if (SourceCleaner.Property(json, field) is not { ValueKind: not JsonValueKind.Null } value) return 0;
+        if (value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out var amount) && double.IsFinite(amount)) return amount;
+        log.Problem(SourceProblemCode.BadNumber, item, field);
+        return 0;
     }
 
     private long Number(JsonElement json, string field, SourceId item) => Number(json, field, item, out _);

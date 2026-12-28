@@ -83,6 +83,16 @@ internal sealed class SourceDatabase : IDisposable
         return (long)command.ExecuteScalar()!;
     });
 
+    /// <summary>How many fields of these columns hold something.</summary>
+    public long Filled(string table, IReadOnlyCollection<string> columns) => Guard(() =>
+    {
+        if (columns.Count == 0) return 0;
+        using var command = _connection.CreateCommand();
+        command.CommandText = $"SELECT {string.Join(", ", columns.Select(c => $"COUNT(NULLIF(\"{c.Replace("\"", "\"\"", StringComparison.Ordinal)}\", ''))"))} FROM \"{table}\"";
+        using var reader = command.ExecuteReader();
+        return reader.Read() ? Enumerable.Range(0, reader.FieldCount).Sum(reader.GetInt64) : 0;
+    });
+
     public long Count(string table) => Guard(() =>
     {
         using var command = _connection.CreateCommand();

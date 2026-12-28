@@ -245,6 +245,8 @@ public sealed partial class MoveReportBuilder
             yield return $"{MoveTexts.Title(lost.Key)}: viewers still have amounts of {N(lost.Count())} that no longer exist in the other bot. They stay in your original backup.";
         foreach (var problem in report.Problems.GroupBy(p => (p.Section, Text: ProblemText(p.Code))).Where(g => g.Key.Text.Length > 0))
             yield return $"{MoveTexts.Title(problem.Key.Section)}: {N(problem.Sum(p => p.Count))} {problem.Key.Text}";
+        if (report.Problems.Where(p => p.Code == SourceProblemCode.NamelessAccount).Sum(p => p.Count) is > 0 and var nameless)
+            yield return $"{Many(nameless, "account")} without ID or name could not be used.";
         if (report.LeftOut.Count > 0)
             yield return $"Cuebot left out {Many(report.LeftOut.Sum(l => l.Count), "detail")} from older records or other services. Check your original backup for these.";
         if (report.RedactionCount > 0)
