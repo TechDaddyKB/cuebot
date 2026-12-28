@@ -6,7 +6,7 @@
     "action_needs_review": "Review this {0} before turning it on. The scan can miss keys and passwords in text.",
     "action_partial_gap": "Cuebot has a similar step ({0}).",
     "action_placeholder_only": "Left out because it is only a blank placeholder, not a real step.",
-    "action_planned_layer": "Cuebot cannot change the credits this way. The step becomes a disabled note.",
+    "action_credits_line": "Cuebot's credits fill in names by themselves and take no lines of your own. Only a disabled note with cleaned details comes over.",
     "chat_switch": "Cuebot cannot switch chat on or off this way.",
     "watch_only": "Auto-moderation only watches until you turn it on. Check the rules first.",
     "strike_counts": "Strikes go to an exact account ID. Existing counts stay as they are.",

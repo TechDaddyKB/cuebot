@@ -403,7 +403,7 @@
     {"key":"OAuthTokenModel.refresh_token","status":"secret","reason":"secret_oauth_token","reasonArg":"each service","plan":"notPlanned","sensitive":true},
     {"key":"OverlayActionModel.CustomAnimations","status":"leftOut","reason":"action_unused","plan":"notPlanned","sensitive":true},
     {"key":"OverlayActionModel.Duration","status":"differs","reason":"overlay_action","plan":"done","sensitive":true},
-    {"key":"OverlayActionModel.EndCreditsID","status":"kept","reason":"action_note","plan":"done","sensitive":true},
+    {"key":"OverlayActionModel.EndCreditsID","status":"differs","reason":"overlay_action","plan":"done","sensitive":true},
     {"key":"OverlayActionModel.EndCreditsItemText","status":"kept","reason":"action_note","plan":"done","sensitive":true},
     {"key":"OverlayActionModel.EndCreditsSectionID","status":"kept","reason":"action_note","plan":"done","sensitive":true},
     {"key":"OverlayActionModel.EntranceAnimation","status":"differs","reason":"overlay_action","plan":"done","sensitive":true},
