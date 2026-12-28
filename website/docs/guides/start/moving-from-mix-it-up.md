@@ -56,6 +56,7 @@ The report in Cuebot tells you this for each of your own commands. This is the o
 | Old statistics | They stay in your backup. |
 | Other games, like Trivia, Hangman, Roulette and Bet | Not in Cuebot. |
 | Built-in chat commands, giveaway settings, music folders, window and chat looks | Set these up in Cuebot yourself. |
+| Rules for a Patreon benefit, one YouTube membership level or a custom Trovo role | Cuebot cannot check these. The command comes in but stays off, and the report says why. |
 | Platforms Cuebot does not have, like Trovo, Velora or Joystick | Their events do not start anything. Viewers who are only there keep waiting. |
 
 A single step that Cuebot cannot do becomes a switched-off **note** in the action. The note says what is missing, and the
@@ -95,7 +96,7 @@ The report starts with your commands, timers and events. Click a number to see o
 | **Needs you** | Pick a file, sign in, read a step or answer a question. |
 | **Needs a look** | Cuebot cannot tell. Check it yourself. |
 | **Waits for a later version** | Cuebot cannot do this part yet. |
-| **Stays off** | Cuebot has nothing for a part of it. For a setting it says **Not moved**. |
+| **Stays off** | Cuebot has nothing for a part of it, or cannot check who may use it. This also counts for what you leave out or deleted in Cuebot. For a setting it says **Not moved**. |
 
 Click a line to read why. An item gets the answer of its worst part, so one missing step can mark a whole command.
 
@@ -103,8 +104,12 @@ Look under **Not brought over** for options that stay in your backup. Cuebot gro
 defaults off the list. Check shared waits before switching on commands. If two waits have names that differ only in
 capital letters or spaces at the ends, Cuebot uses the first time in the backup for both.
 
-The report also shows how many points, minutes and strikes come over, wait or stay out, and why. Old account dates,
-roles and personal command lists stay in your backup. Cuebot checks current roles before letting someone use a command.
+The report follows your choices. If you leave something out before you import, or deleted it in Cuebot after an earlier
+import, the report, the saved file and the anonymous summary say so too.
+
+The report also shows how many points, minutes and strikes come over, wait or stay out, and why. It counts accounts
+without an ID or name, because Cuebot cannot tell whose they are and gives them to nobody. Old account dates, roles and
+personal command lists stay in your backup. Cuebot checks current roles before letting someone use a command.
 
 - **To do** lists what only you can do.
 - **Voices** shows which voice will speak for each old voice. **Listen** plays a local one. Your stream may pick up the
