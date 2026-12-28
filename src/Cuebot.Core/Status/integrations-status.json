@@ -185,16 +185,18 @@
         {
           "id": "vnyan.listen",
           "name": "VNyan: messages from VNyan to Cuebot",
-          "maturity": "untested",
+          "maturity": "tested",
           "types": ["vnyan.message"],
-          "note": "Not tried with a real VNyan yet: Cuebot listening for VNyan's Websocket Message node."
+          "lastVerified": "2026-12-28",
+          "evidence": "src/Cuebot.StreamApps/PROTOCOL.md"
         },
         {
           "id": "vnyan.osc",
           "name": "VNyan: setting parameters over OSC",
-          "maturity": "untested",
+          "maturity": "tested",
           "types": ["vnyan.setParameter", "vnyan.setParameters", "vnyan.setAvatarParameter"],
-          "note": "Not tried with a real VNyan yet: setting VNyan parameters over OSC."
+          "lastVerified": "2026-12-28",
+          "evidence": "src/Cuebot.StreamApps/PROTOCOL.md"
         }
       ]
     },
@@ -520,10 +522,11 @@
     {
       "id": "custom-webhooks",
       "name": "Custom webhooks",
-      "maturity": "partly",
+      "maturity": "tested",
       "pages": ["Webhooks"],
       "types": ["webhook."],
-      "note": "The relay was tried for real. Custom hooks are checked by Cuebot's own tests."
+      "lastVerified": "2026-12-28",
+      "evidence": "src/Cuebot.Webhooks/PROTOCOL.md"
     },
     {
       "id": "remote-instances",
@@ -891,14 +894,6 @@
       "notChecked": "VMagicMirror and other VMC apps"
     },
     {
-      "covers": ["vnyan.listen", "vnyan.osc"],
-      "feature": "[VNyan](../apps/vtuber/vnyan.md): messages from VNyan, and setting parameters over OSC",
-      "where": "**Connect > OBS & Stream Apps**, sub-page **VTuber apps**",
-      "checked": "Cuebot's tests only. Sending to VNyan's API was tried with a real VNyan.",
-      "notChecked": "VNyan's Websocket Message node reaching Cuebot; VNyan's OSC receiver and its port",
-      "try": "Point a Websocket Message node at Cuebot and check the trigger runs; set a parameter over OSC"
-    },
-    {
       "covers": ["veadotube.full"],
       "feature": "[veadotube](../apps/vtuber/veadotube.md): number nodes and the full version's own nodes",
       "where": "**Connect > OBS & Stream Apps**, sub-page **VTuber apps**",
@@ -1072,7 +1067,7 @@
       "notChecked": "A real tip or donation coming in. Not confirmed: connecting to TipeeeStream, TreatStream and Pally.gg. Streamlabs charity donations, merch, loyalty store redemptions and Prime gifts are not documented by Streamlabs, so their shape is a guess (unverified)."
     },
     {
-      "covers": ["kofi", "patreon", "throne", "fourthwall", "shopify", "custom-webhooks"],
+      "covers": ["kofi", "patreon", "throne", "fourthwall", "shopify"],
       "feature": "[Webhooks](../services/webhooks.md): Ko-fi, Patreon, Throne, Fourthwall, Shopify",
       "where": "**Connect > Webhooks**",
       "checked": "The relay: a message sent to a real relay reached Cuebot. The services' own test messages were checked against Cuebot.",
@@ -1175,8 +1170,12 @@
       "feature": "VTube Studio and Voicemod."
     },
     {
-      "covers": ["veadotube", "vnyan", "warudo", "pngtuber-remix", "rahituber"],
+      "covers": ["veadotube", "vnyan", "vnyan.listen", "vnyan.osc", "warudo", "pngtuber-remix", "rahituber"],
       "feature": "veadotube mini, VNyan, Warudo, PNGTuber Remix and RahiTuber."
+    },
+    {
+      "covers": ["custom-webhooks"],
+      "feature": "Custom webhooks, through Cuebot's shared relay."
     },
     {
       "covers": ["goxlr"],

@@ -651,8 +651,8 @@ VRChat only through unit tests (it stopped at its terms page before OSC came up)
   has no Streamer.bot section (empty heading) and gives no default for the WebSocket or OSC receiver ports.
 - HTTP API: `POST http://<host>:8069/` with `{"action":"<name>","payload":{..}}`. VNyan answers `{"result":0}` when it
   got the message; that reply was observed live, it is not documented, so a non-zero result being a refusal is
-  Cuebot's reading. It fires the API Message node whose action name matches exactly (case-sensitive; an empty node
-  name matches nothing); the payload goes to its outputs (`Payload` dict, `json` text) and, when the node names one, a
+  Cuebot's reading. It fires the API Message node with that action name (letter case is ignored, checked 2026-12-28;
+  an empty node name matches nothing); the payload goes to its outputs (`Payload` dict, `json` text) and, when the node names one, a
   VNyan dictionary. VNyan cannot say whether a node used it. No persistent connection.
 - POST rather than the GET form (`/?action=Name&k=v`, since 1.4.1) because GET does not fill the node's `json` output.
 - The docs only name `http://localhost:8069`; reaching it from another PC is untested, so errors for a non-loopback
@@ -679,6 +679,10 @@ VRChat only through unit tests (it stopped at its terms page before OSC came up)
   connection open, and whether it needs VNyan's own receiver on, is unchecked.
 - Not done: a VNyan plugin (`VNyanInterface.dll` trigger listener / `callTrigger` / parameters) would need Unity and
   VNyan's reference assembly and a live test; and ready-made graph files need VNyan to export them.
+- Checked live on 2026-12-28 with VNyan 1.7.5c on Windows 11: every step took effect (VNyan's own nodes sent the values
+  back), and its Websocket Message node fired the trigger each time. VNyan's OSC receiver loses some messages: 2 of 58
+  from Cuebot and 5 of 101 from a plain sender, while a plain listener got 120 of 120. Cuebot does not repeat them,
+  because a graph that uses up a value and resets it would then run twice.
 - Still to check live: the reply for unknown or malformed messages, which address 8069 binds to, the default OSC and
   WebSocket ports, whether `"100"` and `100` differ in VNyan's dictionary, and the installed version.
 

@@ -9,12 +9,6 @@ redeems "Wave" and your 3D avatar waves, or a prop hits your avatar in VNyan and
 
 ![Connect > OBS & Stream Apps > VTuber apps with every card folded; VNyan is the fourth card](../../../assets/shots/start/cards-folded.png)
 
-!!! warning "Partly untested"
-    **Send to VNyan** (API Message nodes) was tried with a real VNyan. Two parts were not tried yet and were only
-    checked by Cuebot's own tests: **messages from VNyan to Cuebot** (the **VNyan message** trigger), and **setting
-    parameters over OSC** (**Set parameter**, **Set several parameters**, **Set avatar parameter (VRChat style)**). See
-    [What's experimental](../../help/experimental.md).
-
 **What you need:** [VNyan](https://suvidriel.itch.io/vnyan), which runs on **Windows**. Cuebot uses VNyan's official,
 documented ways in: its API Message node, its WebSocket receiver and its OSC parameters (all described in the
 [VNyan wiki](https://github.com/Suvidriel/VNyanDoc/wiki)). No password, no account.
@@ -32,8 +26,8 @@ Nothing needs switching on in VNyan for this. There is no **Connect** button: Cu
 4. Optional: under **Values** add lines like `user=%user%`. The node passes them on; if you type a dictionary name into
    the node, VNyan also stores the values there for other nodes to read.
 
-VNyan only says it got the message, not whether a node used it, so check that your node's name matches exactly
-(capital letters matter). The card lists the names your actions use and warns when two differ only in capital letters.
+VNyan only says it got the message, not whether a node used it, so check that your node's name is the same
+(small or capital letters do not matter). The card lists the names your actions use.
 
 **Chat messages in values.** Variables are filled in after Cuebot has read your lines, so a chat message with quotes,
 `=` or line breaks stays inside its own value. That also works in the JSON form, for example
@@ -74,6 +68,9 @@ Cuebot keeps this connection open after the first command and opens it again if 
 These steps use OSC (a simple way apps send values to each other). Look up the **OSC Receiver Port** under
 **Settings** › **Misc** in VNyan and type it into **OSC port** on the VNyan card; the box is empty until you do. VNyan's
 **Monitor** window shows the parameters arriving.
+
+Now and then VNyan misses a parameter (about 1 in 30 in a test, also without Cuebot). For something that must not be
+missed, use **Send to VNyan** with an API Message node.
 
 ## Start Cuebot actions from VNyan
 
@@ -131,13 +128,13 @@ Cuebot says VNyan is not reachable, run Cuebot on the VNyan PC.
 ## Something wrong?
 
 - **"VNyan is not reachable at … Is VNyan open?"**: open VNyan. Check that **Port** is 8069 unless you changed it.
-- **Send test works but nothing happens:** the API Message node's name must match exactly, capital letters too.
+- **Send test works but nothing happens:** the API Message node must have the same name.
 - **"VNyan's WebSocket receiver is not reachable…"**: in VNyan tick **Settings** › **Misc** › **Websockets** ›
   **Start Receiver**, and check **WebSocket port** matches.
 - **"Set VNyan's OSC port on the VNyan card first…"**: type VNyan's **OSC Receiver Port** into **OSC port**.
 - **"Value must be a number"**: on **Set parameter**, pick **Type** **Text** for text. On **Send WebSocket command**,
   put the text into the command.
-- **Parameters do not arrive** (look in VNyan's **Monitor** window): this part was not tried with a real VNyan yet.
-  Check the **OSC port**, and please tell us what you see.
+- **Parameters do not arrive** (look in VNyan's **Monitor** window): check the **OSC port**. If only one is
+  missing now and then, see [Set VNyan parameters](#set-vnyan-parameters).
 - **The VNyan message trigger never runs:** tick **Listen for VNyan on port**, copy the address the card shows into the
   Websocket Message node, and turn on **Start Receiver** in VNyan.

@@ -17,7 +17,7 @@
     "vnyan.send": {
       "description": "Sends a message to VNyan that runs your node graph: every \"API Message\" node with the same name starts, for example to throw something at your model or change an expression.",
       "fields": {
-        "action": "The name you typed into the API Message node in VNyan, for example Wave. Capital letters matter.",
+        "action": "The name you typed into the API Message node in VNyan, for example Wave.",
         "payload": "Optional extra values the node can use, one name=value per line, for example user=%user%. Variables are filled in after the lines are read, so quotes or line breaks in a chat message stay inside their value.",
         "numbers": "As text sends every value as text, which is what VNyan's dictionaries hold. As numbers sends values written like 100 or 2.5 as real numbers, for graphs that read the node's json output; values like 007 or 1,5 stay text."
       },

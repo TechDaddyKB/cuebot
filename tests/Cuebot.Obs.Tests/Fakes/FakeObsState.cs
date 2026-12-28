@@ -40,6 +40,8 @@ internal sealed class FakeObsState
     public bool Streaming { get; set; }
     public bool Recording { get; set; }
     public bool RecordPaused { get; set; }
+    /// <summary>Recording quality "Same as stream": OBS answers yes to a pause and goes on.</summary>
+    public bool RecordsTheStream { get; set; }
     public bool ReplayBuffer { get; set; }
     public bool VirtualCam { get; set; }
     public string Profile { get; set; } = "Default";
@@ -247,6 +249,7 @@ internal sealed class FakeObsState
                 Recording = Next(type, Recording);
                 RecordPaused &= Recording;
                 return Ok() with { EventsBefore = [State("RecordStateChanged", Recording)] };
+            case "PauseRecord" when RecordsTheStream: return Ok();
             case "PauseRecord" or "ResumeRecord" or "ToggleRecordPause":
                 RecordPaused = type == "PauseRecord" || (type == "ToggleRecordPause" && !RecordPaused);
                 return Ok() with

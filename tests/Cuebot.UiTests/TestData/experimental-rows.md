@@ -4,7 +4,6 @@
 | [Animaze](../apps/vtuber/animaze.md) | **Connect > OBS & Stream Apps**, sub-page **VTuber apps** | Cuebot's tests only | Talking to a real Animaze | Connect, play an emote, load another avatar |
 | [nizima LIVE](../apps/vtuber/nizima-live.md) | **Connect > OBS & Stream Apps**, sub-page **VTuber apps** | Cuebot's tests only. nizima LIVE did not start on the test computer. | Talking to a real nizima LIVE | Connect, switch Cuebot on in the Plugin Manager, turn an expression on and off |
 | [VSeeFace, VMagicMirror and other VMC apps](../apps/vtuber/vmc.md) | **Connect > OBS & Stream Apps**, sub-page **VTuber apps** | Showing, holding and clearing expressions with VSeeFace on Windows | VMagicMirror and other VMC apps |
-| [VNyan](../apps/vtuber/vnyan.md): messages from VNyan, and setting parameters over OSC | **Connect > OBS & Stream Apps**, sub-page **VTuber apps** | Cuebot's tests only. Sending to VNyan's API was tried with a real VNyan. | VNyan's Websocket Message node reaching Cuebot; VNyan's OSC receiver and its port | Point a Websocket Message node at Cuebot and check the trigger runs; set a parameter over OSC |
 | [veadotube](../apps/vtuber/veadotube.md): number nodes and the full version's own nodes | **Connect > OBS & Stream Apps**, sub-page **VTuber apps** | Cuebot's tests only. veadotube mini was tried, but it has no number nodes. | A real full veadotube | In the full veadotube, set and read a number node and switch a state node of your own |
 | [Cloud voices except OpenAI](../sound/text-to-speech.md#1-pick-an-engine): ElevenLabs, Microsoft Azure, Google Cloud, Amazon Polly, IBM Watson, Acapela Cloud, CereProc, TTS Monster, UberDuck | **Audio > Text to Speech**, sub-page **Engines** | Cuebot's tests, with pretend services | Speaking with a real account and key | Paste your key, click **Test**, and speak a chat message |
 | [OpenAI voices](../sound/text-to-speech.md#1-pick-an-engine) | **Audio > Text to Speech**, sub-page **Engines** | Cuebot's tests, with a pretend OpenAI. The old OpenAI voices were tried for real before OpenAI replaced them. | Speaking with the new model gpt-realtime-2.1-mini and a real key | Paste your key, click **Test**, and check it reads the text word for word |
@@ -44,6 +43,7 @@
 - OBS Studio and Streamlabs Desktop.
 - VTube Studio and Voicemod.
 - veadotube mini, VNyan, Warudo, PNGTuber Remix and RahiTuber.
+- Custom webhooks, through Cuebot's shared relay.
 - GoXLR (with the GoXLR Utility on Linux).
 - Now playing on Windows (music in a browser) and on Linux (mpv and VLC).
 - Piper, Kokoro, Kitten and Matcha voices, eSpeak NG, and voice control with Whisper.

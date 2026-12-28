@@ -3717,7 +3717,7 @@ class Cuebot:
     def vnyan_send(self, action: Any, *, payload: Any = None) -> Any:
         """Starts every \"API Message\" node in VNyan with this action name.
 
-        action: The name typed into the API Message node. Capital letters matter.
+        action: The name typed into the API Message node.
         payload: Optional. An object of values for the node; numbers stay numbers and text stays text. name=value lines also work.
         Gives back: Nothing.
         Same as cb.call(\"vnyan.send\", ...).

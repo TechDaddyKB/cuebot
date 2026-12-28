@@ -343,7 +343,7 @@ public sealed class VnyanFeatureTests : IAsyncLifetime
     // ---- Names used in actions ----
 
     [Fact]
-    public void Used_action_names_are_listed_and_case_clashes_found()
+    public void Used_action_names_are_listed_once()
     {
         var actions = new[]
         {
@@ -362,8 +362,6 @@ public sealed class VnyanFeatureTests : IAsyncLifetime
                 ],
             },
         };
-        var names = VnyanSubActions.ActionNames(actions);
-        Assert.Equal(["Throw", "Wave", "wave"], names);
-        Assert.Equal(["Wave / wave"], VnyanService.CaseClashes(names));
+        Assert.Equal(["Throw", "Wave"], VnyanSubActions.ActionNames(actions));   // "wave" reaches the same node
     }
 }

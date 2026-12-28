@@ -199,16 +199,13 @@ public sealed partial class VnyanCardViewModel(VnyanService vnyan) : StreamAppCa
     /// <summary>The address to type into VNyan's "Websocket Message" node.</summary>
     public string ListenAddress => $"ws://127.0.0.1:{(S.ListenPort is > 0 and < 65536 ? S.ListenPort : 8070)}/";
 
-    /// <summary>Action names used in "Send to VNyan" steps, and a warning about names that differ only in capital letters.</summary>
+    /// <summary>Action names used in "Send to VNyan" steps.</summary>
     public string UsedNames
     {
         get
         {
             var names = vnyan.UsedActionNames().ToList();
-            if (names.Count == 0) return "";
-            var text = $"Names used in your actions: {string.Join(", ", names)}.";
-            var clashes = VnyanService.CaseClashes(names);
-            return clashes.Count == 0 ? text : $"{text} Check {string.Join("; ", clashes)}: VNyan treats different capital letters as different nodes.";
+            return names.Count == 0 ? "" : $"Names used in your actions: {string.Join(", ", names)}.";
         }
     }
 
@@ -223,7 +220,7 @@ public sealed partial class VnyanCardViewModel(VnyanService vnyan) : StreamAppCa
     private Task SendTest() => RunAsync(async () =>
     {
         await vnyan.SendAsync(TestAction, new Dictionary<string, string> { ["user"] = "Cuebot" });
-        return $"VNyan got '{TestAction.Trim()}'. If nothing happened, check the API Message node's name (capital letters matter).";
+        return $"VNyan got '{TestAction.Trim()}'. If nothing happened, check the API Message node's name.";
     });
 
     [RelayCommand]

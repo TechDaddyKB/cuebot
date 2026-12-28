@@ -179,4 +179,12 @@ These are the texts Cuebot shows under the **Connect** button.
 | Another OBS connection is already named '...' | Each connection needs its own **Name**. Pick another one. |
 | ... Reconnecting... | The link to OBS dropped (for example OBS crashed). With auto-connect on, Cuebot keeps trying. |
 
+**Good to know about OBS**
+
+- **Pausing a recording** does not work in OBS while the recording quality is **Same as stream**. The step then says so.
+  Choose another quality in OBS under **Settings > Output > Recording**.
+- The **filter settings changed** trigger does not run for changes that Cuebot or another connected program made: OBS
+  does not report those.
+- A source you deleted can stay in Cuebot's lists until OBS shows a scene that had it.
+
 **Screenshots** are saved by OBS, on the OBS computer, so the file needs a full path like `C:\Shots\shot.png`.

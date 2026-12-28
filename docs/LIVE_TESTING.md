@@ -494,6 +494,9 @@ visibility back, and both apps return to the scene they were on. Nothing streams
 not sent. Run it with `CUEBOT_LIVE_E2E=1 bash tools/run-live-tests.sh StreamerBotSetupLiveTests`. Last run: OBS 33 and
 Streamlabs Desktop 1.22.2, 2026-10-28, passes.
 
+By hand with OBS 33.0.3 on Windows 11, 2026-12-28: 95 of 99 OBS steps worked and 49 triggers fired. Starting a stream was
+left out on purpose; the caption, plugin request and source list steps only showed their error.
+
 ### Meld Studio, PolyPop
 
 `StreamAppsLiveTests` (nothing goes live). **Meld Studio** runs with `CUEBOT_LIVE_MELD=1`: turn on File → Preferences →

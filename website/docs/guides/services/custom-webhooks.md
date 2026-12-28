@@ -164,10 +164,6 @@ secret in the address is wrong. So look in Cuebot: the **Custom webhooks** card 
 | Nothing arrives | Check that a relay is on (**Relay** tab) and that Cuebot is running: the shared relay drops calls while Cuebot is closed. |
 | The action runs twice | The caller called twice. Each call is its own event; Cuebot only drops a delivery the relay sent twice. |
 
-!!! warning "Partly checked"
-    The relay was tried for real: a message sent to it reached Cuebot. Custom hooks are checked by Cuebot's own tests.
-    See [What's experimental](../help/experimental.md).
-
 ## How it works (for the curious)
 
 The relay passes each call to Cuebot unchanged. Cuebot reads the hook name (the first part after `/custom/`, capitals

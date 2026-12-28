@@ -193,6 +193,15 @@ public sealed class ObsIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_pause_that_OBS_only_pretends_to_do_is_an_error()
+    {
+        _obsState.RecordsTheStream = true;
+        await _obs.Default.ControlRecordAsync(RecordCommand.Start);
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _obs.Default.ControlRecordAsync(RecordCommand.Pause));
+        Assert.Contains("Same as stream", ex.Message);
+    }
+
+    [Fact]
     public async Task Obs_closing_fires_a_trigger_and_is_not_a_warning()
     {
         var log = _services.GetRequiredService<AppLog>();

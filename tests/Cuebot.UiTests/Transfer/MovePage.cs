@@ -116,7 +116,7 @@ internal sealed class MovePage : IAsyncDisposable
     {
         await _services.DisposeAsync();
         Source.Dispose();
-        Directory.Delete(_dir, recursive: true);
+        try { Directory.Delete(_dir, recursive: true); } catch (IOException) { }   // Windows may still hold a file for a moment
     }
 
     internal sealed class Voices : IImportAudio

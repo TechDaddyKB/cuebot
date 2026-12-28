@@ -36,6 +36,8 @@ Ko-fi's placeholder transaction id); Patreon and Throne test sends carry no test
 | `throne` | Ed25519: `X-Signature-Ed25519` (hex) over `X-Signature-Timestamp + "." + raw body`, Throne's public key; plus the optional Cuebot URL token when one is set | Nothing required. Optional: *Generate token* in Cuebot and add `/<token>` to the URL in Throne |
 | `custom/<name>` | The named hook's token as `?token=` or `X-Cuebot-Token` | *Add hook* in Cuebot (token generated) |
 
+Custom hooks were tried on 2026-12-28 through the shared relay: the 3 good calls arrived, the 4 bad ones were dropped.
+
 **How to send a real test** (through the relay, verified like a real delivery):
 
 - Ko-fi: ko-fi.com/manage/webhooks → the test buttons (donation, subscription, commission, shop order); all reuse one transaction id.

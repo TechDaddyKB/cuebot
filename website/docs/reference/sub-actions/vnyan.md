@@ -9,7 +9,7 @@ Sends a message to VNyan that runs your node graph: every "API Message" node wit
 
 | Setting | What to put in |
 | --- | --- |
-| **Action name** | The name you typed into the API Message node in VNyan, for example Wave. Capital letters matter. |
+| **Action name** | The name you typed into the API Message node in VNyan, for example Wave. |
 | **Values** | Optional extra values the node can use, one name=value per line, for example user=%user%. Variables are filled in after the lines are read, so quotes or line breaks in a chat message stay inside their value. |
 | **Numbers** | As text sends every value as text, which is what VNyan's dictionaries hold. As numbers sends values written like 100 or 2.5 as real numbers, for graphs that read the node's json output; values like 007 or 1,5 stay text. Options: As text, As numbers. Starts as: `As text`. |
 

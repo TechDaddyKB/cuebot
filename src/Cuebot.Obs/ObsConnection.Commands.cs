@@ -348,14 +348,28 @@ public sealed partial class ObsConnection
     public Task ControlRecordAsync(OutputCommand command, CancellationToken ct = default) =>
         RequestAsync($"{command}Record", ct: ct);
 
-    public Task ControlRecordAsync(RecordCommand command, CancellationToken ct = default) =>
-        RequestAsync(command switch
+    public async Task ControlRecordAsync(RecordCommand command, CancellationToken ct = default)
+    {
+        await RequestAsync(command switch
         {
             RecordCommand.Pause => "PauseRecord",
             RecordCommand.Resume => "ResumeRecord",
             RecordCommand.TogglePause => "ToggleRecordPause",
             _ => $"{command}Record",
-        }, ct: ct);
+        }, ct: ct).ConfigureAwait(false);
+        if (command != RecordCommand.Pause) return;
+        // With the recording quality "Same as stream" OBS says yes and goes on recording.
+        for (var i = 0; i < PauseChecks; i++)
+        {
+            if (i > 0) await Task.Delay(PauseCheckInterval, ct).ConfigureAwait(false);
+            if ((await RequestAsync("GetRecordStatus", ct: ct).ConfigureAwait(false)).GetBoolOrNull("outputPaused") != false) return;
+        }
+        throw new InvalidOperationException("OBS did not pause the recording. It cannot do that while the recording quality is \"Same as stream\". " +
+            "Choose another quality in OBS under Settings > Output > Recording.");
+    }
+
+    private const int PauseChecks = 10;
+    private static readonly TimeSpan PauseCheckInterval = TimeSpan.FromMilliseconds(100);
 
     public Task ControlVirtualCamAsync(OutputCommand command, CancellationToken ct = default) =>
         RequestAsync($"{command}VirtualCam", ct: ct);
