@@ -63,7 +63,7 @@
               </ItemsControl>
               <StackPanel Spacing="4" IsVisible="{Binding AsksDates}">
                 <TextBlock Text="{Binding DatesText}" TextWrapping="Wrap" />
-                <ComboBox x:Name="QuoteDates" ItemsSource="{Binding DateChoices}" SelectedItem="{Binding QuoteDates}" MinWidth="280" AutomationProperties.Name="{Binding DatesText}" ToolTip.Tip="Used for all quotes with a date like this. The quotes themselves always come in." />
+                <ComboBox x:Name="QuoteDates" ItemsSource="{Binding DateChoices}" SelectedItem="{Binding QuoteDates}" MinWidth="280" AutomationProperties.Name="{Binding DatesText}" ToolTip.Tip="Used for incoming quotes with a date like this. You can bring them in without a date." />
               </StackPanel>
               <CheckBox x:Name="BringNotes" AutomationProperties.Name="{Binding NotesLabel}" IsChecked="{Binding BringNotes}" IsVisible="{Binding AsksNotes}">
                 <TextBlock Text="{Binding NotesLabel}" TextWrapping="Wrap" />

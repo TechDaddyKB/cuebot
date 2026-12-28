@@ -34,7 +34,7 @@ The report in Cuebot tells you this for each of your own commands. This is the o
 | Timers | Come in as timer groups, **off**. |
 | Points and ranks | Balances, ranks and rules. Earning is **off** until you turn it on. |
 | Watch time | The minutes of each viewer, and how many hours make someone a regular. |
-| Quotes | Text, number, game and date. The layout of your quote messages does not come over. |
+| Quotes | Text, number, game and date. If the backup uses a number twice, only the first usable quote can move. Your existing quotes keep their numbers. Leaving all quotes out keeps your numbering settings. The layout of your quote messages does not come over. |
 | Counters | The names and numbers. Text files need your yes again. |
 | Your notes and titles for viewers | Only if you want them. |
 | Hotkeys | Come in **off**. Cuebot cannot wait for a key to be let go. |
@@ -105,7 +105,9 @@ defaults off the list. Check shared waits before switching on commands. If two w
 capital letters or spaces at the ends, Cuebot uses the first time in the backup for both.
 
 The report follows your choices. If you leave something out before you import, or deleted it in Cuebot after an earlier
-import, the report, the saved file and the anonymous summary say so too.
+import, the report and the anonymous counts reflect that choice. If you keep a command you edited in Cuebot,
+the report leaves out any steps or rules that apply only to the backup. Save the report again after changing an
+answer if you want the new results in a file.
 
 The report also shows how many points, minutes and strikes come over, wait or stay out, and why. It counts accounts
 without an ID or name, because Cuebot cannot tell whose they are and gives them to nobody. Old account dates, roles and
