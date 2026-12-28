@@ -11,7 +11,8 @@ namespace Cuebot.Core.Transfer.Profile.Import;
 internal static class DeleteMessageRule
 {
     public const string Setting = "DeleteChatCommandsWhenRun", Kind = "SettingsRequirementModel";
-    public const string Note = "Its first step deletes the chat message that started it, on Twitch, YouTube and Kick. The message stays when the command is refused, and when you, a moderator or a VIP wrote it.";
+    public const string Note = "The other bot asked to delete the message even if it refused the command. Cuebot tries only when the action starts on Twitch, YouTube or Kick. Messages from you, moderators and VIPs stay.";
+    public const string Review = "Read and approve the first step, “Delete the chat message”, before switching the action on.";
     public const string InGame = "The other bot deleted the chat message of this command. Cuebot leaves it.";
     public const string OnlyChat = "It was set to delete the chat message, but only a chat command has one.";
     public const string StepName = "Delete the chat message";
@@ -24,6 +25,9 @@ internal static class DeleteMessageRule
     /// <summary>The command decides for itself. The setting for all commands counts unless this one opted out.</summary>
     private static bool Deletes(SourceFields rule, SourceFields settings) =>
         rule.Flag("DeleteChatMessageWhenRun") || settings.Flag(Setting) && !rule.Flag("DontDeleteChatMessageWhenRun");
+
+    public static bool UsesSetting(SourceCommand command) => CommandImport.IsChat(command) &&
+        command.Requirements.Any(r => r.Kind == Kind && !r.Fields.Flag("DeleteChatMessageWhenRun") && !r.Fields.Flag("DontDeleteChatMessageWhenRun"));
 
     public static bool Applies(SourceCommand command, SourceFields settings) =>
         CommandImport.IsChat(command) && command.Requirements.Any(r => r.Kind == Kind && Deletes(r.Fields, settings));

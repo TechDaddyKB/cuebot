@@ -75,6 +75,10 @@ internal sealed class ViewerPeople
     public int LongNotes { get; private set; }
     public int Statistics { get; private set; }
     public int Commands { get; private set; }
+    public bool HasCommandLists { get; private set; }
+    public bool HasRoles { get; private set; }
+    public bool HasAccountDates { get; private set; }
+    public bool HasLastUpdate { get; private set; }
     public int Strikes { get; private set; }
     public int BadStrikes { get; private set; }
 
@@ -110,7 +114,11 @@ internal sealed class ViewerPeople
         var losses = new Dictionary<(int, string), (long Count, decimal Sum)>();
         var rows = new List<Row>(source.Viewers.Count + source.PendingViewers.Count);
         var parents = new List<int>(rows.Capacity);
-        var owners = new Dictionary<string, int>(StringComparer.Ordinal);
+        // Share the platform names and reuse the two scratch lists. Keeping a pair of lists and a
+        // joined platform:id string per row costs more than the account itself on large backups.
+        var owners = new Dictionary<(string Platform, string Id), int>(rows.Capacity);
+        var accounts = new List<ViewerRef>();
+        var others = new List<ViewerRef>();
         long done = 0;
         foreach (var viewer in source.Viewers.Concat(source.PendingViewers))
         {
@@ -118,12 +126,23 @@ internal sealed class ViewerPeople
                 viewer.SubsReceived != 0 || viewer.MessagesSent != 0 || viewer.TimesTagged != 0 || viewer.CommandsRun != 0 ||
                 viewer.MonthsSubscribed != 0 || viewer.BitsCheered != 0) people.Statistics++;
             if (viewer.EntranceCommandId is not null || viewer.CustomCommandIds.Count > 0) people.Commands++;
+            people.HasCommandLists |= viewer.CustomCommandIds.Count > 0;
+            people.HasLastUpdate |= viewer.LastUpdated.HasValue;
             if (viewer.Inventories.Count > 0 || viewer.StreamPasses.Count > 0) people.Items++;
             var pending = viewer.Id.Section == SourceSection.PendingViewers;
             var idOfRow = pending || viewer.Id.Key.Contains('/')
                 ? SourceProfileIds.Derive(source.Info.Id.ToString("D"), $"{viewer.Id.Section}/{viewer.Id.Key}") : viewer.OwnId;
-            var row = new Row(idOfRow, pending, new long[index.Count]) { Strikes = viewer.ModerationStrikes, Welcome = viewer.EntranceCommandId };
-            foreach (var account in viewer.Accounts) Add(row, account);
+            var row = new Row(idOfRow, pending, new long[index.Count]) { HasStrikeCount = viewer.HasStrikeCount, Strikes = viewer.ModerationStrikes, Welcome = viewer.EntranceCommandId };
+            accounts.Clear();
+            others.Clear();
+            foreach (var account in viewer.Accounts)
+            {
+                people.HasRoles |= account.SubscriberTier > 0 || account.Roles.Any(r => r.Number != 100);
+                people.HasAccountDates |= account.AccountDate.HasValue || account.FollowDate.HasValue || account.SubscribeDate.HasValue;
+                Add(accounts, others, account);
+            }
+            row.Accounts = [.. accounts];
+            row.Others = [.. others];
             foreach (var (id, amount) in viewer.Currencies)
             {
                 if (index.TryGetValue(id, out var at))
@@ -143,7 +162,7 @@ internal sealed class ViewerPeople
             rows.Add(row);
             parents.Add(own);
             foreach (var account in row.Accounts)
-                if (!owners.TryAdd(account.Platform + ":" + account.UserId, own)) Join(own, owners[account.Platform + ":" + account.UserId]);
+                if (!owners.TryAdd((account.Platform, account.UserId), own)) Join(own, owners[(account.Platform, account.UserId)]);
             if (++done % CancelEvery != 0) continue;
             cancel.ThrowIfCancellationRequested();
             progress?.Report(done);
@@ -169,12 +188,14 @@ internal sealed class ViewerPeople
                 person.Note = Fit(person.Note, ViewerNotes.LongestNote);
             }
             // A strike count is a snapshot. Never add duplicate snapshots or pick one of two different counts.
+            var hasCount = false;
             foreach (var row in group)
             {
-                if (row.Strikes != 0)
+                if (row.HasStrikeCount)
                 {
-                    if (!IsStrikes(row.Strikes) || person.Strikes != 0 && person.Strikes != row.Strikes) person.Strikes = -1;
+                    if (!IsStrikes(row.Strikes) || hasCount && person.Strikes != row.Strikes) person.Strikes = -1;
                     else person.Strikes = (int)row.Strikes;
+                    hasCount = true;
                 }
                 if (row.Welcome is { } welcome)
                     person.Welcome = person.Welcome is null || person.Welcome == welcome ? welcome : Guid.Empty;
@@ -237,13 +258,14 @@ internal sealed class ViewerPeople
 
     private sealed class Row(Guid id, bool pending, long[] points)
     {
+        public bool HasStrikeCount { get; init; }
         public long Strikes { get; init; }
         public Guid? Welcome { get; init; }
         public Guid Id => id;
         public bool Pending => pending;
         public long[] Points => points;
-        public List<ViewerRef> Accounts { get; } = new(1);
-        public List<ViewerRef> Others { get; } = [];
+        public ViewerRef[] Accounts { get; set; } = [];
+        public ViewerRef[] Others { get; set; } = [];
         public long Minutes { get; set; }
         public string? Title { get; set; }
         public string? Note { get; set; }
@@ -251,17 +273,18 @@ internal sealed class ViewerPeople
         public DateTimeOffset? LastActive { get; set; }
     }
 
-    private static void Add(Row row, SourceAccount account)
+    private static readonly Dictionary<long, string> Platforms = ViewerAccounts.Platforms.ToDictionary(p => p.Key, p => p.Value.ToLowerInvariant());
+
+    private static void Add(List<ViewerRef> accounts, List<ViewerRef> others, SourceAccount account)
     {
         var name = Name(account.DisplayName) is { Length: > 0 } display ? display : Name(account.Username);
-        if (ViewerAccounts.Platforms.TryGetValue(account.Platform.Number, out var platform))
+        if (Platforms.TryGetValue(account.Platform.Number, out var platform))
         {
             var id = account.PlatformId?.Trim() ?? "";
-            platform = platform.ToLowerInvariant();
-            if (IsId(platform, id)) row.Accounts.Add(new ViewerRef(platform, id, name));
-            else row.Others.Add(new ViewerRef(platform, "", name));
+            if (IsId(platform, id)) accounts.Add(new ViewerRef(platform, id, name));
+            else others.Add(new ViewerRef(platform, "", name));
         }
-        else row.Others.Add(new ViewerRef(Name(account.Platform.Name) is { Length: > 0 } other ? other : "Unknown", Name(account.PlatformId), name));
+        else others.Add(new ViewerRef(Name(account.Platform.Name) is { Length: > 0 } other ? other : "Unknown", Name(account.PlatformId), name));
     }
 
     private static string? Fit(string? text, int limit) => text is null || text.Length <= limit ? text
@@ -275,9 +298,9 @@ internal sealed class ViewerPeople
 
     private static ViewerPerson Person(List<Row> rows, Action<int, string, decimal> lose)
     {
-        var accounts = rows.SelectMany(r => r.Accounts).DistinctBy(a => (a.Platform, a.UserId))
+        var accounts = rows.Count == 1 && rows[0].Accounts.Length <= 1 ? rows[0].Accounts : rows.SelectMany(r => r.Accounts).DistinctBy(a => (a.Platform, a.UserId))
             .OrderBy(a => a.Platform switch { "twitch" => 0, "kick" => 1, _ => 2 }).ToArray();
-        var others = rows.Count == 1 ? [.. rows[0].Others] : rows.SelectMany(r => r.Others).Distinct().ToArray();
+        var others = rows.Count == 1 ? rows[0].Others : rows.SelectMany(r => r.Others).Distinct().ToArray();
         var person = new ViewerPerson
         {
             Id = rows.Min(r => r.Id), Accounts = accounts, Others = others, Rows = rows.Count, PendingRows = rows.Count(r => r.Pending),
@@ -327,12 +350,12 @@ internal sealed class ViewerPeople
     /// <summary>The line of the report that rows of this kind are counted in.</summary>
     public static (string Name, MoveOutcome Outcome, string Text) Line(ViewerKind kind) => kind switch
     {
-        ViewerKind.Matched => ("Known by their account ID", MoveOutcome.Ready, "Their points, watch time, notes and linked accounts come over."),
-        ViewerKind.YouTube => ("Known only on YouTube", MoveOutcome.Differs, "Cuebot asks YouTube about each of them first. Until YouTube answers they wait, and lose nothing."),
-        ViewerKind.Shared => ("Same account saved more than once", MoveOutcome.Differs, "Cuebot will put the entries of one person together and add up their points."),
-        ViewerKind.NameOnly => ("Known only by name", MoveOutcome.Differs, "They wait in a list with their points and minutes. Cuebot never matches by name, because anybody can take a name."),
-        ViewerKind.OtherPlatform => ("Only on platforms Cuebot does not support", MoveOutcome.StaysOff, "They are kept, but Cuebot cannot meet them in chat."),
-        ViewerKind.Unclear => ("More than one account on the same platform", MoveOutcome.NeedsALook, "Cuebot cannot tell which account should get the points. They wait in a list with their points and minutes."),
+        ViewerKind.Matched => ("Known by their account ID", MoveOutcome.Ready, "Cuebot matches viewers by their account ID."),
+        ViewerKind.YouTube => ("Known only on YouTube", MoveOutcome.Differs, "Cuebot checks active accounts with YouTube. Old accounts can stay out."),
+        ViewerKind.Shared => ("Same account saved more than once", MoveOutcome.Differs, "Cuebot groups entries with the same account ID before it counts points and watch time."),
+        ViewerKind.NameOnly => ("Known only by name", MoveOutcome.Differs, "Cuebot never matches by name, because anybody can take a name."),
+        ViewerKind.OtherPlatform => ("Only on platforms Cuebot does not support", MoveOutcome.StaysOff, "Cuebot cannot meet them in chat."),
+        ViewerKind.Unclear => ("More than one account on the same platform", MoveOutcome.NeedsALook, "Cuebot cannot tell which account should get the points."),
         _ => ("No account saved", MoveOutcome.NeedsALook, "The backup does not say who they are, so Cuebot cannot match them to anyone."),
     };
 }

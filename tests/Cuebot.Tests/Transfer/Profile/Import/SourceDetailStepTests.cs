@@ -21,5 +21,5 @@ public sealed class SourceDetailStepTests : SourceDetailRun
             cases.AddRange(SourceDetailBench.Vary(kind, step, w.Ids, f => f is "ActionType" or "ProviderType" or "ResponseType" or "StreamingSoftwareType").Select(c => c with { Name = $"{key} {c.Name}" }));
         }
         return await w.RunAsync(cases, (name, step) => w.World.AddChat(name, name, [step]), w.Actions);
-    }));
+    }), "RoleRequirementModel", "OverlayItemV3ModelBase", "OverlayOutputV3Model");
 }

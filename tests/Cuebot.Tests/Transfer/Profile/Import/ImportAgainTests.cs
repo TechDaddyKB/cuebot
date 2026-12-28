@@ -234,6 +234,7 @@ public sealed class ImportAgainTests : IAsyncLifetime
         H.Edit(p => p.Actions.RemoveAll(a => a.Name == "Greeting"));
         plan = await PlanAsync();
         Assert.Equal((ProfileImportStatus.Unchanged, ProfileImportStatus.YouDeleted), (Item(plan, "Caller").Status, Item(plan, "Hello").Status));
+        Assert.Contains(Item(plan, "Caller").Reasons, r => r.Text.Contains("Check the action it runs", StringComparison.Ordinal));
     }
 
     [Fact]

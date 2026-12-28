@@ -31,11 +31,11 @@ public sealed partial class ImportedViewers
             {
                 var key = KeyOf(account);
                 var count = written.Length > 0 && key == KeyOf(written[0]) ? d.Person.Strikes : 0;
-                if (strikes.GetValueOrDefault(key).Count == 0 && (count != 0 || state.Strikes?.ContainsKey(key) == true))
+                if (strikes.GetValueOrDefault(key).Count != 0)
                 {
-                    strikes[key] = (account, count);
-                    if (count != 0) change.StrikesFrom[key] = d.Person.Id;
+                    if (count != 0) change.RepeatedStrikes.Add(d.Person.Id);
                 }
+                else if (count != 0 || state.Strikes?.ContainsKey(key) == true) strikes[key] = (account, count);
             }
         }
         SetCounts(strikes.Values, state, change);

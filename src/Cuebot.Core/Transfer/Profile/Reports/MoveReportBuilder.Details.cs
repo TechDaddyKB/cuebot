@@ -41,9 +41,13 @@ public sealed partial class MoveReportBuilder
     {
         foreach (var item in value.Items) Inside(type, name, item, left);
         if (value.Kind != SourceValueKind.Map) return;
-        if (_reads!.Reached(value.Fields)) Unused(value.Fields, left);
-        // The keys of a plain list of names and values are the streamer's own words.
-        else if (value.Fields.Record is not null && SourceDetails.IsSet(value.Fields)) Add(left, SourceDetails.Label(type, name));
+        // The keys of a dictionary are private. Its values can still be records with their own options.
+        if (value.Fields.Record is null)
+        {
+            foreach (var (_, entry) in value.Fields) Inside(type, name, entry, left);
+        }
+        else if (_reads!.Reached(value.Fields)) Unused(value.Fields, left);
+        else if (SourceDetails.IsSet(value.Fields)) Add(left, SourceDetails.Label(type, name));
     }
 
     private void Untouched(SourceValue value)

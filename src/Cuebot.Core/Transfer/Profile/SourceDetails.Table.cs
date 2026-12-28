@@ -151,6 +151,10 @@ internal static partial class SourceDetails
         OverlayEventListV3Model.RazoSubscriptionsDetailsTemplate={Event}
         OverlayStreamBossV3Model.CompoundPreviousBossHealth=true
         OverlayWheelV3Model.WheelClickVolume=1
+        OverlayLabelDisplayV3Model.UserFallback | saved viewer
+        OverlayLabelDisplayV3Model.UserID | viewer
+        RoleProbabilityPayoutModel.Payout=none | prize for winning
+        RoleProbabilityPayoutModel.Probability=none | fixed chance of winning
         ResetTracker.DayOfTheWeek=1
         ResetTracker.DayOfTheMonth=1
         RoleRequirementModel.StreamingPlatform=99999

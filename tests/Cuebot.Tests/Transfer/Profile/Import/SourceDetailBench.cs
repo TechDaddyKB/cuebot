@@ -54,8 +54,12 @@ internal static partial class SourceDetailBench
             if (row.Kind is "record" or "records" && SourceSchema.Find(rule.Type) is { } inner && !inner.Is(SourceSchema.Command) && inner.Name is not (SourceSchema.Step or SourceSchema.Requirements))
             {
                 var was = item[rule.Name];
-                var one = ((was as JsonArray)?.FirstOrDefault() as JsonObject ?? (rule.IsMap ? null : was as JsonObject))?.DeepClone().AsObject() ?? (inner.Name is "DurationSpan" or "ResetTracker" ? new() { ["Amount"] = 5 } : []);
-                JsonObject With(JsonObject value) => Set(item, rule.Name, rule.IsMap ? new JsonObject { [inner.Name.Contains("Label", StringComparison.Ordinal) ? "Counter" : "100"] = value.DeepClone() }
+                // Keep a real map entry and its siblings. A blank replacement can disable the entire item
+                // before any of the nested details are exercised.
+                var map = rule.IsMap ? was as JsonObject : null;
+                var mapKey = map?.FirstOrDefault(e => e.Key != "$type").Key ?? (inner.Name.Contains("Label", StringComparison.Ordinal) ? "Counter" : "100");
+                var one = ((was as JsonArray)?.FirstOrDefault() as JsonObject ?? (rule.IsMap ? map?[mapKey] as JsonObject : was as JsonObject))?.DeepClone().AsObject() ?? (inner.Name is "DurationSpan" or "ResetTracker" ? new() { ["Amount"] = 5 } : []);
+                JsonObject With(JsonObject value) => Set(item, rule.Name, rule.IsMap ? Set(map ?? [], mapKey, value)
                     : row.Kind == "records" ? new JsonArray([value.DeepClone(), .. was is JsonArray list ? list.Skip(1).Select(i => i?.DeepClone()) : []]) : value.DeepClone());
                 foreach (var c in Vary(one["$type"]?.ToString() is { } label ? SourceSchema.ShortName(label)! : inner.Name, one, ids, null, name + "."))
                     yield return c with { Labels = [.. c.Labels, SourceDetails.Label(type, rule.Name)], Before = With(c.Before), After = With(c.After) };
@@ -78,6 +82,9 @@ internal static partial class SourceDetailBench
     {
         JsonNode[] all = row.Kind switch
         {
+            "text" when rule.Name == "DefaultAudioOutput" => ["Test speakers"],
+            "text" when rule.Name == "UserFallback" => [new JsonObject { ["ID"] = ids["UserID"] }],
+            "text" when row.Type == "OverlayLabelDisplayV3Model" && rule.Name == "Format" => ["Latest: {Username}"],
             "text" when rule.Name.Contains("Color", StringComparison.Ordinal) => ["#12AB34"],
             // Not the same words for each: what stands in the place of a key is taken out everywhere.
             "text" => [Number(1000 + (rule.Name.Sum(c => c) * 7 + rule.Name.Length) % 9000), "Zebra" + rule.Name.Length + rule.Name[..1] + rule.Name[^3..]],

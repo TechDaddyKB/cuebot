@@ -31,10 +31,10 @@ public sealed class ImportDeleteMessageTests : IAsyncDisposable
         public Task BanAsync(string userId, string userName, string? reason, CancellationToken ct = default) => throw new NotSupportedException();
     }
 
-    private readonly Moderator _twitch = new("Twitch"), _rumble = new("Rumble");
+    private readonly Moderator _twitch = new("Twitch"), _youtube = new("YouTube"), _kick = new("Kick"), _rumble = new("Rumble");
     private readonly ImportWorld _w;
 
-    public ImportDeleteMessageTests() => _w = new ImportWorld(s => s.AddSingleton<IChatModerator>(_twitch).AddSingleton<IChatModerator>(_rumble));
+    public ImportDeleteMessageTests() => _w = new ImportWorld(s => s.AddSingleton<IChatModerator>(_twitch).AddSingleton<IChatModerator>(_youtube).AddSingleton<IChatModerator>(_kick).AddSingleton<IChatModerator>(_rumble));
     public ValueTask DisposeAsync() => _w.DisposeAsync();
 
     private static JsonObject Save(string text) => Step("SpecialIdentifierActionModel", 12, new()
@@ -70,7 +70,9 @@ public sealed class ImportDeleteMessageTests : IAsyncDisposable
     public async Task The_step_is_first_waits_for_approval_and_stays_the_same_in_the_next_import()
     {
         _w.AddChat("Go", "go", [Save("ran")], Deletes());
-        await _w.ImportAsync();
+        var report = (await _w.ImportAsync()).Plan.Report;
+        Assert.Contains(report.Tasks, t => t.Kind == MoveTaskKind.Review && t.Items.Contains("Go") && t.Text.Contains("Delete the chat message", StringComparison.Ordinal));
+        Assert.Contains(report.Items.Single(i => i.Name == "Go").Reasons, r => r.Outcome == MoveOutcome.NeedsYou && r.Text.Contains("approve", StringComparison.OrdinalIgnoreCase));
         var action = _w.Host.Action("Go");
         Assert.Equal((GroupSubAction.Id, DeleteMessageRule.StepName), (action.SubActions[0].Type, action.SubActions[0].Parameters["name"]));
         Assert.Equal(2, action.SubActions.Count);
@@ -118,6 +120,26 @@ public sealed class ImportDeleteMessageTests : IAsyncDisposable
         Assert.False(HasStep(_w.Host.Action("Clock")));
         Assert.Contains(DeleteMessageRule.OnlyChat, plan.Items.Single(i => i.Name == "Clock").Notes);
         Assert.Contains(plan.Report.Items.Single(i => i.Name == "Clock").Reasons, r => r.Text == DeleteMessageRule.OnlyChat);
+    }
+
+    [Fact]
+    public async Task Accepted_commands_only_delete_the_triggering_message_on_its_own_platform()
+    {
+        _w.AddChat("Go", "go", [Save("ran")], Deletes());
+        _w.AddChat("Staff", "staff", [Save("staff")], [Deletes()[0]!.DeepClone(), ImportWorld.Rule("RoleRequirementModel", new() { ["UserRole"] = 800 })]);
+        await _w.ImportAsync();
+        Allow();
+        foreach (var mod in new[] { _twitch, _youtube, _kick })
+        {
+            var refused = Commands.Chat.Message("!staff", platform: mod.Platform, extra: new() { ["messageId"] = "refused" });
+            Assert.DoesNotContain(_w.Host.Get<CommandService>().Handle(refused), e => e.Type == CommandService.TriggeredEvent);
+            await SayAsync("!go", "", platform: mod.Platform);
+            Assert.Equal("ran", _w.Host.Globals.Get("result"));
+            foreach (var role in new[] { ChatRoles.Broadcaster, ChatRoles.Moderator, ChatRoles.Vip })
+                await SayAsync("!go", "protected", role, mod.Platform);
+            await SayAsync("!go", mod.Platform + "-only", platform: mod.Platform);
+            Assert.Equal([mod.Platform + "-only"], mod.Deleted);
+        }
     }
 
     private void Allow()

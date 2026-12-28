@@ -1,4 +1,5 @@
 using Cuebot.Core.Transfer.Profile;
+using Cuebot.Core.Transfer.Profile.Destinations;
 
 namespace Cuebot.Tests.Transfer.Profile.Import;
 
@@ -11,6 +12,22 @@ public sealed class SourceDetailListTests
     public void Every_field_has_a_decision()
     {
         var used = Fields.Select(f => SourceDetailRow.Of(f.Type, f.Field.Name)).ToHashSet();
+        // Viewer rows are streamed separately and never appear in SourceSchema.Records.
+        CheckViewerFields(SourceViewerReader.ViewerFields, "UserV2Model", "UserImportModel");
+        CheckViewerFields(SourceViewerReader.PlatformFields, "UserPlatformV2ModelBase", "TwitchUserPlatformV2Model");
+
+        void CheckViewerFields(IEnumerable<string> fields, string common, string other)
+        {
+            foreach (var field in fields.Where(f => f != "$type"))
+            {
+                var entry = ProfileDestinationCatalog.Default.LookupField(common, field);
+                if (!entry.IsKnown) entry = ProfileDestinationCatalog.Default.LookupField(other, field);
+                var row = SourceDetailRow.All[entry.Key];
+                Assert.Equal(entry.Status == DestinationStatus.LeftOut ? "told" : "moved", row.Decision);
+                used.Add(row);
+            }
+        }
+
         Assert.Equal([], SourceDetailRow.All.Values.Where(r => !used.Contains(r)).Select(r => $"{r.Type}.{r.Field} is not read any more."));
         Assert.Equal([], used.Where(r => r.Decision is not ("moved" or "told" or "behind" or "parts" or "kind" or "internal")).Select(r => $"{r.Type}.{r.Field} needs a decision."));
         Assert.All(used.Where(r => r.Decision == "parts"), r => Assert.True(r.Kind is "record" or "records", r.Field));

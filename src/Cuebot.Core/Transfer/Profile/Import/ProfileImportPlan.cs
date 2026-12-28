@@ -121,7 +121,7 @@ public sealed class ProfileImportPlan
     /// <summary>What there is to do afterwards.</summary>
     public IReadOnlyList<MoveTask> Tasks { get; init; } = [];
 
-    /// <summary>The viewers in numbers, or null when the source has none. When they are left out, this is what would come over.</summary>
+    /// <summary>The viewers in numbers, or null when the source has none. Amounts left out have a reason.</summary>
     public ViewerImportPreview? Viewers => Prepared?.Preview;
 
     /// <summary>What to ask the streamer about this source. The same whatever was answered.</summary>

@@ -27,10 +27,7 @@ public abstract class SourceDetailRun
     }
 
     /// <summary>Compares what became of each detail with what TestData/source-details.txt says about it.</summary>
-    /// <summary>Types that are in items of several kinds. What one kind cannot use may move with another.</summary>
-    private protected static readonly string[] Shared = ["RoleRequirementModel", "DurationSpan", "ResetTracker", "CommandModelBase", "ChatCommandModel", "OverlayItemV3ModelBase", "OverlayOutputV3Model", "OverlaySoundV3Model"];
-
-    private protected static void Check(IReadOnlyCollection<SourceDetailResult> results)
+    private protected static void Check(IReadOnlyCollection<SourceDetailResult> results, params string[] checkedElsewhere)
     {
         Assert.NotEmpty(results);
         var wrong = new List<string>();
@@ -41,7 +38,8 @@ public abstract class SourceDetailRun
             if (known.Why.Length == 0) wrong.AddRange(row.Where(r => r.Verdict == "silent").Select(r => $"Nothing is said about {r.Case.Name}."));
             wrong.AddRange(row.Where(r => r.Verdict == "both").Select(r => $"It moved, and the report says it did not: {r.Case.Name}. {r.Said}"));
             var became = row.Any(r => r.Verdict is "moved" or "both") ? "moved" : row.All(r => r.Verdict == "behind") ? "behind" : "told";
-            if (became != known.Decision && !(became != "moved" && Shared.Contains(known.Type))) wrong.Add($"{row.Key} is \"{known.Decision}\" in the list and was {became}.");
+            // A shared field must still prove its effect in the test for its own kind of item.
+            if (became != known.Decision && !(became != "moved" && checkedElsewhere.Contains(known.Type))) wrong.Add($"{row.Key} is \"{known.Decision}\" in the list and was {became}.");
         }
         Assert.True(wrong.Count == 0, $"{wrong.Count} details:\n" + string.Join('\n', wrong.Take(40)));
     }
@@ -129,7 +127,7 @@ public sealed partial class SourceDetailTests : SourceDetailRun
             var actions = w.World.Host.Profile.Snapshot.Actions.ToDictionary(a => a.Id);
             return name => games.GetValueOrDefault(name) is { } game
                 ? new { game, Runs = Ids().Matches(System.Text.Json.JsonSerializer.Serialize(game)).Select(m => actions.GetValueOrDefault(Guid.Parse(m.Value))).ToArray() } : null;
-        }));
+        }), "CommandModelBase", "ChatCommandModel");
     }
 
     [Fact]

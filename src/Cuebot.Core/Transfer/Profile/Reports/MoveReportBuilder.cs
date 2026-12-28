@@ -25,6 +25,8 @@ public sealed partial class MoveReportBuilder
     private readonly Dictionary<Guid, SourceCommand> _own = [];
     private readonly CancellationToken _cancel;
     private bool _hasChatReplies, _hasSteps;
+    private Import.ViewerImportPreview? ViewerPreview { get; init; }
+    private string? SkippedViewers { get; init; }
 
     private MoveReportBuilder(SourceProfile profile, ProfileDestinationCatalog catalog, VoiceNames? voices, SpeechChoices speech, Import.IImportLinks links, CancellationToken cancel,
         SourceReads? reads = null, IEnumerable<SourceId>? planned = null)
@@ -49,8 +51,9 @@ public sealed partial class MoveReportBuilder
     /// <param name="reads">What the plan used of the source.</param>
     /// <param name="planned">The items it makes something of.</param>
     internal static MoveReport Build(SourceProfile profile, VoiceNames? voices, SpeechChoices speech, Import.IImportLinks? links, CancellationToken cancel, IProgress<long>? viewers,
-        SourceReads reads, IEnumerable<SourceId> planned) =>
-        new MoveReportBuilder(profile, ProfileDestinationCatalog.Default, voices, speech, links ?? new Import.NoImportLinks(), cancel, reads, planned).Build(viewers);
+        SourceReads reads, IEnumerable<SourceId> planned, Import.ViewerImportPreview? viewerPreview, string? skippedViewers) =>
+        new MoveReportBuilder(profile, ProfileDestinationCatalog.Default, voices, speech, links ?? new Import.NoImportLinks(), cancel, reads, planned)
+        { ViewerPreview = viewerPreview, SkippedViewers = skippedViewers }.Build(viewers);
 
     private MoveReport Build(IProgress<long>? viewers)
     {

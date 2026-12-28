@@ -25,6 +25,7 @@ internal sealed class TimerImport : IProfileImportPart
         var own = new Dictionary<SourceCommandGroup, List<SourceCommand>>();
         foreach (var timer in timers)
         {
+            if (builder.Options.Leave.Contains(timer.Id)) continue;
             if (string.IsNullOrWhiteSpace(timer.Group)) shared.Add(timer);
             else if (!groups.TryGetValue(timer.Group.Trim(), out var group))
             {
@@ -38,19 +39,16 @@ internal sealed class TimerImport : IProfileImportPart
         if (shared.Count > 0)
         {
             var item = builder.Item(new SourceId(SourceSection.Settings, "timers"), "Timers that take turns", MoveGroup.Timers, "Timer group");
+            using var following = builder.Reads.Follow(item.Source);
             Add(item, "Timers", settings.Integer("TimerCommandsInterval", DefaultMinutes), settings.Integer("TimerCommandsMinimumMessages", DefaultMessages), shared);
         }
-        var used = GroupUse.Of(builder.Source);
-        foreach (var group in builder.Source.CommandGroups)
-            if (own.TryGetValue(group, out var members)) Add(builder.Item(group.Id), group.Name, group.TimerInterval, 0, members);
-            else if (!used.IsUsed(group)) builder.Item(group.Id).Skip(GroupUse.EmptyGroup);
-            else builder.Item(group.Id).ComesInside(used.HasUnusedTime(group) ? $"{GroupUse.GroupComes} {GroupUse.UnusedTime}" : GroupUse.GroupComes);
-        foreach (var cooldown in builder.Source.CooldownGroups)
-            if (used.IsUsed(cooldown)) builder.Item(cooldown.Id).ComesInside(GroupUse.CooldownComes);
-            else builder.Item(cooldown.Id).Skip(GroupUse.EmptyCooldown);
+        foreach (var (group, members) in own)
+            Add(builder.Item(group.Id), group.Name, group.TimerInterval, 0, members);
 
         void Add(ProfileImportDraft item, string name, long minutes, long messages, List<SourceCommand> members)
         {
+            using var following = builder.Reads.Follow(item.Source);
+            foreach (var timer in members) builder.Reads.TimerSchedules[timer.Id] = item.Source;
             var id = builder.IdOf(item.Source, Role);
             if (minutes < 1)
             {
@@ -75,7 +73,6 @@ internal sealed class TimerImport : IProfileImportPart
             {
                 Id = builder.IdOf(timer.Id, "member"), Enabled = timer.Enabled, ActionId = builder.IdOf(timer.Id, CommandImport.ActionRole),
             };
-            using var reads = builder.Reads.Follow();
             if (timer.Platform is { } platform && platform.Number is not (0 or ViewerAccounts.EveryPlatform))
             {
                 if (ViewerAccounts.Platforms.TryGetValue(platform.Number, out var name)) member.Platforms = [name];

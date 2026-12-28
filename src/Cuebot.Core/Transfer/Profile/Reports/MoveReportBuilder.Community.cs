@@ -36,7 +36,7 @@ public sealed partial class MoveReportBuilder
             if (problem is not null) draft.Add(MoveOutcome.NeedsALook, "", problem + " Look it up in the other bot.");
             if (counter.SaveToFile) Judge(draft, _catalog.LookupField("CounterModel", "SaveToFile"), "Text file");
         }
-        var used = GroupUse.Of(_profile);
+        var used = Groups;
         foreach (var group in _profile.CommandGroups)
         {
             var draft = Item(group, MoveGroup.CommandGroups, group.Name, "Command group", "CommandGroupSettingsModel");
@@ -46,8 +46,12 @@ public sealed partial class MoveReportBuilder
         foreach (var cooldown in _profile.CooldownGroups)
         {
             var draft = Add(new Draft { Section = SourceSection.CooldownGroups, Group = MoveGroup.CommandGroups, Name = Named(cooldown.Name), Kind = "Shared cooldown", Detail = Many(cooldown.Seconds, "second") }, cooldown.Id);
-            Judge(draft, _catalog.LookupRequirement("CooldownRequirementModel"));
-            if (!used.IsUsed(cooldown)) draft.Add(MoveOutcome.StaysOff, "", GroupUse.EmptyCooldown);
+            if (used.LeftOut(cooldown) is { } why)
+            {
+                CountKind(_catalog.LookupRequirement("CooldownRequirementModel"));
+                draft.Add(MoveOutcome.StaysOff, "", why);
+            }
+            else Judge(draft, _catalog.LookupRequirement("CooldownRequirementModel"));
         }
         foreach (var inventory in _profile.Inventories) Item(inventory, MoveGroup.Extras, inventory.Name, "Inventory", "InventoryModel", Many(inventory.Items.Count, "item"));
         foreach (var pass in _profile.StreamPasses) Item(pass, MoveGroup.Extras, pass.Name, "Stream pass", "StreamPassModel");
@@ -138,7 +142,8 @@ public sealed partial class MoveReportBuilder
                 var count = kind.Sum(p => (long)(pending ? p.PendingRows : p.Rows - p.PendingRows));
                 if (count == 0) continue;
                 var (name, outcome, text) = ViewerPeople.Line(kind.Key);
-                Add(new Draft { Section = section, Group = group, Name = name, Kind = MoveTexts.Title(section), Count = count }).Add(outcome, "", text);
+                Add(new Draft { Section = section, Group = group, Name = name, Kind = MoveTexts.Title(section), Count = count })
+                    .Add(SkippedViewers is null ? outcome : MoveOutcome.StaysOff, "", SkippedViewers ?? text);
             }
         }
     }

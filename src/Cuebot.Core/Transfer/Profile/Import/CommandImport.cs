@@ -95,7 +95,7 @@ internal sealed class CommandImport(IEnumerable<ISourceStepTranslator> translato
 
         void Add(SourceCommand command, ProfileImportDraft item)
         {
-            using var reads = builder.Reads.Follow();
+            using var reads = builder.Reads.Follow(command.Id);
             var id = builder.IdOf(command.Id, ActionRole);
             if (converter is SourceTextConverter scoped) scoped.BeginCommand(command);
             var context = new SourceStepContext(builder, item, steps, converter);
@@ -225,6 +225,7 @@ internal sealed class QueueImport(ProfileImportBuilder builder)
 
     public void Assign(SourceCommand command, ActionDefinition action, ProfileImportDraft item, bool personal)
     {
+        SourceReads.Same(builder.Source.Settings, "CommandServiceLockType", "UnlockAllCommands");
         if (personal || (_personal || _pausesWelcomes) && IsWelcome(command))
         {
             var waits = _personal || !(_allUnlocked || command.Unlocked || _mode == 4 || _mode == 2 && !ShowsSomething(command));

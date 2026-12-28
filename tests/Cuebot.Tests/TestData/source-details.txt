@@ -609,16 +609,16 @@ OverlayItemV3ModelBase.XMaximumExpression text moved
 OverlayItemV3ModelBase.YMaximumExpression text moved
 OverlayItemV3ModelBase.Layer number moved
 OverlayItemV3ModelBase.OldCustomHTML text told
-OverlayLabelDisplayV3Model.Type choice behind
-OverlayLabelDisplayV3Model.IsEnabled flag behind
-OverlayLabelDisplayV3Model.Format text behind
-OverlayLabelDisplayV3Model.UserID id behind
-OverlayLabelDisplayV3Model.UserFallback text behind
-OverlayLabelDisplayV3Model.Amount number behind
-OverlayLabelDisplayV3Model.AmountText text behind
-OverlayLabelDisplayV3Model.CounterName text behind
-OverlayLabelDisplayV3Model.FilePath text behind
-OverlayLabelDisplayV3Model.TimeZoneID text behind
+OverlayLabelDisplayV3Model.Type choice moved
+OverlayLabelDisplayV3Model.IsEnabled flag told
+OverlayLabelDisplayV3Model.Format text moved
+OverlayLabelDisplayV3Model.UserID id told
+OverlayLabelDisplayV3Model.UserFallback text told
+OverlayLabelDisplayV3Model.Amount number told
+OverlayLabelDisplayV3Model.AmountText text told
+OverlayLabelDisplayV3Model.CounterName text told
+OverlayLabelDisplayV3Model.FilePath text told
+OverlayLabelDisplayV3Model.TimeZoneID text told
 OverlayLabelV3Model.DisplaySetting choice told
 OverlayLabelV3Model.DisplayRotationSeconds number told
 OverlayLabelV3Model.Displays record parts
@@ -908,10 +908,10 @@ ResetTracker.DayOfTheWeek choice=1 told
 ResetTracker.DayOfTheMonth number=1 told
 ResetTracker.LastReset date told
 ResetTracker.StartDateTime date told
-RoleProbabilityPayoutModel.UserRole choice behind
-RoleProbabilityPayoutModel.Probability number behind
-RoleProbabilityPayoutModel.ProbabilityExpression text behind
-RoleProbabilityPayoutModel.Payout number behind
+RoleProbabilityPayoutModel.UserRole choice told
+RoleProbabilityPayoutModel.Probability number=none moved
+RoleProbabilityPayoutModel.ProbabilityExpression text moved
+RoleProbabilityPayoutModel.Payout number=none moved
 RoleRequirementModel.StreamingPlatform choice=99999 moved None and all platforms mean the same.
 RoleRequirementModel.UserRole choice moved Everybody is what a rule without a role means, and a list of roles counts before it.
 RoleRequirementModel.UserRoleList choices moved Everybody is what a rule without a role means.
@@ -1536,3 +1536,39 @@ YouTubeActionModel.ActionType choice kind
 YouTubeActionModel.Title text moved
 YouTubeActionModel.Description text moved
 YouTubeActionModel.Amount number told
+# Viewer records use a dedicated streaming reader.
+UserV2Model.ID id moved
+UserV2Model.LastActivity date moved Used for YouTube retention checks.
+UserV2Model.LastUpdated date told
+UserV2Model.OnlineViewingMinutes number moved
+UserV2Model.CurrencyAmounts numbers moved
+UserV2Model.InventoryAmounts numbers told
+UserV2Model.StreamPassAmounts numbers told
+UserV2Model.CustomTitle text moved Unless notes are left out.
+UserV2Model.IsSpecialtyExcluded flag moved
+UserV2Model.EntranceCommandID id moved
+UserV2Model.CustomCommandIDs list told
+UserV2Model.ModerationStrikes number moved
+UserV2Model.Notes text moved Unless notes are left out.
+UserV2Model.TotalStreamsWatched number told
+UserV2Model.TotalAmountDonated number told
+UserV2Model.TotalSubsGifted number told
+UserV2Model.TotalSubsReceived number told
+UserV2Model.TotalChatMessageSent number told
+UserV2Model.TotalTimesTagged number told
+UserV2Model.TotalCommandsRun number told
+UserV2Model.TotalMonthsSubbed number told
+UserV2Model.PlatformData records moved
+UserImportModel.Platform choice moved
+UserImportModel.PlatformID text moved
+UserImportModel.PlatformUsername text moved
+UserPlatformV2ModelBase.Platform choice moved
+UserPlatformV2ModelBase.ID text moved
+UserPlatformV2ModelBase.Username text moved Used when no display name is available.
+UserPlatformV2ModelBase.DisplayName text moved
+UserPlatformV2ModelBase.Roles choices told
+UserPlatformV2ModelBase.AccountDate date told
+UserPlatformV2ModelBase.FollowDate date told
+UserPlatformV2ModelBase.SubscribeDate date told
+UserPlatformV2ModelBase.SubscriberTier number told
+TwitchUserPlatformV2Model.TotalBitsCheered number told

@@ -165,6 +165,7 @@ public sealed partial class ImportedViewers
         var (minutes, strikes) = (columns.Length, columns.Length + 1);
         var written = new decimal[columns.Length + 2];
         var waiting = new decimal[columns.Length + 2];
+        var included = new long[columns.Length + 2];
         var lost = new Dictionary<(int, string), (long Count, decimal Sum)>();
         long comes = 0, merged = 0;
         var waits = new SortedDictionary<ViewerWaitReason, long>();
@@ -182,13 +183,22 @@ public sealed partial class ImportedViewers
                 else if (d.Fate == ViewerFate.Written) written[i] += amount;
                 else if (d.Fate == ViewerFate.Waits) waiting[i] += amount;
                 else Lose(i, d.Why, 1, amount);
+                if (d.Fate != ViewerFate.LeftOut && (i == minutes || columns[i].Id is not null)) included[i]++;
             }
             if (d.Person.Strikes <= 0) continue;
-            if (d.Fate == ViewerFate.Waits) waiting[strikes] += d.Person.Strikes;
+            if (d.Fate == ViewerFate.Waits)
+            {
+                waiting[strikes] += d.Person.Strikes;
+                included[strikes]++;
+            }
             else if (d.Fate == ViewerFate.LeftOut) Lose(strikes, d.Why, 1, d.Person.Strikes);
-            else if (change.StrikesFrom.GetValueOrDefault(KeyOf(d.Accounts[0])) != d.Person.Id) Lose(strikes, ViewerPeople.RepeatedStrikes, 1, d.Person.Strikes);
+            else if (change.RepeatedStrikes.Contains(d.Person.Id)) Lose(strikes, ViewerPeople.RepeatedStrikes, 1, d.Person.Strikes);
             else if (change.StrikesKeptFor.Contains(KeyOf(d.Accounts[0]))) Lose(strikes, OwnStrikes, 1, d.Person.Strikes);
-            else written[strikes] += d.Person.Strikes;
+            else
+            {
+                written[strikes] += d.Person.Strikes;
+                included[strikes]++;
+            }
         }
         foreach (var loss in people.Losses.Where(l => l.Currency != -2)) Lose(loss.Currency switch { -1 => minutes, -3 => strikes, var at => at }, loss.Why, loss.Count, loss.Sum);
         var gone = people.Losses.Where(l => l.Currency == -2).Select(l => new ViewerImportSum("Points that no longer exist", l.Sum, 0, 0, [new(l.Why, l.Count, l.Sum)]));
@@ -202,6 +212,7 @@ public sealed partial class ImportedViewers
             Strikes = Sum(strikes, "Strikes", people.StrikeTotal),
             YouTubeToCheck = ToCheck(prepared.Decisions).Count(), NotNumbers = notNumbers, ChangedInCuebot = change.Dropped,
             Links = change.LinksMade, LinksKept = change.LinksKept, LinksWaiting = decisions.Count(d => d.Link is not null),
+            NotesLeftOut = !prepared.Notes && decisions.Any(d => d.Person.Note is not null || d.Person.Title is not null),
             Notes = change.NotesMade, NotesKept = change.NotesKept, Excluded = decisions.Count(d => d.Fate == ViewerFate.Written && d.Person.Excluded),
         };
 
@@ -209,7 +220,7 @@ public sealed partial class ImportedViewers
             lost[(at, why)] = lost.GetValueOrDefault((at, why)) is var old ? (old.Count + count, old.Sum + sum) : default;
 
         ViewerImportSum Sum(int at, string name, decimal source) => new(name, source, written[at], waiting[at],
-            [.. lost.Where(l => l.Key.Item1 == at).Select(l => new ViewerImportLeftOut(l.Key.Item2, l.Value.Count, l.Value.Sum)).OrderBy(l => l.Why, StringComparer.Ordinal)]);
+            [.. lost.Where(l => l.Key.Item1 == at).Select(l => new ViewerImportLeftOut(l.Key.Item2, l.Value.Count, l.Value.Sum)).OrderBy(l => l.Why, StringComparer.Ordinal)]) { IncludedCount = included[at] };
     }
 
     private static IEnumerable<(string Channel, DateTimeOffset? LastActive)> ToCheck(IEnumerable<ViewerDecision> decisions) =>

@@ -9,6 +9,7 @@ internal sealed class StreamingSoftwareStep() : ServiceStep("StreamingSoftwareAc
 
     protected override IReadOnlyList<SubActionDefinition>? Make(SourceStep step, SourceFields fields, long? mode, SourceStepContext context)
     {
+        if (fields.Choice("StreamingSoftwareType")?.Number == 0) SourceReads.Mark(context.Settings, "DefaultStreamingSoftware");
         return context.Rules.SoftwareTarget(fields) switch
         {
             1 => Desktop(new("obs", "input", "sceneCollection", "obsScene"), fields, mode, context),

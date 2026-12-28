@@ -45,7 +45,7 @@ public sealed class SourceDetailWidgetTests : SourceDetailRun
             item["OverlayEndpointID"] = SourceDetailWorld.Page(widgets.Count / 25 % 40 + 1);
             widgets.Add(new JsonObject { ["Name"] = name, ["IsEnabled"] = true, ["Item"] = item });
         }, () => Widget(w.World.Host));
-    }));
+    }), "OverlaySoundV3Model");
 
     private static Func<string, object?> Widget(ImportHost host)
     {

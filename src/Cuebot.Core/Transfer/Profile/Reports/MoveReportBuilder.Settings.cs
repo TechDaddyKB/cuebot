@@ -56,7 +56,17 @@ public sealed partial class MoveReportBuilder
                 "GameQueueSubPriority" => ViewerQueueImport.Source,
                 _ => null,
             });
-            if (name is "GameQueueUserJoinedCommandID" or "GameQueueUserSelectedCommandID"
+            if (_reads is not null && !UsesSetting(name, entry))
+            {
+                CountKind(entry);
+                draft.Add(MoveOutcome.StaysOff, "", "No imported command, step or timer uses this setting. It stays in your backup.");
+            }
+            else if (name == "DelimitedArgumentsSeparator" && string.IsNullOrEmpty(value.Text))
+            {
+                CountKind(entry);
+                draft.Add(MoveOutcome.Differs, "", "The list separator was empty. Cuebot uses the | character instead.");
+            }
+            else if (name is "GameQueueUserJoinedCommandID" or "GameQueueUserSelectedCommandID"
                 && (_profile.Settings.Id(name) is not { } id || !_own.TryGetValue(id, out var command) || !ViewerQueueImport.TriggersOf(command, _profile).Any()))
             {
                 CountKind(entry);
@@ -87,6 +97,14 @@ public sealed partial class MoveReportBuilder
                 .Add(MoveOutcome.NeedsALook, "", "Cuebot cannot move these settings. Their names and values are private.");
         if (unused > 0)
             Add(new Draft { Section = SourceSection.Settings, Group = MoveGroup.Settings, Name = "Settings you did not use", Kind = "Setting", Count = unused }).Add(MoveOutcome.Ready, "", "They are empty, switched off or just as the other bot started with, so there is nothing to do.");
+    }
+
+    private bool UsesSetting(string name, ProfileDestinationEntry entry)
+    {
+        if (name == DeleteMessageRule.Setting)
+            return _profile.Commands.Any(c => _planned.Contains(c.Id) && DeleteMessageRule.UsesSetting(c));
+        return entry.Reason is not ("setting_timer_rules_planned" or "setting_command_rules_planned" or "setting_ad" or "setting_gifts"
+            or "command_queue" or "setting_software_default_differs" or "setting_audio" or "personal_welcome") || _reads!.UsedSetting(_profile.Settings, name, _planned);
     }
 
     private static string SettingName(string name, ProfileDestinationEntry entry) => name switch
@@ -192,15 +210,30 @@ public sealed partial class MoveReportBuilder
         if (_hasChatReplies)
             yield return "Check who sends replies in each chat. Cuebot uses the account you choose for that chat, either your own or your bot account.";
         var people = ViewerPeople.Of(_profile, cancel: _cancel);
-        if (people.LongNotes > 0) yield return $"{Many(people.LongNotes, "viewer")} with a long title or note. Cuebot keeps the first 200 characters of titles and 20,000 of notes.";
+        if (ViewerPreview?.NotesLeftOut == true) yield return "You left out viewer notes and titles. They stay in your backup.";
+        else if (people.LongNotes > 0 && SkippedViewers is null) yield return $"{Many(people.LongNotes, "viewer")} with a long title or note. Cuebot keeps the first 200 characters of titles and 20,000 of notes.";
         if (people.Statistics > 0) yield return $"{Many(people.Statistics, "viewer")} with old statistics. These stay in your original backup.";
-        if (people.Strikes > 0) yield return $"{Many(people.Strikes, "viewer")} with strikes. They follow one exact account ID. Existing or changed strikes stay as they are. Unmatched viewers wait.";
-        var lostStrikes = people.Losses.Where(l => l.Currency == -3).ToList();
-        if (lostStrikes.Count > 0) yield return $"Strikes in the backup: {N(people.StrikeTotal)}. {N(people.StrikeTotal - lostStrikes.Sum(l => l.Sum))} of them count.";
-        foreach (var left in lostStrikes) yield return $"Strikes that do not count: {N(left.Sum)}. {left.Why}";
+        if (SkippedViewers is not null) yield return "Viewers stay out. " + SkippedViewers;
+        else if (people.Strikes > 0) yield return $"{Many(people.Strikes, "viewer")} with strikes. They follow one exact account ID. Existing or changed strikes stay as they are. Unmatched viewers wait.";
+        if (ViewerPreview is { } preview)
+        {
+            foreach (var sum in preview.Points.Append(preview.Minutes).Append(preview.Strikes))
+            {
+                if (sum.Source == 0 && sum.LeftOut.Count == 0) continue;
+                yield return $"{sum.Name} in the backup: {N(sum.Source)}. {N(sum.Written)} come over and {N(sum.Waiting)} wait.";
+                foreach (var left in sum.LeftOut) yield return $"{sum.Name} that do not count: {N(left.Sum)}. {left.Why}";
+            }
+        }
+        else
+        {
+            foreach (var left in people.Losses.Where(l => l.Currency == -3)) yield return $"Strikes that do not count: {N(left.Sum)}. {left.Why}";
+        }
         if (people.BadStrikes > 0) yield return $"{Many(people.BadStrikes, "viewer")} with conflicting or out-of-range strike counts. Check these in your backup.";
-        if (people.Welcomes.Count > 0) yield return "Personal welcomes wait for the viewer’s exact account ID and run one at a time with other welcomes. Check that each welcome has an action.";
-        if (people.Commands > 0) yield return $"{Many(people.Commands, "viewer")} with personal commands. Check their welcomes and chat commands.";
+        if (people.Commands > 0) yield return $"{Many(people.Commands, "viewer")} with personal commands. Personal welcomes wait for the viewer’s exact account ID and run one at a time with other welcomes. Check that each welcome has an action.";
+        if (people.HasCommandLists) yield return "Old personal command lists stay behind. The account on each command decides who can use it.";
+        if (people.HasLastUpdate) yield return "The last update of each viewer record stays behind. Cuebot uses last activity for YouTube checks.";
+        if (people.HasRoles) yield return "Old roles and subscription tiers stay behind. Only current roles can give access.";
+        if (people.HasAccountDates) yield return "Old account, follow and subscription dates stay behind. Cuebot uses current information from the platform.";
         if (people.Items > 0) yield return $"{Many(people.Items, "viewer")} with inventory items or stream passes. These stay in your original backup.";
         if (people.OtherAccounts > 0) yield return $"{Many(people.OtherAccounts, "extra account")} without a supported ID. Cuebot cannot add these links.";
         if (_hasSteps)

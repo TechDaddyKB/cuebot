@@ -35,9 +35,9 @@ public sealed partial class ImportedViewers
         public int Dropped { get; set; }
         public int StrikesKept { get; set; }
 
-        /// <summary>The accounts whose strikes the streamer changed, and which person of the source stands for an account.</summary>
+        /// <summary>Only exceptions need tracking: local edits and extra snapshots for the same account.</summary>
         public HashSet<string> StrikesKeptFor { get; } = new(StringComparer.Ordinal);
-        public Dictionary<string, Guid> StrikesFrom { get; } = new(StringComparer.Ordinal);
+        public HashSet<Guid> RepeatedStrikes { get; } = [];
 
         public bool IsEmpty => Record.Strikes is null && Values.Count == 0 && Minutes.Count == 0 && Links.Count == 0 && Notes.Count == 0 && Record.Group is null && LeaveOut is null;
 

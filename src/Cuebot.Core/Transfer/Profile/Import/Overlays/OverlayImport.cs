@@ -46,7 +46,7 @@ internal sealed class OverlayImport(OverlayStore overlays, SubathonService subat
         // Lower layers first, as the overlay draws them.
         foreach (var widget in builder.Source.Widgets.Where(w => w.Id.Section == SourceSection.Widgets).OrderBy(w => w.Fields.Map("Item").Number("Layer")))
         {
-            using var reads = builder.Reads.Follow();
+            using var reads = builder.Reads.Follow(widget.Id);
             var plan = WidgetPlan.For(widget);
             var item = builder.Item(widget.Id);
             if (plan.Target.Length == 0)
@@ -70,7 +70,7 @@ internal sealed class OverlayImport(OverlayStore overlays, SubathonService subat
 
     private (Guid Overlay, string? Problem) Page(ProfileImportBuilder builder, SourceId id, string name, SourceFields fields)
     {
-        using var reads = builder.Reads.Follow();
+        using var reads = builder.Reads.Follow(id);
         var item = builder.Item(id, "Overlay", MoveGroup.Overlays, "Overlay page");
         var overlay = builder.IdOf(id, PageRole);
         name = MoveTexts.Line(name) is { Length: > 0 } line ? line : "Overlay";

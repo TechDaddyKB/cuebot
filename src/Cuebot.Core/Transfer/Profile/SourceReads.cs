@@ -11,14 +11,22 @@ internal sealed class SourceReads
     [ThreadStatic] private static SourceReads? _following;
 
     private readonly Dictionary<SourceFields, UInt128> _seen = new(ReferenceEqualityComparer.Instance);
+    // Settings have more than 128 fields. They belong to just one profile per plan.
+    private readonly Dictionary<int, HashSet<SourceId>> _settings = [];
+    private SourceId _owner;
+
+    /// <summary>The group that received each timer's schedule and choice of platform.</summary>
+    public Dictionary<SourceId, SourceId> TimerSchedules { get; } = [];
     private readonly HashSet<SourceFields> _covered = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>From here to the end of the scope, a detail that is read counts as used.</summary>
-    public Scope Follow()
+    public Scope Follow(SourceId owner)
     {
         var before = _following;
+        var scope = new Scope(before);
         _following = this;
-        return new(before);
+        _owner = owner;
+        return scope;
     }
 
     /// <summary>Reads until the end of the scope only decide something else and do not count.</summary>
@@ -32,6 +40,12 @@ internal sealed class SourceReads
     public static void Mark(SourceFields fields, int at)
     {
         if (_following is not { } reads) return;
+        if (fields.Record == "SettingsV3Model")
+        {
+            if (!reads._settings.TryGetValue(at, out var owners)) reads._settings.Add(at, owners = []);
+            owners.Add(reads._owner);
+            return;
+        }
         CollectionsMarshal.GetValueRefOrAddDefault(reads._seen, fields, out _) |= Bit(at);
     }
 
@@ -65,15 +79,24 @@ internal sealed class SourceReads
 
     public bool Saw(SourceFields fields, int at) => _seen.TryGetValue(fields, out var seen) && (seen & Bit(at)) != 0;
 
-    // No record type has that many fields but the settings, which are judged one by one.
+    public bool UsedSetting(SourceFields settings, string name, HashSet<SourceId> planned) =>
+        _settings.TryGetValue(settings.IndexOf(name), out var owners) && owners.Overlaps(planned);
+
+    // Only the settings have more than 128 fields.
     private static UInt128 Bit(int at) => at < 128 ? UInt128.One << at : 0;
 
     public readonly struct Scope : IDisposable
     {
         private readonly SourceReads? _before;
 
-        internal Scope(SourceReads? before) => _before = before;
+        private readonly SourceId _owner;
 
-        public void Dispose() => _following = _before;
+        internal Scope(SourceReads? before) => (_before, _owner) = (before, before?._owner ?? default);
+
+        public void Dispose()
+        {
+            _following = _before;
+            if (_before is not null) _before._owner = _owner;
+        }
     }
 }

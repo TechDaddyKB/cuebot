@@ -86,6 +86,144 @@ public sealed class SourceDetailNoteTests : IAsyncDisposable
         Assert.Equal((ProfileImportStatus.Skipped, GroupUse.EmptyCooldown), (Item(plan, "forgotten").Status, Item(plan, "forgotten").Why));
     }
 
+    [Fact]
+    public async Task A_disabled_condition_still_lists_what_its_child_steps_leave_behind()
+    {
+        var other = _w.AddChat("Other", "other", [ImportWorld.Say("hi")]);
+        var parent = Step("ConditionalActionModel", 17, new()
+        {
+            ["Enabled"] = false, ["Operator"] = 0,
+            ["Clauses"] = new JsonArray(new JsonObject { ["ComparisionType"] = 0, ["Value1"] = "a", ["Value2"] = "b" }),
+            ["Actions"] = new JsonArray(Embedded(other)),
+        });
+        _w.AddChat("Caller", "caller", [parent]);
+        var plan = await PlanAsync();
+        Assert.Contains(Item(plan, "Caller").Reasons, r => r.IsLeftBehind && r.Text.Contains("command group name", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_setting_that_every_command_overrides_has_no_destination()
+    {
+        _w.Source.Json["DeleteChatCommandsWhenRun"] = true;
+        _w.AddChat("One", "one", [ImportWorld.Say("hi")], [ImportWorld.Rule("SettingsRequirementModel", new() { ["DontDeleteChatMessageWhenRun"] = true })]);
+        var plan = await PlanAsync();
+        Assert.Contains(plan.Items, i => i.Group == MoveGroup.Settings && i.Kind == "Setting" && i.Name != "Settings you did not use" && i.Status == ProfileImportStatus.Skipped);
+        Assert.DoesNotContain(plan.Tasks, task => task.Text == DeleteMessageRule.Review);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_shared_wait_without_a_duration_is_not_reported_as_imported(bool saved)
+    {
+        _w.AddChat("One", "one", [ImportWorld.Say("hi")], [ImportWorld.Rule("CooldownRequirementModel", new() { ["Type"] = 2, ["GroupName"] = "shared" })]);
+        if (saved) _w.Source.Json["CooldownGroupAmounts"] = new JsonObject { ["shared"] = 0 };
+        var plan = (await _w.ImportAsync()).Plan;
+        Assert.Null(_w.Host.Command("One").ExtraRules?.Requirements);
+        Assert.Contains(Item(plan, "One").Reasons, r => r.Text.Contains("no shared wait", StringComparison.Ordinal));
+        if (saved) Assert.Equal(ProfileImportStatus.Skipped, Item(plan, "shared").Status);
+    }
+
+    [Fact]
+    public async Task Waits_whose_names_only_differ_in_case_do_not_both_claim_their_time_moved()
+    {
+        _w.Source.Json["CooldownGroupAmounts"] = new JsonObject { ["songs"] = 15, ["SONGS"] = 45 };
+        foreach (var (name, group) in new[] { ("Play", "songs"), ("Skip", "SONGS") })
+            _w.AddChat(name, name, [ImportWorld.Say("hi")], [ImportWorld.Rule("CooldownRequirementModel", new() { ["Type"] = 2, ["GroupName"] = group })]);
+        var plan = (await _w.ImportAsync()).Plan;
+        foreach (var name in new[] { "Play", "Skip" })
+        {
+            Assert.Equal(15, _w.Host.Command(name).ExtraRules!.Requirements!.Single().Seconds);
+            Assert.Contains(Item(plan, name).Reasons, r => r.Outcome == MoveOutcome.NeedsALook && r.Text.Contains("first", StringComparison.Ordinal));
+        }
+        Assert.Equal(ProfileImportStatus.Inside, Item(plan, "songs").Status);
+        Assert.Equal(ProfileImportStatus.Skipped, Item(plan, "SONGS").Status);
+        Assert.Contains("first", Item(plan, "SONGS").Why, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_negative_duration_cannot_promise_a_wait()
+    {
+        _w.AddChat("Play", "play", [ImportWorld.Say("hi")], [ImportWorld.Rule("CooldownRequirementModel", new() { ["Type"] = 0, ["IndividualAmount"] = -10 })]);
+        var plan = (await _w.ImportAsync()).Plan;
+        Assert.Null(_w.Host.Command("Play").ExtraRules?.Requirements);
+        Assert.Contains(Item(plan, "Play").Reasons, r => r.Outcome == MoveOutcome.NeedsALook && r.Text.Contains("no wait", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_timer_and_its_schedule_can_be_left_out_separately(bool omitGroup)
+    {
+        _w.Source.Json["CommandGroups"] = new JsonObject { ["own"] = new JsonObject { ["Name"] = "own", ["TimerInterval"] = 5 } };
+        _w.Source.AddCommand("TimerCommandModel", 3, new() { ["Name"] = "Clock", ["GroupName"] = "own", ["Platform"] = 3 }, [ImportWorld.Say("hi")]);
+        var first = await PlanAsync();
+        var leave = Item(first, omitGroup ? "own" : "Clock").Source;
+        var plan = (await _w.Host.ImportAsync(first.Profile, new() { Leave = new HashSet<SourceId> { leave } })).Plan;
+        Assert.Empty(_w.Host.Profile.Snapshot.TimerGroups);
+        if (omitGroup) Assert.Contains(Item(plan, "Clock").Reasons, r => r.Text.Contains("timer group", StringComparison.Ordinal));
+        else Assert.Equal(ProfileImportStatus.Skipped, Item(plan, "own").Status);
+    }
+
+    [Fact]
+    public async Task Leaving_the_only_command_out_leaves_its_group_and_shared_cooldown_out()
+    {
+        _w.AddChat("One", "one", [ImportWorld.Say("hi")], [ImportWorld.Rule("SettingsRequirementModel"), ImportWorld.Rule("CooldownRequirementModel", new() { ["Type"] = 2, ["GroupName"] = "shared" })], fields: new() { ["GroupName"] = "used" });
+        _w.Source.Json["CommandGroups"] = new JsonObject { ["used"] = new JsonObject { ["Name"] = "used" } };
+        _w.Source.Json["CooldownGroupAmounts"] = new JsonObject { ["shared"] = 30 };
+        _w.Source.Json["DeleteChatCommandsWhenRun"] = true;
+        _w.Source.Json["IncludeUsernameWithRequirementErrors"] = true;
+        var first = await PlanAsync();
+        var plan = _w.Host.Import.Planner.Plan(first.Profile, first.Report, new() { Leave = new HashSet<SourceId> { Item(first, "One").Source } });
+        Assert.Equal(ProfileImportStatus.Skipped, Item(plan, "One").Status);
+        Assert.DoesNotContain(plan.Tasks, task => task.Text == DeleteMessageRule.Review);
+        Assert.DoesNotContain(plan.Items, i => i.Group == MoveGroup.Settings && i.Status == ProfileImportStatus.Inside);
+        foreach (var name in new[] { "used", "shared" })
+        {
+            Assert.Equal(ProfileImportStatus.Skipped, Item(plan, name).Status);
+            Assert.Contains(plan.Report.Items.Single(i => i.Name == name).Reasons, r => r.Text == Item(plan, name).Why);
+        }
+    }
+
+    [Fact]
+    public async Task An_unused_custom_command_does_not_bring_its_group_or_cooldown()
+    {
+        _w.Source.AddCommand("CustomCommandModel", 0, new()
+        {
+            ["Name"] = "No start", ["GroupName"] = "Unused",
+            ["Requirements"] = new JsonObject { ["Requirements"] = new JsonArray(ImportWorld.Rule("CooldownRequirementModel", new() { ["Type"] = 2, ["GroupName"] = "Unused time" })) },
+        }, [ImportWorld.Say("hi")]);
+        _w.Source.Json["CommandGroups"] = new JsonObject { ["Unused"] = new JsonObject { ["Name"] = "Unused" } };
+        _w.Source.Json["CooldownGroupAmounts"] = new JsonObject { ["Unused time"] = 30 };
+        var plan = await PlanAsync();
+        foreach (var name in new[] { "No start", "Unused", "Unused time" })
+        {
+            Assert.Equal(ProfileImportStatus.Skipped, Item(plan, name).Status);
+            Assert.Contains(plan.Report.Items.Single(i => i.Name == name).Reasons, r => r.Text == Item(plan, name).Why);
+        }
+    }
+
+    [Fact]
+    public async Task A_label_names_unused_display_options_but_never_the_private_map_keys_or_values()
+    {
+        const string marker = "PrivateMarker";
+        var display = new JsonObject
+        {
+            ["IsEnabled"] = true, ["Type"] = 2, ["Format"] = "{Username}", ["CounterName"] = marker,
+            [marker + "Future"] = false,
+        };
+        _w.Source.Json["OverlayWidgetsV3"] = new JsonArray(new JsonObject
+        {
+            ["Name"] = "Latest", ["IsEnabled"] = true,
+            ["Item"] = new JsonObject { ["$type"] = "OverlayLabelV3Model", ["Type"] = 9, ["ID"] = Bag, ["Displays"] = new JsonObject { [marker] = display } },
+        });
+        var plan = await PlanAsync();
+        Assert.Contains(Item(plan, "Latest").Reasons, r => r.IsLeftBehind && r.Text.Contains("counter name", StringComparison.Ordinal));
+        Assert.True(plan.Report.UnknownCount > 0);
+        foreach (var text in new[] { MoveReportText.Text(plan.Report), MoveReportText.Html(plan.Report), MoveReportText.Anonymous(plan.Report) })
+            Assert.DoesNotContain(marker, text, StringComparison.OrdinalIgnoreCase);
+    }
+
     [Theory]
     [InlineData("$topbagtotalusername")]
     [InlineData("$topbaguniqueusername")]

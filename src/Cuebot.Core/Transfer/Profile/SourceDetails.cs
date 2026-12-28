@@ -45,6 +45,9 @@ internal static partial class SourceDetails
     {
         var rule = Find(type, name);
         if (rule is { IsInternal: true }) return false;
+        // The source writes its minimum date for an event that never happened.
+        if (name is "SettingsLastBackup" or "BackupWarningLastShown" or "LastReset" or "ResetStartCadence" or "StartDateTime"
+            && value.Text?.StartsWith("0001-01-01T00:00:00", StringComparison.Ordinal) == true) return false;
         if (rule?.Default is not { } normal) return HasContent(value);
         return value.Kind switch
         {

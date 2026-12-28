@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Cuebot.Core.Transfer.Profile;
 using Cuebot.Core.Transfer.Profile.Import;
 using Cuebot.Core.Transfer.Profile.Reports;
+using Microsoft.Extensions.DependencyInjection;
 using static Cuebot.Tests.Transfer.Profile.SourceFixture;
 
 namespace Cuebot.Tests.Transfer.Profile.Import;
@@ -9,6 +10,12 @@ namespace Cuebot.Tests.Transfer.Profile.Import;
 /// <summary>Settings and the small lists: what is said to come over changes something, and everything else has a reason.</summary>
 public sealed class SourceDetailSettingTests
 {
+    private sealed class Audio : IImportAudio
+    {
+        public IReadOnlyList<(string Id, string Name)> Devices() => [("speakers", "Test speakers")];
+        public void AddVoice(ProfileImportDraft item, string name, ImportedVoice voice) { }
+    }
+
     private const string Settings = "SettingsV3Model";
 
     /// <summary>These rows have a part of the report for themselves, or say which profile it is.</summary>
@@ -18,10 +25,11 @@ public sealed class SourceDetailSettingTests
     /// <summary>A profile with something for every setting that Cuebot uses.</summary>
     private static ImportWorld World()
     {
-        var w = new ImportWorld();
+        var w = new ImportWorld(s => s.AddSingleton<IImportAudio>(new Audio()));
         var hi = ImportWorld.Say("hi");
         w.AddChat("Limits", "limits", [hi.DeepClone()], [ImportWorld.Rule("RoleRequirementModel", new() { ["UserRole"] = 500, ["StreamingPlatform"] = 99999 }), ImportWorld.Rule("CooldownRequirementModel", new() { ["Type"] = 0, ["IndividualAmount"] = 5 })]);
         w.AddChat("Steps", "steps", [
+            Step("SoundActionModel", 6, new() { ["FilePath"] = "bell.wav" }),
             Step("StreamingSoftwareActionModel", 18, new() { ["StreamingSoftwareType"] = 0, ["ActionType"] = 0, ["ItemName"] = "Game" }),
             Step("SAMMIActionModel", 44, new() { ["ActionType"] = 1, ["ButtonID"] = "b" }),
             Step("ConditionalActionModel", 24, new() { ["Operator"] = 0, ["Clauses"] = new JsonArray(new JsonObject { ["ComparisionType"] = 13, ["Value1"] = "a", ["Value2"] = "a|b;c" }), ["Actions"] = new JsonArray(hi.DeepClone()) }),
@@ -52,8 +60,11 @@ public sealed class SourceDetailSettingTests
         var rows = SourceDetailRow.All.Values.Where(r => r.Type == Settings && r.Decision == "moved").ToList();
         Assert.NotEmpty(rows);
         await using var w = World();
-        var ids = new Dictionary<string, string> { ["CommandID"] = w.Source.Commands[0].Id };
-        var before = Print(await PlanAsync(w));
+        var ids = new Dictionary<string, string> { ["CommandID"] = w.Source.AddCommand("CustomCommandModel", 0, new() { ["Name"] = "Queued" }, [ImportWorld.Say("queue")]) };
+        // A new line in the report (even an empty one) is not evidence that anything was written.
+        // The initial on/off switch is stored alongside the timer group's content.
+        static string Written(ProfileImportPlan plan) => plan.Signature + string.Join(',', plan.SwitchedOff.Where(i => i.WasOn).Select(i => i.Id));
+        var before = Written(await PlanAsync(w));
         var silent = new List<string>();
         foreach (var row in rows)
         {
@@ -62,12 +73,48 @@ public sealed class SourceDetailSettingTests
             {
                 var was = w.Source.Json[row.Field]?.DeepClone();
                 w.Source.Json[row.Field] = one.After[row.Field]?.DeepClone();
-                changed |= Print(await PlanAsync(w)) != before;
+                changed |= Written(await PlanAsync(w)) != before;
                 w.Source.Json[row.Field] = was;
             }
             if (!changed) silent.Add(row.Field);
         }
         Assert.True(silent.Count == 0, "Nothing changes with " + string.Join(", ", silent));
+    }
+
+    [Fact]
+    public async Task Command_and_timer_settings_with_nothing_to_apply_them_to_stay_behind()
+    {
+        await using var w = new ImportWorld();
+        w.Source.Json["TimerCommandsInterval"] = 0;
+        w.Source.Json["RunTimersOnlyWhenLive"] = false;
+        w.Source.Json["DelimitedArgumentsSeparator"] = "";
+        w.Source.Json["TwitchUpcomingAdCommandTriggerAmount"] = 3;
+        w.Source.Json["DeleteChatCommandsWhenRun"] = true;
+        w.Source.Json["IncludeUsernameWithRequirementErrors"] = true;
+        var plan = await PlanAsync(w);
+        var options = plan.Items.Where(i => i.Group == MoveGroup.Settings && i.Kind == "Setting" && i.Name != "Settings you did not use").ToList();
+        Assert.Equal(6, options.Count);
+        Assert.All(options, i => Assert.True(i.Status == ProfileImportStatus.Skipped && i.Why.Length > 0, i.Name));
+    }
+
+    [Fact]
+    public async Task Empty_dates_and_untouched_settings_do_not_fill_the_report()
+    {
+        await using var w = new ImportWorld();
+        w.Source.Json["BackupWarningLastShown"] = "0001-01-01T00:00:00+00:00";
+        w.Source.Json["SettingsLastBackup"] = "0001-01-01T00:00:00Z";
+        w.Source.Json["TimerCommandsInterval"] = 10;
+        w.Source.Json["RunTimersOnlyWhenLive"] = true;
+        w.Source.Json["DelimitedArgumentsSeparator"] = "|";
+        w.Source.Json["TwitchUpcomingAdCommandTriggerAmount"] = 5;
+        w.Source.Json["GiveawayRequireClaim"] = true;
+        w.Source.Json["GiveawayCommand"] = "giveaway";
+        w.Source.Json["MaxMessagesInChat"] = 100;
+        w.Source.Json["DeleteChatCommandsWhenRun"] = false;
+        w.AddChat("Simple", "simple", [ImportWorld.Say("hello")]);
+        var plan = await PlanAsync(w);
+        Assert.DoesNotContain(plan.Items, i => i.Group == MoveGroup.Settings && i.Kind == "Setting" && i.Name != "Settings you did not use");
+        Assert.Equal(0, plan.Report.LeftBehindCount);
     }
 
     [Fact]
