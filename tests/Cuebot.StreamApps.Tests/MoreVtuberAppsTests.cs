@@ -304,15 +304,29 @@ public sealed class VmcServiceTests : IAsyncLifetime
         Assert.Equal(0.5f, await _vmc.SetExpressionAsync("Joy", VmcService.ParseValue("50%"), null));
         Assert.Equal(
             [new OscMessage("/VMC/Ext/Blend/Val", "Joy", 0.5f).ToString(), new OscMessage("/VMC/Ext/Blend/Apply").ToString()],
-            _osc.Sent.Select(m => m.ToString()));
+            _osc.Sent.Take(2).Select(m => m.ToString()));
         Assert.IsType<float>(_osc.Sent[0].Args[1]);
 
+        // Sent once more by itself: VSeeFace shows a message only when the next one arrives.
+        await Wait.UntilAsync(() => _osc.Sent.Length == 4, "repeat");
+        Assert.Equal(_osc.Sent.Take(2).Select(m => m.ToString()), _osc.Sent.Skip(2).Select(m => m.ToString()));
+
         await _vmc.ClearExpressionsAsync(["Joy", " Angry ", ""]);
-        Assert.Equal(["/VMC/Ext/Blend/Val \"Joy\" 0", "/VMC/Ext/Blend/Val \"Angry\" 0", "/VMC/Ext/Blend/Apply"],
-            _osc.Sent.Skip(2).Select(m => m.ToString()));
+        await Wait.UntilAsync(() => _osc.Sent.Length == 10, "repeat of the clear");
+        string[] clear = ["/VMC/Ext/Blend/Val \"Joy\" 0", "/VMC/Ext/Blend/Val \"Angry\" 0", "/VMC/Ext/Blend/Apply"];
+        Assert.Equal([.. clear, .. clear], _osc.Sent.Skip(4).Select(m => m.ToString()));
 
         Assert.Throws<ArgumentException>(() => VmcService.ParseValue("2"));
         Assert.Equal(1f, VmcService.ParseValue(""));
+    }
+
+    [Fact]
+    public async Task The_repeat_never_brings_an_old_strength_back()
+    {
+        await _vmc.SetExpressionAsync("Joy", 1, null);
+        await _vmc.SetExpressionAsync("Joy", 0.25f, null);
+        await Wait.UntilAsync(() => _osc.Sent.Length == 8, "both repeats");
+        Assert.Equal(["1", "0.25", "0.25", "0.25"], _osc.Sent.Where(m => m.Address == VmcService.BlendValueAddress).Select(m => m.ToString().Split(' ')[^1]));
     }
 
     [Fact]

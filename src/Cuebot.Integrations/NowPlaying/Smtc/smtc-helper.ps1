@@ -40,7 +40,8 @@ try {
     exit 2
 }
 
-$stdin = [Console]::In
+# Not [Console]::In: its ReadLineAsync waits for a whole line, so nothing below would run until Cuebot sends a command.
+$stdin = New-Object System.IO.StreamReader([Console]::OpenStandardInput(), $utf8)
 $pending = $stdin.ReadLineAsync()
 $last = ''
 $nextPoll = [DateTime]::MinValue

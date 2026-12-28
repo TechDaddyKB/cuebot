@@ -810,6 +810,8 @@ Animaze is covered by unit tests only (it is Windows-only and installs through S
   `/VMC/Ext/Blend/Val [s name, f value]` per expression, then `/VMC/Ext/Blend/Apply`. Default receiver port 39539
   (VSeeFace, VMagicMirror, VNyan, Warudo). Reuses `Obsbot/Osc.cs` and `UdpOscTransport` (bound to an ephemeral port).
 - A held expression is re-sent every 100 ms until it ends, then sent as 0, because receivers expect a stream.
+- Anything sent only once (no time given, clearing, the final 0) is sent again 100 ms later with the newest strength:
+  VSeeFace shows a message only when the next one arrives.
 - No answers exist in VMC, so the UI and docs tell users to watch their avatar.
 
 ## VTuber apps: nizima LIVE, RahiTuber
