@@ -66,6 +66,33 @@ public class EspeakEngineTests
     }
 
     [Fact]
+    public async Task The_last_character_is_spoken()
+    {
+        var engine = new EspeakEngine();
+        if (!engine.IsAvailable) return;   // espeak-ng is not installed here
+        async Task<int> Length(string text) => (await engine.SynthesizeAsync(new SynthesisRequest(text, "en-us"), CancellationToken.None)).Data.Length;
+
+        Assert.True(await Length("a") > 5000);   // was 6 ms of silence
+        Assert.True(await Length("It costs 25") > await Length("It costs 2") * 1.2);
+    }
+
+    [Fact]
+    public async Task The_text_ends_with_a_line_break()
+    {
+        if (OperatingSystem.IsWindows()) return;   // a shell script stands in for espeak-ng
+        var folder = Directory.CreateTempSubdirectory("cuebot-espeak-").FullName;
+        try
+        {
+            var script = Path.Combine(folder, "espeak-ng");
+            await File.WriteAllTextAsync(script, $"#!/bin/sh\ncat > '{folder}/said'\nexit 1\n", CancellationToken.None);
+            File.SetUnixFileMode(script, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            await Assert.ThrowsAnyAsync<Exception>(() => new EspeakEngine(() => script).SynthesizeAsync(new SynthesisRequest("It costs 25", "en-us"), CancellationToken.None));
+            Assert.Equal("It costs 25\n", await File.ReadAllTextAsync(Path.Combine(folder, "said"), CancellationToken.None));
+        }
+        finally { Directory.Delete(folder, recursive: true); }
+    }
+
+    [Fact]
     public void Chat_context_reads_neutral_and_optional_twitch_args()
     {
         var chat = ChatContext.FromEvent(new Cuebot.Core.Events.BotEvent("chat.message", new Dictionary<string, object?>

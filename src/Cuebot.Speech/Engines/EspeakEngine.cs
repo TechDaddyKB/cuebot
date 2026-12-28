@@ -34,7 +34,8 @@ internal sealed class EspeakEngine : ITtsEngine
     public async Task<SynthesizedAudio> SynthesizeAsync(SynthesisRequest request, CancellationToken ct)
     {
         // Text goes over stdin so input starting with '-' is never parsed as an option.
-        var result = await RunAsync(BuildArguments(request), request.Text, ct).ConfigureAwait(false);
+        // Without a line break at the end espeak-ng 1.52 leaves out the last character: "It costs 25" became "It costs two".
+        var result = await RunAsync(BuildArguments(request), request.Text + "\n", ct).ConfigureAwait(false);
         // espeak streams to stdout with placeholder sizes; rebuilding gives a header players accept.
         return SynthesizedAudio.Wav(Wav.Normalize(result.Output));
     }
