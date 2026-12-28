@@ -129,7 +129,7 @@ public sealed class ServicesLiveTests
         return new ServiceCollection().AddCuebotCore(new AppPaths(dataDirectory)).AddDonations().AddIntegrations().BuildServiceProvider();
     }
 
-    private static async Task WaitConnectedAsync(IConnectionStatus service, TimeSpan timeout)
+    internal static async Task WaitConnectedAsync(IConnectionStatus service, TimeSpan timeout)
     {
         var deadline = DateTime.UtcNow + timeout;
         while (service.State != ConnectionState.Connected)

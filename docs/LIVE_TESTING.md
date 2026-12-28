@@ -453,6 +453,13 @@ TreatStream needs `CUEBOT_LIVE_TREATSTREAM_TOKEN` (an access token from signing 
 `CUEBOT_LIVE_TREATSTREAM_CLIENT_ID` (your TreatStream app). Pally.gg needs `CUEBOT_LIVE_PALLY_API_KEY`; the test also asks
 Pally's server to echo a sample tip and checks it arrives as a test campaign tip.
 
+### Cloud voices, heart rate, Discord
+
+`AccountServicesLiveTests` runs each service whose variables in `live.env.example` are set. A voice test lists the voices
+and speaks one short sentence, which uses a few dozen characters of the account. Pulsoid and HypeRate wait a minute for
+one reading, so the monitor (or the app's simulation) has to run. The Discord webhook test posts one message, edits it
+and deletes it: use a private channel. The Discord bot test only connects and reads the bot's servers.
+
 ### StreamLoots, Crowd Control
 
 `InteractiveLiveTests` connects read-only and disconnects; nothing is sent. StreamLoots needs
